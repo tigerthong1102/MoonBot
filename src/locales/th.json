@@ -14199,5 +14199,11 @@
   "cloudSignIn.superGrok": "Grok (SuperGrok)",
   "cloudSignIn.superGrokHint": "ใช้ Grok CLI ที่คุณลงชื่อเข้าใช้ด้วยแพ็กเกจ SuperGrok",
   "cloudWelcome.invite.body": "เชิญคนเข้าร่วม {name} ทางอีเมลบน StartupBot Cloud ตรวจสอบจำนวนผู้ใช้สูงสุดและราคาก่อนเพิ่มสมาชิก",
-  "usageMeter.err.trialCharge": "หน้าตัวอย่างการอัปเกรดแพ็กเกจในช่วงทดลองใช้ฟรีแสดงค่าใช้จ่ายที่ไม่คาดคิด แอปไม่ได้ส่งคำขออัปเกรดครั้งนี้ โปรดตรวจสอบแพ็กเกจปัจจุบันและราคาก่อนลองอีกครั้ง"
+  "usageMeter.err.trialCharge": "หน้าตัวอย่างการอัปเกรดแพ็กเกจในช่วงทดลองใช้ฟรีแสดงค่าใช้จ่ายที่ไม่คาดคิด แอปไม่ได้ส่งคำขออัปเกรดครั้งนี้ โปรดตรวจสอบแพ็กเกจปัจจุบันและราคาก่อนลองอีกครั้ง",
+  "personalUpdates.panel.title": "มีอะไรใหม่",
+  "personalUpdates.panel.country": "ประเทศ",
+  "personalUpdates.panel.auto": "อัตโนมัติ",
+  "personalUpdates.panel.blog": "บล็อก",
+  "personalUpdates.panel.news": "ข่าว AI",
+  "personalUpdates.panel.world": "โลก"
 }

@@ -14813,5 +14813,11 @@
   "whatsNew.team.picture": "Ada, Ben, Cleo, dan Dara masing-masing memiliki StartupBot sendiri dan bersama-sama menggunakan bot Dukungan dan Penjualan milik tim di satu Team Cloud.",
   "cloudWork.line": "{title}. {when}",
   "cloudWelcome.invite.body": "Undang orang ke {name} melalui email di StartupBot Cloud. Periksa batas jumlah slot anggota dan harga sebelum menambahkan anggota.",
-  "usageMeter.err.trialCharge": "Pratinjau peningkatan paket selama masa uji coba gratis menampilkan biaya yang tidak terduga. Aplikasi tidak mengirim permintaan peningkatan paket ini. Periksa paket Anda saat ini dan harganya sebelum mencoba lagi."
+  "usageMeter.err.trialCharge": "Pratinjau peningkatan paket selama masa uji coba gratis menampilkan biaya yang tidak terduga. Aplikasi tidak mengirim permintaan peningkatan paket ini. Periksa paket Anda saat ini dan harganya sebelum mencoba lagi.",
+  "personalUpdates.panel.title": "Kabar terbaru",
+  "personalUpdates.panel.country": "Negara",
+  "personalUpdates.panel.auto": "Otomatis",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Berita AI",
+  "personalUpdates.panel.world": "Dunia"
 }

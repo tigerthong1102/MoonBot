@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { Ellipsis } from "lucide-react";
 import type { Story } from "@/lib/browser-whats-new";
@@ -5,29 +6,26 @@ import { topicLabel, type Profile, type Choices } from "@/lib/discovery";
 export function UpdateFeedback({
   story,
   profile,
-  vi,
   busy,
   save,
 }: {
   story: Story;
   profile: Profile;
-  vi: boolean;
   busy: boolean;
   save: (action: "save", values: Choices) => void;
 }) {
   const [open, show] = useState(false);
   const key = story.topic;
-  const txt = (a: string, b: string) => (vi ? b : a);
   if (!key || String(key) === "other") return null;
-  const label = topicLabel(key, vi);
+  const label = topicLabel(key);
   const reason =
     story.reason === "activity"
-      ? txt("Recent activity", "Hoạt động gần đây")
+      ? t("personalUpdates.recentActivity")
       : story.reason === "follow"
-        ? txt("You follow this topic", "Bạn theo dõi chủ đề này")
+        ? t("personalUpdates.youFollowThisTopic")
         : story.reason === "explore"
-          ? txt("Explore another topic", "Khám phá chủ đề khác")
-          : txt("Recently published", "Bài mới đăng");
+          ? t("personalUpdates.exploreAnotherTopic")
+          : t("personalUpdates.recentlyPublished");
   function choose(action: "follow" | "less" | "mute" | "reset") {
     if (!key) return;
     const s = profile.settings;
@@ -49,7 +47,7 @@ export function UpdateFeedback({
     <>
       <button
         type="button"
-        aria-label={txt("Why this article?", "Vì sao tôi thấy bài này?") + " · " + label}
+        aria-label={t("personalUpdates.whyThisArticle") + " · " + label}
         aria-expanded={open}
         disabled={busy}
         onClick={() => show(!open)}
@@ -73,10 +71,10 @@ export function UpdateFeedback({
               >
                 {
                   [
-                    txt("More like this", "Xem thêm"),
-                    txt("Less like this", "Xem ít hơn"),
-                    txt("Hide topic", "Ẩn chủ đề"),
-                    txt("Default", "Mặc định"),
+                    t("personalUpdates.moreLikeThis"),
+                    t("personalUpdates.lessLikeThis"),
+                    t("personalUpdates.hideTopic"),
+                    t("personalUpdates.default"),
                   ][i]
                 }
               </button>

@@ -36,8 +36,18 @@ import {
   type Bulletin,
   type Edition,
 } from "@/lib/browser-whats-new";
-import labels from "../../shared/browser-whats-new.json";
 import regions from "../../shared/browser-regions.json";
+
+function panelCopy() {
+  return {
+    title: t("personalUpdates.panel.title"),
+    country: t("personalUpdates.panel.country"),
+    auto: t("personalUpdates.panel.auto"),
+    world: t("personalUpdates.panel.world"),
+    news: t("personalUpdates.panel.news"),
+    blog: t("personalUpdates.panel.blog"),
+  };
+}
 
 const icon = "ui-icon-button ui-button-ghost shrink-0 touch:size-11!";
 const external = { target: "_blank", rel: "noopener noreferrer" };
@@ -62,8 +72,8 @@ function RegionList({
       .map((code) => ({ code, name: names.of(code) || code }))
       .sort((a, b) => a.name.localeCompare(b.name, lang));
     return [
-      { code: "auto", name: labels[lang].auto + (detected ? " · " + names.of(detected) : "") },
-      { code: "world", name: labels[lang].world },
+      { code: "auto", name: panelCopy().auto + (detected ? " · " + names.of(detected) : "") },
+      { code: "world", name: panelCopy().world },
       ...countries,
     ];
   }, [lang, detected]);
@@ -83,7 +93,7 @@ function RegionList({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("settings.search")}
-          aria-label={labels[lang].country}
+          aria-label={panelCopy().country}
         />
       </label>
       <div key={term} className="min-h-0 overflow-y-auto overscroll-contain px-1.5 pb-2" data-region-list="">
@@ -132,7 +142,7 @@ function Feed({
 }) {
   const id = useId();
   const tabs = useRef<HTMLDivElement>(null);
-  const copy = labels[lang];
+  const copy = panelCopy();
   return (
     <>
       <div
@@ -171,12 +181,10 @@ function Feed({
       </div>
       {site === "blog" && data?.tip && (
         <details className="mx-3 mt-1 max-h-[40%] shrink-0 overflow-auto rounded-lg px-2 py-1 text-sm">
-          <summary className="cursor-pointer py-1 font-medium text-accent">
-            {lang === "vi" ? "Mẹo cho bạn" : "Tip for you"}
-          </summary>
+          <summary className="cursor-pointer py-1 font-medium text-accent">{t("personalUpdates.tipForYou")}</summary>
           <p className="pb-1">{data.tip}</p>
           {data.profile?.settings.questions && data.questionHint && data.tipKind && (
-            <CopyTwinTip key={data.tipKind} id={data.tipKind} vi={lang === "vi"} />
+            <CopyTwinTip key={data.tipKind} id={data.tipKind} />
           )}
         </details>
       )}
@@ -207,13 +215,9 @@ function Feed({
                     href={story.href}
                     title={
                       story.reason === "activity"
-                        ? lang === "vi"
-                          ? "Theo hoạt động gần đây"
-                          : "Based on recent activity"
+                        ? t("personalUpdates.basedOnRecentActivity")
                         : story.reason === "follow"
-                          ? lang === "vi"
-                            ? "Chủ đề bạn theo dõi"
-                            : "Topic you follow"
+                          ? t("personalUpdates.topicYouFollow")
                           : story.title
                     }
                     onClick={() => {
@@ -227,7 +231,7 @@ function Feed({
                     </span>
                   </a>
                   {data.profile?.settings.enabled && (
-                    <UpdateFeedback story={story} profile={data.profile} vi={lang === "vi"} busy={busy} save={save} />
+                    <UpdateFeedback story={story} profile={data.profile} busy={busy} save={save} />
                   )}
                 </li>
               ))}
@@ -240,12 +244,10 @@ function Feed({
                 void window.ogb?.personalAccount?.open();
               }}
             >
-              {lang === "vi" ? "Đăng nhập StartupBot" : "Sign in to StartupBot"}
+              {t("personalUpdates.signInToStartupbot")}
             </button>
           ) : data.profile?.settings.mute.length ? (
-            <p className="py-4 text-sm">
-              {lang === "vi" ? "Không có bài phù hợp. Hãy chỉnh chủ đề." : "No matches. Adjust your topics."}
-            </p>
+            <p className="py-4 text-sm">{t("personalUpdates.noMatchesAdjustYourTopics")}</p>
           ) : (
             <button type="button" onClick={retry} className={row + " w-full justify-center text-sm text-ink-secondary"}>
               <RefreshCw size={14} aria-hidden="true" />
@@ -270,7 +272,7 @@ function Feed({
 export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
   const locale = useSyncExternalStore(subscribeLocale, activeLocale);
   const lang = copyFor(locale);
-  const copy = labels[lang];
+  const copy = panelCopy();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -472,7 +474,7 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
               <button
                 type="button"
                 className={icon}
-                aria-label={lang === "vi" ? "Cá nhân hóa" : "Personalize"}
+                aria-label={t("personalUpdates.personalize")}
                 aria-expanded={editing}
                 onClick={() => edit(!editing)}
               >
@@ -512,27 +514,21 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
           </div>
           {error && (
             <p className="px-3 text-sm text-danger" role="alert">
-              {lang === "vi" ? "Chưa lưu được. Kiểm tra lại tùy chọn." : "Could not save. Review your choices."}
+              {t("personalUpdates.couldNotSaveReviewYour")}
             </p>
           )}
           {!editing && !choosing && data?.profile && !data.profile.settings.dismissed && (
             <div className="flex flex-wrap items-center justify-center">
               <button type="button" onClick={() => edit(true)} className="ui-button ui-button-ghost mx-2 text-accent">
-                {lang === "vi" ? "Chọn chủ đề bạn quan tâm" : "Choose your interests"}
+                {t("personalUpdates.chooseYourInterests")}
               </button>
               <button type="button" disabled={busy} onClick={() => save("later")} className="ui-button ui-button-ghost">
-                {lang === "vi" ? "Để sau" : "Not now"}
+                {t("personalUpdates.notNow")}
               </button>
             </div>
           )}
           {editing && data?.profile ? (
-            <UpdateChoices
-              vi={lang === "vi"}
-              profile={data.profile}
-              busy={busy}
-              close={() => edit(false)}
-              save={save}
-            />
+            <UpdateChoices profile={data.profile} busy={busy} close={() => edit(false)} save={save} />
           ) : choosing ? (
             <RegionList lang={lang} region={region} detected={detected} choose={changeRegion} />
           ) : (

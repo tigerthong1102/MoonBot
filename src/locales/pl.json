@@ -9732,5 +9732,11 @@
   "native.screen.askTitle": "{bot} w Chmurze „{cloud}” chce {want}",
   "computer.windows.blocked": "Nie udało się uruchomić sterowania tym komputerem. Aplikacja Windows Security mogła zablokować tę funkcję. Pozostaw zabezpieczenia włączone i skontaktuj się z pomocą techniczną {app}.",
   "computer.windows.start": "Uruchom sterowanie ekranem",
-  "teamMove.blockedDefault": "{name} zostaje tutaj. Każdy członek zespołu ma własnego bota."
+  "teamMove.blockedDefault": "{name} zostaje tutaj. Każdy członek zespołu ma własnego bota.",
+  "personalUpdates.panel.title": "Co nowego",
+  "personalUpdates.panel.country": "Kraj",
+  "personalUpdates.panel.auto": "Automatycznie",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Wiadomości o AI",
+  "personalUpdates.panel.world": "Świat"
 }

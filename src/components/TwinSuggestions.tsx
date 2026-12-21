@@ -1,23 +1,24 @@
+import type { LocaleKey } from "@/locales";
 import { copyText } from "@/lib/clipboard-write";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import prompts from "../../shared/discovery/prompts.json";
-import { activeLocale } from "@/lib/i18n";
+import { activeLocale, subscribeLocale, t } from "@/lib/i18n";
 import { discoveryRequest, topicLabel } from "@/lib/discovery";
 
 // Only allow checked-in guidance into the draft. No feed text, user messages
 // or server generated instructions can be inserted here.
-export function twinHint(id: unknown, vi: boolean) {
+export function twinHint(id: unknown) {
   const prompt = prompts.find((p) => p.id === id);
   if (!prompt) return;
-  const subject = topicLabel(prompt.topic, vi);
-  return vi
-    ? "Khi tôi hỏi về " + subject.toLocaleLowerCase("vi") + ", hãy áp dụng mẹo sau nếu phù hợp. " + prompt.vi
-    : "When I ask about " + subject.toLowerCase() + ", use this tip if relevant. " + prompt.en;
+  return t("personalUpdates.twinInstruction", {
+    subject: topicLabel(prompt.topic).toLocaleLowerCase(activeLocale()),
+    tip: t(("personalUpdates.tip." + prompt.id) as LocaleKey),
+  });
 }
 
-export function CopyTwinTip({ id, vi }: { id: string; vi: boolean }) {
+export function CopyTwinTip({ id }: { id: string }) {
   const [status, setStatus] = useState<"done" | "manual">();
-  const text = twinHint(id, vi);
+  const text = twinHint(id);
   if (!text) return null;
   if (status === "manual") return <p className="select-text">{text}</p>;
   return (
@@ -32,7 +33,7 @@ export function CopyTwinTip({ id, vi }: { id: string; vi: boolean }) {
         }
       }}
     >
-      {status === "done" ? (vi ? "Đã sao chép" : "Copied") : vi ? "Sao chép gợi ý cho AI Twin" : "Copy tip for AI Twin"}
+      {status === "done" ? t("personalUpdates.copied") : t("personalUpdates.copyTipForAiTwin")}
     </button>
   );
 }
@@ -48,7 +49,7 @@ export function TwinSuggestions({
   disabled: boolean;
   onChange: (value: string) => void;
 }) {
-  const vi = activeLocale().startsWith("vi");
+  useSyncExternalStore(subscribeLocale, activeLocale);
   const [open, setOpen] = useState(false);
   const [ids, setIds] = useState<unknown[]>();
   const [failed, fail] = useState(false);
@@ -73,7 +74,7 @@ export function TwinSuggestions({
       window.removeEventListener("startupbot:updates-changed", close);
     };
   }, [open]);
-  const options = [...new Set(ids?.map((id) => twinHint(id, vi)).filter((s): s is string => !!s))];
+  const options = [...new Set(ids?.map((id) => twinHint(id)).filter((s): s is string => !!s))];
   return (
     <div className="text-xs text-ink-secondary">
       <button
@@ -87,26 +88,18 @@ export function TwinSuggestions({
           setOpen(!open);
         }}
       >
-        {vi ? "Gợi ý cho AI Twin từ Có gì mới" : "AI Twin tips from What’s new"}
+        {t("personalUpdates.aiTwinTipsFromWhats")}
       </button>
       {open && (
         <div className="grid gap-2 py-1">
           <p role="status">
             {failed
-              ? vi
-                ? "Chưa tải được gợi ý. Hãy mở lại."
-                : "Couldn’t load suggestions. Reopen to retry."
+              ? t("personalUpdates.couldntLoadSuggestionsReopenTo")
               : !ids
-                ? vi
-                  ? "Đang tải…"
-                  : "Loading…"
+                ? t("personalUpdates.loading")
                 : options.length
-                  ? vi
-                    ? "Chọn để thêm vào bản nháp. Bạn có thể sửa trước khi lưu."
-                    : "Select a tip to add it to the draft. You can edit it before saving."
-                  : vi
-                    ? "Bật gợi ý theo câu hỏi trong Có gì mới. Mẹo xuất hiện khi bạn hỏi nhiều lần về cùng một việc."
-                    : "Enable question-based tips in What’s new. Suggestions appear after repeated questions on a topic."}
+                  ? t("personalUpdates.selectATipToAdd")
+                  : t("personalUpdates.enableQuestionBasedTipsIn")}
           </p>
           {options.map((text) => {
             const next = [value, text].filter(Boolean).join("\n");
@@ -123,16 +116,10 @@ export function TwinSuggestions({
                 {text}{" "}
                 <span className="font-medium">
                   {added
-                    ? vi
-                      ? "Đã thêm"
-                      : "Added"
+                    ? t("personalUpdates.added")
                     : full
-                      ? vi
-                        ? "Vượt giới hạn ký tự"
-                        : "Too long to add"
-                      : vi
-                        ? "Thêm vào bản nháp"
-                        : "Add to draft"}
+                      ? t("personalUpdates.tooLongToAdd")
+                      : t("personalUpdates.addToDraft")}
                 </span>
               </button>
             );

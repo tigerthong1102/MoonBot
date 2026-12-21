@@ -9090,5 +9090,11 @@
   "native.screen.allowMac": "macOS aún no ha permitido que StartupBot vea y controle la pantalla. Selecciona «Activar» para solicitar permiso a macOS.",
   "native.screen.askTitle": "{bot} en {cloud} quiere {want}",
   "computer.windows.blocked": "No se pudo iniciar el control de este equipo. Puede que Windows Security lo haya bloqueado. Mantén las protecciones activadas y contacta con el soporte de {app}.",
-  "computer.windows.start": "Iniciar el control de la pantalla"
+  "computer.windows.start": "Iniciar el control de la pantalla",
+  "personalUpdates.panel.title": "Novedades",
+  "personalUpdates.panel.country": "País",
+  "personalUpdates.panel.auto": "Automático",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Noticias de IA",
+  "personalUpdates.panel.world": "Mundo"
 }

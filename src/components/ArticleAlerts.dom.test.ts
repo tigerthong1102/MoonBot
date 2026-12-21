@@ -2,9 +2,11 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, vi, it, expect } from "vitest";
+import prompts from "../../shared/discovery/prompts.json";
+import { twinHint } from "./TwinSuggestions";
 import { ArticleAlerts } from "./ArticleAlerts";
 import { UpdateChoices } from "./UpdateChoices";
-import { setLocale } from "@/lib/i18n";
+import { loadLocale, setLocale } from "@/lib/i18n";
 import type { Profile } from "@/lib/discovery";
 
 const story = { title: "New release", href: "https://news.startupbot.ai/en/news/new-release/" };
@@ -51,7 +53,7 @@ afterEach(() => {
 
 function choices(p = profile) {
   const save = vi.fn();
-  act(() => root.render(createElement(UpdateChoices, { profile: p, vi: false, busy: false, close: vi.fn(), save })));
+  act(() => root.render(createElement(UpdateChoices, { profile: p, busy: false, close: vi.fn(), save })));
   return save;
 }
 function click(selector: string) {
@@ -159,4 +161,30 @@ it("presents only reviewed hints to an AI Twin owner and never silently edits th
   expect(host.querySelectorAll("button")[1].disabled).toBe(true);
   act(() => change());
   expect(host.querySelectorAll("button")).toHaveLength(1);
+});
+
+it("renders translated preferences and topic names when the locale changes", async () => {
+  choices();
+  expect(host.textContent).toContain("Back to stories");
+  await act(async () => {
+    await loadLocale("vi");
+  });
+  choices();
+  expect(host.textContent).toContain("Quay lại bài viết");
+  expect(host.textContent).toContain("Theo dõi");
+  expect(host.textContent).toContain("Mua sắm và săn ưu đãi");
+  expect(host.textContent).not.toContain("personalUpdates.");
+  await act(async () => {
+    await loadLocale("en");
+  });
+});
+
+it.each(["en", "vi"] as const)("keeps all %s Twin draft tips in sync with the mobile guidance", async (lang) => {
+  await loadLocale(lang);
+  for (const prompt of prompts) {
+    const hint = twinHint(prompt.id);
+    expect(hint).toContain(prompt[lang]);
+    expect(hint).not.toMatch(/personalUpdates\.|\{(?:subject|tip)\}/);
+  }
+  expect(twinHint("unregistered tip")).toBeUndefined();
 });

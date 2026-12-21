@@ -16,7 +16,9 @@ const hasEvents = (await readFile(join(dest, "src/state/store.tsx"), "utf8")).in
 const hooks = (args) => execFileSync("git", ["apply", ...args, events], { cwd: dest, stdio: "inherit" });
 hooks(["--check", ...(hasEvents ? ["--reverse"] : [])]);
 const questions = join(root, "scripts/discovery/questions.patch");
-const hasQuestions = (await readFile(join(dest, "src/components/Composer.tsx"), "utf8")).includes("whenQuestionAccepted");
+const hasQuestions = (await readFile(join(dest, "src/components/Composer.tsx"), "utf8")).includes(
+  "whenQuestionAccepted",
+);
 const questionHooks = (args) => execFileSync("git", ["apply", ...args, questions], { cwd: dest, stdio: "inherit" });
 questionHooks(["--check", ...(hasQuestions ? ["--reverse"] : [])]);
 const files = [
@@ -38,7 +40,32 @@ const files = [
 ];
 await mkdir(join(dest, "shared/discovery"), { recursive: true });
 const inputs = await Promise.all(files.map((file) => readFile(join(root, file))));
+// This browser checkout has its own translations. Carry only this feature's
+// keys and the corresponding English source hashes into the staged build.
+const filename = (base, lang) => join(base, "src/locales", lang + ".json");
+async function readPack(base, lang) {
+  return JSON.parse(await readFile(filename(base, lang), "utf8"));
+}
+const updates = (pack) =>
+  Object.fromEntries(Object.entries(pack).filter(([key]) => key.startsWith("personalUpdates.")));
+const hashes = await readPack(root, "source-hashes");
+const stagedHashes = await readPack(dest, "source-hashes");
+const catalogs = await Promise.all(
+  ["en", ...Object.keys(hashes.locales)].map(async (lang) => {
+    const strings = updates(await readPack(root, lang));
+    const existing = await readPack(dest, lang);
+    if (lang !== "en") {
+      if (!stagedHashes.locales[lang]) throw Error("Missing browser locale: " + lang);
+      Object.assign(stagedHashes.locales[lang], updates(hashes.locales[lang]));
+    }
+    return [lang, { ...existing, ...strings }];
+  }),
+);
+catalogs.push(["source-hashes", stagedHashes]);
 if (!installed) apply([]);
 if (!hasEvents) hooks([]);
 if (!hasQuestions) questionHooks([]);
 await Promise.all(files.map((file, i) => writeFile(join(dest, file), inputs[i])));
+await Promise.all(
+  catalogs.map(([lang, pack]) => writeFile(filename(dest, lang), JSON.stringify(pack, null, 2) + "\n")),
+);

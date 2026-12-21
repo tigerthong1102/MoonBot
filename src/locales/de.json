@@ -7335,5 +7335,11 @@
   "native.screen.allowMac": "macOS hat StartupBot noch nicht erlaubt, den Bildschirm zu sehen und zu steuern. Wähle „Einschalten“, um die Berechtigung bei macOS anzufordern.",
   "native.screen.askTitle": "{bot} in „{cloud}“ möchte {want}",
   "computer.windows.blocked": "Die Computersteuerung konnte auf diesem PC nicht gestartet werden. Windows Security hat sie möglicherweise blockiert. Lass die Schutzfunktionen aktiviert und wende dich an den Support von {app}.",
-  "computer.windows.start": "Bildschirmsteuerung starten"
+  "computer.windows.start": "Bildschirmsteuerung starten",
+  "personalUpdates.panel.title": "Neuigkeiten",
+  "personalUpdates.panel.country": "Land",
+  "personalUpdates.panel.auto": "Automatisch",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "KI-Nachrichten",
+  "personalUpdates.panel.world": "Welt"
 }

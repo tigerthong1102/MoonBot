@@ -15004,5 +15004,11 @@
   "cloudCancel.resume": "Riattiva il rinnovo automatico",
   "cloudWork.line": "{title}. {when}",
   "cloudWelcome.invite.body": "Invita altre persone via email su {name} in StartupBot Cloud. Controlla il limite di posti e i prezzi prima di aggiungere membri.",
-  "usageMeter.err.trialCharge": "L’anteprima del passaggio a un piano superiore durante la prova gratuita mostra un addebito imprevisto. L’app non ha inviato questa richiesta di cambio piano. Controlla il piano attuale e il relativo prezzo prima di riprovare."
+  "usageMeter.err.trialCharge": "L’anteprima del passaggio a un piano superiore durante la prova gratuita mostra un addebito imprevisto. L’app non ha inviato questa richiesta di cambio piano. Controlla il piano attuale e il relativo prezzo prima di riprovare.",
+  "personalUpdates.panel.title": "Novità",
+  "personalUpdates.panel.country": "Paese",
+  "personalUpdates.panel.auto": "Automatico",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Notizie sull’IA",
+  "personalUpdates.panel.world": "Mondo"
 }

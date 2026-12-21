@@ -6856,5 +6856,11 @@
   "native.screen.allowMac": "macOS n’a pas encore autorisé StartupBot à voir et à contrôler l’écran. Sélectionnez « Activer » pour demander cette autorisation à macOS.",
   "native.screen.askTitle": "{bot} sur {cloud} souhaite {want}",
   "computer.windows.blocked": "Impossible de démarrer le contrôle de ce PC. Windows Security l’a peut-être bloqué. Laissez les protections activées et contactez l’assistance de {app}.",
-  "computer.windows.start": "Démarrer le contrôle de l’écran"
+  "computer.windows.start": "Démarrer le contrôle de l’écran",
+  "personalUpdates.panel.title": "Nouveautés",
+  "personalUpdates.panel.country": "Pays",
+  "personalUpdates.panel.auto": "Automatique",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Actualité de l’IA",
+  "personalUpdates.panel.world": "Monde"
 }

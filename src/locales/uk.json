@@ -7106,5 +7106,11 @@
   "native.screen.allowMac": "macOS ще не дозволила StartupBot переглядати екран і керувати ним. Виберіть «Увімкнути», щоб запитати дозвіл у macOS.",
   "native.screen.askTitle": "{bot} у хмарі «{cloud}» хоче {want}",
   "computer.windows.blocked": "Не вдалося запустити керування цим комп’ютером. Можливо, Windows Security заблокувала цю функцію. Залиште захист увімкненим і зверніться до служби підтримки {app}.",
-  "computer.windows.start": "Запустити керування екраном"
+  "computer.windows.start": "Запустити керування екраном",
+  "personalUpdates.panel.title": "Що нового",
+  "personalUpdates.panel.country": "Країна",
+  "personalUpdates.panel.auto": "Автоматично",
+  "personalUpdates.panel.blog": "Блог",
+  "personalUpdates.panel.news": "Новини ШІ",
+  "personalUpdates.panel.world": "Світ"
 }

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { onUpdateActivity, onQuestionHint } from "./update-events";
 import { offTheGrid } from "./usage-data";
 import { serverFetch } from "./relay-server";
@@ -21,8 +22,8 @@ export type Profile = {
 export type Signal = "open" | "use";
 export type Action = "save" | "later" | "clear" | "disable";
 export const subjects = Object.keys(topics) as Subject[];
-export function topicLabel(key: string, vi: boolean) {
-  return Object.hasOwn(topics, key) ? topics[key as Subject][vi ? 1 : 0] : "AI";
+export function topicLabel(key: string) {
+  return Object.hasOwn(topics, key) ? t(("personalUpdates.topic." + key) as `personalUpdates.topic.${Subject}`) : "AI";
 }
 
 export async function discoveryRequest(body: Record<string, unknown>, signal?: AbortSignal) {

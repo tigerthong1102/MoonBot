@@ -14375,5 +14375,11 @@
   "cloudSignIn.superGrok": "Grok (SuperGrok)",
   "cloudSignIn.superGrokHint": "使用你已通过 SuperGrok 订阅登录的 Grok CLI。",
   "cloudWelcome.invite.body": "在 StartupBot Cloud 上通过电子邮件邀请他人加入 {name}。添加成员前，请先查看席位上限和价格。",
-  "usageMeter.err.trialCharge": "免费试用期间的方案升级预览中显示了意外费用。应用未提交本次升级请求。请核对当前方案和价格后再试。"
+  "usageMeter.err.trialCharge": "免费试用期间的方案升级预览中显示了意外费用。应用未提交本次升级请求。请核对当前方案和价格后再试。",
+  "personalUpdates.panel.title": "最新动态",
+  "personalUpdates.panel.country": "国家或地区",
+  "personalUpdates.panel.auto": "自动",
+  "personalUpdates.panel.blog": "博客",
+  "personalUpdates.panel.news": "AI 新闻",
+  "personalUpdates.panel.world": "世界"
 }

@@ -6714,5 +6714,11 @@
   "native.screen.allowMac": "macOS ने अभी तक StartupBot को स्क्रीन देखने और नियंत्रित करने की अनुमति नहीं दी है। macOS से अनुमति माँगने के लिए “चालू करें” चुनें।",
   "native.screen.askTitle": "{cloud} पर मौजूद {bot} का अनुरोध: {want}",
   "computer.windows.blocked": "इस पीसी पर कंप्यूटर कंट्रोल सुविधा शुरू नहीं हो सकी। हो सकता है कि Windows Security ने इसे रोक दिया हो। सुरक्षा सुविधाएँ चालू रखें और मदद के लिए {app} की सहायता टीम से संपर्क करें।",
-  "computer.windows.start": "स्क्रीन का नियंत्रण शुरू करें"
+  "computer.windows.start": "स्क्रीन का नियंत्रण शुरू करें",
+  "personalUpdates.panel.title": "नया क्या है",
+  "personalUpdates.panel.country": "देश",
+  "personalUpdates.panel.auto": "अपने आप",
+  "personalUpdates.panel.blog": "ब्लॉग",
+  "personalUpdates.panel.news": "AI समाचार",
+  "personalUpdates.panel.world": "विश्व"
 }

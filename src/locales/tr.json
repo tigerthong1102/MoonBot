@@ -8751,5 +8751,11 @@
   "native.screen.allowMac": "macOS henüz StartupBot'un ekranı görmesine ve denetlemesine izin vermedi. macOS'ten izin istemek için “Aç” düğmesini seçin.",
   "native.screen.askTitle": "{cloud} üzerindeki {bot} {want} istiyor",
   "computer.windows.blocked": "Bu cihazda bilgisayar kontrolü başlatılamadı. Windows Security bu özelliği engellemiş olabilir. Korumaları açık tutun ve yardım için {app} destek ekibiyle iletişime geçin.",
-  "computer.windows.start": "Ekran denetimini başlat"
+  "computer.windows.start": "Ekran denetimini başlat",
+  "personalUpdates.panel.title": "Yenilikler",
+  "personalUpdates.panel.country": "Ülke",
+  "personalUpdates.panel.auto": "Otomatik",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Yapay zekâ haberleri",
+  "personalUpdates.panel.world": "Dünya"
 }

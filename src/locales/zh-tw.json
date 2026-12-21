@@ -15083,5 +15083,11 @@
   "cloudCancel.resume": "重新開啟自動續訂",
   "cloudWork.line": "{title}。{when}",
   "cloudWelcome.invite.body": "請在 StartupBot Cloud 上透過電子郵件邀請成員加入 {name}。新增成員前，請先查看席次上限和價格。",
-  "usageMeter.err.trialCharge": "免費試用期間的方案升級預覽中顯示了非預期的費用。應用程式未送出這次升級要求。請確認目前的方案和價格後再試一次。"
+  "usageMeter.err.trialCharge": "免費試用期間的方案升級預覽中顯示了非預期的費用。應用程式未送出這次升級要求。請確認目前的方案和價格後再試一次。",
+  "personalUpdates.panel.title": "最新消息",
+  "personalUpdates.panel.country": "國家或地區",
+  "personalUpdates.panel.auto": "自動",
+  "personalUpdates.panel.blog": "部落格",
+  "personalUpdates.panel.news": "AI 新聞",
+  "personalUpdates.panel.world": "世界"
 }

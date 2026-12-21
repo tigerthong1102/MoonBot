@@ -14833,5 +14833,11 @@
   "cloudSignIn.superGrok": "Grok (SuperGrok)",
   "cloudSignIn.superGrokHint": "SuperGrok の定期購入を利用してサインイン済みの Grok CLI を使います。",
   "cloudWelcome.invite.body": "StartupBot Cloud で{name}にメンバーをメールで招待してください。メンバーを追加する前に、利用人数の上限と料金を確認してください。",
-  "usageMeter.err.trialCharge": "無料トライアル中のアップグレードのプレビューに、想定外の請求額が表示されています。アプリは今回のアップグレードリクエストを送信していません。現在のプランと料金を確認してから、もう一度お試しください。"
+  "usageMeter.err.trialCharge": "無料トライアル中のアップグレードのプレビューに、想定外の請求額が表示されています。アプリは今回のアップグレードリクエストを送信していません。現在のプランと料金を確認してから、もう一度お試しください。",
+  "personalUpdates.panel.title": "新着情報",
+  "personalUpdates.panel.country": "国・地域",
+  "personalUpdates.panel.auto": "自動",
+  "personalUpdates.panel.blog": "ブログ",
+  "personalUpdates.panel.news": "AIニュース",
+  "personalUpdates.panel.world": "世界"
 }

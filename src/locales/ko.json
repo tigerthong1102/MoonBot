@@ -10230,5 +10230,11 @@
   "native.screen.allowMac": "macOS에서 아직 StartupBot이 화면을 보고 제어하도록 허용하지 않았습니다. macOS에 권한을 요청하려면 ‘켜기’를 선택하세요.",
   "native.screen.askTitle": "{cloud}의 {bot} 봇이 {want} 권한을 요청합니다",
   "computer.windows.blocked": "이 PC에서 컴퓨터 제어 기능을 시작하지 못했습니다. Windows Security에서 이 기능을 차단했을 수 있습니다. 보호 기능을 켜 둔 채 {app} 고객 지원팀에 문의하세요.",
-  "computer.windows.start": "화면 제어 시작"
+  "computer.windows.start": "화면 제어 시작",
+  "personalUpdates.panel.title": "새 소식",
+  "personalUpdates.panel.country": "국가 또는 지역",
+  "personalUpdates.panel.auto": "자동",
+  "personalUpdates.panel.blog": "블로그",
+  "personalUpdates.panel.news": "AI 뉴스",
+  "personalUpdates.panel.world": "세계"
 }

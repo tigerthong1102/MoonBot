@@ -16072,5 +16072,11 @@
   "mobileChat.nextTime": "Próximo lembrete:",
   "cloudCancel.resume": "Reativar a renovação automática",
   "cloudWork.line": "{title}. {when}",
-  "usageMeter.err.trialCharge": "A prévia da mudança de plano durante o teste grátis mostra uma cobrança inesperada. O app não enviou esta solicitação de mudança. Confira seu plano atual e o preço antes de tentar novamente."
+  "usageMeter.err.trialCharge": "A prévia da mudança de plano durante o teste grátis mostra uma cobrança inesperada. O app não enviou esta solicitação de mudança. Confira seu plano atual e o preço antes de tentar novamente.",
+  "personalUpdates.panel.title": "Novidades",
+  "personalUpdates.panel.country": "País",
+  "personalUpdates.panel.auto": "Automático",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Notícias de IA",
+  "personalUpdates.panel.world": "Mundo"
 }

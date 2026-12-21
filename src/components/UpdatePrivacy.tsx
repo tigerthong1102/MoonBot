@@ -1,11 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { activeLocale, subscribeLocale } from "@/lib/i18n";
+import { activeLocale, subscribeLocale, t } from "@/lib/i18n";
 import { discoveryRequest, updateChoices, type Profile, type Action, type Choices } from "@/lib/discovery";
 import { UpdateChoices } from "./UpdateChoices";
 
 export function UpdatePrivacy() {
-  const vi = useSyncExternalStore(subscribeLocale, activeLocale).startsWith("vi");
-  const text = (a: string, b: string) => (vi ? b : a);
+  useSyncExternalStore(subscribeLocale, activeLocale);
   const [profile, set] = useState<Profile>();
   const [busy, loading] = useState(false);
   const [error, fail] = useState(false);
@@ -50,12 +49,10 @@ export function UpdatePrivacy() {
   return (
     <div className="px-3 py-3 text-sm">
       <button type="button" className="font-medium hover:underline" aria-expanded={open} onClick={() => toggle(!open)}>
-        {text("Personalize What’s new", "Cá nhân hóa Có gì mới")} ·{" "}
-        {profile?.settings.enabled ? text("On", "Bật") : text("Off", "Tắt")}
+        {t("personalUpdates.personalizeWhatsNew")} ·{" "}
+        {profile?.settings.enabled ? t("personalUpdates.on") : t("personalUpdates.off")}
       </button>
-      {open && profile && (
-        <UpdateChoices profile={profile} vi={vi} busy={busy} close={() => toggle(false)} save={save} />
-      )}
+      {open && profile && <UpdateChoices profile={profile} busy={busy} close={() => toggle(false)} save={save} />}
       {error && (
         <button
           type="button"
@@ -65,7 +62,7 @@ export function UpdatePrivacy() {
             bump((x) => x + 1);
           }}
         >
-          {text("Refresh preferences", "Tải lại sở thích")}
+          {t("personalUpdates.refreshPreferences")}
         </button>
       )}
     </div>

@@ -4505,5 +4505,11 @@
   "native.screen.askTitle": "⁨{bot}⁩ در ⁨{cloud}⁩ می‌خواهد ⁨{want}⁩",
   "settings.plan.cloudReadyLine": "در Cloud وارد حساب هوش مصنوعی خود شوید یا همان‌جا کلید ⁦API⁩ اضافه کنید.",
   "computer.windows.blocked": "قابلیت کنترل رایانه روی این دستگاه اجرا نشد. ممکن است Windows Security آن را مسدود کرده باشد. قابلیت‌های حفاظتی را فعال نگه دارید و برای دریافت کمک با پشتیبانی {app} تماس بگیرید.",
-  "computer.windows.start": "شروع کنترل صفحه‌نمایش"
+  "computer.windows.start": "شروع کنترل صفحه‌نمایش",
+  "personalUpdates.panel.title": "تازه‌ها",
+  "personalUpdates.panel.country": "کشور",
+  "personalUpdates.panel.auto": "خودکار",
+  "personalUpdates.panel.blog": "وبلاگ",
+  "personalUpdates.panel.news": "اخبار هوش مصنوعی",
+  "personalUpdates.panel.world": "جهان"
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">メールアドレスで登録</string>
+    <string name="ui_login_your_email">メールアドレス</string>
+    <string name="ui_login_connect_with">または次のサービスと接続</string>
+    <string name="ui_login_see_more">もっと見る</string>
+</resources>

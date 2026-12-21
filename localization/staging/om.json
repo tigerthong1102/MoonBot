@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Geessituu garagalchaa",
     "mobile_computer_needed": "Hojii kanaaf kompiitarri barbaachisa.",
     "share_google_analytics": "StartupBot fooyyessuuf gargaaraa",
-    "google_analytics_details": "Google Analytics odeeffannoo waa’ee amaloota appichaa isin itti fayyadamtanii fi ID fe’iinsa appichaa kan tasaan uumame argata. Yeroo herrega keessan seentanii jirtan qofa ID herregaa koodiin bakka buufames argata. Ergaawwan, faayiloota yookaan furtuulee hin argatu."
+    "google_analytics_details": "Google Analytics odeeffannoo waa’ee amaloota appichaa isin itti fayyadamtanii fi ID fe’iinsa appichaa kan tasaan uumame argata. Yeroo herrega keessan seentanii jirtan qofa ID herregaa koodiin bakka buufames argata. Ergaawwan, faayiloota yookaan furtuulee hin argatu.",
+    "mobile_native_factor": "Koodii appii mirkaneessaa",
+    "mobile_native_credentials": "Imeelii fi jecha icciitii keessan mirkaneessaa.",
+    "mobile_native_password": "Jecha icciitii",
+    "mobile_native_retry": "Irra deebiʼaa yaalaa"
   }
 }

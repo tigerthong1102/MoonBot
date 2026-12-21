@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Sestavte si vlastní tým agentů AI",
     "native.accountChat.deviceLogin": "Vytvořit účet nebo se přihlásit",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Kopírovat odkaz",
     "mobile_computer_needed": "K této úloze potřebujete počítač.",
     "share_google_analytics": "Pomozte nám vylepšit StartupBot",
-    "google_analytics_details": "Google Analytics získává informace o tom, které funkce používáte, a náhodné ID instalace. Pouze po dobu přihlášení získává také pseudonymizované ID účtu. Nezískává žádné zprávy, soubory ani klíče."
+    "google_analytics_details": "Google Analytics získává informace o tom, které funkce používáte, a náhodné ID instalace. Pouze po dobu přihlášení získává také pseudonymizované ID účtu. Nezískává žádné zprávy, soubory ani klíče.",
+    "mobile_native_factor": "Kód z ověřovací aplikace",
+    "mobile_native_credentials": "Zkontrolujte e-mail a heslo.",
+    "mobile_native_password": "Heslo",
+    "mobile_native_retry": "Zkusit znovu"
   }
 }

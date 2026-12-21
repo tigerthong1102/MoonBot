@@ -60,7 +60,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.Chat
@@ -79,7 +78,7 @@ private fun RoutinesHeader(onBack: () -> Unit, onNewRoutine: (() -> Unit)? = nul
         HeaderBackButton(onBack)
         Text(
             text = stringResource(R.string.ui_threads_routines),
-            fontSize = 17.sp,
+            fontSize = CompanionType.title,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
         )
@@ -231,7 +230,7 @@ private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
                     item(key = "receipts-empty") {
                         Text(
                             text = stringResource(R.string.ui_routinerules_no_receipts),
-                            fontSize = 14.sp,
+                            fontSize = CompanionType.content,
                             color = secondaryTint,
                             modifier = Modifier.padding(horizontal = 20.dp),
                         )
@@ -375,10 +374,10 @@ private fun RoutineRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text(routine.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(routine.name, fontSize = CompanionType.content, fontWeight = FontWeight.SemiBold)
             Text(
                 text = formatting.routineSubtitle(routine, bot?.name),
-                fontSize = 12.sp,
+                fontSize = CompanionType.detail,
                 color = secondaryTint,
             )
         }
@@ -473,15 +472,15 @@ private fun RoutineRunRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(run.routineName, fontSize = 15.sp)
+                Text(run.routineName, fontSize = CompanionType.content)
                 Text(
                     text = formatting.runSubtitle(run, bot?.name),
-                    fontSize = 12.sp,
+                    fontSize = CompanionType.detail,
                     color = secondaryTint,
                 )
                 Text(
                     text = formatting.runStatusLabel(run.status),
-                    fontSize = 12.sp,
+                    fontSize = CompanionType.detail,
                     color = tint,
                 )
             }
@@ -505,17 +504,17 @@ private fun RoutineRunRow(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 run.output?.takeIf { it.isNotEmpty() }?.let {
-                    SelectionContainer { Text(it, fontSize = 14.sp) }
+                    SelectionContainer { Text(it, fontSize = CompanionType.content) }
                 }
                 run.error?.takeIf { it.isNotEmpty() }?.let {
                     SelectionContainer {
-                        Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
+                        Text(it, fontSize = CompanionType.content, color = MaterialTheme.colorScheme.error)
                     }
                 }
                 if (run.status == "waiting") {
                     Text(
                         text = stringResource(R.string.ui_routinerules_waiting_on_you),
-                        fontSize = 14.sp,
+                        fontSize = CompanionType.content,
                         color = attentionTint,
                     )
                 }
@@ -592,7 +591,7 @@ internal fun SectionHeading(text: String) {
     ) {
         Text(
             text = text.uppercase(),
-            fontSize = 12.sp,
+            fontSize = CompanionType.detail,
             fontWeight = FontWeight.SemiBold,
             color = secondaryTint,
         )
@@ -607,7 +606,7 @@ private fun SectionNote(title: String, description: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Text(description, fontSize = 13.sp, color = secondaryTint)
+        Text(title, fontSize = CompanionType.content, fontWeight = FontWeight.SemiBold)
+        Text(description, fontSize = CompanionType.detail, color = secondaryTint)
     }
 }

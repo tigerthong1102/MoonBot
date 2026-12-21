@@ -56,5 +56,8 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
     setupFiles: ["./test/setup.ts"],
+    // Each workerd instance migrates its own D1 database. Limit contention on
+    // shared CI runners while keeping the five-second test deadline.
+    ...(process.env.CI ? { maxWorkers: 2 } : {}),
   },
 });

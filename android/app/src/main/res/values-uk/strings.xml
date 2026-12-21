@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">Підключити комп’ютер</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">На комп’ютері відкрийте меню облікового запису в StartupBot і виберіть «Підключити телефон».</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Підключіться, коли будете готові</string>
-    <string name="ui_onboardingcopy_welcome_connect">Підключити комп’ютер</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Створіть свою команду ШІ</string>
     <string name="ui_one_time">Один раз</string>
     <string name="ui_open">Відкрити</string>

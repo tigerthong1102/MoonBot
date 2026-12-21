@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Unda timu yako ya AI",
     "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Nakili kiungo",
     "mobile_computer_needed": "Kazi hii inahitaji kompyuta.",
     "share_google_analytics": "Saidia kuboresha StartupBot",
-    "google_analytics_details": "Google Analytics hupokea taarifa kuhusu vipengele unavyotumia na kitambulisho cha usakinishaji kilichoundwa bila mpangilio. Hupokea pia kitambulisho cha akaunti kinachowakilishwa kwa msimbo ikiwa tu umeingia katika akaunti yako. Haipokei ujumbe, faili au funguo."
+    "google_analytics_details": "Google Analytics hupokea taarifa kuhusu vipengele unavyotumia na kitambulisho cha usakinishaji kilichoundwa bila mpangilio. Hupokea pia kitambulisho cha akaunti kinachowakilishwa kwa msimbo ikiwa tu umeingia katika akaunti yako. Haipokei ujumbe, faili au funguo.",
+    "mobile_native_factor": "Msimbo wa programu ya uthibitishaji",
+    "mobile_native_credentials": "Angalia anwani yako ya barua pepe na nenosiri lako.",
+    "mobile_native_password": "Nenosiri",
+    "mobile_native_retry": "Jaribu tena"
   }
 }

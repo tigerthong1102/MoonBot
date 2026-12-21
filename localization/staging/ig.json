@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Hibe otu AI gị",
     "native.accountChat.deviceLogin": "Mepee akaụntụ ma ọ bụ banye",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Detuo njikọ",
     "mobile_computer_needed": "A chọrọ kọmputa iji rụọ ọrụ a.",
     "share_google_analytics": "Nye aka mee ka StartupBot ka mma",
-    "google_analytics_details": "Google Analytics na-enweta data gbasara ọrụ ndị ị na-eji na ngwa a na ID nrụnye e mepụtara n’enweghị usoro a kara aka. Ọ bụ naanị mgbe ị banyere n’akaụntụ gị ka ọ na-enwetakwa ID akaụntụ e ji koodu nọchite anya. Ọ naghị enweta ozi ọ bụla, faịlụ ma ọ bụ igodo."
+    "google_analytics_details": "Google Analytics na-enweta data gbasara ọrụ ndị ị na-eji na ngwa a na ID nrụnye e mepụtara n’enweghị usoro a kara aka. Ọ bụ naanị mgbe ị banyere n’akaụntụ gị ka ọ na-enwetakwa ID akaụntụ e ji koodu nọchite anya. Ọ naghị enweta ozi ọ bụla, faịlụ ma ọ bụ igodo.",
+    "mobile_native_factor": "Koodu si na ngwa nkwenye njirimara",
+    "mobile_native_credentials": "Lelee adreesị email na okwuntughe gị.",
+    "mobile_native_password": "Okwuntughe",
+    "mobile_native_retry": "Nwaa ọzọ"
   }
 }

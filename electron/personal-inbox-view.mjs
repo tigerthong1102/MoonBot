@@ -17,6 +17,7 @@ import { configuredInboxOrigin } from "./startupbot-identity.mjs";
 import { jsonFile } from "./desktop-prefs.mjs";
 import { app, dialog, session, shell, systemPreferences, WebContentsView } from "electron";
 import { fileURLToPath } from "node:url";
+import { registerInboxFiles } from "./personal-inbox-files.mjs";
 import { installInboxVoice, registerInboxVoice } from "./personal-inbox-voice.mjs";
 import { speechBusy } from "./speech.mjs";
 import { askForMicrophone } from "./privacy-settings.mjs";
@@ -89,7 +90,7 @@ export async function signOutPersonalAccount(origin) {
   if (!response.ok) throw new Error("StartupBot sign-out failed");
 }
 
-export async function showPersonalInbox(window, origin, language, requestSignIn, { localWorkspace, room, localRequest, safeStorage }) {
+export async function showPersonalInbox(window, origin, language, requestSignIn, { localWorkspace, room, localRequest, safeStorage, translate }) {
   if (!window || window.isDestroyed() || !origin) return;
   const existing = panels.get(window)?.view;
   if (existing) {
@@ -106,6 +107,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   } });
   const page = view.webContents;
   const workspace = window.webContents;
+  registerInboxFiles(page, origin, window);
   if (localWorkspace()) {
     view.setBackgroundColor("#00000000");
     page.on("did-finish-load", () => {
@@ -114,7 +116,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
       if (!workspace.isDestroyed()) page.setZoomFactor(workspace.getZoomFactor());
     });
   }
-  const bots = personalInboxBots(window, page, origin, localRequest, language, { safeStorage });
+  const bots = personalInboxBots(window, page, origin, localRequest, language, { safeStorage, translate });
   const disposeVoice = registerInboxVoice({ page, workspace, origin, localWorkspace, requestMicrophone, canStartDictation: () => !speechBusy() });
   const invitePath = origin + "/desktop/invite-bot/";
   page.setWindowOpenHandler(({ url }) => {
@@ -167,23 +169,49 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   page.once("render-process-gone", close);
   page.on("did-navigate", disposeVoice.reset);
   panels.set(window, { view, close });
-  view.setVisible(!localWorkspace());
+  view.setVisible(false);
   window.contentView.addChildView(view);
   window.on("resize", fit);
   window.once("closed", close);
   workspace.once("did-navigate", close);
   fit();
-  if (localWorkspace()) workspace.send("personal-inbox:visibility", true);
+  let timer;
   try {
     const params = new URLSearchParams({ desktop: "1", hostAuth: "1", lang: language });
     if (skins.has(window)) params.set("skin", skins.get(window));
     if (bots) params.set("bots", "1");
-    await page.loadURL(origin + "/?" + params + (room ? "#room=" + room : ""));
-    if (!page.isDestroyed()) page.focus();
+    const load = async () => {
+      await new Promise((resolve, reject) => {
+        page.once("dom-ready", resolve);
+        page.loadURL(origin + "/?" + params + (room ? "#room=" + room : "")).catch(reject);
+      });
+      if (page.isDestroyed() || new URL(page.getURL()).origin !== origin) throw Error("Inbox unavailable");
+      return page.mainFrame.executeJavaScript(`new Promise(resolve => {
+        const panels = document.querySelectorAll("#inbox, #signin, #twin-username-setup");
+        if (!panels.length) return resolve(false);
+        const check = () => {
+          if (Array.from(panels).some(panel => !panel.hidden)) {
+            observer.disconnect();
+            resolve(true);
+          }
+        };
+        const observer = new MutationObserver(check);
+        for (const panel of panels) observer.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+        check();
+      })`);
+    };
+    const ready = await Promise.race([load(), new Promise(resolve => { timer = setTimeout(() => resolve(false), 18000); })]);
+    if (panels.get(window)?.view !== view) return;
+    if (!ready || page.isDestroyed() || new URL(page.getURL()).origin !== origin) throw Error("Inbox unavailable");
+    if (localWorkspace()) workspace.send("personal-inbox:visibility", true);
+    else view.setVisible(true);
+    page.focus();
   } catch (error) {
     if (panels.get(window)?.view !== view) return;
     close();
     throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -222,7 +250,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
     if (!email) return requestSignIn(win, true);
     await waitForWorkspace(win);
     return showPersonalInbox(win, base, locale(), () => requestSignIn(win, true), {
-      safeStorage,
+      safeStorage, translate,
       localWorkspace: () => !win.isDestroyed() && isLocal(win), room, localRequest,
     });
   }
@@ -600,6 +628,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
     });
     handle("personal-account:open", () => open(true));
     handle("personal-account:state", async () => shared ? (await shared.profile())?.email ?? null : personalAccountEmail(origin()));
+    handle("personal-account:discovery", (_event, body) => shared ? shared.discovery(body) : null);
     handle("personal-account:profile", () => shared ? shared.profile() : personalAccountProfile(origin()));
     async function auth(email, otp) {
       if (shared) return shared.auth(email, otp);

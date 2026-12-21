@@ -57,7 +57,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.ActivityDetail
 import com.openmausbot.companion.core.Connection
@@ -87,14 +86,14 @@ internal fun openLanguageSettings(context: Context) {
 }
 
 @Composable
-private fun PrivacyDialog(close: () -> Unit) {
+internal fun PrivacyDialog(close: () -> Unit) {
     val context = LocalContext.current
     var analytics by remember { mutableStateOf(ProductAnalytics.choice(context)) }
     AlertDialog(
         onDismissRequest = close,
         title = { Text(stringResource(R.string.startupbot_privacy_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(CompanionSpacing.row)) {
                 val sharing = LocalCompanion.current.session.mobileSharing
                 val permission by sharing.choice.collectAsState()
                 permission?.let { choice ->
@@ -192,14 +191,14 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HeaderBackButton(onBack)
-            Text(stringResource(R.string.ui_settings), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_settings), fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold)
         }
         HorizontalDivider()
 
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = CompanionSpacing.section, vertical = CompanionSpacing.row),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             SettingsSection(null) {
@@ -386,6 +385,7 @@ fun SettingsScreen(
                 var privacyOpen by rememberSaveable { mutableStateOf(false) }
                 SettingsButton(stringResource(R.string.startupbot_privacy_title)) { privacyOpen = true }
                 if (privacyOpen) PrivacyDialog { privacyOpen = false }
+                if (mobileAccount) connection?.id?.let { PersonalUpdates(session, it, settings = true) }
             }
 
             SettingsSection(null) {
@@ -418,7 +418,7 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.ui_edit_address)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.ui_settingspolicy_edit_address_message), fontSize = 14.sp)
+                    Text(stringResource(R.string.ui_settingspolicy_edit_address_message), fontSize = CompanionType.content)
                     OutlinedTextField(
                         value = addressText,
                         onValueChange = {
@@ -432,7 +432,7 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     addressError?.let {
-                        Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+                        Text(it, fontSize = CompanionType.detail, color = MaterialTheme.colorScheme.error)
                     }
                 }
             },
@@ -546,7 +546,7 @@ fun SettingsScreen(
                             RadioButton(selected = detail == activityDetail, onClick = null)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(detail.label, textAlign = TextAlign.Start)
-                                Text(detail.caption, fontSize = 12.sp, color = secondaryTint)
+                                Text(detail.caption, fontSize = CompanionType.detail, color = secondaryTint)
                             }
                         }
                     }
@@ -571,7 +571,7 @@ private fun SettingsSection(title: String?, content: @Composable () -> Unit) {
         title?.let {
             Text(
                 text = it.uppercase(),
-                fontSize = 12.sp,
+                fontSize = CompanionType.detail,
                 fontWeight = FontWeight.SemiBold,
                 color = secondaryTint,
             )
@@ -584,10 +584,10 @@ private fun SettingsSection(title: String?, content: @Composable () -> Unit) {
 @Composable
 private fun SettingsRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth()) {
-        Text(label, fontSize = 15.sp, color = secondaryTint)
+        Text(label, fontSize = CompanionType.content, color = secondaryTint)
         Text(
             text = value,
-            fontSize = 15.sp,
+            fontSize = CompanionType.content,
             textAlign = TextAlign.End,
             modifier = Modifier
                 .weight(1f)
@@ -605,12 +605,12 @@ private fun AddressRow(
     onCopy: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.ui_address), fontSize = 15.sp, color = secondaryTint)
+        Text(stringResource(R.string.ui_address), fontSize = CompanionType.content, color = secondaryTint)
         if (expanded) {
             SelectionContainer {
                 Text(
                     text = address,
-                    fontSize = 13.sp,
+                    fontSize = CompanionType.detail,
                     fontFamily = FontFamily.Monospace,
                     color = secondaryTint,
                 )
@@ -618,7 +618,7 @@ private fun AddressRow(
         } else {
             Text(
                 text = shortenedAddress(address),
-                fontSize = 13.sp,
+                fontSize = CompanionType.detail,
                 fontFamily = FontFamily.Monospace,
                 color = secondaryTint,
                 maxLines = 1,
@@ -657,7 +657,7 @@ internal fun SettingsButton(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(CompanionSpacing.row),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon?.let {
@@ -681,7 +681,7 @@ internal fun SettingsButton(
 
 @Composable
 private fun Footnote(text: String) {
-    Text(text = text, fontSize = 13.sp, color = secondaryTint)
+    Text(text = text, fontSize = CompanionType.detail, color = secondaryTint)
 }
 
 private const val ADDRESS_CLIP_LABEL = "StartupBot computer address"

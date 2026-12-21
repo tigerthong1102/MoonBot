@@ -1,3 +1,4 @@
+import { whenQuestionAccepted } from "@/lib/update-events";
 /* Modified for StartupBot. */ import { CouncilPicker } from "./CouncilPicker";
 import { MobileDraftReceiver } from "./MobileDraftReceiver";
 import { useComposerDraftActions } from "@/lib/use-composer-draft-actions";
@@ -410,12 +411,7 @@ export function Composer({
   const sharedChat = Boolean(state.config?.team && !group && profile?.tasks?.some((task) => task.threadId === threadId && !task.private));
   const queuedMessages = sharedChat ? [] : state.queued ?? [];
   const pendingCount = queuedMessages.length, queuedImagesNeedStop = queuedImageNeedsStop(queuedMessages[0]?.text, steerCapabilities?.steerImages, Boolean(group));
-  const canSteerQueued = composerCanSteerQueuedMessages(
-    busy,
-    locked,
-    pendingCount,
-    blocking,
-  );
+  const canSteerQueued = composerCanSteerQueuedMessages(busy, locked, pendingCount, blocking);
   const roomSteers = Boolean(group) && roomSteersQueued(canSteer, groupBusyBotId);
   const quickSteer = canSteerQueued && (group ? roomSteers : canSteer && !queuedImagesNeedStop);
   const [steering, setSteering] = useState(false);
@@ -621,7 +617,7 @@ export function Composer({
       dispatch({
         type: "send", botId: bot.id, text: body, workBotUploadReceipts: sentDraft.workBotUploadReceipts, sendId: sending.sendId, replyToId: sentThread === threadId ? replyTo?.id : undefined, threadId: sentThread, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
         ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...appsField(body, appChoices, bots),
-        onAccepted: () => recordSlashSkillUse(effectiveText, sentDraft.sendId),
+        onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => recordSlashSkillUse(effectiveText, sentDraft.sendId)),
         onError: () => { if (restoreDraft(sending, points ? !points.fits() : false) === "restored") points?.restore(); },
       });
       directMessageSent(state.instances, bot.modelSelection?.instanceId, busy && followUp !== "steer");

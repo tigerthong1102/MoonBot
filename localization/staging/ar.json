@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "أنشئ فريق الذكاء الاصطناعي الخاص بك",
     "native.accountChat.deviceLogin": "إنشاء حساب أو تسجيل الدخول",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "نسخ الرابط",
     "mobile_computer_needed": "تتطلب هذه المهمة كمبيوترًا.",
     "share_google_analytics": "المساعدة في تحسين StartupBot",
-    "google_analytics_details": "تتلقى Google Analytics معلومات عن الميزات التي تستخدمها ومعرّفًا عشوائيًا للتثبيت. وفقط عند تسجيل الدخول، تتلقى أيضًا معرّفًا مستعارًا للحساب. ولا تتلقى أي رسائل أو ملفات أو مفاتيح."
+    "google_analytics_details": "تتلقى Google Analytics معلومات عن الميزات التي تستخدمها ومعرّفًا عشوائيًا للتثبيت. وفقط عند تسجيل الدخول، تتلقى أيضًا معرّفًا مستعارًا للحساب. ولا تتلقى أي رسائل أو ملفات أو مفاتيح.",
+    "mobile_native_factor": "رمز تطبيق المصادقة",
+    "mobile_native_credentials": "تحقق من عنوان بريدك الإلكتروني وكلمة المرور.",
+    "mobile_native_password": "كلمة المرور",
+    "mobile_native_retry": "إعادة المحاولة"
   }
 }

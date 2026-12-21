@@ -536,7 +536,7 @@ public struct CompanionClient: Sendable {
                                     recoverConflict: ((APIErrorBody) throws -> T?)? = nil) async throws -> T {
         let (data, response) = try await perform(request)
         if let mobileAuth, let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            throw mobileAuth.error(status: http.statusCode)
+            throw mobileAuth.error(status: http.statusCode, body: data)
         }
         if let recoverConflict, (response as? HTTPURLResponse)?.statusCode == 409,
            let body = try? JSONDecoder().decode(APIErrorBody.self, from: data), let result = try recoverConflict(body) {
@@ -684,7 +684,7 @@ public struct CompanionClient: Sendable {
     private struct MobileIssuer: Decodable {
         let issuer: String
         func accountURL() throws -> URL {
-            guard issuer == "https://startupbot-accounts.startupbot-pilot-038904.workers.dev",
+            guard issuer == NativeAccountLogin.issuer,
                   let parts = URLComponents(string: issuer), parts.scheme == "https",
                   let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil,
                   parts.path.isEmpty, parts.query == nil, parts.fragment == nil,
@@ -694,7 +694,8 @@ public struct CompanionClient: Sendable {
     }
 
     public struct MobileDevice: Decodable, Sendable {
-        fileprivate let issuer, secret: String
+        fileprivate let issuer: String
+        let secret: String
         public let code: String
         public let desktopHandoff: Bool
 
@@ -712,17 +713,19 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: MobileIssuer.self, mobileAuth: .verifyCode).accountURL()
     }
 
-    public func offersBrowserSignIn() async -> Bool {
+    // Probe without an email. Only an old gateway's absent issuer route
+    // permits private codes. Never downgrade on invalid metadata or outages.
+    public func usesPrivateEmailCodes() async throws -> Bool {
         do {
             _ = try await mobileSecurityURL()
-            return true
-        } catch let error as MobileAuthError {
-            return ![401, 404].contains(error.status)
-        } catch APIError.badURL {
             return false
-        } catch {
+        } catch let error as MobileAuthError where [401, 404].contains(error.status) {
             return true
         }
+    }
+
+    public func offersBrowserSignIn() async -> Bool {
+        (try? await usesPrivateEmailCodes()) != true
     }
 
     public func startMobileDevice(email: String) async throws -> MobileDevice {
@@ -1018,6 +1021,96 @@ public struct CompanionClient: Sendable {
                 ? try fields.decode(Int64.self, forKey: .byokPendingBeforeTodayUTC) : nil
             guard (byokPendingBeforeTodayUTC ?? 0) >= 0 else { throw URLError(.cannotParseResponse) }
         }
+    }
+
+    public struct UpdateItem: Decodable, Sendable {
+        public let pinned: Bool?
+        public let reason: String?
+        public let guide: Int64?
+        public let title: String
+        public let href: String
+        public let topic: String
+    }
+
+    public struct ArticleAlert: Decodable, Sendable {
+        public let profile: UpdateProfile?
+        public let subscribed: Bool
+        public let story: UpdateItem?
+    }
+
+    public struct UpdateProfile: Decodable, Sendable {
+        public let owner: String
+        public let revision: String
+        public let settings: UpdatePreferences
+    }
+
+    public func recordQuestion(_ code: String, profile: UpdateProfile) async throws {
+        struct Receipt: Decodable { let ok: Bool }
+        let body = ["action":"pulse","key":"q." + code,"owner":profile.owner,"revision":profile.revision]
+        let result = try await send(makeRequest("POST", "/api/discovery", body: body), as: Receipt.self)
+        guard result.ok else { throw URLError(.cannotParseResponse) }
+    }
+
+    public func nextArticle(language: String) async throws -> ArticleAlert {
+        try await send(makeRequest("POST", "/api/discovery", body: ["action":"next","lang":language]), as: ArticleAlert.self)
+    }
+
+    public struct UpdatePreferences: Codable, Sendable {
+        public var questions: Bool?
+        public var less: [String]?
+        public var alerts: Bool
+        public var follow: [String]
+        public var mute: [String]
+        public var learn: Bool
+        public var measure: Bool
+        public var enabled: Bool
+    }
+
+    public struct Updates: Decodable, Sendable {
+        public let owner: String
+        public let revision: String
+        public let settings: UpdatePreferences
+        public let blog: [UpdateItem]
+        public let news: [UpdateItem]
+        public let edition: String?
+        private let stories: [UpdateItem]?
+        public var headlines: [UpdateItem] {
+            if let stories { return Array(stories.prefix(5)) }
+            var results: [UpdateItem] = []
+            for index in 0..<5 {
+                if news.indices.contains(index) { results.append(news[index]) }
+                if blog.indices.contains(index) { results.append(blog[index]) }
+            }
+            return Array(results.prefix(5))
+        }
+        public let topics: [String: String]
+        public let tip: String?
+        public var profile: UpdateProfile {
+            UpdateProfile(owner: owner, revision: revision, settings: settings)
+        }
+    }
+
+    public func updates(language: String) async throws -> Updates {
+        let body = ["action": "read", "lang": language, "region": "auto"]
+        return try await send(makeRequest("POST", "/api/discovery", body: body), as: Updates.self)
+    }
+
+    public func changeUpdates(_ snapshot: Updates, action: String, choices: UpdatePreferences? = nil, topic: String? = nil, guide: Int64? = nil, language: String? = nil) async throws {
+        struct Result: Decodable { let ok: Bool }
+        var body: [String: Any] = ["owner": snapshot.owner, "revision": snapshot.revision, "action": action]
+        if let choices {
+            body["preferences"] = ["follow": choices.follow, "mute": choices.mute, "less": choices.less ?? [], "questions": choices.questions ?? false, "learn": choices.learn, "measure": choices.measure, "alerts": choices.alerts] as [String: Any]
+        }
+        if let guide, let language {
+            body["lang"] = language
+            body["stamp"] = guide
+        }
+        if let topic {
+            body["kind"] = "open"
+            body["topic"] = topic
+        }
+        let result = try await send(makeRequest("POST", "/api/discovery", body: body), as: Result.self)
+        guard result.ok else { throw URLError(.cannotParseResponse) }
     }
 
     public func accountUsage(_ account: String) async throws -> AccountUsage {

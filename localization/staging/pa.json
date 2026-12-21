@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "ਆਪਣੀ AI ਟੀਮ ਬਣਾਓ",
     "native.accountChat.deviceLogin": "ਖਾਤਾ ਬਣਾਓ ਜਾਂ ਸਾਈਨ ਇਨ ਕਰੋ",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "ਲਿੰਕ ਕਾਪੀ ਕਰੋ",
     "mobile_computer_needed": "ਇਸ ਕੰਮ ਲਈ ਕੰਪਿਊਟਰ ਦੀ ਲੋੜ ਹੈ।",
     "share_google_analytics": "StartupBot ਨੂੰ ਬਿਹਤਰ ਬਣਾਉਣ ਵਿੱਚ ਮਦਦ ਕਰੋ",
-    "google_analytics_details": "Google Analytics ਨੂੰ ਤੁਹਾਡੇ ਵੱਲੋਂ ਵਰਤੀਆਂ ਜਾਂਦੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਦੀ ਜਾਣਕਾਰੀ ਅਤੇ ਰੈਂਡਮ ਤਰੀਕੇ ਨਾਲ ਬਣਾਈ ਗਈ ਇੰਸਟਾਲੇਸ਼ਨ ਆਈਡੀ ਮਿਲਦੀ ਹੈ। ਸਿਰਫ਼ ਸਾਈਨ ਇਨ ਹੋਣ ਵੇਲੇ ਹੀ ਇਸ ਨੂੰ ਕੋਡ ਦੇ ਰੂਪ ਵਿੱਚ ਖਾਤੇ ਦੀ ਆਈਡੀ ਵੀ ਮਿਲਦੀ ਹੈ। ਇਸ ਨੂੰ ਕੋਈ ਸੁਨੇਹੇ, ਫ਼ਾਈਲਾਂ ਜਾਂ ਕੁੰਜੀਆਂ ਨਹੀਂ ਮਿਲਦੀਆਂ।"
+    "google_analytics_details": "Google Analytics ਨੂੰ ਤੁਹਾਡੇ ਵੱਲੋਂ ਵਰਤੀਆਂ ਜਾਂਦੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਦੀ ਜਾਣਕਾਰੀ ਅਤੇ ਰੈਂਡਮ ਤਰੀਕੇ ਨਾਲ ਬਣਾਈ ਗਈ ਇੰਸਟਾਲੇਸ਼ਨ ਆਈਡੀ ਮਿਲਦੀ ਹੈ। ਸਿਰਫ਼ ਸਾਈਨ ਇਨ ਹੋਣ ਵੇਲੇ ਹੀ ਇਸ ਨੂੰ ਕੋਡ ਦੇ ਰੂਪ ਵਿੱਚ ਖਾਤੇ ਦੀ ਆਈਡੀ ਵੀ ਮਿਲਦੀ ਹੈ। ਇਸ ਨੂੰ ਕੋਈ ਸੁਨੇਹੇ, ਫ਼ਾਈਲਾਂ ਜਾਂ ਕੁੰਜੀਆਂ ਨਹੀਂ ਮਿਲਦੀਆਂ।",
+    "mobile_native_factor": "ਪ੍ਰਮਾਣੀਕਰਨ ਐਪ ਦਾ ਕੋਡ",
+    "mobile_native_credentials": "ਆਪਣੀ ਈਮੇਲ ਅਤੇ ਪਾਸਵਰਡ ਦੀ ਜਾਂਚ ਕਰੋ।",
+    "mobile_native_password": "ਪਾਸਵਰਡ",
+    "mobile_native_retry": "ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ"
   }
 }

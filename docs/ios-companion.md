@@ -241,7 +241,7 @@ and the LAN port are sent as they always were.
 
 1. On the Mac, open **Settings → Devices** and choose **Add a phone** in **Phones and tablets**. The app
    starts device access as part of setup.
-2. On the iPhone, choose **Connect my computer** and scan the QR.
+2. On the iPhone, choose **Connect computer** and scan the QR.
 3. Confirm the computer name and the displayed transport — **HTTPS connection**,
    **Tailscale connection**, or **Trusted local connection**. The phone stores
    its trust securely in Keychain; no iPhone account is required. A camera QR

@@ -1,3 +1,4 @@
+import { used } from "@/lib/update-events";
 import type { NewBotDefaults } from "../../shared/new-bot-defaults";
 import { api, type Action, type Bot, type ModelSelection } from "@/state/store";
 import { teamChats } from "@/state/team-chats";
@@ -41,6 +42,7 @@ export function reportsToFor(chosen: string | null, section: string | undefined,
  * creator's own conversation, never the main chat every member reads. One that starts paused offers to swap it in. */
 export function announceNewBot(dispatch: (action: Action) => void, bot: Bot, warnings: readonly string[],
   { preserveSelection = false, showThreads, source, role, paused }: { preserveSelection?: boolean; showThreads: boolean; source: BotSource; role?: string; paused?: boolean }) {
+  used("bot");
   botCreated(source, role);
   dispatch({ type: "botAdded", bot, preserveSelection });
   if (!preserveSelection && teamChats()) openBot(dispatch, bot, showThreads);

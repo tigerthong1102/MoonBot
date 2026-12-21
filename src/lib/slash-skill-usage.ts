@@ -1,3 +1,4 @@
+import { usedSkill } from "@/lib/update-events";
 import { offersSkillCommand, skillMentions } from "../../shared/skill-command";
 
 const STORAGE_KEY = "omb-slash-skill-usage";
@@ -30,6 +31,7 @@ export function recordSlashSkillUse(text: string, sendId: string): void {
   if (!names.length) return;
   const { counts, sends } = readUsage();
   if (sends.includes(sendId)) return;
+  usedSkill(names);
   const usage = new Map(counts);
   for (const name of names) usage.set(name, (usage.get(name) ?? 0) + 1);
   const ranked = [...usage.entries()].sort((a, b) => b[1] - a[1]).slice(0, MAX_TRACKED);

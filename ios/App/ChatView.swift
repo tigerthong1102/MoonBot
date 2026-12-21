@@ -33,6 +33,7 @@ struct ChatView: View {
     @State private var verifiedDraft: DraftRequest?
     @State private var permissionRequest: SendApproval?
     @State private var deferredSharing = false
+    @State private var showingPrivacy = false
     @State private var draftScope: CompanionClient.DraftScope?
     @State private var draftUnavailable = false
     @State private var excludedDraft: String?
@@ -238,7 +239,7 @@ struct ChatView: View {
                                     if let anchor { proxy.scrollTo(anchor, anchor: .top) }
                                 }
                             }
-                            .font(.footnote)
+                            .font(CompanionType.detail)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
                         }
@@ -247,7 +248,7 @@ struct ChatView: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 if startsANewStretch(at: index, in: transcript) {
                                     Text(RelativeStamp.separator(row.head.date))
-                                        .font(.system(size: 12, weight: .medium))
+                                        .font(CompanionType.detail.weight(.medium))
                                         .foregroundStyle(Color.secondary.opacity(0.7))
                                         .frame(maxWidth: .infinity)
                                         .padding(.top, 10)
@@ -283,7 +284,7 @@ struct ChatView: View {
 
                     }
                     .padding(.horizontal, readingWidth.inset)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, CompanionSpacing.row)
                     .frame(maxWidth: readingWidth.maximum, alignment: .leading)
                     .frame(maxWidth: .infinity)
                 }
@@ -363,7 +364,7 @@ struct ChatView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             if let copies = temporaryText.copies[draftRequest.key], draftRequest.active {
-                Text("This chat changed or could not be verified. The text below is only on this screen. Check the chat again and copy what you need.", tableName: "StartupBotMobile").font(.footnote)
+                Text("This chat changed or could not be verified. The text below is only on this screen. Check the chat again and copy what you need.", tableName: "StartupBotMobile").font(CompanionType.detail)
                 ScrollView {
                     ForEach(copies.indices, id: \.self) { i in Text(verbatim: copies[i]).textSelection(.enabled) }
                 }.frame(maxHeight: 100)
@@ -459,6 +460,7 @@ struct ChatView: View {
             cancelThreadOpen()
         }
         .onChange(of: session.clientRevision) { _, _ in
+            showingPrivacy = false
             deferredSharing = false
             permissionRequest = nil
             textImport = nil
@@ -514,6 +516,16 @@ struct ChatView: View {
 
     var body: some View {
         conversation
+        .sheet(isPresented: $showingPrivacy) {
+            NavigationStack {
+                PrivacySettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showingPrivacy = false }
+                        }
+                    }
+            }
+        }
         .sheet(isPresented: $showingTasks) {
             if current.supportsTasks {
                 TaskManagerView(chat: current) { selectedThreadId = $0 }
@@ -562,10 +574,10 @@ struct ChatView: View {
         Button { dismiss() } label: {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(CompanionType.title)
                 if unreadElsewhere > 0 {
                     Text("\(unreadElsewhere)")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(CompanionType.detail.weight(.semibold))
                         .padding(.horizontal, 7)
                         .frame(minWidth: 22, minHeight: 22)
                         .background(Capsule().fill(Color.secondary.opacity(0.22)))
@@ -597,7 +609,7 @@ struct ChatView: View {
                 Color.clear.frame(width: 44, height: 44)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, CompanionSpacing.row)
         .padding(.top, 4)
         .padding(.bottom, 8)
         .frame(maxWidth: CompanionLayout.headerWidth)
@@ -641,13 +653,13 @@ struct ChatView: View {
             } label: {
                 HStack(spacing: 6) {
                     Text(current.name)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CompanionType.title)
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
                     let detail = current.supportsTasks ? current.threadTitle : current.subtitle
                     if !detail.isEmpty && detail != current.name {
                         Text(detail)
-                            .font(.system(size: 13))
+                            .font(CompanionType.detail)
                             .foregroundStyle(Color.secondary)
                             .lineLimit(1)
                     }
@@ -657,7 +669,7 @@ struct ChatView: View {
                 }
                 .padding(.leading, 12)
                 .padding(.trailing, 10)
-                .frame(height: 32)
+                .frame(minHeight: 34)
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -697,7 +709,7 @@ struct ChatView: View {
                                         .font(.system(size: 19, weight: .medium))
                                         .foregroundStyle(action.destructive ? Color.red : Color.primary)
                                     Text(action.subtitle)
-                                        .font(.system(size: 13))
+                                        .font(CompanionType.detail)
                                         .foregroundStyle(Color.secondary)
                                 }
                                 Spacer(minLength: 0)
@@ -1006,8 +1018,10 @@ struct ChatView: View {
                 return
             }
         }
+        // Account chat never grants sharing or replays a draft from a permission change.
+        if session.isMobileAccount && !session.allowsAI { return }
         if let revision {
-            guard revision == request.revision else { return }
+            guard !session.isMobileAccount, revision == request.revision else { return }
             session.allowAI(true, for: revision)
             guard session.allowsAI else { return }
         } else if !session.allowsAI {
@@ -1312,7 +1326,7 @@ struct ChatView: View {
         let scope = request == verifiedDraft ? draftScope : nil
         return VStack(alignment: .leading, spacing: 6) {
             Text("Temporary text stays separate. It is lost when you leave this chat.", tableName: "StartupBotMobile")
-                .font(.footnote)
+                .font(CompanionType.detail)
             TextField(text: Binding(
                 get: { request.key == draftRequest.key ? temporaryText.text(for: request.key) : "" },
                 set: { value in
@@ -1337,7 +1351,7 @@ struct ChatView: View {
                 }
             } else if scope != nil {
                 Text("This text cannot be moved automatically. Check the chat and copy only what you need.", tableName: "StartupBotMobile")
-                    .font(.footnote)
+                    .font(CompanionType.detail)
             }
         }
         .padding(.horizontal)
@@ -1345,11 +1359,11 @@ struct ChatView: View {
 
     private var draftWarning: some View {
         Text("Local draft unavailable. Reopen this chat to verify it, or turn off local drafts in Settings.", tableName: "StartupBotMobile")
-            .font(.footnote)
+            .font(CompanionType.detail)
     }
 
     private var showsSharingAction: Bool {
-        !session.allowsAI && !deferredSharing && (canSend || permissionRequest != nil)
+        !session.isMobileAccount && !session.allowsAI && !deferredSharing && (canSend || permissionRequest != nil)
     }
 
     private var sharingAction: some View {
@@ -1369,7 +1383,7 @@ struct ChatView: View {
                     deferredSharing = true
                     permissionRequest = nil
                 } label: {
-                    Text("decline", tableName: "ProductPrivacy").frame(minHeight: 44)
+                    ProductPrivacyCopy.decline.frame(minHeight: 44)
                 }
                 Spacer()
                 Button {
@@ -1381,7 +1395,7 @@ struct ChatView: View {
                         submit(approving: context.request.revision)
                     }
                 } label: {
-                    Text("allowAndSend", tableName: "ProductPrivacy").frame(minHeight: 32)
+                    ProductPrivacyCopy.allowAndSend.frame(minHeight: 32)
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(sendingMessage || preparingAttachments || (session.isMobileAccount && current.busy))
@@ -1393,8 +1407,8 @@ struct ChatView: View {
     }
 
     private var sharingDisclosure: some View {
-        Text(session.isMobileAccount ? "chat_disclosure" : "sendDisclosure", tableName: "ProductPrivacy")
-            .font(.footnote)
+        (session.isMobileAccount ? ProductPrivacyCopy.chatDisclosure : ProductPrivacyCopy.sendDisclosure)
+            .font(CompanionType.detail)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -1411,7 +1425,7 @@ struct ChatView: View {
                     ProgressView()
                         .controlSize(.small)
                     Text(preparingAttachments ? "Preparing attachments…" : "Sending…")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(CompanionType.detail.weight(.medium))
                     if sendingMessage, session.isMobileAccount, current.busy, case let .bot(bot) = current {
                         Button("Interrupt", role: .destructive) { Task { await session.interrupt(bot: bot) } }
                             .accessibilityIdentifier("mobile-stop-turn")
@@ -1428,7 +1442,7 @@ struct ChatView: View {
                     ProgressView()
                         .controlSize(.small)
                     Text("Opening \(openingFileName)…")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(CompanionType.detail.weight(.medium))
                         .lineLimit(1)
                 }
                 .foregroundStyle(Color.secondary)
@@ -1443,7 +1457,7 @@ struct ChatView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(Color.orange)
                     Text(error)
-                        .font(.system(size: 13))
+                        .font(CompanionType.detail)
                         .foregroundStyle(Color.primary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
@@ -1451,7 +1465,7 @@ struct ChatView: View {
                         fileOpenError = nil
                         attachmentError = nil
                     }
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(CompanionType.detail.weight(.semibold))
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
@@ -1461,7 +1475,7 @@ struct ChatView: View {
 
             if let error = dictation.error {
                 Text(error)
-                    .font(.system(size: 13))
+                    .font(CompanionType.detail)
                     .foregroundStyle(.orange)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 4)
@@ -1492,6 +1506,7 @@ struct ChatView: View {
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if draft.isEmpty && attachments.isEmpty && !current.busy
+                        && (!session.isMobileAccount || session.allowsAI)
                         && !hasPendingApproval && !storedChips.isEmpty {
                 PredictiveActionChipsView(chips: storedChips, accentColor: MausPalette.color(current.color)) { chip in
                     submit(chip.prompt)
@@ -1558,7 +1573,7 @@ struct ChatView: View {
                                 Haptics.selection()
                             } label: {
                                 Image(systemName: "command")
-                                    .font(.system(size: 13, weight: .bold))
+                                    .font(CompanionType.detail.weight(.bold))
                                     .foregroundStyle(showCommandHUD ? Color.primary : Color.secondary)
                                     .frame(width: 30, height: 32)
                             }
@@ -1575,7 +1590,7 @@ struct ChatView: View {
                             axis: .vertical
                         )
                             .lineLimit(1...5)
-                            .font(.body)
+                            .font(CompanionType.content)
                             .padding(.vertical, 11)
                             .focused($composerFocused)
                             .accessibilityIdentifier("message-input")
@@ -1601,7 +1616,7 @@ struct ChatView: View {
                             dictation.toggle(capturing: draft)
                         } label: {
                             Image(systemName: dictation.isListening ? "mic.fill" : "mic")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(CompanionType.content.weight(.semibold))
                                 .foregroundStyle(dictation.isListening ? Color.red : Color.primary)
                                 .frame(width: 32, height: 32)
                                 .background(
@@ -1618,10 +1633,25 @@ struct ChatView: View {
                         .padding(.bottom, 6)
                         .accessibilityLabel(dictation.isListening ? "Stop dictation" : "Start dictation")
 
-                        if !showsSharingAction {
+                        if session.isMobileAccount && !session.allowsAI && !current.busy {
+                            Button {
+                                dictation.stop()
+                                composerFocused = false
+                                showingPrivacy = true
+                            } label: {
+                                Image(systemName: "lock.shield")
+                                    .font(CompanionType.title)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(ProductPrivacyCopy.title)
+                            .accessibilityHint(ProductPrivacyCopy.sharing)
+                            .accessibilityIdentifier("composer-privacy")
+                        } else if !showsSharingAction {
                             Button { submit() } label: {
                                 Image(systemName: "arrow.up")
-                                    .font(.system(size: 15, weight: .bold))
+                                    .font(CompanionType.content.weight(.bold))
                                     .foregroundStyle(canSend ? Color.white : Color.secondary)
                                     .frame(width: 32, height: 32)
                                     .background(
@@ -1686,7 +1716,7 @@ struct MessageRow: View {
 
             if let comm = message.comm {
                 Label(message.tool?.name ?? "Messaged \(comm.withName)", systemImage: "arrow.up.right.bubble")
-                    .font(.system(size: 12))
+                    .font(CompanionType.detail)
                     .foregroundStyle(Color.secondary)
             }
 
@@ -1697,7 +1727,7 @@ struct MessageRow: View {
                             Haptics.selection()
                             Task { await session.react(to: message, in: chat.threadId, emoji: group.emoji) }
                         }
-                        .font(.system(size: 13))
+                        .font(CompanionType.detail)
                         .buttonStyle(.bordered)
                         .buttonBorderShape(.capsule)
                         .tint(group.mine ? Color.accentColor : Color.secondary)
@@ -1718,7 +1748,7 @@ struct MessageRow: View {
                     } label: { Image(systemName: "chevron.right") }
                     .disabled(index + 1 >= versions.count || bot.busy == true)
                 }
-                .font(.system(size: 12, weight: .medium))
+                .font(CompanionType.detail.weight(.medium))
                 .foregroundStyle(Color.secondary)
             }
         }
@@ -1796,7 +1826,7 @@ struct MessageRow: View {
                         Text("Turn activity")
                     }
                 }
-                .font(.caption)
+                .font(CompanionType.detail)
                 .foregroundStyle(.secondary)
                 .accessibilityElement(children: .combine)
             }
@@ -1935,7 +1965,7 @@ struct TextBubble: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let speaker, !mine {
                     Text(speaker.name)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(CompanionType.detail.weight(.semibold))
                         .foregroundStyle(MausPalette.color(speaker.color))
                 }
                 if let diff = parsedDiff {
@@ -1953,7 +1983,7 @@ struct TextBubble: View {
                     }
                     if !shared.text.isEmpty {
                         Text(shared.text)
-                            .font(.body)
+                            .font(CompanionType.content)
                             .foregroundStyle(BubbleColor.mineText)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1972,8 +2002,7 @@ struct TextBubble: View {
                         .foregroundStyle(BubbleColor.mineText.opacity(0.72))
                 }
             }
-            .padding(.horizontal, customCard ? 0 : 15)
-            .padding(.vertical, customCard ? 0 : 11)
+            .padding(customCard ? EdgeInsets() : CompanionLayout.bubbleInset)
             .background(
                 Group {
                     if !customCard {
@@ -2122,7 +2151,7 @@ struct CredentialRequestCardView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 11) {
                 Image(systemName: "key.fill")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(CompanionType.title)
                     .foregroundStyle(tint)
                     .frame(width: 38, height: 38)
                     .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -2159,7 +2188,7 @@ struct CredentialRequestCardView: View {
                                 Image(systemName: "arrow.clockwise")
                                 Text(submitting ? "Resuming…" : "Try resuming the task")
                             }
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CompanionType.detail.weight(.semibold))
                         }
                         .disabled(submitting || !hasProtectedTransport)
                     }
@@ -2173,7 +2202,7 @@ struct CredentialRequestCardView: View {
             } else if canEnterOnPhone {
                 VStack(alignment: .leading, spacing: 5) {
                     Label("Enter securely on this phone", systemImage: "lock.shield.fill")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(CompanionType.content.weight(.semibold))
                         .foregroundStyle(tint)
 
                     if preparedSubmission == nil {
@@ -2198,7 +2227,7 @@ struct CredentialRequestCardView: View {
                             submitting ? "Encrypted and saving…" : "Encrypted and ready to retry",
                             systemImage: "lock.fill"
                         )
-                        .font(.system(size: 13))
+                        .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .padding(.horizontal, 12)
@@ -2218,7 +2247,7 @@ struct CredentialRequestCardView: View {
                                     : preparedSubmission == nil ? "Save securely" : "Try again securely"
                             )
                         }
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(CompanionType.content.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 42)
                     }
                     .buttonStyle(.borderedProminent)
@@ -2229,11 +2258,11 @@ struct CredentialRequestCardView: View {
                         Button("Enter a different value") {
                             discardPreparedSubmission()
                         }
-                        .font(.system(size: 13, weight: .medium))
+                        .font(CompanionType.detail.weight(.medium))
                     }
 
                     Text("Use Apple Passwords, 1Password, Bitwarden, or paste. The value is encrypted for your computer and never added to chat.")
-                        .font(.system(size: 13))
+                        .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -2243,10 +2272,10 @@ struct CredentialRequestCardView: View {
             } else if !hasSecurePairing {
                 VStack(alignment: .leading, spacing: 5) {
                     Label("Pair again to enter here", systemImage: "qrcode")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(CompanionType.content.weight(.semibold))
                         .foregroundStyle(tint)
                     Text("This pairing predates secure phone entry. Scan a fresh QR from StartupBot, or finish this request on your computer.")
-                        .font(.system(size: 13))
+                        .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -2256,10 +2285,10 @@ struct CredentialRequestCardView: View {
             } else {
                 VStack(alignment: .leading, spacing: 5) {
                     Label("Secure connection required", systemImage: "lock.shield.fill")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(CompanionType.content.weight(.semibold))
                         .foregroundStyle(tint)
                     Text("Switch to Secure phone access (HTTPS) or Tailscale, then try again. You can still finish this request on your computer.")
-                        .font(.system(size: 13))
+                        .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -2285,7 +2314,7 @@ struct CredentialRequestCardView: View {
             if let helpURL {
                 Link(destination: helpURL) {
                     Label("Where to get this key", systemImage: "arrow.up.right")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(CompanionType.detail.weight(.medium))
                 }
             }
         }
@@ -2428,7 +2457,7 @@ struct TransferOptions: View {
             ForEach(options, id: \.self) { option in
                 Button { choose(option) } label: {
                     Text(verbatim: option)
-                        .font(.body.weight(.semibold))
+                        .font(CompanionType.content.weight(.semibold))
                         .lineLimit(nil)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2467,7 +2496,7 @@ struct CardView: View {
             VStack(alignment: .leading, spacing: 10) {
                 if card.isPending {
                     Label("\(chat.name) is waiting on you", systemImage: "hand.raised.fill")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(CompanionType.detail.weight(.semibold))
                         .foregroundStyle(tint)
                 }
                 Text(card.title)
@@ -2483,7 +2512,7 @@ struct CardView: View {
                 }
                 if !card.subtitle.isEmpty {
                     Text(card.subtitle)
-                        .font(.system(size: 15))
+                        .font(CompanionType.content)
                         .foregroundStyle(Color.secondary)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2494,7 +2523,7 @@ struct CardView: View {
                         VStack(alignment: .leading, spacing: 7) {
                             HStack {
                                 Text("Review the complete SKILL.md")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(CompanionType.detail.weight(.semibold))
                                 Spacer()
                                 Text("sha256 \(String(sha256.prefix(8)))")
                                     .font(.system(size: 10, design: .monospaced))
@@ -2534,14 +2563,14 @@ struct CardView: View {
                             "This proposal was created by an older build and cannot be safely applied. Deny it and ask the bot to create it again.",
                             systemImage: "exclamationmark.shield"
                         )
-                        .font(.system(size: 12))
+                        .font(CompanionType.detail)
                         .foregroundStyle(.orange)
                     }
                 }
 
                 if let held = card.held {
                     Label(held, systemImage: "exclamationmark.shield")
-                        .font(.system(size: 13))
+                        .font(CompanionType.detail)
                         .foregroundStyle(.orange)
                 }
 
@@ -2550,12 +2579,12 @@ struct CardView: View {
                         StructuredQuestionCardView(chat: chat, card: card, request: request)
                     } else if !card.isPermission && !session.allowsAI {
                         let revision = session.clientRevision
-                        Text("disclosure", tableName: "ProductPrivacy")
-                            .font(.footnote).foregroundStyle(.secondary)
+                        ProductPrivacyCopy.disclosure
+                            .font(CompanionType.detail).foregroundStyle(.secondary)
                         Button {
                             session.allowAI(true, for: revision)
                         } label: {
-                            Text("sharing", tableName: "ProductPrivacy")
+                            ProductPrivacyCopy.sharing
                         }
                         .buttonStyle(.bordered)
                     } else if card.transferSource != nil {
@@ -2581,7 +2610,7 @@ struct CardView: View {
                                 }
                             } label: {
                                 Text(option)
-                                    .font(.system(size: 15, weight: .semibold))
+                                    .font(CompanionType.content.weight(.semibold))
                                     .foregroundStyle(Self.isRefusal(option) ? Color.primary : .white)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 40)
@@ -2618,7 +2647,7 @@ struct CardView: View {
                                 answering = false
                             }
                         }
-                        .font(.system(size: 12))
+                        .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)
                         .frame(maxWidth: .infinity)
                         .disabled(answering)
@@ -2626,7 +2655,7 @@ struct CardView: View {
                     }
                 } else if let answered = card.answered {
                     Label(QuestionAnswerForm.display(card.answeredText ?? answered), systemImage: "checkmark.circle")
-                        .font(.system(size: 14))
+                        .font(CompanionType.content)
                         .foregroundStyle(Color.secondary)
                 }
             }
@@ -2701,8 +2730,7 @@ struct StreamingBubble: View {
                         .foregroundStyle(Color.primary)
                 }
             }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 11)
+            .padding(CompanionLayout.bubbleInset)
             .background(SpeechBubble(tail: .leading).fill(BubbleColor.theirs))
             .padding(.bottom, SpeechBubble.tailDrop())
             Spacer(minLength: readingWidth.gap(44))

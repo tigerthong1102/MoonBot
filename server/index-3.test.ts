@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { SHUTDOWN_DEADLINE_MS } from "./graceful-shutdown.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { freePortBlock } from "./testing/ports.ts";
@@ -899,7 +900,9 @@ describe("harness HTTP API", () => {
       managedBoatCreatedIds.clear();
       fx.managedBoatCreateMode = "refuse";
       fx.managedBoatCreateId = "bx_cdefghjk";
-      await waitForExit(isolatedChild, { signal: "SIGTERM" });
+      // The server can spend its full cleanup deadline plus a second flushing the event log.
+      // Give it the normal ten-second stop window before escalating. A forced exit still fails below.
+      await waitForExit(isolatedChild, { signal: "SIGTERM", graceMs: SHUTDOWN_DEADLINE_MS + 2_000 });
       await removeTempDir(isolatedHome);
     }
     expectStoppedTestServerCleanly(isolatedChild, isolatedStderr);

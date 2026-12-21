@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">Registrarse con correo electrónico</string>
+    <string name="ui_login_your_email">Tu correo electrónico</string>
+    <string name="ui_login_connect_with">O conecta con</string>
+    <string name="ui_login_see_more">Ver más</string>
+</resources>

@@ -79,8 +79,14 @@ enum ChatPaper: String, CaseIterable {
     }
 
     static func displaySize(_ pixels: CGSize, in bounds: CGSize) -> CGSize {
-        let scale = min(1, max(bounds.width / pixels.width, bounds.height / pixels.height))
-        return CGSize(width: pixels.width * scale, height: pixels.height * scale)
+        guard pixels.width > bounds.width, pixels.height > bounds.height else { return pixels }
+        let fromHeight = bounds.height * pixels.width
+        let fromWidth = bounds.width * pixels.height
+        if fromHeight == fromWidth { return bounds }
+        if fromHeight > fromWidth {
+            return CGSize(width: fromHeight / pixels.height, height: bounds.height)
+        }
+        return CGSize(width: bounds.width, height: fromWidth / pixels.width)
     }
 
     static func save(_ data: Data) throws {

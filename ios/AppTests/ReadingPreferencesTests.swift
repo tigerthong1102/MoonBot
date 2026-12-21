@@ -16,6 +16,10 @@ final class ReadingPreferencesTests: XCTestCase {
         XCTAssertEqual(ChatPaper.displaySize(icon, in: screen), icon)
         XCTAssertEqual(ChatPaper.displaySize(CGSize(width: 1284, height: 2778), in: screen), screen)
         XCTAssertEqual(ChatPaper.displaySize(CGSize(width: 2400, height: 1200), in: screen), CGSize(width: 1852, height: 926))
+        let landscape = CGSize(width: screen.height, height: screen.width)
+        XCTAssertEqual(ChatPaper.displaySize(CGSize(width: 1200, height: 2400), in: landscape), CGSize(width: 926, height: 1852))
+        let narrow = CGSize(width: 320, height: 1440)
+        XCTAssertEqual(ChatPaper.displaySize(narrow, in: screen), narrow)
     }
 
     func testReadingSizeNeverReducesTheSystemSetting() {

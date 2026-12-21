@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";

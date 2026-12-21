@@ -22,6 +22,7 @@ test("only the signed package profile for the running platform and architecture 
   assert.equal(desktopUpdatePolicy(app, "linux", "x64"), null);
   assert.equal(desktopUpdatePolicy({ ...app, isPackaged: false }, "win32", "x64"), null);
   await save({ target: "darwin-arm64" });
+  assert.equal(desktopUpdatePolicy(app, "darwin", "arm64").feed.url, "https://startupbot.ai/updates/macos/");
   assert.equal(desktopUpdatePolicy(app, "darwin", "arm64").feed.channel, "stable-arm64");
 });
 

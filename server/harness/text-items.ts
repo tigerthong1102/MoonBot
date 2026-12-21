@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Gives every piece of a bot's reply text the id of the message it belongs to, so a client keys streamed words by
 // message and never has to guess where one message ends and the next begins.
 import { ReplyOpening, replyText } from "./reply-opening.ts";

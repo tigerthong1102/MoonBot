@@ -1,4 +1,5 @@
 #!/bin/bash -p
+# Modified for StartupBot.
 # Update the fixed-prefix npm installation used by the documented Linux VPS service.
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin

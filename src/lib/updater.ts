@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import { en, type LocaleKey } from "@/locales";

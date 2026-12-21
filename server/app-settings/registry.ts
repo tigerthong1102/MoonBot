@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 import { foldSearchText } from "../search-text.ts";
 

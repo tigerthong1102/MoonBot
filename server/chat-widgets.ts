@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A bot's widget tree is normalised, scrubbed of secrets and given its text fallback here, once; everything after reads the stored message.
 import { tagsDevs } from "../shared/devs-mention.ts";
 import {

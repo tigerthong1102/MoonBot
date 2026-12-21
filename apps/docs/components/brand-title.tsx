@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export function BrandTitle() {
   return (
     <span className="flex items-center gap-2.5">

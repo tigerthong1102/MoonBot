@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A legacy client may attempt app authorization for a GitHub card. GitHub sign-in uses its own authorization routes.
 import { randomUUID } from "node:crypto";
 

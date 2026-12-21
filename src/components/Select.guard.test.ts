@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A native <select> keeps the platform arrow, whose inset padding cannot move (about 6px on Linux Chrome, wider on macOS).
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";

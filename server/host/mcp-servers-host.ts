@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Which config.json MCP servers each bot's turns start: every bot's and the bot's own, minus any that does not start.
 import { existsSync } from "node:fs";
 import { join } from "node:path";

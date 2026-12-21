@@ -43,3 +43,14 @@ it("respects explicit scripts and known incompatible regional writing systems", 
   expect(directionOf("fa_IR")).toBe("rtl");
   expect(directionOf("iw-IL")).toBe("rtl");
 });
+
+it("keeps Chinese script names independent of the saved regional codes", () => {
+  for (const [code, label, english] of [
+    ["zh", "简体中文", "Simplified Chinese"],
+    ["zh-tw", "繁體中文", "Traditional Chinese"],
+  ]) {
+    const choice = localeChoices.find(row => row.code === code);
+    expect(choice).toMatchObject({ label, english });
+    expect(choice?.search).toEqual(expect.arrayContaining([label, english]));
+  }
+});

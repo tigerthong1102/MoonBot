@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync, writeFileSync } from "node:fs";
 
 /** Linux's OOM killer takes the process with the highest score first, and `oom_score_adj` (-1000 to 1000) moves a process

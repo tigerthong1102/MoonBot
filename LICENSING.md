@@ -1,52 +1,36 @@
-# Licensing
+# StartupBot licensing
 
-StartupBot distributes the filtered open-source edition of OpenMausBot. The vendor commit, exclusion manifest, historical object audit and synchronization procedure are recorded in [the integration documentation](docs/upstream-sync/README.md). The upstream licensing guide below describes the original repository. Third-party components retain their own terms. StartupBot uses its own application identity and artwork.
+StartupBot is an independent fork of the open-source edition of
+[OpenMausBot](https://github.com/milind-soni/OpenMausBot). The original
+copyright statement, patent terms, attributions and our changes accompany
+[NOTICE](NOTICE), [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+The root Apache-2.0 license, package declaration and contribution terms remain
+in effect. Each author retains their rights. There is no assignment or
+retroactive change of terms here. Third-party components retain their own
+licenses. Commercial service subscriptions do not cancel open-source rights.
 
+## Scope
 
-OpenMausBot is open source under the [Apache License 2.0](LICENSE), with one
-carve-out and a few notes.
+The imported desktop and server baseline is [v0.1.201](docs/upstream-sync/v0.1.201/vendor.json).
+See [iOS changes](ios/MODIFICATIONS.md) and [Android changes](android/MODIFICATIONS.md)
+for the native ports. Preserve each native LICENSE and NOTICE. Modified
+upstream files need prominent change notices under Apache section 4(b).
+Keep applicable attribution, patent and trademark notices under sections
+4(c) and 4(d). Section 6 grants no product branding rights. OpenMausBot,
+MausBot and the mascot are marks of Supamaus Software Private Limited.
+Protocol identifiers remain for interoperability. No affiliation is implied.
 
-## The carve-out: `enterprise/`
+The [separate Enterprise terms](https://github.com/milind-soni/OpenMausBot/blob/7272536473671d58babe5bc4b557d2dd73ef65c4/enterprise/LICENSE)
+exclude that entire directory from Apache-2.0. No adapter is distributed
+or discovered at startup. Configured portal workspaces deny remote access
+without the authority. Standalone pairing remains separate. Never merge raw
+upstream ancestry. Follow the [filtered import procedure](docs/upstream-sync/README.md).
+Historical Git objects remain subject to separate review.
 
-Everything under `enterprise/` is source-available under the
-[OpenMausBot Enterprise License](enterprise/LICENSE), not Apache 2.0. You may
-read, build, and evaluate it, and run it freely in development and test.
-Running its features in production needs a license key issued for your
-organisation. Hosting it for third parties or white-labelling the product needs
-a partner agreement.
+## Distribution
 
-Delete the folder and what remains is the open-source edition: the server
-reports `{"edition":"oss"}` and ordinary standalone operation is unchanged.
-A workspace explicitly configured for hosted sign-in refuses remote access
-without that optional adapter; removing the enterprise layer must not bypass
-its configured sign-in authority. The `open-source edition builds without
-enterprise/` CI job proves the OSS build, boot response and absent adapter
-factory; it does not exercise every hosted HTTP route. The isolated hosted
-workspace tests verify those sign-in and revocation paths separately. The list
-of entitlement ids the server understands is in [`enterprise/FEATURES`](enterprise/FEATURES).
-
-The routing rule for new work: could any open-source user want it? Then it goes
-in core, as a public pull request. Organisation-, admin- or tier-flavoured?
-Then it lives in `enterprise/` behind an entitlement. Customer-specific brand,
-skills, packages or connectors belong in that customer's own repository as
-data and configuration, never as a fork.
-
-## Contributions
-
-- Outside `enterprise/`: contribute under Apache 2.0. No DCO sign-off or CLA is
-  required. Submit only code you wrote or have the right to contribute.
-- Inside `enterprise/`: sign the [Contributor License Agreement](CLA.md) once, by
-  commenting on your pull request. It lets the project keep that folder under
-  its own license while still accepting your work.
-- The open-core boundary, the cloud seam and this file are covered by
-  [`CODEOWNERS`](.github/CODEOWNERS): a maintainer reviews changes there.
-
-## Third-party components and trademarks
-
-Bundled third-party software keeps its own licenses; notices, license texts,
-source locations and the SBOM are listed in [NOTICE](NOTICE) and
-[`third_party/`](third_party/). The OpenMausBot and MausBot names and the
-mascot are trademarks of Supamaus Software Private Limited; the Apache License
-does not grant trademark rights (section 6),
-so a product built on OpenMausBot needs its own name unless a partner agreement
-says otherwise.
+Keep generated component reports and their original texts with each bundle.
+See [the release procedure](compliance/README.md). Provider terms, customer
+credentials, copyleft source delivery, brand rights and store conditions
+require their own evidence. A source audit or a successful build grants no
+permission to distribute an unresolved component.

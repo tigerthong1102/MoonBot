@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // JSON omits object properties whose value is undefined.
 export function sameJson(a: unknown, b: unknown): boolean {
   if (a === b) return true;

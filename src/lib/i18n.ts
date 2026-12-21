@@ -1,5 +1,6 @@
+// Modified for StartupBot.
 import { directionOf, languageCandidates } from "../../shared/localization/languages.ts";
-import { productName } from "@/lib/brand";
+import { PRODUCT_NAME, productName } from "@/lib/brand";
 import { en, loadLocalePack, localeChoices, localePacks, locales, type LocaleKey, type LocalePack } from "@/locales";
 
 export function resolveLocale(tag: string | undefined, available: ReadonlySet<string>): string {
@@ -103,7 +104,15 @@ export function activePackComplete(): boolean {
 export function t(key: LocaleKey, params?: Record<string, string | number>): string {
   const template = activePack[key] ?? en[key] ?? key;
   if (!params && !template.includes("{app}")) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    params && name in params ? String(params[name]) : name === "app" ? productName() : match,
-  );
+  return template.replace(/\{(\w+)\}/g, (match, name: string, offset: number) => {
+    const value = params && name in params ? String(params[name]) : undefined;
+    if (name !== "app") return value ?? match;
+    const app = value ?? productName();
+    if (directionOf(active) !== "rtl" || app === PRODUCT_NAME || (value !== undefined && app !== productName())) return app;
+    const opener = template.charAt(offset - 1);
+    const wrapped = /^[\u2066-\u2068][^\u2066-\u2069]*\u2069$/u.test(app);
+    if (wrapped && opener === app[0] && template.charAt(offset + match.length) === "\u2069") return app.slice(1, -1);
+    if (wrapped || /[\u2066-\u2068]/u.test(opener)) return app;
+    return "\u2068" + app + "\u2069";
+  });
 }

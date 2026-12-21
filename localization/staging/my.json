@@ -1,5 +1,5 @@
 {
-  "source": "6ccf73adf4468c2ecb61ef53edc1a62b5eda52319199dffb4842a50c473a82f4",
+  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
   "desktop": {
     "brand.slogan": "သင့် AI အဖွဲ့ကို ဖွဲ့စည်းပါ",
     "native.accountChat.deviceLogin": "အကောင့်ဖွင့်ပါ သို့မဟုတ် အကောင့်ဝင်ပါ",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "အီးမေးလ်ဖြင့် ကုဒ်ပို့ပါ (စကားဝှက်မရှိသော အကောင့်များအတွက်သာ)",
     "native.accountChat.accountSecurity": "အကောင့်လုံခြုံရေး",
     "personalInbox.signIn": "အကောင့်ဝင်ပါ",
-    "native.accountChat.saving": "စကားဝိုင်းများကို ကျွန်ုပ်၏အကောင့်တွင် သိမ်းပါ (မဖြစ်မနေ လိုအပ်သည်)",
+    "native.accountChat.saving": "ချတ်များကို သင့်အကောင့်တွင် အလိုအလျောက် သိမ်းဆည်းပါသည်။ ထိုသို့ သိမ်းဆည်းခြင်းမှာ မဖြစ်မနေ လိုအပ်ပါသည်။",
     "native.accountChat.codeLabel": "အီးမေးလ်ကုဒ်",
     "cloudBuy.signIn.codeLabel": "{email} သို့ ပို့ထားသော ဂဏန်း ၈ လုံးပါ ကုဒ်ကို ထည့်ပါ",
     "cloudBuy.signIn.invalidEmail": "name@example.com ကဲ့သို့သော အီးမေးလ်လိပ်စာကို ထည့်ပါ။",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "ကုဒ်ကို စစ်ဆေးပါ သို့မဟုတ် ကုဒ်အသစ် တောင်းပါ။",
     "native.accountChat.denied": "ဤအကောင့်တွင် ဝင်ရောက်အသုံးပြုခွင့် မရှိပါ။",
     "native.accountChat.expired": "ဆက်ရှင် ပြီးဆုံးသွားပါပြီ။ အကောင့်ဝင်ရန် ဤဝင်းဒိုးကို ပိတ်ပြီး “ဖုန်းရှိ အကောင့်” ကို ပြန်ဖွင့်ပါ။",
-    "native.accountChat.balance": "လက်ကျန်ငွေ မလုံလောက်ပါ။ သုံးစွဲမှုကို ဖုန်းတွင် စစ်ဆေးပါ။",
+    "native.accountChat.balance": "ဤစကားဝိုင်းအတွက် StartupBot ခရက်ဒစ် မလုံလောက်ပါ။ သင့်ကိုယ်ပိုင် API အကောင့်၏ လက်ကျန်ငွေကို သီးခြားတွက်ချက်ပါသည်။",
     "native.accountChat.limit": "တောင်းဆိုမှု များလွန်းနေသည်။ နောက်မှ ထပ်စမ်းပါ။",
     "native.accountChat.unavailable": "ချိတ်ဆက်၍ မရပါ။ ကွန်ရက်ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်စမ်းပါ။",
     "native.accountChat.uncertain": "မက်ဆေ့ချ် ရောက်မရောက် အတည်မပြုနိုင်သေးပါ။ အရင်ဆုံး “ပြန်တင်ပါ” ကို ရွေးပါ။ မက်ဆေ့ချ်ကို မတွေ့မှသာ ထိုမက်ဆေ့ချ်အတိုင်း ထပ်ပို့ပါ။",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "ဤကွန်ပျူတာတွင် အကောင့်မှ ထွက်မလား။ ထွက်ပါက သင့်အကောင့်တွင် အချိန်သတ်မှတ်ထားသည့် AI လုပ်ငန်းများ ခေတ္တရပ်သွားနိုင်သည်။ ဤကွန်ပျူတာရှိ လက်ရှိဆက်ရှင်ကိုသာ အဆုံးသတ်ရန် အကောင့်မှ မထွက်ဘဲ ဝင်းဒိုးကို ပိတ်ပါ။",
     "native.accountChat.opening": "ဤလုပ်ဆောင်ချက်ကို ဖုန်းတွင် ဖွင့်ပါ။",
     "native.accountChat.empty": "ဤနေရာတွင်ဖြစ်စေ၊ ဖုန်းတွင်ဖြစ်စေ စကားဝိုင်း စတင်ပါ။",
-    "native.menu.accountChat": "ဖုန်းရှိ အကောင့်"
+    "native.menu.accountChat": "ဖုန်းရှိ အကောင့်",
+    "native.accountChat.reportTokens": "တိုကင်စုစုပေါင်း",
+    "native.accountChat.reportInput": "အဝင်တိုကင်",
+    "native.accountChat.reportOutput": "အထွက်တိုကင်",
+    "native.accountChat.reportModels": "AI မော်ဒယ်အလိုက်",
+    "native.accountChat.reportPeriod": "လက်ရှိကာလ",
+    "native.accountChat.reportLifetime": "အစမှ ယခုအထိ",
+    "native.accountChat.reportToday": "ယနေ့ (UTC)",
+    "native.accountChat.closeReport": "ပိတ်ရန်",
+    "native.accountChat.reportTitle": "လက်ကျန်ငွေနှင့် သုံးစွဲမှု",
+    "native.accountChat.reportAvailable": "AI အတွက် သုံးနိုင်သည့်ငွေ",
+    "native.accountChat.reportExpires": "ခရက်ဒစ် နောက်တစ်ကြိမ် သက်တမ်းကုန်မည့်အချိန်",
+    "native.accountChat.reportSettled": "အပြီးသတ်တွက်ချက်ပြီးသော သုံးစွဲခ",
+    "native.accountChat.reportPending": "ယာယီထိန်းထားသည့်ငွေ",
+    "native.accountChat.reportOwn": "ကိုယ်ပိုင် API ကီးဖြင့် ယနေ့သုံးစွဲမှု (UTC)",
+    "native.accountChat.reportPrior": "ယနေ့ (UTC) မတိုင်မီကတည်းက OpenRouter အတွက် ထိန်းထားဆဲငွေ",
+    "native.accountChat.reportMissing": "ဒေတာ မရရှိနိုင်ပါ"
   },
   "mobile": {
     "mobile_legacy_code": "အီးမေးလ်ကုဒ်ကို စကားဝှက်မရှိသော အကောင့်များအတွက်သာ သုံးနိုင်ပါသည်။",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "ဘရောက်ဇာတွင် စက်ကို အတည်ပြုပြီး ဤနေရာသို့ ပြန်လာပါ။ ထို့နောက် “အကောင့်ဝင်ပါ” ကို ထပ်ရွေးပါ။",
     "mobile_account_security": "အကောင့်လုံခြုံရေး",
     "mobile_sign_in": "အကောင့်ဝင်ပါ",
-    "mobile_save_history": "စကားဝိုင်းများကို ကျွန်ုပ်၏အကောင့်တွင် သိမ်းပါ (မဖြစ်မနေ လိုအပ်သည်)",
+    "mobile_save_history": "ချတ်များကို သင့်အကောင့်တွင် အလိုအလျောက် သိမ်းဆည်းပါသည်။ ထိုသို့ သိမ်းဆည်းခြင်းမှာ မဖြစ်မနေ လိုအပ်ပါသည်။",
     "mobile_otp": "အီးမေးလ်ကုဒ်",
     "mobile_standalone_chat": "ကွန်ပျူတာမလိုဘဲ စကားပြောပါ",
     "mobile_browser_unavailable": "စကားဝိုင်းဖွင့်ရန် ဘရောက်ဇာကို ထည့်သွင်းပါ။",
@@ -130,6 +146,11 @@
     "share_unavailable": "သိမ်းထားသည့် ဤချိတ်ဆက်မှုကို ဤဖုန်းတွင် သုံး၍မရတော့ပါ။ ၎င်းကို ဖယ်ရှားပြီး ပြန်တွဲချိတ်ပါ။",
     "share_ignored_count": "မပံ့ပိုးသဖြင့် ကျော်လိုက်သည့် အရာများ: %1$d",
     "share_link_count": "လင့်ခ်များ: %1$d",
-    "share_text_count": "ရွေးထားသည့် စာသားအပိုင်းများ: %1$d"
+    "share_text_count": "ရွေးထားသည့် စာသားအပိုင်းများ: %1$d",
+    "mobile_computer_options": "ကလောက်ဒ်ပီစီ အပါအဝင် ချိတ်ဆက်ထားတဲ့ ကွန်ပျူတာကို သုံးနိုင်ပါတယ်။ ဒါမှမဟုတ် StartupBot Desktop ကို ဒေါင်းလုဒ်လုပ်နိုင်ပါတယ်။",
+    "mobile_copy_link": "လင့်ခ်ကို ကူးယူပါ",
+    "mobile_computer_needed": "ဒီအလုပ်အတွက် ကွန်ပျူတာ လိုအပ်ပါတယ်။",
+    "share_google_analytics": "StartupBot ပိုကောင်းလာအောင် ကူညီပါ",
+    "google_analytics_details": "Google Analytics က သင်အသုံးပြုသည့် လုပ်ဆောင်ချက်များအကြောင်း အချက်အလက်နှင့် ကျပန်းဖန်တီးထားသည့် ထည့်သွင်းမှု ID ကို လက်ခံရရှိပါသည်။ အကောင့်ဝင်ထားချိန်တွင်သာ ကုဒ်ဖြင့် ကိုယ်စားပြုထားသည့် အကောင့် ID ကိုလည်း လက်ခံရရှိပါသည်။ မက်ဆေ့ဂျ်များ၊ ဖိုင်များ သို့မဟုတ် ကီးများကို လက်ခံရရှိခြင်း မရှိပါ။"
   }
 }

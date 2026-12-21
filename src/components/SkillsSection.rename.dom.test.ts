@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 import { createHash } from "node:crypto";
 import { act, createElement } from "react";

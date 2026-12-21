@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export interface RoomSpeaker {
   botId: string;
   name: string;

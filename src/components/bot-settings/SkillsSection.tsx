@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { BookOpen, FolderOpen, Trash2, Users } from "lucide-react";
 import { intlLocale, t } from "@/lib/i18n";
 import { joinSkillScanWarnings } from "@/lib/skill-scan-warning";

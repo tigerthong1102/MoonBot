@@ -1,9 +1,10 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ListChecks } from "lucide-react";
 
 import { approvalModeFor, type ApprovalMode } from "../../shared/approval-mode";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "./MenuMotion";
+import { useFittedMenu } from "./use-fitted-menu";
 import { useMenuPress } from "./menu-press";
 import { MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { APPROVAL_LEVELS_URL, openExternalLink } from "@/lib/app-links";
@@ -66,40 +67,7 @@ export function ApprovalModeSelector({
     trustedModesAvailable,
   );
 
-  useLayoutEffect(() => {
-    const wrapper = wrapperRef.current;
-    const panel = menuRef.current;
-    if (!open || !wrapper || !panel) return;
-    panel.style.maxHeight = "0px";
-    panel.style.top = "0px";
-    panel.style.bottom = "auto";
-    const fit = () => {
-      const rect = wrapper.getBoundingClientRect();
-      const width = Math.min(wide ? Math.max(rect.width, 340) : 340, document.documentElement.clientWidth - 32);
-      panel.style.width = width + "px";
-      const start = align === "right" ? rect.right - width : rect.left;
-      const left = Math.max(16, Math.min(start, document.documentElement.clientWidth - width - 16));
-      const above = rect.top - 24;
-      const below = window.innerHeight - rect.bottom - 24;
-      const preferred = menuDirection === "up" ? above : below;
-      const up = preferred >= panel.scrollHeight ? menuDirection === "up" : above > below;
-      Object.assign(panel.style, {
-        left: `${left - rect.left}px`,
-        top: up ? "auto" : "calc(100% + 8px)", bottom: up ? "calc(100% + 8px)" : "auto",
-        maxHeight: `${Math.max(0, up ? above : below)}px`,
-      });
-    };
-    fit();
-    const onScroll = (event: Event) => {
-      if (!(event.target instanceof Node && panel.contains(event.target))) fit();
-    };
-    window.addEventListener("resize", fit);
-    window.addEventListener("scroll", onScroll, true);
-    return () => {
-      window.removeEventListener("resize", fit);
-      window.removeEventListener("scroll", onScroll, true);
-    };
-  }, [open, wide, menuDirection, align]);
+  useFittedMenu(menuRef, open, menuDirection, align, 340, wide);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {

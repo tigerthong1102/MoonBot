@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Extraction through Cloud's included relay (POST <relay>/v1/extract) and the OpenRouter LLM fallback (a chat model
 // asked for strict JSON). Error bodies are never read into a message: they can echo the request.
 import { refusal, RELAY_SEAM_HEADER } from "../decider/jev.ts";

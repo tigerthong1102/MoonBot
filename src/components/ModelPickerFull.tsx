@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Check, KeyRound, Plus, Search } from "lucide-react";
 import { FavoriteStar } from "./FavoriteStar";
 import type { InstanceInfo } from "@/state/store";

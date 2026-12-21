@@ -36,6 +36,10 @@ const authPaths = new Set([
 
 async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   const url = new URL(request.url);
+  if (url.pathname === "/" && url.searchParams.get("resumeUploads") === "1") {
+    return new Response('<!doctype html><meta charset="utf-8"><script type="module" src="/inbox-resume.js"></script>',
+      { headers: { "content-type": "text/html; charset=utf-8" } });
+  }
   if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
   if (
     url.origin !== env.BETTER_AUTH_URL ||
@@ -110,6 +114,8 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     headers: new Headers({ cookie: req.headers.get("cookie") ?? "" }),
   });
   if (!session?.user.emailVerified) return errorResponse(401, "unauthorized");
+  const sender = req.headers.get("x-inbox-sender");
+  if (sender !== null && sender !== session.user.id) return errorResponse(403, "account_changed");
   if (url.pathname === "/api/account/twin-username") {
     if (req.method === "POST") await limitInboxAction(env.DB, session.user.id, "inbox_twin_username", 20, 60_000);
     return selectTwinUsername(req, env.DB, session.user.id);
@@ -167,7 +173,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     const result = action && action !== "gzip"
       ? await inboxFilePart(req, env.DB, session.user.id, file[1], file[2], action)
       : await inboxFile(req, env.DB, session.user.id, file[1], file[2], inboxRetention, Boolean(action));
-    if (env.SIGNALS && req.method === "POST" && result.ok && (!action || action === "gzip" || action === "complete"))
+    if (env.SIGNALS && req.method === "POST" && result.ok && (!action || action === "gzip" || action === "complete" || result.headers.get("x-inbox-published") === "1"))
       ctx.waitUntil(notifyRoom(env, file[1]).catch(() => console.error("inbox file notification failed")));
     return result;
   }
@@ -177,7 +183,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     const generated = env.INBOX_GENERATED_ANSWER === "1";
     const manageOnly = !generated && await canManageOnline(env.DB, session.user.id);
     return json({ id: session.user.id, email: session.user.email, ...username, ...(env.INBOX_EXACT_ANSWER==="1" && {exactAnswer:true}),
-      ...(generated && {generatedAnswer:true}), ...(manageOnly && {generatedManageOnly:true}), locale, maxFileBytes, attachmentExtensions, signals: Boolean(env.SIGNALS), fileGzip: true, fileBrotli: true, filePartBytes: partBytes, fileBatchParts: maxBatchParts, fileRawBatchParts: maxRawBatchParts, voiceFileBytes });
+      ...(generated && {generatedAnswer:true}), ...(manageOnly && {generatedManageOnly:true}), locale, maxFileBytes, attachmentExtensions, signals: Boolean(env.SIGNALS), fileGzip: true, fileBrotli: true, filePartBytes: partBytes, fileBatchParts: maxBatchParts, fileRawBatchParts: maxRawBatchParts, fileAutoPublish: true, voiceFileBytes });
   }
   const twinRoom = /^\/api\/rooms\/([0-9a-f-]{36})\/twin$/.exec(url.pathname);
   if (twinRoom && env.INBOX_GENERATED_ANSWER !== "1") return errorResponse(404, "not_found");

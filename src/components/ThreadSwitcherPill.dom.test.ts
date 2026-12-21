@@ -157,6 +157,19 @@ describe("the pill's thread switcher", () => {
     expect(rows()).toHaveLength(3);
   });
 
+  it("finds thread and action names without activating them, then keeps arrows relative to the match", () => {
+    render(pepper(THREADS, "launch"));
+    act(() => trigger().click());
+    act(() => rows()[1]!.focus());
+    press("a");
+    expect(document.activeElement).toBe(q('[data-menu-key="archive-thread"]'));
+    press("ArrowDown");
+    expect(document.activeElement).toBe(q('[data-menu-key="new-thread"]'));
+    press("b");
+    expect(document.activeElement).toBe(rows()[2]);
+    expect(sent()).toEqual([]);
+  });
+
   it("hides the focus ring after a pointer opens it, and shows it again once a key moves focus", () => {
     render(pepper(THREADS, "launch"));
     const pill = () => q("[data-chathead-switch]")!;
@@ -164,8 +177,9 @@ describe("the pill's thread switcher", () => {
     act(() => trigger().click());
     expect(pill().hasAttribute("data-pointer-used")).toBe(true);
     act(() => rows()[1]!.focus());
-    press("a");
+    press("q");
     press("Shift");
+    expect(document.activeElement).toBe(rows()[1]);
     expect(pill().hasAttribute("data-pointer-used")).toBe(true);
     press("ArrowDown");
     expect(pill().hasAttribute("data-pointer-used")).toBe(false);

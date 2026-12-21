@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // The Bot API card in a real DOM against the harness's answers: the key rides in the command once and is gone after that.
 import { createElement } from "react";

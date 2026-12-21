@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The app_settings tool for one turn: find, get and set over the registry, where the entry's tier is the whole policy.
 // Writes happen only in the owner's own turn and apply at once with Undo, a secret never passes through the bot, and an
 // owner-only setting is only explained.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, type RefObject } from "react";
 import { imeComposing } from "@/lib/send-key";
 

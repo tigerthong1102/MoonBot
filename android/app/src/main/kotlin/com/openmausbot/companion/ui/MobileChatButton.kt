@@ -185,7 +185,6 @@ internal fun MobileEmailLogin(
     var code by remember { mutableStateOf("") }
     var handoffAvailable by rememberSaveable { mutableStateOf(false) }
     var allowDrafts by remember { mutableStateOf(false) }
-    var saveHistory by remember { mutableStateOf(false) }
     val browser = LocalUriHandler.current
     var sent by rememberSaveable { mutableStateOf(false) }
     var recoveryEmails by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -237,13 +236,17 @@ internal fun MobileEmailLogin(
                     label = { Text(stringResource(R.string.mobile_email)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                 val existingHandoff = MobileCodeRecovery.handoff(recoveryEmails, email)
                 if (!sent && device == null) {
+                    val edition = stringResource(R.string.startupbot_privacy_edition)
+                    TextButton(modifier = actionSize, enabled = !busy, onClick = {
+                        try { browser.openUri("https://startupbot.ai/$edition/terms/") }
+                        catch (_: Exception) { error = context.getString(R.string.mobile_browser_unavailable) }
+                    }) { Text(stringResource(R.string.startupbot_account_terms), textAlign = TextAlign.Center) }
                     TextButton(modifier = actionSize, enabled = !busy && email.isNotBlank(), onClick = {
                         if (email.length > 254 || !EMAIL_PATTERN.matches(email.trim())) {
                             error = invalidEmailMessage
                         } else {
                             error = null
                             allowDrafts = false
-                            saveHistory = false
                             codeRequest.startDevice(attemptId, email.trim(), requestDevice)
                         }
                     }) { Text(stringResource(R.string.mobile_device_login), textAlign = TextAlign.Center) }
@@ -254,7 +257,6 @@ internal fun MobileEmailLogin(
                         sent = true
                         handoffAvailable = existingHandoff
                         allowDrafts = false
-                        saveHistory = false
                         error = null
                     }) {
                         Text(stringResource(R.string.mobile_use_existing_code), textAlign = TextAlign.Center)
@@ -265,7 +267,11 @@ internal fun MobileEmailLogin(
                     if (device?.desktopHandoff ?: handoffAvailable) {
                         LoginConsent(allowDrafts, stringResource(R.string.mobile_allow_drafts)) { allowDrafts = it }
                     }
-                    LoginConsent(saveHistory, stringResource(R.string.mobile_save_history)) { saveHistory = it }
+                    Text(
+                        stringResource(R.string.mobile_save_history),
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     val grant = device
                     if (grant != null) {
                         Text(stringResource(R.string.mobile_device_match))
@@ -290,8 +296,8 @@ internal fun MobileEmailLogin(
         {
             val grant = device
             val signingIn = sent || grant != null
-            val canSubmit = !signingIn || (saveHistory && (grant != null || code.isNotBlank()))
-            TextButton(modifier = actionSize, enabled = !busy && email.isNotBlank() && canSubmit, onClick = click@{
+            val canSubmit = !signingIn || grant != null || code.isNotBlank()
+            val submit: (Boolean) -> Unit = click@{ allowAI ->
                 if (verifying || codeRequest.state(attemptId) == MobileCodeRequestState.Pending || email.isBlank() || !canSubmit) return@click
                 if (!signingIn && (email.length > 254 || !EMAIL_PATTERN.matches(email.trim()))) {
                     error = invalidEmailMessage
@@ -302,7 +308,6 @@ internal fun MobileEmailLogin(
                     if (MobileCodeRecovery.handoff(recoveryEmails, email) == null) rememberRecovery(email, false)
                     handoffAvailable = false
                     allowDrafts = false
-                    saveHistory = false
                     sent = true
                     codeRequest.start(attemptId, email.trim(), requestCode)
                 } else {
@@ -310,9 +315,9 @@ internal fun MobileEmailLogin(
                     scope.launch {
                         try {
                             if (grant == null) {
-                                session.signInToMobile(connection, email.trim(), code.trim(), allowDrafts)
+                                session.signInToMobile(connection, email.trim(), code.trim(), allowDrafts, aiSharing = allowAI)
                                 close()
-                            } else if (session.finishMobileDevice(connection, email.trim(), grant, allowDrafts)) {
+                            } else if (session.finishMobileDevice(connection, email.trim(), grant, allowDrafts, aiSharing = allowAI)) {
                                 close()
                             } else {
                                 error = context.getString(R.string.mobile_device_pending)
@@ -328,7 +333,21 @@ internal fun MobileEmailLogin(
                         finally { verifying = false }
                     }
                 }
-            }) { Text(stringResource(if (signingIn) R.string.mobile_sign_in else R.string.mobile_send_code), textAlign = TextAlign.Center) }
+            }
+            val enabled = !busy && email.isNotBlank() && canSubmit
+            if (signingIn) {
+                Text(stringResource(R.string.startupbot_chat_disclosure), style = MaterialTheme.typography.bodySmall)
+                androidx.compose.material3.Button(modifier = actionSize, enabled = enabled, onClick = { submit(true) }) {
+                    Text(stringResource(R.string.startupbot_sign_in_with_ai), textAlign = TextAlign.Center)
+                }
+                TextButton(modifier = actionSize, enabled = enabled, onClick = { submit(false) }) {
+                    Text(stringResource(R.string.startupbot_sign_in_without_ai), textAlign = TextAlign.Center)
+                }
+            } else {
+                TextButton(modifier = actionSize, enabled = enabled, onClick = { submit(false) }) {
+                    Text(stringResource(R.string.mobile_send_code), textAlign = TextAlign.Center)
+                }
+            }
         },
         { TextButton(modifier = actionSize, onClick = close) { Text(stringResource(android.R.string.cancel), textAlign = TextAlign.Center) } },
     )

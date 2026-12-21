@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { searchForWorkspaceRoot, type Connect, type Plugin } from "vite";
@@ -30,6 +31,27 @@ function railPage(): Plugin {
     name: "rail-page",
     configureServer: (server) => void server.middlewares.use(rewrite),
     configurePreviewServer: (server) => void server.middlewares.use(rewrite),
+  };
+}
+
+// Vite resolves lazy imports before tree shaking. Keep the SDK out of the input
+// graph as well as the output when this build has no analytics endpoint.
+function optionalAnalytics(): Plugin {
+  const absent = "\0startupbot:analytics-unconfigured";
+  let configured = false;
+  return {
+    name: "startupbot-optional-analytics",
+    enforce: "pre",
+    apply: "build",
+    configResolved({ env }) {
+      configured = Boolean(env.VITE_STARTUPBOT_POSTHOG_TOKEN && env.VITE_STARTUPBOT_POSTHOG_HOST);
+    },
+    resolveId(id) {
+      if (!configured && id === "posthog-js") return absent;
+    },
+    load(id) {
+      if (id === absent) return "export default undefined";
+    },
   };
 }
 
@@ -78,7 +100,7 @@ const include = [
 ];
 
 export default defineConfig(({ command, mode }) => ({
-  plugins: [react(), tailwindcss(), railPage(), engineRendererGuard, lazySkillDocuments, rendererNotices],
+  plugins: [react(), tailwindcss(), railPage(), optionalAnalytics(), engineRendererGuard, lazySkillDocuments, rendererNotices],
   build: {
     rollupOptions: {
       input: { index: page("./index.html"), rail: page("./rail.html") },

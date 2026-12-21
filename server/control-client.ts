@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Fails closed once configured: an unanswered check must never read as "the person released control", nor as "a person
 // took control", whose text is reserved for the harness saying a person holds the computer.
 

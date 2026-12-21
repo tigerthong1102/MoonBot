@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Use my Mac on a real server booted as a Cloud home, with the real desktop connector lending this test process as the
 // Mac. The sites that turn away data centres go out through the Mac's device link, and the Mac checks every connection
 // itself; every other site goes My Cloud's own way. "The internet" here is a web server on this machine that only the

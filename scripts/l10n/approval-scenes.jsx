@@ -24,6 +24,42 @@ const cards = {
   computer: { yourComputer: { app: "Chrome", site: "calendar.example.invalid" }, tool: "use_your_computer" },
 };
 
+function checkSettingsMenu(code) {
+  flushSync(() => root.render(
+    <div style={{ margin: "64px auto 0", width: "min(420px, 92%)", height: "calc(100% - 80px)", overflowY: "auto" }}>
+      <div style={{ height: "65%" }} />
+      <div style={{ paddingInline: 16 }}>
+        <ApprovalModeSelector wide busy providerName="Codex" driverKind="codex" approvalMode="ask"
+          menuDirection="down" onManageCommandAllowlist={unexpected} onSelect={unexpected} />
+      </div>
+      <div style={{ height: "100%" }} />
+    </div>
+  ));
+  const container = document.getElementById("root").firstElementChild;
+  const trigger = container.querySelector("[data-approval-mode] > button");
+  flushSync(() => trigger.click());
+  const menu = container.querySelector("[role=menu]");
+  const bounds = container.getBoundingClientRect();
+  for (const offset of [0, Math.round(container.clientHeight * 0.56)]) {
+    container.scrollTop = offset;
+    container.dispatchEvent(new Event("scroll"));
+    for (const animation of menu.getAnimations()) animation.finish();
+    const box = menu.getBoundingClientRect();
+    if (box.top < bounds.top - 1 || box.bottom > bounds.bottom + 1 || box.left < bounds.left - 1 ||
+        box.right > bounds.right + 1 || box.height < 44 || menu.scrollWidth > menu.clientWidth + 1) {
+      throw Error("Clipped settings menu " + code + " " + [offset, bounds.top, bounds.bottom, box.top, box.bottom]);
+    }
+    const buttons = menu.querySelectorAll("button");
+    for (const option of [buttons[0], buttons[buttons.length - 1]]) {
+      menu.scrollTop = option === buttons[0] ? 0 : menu.scrollHeight;
+      const item = option.getBoundingClientRect();
+      const sample = document.elementFromPoint(item.left + item.width / 2, (Math.max(item.top, box.top) + Math.min(item.bottom, box.bottom)) / 2);
+      if (!option.contains(sample)) throw Error("Inaccessible settings choice " + code);
+    }
+  }
+  flushSync(() => root.render(null));
+}
+
 window.renderScene = async (code, view) => {
   if (document.querySelector("[data-approval-mode] [role=menu]")) {
     const trigger = document.querySelector("[data-approval-mode] > button");
@@ -36,6 +72,7 @@ window.renderScene = async (code, view) => {
   if (await loadLocale(code) !== code) throw Error("Wrong locale " + code);
   if (view.startsWith("menu")) {
     const wide = view === "menuWide";
+    if (wide) checkSettingsMenu(code);
     flushSync(() => root.render(
       <div style={{ padding: 16, display: "flex", height: "100%", alignItems: wide ? "start" : "end", justifyContent: "end" }}>
         <ApprovalModeSelector wide={wide} busy={wide} providerName="Codex" driverKind="codex"

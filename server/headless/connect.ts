@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The token is written to a file only you can read and never printed: pass the file to other verbs with --token-file.
 import { closeSync, existsSync, fchmodSync, fstatSync, lstatSync, openSync, writeSync } from "node:fs";
 import { isatty } from "node:tty";

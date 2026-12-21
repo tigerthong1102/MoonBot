@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -162,11 +163,16 @@ describe("a conversation sent in pages", () => {
   it("into a conversation My Cloud has from a Copy, three pages go on from the Copy's last message, and My Cloud's own replies stay in place", () => {
     const here = fresh();
     const ava = here.createBot({ name: "Ava" }, { seedMessages: false });
-    const lines = Array.from({ length: 3 * CHAT_ROWS_PAGE - 50 }, (_, i) => (i % 2 ? answer : say)(here, ava.threadId, `line ${i}`, 1_000 + i * 10));
+    const lines: Message[] = Array.from({ length: 3 * CHAT_ROWS_PAGE - 50 }, (_, i) => ({
+      id: `copy-${i}`, parentId: i ? `copy-${i - 1}` : null,
+      role: i % 2 ? "bot" : "user", kind: "text", text: `line ${i}`, at: 1_000 + i * 10,
+    }));
+    here.importTranscript(ava.threadId, lines, lines.at(-1)!.id);
     const copied = here.activePath(ava.threadId).slice(0, 200);
     const { pages } = pagesOf(here, ava.threadId);
     expect(pages).toHaveLength(3);
     const want = shown(here, ava.threadId);
+    expect(want).toEqual({ path: ids(lines), leaf: lines.at(-1)!.id });
     const cloud = cloudOf([ava.threadId]);
     cloud.importTranscript(ava.threadId, copied.map((row) => ({ ...row })), copied.at(-1)!.id);
     // Asked on the phone after the Copy, before this computer's next line.

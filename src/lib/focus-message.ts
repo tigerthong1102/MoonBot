@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Rows are `display: contents` wrappers with no box, so their last child is what gets scrolled and highlighted.
 import { useEffect, type RefObject } from "react";
 import { api, MESSAGE_PAGE_SIZE, type Action, type AppState, type Message } from "@/state/store";

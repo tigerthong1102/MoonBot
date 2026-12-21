@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // How many threads one bot runs at once.
 import { boxMemory } from "./box-memory.ts";
 import { engineMemory } from "./engine-memory.ts";

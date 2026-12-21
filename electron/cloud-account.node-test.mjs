@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+/* Modified for StartupBot. */ import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";

@@ -36,4 +36,8 @@
     <string name="ken_expires">만료</string>
     <string name="ken_forget">저장된 사본을 삭제하고 이후 단계를 중지할까요?</string>
     <string name="ken_unavailable">저장된 작업을 열 수 없습니다. 새로고침 후 다시 시도하세요.</string>
+    <string name="ken_market_area">서비스 지역 · 국가, 지역 및 배송 범위</string>
+    <string name="ken_market_title">경쟁사</string>
+    <string name="ken_market_ask">Ken에게 추천 요청</string>
+    <string name="ken_market_prompt">이 지역에 서비스를 제공하는 판매자만 제안하세요. 판매자마다 요청문에서 한 줄씩 인용하세요(? 이름 | ◇ | 서비스 지역 근거). 불분명하면 질문하세요.</string>
 </resources>

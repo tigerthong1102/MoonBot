@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Boat this installation runs is on only while something uses it: a turn or a person wakes it, and it goes to sleep once
 // it has been idle for CLOUD_COMPUTER_IDLE_MS and no routine that uses it is due within ROUTINE_DUE_SOON_MS. Boat bills
 // while a computer is on, up to its own eight-hour auto-stop.

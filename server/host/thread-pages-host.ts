@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ThreadListGuards, WireBot } from "../../shared/wire.ts";
 import type { VisibleSet } from "../bot-visibility.ts";
 import { activeFlippedRegistry } from "../registry-dual.ts";

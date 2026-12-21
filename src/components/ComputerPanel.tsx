@@ -1,4 +1,4 @@
-import { createAdaptiveScheduler } from "@/lib/adaptive-poll";
+/* Modified for StartupBot. */ import { createAdaptiveScheduler } from "@/lib/adaptive-poll";
 import { boatCapableEngine, cloudEngineOf } from "@/lib/remote-desktop";
 import { canWorkOnCloud } from "../../shared/cloud-computer";
 import { viewerTargetId } from "../../shared/desktop-viewer";

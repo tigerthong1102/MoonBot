@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readTemplateSkillText } from "../template-fs.ts";
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // A bot's page inline in the chat, with its tools. happy-dom runs no script in the frame, so the page is played by
 // message events from the frame's window.

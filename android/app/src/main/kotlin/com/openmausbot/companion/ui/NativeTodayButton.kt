@@ -69,6 +69,13 @@ private fun TodaySheet(session: Session, connectionId: String) {
     var draft by remember { mutableStateOf(DailyReminderDraft(mobileScheduleTimeZone(ZoneId.systemDefault().id))) }
     val (zone, title, time) = draft
     var saving by remember { mutableStateOf(false) }
+    var refreshGeneration by remember { mutableIntStateOf(0) }
+    fun finishSave() {
+        // A quick response can switch saving on and off between two frames.
+        snapshot = null
+        saving = false
+        refreshGeneration++
+    }
     var review by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -94,25 +101,28 @@ private fun TodaySheet(session: Session, connectionId: String) {
                 currentCoroutineContext().ensureActive()
                 review = true
             } finally {
-                snapshot = null
-                saving = false
+                finishSave()
             }
         }
     }
-    LaunchedEffect(connectionId, lifecycle, saving) {
+    val generation = refreshGeneration
+    LaunchedEffect(connectionId, lifecycle, saving, generation) {
         if (saving) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (isActive) {
                 val zone = ZoneId.systemDefault()
                 val since = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
-                snapshot = try { session.mobileToday(connectionId, since) } catch (error: CancellationException) {
+                val latest = try { session.mobileToday(connectionId, since) } catch (error: CancellationException) {
                     currentCoroutineContext().ensureActive()
                     null
                 }
+                currentCoroutineContext().ensureActive()
+                // Discard a poll that started before the latest write finished.
+                if (saving || generation != refreshGeneration) return@repeatOnLifecycle
+                snapshot = latest
                 val original = removal?.snapshot?.list
                 if (original != null && (snapshot?.list?.account != original.account || snapshot?.list?.revision != original.revision)) removal = null
                 failed = snapshot == null
-                currentCoroutineContext().ensureActive()
                 snapshot?.list?.let { list ->
                     if (editing != null && editing?.account != list.account) { editing = null; updating = null }
                     drafts.keys.toList().filter { it.first != list.account || list.reminders.none { row -> row.id == it.second } }
@@ -216,10 +226,9 @@ private fun TodaySheet(session: Session, connectionId: String) {
                             currentCoroutineContext().ensureActive()
                             review = true
                         } finally {
-                            snapshot = null
                             updating = null
                             editing = null
-                            saving = false
+                            finishSave()
                         }
                     }
                 }

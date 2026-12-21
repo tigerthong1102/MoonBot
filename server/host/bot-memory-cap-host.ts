@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync } from "node:fs";
 
 import { startBotMemoryCap, type BotMemoryWatchdog, type CapPressure } from "../bot-memory-cap.ts";

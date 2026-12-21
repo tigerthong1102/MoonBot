@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Chrome's command line for a bot browser. Pages see only what this binary
 // shows when headed: no --enable-automation, AutomationControlled off, the
 // headed user agent, the real display, the person's language.

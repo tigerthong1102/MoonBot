@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // POST /api/auth/pairing's body, read before SessionRegistry.openPairing sees it.
 import { isInstallation } from "../shared/session-end.ts";
 import { PAIRING_CODE_MAX_TTL_MS, SESSION_MAX_AGE_MS, type Scope } from "./sessions.ts";

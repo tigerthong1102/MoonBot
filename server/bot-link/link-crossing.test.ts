@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a place sends across a link: only the person's own work, never work that came in from a third place, and no
 // secret in the words. Real links and a real coordinator; only the engines are left out.
 import { afterEach, describe, expect, it } from "vitest";

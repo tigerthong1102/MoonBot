@@ -42,3 +42,22 @@ Update the gateway together with the issuer when account deletion review is enab
 ### Billing portal
 
 Upgrade the commercial account server and its web assets before enabling the new issuer. The billing page starts approval on the configured HTTPS issuer. It displays a code and opens the account page in another tab. After approval, the buyer returns to the original tab and selects Sign in. Only the short-lived HttpOnly cookie carries the poll secret. Starting another approval replaces the pending one in that browser. Successful approval goes through the same verified buyer, invitation and ledger checks as the original sign-in. The billing cookie is separate from the companion session. A 404 from an older issuer's device start endpoint enables the original email form. Other failures do not switch login methods.
+
+### Migrating previously invited native users
+
+The public browser starts with Turnstile. The signed-in device exchange uses the same
+account origin as the app and never grants a plan. For older companion builds only,
+the invitation-checking gateway can call the private service binding to the named
+`LegacySignIn` entrypoint. Bind it only to the gateway that enforces invitation and
+per-address limits. Do not expose it as a public route. It can request mail only
+for a verified user without credentials. New users and users who enabled passwords
+must use the browser. Send a JSON email string to `POST https://legacy.internal/code`
+and a JSON object with `email` and `otp` to `POST https://legacy.internal/verify`
+through the same binding. Both endpoints are private. Legacy codes and send limits
+are independent of public signup. Upgrade the gateway with the issuer, after
+outstanding codes have expired.
+
+Preserve the named entrypoint on issuer updates. Before routing a release, check
+the gateway's issuer, start and poll endpoints, including a pending approval, a lost
+response, and local logout. Check sign-in on an existing OTP-only account separately.
+For account removal use the session-bound deletion endpoints, including after enrollment.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The flipped registry's reading side (docs/design/threads-in-sqlite.md, section 4 (c2)): what loads, what stops the
 // start and with which reason, and what never does. The writing side is registry-c2-writer.test.ts.
 import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

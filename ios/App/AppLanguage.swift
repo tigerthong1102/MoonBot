@@ -60,7 +60,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         case .japanese: "日本語"
         case .portugueseBrazil: "Português (Brasil)"
         case .simplifiedChinese: "简体中文"
-        case .traditionalChinese: "繁體中文（台灣）"
+        case .traditionalChinese: "繁體中文"
         case .ukrainian: "Українська"
         case .vietnamese: "Tiếng Việt"
         case .turkish: "Türkçe"

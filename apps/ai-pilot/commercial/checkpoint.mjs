@@ -1,3 +1,4 @@
+import { billingEnvironment } from "./billing-provider.mjs";
 import { randomUUID } from "node:crypto";
 import {
   constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync,
@@ -26,7 +27,7 @@ function distinct(a, b) {
 }
 
 function locations(env) {
-  const environment = env.PADDLE_ENVIRONMENT;
+  const environment = billingEnvironment(env);
   check(["sandbox", "live"].includes(environment) && env.AI_RECOVERY_DIR, "checkpoint_configuration");
   const canonical = (path) => {
     const full = resolve(path);
@@ -104,7 +105,7 @@ function lockBackup(paths, fresh, claiming = false) {
 }
 
 export function commercialLedger(env, command) {
-  if (!env.AI_RECOVERY_DIR && env.PADDLE_ENVIRONMENT === "sandbox")
+  if (!env.AI_RECOVERY_DIR && billingEnvironment(env) === "sandbox")
     return acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, command);
   check(["init-empty", "serve", "restore-new", "recover-interrupted"].includes(command), "checkpoint_command");
   const paths = locations(env);

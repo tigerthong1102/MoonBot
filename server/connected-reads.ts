@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Reads Google Calendar events, Gmail and Outlook headers and, for a one-time code, a single Gmail or Outlook message from the server
 // through the connected-apps relay, with no AI turn, as the default connected account of each app, or the one the host
 // names when an app has several. Tool names, arguments and answer shapes follow Composio's documentation; the fixtures are

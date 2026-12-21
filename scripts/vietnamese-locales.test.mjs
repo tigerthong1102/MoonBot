@@ -1,26 +1,62 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { appendFileSync, readFileSync, readdirSync } from "node:fs";
 import { Window } from "happy-dom";
 import { test } from "vitest";
-import { validateTranslationCatalog } from "./generate-locale.mjs";
+import { loadLocale, setLocale, t } from "../src/lib/i18n.ts";
+import { en, loadLocalePack, localeChoices, localePacks } from "../src/locales/index.ts";
+import { validateSourceCatalog, validateTranslationCatalog } from "./generate-locale.mjs";
 
 const load = (path) => JSON.parse(readFileSync(new URL("../" + path, import.meta.url), "utf8"));
 
-test("every English desktop message has Vietnamese text and the same arguments", () => {
-  const translations = load("src/locales/vi.json");
-  assert.deepEqual(validateTranslationCatalog(load("src/locales/en.json"), translations, { requireComplete: true }), []);
-  for (const [key, value] of Object.entries(translations)) assert.doesNotMatch(value, /<unk>|ZX[A-Z]QZ/, key);
-});
-
 const desktopLanguages = Object.keys(load("shared/app-language-names.json"));
 const translations = desktopLanguages.filter(tag => tag !== "en");
+
+test("English is the source and every app language loads its own desktop pack with complete Ken messages", async () => {
+  assert.equal(desktopLanguages[0], "en");
+  assert.equal(await loadLocale("xx-XX"), "en");
+  assert.deepEqual(validateSourceCatalog(en), []);
+  assert.deepEqual(localeChoices.map(item => item.code), desktopLanguages);
+  assert.deepEqual([...new Set(Object.values(localePacks))].sort(), [...desktopLanguages].sort());
+  const files = readdirSync(new URL("../src/locales/", import.meta.url))
+    .filter(file => file.endsWith(".json") && file !== "source-hashes.json").map(file => file.slice(0, -5));
+  assert.deepEqual(files.sort(), [...desktopLanguages].sort());
+  const keys = Object.keys(en);
+  const ken = keys.filter(key => key.startsWith("kenGoal.") || key.startsWith("server.roomCouncil.") ||
+    key === "room.kenBoard" || key.startsWith("room.council"));
+  assert.ok(ken.length);
+  const report = [
+    "### Desktop language coverage", "",
+    "English is the source and fallback. Counts measure available entries, not translation quality.", "",
+    "| Language | Desktop entries | English fallback | Ken entries |",
+    "| --- | ---: | ---: | ---: |",
+  ];
+  for (const tag of desktopLanguages) {
+    assert.match(tag, /^[a-z]+(?:-[a-z]+)*$/);
+    assert.equal(localePacks[tag], tag);
+    const pack = await loadLocalePack(tag);
+    assert.deepEqual(pack, load("src/locales/" + tag + ".json"), tag);
+    if (tag !== "en") assert.deepEqual(validateTranslationCatalog(en, pack, { requireComplete: tag === "vi" || tag === "pt-br" }), [], tag);
+    for (const [key, value] of Object.entries(pack)) assert.doesNotMatch(value, /<unk>|ZX[A-Z]QZ/, tag + " / " + key);
+    assert.equal(await loadLocale(tag), tag);
+    const missing = keys.filter(key => !Object.hasOwn(pack, key));
+    const count = keys.length - missing.length;
+    for (const key of missing) assert.equal(t(key, { app: "StartupBot" }), en[key].replaceAll("{app}", "StartupBot"), tag + " / " + key);
+    for (const key of ken) assert.ok(pack[key]?.trim(), tag + " / " + key);
+    report.push(`| ${tag} | ${count}/${keys.length} | ${keys.length - count} | ${ken.length}/${ken.length} |`);
+  }
+  setLocale("en");
+  if (process.env.LOCALE_COVERAGE_REPORT === "1" && process.env.GITHUB_STEP_SUMMARY)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, report.join("\n") + "\n");
+});
+
 const iosTag = tag => ({ zh: "zh-Hans", "zh-tw": "zh-Hant", "pt-br": "pt-BR" })[tag] ?? tag;
 const androidFolder = tag => "values-" + ({ "zh-tw": "zh-rTW", "pt-br": "pt-rBR", id: "in" }[tag] ?? tag);
 
 test("iOS app and share catalogs cover every desktop language and preserve format arguments", () => {
   const formats = (value) => (value.match(/%(?:\d+\$)?(?:lld|ld|@|d|f|s)/g) ?? []).sort();
   for (const file of ["App/Localizable", "ShareExtension/Localizable", "App/PhoneTwin", "App/StartupBotMobile"]) {
-    const catalog = load("ios/" + file + ".xcstrings").strings;
+    const { sourceLanguage, strings: catalog } = load("ios/" + file + ".xcstrings");
+    assert.equal(sourceLanguage, "en", file);
     for (const [english, entry] of Object.entries(catalog)) {
       if (entry.shouldTranslate === false) continue;
       for (const tag of translations) {

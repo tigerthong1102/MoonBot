@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Stage the macOS CUA executable and native SDK outside ASAR. The npm SDK does
 // not ship the `cua-driver` CLI, so packaging fails loudly without one.
 // Build the pinned CUA source with the checked macOS accessibility patch.

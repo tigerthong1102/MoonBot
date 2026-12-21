@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { InstallInput, InstallStep, InstallView, TunnelState } from "../shared/server-setup.ts";
 
 export type * from "../shared/server-setup.ts";

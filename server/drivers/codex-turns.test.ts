@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Codex turns on the fake CLI, part 1; the fixture is server/testing/codex-driver-turns.ts.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

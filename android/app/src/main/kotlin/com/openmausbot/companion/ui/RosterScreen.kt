@@ -109,6 +109,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
     var expandedBots by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet<String>()) }
     var collapsedFolders by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet<String>()) }
     var creatingThreads by remember { mutableStateOf(emptySet<String>()) }
+    val botLanguage = LocalConfiguration.current.locales[0].toLanguageTag()
     var creatingBot by remember { mutableStateOf(false) }
     var managingThreads by remember { mutableStateOf<Chat?>(null) }
 
@@ -199,8 +200,8 @@ fun RosterScreen(navigator: CompanionNavigator) {
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             RosterHeader(
-                name = connection?.name,
-                status = status,
+                onOpen = navigator::open,
+                subtitle = RosterLayout.headerSubtitle(connection?.name, status, standalone = connection?.isMobileAccount == true),
                 onSettings = { navigator.push(Destination.Settings) },
             )
             StatusBanner()
@@ -268,7 +269,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                                 entry(summary, index == pinned.lastIndex)
                             }
                         }
-                        item(key = "channels") {
+                        if (connection?.isMobileAccount != true) item(key = "channels") {
                             GroupsStrip(
                                 title = stringResource(R.string.ui_groups),
                                 rooms = state.unsectionedChannels,
@@ -400,7 +401,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                     creatingBot = true
                     scope.launch {
                         try {
-                            session.createBot()?.let {
+                            session.createBot(botLanguage)?.let {
                                 haptics.play(TactileAction.CREATE_BOT_SUCCESS)
                                 navigator.open(Chat.BotChat(it))
                             }
@@ -411,6 +412,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                 }
             },
             canCreateBot = !creatingBot,
+            standalone = connection?.isMobileAccount == true,
             onCreateSection = {
                 haptics.play(TactileAction.START_NEW_SECTION)
                 showingNewSection = true
@@ -469,7 +471,7 @@ private val StringSetSaver = listSaver<Set<String>, String>(
 )
 
 @Composable
-private fun RosterHeader(name: String?, status: Session.Status, onSettings: () -> Unit) {
+private fun RosterHeader(onOpen: (Chat) -> Unit, subtitle: String?, onSettings: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -477,16 +479,7 @@ private fun RosterHeader(name: String?, status: Session.Status, onSettings: () -
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TouchTarget(onClick = onSettings, size = 44.dp, contentDescription = stringResource(R.string.ui_settings)) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .chromeCapsule(),
-                contentAlignment = Alignment.Center,
-            ) {
-                ProfileAvatar(name = name ?: "You", size = 30.dp)
-            }
-        }
+        RosterShortcuts(onOpen)
 
         Column(
             modifier = Modifier.weight(1f),
@@ -494,13 +487,15 @@ private fun RosterHeader(name: String?, status: Session.Status, onSettings: () -
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(stringResource(R.string.ui_threads), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = RosterLayout.headerSubtitle(name, status),
-                fontSize = 13.sp,
-                color = secondaryTint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    fontSize = 13.sp,
+                    color = secondaryTint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         PersonalInboxButton(compact = true)
@@ -817,6 +812,7 @@ private fun RosterBottomBar(
     onOpenSearch: () -> Unit,
     onCreateBot: () -> Unit,
     canCreateBot: Boolean,
+    standalone: Boolean,
     onCreateSection: () -> Unit,
     canCreateSection: Boolean,
     modifier: Modifier = Modifier,
@@ -904,7 +900,7 @@ private fun RosterBottomBar(
                 onClick = onOpenSearch,
                 size = MIN_TOUCH_TARGET,
             )
-            ChromeButton(
+            if (!standalone) ChromeButton(
                 icon = Icons.Filled.Add,
                 contentDescription = stringResource(R.string.ui_organize_bots_into_a_section),
                 onClick = onCreateSection,
@@ -913,7 +909,7 @@ private fun RosterBottomBar(
             )
             ChromeButton(
                 icon = Icons.Filled.Create,
-                contentDescription = stringResource(R.string.ui_new_bot),
+                contentDescription = stringResource(if (standalone) R.string.ui_new_thread else R.string.ui_new_bot),
                 onClick = onCreateBot,
                 enabled = canCreateBot,
                 size = MIN_TOUCH_TARGET,

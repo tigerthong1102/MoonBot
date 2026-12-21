@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { deferred } from "./testing/deferred.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

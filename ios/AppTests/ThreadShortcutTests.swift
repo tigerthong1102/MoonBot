@@ -1,8 +1,28 @@
 import CompanionCore
+import Speech
 import XCTest
 @testable import StartupBot
 
 final class ThreadShortcutTests: XCTestCase {
+    @MainActor
+    func testVoiceCaptionWaitsForPermissionAndIgnoresCancelledRequests() async {
+        let caption = InboxVoiceCaption()
+        for status in [SFSpeechRecognizerAuthorizationStatus.authorized, .denied, .restricted, .notDetermined] {
+            let allowed = await withCheckedContinuation { continuation in
+                caption.requestPermission(using: { status }) { continuation.resume(returning: $0) }
+            }
+            XCTAssertEqual(allowed, status == .authorized)
+        }
+        let next = await withCheckedContinuation { continuation in
+            caption.requestPermission(using: {
+                caption.stop()
+                caption.requestPermission(using: { .denied }) { continuation.resume(returning: $0) }
+                return .authorized
+            }) { _ in XCTFail("A cancelled recording must not start recognition") }
+        }
+        XCTAssertFalse(next)
+    }
+
     @MainActor
     func testVoiceCaptionKeepsLanguageAndScript() {
         let locales = Set(["en-US", "zh-Hans-CN", "zh-Hant-TW", "es-MX"].map { Locale(identifier: $0) })

@@ -37,6 +37,9 @@ export function usageDataOn(): boolean {
 /** Off the grid is on for this page's server: StartupBot sends nothing about the person, whatever the detailed switches say. */
 export const offTheGrid = (): boolean => server?.offTheGrid === true;
 
+/** Account activity needs a known privacy setting, even with a previously saved opt-in. */
+export const accountActivityAllowed = (): boolean => server !== undefined && !offTheGrid();
+
 /** The server's environment variable holding usage data off for every page of it, if one does. */
 export const usageDataForcedBy = (): UsageDataForcedBy | undefined => server?.usageDataForcedBy ?? undefined;
 

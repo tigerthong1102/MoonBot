@@ -1,3 +1,4 @@
+import { used } from "@/lib/update-events";
 // Modified for StartupBot.
 import { GlmServer, GLM_SETUP_ID } from "./GlmServer";
 import { modelLabel, modelProvider } from "@/lib/model-label";
@@ -389,6 +390,7 @@ export function ModelPicker({
   };
 
   const openLocalModels = (instance: InstanceInfo) => {
+    used("local");
     setPane("custom");
     resetList();
     lookForLocal(instance);

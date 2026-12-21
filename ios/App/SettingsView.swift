@@ -623,11 +623,20 @@ enum ProductPrivacyCopy {
 }
 
 struct PrivacySettingsView: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
     @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
 
     var body: some View {
         Form {
+            if session.isMobileAccount, let id = session.connection?.id {
+                NavigationLink {
+                    PersonalUpdatesView(connectionID: id)
+                } label: {
+                    Label(UpdatesTitle.localized(locale), systemImage: "slider.horizontal.3")
+                }
+            }
+
             if session.connection != nil {
                 let revision = session.clientRevision
                 Section {

@@ -479,6 +479,9 @@ private fun RosterHeader(onOpen: (Chat) -> Unit, subtitle: String?, onSettings: 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val session = LocalCompanion.current.session
+        val activeConnection by session.connection.collectAsState()
+        activeConnection?.takeIf { it.isMobileAccount }?.let { PersonalUpdates(session, it.id) }
         RosterShortcuts(onOpen)
 
         Column(

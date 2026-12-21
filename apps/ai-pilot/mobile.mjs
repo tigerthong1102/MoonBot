@@ -312,7 +312,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
     const commercialWork = path==="/api/commercial-work" || path==="/mobile/commercial-work";
     const commercialDraft = commercialWork || path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
-    const hasBody = method === "PATCH" || (method === "POST" && (commercialDraft || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (commercialDraft || path === "/api/discovery" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = (hasBody || personalApp) ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
@@ -419,6 +419,17 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (companion && method === "POST" && path === "/api/discovery") {
+        try {
+          const result=await accounts.discovery(session.token,body);
+          requireCurrentSession();
+          return json(200,result);
+        } catch (error) {
+          if (error instanceof ControlPlaneError && [400,403,409].includes(error.status))
+            return json(error.status,{error:"refresh_required"});
+          throw error;
+        }
+      }
       if (settings.commercialOnly && method === "GET") {
         // This endpoint has no paired computers, wallet, or personal providers.
         if (path === "/api/bots") return json(200, { bots: [], groups: [] });

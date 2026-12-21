@@ -15172,6 +15172,12 @@
   "personalInbox.media": "媒體",
   "personalInbox.links": "連結",
   "personalInbox.createBot": "透過機器人建立",
+  "personalUpdates.panel.title": "最新消息",
+  "personalUpdates.panel.country": "國家或地區",
+  "personalUpdates.panel.auto": "自動",
+  "personalUpdates.panel.blog": "部落格",
+  "personalUpdates.panel.news": "AI 新聞",
+  "personalUpdates.panel.world": "世界",
   "approval.voice.routineReview": "無法用語音確認這項例行工作。請開啟這個聊天室，先查看排程、指示和指令碼，然後在聊天室中確認。若要拒絕，請用英語說「no」。",
   "approval.yourComputer.unnamed": "未命名的機器人"
 }

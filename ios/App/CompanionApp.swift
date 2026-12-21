@@ -101,6 +101,7 @@ struct RootView: View {
                 .onAppear { hasSeenWelcome = true }
             case .chats:
                 ChatListView()
+                    .modifier(ArticleAlertDelivery())
                     .id(session.connection?.id)
                     .onAppear {
                         hasSeenWelcome = true

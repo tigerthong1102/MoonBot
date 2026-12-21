@@ -1,3 +1,4 @@
+import { UpdatePrivacy } from "@/components/UpdatePrivacy";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { productName } from "@/lib/brand";
@@ -154,7 +155,7 @@ export function GeneralPage() {
 
 export function PrivacyPage() {
   return <SettingsGroup label={t("settings.general.privacy")} block="privacy">
-    <SettingsRows><OffTheGridRow /><UsageDataRow /></SettingsRows>
+    <SettingsRows><OffTheGridRow /><UsageDataRow /><UpdatePrivacy /></SettingsRows>
   </SettingsGroup>;
 }
 

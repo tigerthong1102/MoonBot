@@ -14922,6 +14922,12 @@
   "personalInbox.media": "メディア",
   "personalInbox.links": "リンク",
   "personalInbox.createBot": "ボットで作成",
+  "personalUpdates.panel.title": "新着情報",
+  "personalUpdates.panel.country": "国・地域",
+  "personalUpdates.panel.auto": "自動",
+  "personalUpdates.panel.blog": "ブログ",
+  "personalUpdates.panel.news": "AIニュース",
+  "personalUpdates.panel.world": "世界",
   "approval.voice.routineReview": "音声ではこのルーティンを確定できません。このチャットを開いて、スケジュール、指示、スクリプトを確認してから、チャット内で確定してください。断るには英語で「no」と言ってください。",
   "approval.yourComputer.unnamed": "名前のないボット"
 }

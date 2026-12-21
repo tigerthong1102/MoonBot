@@ -14298,6 +14298,12 @@
   "personalInbox.media": "สื่อ",
   "personalInbox.links": "ลิงก์",
   "personalInbox.createBot": "สร้างด้วยบอต",
+  "personalUpdates.panel.title": "มีอะไรใหม่",
+  "personalUpdates.panel.country": "ประเทศ",
+  "personalUpdates.panel.auto": "อัตโนมัติ",
+  "personalUpdates.panel.blog": "บล็อก",
+  "personalUpdates.panel.news": "ข่าว AI",
+  "personalUpdates.panel.world": "โลก",
   "approval.voice.routineReview": "ไม่สามารถยืนยันงานตามกำหนดเวลานี้ด้วยเสียงได้ เปิดแชทนี้แล้วตรวจสอบกำหนดเวลา คำสั่ง และสคริปต์ก่อนยืนยันงานในแชท หากต้องการปฏิเสธ ให้พูดว่า “no” เป็นภาษาอังกฤษ",
   "approval.yourComputer.unnamed": "บอทที่ไม่มีชื่อ"
 }

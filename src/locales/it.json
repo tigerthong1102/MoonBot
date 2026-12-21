@@ -15093,6 +15093,12 @@
   "personalInbox.media": "Media",
   "personalInbox.links": "Link",
   "personalInbox.createBot": "Crea con un bot",
+  "personalUpdates.panel.title": "Novità",
+  "personalUpdates.panel.country": "Paese",
+  "personalUpdates.panel.auto": "Automatico",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Notizie sull’IA",
+  "personalUpdates.panel.world": "Mondo",
   "approval.voice.routineReview": "Non puoi confermare questa routine a voce. Apri questa chat e controlla la pianificazione, le istruzioni e lo script prima di confermare la routine nella chat. Per rifiutare, di’ “no” in inglese.",
   "approval.yourComputer.unnamed": "un bot senza nome"
 }

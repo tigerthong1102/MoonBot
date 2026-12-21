@@ -14906,6 +14906,12 @@
   "personalInbox.media": "Media",
   "personalInbox.links": "Tautan",
   "personalInbox.createBot": "Buat dengan bot",
+  "personalUpdates.panel.title": "Kabar terbaru",
+  "personalUpdates.panel.country": "Negara",
+  "personalUpdates.panel.auto": "Otomatis",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Berita AI",
+  "personalUpdates.panel.world": "Dunia",
   "approval.voice.routineReview": "Anda tidak bisa mengonfirmasi rutinitas ini lewat suara. Buka chat ini dan tinjau jadwal, instruksi, dan skrip sebelum mengonfirmasinya di sana. Untuk menolak, ucapkan “no” dalam bahasa Inggris.",
   "approval.yourComputer.unnamed": "bot tanpa nama"
 }

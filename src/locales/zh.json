@@ -14470,6 +14470,12 @@
   "personalInbox.media": "媒体",
   "personalInbox.links": "链接",
   "personalInbox.createBot": "通过机器人创建",
+  "personalUpdates.panel.title": "最新动态",
+  "personalUpdates.panel.country": "国家或地区",
+  "personalUpdates.panel.auto": "自动",
+  "personalUpdates.panel.blog": "博客",
+  "personalUpdates.panel.news": "AI 新闻",
+  "personalUpdates.panel.world": "世界",
   "approval.voice.routineReview": "无法通过语音确认这个例行任务。请打开当前聊天，先查看时间安排、指令和脚本，然后在聊天中确认。要拒绝，请说“拒绝”或用英语说“no”。",
   "approval.yourComputer.unnamed": "未命名的机器人"
 }

@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Bou jou KI-span",
     "native.accountChat.deviceLogin": "Registreer of meld aan",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Kopieer skakel",
     "mobile_computer_needed": "Jy het ’n rekenaar nodig vir hierdie taak.",
     "share_google_analytics": "Help om StartupBot te verbeter",
-    "google_analytics_details": "Google Analytics ontvang inligting oor watter funksies jy gebruik en ’n ewekansige installasie-ID. Net wanneer jy aangemeld is, ontvang dit ook ’n gekodeerde gebruikersrekening-ID. Dit ontvang geen boodskappe, lêers of sleutels nie."
+    "google_analytics_details": "Google Analytics ontvang inligting oor watter funksies jy gebruik en ’n ewekansige installasie-ID. Net wanneer jy aangemeld is, ontvang dit ook ’n gekodeerde gebruikersrekening-ID. Dit ontvang geen boodskappe, lêers of sleutels nie.",
+    "mobile_native_factor": "Kode uit jou stawingsprogram",
+    "mobile_native_credentials": "Gaan jou e-posadres en wagwoord na.",
+    "mobile_native_password": "Wagwoord",
+    "mobile_native_retry": "Probeer weer"
   }
 }

@@ -22,7 +22,7 @@ struct MarkdownText: View {
 
     var body: some View {
         let blocks = Markdown.blocks(source, preserveLineBreaks: preserveLineBreaks)
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CompanionSpacing.row) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { item in
                 view(for: item.element, tail: caret && item.offset == blocks.count - 1)
             }
@@ -37,12 +37,13 @@ struct MarkdownText: View {
         switch block {
         case let .paragraph(text):
             inline(text, tail: tail)
-                .font(.body)
+                .font(CompanionType.content)
                 .fixedSize(horizontal: false, vertical: true)
 
         case let .heading(level, text):
             inline(text, tail: tail)
-                .font((level <= 1 ? Font.title2 : level == 2 ? .title3 : .body).weight(.semibold))
+                .font(level <= 1 ? CompanionType.documentTitle :
+                      level == 2 ? CompanionType.title : CompanionType.content.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
 
@@ -58,7 +59,7 @@ struct MarkdownText: View {
                     .fill(Color.secondary.opacity(0.4))
                     .frame(width: 3)
                 inline(text, tail: tail)
-                    .font(.body)
+                    .font(CompanionType.content)
                     .foregroundStyle(Color.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -67,12 +68,12 @@ struct MarkdownText: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let language, !language.isEmpty {
                     Text(language)
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .font(CompanionType.detail.monospaced().weight(.medium))
                         .foregroundStyle(Color.secondary)
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     (Text(text) + caretText(tail))
-                        .font(.callout.monospaced())
+                        .font(CompanionType.detail.monospaced())
                         .textSelection(.enabled)
                 }
             }
@@ -91,10 +92,10 @@ struct MarkdownText: View {
     private func marker(_ symbol: String, indent: Int, text: String, tail: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(symbol)
-                .font(.body)
+                .font(CompanionType.content)
                 .foregroundStyle(Color.secondary)
                 .frame(minWidth: 16, alignment: .trailing)
-            inline(text, tail: tail).font(.body)
+            inline(text, tail: tail).font(CompanionType.content)
         }
         .padding(.leading, CGFloat(indent) * 14)
         .fixedSize(horizontal: false, vertical: true)

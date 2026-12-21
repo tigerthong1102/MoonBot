@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Bina pasukan AI anda",
     "native.accountChat.deviceLogin": "Daftar atau log masuk",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Salin pautan",
     "mobile_computer_needed": "Tugas ini memerlukan komputer.",
     "share_google_analytics": "Bantu tingkatkan StartupBot",
-    "google_analytics_details": "Google Analytics menerima maklumat tentang ciri yang anda gunakan dan ID pemasangan yang dijana secara rawak. Hanya apabila anda telah log masuk, Google Analytics turut menerima ID akaun dalam bentuk kod. Tiada mesej, fail atau kunci diterima."
+    "google_analytics_details": "Google Analytics menerima maklumat tentang ciri yang anda gunakan dan ID pemasangan yang dijana secara rawak. Hanya apabila anda telah log masuk, Google Analytics turut menerima ID akaun dalam bentuk kod. Tiada mesej, fail atau kunci diterima.",
+    "mobile_native_factor": "Kod aplikasi pengesah",
+    "mobile_native_credentials": "Semak e-mel dan kata laluan anda.",
+    "mobile_native_password": "Kata laluan",
+    "mobile_native_retry": "Cuba lagi"
   }
 }

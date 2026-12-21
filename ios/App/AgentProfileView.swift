@@ -591,6 +591,7 @@ private struct ModelSearchList: View {
         }
         .overlay { if matches.isEmpty { ContentUnavailableView.search(text: query) } }
         .navigationTitle("Model")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
     }
 }

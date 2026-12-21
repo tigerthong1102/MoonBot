@@ -157,10 +157,9 @@
     <string name="ui_onboardingcopy_notifications_finished">Công việc đã hoàn thành và cập nhật quan trọng</string>
     <string name="ui_onboardingcopy_notifications_title">Nhận thông báo</string>
     <string name="ui_onboardingcopy_unpaired_home_body">Ghép nối điện thoại này với StartupBot để xem các cuộc trò chuyện và trả lời bot.</string>
-    <string name="ui_onboardingcopy_unpaired_home_connect">Kết nối máy tính</string>
+    <string name="ui_onboardingcopy_unpaired_home_connect">Kết nối với máy tính</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">Trên máy tính, mở menu tài khoản trong StartupBot rồi chọn “Kết nối điện thoại”.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Kết nối khi bạn sẵn sàng</string>
-    <string name="ui_onboardingcopy_welcome_connect">Kết nối với máy tính của tôi</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Xây dựng đội ngũ AI của bạn</string>
     <string name="ui_one_time">Một lần</string>
     <string name="ui_open">Mở</string>

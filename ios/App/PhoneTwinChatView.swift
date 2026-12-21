@@ -79,6 +79,7 @@ struct PhoneTwinChatView: View {
         .privacySensitive()
         .onAppear { ProductAnalytics.log(.localTwin) }
         .navigationTitle(Text("On-device AI Twin", tableName: "PhoneTwin"))
+        .navigationBarTitleDisplayMode(.inline)
         .onChange(of: phase) { _, next in if next == .background { lock() } }
         .onDisappear { lock() }
     }

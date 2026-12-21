@@ -20,7 +20,7 @@ import { EmailCodeForm } from "../EmailCodeForm";
 import { SignInPill, useSignInPill } from "./SignInPill";
 import { aiRuns, useWelcomeAi } from "./welcome-ai";
 
-const MASCOT_SIZE = 72;
+const MASCOT_SIZE = 56;
 
 function useEmailSignup(onVerified: () => void) {
   const account = window.ogb?.personalAccount;
@@ -46,7 +46,7 @@ function useEmailSignup(onVerified: () => void) {
   const browser = account.browser;
   if (visible === null) return <div aria-hidden="true" className="mt-5 h-[92px] max-[479px]:h-[136px]" />;
   return (
-    <div className="mt-5 w-[380px] max-w-full">
+    <div data-account-entry="" className="mt-5 w-[380px] max-w-full">
       <EmailCodeForm inlineSignup browser={browser && {
         open: browser.open,
         device: async (email, code) => {
@@ -122,10 +122,10 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
             <MausAvatar color="chrome" size={MASCOT_SIZE} label={DEFAULT_BOT_NAME} />
           )}
         </span>
-        <h1 id="welcome-title" className="mt-6 max-w-[560px] text-[28px] font-normal leading-[34px] tracking-[-0.02em] text-ink">
+        <h1 id="welcome-title" className="mt-3 max-w-[560px] text-[20px] font-semibold leading-6 tracking-[-0.01em] text-ink">
           {productName()}
         </h1>
-        <p className="mt-1 max-w-[420px] text-[17px] font-semibold leading-6 text-ink">{brand().tagline || t("brand.slogan")}</p>
+        <p className="mt-1 max-w-[420px] text-[15px] font-medium leading-5 text-ink">{brand().tagline || t("brand.slogan")}</p>
         {emailSignup ?? (
           <p className="mt-2 max-w-[420px] text-[14px] leading-5 text-ink-secondary">{t("onboarding.welcome.connect")}</p>
         )}

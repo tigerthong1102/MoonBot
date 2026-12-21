@@ -32,7 +32,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.CompanionState
@@ -111,12 +110,12 @@ internal fun NewSectionSheet(onDismiss: () -> Unit) {
                                 Row(modifier = Modifier.fillMaxWidth()) {
                                     Text(
                                         text = if (joinsExisting) stringResource(R.string.ui_adds_to_existing_section) else stringResource(R.string.ui_creates_a_new_section),
-                                        fontSize = 13.sp,
+                                        fontSize = CompanionType.detail,
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
                                         text = "${trimmed.length}/${SectionRules.MAX_NAME_LENGTH}",
-                                        fontSize = 13.sp,
+                                        fontSize = CompanionType.detail,
                                         color = if (trimmed.length > SectionRules.MAX_NAME_LENGTH) {
                                             MaterialTheme.colorScheme.error
                                         } else {
@@ -140,7 +139,7 @@ internal fun NewSectionSheet(onDismiss: () -> Unit) {
                         if (pinnedSelection) {
                             Text(
                                 text = stringResource(R.string.ui_section_pinned_stay),
-                                fontSize = 13.sp,
+                                fontSize = CompanionType.detail,
                                 color = secondaryTint,
                                 modifier = Modifier.padding(horizontal = 20.dp),
                             )
@@ -148,7 +147,7 @@ internal fun NewSectionSheet(onDismiss: () -> Unit) {
 
                         Text(
                             text = stringResource(R.string.ui_bots),
-                            fontSize = 13.sp,
+                            fontSize = CompanionType.detail,
                             fontWeight = FontWeight.SemiBold,
                             color = secondaryTint,
                             modifier = Modifier.padding(horizontal = 20.dp),
@@ -160,7 +159,7 @@ internal fun NewSectionSheet(onDismiss: () -> Unit) {
                                 } else {
                                     stringResource(R.string.ui_section_under_limit)
                                 },
-                                fontSize = 12.sp,
+                                fontSize = CompanionType.detail,
                                 color = secondaryTint,
                                 modifier = Modifier.padding(horizontal = 20.dp),
                             )
@@ -202,8 +201,8 @@ private fun SectionNote(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(text = text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            detail?.let { Text(text = it, fontSize = 12.sp) }
+            Text(text = text, fontSize = CompanionType.detail, fontWeight = FontWeight.Medium)
+            detail?.let { Text(text = it, fontSize = CompanionType.detail) }
         }
     }
 }

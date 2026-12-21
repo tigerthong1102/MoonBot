@@ -70,15 +70,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         let draft = "Unsent navigation test"
         enterDraft(draft, into: input, in: app)
-        // A failed element predicate captures the entire hierarchy while typing is still in flight.
-        let deadline = ContinuousClock.now.advanced(by: .seconds(20))
-        var value = input.value as? String
-        while value != draft && ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(200))
-            value = input.value as? String
-        }
-        XCTAssertLessThanOrEqual(ContinuousClock.now, deadline)
-        XCTAssertEqual(value, draft)
+        try await waitForDraft(draft, in: input, timeout: .seconds(20))
         XCTAssertEqual(input.value as? String, draft)
         let back = app.buttons["Back"]
         XCTAssertTrue(back.isHittable)
@@ -156,12 +148,12 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testOpeningThreadsFromSlashButtonPreservesUnsentDraft() {
+    func testOpeningThreadsFromSlashButtonPreservesUnsentDraft() async throws {
         let app = launchPreview()
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         enterDraft("Unsent manual command draft", into: input, in: app)
-        waitForDraft("Unsent manual command draft", in: input)
+        try await waitForDraft("Unsent manual command draft", in: input)
         app.buttons["Slash commands"].tap()
         let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
@@ -173,7 +165,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testFirstSendOffersInlineSharingWithoutAModalAndPreservesDeclinedDraft() {
+    func testFirstSendOffersInlineSharingWithoutAModalAndPreservesDeclinedDraft() async throws {
         let app = launchPreview(standalone: true)
         app.buttons["threads-toggle.preview-pepper"].tap()
         app.buttons["thread.preview-icloud"].tap()
@@ -182,21 +174,23 @@ final class ThreadNavigationUITests: XCTestCase {
         let action = app.buttons["Allow and send"]
         XCTAssertFalse(action.exists)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        enterDraft("Review the orchard notes", into: input, in: app)
+        let draft = "Review the orchard notes"
+        enterDraft(draft, into: input, in: app)
+        try await waitForDraft(draft, in: input)
         XCTAssertTrue(action.waitForExistence(timeout: 5))
         XCTAssertTrue(action.isHittable)
         XCTAssertFalse(app.alerts.firstMatch.exists)
         app.buttons["Not now"].tap()
         XCTAssertFalse(action.exists)
-        waitForDraft("Review the orchard notes", in: input)
+        try await waitForDraft(draft, in: input)
         app.buttons["Send message"].tap()
         XCTAssertTrue(action.waitForExistence(timeout: 5))
         XCTAssertFalse(app.alerts.firstMatch.exists)
-        waitForDraft("Review the orchard notes", in: input)
+        try await waitForDraft(draft, in: input)
     }
 
     @MainActor
-    func testComputerSuggestionIsOptionalAndOnlyInAccountChat() {
+    func testComputerSuggestionIsOptionalAndOnlyInAccountChat() async throws {
         func openExample(standalone: Bool) -> XCUIApplication {
             let app = launchPreview(standalone: standalone, computerHelp: true)
             app.buttons["threads-toggle.preview-pepper"].tap()
@@ -217,7 +211,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertEqual(copy.label, "Copied")
         let input = app.descendants(matching: .any)["message-input"]
         enterDraft("Explain the formula instead", into: input, in: app)
-        waitForDraft("Explain the formula instead", in: input)
+        try await waitForDraft("Explain the formula instead", in: input)
         app.terminate()
         let paired = openExample(standalone: false)
         XCTAssertFalse(paired.buttons["desktop-copy-link"].exists)
@@ -268,7 +262,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone() {
+    func testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone() async throws {
         let app = launchPreview(standalone: true)
         openGmail(in: app)
         app.buttons["Slash commands"].tap()
@@ -278,12 +272,12 @@ final class ThreadNavigationUITests: XCTestCase {
         app.buttons["Close slash commands"].tap()
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         enterDraft("/steer", into: input, in: app)
-        waitForDraft("/steer", in: input)
+        try await waitForDraft("/steer", in: input)
         XCTAssertFalse(app.buttons["Close slash commands"].exists)
 
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
         enterDraft("/thr", into: input, in: app)
-        waitForDraft("/thr", in: input)
+        try await waitForDraft("/thr", in: input)
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
         app.buttons["Close slash commands"].tap()
         selectThread("preview-gmail", title: "Triage Gmail", in: app)
@@ -365,9 +359,17 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    private func waitForDraft(_ text: String, in input: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: input)
-        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 15), .completed, file: file, line: line)
+    private func waitForDraft(_ text: String, in input: XCUIElement, timeout: Duration = .seconds(15),
+                              file: StaticString = #filePath, line: UInt = #line) async throws {
+        // A failed element predicate can spend the whole wait capturing the accessibility tree.
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        var value = input.value as? String
+        while value != text && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+            value = input.value as? String
+        }
+        XCTAssertEqual(value, text, file: file, line: line)
+        XCTAssertLessThanOrEqual(ContinuousClock.now, deadline, file: file, line: line)
     }
 
     @MainActor

@@ -4,7 +4,7 @@ import XCTest
 #if MOBILE_CHAT_FIXTURE
 final class LocalizationLayoutTests: XCTestCase {
     @MainActor
-    func testWelcomeAndEmailAtLargeType() throws {
+    func testWelcomeAndEmailAtLargeType() async throws {
         let samples = [
             ("en", "Build Your AI Team", "Chat without a computer"),
             ("de", "Stell dein KI-Team zusammen", "Ohne Computer chatten"),
@@ -102,7 +102,12 @@ final class LocalizationLayoutTests: XCTestCase {
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists {
                 let tutorial = app.buttons["Continue"].firstMatch
-                if tutorial.waitForExistence(timeout: 1), tutorial.isHittable, tutorial.frame.minY >= email.frame.maxY {
+                // This system prompt is optional. Avoid XCTest's failure diagnostics when it is absent.
+                let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+                while !tutorial.exists && ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(200))
+                }
+                if tutorial.exists, tutorial.isHittable, tutorial.frame.minY >= email.frame.maxY {
                     tutorial.tap()
                     if !tutorial.waitForNonExistence(timeout: 1), tutorial.isHittable, tutorial.frame.minY >= keyboard.frame.minY {
                         tutorial.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()

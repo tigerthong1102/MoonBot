@@ -45,7 +45,11 @@ private final class LoginProtocol: URLProtocol {
             XCTFail("Unexpected endpoint")
             body = "{}"
         }
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        if body == "timeout" {
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+            return
+        }
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: Int(body) ?? 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
@@ -95,6 +99,39 @@ final class NativeAccountLoginTests: XCTestCase {
         let next = try await api.confirm(email: email, device: grant, otp: "12345678")
         XCTAssertEqual(next, .authenticator)
         XCTAssertEqual(LoginProtocol.paths, ["/api/auth/mobile/confirm"])
+    }
+
+    func testLostConfirmationPollsWithoutReplayingCredentials() async throws {
+        let api = login()
+        for (password, fault) in [("", "timeout"), ("test-password", "504")] {
+            LoginProtocol.reset(profile: fault)
+            let result = try await api.confirm(email: "user@example.invalid", device: device(), otp: "12345678",
+                                               password: password, factor: "test-backup",
+                                               check: password.isEmpty ? nil : "test-human")
+            XCTAssertEqual(result, .unconfirmed)
+            var polls = 0
+            let signedIn = try await result.exchange {
+                polls += 1
+                return polls == 2
+            }
+            XCTAssertTrue(signedIn)
+            XCTAssertEqual(polls, 2)
+            XCTAssertEqual(LoginProtocol.paths, [password.isEmpty ? "/api/auth/mobile/confirm" : "/api/auth/mobile/password"])
+        }
+    }
+
+    func testPendingGrantDoesNotGrantAccessAndMFAStopsBeforeExchange() async throws {
+        var polls = 0
+        let pending = try await NativeAccountLogin.Challenge.unconfirmed.exchange { polls += 1; return false }
+        XCTAssertFalse(pending)
+        XCTAssertEqual(polls, 2)
+        let challenged = try await NativeAccountLogin.Challenge.authenticator.exchange { XCTFail("MFA pending"); return true }
+        XCTAssertFalse(challenged)
+        LoginProtocol.reset(profile: "401")
+        do {
+            _ = try await login().confirm(email: "user@example.invalid", device: device(), otp: "00000000")
+            XCTFail("An explicit rejection cannot be recovered as an ambiguous response")
+        } catch NativeAccountLogin.Failure.code {}
     }
 
     func testMalformedReplyAndMissingProofFailClosed() async throws {

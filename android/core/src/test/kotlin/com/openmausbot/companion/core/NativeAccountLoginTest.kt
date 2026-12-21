@@ -63,6 +63,38 @@ class NativeAccountLoginTest {
         assertEquals(listOf("/api/auth/mobile/confirm"), paths)
     }
 
+    @Test fun lostConfirmationPollsWithoutReplayingCredentials() = runBlocking {
+        for (password in listOf("", "test-password")) {
+            var confirmations = 0
+            val api = NativeAccountLogin(OkHttpClient.Builder().addInterceptor { chain ->
+                confirmations++
+                if (password.isEmpty()) throw java.net.SocketTimeoutException()
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(504).message("Timeout").body("".toResponseBody()).build()
+            }.build())
+            val result = api.confirm(address, grant, "12345678", password, "test-backup",
+                if (password.isEmpty()) null else "test-check")
+            assertEquals(NativeAccountLogin.Challenge.UNCONFIRMED, result)
+            var polls = 0
+            assertTrue(result.exchange { ++polls == 2 })
+            assertEquals(2, polls)
+            assertEquals(1, confirmations)
+        }
+    }
+
+    @Test fun pendingGrantAndUnmetFactorNeverGrantAccess() = runBlocking {
+        var polls = 0
+        assertEquals(false, NativeAccountLogin.Challenge.UNCONFIRMED.exchange { polls++; false })
+        assertEquals(2, polls)
+        assertEquals(false, NativeAccountLogin.Challenge.AUTHENTICATOR.exchange { error("MFA pending") })
+        val api = NativeAccountLogin(OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(401).message("Denied").body("".toResponseBody()).build()
+        }.build())
+        val failure = assertFailsWith<NativeAccountLogin.Failure> { api.confirm(address, grant, "00000000") }
+        assertEquals(NativeAccountLogin.Reason.CODE, failure.reason)
+    }
+
     @Test fun rejectsMissingProofAndConflictingResults() = runBlocking {
         assertFailsWith<IllegalArgumentException> { login().confirm(address, grant, "", "test-password") }
         assertFailsWith<IllegalArgumentException> { login().send(address, grant, "bad\nvalue") }

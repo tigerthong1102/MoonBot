@@ -350,7 +350,7 @@ internal fun MobileEmailLogin(
                         Text(stringResource(R.string.mobile_use_existing_code), textAlign = TextAlign.Center)
                     }
                 }
-                if (device != null && (!nativeSent || passwordMode) && !account.approved) {
+                if (device != null && (!nativeSent || passwordMode) && account.confirmation == null) {
                     if (account.failed) {
                         TextButton(onClick = { account.resetCheck() }) { Text(stringResource(R.string.mobile_native_retry)) }
                     } else if (account.answer.isEmpty()) {
@@ -358,7 +358,7 @@ internal fun MobileEmailLogin(
                     }
                 }
                 if (signingIn) {
-                    if (!account.approved) {
+                    if (account.confirmation == null) {
                         val label = when {
                             account.needsFactor -> R.string.mobile_native_factor
                             passwordMode -> R.string.mobile_native_password
@@ -389,7 +389,7 @@ internal fun MobileEmailLogin(
         {
             val grant = device
             val canSubmit = when {
-                account.approved -> true
+                account.confirmation != null -> true
                 grant != null && !signingIn -> account.answer.isNotEmpty()
                 passwordMode && (account.password.length !in 1..128 || account.answer.isEmpty()) -> false
                 account.needsFactor -> account.factor.isNotBlank()
@@ -418,7 +418,7 @@ internal fun MobileEmailLogin(
                                 account.resetCheck()
                                 return@launch
                             }
-                            if (!account.approved) {
+                            if (account.confirmation == null) {
                                 val next = login.confirm(email.trim(), grant, code.trim(), account.password, account.factor.trim(),
                                     if (passwordMode) account.answer else null)
                                 if (next == NativeAccountLogin.Challenge.AUTHENTICATOR) {
@@ -426,13 +426,22 @@ internal fun MobileEmailLogin(
                                     account.resetCheck()
                                     return@launch
                                 }
-                                account.approved = true
-                                account.password = ""
-                                account.factor = ""
-                                code = ""
+                                account.confirmation = next
+                                account.resetCheck()
+                                if (next == NativeAccountLogin.Challenge.APPROVED) {
+                                    account.password = ""
+                                    account.factor = ""
+                                    code = ""
+                                }
                             }
-                            if (!session.finishMobileDevice(connection, email.trim(), grant, allowDrafts, aiSharing = false)) {
-                                throw NativeAccountLogin.Failure(NativeAccountLogin.Reason.EXPIRED)
+                            // A transient poll error leaves this step active for the next Sign in.
+                            val outcome = account.confirmation ?: return@launch
+                            val signedIn = outcome.exchange {
+                                session.finishMobileDevice(connection, email.trim(), grant, allowDrafts, aiSharing = false)
+                            }
+                            if (!signedIn) {
+                                account.confirmation = null
+                                throw NativeAccountLogin.Failure(NativeAccountLogin.Reason.UNAVAILABLE)
                             }
                             close()
                         }

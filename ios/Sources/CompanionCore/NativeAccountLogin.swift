@@ -7,7 +7,18 @@ public struct NativeAccountLogin: Sendable {
     public static let checkURL = URL(string: issuer + "/account/mobile-check")!
     public enum Failure: Error { case unavailable, credentials, code, limited, expired }
     public enum Challenge: Sendable, Equatable {
-        case authenticator, approved
+        case authenticator, approved, unconfirmed
+
+        /// Only the gateway can exchange an approved device. Never replay a password or one-use code.
+        public func exchange(_ poll: () async throws -> Bool) async throws -> Bool {
+            guard self != .authenticator else { return false }
+            try Task.checkCancellation()
+            if try await poll() { return true }
+            guard self == .unconfirmed else { throw Failure.expired }
+            // The first 202 can race the issuer's transaction. Only retry the read of the same grant.
+            try await Task.sleep(for: .milliseconds(600))
+            return try await poll()
+        }
     }
 
     private let session: URLSession
@@ -49,6 +60,9 @@ public struct NativeAccountLogin: Sendable {
         switch http.statusCode {
         case 200:
             return try JSONDecoder().decode(Reply.self, from: data)
+        case 408, 500...599:
+            if path == "/api/auth/mobile/send-code" { throw Failure.unavailable }
+            throw URLError(.badServerResponse)
         case 429: throw Failure.limited
         case 410: throw Failure.expired
         case 400, 401: throw payload["password"] == nil ? Failure.code : Failure.credentials
@@ -82,7 +96,13 @@ public struct NativeAccountLogin: Sendable {
             data["password"] = password
         }
         if !factor.isEmpty { data["code"] = factor }
-        let result = try await post(password.isEmpty ? "/api/auth/mobile/confirm" : "/api/auth/mobile/password", data, check: check)
+        let result: Reply
+        do {
+            result = try await post(password.isEmpty ? "/api/auth/mobile/confirm" : "/api/auth/mobile/password", data, check: check)
+        } catch let error as URLError where [.timedOut, .networkConnectionLost, .badServerResponse].contains(error.code) {
+            try Task.checkCancellation()
+            return .unconfirmed
+        }
         switch (result.challenge, result.ok) {
         case ("totp", nil): return .authenticator
         case (nil, true): return .approved

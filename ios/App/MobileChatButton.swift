@@ -125,7 +125,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     @State private var password = ""
     @State private var needsFactor = false
     @State private var factor = ""
-    @State private var approved = false
+    @State private var confirmation: NativeAccountLogin.Challenge?
     @State private var submitting = false
     @State private var device: CompanionClient.MobileDevice?
     @State private var checking = false
@@ -138,7 +138,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     private var canSubmit: Bool {
         if checking || submitting { return false }
         if !choosing { return !address.isEmpty }
-        if approved { return true }
+        if confirmation != nil { return true }
         if needsFactor { return !factor.isEmpty }
         if passwordMode { return !password.isEmpty && password.utf16.count <= 128 }
         return form.canSubmit(hasDeviceApproval: false)
@@ -150,7 +150,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         password = ""
         passwordMode = false
         needsFactor = false
-        approved = false
+        confirmation = nil
         factor = ""
         answer = ""
         checking = false
@@ -218,7 +218,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 Label { Text(verbatim: address).foregroundStyle(.primary) } icon: { Image(systemName: "pencil") }
                     .font(CompanionType.content).frame(minHeight: 44)
             }.accessibilityHint(Text("Change email", tableName: "StartupBotMobile"))
-            if !form.acceptsCode && !needsFactor && !approved && !checking {
+            if !form.acceptsCode && !needsFactor && confirmation == nil && !checking {
                 // A segmented picker clips long translations and ignores larger reading sizes.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: CompanionSpacing.small) { methods }.fixedSize(horizontal: true, vertical: false)
@@ -253,7 +253,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     }
 
     @ViewBuilder private var verification: some View {
-        if approved {
+        if confirmation != nil {
             EmptyView()
         } else if needsFactor {
             LoginField(label: Text("Authenticator code", tableName: "StartupBotMobile"), value: $factor, sensitive: true)
@@ -466,7 +466,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
             }
             try Task.checkCancellation()
             if let device {
-                if !approved && (passwordMode || !form.acceptsCode) && answer.isEmpty {
+                if confirmation == nil && (passwordMode || !form.acceptsCode) && answer.isEmpty {
                     checkFailed = false
                     checking = true
                     return
@@ -481,7 +481,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                     }
                     return
                 }
-                if !approved {
+                if confirmation == nil {
                     let next = try await login.confirm(email: address, device: device,
                         otp: form.code.trimmingCharacters(in: .whitespacesAndNewlines),
                         password: password, factor: factor, check: passwordMode ? answer : nil)
@@ -489,13 +489,23 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                         needsFactor = true
                         return
                     }
-                    approved = true
-                    password = ""
-                    form.code = ""
-                    factor = ""
+                    confirmation = next
+                    if next == .approved {
+                        password = ""
+                        form.code = ""
+                        factor = ""
+                    }
                 }
-                guard try await session.finishMobileDevice(connection, email: address, device: device,
-                    allowDrafts: form.allowDrafts, aiSharing: false) else { throw NativeAccountLogin.Failure.expired }
+                // Retain the polling step across network errors. A pending grant is not a login.
+                guard let outcome = confirmation else { return }
+                let signedIn = try await outcome.exchange {
+                    try await session.finishMobileDevice(connection, email: address, device: device,
+                        allowDrafts: form.allowDrafts, aiSharing: false)
+                }
+                if !signedIn {
+                    confirmation = nil
+                    throw NativeAccountLogin.Failure.unavailable
+                }
             } else {
                 try await session.signInToMobile(connection, email: address, code: form.code,
                     allowDrafts: form.allowDrafts, aiSharing: false)

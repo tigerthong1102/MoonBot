@@ -18,7 +18,7 @@ internal class AccountPasswordForm {
     var password by mutableStateOf("")
     var factor by mutableStateOf("")
     var needsFactor by mutableStateOf(false)
-    var approved by mutableStateOf(false)
+    var confirmation by mutableStateOf<NativeAccountLogin.Challenge?>(null)
     var answer by mutableStateOf("")
     var failed by mutableStateOf(false)
     var attempt by mutableIntStateOf(0)

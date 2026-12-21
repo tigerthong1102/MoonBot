@@ -3,7 +3,9 @@ package com.openmausbot.companion.core
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -26,7 +28,24 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
 
     enum class Reason { CREDENTIALS, CODE, LIMITED, EXPIRED, UNAVAILABLE }
     class Failure(val reason: Reason) : IOException()
-    enum class Challenge { AUTHENTICATOR, APPROVED }
+    enum class Challenge {
+        AUTHENTICATOR, APPROVED, UNCONFIRMED;
+
+        // Poll with the original device secret. Never replay a password or one-use code.
+        suspend fun exchange(poll: suspend () -> Boolean): Boolean {
+            if (this == AUTHENTICATOR) return false
+            currentCoroutineContext().ensureActive()
+            if (poll()) return true
+            if (this != UNCONFIRMED) throw Failure(Reason.EXPIRED)
+            // A pending response can race the issuer's transaction.
+            delay(600)
+            return poll()
+        }
+    }
+
+    private class UnknownResult : IOException()
+    private fun lostResponse(e: IOException) = e is java.io.InterruptedIOException || e is java.io.EOFException ||
+        e.cause is java.io.EOFException || e is java.net.SocketException
 
     private suspend fun post(
         path: String, body: Map<String, String>, check: String? = null,
@@ -47,6 +66,10 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
                     if (source.request(65536)) throw Failure(Reason.UNAVAILABLE)
                     CompanionJson.parseToJsonElement(source.readUtf8()).jsonObject
                 }
+                408, in 500..599 -> {
+                    if (path == "/api/auth/mobile/send-code") throw Failure(Reason.UNAVAILABLE)
+                    throw UnknownResult()
+                }
                 429 -> throw Failure(Reason.LIMITED)
                 410 -> throw Failure(Reason.EXPIRED)
                 400, 401 -> throw Failure(if ("password" in body) Reason.CREDENTIALS else Reason.CODE)
@@ -64,9 +87,7 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
                 "email" to email, "device" to device.code, "secret" to device.secret,
             ), check)
         } catch (e: IOException) {
-            if (e is java.io.InterruptedIOException || e is java.io.EOFException ||
-                e.cause is java.io.EOFException || e is java.net.SocketException
-            ) {
+            if (lostResponse(e)) {
                 return Delivery.UNCONFIRMED
             }
             throw e
@@ -87,7 +108,13 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
             data["password"] = password
         }
         if (factor.isNotEmpty()) data["code"] = factor
-        val result = post(if (password.isEmpty()) "/api/auth/mobile/confirm" else "/api/auth/mobile/password", data, check)
+        val result = try {
+            post(if (password.isEmpty()) "/api/auth/mobile/confirm" else "/api/auth/mobile/password", data, check)
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            if (e is UnknownResult || lostResponse(e)) return Challenge.UNCONFIRMED
+            throw e
+        }
         return when {
             result["challenge"]?.jsonPrimitive?.content == "totp" && "ok" !in result -> Challenge.AUTHENTICATOR
             result["ok"]?.jsonPrimitive?.booleanOrNull == true && "challenge" !in result -> Challenge.APPROVED

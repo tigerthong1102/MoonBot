@@ -628,6 +628,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
     });
     handle("personal-account:open", () => open(true));
     handle("personal-account:state", async () => shared ? (await shared.profile())?.email ?? null : personalAccountEmail(origin()));
+    handle("personal-account:discovery", (_event, body) => shared ? shared.discovery(body) : null);
     handle("personal-account:profile", () => shared ? shared.profile() : personalAccountProfile(origin()));
     async function auth(email, otp) {
       if (shared) return shared.auth(email, otp);

@@ -9864,5 +9864,11 @@
   "personalInbox.autoDelete": "Automatycznie usuwaj nowe wiadomości",
   "personalInbox.media": "Multimedia",
   "personalInbox.links": "Linki",
-  "personalInbox.createBot": "Utwórz z botem"
+  "personalInbox.createBot": "Utwórz z botem",
+  "personalUpdates.panel.title": "Co nowego",
+  "personalUpdates.panel.country": "Kraj",
+  "personalUpdates.panel.auto": "Automatycznie",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Wiadomości o AI",
+  "personalUpdates.panel.world": "Świat"
 }

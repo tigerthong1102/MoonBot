@@ -7564,5 +7564,11 @@
   "personalInbox.autoDelete": "Neue Nachrichten automatisch löschen",
   "personalInbox.media": "Medien",
   "personalInbox.links": "Links",
-  "personalInbox.createBot": "Mit Bot erstellen"
+  "personalInbox.createBot": "Mit Bot erstellen",
+  "personalUpdates.panel.title": "Neuigkeiten",
+  "personalUpdates.panel.country": "Land",
+  "personalUpdates.panel.auto": "Automatisch",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "KI-Nachrichten",
+  "personalUpdates.panel.world": "Welt"
 }

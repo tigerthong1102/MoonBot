@@ -222,7 +222,12 @@ struct ChatListView: View {
     }
 
     private func header(_ page: RosterTab) -> some View {
-        HStack(spacing: 8) {
+        let updatesID = session.isMobileAccount && session.status != .unauthorized ? session.connection?.id : nil
+        let showsCreate = session.canAdminister || session.isMobileAccount
+        return HStack(spacing: 8) {
+            if let id = updatesID {
+                UpdatesShortcut(connectionID: id).id(id)
+            }
             RosterShortcuts { path.append($0) }
             VStack(spacing: 2) {
                 Text(page == .home ? "StartupBot" : "Bots")
@@ -236,7 +241,7 @@ struct ChatListView: View {
                         .accessibilityIdentifier("paired-computer-status")
                 }
             }
-            .padding(.leading, session.canAdminister || session.isMobileAccount ? 52 : 0)
+            .padding(.leading, showsCreate && updatesID == nil ? 52 : 0)
             .frame(maxWidth: .infinity)
             createButton
             NavigationLink { SettingsView() } label: {

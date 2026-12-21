@@ -100,3 +100,9 @@ Preserve the named entrypoint on issuer updates. Before routing a release, check
 the gateway's issuer, start and poll endpoints, including a pending approval, a lost
 response, and local logout. Check sign-in on an existing OTP-only account separately.
 For account removal use the session-bound deletion endpoints, including after enrollment.
+
+## Personal updates
+
+Apply migration 0025 after 0024 before deploying this Worker. The daily job
+expires topic counters and replaces the internal editorial briefing. See the
+[rollout, privacy controls and verification plan](../../docs/personal-updates.md).

@@ -1,0 +1,13 @@
+diff --git a/src/lib/usage-data.ts b/src/lib/usage-data.ts
+index 1cf11f494b..0fa2fbb907 100644
+--- a/src/lib/usage-data.ts
++++ b/src/lib/usage-data.ts
+@@ -37,5 +37,8 @@ export function usageDataOn(): boolean {
+ /** Off the grid is on for this page's server: StartupBot sends nothing about the person, whatever the detailed switches say. */
+ export const offTheGrid = (): boolean => server?.offTheGrid === true;
+
++/** Account activity needs a known privacy setting, even with a previously saved opt-in. */
++export const accountActivityAllowed = (): boolean => server !== undefined && !offTheGrid();
++
+ /** The server's environment variable holding usage data off for every page of it, if one does. */
+ export const usageDataForcedBy = (): UsageDataForcedBy | undefined => server?.usageDataForcedBy ?? undefined;

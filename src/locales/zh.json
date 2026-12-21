@@ -14469,5 +14469,11 @@
   "personalInbox.autoDelete": "自动删除新消息",
   "personalInbox.media": "媒体",
   "personalInbox.links": "链接",
-  "personalInbox.createBot": "通过机器人创建"
+  "personalInbox.createBot": "通过机器人创建",
+  "personalUpdates.panel.title": "最新动态",
+  "personalUpdates.panel.country": "国家或地区",
+  "personalUpdates.panel.auto": "自动",
+  "personalUpdates.panel.blog": "博客",
+  "personalUpdates.panel.news": "AI 新闻",
+  "personalUpdates.panel.world": "世界"
 }

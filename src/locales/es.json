@@ -9286,5 +9286,11 @@
   "personalInbox.autoDelete": "Eliminar mensajes nuevos automáticamente",
   "personalInbox.media": "Multimedia",
   "personalInbox.links": "Enlaces",
-  "personalInbox.createBot": "Crear con un bot"
+  "personalInbox.createBot": "Crear con un bot",
+  "personalUpdates.panel.title": "Novedades",
+  "personalUpdates.panel.country": "País",
+  "personalUpdates.panel.auto": "Automático",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Noticias de IA",
+  "personalUpdates.panel.world": "Mundo"
 }

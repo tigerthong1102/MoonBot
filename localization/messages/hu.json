@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "A diktálás egyelőre csak macOS-en érhető el.",
     "composer.dictation.permission": "A diktáláshoz hozzáférés szükséges a mikrofonhoz és a beszédfelismeréshez. Engedélyezze mindkettőt a Rendszerbeállítások → Adatvédelem és biztonság menüben.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Első üzenet",
     "personalInbox.taskFollow": "További kérdések · legfeljebb 3, soronként egy",
     "personalInbox.taskFare": "Megosztásra jóváhagyott viteldíjadatok (opcionális)",
-    "personalInbox.taskRules": "24 órán át csak az alábbi üzenetek küldhetők el. Egyértelmű igenlő válasz, időpont vagy utazási mód megadása után a következő kérdésre kerül sor. Ha valaki az árról érdeklődik, a megadott viteldíjadatok egyszer használhatók fel. Minden más esetben visszakerül Önhöz a feladat. Foglalás és fizetés nem lehetséges.",
+    "personalInbox.taskRules": "24 órán át csak az Ön által alább jóváhagyott üzenetek küldhetők el, változtatás nélkül és csak annak a címzettnek, akit jóváhagy. Egyértelmű igenlő válasz, időpont vagy utazási mód megadása után a következő kérdésre kerül sor. Ha a címzett az árról érdeklődik, a megadott viteldíjadatok egyszer használhatók fel. Minden más esetben visszakerül Önhöz a feladat. Foglalás és fizetés nem lehetséges.",
     "personalInbox.taskBlocked": "Először kapcsolja be a kimenő feladatokat az AI Twin beérkező üzeneteinek beállításaiban.",
     "personalInbox.taskSend": "Küldés a saját AI Twin nevében",
     "personalInbox.taskPrivate": "Az utasításai privátak maradnak. Küldés előtt ellenőrizze és hagyja jóvá a címzettet és az üzenet pontos szövegét.",

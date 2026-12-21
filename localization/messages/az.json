@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Diktə hələlik yalnız macOS-da mövcuddur.",
     "composer.dictation.permission": "Diktə üçün mikrofona və nitqin tanınmasına giriş lazımdır. Sistem parametrləri → Məxfilik və təhlükəsizlik bölməsində hər ikisini aktivləşdirin.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "İlk mesaj",
     "personalInbox.taskFollow": "Əlavə suallar · ən çox 3, hər sətirdə bir sual",
     "personalInbox.taskFare": "Paylaşılmasını təsdiqlədiyim gediş haqqı məlumatları (istəyə bağlı)",
-    "personalInbox.taskRules": "24 saat ərzində yalnız aşağıdakı mesajlar göndərilə bilər. Aydın “bəli” cavabı, vaxt və ya nəqliyyat seçimi növbəti suala keçməyə imkan verir. Qiymət soruşulduqda gediş haqqı məlumatlarınızdan bir dəfə istifadə oluna bilər. Digər hallarda sizə müraciət edilir. Rezervasiya və ödəniş edilmir.",
+    "personalInbox.taskRules": "24 saat ərzində təsdiqlədiyiniz alıcıya yalnız aşağıda təsdiqlədiyiniz mesajlar dəyişdirilmədən göndərilə bilər. Aydın “bəli” cavabı, vaxt və ya nəqliyyat seçimi söhbəti növbəti suala keçirir. Qiymət soruşulduqda gediş haqqı məlumatlarınızdan bir dəfə istifadə oluna bilər. Digər hallarda sizə müraciət edilir. Rezervasiya və ödəniş edilmir.",
     "personalInbox.taskBlocked": "Əvvəlcə AI Twin-in gələnlər qutusunun parametrlərində başqaları ilə əlaqə saxlamaq üçün tapşırıqları aktivləşdirin.",
     "personalInbox.taskSend": "AI Twin-imin adından göndər",
     "personalInbox.taskPrivate": "Təlimatlarınız məxfi qalır. Göndərməzdən əvvəl alıcını və mesajın dəqiq mətnini yoxlayıb təsdiqləyin.",

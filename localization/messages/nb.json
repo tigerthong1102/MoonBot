@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Diktering er foreløpig bare tilgjengelig på macOS.",
     "composer.dictation.permission": "Diktering trenger tilgang til mikrofon og talegjenkjenning. Slå på begge i Systeminnstillinger → Personvern og sikkerhet.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Første melding",
     "personalInbox.taskFollow": "Oppfølgingsspørsmål · opptil 3, ett per linje",
     "personalInbox.taskFare": "Prisopplysninger jeg godkjenner for deling (valgfritt)",
-    "personalInbox.taskRules": "Bare meldingene nedenfor kan sendes, og bare i 24 timer. Ved et tydelig ja, et tidspunkt eller et valg av reisemåte går jeg ett spørsmål videre. Ved spørsmål om pris kan jeg bruke prisopplysningene dine én gang. Alt annet går tilbake til deg. Ingen bestillinger eller betalinger.",
+    "personalInbox.taskRules": "I 24 timer kan bare meldingene du godkjenner nedenfor, sendes uendret og bare til mottakeren du godkjenner. Ved et tydelig ja, et tidspunkt eller et valg av reisemåte går jeg ett spørsmål videre. Ved spørsmål om pris kan jeg bruke opplysningene dine om reiseprisen én gang. Alt annet går tilbake til deg. Ingen bestillinger eller betalinger.",
     "personalInbox.taskBlocked": "Slå først på utgående oppgaver i innstillingene for AI Twin-innboksen.",
     "personalInbox.taskSend": "Send som min AI Twin",
     "personalInbox.taskPrivate": "Instruksjonene dine forblir private. Sjekk og godkjenn mottakeren og den nøyaktige ordlyden før sending.",

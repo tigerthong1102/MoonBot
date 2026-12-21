@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Narekovanje je za zdaj na voljo samo v sistemu macOS.",
     "composer.dictation.permission": "Za narekovanje je potreben dostop do mikrofona in prepoznavanja govora. Oboje omogočite v razdelku Sistemske nastavitve → Zasebnost in varnost.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Prvo sporočilo",
     "personalInbox.taskFollow": "Dodatna vprašanja · največ 3, vsako v svoji vrstici",
     "personalInbox.taskFare": "Podatki o ceni vožnje, ki jih dovolim deliti (neobvezno)",
-    "personalInbox.taskRules": "V naslednjih 24 urah je dovoljeno poslati samo spodnja sporočila. Ob jasnem pritrdilnem odgovoru, navedbi ure ali izbiri prevoza sledi eno dodatno vprašanje. Ob vprašanju o ceni se lahko vaši podatki o ceni vožnje uporabijo enkrat. Vse drugo se vrne v vašo presojo. Brez rezervacij ali plačil.",
+    "personalInbox.taskRules": "V naslednjih 24 urah je prejemniku, ki ga potrdite, dovoljeno poslati le sporočila, ki jih potrdite spodaj, in sicer brez sprememb. Ob jasnem pritrdilnem odgovoru, navedbi ure ali izbiri prevoza sledi naslednje vprašanje. Ob vprašanju o ceni se lahko vaši podatki o ceni vožnje uporabijo enkrat. Vse drugo se vrne v vašo presojo. Brez rezervacij ali plačil.",
     "personalInbox.taskBlocked": "Najprej v nastavitvah nabiralnika AI Twin omogočite opravila za vzpostavljanje stikov.",
     "personalInbox.taskSend": "Pošlji kot moj AI Twin",
     "personalInbox.taskPrivate": "Vaša navodila ostanejo zasebna. Pred pošiljanjem preverite in potrdite prejemnika in natančno besedilo sporočila.",

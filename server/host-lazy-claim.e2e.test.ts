@@ -367,8 +367,8 @@ describe("lazy host claim and pin on use (issue #1650)", () => {
     // Exactly what the mounted proxy sends for launch_app { bundle_id: "com.google.Chrome", urls: [...] }.
     const first = timed(client.state(true, { app: "Chrome", site: "calendar.google.com" }));
     const card = await openYourComputerCard(base, task.threadId);
-    expect(card.title).toBe("I need to use your Chrome where you're signed in to calendar.google.com. Allow once?");
-    expect(card.subtitle).toBe("Host Asking Bot can use your files and apps here: it sees your screen and clicks and types on it, for this request only.");
+    expect(card.title).toBe("I need to use Chrome, where you're signed in to calendar.google.com. Allow once?");
+    expect(card.subtitle).toBe("For this request only, Host Asking Bot can take several steps during this turn. It can use your files and apps, see your screen, click and type.");
     expect((await threadState(bot.id, task.threadId))?.activity).toBe("waiting-on-you");
     // Unanswered, the call is not performed and says why, then waits again.
     const unanswered = await first;

@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Sanelu on toistaiseksi käytettävissä vain macOS:ssä.",
     "composer.dictation.permission": "Sanelu tarvitsee mikrofonin ja puheentunnistuksen käyttöoikeudet. Ota molemmat käyttöön kohdassa Järjestelmäasetukset → Tietosuoja ja suojaus.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Ensimmäinen viesti",
     "personalInbox.taskFollow": "Jatkokysymykset · enintään 3, kukin omalle rivilleen",
     "personalInbox.taskFare": "Hintatiedot, joiden jakamisen hyväksyn (valinnainen)",
-    "personalInbox.taskRules": "Vain alla olevia viestejä voi lähettää ja vain 24 tunnin ajan. Selkeä myöntävä vastaus, kellonaika tai kulkutavan valinta vie keskustelua yhden kysymyksen eteenpäin. Jos hintaa kysytään, antamiasi hintatietoja voi käyttää kerran. Kaikki muu ohjataan sinulle. Ei varauksia eikä maksuja.",
+    "personalInbox.taskRules": "24 tunnin ajan voi lähettää vain alla hyväksymäsi viestit sellaisinaan ja vain hyväksymällesi vastaanottajalle. Selkeä myöntävä vastaus, kellonaika tai kulkutavan valinta vie keskustelua yhden kysymyksen eteenpäin. Jos hintaa kysytään, antamiasi tietoja matkan hinnasta voi käyttää kerran. Kaikki muu ohjataan sinulle. Ei varauksia eikä maksuja.",
     "personalInbox.taskBlocked": "Ota ensin yhteydenottotehtävät käyttöön AI Twin -postilaatikon asetuksissa.",
     "personalInbox.taskSend": "Lähetä oman AI Twin -agenttini nimissä",
     "personalInbox.taskPrivate": "Ohjeesi pysyvät yksityisinä. Tarkista ja hyväksy vastaanottaja ja viestin tarkka sanamuoto ennen lähetystä.",

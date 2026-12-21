@@ -658,6 +658,12 @@ function Call({ bot }: { bot: Bot }) {
         }
         // English is read exactly as before; chineseConsent only adds the Chinese answers.
         const decision = YES.test(said) ? "allow" : NO.test(said) ? "deny" : chineseConsent(said);
+        // Only a refusal can settle a scripted routine by voice. Review and confirm in chat.
+        if (open.routine && decision !== "deny") {
+          setHeard("");
+          void sayThenListen(t("approval.voice.routineReview"));
+          return;
+        }
         if (decision) {
           const allow = decision === "allow";
           if (allow && open.skill) {

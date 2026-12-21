@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Diktering is tans net op macOS beskikbaar.",
     "composer.dictation.permission": "Diktering vereis toegang tot die mikrofoon en spraakherkenning. Skakel albei aan in Stelselinstellings → Privaatheid en sekuriteit.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Eerste boodskap",
     "personalInbox.taskFollow": "Opvolgvrae · hoogstens 3, een per reël",
     "personalInbox.taskFare": "Tariefinligting wat met my toestemming gedeel mag word (opsioneel)",
-    "personalInbox.taskRules": "Net die boodskappe hieronder mag vir 24 uur gestuur word. ’n Duidelike ja, tyd of vervoerkeuse laat die gesprek met een vraag vorder. As iemand die prys vra, kan jou tariefinligting een keer gebruik word. Enigiets anders word na jou terugverwys. Geen besprekings of betalings nie.",
+    "personalInbox.taskRules": "Vir 24 uur mag net die boodskappe wat jy hieronder goedkeur, sonder enige wysigings gestuur word aan die ontvanger wat jy goedkeur. ’n Duidelike ja, tyd of vervoerkeuse laat die gesprek met een vraag vorder. As die ontvanger na die prys vra, kan jou tariefinligting een keer gebruik word. Enigiets anders word na jou terugverwys. Geen besprekings of betalings nie.",
     "personalInbox.taskBlocked": "Skakel eers uitgaande take in die instellings van jou AI Twin-inkassie aan.",
     "personalInbox.taskSend": "Stuur as my AI Twin",
     "personalInbox.taskPrivate": "Jou instruksies bly privaat. Gaan die ontvanger en presiese bewoording na en keur albei goed voordat jy stuur.",

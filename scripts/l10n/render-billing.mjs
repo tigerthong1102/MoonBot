@@ -13,7 +13,7 @@ const cssPath = entry.match(/<link rel="stylesheet"[^>]*href="\/([^"]+)"/)[1];
 const css = readFileSync(join(dist, cssPath), "utf8").replace(/url\(\/?assets\/([\w.-]+\.woff2)\)/g,
   (_, font) => "url(data:font/woff2;base64," + readFileSync(join(dist, "assets", font)).toString("base64") + ")");
 const bundle = await build({
-  entryPoints: [process.env.ACCESS_SCENES ? "scripts/l10n/access-scenes.jsx" : "scripts/l10n/billing-scenes.jsx"], bundle: true, platform: "browser", format: "iife", loader: { ".css": "empty", ".png": "dataurl" },
+  entryPoints: [process.env.APPROVAL_SCENES ? "scripts/l10n/approval-scenes.jsx" : process.env.ACCESS_SCENES ? "scripts/l10n/access-scenes.jsx" : "scripts/l10n/billing-scenes.jsx"], bundle: true, platform: "browser", format: "iife", loader: { ".css": "empty", ".png": "dataurl" },
   plugins: [{ name: "offline-scenes", setup(build) {
     build.onResolve({ filter: /.*/ }, args => args.kind === "dynamic-import" && !args.path.endsWith(".json")
       ? { path: args.path, external: true } : undefined);
@@ -22,7 +22,7 @@ const bundle = await build({
   banner: { js: "var fixtureImages = () => ({});" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": "{}", "import.meta.glob": "fixtureImages" },
 });
-const views = process.env.ACCESS_SCENES ? ["none", "view", "chat", "edit", "phone", "suggest", "department"] : process.env.SETUP_SCENES ? ["accountEntry", "pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"] : ["choose", "pay", "late", "cancel", "done", "resume", "reset", "code", "replace"];
+const views = process.env.APPROVAL_SCENES ? ["menuWide", "menuCompact", "session", "key", "command", "computer", "longSite", "outbound"] : process.env.ACCESS_SCENES ? ["none", "view", "chat", "edit", "phone", "suggest", "department"] : process.env.SETUP_SCENES ? ["accountEntry", "pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"] : ["choose", "pay", "late", "cancel", "done", "resume", "reset", "code", "replace"];
 const screens = [[320, 568, 16], [390, 780, 16], [568, 320, 16], [640, 780, 16], [1024, 800, 16], [320, 568, 20], [568, 320, 20]];
 const chrome = await launchChrome(executable);
 const failures = [];
@@ -64,6 +64,17 @@ try {
         if (root.matches("[data-share-bot]") && /(botAccess|lookedAfter)[.][a-zA-Z]/.test(root.textContent)) failures.push("untranslated key");
         if (root.scrollWidth > innerWidth + 1) failures.push("page overflow");
         if (root.closest(".ui-scrim") && Number(getComputedStyle(root.closest(".ui-scrim")).opacity) < 1) failures.push("opening transition");
+        if ("${view}" === "computer") {
+          const site = root.querySelector("[data-ask-card=approval] bdi");
+          if (!site || site.dir !== "ltr" || site.querySelector("[data-approval-site]")?.textContent !== "calendar.example.invalid" ||
+              site.getBoundingClientRect().height > parseFloat(getComputedStyle(site).lineHeight) + 1) failures.push("split permission site");
+        }
+        const menu = root.querySelector("[data-approval-mode] [role=menu]");
+        if (menu) {
+          const box = menu.getBoundingClientRect();
+          if (box.top < 10 || box.bottom > innerHeight - 10 || box.left < 10 || box.right > innerWidth - 10 ||
+            menu.clientHeight < 44 || menu.scrollWidth > menu.clientWidth + 1) failures.push("approval menu outside viewport");
+        }
         const night = root.querySelector("[data-night-card]");
         if (night) {
           const art = night.querySelector(":scope > svg");
@@ -77,7 +88,7 @@ try {
         if (heading && heading.getBoundingClientRect().top < root.getBoundingClientRect().top) failures.push("hidden title");
         const warning = root.querySelector("#cloud-cancel-warning, p[data-autofocus]");
         if (warning && (warning.getBoundingClientRect().top < root.getBoundingClientRect().top || warning.getBoundingClientRect().top > innerHeight - 20)) failures.push("warning above viewport");
-        const nodes = root.querySelectorAll("button,textarea,p,h1,h2,h3,li,[data-share-bot] label,[data-share-bot] bdi,[data-share-bot] input,#confirm-dialog-body,legend,code,[role=status],[data-dialog-title],[data-setting-row]");
+        const nodes = root.querySelectorAll("button,textarea,p,h1,h2,h3,li,[data-ask-card=approval] bdi,[data-approval-scope],[data-share-bot] label,[data-share-bot] bdi,[data-share-bot] input,#confirm-dialog-body,legend,code,[role=status],[data-dialog-title],[data-setting-row]");
         for (const node of nodes) {
           if (!node.getClientRects().length || node.closest(".sr-only")) continue;
           const name = node.id || node.tagName;
@@ -127,7 +138,7 @@ try {
       if (output && width === 320 && font === 16) {
         const { data } = await page.send("Page.captureScreenshot", { format: "png" });
         writeFileSync(join(output, row.id + "-" + view + ".png"), Buffer.from(data, "base64"));
-        if (["phone", "edit", "cancel", "replace", "late", "pending", "devices", "intent", "signin", "files", "lent", "welcome", "usage"].includes(view)) {
+        if (["command", "menuWide", "menuCompact", "phone", "edit", "cancel", "replace", "late", "pending", "devices", "intent", "signin", "files", "lent", "welcome", "usage"].includes(view)) {
           const bottom = await page.evaluate(`(() => {
             const root = document.querySelector("[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
             const target = root.querySelector("[data-welcome-files=folders]") ?? root.querySelector("[role=alert]") ?? Array.from(root.querySelectorAll("button")).at(-1);

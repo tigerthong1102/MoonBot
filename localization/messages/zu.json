@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Okwamanje ukubhala ngezwi kutholakala ku-macOS kuphela.",
     "composer.dictation.permission": "Ukubhala ngezwi kudinga imvume yokusebenzisa imakrofoni nokubonwa kwenkulumo. Kuvule kokubili kokuthi Izilungiselelo zesistimu → Ubumfihlo nokuvikeleka.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Umlayezo wokuqala",
     "personalInbox.taskFollow": "Imibuzo elandelayo · engadluli ku-3, owodwa emgqeni ngamunye",
     "personalInbox.taskFare": "Imininingwane yemali yokugibela engivuma ukuba yabiwe (uma ngithanda)",
-    "personalInbox.taskRules": "Kungathunyelwa imilayezo engezansi kuphela phakathi namahora angu-24. Uma umamukeli evuma ngokucacile, esho isikhathi noma ekhetha indlela yokuhamba, kubuzwa umbuzo owodwa olandelayo. Uma umamukeli ebuza intengo, i-AI Twin ingasebenzisa imininingwane yakho yemali yokugibela kanye kuphela. Konke okunye kubuyiselwa kuwe. Akubhukhwa futhi akukhokhwa lutho.",
+    "personalInbox.taskRules": "Phakathi namahora angu-24, imilayezo oyigunyaza ngezansi kuphela engathunyelwa njengoba injalo kumamukeli omgunyazayo. Uma umamukeli evuma ngokucacile, esho isikhathi noma ekhetha indlela yokuhamba, kubuzwa umbuzo owodwa olandelayo. Uma umamukeli ebuza intengo, i-AI Twin ingasebenzisa imininingwane yakho yemali yokugibela kanye kuphela. Konke okunye kubuyiselwa kuwe. Akubhukhwa futhi akukhokhwa lutho.",
     "personalInbox.taskBlocked": "Qala uvule imisebenzi yokuxhumana nabanye kuzilungiselelo zebhokisi lokungenayo le-AI Twin.",
     "personalInbox.taskSend": "Thumela njenge-AI Twin yami",
     "personalInbox.taskPrivate": "Imiyalelo yakho ihlala iyimfihlo. Hlola bese ugunyaza umamukeli nombhalo njengoba unjalo ngaphambi kokuthumela.",

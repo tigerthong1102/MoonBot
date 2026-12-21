@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Hozircha ovoz bilan matn kiritish faqat macOS tizimida mavjud.",
     "composer.dictation.permission": "Ovoz bilan matn kiritish uchun mikrofon va nutqni aniqlash funksiyasidan foydalanishga ruxsat kerak. «Tizim sozlamalari» → «Maxfiylik va xavfsizlik» boʻlimida ikkalasini ham yoqing.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Birinchi xabar",
     "personalInbox.taskFollow": "Qoʻshimcha savollar · 3 tagacha, har biri alohida qatorda",
     "personalInbox.taskFare": "Yoʻl haqi haqida men ulashishga rozilik bergan maʼlumotlar (ixtiyoriy)",
-    "personalInbox.taskRules": "24 soat davomida faqat quyidagi xabarlarni yuborish mumkin. Aniq «ha» javobi, vaqt yoki transport turi koʻrsatilsa, navbatdagi bitta savol beriladi. Narx soʻralsa, yoʻl haqi haqidagi maʼlumotlaringizdan bir marta foydalanish mumkin. Boshqa barcha holatlarda sizga murojaat qilinadi. Hech narsa band qilinmaydi va toʻlov amalga oshirilmaydi.",
+    "personalInbox.taskRules": "24 soat davomida siz tasdiqlagan qabul qiluvchiga faqat quyida tasdiqlagan xabarlaringizni oʻzgartirmasdan yuborish mumkin. Aniq «ha» javobi, vaqt yoki transport turi koʻrsatilsa, navbatdagi bitta savol beriladi. Narx soʻralsa, yoʻl haqi haqidagi maʼlumotlaringizdan bir marta foydalanish mumkin. Boshqa barcha holatlarda sizga murojaat qilinadi. Hech narsa band qilinmaydi va toʻlov amalga oshirilmaydi.",
     "personalInbox.taskBlocked": "Avval «AI Twin kiruvchi xabarlari» sozlamalarida boshqalarga murojaat qilish topshiriqlarini yoqing.",
     "personalInbox.taskSend": "AI Twin yordamchim nomidan yuborish",
     "personalInbox.taskPrivate": "Koʻrsatmalaringiz maxfiy qoladi. Yuborishdan oldin qabul qiluvchini va xabarning aynan qanday yozilganini tekshirib, tasdiqlang.",

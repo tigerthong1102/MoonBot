@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/clipboard-write";
 import { useEffect, useState } from "react";
 import prompts from "../../shared/discovery/prompts.json";
 import { activeLocale } from "@/lib/i18n";
@@ -25,8 +26,7 @@ export function CopyTwinTip({ id, vi }: { id: string; vi: boolean }) {
       className="text-xs text-accent py-1"
       onClick={async () => {
         try {
-          await navigator.clipboard.writeText(text);
-          setStatus("done");
+          setStatus((await copyText(text)) === "copied" ? "done" : "manual");
         } catch {
           setStatus("manual");
         }

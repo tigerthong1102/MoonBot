@@ -194,7 +194,7 @@ VITE_STARTUPBOT_BROWSER_APP=1 pnpm exec vite build
 ## Automated checks
 
 ```sh
-node --test cloudflare/startupbot-accounts/discovery.test.mjs cloudflare/browser-app/whats-new.test.mjs apps/ai-pilot/commercial/live-companion.test.mjs
+node --test cloudflare/startupbot-accounts/discovery.test.ts cloudflare/startupbot-accounts/whats-new.test.ts apps/ai-pilot/commercial/live-companion.test.mjs
 pnpm exec vitest run src/lib/question-hints.test.ts src/components/ArticleAlerts.dom.test.ts electron/shared-account.test.mjs electron/control-plane-client.test.mjs src/components/SidebarProfileMenu.test.ts src/lib/whats-new.test.ts
 pnpm typecheck
 (cd ios && swift test --filter OverviewClientTests)

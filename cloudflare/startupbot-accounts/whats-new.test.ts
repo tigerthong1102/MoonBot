@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseFeed, selectStories, whatsNew } from "./whats-new.mjs";
+import { parseFeed, selectStories, whatsNew } from "../browser-app/whats-new.mjs";
 import languages from "../../shared/localization/registry.json" with { type: "json" };
 import labels from "../../shared/browser-whats-new.json" with { type: "json" };
 

@@ -56,7 +56,9 @@ it.each([
 it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, chat and Inbox catalogs in every enabled language", () => {
   const readPack = id => JSON.parse(readFileSync(new URL("../../src/locales/" + id + ".json", import.meta.url), "utf8"));
   const english = readPack("en");
-  const keys = Object.keys(english).filter(key => /^(common|accounts|permissions|approvalMode|onboarding|signIn|cloudAdd|cloudBuy|cloudAccount|cloudTrial|cloudCancel|cloudCredit|cloudIntro|cloudOffer|cloudPopup|cloudHowTo|pro|whatsNew|cloudNotice|cloudPhone|cloudPower|cloudWork|cloudSignIn|cloudIntent|cloudSetup|cloudWelcome|cloudHome|usageMeter|devicesPage\.add|mobileChat|personalInbox|remote\.devices|native\.accountChat)\./.test(key));
+  const keys = Object.keys(english).filter(key => /^(common|accounts|permissions|approvalMode|onboarding|signIn|cloudAdd|cloudBuy|cloudAccount|cloudTrial|cloudCancel|cloudCredit|cloudIntro|cloudOffer|cloudPopup|cloudHowTo|pro|whatsNew|cloudNotice|cloudPhone|cloudPower|cloudWork|cloudSignIn|cloudIntent|cloudSetup|cloudWelcome|cloudHome|usageMeter|devicesPage\.add|mobileChat|personalInbox|remote\.devices|native\.accountChat|native\.lendTray|native\.screen|native\.dialog\.share)\./.test(key));
+  keys.push(...Object.keys(english).filter(key => /^(engines\.trialCredit|teamMove\.blocked)/.test(key)),
+    "computer.windows.start", "computer.windows.blocked", "settings.plan.cloudReadyLine", "mcp.turnOn");
   keys.push("native.menu.addCloud", "native.switcher.addCloudSub", "native.cloud.ready.body", "files.title",
     "routines.scheduleNote.addCloud", "routines.scheduleNote.openCloud", "routines.scheduleNote.cloud",
     "botSettings.simple.routines", "routines.title", "sidebar.nav.routines", "devicesPage.add.server", "rail.add", "settings.title", "settings.page.devices", "devicesPage.add");
@@ -72,6 +74,7 @@ it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, 
     expect(missing, row.id).toEqual([]);
     expect(mobileCatalog(row.tag).messages.nextTime, row.id).toBe(current["mobileChat.nextTime"]);
     for (const [message, control] of [
+      ["native.screen.allowMac", "mcp.turnOn"],
       ["cloudAccount.onCloudSignIn", "cloudAccount.signInAgain"],
       ["cloudAccount.storageFailed", "settings.account.signOutShort"],
       ["cloudAccount.storageFailed", "cloudAccount.resetSaved"],

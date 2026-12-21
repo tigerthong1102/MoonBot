@@ -1,4 +1,4 @@
-import { RunDiagnostics } from "./routines/RunDiagnostics";
+/* Modified for StartupBot. */ import { RunDiagnostics } from "./routines/RunDiagnostics";
 import { boatCapableEngine } from "@/lib/remote-desktop"; import { isPlaceId } from "@/lib/place-chat";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {

@@ -15,7 +15,7 @@ function check(ok) {
   if (!ok) throw new Fault(409, "model_unavailable");
 }
 
-export function policyFor(data, id) {
+export function policyFor(data, id, environment) {
   const list = (items, valid) =>
     Array.isArray(items) && items.every(valid) && items.length === new Set(items).size;
   const { allowed_models: versions, allowed_providers: providers } = data?.config ?? {};
@@ -23,6 +23,9 @@ export function policyFor(data, id) {
     data?.id !== id ||
     data.policy_type !== "model_availability" ||
     !list(versions, routeId) ||
+    // OpenRouter treats an empty list as unrestricted. A live workspace must
+    // explicitly select both the reviewed model versions and their providers.
+    (environment === "live" && (!versions.length || !providers?.length)) ||
     !list(providers, (tag) => typeof tag === "string" && /^[\w.-]+(?:\/[\w.-]+)?$/.test(tag))
   )
     throw new Fault(409, "policy_review");

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+/* Modified for StartupBot. */ import { afterEach, describe, expect, it } from "vitest";
 
 import { ENVELOPE_MARK } from "./envelope.ts";
 import { checkInvariants, replayStatus } from "./invariants.ts";

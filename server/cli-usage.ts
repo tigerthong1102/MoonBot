@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { HEADLESS_VERBS } from "./headless/args.ts";
 
 export { HEADLESS_VERBS as HEADLESS_VERB_NAMES };

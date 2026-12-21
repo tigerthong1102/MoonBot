@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { SETUP_DEFAULTS, type InstallInput, type InstallStep, type InstallView, type SshHost } from "../../../shared/server-setup.ts";

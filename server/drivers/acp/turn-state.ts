@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What the ACP driver keeps for each thread: its session on an agent process (alone or shared with other threads'
 // sessions) and the turn running in it.
 import type { RequestOutcome, SendTurnInput } from "../../contracts.ts";

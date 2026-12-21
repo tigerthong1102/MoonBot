@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // The usage bars inside the model button, in both modes, in the narrow header and in the bot panel, and the same rows
 // at the top of the open model menu, under a ring for every connected AI that reports usage.

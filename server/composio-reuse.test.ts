@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A fresh personal installation that connects a Composio project an earlier installation used picks up that installation's
 // Composio user, so the apps connected there come back without connecting each one again. A server several people share never looks.
 import { createServer, type Server } from "node:http";

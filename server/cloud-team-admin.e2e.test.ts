@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The full server as a Team Cloud: the Admin's signed Team admin read and removal, and the team's default language from
 // the Admin. Disposable home; every request but the test's own is offline.
 import { randomBytes } from "node:crypto";

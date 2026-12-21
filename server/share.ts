@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Templates: a bot or a department written as a folder (shared/share-folder.ts) that can be saved, published to the
 // community repository or imported. Security: an export carries no chats, memory, keys, connection addresses, model,
 // approval level, folders or access lists, and every text passes redactPackageSecrets. An imported folder is untrusted:

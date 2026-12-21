@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Wires a new Cloud's first hour into the server (server/host/README.md): the counts every personal Cloud keeps, the
 // hooks the brief and the read-and-draft fence call before the first hour exists, and the first hour itself once its
 // Chief and services are up.

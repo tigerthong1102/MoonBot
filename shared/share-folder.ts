@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A template folder, the one format a shared bot or department travels in:
 //   bot.md | team.md            BotMRR Markdown v2: YAML frontmatter with the package fields, and a readable body
 //   skills/<name>/SKILL.md      each skill the frontmatter names

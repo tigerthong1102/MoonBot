@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A routine as a person, a bot or an import asked for it, checked and cleaned before RoutineManager keeps it.
 import { approvalModeFor, type ApprovalMode } from "../shared/approval-mode.ts";
 import { isRoutineAccess, type RoutineAccess, type RoutineCheck, type RoutineCheckAccounts, type RoutineScript, type RoutineComputer, type RoutineDelivery, type RoutineContextAttachment } from "../shared/routines.ts";

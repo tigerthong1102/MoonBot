@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Dev-only gallery of the usage meter, served at /usage-meter-preview.html; not in the packaged app.
 // ?view=sidebar|settings|confirm&state=near|full|browser|top|trial&skin=midnight|daylight&lang=de
 import { StrictMode } from "react";

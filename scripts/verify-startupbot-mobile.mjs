@@ -10,14 +10,21 @@ assert(text("ios/project.yml").includes('group.ai.startupbot.shared'));
 assert(text("scripts/smoke-ios-internal.sh").includes("--startupbot-internal-security-smoke"));
 assert(text("scripts/verify-ios-simulator.mjs").includes('iPhoneSimulator'));
 assert(!text("ios/project.yml").includes('com.openmausbot'));
-assert(text("ios/App/MausAvatar.swift").includes('Image("StartupBotLogo")'));
-assert(text("android/app/src/main/kotlin/com/openmausbot/companion/ui/MausAvatar.kt").includes('R.drawable.startupbot_logo'));
+assert(text("ios/App/MausAvatar.swift").includes('Image("StartupBotMascot")'));
+assert(text("android/app/src/main/kotlin/com/openmausbot/companion/ui/MausAvatar.kt").includes('R.drawable.startupbot_mascot'));
 assert(text("ios/Sources/CompanionCore/PhoneSecret.swift").includes('"OpenMausBot phone credential v1"'));
 assert(text("packages/phone-protocol/src/phone-secret-envelope.ts").includes('"OpenMausBot phone credential v1"'));
 const approved = createHash("sha256").update(readFileSync("public/startupbot-icon-512.png")).digest("hex");
 for (const file of ["android/app/src/main/res/drawable-nodpi/startupbot_logo.png", "ios/Shared/Assets.xcassets/StartupBotLogo.imageset/startupbot-logo.png"]) {
   assert.equal(createHash("sha256").update(readFileSync(file)).digest("hex"), approved);
 }
+const androidMascot = readFileSync("android/app/src/main/res/drawable-nodpi/startupbot_mascot.png");
+const iosMascot = readFileSync("ios/Shared/Assets.xcassets/StartupBotMascot.imageset/startupbot-mascot.png");
+assert.deepEqual(androidMascot, iosMascot);
+assert.notEqual(createHash("sha256").update(androidMascot).digest("hex"), approved);
+assert.equal(androidMascot.readUInt32BE(16), 512);
+assert.equal(androidMascot.readUInt32BE(20), 512);
+assert.equal(androidMascot[25], 6);
 const storeExport = text("ios/ExportOptions.plist");
 assert(/<key>destination<\/key>\s*<string>export<\/string>/.test(storeExport));
 assert(!/<key>teamID<\/key>/.test(storeExport), "Store signing must use the owner's configuration");

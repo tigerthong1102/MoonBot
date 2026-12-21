@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Which bot a thread belongs to, remembered between lookups. Bots and their threads change in place all over the
 // store, so nothing here is told of a change: a remembered answer is given only after it is checked against the bot
 // list as it is now, and anything else is found by the scan.

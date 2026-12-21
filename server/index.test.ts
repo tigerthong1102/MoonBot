@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { hostTimeout } from "./testing/host-timeout.ts";
 // Part 1 of the server's HTTP API suite; the fixture (one server per file) is server/testing/index-fixture.ts.
 import { spawn, type ChildProcess } from "node:child_process";

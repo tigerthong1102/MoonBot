@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // One line per event on stdout (docker logs). Every secret the connector holds is registered here and replaced in any
 // line that would carry it, so a value never reaches a log even through an error message.
 

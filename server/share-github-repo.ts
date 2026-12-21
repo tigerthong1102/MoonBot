@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Template folders in a GitHub repository, read and written through a GitHub connection on the connected-apps service
 // (the person's own, or the team's): from the server, with the token kept by the service and nothing passing through a
 // model. Tool names, arguments and answer shapes follow Composio's GitHub toolkit documentation and are not yet checked

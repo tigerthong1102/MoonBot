@@ -1,5 +1,5 @@
 {
-  "source": "61dc9a6d12a2725e9adc3b59b13fbda530f4c7e3034dc9d769329e20f62331d3",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Kokoa oma tekoälytiimisi",
     "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Lähetä koodi sähköpostitse (vain tileille, joilla ei ole salasanaa)",
     "native.accountChat.accountSecurity": "Tilin suojaus",
     "personalInbox.signIn": "Kirjaudu sisään",
-    "native.accountChat.saving": "Tallenna keskustelut tililleni (pakollinen)",
+    "native.accountChat.saving": "Keskustelut tallennetaan automaattisesti tilillesi. Tallennus on pakollista.",
     "native.accountChat.codeLabel": "Sähköpostitse saatu koodi",
     "cloudBuy.signIn.codeLabel": "Syötä 8-numeroinen koodi, joka lähetettiin osoitteeseen {email}",
     "cloudBuy.signIn.invalidEmail": "Anna sähköpostiosoite, esimerkiksi name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Tarkista koodi tai pyydä uusi.",
     "native.accountChat.denied": "Tällä tilillä ei ole käyttöoikeutta.",
     "native.accountChat.expired": "Istunto päättyi. Sulje tämä ikkuna ja avaa ”Mobiilitili” uudelleen, jotta voit kirjautua sisään.",
-    "native.accountChat.balance": "Saldo ei riitä. Tarkista käyttömääräsi puhelimellasi.",
+    "native.accountChat.balance": "StartupBot-saldosi ei riitä tähän keskusteluun. Henkilökohtaisella API-tililläsi on erillinen saldo.",
     "native.accountChat.limit": "Liikaa pyyntöjä. Yritä myöhemmin uudelleen.",
     "native.accountChat.unavailable": "Yhteyden muodostaminen epäonnistui. Tarkista verkkoyhteys ja yritä uudelleen.",
     "native.accountChat.uncertain": "Viestin perillemenoa ei ole vahvistettu. Päivitä näkymä ja lähetä sama viesti uudelleen vain, jos se puuttuu.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Kirjaudutaanko ulos tällä tietokoneella? Tilisi ajastetut tekoälytehtävät saattavat keskeytyä tilapäisesti. Jos haluat päättää vain tämän paikallisen istunnon, sulje ikkuna kirjautumatta ulos.",
     "native.accountChat.opening": "Avaa tämä toiminto puhelimellasi.",
     "native.accountChat.empty": "Aloita keskustelu tässä tai puhelimellasi.",
-    "native.menu.accountChat": "Mobiilitili"
+    "native.menu.accountChat": "Mobiilitili",
+    "native.accountChat.reportTokens": "Tokeneita yhteensä",
+    "native.accountChat.reportInput": "Syötetokenit",
+    "native.accountChat.reportOutput": "Tulostetokenit",
+    "native.accountChat.reportModels": "Malleittain",
+    "native.accountChat.reportPeriod": "Nykyinen jakso",
+    "native.accountChat.reportLifetime": "Koko ajalta",
+    "native.accountChat.reportToday": "Tänään (UTC)",
+    "native.accountChat.closeReport": "Sulje",
+    "native.accountChat.reportTitle": "Saldo ja käyttö",
+    "native.accountChat.reportAvailable": "Tekoälyn käyttöön saatavilla",
+    "native.accountChat.reportExpires": "Seuraava saldoerä vanhenee",
+    "native.accountChat.reportSettled": "Käytöstä veloitettu",
+    "native.accountChat.reportPending": "Väliaikainen katevaraus",
+    "native.accountChat.reportOwn": "Käyttö omalla API-avaimella tänään (UTC)",
+    "native.accountChat.reportPrior": "OpenRouter – aiemmilta päiviltä (UTC) yhä voimassa olevat katevaraukset",
+    "native.accountChat.reportMissing": "Tietoja ei ole saatavilla"
   },
   "mobile": {
     "mobile_legacy_code": "Voit käyttää sähköpostitse saatua koodia vain, jos tililläsi ei ole salasanaa.",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "Hyväksy laite selaimessa, palaa tänne ja valitse uudelleen ”Kirjaudu sisään”.",
     "mobile_account_security": "Tilin suojaus",
     "mobile_sign_in": "Kirjaudu sisään",
-    "mobile_save_history": "Tallenna keskustelut tililleni (pakollinen)",
+    "mobile_save_history": "Keskustelut tallennetaan automaattisesti tilillesi. Tallennus on pakollista.",
     "mobile_otp": "Sähköpostitse saatu koodi",
     "mobile_standalone_chat": "Keskustele ilman tietokonetta",
     "mobile_browser_unavailable": "Asenna selain, jotta voit avata keskustelun.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": "Lisää luonnokseen tekstiä .txt-, .md- tai .csv-tiedostosta",
     "mobile_import_text_format": "Valitse .txt-, .md- tai .csv-tiedosto, jossa on kelvollista UTF-8-tekstiä.",
     "mobile_import_text_limit": "Luonnoksen koko saa olla enintään 8 KiB tuotu teksti mukaan lukien.",
-    "mobile_import_text_failed": "Tiedostoa ei voitu lukea."
+    "mobile_import_text_failed": "Tiedostoa ei voitu lukea.",
+    "mobile_computer_options": "Voit käyttää yhdistettyä tietokonetta, kuten pilvitietokonetta, tai ladata StartupBot Desktop -sovelluksen.",
+    "mobile_copy_link": "Kopioi linkki",
+    "mobile_computer_needed": "Tähän tehtävään tarvitset tietokoneen."
   }
 }

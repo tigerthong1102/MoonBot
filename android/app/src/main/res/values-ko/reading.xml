@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">글자 크기</string>
+    <string name="reading_width">채팅 너비</string>
+    <string name="reading_standard">기본</string>
+    <string name="reading_wide">넓게</string>
+    <string name="reading_full">전체 너비</string>
+    <string name="reading_canvas">배경</string>
+    <string name="reading_photo">사진 선택</string>
+    <string name="reading_error">이 사진을 저장하지 못했어요.</string>
+    <string name="reading_blue">파란색</string>
+    <string name="reading_pink">분홍색</string>
+    <string name="reading_purple">보라색</string>
+    <string name="reading_green">초록색</string>
+    <string name="reading_reset">초기화</string>
+    <string name="reading_preview">이 기기에서 글자 크기를 조절하세요.</string>
+    <string name="reading_default">기본값</string>
+    <string name="reading_large">크게</string>
+    <string name="reading_title">화면</string>
+</resources>

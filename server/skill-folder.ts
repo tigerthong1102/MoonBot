@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A skill folder brought in from outside: SKILL.md and every file beside it, written once into a fresh folder and
 // checked by hash whenever it is used, never read or written through a link.
 import { createHash } from "node:crypto";

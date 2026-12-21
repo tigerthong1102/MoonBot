@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The descriptor and turn token travel in environment variables, never argv or logs.
 import { homedir } from "node:os";
 import { runMcpBridge } from "./mcp-bridge.ts";

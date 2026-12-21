@@ -1,4 +1,4 @@
-import type { RoutineManagerOptions } from "./routine-manager-options.ts";
+/* Modified for StartupBot. */ import type { RoutineManagerOptions } from "./routine-manager-options.ts";
 export type { RoutineManagerOptions } from "./routine-manager-options.ts";
 import { RoutineEmailDeliveries } from "./routine-email-deliveries.ts";
 import type { ReportDelivery } from "../shared/report-delivery.ts";
@@ -49,6 +49,7 @@ import { applyCheckResult, codedLine, keptRunOutput, nothingNewLine, routineLine
 import { checkHold, CHECK_BOOT_HOLD_MS, codeFirst, type CheckHold } from "./routine-check-pacing.ts";
 import type { RoutineCheckResult } from "./routine-check-types.ts";
 import { lastTick, scriptLostRun, scriptRanFor, scriptResultKept } from "./routine-script-runs.ts";
+import { checkStaffingWatch, staffingLimit, type StaffingLimit } from "./ken-staffing.ts";
 import { routineRequestOwnerKey, type RoutineRequestCommit, type RoutineRequestCommitFor, type RoutineRequestOwner, type RoutineRequestReceipt } from "./routine-request-receipt.ts";
 import { applyResultsInput, clearQueuedLent, resolveRoutineResultsThread, routineRunDefinition, type ResultsThreadAllocation } from "./routine-run-definition.ts";
 
@@ -169,6 +170,7 @@ export interface RoutineRun extends RoutineLineCodes, RoutineOwnerMark, WakeRetr
   access?: RoutineAccess;
   deliver?: RoutineDelivery;
   checkKey?: string;
+  staffing?: StaffingLimit;
   createdAt: number;
   seenAt?: number;
   incidentReminderAt?: number;
@@ -439,6 +441,7 @@ export class RoutineManager {
     }
     const at = this.now();
     const clean = sanitizeInput(input, at);
+    checkStaffingWatch(clean, this.routines);
     if (request && clean.enabled) this.assertHandoffRoutineSafe({ ...request, botId: clean.botId });
     clean.schedule = this.timedSchedule(clean.schedule);
     if (routineBots(clean).some((botId) => this.targetState({ ...clean, botId }) === "missing")) throw new Error(this.missingTargetMessage(clean.target)); for (const botId of routineBots(clean)) refuseKeptComputer({ ...clean, botId }, this.options.teamComputer);
@@ -511,6 +514,7 @@ export class RoutineManager {
     if (refusedScope) throw Object.assign(new Error(refusedScope), { status: 400 });
     if (request && clean.enabled) this.assertHandoffRoutineSafe({ ...request, botId: clean.botId });
     clean.schedule = this.timedSchedule(clean.schedule, routine.id);
+    checkStaffingWatch(clean, this.routines, routine.id);
     if (routineBots(clean).some((botId) => this.targetState({ ...clean, botId }) === "missing")) throw new Error(this.missingTargetMessage(clean.target)); if (patch.computer || clean.botId !== routine.botId || patch.botIds) for (const botId of routineBots(clean)) refuseKeptComputer({ ...clean, botId }, this.options.teamComputer);
     const scheduleChanged = JSON.stringify(clean.schedule) !== JSON.stringify(routine.schedule);
     const scriptChanged = clean.script?.sha256 !== routine.script?.sha256;
@@ -1199,6 +1203,8 @@ export class RoutineManager {
           });
           if (run.timeoutMinutes === undefined) delete run.timeoutMinutes;
           Object.assign(run, { prompt: result.run.prompt, checkKey: result.run.key });
+          const staffing = staffingLimit(current.script?.args, result.script?.state, result.script?.at ?? this.now());
+          if (staffing) run.staffing = staffing;
         } else if (queued && !result.trouble) {
           Object.assign(queued, { status: "completed", ...(result.quiet ?? nothingNewLine(current, result.read, hold !== undefined)), report: { state: "quiet" }, finishedAt: this.now() } satisfies Partial<RoutineRun>);
         }

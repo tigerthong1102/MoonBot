@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The activity log's words in each language the app speaks, for main's own window of it. The packaged app ships the
 // renderer's catalog only inside its page bundle, so main keeps these keys itself; a test holds them equal to src/locales.
 

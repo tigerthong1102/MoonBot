@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { failedTurnCause, type FailedTurnTool } from "./failed-turn.ts";
 
 export type SettingFix = "model" | "sign-in" | "spend-limit";

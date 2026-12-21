@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+/* Modified for StartupBot. */ import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

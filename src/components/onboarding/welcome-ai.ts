@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { aiSignInKey, type AiTestState } from "../../../shared/ai-ranking";
 import { engineReady } from "@/components/EngineLibrary";

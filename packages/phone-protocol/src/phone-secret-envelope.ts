@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The credential a paired phone seals for one secure credential card, sent as
 // POST /api/bots/<bot>/secret-cards/<message>/provide. The value inside is HPKE-sealed to this server's key; the
 // server refuses any other version.

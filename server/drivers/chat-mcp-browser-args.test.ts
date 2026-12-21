@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { loopbackNavigationHint, normalizeBuiltInBrowserArgs } from "./chat-mcp-tools.ts";

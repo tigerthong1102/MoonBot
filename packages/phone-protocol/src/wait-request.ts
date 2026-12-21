@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** The line a wait (wait_until) posted when it ended (`WireMessage.wait`). */
 export interface WaitLine {
   id: string;

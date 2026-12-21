@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import nativeText from "./native-text.cjs";
 
 // Retain the Windows notification-area identity across app restarts.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Who may see a bot on a shared workspace: absent/"everyone", "admins", or { people: [...] } plus admins. Access control,
 // not an approval gate; the owner, a session-less local service and admin sessions see every bot (on a Team Cloud an
 // admin still sees only their own private chats, never another person's: audience.ts). A member sees a room

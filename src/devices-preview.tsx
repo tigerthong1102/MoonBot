@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Dev-only gallery of Settings → Devices, served at /devices-preview.html; not in the packaged app. It mounts the real
 // Settings window over a fake desktop bridge and answers every /api request itself, so nothing reaches a server.
 // ?place=computer|cloud&devices=full|none|one|ten&bots=full|none|unknown|forbidden&tailscale=unknown|not-installed|no-cli|signed-out|needs-approval|magicdns|ready|unshared

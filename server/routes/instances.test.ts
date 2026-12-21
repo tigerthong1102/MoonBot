@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A finished sign-in step changes what an engine reports: the next engine list probes its CLI again.
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";

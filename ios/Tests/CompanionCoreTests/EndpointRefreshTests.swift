@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import Foundation
 import XCTest
 @testable import CompanionCore

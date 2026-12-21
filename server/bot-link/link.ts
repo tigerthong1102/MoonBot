@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The link between a person's own computers and their own Cloud, so the bots of each work together as bots of one place
 // do. A computer's server asks the Cloud (server/bot-link/dial.ts, a home computer has no address to be reached at) and
 // both directions travel over that one standing exchange. Nothing here runs until the person turns the link on: without

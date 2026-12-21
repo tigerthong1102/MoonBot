@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The broker's github grant: a bot's git reaches github.com over HTTPS with the person's GitHub sign-in, and never
 // holds the token. The box's git config sends https://github.com/ (and the SSH forms) to
 // http://127.0.0.1:<broker>/g/github/ with the broker token in a header (server/github/git-env.ts); the broker checks the
@@ -123,7 +124,7 @@ export function githubGrant(deps: GithubGrantDeps): BrokerGrant {
         resolve(outcome);
         asked.destroy();
       };
-      const asked = send(input, "GET", `${repoPath}/info/refs?service=git-upload-pack`, { "user-agent": "git/2.0 (openmausbot-broker)", ...(token ? { authorization: basic(token) } : {}) }, (answer) => {
+      const asked = send(input, "GET", `${repoPath}/info/refs?service=git-upload-pack`, { "user-agent": "git/2.0 (startupbot-broker)", ...(token ? { authorization: basic(token) } : {}) }, (answer) => {
         if (answer.statusCode !== 200) { answer.resume(); return finish({ failed: `GitHub answered ${answer.statusCode}` }); }
         let body = Buffer.alloc(0);
         answer.on("data", (chunk: Buffer) => {

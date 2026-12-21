@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { Switch } from "./SettingsPrimitives";
@@ -6,6 +6,7 @@ import { Switch } from "./SettingsPrimitives";
 type Grant = { scope: string; version: string | null; enabled: boolean };
 
 export function PhoneTwinGrant({ device, name }: { device: string; name: string }) {
+  const description = useId();
   const path = "/api/ai-twin/owner-phones/" + encodeURIComponent(device);
   const [state, setState] = useState<Grant>();
   const [busy, setBusy] = useState(false);
@@ -32,10 +33,17 @@ export function PhoneTwinGrant({ device, name }: { device: string; name: string 
     finally { setBusy(false); }
   }
   return <div className="flex items-center justify-between gap-3">
-    <div>
-      <div className="text-[13px] leading-[18px] text-ink">{t("remote.devices.twinOwner")}</div>
-      <div className="text-[12px] leading-4 text-ink-secondary">{t("remote.devices.twinOwnerDetail")}</div>
+    <div className="min-w-0 text-[13px] leading-[18px] [overflow-wrap:anywhere]">
+      <div className="font-medium text-ink">{t("remote.devices.twinOwner")}</div>
+      <div id={description} className="text-ink-secondary">{t("remote.devices.twinOwnerDetail")}</div>
     </div>
-    <Switch checked={state.enabled} disabled={busy} aria-label={t("remote.devices.twinOwnerAria", { name })} onClick={() => void toggle()} />
+    <Switch
+      checked={state.enabled}
+      disabled={busy}
+      aria-label={t("remote.devices.twinOwnerAria", { name })}
+      aria-describedby={description}
+      className="touch:after:absolute touch:after:top-1/2 touch:after:left-1/2 touch:after:size-11 touch:after:-translate-1/2"
+      onClick={() => void toggle()}
+    />
   </div>;
 }

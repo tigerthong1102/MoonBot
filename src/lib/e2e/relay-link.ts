@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A web page's way to a `serve --relay` computer from anywhere: an end-to-end encrypted session through MausBot Relay
 // that carries plain HTTP to the server's own request handler (server/phone-relay.ts), as a session of its own.
 import { configuredRelayHost } from "./relay-policy.ts";

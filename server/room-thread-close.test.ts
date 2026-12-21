@@ -67,6 +67,55 @@ describe("closing a room thread", () => {
     expect(store.groupTaskByThread(room.id, thread)?.closedBy?.kind).toBe("bot");
   });
 
+  it("reserves an ongoing project for its CEO and cancels a stale close after a Status update", async () => {
+    const { store, room, bot, thread, close, turnEnds } = await freshRoom();
+    const ceo = store.createBot();
+    store.patchBot(ceo.id, { title: "CEO" });
+    store.patchGroup(room.id, { memberIds: [bot.id, ceo.id] });
+    const status = { progress: "Reconciled", next: "Next month", blocker: "", at: 100 };
+    const task = store.patchGroupTask(room.id, thread, { kenBrief: status })!;
+    expect(close.mayFinishRoomTask(store, store.group(room.id)!, task, bot.id)).toBe(false);
+    const { createInternalThreadRoutes } = await import("./routes/internal-threads.ts");
+    const route = createInternalThreadRoutes({
+      store, from: bot, fromThreadId: thread, ownsThread: () => true, shown: () => true,
+      coordinator: {} as never, mainThreadTasks: () => [], threadBusy: () => false,
+      queuedThreadPosition: () => null, queuedReason: () => "", readBody: async () => ({}),
+    });
+    const json = vi.fn();
+    await route({ path: `/api/internal/threads/${thread}/close`, method: "POST", json } as never);
+    expect(json).toHaveBeenCalledWith(undefined, 409, expect.objectContaining({ error: expect.stringContaining("Status") }));
+    close.closeRoomThreadAtTurnEnd(thread, bot, status.at);
+    turnEnds();
+    expect(store.groupTaskByThread(room.id, thread)?.closedAt).toBeUndefined();
+    close.closeRoomThreadAtTurnEnd(thread, ceo, status.at);
+    store.patchGroupTask(room.id, thread, { kenBrief: { ...status, at: 101 } });
+    turnEnds();
+    expect(store.groupTaskByThread(room.id, thread)?.closedAt).toBeUndefined();
+    close.closeRoomThreadAtTurnEnd(thread, ceo, 101);
+    turnEnds();
+    expect(store.groupTaskByThread(room.id, thread)?.closedBy?.id).toBe(ceo.id);
+  });
+
+  it("retains the selected CEO when a council advisor leaves before the turn ends", async () => {
+    const { store, room, bot, thread, close, turnEnds } = await freshRoom();
+    const ceo = store.createBot();
+    const second = store.createBot();
+    const advisor = store.createBot();
+    for (const leader of [ceo, second]) store.patchBot(leader.id, { title: "CEO" });
+    const remaining = [bot.id, ceo.id, second.id];
+    const kenBoardIds = [ceo.id, bot.id, advisor.id];
+    store.patchGroup(room.id, { memberIds: [...remaining, advisor.id], kenBoardIds });
+    const task = store.patchGroupTask(room.id, thread, { kenBrief: { progress: "", next: "", blocker: "Waiting", at: 77 } })!;
+    close.closeRoomThreadAtTurnEnd(thread, ceo, 77);
+    const changed = store.patchGroup(room.id, { memberIds: remaining })!;
+    expect(changed.kenBoardIds).toEqual(kenBoardIds);
+    expect(close.mayFinishRoomTask(store, changed, task, ceo.id)).toBe(true);
+    expect(close.mayFinishRoomTask(store, changed, task, second.id)).toBe(false);
+    expect(close.mayFinishRoomTask(store, changed, task, bot.id)).toBe(false);
+    turnEnds();
+    expect(store.groupTaskByThread(room.id, thread)?.closedBy?.id).toBe(ceo.id);
+  });
+
   it("drops a bot's close when a person writes before its turn ends", async () => {
     const { store, bot, room, thread, close, turnEnds } = await freshRoom();
     close.closeRoomThreadAtTurnEnd(thread, bot);

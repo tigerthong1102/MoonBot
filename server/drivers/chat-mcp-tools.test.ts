@@ -1,4 +1,4 @@
-import { planToolMenu } from "../mcp-tool-menu.ts";
+/* Modified for StartupBot. */ import { planToolMenu } from "../mcp-tool-menu.ts";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { crc32 } from "node:zlib";
@@ -1565,11 +1565,17 @@ describe("Chat MCP schema validation", () => {
   it("keeps a server after a read-only call timed out, so the turn can ask again, and still stops one after a write", async () => {
     const hangOnce = `if (message.method === "tools/call" && !globalThis.__ombHung) { globalThis.__ombHung = true; return; }`;
     const readOnly = fixture(hangOnce, schema, { readOnlyHint: true });
-    const session = await mountChatTools({ custom: { audit: readOnly.server } }, readOnly.controller.signal, false, undefined, 100);
+    // Both calls share a deadline. The first deliberately hangs, while the second needs a real subprocess round trip.
+    const session = await mountChatTools({ custom: { audit: readOnly.server } }, readOnly.controller.signal, false, undefined, 1_000);
     sessions.push(session);
     await expect(session.execute("audit_write", { value: "x" }, readOnly.controller.signal))
       .resolves.toMatchObject({ ok: false, text: expect.stringContaining("advertises that tool as read-only") });
+    const pid = readOnly.read().pid;
     await expect(session.execute("audit_write", { value: "y" }, readOnly.controller.signal)).resolves.toMatchObject({ ok: true, text: "recorded:y" });
+    const receipt = readOnly.read();
+    expect(receipt.pid).toBe(pid);
+    expect(receipt.calls.filter((call) => call.method === "tools/call").map((call) => call.params?.arguments))
+      .toEqual([{ value: "x" }, { value: "y" }]);
 
     const required = fixture(`if (message.method === "tools/call" && !globalThis.__ombHung3) { globalThis.__ombHung3 = true; return; }`, schema, { readOnlyHint: true });
     const mandatory = await mountChatTools({ agents: required.server }, required.controller.signal, false, undefined, 100);

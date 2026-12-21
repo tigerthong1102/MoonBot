@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { taskPanelScope } from "@/lib/computer-panel-view";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 

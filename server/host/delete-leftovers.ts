@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Generated project files survive deletion. Remove only files provably owned by the deleted bot or conversation.
 // Shared uploads and resumable sessions remain. Unlink a symlink itself without following it or any symlink ancestor.
 import { lstatSync, readFileSync, readdirSync, rmSync } from "node:fs";

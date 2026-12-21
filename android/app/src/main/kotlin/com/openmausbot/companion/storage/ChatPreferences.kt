@@ -4,6 +4,7 @@ package com.openmausbot.companion.storage
 import android.content.Context
 import android.content.SharedPreferences
 import com.openmausbot.companion.core.Chat
+import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.forTask
 import com.openmausbot.companion.core.ActivityDetail
 import com.openmausbot.companion.core.QuickReply
@@ -50,6 +51,8 @@ class ChatPreferences(
         if (prefs.getString(key, null) == destinationId) return
         prefs.edit().putString(key, destinationId).commit()
     }
+
+    internal fun shortcuts(connection: Connection) = ThreadShortcuts(prefs, connection)
 
     fun restoringThread(chat: Chat, connectionId: String?): Chat {
         if (chat !is Chat.BotChat || connectionId == null) return chat

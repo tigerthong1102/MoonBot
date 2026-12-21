@@ -1,4 +1,4 @@
-// Boots the real harness behind the real proxy: the bugs this design can have
+/* Modified for StartupBot. */ // Boots the real harness behind the real proxy: the bugs this design can have
 // live in the seam between them.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, request, type IncomingMessage, type Server } from "node:http";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A shared handoff row may expose status and participant names. Private task text, questions and conversation titles stay private.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

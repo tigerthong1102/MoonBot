@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A move into a Cloud on its free trial: an AI key this computer has goes to My Cloud and is kept there, but no bot runs
 // on it while the trial's Claude credit lasts; once the credit runs out, the bots go back to the key. This computer's
 // server and a Cloud home (scripts/testing/cloud-send-fixture.ts) with main's own wiring between them, and a stub for the

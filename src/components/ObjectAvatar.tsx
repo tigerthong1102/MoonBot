@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { memo, useEffect, useRef, useState } from "react";
 import type { MausState } from "@/lib/mascot";
 import { avatarMarks, type AvatarKind } from "@/lib/avatar-marks";

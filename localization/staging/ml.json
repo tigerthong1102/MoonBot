@@ -1,5 +1,5 @@
 {
-  "source": "61dc9a6d12a2725e9adc3b59b13fbda530f4c7e3034dc9d769329e20f62331d3",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "നിങ്ങളുടെ AI ടീം രൂപീകരിക്കുക",
     "native.accountChat.deviceLogin": "അക്കൗണ്ട് തുടങ്ങുക അല്ലെങ്കിൽ സൈൻ ഇൻ ചെയ്യുക",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ഇമെയിലിൽ കോഡ് അയയ്ക്കുക (പാസ്‌വേഡ് ഇല്ലാത്ത അക്കൗണ്ടുകൾക്ക് മാത്രം)",
     "native.accountChat.accountSecurity": "അക്കൗണ്ട് സുരക്ഷ",
     "personalInbox.signIn": "സൈൻ ഇൻ ചെയ്യുക",
-    "native.accountChat.saving": "ചാറ്റുകൾ എന്റെ അക്കൗണ്ടിൽ സൂക്ഷിക്കുക (നിർബന്ധം)",
+    "native.accountChat.saving": "ചാറ്റുകൾ നിങ്ങളുടെ അക്കൗണ്ടിൽ സ്വയമേവ സൂക്ഷിക്കും. ഇത് നിർബന്ധമാണ്.",
     "native.accountChat.codeLabel": "ഇമെയിലിൽ ലഭിച്ച കോഡ്",
     "cloudBuy.signIn.codeLabel": "{email} എന്ന വിലാസത്തിലേക്ക് അയച്ച 8 അക്ക കോഡ് നൽകുക",
     "cloudBuy.signIn.invalidEmail": "name@example.com പോലൊരു ഇമെയിൽ വിലാസം നൽകുക.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "കോഡ് പരിശോധിക്കുക അല്ലെങ്കിൽ മറ്റൊരു കോഡ് ആവശ്യപ്പെടുക.",
     "native.accountChat.denied": "ഈ അക്കൗണ്ടിന് പ്രവേശനാനുമതിയില്ല.",
     "native.accountChat.expired": "സെഷൻ അവസാനിച്ചു. സൈൻ ഇൻ ചെയ്യാൻ ഈ വിൻഡോ അടച്ച് “മൊബൈൽ അക്കൗണ്ട്” വീണ്ടും തുറക്കുക.",
-    "native.accountChat.balance": "അക്കൗണ്ട് ബാലൻസ് മതിയാകില്ല. ഫോണിൽ നിങ്ങളുടെ ഉപയോഗം പരിശോധിക്കുക.",
+    "native.accountChat.balance": "ഈ ചാറ്റിന് ആവശ്യമായത്ര StartupBot ക്രെഡിറ്റ് ഇല്ല. നിങ്ങളുടെ വ്യക്തിഗത API അക്കൗണ്ടിലെ ബാലൻസ് വേറെയാണ്.",
     "native.accountChat.limit": "അഭ്യർഥനകൾ വളരെ കൂടുതലാണ്. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.",
     "native.accountChat.unavailable": "കണക്റ്റ് ചെയ്യാനായില്ല. നെറ്റ്‌വർക്ക് പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.",
     "native.accountChat.uncertain": "സന്ദേശം എത്തിയതായി സ്ഥിരീകരിച്ചിട്ടില്ല. ചാറ്റ് പുതുക്കുക. സന്ദേശം കാണുന്നില്ലെങ്കിൽ അതേ സന്ദേശം വീണ്ടും അയയ്ക്കുക.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "ഈ കമ്പ്യൂട്ടറിൽ നിന്ന് സൈൻ ഔട്ട് ചെയ്യണോ? അങ്ങനെ ചെയ്താൽ നിങ്ങളുടെ അക്കൗണ്ടിൽ സമയം നിശ്ചയിച്ചിട്ടുള്ള AI ജോലികൾ താൽക്കാലികമായി നിലച്ചേക്കാം. ഈ കമ്പ്യൂട്ടറിലെ നിലവിലെ സെഷൻ മാത്രം അവസാനിപ്പിക്കാൻ വിൻഡോ അടയ്ക്കുക.",
     "native.accountChat.opening": "ഈ പ്രവർത്തനം ഫോണിൽ തുറക്കുക.",
     "native.accountChat.empty": "ഇവിടെയോ ഫോണിലോ ചാറ്റ് തുടങ്ങുക.",
-    "native.menu.accountChat": "മൊബൈൽ അക്കൗണ്ട്"
+    "native.menu.accountChat": "മൊബൈൽ അക്കൗണ്ട്",
+    "native.accountChat.reportTokens": "ആകെ ടോക്കണുകൾ",
+    "native.accountChat.reportInput": "ഇൻപുട്ട് ടോക്കണുകൾ",
+    "native.accountChat.reportOutput": "ഔട്ട്പുട്ട് ടോക്കണുകൾ",
+    "native.accountChat.reportModels": "മോഡൽ അനുസരിച്ച്",
+    "native.accountChat.reportPeriod": "നിലവിലെ കാലയളവ്",
+    "native.accountChat.reportLifetime": "മുഴുവൻ കാലയളവും",
+    "native.accountChat.reportToday": "ഇന്ന് (UTC)",
+    "native.accountChat.closeReport": "അടയ്ക്കുക",
+    "native.accountChat.reportTitle": "ബാലൻസും ഉപയോഗവും",
+    "native.accountChat.reportAvailable": "നിർമിത ബുദ്ധിക്കായി ലഭ്യമായ തുക",
+    "native.accountChat.reportExpires": "അടുത്ത ക്രെഡിറ്റിന്റെ കാലാവധി തീരുന്നത്",
+    "native.accountChat.reportSettled": "ഉപയോഗത്തിന്റെ അന്തിമ ചെലവ്",
+    "native.accountChat.reportPending": "താൽക്കാലികമായി തടഞ്ഞുവച്ച തുക",
+    "native.accountChat.reportOwn": "ഇന്ന് സ്വന്തം API കീ വഴിയുള്ള ഉപയോഗം (UTC)",
+    "native.accountChat.reportPrior": "മുൻ ദിവസങ്ങളിൽ (UTC) OpenRouter തടഞ്ഞുവച്ചതിൽ ഇനിയും വിട്ടുനൽകാത്ത തുക",
+    "native.accountChat.reportMissing": "വിവരങ്ങൾ ലഭ്യമല്ല"
   },
   "mobile": {
     "mobile_email": "ഇമെയിൽ",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "ബ്രൗസറിൽ ഈ ഉപകരണത്തിന് അനുമതി നൽകുക. തുടർന്ന് ഇവിടെ തിരിച്ചെത്തി “സൈൻ ഇൻ ചെയ്യുക” വീണ്ടും തിരഞ്ഞെടുക്കുക.",
     "mobile_account_security": "അക്കൗണ്ട് സുരക്ഷ",
     "mobile_sign_in": "സൈൻ ഇൻ ചെയ്യുക",
-    "mobile_save_history": "ചാറ്റുകൾ എന്റെ അക്കൗണ്ടിൽ സൂക്ഷിക്കുക (നിർബന്ധം)",
+    "mobile_save_history": "ചാറ്റുകൾ നിങ്ങളുടെ അക്കൗണ്ടിൽ സ്വയമേവ സൂക്ഷിക്കും. ഇത് നിർബന്ധമാണ്.",
     "mobile_otp": "ഇമെയിലിൽ ലഭിച്ച കോഡ്",
     "mobile_standalone_chat": "കമ്പ്യൂട്ടറില്ലാതെ ചാറ്റ് ചെയ്യുക",
     "mobile_browser_unavailable": "ചാറ്റ് തുറക്കാൻ ഒരു ബ്രൗസർ ഇൻസ്റ്റാൾ ചെയ്യുക.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": ".txt, .md അല്ലെങ്കിൽ .csv ഫയലിൽ നിന്ന് കരടിലേക്ക് ടെക്‌സ്‌റ്റ് ചേർക്കുക",
     "mobile_import_text_format": "സാധുവായ UTF-8 ടെക്‌സ്‌റ്റുള്ള .txt, .md അല്ലെങ്കിൽ .csv ഫയൽ തിരഞ്ഞെടുക്കുക.",
     "mobile_import_text_limit": "ഇറക്കുമതി ചെയ്ത ടെക്‌സ്‌റ്റ് ഉൾപ്പെടെ കരടിന്റെ ആകെ വലുപ്പം 8 KiB കവിയരുത്.",
-    "mobile_import_text_failed": "ഈ ഫയൽ വായിക്കാനായില്ല."
+    "mobile_import_text_failed": "ഈ ഫയൽ വായിക്കാനായില്ല.",
+    "mobile_computer_options": "കണക്റ്റ് ചെയ്ത കമ്പ്യൂട്ടർ (ക്ലൗഡ് പിസി ഉൾപ്പെടെ) ഉപയോഗിക്കാം അല്ലെങ്കിൽ StartupBot Desktop ഡൗൺലോഡ് ചെയ്യാം.",
+    "mobile_copy_link": "ലിങ്ക് പകർത്തുക",
+    "mobile_computer_needed": "ഈ ജോലി ചെയ്യാൻ കമ്പ്യൂട്ടർ ആവശ്യമാണ്."
   }
 }

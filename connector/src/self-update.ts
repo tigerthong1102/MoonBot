@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The connector replaces itself the way it updates the home: by digest, and keeping the running one until the new one
 // has shown it works. The new connector proves it by connecting to the Admin; then it answers the job, removes the old
 // container and takes its name. If it has not within the deadline, the old one removes it and carries on. Each side

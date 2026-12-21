@@ -1,5 +1,5 @@
 {
-  "source": "6ccf73adf4468c2ecb61ef53edc1a62b5eda52319199dffb4842a50c473a82f4",
+  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
   "desktop": {
     "brand.slogan": "اپنی اے آئی ٹیم بنائیں",
     "native.accountChat.deviceLogin": "اکاؤنٹ بنائیں یا سائن ان کریں",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ای میل سے کوڈ بھیجیں (صرف ان اکاؤنٹس کے لیے جن کا پاس ورڈ نہیں ہے)",
     "native.accountChat.accountSecurity": "اکاؤنٹ کی سیکیورٹی",
     "personalInbox.signIn": "سائن ان کریں",
-    "native.accountChat.saving": "چیٹس میرے اکاؤنٹ میں محفوظ کریں (لازمی)",
+    "native.accountChat.saving": "چیٹس خود بخود آپ کے اکاؤنٹ میں محفوظ ہو جاتی ہیں۔ یہ لازمی ہے۔",
     "native.accountChat.codeLabel": "ای میل کوڈ",
     "cloudBuy.signIn.codeLabel": "{email} پر بھیجا گیا 8 ہندسوں کا کوڈ درج کریں",
     "cloudBuy.signIn.invalidEmail": "name@example.com جیسا ای میل پتہ درج کریں۔",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "کوڈ چیک کریں یا نئے کوڈ کی درخواست کریں۔",
     "native.accountChat.denied": "اس اکاؤنٹ کو رسائی حاصل نہیں ہے۔",
     "native.accountChat.expired": "سیشن ختم ہو گیا ہے۔ سائن ان کرنے کے لیے یہ ونڈو بند کریں اور ”موبائل اکاؤنٹ“ دوبارہ کھولیں۔",
-    "native.accountChat.balance": "بیلنس ناکافی ہے۔ اپنے فون پر استعمال کی تفصیل دیکھیں۔",
+    "native.accountChat.balance": "اس چیٹ کے لیے آپ کے پاس کافی StartupBot کریڈٹ نہیں ہے۔ آپ کے ذاتی API اکاؤنٹ کا بیلنس الگ ہے۔",
     "native.accountChat.limit": "بہت زیادہ درخواستیں موصول ہوئی ہیں۔ بعد میں دوبارہ کوشش کریں۔",
     "native.accountChat.unavailable": "رابطہ نہیں ہو سکا۔ اپنا نیٹ ورک کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
     "native.accountChat.uncertain": "پیغام پہنچنے کی تصدیق نہیں ہوئی۔ پہلے ریفریش کریں۔ اگر پیغام نظر نہ آئے تو ہی وہی پیغام دوبارہ بھیجیں۔",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "اس کمپیوٹر پر سائن آؤٹ کریں؟ اس سے آپ کے اکاؤنٹ میں مقررہ وقت پر چلنے والے اے آئی کے کام عارضی طور پر رک سکتے ہیں۔ صرف اس کمپیوٹر کا موجودہ سیشن ختم کرنے کے لیے سائن آؤٹ کیے بغیر ونڈو بند کر دیں۔",
     "native.accountChat.opening": "یہ کارروائی اپنے فون پر کھولیں۔",
     "native.accountChat.empty": "یہاں یا اپنے فون پر چیٹ شروع کریں۔",
-    "native.menu.accountChat": "موبائل اکاؤنٹ"
+    "native.menu.accountChat": "موبائل اکاؤنٹ",
+    "native.accountChat.reportTokens": "ٹوکنز کی کل تعداد",
+    "native.accountChat.reportInput": "ان پٹ ٹوکنز",
+    "native.accountChat.reportOutput": "آؤٹ پٹ ٹوکنز",
+    "native.accountChat.reportModels": "ماڈل کے لحاظ سے",
+    "native.accountChat.reportPeriod": "موجودہ مدت",
+    "native.accountChat.reportLifetime": "شروع سے اب تک",
+    "native.accountChat.reportToday": "آج (UTC)",
+    "native.accountChat.closeReport": "بند کریں",
+    "native.accountChat.reportTitle": "بیلنس اور استعمال",
+    "native.accountChat.reportAvailable": "اے آئی کے لیے دستیاب بیلنس",
+    "native.accountChat.reportExpires": "کریڈٹ کی میعاد ختم ہونے کا اگلا وقت",
+    "native.accountChat.reportSettled": "استعمال کی حتمی لاگت",
+    "native.accountChat.reportPending": "عارضی طور پر روکی گئی رقم",
+    "native.accountChat.reportOwn": "آج آپ کی اپنی API کلید سے استعمال (UTC)",
+    "native.accountChat.reportPrior": "آج سے پہلے کی وہ رقم جو OpenRouter پر اب بھی روکی ہوئی ہے (UTC)",
+    "native.accountChat.reportMissing": "ڈیٹا دستیاب نہیں ہے"
   },
   "mobile": {
     "mobile_email": "ای میل",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "اپنے براؤزر میں ڈیوائس کی منظوری دیں، پھر یہاں واپس آ کر دوبارہ ”سائن ان کریں“ منتخب کریں۔",
     "mobile_account_security": "اکاؤنٹ کی سیکیورٹی",
     "mobile_sign_in": "سائن ان کریں",
-    "mobile_save_history": "چیٹس میرے اکاؤنٹ میں محفوظ کریں (لازمی)",
+    "mobile_save_history": "چیٹس خود بخود آپ کے اکاؤنٹ میں محفوظ ہو جاتی ہیں۔ یہ لازمی ہے۔",
     "mobile_otp": "ای میل کوڈ",
     "mobile_standalone_chat": "کمپیوٹر کے بغیر چیٹ کریں",
     "mobile_browser_unavailable": "چیٹ کھولنے کے لیے براؤزر انسٹال کریں۔",
@@ -130,6 +146,11 @@
     "share_unavailable": "یہ محفوظ کردہ کنکشن اب اس فون پر دستیاب نہیں ہے۔ اسے ہٹائیں اور دوبارہ پیئر کریں۔",
     "share_ignored_count": "سپورٹ نہ ہونے کی وجہ سے چھوڑے گئے آئٹمز: %1$d",
     "share_link_count": "لنکس کی تعداد: %1$d",
-    "share_text_count": "متن کے منتخب حصوں کی تعداد: %1$d"
+    "share_text_count": "متن کے منتخب حصوں کی تعداد: %1$d",
+    "mobile_computer_options": "آپ منسلک کمپیوٹر (جیسے کلاؤڈ پی سی) استعمال کر سکتے ہیں یا StartupBot Desktop ڈاؤن لوڈ کر سکتے ہیں۔",
+    "mobile_copy_link": "لنک کاپی کریں",
+    "mobile_computer_needed": "اس کام کے لیے کمپیوٹر درکار ہے۔",
+    "share_google_analytics": "StartupBot کو بہتر بنانے میں مدد کریں",
+    "google_analytics_details": "Google Analytics کو آپ کے زیر استعمال فیچرز کی معلومات اور بے ترتیب طور پر بنائی گئی انسٹالیشن آئی ڈی ملتی ہے۔ صرف سائن ان ہونے کی صورت میں اسے کوڈ کی شکل میں اکاؤنٹ آئی ڈی بھی ملتی ہے۔ اسے کوئی پیغامات، فائلیں یا کلیدیں نہیں ملتیں۔"
   }
 }

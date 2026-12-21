@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The files beside a stored skill's SKILL.md, read for a template. Security: only the files its record lists, and only
 // while they still hash as they came in; never a walk of the folder, where a run may have left a cache, a lockfile or an
 // .env beside the skill.

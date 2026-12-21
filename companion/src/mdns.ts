@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // mDNS / DNS-SD responder (RFC 6762/6763), answer-only: it neither browses
 // nor probes for name conflicts (§8.1).
 import { createHash } from "node:crypto";

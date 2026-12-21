@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // One tool-free `codex exec` call for background steps (memory upkeep, skill review): a fresh process,
 // no session saved, never a chat's thread. Isolation is all argv: `--ignore-user-config` (no MCP
 // servers, plugins, notify or profiles; still signed in from CODEX_HOME), tools off, a read-only

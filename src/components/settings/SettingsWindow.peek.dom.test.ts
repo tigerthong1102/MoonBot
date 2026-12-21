@@ -125,7 +125,9 @@ describe("an Advanced setting found from Simple", () => {
     flushSync(() => hit("analytics").click());
     expect(fx.section).toBe("privacy");
     await vi.waitFor(() => expect(body().querySelector('[data-settings-block="privacy"]')).not.toBeNull());
-    expect(body().textContent).toContain("Share usage data and fetch website icons");
+    expect(body().textContent).toContain("Help improve StartupBot");
+    expect(body().textContent).toContain("Google Analytics");
+    expect(body().textContent).toContain("website icons");
     expect(document.querySelector("[data-settings-peek]")).toBeNull();
     expect(fx.setAdvancedMode).not.toHaveBeenCalled();
   });

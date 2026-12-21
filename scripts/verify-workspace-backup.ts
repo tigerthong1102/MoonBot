@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Owns two disposable fake-engine workspaces; accepts no live URL or home.
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";

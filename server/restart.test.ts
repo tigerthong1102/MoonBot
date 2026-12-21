@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { EventEmitter } from "node:events";
 import type { ChildProcess } from "node:child_process";
 import { expect, it, vi } from "vitest";

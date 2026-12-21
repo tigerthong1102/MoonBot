@@ -18,6 +18,7 @@ import com.openmausbot.companion.ui.notificationAuthorization
 import com.openmausbot.companion.ui.onboardingPairingState
 import com.openmausbot.companion.ui.OnboardingCopy
 import com.openmausbot.companion.ui.PermissionPreferences
+import com.openmausbot.companion.ui.ReadingProvider
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -68,7 +69,9 @@ class OnboardingRoutingTest {
     private fun mount(scene: OnboardingScene) {
         compose.setContent {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
-                CompanionRoot(pendingNotification = null, onPendingTargetConsumed = {})
+                ReadingProvider {
+                    CompanionRoot(pendingNotification = null, onPendingTargetConsumed = {})
+                }
             }
         }
         compose.waitUntil(5_000) {
@@ -126,7 +129,9 @@ class OnboardingRoutingTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Connect a computer").assertIsDisplayed()
-        compose.onNodeWithText("Enable notifications").assertIsDisplayed()
+        compose.onNodeWithText("Enable notifications").assertDoesNotExist()
+        compose.onNodeWithText("Privacy").assertExists()
+        compose.onNodeWithText("Help improve StartupBot").assertDoesNotExist()
         compose.onNodeWithText("Unpair this phone").assertDoesNotExist()
         compose.onNodeWithText("Tasks & Routines").assertDoesNotExist()
 

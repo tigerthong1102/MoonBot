@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, Cloud, Cpu, Monitor, Server, Users, X } from "lucide-react";
 import { productName } from "@/lib/brand";

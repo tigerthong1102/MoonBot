@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, expect, it } from "vitest";
 import { closeMessageDb, importThread, readThread } from "./message-db.ts";
 import { Store, type Message } from "./store.ts";

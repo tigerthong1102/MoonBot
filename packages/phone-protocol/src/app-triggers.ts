@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** App-event automations: "when something happens in a connected app, a bot does something". Wire shapes for the
  * REST snapshot (`/api/app-triggers`), the `app-trigger*` live frames and the chat card a bot's change leaves. */
 import type { ConnectorToolGrant } from "./wire.ts";

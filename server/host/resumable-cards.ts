@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { OptionCardData } from "../../shared/wire.ts";
 import type { Store } from "../store.ts";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { peerLine } from "../src/lib/peer-message.ts";

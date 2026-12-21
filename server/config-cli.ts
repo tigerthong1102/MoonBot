@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { resolve } from "node:path";
 
 import { listConfigBackups, restoreConfigBackup } from "./config-backup.ts";

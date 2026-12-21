@@ -1,4 +1,5 @@
 #!/bin/sh
+# Modified for StartupBot.
 # StartupBot on a server of your own: checks the server, installs the bot box's two security profiles, starts the StartupBot
 # connector and connects it to StartupBot with the one-time code StartupBot shows. Running it again repairs the install.
 #

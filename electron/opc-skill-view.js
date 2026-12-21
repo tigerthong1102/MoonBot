@@ -1,4 +1,4 @@
-export function skillPanel({node,t,box,api,scope,goal,button,selected,launch,savePlace,data,skipSkill=false}) {
+export function skillPanel({node,t,box,api,scope,brief,button,selected,launch,savePlace,data,skipSkill=false}) {
   const panel=node("details"), title=node("summary",t("kenGoal.skills"));
   const label=node("label",t("kenGoal.keyword")), input=node("input"), results=node("div");
   input.maxLength=48;
@@ -23,8 +23,8 @@ export function skillPanel({node,t,box,api,scope,goal,button,selected,launch,sav
     } else {
       row.append(node("p",t(skill.automatic?"kenGoal.activeSkill":skill.license?"kenGoal.skillAdvice":"kenGoal.skillCaution")));
       button(t(skill.automatic?"kenGoal.useSkill":"kenGoal.installSkill"),async()=>{
-        const model=selected(),task=goal.value.trim();
-        if(!model || !task || !box.isConnected) {
+        const model=selected(),task=brief();
+        if(!model || !task || task.length>400 || !box.isConnected) {
           row.append(node("p",t("kenGoal.skillNeedsGoal")));
           return;
         }
@@ -45,7 +45,7 @@ export function skillPanel({node,t,box,api,scope,goal,button,selected,launch,sav
   async function find(term,share=false) {
     const n=++sequence;
     clearTimeout(timer);
-    if(!term.trim()) return;
+    if(!term.trim() || term.length>400) return;
     results.replaceChildren(node("p",t("kenGoal.searchingSkills")));
     try {
       const items=await (await api("opc",{...scope,action:share?"kenSkillSearch":"kenSkillFind",term,share})).json();
@@ -56,7 +56,7 @@ export function skillPanel({node,t,box,api,scope,goal,button,selected,launch,sav
       for(const item of items) display(item,term);
     } catch { if(n===sequence) results.replaceChildren(node("p",t("kenGoal.skillFailed"))); }
   }
-  button(t("kenGoal.findLocal"),()=>find(input.value.trim()||goal.value.trim()),panel);
+  button(t("kenGoal.findLocal"),()=>find(input.value.trim()||brief()),panel);
   panel.append(node("p",t("kenGoal.skillPrivacy")));
   const online=button(t("kenGoal.findOnline"),()=>find(input.value.trim(),true),panel);
   online.disabled=true;
@@ -64,14 +64,15 @@ export function skillPanel({node,t,box,api,scope,goal,button,selected,launch,sav
   panel.append(opt,results);
   for(const skill of data.skills??[]) button(t("kenGoal.removeSkill")+" "+skill.name,
     ()=>savePlace("kenSkillRemove",{...scope,digest:skill.digest}),panel);
-  function refresh() {
+  let previous;
+  function refresh(task) {
+    if(task===previous)return;
+    previous=task;
     clearTimeout(timer);
     sequence++;
     results.replaceChildren();
     title.textContent=t("kenGoal.skills");
-    timer=setTimeout(()=>{if(box.isConnected) void find(goal.value.trim());},350);
+    timer=setTimeout(()=>{if(box.isConnected) void find(brief());},350);
   }
-  goal.addEventListener("input",refresh);
-  refresh();
-  return ()=>disabled?{skill:null}:{};
+  return {refresh,preference:()=>disabled?{skill:null}:{}};
 }

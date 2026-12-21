@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { spawn, type ChildProcess } from "node:child_process";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import {
   HANDOFF_EXPIRY_MS, HANDOFF_INSTRUCTION_MAX, handoffNeed, isPendingSignInRequest, normalizeSignInSite, signInWaits,
 } from "../../shared/sign-in-request.ts";

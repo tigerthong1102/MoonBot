@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { createMausBotOwnChat } from "./mausbot-own-chat.ts";

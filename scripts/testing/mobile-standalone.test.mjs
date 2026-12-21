@@ -31,7 +31,7 @@ it("syncs account chat both ways and persists a computer notice while the deskto
   const ready = await (await f.call("/sync", desktop, scope)).json();
   const request = message({prompt:"Mở Excel", language:"vi"});
   const sent = await f.call("/send", mobile, request);
-  expect(await sent.text()).toContain("Việc này cần thực hiện trên máy tính.");
+  expect(await sent.text()).toContain("Việc này cần có máy tính.");
   const changed = await (await f.call("/sync",desktop,{...scope,revision:ready.revision})).json();
   expect(changed.turns).toMatchObject([{id:request.id,prompt:"Mở Excel",state:"computer_needed"}]);
   expect((await (await f.call("/sync",desktop,{...scope,revision:changed.revision})).json()).unchanged).toBe(true);

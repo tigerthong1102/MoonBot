@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Under the inbox's lines: what else is going on, each opening where it is. What a team's person has to fix, and the
 // conversations at work, with the pin that keeps them open in the sidebar.
 import { Pin, PinOff } from "lucide-react";

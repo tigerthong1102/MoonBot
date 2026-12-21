@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A password manager linked to the Vault adds its items to the same list, by name and site only. A value is read from
 // the manager at the moment a bot uses it, never kept or logged, and each item says which bots may use it.
 import { loginMatchesHost, loginOriginCheck, loginUsableBy, type LoginPlace, type LoginSummary } from "../../shared/logins.ts";

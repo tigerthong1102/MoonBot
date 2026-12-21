@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CloudAccountState } from "../../electron/cloud-account.mjs";
 import type { CloudOffer } from "../../electron/cloud-home.mjs";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Download only reviewed vendor assets. Always extract anew from verified
 // archives: a previous/partial dist-native tree is never a trusted cache.
 import { spawnSync } from "node:child_process";

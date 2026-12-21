@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { invitedToTeam, teamWelcomeShownThisLaunch, useTeamWelcomeRecord, type TeamWelcomeRecord } from "@/lib/team-welcome";
 import { createPortal } from "react-dom";

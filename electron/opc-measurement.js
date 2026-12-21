@@ -1,3 +1,13 @@
+export function latestAdviceTurn(job) {
+  if (!job?.direct || !job.advisory) return 0;
+  return (job.room??[]).findLastIndex(turn=>!turn.fact)+1;
+}
+
+export function needsClarification(job) {
+  const turn=latestAdviceTurn(job);
+  return (turn?job.room[turn-1]:job.summary)?.needsClarification===true;
+}
+
 export function reportedOutcome(row) {
   if (!row) return;
   const {metric,actual,target,gap,reach}=row;

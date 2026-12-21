@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { api, snapshotArrays } from "./api";
 import { chatSnapshotPath, MESSAGE_PAGE_SIZE, takeFirstSnapshot } from "./first-snapshot";
 import { noteSnapshotTails } from "./held-tails";

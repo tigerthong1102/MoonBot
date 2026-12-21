@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { PLACE_EN } from "../../shared/place-view.ts";

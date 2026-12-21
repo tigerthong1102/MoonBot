@@ -1,4 +1,4 @@
-// The shared fixture of server/index*.test.ts: one server on fake engines and stubbed providers per test file,
+/* Modified for StartupBot. */ // The shared fixture of server/index*.test.ts: one server on fake engines and stubbed providers per test file,
 // started by useIndexServer() and drained between tests by drainSharedServer().
 // The config pins one deliberately unknown driver, so the suite is deterministic with or without agent CLIs installed.
 import { storedThread } from "./registry.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { track } from "@/lib/analytics";
 import { brandStatus, upstreamPromotionsEnabled } from "@/lib/brand";
 import type { ManagedPolicySummary } from "@/state/config-status";

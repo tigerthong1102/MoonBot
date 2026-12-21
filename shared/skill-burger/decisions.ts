@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 
 import { caseName, onCase, workflowSchema, type Workflow, type WorkflowStep } from "./format.ts";

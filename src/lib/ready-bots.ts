@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { BotRoutineTemplate, NewBotDefaults } from "../../shared/new-bot-defaults";
 import type { MascotBodyId } from "../../shared/mascot-bodies";
 import type { MausColor, ModelSelection } from "../../shared/wire";

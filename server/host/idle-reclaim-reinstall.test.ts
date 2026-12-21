@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The fixture installs from a locally packed tarball.
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";

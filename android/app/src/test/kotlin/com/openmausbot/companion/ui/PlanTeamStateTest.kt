@@ -58,6 +58,24 @@ class PlanTeamStateTest {
     }
 
     @Test
+    fun layeredDepartmentsPreserveTheConfirmedTotalAndFinalReview() {
+        val start = initial.copy(model = "")
+        val receipt = first.copy(model = "m", total = 11, stopped = false)
+        assertFailsWith<IllegalArgumentException> { start.accept(receipt.copy(total = 12), "step") }
+        var job = start.accept(receipt, "step")
+        for (step in 2..9) {
+            job = job.accept(receipt.copy(steps = step, role = "specialist",
+                department = if (step % 2 == 0) "Unit › Analyst" else "Unit"), "step")
+        }
+        assertFailsWith<IllegalArgumentException> { job.accept(receipt.copy(steps = 10, role = "coordinator"), "step") }
+        job = job.accept(receipt.copy(steps = 10, role = "audit"), "step")
+        job = job.accept(receipt.copy(steps = 11, role = "coordinator", done = true, continuation = null), "step")
+        assertTrue(job.done)
+        assertEquals("Unit › Analyst", job.departments[7])
+        assertEquals("Unit", job.departments[8])
+    }
+
+    @Test
     fun recoveryKeepsTheBriefAndCorrectionWithoutReplaying() {
         val item = SavedTeam("00000000-0000-4000-8000-000000000001", "kenTeam", 2, 100, 200000, 1000)
         val receipt = first.copy(task = item.task, steps = 2, stopped = false, incomplete = false, canCorrect = true, log = listOf(

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The server owner's own rules for what MausBot may do here: /etc/mausbot/policy.json on the host, root's, which the
 // connector reads (mounted read-only) before each job MausBot sends and never writes. Jobs root runs on the server
 // itself are the owner's own and are not limited by it.

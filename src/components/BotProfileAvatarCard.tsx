@@ -1,3 +1,5 @@
+// Modified for StartupBot.
+import { AnimalGallery } from "./AnimalGallery";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 
 import type { Bot } from "@/state/store";
@@ -11,7 +13,7 @@ import {
   type MausState,
 } from "@/lib/mascot";
 import { BOT_AVATAR_CROPS } from "../../shared/bot-avatar";
-import { EVERYDAY_BODY_IDS, FESTIVAL_IDS, FESTIVALS, type BotBodyId } from "../../shared/bot-body";
+import { isAnimalBody, EVERYDAY_BODY_IDS, FESTIVAL_IDS, FESTIVALS, type BotBodyId } from "../../shared/bot-body";
 import { BotAvatar, MausAvatar } from "./Avatar";
 import { AvatarImageGenerator } from "./AvatarImageGenerator";
 import { AvatarFraming, OrganizationAvatarIcons, RESET_MASCOT_PATCH, useAvatarImage, type AvatarPatch } from "./avatar-editing";
@@ -122,7 +124,9 @@ export function BotProfileAvatarCard({
           </>
         )}
 
-        {crop === "mascot" && (
+        <AnimalGallery selected={crop === "mascot" ? bot.mascotBody : null} disabled={busy}
+          onSelect={mascotBody => onPatch({ mascotBody, avatarCrop: "mascot" })} />
+        {crop === "mascot" && !isAnimalBody(bot.mascotBody) && (
           <>
             <MascotFaceColorPicker bot={bot} disabled={busy} onPatch={onPatch} />
             <MascotMaterialPicker bot={bot} disabled={busy} onPatch={onPatch} />
@@ -175,14 +179,14 @@ export function BotProfileAvatarCard({
               aria-label={t("mascot.useColor", { color: colorName(color) })}
             />
           ))}
-          <MascotBodyColorSwatch
+          {!isAnimalBody(bot.mascotBody) && <MascotBodyColorSwatch
             bot={bot}
             disabled={busy}
             onPatch={onPatch}
             className="size-10 transition-transform hover:scale-110"
             selectedClassName="ring-2 ring-accent-border ring-offset-2 ring-offset-card"
             holeClassName="bg-card"
-          />
+          />}
         </div>
 
         {crop === "mascot" && (

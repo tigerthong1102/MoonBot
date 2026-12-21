@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real git does the work; execFile is wrapped only to record calls and inject a timeout or object counts, readdirSync only to record calls.
 import { createHash } from "node:crypto";
 import { execFile as realExecFile, execFileSync } from "node:child_process";

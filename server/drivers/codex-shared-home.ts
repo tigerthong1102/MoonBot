@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // MausBot's Codex turns run in Codex homes of its own. A ChatGPT-plan instance signs in there, so its login never mixes
 // with the person's; a turn on the person's own Codex sign-in links their login in. Everything else the person set up for
 // Codex (config.toml, skills, plugins, MCP sign-ins) is linked in from their own home, so a turn works like their own

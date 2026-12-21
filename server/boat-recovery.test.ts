@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A loopback stand-in for the Cloud's relay (the box dialect, as included cloud computers reach Boat) plays a computer
 // whose machine is gone, or that stopped answering. No network, no real computer; the data folder is the test's own.
 // The automatic path sets a computer aside (stopped and renamed, with its files) and never deletes it, except one the

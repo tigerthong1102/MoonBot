@@ -1,5 +1,5 @@
 {
-  "source": "6ccf73adf4468c2ecb61ef53edc1a62b5eda52319199dffb4842a50c473a82f4",
+  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
   "desktop": {
     "brand.slogan": "உங்கள் AI குழுவை உருவாக்குங்கள்",
     "native.accountChat.deviceLogin": "பதிவு செய்யவும் அல்லது உள்நுழையவும்",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "மின்னஞ்சலில் குறியீட்டை அனுப்பவும் (கடவுச்சொல் இல்லாத கணக்குகளுக்கு மட்டும்)",
     "native.accountChat.accountSecurity": "கணக்குப் பாதுகாப்பு",
     "personalInbox.signIn": "உள்நுழையவும்",
-    "native.accountChat.saving": "என் கணக்கில் அரட்டைகளைச் சேமிக்கவும் (கட்டாயம்)",
+    "native.accountChat.saving": "உரையாடல்கள் உங்கள் கணக்கில் தானாகச் சேமிக்கப்படும். இது கட்டாயம்.",
     "native.accountChat.codeLabel": "மின்னஞ்சல் குறியீடு",
     "cloudBuy.signIn.codeLabel": "{email} முகவரிக்கு அனுப்பிய 8 இலக்கக் குறியீட்டை உள்ளிடவும்",
     "cloudBuy.signIn.invalidEmail": "name@example.com போன்ற மின்னஞ்சல் முகவரியை உள்ளிடவும்.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "குறியீட்டைச் சரிபார்க்கவும் அல்லது புதிய குறியீட்டைக் கோரவும்.",
     "native.accountChat.denied": "இந்தக் கணக்கிற்கு அணுகல் இல்லை.",
     "native.accountChat.expired": "அமர்வு முடிந்தது. உள்நுழைய இந்தச் சாளரத்தை மூடிவிட்டு “மொபைல் கணக்கு” என்பதை மீண்டும் திறக்கவும்.",
-    "native.accountChat.balance": "கணக்கில் போதிய இருப்பு இல்லை. உங்கள் பயன்பாட்டை மொபைலில் சரிபார்க்கவும்.",
+    "native.accountChat.balance": "இந்த உரையாடலுக்குப் போதுமான StartupBot கிரெடிட் உங்களிடம் இல்லை. உங்கள் தனிப்பட்ட API கணக்கின் இருப்பு தனியாகக் கணக்கிடப்படுகிறது.",
     "native.accountChat.limit": "கோரிக்கைகள் அதிகமாக உள்ளன. பிறகு மீண்டும் முயலவும்.",
     "native.accountChat.unavailable": "இணைக்க முடியவில்லை. நெட்வொர்க் இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.",
     "native.accountChat.uncertain": "செய்தி சென்றடைந்ததா என்பதை உறுதிப்படுத்த முடியவில்லை. முதலில் புதுப்பிக்கவும். செய்தி தெரியாவிட்டால் மட்டும் அதே செய்தியை மீண்டும் அனுப்பவும்.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "இந்தக் கணினியில் கணக்கிலிருந்து வெளியேற வேண்டுமா? இதனால் உங்கள் கணக்கில் திட்டமிடப்பட்ட AI பணிகள் தற்காலிகமாக நிறுத்தப்படலாம். இந்தக் கணினியில் தற்போதைய அமர்வை மட்டும் முடிக்க, கணக்கிலிருந்து வெளியேறாமல் சாளரத்தை மூடவும்.",
     "native.accountChat.opening": "இந்தச் செயலை மொபைலில் திறக்கவும்.",
     "native.accountChat.empty": "இங்கே அல்லது மொபைலில் அரட்டையைத் தொடங்கவும்.",
-    "native.menu.accountChat": "மொபைல் கணக்கு"
+    "native.menu.accountChat": "மொபைல் கணக்கு",
+    "native.accountChat.reportTokens": "மொத்த டோக்கன்கள்",
+    "native.accountChat.reportInput": "உள்ளீட்டு டோக்கன்கள்",
+    "native.accountChat.reportOutput": "வெளியீட்டு டோக்கன்கள்",
+    "native.accountChat.reportModels": "AI மாதிரி வாரியாக",
+    "native.accountChat.reportPeriod": "நடப்புக் காலம்",
+    "native.accountChat.reportLifetime": "தொடக்கம் முதல்",
+    "native.accountChat.reportToday": "இன்று (UTC)",
+    "native.accountChat.closeReport": "மூடவும்",
+    "native.accountChat.reportTitle": "இருப்பும் பயன்பாடும்",
+    "native.accountChat.reportAvailable": "AI பயன்பாட்டுக்கான இருப்பு",
+    "native.accountChat.reportExpires": "கிரெடிட் அடுத்து காலாவதியாகும் நேரம்",
+    "native.accountChat.reportSettled": "இறுதி செய்யப்பட்ட பயன்பாட்டுக் கட்டணம்",
+    "native.accountChat.reportPending": "தற்காலிகமாக நிறுத்தி வைக்கப்பட்ட தொகை",
+    "native.accountChat.reportOwn": "உங்கள் சொந்த API விசையின் இன்றைய பயன்பாடு (UTC)",
+    "native.accountChat.reportPrior": "இன்று (UTC) தொடங்கும் முன்பே OpenRouter-க்காக ஒதுக்கப்பட்டு இன்னும் விடுவிக்கப்படாத தொகை",
+    "native.accountChat.reportMissing": "தரவு கிடைக்கவில்லை"
   },
   "mobile": {
     "mobile_email": "மின்னஞ்சல்",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "உலாவியில் சாதனத்திற்கு ஒப்புதல் அளிக்கவும். பிறகு இங்கே திரும்பி வந்து “உள்நுழையவும்” என்பதை மீண்டும் தேர்ந்தெடுக்கவும்.",
     "mobile_account_security": "கணக்குப் பாதுகாப்பு",
     "mobile_sign_in": "உள்நுழையவும்",
-    "mobile_save_history": "என் கணக்கில் அரட்டைகளைச் சேமிக்கவும் (கட்டாயம்)",
+    "mobile_save_history": "உரையாடல்கள் உங்கள் கணக்கில் தானாகச் சேமிக்கப்படும். இது கட்டாயம்.",
     "mobile_otp": "மின்னஞ்சல் குறியீடு",
     "mobile_standalone_chat": "கணினி இல்லாமல் அரட்டையடிக்கவும்",
     "mobile_browser_unavailable": "அரட்டையைத் திறக்க உலாவியை நிறுவவும்.",
@@ -130,6 +146,11 @@
     "share_unavailable": "சேமித்த இந்த இணைப்பை இனி இந்த மொபைலில் பயன்படுத்த முடியாது. அதை அகற்றிவிட்டு மீண்டும் இணைசேர்க்கவும்.",
     "share_ignored_count": "ஆதரவு இல்லாததால் தவிர்க்கப்பட்டவை: %1$d",
     "share_link_count": "இணைப்புகள்: %1$d",
-    "share_text_count": "தேர்ந்தெடுத்த உரைப் பகுதிகள்: %1$d"
+    "share_text_count": "தேர்ந்தெடுத்த உரைப் பகுதிகள்: %1$d",
+    "mobile_computer_options": "கிளவுட் பிசி உட்பட இணைக்கப்பட்ட கணினியைப் பயன்படுத்தலாம் அல்லது StartupBot Desktop செயலியைப் பதிவிறக்கலாம்.",
+    "mobile_copy_link": "இணைப்பை நகலெடுக்கவும்",
+    "mobile_computer_needed": "இந்தப் பணிக்குக் கணினி தேவை.",
+    "share_google_analytics": "StartupBot ஐ மேம்படுத்த உதவவும்",
+    "google_analytics_details": "நீங்கள் எந்தெந்த அம்சங்களைப் பயன்படுத்துகிறீர்கள் என்ற தகவலையும் தோராயமாக உருவாக்கப்பட்ட நிறுவல் ஐடியையும் Google Analytics பெறுகிறது. நீங்கள் உள்நுழைந்திருக்கும்போது மட்டும் குறியீட்டு வடிவிலான கணக்கு ஐடியையும் பெறுகிறது. செய்திகள், கோப்புகள் அல்லது விசைகளைப் பெறுவதில்லை."
   }
 }

@@ -474,8 +474,12 @@ final class ShareViewModel: ObservableObject {
                 var lastError: Error?
                 for endpoint in endpoints {
                     try Task.checkCancellation()
+                    let destination = connection.dialing(endpoint)
+                    guard AccountSharingPreference.permitsShare(to: destination, session: token) else {
+                        throw ShareExtensionError.sharingDisabled
+                    }
                     let candidate = CompanionClient(
-                        connection: connection.dialing(endpoint),
+                        connection: destination,
                         token: token,
                         requestTimeout: requestTimeout
                     )
@@ -680,9 +684,13 @@ private enum ShareExtensionError: LocalizedError {
     case imageSupportUnavailable
     case offline(String)
     case sendTimedOut
+    case sharingDisabled
 
     var errorDescription: String? {
         switch self {
+        case .sharingDisabled:
+            return String(localized: "privacy", table: "ProductPrivacy") + " → "
+                + String(localized: "sharing", table: "ProductPrivacy")
         case .notPaired:
             return String(localized: "Open the StartupBot app once after updating. If this phone still isn't connected, pair it before sharing.")
         case .noDestinations:

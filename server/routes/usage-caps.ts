@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { CAP_FIELDS, usageCapsSchema, type CapLimits, type UsageCapsConfig } from "../usage-caps.ts";
 import type { UsageCapView } from "../host/usage-cap-gate.ts";
 import { schemaIssue } from "../schema.ts";

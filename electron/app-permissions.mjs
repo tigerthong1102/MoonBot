@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Privileged capabilities (camera, geolocation, USB, HID, serial, MIDI, unguarded screen capture) stay off,
 // and the allow-list applies only to the verified renderer origin.
 

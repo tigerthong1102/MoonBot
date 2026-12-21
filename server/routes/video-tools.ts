@@ -85,6 +85,7 @@ interface Clip {
   entry: VideoProviderEntry;
   key: string;
   settings: VideoSettings;
+  benchmark?: string;
 }
 
 /** The clips to try, best first: the one Settings give when the person chose a provider or model there, whatever the bot
@@ -94,7 +95,7 @@ async function clipChoices(ask: { prompt: string; model?: string }, plan: VideoA
   const named = videoChosenInSettings(deps.cfg) ? undefined : ask.model;
   if (deps.router && !videoChosenInSettings(deps.cfg)) {
     const routed = await deps.router.videos(deps.cfg, { ...plan, prompt: ask.prompt, ...(named && { model: named }) });
-    if (routed.length) return routed.slice(0, ROUTE_TRIES).map(({ provider, settings }) => ({ entry: deps.providers[provider], key: videoKey(deps.cfg, provider), settings }));
+    if (routed.length) return routed.slice(0, ROUTE_TRIES).map(({ provider, settings, benchmark }) => ({ entry: deps.providers[provider], key: videoKey(deps.cfg, provider), settings, benchmark }));
   }
   const provider = videoProvider(deps.cfg);
   const entry = deps.providers[provider];
@@ -123,7 +124,8 @@ export async function generateVideoForTurn(raw: unknown, deps: VideoToolDeps): P
   if (!deps.turn) return refuse(409, VIDEO_MESSAGES.noTurn);
   let [{ entry, key, settings }] = clips as [Clip, ...Clip[]];
   const described = `${settings.model}, ${videoSettingsText(settings)}`;
-  if (ask.quote) return { status: 200, body: { text: `This clip would cost about ${usdText(settings.usd)} (${described}). Nothing was made.` } };
+  const attribution = clips[0]?.benchmark ? " Visual benchmark from Artificial Analysis (https://artificialanalysis.ai/)." : "";
+  if (ask.quote) return { status: 200, body: { text: `This clip would cost about ${usdText(settings.usd)} (${described}). Nothing was made.${attribution}` } };
 
   const limit = deps.cfg.videoGen?.maxPerTurn ?? VIDEO_MAX_PER_TURN_DEFAULT;
   const counted = deps.clips.get(deps.threadId);
@@ -189,7 +191,7 @@ export async function generateVideoForTurn(raw: unknown, deps: VideoToolDeps): P
       const seconds = outcome.seconds ?? settings.seconds;
       const made = { model: settings.model, seconds, resolution: settings.resolution, usd: spent, ...(outcome.usd === null && { usdEstimated: true as const }) };
       const length = seconds === settings.seconds ? "" : ` It is ${seconds} s long, not the ${settings.seconds} s asked.`;
-      const by = `Saved ${saved} (${videoSettingsText({ ...settings, seconds })}), made by ${settings.model} on ${entry.name} for ${cost}.${length}`;
+      const by = `Saved ${saved} (${videoSettingsText({ ...settings, seconds })}), made by ${settings.model} on ${entry.name} for ${cost}.${length}${settings === clips[0]?.settings ? attribution : ""}`;
       if (ask.save_as) {
         card.done({ ...made, savedAs: saved });
         return { status: 201, body: { text: `${by} It is a working file: the person sees only a small mark for it in the chat. Show it with attach_file when it is the result they asked for.` } };

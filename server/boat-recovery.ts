@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A cloud computer that stopped answering: waited for while the provider is still restoring its disk, restarted (which
 // keeps its files), and only then, if it is still silent and every guard holds, set aside: stopped with its files,
 // renamed so it is no longer the bot's, and kept for DEAD_COMPUTER.setAsideKeepMs while the bot gets a new one

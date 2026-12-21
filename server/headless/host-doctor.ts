@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // `doctor --host`: can this Linux machine run the server and the bots' sandbox? It only looks: files under /proc and /sys,
 // version queries to docker, podman and timedatectl, the sockets already listening, and the local time daemon. On
 // a server that runs the MausBot connector it also asks that for its own checks, which start one throwaway box probe.

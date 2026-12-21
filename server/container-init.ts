@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { accessSync, constants, statSync } from "node:fs";
 
 export const IMAGE_INIT = "/usr/bin/tini";

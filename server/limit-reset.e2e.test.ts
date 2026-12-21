@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A turn stopped by its engine's usage limit, end to end against a real server with fake engines: the stopped turn's
 // "Continue when your limit resets" sets up an automation that continues the conversation after the reset; with a
 // backup configured the conversation continues on the backup and goes back after the reset; a backup that is only

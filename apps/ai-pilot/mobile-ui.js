@@ -1,3 +1,4 @@
+import { showAccountUsage } from "./usage-view.js";
 import { commercialUsage, showConfirmedResults } from "./mobile-commercial-ui.js";
 import { personalPicker } from "./mobile-model-picker.js";
 import { installCompany } from "./opc-ui.js";
@@ -242,6 +243,34 @@ async function show(id) {
   el("older").hidden = true;
   if (id) { await loadHistory(); el("history").scrollTop = el("history").scrollHeight; }
 }
+function computerOptions(answer, source) {
+  const url = "https://startupbot.ai/en/download/";
+  const options = document.createElement("div");
+  options.dataset.computerOptions = "";
+  const hint = document.createElement("p");
+  hint.textContent = t("computerOptions");
+  const controls = document.createElement("div");
+  controls.className = "controls";
+  const link = document.createElement("a");
+  link.className = "ui-button";
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.dir = "ltr";
+  link.textContent = url.slice("https://".length);
+  const copy = document.createElement("button");
+  copy.className = "ui-button";
+  copy.type = "button";
+  copy.textContent = t("copyLink");
+  copy.onclick = async () => {
+    const result = await copyText(url);
+    if (copy.isConnected && result === "failed") status(t("error"));
+  };
+  controls.append(link,copy);
+  options.append(hint,controls);
+  answer.parentElement.append(options);
+  addTransferButton(answer,source);
+}
 function addTransferButton(answer,source) {
   if (!transferFromHistory) return;
   const conversation = thread, originOwner = account;
@@ -290,13 +319,15 @@ function addTransferButton(answer,source) {
 }
 function renderAnswer(answer, turn) {
   answer.parentElement.querySelector("[data-transfer]")?.remove();
+  answer.parentElement.querySelector("[data-computer-options]")?.remove();
   answer.parentElement.querySelector("button")?.remove();
   answer.replaceChildren();
-  if (turn.answer) formatAnswer(answer, turn.answer);
+  if (turn.state === "computer_needed") answer.textContent = turn.answer;
+  else if (turn.answer) formatAnswer(answer, turn.answer);
   if (t(turn.state)) answer.append(document.createTextNode(t(turn.state)));
   answer.dataset.state = turn.state;
   answer.dataset.draftReceived = String(Boolean(turn.draftReceived));
-  if (turn.state === "computer_needed" && !turn.draftReceived) addTransferButton(answer,turn.id);
+  if (turn.state === "computer_needed" && !turn.draftReceived) computerOptions(answer,turn.id);
 }
 function appendTurns(turns, container) {
   for (const turn of turns) {
@@ -475,13 +506,10 @@ async function showUsage() {
   const completed = session.completed;
   const review = session.uncertain;
   try {
-    const usage = await (await api("account-usage", {})).json();
+    const usage = await (await api("account-usage", {details:"models-v1"})).json();
     if (version !== usageVersion || !account || account !== initiatingAccount || !el("usage").open) return;
     const usd = micros => (micros/1000000).toLocaleString(locale, { style:"currency", currency:"USD", maximumFractionDigits:6 });
-    el("usageText").textContent = [t("balance") + " · " + usd(usage.available),
-      usage.expires && t("expires") + " · " + new Date(usage.expires).toLocaleDateString(locale),
-      t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending),
-      usage.byokPendingBeforeTodayUTC > 0 && t("byokCarried") + " · " + usd(usage.byokPendingBeforeTodayUTC)].filter(Boolean).join("\n");
+    showAccountUsage(el("usageText"),usage,t,locale,usd);
     if (review && !session.pending) session.uncertain = false;
     if (completed !== session.completed) return session.refresh();
     el("usageReview").replaceChildren();
@@ -680,8 +708,8 @@ el("compose").onsubmit = event => {
           if (frame.computerNeeded === true) computerNeeded = true;
         }
       }
-      if (answer.textContent) formatAnswer(answer, answer.textContent);
-      if (computerNeeded) addTransferButton(answer,id);
+      if (computerNeeded) renderAnswer(answer, { id, answer:answer.textContent, state:"computer_needed" });
+      else if (answer.textContent) formatAnswer(answer, answer.textContent);
       pending = undefined;
       const notice = state === "complete" ? "" : t(state) || t("interrupted");
       const reply = state === "complete" || state === "limited" ? answer.textContent.trim() : "";

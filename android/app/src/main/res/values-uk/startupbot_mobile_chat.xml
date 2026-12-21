@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_computer_options">Можна скористатися підключеним комп’ютером, зокрема хмарним, або завантажити StartupBot Desktop.</string>
+    <string name="mobile_copy_link">Копіювати посилання</string>
+    <string name="mobile_computer_needed">Для цього завдання потрібен комп’ютер.</string>
+</resources>

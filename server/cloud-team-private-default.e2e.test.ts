@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A team bot is its maker's until they share it, on a real Team Cloud: Acme's Owner (Olive), an Admin (Ada) and two
 // Users (Rui, Marta), each paired with the Admin's signed claim. Every way a bot comes to exist there is tried: New bot,
 // a preset, a copy, a package, a backup and a bot a User moves in. Each starts as Only people added with nobody added,

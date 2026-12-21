@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { isDefaultCeo } from "../../shared/default-bot";
 import { useEffect, useRef, useState } from "react";
 

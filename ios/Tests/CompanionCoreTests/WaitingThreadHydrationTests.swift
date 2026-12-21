@@ -246,6 +246,37 @@ final class WaitingThreadHydrationTests: XCTestCase {
         XCTAssertEqual(state.cursor, "stream:2")
     }
 
+    func testWorkspacePrioritizesLiveWorkAndKeepsSelectedHistory() async throws {
+        var state = CompanionState()
+        var fleet = try await client.fleet(messages: 50)
+        state.hydrate(fleet)
+        XCTAssertEqual(state.workspacePreviews(limit: 2), ["thread-a", "thread-running"])
+        XCTAssertEqual(state.workspacePreviews(limit: 0), [])
+        let page = try JSONDecoder().decode(ThreadPage.self, from: Data(Self.pendingPage.utf8))
+        state.installWorkspacePreview(page, threadId: "thread-a")
+        XCTAssertTrue(state.hasLoadedPage(forThread: "thread-a"))
+        XCTAssertEqual(state.workspacePreviews(), ["thread-running", "thread-idle"])
+        state.installWorkspacePreview(page, threadId: "thread-b")
+        XCTAssertEqual(state.transcript(forThread: "thread-b").map(\.id), ["selected"])
+        fleet.bots[0].hidden = true
+        state.hydrate(fleet)
+        XCTAssertTrue(state.workspacePreviews().isEmpty)
+        state.installWorkspacePreview(page, threadId: "thread-a")
+        XCTAssertTrue(state.transcript(forThread: "thread-a").isEmpty)
+    }
+
+    func testWorkspaceDoesNotUndoLiveChangesOrClears() async throws {
+        var state = CompanionState()
+        state.hydrate(try await client.fleet(messages: 50))
+        let page = try JSONDecoder().decode(ThreadPage.self, from: Data(Self.pendingPage.utf8))
+        state.apply(.messagePatch(threadId: "thread-a", message: page.messages[0]))
+        state.installWorkspacePreview(page, threadId: "thread-a")
+        XCTAssertEqual(state.transcript(forThread: "thread-a").map(\.id), ["root-a"])
+        state.apply(.messagesCleared(threadId: "thread-a"))
+        state.installWorkspacePreview(page, threadId: "thread-a")
+        XCTAssertTrue(state.transcript(forThread: "thread-a").isEmpty)
+    }
+
     private static let channelFleetJSON = #"""
     {"bots":[],"groups":[{
       "id":"channel-1","threadId":"thread-b","name":"Channel","memberIds":[],

@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">字号</string>
+    <string name="reading_width">聊天宽度</string>
+    <string name="reading_standard">标准</string>
+    <string name="reading_wide">宽</string>
+    <string name="reading_full">全宽</string>
+    <string name="reading_canvas">背景</string>
+    <string name="reading_photo">选择照片</string>
+    <string name="reading_error">无法保存这张照片。</string>
+    <string name="reading_blue">蓝色</string>
+    <string name="reading_pink">粉色</string>
+    <string name="reading_purple">紫色</string>
+    <string name="reading_green">绿色</string>
+    <string name="reading_reset">重置</string>
+    <string name="reading_preview">调整此设备上的文字大小。</string>
+    <string name="reading_default">默认</string>
+    <string name="reading_large">大</string>
+    <string name="reading_title">外观</string>
+</resources>

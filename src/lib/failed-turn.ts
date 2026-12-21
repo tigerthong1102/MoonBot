@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { needsSignIn, offersSignIn, usesClaudeSdkKey } from "@/components/EngineSetup";
 import { t } from "@/lib/i18n";
 import { plainErrorLine } from "@/lib/plain-error";

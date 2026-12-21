@@ -51,6 +51,8 @@ jobs:
         shell: bash
         run: rm -rf dist dist-server release
       - run: pnpm package:win
+      - name: Verify StartupBot desktop attribution
+        run: python -B compliance/artifact.py desktop release/win-unpacked release/windows.cdx.json
       - name: Verify the bundled browser with an empty home
         run: node scripts/smoke-browser-bundle.mjs --resources "${{ github.workspace }}/release/win-unpacked/resources"
       - name: Verify the packaged server discovers its browser
@@ -80,7 +82,7 @@ jobs:
           [ -f "$res/server/desktop-entry.mjs" ] || { echo "::error::missing $res/server/desktop-entry.mjs"; fail=1; }
           # package.json "main" is electron/boot.mjs, which loads main.mjs: a missing or broken entry
           # inside app.asar is an app that never opens. The packed exe reads its own asar as Node.
-          exe=release/win-unpacked/OpenMausBot.exe
+          exe=release/win-unpacked/StartupBot.exe
           for entry in boot.mjs main-compile-cache.mjs main.mjs; do
             ELECTRON_RUN_AS_NODE=1 "$exe" --check "$res/app.asar/electron/$entry" || {
               echo "::error::app.asar/electron/$entry is missing or does not parse"; fail=1; }
@@ -149,5 +151,6 @@ jobs:
             release/*.exe
             release/*.exe.blockmap
             release/latest.yml
+            release/windows.cdx.json
           if-no-files-found: error
           retention-days: 14

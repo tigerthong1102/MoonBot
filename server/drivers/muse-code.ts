@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Muse Code, Meta's coding agent, driven over its own Muse Session Protocol
 // (MSP) through Meta's SDK, the way t3code does (MIT, pingdotgg/t3code
 // packages/provider-muse). Muse Code speaks no ACP: `muse serve` hosts MSP

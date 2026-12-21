@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash, randomBytes } from "node:crypto";
 import { sshPairingScript } from "./ssh-pairing.mjs";
 import { endSshSession } from "./remote-sessions.mjs";

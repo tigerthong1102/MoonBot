@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The one-click page for your own server: MausBot opens GET /pair/extension with chrome.identity.launchWebAuthFlow, a
 // person signed in here in this browser clicks Connect, and the page sends them to MausBot's own chromiumapp.org address
 // with a code MausBot trades by its PKCE verifier at POST /api/auth/pair.

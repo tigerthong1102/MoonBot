@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash, randomBytes } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { chmod, lstat, mkdir, mkdtemp, rm, statfs } from "node:fs/promises";

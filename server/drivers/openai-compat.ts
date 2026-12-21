@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { desktopLocalHost } from "../desktop-local.ts";
 import { isIP } from "node:net";
 

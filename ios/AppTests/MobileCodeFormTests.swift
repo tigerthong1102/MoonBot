@@ -3,18 +3,30 @@ import CompanionCore
 @testable import StartupBot
 
 final class MobileCodeFormTests: XCTestCase {
+    func testAccountChatNeedsACodeOrApprovalWithoutOptingIntoDesktopTasks() {
+        var form = MobileCodeForm()
+        XCTAssertTrue(form.canSubmit(hasDeviceApproval: false))
+        form.receivedCodeResponse(desktopHandoff: true)
+        XCTAssertFalse(form.canSubmit(hasDeviceApproval: false))
+        form.code = "   "
+        XCTAssertFalse(form.canSubmit(hasDeviceApproval: false))
+        XCTAssertTrue(form.canSubmit(hasDeviceApproval: true))
+        form.code = "12345678"
+        XCTAssertTrue(form.canSubmit(hasDeviceApproval: false))
+        XCTAssertFalse(form.allowDrafts)
+    }
+
     func testUncertainDeliveryAcceptsACodeWithFreshConsent() {
         for reason: MobileAuthFailure? in [.sendUnconfirmed, .unavailable, nil] {
             var form = MobileCodeForm()
             form.receivedCodeResponse(desktopHandoff: true)
             form.code = "123456"
-            form.saveHistory = true
             form.allowDrafts = true
             form.failedCodeRequest(reason)
             XCTAssertTrue(form.acceptsCode)
             XCTAssertFalse(form.handoffAvailable)
             XCTAssertFalse(form.allowDrafts)
-            XCTAssertFalse(form.saveHistory)
+            XCTAssertFalse(form.canSubmit(hasDeviceApproval: false))
             XCTAssertTrue(form.code.isEmpty)
         }
     }

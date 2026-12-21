@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What this server remembers about the computers lent to it, so the person and their bots can tell "lent but offline
 // since Tuesday" from "never lent", across restarts: a name, its platform, what it lends, when it was last online and
 // last used, and whether its owner stopped lending. Never a folder path, a credential or anything a job carried.

@@ -14,8 +14,12 @@ export function installAiRoutines({el,t,api,action,owner,locale,status}) {
     if (!visible() || owner()!==account || generation!==version) return;
     for (const schedule of schedules) {
       const li=document.createElement("li");
-      li.textContent=[schedule.prompt,schedule.time,schedule.timeZone,schedule.model,t("aiRemaining")+" "+schedule.remaining,t("aiExpiry")+" "+new Date(schedule.expires).toLocaleString(locale,{timeZone:schedule.timeZone})].join(" · ");
-      const busy=runs.some(run=>run.routine===schedule.id && ["planned","reserved"].includes(run.status));
+      const localDate=at=>new Date(at).toLocaleString(locale,{timeZone:schedule.timeZone});
+      const details=[schedule.prompt,schedule.time,schedule.timeZone,schedule.model];
+      if (Number.isSafeInteger(schedule.cap)) details.push(t("aiPerRun")+" "+money(schedule.cap));
+      details.push(t("aiRemaining")+" "+schedule.remaining,t("aiExpiry")+" "+localDate(schedule.expires));
+      li.textContent=details.join(" · ");
+      const busy=schedule.pendingDispatch===true || runs.some(run=>run.routine===schedule.id && ["planned","reserved"].includes(run.status));
       if (schedule.active && (schedule.remaining>0 || busy)) {
         const stop=document.createElement("button");
         stop.type="button";stop.className="ui-button";stop.textContent=t("stop");
@@ -38,7 +42,7 @@ export function installAiRoutines({el,t,api,action,owner,locale,status}) {
       }
       for (const run of runs.filter(run=>run.routine===schedule.id)) {
         const result=document.createElement("p");
-        result.textContent=[new Date(run.due).toLocaleString(locale),t("aiState_"+run.status),run.output].filter(Boolean).join(" · ");
+        result.textContent=[localDate(run.due),t("aiState_"+run.status),run.status==="completed" && run.output].filter(Boolean).join(" · ");
         li.append(result);
       }
       list.append(li);

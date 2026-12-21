@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A bot reloads a command server it changed, on a real server with a warm engine process: the saved key stays, a
 // secretRef stays one-use, and the next turn gets a new process. Nothing here reaches the user's data or port 8799.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

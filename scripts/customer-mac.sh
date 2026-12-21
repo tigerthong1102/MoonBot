@@ -5,6 +5,20 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
+case $(uname -m) in
+  arm64) arch=arm64; unpacked=mac-arm64 ;;
+  x86_64) arch=x64; unpacked=mac ;;
+  *) die "Build or check a Mac package on its target architecture." ;;
+esac
+
+inventory() {
+  local payload=$1 package=$2 phase=$3
+  shift 3
+  if [[ $phase == distribution ]]; then set -- --release; fi
+  python3 -B compliance/artifact.py desktop "$payload" "$package.cdx.json" \
+    --desktop-target "darwin-$arch" --installer "$package" "$@" | tee "$package.review.json"
+}
+
 verify_image() (
   image=$1
   team=$2
@@ -20,23 +34,76 @@ verify_image() (
   app="$mount/StartupBot.app"
   codesign --verify --deep --strict "$app"
   codesign --verify --strict -R "=$requirement and identifier \"ai.startupbot.desktop\"" "$app"
-  if [[ $phase == distribution ]]; then
+  if [[ $phase != signed ]]; then
+    inventory "$app" "$image" "$phase"
     xcrun stapler validate "$image"
     spctl --assess --type open --context context:primary-signature "$image"
     spctl --assess --type execute "$app"
   fi
 )
 
+check_packages() (
+  out=$1
+  team=$2
+  phase=$3
+  version=$(node -p 'require("./package.json").version')
+  image="$out/StartupBot-$version-$arch.dmg"
+  archive="$out/StartupBot-$version-$arch.zip"
+  [[ -f $image && -f $archive ]] || die "Missing signed DMG or update ZIP."
+  verify_image "$image" "$team" "$phase"
+  scratch=$(mktemp -d "$out/inspection.XXXXXX")
+  mount="$scratch/mount"
+  mkdir "$mount"
+  hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$image" >/dev/null
+  trap 'hdiutil detach "$mount" >/dev/null' EXIT
+  installed="$scratch/StartupBot.app"
+  ditto "$mount/StartupBot.app" "$installed"
+  hdiutil detach "$mount" >/dev/null
+  trap - EXIT
+  mkdir "$scratch/zip"
+  ditto -x -k "$archive" "$scratch/zip"
+  zip_app="$scratch/zip/StartupBot.app"
+  codesign --verify --deep --strict "$zip_app"
+  codesign --verify --strict -R "=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$team\" and identifier \"ai.startupbot.desktop\"" "$zip_app"
+  spctl --assess --type execute "$zip_app"
+  inventory "$zip_app" "$archive" "$phase"
+  node scripts/desktop-update-manifest.mjs "$out" darwin "$arch" "$zip_app/Contents/Resources"
+  node scripts/package-payload.mjs --source "$out/$unpacked/StartupBot.app" --installed "$installed" --report "$scratch/payload.json"
+  node scripts/smoke-internal-desktop.mjs --app "$installed" --output "$scratch/smoke"
+  if [[ $phase != distribution ]]; then
+    printf 'Review signed candidates in %s before running accept.\n' "$out"
+    exit 0
+  fi
+  for file in "$image" "$archive"; do
+    actual=$(shasum -a 256 "$file" | cut -d' ' -f1)
+    expected=$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync(process.argv[1])).packageSha256)' "$file.review.json")
+    [[ $actual == "$expected" ]] || die "Signed artifact changed during acceptance."
+  done
+  mkdir "$out/customer"
+  cp docs/startupbot/install-mac.vi.md "$out/customer/HUONG-DAN.md"
+  cp "$image" "$out/customer/"
+  (cd "$out/customer" && shasum -a 256 ./*.dmg > SHA256SUMS.txt)
+  printf 'Customer files: %s/customer\n' "$out"
+)
+
 case ${1:-} in
+  accept)
+    [[ $# == 3 && -d $2 ]] || die "Usage: customer-mac.sh accept /path/to/signed-output TEAM_ID"
+    check_packages "$(cd "$2" && pwd)" "$3" distribution
+    exit ;;
+
   verify)
     [[ $# == 3 ]] || die "Usage: customer-mac.sh verify /path/to/StartupBot.dmg TEAM_ID"
     verify_image "$2" "$3" distribution
     exit ;;
   build|preflight) ;;
-  *) die "Use preflight, build, or verify." ;;
+  *) die "Use preflight, build, verify, or accept." ;;
 esac
 
 [[ $# == 1 ]] || die "Set STARTUPBOT_SIGNING_SHA1 and STARTUPBOT_NOTARY_PROFILE in the signing environment."
+if [[ $1 == build ]]; then
+  python3 -B compliance/preflight.py desktop "darwin-$arch"
+fi
 requested=$(printf '%s' "${STARTUPBOT_SIGNING_SHA1:-}" | tr '[:lower:]' '[:upper:]')
 [[ -z $requested || $requested =~ ^[A-F0-9]{40}$ ]] || die "Invalid certificate fingerprint."
 identities=$(security find-identity -v -p codesigning | awk -v key="$requested" '/"Developer ID Application:/ && (key == "" || $2 == key)')
@@ -48,14 +115,14 @@ team=${BASH_REMATCH[1]}
 profile=${STARTUPBOT_NOTARY_PROFILE:-startupbot-notary}
 xcrun notarytool history --keychain-profile "$profile" --output-format json >/dev/null
 [[ $1 == build ]] || exit 0
-[[ $(uname -m) == arm64 ]] || die "Build and launch-test this Apple Silicon package on arm64."
+[[ $(node -p process.arch) == "$arch" ]] || die "Use Node for the target architecture."
 mkdir -p release
-out=$(mktemp -d "$root/release/signing-arm64.XXXXXX")
+out=$(mktemp -d "$root/release/signing-$arch.XXXXXX")
 pnpm install --frozen-lockfile
 pnpm package:prepare
 pnpm build:speech
 pnpm build:cua
-STARTUPBOT_SIGNED_ARCH=arm64 pnpm exec electron-builder --config electron-builder.updates.cjs --mac dmg zip --arm64 --publish never \
+STARTUPBOT_SIGNED_ARCH="$arch" pnpm exec electron-builder --config electron-builder.updates.cjs --mac dmg zip "--$arch" --publish never \
   "-c.directories.output=$out" "-c.mac.identity=$fingerprint"
 images=("$out"/*.dmg)
 [[ ${#images[@]} == 1 && -f ${images[0]} ]] || die "Expected one DMG."
@@ -68,29 +135,4 @@ for attempt in 1 2 3 4 5 6; do
   [[ $attempt != 6 ]] || die "Stapling failed. Notary receipt: $out/notary.json."
   sleep 30
 done
-verify_image "$image" "$team" distribution
-mount=$(mktemp -d)
-trap 'rmdir "$mount"' EXIT
-hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$image" >/dev/null
-trap 'hdiutil detach "$mount" >/dev/null && rmdir "$mount"' EXIT
-installed="$out/installed/StartupBot.app"
-mkdir "$out/installed"
-ditto "$mount/StartupBot.app" "$installed"
-hdiutil detach "$mount" >/dev/null
-rmdir "$mount"
-trap - EXIT
-archive="$out/StartupBot-$(node -p 'require("./package.json").version')-arm64.zip"
-mkdir "$out/zip-verify"
-ditto -x -k "$archive" "$out/zip-verify"
-zip_app="$out/zip-verify/StartupBot.app"
-codesign --verify --deep --strict "$zip_app"
-codesign --verify --strict -R "=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$team\" and identifier \"ai.startupbot.desktop\"" "$zip_app"
-spctl --assess --type execute "$zip_app"
-node scripts/desktop-update-manifest.mjs "$out" darwin arm64
-node scripts/package-payload.mjs --source "$out/mac-arm64/StartupBot.app" --installed "$installed" --report "$out/payload.json"
-node scripts/smoke-internal-desktop.mjs --app "$installed" --output "$out/smoke"
-mkdir "$out/customer"
-cp docs/startupbot/install-mac.vi.md "$out/customer/HUONG-DAN.md"
-mv "$image" "$out/customer/"
-(cd "$out/customer" && shasum -a 256 ./*.dmg > SHA256SUMS.txt)
-printf 'Customer files: %s/customer\n' "$out"
+check_packages "$out" "$team" candidate

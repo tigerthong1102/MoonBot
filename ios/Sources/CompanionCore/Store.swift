@@ -169,11 +169,37 @@ public struct CompanionState: Sendable {
     public mutating func hydrate(
         _ fleet: Fleet,
         waitingThreads: [String: ThreadPage] = [:],
-        ifCursorMatches expectedCursor: String?
+        ifCursorMatches expectedCursor: String?,
+        retainingAccountHistory: Bool = false
     ) -> Bool {
         guard cursor == expectedCursor else { return false }
+        let previous = retainingAccountHistory ? self : nil
         hydrate(fleet, waitingThreads: waitingThreads)
+        if let previous { retainAccountPages(from: previous) }
         return true
+    }
+
+    private mutating func retainAccountPages(from previous: Self) {
+        for (thread, more) in previous.hasMore {
+            guard let cached = previous.messages[thread], !cached.isEmpty,
+                  let owner = bot(forThread: thread), previous.bot(forThread: thread)?.id == owner.id else { continue }
+            guard more || cached.first?.parentId == nil,
+                  zip(cached, cached.dropFirst()).allSatisfy({ $0.id == $1.parentId }) else { continue }
+            if let fresh = messages[thread] {
+                guard hasMore[thread] == true, let first = fresh.first,
+                      let overlap = cached.firstIndex(where: { $0.id == first.id }), overlap > 0,
+                      cached[overlap - 1].id == first.parentId else { continue }
+                let prefix = cached.prefix(overlap)
+                guard prefix.allSatisfy({ $0.kind == .text }) else { continue }
+                prepend(ThreadPage(messages: Array(prefix), hasMore: more), toThread: thread)
+            } else if let task = owner.tasks?.first(where: { $0.threadId == thread }),
+                      task == previous.bot(forThread: thread)?.tasks?.first(where: { $0.threadId == thread }),
+                      cached.allSatisfy({ $0.kind == .text }) {
+                messages[thread] = cached
+                hasMore[thread] = more
+                activeLeafIds[thread] = previous.activeLeafIds[thread]
+            }
+        }
     }
 
     public mutating func hydrate(_ fleet: Fleet, waitingThreads: [String: ThreadPage] = [:]) {
@@ -196,6 +222,31 @@ public struct CompanionState: Sendable {
         }
         if let queues = fleet.botQueuedMessages { replaceBotQueues(queues) }
         for threadId in Array(pendingQueued.keys) { reconcileQueued(inThread: threadId) }
+    }
+
+    public func workspacePreviews(limit: Int = 16) -> [String] {
+        let tasks = bots.filter { $0.hidden != true }.flatMap(\.visibleTasks)
+            + rooms.filter { $0.dm != true }.flatMap { $0.tasks ?? [] }
+        var seen = Set<String>()
+        let eligible = tasks.filter {
+            !$0.threadId.isEmpty && $0.routineRunId == nil && !hasLoadedPage(forThread: $0.threadId)
+                && seen.insert($0.threadId).inserted
+        }
+        func priority(_ task: BotTask) -> Int {
+            if task.activity == "waiting-on-you" { return 0 }
+            if task.busy == true || task.activity == "working" { return 1 }
+            return task.unread == true ? 2 : 3
+        }
+        return eligible.sorted {
+            let a = priority($0), b = priority($1)
+            return a == b ? $0.createdAt > $1.createdAt : a < b
+        }.prefix(max(0, limit)).map(\.threadId)
+    }
+
+    public mutating func installWorkspacePreview(_ page: ThreadPage, threadId: String) {
+        guard !hasLoadedPage(forThread: threadId), messages[threadId]?.isEmpty != false,
+              activeLeafIds[threadId] == nil, workspacePreviews().contains(threadId) else { return }
+        merge(page, intoThread: threadId)
     }
 
     public mutating func prepend(_ page: ThreadPage, toThread threadId: String) {

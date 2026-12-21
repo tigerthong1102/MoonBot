@@ -2,6 +2,7 @@ import { groupMissionLabels } from "./group-mission.js";
 
 export function prepareInboxPost(previous, { room, kind, body, generatedNotice }) {
   if (!body) return null;
+  if (kind === "text") body = body.replace(/^@aitwin\.(?=[a-z][a-z0-9_-]{2,29} )/i, "@Twin.");
   if (previous?.room === room && previous.kind === kind && previous.body === body) {
     return { ...previous, generatedNotice: previous.generatedNotice === generatedNotice ? generatedNotice : undefined };
   }
@@ -9,12 +10,12 @@ export function prepareInboxPost(previous, { room, kind, body, generatedNotice }
 }
 
 const groupMention = /^@(?:ai twin|twin) /i;
-const addressedMention = /^@twin\.([a-z][a-z0-9_-]{2,29}) /i;
+const addressedMention = /^@(?:ai)?twin\.([a-z][a-z0-9_-]{2,29}) /i;
 const targetHandle = (text) => addressedMention.exec(text.trimStart())?.[1]?.toLowerCase();
 export const invokesGroupTwin = (text) => groupMention.test(text.trim()) || addressedMention.test(text.trim());
 export function isPartialGroupTwinMention(text) {
   const word = text.trim().toLowerCase();
-  return /^@twin\.[a-z0-9_-]{0,30}$/.test(word) || (word.startsWith("@") && ["@twin", "@ai twin"].some(name => name.startsWith(word)));
+  return /^@(?:ai)?twin\.[a-z0-9_-]{0,30}$/.test(word) || (word.startsWith("@") && ["@twin", "@ai twin", "@aitwin"].some(name => name.startsWith(word)));
 }
 
 export function generatedComposerNotice({ api, me, room, el, t }) {

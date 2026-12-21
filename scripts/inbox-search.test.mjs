@@ -72,6 +72,17 @@ it("respects membership, private previews, history revisions, selected post and 
   expect(document.querySelector("[data-match]")).toBeNull();
 });
 
+it("continues past a page of nonmatching Unicode messages without losing the cursor", async () => {
+  const { render, api } = fixture();
+  api.mockResolvedValueOnce({ hits: [], more: true, nextBefore: 42 })
+    .mockResolvedValueOnce({ hits: [{ room: "team", seq: 21, created: Date.now(), snippet: "ÉTÉ.pdf" }] });
+  render("été");
+  await vi.advanceTimersByTimeAsync(350);
+  await document.querySelector(".post-results button").onclick();
+  expect(api.mock.calls[1][1]).toEqual({ query: "été", before: 42 });
+  expect(document.querySelector("[data-match]").textContent).toContain("ÉTÉ.pdf");
+});
+
 it("keeps the contact action clear when there is no matching message", async () => {
   const { render, api, openContact } = fixture();
   api.mockResolvedValue({ hits: [] });

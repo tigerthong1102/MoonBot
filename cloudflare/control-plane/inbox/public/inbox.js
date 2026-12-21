@@ -3,7 +3,7 @@ import { messageSearch, contactTarget } from "./inbox-search.js";
 import { roomMenu } from "./inbox-room-menu.js";
 import { botAddress, workSharing, workRequest, skillTitle } from "./inbox-share.js";
 import { localizeCodeField } from "./catalog-i18n.js";
-import { transferStore } from "./inbox-transfers.js";
+import { postPayload, transferStore } from "./inbox-transfers.js";
 import { createOutbox } from "./inbox-outbox.js";
 import { isMarkdown, uploadFile } from "./inbox-upload.js";
 import { expressionPicker, stickerName } from "./inbox-expressions.js";
@@ -141,6 +141,7 @@ const roomActions = roomMenu({el,node,button,icon,api,refresh,senders:()=>availa
   },
 });
 const sharing = workSharing({ el, api, node, icon, errorText, desktop:desktopBots,
+  loadShareContent: () => import("./inbox-share-content.js"),
   context: () => ({ me, room: rooms.find(room => room.id === current) }),
   enqueue(room, item) {
     readingOlder = false;
@@ -157,7 +158,7 @@ const outbox = createOutbox({
   visible: room => room === current && !viewingSaved,
   deliver: (room, item, signal) => transfers.send(item, signal, () => item.file
     ? uploadFile(room, item, me, signal, signedOut)
-    : api("rooms/" + room + "/posts", { nonce: item.nonce, kind: item.kind, body: item.body, ...item.sender }, signal)),
+    : api("rooms/" + room + "/posts", postPayload(item), signal)),
   changed(room, scroll) {
     if (room === current) renderOutbox(scroll);
     updateRoomSnippet(room);
@@ -1254,12 +1255,12 @@ async function sendDraft() {
   if (!room || room.state !== "active" || el("compose").hidden || el("conversation").hidden) return;
   const post = pendingPost;
   status("");
-  if (post?.generatedNotice || el("compose").classList.contains("first-message")) {
+  if ((post?.generatedNotice && !attachments.length) || el("compose").classList.contains("first-message")) {
     const batch = {};
     activeBatch = batch;
     updateComposer();
     try {
-      await api("rooms/" + room.id + "/posts", { nonce: post.nonce, kind: post.kind, body: post.body, generatedNotice: post.generatedNotice });
+      await api("rooms/" + room.id + "/posts", postPayload(post));
       if (activeBatch !== batch) return;
       resetDraft();
       await refresh();
@@ -1297,7 +1298,7 @@ el("compose").onsubmit = run(async () => {
     if(form.elements.body.value.trim()===body) {form.elements.body.value="";form.elements.body.dispatchEvent(new Event("input"));}
   });
   if (senderBot && !availableSenders.some(bot=>bot.id===senderBot.id)) throw Error("unavailable");
-  const eligible = !senderBot && kind === "text" && !attachments.length;
+  const eligible = !senderBot && kind === "text" && (!attachments.length || twinVoiceDraft(attachments[0].file));
   const notice = eligible ? generatedNotice.forDraft() : undefined;
   if (eligible && generatedNotice.needsConfirmation(body) && !notice) {
     status(t("personalInbox.groupTwinConfirmMention"), true);

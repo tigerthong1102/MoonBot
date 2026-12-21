@@ -3215,6 +3215,12 @@ it("searches only visible messages across private contacts without sending mail 
   expect(page.hits[0].room).toBe(id);
   expect((await find(bob.cookie,"review",page.hits[0].seq)).hits).toEqual(page.hits.slice(1));
   expect((await find(bob.cookie,"%")).hits).toEqual(page.hits.slice(1));
+  expect((await send("ПРИВЕТ — ÉTÉ.pdf — TIN NHẮN")).ok).toBe(true);
+  for (const term of ["привет","été.pdf","e\u0301te\u0301.pdf","tin nhắn"]) {
+    const result = await find(bob.cookie, term);
+    expect(result.hits.map(p=>p.snippet)).toEqual(["ПРИВЕТ — ÉTÉ.pdf — TIN NHẮN"]);
+    expect((await find(outsider.cookie,term)).hits).toEqual([]);
+  }
   expect((await find(outsider.cookie,"review")).hits).toEqual([]);
   expect((await call(path+"/moderate",bob.cookie,{action:"deleteSelection",seqs:[page.hits[0].seq],everyone:false})).ok).toBe(true);
   expect((await find(bob.cookie,"review")).hits).toEqual(page.hits.slice(1));
@@ -3314,6 +3320,14 @@ it("keeps AI Twin DMs inside the paired recipient's current model grant, includi
   expect((await prefs(true)).ok).toBe(true);
   const tag=await generatedNotice(f,room);
   expect(tag).toBeTruthy();
+  const ctx = createExecutionContext();
+  const uploaded = await worker.fetch(new Request(origin + "/api/rooms/" + room + "/files/" + uuid(), {
+    method: "POST", headers: { origin, cookie: f.peer.cookie, "x-inbox-name": "startupbot-voice.webm" },
+    body: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x01]),
+  }), {...testEnv,...f.enabled}, ctx);
+  await waitOnExecutionContext(ctx);
+  expect(uploaded.status).toBe(201);
+  expect(await f.claim()).toBeFalsy();
   expect((await scopedPost(f,room,f.peer,tag)).ok).toBe(true);
   const job=(await f.claim())!;
   expect(job.room).toBe(room);

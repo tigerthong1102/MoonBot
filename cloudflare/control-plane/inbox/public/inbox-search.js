@@ -88,7 +88,8 @@ export function messageSearch({ api, button, node, icon, t, openContact, openPos
           notice.before(row);
         }
         clearTimeout(state.expiry);
-        if (page.more && page.hits.length) pageButton(t("personalInbox.older"), page.hits.at(-1).seq);
+        const cursor = page.nextBefore ?? page.hits.at(-1)?.seq;
+        if (page.more && cursor) pageButton(t("personalInbox.older"), cursor);
         expire();
       } catch {
         if (active !== state) return;

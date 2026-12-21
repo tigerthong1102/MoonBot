@@ -136,13 +136,13 @@ export function conversationTools({ el, t, status, getLanguage, latest, older, f
   function search(step = 0, reveal = true) {
     if (bar.hidden) return;
     const language = getLanguage();
-    const term = query.value.trim().toLocaleLowerCase(language);
+    const term = query.value.trim().normalize().toLocaleLowerCase(language);
     const matches = [];
     for (const row of el("posts").querySelectorAll("[data-seq]")) {
       row.classList.remove("found");
       const content = row.querySelector("pre, .file-details strong, .voice-message strong, [data-filename]");
       const text = content?.dataset.filename ?? content?.textContent;
-      if (term && text?.toLocaleLowerCase(language).includes(term)) matches.push(row);
+      if (term && text?.normalize().toLocaleLowerCase(language).includes(term)) matches.push(row);
     }
     const count = matches.length;
     const old = matches.findIndex(row => row.dataset.seq === selected);

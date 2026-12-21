@@ -1,4 +1,7 @@
 let connection;
+export function postPayload({ nonce, kind, body, sender, generatedNotice }) {
+  return { nonce, kind, body, ...sender, ...(!sender && generatedNotice && { generatedNotice }) };
+}
 const pendingWrites = new Set();
 function database() {
   if (!connection) {
@@ -111,9 +114,9 @@ export function transferStore({ account, warn }) {
     const owner = account();
     const created = lastTime = Math.max(Date.now(), lastTime + 1);
     const batch = items[0].nonce;
-    const records = items.map(({file, nonce, body, share, sender}, index) => ({
+    const records = items.map(({file, nonce, body, share, sender, generatedNotice}, index) => ({
       owner, nonce, batch, created, index, sender, room:room.id, afterSeq:room.afterSeq,
-      ...(file ? { share, name:file.name, bytes:file.slice(0, file.size, file.type) } : { body }),
+      ...(file ? { share, name:file.name, bytes:file.slice(0, file.size, file.type) } : { body, generatedNotice }),
     }));
     markPending(true);
     const saved = persistBatch(records).then(() => true, () => {
@@ -168,7 +171,8 @@ export function transferStore({ account, warn }) {
         const items = [];
         for (const record of records) {
           const { nonce, bytes, name, body } = record;
-          const item = bytes ? { nonce, share:record.share, file:new File([bytes], name, {type:record.mime ?? bytes.type}) } : { nonce, kind:"text", body };
+          const item = bytes ? { nonce, share:record.share, file:new File([bytes], name, {type:record.mime ?? bytes.type}) } :
+            { nonce, kind:"text", body, generatedNotice:record.generatedNotice };
           if (record.sender) item.sender = record.sender;
           if (bytes) item.manifest = await transact("readonly", (_, manifests) => manifests.get([owner,nonce]));
           items.push(bind({ ...item, restored:true }, owner, Promise.resolve(true)));

@@ -20,7 +20,7 @@ export function botAddress(bot, bots) {
   if (!bots.some(other => other.id !== bot.id && other.name === bot.name)) return bot.name;
   return bot.name + "#" + bot.id;
 }
-export function workSharing({ el, api, node, icon, context, enqueue, errorText, desktop }) {
+export function workSharing({ el, api, node, icon, context, enqueue, errorText, desktop, loadShareContent }) {
   const modal = el("share-work"), options = el("share-options"), feedback = el("share-feedback");
   let session;
   const close = () => {
@@ -100,7 +100,7 @@ export function workSharing({ el, api, node, icon, context, enqueue, errorText, 
       pre.focus({ preventScroll:true });
     }
     async function preview(raw, source) {
-      const { shareContent } = await import("./inbox-share-content.js");
+      const { shareContent } = await loadShareContent();
       if (!active() || !source.isConnected) return;
       const { name, body } = shareContent(kind, raw);
       confirm(isSkill ? skillTitle(body) : JSON.parse(body).name + " · " + name,

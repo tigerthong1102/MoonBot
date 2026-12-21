@@ -42,6 +42,12 @@ export async function challenge(env: Env, ctx: ExecutionContext, purpose: Purpos
     const prefix = purpose === "legacy" ? "legacy-" : "";
     await limit(env, prefix + "send", email, 1);
     await limit(env, prefix + "mail", email, 3, 15 * minute);
+    // Count eligible and ineligible public requests alike, even when the source and recipient rotate.
+    // Keep password-authenticated second factors outside the public mail budgets.
+    if (purpose === "signup" || purpose === "reset") {
+      await limit(env, "public-mail-minute", purpose, 30);
+      await limit(env, "public-mail-hour", purpose, 300, 60 * minute);
+    }
   }
   const challengeId = generateRandomString(40);
   const id = await digest(env, "challenge", challengeId);

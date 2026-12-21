@@ -7,17 +7,36 @@ export function visibleTo(member: "m" | "mine") {
 }
 export const visiblePost = visibleTo("m");
 
-export async function searchHistory(db: D1Database, user: string, query: string, before: number | undefined, retention: number) {
+export async function searchHistory(db: D1Database, user: string, query: string, before: number | undefined, retention: number, language: string | null) {
   const limit = 25;
-  const { results } = await db.prepare(`SELECT p.room,p.seq,p.created,p.expires_at AS expiresAt,
-      substr(p.body,max(1,instr(lower(p.body),lower(?2))-35),180) AS snippet
+  const locale = language && ["tr", "az", "lt"].includes(language) ? language : "en";
+  const term = query.normalize().toLocaleLowerCase(locale);
+  const hits = [];
+  const batch = 80;
+  const since = Date.now() - retention;
+  let cursor = before ?? Number.MAX_SAFE_INTEGER;
+  // SQLite lower() handles ASCII only. Keep non-ASCII candidates and bound the work for sparse matches.
+  const statement = db.prepare(`SELECT p.room,p.seq,p.created,p.expires_at AS expiresAt,p.body
     FROM inbox_members m JOIN inbox_posts p ON p.room=m.room
-    WHERE m.person=?1 AND m.state='active' AND p.created>=?3 AND p.seq<?4
-      AND ${visiblePost} AND instr(lower(p.body),lower(?2))>0
-    ORDER BY p.seq DESC LIMIT ?5`)
-    .bind(user, query, Date.now() - retention, before ?? Number.MAX_SAFE_INTEGER, limit + 1)
-    .all<{room: string; seq: number; created: number; expiresAt: number | null; snippet: string}>();
-  return json({ hits: results.slice(0, limit), more: results.length > limit });
+    WHERE m.person=?1 AND m.state='active' AND p.created>=?2 AND p.seq<?3 AND ${visiblePost}
+      AND (instr(lower(p.body),?4)>0 OR length(CAST(p.body AS BLOB))!=length(p.body))
+    ORDER BY p.seq DESC LIMIT ?5`);
+  for (let page = 0; page < 4; page++) {
+    const { results } = await statement.bind(user, since, cursor, locale === "en" ? term : "", batch + 1)
+      .all<{room: string; seq: number; created: number; expiresAt: number | null; body: string}>();
+    for (const { body, ...post } of results.slice(0, batch)) {
+      cursor = post.seq;
+      const text = body.normalize();
+      const index = text.toLocaleLowerCase(locale).indexOf(term);
+      if (index < 0) continue;
+      if (hits.length === limit) return json({ hits, more: true, nextBefore: hits.at(-1)!.seq });
+      const start = Math.max(0, index - 35);
+      const snippet = text.slice(start, start + 180).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, "");
+      hits.push({ ...post, snippet });
+    }
+    if (results.length <= batch) return json({ hits, more: false });
+  }
+  return json({ hits, more: true, nextBefore: cursor });
 }
 
 // The same predicate governs the entire selection. Never silently perform a partial deletion.

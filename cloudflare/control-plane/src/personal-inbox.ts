@@ -195,7 +195,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
       before: z.int().positive().optional(),
     }));
     await limit(db, user, "inbox_search", 90, 60_000);
-    return searchHistory(db, user, input.query, input.before, inboxRetention);
+    return searchHistory(db, user, input.query, input.before, inboxRetention, req.headers.get("x-inbox-language"));
   }
   const skillDownload = /^\/api\/saved\/([0-9]{1,16})\/download$/.exec(url.pathname);
   if (skillDownload && req.method === "GET") {

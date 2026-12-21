@@ -1,0 +1,13 @@
+{
+  "agents": ["AI teams", "Đội ngũ AI"],
+  "automation": ["Automation", "Tự động hóa"],
+  "coding": ["Coding", "Lập trình"],
+  "creative": ["Images & video", "Ảnh và video"],
+  "local": ["Local AI", "AI trên máy"],
+  "models": ["AI models", "Mô hình AI"],
+  "cost": ["AI costs", "Chi phí AI"],
+  "marketing": ["Marketing", "Tiếp thị"],
+  "robotics": ["Robotics", "Robot"],
+  "funding": ["Funding", "Gọi vốn"],
+  "skills": ["Skills", "Kỹ năng"]
+}

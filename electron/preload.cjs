@@ -208,6 +208,8 @@ const bridge = {
     personalAccount: {
       open: () => ipcRenderer.invoke("personal-account:open"),
       state: () => ipcRenderer.invoke("personal-account:state"),
+      discovery: isLocalPage && process.argv.includes("--startupbot-shared-account")
+        ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
       profile: () => ipcRenderer.invoke("personal-account:profile"),
       signOut: () => ipcRenderer.invoke("personal-account:sign-out"),
       updatesConsent: inboxEnabled ? {

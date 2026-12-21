@@ -182,6 +182,9 @@ struct ChatListView: View {
 
     private var header: some View {
         HStack(alignment: .center) {
+            if session.isMobileAccount, let id = session.connection?.id, session.status != .unauthorized {
+                UpdatesShortcut(connectionID: id).id(id)
+            }
             RosterShortcuts { path.append($0) }
 
             Spacer(minLength: 8)

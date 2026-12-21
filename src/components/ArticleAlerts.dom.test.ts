@@ -1,0 +1,129 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { beforeEach, afterEach, vi, it, expect } from "vitest";
+import { ArticleAlerts } from "./ArticleAlerts";
+import { UpdateChoices } from "./UpdateChoices";
+import { setLocale } from "@/lib/i18n";
+import type { Profile } from "@/lib/discovery";
+
+const story = { title: "New release", href: "https://news.startupbot.ai/en/news/new-release/" };
+const profile: Profile = {
+  owner: "test",
+  revision: "",
+  settings: { enabled: false, dismissed: false, alerts: false, learn: false, measure: false, follow: [], mute: [] },
+};
+let root: Root;
+let host: HTMLDivElement;
+let change: () => void;
+const discovery = vi.fn();
+const permission = vi.fn(async () => "granted");
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("ogb", {
+    personalAccount: {
+      discovery,
+      onChange: (f: () => void) => {
+        change = f;
+        return () => {};
+      },
+    },
+  });
+  vi.stubGlobal("Notification", { permission: "default", requestPermission: permission });
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  setLocale("en");
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  discovery.mockReset();
+  permission.mockClear();
+});
+
+function choices(p = profile) {
+  const save = vi.fn();
+  act(() => root.render(createElement(UpdateChoices, { profile: p, vi: false, busy: false, close: vi.fn(), save })));
+  return save;
+}
+function click(selector: string) {
+  act(() => host.querySelector<HTMLElement>(selector)!.click());
+}
+it("only the explicit save requests OS permission, independent of activity consent", () => {
+  const save = choices();
+  click('[aria-label="Follow · Coding"]');
+  expect(host.querySelector<HTMLInputElement>("input")!.checked).toBe(true);
+  expect(permission).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  click(".ui-button-primary");
+  expect(permission).toHaveBeenCalledTimes(1);
+  expect(save).toHaveBeenCalledWith("save", {
+    alerts: true,
+    learn: false,
+    measure: false,
+    follow: ["coding"],
+    mute: [],
+  });
+});
+it("respects declining alerts even when the reader adds other topics", () => {
+  const save = choices();
+  click('[aria-label="Follow · Coding"]');
+  click("input");
+  click('[aria-label="Follow · Robotics"]');
+  click(".ui-button-primary");
+  expect(permission).not.toHaveBeenCalled();
+  expect(save).toHaveBeenCalledWith("save", expect.objectContaining({ alerts: false, follow: ["coding", "robotics"] }));
+});
+it("a subscriber who previously declined is not prompted again on edit", () => {
+  const save = choices({ ...profile, settings: { ...profile.settings, enabled: true, follow: ["skills"] } });
+  click('[aria-label="Follow · Robotics"]');
+  click(".ui-button-primary");
+  expect(permission).not.toHaveBeenCalled();
+  expect(save).toHaveBeenCalledWith("save", expect.objectContaining({ alerts: false }));
+});
+const tick = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+const banner = () => document.querySelector<HTMLAnchorElement>("[role=status] a");
+it("renders the matching link in-app, never asks while polling, clears on account change", async () => {
+  discovery.mockResolvedValueOnce({ subscribed: true, story }).mockResolvedValue(null);
+  act(() => root.render(createElement(ArticleAlerts)));
+  await tick(3500);
+  expect(discovery).toHaveBeenCalledWith({ action: "next", lang: "en" });
+  expect(banner()?.href).toBe(story.href);
+  expect(permission).not.toHaveBeenCalled();
+  await act(async () => {
+    change();
+  });
+  expect(banner()).toBeNull();
+});
+it("drops replies from an old account and links from the wrong origin or edition", async () => {
+  let done!: (value: unknown) => void;
+  discovery
+    .mockReturnValueOnce(
+      new Promise((r) => {
+        done = r;
+      }),
+    )
+    .mockResolvedValueOnce({ subscribed: true, story: { ...story, href: "https://other.test/en/news/a/" } })
+    .mockResolvedValueOnce({ subscribed: true, story: { ...story, href: "https://news.startupbot.ai/vi/news/a/" } });
+  act(() => root.render(createElement(ArticleAlerts)));
+  await tick(3500);
+  await act(async () => {
+    change();
+    done({ subscribed: true, story });
+  });
+  expect(banner()).toBeNull();
+  await tick(60000);
+  expect(discovery).toHaveBeenCalledTimes(3);
+  expect(banner()).toBeNull();
+});

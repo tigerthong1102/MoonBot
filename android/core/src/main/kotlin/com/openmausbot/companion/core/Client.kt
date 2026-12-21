@@ -963,6 +963,65 @@ class CompanionClient(
         val breakdown: List<UsageSection>? = null,
     )
 
+    @Serializable
+    data class UpdateItem(val title: String, val href: String, val topic: String)
+
+    @Serializable
+    data class ArticleAlert(val subscribed: Boolean, val story: UpdateItem? = null)
+
+    suspend fun nextArticle(language: String): ArticleAlert {
+        val body = buildJsonObject {
+            put("action", "next")
+            put("lang", language)
+        }
+        return send(makeRequest("POST", "/api/discovery", body = body))
+    }
+
+    @Serializable
+    data class UpdateSettings(
+        val alerts: Boolean = false,
+        val enabled: Boolean,
+        val follow: List<String>, val mute: List<String>,
+        val learn: Boolean, val measure: Boolean,
+    )
+
+    @Serializable
+    data class Updates(
+        val owner: String, val revision: String, val settings: UpdateSettings,
+        val news: List<UpdateItem>, val blog: List<UpdateItem>, val topics: Map<String,String>,
+        val tip: String? = null,
+    )
+
+    suspend fun updates(language: String): Updates {
+        val body = buildJsonObject {
+            put("action", "read")
+            put("lang", language)
+            put("region", "auto")
+        }
+        return send(makeRequest("POST", "/api/discovery", body = body))
+    }
+
+    suspend fun changeUpdates(data: Updates, action: String, choices: UpdateSettings? = null, topic: String? = null) {
+        val body = buildJsonObject {
+            put("action", action)
+            put("owner", data.owner)
+            put("revision", data.revision)
+            if (choices != null) put("preferences", buildJsonObject {
+                put("follow", JsonArray(choices.follow.map { JsonPrimitive(it) }))
+                put("mute", JsonArray(choices.mute.map { JsonPrimitive(it) }))
+                put("learn", choices.learn)
+                put("measure", choices.measure)
+                put("alerts", choices.alerts)
+            })
+            if (topic != null) {
+                put("kind", "open")
+                put("topic", topic)
+            }
+        }
+        val result = send<JsonObject>(makeRequest("POST", "/api/discovery", body = body))
+        require(result["ok"] == JsonPrimitive(true))
+    }
+
     suspend fun accountUsage(account: String): AccountUsage {
         val request = makeRequest("GET", "/api/account-usage").newBuilder()
             .header("X-StartupBot-Usage", "models-v1").build()

@@ -2,6 +2,7 @@ import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } fro
 import { env } from "cloudflare:workers";
 import { beforeAll, expect, it } from "vitest";
 import accounts from "../../startupbot-accounts/index";
+import { refreshBrief } from "../../startupbot-accounts/discovery.mjs";
 
 beforeAll(async () => { await applyD1Migrations(env.DB, env.TEST_STANDALONE_MIGRATIONS); });
 
@@ -30,4 +31,33 @@ it.each([
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(outbox).toEqual([{ subject, valid: true }]);
+});
+
+it("runs the discovery rollup on D1 and only reports groups with ten participating accounts", async () => {
+  const db = env.DB;
+  const today = Math.floor(Date.now() / 86_400_000);
+  const account = db.prepare('INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,?,?)');
+  const participant = db.prepare(
+    "INSERT INTO discovery_preferences(owner,revision,consent_day,settings,signals,measured,market) VALUES(?,?,?,?,?,?,?)",
+  );
+  const activity = { [today]: 1 };
+  await db.batch(Array.from({ length: 11 }, (_, i) => {
+    const owner = "discovery-" + i;
+    const measured = {
+      "$model.openai": activity, "$skill.coding": activity, coding: activity,
+      ...(i < 9 ? { "$model.other": activity } : {}),
+    };
+    return [
+      account.bind(owner, owner, owner + "@example.test", Date.now(), Date.now()),
+      participant.bind(owner, "1", today, JSON.stringify({ enabled: true, measure: i < 10 }),
+        JSON.stringify({ "$q.sale": activity }), JSON.stringify(measured), "BR"),
+    ];
+  }).flat());
+  await refreshBrief(db);
+  const rows = await db.prepare("SELECT dimension,label,accounts FROM discovery_metrics ORDER BY dimension,label").all();
+  expect(rows.results).toEqual([
+    { dimension: "markets", label: "BR / coding", accounts: 10 },
+    { dimension: "models", label: "openai", accounts: 10 },
+    { dimension: "skills", label: "coding", accounts: 10 },
+  ]);
 });

@@ -27,9 +27,12 @@ flags AS (
  WHERE CAST(d.key AS INTEGER) BETWEEN p.today-29 AND p.today
 ),
 observations AS (
- SELECT 'models' AS dimension, substr(label,8) AS label, owner, NULL AS success FROM flags WHERE label GLOB '$model.*'
- UNION ALL SELECT 'skills',substr(label,8),owner,NULL FROM flags WHERE label GLOB '$skill.*'
- UNION ALL SELECT 'markets',market||' / '||label,owner,NULL FROM flags WHERE market IS NOT NULL AND label NOT GLOB '$*'
+ SELECT CASE WHEN label GLOB '$model.*' THEN 'models'
+             WHEN label GLOB '$skill.*' THEN 'skills' ELSE 'markets' END AS dimension,
+        CASE WHEN label GLOB '$*' THEN substr(label,8) ELSE market||' / '||label END AS label,
+        owner, NULL AS success
+ FROM flags
+ WHERE label GLOB '$model.*' OR label GLOB '$skill.*' OR (market IS NOT NULL AND label NOT GLOB '$*')
  UNION ALL SELECT 'features',substr(a.label,8),a.owner,b.owner IS NOT NULL FROM flags a
  LEFT JOIN flags b ON a.owner=b.owner AND b.label='$done.'||substr(a.label,8) WHERE a.label GLOB '$start.*'
  UNION ALL SELECT 'guides',substr(a.label,8),a.owner,b.owner IS NOT NULL FROM flags a

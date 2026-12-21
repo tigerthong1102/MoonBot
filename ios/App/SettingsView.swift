@@ -583,6 +583,14 @@ private struct PrivacySettingsView: View {
 
     var body: some View {
         Form {
+            if session.isMobileAccount, let id = session.connection?.id {
+                NavigationLink {
+                    PersonalUpdatesView(connectionID: id)
+                } label: {
+                    Label(Locale.current.language.languageCode?.identifier == "vi" ? "Cá nhân hóa Có gì mới" : "Personalize What’s new", systemImage: "slider.horizontal.3")
+                }
+            }
+
             if session.connection != nil {
                 let revision = session.clientRevision
                 Section {

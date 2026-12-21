@@ -69,10 +69,17 @@ internal fun ArticleAlertDelivery(session: Session, connectionId: String) {
                 delay(5000L)
                 while (isActive) {
                     try {
-                        val item = session.mobileAccountRequest(connectionId) {
+                        val result = session.mobileAccountRequest(connectionId) {
                             it.nextArticle(locale.toLanguageTag())
-                        }?.story
+                        }
                         ensureActive()
+                        val item = result?.story
+                        if (session.clientEpoch.value != epoch) return@repeatOnLifecycle
+                        session.questionConsent = null
+                        result?.profile?.takeIf { it.settings.enabled && it.settings.questions }?.let { profile ->
+                            val matcher = QuestionHints.load(context.assets)
+                            session.questionConsent = Session.QuestionConsent(epoch, profile, matcher::match)
+                        }
                         if (item != null) {
                             val url = URI(item.href)
                             if (url.scheme == "https" && url.query == null && url.fragment == null &&
@@ -82,10 +89,13 @@ internal fun ArticleAlertDelivery(session: Session, connectionId: String) {
                             }
                         }
                     } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { /* Discovery is optional while the account service is offline. */ }
+                    catch (_: Exception) { if (session.questionConsent?.epoch == epoch) session.questionConsent = null }
                     delay(60000L)
                 }
-            } finally { story = null }
+            } finally {
+                if (session.questionConsent?.epoch == epoch) session.questionConsent = null
+                story = null
+            }
         }
     }
     story?.let { article ->

@@ -1,13 +1,15 @@
 import { discoveryRequest, type Profile, type Subject } from "./discovery";
 import { localePacks } from "@/locales";
 import regions from "../../shared/browser-regions.json";
-import labels from "./browser-whats-new.json";
+import labels from "../../shared/browser-whats-new.json";
 
 export type Edition = keyof typeof labels;
-export type Story = { topic?: Subject; reason?: string; title: string; href: string };
+export type Story = { topic?: Subject; guide?: number; reason?: string; title: string; href: string };
 export type Bulletin = {
   signIn?: boolean;
   tip?: string;
+  tipKind?: string;
+  questionHint?: boolean;
   profile?: Profile;
   detected: string | null;
   blog: Story[];
@@ -79,6 +81,8 @@ export async function getBulletin(lang: Edition, region: string, signal: AbortSi
   if (signal.aborted) throw new DOMException("Aborted", "AbortError");
   if (signed?.settings && typeof signed.owner === "string" && typeof signed.revision === "string") {
     return {
+      questionHint: signed.questionHint === true,
+      tipKind: typeof signed.tipKind === "string" ? signed.tipKind : undefined,
       tip: typeof signed.tip === "string" ? signed.tip : undefined,
       profile: { owner: signed.owner, revision: signed.revision, settings: signed.settings },
       detected: regions.includes(signed.detected ?? "") ? signed.detected : null,

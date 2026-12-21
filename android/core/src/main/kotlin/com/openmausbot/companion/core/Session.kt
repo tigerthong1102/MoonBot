@@ -116,6 +116,10 @@ class Session(
     val pairingRequested: StateFlow<Boolean> = _pairingRequested.asStateFlow()
 
     private var registry = ConnectionRegistry()
+    class QuestionConsent(
+        val epoch: Long, val profile: CompanionClient.UpdateProfile, val match: (String) -> String?,
+    )
+    @Volatile var questionConsent: QuestionConsent? = null
     private val _clientEpoch = MutableStateFlow(0L)
     val clientEpoch = _clientEpoch.asStateFlow()
     private var client: CompanionClient? = null
@@ -1338,11 +1342,25 @@ class Session(
             if (client !== activeClient || !mobileSharing.permits(activeClient.connection)) return false
             val queueRevision = if (to is Chat.BotChat) _state.value.botQueueRevision else null
             if (activeClient.connection.isMobileAccount) accountSends.update { it + 1 }
+            val hintRevision = questionConsent?.profile?.revision
             val receipt = activeClient.send(message, destination, sendId)
             currentCoroutineContext().ensureActive()
             if (client !== activeClient) return false
             gate.withLock {
                 if (client !== activeClient) false else {
+                    val consent = questionConsent
+                    if (activeClient.connection.isMobileAccount && to is Chat.BotChat && attachments.isEmpty() &&
+                        consent != null && consent.profile.revision == hintRevision && consent.epoch == clientEpoch.value && consent.profile.settings.questions) {
+                        runCatching { consent.match(text.trim()) }.getOrNull()?.let { code ->
+                            scope.launch {
+                                if (client === activeClient && questionConsent === consent) {
+                                    try { activeClient.recordQuestion(code, consent.profile) }
+                                    catch (cancel: CancellationException) { throw cancel }
+                                    catch (_: Exception) { /* Suggestions cannot block chat. */ }
+                                }
+                            }
+                        }
+                    }
                     record(receipt, text.trim().ifEmpty { message }, to.threadId, queueRevision)
                     attachmentSendIds.remove(key)
                     if (activeClient.connection.isMobileAccount) accountSends.update { it + 1 }

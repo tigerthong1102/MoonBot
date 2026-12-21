@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { activeLocale, subscribeLocale, t } from "@/lib/i18n";
 import { copyFor, isArticle, siteHome, type Story } from "@/lib/browser-whats-new";
-import { discoveryRequest } from "@/lib/discovery";
+import { discoveryRequest, syncActivity, forgetUpdates, type Profile } from "@/lib/discovery";
 
 // Keep delivery separate from the popover. Collapsing the rail must not change a subscription.
 export function ArticleAlerts() {
@@ -62,11 +62,14 @@ export function ArticleAlerts() {
       try {
         const result = (await discoveryRequest({ action: "next", lang }, request.signal)) as {
           subscribed: boolean;
+          profile?: Profile;
           story?: Story;
         } | null;
+        if (!request.signal.aborted) syncActivity(result?.profile);
         if (!request.signal.aborted && result?.story) show(result.story);
         if (!result?.subscribed) delay = 180000;
       } catch {
+        if (!request.signal.aborted) forgetUpdates();
         /* A failed check must not interrupt chat or trigger a login prompt. */
       } finally {
         if (!request.signal.aborted) {
@@ -76,13 +79,17 @@ export function ArticleAlerts() {
       }
     }
     function restart() {
+      forgetUpdates();
       cancel();
       last = 0;
       void poll();
     }
     function visibility() {
-      if (document.hidden) cancel();
-      else void poll();
+      if (document.hidden) {
+        forgetUpdates();
+        last = 0;
+        cancel();
+      } else void poll();
     }
     const off = window.ogb?.personalAccount?.onChange?.(restart);
     window.addEventListener("startupbot:updates-changed", restart);
@@ -91,6 +98,7 @@ export function ArticleAlerts() {
     document.addEventListener("visibilitychange", visibility);
     timer = window.setTimeout(poll, 3500);
     return () => {
+      forgetUpdates();
       off?.();
       cancel();
       window.removeEventListener("startupbot:updates-changed", restart);

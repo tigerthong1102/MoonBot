@@ -1,8 +1,18 @@
+import { onUpdateActivity, onQuestionHint } from "./update-events";
+import { offTheGrid } from "./usage-data";
 import { serverFetch } from "./relay-server";
 import topics from "../../shared/discovery-topics.json";
 
 export type Subject = keyof typeof topics;
-export type Choices = { alerts: boolean; follow: Subject[]; mute: Subject[]; learn: boolean; measure: boolean };
+export type Choices = {
+  alerts: boolean;
+  questions?: boolean;
+  less?: Subject[];
+  follow: Subject[];
+  mute: Subject[];
+  learn: boolean;
+  measure: boolean;
+};
 export type Profile = {
   owner: string;
   revision: string;
@@ -37,6 +47,8 @@ let current: Profile | undefined;
 let generation = 0;
 const sent = new Set<string>();
 export function forgetUpdates() {
+  onUpdateActivity();
+  onQuestionHint();
   current = undefined;
   sent.clear();
   generation++;
@@ -44,6 +56,16 @@ export function forgetUpdates() {
 export function activate(profile?: Profile) {
   if (profile?.owner !== current?.owner || profile?.revision !== current?.revision) forgetUpdates();
   current = profile;
+  onQuestionHint(
+    profile?.settings.enabled && profile.settings.questions && !offTheGrid()
+      ? (key) => queue({ action: "pulse", key })
+      : undefined,
+  );
+  onUpdateActivity(
+    profile?.settings.enabled && (profile.settings.learn || profile.settings.measure)
+      ? (key) => queue({ action: "pulse", key })
+      : undefined,
+  );
 }
 export function logSubject(topic: Subject, kind: Signal = "use") {
   const data = current;
@@ -52,18 +74,46 @@ export function logSubject(topic: Subject, kind: Signal = "use") {
   const key = [Math.floor(Date.now() / 86400000), topic, kind].join("-");
   if (sent.has(key)) return;
   sent.add(key);
-  const start = generation;
-  void discoveryRequest({ owner: data.owner, revision: data.revision, action: "signal", topic, kind })
-    .then((result) => {
-      if (!result && generation === start) forgetUpdates();
-    })
-    .catch(() => {
-      if (generation === start) forgetUpdates();
-    });
+  queue({ action: "signal", topic, kind });
 }
 export async function updateChoices(profile: Profile, action: Action, preferences?: Choices) {
   forgetUpdates();
   const result = await discoveryRequest({ owner: profile.owner, revision: profile.revision, action, preferences });
   if (!result || !(result as { ok?: boolean }).ok) throw Error("Refresh updates");
   window.dispatchEvent(new Event("startupbot:updates-changed"));
+}
+
+let chain = Promise.resolve();
+function queue(body: Record<string, unknown>) {
+  const data = current;
+  const start = generation;
+  const question = typeof body.key === "string" && body.key.startsWith("q.");
+  if (
+    !data?.settings.enabled ||
+    (question ? !data.settings.questions : !(data.settings.learn || data.settings.measure)) ||
+    offTheGrid()
+  )
+    return;
+  chain = chain.then(async () => {
+    if (generation !== start || offTheGrid()) return;
+    try {
+      const result = await discoveryRequest({ ...body, owner: data.owner, revision: data.revision });
+      if (!result?.ok && generation === start) forgetUpdates();
+    } catch {
+      if (generation === start) forgetUpdates();
+    }
+  });
+}
+export function trackGuide(stamp: number, lang: string) {
+  if (current?.settings.measure) queue({ action: "guide", stamp, lang });
+}
+export function syncActivity(profile?: Profile) {
+  if (
+    !profile?.settings.enabled ||
+    !(profile.settings.learn || profile.settings.measure || profile.settings.questions)
+  ) {
+    forgetUpdates();
+    return;
+  }
+  activate(profile);
 }

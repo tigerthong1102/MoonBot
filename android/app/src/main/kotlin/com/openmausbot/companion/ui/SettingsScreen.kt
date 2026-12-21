@@ -386,6 +386,7 @@ fun SettingsScreen(
                 var privacyOpen by rememberSaveable { mutableStateOf(false) }
                 SettingsButton(stringResource(R.string.startupbot_privacy_title)) { privacyOpen = true }
                 if (privacyOpen) PrivacyDialog { privacyOpen = false }
+                if (mobileAccount) connection?.id?.let { PersonalUpdates(session, it, settings = true) }
             }
 
             SettingsSection(null) {

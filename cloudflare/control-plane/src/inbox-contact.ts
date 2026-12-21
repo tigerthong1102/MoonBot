@@ -10,7 +10,7 @@ export const contact = z.strictObject({
 
 const existing = `SELECT r.id FROM inbox_rooms r JOIN inbox_members me ON me.room=r.id AND me.person=?1
   JOIN inbox_members peer ON peer.room=r.id AND peer.person=?2
-  WHERE r.kind='direct' ORDER BY (me.state='active' AND peer.state='active') DESC,r.created,r.id LIMIT 1`;
+  WHERE r.kind='direct' AND r.twin_dm=0 ORDER BY (me.state='active' AND peer.state='active') DESC,r.created,r.id LIMIT 1`;
 
 export async function openContact(db: D1Database, actor: string, input: z.infer<typeof contact>, beforeCreate: () => Promise<void>) {
   const byName = input.target.startsWith("@");
@@ -35,7 +35,7 @@ export async function openContact(db: D1Database, actor: string, input: z.infer<
       AND (SELECT count(*) FROM inbox_members WHERE person=?2 AND state='pending')<50`)
       .bind(actor,target,address,input.id,Date.now()),
     db.prepare(`UPDATE inbox_rooms SET contact_requested=1
-      WHERE owner=?2 AND contact_peer=?1 AND intro_nonce IS NULL AND contact_requested=0
+      WHERE owner=?2 AND twin_dm=0 AND contact_peer=?1 AND intro_nonce IS NULL AND contact_requested=0
       AND EXISTS (SELECT 1 FROM inbox_members WHERE person=?1 AND room=inbox_rooms.id AND state='pending')`)
       .bind(actor,target),
     db.prepare(existing).bind(actor,target),
@@ -47,10 +47,10 @@ export async function openContact(db: D1Database, actor: string, input: z.infer<
 
 // A first contact may send one short text until the recipient accepts. All other content still requires active membership.
 export const introduction = `SELECT 1 FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id AND m.person=r.contact_peer
-  WHERE r.id=?1 AND r.owner=?2 AND m.state='pending' AND ?4='text' AND length(?5)<=500
+  WHERE r.id=?1 AND r.twin_dm=0 AND r.owner=?2 AND m.state='pending' AND ?4='text' AND length(?5)<=500
   AND (r.intro_nonce=?3 OR (r.intro_nonce IS NULL AND NOT ${outreachPaused("?2","?6")}))`;
 
-export const contactTitle = `SELECT CASE WHEN r.contact_peer IS NULL THEN u.email ELSE '@'||h.handle END
+export const contactTitle = `SELECT CASE WHEN r.contact_peer IS NULL THEN u.email WHEN r.twin_dm=1 THEN '@'||h.handle||' · '||r.title ELSE '@'||h.handle END
   FROM inbox_members peer JOIN "user" u ON u.id=peer.person LEFT JOIN inbox_twin_handles h ON h.owner=u.id
   WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1`;
 

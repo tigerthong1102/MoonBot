@@ -1,9 +1,18 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createOutbox } from "../cloudflare/control-plane/inbox/public/inbox-outbox.js";
-import { transferStore } from "../cloudflare/control-plane/inbox/public/inbox-transfers.js";
+import { postPayload, transferStore } from "../cloudflare/control-plane/inbox/public/inbox-transfers.js";
 import { uploadFile } from "../cloudflare/control-plane/inbox/public/inbox-upload.js";
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("binds a caption to the original provider notice without granting consent to another sender", () => {
+  const text = { nonce: crypto.randomUUID(), body: "When is the demo?", kind: "text" };
+  const approved = { ...text, generatedNotice: crypto.randomUUID() };
+  expect(postPayload({ ...approved, restored: true, transfer: {}, state: "waiting" })).toEqual(approved);
+  expect(postPayload(text)).toEqual(text);
+  const sender = { bot: crypto.randomUUID(), afterSeq: 5 };
+  expect(postPayload({ ...approved, sender })).toEqual({ ...text, ...sender });
+});
 
 function fixture() {
   const calls = [];

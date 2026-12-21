@@ -24,7 +24,7 @@ struct SettingsView: View {
                 NavigationLink {
                     PersonalInboxView(origin: origin).background { ChatPaperView() }.navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
                 } label: {
-                    Label("Messages", systemImage: "bubble.left.and.bubble.right")
+                    Label("Messages", image: "MessagesCrest")
                 }
             }
             if session.isMobileAccount, let connection = session.connection {

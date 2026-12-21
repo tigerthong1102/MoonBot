@@ -282,14 +282,17 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
   if (!result.success) badRequest();
   const body = result.data;
   const { email, otp, password, code, challengeId } = body;
-  await limit(env, "ip", req.headers.get("cf-connecting-ip") || "local", 30);
+  const source = req.headers.get("cf-connecting-ip") || "local";
+  await limit(env, "ip", source, 30);
   ctx.waitUntil(cleanup(env));
   switch (path) {
     case "email-otp/send-verification-otp":
     case "email-otp/request-password-reset": {
       if (!email) badRequest();
-      const account = await security(env, email);
       const reset = path === "email-otp/request-password-reset";
+      // Keep recovery available to other sources even during a flood of unknown addresses.
+      await limit(env, reset ? "reset-source" : "signup-source", source, 30, 60 * 60_000);
+      const account = await security(env, email);
       await challenge(env, ctx, reset ? "reset" : "signup", email, account?.revision ?? null, reset === !!account, language);
       return json({ success: true });
     }

@@ -85,6 +85,18 @@ where they belong instead of adding new places.
   Stopping a learning source stops new learning. A saved conversation lesson still depends on current
   access to its original messages. Its approved private preview can use the selected provider.
   Rooms and online Inbox accept separately released answers the owner taught manually.
+  The immutable Inbox address @AITwin.username follows its owner's username. Direct
+  Twin chats identify the Twin and disclose that the owner can read them. The
+  personal AI Twin inbox has its own controls for receipt, reply source, approved
+  model, daily text budget and outbound tasks. Auto-replies default to on after
+  setup. Saved public answers run locally in the Inbox service. Model use still
+  needs both existing approvals and the sender's provider notice.
+  A leading mention of the sender's own Twin opens a private review. Only the
+  owner can authorize a recipient and a sequence of messages for up to 24 hours.
+  Sender instructions stay out of the original chat. Peer text can advance an
+  approved question or request one estimate using owner-provided rates. Unknown
+  requests pause for owner review. No booking, payment or credential authority
+  follows from the ability to send a message.
   For generated Inbox replies, the owner can choose named rooms or all current and future
   accepted DMs, groups they own or manage, or both.
   Both approval screens show the provider destination, model, rooms, expiry and paid attempt limit.
@@ -302,6 +314,15 @@ element's job and never a pixel value:
   (14) is right; a 12px card inside a 12px menu is not.
 
 ## 6. Space and layout
+
+- **Start from the golden ratio for chat layouts.** At standard width a
+  560px text bubble fits a 908px column (1:1.618, rounded to the 4px grid).
+  The separate Messages window gives the conversation 61.8% and the list
+  38.2% until the list reaches its comfortable limits. On phones show one
+  pane at a time. Use the same proportion for related spacing, such as
+  16 by 10 inside a bubble and 21 by 13 around native list content.
+  Keep native controls, minimum tap sizes, large text, media aspect ratios
+  and the reader's chosen width intact.
 
 - **Use the 4px grid.** Tailwind's spacing scale. An arbitrary value like
   `py-[7px]` belongs in a shared recipe with a reason, not in a one-off.

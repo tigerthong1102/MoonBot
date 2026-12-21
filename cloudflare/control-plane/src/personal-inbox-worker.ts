@@ -1,3 +1,4 @@
+import { maxShareRequest, shareWork } from "./inbox-share";
 import { attachmentExtensions } from "./inbox-safety";
 import { cleanupGrants, retainOnlinePairings, hasOnlineSchema, canManageOnline } from "./inbox-generated-authority";
 import { roomTwin } from "./inbox-group-twin";
@@ -54,8 +55,9 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     return errorResponse(403, "forbidden");
   const file = /^\/api\/rooms\/([a-f0-9-]{36})\/files\/([0-9a-f-]{1,36})(?:\/(gzip|start|complete|[0-9]{1,2}))?$/.exec(url.pathname);
   if (file?.[3] && request.method !== "POST") return errorResponse(405, "method_not_allowed");
+  const share = /^\/api\/rooms\/([a-f0-9-]{36})\/shares$/.exec(url.pathname);
   const post = /^\/api\/rooms\/[a-f0-9-]{36}\/posts$/.test(url.pathname);
-  const req = file ? request : await withBoundedRequestBody(request, post ? maxPostBytes : undefined);
+  const req = file ? request : await withBoundedRequestBody(request, share ? maxShareRequest : post ? maxPostBytes : undefined);
   if (req.method === "POST" && url.pathname === "/api/join/preview") return previewGroup(req,env.DB);
   if (req.method === "POST" && url.pathname === "/api/stop-invitations")
     return suppressGuestMail(req, env.DB);
@@ -190,6 +192,13 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   if (twinRoom && req.method === "POST") {
     await limitInboxAction(env.DB, session.user.id, "inbox_group_twin", 30, 60_000);
   }
+  if (share) {
+    if (req.method !== "POST") return errorResponse(405, "method_not_allowed");
+    await limitInboxAction(env.DB, session.user.id, "inbox_post", 60, 60_000);
+    const response = await shareWork(req, env.DB, share[1], session.user.id);
+    if (env.SIGNALS && response.ok) ctx.waitUntil(notifyRoom(env, share[1]).catch(() => console.error("inbox notification failed")));
+    return response;
+  }
   const result = twinRoom ? await roomTwin(req, env.DB, twinRoom[1], session.user.id) :
     await inboxRoutes(req, env, session.user.id, ctx, session.user.email.toLowerCase());
   const silent = result.headers.get("x-inbox-internal-silent") === "1";
@@ -200,7 +209,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
         .catch(() => console.error("inbox account notification failed")));
     }
     const match = /^\/api\/rooms\/([a-f0-9-]{36})\/(posts|moderate|accept|remove|leave|invite|bots|twin|routine-questions)$/.exec(url.pathname);
-    const creates = url.pathname === "/api/rooms" || url.pathname === "/api/join";
+    const creates = url.pathname === "/api/twin-mission" || url.pathname === "/api/rooms" || url.pathname === "/api/join";
     const room = match?.[1] ?? (creates ? (await result.clone().json<{id:string}>()).id : null);
     if (room) ctx.waitUntil(notifyRoom(env, room, creates || match?.[2] === "invite")
       .catch(() => console.error("inbox notification failed")));
@@ -237,7 +246,7 @@ export default {
   },
   async scheduled(_event, env) {
     const { results } = await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type IN ('table','index')
-      AND name IN ('inbox_twin_pairings','inbox_exact_grants','inbox_generated_grants','inbox_generated_leases','inbox_contact_pair','inbox_spam_reports')`).all<{ name: string }>();
+      AND name IN ('inbox_twin_pairings','inbox_exact_grants','inbox_generated_grants','inbox_generated_leases','inbox_contact_pair','inbox_spam_reports','inbox_short_lived','inbox_twin_missions')`).all<{ name: string }>();
     const tables = new Set(results.map(({ name }) => name));
     const onlineSchema = tables.has("inbox_generated_leases");
     const now = Date.now();
@@ -254,6 +263,7 @@ export default {
       if (!onlineSchema) cleanup.push(env.DB.prepare("DELETE FROM inbox_generated_grants WHERE expires<=?").bind(now));
       cleanup.push(env.DB.prepare("DELETE FROM inbox_generated_revoked WHERE expires<=?").bind(now));
     }
+    if (tables.has("inbox_twin_missions")) cleanup.push(env.DB.prepare("DELETE FROM inbox_twin_missions WHERE expires<=?").bind(now));
     if (tables.has("inbox_twin_pairings")) {
       cleanup.push(env.DB.prepare("DELETE FROM inbox_twin_pairings WHERE expires<=? " + (onlineSchema ? retainOnlinePairings : "")).bind(now));
     }
@@ -268,6 +278,7 @@ export default {
       env.DB.prepare("DELETE FROM inbox_bot_rounds WHERE expires<=?").bind(Date.now()),
       env.DB.prepare("DELETE FROM inbox_bot_claims WHERE expires<=?").bind(Date.now()),
       env.DB.prepare("DELETE FROM inbox_uploads WHERE ready=0 AND created<?").bind(Date.now() - 3600_000),
+      ...(tables.has("inbox_short_lived") ? [env.DB.prepare("DELETE FROM inbox_posts WHERE expires_at<=?").bind(now)] : []),
       env.DB.prepare("DELETE FROM inbox_posts WHERE created<?").bind(Date.now() - inboxRetention),
       ...(tables.has("inbox_contact_pair") ? [
         env.DB.prepare(`DELETE FROM inbox_rooms WHERE contact_peer IS NOT NULL AND created<?

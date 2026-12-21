@@ -1972,8 +1972,7 @@ struct TextBubble: View {
                         .foregroundStyle(BubbleColor.mineText.opacity(0.72))
                 }
             }
-            .padding(.horizontal, customCard ? 0 : 15)
-            .padding(.vertical, customCard ? 0 : 11)
+            .padding(customCard ? EdgeInsets() : CompanionLayout.bubbleInset)
             .background(
                 Group {
                     if !customCard {
@@ -2701,8 +2700,7 @@ struct StreamingBubble: View {
                         .foregroundStyle(Color.primary)
                 }
             }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 11)
+            .padding(CompanionLayout.bubbleInset)
             .background(SpeechBubble(tail: .leading).fill(BubbleColor.theirs))
             .padding(.bottom, SpeechBubble.tailDrop())
             Spacer(minLength: readingWidth.gap(44))

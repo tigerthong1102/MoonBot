@@ -3,12 +3,40 @@ import XCTest
 
 final class ThreadNavigationUITests: XCTestCase {
     @MainActor
+    func testHomeOpensRecentThreadsAndReturnsFromSearch() {
+        let app = launchPreview(standalone: true, home: true)
+        let recent = app.buttons["home-thread.preview-gmail"]
+        XCTAssertTrue(recent.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["home-thread.preview-routine"].exists)
+        recent.tap()
+        assertThread("Triage Gmail", in: app)
+        app.buttons["Back"].tap()
+        XCTAssertTrue(recent.waitForExistence(timeout: 5))
+        app.tabBars.buttons["Bots"].tap()
+        XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(recent.waitForExistence(timeout: 5))
+        app.tabBars.buttons["Search"].tap()
+        let field = app.textFields["Search threads"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("iCloud")
+        app.buttons["thread.preview-icloud"].tap()
+        assertThread("Triage iCloud", in: app)
+        app.buttons["Back"].tap()
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(recent.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testQuickSwitchAcrossThreadsAndRelaunch() {
         let app = launchPreview(standalone: true)
         let shortcut = app.buttons["roster-shortcuts"]
         XCTAssertTrue(shortcut.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Settings"].exists)
-        recordScreenshot("Quick switch in the Threads header", in: app)
+        recordScreenshot("Quick switch in the Bots header", in: app)
         shortcut.tap()
         if app.buttons["switch.more"].waitForExistence(timeout: 2) { app.buttons["switch.more"].tap() }
         let favorite = app.buttons["switch.star.preview-icloud"]
@@ -109,7 +137,7 @@ final class ThreadNavigationUITests: XCTestCase {
     func testHomeSearchFindsSiblingTitlesAndFolders() {
         let app = launchPreview()
         app.buttons["threads-toggle.preview-pepper"].tap()
-        app.buttons["Search"].tap()
+        app.tabBars.buttons["Search"].tap()
         let search = app.textFields["Search threads"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -121,7 +149,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["thread.preview-weekend"].exists)
 
         app.buttons["Cancel"].tap()
-        app.buttons["Search"].tap()
+        app.tabBars.buttons["Search"].tap()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         search.typeText("Email")
@@ -130,12 +158,12 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["thread.preview-weekend"].exists)
         XCTAssertFalse(app.buttons["thread.preview-routine"].exists)
         let result = app.buttons["thread.preview-icloud"]
-        if !result.isHittable || result.frame.maxY > search.frame.minY {
+        if !result.isHittable || result.frame.maxY > app.keyboards.firstMatch.frame.minY {
             search.typeText("\n")
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         }
         XCTAssertTrue(result.isHittable)
-        XCTAssertLessThanOrEqual(result.frame.maxY, search.frame.minY)
+        XCTAssertGreaterThanOrEqual(result.frame.minY, search.frame.maxY)
         recordScreenshot("Home search for Email folder", in: app)
 
         result.tap()
@@ -242,7 +270,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testStandaloneRosterAndComposerOnlyOfferAccountActions() {
         let app = launchPreview(standalone: true)
-        XCTAssertTrue(app.staticTexts["Threads"].exists)
+        XCTAssertTrue(app.staticTexts["Bots"].exists)
         XCTAssertFalse(app.staticTexts["paired-computer-status"].exists)
         recordScreenshot("Account threads without a computer status", in: app)
         XCTAssertTrue(app.buttons["New thread"].exists)
@@ -324,7 +352,7 @@ final class ThreadNavigationUITests: XCTestCase {
 
     @MainActor
     func testUpdatesKeepSiblingThreadsSeparate() {
-        let app = launchPreview()
+        let app = launchPreview(home: true)
         app.buttons["updates-button"].tap()
         let gmail = app.buttons["update-preview-gmail"]
         let iCloud = app.buttons["update-preview-icloud"]
@@ -373,7 +401,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false) -> XCUIApplication {
+    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.terminate()
@@ -388,11 +416,11 @@ final class ThreadNavigationUITests: XCTestCase {
         if computerHelp { app.launchArguments.append("-computer-help-preview") }
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
         app.launch()
-        let roster = app.buttons["threads-toggle.preview-pepper"]
-        if !roster.waitForExistence(timeout: 10) {
-            app.terminate()
-            app.launch()
-            XCTAssertTrue(roster.waitForExistence(timeout: 10))
+        let bots = app.tabBars.buttons["Bots"]
+        XCTAssertTrue(bots.waitForExistence(timeout: 10))
+        if !home {
+            bots.tap()
+            XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
         }
         return app
     }

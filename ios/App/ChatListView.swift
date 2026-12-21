@@ -7,6 +7,8 @@ private struct SearchRequest: Equatable {
     let clearRevisions: [String: Int]
 }
 
+private enum RosterTab { case home, bots, messages, search }
+
 struct ChatListView: View {
     @EnvironmentObject private var session: Session
     @State private var query = ""
@@ -14,7 +16,8 @@ struct ChatListView: View {
     @State private var path = NavigationPath()
     @State private var searchHits: [SearchHit] = []
     @State private var searching = false
-    @State private var searchOpen = false
+    @State private var tab = RosterTab.home
+    @State private var beforeSearch = RosterTab.home
     @State private var showingUpdates = false
     @State private var showingNewGroup = false
     @State private var creatingBot = false
@@ -27,94 +30,36 @@ struct ChatListView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            GeometryReader { geo in
-            VStack(spacing: 0) {
-                header
-                StatusBanner()
-                MobileChatButton(visible: offerStandalone, offerSavedAccounts: true)
-                    .padding(.horizontal, 16)
-
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        if query.isEmpty {
-                            if awaitingWorkspace {
-                                if session.status == .connecting {
-                                    ProgressView("Connecting…").frame(maxWidth: .infinity).padding()
-                                }
-                                ForEach(Array(session.loadingWork.enumerated()), id: \.offset) { _, label in
-                                    Text(verbatim: label).lineLimit(2).padding(.vertical, 6).padding(.horizontal, 20)
-                                }
-                            } else {
-                                rosterSections
-                            }
-                        } else {
-                            if !searchHits.isEmpty {
-                                HStack {
-                                    sectionLabel(Text("Messages"))
-                                    Spacer()
-                                    if searching { ProgressView().controlSize(.small) }
-                                }
-                                .padding(.top, 10)
-                                .padding(.bottom, 4)
-
-                                ForEach(searchHits) { hit in
-                                    Button {
-                                        Task {
-                                            if let chat = await session.open(hit) {
-                                                Haptics.selection()
-                                                path.append(chat)
-                                            }
-                                        }
-                                    } label: {
-                                        SearchHitRow(hit: hit)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .padding(.horizontal, 16)
-                                }
-                                sectionLabel(Text("Threads"))
-                                    .padding(.top, 14)
-                                    .padding(.bottom, 4)
-                            } else if searching {
-                                ProgressView()
-                                    .controlSize(.small)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.top, 24)
-                            }
-
-                            botRows(chats)
-                        }
+            TabView(selection: $tab) {
+                roster(.home)
+                    .tabItem {
+                        Label { Text("Home", tableName: "ThreadShortcuts") } icon: { Image(systemName: "house") }
                     }
-                    .padding(.bottom, 12)
+                    .tag(RosterTab.home)
+                roster(.bots)
+                    .tabItem { Label("Bots", systemImage: "square.grid.2x2") }
+                    .tag(RosterTab.bots)
+                if let origin = PersonalInboxView.origin {
+                    PersonalInboxView(origin: origin)
+                        .background { ChatPaperView() }
+                        .tabItem { Label("Messages", image: "MessagesCrest") }
+                        .tag(RosterTab.messages)
                 }
-                .scrollDismissesKeyboard(.immediately)
-                .refreshable { await session.refresh() }
-                .overlay {
-                    if rosterIsEmpty && (!query.isEmpty || session.status == .live) {
-                        ContentUnavailableView(
-                            query.isEmpty ? "No bots yet" : "Nothing matches",
-                            systemImage: query.isEmpty ? "bubble.left.and.bubble.right" : "magnifyingglass",
-                            description: Text(
-                                query.isEmpty
-                                    ? "Bots you create on your computer show up here."
-                                    : "No thread matches \u{201C}\(query)\u{201D}."
-                            )
-                        )
-                    }
-                }
-                bottomBar
-            }
-            .frame(maxWidth: CompanionLayout.rosterWidth, maxHeight: .infinity, alignment: .top)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .overlay(alignment: .top) {
-                if CompanionLayout.supportsIslandPresentation {
-                    NeedsYouIsland(
-                        update: session.status == .live ? session.state.updates.first { $0.kind == .needsYou } : nil,
-                        hasIsland: IslandGeometry.hasIsland(topInset: geo.safeAreaInsets.top)
-                    ) { chat in path.append(chat) }
-                }
-            }
+                roster(.search)
+                    .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                    .tag(RosterTab.search)
             }
             .toolbar(.hidden, for: .navigationBar)
+            .onChange(of: tab) { old, new in
+                if new == .search {
+                    beforeSearch = old
+                    searchFocused = true
+                } else if old == .search {
+                    searchFocused = false
+                    query = ""
+                    searchHits = []
+                }
+            }
             .navigationDestination(for: Chat.self) { ChatView(chat: $0).id(session.localDrafts).id(session.localDrafts?.enabled == true ? session.clientRevision : nil) }
             .onChange(of: session.notificationChat) { _, chat in
                 guard let chat else { return }
@@ -180,19 +125,114 @@ struct ChatListView: View {
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .center) {
-            if session.isMobileAccount, let id = session.connection?.id, session.status != .unauthorized {
+    private func roster(_ page: RosterTab) -> some View {
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                if page == .search { searchBar } else { header(page) }
+                StatusBanner()
+                MobileChatButton(visible: offerStandalone, offerSavedAccounts: true)
+                    .padding(.horizontal, 16)
+
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        if page != .search || query.isEmpty {
+                            if awaitingWorkspace {
+                                if session.status == .connecting {
+                                    ProgressView("Connecting…").frame(maxWidth: .infinity).padding()
+                                }
+                                ForEach(Array(session.loadingWork.enumerated()), id: \.offset) { _, label in
+                                    Text(verbatim: label).lineLimit(2).padding(.vertical, 6).padding(.horizontal, 20)
+                                }
+                            } else {
+                                if page == .home, let connection = session.connection {
+                                    HomeChats(store: ThreadShortcuts(connection), activity: activity) {
+                                        Haptics.selection()
+                                        showingUpdates = true
+                                    }
+                                } else {
+                                    rosterSections
+                                }
+                            }
+                        } else {
+                            if !searchHits.isEmpty {
+                                HStack {
+                                    sectionLabel(Text("Messages"))
+                                    Spacer()
+                                    if searching { ProgressView().controlSize(.small) }
+                                }
+                                .padding(.top, 10)
+                                .padding(.bottom, 4)
+
+                                ForEach(searchHits) { hit in
+                                    Button {
+                                        Task {
+                                            if let chat = await session.open(hit) {
+                                                Haptics.selection()
+                                                path.append(chat)
+                                            }
+                                        }
+                                    } label: {
+                                        SearchHitRow(hit: hit)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .padding(.horizontal, 16)
+                                }
+                                sectionLabel(Text("Threads"))
+                                    .padding(.top, 14)
+                                    .padding(.bottom, 4)
+                            } else if searching {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.top, 24)
+                            }
+
+                            botRows(chats)
+                        }
+                    }
+                    .padding(.bottom, 12)
+                }
+                .scrollDismissesKeyboard(.immediately)
+                .refreshable { await session.refresh() }
+                .overlay {
+                    if page != .home && rosterIsEmpty && (!query.isEmpty || session.status == .live) {
+                        ContentUnavailableView(
+                            query.isEmpty ? "No bots yet" : "Nothing matches",
+                            systemImage: query.isEmpty ? "bubble.left.and.bubble.right" : "magnifyingglass",
+                            description: Text(
+                                query.isEmpty
+                                    ? "Bots you create on your computer show up here."
+                                    : "No thread matches \u{201C}\(query)\u{201D}."
+                            )
+                        )
+                    }
+                }
+            }
+            .frame(maxWidth: CompanionLayout.rosterWidth, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .overlay(alignment: .top) {
+                if CompanionLayout.supportsIslandPresentation {
+                    NeedsYouIsland(
+                        update: session.status == .live ? session.state.updates.first { $0.kind == .needsYou } : nil,
+                        hasIsland: IslandGeometry.hasIsland(topInset: geo.safeAreaInsets.top)
+                    ) { chat in path.append(chat) }
+                }
+            }
+        }
+    }
+
+    private func header(_ page: RosterTab) -> some View {
+        let updatesID = session.isMobileAccount && session.status != .unauthorized ? session.connection?.id : nil
+        let showsCreate = session.canAdminister || session.isMobileAccount
+        return HStack(spacing: 8) {
+            if let id = updatesID {
                 UpdatesShortcut(connectionID: id).id(id)
             }
             RosterShortcuts { path.append($0) }
-
-            Spacer(minLength: 8)
-
             VStack(spacing: 2) {
-                Text("Threads")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.primary)
+                Text(page == .home ? "StartupBot" : "Bots")
+                    .font(.headline)
+                    .lineLimit(1)
                 if !session.isMobileAccount {
                     headerSubtitle
                         .font(.system(size: 13))
@@ -201,19 +241,9 @@ struct ChatListView: View {
                         .accessibilityIdentifier("paired-computer-status")
                 }
             }
-
-            Spacer(minLength: 8)
-
-            if let origin = PersonalInboxView.origin {
-                NavigationLink {
-                    PersonalInboxView(origin: origin).background { ChatPaperView() }.navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
-                } label: {
-                    Image(systemName: "bubble.left.and.bubble.right").frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Messages")
-                .accessibilityIdentifier("open-personal-inbox")
-            }
-
+            .padding(.leading, showsCreate && updatesID == nil ? 52 : 0)
+            .frame(maxWidth: .infinity)
+            createButton
             NavigationLink { SettingsView() } label: {
                 Image(systemName: "gearshape")
                     .font(.system(size: 18, weight: .medium))
@@ -321,9 +351,11 @@ struct ChatListView: View {
 
         let unsectioned = summaries(for: session.state.unsectionedBots)
         if !unsectioned.isEmpty {
-            sectionLabel(Text("Bots"))
-                .padding(.top, 18)
-                .padding(.bottom, 4)
+            if !session.state.pinnedBots.isEmpty || !session.state.botChats.isEmpty || !session.isMobileAccount {
+                sectionLabel(Text("Bots"))
+                    .padding(.top, 18)
+                    .padding(.bottom, 4)
+            }
             botRows(unsectioned)
         }
 
@@ -419,124 +451,66 @@ struct ChatListView: View {
     }
 
 
-    private var bottomBar: some View {
-        GlassGroup(spacing: 8) {
+    private var searchBar: some View {
+        HStack(spacing: 8) {
             HStack(spacing: 8) {
-                if searchOpen {
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.secondary)
-                        TextField("Search threads", text: $query)
-                            .font(.system(size: 17))
-                            .submitLabel(.search)
-                            .onSubmit { searchFocused = false }
-                            .autocorrectionDisabled()
-                            .focused($searchFocused)
-                        if !query.isEmpty {
-                            Button {
-                                query = ""
-                            } label: {
-                                Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search threads", text: $query)
+                    .submitLabel(.search)
+                    .onSubmit { searchFocused = false }
+                    .autocorrectionDisabled()
+                    .focused($searchFocused)
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 16)
-                    .frame(height: 52)
-                    .glassCapsule()
-
-                    Button("Cancel") {
-                        query = ""
-                        searchOpen = false
-                        searchFocused = false
-                    }
-                    .font(.system(size: 17))
-                    .foregroundStyle(Color.primary)
-                    .padding(.horizontal, 16)
-                    .frame(height: 52)
-                    .glassCapsule()
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        expandedBottomActions
-                        compactBottomActions
-                    }
+                    .accessibilityLabel("Clear")
                 }
             }
+            .padding(.leading, 16)
+            .padding(.trailing, query.isEmpty ? 16 : 0)
+            .frame(minHeight: 48)
+            .glassCapsule()
+
+            Button { tab = beforeSearch } label: {
+                Text("Cancel").padding(.horizontal, 12)
+                    .frame(minHeight: 48)
+                    .contentShape(Capsule())
+            }
+            .glassCapsule()
         }
+        .buttonStyle(.plain)
         .padding(.horizontal, 16)
-        .padding(.bottom, 8)
-        .animation(.snappy(duration: 0.25), value: searchOpen)
+        .padding(.vertical, 8)
     }
 
-    private var expandedBottomActions: some View {
-        HStack(spacing: 8) {
-            updatesButton
-                .frame(width: 180)
-            searchButton
-            if session.canAdminister {
-                sectionButton
+    @ViewBuilder
+    private var createButton: some View {
+        if session.isMobileAccount {
+            GlassButton(systemImage: "square.and.pencil", action: createBot)
+                .disabled(creatingBot)
+                .accessibilityLabel("New thread")
+        } else if session.canAdminister {
+            Menu {
+                Button("New bot", systemImage: "square.and.pencil", action: createBot)
+                    .disabled(creatingBot)
+                Button("New group", systemImage: "person.2") { showingNewGroup = true }
+                Button("New section", systemImage: "folder.badge.plus", action: openNewSection)
+                    .disabled(!hasVisibleBots)
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
             }
-            if session.canAdminister || session.isMobileAccount {
-                newBotButton
-            }
+            .buttonStyle(.plain)
+            .glassCapsule()
+            .accessibilityLabel("Create")
         }
-    }
-
-    private var compactBottomActions: some View {
-        HStack(spacing: 8) {
-            updatesButton
-                .frame(minWidth: 148)
-            searchButton
-            if session.canAdminister {
-                Menu {
-                    Button("New section", systemImage: "folder.badge.plus", action: openNewSection)
-                        .disabled(!hasVisibleBots)
-                    Button("New bot", systemImage: "square.and.pencil", action: createBot)
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(Color.primary)
-                        .frame(width: 48, height: 48)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .glassCapsule()
-                .accessibilityLabel("Create")
-            } else if session.isMobileAccount {
-                newBotButton
-            }
-        }
-    }
-
-    private var updatesButton: some View {
-        UpdatesPill(updates: session.state.updates) {
-            Haptics.selection()
-            showingUpdates = true
-        }
-        .frame(height: 52)
-    }
-
-    private var searchButton: some View {
-        GlassButton(systemImage: "magnifyingglass", size: 48, weight: .semibold) {
-            Haptics.selection()
-            searchOpen = true
-            searchFocused = true
-        }
-        .accessibilityLabel("Search")
-    }
-
-    private var sectionButton: some View {
-        GlassButton(systemImage: "folder.badge.plus", size: 48, weight: .medium, action: openNewSection)
-            .disabled(!hasVisibleBots)
-            .opacity(hasVisibleBots ? 1 : 0.45)
-            .accessibilityLabel("New section")
-    }
-
-    private var newBotButton: some View {
-        GlassButton(systemImage: "square.and.pencil", size: 48, weight: .medium, action: createBot)
-            .disabled(creatingBot)
-            .accessibilityLabel(session.isMobileAccount ? Text("New thread") : Text("New bot"))
     }
 
     private var hasVisibleBots: Bool {
@@ -748,83 +722,6 @@ struct ChatRow: View {
         }
         .padding(.leading, 6)
         .contentShape(Rectangle())
-    }
-}
-
-struct UpdatesPill: View {
-    let updates: [ChatUpdate]
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                if !updates.isEmpty {
-                    MascotStack(colors: Array(updates.prefix(3).map(\.chat.color)))
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 4) {
-                        if let first = updates.first {
-                            switch first.kind {
-                            case .needsYou:
-                                Image(systemName: "hand.raised.fill")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(MausPalette.color(first.chat.color))
-                                Text("\(first.chat.name) needs you")
-                            case .working:
-                                Text("\(first.chat.name) is working")
-                            case .toReview:
-                                Text("\(first.chat.name) has an update")
-                            }
-                        } else {
-                            Text("All quiet")
-                        }
-                    }
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(updates.isEmpty ? Color.secondary : Color.primary)
-                    .lineLimit(1)
-
-                    subline
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.up")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color.secondary)
-            }
-            .padding(.leading, updates.isEmpty ? 16 : 7)
-            .padding(.trailing, 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .glassCapsule()
-        .accessibilityLabel("Updates")
-        .accessibilityIdentifier("updates-button")
-    }
-
-    private var subline: Text {
-        guard let first = updates.first else { return Text("Nothing needs you") }
-        let rest = updates.count - 1
-        if rest == 0 { return Text(verbatim: first.line.isEmpty ? " " : first.line) }
-        return rest == 1 ? Text("1 more update") : Text("\(rest) more updates")
-    }
-}
-
-struct MascotStack: View {
-    let colors: [String]
-    var size: CGFloat = 28
-    var overlap: CGFloat = 12
-
-    var body: some View {
-        HStack(spacing: -overlap) {
-            ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
-                MausAvatar(color: color, size: size, state: .idle, animated: false)
-                    .padding(2)
-                    .background(Circle().fill(Color(uiColor: .systemBackground)))
-            }
-        }
     }
 }
 

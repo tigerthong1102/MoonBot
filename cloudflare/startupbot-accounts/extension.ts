@@ -5,7 +5,6 @@ import { requireSecureSession } from "./security";
 import { issueSession, sessionResponse } from "../control-plane/src/standalone-session";
 import { limit } from "./challenge";
 import { digest } from "../control-plane/src/standalone-crypto";
-import { checkTurnstile, widgetKey } from "./turnstile";
 import { accountPage } from "./web";
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (n) => n.toString(16).padStart(2, "0")).join("");
@@ -89,11 +88,7 @@ type PollBindings = { DEVICE_POLL_LIMITER?: { limit(options: { key: string }): P
 export async function handleExtension(request: Request, env: Env & PollBindings, auth: ControlPlaneAuth) {
   const { pathname: path, origin } = new URL(request.url);
   const post = request.method === "POST";
-  if (path === "/account" && request.method === "GET") {
-    const key = widgetKey(env);
-    return accountPage(key ?? "", key === null);
-  }
-  await checkTurnstile(request, env);
+  if (path === "/account" && request.method === "GET") return accountPage();
   if (!isExtensionRoute(path, request.method)) return null;
   if (path === "/v1/device/poll") {
     const key = request.headers.get("cf-connecting-ip") || "local";

@@ -9,7 +9,7 @@ const recordingFormats = () => typeof MediaRecorder === "function"
   ? formats.filter(([type]) => MediaRecorder.isTypeSupported(type))
   : [];
 
-export function voiceComposer({ recordButton, dictateButton, cancelButton, status, draft, desktop, eligible, maxBytes, stage, changed, error, t }) {
+export function voiceComposer({ recordButton, dictateButton, cancelButton, status, draft, desktop, eligible, maxBytes, stage, captionTarget, changed, error, t }) {
   let bridge = window.startupbotInboxVoice;
   let active = null;
   const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
@@ -28,8 +28,8 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
     label(recordButton, active?.type === "record" ? "personalInbox.stopRecording" : "personalInbox.recordVoice", active?.type === "record");
     label(dictateButton, active?.type === "dictate" ? "composer.dictation.stop" : "composer.dictation.start", active?.type === "dictate");
     cancelButton.hidden = !active;
-    cancelButton.setAttribute("aria-label", t("personalInbox.discardVoice"));
-    cancelButton.title = t("personalInbox.discardVoice");
+    cancelButton.title = t(active?.type === "record" ? "personalInbox.discardVoice" : "common.cancel");
+    cancelButton.setAttribute("aria-label", cancelButton.title);
     status.hidden = !active;
     status.textContent = active?.type === "record" ?
       (active.recorder ? t("personalInbox.recordingVoice") : t("personalInbox.startingVoice")) :
@@ -46,9 +46,25 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
   function discard() {
     const entry = active;
     if (!entry) return;
+    if (entry.type === "dictate" && draft.value === entry.last) draft.value = entry.base;
     release(entry);
     if (entry.recorder?.state === "recording") entry.recorder.stop();
-    if (entry.type === "dictate") void bridge.dictate("cancel", entry.id).catch(() => {});
+    if (entry.type !== "record") void bridge.dictate("cancel", entry.id).catch(() => {});
+  }
+  async function caption(file) {
+    if (!bridge?.caption || active || draft.value || !captionTarget?.(file)) return;
+    const entry = { id: crypto.randomUUID(), type: "caption", file };
+    active = entry;
+    changed();
+    const fail = () => {
+      if (active !== entry) return;
+      discard();
+      error("dictation_failed");
+    };
+    entry.timeout = setTimeout(fail, 20000);
+    try {
+      await bridge.caption(file, entry.id, () => active === entry);
+    } catch { fail(); }
   }
   function stopRecording(entry) {
     if (!entry.recorder) { discard(); return; }
@@ -78,8 +94,8 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
         recorder.onstop = () => {
           if (entry.recorder !== recorder || !release(entry) || !eligible()) return;
           const file = new File(chunks, "startupbot-voice." + extension, { type: recorder.mimeType || mimeType });
-          if (file.size > maxBytes()) error("voice_failed");
-          else if (file.size) stage(file);
+          if (!file.size || file.size > maxBytes()) error("voice_failed");
+          else { stage(file); void caption(file); }
         };
         recorder.start();
         changed();
@@ -133,11 +149,24 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
   }
   function onDictation(message) {
     const entry = active;
+    if (entry?.type === "caption" && message.id === entry.id) {
+      release(entry);
+      if (!eligible() || draft.value || !captionTarget(entry.file)) return;
+      const text = typeof message.text === "string" && message.text.trim();
+      if (!text || text.length > Math.min(1000, draft.maxLength < 0 ? 1000 : draft.maxLength)) {
+        error(message.status === "unavailable" ? "dictation_unavailable" : "dictation_failed");
+        return;
+      }
+      draft.value = text;
+      draft.dispatchEvent(new Event("input", { bubbles: true }));
+      return;
+    }
     if (entry?.type !== "dictate" || entry.id !== message.id) return;
     if (typeof message.text === "string") {
       if (draft.value !== entry.last || !eligible()) { discard(); return; }
       const separator = entry.base && !/\s$/.test(entry.base) ? " " : "";
-      entry.last = (entry.base + separator + message.text).slice(0, draft.maxLength);
+      const text = entry.base + (message.text ? separator + message.text : "");
+      entry.last = draft.maxLength < 0 ? text : text.slice(0, draft.maxLength);
       draft.value = entry.last;
       changed();
     } else if (release(entry) && message.status !== "done") {
@@ -149,13 +178,13 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
   recordButton.onclick = () => void record();
   dictateButton.onclick = () => void dictate().catch(() => { discard(); error("dictation_failed"); });
   cancelButton.onclick = discard;
-  draft.addEventListener("input", () => { if (active?.type === "dictate") discard(); });
+  draft.addEventListener("input", () => { if (active && active.type !== "record") discard(); });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && active) { event.preventDefault(); discard(); }
   });
   window.addEventListener("pagehide", discard);
   document.addEventListener("visibilitychange", () => { if (document.hidden) discard(); });
-  return { update, discard, get active() { return Boolean(active); } };
+  return { update, discard, removed(file) { if (active?.file === file && file) discard(); }, get active() { return Boolean(active); } };
 }
 export function isVoiceMessage(name) {
   return name === "startupbot-voice.webm" || name === "startupbot-voice.m4a";

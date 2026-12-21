@@ -48,13 +48,15 @@ async function preparePhoto(file) {
   try {
     const longest = Math.max(image.width, image.height);
     if (!longest || longest > 8192) throw Error("invalid_size");
-    const scale = Math.min(1, 1600 / longest);
+    const scale = Math.min(1, 3840 / longest, Math.sqrt(8_294_400 / (image.width * image.height)));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.width * scale));
     canvas.height = Math.max(1, Math.round(image.height * scale));
-    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    const context = canvas.getContext("2d");
+    context.imageSmoothingQuality = "high";
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const encoded = await new Promise((resolve, reject) => {
-      canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("encode")), "image/jpeg", 0.85);
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("encode")), "image/jpeg", 0.92);
     });
     return encoded.arrayBuffer();
   } finally { image.close(); }
@@ -63,7 +65,7 @@ async function preparePhoto(file) {
 function photoLayer(img) {
   let url, current, version = 0;
   return async (owner, scope, record) => {
-    if (record && current === record) return;
+    if (owner && scope && current?.owner === owner && current.scope === scope && current.photoRevision === record?.photoRevision) return;
     current = record;
     const request = ++version;
     if (url) URL.revokeObjectURL(url);
@@ -76,6 +78,14 @@ function photoLayer(img) {
     if (!(bytes instanceof ArrayBuffer)) { current = null; return; }
     url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
     img.src = url;
+    try { await img.decode(); }
+    catch {
+      if (request === version) { URL.revokeObjectURL(url); url = current = undefined; }
+      return;
+    }
+    if (request !== version) return;
+    img.style.maxWidth = img.naturalWidth + "px";
+    img.style.maxHeight = img.naturalHeight + "px";
     img.hidden = false;
   };
 }
@@ -151,6 +161,8 @@ export function messagePreferences({ el, t, icon, tools, renderRooms, roomName }
     el("preferences-status").textContent = "";
     try {
       const image = file && await preparePhoto(file);
+      if (image) next.photoRevision = (next.photoRevision ?? 0) + 1;
+      else if (next.paper !== "photo") delete next.photoRevision;
       if (account !== user) return;
       await transaction("readwrite", (store, photos) => {
         const key = [owner, scope];

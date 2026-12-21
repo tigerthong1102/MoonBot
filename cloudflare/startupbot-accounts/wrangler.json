@@ -31,7 +31,6 @@
   "vars": {
     "BETTER_AUTH_URL": "https://startupbot-accounts.startupbot-pilot-038904.workers.dev",
     "STARTUPBOT_REQUIRE_PASSWORD": "on",
-    "STARTUPBOT_REQUIRE_TURNSTILE": "on",
     "STARTUPBOT_PWNED_PASSWORDS": "on",
     "EMAIL_FROM": "no-reply@startupbot.ai"
   }

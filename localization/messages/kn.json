@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "ಸದ್ಯಕ್ಕೆ ಡಿಕ್ಟೇಷನ್ ಸೌಲಭ್ಯ macOS ನಲ್ಲಿ ಮಾತ್ರ ಲಭ್ಯವಿದೆ.",
+    "composer.dictation.macOnly": "ಇಲ್ಲಿ ಅಂತರ್ನಿರ್ಮಿತ ಡಿಕ್ಟೇಷನ್ ಸೌಲಭ್ಯ ಲಭ್ಯವಿಲ್ಲ.",
     "composer.dictation.permission": "ಡಿಕ್ಟೇಷನ್ ಬಳಸಲು ಮೈಕ್ರೊಫೋನ್ ಮತ್ತು ಮಾತು ಗುರುತಿಸುವಿಕೆ ಎರಡಕ್ಕೂ ಅನುಮತಿ ಬೇಕು. ಸಿಸ್ಟಂ ಸೆಟ್ಟಿಂಗ್ಸ್ → ಗೌಪ್ಯತೆ ಮತ್ತು ಭದ್ರತೆ ವಿಭಾಗದಲ್ಲಿ ಎರಡನ್ನೂ ಆನ್ ಮಾಡಿ.",
     "composer.dictation.disabled": "ಸಿಸ್ಟಂ ಸೆಟ್ಟಿಂಗ್‌ಗಳು → ಕೀಬೋರ್ಡ್ ವಿಭಾಗದಲ್ಲಿ ಡಿಕ್ಟೇಷನ್ ಆನ್ ಮಾಡಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     "composer.dictation.failed": "ಡಿಕ್ಟೇಷನ್ ಆರಂಭಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-    "composer.dictation.languageMissing": "ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಡಿಕ್ಟೇಷನ್‌ಗೆ ಬಳಸಬಹುದಾದ ಮಾತು ಗುರುತಿಸುವ ವ್ಯವಸ್ಥೆ Windows ನಲ್ಲಿ ಇಲ್ಲ. ಇಲ್ಲಿ ಮಾತಿನಿಂದ ಟೈಪ್ ಮಾಡಲು ಸೆಟ್ಟಿಂಗ್‌ಗಳು → AI → ಇತರ ಸೇವೆಗಳು ವಿಭಾಗದಲ್ಲಿ Fish Audio ಅಥವಾ ElevenLabs ಕೀ ಸೇರಿಸಿ, ಅಥವಾ Windows ಧ್ವನಿ ಟೈಪಿಂಗ್ (Windows ಕೀ + H) ಬಳಸಿ.",
+    "composer.dictation.languageMissing": "ನಿಮ್ಮ ಭಾಷೆಗೆ Windows ವ್ಯವಸ್ಥೆಯ ಮಾತು ಗುರುತಿಸುವ ಸೌಲಭ್ಯವನ್ನು ಬಳಸಲು StartupBot ಅಪ್ಲಿಕೇಶನ್‌ಗೆ ಸಾಧ್ಯವಿಲ್ಲ. Windows ಧ್ವನಿ ಟೈಪಿಂಗ್ (Windows ಕೀ + H) ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳು → AI → ಇತರ ಸೇವೆಗಳು ಎಂಬ ವಿಭಾಗದಲ್ಲಿ Fish Audio ಅಥವಾ ElevenLabs API ಕೀ ಸೇರಿಸಿ. API ಕೀ ಬಳಸಿದಾಗ ನಿಮ್ಮ ಧ್ವನಿಯನ್ನು ಪಠ್ಯಕ್ಕೆ ಪರಿವರ್ತಿಸಲು ಆ ಸೇವಾ ಪೂರೈಕೆದಾರರಿಗೆ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.",
     "composer.dictation.unavailable": "ಈ ಆವೃತ್ತಿಯಲ್ಲಿ ಡಿಕ್ಟೇಷನ್ ಲಭ್ಯವಿಲ್ಲ.",
     "composer.dictation.start": "ಡಿಕ್ಟೇಷನ್ ಆರಂಭಿಸಿ",
     "composer.dictation.stop": "ಡಿಕ್ಟೇಷನ್ ನಿಲ್ಲಿಸಿ",

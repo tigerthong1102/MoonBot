@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "ਫ਼ਿਲਹਾਲ ਬੋਲ ਕੇ ਲਿਖਣ ਦੀ ਸਹੂਲਤ ਸਿਰਫ਼ macOS ਉੱਤੇ ਉਪਲਬਧ ਹੈ।",
+    "composer.dictation.macOnly": "ਬੋਲ ਕੇ ਲਿਖਣ ਦੀ ਬਿਲਟ-ਇਨ ਸਹੂਲਤ ਇੱਥੇ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",
     "composer.dictation.permission": "ਬੋਲ ਕੇ ਲਿਖਣ ਲਈ ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਅਤੇ ਬੋਲੀ ਦੀ ਪਛਾਣ ਦੀ ਇਜਾਜ਼ਤ ਚਾਹੀਦੀ ਹੈ। ਸਿਸਟਮ ਸੈਟਿੰਗਾਂ → ਪਰਦੇਦਾਰੀ ਅਤੇ ਸੁਰੱਖਿਆ ਵਿੱਚ ਦੋਵੇਂ ਚਾਲੂ ਕਰੋ।",
     "composer.dictation.disabled": "ਸਿਸਟਮ ਸੈਟਿੰਗਾਂ → ਕੀਬੋਰਡ ਵਿੱਚ ਡਿਕਟੇਸ਼ਨ ਚਾਲੂ ਕਰੋ, ਫਿਰ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
     "composer.dictation.failed": "ਬੋਲ ਕੇ ਲਿਖਣਾ ਸ਼ੁਰੂ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
-    "composer.dictation.languageMissing": "Windows ਵਿੱਚ ਤੁਹਾਡੀ ਭਾਸ਼ਾ ਦੀ ਬੋਲੀ ਪਛਾਣਨ ਵਾਲਾ ਕੋਈ ਅਜਿਹਾ ਟੂਲ ਨਹੀਂ ਹੈ ਜਿਸ ਨੂੰ ਡਿਕਟੇਸ਼ਨ ਵਰਤ ਸਕੇ। ਇੱਥੇ ਬੋਲ ਕੇ ਲਿਖਣ ਲਈ ਸੈਟਿੰਗਾਂ → AI → ਹੋਰ ਸੇਵਾਵਾਂ ਵਿੱਚ Fish Audio ਜਾਂ ElevenLabs ਦੀ ਕੁੰਜੀ ਸ਼ਾਮਲ ਕਰੋ ਜਾਂ Windows ਦੀ ਵੌਇਸ ਟਾਈਪਿੰਗ (Windows key + H) ਵਰਤੋ।",
+    "composer.dictation.languageMissing": "StartupBot ਤੁਹਾਡੀ ਭਾਸ਼ਾ ਲਈ Windows ਦੀ ਬੋਲੀ ਪਛਾਣਨ ਵਾਲੀ ਸਹੂਲਤ ਨਹੀਂ ਵਰਤ ਸਕਦਾ। Windows ਦੀ ਵੌਇਸ ਟਾਈਪਿੰਗ (Windows ਕੁੰਜੀ + H) ਅਜ਼ਮਾਓ ਜਾਂ ਸੈਟਿੰਗਾਂ → AI → ਹੋਰ ਸੇਵਾਵਾਂ ਵਿੱਚ Fish Audio ਜਾਂ ElevenLabs ਦੀ API ਕੁੰਜੀ ਸ਼ਾਮਲ ਕਰੋ। ਇਸ ਕੁੰਜੀ ਦੀ ਵਰਤੋਂ ਕਰਨ ਵੇਲੇ ਤੁਹਾਡੀ ਆਵਾਜ਼ ਨੂੰ ਲਿਖਤ ਵਿੱਚ ਬਦਲਣ ਲਈ ਉਸ ਸੇਵਾ ਪ੍ਰਦਾਤਾ ਨੂੰ ਭੇਜਿਆ ਜਾਂਦਾ ਹੈ।",
     "composer.dictation.unavailable": "ਇਸ ਬਿਲਡ ਵਿੱਚ ਬੋਲ ਕੇ ਲਿਖਣ ਦੀ ਸਹੂਲਤ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",
     "composer.dictation.start": "ਬੋਲ ਕੇ ਲਿਖਣਾ ਸ਼ੁਰੂ ਕਰੋ",
     "composer.dictation.stop": "ਬੋਲ ਕੇ ਲਿਖਣਾ ਬੰਦ ਕਰੋ",

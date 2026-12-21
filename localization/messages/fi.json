@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Sanelu on toistaiseksi käytettävissä vain macOS:ssä.",
+    "composer.dictation.macOnly": "Sisäänrakennettu sanelu ei ole käytettävissä tässä.",
     "composer.dictation.permission": "Sanelu tarvitsee mikrofonin ja puheentunnistuksen käyttöoikeudet. Ota molemmat käyttöön kohdassa Järjestelmäasetukset → Tietosuoja ja suojaus.",
     "composer.dictation.disabled": "Ota sanelu käyttöön kohdassa Järjestelmäasetukset → Näppäimistö ja yritä uudelleen.",
     "composer.dictation.failed": "Sanelun käynnistys epäonnistui. Yritä uudelleen.",
-    "composer.dictation.languageMissing": "Windowsissa ei ole kielellesi sopivaa puheentunnistusta, jota sanelu voi käyttää. Jos haluat sanella tässä, lisää Fish Audio -avain tai ElevenLabs-avain kohdassa Asetukset → Tekoäly → Muut palvelut tai käytä Windowsin puhekirjoitusta (Windows-näppäin + H).",
+    "composer.dictation.languageMissing": "StartupBot ei voi käyttää Windowsin puheentunnistusta kielelläsi. Kokeile Windowsin puhekirjoitusta (Windows-näppäin + H) tai lisää API-avain (Fish Audio tai ElevenLabs) kohdassa Asetukset → Tekoäly → Muut palvelut. Kun käytät avainta, puheesi lähetetään kyseiselle palveluntarjoajalle litteroitavaksi.",
     "composer.dictation.unavailable": "Sanelu ei ole käytettävissä tässä versiossa.",
     "composer.dictation.start": "Aloita sanelu",
     "composer.dictation.stop": "Lopeta sanelu",

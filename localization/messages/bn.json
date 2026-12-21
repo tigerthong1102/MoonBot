@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "আপাতত শুধু macOS-এ মুখে বলে লেখা যায়।",
+    "composer.dictation.macOnly": "মুখে বলে লেখার বিল্ট-ইন সুবিধা এখানে পাওয়া যায় না।",
     "composer.dictation.permission": "মুখে বলে লিখতে মাইক্রোফোন ও স্পিচ রিকগনিশন ব্যবহারের অনুমতি প্রয়োজন। সিস্টেম সেটিংস → গোপনীয়তা ও নিরাপত্তায় দুটোই চালু করুন।",
     "composer.dictation.disabled": "সিস্টেম সেটিংস → কিবোর্ডে ডিক্টেশন চালু করে আবার চেষ্টা করুন।",
     "composer.dictation.failed": "মুখে বলে লেখা শুরু করা যায়নি। আবার চেষ্টা করুন।",
-    "composer.dictation.languageMissing": "আপনার ভাষায় মুখে বলে লেখার জন্য Windows-এ উপযুক্ত স্পিচ রিকগনাইজার নেই। এখানে মুখে বলে লিখতে সেটিংস → এআই → অন্যান্য পরিষেবায় Fish Audio বা ElevenLabs-এর কী যোগ করুন অথবা Windows-এর ভয়েস টাইপিং (Windows key + H) ব্যবহার করুন।",
+    "composer.dictation.languageMissing": "StartupBot আপনার ভাষার জন্য Windows-এর স্পিচ রিকগনিশন ব্যবহার করতে পারছে না। Windows-এর ভয়েস টাইপিং (Windows কী + H) ব্যবহার করে দেখুন অথবা সেটিংস → এআই → অন্যান্য পরিষেবায় Fish Audio বা ElevenLabs-এর API কী যোগ করুন। ওই কী ব্যবহার করলে আপনার অডিও লেখায় রূপান্তরের জন্য সংশ্লিষ্ট সেবাদাতার কাছে পাঠানো হয়।",
     "composer.dictation.unavailable": "এই সংস্করণে মুখে বলে লেখার সুবিধা নেই।",
     "composer.dictation.start": "মুখে বলে লেখা শুরু করুন",
     "composer.dictation.stop": "মুখে বলে লেখা বন্ধ করুন",

@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "اوسمهال په غږ لیکل یوازې په macOS کې شوني دي.",
+    "composer.dictation.macOnly": "دلته د غږیزې لیکنې له مخکې مدغم شوې اسانتیا نشته.",
     "composer.dictation.permission": "په غږ د لیکلو لپاره مایکروفون او د وینا پېژندنې ته لاسرسی پکار دی. د سیسټم په امستنو کې «محرمیت او امنیت» ته لاړ شئ او دواړه فعال کړئ.",
     "composer.dictation.disabled": "د سیسټم په امستنو کې «کیبورډ» ته لاړ شئ، «په غږ لیکل» فعال کړئ او بیا هڅه وکړئ.",
     "composer.dictation.failed": "په غږ لیکل پیل نه شول. بیا هڅه وکړئ.",
-    "composer.dictation.languageMissing": "په Windows کې ستاسو د ژبې لپاره د وینا پېژندنې داسې وسیله نشته چې په غږ لیکلو کې وکارول شي. دلته په غږ د لیکلو لپاره په امستنو کې «مصنوعي ځیرکتیا» او بیا «نور خدمتونه» پرانیزئ او د Fish Audio یا ElevenLabs کیلي ورزیاته کړئ، یا د Windows د غږیزې لیکنې ځانګړنه وکاروئ (Windows key + H).",
+    "composer.dictation.languageMissing": "ستاسو د ژبې لپاره StartupBot د Windows د وینا پېژندنې اسانتیا نه شي کارولی. په Windows کې غږیزه لیکنه (د Windows تڼۍ + H) وازمویئ، یا په «امستنې» ← «مصنوعي ځیرکتیا» ← «نور خدمتونه» کې د Fish Audio یا ElevenLabs د API کیلي ورزیاته کړئ. کله چې د API کیلي کاروئ، ستاسو غږ د خدمت چمتو کوونکي ته لېږل کېږي چې په لیکلې بڼه یې واړوي.",
     "composer.dictation.unavailable": "په دې نسخه کې په غږ لیکل شوني نه دي.",
     "composer.dictation.start": "په غږ لیکل پیل کړئ",
     "composer.dictation.stop": "په غږ لیکل ودروئ",

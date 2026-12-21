@@ -2157,7 +2157,40 @@ body {
   max-width: 100%;
   white-space: normal;
 }
+:lang(ko):is([data-composer-menu], [data-composer-queue], [data-mention-unmatched], [data-context-panel]) {
+  word-break: keep-all;
+}
+[data-mention-unmatched]:lang(ja) {
+  line-break: strict;
+  word-break: break-all;
+  text-wrap: balance;
+}
+[data-skin="daylight"] [data-composer-menu="commands"] .text-accent {
+  color: color-mix(in srgb, var(--color-accent-text) 70%, var(--color-ink));
+}
+[data-skin="daylight"] [data-composer-failed] {
+  color: color-mix(in srgb, var(--color-danger) 80%, var(--color-ink));
+}
 @media (width < 40rem), (pointer: coarse) {
+  [data-composer-queue] {
+    max-height: min(46dvh, 18rem);
+  }
+  [data-composer-menu], [data-mention-unmatched] {
+    max-height: min(55dvh, 20rem);
+  }
+  [data-composer-sources] :is(summary, button, input, select) {
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
+  }
+  [data-composer-sources] summary {
+    padding-block: 12px;
+  }
+  [data-context-panel] button,
+  [data-composer-failed] button,
+  [data-composer-sources] :is(summary, button, input, select),
+  [data-composer-queue] button,
+  [data-composer-menu] button,
   [data-approval-mode] button,
   [data-ask-card="approval"] :is(button, a),
   :is([data-share-bot], [data-access-overview], [data-phone-permissions]) :is(button, input) {

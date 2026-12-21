@@ -1,7 +1,13 @@
 import type { ContextBreakdown } from "../../shared/context-breakdown";
 import type { Bot, Group } from "@/state/store";
-import { t } from "./i18n";
-import type { ContextTone } from "./usage";
+import { intlLocale, t } from "./i18n";
+import { formatTokens, type ContextTone } from "./usage";
+
+export function contextTokens(value: number) {
+  const compact = formatTokens(value);
+  const number = Number.parseFloat(compact);
+  return number.toLocaleString(intlLocale()) + compact.replace(/^[0-9.]+/, "");
+}
 
 export interface ContextReading {
   tokens: number;

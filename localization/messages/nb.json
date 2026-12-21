@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Diktering er foreløpig bare tilgjengelig på macOS.",
+    "composer.dictation.macOnly": "Den innebygde dikteringsfunksjonen er ikke tilgjengelig her.",
     "composer.dictation.permission": "Diktering trenger tilgang til mikrofon og talegjenkjenning. Slå på begge i Systeminnstillinger → Personvern og sikkerhet.",
     "composer.dictation.disabled": "Slå på Diktering i Systeminnstillinger → Tastatur, og prøv på nytt.",
     "composer.dictation.failed": "Kunne ikke starte diktering. Prøv på nytt.",
-    "composer.dictation.languageMissing": "Windows har ingen talegjenkjenner for språket ditt som diktering kan bruke. For å diktere her kan du legge til en nøkkel for Fish Audio eller ElevenLabs i Innstillinger → KI → Andre tjenester eller bruke taleskriving i Windows (Windows-tasten + H).",
+    "composer.dictation.languageMissing": "StartupBot kan ikke bruke talegjenkjenning i Windows på språket ditt. Prøv taleskriving i Windows (Windows-tasten + H), eller legg til en API-nøkkel fra Fish Audio eller ElevenLabs under Innstillinger → KI → Andre tjenester. Når du bruker nøkkelen, sendes lyden din til den aktuelle leverandøren for transkribering.",
     "composer.dictation.unavailable": "Diktering er ikke tilgjengelig i denne versjonen.",
     "composer.dictation.start": "Start diktering",
     "composer.dictation.stop": "Stopp diktering",

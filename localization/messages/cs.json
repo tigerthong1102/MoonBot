@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Diktování je zatím dostupné jen v macOS.",
+    "composer.dictation.macOnly": "Vestavěné diktování tu není k dispozici.",
     "composer.dictation.permission": "Diktování potřebuje přístup k mikrofonu a rozpoznávání řeči. Obojí povolte v Nastavení systému → Soukromí a zabezpečení.",
     "composer.dictation.disabled": "Zapněte diktování v Nastavení systému → Klávesnice a zkuste to znovu.",
     "composer.dictation.failed": "Diktování se nepodařilo spustit. Zkuste to znovu.",
-    "composer.dictation.languageMissing": "Windows nemá pro váš jazyk nástroj na rozpoznávání řeči, který by diktování mohlo využít. Pokud tu chcete diktovat, přidejte klíč Fish Audio nebo ElevenLabs v Nastavení → AI → Další služby nebo použijte hlasové zadávání ve Windows (klávesa Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot nemůže pro váš jazyk použít rozpoznávání řeči ve Windows. Zkuste hlasové zadávání ve Windows (klávesa Windows + H) nebo v nabídce Nastavení → AI → Další služby přidejte klíč API od Fish Audio nebo ElevenLabs. Při použití klíče se vaše nahrávka odešle příslušnému poskytovateli k přepisu.",
     "composer.dictation.unavailable": "V tomto sestavení není diktování dostupné.",
     "composer.dictation.start": "Spustit diktování",
     "composer.dictation.stop": "Zastavit diktování",

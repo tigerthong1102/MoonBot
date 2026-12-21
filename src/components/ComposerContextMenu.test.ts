@@ -160,14 +160,14 @@ describe("the composer's context button", () => {
     expect(requests()).toEqual([]);
     await press(trigger());
     expect(requests()).toEqual([["/api/bots/b1/context", { threadId: "t1" }]]);
-    expect(words()).toContain("68% used136k of 200k tokens");
+    expect(words()).toContain("68% usedTokens: 136k of 200k");
     expect([...panel()!.querySelectorAll("[data-context-breakdown] > div")].map((row) => [row.querySelector("dt")!.textContent, row.querySelector("dd")!.textContent]))
       .toEqual([
         ["System prompt", "8k · 4%"], ["Memory files", "2k · 1%"], ["Tools", "16k · 8%"], ["Skills and subagents", "4k · 2%"],
         ["Tool calls and results", "36k · 18%"], ["Messages", "64k · 32%"], ["Other", "6k · 3%"],
         ["Reserved for compacting", "24k · 12%"], ["Free space", "40k · 20%"],
       ]);
-    expect(words()).toContain("The provider compacts this conversation automatically.");
+    expect(words()).toContain("The provider compacts this chat's context automatically.");
   });
 
   it("takes the total from the engine's count when it differs from the last turn's reading", async () => {
@@ -184,7 +184,7 @@ describe("the composer's context button", () => {
     expect(trigger().getAttribute("aria-label")).toBe("Context 0%");
     await press(trigger());
     expect(words()).toContain("3% used");
-    expect(words()).toContain("6k of 200k tokens");
+    expect(words()).toContain("Tokens: 6k of 200k");
     expect(words()).not.toContain("0% used");
     expect(panel()!.querySelector("[data-context-meter]")!.getAttribute("data-context-meter")).toBe("3");
     expect(trigger().getAttribute("aria-label")).toBe("Context 3%");
@@ -219,7 +219,7 @@ describe("the composer's context button", () => {
     breakdown = before;
     await render({ bot });
     await press(trigger());
-    expect(words()).toContain("6k of 200k tokens");
+    expect(words()).toContain("Tokens: 6k of 200k");
 
     const summarized = [...bot.messages!, line("m3", "bot", "compaction")];
     await render({ bot: { ...bot, messages: summarized } as Bot });
@@ -240,7 +240,7 @@ describe("the composer's context button", () => {
     await render({ bot: { ...bot, messages: asked } as Bot });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(words()).toContain("9% used");
-    expect(words()).toContain("18k of 200k tokens");
+    expect(words()).toContain("Tokens: 18k of 200k");
     expect([...panel()!.querySelectorAll("[data-context-breakdown] dd")].map((cell) => cell.textContent)).toEqual(["18k · 9%", "182k · 91%"]);
   });
 
@@ -254,7 +254,7 @@ describe("the composer's context button", () => {
     breakdown = { tokens: 6_000, window: 200_000, categories: [{ id: "messages", kind: "used", tokens: 6_000 }, { id: "free_space", kind: "free", tokens: 194_000 }] };
     await render({ bot });
     await press(trigger());
-    expect(words()).toContain("6k of 200k tokens");
+    expect(words()).toContain("Tokens: 6k of 200k");
     expect(asked()).toBe(1);
 
     breakdown = null;
@@ -301,9 +301,9 @@ describe("the composer's context button", () => {
     await render({ bot: { ...bot, busy: true } as Bot });
     expect(waiting).toHaveLength(2);
     await act(async () => { waiting[1](answer(18_000)); });
-    expect(words()).toContain("18k of 200k tokens");
+    expect(words()).toContain("Tokens: 18k of 200k");
     await act(async () => { waiting[0](answer(6_000)); });
-    expect(words()).toContain("18k of 200k tokens");
+    expect(words()).toContain("Tokens: 18k of 200k");
 
     act(() => root.unmount());
     root = createRoot(host);
@@ -311,7 +311,7 @@ describe("the composer's context button", () => {
     await press(trigger());
     expect(waiting).toHaveLength(3);
     expect(words()).toContain("9% used");
-    expect(words()).toContain("18k of 200k tokens");
+    expect(words()).toContain("Tokens: 18k of 200k");
   });
 
   it("shows each measured bot of a room with its own compact, and no start fresh", async () => {
@@ -343,12 +343,12 @@ describe("the composer's context button", () => {
     advancedMode();
     await render({ group, members });
     await press(trigger());
-    expect(meters()).toEqual([["Scout85% used", "", "170k of 200k tokens"], ["Quill21% used", "", "41.4k of 200k tokens"]]);
+    expect(meters()).toEqual([["Scout85% used", "", "Tokens: 170k of 200k"], ["Quill21% used", "", "Tokens: 41.4k of 200k"]]);
     expect(requests()).toEqual([]);
     await press(trigger());
     await render({ bot: chat({ tokens: 136_000, window: 200_000 }) });
     await press(trigger());
-    expect([...panel()!.querySelector("[data-context-meter]")!.children].map((part) => part.textContent)).toEqual(["68% used136k of 200k tokens", ""]);
+    expect([...panel()!.querySelector("[data-context-meter]")!.children].map((part) => part.textContent)).toEqual(["68% usedTokens: 136k of 200k", ""]);
   });
 });
 

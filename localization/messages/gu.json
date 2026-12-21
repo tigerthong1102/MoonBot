@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "હાલમાં ડિક્ટેશન ફક્ત macOS પર ઉપલબ્ધ છે.",
+    "composer.dictation.macOnly": "બોલીને લખવાની બિલ્ટ-ઇન સુવિધા અહીં ઉપલબ્ધ નથી.",
     "composer.dictation.permission": "ડિક્ટેશન માટે માઇક્રોફોન અને વાણી ઓળખવાની સુવિધાનો ઍક્સેસ જરૂરી છે. સિસ્ટમ સેટિંગ્સ → ગોપનીયતા અને સુરક્ષામાં બંને ચાલુ કરો.",
     "composer.dictation.disabled": "સિસ્ટમ સેટિંગ્સ → કીબોર્ડમાં ડિક્ટેશન ચાલુ કરો, પછી ફરી પ્રયાસ કરો.",
     "composer.dictation.failed": "ડિક્ટેશન શરૂ થઈ શક્યું નથી. ફરી પ્રયાસ કરો.",
-    "composer.dictation.languageMissing": "Windowsમાં તમારી ભાષા માટે ડિક્ટેશન વાપરી શકે એવી વાણી ઓળખવાની સુવિધા નથી. અહીં બોલીને લખવા માટે સેટિંગ્સ → AI → અન્ય સેવાઓમાં Fish Audio અથવા ElevenLabs કી ઉમેરો અથવા Windows વૉઇસ ટાઇપિંગ (Windows key + H) વાપરો.",
+    "composer.dictation.languageMissing": "StartupBot તમારી ભાષા માટે Windowsની વાણી ઓળખવાની સુવિધા વાપરી શકતું નથી. Windows વૉઇસ ટાઇપિંગ (Windows કી + H) અજમાવો અથવા સેટિંગ્સ → AI → અન્ય સેવાઓમાં Fish Audio અથવા ElevenLabsની API કી ઉમેરો. આ કી વાપરતાં તમારો અવાજ લખાણમાં ફેરવવા માટે સંબંધિત સેવા પ્રદાતાને મોકલવામાં આવે છે.",
     "composer.dictation.unavailable": "આ બિલ્ડમાં ડિક્ટેશન ઉપલબ્ધ નથી.",
     "composer.dictation.start": "બોલીને લખવાનું શરૂ કરો",
     "composer.dictation.stop": "બોલીને લખવાનું બંધ કરો",

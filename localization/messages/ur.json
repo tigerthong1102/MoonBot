@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "فی الحال صرف macOS پر بول کر لکھنے کی سہولت دستیاب ہے۔",
+    "composer.dictation.macOnly": "بول کر لکھنے کی بلٹ اِن سہولت یہاں دستیاب نہیں ہے۔",
     "composer.dictation.permission": "بول کر لکھنے کے لیے مائیکروفون اور گفتار کی شناخت تک رسائی درکار ہے۔ سسٹم سیٹنگز ← رازداری اور سیکیورٹی میں دونوں کو فعال کریں۔",
     "composer.dictation.disabled": "سسٹم سیٹنگز ← کی بورڈ میں ڈکٹیشن فعال کریں، پھر دوبارہ کوشش کریں۔",
     "composer.dictation.failed": "بول کر لکھنا شروع نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
-    "composer.dictation.languageMissing": "Windows میں آپ کی زبان کے لیے گفتار کی شناخت کا ایسا نظام موجود نہیں جسے ڈکٹیشن استعمال کر سکے۔ یہاں بول کر لکھنے کے لیے سیٹنگز ← AI ← دیگر سروسز میں Fish Audio یا ElevenLabs کی کلید شامل کریں، یا Windows کی وائس ٹائپنگ (Windows key + H) استعمال کریں۔",
+    "composer.dictation.languageMissing": "StartupBot آپ کی زبان کے لیے Windows میں گفتار کی شناخت کا نظام استعمال نہیں کر سکتا۔ Windows کی وائس ٹائپنگ (Windows key + H) آزمائیں یا سیٹنگز ← AI ← دیگر سروسز میں Fish Audio یا ElevenLabs کی API کلید شامل کریں۔ جب آپ یہ کلید استعمال کرتے ہیں تو آپ کی آڈیو متعلقہ سروس فراہم کرنے والی کمپنی کو بھیجی جاتی ہے تاکہ وہ اسے تحریر میں بدل سکے۔",
     "composer.dictation.unavailable": "اس ورژن میں بول کر لکھنے کی سہولت دستیاب نہیں ہے۔",
     "composer.dictation.start": "بول کر لکھنا شروع کریں",
     "composer.dictation.stop": "بول کر لکھنا بند کریں",

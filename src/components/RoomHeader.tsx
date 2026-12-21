@@ -11,7 +11,7 @@ import { effectivePlace, placeLabelKey } from "@/lib/place";
 import { openRoomPanel } from "@/lib/room-panel";
 import { chosenResponder, responderChoice, responderTitle } from "@/lib/room-responder";
 import { busyPlaceOf, roomSpeakerIds } from "@/lib/room-threads";
-import { formatTokens } from "@/lib/usage";
+import { contextTokens } from "@/lib/context-usage";
 import type { Bot, Group } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import type { RoomQueueEntry } from "../../shared/wire";
@@ -90,7 +90,7 @@ function memberMauses(group: Group, members: Bot[], placeOf: (entry: RoomQueueEn
             ? t("room.holds.avatarHeld", { name: b.name })
             : queueTitle ?? (busyElsewhere
               ? t("room.memberWorkingElsewhere", { name: b.name })
-              : `${b.name}${busy ? ` — ${t("room.member.working")}` : ""}${contextWarning ? ` — ${t("contextWarning.short", { tokens: formatTokens(contextWarning.tokens) })}` : ""}`)
+              : `${b.name}${busy ? ` — ${t("room.member.working")}` : ""}${contextWarning ? ` — ${t("contextWarning.short", { tokens: contextTokens(contextWarning.tokens) })}` : ""}`)
         }
         className={cn(
           "relative inline-flex rounded-full",
@@ -111,7 +111,7 @@ function memberMauses(group: Group, members: Bot[], placeOf: (entry: RoomQueueEn
             <Pause size={8} strokeWidth={3} aria-hidden="true" />
           </span>
         )}
-        {contextWarning && <RoomContextBadge tokens={formatTokens(contextWarning.tokens)} />}
+        {contextWarning && <RoomContextBadge tokens={contextTokens(contextWarning.tokens)} />}
         {busy && (
           showPlace ? (
             <span

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a bot is told about meeting notes when it can't take them here: without a cloud computer it gets no meeting tools,
 // so without this line it can't say why a meeting link does nothing.
 

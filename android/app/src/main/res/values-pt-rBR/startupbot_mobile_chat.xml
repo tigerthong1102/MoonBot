@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_computer_options">Você pode usar um computador conectado, inclusive um PC na nuvem, ou baixar o StartupBot Desktop.</string>
+    <string name="mobile_copy_link">Copiar link</string>
+    <string name="mobile_computer_needed">Esta tarefa precisa de um computador.</string>
+    <string name="mobile_native_factor">Código do aplicativo autenticador</string>
+    <string name="mobile_native_credentials">Confira seu e-mail e sua senha.</string>
+    <string name="mobile_native_password">Senha</string>
+    <string name="mobile_native_retry">Tentar novamente</string>
+</resources>

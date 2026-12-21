@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A new personal Cloud's first hour end to end on a real Cloud home (temporary home, the fake Claude CLI, a stand-in for
 // the connected-apps service): the greeting by name, the connect offer after the first answer, the first look with
 // drafts and nothing sent, the morning brief said once and timed, the phone offered, and what the Admin reads. Nothing

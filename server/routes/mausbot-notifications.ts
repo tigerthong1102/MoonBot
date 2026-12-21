@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The internal calls behind MausBot's list_unread_notifications and mark_notifications_read tools. Runs inside index.ts's
 // /api/internal/ block after the capability bearer is checked; the bot is the capability's. The only write is "read".
 import type { ServerResponse } from "node:http";

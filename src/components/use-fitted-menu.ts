@@ -1,5 +1,28 @@
 import { useLayoutEffect, type RefObject } from "react";
 
+function menuBounds(wrapper: HTMLElement) {
+  let top = 16;
+  let bottom = window.innerHeight - 16;
+  let left = 16;
+  let right = document.documentElement.clientWidth - 16;
+  for (let node = wrapper.parentElement; node; node = node.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(node);
+    if (overflowX === "visible" && overflowY === "visible") continue;
+    const rect = node.getBoundingClientRect();
+    if (overflowY !== "visible") {
+      const y = rect.top + node.clientTop;
+      top = Math.max(top, y);
+      bottom = Math.min(bottom, y + node.clientHeight);
+    }
+    if (overflowX !== "visible") {
+      const x = rect.left + node.clientLeft;
+      left = Math.max(left, x);
+      right = Math.min(right, x + node.clientWidth);
+    }
+  }
+  return { top, bottom, left, right };
+}
+
 export function useFittedMenu(
   panelRef: RefObject<HTMLElement | null>,
   open: boolean,
@@ -17,13 +40,14 @@ export function useFittedMenu(
     panel.style.bottom = "auto";
     const fit = () => {
       const rect = wrapper.getBoundingClientRect();
-      const width = Math.min(wide ? Math.max(rect.width, size) : size, document.documentElement.clientWidth - 32);
+      const bounds = menuBounds(wrapper);
+      const width = Math.min(wide ? Math.max(rect.width, size) : size, Math.max(0, bounds.right - bounds.left));
       panel.style.width = width + "px";
       const right = align === "end" ? getComputedStyle(wrapper).direction !== "rtl" : align === "right";
       const start = right ? rect.right - width : rect.left;
-      const left = Math.max(16, Math.min(start, document.documentElement.clientWidth - width - 16));
-      const above = rect.top - 24;
-      const below = window.innerHeight - rect.bottom - 24;
+      const left = Math.max(bounds.left, Math.min(start, bounds.right - width));
+      const above = rect.top - bounds.top - 8;
+      const below = bounds.bottom - rect.bottom - 8;
       const preferred = menuDirection === "up" ? above : below;
       const up = preferred >= panel.scrollHeight ? menuDirection === "up" : above > below;
       Object.assign(panel.style, {

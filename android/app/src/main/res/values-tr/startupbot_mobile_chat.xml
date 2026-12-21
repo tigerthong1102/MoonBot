@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_computer_options">Bulut bilgisayar dahil bağlı bir bilgisayarı kullanabilir veya StartupBot Desktop uygulamasını indirebilirsiniz.</string>
+    <string name="mobile_copy_link">Bağlantıyı kopyala</string>
+    <string name="mobile_computer_needed">Bu iş için bilgisayar gerekiyor.</string>
+    <string name="mobile_native_factor">Kimlik doğrulama uygulaması kodu</string>
+    <string name="mobile_native_credentials">E-posta adresinizi ve parolanızı kontrol edin.</string>
+    <string name="mobile_native_password">Parola</string>
+    <string name="mobile_native_retry">Tekrar dene</string>
+</resources>

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a bot on My Cloud is told about the connections it reaches for that need the person, or another computer, read
 // from this Cloud's own state on each turn: an MCP server that needs a sign-in here, connected apps assigned to the
 // bot but not connected here, an MCP server that runs on the person's computer, and what stayed on the

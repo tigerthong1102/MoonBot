@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { SKIN_IDS } from "../../shared/app-settings-ids";
 import { paintAuroraField } from "./aurora-field";
 import { syncBrowserChrome } from "./browser-chrome";

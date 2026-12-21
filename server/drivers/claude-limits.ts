@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ServerText } from "../../shared/server-text.ts";
 import { chatNotice, type ChatNoticeKey } from "../chat-notices.ts";
 import { redactSecretsInText } from "../redact.ts";

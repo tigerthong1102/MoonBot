@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A child thread inherits the person's chosen approval level in its originating conversation.
 import { approvalModeFor, levelWithin, modelSwitchNeedsAsk, type ApprovalMode } from "../../shared/approval-mode.ts";
 import type { ModelSelection } from "../../shared/wire.ts";

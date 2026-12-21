@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import Foundation
 
 public struct AskQuestionOption: Codable, Hashable, Sendable {

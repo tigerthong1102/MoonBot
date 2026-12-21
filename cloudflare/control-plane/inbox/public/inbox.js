@@ -1,5 +1,14 @@
+import { installTwinDirect } from "./twin-direct.js";
+import { messageSearch, contactTarget } from "./inbox-search.js";
+import { roomMenu } from "./inbox-room-menu.js";
+import { botAddress, workSharing, workRequest, skillTitle } from "./inbox-share.js";
 import { localizeCodeField } from "./catalog-i18n.js";
-import { inboxStatus } from "./inbox-status.js";
+import { postPayload, transferStore } from "./inbox-transfers.js";
+import { createOutbox } from "./inbox-outbox.js";
+import { isMarkdown, uploadFile } from "./inbox-upload.js";
+import { expressionPicker, stickerName } from "./inbox-expressions.js";
+import { conversationTools, formatDay, roomAvatar, roomTime, updateRows } from "./inbox-tools.js";
+import { blockedPeopleSync, inboxStatus } from "./inbox-status.js";
 import { inboxAuthorLabel } from "./inbox-identities.js";
 import { renderRequest, confirmReport, dismissSafety, requestDownload } from "./inbox-safety.js";
 import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
@@ -10,13 +19,20 @@ import { groupBots } from "./group-bots.js";
 import { groupTwin, groupTwinInviteSuggestion } from "./group-twin.js";
 import { groupControls } from "./group-controls.js";
 import { copyText } from "./inbox-copy-text.js";
-import { installInboxSelects } from "./inbox-select.js";
+import { inboxSelect, installInboxSelects } from "./inbox-select.js";
+import { discardOldPreviews, fileIcon, revealFile } from "./inbox-documents.js";
+import { messageActions } from "./inbox-actions.js";
+import { messagePreferences } from "./inbox-preferences.js";
 import { isVoiceMessage, voiceComposer } from "./inbox-voice.js";
 installInboxSelects();
 let questionTimer;
+const drafts = new Map();
 const el = (id) => document.getElementById(id);
 el("desktop-back").hidden = new URLSearchParams(location.search).get("desktop") !== "1";
 function showRoomList() {
+  actionsMenu.reset();
+  tools.close();
+  expressions.close();
   voice.discard();
   for (const audio of voicePlayers.values()) audio.pause();
   delete document.body.dataset.thread;
@@ -27,7 +43,14 @@ for (const back of document.querySelectorAll(".list-back")) {
 const hostAuth = !el("desktop-back").hidden && new URLSearchParams(location.search).get("hostAuth") === "1";
 const accountOnly = !el("desktop-back").hidden && new URLSearchParams(location.search).get("account") === "1";
 const desktopBots = !el("desktop-back").hidden && new URLSearchParams(location.search).has("bots");
-const skin = new URLSearchParams(location.search).get("skin");
+const device = new URLSearchParams(location.search);
+if (device.has("mobile")) {
+  for (const key of ["readingSize", "readingWidth", "readingPaper"]) {
+    const setting = device.get(key);
+    if (setting && /^[a-z]{1,10}$/.test(setting)) document.documentElement.dataset[key] = setting;
+  }
+}
+const skin = device.get("skin");
 if (skin) document.documentElement.dataset.skin = skin;
 else {
   const preferred = matchMedia("(prefers-color-scheme: dark)");
@@ -54,6 +77,7 @@ let me,
   pendingCreate,
   activeBatch,
   attachments = [];
+let senderBot, availableSenders = [];
 let posts = [],
   viewingSaved = false,
   readingOlder = false;
@@ -71,16 +95,86 @@ const twinInvite = groupTwinInviteSuggestion({
 });
 const resetGenerated = installExactReview({api,me:()=>me,t,el,generated:true});
 const resetExact = installExactReview({api,me:()=>me,t,el});
+const twinDirect = installTwinDirect({me:()=>me, el, api, t, button, node, run, refresh, select, roomName});
 const resetTwinPairing = installTwinPairing({ api, me: () => me, t, el });
 const voicePlayers = new Map();
+const sentPhotos = new Map();
+function twinVoiceDraft(file) {
+  return !senderBot && file && isVoiceMessage(file.name) && attachments.length === 1 && attachments[0].file === file &&
+    rooms.some(r => r.id === current && r.isOwner && r.state === "active" && ["saved", "paired"].includes(r.twinState));
+}
 const voice = voiceComposer({
   recordButton: el("record-voice"), dictateButton: el("dictate-voice"),
   cancelButton: el("cancel-voice"), status: el("voice-status"), draft: el("draft"), desktop: !el("desktop-back").hidden,
   eligible: () => Boolean(current && me && !activeBatch && !el("compose").hidden && !el("conversation").hidden && el("compose").elements.kind.value === "text"),
+  captionTarget: twinVoiceDraft,
   maxBytes: () => me?.voiceFileBytes, stage: file => stageFiles([file]), changed: updateComposer, error: reason => fail(Error(reason)), t,
 });
 
-function fail(error) {
+const tools = conversationTools({ el, t, status, getLanguage: () => language,
+  older:loadOlder,
+  latest: async () => {
+    if (readingOlder) {
+      readingOlder = false;
+      await refresh();
+    }
+  }, fail,
+});
+const actionsMenu = messageActions({ copyText, el, icon, node, button, status, account: () => me?.id, room: () => rooms.find(r => r.id === current),
+  destinations: () => rooms, roomName, select, stageFiles,
+  async deleteSelection(id, seqs, everyone) {
+    await api("rooms/"+id+"/moderate", {action:"deleteSelection", seqs, everyone});
+    if (current === id) { readingOlder = false; await refresh(); }
+  },
+});
+const roomActions = roomMenu({el,node,button,icon,api,refresh,senders:()=>availableSenders,
+  chooseSender(id) {
+    senderBot=availableSenders.find(bot=>bot.id===id);
+    renderAttachments();
+    el("draft").focus();
+  }, current:()=>current,posts:()=>posts,older:loadOlder,copyText,status,fail,
+  async leave(id) {
+    if (id !== current) return;
+    await api("rooms/"+id+"/leave",{});
+    if (id === current) clearRoom();
+    await refresh();
+  },
+});
+const sharing = workSharing({ el, api, node, icon, errorText, desktop:desktopBots,
+  loadShareContent: () => import("./inbox-share-content.js"),
+  context: () => ({ me, room: rooms.find(room => room.id === current) }),
+  enqueue(room, item) {
+    readingOlder = false;
+    outbox.enqueue(room.id, room.afterSeq, transfers.stage(room, [item]));
+  },
+});
+const preferences = messagePreferences({ el, t, icon, tools, renderRooms, roomName });
+const expressions = expressionPicker({ el, t, icon, stageFiles, status, account: () => me?.id, room: () => current });
+const transfers = transferStore({
+  account: () => me?.id,
+  warn: () => status(t("personalInbox.keepOpen"), true),
+});
+const outbox = createOutbox({
+  visible: room => room === current && !viewingSaved,
+  deliver: (room, item, signal) => transfers.send(item, signal, () => item.file
+    ? uploadFile(room, item, me, signal, signedOut)
+    : api("rooms/" + room + "/posts", postPayload(item), signal)),
+  changed(room, scroll) {
+    if (room === current) renderOutbox(scroll);
+    updateRoomSnippet(room);
+  },
+  refresh(room) {
+    if (room !== current || viewingSaved) return;
+    syncPending = true;
+    syncOutbox();
+  },
+  release(item) {
+    releaseAttachment(item);
+    void transfers.remove(item);
+  },
+});
+
+function errorText(error) {
   const errors = {
     voice_unavailable: t("personalInbox.microphoneUnavailable"),
     voice_failed: t("personalInbox.recordingFailed"),
@@ -92,6 +186,9 @@ function fail(error) {
     invalid_filename: t("personalInbox.invalidName"),
     empty_file: t("personalInbox.emptyFile"),
     skill_file_text: t("personalInbox.skillEncoding"),
+    no_matching_skill: t("skills.library.noMatches"),
+    invalid_plugin: t("apps.localPanels.invalid"),
+    share_too_large: t("personalInbox.maxSize", { size: "64 KB" }),
     skill_file_length: t("personalInbox.skillLength"),
     request_too_large: me ? t("personalInbox.maxSize", { size: fileSize(me.maxFileBytes) }) : t("personalInbox.tooLarge"),
     outreach_paused: t("personalInbox.outreachPaused"),
@@ -106,21 +203,25 @@ function fail(error) {
     unauthorized: t("personalInbox.signInRequired"),
     invalid_request: t("personalInbox.invalidInput"),
   };
-  status(errors[error.message] || t("personalInbox.retry"), true);
+  return errors[error.message] || t("personalInbox.retry");
+}
+function fail(error) {
+  status(errorText(error), true);
 }
 async function api(path, data, signal) {
+  const sender = me && (path.startsWith("rooms") || path === "saved" || path === "twin-direct" || path === "twin-mission") ? { "x-inbox-sender": me.id } : {};
   const res = await fetch(
     "/api/" + path,
     data === undefined
-      ? { signal }
+      ? { signal, headers: sender }
       : {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-inbox-language": language, "x-inbox-language-source": pickedLanguage || !el("desktop-back").hidden ? "app" : "default", ...(joinToken && path.startsWith("auth/") ? {"x-inbox-invite":joinToken} : {}) },
+          method: "POST", signal,
+          headers: { ...sender, "Content-Type": "application/json", "x-inbox-language": language, "x-inbox-language-source": pickedLanguage || !el("desktop-back").hidden ? "app" : "default", ...(joinToken && path.startsWith("auth/") ? {"x-inbox-invite":joinToken} : {}) },
           body: JSON.stringify(data),
         },
   );
   const result = await res.json();
-  if (res.status === 401 && result.error === "unauthorized") signedOut();
+  if (!signal?.aborted && res.status === 401 && result.error === "unauthorized") signedOut();
   if (!res.ok) throw Error(result.error);
   return result;
 }
@@ -154,30 +255,97 @@ function confirmClose() {
 }
 let lastDetailAt = 0;
 let lastActivity = 0;
-let refreshes = 0;
+let refreshes = 0, syncPending = false;
+function syncOutbox() {
+  if (!syncPending || refreshes) return;
+  syncPending = false;
+  if (current && !viewingSaved && me) void refresh(true).catch(fail);
+}
+
+function retainSentPhotos(room, posts) {
+  const accepted = new Set(posts.filter(post => post.kind === "file" && post.author === me.email).map(post => post.clientNonce));
+  for (const item of outbox.entries(room)) {
+    if (item.preview && accepted.has(item.nonce) && canPreview(item.file.name) && !stickerName(item.file.name)) {
+      sentPhotos.set(item.nonce, item.preview);
+      item.preview = null;
+    }
+  }
+  for (const [nonce, url] of sentPhotos) {
+    if (accepted.has(nonce) && sentPhotos.size <= 8) continue;
+    URL.revokeObjectURL(url);
+    sentPhotos.delete(nonce);
+  }
+}
+
+function releaseAttachment(item) {
+  item.player?.pause();
+  if (item.preview) URL.revokeObjectURL(item.preview);
+}
+
+function saveDraft() {
+  const room = rooms.find(r => r.id === current);
+  if (!room || el("compose").hidden || el("conversation").hidden || activeBatch) return;
+  const body = el("draft").value;
+  if (body || attachments.length) {
+    for (const item of attachments) item.player?.pause();
+    drafts.set(room.id, { body, attachments, senderBot, kind: el("compose").elements.kind.value, afterSeq: room.afterSeq });
+    attachments = [];
+  }
+}
+
+function restoreDraft(room) {
+  const draft = drafts.get(room.id);
+  if (!draft || el("compose").hidden) return;
+  drafts.delete(room.id);
+  el("draft").value = draft.body;
+  el("compose").elements.kind.value = draft.kind;
+  attachments = draft.attachments;
+  senderBot = draft.senderBot;
+  renderAttachments();
+}
+
+function retainRooms(next, dispose) {
+  outbox.retain(next, dispose);
+  for (const [id, draft] of drafts) {
+    if (next.some(room => room.id === id && room.state === "active" && room.afterSeq === draft.afterSeq)) continue;
+    draft.attachments.forEach(releaseAttachment);
+    drafts.delete(id);
+  }
+}
+
 function clearRoom() {
+  el("twin-attention").hidden=true;
+  senderBot = undefined;
+  availableSenders = [];
+  roomActions.reset();
+  sharing.close();
+  actionsMenu.reset();
   clearTimeout(questionTimer);
   generatedNotice.reset();
   twinInvite.reset();
   dismissSafety();
   el("close-conversation").close("cancel");
   lastDetailAt = 0;
+  syncPending = false;
   revision++;
   current = null;
+  preferences.select(null);
+  tools.close();
+  expressions.close();
   voice.discard();
   for (const audio of voicePlayers.values()) audio.pause();
   voicePlayers.clear();
+  for (const url of sentPhotos.values()) URL.revokeObjectURL(url);
+  sentPhotos.clear();
   delete document.body.dataset.thread;
   el("invite-link-field").value = "";
   el("invite-link-field").hidden = true;
   el("room-options").open = false;
+  el("invite-person").setAttribute("aria-expanded", "false");
   el("invite-actions").hidden = true;
   closeBotInvite();
   activeBatch = null;
-  for (const item of attachments) {
-    item.player?.pause();
-    if (item.preview) URL.revokeObjectURL(item.preview);
-  }
+  attachments.forEach(releaseAttachment);
   attachments = [];
   renderAttachments();
   posts = [];
@@ -191,18 +359,41 @@ function clearRoom() {
   el("empty-room").hidden = false;
   document.querySelector(".room-heading").hidden = true;
   el("conversation").hidden = true;
-  for (const id of ["members", "posts"]) el(id).replaceChildren();
+  delete el("outbox").dataset.view;
+  for (const id of ["members", "posts", "outbox"]) el(id).replaceChildren();
+}
+function placeAccount(inbox) {
+  const header = document.querySelector("header");
+  el("profile-email").textContent = inbox ? me.email : "";
+  el("profile").open = false;
+  if (inbox) {
+    el("return-link").append(el("desktop-back"));
+    el("account-controls").append(el("language-control"), el("logout"));
+  } else {
+    header.prepend(el("desktop-back"));
+    header.append(el("language-control"), el("logout"));
+  }
+  header.hidden = inbox;
 }
 function signedOut() {
+  transfers.pause();
+  retainRooms([], releaseAttachment);
+  placeAccount(false);
+  expressions.reset();
   disconnectSignals();
+  twinDirect.reset();
   resetTwinPairing();
   resetExact();
   resetGenerated();
   el("twin-generated").hidden=true;
   el("twin-exact").hidden=true;
   me = null;
+  void preferences.identify(null);
   rooms = [];
   el("filter").value = "";
+  inboxSearch.clear();
+  el("create-room").reset();
+  el("new-room").open = false;
   pendingCreate = null;
   viewingSaved = false;
   clearRoom();
@@ -262,8 +453,14 @@ el("verify").onsubmit = run(async () => {
   await start();
 });
 el("logout").onclick = run(async () => {
+  const owner = me?.id;
   await api("auth/sign-out", {});
-  if (hostAuth) { location.assign("/desktop/back"); return; }
+  retainRooms([]);
+  await transfers.clear(owner);
+  if (hostAuth) {
+    location.assign("/desktop/back");
+    return;
+  }
   signedOut();
   status(t("personalInbox.signedOut"));
 });
@@ -271,18 +468,42 @@ function renderTwinUsername() {
   const username = me?.username ?? me?.twinHandle;
   el("twin-username").hidden = !username;
   el("twin-username-value").textContent = username ?? "";
-  el("twin-address-value").textContent = username ? "@Twin." + username : "";
+  el("twin-address-value").textContent = username ? "@AITwin." + username : "";
 }
+
+el("username-edit").onclick = () => {
+  if (!me?.username) return;
+  const form = el("twin-username-form");
+  form.dataset.previous = me.username;
+  form.dataset.owner = me.id;
+  form.elements.username.value = me.username;
+  el("twin-username-error").hidden = true;
+  el("username-cancel").hidden = false;
+  el("twin-username-setup").hidden = false;
+  el("inbox").hidden = true;
+  form.elements.username.select();
+};
+el("username-cancel").onclick = () => {
+  if (me?.usernameRequired || el("twin-username-form").querySelector('button[type="submit"]').disabled) return;
+  el("twin-username-setup").hidden = true;
+  el("inbox").hidden = false;
+  const form = el("twin-username-form");
+  delete form.dataset.previous;
+  delete form.dataset.owner;
+  form.reset();
+};
 
 el("twin-username-form").onsubmit = run(async () => {
   const owner = me?.id, form = el("twin-username-form");
   const submit = form.querySelector('button[type="submit"]');
-  if (!owner || me.usernameRequired !== true || submit.disabled) return;
+  const previous = form.dataset.previous;
+  if (!owner || submit.disabled || (me.usernameRequired !== true &&
+      (!previous || form.dataset.owner !== owner || previous !== me.username))) return;
   const error = el("twin-username-error");
   error.hidden = true;
   submit.disabled = true;
   try {
-    await api("account/twin-username", { actor: owner, username: form.elements.username.value });
+    await api("account/twin-username", { actor: owner, username: form.elements.username.value, previous });
     if (me?.id === owner) await start();
   } catch (cause) {
     if (me?.id !== owner) return;
@@ -295,17 +516,30 @@ el("twin-username-form").onsubmit = run(async () => {
 });
 
 async function start(profile) {
-  me = profile ?? await api("me");
+  const next = profile ?? await api("me");
+  if (me && me.id !== next.id) {
+    void transfers.clear(me.id);
+    retainRooms([]);
+    clearRoom();
+    expressions.reset();
+  }
+  me = next;
+  void preferences.identify(me.id);
   el("account").textContent = me.email;
   el("signin").hidden = true;
   el("logout").hidden = false;
+  const usernameForm = el("twin-username-form");
+  delete usernameForm.dataset.previous;
+  delete usernameForm.dataset.owner;
+  el("username-cancel").hidden = true;
   el("twin-username-setup").hidden = me.usernameRequired !== true;
   if (me.usernameRequired) {
     if (!pickedLanguage && el("desktop-back").hidden && me.locale) chooseLanguage(me.locale);
     el("inbox").hidden = true;
     el("join-prompt").hidden = true;
     status("");
-    el("twin-username-form").elements.username.focus();
+    if (!usernameForm.elements.username.value) usernameForm.elements.username.value = "user_" + crypto.randomUUID().slice(0, 8);
+    usernameForm.elements.username.focus();
     return;
   }
   el("twin-exact").hidden=me.exactAnswer!==true;
@@ -323,6 +557,7 @@ async function start(profile) {
     location.assign("/desktop/back");
     return;
   }
+  placeAccount(true);
   el("inbox").hidden = false;
   el("logout").hidden = false;
   status("");
@@ -331,6 +566,10 @@ async function start(profile) {
     await select(invitedRoom); invitedRoom = null; history.replaceState(null,"",location.pathname + location.search);
   }
   if (joinToken) await showGroupInvitation();
+  else if (/^[a-z][a-z0-9_-]{2,29}$/i.test(entry.get("contact") || "")) {
+    el("filter").value = "@" + entry.get("contact");
+    entry.delete("contact"); history.replaceState(null,"",location.pathname + location.search); renderRooms();
+  }
   connectSignals();
 }
 async function showGroupInvitation() {
@@ -377,6 +616,7 @@ el("join-button").onclick = run(async () => {
   }
 });
 function roomName(r) {
+  if (r.twinState && !r.isOwner) return r.inviter + " · " + t("personalInbox.groupTwinTitle");
   return r.kind === "direct" && !r.isOwner ? r.inviter : r.title;
 }
 function icon(name) {
@@ -388,58 +628,141 @@ function icon(name) {
   svg.append(use);
   return svg;
 }
-function avatarContent(room) {
-  return room.kind === "group" ? icon("group") : roomName(room).trim().replace(/^@/,"").slice(0, 1).toLocaleUpperCase(language);
+function roomSnippet(r) {
+  const queued = outbox.entries(r.id);
+  const draft = drafts.get(r.id);
+  if (r.state === "active" && preferences.hidePreview(r)) return node("small", t(r.kind === "group" ? "personalInbox.group" : "personalInbox.direct"));
+  const snippet = node("small", r.state === "pending" ? t("personalInbox.invitation") :
+    r.snippet || (r.kind === "group" ? t("personalInbox.group") : t("personalInbox.direct")));
+  if (queued.some(item => item.state === "failed")) {
+    snippet.textContent = t("personalInbox.notSent");
+    snippet.className = "error-text";
+  } else if (queued.some(item => item.state !== "sent")) snippet.textContent = t("personalInbox.sending");
+  else if (draft) snippet.textContent = t("chat.draftBlock.title") + " · " + (draft.body || draft.attachments[0].file.name);
+  else if (stickerName(r.snippet)) snippet.textContent = t("personalInbox.stickers");
+  return snippet;
 }
+function updateRoomSnippet(room) {
+  const target = el("rooms").querySelector('button[data-room="' + CSS.escape(room) + '"] small');
+  const entry = rooms.find(r => r.id === room);
+  if (entry && target) {
+    rowViews.delete(target.closest("button"));
+    target.replaceWith(roomSnippet(entry));
+  }
+}
+const inboxSearch = messageSearch({
+  api, button, node, icon, t, roomName, hidePreview: room => preferences.hidePreview(room),
+  openContact(target) {
+    const form = el("create-room");
+    form.reset();
+    form.elements.kind.value = target.startsWith("@AITwin.") ? "twin" : "direct";
+    form.elements.target.value = target;
+    resetMailChoice();
+    el("filter").value = "";
+    renderRooms();
+    el("new-room").open = true;
+    form.elements.target.focus();
+  },
+  async openPost(room, seq, query) {
+    const account = me;
+    el("filter").blur();
+    await select(room);
+    const selected = () => account === me && current === room && !viewingSaved && document.body.dataset.thread === "open";
+    while (selected() && posts[0]?.seq > seq && !el("older").hidden) {
+      if (!(await loadOlder())?.length) break;
+    }
+    if (!selected()) return;
+    if (!posts.some(post => post.seq === seq)) {
+      status(t("chat.find.unavailable"));
+      return;
+    }
+    tools.reveal(query, seq);
+  },
+});
+const rowViews = new WeakMap();
+const lastSeen = new Map();
 function renderRooms() {
   const list = el("rooms");
   const focusedRoom = list.contains(document.activeElement) ? document.activeElement.closest("button")?.dataset.room : null;
   const query = el("filter").value.trim().toLocaleLowerCase(language);
+  for (const room of rooms) {
+    const key = [me.id,room.id,room.afterSeq].join("/");
+    if ((room.id === current && !viewingSaved) || !lastSeen.has(key) || room.silenced || !room.lastSeq)
+      lastSeen.set(key,room.lastSeq || 0);
+  }
   const visible = rooms.filter((room) => roomName(room).toLocaleLowerCase(language).includes(query));
-  list.replaceChildren(...visible.map((r) => {
+  const existing = new Map(Array.from(list.children, row => [row.dataset.room, row]));
+  const rows = visible.map((r) => {
     const name = roomName(r);
     const title = r.state === "pending" ? t("personalInbox.invitationLabel", { name }) : name;
+    const selected = String(r.id === current && !viewingSaved);
+    const snippet = roomSnippet(r);
+    const time = r.lastAt && roomTime(new Date(r.lastAt), language);
+    const seenKey = [me.id,r.id,r.afterSeq].join("/");
+    const unread = r.lastSeq > lastSeen.get(seenKey);
+    const view = JSON.stringify([language, title, r.kind, selected, time, r.silenced, unread, snippet.textContent, snippet.className]);
+    const cached = existing.get(r.id);
+    if (rowViews.get(cached) === view) return cached;
     const row = button(title, () => select(r.id));
+    rowViews.set(row, view);
     const avatar = node("span", "");
     avatar.className = "avatar";
     avatar.setAttribute("aria-hidden", "true");
-    avatar.append(avatarContent(r));
+    roomAvatar(avatar, name, r.kind, language);
     const text = node("span", "");
     text.className = "room-name";
-    text.append(node("strong", name), node("small", r.state === "pending" ? t("personalInbox.invitation") :
-      r.snippet || (r.kind === "group" ? t("personalInbox.group") : t("personalInbox.direct"))));
+    const head = node("span", "");
+    head.className = "room-line";
+    head.append(node("strong", name));
+    if (r.silenced) head.append(icon("mute"));
+    if (time) head.append(node("time", time));
+    text.append(head, snippet);
+    if (unread) row.classList.add("has-new-message");
     row.dataset.room = r.id;
     row.setAttribute("aria-label", title);
     row.title = title;
-    row.setAttribute("aria-current", String(r.id === current && !viewingSaved));
+    row.setAttribute("aria-current", selected);
     row.replaceChildren(avatar, text);
     return row;
-  }));
+  });
+  twinDirect.missions.update(rooms,current);
+  const own=twinDirect.missions.search(el("filter").value);
+  if (own) inboxSearch.clear();
+  const extra = own ?? inboxSearch.render(me, rooms, el("filter").value, language);
+  updateRows(list, [...rows, ...extra]);
   if (focusedRoom) (list.querySelector('button[data-room="' + CSS.escape(focusedRoom) + '"]') ?? el("filter")).focus({preventScroll:true});
-  if (!visible.length) list.append(node("p", query ? t("personalInbox.noMatches") : t("personalInbox.noRooms")));
+  if (!list.childElementCount) list.append(node("p", query ? t("personalInbox.noMatches") : t("personalInbox.noRooms")));
 }
-el("filter").oninput = renderRooms;
+el("filter").oninput = () => {
+  el("new-room").open = false;
+  renderRooms();
+  el("rooms").scrollTop = 0;
+};
 async function refresh(poll = false) {
   refreshes++;
   try {
     await refreshRoom(poll);
   } finally {
     refreshes--;
+    syncOutbox();
   }
 }
 async function refreshRoom(poll) {
   const version = ++revision;
+  const confirmed = outbox.confirmed(current);
   const params = new URLSearchParams();
   if (current && !viewingSaved) {
     params.set("open", current);
-    if (poll && !readingOlder && lastDetailAt && performance.now() - lastDetailAt < 5000)
+    if (poll && !confirmed.size && !readingOlder && lastDetailAt && performance.now() - lastDetailAt < 5000)
       { params.set("latest", String(posts.at(-1)?.seq ?? 0)); params.set("revision",String(rooms.find(r=>r.id===current)?.revision)); }
   }
-  const result = await api("rooms" + (params.size ? "?" + params : ""), undefined, AbortSignal.timeout?.(15000));
+  const result = await api("rooms" + (params.size ? "?" + params : ""), undefined, poll ? AbortSignal.timeout?.(15000) : undefined);
   if (version !== revision || !me) return;
   notices.restored();
   const previousRoom = rooms.find((room) => room.id === current);
   rooms = result.rooms;
+  retainRooms(rooms);
+  void transfers.restore(() => rooms, outbox, filePreview);
   renderRooms();
   if (viewingSaved || !current) return;
   const r = rooms.find((x) => x.id === current);
@@ -452,19 +775,20 @@ async function refreshRoom(poll) {
     await select(r.id);
     return;
   }
+  preferences.select(r.state === "active" ? r : null);
   if (me.generatedAnswer && r.state === "active") void generatedNotice.refresh();
   else generatedNotice.reset();
-  if (r.state === "active" && result.unchanged) return;
+  if (r.state === "active" && result.unchanged) { if (r.twinState !== previousRoom?.twinState) await refresh(); return; }
   if (r.state === "active" && result.detail === null) {
     clearRoom();
     return;
   }
   el("empty-room").hidden = true;
   document.querySelector(".room-heading").hidden = false;
-  el("room-avatar").replaceChildren(avatarContent(r));
+  roomAvatar(el("room-avatar"), roomName(r), r.kind, language);
   el("title").textContent = roomName(r);
   el("title").title = roomName(r);
-  el("room-meta").textContent = r.state === "pending" ? t("personalInbox.invitation") : r.kind === "group" ? t("personalInbox.group") : t("personalInbox.direct");
+  el("room-meta").textContent = r.twinState ? twinDirect.label(r) : r.state === "pending" ? t("personalInbox.invitation") : r.kind === "group" ? t("personalInbox.group") : t("personalInbox.direct");
   const actions = el("actions");
   const act = (text, route, message) =>
     button(text, async () => {
@@ -511,14 +835,14 @@ async function refreshRoom(poll) {
   }
   const group = r.kind === "group";
   const manager = group && (r.isOwner || r.admin);
-  const limited = group && (r.muted || (r.announcements && !manager));
+  const limited = twinDirect.paused(r) || group && (r.muted || (r.announcements && !manager));
   const canInviteBot = group && !limited;
   const peer = !group && detail.members.length === 2 && detail.members.find(member => member.email !== me.email && !member.email.startsWith("@"));
-  el("invite").hidden = !manager;
+  el("invite").hidden = !manager || el("invite-person").getAttribute("aria-expanded") !== "true";
   el("invite-person").hidden = !manager;
   el("invite-bot").hidden = !canInviteBot;
   if (!canInviteBot && !el("invite-bot-panel").hidden) closeBotInvite();
-  el("open-group-bots").hidden = !group || (canInviteBot && desktopBots);
+  el("open-group-bots").hidden = true;
   const share = el("copy-group-link");
   share.hidden = !group || (!manager && !detail.group.link);
   share.onclick = share.hidden ? null : run(() => copyGroupLink(r.id, manager, detail.group.link));
@@ -527,7 +851,7 @@ async function refreshRoom(poll) {
   el("invite-actions").hidden = !group && !peer;
   moderators = new Set(detail.members.filter(m => m.admin || m.id === detail.group.owner).map(m => m.email));
   const oldRevision = previousRoom?.revision;
-  if (group && oldRevision !== r.revision) readingOlder = false;
+  if (previousRoom?.historyRevision !== r.historyRevision) readingOlder = false;
   const panel = el("room-options");
   if (!poll || panel.dataset.room !== r.id || panel.dataset.revision !== String(r.revision)) {
     panel.dataset.room=r.id; panel.dataset.revision=String(r.revision);
@@ -536,7 +860,10 @@ async function refreshRoom(poll) {
     panel.dataset.botRoom = r.id;
     el("manage").replaceChildren();
     if (group) {
-      const ui = groupControls({room:r,detail,me,node,button,api,refresh,status});
+      const expanded = poll && previousRoom?.id === r.id && panel.open
+        ? new Set(Array.from(el("members").querySelectorAll("details[open]"), item => item.dataset.participant))
+        : undefined;
+      const ui = groupControls({room:r,detail,me,node,button,api,refresh,status,expanded});
       el("members").replaceChildren(ui.list); el("manage").append(ui.controls);
       const bots = groupBots({room:r,me,node,button,api,refresh,status,manager,writable:!limited});
       bots.dataset.bots = ""; el("manage").append(bots); bots.open = !!botPanelOpen;
@@ -551,21 +878,26 @@ async function refreshRoom(poll) {
     if (r.kind === "direct" && detail.members.length === 2) el("manage").append(report());
     if (r.isOwner && r.kind === "direct" && detail.members.length === 2)
     el("manage").append(act(t("personalInbox.blockPerson"), "block", t("personalInbox.blocked")));
-    if (r.isOwner)
-    el("manage").append(
-      button(t("personalInbox.closeRoom"), async () => {
+    if (r.isOwner) {
+      const closeButton = button(t("personalInbox.closeRoom"), async () => {
         const account = me?.id;
         if (!(await confirmClose()) || me?.id !== account || current !== r.id) return;
         await api("rooms/" + r.id + "/close", {});
         clearRoom();
         await refresh();
-      }),
-    );
-    else
+      });
+      closeButton.id = "room-close";
+      closeButton.hidden = true;
+      el("manage").append(closeButton);
+    } else
     el("manage").append(
-      act(t("personalInbox.leave"), "leave", t("personalInbox.left")),
       act(t("personalInbox.leaveBlock"), "block", t("personalInbox.leftBlocked")),
     );
+  }
+  const senders = group && !limited && !r.announcements ? (detail.bots ?? []).filter(b=>b.owner===me.email && !b.muted) : [];
+  if (JSON.stringify(senders)!==JSON.stringify(availableSenders)) {
+    availableSenders=senders;
+    if (senderBot || attachments.length) renderAttachments();
   }
   const waiting = r.kind === "direct" && detail.members.length !== 2;
   const first = waiting && r.introduction === "open";
@@ -573,10 +905,21 @@ async function refreshRoom(poll) {
   el("draft").maxLength = first ? 500 : 8000;
   el("compose").hidden = !!((waiting && !first) || limited);
   if (waiting || limited) voice.discard();
+  if (limited || waiting) expressions.close();
+  restoreDraft(r);
   updateComposer();
   el("post-limited").hidden = !limited;
-  if (limited) el("post-limited").textContent = r.muted ? t("personalInbox.readOnly") : t("personalInbox.adminPostOnly");
-  if (r.kind === "group") el("room-meta").textContent = t("personalInbox.memberCount", { count: detail.members.length });
+  if (limited && r.twinState) twinDirect.notice(el("post-limited"),r.twinState,r.isOwner ? r.title : null);
+  else if (limited) el("post-limited").textContent = r.muted ? t("personalInbox.readOnly") : t("personalInbox.adminPostOnly");
+  if (readingOlder) {
+    // Merge the latest page into an older page while keeping the reader's scroll anchor.
+    const first = detail.posts[0]?.seq;
+    if (!posts.some(post=>post.seq===first)) readingOlder=false;
+    else {
+      detail.posts = [...posts.filter(p=>p.seq<first && (!p.expiresAt || p.expiresAt>Date.now())), ...detail.posts];
+      detail.more = !el("older").hidden;
+    }
+  }
   const activeActions = readingOlder ? "history-" + language : "active";
   if (actions.dataset.view !== activeActions) {
     actions.dataset.view = activeActions;
@@ -600,27 +943,34 @@ async function refreshRoom(poll) {
   for (const post of detail.posts) {
     if (post.routineQuestion && !openQuestions.has(post.routineQuestion.id)) delete post.routineQuestion;
   }
-  if (!readingOlder) {
+  {
     const previous = posts.at(-1)?.seq;
     const history = el("history");
     const latestVisible = history.scrollHeight - history.scrollTop - history.clientHeight < 70;
     const changed = questionClosed || oldRevision !== r.revision || !el("posts").childElementCount || previous !== detail.posts.at(-1)?.seq ||
       posts[0]?.seq !== detail.posts[0]?.seq || posts.length !== detail.posts.length;
+    retainSentPhotos(r.id, detail.posts);
+    if (outbox.entries(r.id).length) {
+      outbox.reconcile(r.id, detail.posts, confirmed);
+      updateRoomSnippet(r.id);
+    }
     posts = detail.posts;
     el("older").hidden = !detail.more;
     if (changed || !posts.length || el("posts").lang !== language) renderPosts();
+    renderOutbox(false);
     if (changed && posts.length) lastActivity = Date.now();
-    if (previous !== posts.at(-1)?.seq && (!previous || latestVisible || posts.at(-1)?.author === me.email)) {
-      history.scrollTop = history.scrollHeight;
-    }
+    if (previous !== posts.at(-1)?.seq && (!previous || latestVisible)) tools.bottom();
   }
-  if (readingOlder && (questionClosed || el("posts").lang !== language)) renderPosts();
+  roomActions.update(r,detail,me);
   if (waiting && r.introduction !== "sent")
     el("posts").replaceChildren(node("li", t(first ? "personalInbox.firstMessage" : "personalInbox.waitingDirect")));
   if (waiting && r.introduction === "sent") el("room-meta").textContent = t("personalInbox.pending");
 }
 async function select(id) {
-  if (current !== id || viewingSaved) clearRoom();
+  if (current !== id || viewingSaved) {
+    saveDraft();
+    clearRoom();
+  }
   current = id;
   lastActivity = Date.now();
   document.body.dataset.thread = "open";
@@ -637,6 +987,7 @@ function createLabels() {
   el("group-recipients").hidden = !group;
   form.querySelector('[type="submit"]').textContent = group ? t("personalInbox.createGroup") : t("personalInbox.openChat");
   el("target-label").textContent = group ? t("personalInbox.groupName") : t("personalInbox.contactTarget");
+  twinDirect.labels(form);
   form.elements.target.inputMode = "text";
   showMailOption(form);
   form.elements.target.maxLength = group ? 80 : 254;
@@ -644,14 +995,14 @@ function createLabels() {
 function showMailOption(form) {
   const field = form.elements.mail;
   const contact = form.elements.kind?.value === "group" ? form.elements.invitees : form.elements.target ?? form.elements.email;
-  const available = /[^@\s]+@[^@\s]+\.[^@\s]+/.test(contact.value);
+  const available = form.elements.kind?.value !== "twin" && /[^@\s]+@[^@\s]+\.[^@\s]+/.test(contact.value);
   field.closest("label").hidden = !available;
   if (!available) field.checked = false;
   form.querySelector(".mail-options").hidden = !field.checked;
 }
 for (const form of [el("create-room"), el("invite")]) {
   form.addEventListener("input", event => {
-    if (form.id === "create-room") pendingCreate = null;
+    if (form.id === "create-room") { pendingCreate = null; twinDirect.clear(); }
     if (["email", "target", "invitees", "kind"].includes(event.target.name)) {
       form.elements.mail.checked = false;
       if (el("status").textContent === t("personalInbox.contactMissing")) status("");
@@ -667,8 +1018,10 @@ function emailList(value) {
 }
 el("invite-person").onclick = () => {
   closeBotInvite();
-  el("room-options").open = true;
-  el("invite").elements.email.focus();
+  const form = el("invite");
+  form.hidden = !form.hidden;
+  el("invite-person").setAttribute("aria-expanded", String(!form.hidden));
+  if (!form.hidden) form.elements.email.focus();
 };
 async function copyGroupLink(room, manager, existingToken) {
   const share = el("copy-group-link"), account = me?.id;
@@ -733,7 +1086,9 @@ el("invite-bot").onclick = run(async () => {
   const panel = el("invite-bot-panel"), toggle = el("invite-bot");
   if (!panel.hidden) return closeBotInvite();
   const room = current, version = ++botInviteLoad;
-  el("room-options").open = false;
+  el("invite").hidden = true;
+  el("invite-person").setAttribute("aria-expanded", "false");
+  el("room-options").open = true;
   panel.hidden = false;
   toggle.setAttribute("aria-expanded", "true");
   toggle.dataset.i18n = "common.cancel";
@@ -800,13 +1155,18 @@ el("create-room").onsubmit = run(async () => {
   const invitees = emailList(form.elements.invitees.value);
   const key = JSON.stringify([kind, target, guest, invitees]);
   if (pendingCreate?.key !== key) pendingCreate = { key, id: crypto.randomUUID() };
-  const address = target.replace(/^@(?=[^@]+@)/, "");
+  const address = twinDirect.address(kind,contactTarget(target));
+  if (kind!=="group" && twinDirect.missions.matches(address)) return twinDirect.missions.open(address);
   const input = kind === "group" ? { kind, title: target, invitees, guest, accountsOnly: !guest }
+    : kind === "twin" || address.startsWith("@AITwin.") ? { kind:"twin",target:address }
     : guest ? { kind, email: address, guest, instant: true } : { kind: "contact", target: address };
   submit.disabled = true;
   let id;
   try {
-    ({ id } = await api("rooms", { ...input, id: pendingCreate.id }));
+    const result = await api("rooms", { ...input, id: pendingCreate.id });
+    if (me !== owner || pendingCreate?.key !== key) return;
+    if (result.unavailable) return twinDirect.notice(el("twin-unavailable"),result.unavailable,address);
+    id = result.id;
   } catch (error) {
     if (me === owner && pendingCreate?.key === key) throw error;
     return;
@@ -815,6 +1175,8 @@ el("create-room").onsubmit = run(async () => {
   pendingCreate = null;
   form.reset();
   createLabels();
+  el("filter").value = "";
+  inboxSearch.clear();
   await select(id);
 });
 el("cancel-invite").onclick = run(async () => {
@@ -839,72 +1201,104 @@ el("invite").onsubmit = run(async () => {
   }
   if (current !== room || me?.id !== account) return;
   form.reset();
+  el("invite-person").setAttribute("aria-expanded", "false");
   await refresh();
   status(t("personalInbox.invited"));
 });
 function composeLabels() {
   const kind = el("compose").elements.kind.value;
+  const caption = twinVoiceDraft(attachments[0]?.file) ? "personalInbox.twinVoiceHint" : "personalInbox.caption";
   el("draft-label").textContent = {
-    text: t("personalInbox.messages"),
+    text: t(attachments.length ? caption : "personalInbox.messages"),
     skill: t("personalInbox.skillBody"),
     task: t("personalInbox.taskBody"),
   }[kind];
   const action = t("personalInbox.send");
-  el("draft").placeholder = kind === "text" ? t("personalInbox.messagePlaceholder") : el("draft-label").textContent;
+  const draft = el("draft");
+  const placeholder = kind === "text" && !attachments.length ? t("personalInbox.messagePlaceholder") : el("draft-label").textContent;
+  if (draft.placeholder !== placeholder) {
+    draft.placeholder = placeholder;
+    tools.resizeDraft(true);
+  }
   el("submit-post").setAttribute("aria-label", action);
   el("submit-post").title = action;
   updateComposer();
 }
 el("compose").elements.kind.onchange = composeLabels;
+el("submit-post").addEventListener("mousedown", event => {
+  if (document.activeElement === el("draft")) event.preventDefault();
+});
 el("draft").onkeydown = (event) => {
   if (event.key === "ArrowDown" && !event.isComposing && twinInvite.focusSuggestion()) {
     event.preventDefault();
     return;
   }
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && el("compose").elements.kind.value === "text") {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && el("compose").elements.kind.value === "text" &&
+      !el("compose").classList.contains("expanded") && !matchMedia("(pointer: coarse)").matches) {
     event.preventDefault();
     el("compose").requestSubmit();
   }
 };
-async function sendDraft() {
-  if (activeBatch) return;
-  const room = current;
-  const post = pendingPost;
-  const batch = { room };
-  status("");
-  activeBatch = batch;
+function resetDraft() {
+  senderBot=undefined;
+  pendingPost = null;
+  el("compose").reset();
+  generatedNotice.emptyDraft();
+  twinInvite.reset();
+  expressions.close();
   renderAttachments();
-  try {
-    while (attachments.length) {
-      const item = attachments[0];
-      await uploadFile(room, item);
-      if (activeBatch !== batch) return;
-      removeAttachment(item);
-    }
-    if (post) {
-      await api("rooms/" + room + "/posts", {nonce:post.nonce, kind:post.kind, body:post.body, ...(post.generatedNotice && {generatedNotice:post.generatedNotice})});
-      if (activeBatch !== batch) return;
-    }
-    pendingPost = null;
-    el("compose").reset();
-    generatedNotice.emptyDraft();
-    twinInvite.reset();
-    composeLabels();
-    readingOlder = false;
-    await refresh();
-  } finally {
-    if (activeBatch === batch) {
-      activeBatch = null;
-      renderAttachments();
-    }
-  }
+  readingOlder = false;
 }
+
+async function sendDraft() {
+  const room = rooms.find(r => r.id === current);
+  if (!room || room.state !== "active" || el("compose").hidden || el("conversation").hidden) return;
+  const post = pendingPost;
+  status("");
+  if ((post?.generatedNotice && !attachments.length) || el("compose").classList.contains("first-message")) {
+    const batch = {};
+    activeBatch = batch;
+    updateComposer();
+    try {
+      await api("rooms/" + room.id + "/posts", postPayload(post));
+      if (activeBatch !== batch) return;
+      resetDraft();
+      await refresh();
+    } finally {
+      if (activeBatch === batch) {
+        activeBatch = null;
+        updateComposer();
+      }
+    }
+    return;
+  }
+  const items = [...attachments];
+  const bot = senderBot?.id;
+  if (bot) {
+    const sender = { bot, afterSeq:room.afterSeq };
+    for (const item of items) {
+      if (item.share) item.share.bot = bot;
+      else item.sender = sender;
+    }
+    if (post) post.sender = sender;
+  }
+  for (const item of items) item.player?.pause();
+  if (post) items.push(post);
+  attachments = [];
+  resetDraft();
+  outbox.enqueue(room.id, room.afterSeq, transfers.stage(room, items));
+}
+
 el("compose").onsubmit = run(async () => {
   const form = el("compose"),
     kind = form.elements.kind.value,
     body = form.elements.body.value.trim();
-  if (activeBatch || voice.active || (!body && !attachments.length)) return;
-  const eligible = kind === "text" && !attachments.length;
+  if (activeBatch || voice.active || (!body && !attachments.length) || (form.classList.contains("first-message") && !body)) return;
+  if (twinDirect.missions.matches(body)) return twinDirect.missions.open(body,()=>{
+    if(form.elements.body.value.trim()===body) {form.elements.body.value="";form.elements.body.dispatchEvent(new Event("input"));}
+  });
+  if (senderBot && !availableSenders.some(bot=>bot.id===senderBot.id)) throw Error("unavailable");
+  const eligible = !senderBot && kind === "text" && (!attachments.length || twinVoiceDraft(attachments[0].file));
   const notice = eligible ? generatedNotice.forDraft() : undefined;
   if (eligible && generatedNotice.needsConfirmation(body) && !notice) {
     status(t("personalInbox.groupTwinConfirmMention"), true);
@@ -918,9 +1312,9 @@ el("compose").onsubmit = run(async () => {
   pendingPost = prepareInboxPost(pendingPost, { room: current, kind, body, generatedNotice: notice });
   await sendDraft();
 });
-const isMarkdown = (name) => /\.(?:md|markdown)$/i.test(name);
+
 async function shareMarkdown(item) {
-  const room = current;
+  const room = current, bot = senderBot?.id;
   const limit = el("draft").maxLength;
   if (item.file.size > 4 * limit + 3) throw Error("skill_file_length");
   let body;
@@ -931,12 +1325,12 @@ async function shareMarkdown(item) {
   }
   if (!body || body.includes("\0")) throw Error("skill_file_text");
   if (body.length > limit) throw Error("skill_file_length");
-  if (room !== current || voice.active || activeBatch || !attachments.includes(item)) return;
+  if (room !== current || voice.active || activeBatch || senderBot?.id !== bot || !attachments.includes(item)) return;
   const batch = { room };
   activeBatch = batch;
   renderAttachments();
   try {
-    await api("rooms/" + room + "/posts", { kind: "skill", body, nonce: item.skillNonce ??= crypto.randomUUID() });
+    await api("rooms/" + room + "/posts", { kind: "skill", body, nonce: item.skillNonce ??= crypto.randomUUID(), bot, afterSeq:rooms.find(r=>r.id===room)?.afterSeq });
     if (activeBatch !== batch) return;
     removeAttachment(item);
     readingOlder = false;
@@ -951,14 +1345,13 @@ async function shareMarkdown(item) {
 const canPreview = (name) => /\.(?:png|jpe?g|gif|webp)$/i.test(name);
 function fileSize(bytes) {
   if (bytes >= 1_000_000) return new Intl.NumberFormat(language, {maximumFractionDigits: 2}).format(bytes / 1_000_000) + " MB";
-  if (bytes < 1024) return bytes + " B";
-  return new Intl.NumberFormat(language, {maximumFractionDigits: 1}).format(bytes / 1024) + " KiB";
+  if (bytes < 1000) return bytes + " B";
+  return new Intl.NumberFormat(language, {maximumFractionDigits: 1}).format(bytes / 1000) + " KB";
 }
 function fileDetails(name, size) {
   const details = node("span", "");
   details.className = "file-details";
-  const type = /^skill\.md$/i.test(name) ? t("personalInbox.markdownSkill") : isMarkdown(name) ? t("personalInbox.markdown") : name.match(/\.([a-z0-9]{1,8})$/i)?.[1].toUpperCase() || t("personalInbox.file");
-  details.append(node("strong", name), node("small", size == null ? type : type + " · " + fileSize(size)));
+  details.append(node("strong", name), node("small", size == null ? "" : fileSize(size)));
   return details;
 }
 function thumbnail(src) {
@@ -971,20 +1364,57 @@ function thumbnail(src) {
   return image;
 }
 function attachmentCard(post) {
-  const link = requestDownload(post.body, "/api/rooms/" + current + "/files/" + post.seq);
+  const url = "/api/rooms/" + current + "/files/" + post.seq;
+  const link = node("div", "");
+  const sticker = stickerName(post.body) && post.fileSize > 0 && post.fileSize <= 131072;
   link.className = "file-card";
-  link.setAttribute("aria-label", t("personalInbox.downloadFile", { file: post.body }));
   const row = node("span", "");
   row.className = "file-row";
-  row.append(icon("file"), fileDetails(post.body, post.fileSize), icon("down"));
+  row.append(icon(sticker ? "smile" : post.body.endsWith(".plugin.json") ? "plugin" : "file"), fileDetails(sticker ? t("personalInbox.stickers") : post.body, post.fileSize));
   link.append(row);
-  return link;
+  if (!canPreview(post.body)) {
+    fileIcon(row.firstChild, post.body, post.fileSize, url);
+    revealFile(link, post, url);
+    return link;
+  }
+  const card = node("div", "");
+  card.className = sticker ? "sticker-card" : "photo-card";
+  if (!sticker) card.dataset.filename = post.body;
+  const local = post.author === me.email && (sticker
+    ? expressions.localPreview(post.body) : sentPhotos.get(post.clientNonce));
+  const image = thumbnail(local || url + (sticker ? "?sticker=1" : "?preview=1"));
+  image.alt = sticker ? t("personalInbox.stickers") : post.body;
+  image.decoding = "async";
+  image.draggable = false;
+  const target = node("button", "");
+  target.type = "button";
+  target.className = "photo-open";
+  target.setAttribute("aria-label", image.alt);
+  target.setAttribute("aria-haspopup", "dialog");
+  image.onload = () => {
+    if (!sticker) {
+      target.setAttribute("aria-label", t("personalInbox.previewImage") + " · " + post.body);
+      const ratio = Math.max(0.35, Math.min(3, image.naturalWidth / image.naturalHeight));
+      target.style.aspectRatio = String(ratio);
+      target.style.width = "min(340px, " + Math.round(48 * ratio * 100) / 100 + "dvh)";
+    }
+    if (card.isConnected && el("jump-latest").hidden && el("find-bar").hidden) tools.bottom();
+  };
+  image.onerror = () => {
+    if (sticker) { image.remove(); return; }
+    target.classList.add("unavailable");
+    target.replaceChildren(icon("image"), node("span", t("personalInbox.unavailable")));
+    target.setAttribute("aria-label", t("chat.retry"));
+  };
+  if (sticker) card.append(image, link);
+  else { target.append(image); card.append(target); }
+  return card;
 }
 function voicePlayer(src) {
   const audio = document.createElement("audio");
   audio.className = "voice-player";
   audio.controls = true;
-  audio.preload = "none";
+  audio.preload = src.startsWith("blob:") ? "metadata" : "none";
   audio.src = src;
   audio.setAttribute("aria-label", t("personalInbox.voiceMessage"));
   return audio;
@@ -998,13 +1428,7 @@ function voiceMessage(post) {
   const card = node("div", "");
   card.className = "voice-message";
   const label = node("strong", t("personalInbox.voiceMessage"));
-  const link = requestDownload(post.body, src);
-  link.className = "ui-icon-button round";
-  const download = t("personalInbox.downloadFile", { file: label.textContent });
-  link.title = download;
-  link.setAttribute("aria-label", download);
-  link.append(icon("down"));
-  card.append(label, audio, link);
+  card.append(label, audio);
   return card;
 }
 
@@ -1014,28 +1438,40 @@ function renderPosts() {
   const list = el("posts");
   const active = document.activeElement;
   const focused = list.contains(active) ? active.closest("[data-seq]") : null;
-  const controls = "button, a, summary";
+  const controls = "button, a, summary, .bubble[tabindex]";
   const focusIndex = focused ? [...focused.querySelectorAll(controls)].indexOf(active) : -1;
-  const expanded = new Set([...list.querySelectorAll("details[open]")].map(option => option.closest("[data-seq]")?.dataset.seq));
   const relabeling = list.lang !== language;
   list.lang = language;
   const items = [];
+  const existing = new Map(Array.from(list.children, row => [row.dataset.seq, row]));
+  const clock = new Intl.DateTimeFormat(language, { hour:"2-digit", minute:"2-digit" });
   let lastDay, previous;
   const room = rooms.find(r => r.id === current);
   for (const p of posts) {
     const date = new Date(p.created);
     const day = date.toLocaleDateString(language);
-    const grouped = day === lastDay && previous?.author === p.author && previous?.botName === p.botName && previous?.generatedReply === p.generatedReply && previous?.exactReply === p.exactReply &&
+    const grouped = day === lastDay && previous?.author === p.author && previous?.botId === p.botId && previous?.botName === p.botName && previous?.generatedReply === p.generatedReply && previous?.exactReply === p.exactReply &&
       previous?.authorUsername === p.authorUsername && previous?.twinHandle === p.twinHandle && p.created - previous.created < 120000;
     if (day !== lastDay) {
-      const divider = node("li", date.toLocaleDateString(language, {day:"numeric",month:"long",year:"numeric"}));
+      const divider = node("li", formatDay(date, language, t));
       divider.className = "day";
       items.push(divider);
       lastDay = day;
     }
+    const removable = p.author === me.email || (room?.kind === "group" && (room.isOwner || (room.admin && (p.botId || !moderators.has(p.author)))));
+    const cached = existing.get(String(p.seq));
+    const view = !p.routineQuestion
+      ? JSON.stringify([current, language, me.email, room?.kind, removable, grouped, p]) : null;
+    if (view && rowViews.get(cached) === view) {
+      items.push(cached);
+      previous = p;
+      continue;
+    }
     const li = node("li", "");
+    if (view) rowViews.set(li, view);
     li.dataset.seq = String(p.seq);
-    li.className = p.author === me.email && !(p.generatedReply && p.twinHandle) ? "message mine" : "message";
+    li.className = p.author === me.email && !p.botName && !(p.generatedReply && p.twinHandle) ? "message mine" : "message";
+    if (p.botName || p.generatedReply || p.exactReply) li.classList.add("automated");
     const bubble = node("div", "");
     bubble.className = "bubble";
     const type = {skill:t("personalInbox.skillSuffix"),task:t("personalInbox.taskSuffix")}[p.kind] || "";
@@ -1045,14 +1481,54 @@ function renderPosts() {
       badge.className = "named-twin-author";
       meta.append(" ", badge);
     }
-    meta.append(type + " · " + date.toLocaleTimeString(language, {hour:"2-digit",minute:"2-digit"}));
+    meta.append(type);
+    const mine = li.classList.contains("mine");
+    const label = node("time", clock.format(date));
+    label.dateTime = date.toISOString();
+    if (mine) {
+      const check = node("span", t("fileComments.sent"));
+      check.className = "sr";
+      label.append(check, icon("sent"));
+    }
+    if (!type && !p.botName && !p.generatedReply && !p.exactReply && (mine || room?.kind === "direct" && !room.twinState)) meta.className = "sr";
+    if (!mine && room?.kind === "group") {
+      li.classList.add("participant");
+      const avatar = node("span", "");
+      avatar.className = "avatar";
+      avatar.setAttribute("aria-hidden", "true");
+      roomAvatar(avatar, meta.textContent, "direct", language);
+      li.append(avatar);
+    }
     meta.title = p.author + " · " + date.toLocaleString(language);
     if (p.kind === "file") {
       bubble.append(isVoiceMessage(p.body) && p.fileSize <= me.voiceFileBytes ? voiceMessage(p) : attachmentCard(p));
     }
     else {
       if (p.replyTo) bubble.append(node("small",t("personalInbox.routineReplyTo",{post:p.replyTo})));
-      bubble.append(node("pre", p.body));
+      const text = node("pre", p.body);
+      if (p.kind === "text" && /^> .+\n/.test(p.body)) {
+        const offset = p.body.indexOf("\n");
+        text.textContent = p.body.slice(offset + 1);
+        text.prepend(node("span", p.body.slice(0, offset)));
+        text.className = "quoted";
+      }
+      if (p.kind === "text" && /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?\s*){1,3}$/u.test(p.body)) bubble.classList.add("emotes");
+      if (p.kind === "skill") {
+        const details = node("details", "");
+        details.className = "shared-skill";
+        const title = node("summary", skillTitle(p.body));
+        title.prepend(icon("skill"));
+        details.append(title, text);
+        bubble.append(details);
+      } else bubble.append(text);
+      const request = p.kind === "text" && !p.botName && !p.generatedReply && !p.exactReply && workRequest(p.body);
+      if (request) {
+        const reply = button(t(request.kind === "skill" ? "personalInbox.shareAsSkill" : "personalInbox.sharePlugin"),
+          () => sharing.open(request.kind, request));
+        reply.classList.add("share-inline");
+        reply.prepend(icon(request.kind));
+        bubble.append(reply);
+      }
       const question=p.routineQuestion;
       if (question && question.expires>Date.now()) {
         nextExpiry = Math.min(nextExpiry,question.expires);
@@ -1073,26 +1549,26 @@ function renderPosts() {
       if (token && /^[a-f0-9-]{36}$/.test(token)) bubble.append(button(t("personalInbox.openInvite"), () => {
         joinToken = token; return showGroupInvitation();
       }));
-      if (p.kind !== "text") bubble.append(button(p.kind === "skill" ? t("personalInbox.saveSkill") : t("personalInbox.acceptTask"), async () => {
-        await api("saved", {seq:p.seq,action:"save"});
-        status(t("personalInbox.savedItem"));
-      }));
+      if (p.kind !== "text") {
+        const save = button(p.kind === "skill" ? t("personalInbox.saveSkill") : t("personalInbox.acceptTask"), async () => {
+          await api("saved", {seq:p.seq,action:"save"});
+          status(t("personalInbox.savedItem"));
+        });
+        if (p.kind === "skill") {
+          save.classList.add("share-inline");
+          save.prepend(icon("bookmark"));
+        }
+        bubble.append(save);
+      }
     }
     if (grouped && !type) {
       li.classList.add("continued");
       meta.className = "sr";
     }
-    if (room?.kind === "group" && (p.author === me.email || room.isOwner || (room.admin && !moderators.has(p.author)))) {
-      const options=node("details","");
-      options.className="message-options";
-      options.open = expanded.has(String(p.seq));
-      const toggle=node("summary",""); toggle.append(icon("more")); toggle.setAttribute("aria-label",t("personalInbox.messageOptions")); toggle.title=t("personalInbox.messageOptions"); options.append(toggle);
-      options.append(button(t("personalInbox.deletePost"),async () => {
-        await api("rooms/"+room.id+"/moderate",{action:"deletePost",seq:p.seq}); readingOlder=false; await refresh();
-      })); li.append(options);
-    }
     bubble.title = meta.title;
-    li.append(meta, bubble);
+    li.append(meta, bubble, label);
+    const quoted = p.kind === "file" && stickerName(p.body) ? { body:t("personalInbox.stickers") } : p;
+    actionsMenu.connect(li, p, emoji => tools.reply(quoted, emoji), !!removable);
     previous = p;
     items.push(li);
   }
@@ -1100,21 +1576,96 @@ function renderPosts() {
     audio.pause();
     voicePlayers.delete(seq);
   }
-  list.replaceChildren(...items);
+  updateRows(list, items);
+  discardOldPreviews();
+  actionsMenu.refresh();
+  tools.refresh();
   if (focusIndex >= 0) {
     const row = list.querySelector('[data-seq="' + CSS.escape(focused.dataset.seq) + '"]');
     const target = row?.querySelectorAll(controls)[focusIndex];
     if (target?.tagName === active.tagName && (relabeling || target.textContent === active.textContent)) target.focus({preventScroll:true});
   }
   if (Number.isFinite(nextExpiry)) questionTimer = setTimeout(renderPosts, Math.max(0,nextExpiry-Date.now()));
-  if (!items.length) el("posts").append(node("li", t("personalInbox.noMessages")));
+  if (!items.length) {
+    const empty = node("li", t("personalInbox.noMessages"));
+    empty.className = "empty-posts";
+    list.append(empty);
+  }
 }
+function renderOutbox(scroll) {
+  const queue = outbox.entries(current);
+  const list = el("outbox");
+  const signature = JSON.stringify([language, ...queue.map(item => [item.nonce, item.state])]);
+  if (!scroll && list.dataset.view === signature) return;
+  list.dataset.view = signature;
+  const oldFocus = list.contains(document.activeElement) ? document.activeElement.dataset.action : null;
+  const near = tools.nearEnd();
+  list.replaceChildren(...queue.map(item => {
+    const li = node("li", "");
+    li.className = "message mine outgoing";
+    li.dataset.state = item.state;
+    const bubble = node("div", "");
+    bubble.className = "bubble";
+    const file = item.file;
+    if (file) {
+      const row = node("div", "");
+      row.className = "file-row";
+      const image = item.preview && !isVoiceMessage(file.name);
+      const name = stickerName(file.name) ? t("personalInbox.stickers") : file.name;
+      if (image) {
+        row.className = stickerName(file.name) ? "sticker-card" : "photo-card";
+        row.append(thumbnail(item.preview));
+        row.firstChild.alt = name;
+      } else row.append(icon("file"), fileDetails(name, file.size));
+      bubble.append(row);
+    } else bubble.append(node("pre", item.body));
+    const footer = node("small", "");
+    const state = item.state;
+    const statusIcon = icon(({ waiting:"wait", held:"wait", sending:"sending", sent:"sent", failed:"error" })[state]);
+    footer.append(statusIcon);
+    if (state === "failed") {
+      footer.className = "error-text";
+      footer.append(node("span", t("personalInbox.notSent") + " · " + errorText(item.error)));
+      for (const retry of [true, false]) {
+        const text = t(retry ? "chat.retry" : "composer.failed.dismissAria");
+        const room = current;
+        const action = button(text, () => {
+          if (current === room) outbox.resolve(room, item, retry);
+        });
+        action.dataset.action = item.nonce + (retry ? "-retry" : "-dismiss");
+        action.setAttribute("aria-label", text);
+        action.title = text;
+        if (!retry) action.replaceChildren(icon("close"));
+        footer.append(action);
+      }
+    } else if (state === "sending") {
+      footer.append(t("personalInbox.sending"));
+      const percent = node("span", item.percent ? item.percent + "%" : "");
+      item.progress = value => {
+        item.percent = value;
+        percent.textContent = value ? value + "%" : "";
+      };
+      footer.append(percent);
+    } else footer.append(t(state === "sent" ? "fileComments.sent" : "personalInbox.waiting"));
+    li.append(bubble, footer);
+    return li;
+  }));
+  if (oldFocus) list.querySelector('[data-action="' + CSS.escape(oldFocus) + '"]')?.focus({preventScroll:true});
+  if (scroll || (queue.length && near)) tools.bottom();
+}
+
 function updateComposer() {
   const busy = Boolean(activeBatch);
-  el("sending").hidden = !busy;
-  el("sending").textContent = busy ? (attachments.length ? t("personalInbox.sendingFile", { file: attachments[0].file.name }) : t("personalInbox.sending")) : "";
+  if (el("submit-post").classList.contains("busy") !== busy) {
+    el("submit-post").replaceChildren(icon(busy ? "sending" : "send"));
+  }
+  el("submit-post").classList.toggle("busy", busy);
+  tools.resizeDraft();
   el("draft").readOnly = busy;
   el("attach").disabled = el("compose").classList.contains("first-message") || busy || voice.active || el("compose").elements.kind.value !== "text";
+  for (const kind of ["image", "skill", "plugin"]) el("attach-" + kind).disabled = el("attach").disabled;
+  el("emoji-toggle").disabled = busy || voice.active;
+  expressions.update();
   el("compose").elements.kind.disabled = busy || voice.active || attachments.length > 0;
   for (const action of el("attachments").querySelectorAll(".share-markdown")) action.disabled = busy || voice.active;
   el("submit-post").disabled = busy || voice.active || (!el("draft").value.trim() && !attachments.length);
@@ -1126,13 +1677,13 @@ function updateComposer() {
   voice.update();
 }
 function removeAttachment(item) {
+  voice.removed(item.file);
   attachments = attachments.filter((entry) => entry !== item);
-  item.player?.pause();
-  if (item.preview) URL.revokeObjectURL(item.preview);
+  releaseAttachment(item);
   renderAttachments();
 }
 function renderAttachments() {
-  el("attachments").hidden = !attachments.length;
+  el("attachments").hidden = !attachments.length && !senderBot;
   el("attachments").replaceChildren(...attachments.map((item) => {
     const chip = node("div", "");
     chip.className = "file-chip";
@@ -1145,8 +1696,8 @@ function renderAttachments() {
       const player = item.player ??= voicePlayer(item.preview);
       player.setAttribute("aria-label", t("personalInbox.voiceMessage"));
       chip.append(player, remove);
-    } else chip.append(item.preview ? thumbnail(item.preview) : icon("file"), fileDetails(item.file.name, item.file.size), remove);
-    if (isMarkdown(item.file.name)) {
+    } else chip.append(item.preview ? thumbnail(item.preview) : fileIcon(icon("file"), item.file.name, item.file.size, item.file), fileDetails(stickerName(item.file.name) ? t("personalInbox.stickers") : item.file.name, item.file.size), remove);
+    if (!item.share && isMarkdown(item.file.name)) {
       const share = button(t("personalInbox.shareAsSkill"), () => shareMarkdown(item));
       share.classList.add("share-markdown");
       share.disabled = Boolean(activeBatch);
@@ -1154,13 +1705,39 @@ function renderAttachments() {
     }
     return chip;
   }));
-  updateComposer();
+  if ((attachments.length && availableSenders.length) || senderBot) addFileSender();
+  composeLabels();
 }
-function stageFiles(files) {
-  if (!files.length || !current || !me || el("compose").hidden || activeBatch || el("attach").disabled) return;
+
+function addFileSender() {
+  const { select, wrapper } = inboxSelect();
+  const label = t("personalInbox.sendAs");
+  select.id = "file-sender";
+  select.setAttribute("aria-label", label);
+  select.disabled = !!activeBatch;
+  select.add(new Option(label + " · " + t("personalInbox.you"), ""));
+  for (const bot of availableSenders) select.add(new Option(label + " · " + botAddress(bot, availableSenders),bot.id));
+  if (senderBot && !availableSenders.some(bot=>bot.id===senderBot.id)) {
+    select.add(new Option(senderBot.name + " · " + t("personalInbox.unavailable"),senderBot.id));
+  }
+  select.value = senderBot?.id || "";
+  select.onchange = () => {
+    senderBot = availableSenders.find(bot=>bot.id===select.value);
+    if (!attachments.length && !senderBot) renderAttachments();
+    else composeLabels();
+  };
+  el("attachments").prepend(wrapper);
+}
+function filePreview(file) {
+  return isVoiceMessage(file.name) || (canPreview(file.name) && /^image\/(png|jpeg|gif|webp)$/.test(file.type))
+    ? URL.createObjectURL(file) : null;
+}
+function stageFiles(files, work = new Map()) {
+  if (!files.length || !current || !me || el("conversation").hidden || el("compose").hidden || activeBatch || el("attach").disabled) return;
   status("");
   for (const file of files) {
-    if (me.attachmentExtensions && !me.attachmentExtensions.includes(file.name.split(".").at(-1).toLowerCase())) {
+    const kind = work.get(file);
+    if (!kind && me.attachmentExtensions && !me.attachmentExtensions.includes(file.name.split(".").at(-1).toLowerCase())) {
       fail(Error("attachment_blocked"));
       continue;
     }
@@ -1168,18 +1745,28 @@ function stageFiles(files) {
       fail(Error(file.size ? "request_too_large" : "empty_file"));
       continue;
     }
-    attachments.push({file, nonce:crypto.randomUUID(), preview:isVoiceMessage(file.name) || (canPreview(file.name) &&
-      /^image\/(png|jpeg|gif|webp)$/.test(file.type)) ? URL.createObjectURL(file) : null});
+    const nonce = crypto.randomUUID();
+    try { window.startupbotInboxFiles?.track(file, nonce); } catch {}
+    const share = kind && {kind, afterSeq:rooms.find(r => r.id === current).afterSeq};
+    attachments.push({file, nonce, preview:filePreview(file), share});
   }
   renderAttachments();
 }
-el("attach").onclick = () => el("files").click();
-el("files").onchange = () => {
-  stageFiles(Array.from(el("files").files));
-  el("files").value = "";
-  el("draft").focus();
-};
+for (const [action, id] of [["attach","files"], ["attach-image","photos"]]) {
+  const input = el(id);
+  el(action).onclick = () => {
+    const room = current, account = me?.id;
+    input.onchange = () => {
+      if (room === current && account === me?.id && !el("conversation").hidden) stageFiles([...input.files]);
+      input.value = "";
+    };
+    input.click();
+  };
+}
 el("draft").oninput = updateComposer;
+el("submit-post").addEventListener("pointerdown", event => {
+  if (document.activeElement === el("draft")) event.preventDefault();
+});
 el("compose").onpaste = (event) => {
   if (event.clipboardData.files.length && !el("attach").disabled) {
     event.preventDefault();
@@ -1191,175 +1778,24 @@ for (const name of ["dragover","drop"]) el("room").addEventListener(name,(event)
   event.preventDefault();
   if (event.type === "drop" && !el("conversation").hidden) stageFiles(Array.from(event.dataTransfer.files));
 });
-async function smallerBody(blob, markdown = false) {
-  if (typeof CompressionStream !== "function" || blob.size < (markdown ? 2048 : 128 * 1024)) return blob;
-  const packed = await new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob();
-  return packed.size <= blob.size * 0.95 ? packed : blob;
-}
-
-async function compressMixedRegion(blob) {
-  const width = 8192;
-  if (blob.size <= width * 3) return smallerBody(blob, true);
-  const middle = Math.floor((blob.size - width) / 2);
-  const samples = new Blob([blob.slice(0, width), blob.slice(middle, middle + width), blob.slice(-width)]);
-  const packedSample = await smallerBody(samples, true);
-  return packedSample.size <= samples.size * 0.88 ? smallerBody(blob, true) : blob;
-}
-
-function fileCompressor() {
-  const worker = new Worker("/file-compressor.js", { type: "module" });
-  let next = 0;
-  let failed = false;
-  const pending = new Map();
-  worker.onmessage = ({ data }) => {
-    pending.get(data.id)?.(data.bytes);
-    pending.delete(data.id);
-  };
-  worker.onerror = () => {
-    failed = true;
-    for (const finish of pending.values()) finish(null);
-    pending.clear();
-  };
-  return {
-    async compress(blob) {
-      if (failed) return blob;
-      const id = next++;
-      const bytes = await new Promise((finish) => {
-        pending.set(id, finish);
-        worker.postMessage({ id, blob });
-      });
-      return bytes && bytes.length <= blob.size * 0.95 ? new Blob([bytes]) : blob;
-    },
-    close() { worker.terminate(); },
-  };
-}
-
-async function postFile(url, body, headers) {
-  for (let attempt = 0; ; attempt++) {
-    let response;
-    try {
-      response = await fetch(url, { method: "POST", headers, body });
-    } catch (error) {
-      if (!(error instanceof TypeError) || attempt >= 2) throw error;
-    }
-    if (response?.ok) return response;
-    if (attempt < 2 && (!response || [502, 503, 504].includes(response.status))) {
-      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
-      continue;
-    }
-    if (response.status === 401) signedOut();
-    const details = await response.json().catch(() => ({}));
-    throw Error(details.error || "upload_failed");
-  }
-}
-
-async function uploadParts(url, item, headers, partSize, batchParts, compressor, mixed = false) {
-  const pack = compressor ? (blob) => compressor.compress(blob) : mixed ? compressMixedRegion : smallerBody;
-  const encoding = compressor ? "br" : "gzip";
-  const rawBatchParts = me.fileRawBatchParts ?? 0;
-  const parts = [];
-  const hashes = [];
-  for (let offset = 0; offset < item.file.size; offset += partSize) {
-    const part = item.file.slice(offset, offset + partSize);
-    parts.push(part);
-    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await part.arrayBuffer()));
-    hashes.push(Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join(""));
-  }
-  const manifest = JSON.stringify({ size: item.file.size, hashes });
-  const start = await postFile(url + "/start", manifest, { ...headers, "content-type": "application/json" });
-  const { published, received } = await start.json();
-  if (published) return;
-  const missing = parts.map((_, i) => i).filter((i) => !received.includes(i));
-  const groups = [];
-  for (const index of missing) {
-    const last = groups.at(-1);
-    if (last && last.length < batchParts && last.at(-1) + 1 === index) last.push(index);
-    else groups.push([index]);
-  }
-  async function sendPart(group) {
-    const index = group[0];
-    if (mixed || group.length > 1) {
-      const slice = item.file.slice(index * partSize, (group.at(-1) + 1) * partSize);
-      const packed = await pack(slice);
-      const acceptsRawBatch = group.length <= rawBatchParts;
-      if (acceptsRawBatch || (packed !== slice && packed.size <= partSize)) {
-        await postFile(url + "/" + index, packed, {
-          ...headers, "x-inbox-encoding": packed === slice ? "identity" : encoding, "x-inbox-parts": String(group.length),
-        });
-        return;
-      }
-    }
-    const width = Math.max(rawBatchParts, 1);
-    for (let offset = 0; offset < group.length; offset += width) {
-      const first = group[offset];
-      const span = Math.min(width, group.length - offset);
-      const slice = span === 1 ? parts[first] : item.file.slice(first * partSize, (first + span) * partSize);
-      const body = await pack(slice);
-      await postFile(url + "/" + first, body, {
-        ...headers, "x-inbox-encoding": body === slice ? "identity" : encoding, "x-inbox-parts": String(span),
-      });
-    }
-  }
-  let next = 0;
-  let failure;
-  async function sendNext() {
-    while (!failure && next < groups.length) {
-      const group = groups[next++];
-      try {
-        await sendPart(group);
-      } catch (error) {
-        failure = error;
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(3, groups.length) }, sendNext));
-  if (failure) throw failure;
-  await postFile(url + "/complete", null, headers);
-}
-
-async function uploadFile(room, item) {
-  const url = "/api/rooms/" + room + "/files/" + item.nonce;
-  const headers = { "content-type": "application/octet-stream", "x-inbox-name": encodeURIComponent(item.file.name) };
-  const partSize = me.filePartBytes;
-  if (partSize && item.file.size > 2 * partSize) {
-    const middle = Math.floor(item.file.size / 2);
-    const sample = new Blob([item.file.slice(0, 65536), item.file.slice(middle, middle + 65536), item.file.slice(-65536)]);
-    const packedSample = me.fileGzip ? await smallerBody(sample) : sample;
-    const compressible = packedSample !== sample;
-    if (!compressible && me.fileRawBatchParts)
-      return uploadParts(url, item, headers, partSize, me.fileRawBatchParts, null, me.fileGzip);
-    if (!compressible || item.file.size > 20_000_000 || item.file.size * packedSample.size / sample.size > 2 * partSize) {
-      const codec = compressible && me.fileBrotli && typeof Worker === "function" ? fileCompressor() : null;
-      try {
-        const br = codec ? await codec.compress(sample) : sample;
-        const useBr = codec && br.size < packedSample.size * 0.98;
-        const ratio = sample.size / (useBr ? br.size : packedSample.size);
-        const batch = Math.min(me.fileBatchParts ?? 1, Math.max(me.fileRawBatchParts ?? 1, Math.floor(ratio * 0.85)));
-        await uploadParts(url, item, headers, partSize, batch, useBr ? codec : null);
-      } finally {
-        codec?.close();
-      }
-      return;
-    }
-  }
-  const body = me.fileGzip ? await smallerBody(item.file, isMarkdown(item.file.name)) : item.file;
-  if (partSize && body.size > 2 * partSize)
-    return uploadParts(url, item, headers, partSize, me.fileBatchParts ?? 1);
-  await postFile(body === item.file ? url : url + "/gzip", body, headers);
-}
-el("older").onclick = run(async () => {
+async function loadOlder() {
   if (!posts.length) return;
   const id = current,
     first = posts[0].seq;
   const page = await api("rooms/" + id + "?before=" + first);
   if (current !== id || posts[0]?.seq !== first) return;
+  const history = el("history");
+  const height = history.scrollHeight, top = history.scrollTop;
   readingOlder = true;
   posts = [...page.posts, ...posts];
   renderPosts();
   el("older").hidden = !page.more;
-  await refresh();
-});
+  history.scrollTop = top + history.scrollHeight - height;
+  return page.posts;
+}
+el("older").onclick = run(async () => { await loadOlder(); await refresh(); });
 async function showSaved() {
+  saveDraft();
   clearRoom();
   viewingSaved = true;
   document.body.dataset.thread = "open";
@@ -1400,8 +1836,13 @@ async function showSaved() {
   if (!saved.length) el("saved-list").append(node("p", t("personalInbox.noSaved")));
 }
 el("open-saved").onclick = run(showSaved);
-async function showBlocked() {
-  const { people } = await api("blocks");
+const showBlocked = blockedPeopleSync({
+  current: () => me,
+  open: () => el("blocked").open,
+  read: () => api("blocks", undefined, AbortSignal.timeout?.(15000)),
+  render: renderBlocked,
+});
+function renderBlocked(people) {
   el("blocked-list").replaceChildren(
     ...people.map((p) => {
       const li = node("li", p.email);
@@ -1467,16 +1908,17 @@ async function pollUsernameSetup() {
   } finally { checkingUsername = false; }
 }
 async function pollRooms(immediate = false) {
-  if (refreshes || checkingUsername || !me || viewingSaved || document.hidden) return;
+  if (refreshes || checkingUsername || !me || (viewingSaved && !el("blocked").open) || document.hidden) return;
   const now = Date.now();
   const interval = signalSocket?.readyState === WebSocket.OPEN ? 15000 : current && now - lastActivity < 60_000 ? 2500 : 5000;
   if (!immediate && !pendingSignal && now - lastPollAt < interval) return;
   pendingSignal = false;
   lastPollAt = now;
   if (me.usernameRequired) return pollUsernameSetup();
-  const owner = me, expectedRevision = revision + 1;
+  const owner = me, expectedRevision = viewingSaved ? revision : revision + 1;
   try {
-    await refresh(true);
+    if (!viewingSaved) await refresh(true);
+    if (owner === me) await showBlocked();
   } catch (error) {
     if (error.message === "unauthorized" && !me) fail(error);
     else if (owner === me && revision === expectedRevision && !document.hidden) notices.interrupted(t("personalInbox.retry"));
@@ -1488,7 +1930,7 @@ window.addEventListener("online", () => {
   if (!me || document.hidden) return;
   pendingSignal = true;
   connectSignals();
-  pollRooms(true);
+  void pollRooms(true).then(() => outbox.resume());
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) disconnectSignals();
@@ -1500,6 +1942,11 @@ document.addEventListener("visibilitychange", () => {
 });
 function chooseLanguage(tag) {
   setLanguage(tag);
+  el("filter").placeholder = t("sidebar.search") + " · " + t("personalInbox.contactTarget");
+  el("filter").setAttribute("aria-label", [t("personalInbox.search"), t("personalInbox.messages"), t("personalInbox.contactTarget")].join(", "));
+  tools.resizeDraft(true);
+  preferences.localize();
+  expressions.close();
   el("mail-lang").value = language;
   for (const selector of document.querySelectorAll('select[name="locale"]')) {
     for (const option of selector.options) option.defaultSelected = option.value === language;

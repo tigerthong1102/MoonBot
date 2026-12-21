@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // An engine reads a connector's tools/list once, when its session starts: a list that fails then leaves the whole
 // session without connected-app tools. So each backend's last good list stands in for a failed or rate-limited one.
 

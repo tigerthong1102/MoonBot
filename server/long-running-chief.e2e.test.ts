@@ -1,4 +1,6 @@
+// Modified for StartupBot.
 import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -56,8 +58,10 @@ async function chiefJob(test: (f: any) => Promise<void>) {
     };
     await reply(res, answer(request)).catch(() => {});
   });
-  await new Promise<void>((resolve) => model.listen(0, "127.0.0.1", resolve));
-  const session = await launchVerificationServer(parentEnv, undefined, undefined, undefined, undefined, { scripted: true });
+  const session = await launchVerificationServer(
+    parentEnv, undefined, undefined, undefined, undefined, { scripted: true }, [], undefined, undefined,
+    (config) => { config.features = { ...config.features, skillsLibrary: false }; },
+  );
   const url = session.info.url;
   const dataDir = session.info.dataDir;
   let server: ChildProcess = session.child;
@@ -78,6 +82,8 @@ async function chiefJob(test: (f: any) => Promise<void>) {
     pump.unref();
   };
   try {
+    model.listen(0, "127.0.0.1");
+    await once(model, "listening");
     const api = async (method: string, path: string, body?: unknown) => {
       const response = await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(20_000) });
@@ -172,11 +178,14 @@ async function chiefJob(test: (f: any) => Promise<void>) {
       model: { requests, answer: (next: typeof answer) => { answer = next; } } });
     expect(turns().filter((record) => record.unplanned).map((record) => prompt(record).slice(0, 300))).toEqual([]);
   } finally {
-    events?.close();
-    if (restarted) await waitForExit(server, { signal: "SIGTERM" });
-    await session.close();
-    model.closeAllConnections();
-    await new Promise<void>((resolve) => model.close(() => resolve()));
+    try {
+      events?.close();
+      if (restarted) await waitForExit(server, { signal: "SIGTERM" });
+    } finally {
+      const closed = new Promise<void>((resolve) => model.close(() => resolve()));
+      model.closeAllConnections();
+      await Promise.all([session.close(), closed]);
+    }
   }
 }
 

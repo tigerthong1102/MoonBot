@@ -1,6 +1,8 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import android.content.ActivityNotFoundException
 import android.view.KeyCharacterMap
 import androidx.activity.compose.BackHandler
@@ -49,11 +51,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -167,7 +169,7 @@ private fun OpeningThread(onBack: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .padding(horizontal = CompanionSpacing.row, vertical = CompanionSpacing.tight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BackPill(unreadElsewhere = 0, onBack = onBack)
@@ -420,6 +422,7 @@ private fun LoadedChat(
     }
     val draft = composer.text
     val supportsCouncil = (chat as? Chat.RoomChat)?.room?.let { it.councilAvailable && it.dm != true } == true
+    val supportsBoard = supportsCouncil && (chat as? Chat.RoomChat)?.room?.kenBoardAvailable == true
     val connection by session.connection.collectAsState()
     val desktopControls = connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") != true
     val canAddAttachment = desktopControls &&
@@ -538,6 +541,7 @@ private fun LoadedChat(
     LaunchedEffect(showingCall) { if (showingCall) dictation.stop() }
 
     LaunchedEffect(chatId, threadId, connection?.id) {
+        connection?.let { environment.chatPreferences.shortcuts(it).visited(chat) }
         environment.chatPreferences.rememberThread(chat, connection?.id)
     }
 
@@ -584,7 +588,9 @@ private fun LoadedChat(
     }
 
     val bot = (chat as? Chat.BotChat)?.bot
-    val commands = if (desktopControls) SlashCommands.forChat(chat) else SlashCommands.IN_ROOM
+    val commands = if (desktopControls) SlashCommands.forChat(chat) else {
+        SlashCommands.IN_ROOM.filter { it.effect == SlashEffect.OpenTasks && chat.supportsTasks }
+    }
     val pickPdf = if (!desktopControls && connection != null) {
         val clientEpoch by session.clientEpoch.collectAsState()
         key(connection?.id, clientEpoch, threadId, composer) {
@@ -658,15 +664,25 @@ private fun LoadedChat(
         publishFrom(composer)
     }
 
+    val sharing by session.mobileSharing.choice.collectAsState()
+    var showPrivacy by remember(chat.threadId, connection?.id) { mutableStateOf(false) }
+    val needsSharing = !desktopControls && (sharing?.connectionId != connection?.id || sharing?.allowed != true)
     fun submit(explicitText: String? = null) {
         // Cancels an in-flight permission prompt before it can open the
         // microphone after the message has already been sent.
         dictation.stop()
         val text = (explicitText ?: draft).trim()
         val council = if (explicitText == null && supportsCouncil) composer.council else RoomCouncilMode.OFF
+        if (explicitText == null && composer.council != RoomCouncilMode.OFF && !supportsCouncil) return
+        if (explicitText == null && composer.council.hasTwin && (chat as? Chat.RoomChat)?.room?.kenBoardState == null) return
+        if (explicitText == null && composer.council.hasBoard && !supportsBoard) return
         if (council != RoomCouncilMode.OFF && attachments.isNotEmpty()) return
         if (text.isEmpty() && (council != RoomCouncilMode.OFF || attachments.isEmpty())) return
         if (preparingAttachments || sendingMessage || (!desktopControls && chat.busy)) return
+        if (!desktopControls) {
+            val choice = session.mobileSharing.choice.value ?: return
+            if (choice.connectionId != connection?.id || choice !== sharing || !choice.allowed) return
+        }
         val outgoing = attachments.toList()
         val draftAtSend = draft
         val originConnectionId = connection?.id
@@ -679,6 +695,7 @@ private fun LoadedChat(
             } finally {
                 sendingMessage = false
             }
+            if (sent) ProductAnalytics.log(ProductAnalytics.Event.Message)
             if (composer.onSendResult(sent, draftAtSend)) publishFrom(composer)
             if (!sent) {
                 attachmentError = session.actionError ?: context.getString(R.string.ui_send_failure)
@@ -689,6 +706,8 @@ private fun LoadedChat(
             haptics.play(HapticCue.SEND)
         }
     }
+
+    if (showPrivacy && !desktopControls) PrivacyDialog { showPrivacy = false }
 
     fun selectCommand(command: SlashCommand) {
         CompanionHaptics.forCommand(command.effect)?.let { haptics.play(it) }
@@ -740,15 +759,17 @@ private fun LoadedChat(
                         detectTapGestures { focusManager.clearFocus() }
                     },
             ) {
+                val reading = LocalReading.current
+                ReadingPaper(0.26f)
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .widthIn(max = CHAT_CONTENT_MAX_WIDTH)
+                        .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH)
                         .fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = reading?.inset ?: 16.dp,
+                        end = reading?.inset ?: 16.dp,
                         top = HEADER_CLEARANCE,
                         bottom = 12.dp,
                     ),
@@ -777,7 +798,7 @@ private fun LoadedChat(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text(stringResource(R.string.ui_load_earlier_messages), fontSize = 13.sp)
+                                Text(stringResource(R.string.ui_load_earlier_messages), fontSize = CompanionType.detail)
                             }
                         }
                     }
@@ -791,7 +812,7 @@ private fun LoadedChat(
                                         System.currentTimeMillis(),
                                         locale = LocalConfiguration.current.locales[0],
                                     ),
-                                    fontSize = 13.sp,
+                                    fontSize = CompanionType.detail,
                                     color = secondaryTint,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -875,24 +896,25 @@ private fun LoadedChat(
                     },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .widthIn(max = CHAT_CONTENT_MAX_WIDTH),
+                        .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
                 )
             }
 
             Composer(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .widthIn(max = CHAT_CONTENT_MAX_WIDTH),
+                    .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
                 name = chat.name,
                 draft = draft,
                 council = composer.council.takeIf { supportsCouncil },
+                councilRoom = (chat as? Chat.RoomChat)?.room,
                 onCouncilChange = { composer.council = it },
                 accessory = ComposerAccessories.accessory(
-                    hudOpen = hudOpen,
+                    hudOpen = hudOpen && commands.isNotEmpty(),
                     draft = draft,
                     busy = chat.busy,
                     pendingApproval = pendingApproval,
-                    hasQuickReplies = predictiveChips.isNotEmpty(),
+                    hasQuickReplies = !needsSharing && predictiveChips.isNotEmpty(),
                     hasAttachments = attachments.isNotEmpty(),
                 ),
                 commands = commands,
@@ -950,6 +972,11 @@ private fun LoadedChat(
                     dictation.toggle(capturing = draft)
                 },
                 onSend = { submit() },
+                onPrivacy = if (needsSharing) ({
+                    dictation.stop()
+                    focusManager.clearFocus()
+                    showPrivacy = true
+                }) else null,
                 onToggleHud = {
                     dictation.stop()
                     haptics.play(HapticCue.SELECT)
@@ -1075,12 +1102,12 @@ private fun ChatHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .padding(horizontal = CompanionSpacing.row, vertical = CompanionSpacing.tight),
             verticalAlignment = Alignment.Top,
         ) {
             BackPill(unreadElsewhere = unreadElsewhere, onBack = onBack)
             Spacer(Modifier.weight(1f))
-            if (chat is Chat.BotChat) {
+            if (chat is Chat.BotChat && desktopControls) {
                 ChromeButton(
                     painter = painterResource(R.drawable.ic_phone),
                     contentDescription = stringResource(R.string.ui_call, chat.name),
@@ -1147,7 +1174,7 @@ private fun BackPill(unreadElsewhere: Int, onBack: () -> Unit) {
         if (unreadElsewhere > 0) {
             Text(
                 text = "$unreadElsewhere",
-                fontSize = 13.sp,
+                fontSize = CompanionType.detail,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier
@@ -1183,7 +1210,7 @@ private fun NamePill(chat: Chat, onOpen: () -> Unit) {
     ) {
         Text(
             text = chat.name,
-            fontSize = 15.sp,
+            fontSize = CompanionType.content,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1193,7 +1220,7 @@ private fun NamePill(chat: Chat, onOpen: () -> Unit) {
         if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,
-                fontSize = 13.sp,
+                fontSize = CompanionType.detail,
                 color = secondaryTint,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1286,13 +1313,13 @@ private fun BoxScope.PlusSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = stringResource(action.title),
-                            fontSize = 18.sp,
+                            fontSize = CompanionType.content,
                             fontWeight = FontWeight.Medium,
                             color = tint.copy(alpha = alpha),
                         )
                         Text(
                             text = action.subject?.let { stringResource(action.subtitle, it) } ?: stringResource(action.subtitle),
-                            fontSize = 13.sp,
+                            fontSize = CompanionType.detail,
                             color = secondaryTint.copy(alpha = alpha),
                         )
                     }
@@ -1318,7 +1345,7 @@ private fun ComposerStatusLine(text: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-        Text(text = text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = secondaryTint, maxLines = 1)
+        Text(text = text, fontSize = CompanionType.detail, fontWeight = FontWeight.Medium, color = secondaryTint, maxLines = 1)
     }
 }
 
@@ -1351,6 +1378,7 @@ private fun Composer(
     name: String,
     draft: String,
     council: RoomCouncilMode?,
+    councilRoom: com.openmausbot.companion.core.Room?,
     onCouncilChange: (RoomCouncilMode) -> Unit,
     accessory: ComposerAccessory,
     commands: List<SlashCommand>,
@@ -1362,6 +1390,7 @@ private fun Composer(
     onDraftChange: (String) -> Unit,
     onToggleDictation: () -> Unit,
     onSend: () -> Unit,
+    onPrivacy: (() -> Unit)?,
     onToggleHud: () -> Unit,
     onCloseHud: () -> Unit,
     onSelectCommand: (SlashCommand) -> Unit,
@@ -1383,7 +1412,7 @@ private fun Composer(
     onRemoveAttachment: (PendingMessageAttachment) -> Unit,
     onDismissError: () -> Unit,
 ) {
-    val canSend = !mobileBusy && AttachmentImportRules.canSend(draft, attachments.size, preparing, sending) &&
+    val canSend = onPrivacy == null && !mobileBusy && AttachmentImportRules.canSend(draft, attachments.size, preparing, sending) &&
         (council == null || council == RoomCouncilMode.OFF || (draft.isNotBlank() && attachments.isEmpty()))
     val inFlight = preparing || sending
     val turn = animateFloatAsState(
@@ -1397,31 +1426,13 @@ private fun Composer(
             .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (council != null) {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = council != RoomCouncilMode.OFF,
-                    onClick = { onCouncilChange(if (council == RoomCouncilMode.OFF) RoomCouncilMode.INDEPENDENT else RoomCouncilMode.OFF) },
-                    label = { Text(stringResource(R.string.ui_room_council)) },
-                    enabled = !inFlight && (council != RoomCouncilMode.OFF || attachments.isEmpty()),
-                )
-                if (council != RoomCouncilMode.OFF) {
-                    FilterChip(
-                        selected = council == RoomCouncilMode.CRITIQUE,
-                        onClick = { onCouncilChange(if (council == RoomCouncilMode.CRITIQUE) RoomCouncilMode.INDEPENDENT else RoomCouncilMode.CRITIQUE) },
-                        label = { Text(stringResource(R.string.ui_room_council_critique)) },
-                        enabled = !inFlight,
-                    )
-                }
-            }
+        if (council != null && councilRoom != null) {
+            KenCouncilControls(councilRoom, council, !inFlight && (council != RoomCouncilMode.OFF || attachments.isEmpty()), onCouncilChange)
         }
         if (dictationError != null) {
             Text(
                 text = dictationError,
-                fontSize = 13.sp,
+                fontSize = CompanionType.detail,
                 color = Color(0xFFFF9800),
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
@@ -1448,10 +1459,10 @@ private fun Composer(
                     tint = Color(0xFFFF9800),
                     modifier = Modifier.size(18.dp),
                 )
-                Text(text = attachmentError, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(text = attachmentError, fontSize = CompanionType.detail, modifier = Modifier.weight(1f))
                 Text(
                     text = stringResource(R.string.ui_dismiss),
-                    fontSize = 13.sp,
+                    fontSize = CompanionType.detail,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
@@ -1547,7 +1558,7 @@ private fun Composer(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 val hudState = stringResource(if (accessory == ComposerAccessory.HUD) R.string.ui_expanded else R.string.ui_collapsed)
-                TouchTarget(
+                if (commands.isNotEmpty()) TouchTarget(
                     onClick = onToggleHud,
                     contentDescription = stringResource(R.string.ui_slash_commands_205),
                     modifier = Modifier.semantics {
@@ -1570,7 +1581,7 @@ private fun Composer(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(top = 13.dp, bottom = 13.dp),
+                        .padding(vertical = CompanionSpacing.row),
                 ) {
                     if (draft.isEmpty()) {
                         Text(
@@ -1583,7 +1594,7 @@ private fun Composer(
                                 sending = sending,
                                 listening = dictationListening,
                             ),
-                            fontSize = 17.sp,
+                            fontSize = CompanionType.content,
                             color = secondaryTint,
                         )
                     }
@@ -1593,7 +1604,7 @@ private fun Composer(
                         readOnly = dictationLocked,
                         maxLines = 5,
                         textStyle = LocalTextStyle.current.copy(
-                            fontSize = 17.sp,
+                            fontSize = CompanionType.content,
                             color = MaterialTheme.colorScheme.onSurface,
                         ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
@@ -1645,7 +1656,15 @@ private fun Composer(
                     }
                 }
 
-                TouchTarget(onClick = onSend, enabled = canSend) {
+                if (onPrivacy != null && !mobileBusy) {
+                    TouchTarget(onClick = onPrivacy, enabled = true) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = stringResource(R.string.startupbot_privacy_title),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                } else TouchTarget(onClick = onSend, enabled = canSend) {
                     Box(
                         modifier = Modifier
                             .size(32.dp)

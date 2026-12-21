@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The one-time move's owner sessions at My Cloud against the Admin's limit on one-time codes (10 an account, and 10 a
 // device, in 10 minutes): two computers of one account move at once, one killed twice on the way, the other failing once
 // and going again. Each computer and its Cloud home (scripts/testing/cloud-send-fixture.ts) with main's own wiring

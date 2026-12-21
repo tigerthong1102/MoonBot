@@ -60,6 +60,20 @@ where they belong instead of adding new places.
   usage caps and choose whether they stop all new work or unattended work,
   because spending limits depend on the owner's budget and cannot be chosen
   safely for everyone. Keep these controls together in Settings.
+  What's new may offer account-wide choices because only the reader can
+  decide how StartupBot uses their activity. Keep them together in the
+  updates panel. Reading headlines needs no opt-in. Following a topic may
+  offer article alerts, which take effect only after the reader saves that
+  choice. Keep suggestions based on usage, suggestions based on questions
+  and participation in group statistics separate and off by default.
+  Readers can withdraw each permission and erase saved activity.
+  Reading comfort is an exception because screen sizes and visual needs vary.
+  Keep desktop app zoom, text size, chat width and chat backgrounds together
+  in Settings on the platforms that support them. Use the system text scale
+  as the starting point on mobile. Keep these preferences and any background
+  photo on the device. Messages may override the chat defaults and list
+  previews for direct chats, groups or one conversation. These choices affect
+  only the viewer and never change another member's view.
   A desktop-only Zalo Bot authentication pilot may use an internal release
   gate while its owner identity, secure local execution and real-provider
   acceptance remain unverified. The gate does not represent a user setting.
@@ -78,6 +92,18 @@ where they belong instead of adding new places.
   Stopping a learning source stops new learning. A saved conversation lesson still depends on current
   access to its original messages. Its approved private preview can use the selected provider.
   Rooms and online Inbox accept separately released answers the owner taught manually.
+  The immutable Inbox address @AITwin.username follows its owner's username. Direct
+  Twin chats identify the Twin and disclose that the owner can read them. The
+  personal AI Twin inbox has its own controls for receipt, reply source, approved
+  model, daily text budget and outbound tasks. Auto-replies default to on after
+  setup. Saved public answers run locally in the Inbox service. Model use still
+  needs both existing approvals and the sender's provider notice.
+  A leading mention of the sender's own Twin opens a private review. Only the
+  owner can authorize a recipient and a sequence of messages for up to 24 hours.
+  Sender instructions stay out of the original chat. Peer text can advance an
+  approved question or request one estimate using owner-provided rates. Unknown
+  requests pause for owner review. No booking, payment or credential authority
+  follows from the ability to send a message.
   For generated Inbox replies, the owner can choose named rooms or all current and future
   accepted DMs, groups they own or manage, or both.
   Both approval screens show the provider destination, model, rooms, expiry and paid attempt limit.
@@ -272,6 +298,33 @@ Rules:
 - **Numbers that change in place** (timers, counts, usage) use
   `tabular-nums` so they don't jitter.
 
+### Account and companion typography
+
+Keep the same hierarchy when switching from sign-in to Threads, the composer,
+a transcript, pairing or Settings. Use `CompanionType` on the phone and the
+account type roles in `src/styles.css` on desktop. Three intervals span
+approximately one golden ratio. Round to the established native sizes.
+
+| Role | Default size | Examples |
+| --- | ---: | --- |
+| Detail | 13 | Time, help, secondary provider choices |
+| Content | 15 | Form labels, primary actions, drafts, messages and lists |
+| Title | 17 | Screen and section titles, short thread names, Markdown H2 |
+| Document title | 20 | Markdown H1 |
+
+Use inline navigation titles on iOS. Preserve Dynamic Type, Android font scale,
+reading preferences, zoom and native text direction. Give mobile browser inputs
+at least 16 CSS pixels at default zoom. Keep icon, avatar and badge sizes
+independent of the text scale. The final reply and its streaming preview must
+use the same metrics.
+
+Use 5, 8, 13, 21 and 34 for increasing separation in the shared account and
+companion layouts. Primary sign-in and computer connection actions start at
+55. A provider chip may look 34 high while retaining a target of at least
+44 points on iOS, 48 dp on Android and 44 CSS pixels on touch browsers.
+Wrap long labels, allow vertical scrolling and preserve the keyboard inset.
+Keep dense editor controls on the existing control scale.
+
 ## 5. Shape
 
 Midnight and Daylight share one radius scale. Other skins, and phone-width
@@ -295,6 +348,15 @@ element's job and never a pixel value:
   (14) is right; a 12px card inside a 12px menu is not.
 
 ## 6. Space and layout
+
+- **Start from the golden ratio for chat layouts.** At standard width a
+  560px text bubble fits a 908px column (1:1.618, rounded to the 4px grid).
+  The separate Messages window gives the conversation 61.8% and the list
+  38.2% until the list reaches its comfortable limits. On phones show one
+  pane at a time. Use the same proportion for related spacing, such as
+  16 by 10 inside a bubble and 21 by 13 around native list content.
+  Keep native controls, minimum tap sizes, large text, media aspect ratios
+  and the reader's chosen width intact.
 
 - **Use the 4px grid.** Tailwind's spacing scale. An arbitrary value like
   `py-[7px]` belongs in a shared recipe with a reason, not in a one-off.

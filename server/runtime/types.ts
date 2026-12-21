@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The job runtime's public types: one record for every hand-off between bots, one lifecycle, one wake lane.
 import type { ApprovalMode } from "../../shared/approval-mode.ts";
 import type { HostFault } from "../host-fault.ts";

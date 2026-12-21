@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Append-only per-bot profile history (0600, redacted); a history write never fails the change it records.
 import { appendFile } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";

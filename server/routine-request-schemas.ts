@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The shapes a routine request takes: the tool input a bot sends, and the normalized operation a card stores.
 import { z } from "zod";
 

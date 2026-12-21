@@ -47,7 +47,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.PairingInvite
@@ -288,7 +287,7 @@ fun PairingScreen(onCancel: () -> Unit) {
                 if (permissionSnapshot.discoveryNeedsRequest) {
                     Text(
                         text = discoveryPermissionHint(context, permissionSnapshot.missingDiscovery),
-                        fontSize = 13.sp,
+                        fontSize = CompanionType.detail,
                         color = secondaryTint,
                     )
                 }
@@ -310,7 +309,7 @@ fun PairingScreen(onCancel: () -> Unit) {
         }
 
         failure?.let {
-            Text(text = it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+            Text(text = it, color = MaterialTheme.colorScheme.error, fontSize = CompanionType.content)
         }
     }
 }
@@ -373,14 +372,14 @@ internal fun pairingFailureDisposition(
 @Composable
 private fun SetupSection(onScan: () -> Unit) {
     SectionCard(title = stringResource(R.string.ui_on_your_computer)) {
-        Text(stringResource(R.string.ui_1_open_startupbot_settings_phone), fontSize = 15.sp)
-        Text(stringResource(R.string.ui_2_choose_set_up_a_phone), fontSize = 15.sp)
+        Text(stringResource(R.string.ui_1_open_startupbot_settings_phone), fontSize = CompanionType.content)
+        Text(stringResource(R.string.ui_2_choose_set_up_a_phone), fontSize = CompanionType.content)
         Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.ui_scan_qr_code))
         }
         Text(
             text = stringResource(R.string.pairing_scan_instructions),
-            fontSize = 13.sp,
+            fontSize = CompanionType.detail,
             color = secondaryTint,
         )
     }
@@ -396,7 +395,7 @@ private fun DiscoverySection(
     SectionCard(title = stringResource(R.string.ui_on_this_network)) {
         val problem = active?.failure
         when {
-            problem != null -> Text(problem, fontSize = 13.sp, color = secondaryTint)
+            problem != null -> Text(problem, fontSize = CompanionType.detail, color = secondaryTint)
 
             active == null || active.found.isEmpty() -> {
                 Row(
@@ -404,7 +403,7 @@ private fun DiscoverySection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Text(stringResource(R.string.ui_looking), color = secondaryTint, fontSize = 15.sp)
+                    Text(stringResource(R.string.ui_looking), color = secondaryTint, fontSize = CompanionType.content)
                 }
                 if (searchedLongEnough) {
                     // NSD is multicast: it does not cross subnets, and guest
@@ -413,12 +412,12 @@ private fun DiscoverySection(
                     // common reason this list stays empty.
                     Text(
                         text = stringResource(R.string.pairing_wifi_help),
-                        fontSize = 13.sp,
+                        fontSize = CompanionType.detail,
                         color = secondaryTint,
                     )
                     Text(
                         text = stringResource(R.string.pairing_tailscale_help),
-                        fontSize = 13.sp,
+                        fontSize = CompanionType.detail,
                         color = secondaryTint,
                     )
                 }
@@ -463,7 +462,7 @@ private fun ManualSection(
         }
         Text(
             text = stringResource(R.string.pairing_manual_help),
-            fontSize = 13.sp,
+            fontSize = CompanionType.detail,
             color = secondaryTint,
         )
     }
@@ -480,17 +479,17 @@ private fun CodeSection(
 ) {
     SectionCard(title = stringResource(R.string.ui_confirm_computer)) {
         // Pairing requires an explicit destination before a credential can be confirmed.
-        Text(confirmation.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(confirmation.name, fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold)
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.ui_address), color = secondaryTint, fontSize = 15.sp)
+            Text(stringResource(R.string.ui_address), color = secondaryTint, fontSize = CompanionType.content)
             Text(
                 confirmation.address,
-                fontSize = 15.sp,
+                fontSize = CompanionType.content,
                 fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
             )
         }
-        Text(confirmation.notice, fontSize = 13.sp, color = secondaryTint)
+        Text(confirmation.notice, fontSize = CompanionType.detail, color = secondaryTint)
 
         when (val step = confirmation.step) {
             is PairingConfirmation.Step.Confirm -> Button(
@@ -550,7 +549,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = title.uppercase(),
-            fontSize = 12.sp,
+            fontSize = CompanionType.detail,
             fontWeight = FontWeight.SemiBold,
             color = secondaryTint,
         )

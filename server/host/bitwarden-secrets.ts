@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Secret values are never retained. The connected machine account scopes access for every bot.
 import type { BitwardenSecretsCredentials, BitwardenSecretsStatus, LoginPlace } from "../../shared/logins.ts";
 import { loginSite, normalizeLoginHost } from "../../shared/logins.ts";

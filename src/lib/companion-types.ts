@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { PairingE2EDescriptor } from "../../shared/pairing-link";
 import type { CompanionEndpoint } from "./companion-pairing";
 

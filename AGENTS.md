@@ -6,6 +6,12 @@ isolated fixture; never verify mutations against the user's live app or data.
 
 UI changes follow [`DESIGN.md`](DESIGN.md).
 
+## Language labels during upstream sync
+
+Use **简体中文** (Simplified Chinese) and **繁體中文** (Traditional Chinese) in language pickers, search and language instructions. When showing a code next to the label, use `zh-Hans` or `zh-Hant`. Keep saved IDs `zh` and `zh-tw`, script tags, platform codes and aliases unchanged. Country labels and flags belong to regional settings only.
+
+After reconciling upstream, run `python3 -B scripts/l10n/chinese_names.py --write` in the product checkout. Inspect the diff, check any new pickers and English language prompts, then run `pnpm i18n:verify`. Follow [the sync guide](docs/upstream-sync/README.md) for the regression tests.
+
 ## Comments
 
 Write a comment only for what the code cannot say:

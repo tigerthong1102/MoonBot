@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { spawn } from "node:child_process";
 import { closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +20,8 @@ it("keeps an ACP partial reply in the transcript across graceful shutdown and re
   const shutdownTrace = () => readFileSync(logPath, "utf8").split(/\r?\n/).filter(line => line.startsWith("[acp-stop]")).slice(-5).join(", ");
   const start = async () => {
     stopReceived = false;
-    const env = verificationServerEnvironment({}, dataDir, port);
+    // Node can persist thousands of compile-cache entries after emitting "exit" but before Windows reports process exit.
+    const env = verificationServerEnvironment({ NODE_COMPILE_CACHE: "" }, dataDir, port);
     const log = openSync(logPath, "a", 0o600);
     // Windows child.kill("SIGTERM") terminates immediately without running Node's signal handlers.
     const bootstrap = `

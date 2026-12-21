@@ -4,24 +4,36 @@ import { readFile, writeFile } from "node:fs/promises";
 import { statSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import linuxDriver from "../../electron/cua-linux.cjs";
+import linuxRuntime from "../../electron/cua-linux-runtime.cjs";
 import { launchVerificationServer, runControlOmb } from "../control-omb.ts";
 
-export async function qualifyLinuxChat({ driver, driverProcess, socketPath, sandbox, fixtureTitle, startFixture, rpc, session, stop, until, multi = false, wayland = false }) {
+export function linuxChatDescriptor({ driver, pid, socketPath, wayland }) {
   const binary = realpathSync(driver);
   const stat = statSync(binary, { bigint: true });
   const fileIdentity = Object.fromEntries(["dev", "ino", "uid", "gid", "mode", "size", "mtimeNs", "ctimeNs"].map(key => [key, String(stat[key])]));
-  const descriptor = {
-    schemaVersion: 1, mode: wayland ? "linux-wayland-gnome-supervised" : "linux-x11-supervised", platform: "linux", session: wayland ? "wayland" : "x11", enabled: true, status: "ready",
+  return {
+    schemaVersion: linuxRuntime.CONNECTION_SCHEMA_VERSION, mode: wayland ? "linux-wayland-gnome-supervised" : "linux-x11-supervised", platform: "linux", session: wayland ? "wayland" : "x11", enabled: true, status: "ready",
     ...(wayland ? { compositor: "gnome-mutter" } : {}),
     ownerPid: process.pid, generation: randomUUID(),
-    driver: { path: binary, version: "0.41.3", source: "environment", manifestSchema: "1", fileIdentity },
-    daemon: { socketPath, pid: driverProcess.pid, contractVersion: "0.8.0", toolsListSchemaVersion: "1", capabilityVersion: "1", mcpProtocolVersion: "2025-06-18" },
+    driver: { path: binary, version: linuxDriver.CERTIFIED_DRIVER_VERSION, source: "environment", manifestSchema: linuxDriver.CERTIFIED_MANIFEST_SCHEMA, fileIdentity },
+    daemon: {
+      socketPath, pid,
+      contractVersion: linuxRuntime.CERTIFIED_CONTRACT_VERSION,
+      toolsListSchemaVersion: linuxRuntime.CERTIFIED_TOOLS_LIST_SCHEMA_VERSION,
+      capabilityVersion: linuxRuntime.CERTIFIED_CAPABILITY_VERSION,
+      mcpProtocolVersion: linuxRuntime.CERTIFIED_MCP_PROTOCOL_VERSION,
+    },
     mcp: { command: binary, args: ["mcp", "--embedded", "--socket", socketPath], env: {
-      CUA_DRIVER_EMBEDDED: "1", CUA_DRIVER_HOST_BUNDLE_ID: "ai.startupbot.desktop", CUA_DRIVER_RS_UPDATE_CHECK: "false", CUA_DRIVER_RS_TELEMETRY_ENABLED: "false",
+      CUA_DRIVER_EMBEDDED: "1", CUA_DRIVER_HOST_BUNDLE_ID: linuxRuntime.HOST_BUNDLE_ID, CUA_DRIVER_RS_UPDATE_CHECK: "false", CUA_DRIVER_RS_TELEMETRY_ENABLED: "false",
       ...(wayland ? { CUA_DRIVER_RS_ENABLE_WAYLAND: "1" } : {}),
     } },
-    toolNames: ["click", "get_window_state", "list_apps", "type_text"], doctorWarnings: [],
+    toolNames: [...linuxRuntime.REQUIRED_TOOLS], doctorWarnings: [],
   };
+}
+
+export async function qualifyLinuxChat({ driver, driverProcess, socketPath, sandbox, fixtureTitle, startFixture, rpc, session, stop, until, multi = false, wayland = false }) {
+  const descriptor = linuxChatDescriptor({ driver, pid: driverProcess.pid, socketPath, wayland });
   const grant = join(sandbox, "desktop.json"), calls = join(sandbox, "chat-calls.json"), prompts = join(sandbox, "prompts.jsonl");
   await writeFile(grant, JSON.stringify(descriptor), { mode: 0o600 });
   await writeFile(calls, "[]", { mode: 0o600 });
@@ -41,7 +53,7 @@ export async function qualifyLinuxChat({ driver, driverProcess, socketPath, sand
     const config = await request("/api/config", "PATCH", { features: { savedSteps: true } });
     assert.equal(config.features?.savedStepsHere, true);
     const run = (...args) => runControlOmb([...args, "--url", url]);
-    const { bot } = await run("new-bot", "--name", "Linux Navigation Fixture");
+    const { bot } = await run("new-bot", "--name", "Linux Navigation Fixture", "--instance", "claude", "--model", "claude-sonnet-5-5");
     const args = ["--bot", bot.id, "--task", bot.activeTaskId];
     await request(`/api/bots/${bot.id}/tasks/${bot.activeTaskId}`, "PATCH", { surface: "local" });
     const transcript = async () => (await request(`/api/threads/${bot.activeTaskId}/messages?limit=100`)).messages;

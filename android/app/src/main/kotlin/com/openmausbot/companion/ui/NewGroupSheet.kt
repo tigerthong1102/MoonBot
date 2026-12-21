@@ -40,7 +40,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.CompanionState
@@ -100,7 +99,7 @@ internal fun NewGroupSheet(onCreated: (Room) -> Unit, onDismiss: () -> Unit) {
 
                         Text(
                             text = stringResource(R.string.ui_bots),
-                            fontSize = 13.sp,
+                            fontSize = CompanionType.detail,
                             fontWeight = FontWeight.SemiBold,
                             color = secondaryTint,
                             modifier = Modifier.padding(horizontal = 20.dp),
@@ -135,7 +134,7 @@ internal fun BotPickerHeader(
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Text(
             text = title,
-            fontSize = 17.sp,
+            fontSize = CompanionType.title,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
@@ -173,18 +172,18 @@ internal fun BotPickRow(bot: Bot, selected: Boolean, onToggle: () -> Unit) {
         ) {
             Text(
                 text = bot.name,
-                fontSize = 16.sp,
+                fontSize = CompanionType.content,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (bot.chiefOfStaff == true) {
-                Text(stringResource(R.string.ui_section_chief), fontSize = 13.sp, color = secondaryTint)
+                Text(stringResource(R.string.ui_section_chief), fontSize = CompanionType.detail, color = secondaryTint)
             }
             if (bot.title.isNotEmpty()) {
                 Text(
                     text = bot.title,
-                    fontSize = 13.sp,
+                    fontSize = CompanionType.detail,
                     color = secondaryTint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -1,0 +1,131 @@
+#message-settings {
+  position: absolute; inset-inline-end: 56px; top: 10px;
+  width: 44px; height: 44px; color: var(--color-ink-secondary);
+}
+#message-settings .icon { width: 20px; height: 20px; }
+#message-settings:hover { background: var(--hover); }
+#return-link:has(a:not([hidden])) ~ #message-settings { top: 42px; }
+aside h2 { padding-inline-end: 94px; overflow-wrap: anywhere; }
+#room-options #conversation-settings {
+  display: inline-flex; align-items: center; justify-content: flex-start;
+  gap: 10px; padding: 6px 12px; background: var(--soft); margin-block-end: 10px;
+  text-align: start; min-height: 44px;
+}
+#twin-mission, #twin-settings, #message-preferences {
+  box-sizing: border-box; color: var(--color-ink);
+  width: min(440px, calc(100% - 24px)); max-width: 100%;
+  max-height: calc(100dvh - 36px); overflow: auto; overscroll-behavior: contain;
+  border: 1px solid var(--line); border-radius: 24px; background: var(--color-panel);
+  padding: 0 20px 18px; margin: auto; box-shadow: var(--lift);
+}
+#twin-mission::backdrop, #twin-settings::backdrop, #message-preferences::backdrop { background: rgb(0 0 0 / 34%); }
+.preferences-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  position: sticky; top: 0; z-index: 2; padding: 10px 0; background: var(--color-panel);
+}
+#twin-heading, #preferences-heading { font-size: 18px; overflow-wrap: anywhere; }
+#preferences-close { width: 44px; height: 44px; flex: none; background: var(--soft); }
+#preferences-controls { margin: 0; padding: 0; border: 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+#preferences-scopes { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 16px; background: var(--soft); }
+#preferences-scopes button {
+  border: 0; padding: 6px; border-radius: 13px; font-weight: 500; color: var(--color-ink-secondary);
+  background: transparent; min-height: 44px; white-space: normal; overflow-wrap: anywhere;
+}
+#preferences-scopes [aria-pressed="true"] { background: var(--color-panel); color: var(--color-ink); box-shadow: var(--lift); }
+#preferences-room { overflow-wrap: anywhere; }
+.preference-line, .preferences-actions { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; align-items: center; }
+.preference-line > label { margin: 0; flex: 1 1 134px; color: inherit; font: inherit; }
+.preference-line [data-inbox-select] { flex: 1 1 146px; }
+.preference-line select { height: 44px; padding-inline-start: 12px; background: var(--soft); font-size: 16px; }
+.preferences-actions .ui-button { display: flex; gap: 8px; min-height: 44px; white-space: normal; height: auto; text-align: start; }
+#preferences-photo { background: var(--soft); }
+#preferences-reset { color: var(--color-ink-secondary); background: transparent; }
+#preferences-colors { display: flex; flex-wrap: wrap; }
+#preferences-colors button {
+  display: grid; place-items: center; border: none; border-radius: 50%; width: 44px; height: 44px;
+  padding: 0; position: relative; background: transparent;
+}
+:is(#preferences-colors button, #preferences-sample, #timeline)[data-paper="blue"] { --tint-paper: #479ee8; }
+:is(#preferences-colors button, #preferences-sample, #timeline)[data-paper="green"] { --tint-paper: #47b58a; }
+:is(#preferences-colors button, #preferences-sample, #timeline)[data-paper="purple"] { --tint-paper: #996bd9; }
+:is(#preferences-colors button, #preferences-sample, #timeline)[data-paper="pink"] { --tint-paper: #ed869e; }
+#preferences-colors button::before {
+  content: ""; position: absolute; inset: 7px; background: var(--tint-paper, var(--color-app)); border-radius: 50%;
+  border: 1px solid var(--line);
+}
+#preferences-colors [data-paper="plain"]::before { background: linear-gradient(135deg, transparent 46%, currentColor 48% 52%, transparent 54%); }
+#preferences-colors .icon { position: relative; width: 16px; height: 16px; }
+#preferences-colors [data-paper]:not([data-paper=""]) .icon { padding: 2px; background: var(--color-panel); border-radius: 50%; }
+#preferences-colors button:not([data-paper=""])[aria-pressed="false"] .icon { visibility: hidden; }
+#preferences-colors [aria-pressed="true"]::before, #preferences-photo[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 2px; }
+#message-preferences p { font-size: 13px; color: var(--color-ink-secondary); margin: 12px 0 0; }
+#message-preferences #preferences-status { color: var(--color-danger); }
+#preferences-status:empty { display: none; }
+#preferences-sample, #timeline[data-paper] {
+  isolation: isolate; position: relative;
+  background: color-mix(in srgb, var(--tint-paper, var(--color-app)) 30%, var(--color-app));
+}
+#preferences-sample { --reading: 16px; border-radius: 16px; overflow: hidden; padding: 14px; }
+#preferences-sample span {
+  display: block; background: var(--color-panel); padding: 10px 16px; width: fit-content;
+  max-width: 76%; border-radius: 16px 16px 16px 5px; font-size: var(--reading, 16px); line-height: var(--phi);
+  overflow-wrap: anywhere;
+}
+#preferences-sample[data-inbox-width="wide"] span { max-width: 88%; }
+#preferences-sample[data-inbox-width="full"] span { max-width: 100%; }
+#conversation-paper, #preview-paper {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; margin: auto; object-fit: cover; opacity: .28; pointer-events: none;
+}
+#timeline[data-paper] .message:not(.mine) .bubble:not(.emotes, :has(.sticker-card .thumbnail)) { background: var(--color-panel); }
+#timeline[data-paper] :is(.message > time, .message > small:not(.sr), #posts > .day) {
+  background: var(--color-app); padding: 2px 6px; border-radius: 10px;
+}
+@media (max-width: 720px) {
+  #message-settings { inset-inline-end: 64px; }
+  #message-preferences { padding-inline: 16px; max-height: calc(100dvh - 24px); margin-bottom: 0; width: 100%; border-radius: 24px 24px 0 0; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+}
+
+#twin-settings form, #twin-settings fieldset, #twin-settings fieldset div:has(> label) {
+  display: grid; gap: 13px; min-width: 0; grid-template-columns: minmax(0, 1fr);
+}
+#twin-settings fieldset { margin: 0; padding: 0; border: none; }
+#twin-settings fieldset div:has(> label) { border-top: 1px solid var(--line); padding: 13px 0; }
+#twin-settings label { display: grid; gap: 6px; }
+#twin-settings label:has(input[type=checkbox]) { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+#twin-settings input[type=checkbox] { width: 22px; height: 22px; flex: none; }
+#twin-mission textarea, #twin-mission input, #twin-settings textarea, #twin-settings input[type=number] {
+  width: 100%; min-height: 44px; padding: 10px; border: 1px solid var(--line); border-radius: 13px;
+  background: var(--soft); color: inherit; font: inherit; resize: vertical; box-sizing: border-box;
+}
+#twin-settings :is(code,small), #twin-unavailable, #post-limited { color: var(--color-ink-secondary); overflow-wrap: anywhere; }
+#twin-settings [role=alert]:empty { display:none; }
+#twin-settings button, #twin-unavailable button, #post-limited button, #preferences-twin { min-height: 44px; }
+#twin-settings .preferences-head button:first-child { width: 44px; flex: none; padding: 0; font-size: 22px; }
+#twin-settings button[type=submit], #post-limited button {
+  padding-inline: 18px; background: var(--color-ink); color: var(--color-app); border: none;
+}
+#twin-settings #twin-heading { margin: 0; }
+#twin-settings :is(input, textarea) { scroll-margin-top: 80px; }
+#twin-settings [disabled] { opacity: .6; }
+#twin-settings small { line-height: 1.45; }
+#twin-settings code { margin-bottom: 3px; }
+#twin-unavailable > *, #post-limited > * { display: block; margin-block: 6px; }
+
+#my-twin {
+  display: flex; justify-content: start; background: transparent; border: 0; padding: 8px 10px; text-align: start;
+  width: 100%; gap: 12px; align-items: center; min-height: 44px; height: auto; white-space: normal;
+}
+#my-twin:hover, #my-twin.needs-owner, #twin-attention { color: var(--color-accent-text); background: var(--soft); }
+#twin-attention { margin: 0 16px 6px; min-height: 44px; white-space: normal; }
+#twin-mission { overflow-wrap: anywhere; scroll-padding-top: 72px; }
+#twin-mission :is(section, fieldset, label) { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+#twin-mission fieldset { padding: 0; margin: 0; min-width: 0; border: none; }
+#twin-mission section { padding-block: 13px; border-top: 1px solid var(--line); }
+#twin-mission :is(small,p) { margin: 0; line-height: 1.45; color: var(--color-ink-secondary); }
+#twin-mission p[role=alert] {color: var(--color-danger); }
+#twin-mission blockquote { padding: 10px 13px; border-radius: 13px; margin: 0; background: var(--soft); }
+#twin-mission button { min-height: 44px; height: auto; white-space: normal; }
+#twin-mission .preferences-head button { width: 44px; flex: none; font-size: 22px; padding: 0; }
+#twin-mission .twin-primary { background: var(--color-ink); color: var(--color-app); }
+#twin-mission details > summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
+#twin-mission details label { margin-top: 10px; }

@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">टेक्स्ट का आकार</string>
+    <string name="reading_width">चैट की चौड़ाई</string>
+    <string name="reading_standard">मानक</string>
+    <string name="reading_wide">चौड़ा</string>
+    <string name="reading_full">पूरी चौड़ाई</string>
+    <string name="reading_canvas">बैकग्राउंड</string>
+    <string name="reading_photo">फ़ोटो चुनें</string>
+    <string name="reading_error">यह फ़ोटो सेव नहीं हो सकी।</string>
+    <string name="reading_blue">नीला</string>
+    <string name="reading_pink">गुलाबी</string>
+    <string name="reading_purple">बैंगनी</string>
+    <string name="reading_green">हरा</string>
+    <string name="reading_reset">रीसेट</string>
+    <string name="reading_preview">इस डिवाइस पर टेक्स्ट का आकार बदलें।</string>
+    <string name="reading_default">डिफ़ॉल्ट</string>
+    <string name="reading_large">बड़ा</string>
+    <string name="reading_title">रूप-रंग</string>
+</resources>

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { RoutineBlock } from "../shared/routines.ts";
 import type { RuntimeEvent } from "../shared/runtime-events.ts";
 import type { ServerText } from "../shared/server-text.ts";

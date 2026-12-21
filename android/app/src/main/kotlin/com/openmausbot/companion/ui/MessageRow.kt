@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.AttachedMessageContent
 import com.openmausbot.companion.core.Chat
+import com.openmausbot.companion.core.RoomCouncilMode
 import com.openmausbot.companion.core.DisplayedMessageAttachment
 import com.openmausbot.companion.core.DownloadedFile
 import com.openmausbot.companion.core.Message
@@ -161,10 +162,14 @@ fun MessageRow(
                 openThread = openThread,
             )
 
+            if (connection?.isMobileAccount == true && message.needsComputerHelp(stringResource(R.string.mobile_computer_needed))) {
+                ComputerHelp(message.id)
+            }
+
             message.comm?.let {
                 Text(
                     text = stringResource(R.string.ui_messaged, it.withName),
-                    fontSize = 12.sp,
+                    fontSize = CompanionType.detail,
                     color = secondaryTint,
                 )
             }
@@ -179,7 +184,7 @@ fun MessageRow(
                         }
                         Text(
                             text = "${group.emoji} ${group.count}",
-                            fontSize = 13.sp,
+                            fontSize = CompanionType.detail,
                             color = tint,
                             modifier = Modifier
                                 .border(1.dp, tint.copy(alpha = 0.5f), CircleShape)
@@ -219,7 +224,7 @@ fun MessageRow(
                     )
                     Text(
                         text = stringResource(R.string.ui_of, versionIndex + 1, versions.size),
-                        fontSize = 12.sp,
+                        fontSize = CompanionType.detail,
                         fontWeight = FontWeight.Medium,
                         color = secondaryTint,
                     )
@@ -302,7 +307,7 @@ fun MessageRow(
             title = { Text(stringResource(R.string.ui_edit_and_retry)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.ui_this_creates_a_new_version_and_continues_from_there), fontSize = 14.sp)
+                    Text(stringResource(R.string.ui_this_creates_a_new_version_and_continues_from_there), fontSize = CompanionType.content)
                     OutlinedTextField(
                         value = editText,
                         onValueChange = { editText = it },
@@ -355,7 +360,7 @@ private fun SelectableTextDialog(text: String, onDismiss: () -> Unit) {
                 }
                 Text(
                     stringResource(R.string.ui_touch_and_hold_the_text_to_select_part_of_it),
-                    fontSize = 12.sp,
+                    fontSize = CompanionType.detail,
                     color = secondaryTint,
                 )
             }
@@ -387,7 +392,8 @@ private fun MessageContent(
     openThread: ((ThreadRef) -> Unit)?,
 ) {
     when (message.kind) {
-        Message.Kind.TEXT -> TextBubble(chat.threadId, message, endsRun, openLink, openAttachment)
+        Message.Kind.TEXT -> TextBubble(chat.threadId, message, endsRun, openLink, openAttachment,
+            chat is Chat.RoomChat && chat.room.councilAvailable)
         Message.Kind.OPTIONS -> if (QuestionCardRules.drawsQuestionCard(message)) {
             QuestionCardView(chat, message, haptics)
         } else {
@@ -421,11 +427,15 @@ private fun TextBubble(
     endsRun: Boolean,
     openLink: ((String, Message) -> Unit)?,
     openAttachment: ((DisplayedMessageAttachment, Message, DownloadedFile?) -> Unit)?,
+    room: Boolean = false,
 ) {
     val mine = message.role == Message.Role.USER
     val tail = TranscriptLayout.tail(message, endsRun)
     val card = remember(message.id, message.role, message.text) { TranscriptCards.of(message) }
-    val attached = remember(message.id, message.text) { AttachedMessageContent.parse(message.text.orEmpty()) }
+    val attached = remember(message.id, message.text, room, mine) {
+        val text = message.text.orEmpty()
+        AttachedMessageContent.parse(if (room && mine) RoomCouncilMode.question(text) else text)
+    }
     val webhook = remember(message) { message.webhookContent }
     val bubble = card == null
     Row(
@@ -446,7 +456,7 @@ private fun TextBubble(
                                 if (mine) BubbleColor.mine else BubbleColor.theirs,
                                 SpeechBubbleShape.of(tail),
                             )
-                            .padding(horizontal = 15.dp, vertical = 11.dp)
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
                     } else {
                         Modifier
                     },
@@ -457,7 +467,7 @@ private fun TextBubble(
                 message.from?.let {
                     Text(
                         text = it.name,
-                        fontSize = 13.sp,
+                        fontSize = CompanionType.detail,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(MausPalette.argb(it.color)),
                     )
@@ -488,7 +498,7 @@ private fun TextBubble(
                             SelectionContainer {
                                 Text(
                                     text = attached.text,
-                                    fontSize = 17.sp,
+                                    fontSize = CompanionType.content,
                                     color = BubbleColor.mineText,
                                 )
                             }
@@ -537,13 +547,13 @@ private fun SharedAttachmentView(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 attachment.name,
-                fontSize = 14.sp,
+                fontSize = CompanionType.content,
                 fontWeight = FontWeight.Medium,
                 color = BubbleColor.mineText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(stringResource(R.string.ui_tap_to_preview), fontSize = 12.sp, color = BubbleColor.mineText.copy(alpha = 0.68f))
+            Text(stringResource(R.string.ui_tap_to_preview), fontSize = CompanionType.detail, color = BubbleColor.mineText.copy(alpha = 0.68f))
         }
     }
 }
@@ -623,7 +633,7 @@ private fun SharedImageAttachment(
         }
         Text(
             attachment.name,
-            fontSize = 13.sp,
+            fontSize = CompanionType.detail,
             fontWeight = FontWeight.Medium,
             color = foreground,
             maxLines = 1,
@@ -642,7 +652,7 @@ private fun AttachmentLoadFailure(label: String, foreground: Color = BubbleColor
             tint = foreground.copy(alpha = 0.70f),
             modifier = Modifier.size(20.dp),
         )
-        Text(label, fontSize = 13.sp, color = foreground.copy(alpha = 0.80f))
+        Text(label, fontSize = CompanionType.detail, color = foreground.copy(alpha = 0.80f))
         TextButton(onClick = onRetry) { Text(stringResource(R.string.ui_retry)) }
     }
 }
@@ -866,14 +876,14 @@ private fun ActivityChip(
         }
         Text(
             text = tool.name,
-            fontSize = 13.sp,
+            fontSize = CompanionType.detail,
             maxLines = 1,
             color = if (status == ActivityStatus.ERROR) tint else secondaryTint,
         )
         if (ActivityReceipt.showsLabel(status)) {
             Text(
                 text = ActivityReceipt.label(status),
-                fontSize = 12.sp,
+                fontSize = CompanionType.detail,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 color = tint,
@@ -907,10 +917,10 @@ private fun ReceiptChip(label: String, detail: String) {
                     .size(ACTIVITY_DOT)
                     .background(secondaryTint, CircleShape),
             )
-            Text(text = label, fontSize = 13.sp, maxLines = 1, color = secondaryTint)
+            Text(text = label, fontSize = CompanionType.detail, maxLines = 1, color = secondaryTint)
         }
         if (expanded && detail.isNotEmpty() && detail != label) {
-            Text(text = detail, fontSize = 12.sp, color = secondaryTint)
+            Text(text = detail, fontSize = CompanionType.detail, color = secondaryTint)
         }
     }
 }
@@ -956,8 +966,8 @@ fun ActivityRunChip(items: List<Message>, openThread: ((ThreadRef) -> Unit)? = n
                         modifier = Modifier.size(14.dp),
                     )
                 }
-                Text(summary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Text(stringResource(if (expanded) R.string.ui_hide else R.string.ui_show), fontSize = 12.sp, color = secondaryTint)
+                Text(summary, fontSize = CompanionType.detail, fontWeight = FontWeight.Medium)
+                Text(stringResource(if (expanded) R.string.ui_hide else R.string.ui_show), fontSize = CompanionType.detail, color = secondaryTint)
             }
         }
         if (expanded) {
@@ -1017,14 +1027,14 @@ private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
     ) {
         Text(card.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         card.transferSource?.let { source ->
-            Text(source, modifier = Modifier.padding(vertical = 8.dp), fontSize = 15.sp)
+            Text(source, modifier = Modifier.padding(vertical = 8.dp), fontSize = CompanionType.content)
         }
         SelectionContainer {
-            Text(card.subtitle, fontSize = 15.sp, color = secondaryTint)
+            Text(card.subtitle, fontSize = CompanionType.content, color = secondaryTint)
         }
 
         card.held?.let {
-            Text(it, fontSize = 13.sp, color = Color(MausPalette.argb("orange")))
+            Text(it, fontSize = CompanionType.detail, color = Color(MausPalette.argb("orange")))
         }
 
         skillRequest?.let { skill ->
@@ -1034,7 +1044,7 @@ private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "Review the complete SKILL.md",
-                            fontSize = 12.sp,
+                            fontSize = CompanionType.detail,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f),
                         )
@@ -1055,7 +1065,7 @@ private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
                     SelectionContainer {
                         Text(
                             skill.preview.orEmpty(),
-                            fontSize = 12.sp,
+                            fontSize = CompanionType.detail,
                             fontFamily = FontFamily.Monospace,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1074,7 +1084,7 @@ private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
                                 Text(file.path, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                                 Text(
                                     file.content,
-                                    fontSize = 12.sp,
+                                    fontSize = CompanionType.detail,
                                     fontFamily = FontFamily.Monospace,
                                     modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
                                         .verticalScroll(rememberScrollState()).padding(10.dp),
@@ -1096,7 +1106,7 @@ private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
                     Text(
                         "This proposal was created by an older build and cannot be safely enabled. " +
                             "Deny it and ask the bot to create it again.",
-                        fontSize = 12.sp,
+                        fontSize = CompanionType.detail,
                         color = Color(MausPalette.argb("orange")),
                         modifier = Modifier.weight(1f),
                     )
@@ -1164,7 +1174,7 @@ private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
                     },
                     enabled = !answering,
                 ) {
-                    Text(stringResource(R.string.ui_always_allow_tool), fontSize = 14.sp)
+                    Text(stringResource(R.string.ui_always_allow_tool), fontSize = CompanionType.content)
                 }
             }
         } else {
@@ -1179,7 +1189,7 @@ private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
                         tint = secondaryTint,
                         modifier = Modifier.size(16.dp),
                     )
-                    Text(it, fontSize = 14.sp, color = secondaryTint)
+                    Text(it, fontSize = CompanionType.content, color = secondaryTint)
                 }
             }
         }
@@ -1239,7 +1249,7 @@ private fun ScreenShot(threadId: String, message: Message) {
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(20.dp),
                     )
-                    Text(stringResource(R.string.ui_screenshot_unavailable), fontSize = 13.sp, color = secondaryTint)
+                    Text(stringResource(R.string.ui_screenshot_unavailable), fontSize = CompanionType.detail, color = secondaryTint)
                     TextButton(onClick = { attempt += 1 }) { Text(stringResource(R.string.ui_retry)) }
                 }
                 is ScreenShotState.Ready -> Image(
@@ -1267,7 +1277,7 @@ fun StreamingBubble(text: String?, reasoning: String?) {
                 .weight(1f, fill = false)
                 .padding(bottom = SpeechBubble.tailDrop())
                 .background(BubbleColor.theirs, SpeechBubbleShape.of(BubbleTail.LEADING))
-                .padding(horizontal = 15.dp, vertical = 11.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (!reasoning.isNullOrEmpty() && text.isNullOrEmpty()) {
@@ -1302,7 +1312,7 @@ fun WorkingBubble(name: String, color: String) {
             modifier = Modifier
                 .padding(bottom = SpeechBubble.tailDrop())
                 .background(BubbleColor.theirs, SpeechBubbleShape.of(BubbleTail.LEADING))
-                .padding(horizontal = 15.dp, vertical = 11.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
                 .semantics {
                     contentDescription = label
                     liveRegion = LiveRegionMode.Polite

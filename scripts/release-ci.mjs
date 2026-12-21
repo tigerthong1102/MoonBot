@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The release's CI gate: ship only a commit whose code passed CI with every
 // platform's vitest shards run, on the commit itself, on a commit with the same
 // tree, or (for a version-only bump) on its parent.

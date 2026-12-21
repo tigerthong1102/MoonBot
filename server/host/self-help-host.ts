@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 

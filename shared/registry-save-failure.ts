@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 const HELD_OR_READ_ONLY = new Set(["EPERM", "EACCES", "EBUSY", "EROFS"]);
 
 export type RegistryFile = "bots.json" | "groups.json";

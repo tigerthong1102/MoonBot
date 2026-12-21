@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The isolated fake-engine fixture with a stand-in enterprise layer granting `budgets` and `billing`; no real licence, engine or provider.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

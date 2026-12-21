@@ -1,4 +1,5 @@
 #!/bin/sh
+# Modified for StartupBot.
 # The Update server button's host side, for a Docker Compose install (the installer's /opt/startupbot, or the deploy/
 # folder of a git checkout). A server in a container cannot replace its own image, so it only leaves a file in a folder
 # it was given; systemd sees the file (startupbot-update.path) and runs this, as root, outside every container. This

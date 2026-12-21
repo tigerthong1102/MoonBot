@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // End-to-end coverage for research through treg on a real server and a real agents proxy: which bots are shown the X
 // and research tools, and where their calls go. One loopback stub stands in for both treg (OMB_TREG_URL, for a person's
 // own treg key) and the Admin's relay (OMB_CLOUD_X_URL and OMB_CLOUD_X_TOKEN, as a Cloud home is wired). No external

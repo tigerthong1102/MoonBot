@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real server, two fake Claude accounts: the first one's test message fails. One miss moves nothing; a second (here
 // the person's own Check again) moves the new-bot default and the first bot to the one that answered, and a restart
 // keeps what was learned. A saved default is never tested or moved.

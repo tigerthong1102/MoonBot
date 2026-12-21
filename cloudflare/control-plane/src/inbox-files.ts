@@ -1,3 +1,6 @@
+import { twinCanReceive } from "./inbox-twin-direct";
+import { visiblePost } from "./inbox-history";
+import { pluginFile } from "../../../shared/inbox-share";
 import { checkAttachmentBytes, checkAttachmentName } from "./inbox-safety";
 import { Buffer } from "node:buffer";
 import { brotliDecompressSync, gzipSync, gunzipSync } from "node:zlib";
@@ -15,7 +18,7 @@ const retainedBytes = 180_000_000;
 // Base64 keeps each D1 binding below the row limit without expanding a binary binding to a JSON array.
 export const partBytes = 750_000;
 export const canPost = `SELECT 1 FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id
-  WHERE r.id=?1 AND m.person=?2 AND m.state='active' AND
+  WHERE r.id=?1 AND m.person=?2 AND m.state='active' AND ${twinCanReceive} AND
   ( (r.kind='group' AND m.muted=0 AND (r.announcements=0 OR r.owner=m.person OR m.admin=1)) OR
    (r.kind='direct' AND (SELECT count(*) FROM inbox_members WHERE room=r.id AND state='active')=2))`;
 
@@ -26,6 +29,25 @@ function rasterType(bytes: Uint8Array) {
   if (magic.startsWith("474946383761") || magic.startsWith("474946383961")) return "image/gif";
   if (/^52494646.{8}57454250$/.test(magic)) return "image/webp";
   return null;
+}
+
+function isSticker(name: string, bytes: Uint8Array) {
+  if (!/^sticker-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.png$/i.test(name) ||
+      bytes.length < 45 || bytes.length > 131072 || rasterType(bytes) !== "image/png") return false;
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const chunk = (offset: number) => String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
+  if (data.getUint32(8) !== 13 || chunk(8) !== "IHDR") return false;
+  const width = data.getUint32(16), height = data.getUint32(20);
+  if (!width || !height || width > 160 || height > 160) return false;
+  let image = false;
+  for (let offset = 33; offset + 12 <= bytes.length;) {
+    const size = data.getUint32(offset), tag = chunk(offset);
+    if (tag === "acTL" || tag === "IHDR") return false;
+    if (tag === "IDAT") image = true;
+    offset += 12 + size;
+    if (tag === "IEND") return image && size === 0 && offset === bytes.length;
+  }
+  return false;
 }
 
 function voiceType(name: string, bytes: Uint8Array) {
@@ -99,13 +121,31 @@ function fileName(req: Request) {
   return name;
 }
 
-function reserveUploadInsert(db: D1Database, room: string, user: string, key: string, name: string, digest: string, size: number) {
+interface Share { bot: string | null; afterSeq: number; round?: string }
+function uploadSender(req: Request, user: string): Share | undefined {
+  const bot = req.headers.get("x-inbox-bot");
+  if (bot === null) return;
+  const after = req.headers.get("x-inbox-after");
+  if (req.headers.get("x-inbox-sender") !== user || !z.uuid().safeParse(bot).success ||
+      !after || !/^\d+$/.test(after) || !Number.isSafeInteger(Number(after))) throw new HTTPError(400,"invalid_request");
+  return {bot,afterSeq:Number(after)};
+}
+export function shareAccess(bot: string, after: string) {
+  return `EXISTS (SELECT 1 FROM inbox_members WHERE room=?1 AND person=?2 AND after_seq=${after})
+    AND (${bot} IS NULL OR EXISTS (SELECT 1 FROM inbox_writable_bots
+      WHERE room=?1 AND owner=?2 AND bot=${bot} AND after_seq=${after}))`;
+}
+
+function reserveUploadInsert(db: D1Database, room: string, user: string, key: string, name: string, digest: string, size: number, share?: Share, upload = crypto.randomUUID()) {
   const now = Date.now();
   const since = now - 86400_000;
-  return db.prepare(`INSERT INTO inbox_uploads(id,room,author,nonce,name,digest,size,created)
-      SELECT ?8,?1,?2,?3,?4,?5,?6,?7
+  return db.prepare(`INSERT INTO inbox_uploads(id,room,author,nonce,name,digest,size,created,bot_id,bot_after)
+      SELECT ?8,?1,?2,?3,?4,?5,?6,?7,${share ? "?12,?13" : "NULL,NULL"}
       FROM (SELECT max(?9, coalesce((SELECT reset_at FROM inbox_upload_allowance WHERE person=?2), 0)) AS since)
-      WHERE EXISTS (${canPost})
+      WHERE EXISTS (${canPost}) ${share ? "AND " + shareAccess("?12", "?13") : ""}
+      ${share?.round ? `AND EXISTS(SELECT 1 FROM inbox_bot_rounds q JOIN inbox_members starter ON starter.room=q.room AND starter.person=q.starter
+        WHERE q.room=?1 AND q.id=?14 AND q.claim=?3 AND q.first_bot=?12 AND q.step=0 AND q.expires>?7
+        AND q.artifact IS NOT NULL AND starter.state='active' AND starter.muted=0)` : ""}
       AND NOT EXISTS (SELECT 1 FROM inbox_posts WHERE room=?1 AND author=?2 AND nonce=?3)
       AND (SELECT count(*) FROM inbox_files WHERE author=?2 AND created>since) +
           (SELECT count(*) FROM inbox_uploads WHERE author=?2 AND created>since) < 20
@@ -114,14 +154,14 @@ function reserveUploadInsert(db: D1Database, room: string, user: string, key: st
       AND (SELECT coalesce(sum(length(bytes)),0) FROM inbox_files) +
           (SELECT coalesce(sum(size),0) FROM inbox_uploads) + ?6 <= ?11
       ON CONFLICT(room,author,nonce) DO NOTHING`)
-      .bind(room, user, key, name, digest, size, now, crypto.randomUUID(), since, dailyBytes, retainedBytes);
+      .bind(room, user, key, name, digest, size, now, upload, since, dailyBytes, retainedBytes, ...(share ? [share.bot, share.afterSeq] : []), ...(share?.round ? [share.round] : []));
 }
 
-async function reserveUpload(db: D1Database, room: string, user: string, key: string, name: string, digest: string, size: number) {
+async function reserveUpload(db: D1Database, room: string, user: string, key: string, name: string, digest: string, size: number, share?: Share) {
   const [insert, result] = await db.batch<{id: string; post: number | null}>([
-    reserveUploadInsert(db, room, user, key, name, digest, size),
+    reserveUploadInsert(db, room, user, key, name, digest, size, share),
     db.prepare(`SELECT id,post FROM inbox_uploads WHERE room=?1 AND author=?2 AND nonce=?3 AND name=?4 AND digest=?5 AND size=?6
-      AND EXISTS (${canPost})`).bind(room, user, key, name, digest, size),
+      AND bot_id IS ?7 AND EXISTS (${canPost}) ${share ? "AND "+shareAccess("?7","?8") : ""}`).bind(room, user, key, name, digest, size, share?.bot ?? null, ...share ? [share.afterSeq] : []),
   ]);
   const entry = result.results[0];
   if (!entry) throw new HTTPError(409, "upload_unavailable");
@@ -136,15 +176,40 @@ async function publishSmallUpload(
   const [reserve, ...stored] = await db.batch([
     reserveUploadInsert(db, ...inputs),
     ...parts.map((data, part) => db.prepare(`INSERT INTO inbox_upload_parts(upload,part,data) SELECT id,?7,?8 FROM inbox_uploads
-      WHERE ${match} AND size=?6 AND ready=0 AND EXISTS (${canPost})
+      WHERE ${match} AND size=?6 AND bot_id IS NULL AND ready=0 AND EXISTS (${canPost})
       ON CONFLICT(upload,part) DO NOTHING`).bind(...inputs, part, data)),
-    db.prepare(`UPDATE inbox_uploads SET ready=1 WHERE ${match} AND size=?6 AND ready=0
+    db.prepare(`UPDATE inbox_uploads SET ready=1 WHERE ${match} AND size=?6 AND bot_id IS NULL AND ready=0
       AND EXISTS (${canPost}) AND (SELECT count(*) FROM inbox_upload_parts WHERE upload=inbox_uploads.id)=?7`).bind(...inputs, parts.length),
-    db.prepare(`SELECT 1 FROM inbox_uploads WHERE ${match} AND size=?6 AND post IS NOT NULL AND EXISTS (${canPost})
+    db.prepare(`SELECT 1 FROM inbox_uploads WHERE ${match} AND size=?6 AND bot_id IS NULL AND post IS NOT NULL AND EXISTS (${canPost})
       UNION ALL SELECT 1 FROM inbox_files WHERE ${match} AND length(bytes)=?6 AND EXISTS (${canPost})`).bind(...inputs),
   ]);
   if (!stored.at(-1)?.results.length) throw new HTTPError(409, "upload_unavailable");
   return reserve.meta.changes ? 201 : 200;
+}
+
+export async function publishSharedFile(
+  db: D1Database, room: string, user: string, nonce: string, name: string, body: string, share: Share,
+) {
+  const bytes = new TextEncoder().encode(body);
+  checkAttachmentBytes(bytes);
+  const upload = crypto.randomUUID();
+  const digest = await sha256(bytes);
+  const inputs = [room, user, nonce, name, digest, bytes.length] as const;
+  // Only a fresh reservation can publish bytes or assign a bot. Retries may only read the existing receipt.
+  const [created, , , receipt] = await db.batch([
+    reserveUploadInsert(db, ...inputs, share, upload),
+    db.prepare("INSERT INTO inbox_upload_parts(upload,part,data) SELECT id,0,? FROM inbox_uploads WHERE id=?")
+      .bind(Buffer.from(bytes).toString("base64"), upload),
+    db.prepare("UPDATE inbox_uploads SET ready=1 WHERE id=?").bind(upload),
+    db.prepare(`SELECT 1 FROM inbox_uploads u JOIN inbox_posts p ON p.seq=u.post
+      WHERE u.room=?1 AND u.author=?2 AND u.nonce=?3 AND u.name=?4 AND u.digest=?5 AND u.size=?6
+      AND p.bot_id IS ?7
+      AND EXISTS (${canPost}) AND ${shareAccess("?7", "?8")}`).bind(...inputs, share.bot, share.afterSeq),
+    ...share.round ? [db.prepare(`DELETE FROM inbox_bot_rounds WHERE room=? AND id=? AND claim=?
+      AND EXISTS(SELECT 1 FROM inbox_uploads WHERE id=? AND post IS NOT NULL)`).bind(room,share.round,nonce,upload)] : [],
+  ]);
+  if (!receipt.results.length || (share.round && !created.meta.changes)) throw new HTTPError(409, "upload_unavailable");
+  return json({ ok: true }, created.meta.changes ? 201 : 200);
 }
 
 async function publishUpload(db: D1Database, room: string, user: string, key: string, upload: string, count: number) {
@@ -166,19 +231,21 @@ const manifestSchema = z.object({
 
 export async function inboxFilePart(req: Request, db: D1Database, user: string, room: string, nonce: string, action: string) {
   if (req.method !== "POST" || !z.uuid().safeParse(nonce).success) throw new HTTPError(405, "method_not_allowed");
+  const share = uploadSender(req,user);
   if (action === "start") {
     const manifest = manifestSchema.safeParse(await readBoundedJSON(req));
     if (!manifest.success || manifest.data.hashes.length !== Math.ceil(manifest.data.size / partBytes))
       throw new HTTPError(400, "invalid_request");
     const { size, hashes } = manifest.data;
-    const entry = await reserveUpload(db, room, user, nonce, fileName(req), "parts:" + hashes.join(","), size);
+    const entry = await reserveUpload(db, room, user, nonce, fileName(req), "parts:" + hashes.join(","), size, share);
+    if (entry.created) return json({ published: false, received: [] });
     const stored = await db.prepare("SELECT part FROM inbox_upload_parts WHERE upload=? ORDER BY part")
       .bind(entry.id).all<{part: number}>();
     return json({ published: entry.published, received: stored.results.map((r) => r.part) });
   }
   const entry = await db.prepare(`SELECT id,digest,size,post,name FROM inbox_uploads
-    WHERE room=?1 AND author=?2 AND nonce=?3 AND EXISTS (${canPost})`)
-    .bind(room, user, nonce).first<{id: string; name: string; digest: string; size: number; post: number | null}>();
+    WHERE room=?1 AND author=?2 AND nonce=?3 AND bot_id IS ?4 AND EXISTS (${canPost}) ${share ? "AND "+shareAccess("?4","?5") : ""}`)
+    .bind(room, user, nonce, share?.bot ?? null, ...share ? [share.afterSeq] : []).first<{id: string; name: string; digest: string; size: number; post: number | null}>();
   if (!entry || !entry.digest.startsWith("parts:")) throw new HTTPError(404, "unavailable");
   checkAttachmentName(entry.name);
   const hashes = entry.digest.slice(6).split(",");
@@ -218,6 +285,22 @@ export async function inboxFilePart(req: Request, db: D1Database, user: string, 
       SELECT id,?4,?5 FROM inbox_uploads WHERE id=?3 AND ready=0 AND EXISTS (${canPost})
       ON CONFLICT(upload,part) DO NOTHING`).bind(room, user, entry.id, part + i, data));
   }
+  if (req.headers.get("x-inbox-publish") === "1") {
+    if (!entry.post) {
+      const stored = await db.batch<{data: string}>([
+        ...inserts,
+        db.prepare(`SELECT data FROM inbox_upload_parts WHERE upload=?1 AND part=0
+          AND (SELECT count(*) FROM inbox_upload_parts WHERE upload=?1)=?2`).bind(entry.id, hashes.length),
+      ]);
+      const first = stored.at(-1)?.results[0];
+      if (!first) return json({ ok: true });
+      checkAttachmentBytes(decodePart(first.data));
+      await publishUpload(db, room, user, nonce, entry.id, hashes.length);
+    }
+    const result = json({ ok: true });
+    result.headers.set("x-inbox-published", "1");
+    return result;
+  }
   if (inserts.length) await db.batch(inserts);
   return json({ ok: true });
 }
@@ -236,16 +319,18 @@ export async function inboxFile(
   compressed = false,
 ) {
   if (req.method === "GET" && /^[1-9]\d{0,15}$/.test(key)) {
-    const access = `JOIN inbox_members m ON m.room=f.room AND m.person=? AND m.state='active'
-      WHERE f.room=? AND f.post=? AND f.post>m.after_seq AND f.created>=?`;
+    const access = `JOIN inbox_posts p ON p.seq=f.post JOIN inbox_members m ON m.room=f.room AND m.person=? AND m.state='active'
+      WHERE f.room=? AND f.post=? AND ${visiblePost} AND f.created>=?`;
     const params = [user, room, Number(key), Date.now() - retention];
     const row = await db.prepare(
       `SELECT f.id,f.size,f.name,NULL AS bytes FROM inbox_uploads f ${access}
        UNION ALL SELECT NULL,length(f.bytes),f.name,f.bytes FROM inbox_files f ${access}`,
     ).bind(...params, ...params).first<{id: string | null; size: number; name: string; bytes: number[]}>();
     if (!row) throw new HTTPError(404, "unavailable");
-    checkAttachmentName(row.name);
+    if (!pluginFile.test(row.name)) checkAttachmentName(row.name);
     const query = new URL(req.url).searchParams;
+    const sticker = query.get("sticker") === "1";
+    if (sticker && row.size > 131072) throw new HTTPError(415, "unavailable");
     const isVoice = query.get("play") === "1";
     if (isVoice && row.size > voiceFileBytes) throw new HTTPError(415, "unavailable");
     const upload = row.id;
@@ -254,6 +339,11 @@ export async function inboxFile(
     const first = upload ? decodePart(firstPage[0]!.data) : new Uint8Array(row.bytes);
     checkAttachmentBytes(first);
     const headers = new Headers({ "content-type": "application/octet-stream", "x-content-type-options": "nosniff" });
+    if (sticker) {
+      if (!isSticker(row.name, first)) throw new HTTPError(415, "unavailable");
+      headers.set("content-type", "image/png");
+      return new Response(first, { headers });
+    }
     if (isVoice) {
       const type = voiceType(row.name, first);
       if (!type) throw new HTTPError(415, "unavailable");
@@ -301,7 +391,8 @@ export async function inboxFile(
   if (!bytes.length) throw new HTTPError(400, "empty_file");
   checkAttachmentBytes(bytes);
   const digest = await sha256(bytes);
-  if (bytes.length <= partBytes * 2) {
+  const share = uploadSender(req,user);
+  if (!share && bytes.length <= partBytes * maxRawBatchParts) {
     const parts = [];
     for (let offset = 0; offset < bytes.length; offset += partBytes) {
       const raw = bytes.subarray(offset, offset + partBytes);
@@ -317,10 +408,10 @@ export async function inboxFile(
   const old = await db.prepare("SELECT digest,name FROM inbox_files WHERE room=? AND author=? AND nonce=?")
     .bind(room, user, key).first<{digest: string; name: string}>();
   if (old) {
-    if (old.digest === digest && old.name === name) return json({ ok: true });
+    if (!share && old.digest === digest && old.name === name) return json({ ok: true });
     throw new HTTPError(409, "upload_unavailable");
   }
-  const entry = await reserveUpload(db, room, user, key, name, digest, bytes.length);
+  const entry = await reserveUpload(db, room, user, key, name, digest, bytes.length, share);
   if (entry.published) return json({ ok: true });
   const count = Math.ceil(bytes.length / partBytes);
   let batch: D1PreparedStatement[] = [];

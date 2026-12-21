@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Paused script runs, one sealed file each, found by the run's id. Security invariant, as for step-list runs
 // (run-state.ts): a resume is taken once (the file is moved aside before the run goes on, so two resumes of one pause
 // never both run its side effects), only by the bot that started it, and only within a day. A saved run's bytes are JSON

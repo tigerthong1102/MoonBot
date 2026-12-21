@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // StartupBot's own MCP servers (agents, browser, computer, data, email, device) reached by URL instead of a stdio proxy
 // process each: every engine process otherwise starts one Node helper per server, about 7 threads each, all counted
 // against a container's pids limit. The URL form is the endpoint those proxies forward to (routes/own-mcp-http.ts), with

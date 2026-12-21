@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">Chuyển nhanh</string>
+    <string name="switch_saved">Yêu thích trên thiết bị này</string>
+    <string name="switch_recent">Vừa mở</string>
+    <string name="switch_save">Thêm vào mục yêu thích</string>
+    <string name="switch_remove">Bỏ khỏi mục yêu thích</string>
+    <string name="switch_clear">Xoá danh sách gần đây</string>
+    <string name="switch_empty">Chưa có cuộc trò chuyện nào</string>
+    <string name="switch_no_match">Không có kết quả</string>
+    <string name="switch_more">Cuộc trò chuyện khác</string>
+</resources>

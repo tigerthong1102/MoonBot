@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Ollama picks a context window from the machine's VRAM unless told otherwise: 4,096 tokens below 23 GB, which on a
 // laptop is less than our system prompt and tool list, and it drops the excess without an error. The OpenAI and Anthropic
 // routes every engine here speaks cannot set it (OpenAI's request has no such field), and /api/ps only knows a model once

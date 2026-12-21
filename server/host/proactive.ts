@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The proactive main agent, wired from ordinary routines: the checks a routine runs before any AI turn, the
 // read-and-draft fence its runs work inside, the brief its results become, and the proactive bot's default "Keep an eye
 // on my day" routine, created once with no button on a personal install or a personal Cloud that can reach connected

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A key is read from an environment variable or a file and never printed; an engine already set up is left alone unless --rotate.
 import { readFileSync } from "node:fs";
 

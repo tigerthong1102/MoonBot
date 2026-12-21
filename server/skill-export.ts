@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { BOT_PACKAGE_MAX_SKILLS } from "./bot-package.ts";
 import { burgerBotOf } from "../shared/skill-burger/saved.ts";
 import type { SkillsLibraryHost } from "./host/skills-library.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { HelperFollowupField } from "./helper-followup.ts";
 import type { MausColor } from "./wire.ts";
 

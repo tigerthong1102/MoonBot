@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // announcements/prompts.json: the project's switch for the app's upgrade prompts (server/announcements/prompts.ts reads it,
 // scripts/check-announcements.mjs holds every edit to it). A name in `off` stops that prompt wherever the file is read.
 export const PROMPTS_FILE = "announcements/prompts.json";

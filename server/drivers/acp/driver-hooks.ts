@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a driver may ask of the shared ACP runtime beyond its protocol answers. Only a driver that sets one of these
 // changes behaviour.
 import type { ChildProcess } from "node:child_process";

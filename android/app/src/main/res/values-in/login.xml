@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">Daftar dengan email</string>
+    <string name="ui_login_your_email">Email Anda</string>
+    <string name="ui_login_connect_with">Atau hubungkan dengan</string>
+    <string name="ui_login_see_more">Lihat lainnya</string>
+</resources>

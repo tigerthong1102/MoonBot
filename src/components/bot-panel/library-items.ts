@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { BotLibrary } from "../../../shared/bot-library";
 import { t } from "@/lib/i18n";
 import { visibleMessages, type Bot, type Message } from "@/state/store";

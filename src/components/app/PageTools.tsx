@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { shareableReportOrigin } from "@/lib/report-link";
 // A bot's page in the chat, artifact-style: its version stepper, Point, Share, Open in new tab and Full screen.
 import { api } from "@/state/api";

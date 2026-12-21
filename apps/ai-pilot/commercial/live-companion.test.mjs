@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import test from "node:test";
+import { nativeAccount } from "../../../electron/native-mobile-account.mjs";
 import { companionServer, companionSettings } from "./live-companion.mjs";
 import { listenLive } from "./live-listeners.mjs";
 import { consumption } from "./consumption.mjs";
@@ -69,6 +70,10 @@ test("disconnected requests still drain before either ledger is released", { tim
 test("native sign-in, hydration, plan work and logout share the paid account without a wallet", { timeout: 20000 }, async t => {
   const { s, ai, calls } = inferenceFixture();
   const commercial = consumption(s, ai, ["a"]);
+  const { discovery } = await import("../../../cloudflare/startupbot-accounts/discovery.mjs");
+  const { database, feed } = await import("../../../cloudflare/startupbot-accounts/discovery-fixture.mjs");
+  const db = database();
+  t.after(() => db.sql.close());
   const people = new Map();
   const http = async (raw, init) => {
     const url = new URL(raw);
@@ -81,6 +86,11 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
       const key = randomUUID();
       people.set(key, user);
       return Response.json({ user }, { headers: { "set-auth-token": key } });
+    }
+    if (url.pathname === "/v1/discovery" && people.has(token)) {
+      const id = people.get(token).id;
+      db.account(id);
+      return discovery(db, id, JSON.parse(init.body), "VN", feed);
     }
     if (url.pathname === "/v1/me" && people.has(token)) return Response.json({ user: people.get(token) });
     if (url.pathname.endsWith("/sign-out")) return Response.json({ success: people.delete(token) });
@@ -109,6 +119,14 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
     return result.token;
   };
   const token = await login("a@example.test");
+  const read = { action:"read", lang:"en", region:"auto" };
+  const update = await request("/api/discovery", token, read);
+  assert.equal(update.settings.enabled, false);
+  const save = { action:"save", owner:update.owner, revision:update.revision,
+    preferences:{ follow:["coding"], mute:["robotics"], learn:false, measure:false } };
+  await request("/api/discovery", token, save);
+  await request("/api/discovery", token, save, 409);
+  assert.equal((await request("/api/discovery", token, read)).blog[1].title, "Coding");
   for (const path of ["/wallet", "/plans", "/admin", "/mobile", "/checkout"])
     await request(path, token, undefined, 404);
   for (const path of ["/checkout", "/webhooks/paddle", "/mobile/send", "/v1/chat/completions"])
@@ -129,9 +147,28 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
   assert.ok(reply.commercial.used > 0);
   assert.equal(reply.commercial.used, s.active(account).spent);
   assert.equal(calls.length, 1);
+  const desktop = nativeAccount(mobileOrigin, () => {}, (input, init) =>
+    fetch(url + input.slice(mobileOrigin.length), init));
+  try {
+    assert.deepEqual(await desktop.run("code", { email:"a@example.test" }), {ok:true});
+    assert.deepEqual(await desktop.run("login", { otp:"12345678",save:true }), {ok:true});
+    assert.deepEqual(await desktop.run("read"), {empty:true});
+    const report = await desktop.run("usage");
+    assert.equal(report.commercial.used, reply.commercial.used);
+    assert.equal(report.breakdown[0].models[0].model, models[0]);
+    assert.equal(report.breakdown[0].cost, reply.commercial.used);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(await desktop.run("logout"), {ok:true});
+    assert.deepEqual(await desktop.run("usage"), {error:"expired"});
+  } finally {
+    desktop.dispose();
+  }
   const second = await login("b@example.test");
+  assert.equal((await request("/api/discovery", second, read)).settings.enabled, false);
+  await request("/api/discovery", second, save, 409);
   assert.equal(Object.hasOwn(await request("/api/account-usage", second), "commercial"), false);
   await request("/api/auth/logout", token, {});
+  await request("/api/discovery", token, read, 401);
   await request("/api/account-usage", token, undefined, 401);
   await close();
 });

@@ -12,4 +12,11 @@
     <string name="usage_prior">Earlier OpenRouter reservations still pending (before today, UTC)</string>
     <string name="usage_missing">Data unavailable</string>
     <string name="usage_plan_draft">Draft a reply using plan allowance</string>
+    <string name="usage_detail_tokens">Total tokens</string>
+    <string name="usage_detail_input">Input</string>
+    <string name="usage_detail_output">Output</string>
+    <string name="usage_detail_models">By model</string>
+    <string name="usage_detail_period">Current period</string>
+    <string name="usage_detail_lifetime">All time</string>
+    <string name="usage_detail_today">Today (UTC)</string>
 </resources>

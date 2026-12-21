@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 

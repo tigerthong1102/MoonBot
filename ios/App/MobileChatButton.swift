@@ -4,7 +4,7 @@ import SwiftUI
 struct MobileChatButton: View {
     @EnvironmentObject private var session: Session
     @State private var presenting = false
-    var title: LocalizedStringKey = "Chat without a computer"
+    var title: LocalizedStringKey = "Sign up or sign in"
 
     var prominent = false
     var visible = true
@@ -54,7 +54,7 @@ struct MobileChatButton: View {
                 }
                 Button { presenting = true } label: { Text("Sign in to another account", tableName: "StartupBotMobile") }
             }
-            .sheet(isPresented: $presenting) { MobileEmailLogin(connection: connection, title: title).environmentObject(session) }
+            .sheet(isPresented: $presenting) { MobileEmailLogin(connection: connection).environmentObject(session) }
         }
     }
 }
@@ -62,19 +62,26 @@ struct MobileChatButton: View {
 private struct LoginField: View {
     let label: Text
     @Binding var value: String
+    var sensitive = false
     @FocusState private var editing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             label
-                .font(.subheadline)
+                .font(CompanionType.content)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
-            TextField(text: $value, prompt: Text(verbatim: "")) { label }
+            Group {
+                if sensitive { SecureField(text: $value, prompt: Text(verbatim: "")) { label } }
+                else { TextField(text: $value, prompt: Text(verbatim: "")) { label } }
+            }
                 .accessibilityLabel(label)
-                .textFieldStyle(.roundedBorder)
                 .focused($editing)
-                .frame(minHeight: 44)
+                .textFieldStyle(.plain)
+                .font(CompanionType.content)
+                .padding(.horizontal, CompanionSpacing.row)
+                .frame(minHeight: CompanionSpacing.primaryControl)
+                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: CompanionSpacing.small))
                 .environment(\.layoutDirection, .leftToRight)
         }
         .contentShape(Rectangle())
@@ -82,143 +89,456 @@ private struct LoginField: View {
     }
 }
 
-private struct MobileEmailLogin: View {
+private struct AccountActionStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.72 : enabled ? 1 : 0.8)
+    }
+}
+
+struct MobileEmailLogin<Header: View, Footer: View>: View {
     let connection: Connection
-    let title: LocalizedStringKey
+    var onConnect: (() -> Void)?
+    var onClose: (() -> Void)?
+    private let header: () -> Header
+    private let footer: () -> Footer
+
+    init(connection: Connection, onConnect: (() -> Void)? = nil, onClose: (() -> Void)? = nil,
+         @ViewBuilder header: @escaping () -> Header = { EmptyView() },
+         @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }) {
+        self.connection = connection
+        self.onConnect = onConnect
+        self.onClose = onClose
+        self.header = header
+        self.footer = footer
+    }
+
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
     @State private var email = ""
     @State private var form = MobileCodeForm()
     @State private var recovery = MobileCodeRecovery()
     @State private var error: String?
+    @State private var choosing = false
+    @State private var passwordMode = false
+    @State private var password = ""
+    @State private var needsFactor = false
+    @State private var factor = ""
+    @State private var confirmation: NativeAccountLogin.Challenge?
     @State private var submitting = false
-    @State private var startingDevice = false
     @State private var device: CompanionClient.MobileDevice?
+    @State private var checking = false
+    @State private var checkFailed = false
+    @State private var answer = ""
+    @FocusState private var addressFocused: Bool
 
-    var body: some View {
-        NavigationStack {
-            Form {
-                Text(title, tableName: "StartupBotMobile")
-                    .font(.title2)
+    private var address: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var verifying: Bool { passwordMode || form.acceptsCode }
+    private var canSubmit: Bool {
+        if checking || submitting { return false }
+        if !choosing { return !address.isEmpty }
+        if confirmation != nil { return true }
+        if needsFactor { return !factor.isEmpty }
+        if passwordMode { return !password.isEmpty && password.utf16.count <= 128 }
+        return form.canSubmit(hasDeviceApproval: false)
+    }
+
+    private func reset() {
+        device = nil
+        form = MobileCodeForm()
+        password = ""
+        passwordMode = false
+        needsFactor = false
+        confirmation = nil
+        factor = ""
+        answer = ""
+        checking = false
+        checkFailed = false
+        error = nil
+    }
+
+    private func proceed() {
+        guard canSubmit else { return }
+        error = nil
+        if !choosing {
+            guard MobileCodeForm.validEmail(address) else {
+                error = AppLanguage.message(LocalizedStringResource("Enter a valid email address.", table: "StartupBotMobile"))
+                return
+            }
+            addressFocused = false
+            choosing = true
+            #if DEBUG && MOBILE_CHAT_FIXTURE
+            // Exercise the keypad layout offline without requesting or verifying a real code.
+            if address == "layout@example.invalid", MobileChatButton.origin?.host == "mobile.example.invalid",
+               ProcessInfo.processInfo.arguments.contains("--startupbot-test-code-layout") {
+                form.receivedCodeResponse(desktopHandoff: true)
+            }
+            #endif
+            return
+        }
+        submitting = true
+    }
+
+    private func method(_ title: Text, password: Bool) -> some View {
+        let selected = passwordMode == password
+        return Button {
+            passwordMode = password
+        } label: {
+            HStack(spacing: CompanionSpacing.tight) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+                title
+                    .font(CompanionType.content)
+                    .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                LoginField(label: Text("Email", tableName: "StartupBotMobile"), value: $email)
-                    .accessibilityIdentifier("mobile-login-email")
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .keyboardType(.emailAddress).textContentType(.emailAddress)
-                    .disabled(form.acceptsCode || submitting)
-                if !form.acceptsCode, let handoff = recovery.handoff(for: email.trimmingCharacters(in: .whitespacesAndNewlines)) {
-                    Button { form.receivedCodeResponse(desktopHandoff: handoff); error = nil } label: {
-                        Text("I already have a code", tableName: "StartupBotMobile")
-                    }.disabled(submitting)
+            }
+            .padding(.horizontal, CompanionSpacing.small)
+            .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(password ? "login-use-password" : "login-use-email-code")
+    }
+
+    @ViewBuilder private var methods: some View {
+        method(Text("Email code", tableName: "StartupBotMobile"), password: false)
+        method(Text("Password", tableName: "StartupBotMobile"), password: true)
+    }
+
+    @ViewBuilder private var addressField: some View {
+        if choosing {
+            Button {
+                reset()
+                choosing = false
+                addressFocused = true
+            } label: {
+                Label { Text(verbatim: address).foregroundStyle(.primary) } icon: { Image(systemName: "pencil") }
+                    .font(CompanionType.content).frame(minHeight: 44)
+            }.accessibilityHint(Text("Change email", tableName: "StartupBotMobile"))
+            if !form.acceptsCode && !needsFactor && confirmation == nil && !checking {
+                // A segmented picker clips long translations and ignores larger reading sizes.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: CompanionSpacing.small) { methods }.fixedSize(horizontal: true, vertical: false)
+                    VStack(spacing: 0) { methods }
                 }
-                if !form.acceptsCode {
-                    Button { startingDevice = true; submitting = true } label: {
-                        Text("Sign up or sign in", tableName: "StartupBotMobile")
-                    }.disabled(submitting || email.isEmpty)
+                .frame(maxWidth: .infinity)
+                .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: CompanionSpacing.row))
+                .onChange(of: passwordMode) { _, _ in
+                    password = ""
+                    device = nil
+                    error = nil
                 }
-                if form.acceptsCode {
-                    if form.handoffAvailable {
-                        Toggle(isOn: $form.allowDrafts) {
-                            Text("Send desktop tasks to my receiving computer", tableName: "StartupBotMobile")
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+            }
+        } else {
+            Text("Sign up with email").font(CompanionType.content)
+            TextField("Your email", text: $email)
+                .font(CompanionType.content)
+                .accessibilityLabel(Text("Email", tableName: "StartupBotMobile"))
+                .accessibilityIdentifier("mobile-login-email")
+                .textFieldStyle(.plain)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .keyboardType(.emailAddress).textContentType(.emailAddress)
+                .focused($addressFocused)
+                .submitLabel(.continue)
+                .onSubmit { proceed() }
+                .onChange(of: email) { _, _ in error = nil }
+                .padding(.horizontal, CompanionSpacing.row).frame(minHeight: CompanionSpacing.primaryControl)
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(addressFocused ? Color.accentColor : .primary.opacity(0.19)))
+                .contentShape(Rectangle())
+                .onTapGesture { addressFocused = true }
+        }
+    }
+
+    @ViewBuilder private var verification: some View {
+        if confirmation != nil {
+            EmptyView()
+        } else if needsFactor {
+            LoginField(label: Text("Authenticator code", tableName: "StartupBotMobile"), value: $factor, sensitive: true)
+                .accessibilityIdentifier("mobile-login-factor")
+                .textInputAutocapitalization(.never).autocorrectionDisabled().textContentType(.oneTimeCode)
+        } else if passwordMode {
+            LoginField(label: Text("Password", tableName: "StartupBotMobile"), value: $password, sensitive: true)
+                .textContentType(.password).accessibilityIdentifier("mobile-login-password")
+        } else {
+            LoginField(label: Text("Email code", tableName: "StartupBotMobile"), value: $form.code, sensitive: true)
+                .accessibilityIdentifier("mobile-login-code")
+                .keyboardType(.numberPad).textContentType(.oneTimeCode)
+        }
+        Text("Chats are automatically saved to your account. This is required.", tableName: "StartupBotMobile")
+            .font(CompanionType.detail).foregroundStyle(.secondary)
+            .accessibilityIdentifier("account-history-notice")
+        if form.handoffAvailable || device?.desktopHandoff == true {
+            Toggle(isOn: $form.allowDrafts) {
+                Text("Send desktop tasks to my receiving computer", tableName: "StartupBotMobile")
+            }
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if checking {
+            AccountHumanCheck(answer: $answer, failed: $checkFailed)
+                .frame(height: 84)
+                .onChange(of: answer) { _, token in
+                    guard !token.isEmpty && !submitting else { return }
+                    checking = false
+                    submitting = true
+                }
+                .onChange(of: checkFailed) { _, failed in
+                    if failed {
+                        checking = false
+                        error = NativeAccountLogin.Failure.unavailable.message
                     }
-                    Toggle(isOn: $form.saveHistory) {
-                        Text("Save chats to my account (required)", tableName: "StartupBotMobile")
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let device, let url = try? device.browserURL() {
-                        Text("Enter this code in your browser, then return here to sign in.", tableName: "StartupBotMobile")
-                        Text(verbatim: device.code).monospaced()
-                            .environment(\.layoutDirection, .leftToRight)
-                        Link(destination: url) { Text("Open in browser", tableName: "StartupBotMobile") }
-                    } else {
-                        LoginField(label: Text("Email code", tableName: "StartupBotMobile"), value: $form.code)
-                            .accessibilityIdentifier("mobile-login-code")
-                            .keyboardType(.numberPad).textContentType(.oneTimeCode)
-                        Text("If you get a code, enter it here. To request another code, select “Change email”, then “Send email code”.", tableName: "StartupBotMobile")
-                            .font(.footnote).foregroundStyle(Color.primary.opacity(0.78))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Button { device = nil; form = MobileCodeForm(); error = nil } label: {
-                        Text("Change email", tableName: "StartupBotMobile")
-                    }.disabled(submitting)
                 }
-                if let error { Text(error).foregroundStyle(.red) }
-                if !form.acceptsCode {
-                    Text("Only accounts without a password can use a code sent by email.", tableName: "StartupBotMobile")
-                        .font(.footnote).foregroundStyle(Color.primary.opacity(0.78))
-                }
-                Button { submitting = true } label: {
+        } else {
+            Button { proceed() } label: {
+                Group {
                     if submitting { ProgressView() }
-                    else if form.acceptsCode { Text("Sign in", tableName: "StartupBotMobile") }
-                    else { Text("Send email code", tableName: "StartupBotMobile") }
+                    else if verifying { Text("Sign in", tableName: "StartupBotMobile") }
+                    else if choosing { Text("Send email code", tableName: "StartupBotMobile") }
+                    else { Text("Sign up or sign in", tableName: "StartupBotMobile") }
                 }
-                .accessibilityIdentifier("mobile-login-send")
-                .disabled(submitting || email.isEmpty || (form.acceptsCode && ((device == nil && form.code.isEmpty) || !form.saveHistory)))
+                .font(CompanionType.title)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CompanionSpacing.small)
+                .padding(.vertical, CompanionSpacing.tight)
+                .frame(maxWidth: .infinity, minHeight: CompanionSpacing.primaryControl)
+                .foregroundStyle(Color(uiColor: .systemBackground))
+                .background(Color.primary, in: Capsule())
             }
-            .multilineTextAlignment(.leading)
-            .lineLimit(nil)
+            .buttonStyle(AccountActionStyle())
+            .accessibilityIdentifier("mobile-login-send")
+            .disabled(!canSubmit)
+        }
+    }
+
+    private func panel(pinned: Bool) -> some View {
+        VStack(alignment: .leading, spacing: CompanionSpacing.small) {
+            if !verifying {
+                VStack(spacing: CompanionSpacing.tight) {
+                    Image("StartupBotLogo").resizable().scaledToFit().frame(width: 44, height: 44)
+                        .clipShape(RoundedRectangle(cornerRadius: 11)).accessibilityHidden(true)
+                    Text(verbatim: "StartupBot").font(CompanionType.documentTitle)
+                    Text("Build Your AI Team").font(CompanionType.content).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            }
+            addressField
+            if verifying { verification }
+            else if choosing, let handoff = recovery.handoff(for: address) {
+                Button { form.receivedCodeResponse(desktopHandoff: handoff); error = nil } label: {
+                    Text("I already have a code", tableName: "StartupBotMobile")
+                }.frame(minHeight: 44)
+            }
+            if let error { Text(error).font(CompanionType.content).foregroundStyle(.red) }
+            if !pinned {
+                if verifying { terms }
+                actions.padding(.top, choosing || verifying ? 0 : CompanionSpacing.tight)
+            }
+            if !choosing, let onConnect {
+                ProviderChoices(onConnect: onConnect) { addressFocused = true }
+            }
+        }
+        .font(CompanionType.content)
+        .disabled(submitting)
+        .padding(.horizontal, CompanionSpacing.row)
+        .padding(.bottom, CompanionSpacing.row).padding(.top, verifying && onClose != nil ? CompanionSpacing.primaryControl : CompanionSpacing.row)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: CompanionSpacing.section))
+        .overlay(RoundedRectangle(cornerRadius: CompanionSpacing.section).strokeBorder(.primary.opacity(0.12)))
+        .overlay(alignment: .topLeading) {
+            header().padding(4)
+        }
+        .overlay(alignment: .topTrailing) {
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(CompanionType.content)
+                        .frame(minWidth: CompanionSpacing.tapTarget, minHeight: CompanionSpacing.tapTarget)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel("Not now")
+                    .accessibilityIdentifier("welcome-skip").padding(4)
+            }
+        }
+        .onChange(of: form.code) { _, value in if !submitting && !value.isEmpty { error = nil } }
+        .task(id: submitting) {
+            guard submitting else { return }
+            defer { submitting = false; answer = "" }
+            await submit()
+        }
+    }
+
+    @ViewBuilder var body: some View {
+        if onConnect != nil { page }
+        else {
+            NavigationStack {
+                page.toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { dismiss() } label: { Label("Cancel", systemImage: "xmark") }
+                            .accessibilityIdentifier("mobile-login-cancel")
+                    }
+                }
+            }
+        }
+    }
+
+    // The scroll view owns the keyboard inset in both welcome and account-switching flows.
+    // Leave the entire form scrollable if a short window cannot fit controls and a field.
+    @ScaledMetric(relativeTo: .body) private var minimumViewport: CGFloat = 224
+
+    private var page: some View {
+        GeometryReader { viewport in
+            let pinned = verifying && !checking && viewport.size.height >= minimumViewport
+            let page = ScrollView {
+                VStack(spacing: CompanionSpacing.small) {
+                    content(pinned: pinned)
+                    footer()
+                }
+                .padding(.horizontal, onConnect == nil ? CompanionSpacing.row : CompanionSpacing.small)
+                .frame(maxWidth: 480).frame(maxWidth: .infinity)
+                .frame(minHeight: !choosing && onConnect != nil ? max(0, viewport.size.height - 24) : 0)
+            }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(Text("Sign in", tableName: "StartupBotMobile"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Cancel") { dismiss() }.accessibilityIdentifier("mobile-login-cancel") }
-            .task(id: submitting) {
-                guard submitting else { return }
-                defer { submitting = false; startingDevice = false }
-                error = nil
-                let verifying = form.acceptsCode
-                do {
-                    let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if let device {
-                        if try await session.finishMobileDevice(connection, email: address, device: device, allowDrafts: form.allowDrafts) {
-                            dismiss()
-                        } else {
-                            error = AppLanguage.message(LocalizedStringResource("Approve the device in your browser, then return here and select “Sign in” again.", table: "StartupBotMobile"))
-                        }
-                    } else if verifying {
-                        try await session.signInToMobile(connection, email: address, code: form.code, allowDrafts: form.allowDrafts)
-                        dismiss()
-                    } else {
-                        guard MobileCodeForm.validEmail(address) else {
-                            error = AppLanguage.message(LocalizedStringResource("Enter a valid email address.", table: "StartupBotMobile"))
-                            return
-                        }
-                        if startingDevice {
-                            let grant = try await CompanionClient(connection: connection, token: nil).startMobileDevice(email: address)
-                            device = grant
-                            form.receivedCodeResponse(desktopHandoff: grant.desktopHandoff)
-                            return
-                        }
-                        if recovery.handoff(for: address) == nil { recovery.remember(address, handoff: false) }
-                        let response = try await CompanionClient(connection: connection, token: nil).requestMobileCode(email: address)
-                        recovery.remember(address, handoff: response.desktopHandoff)
-                        form.receivedCodeResponse(desktopHandoff: response.desktopHandoff)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if pinned {
+                    VStack(spacing: CompanionSpacing.tight) {
+                        terms
+                        actions
                     }
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    let failure = error as? MobileAuthError
-                    let reason = failure?.reason
-                    if device != nil && failure?.invalidatesDeviceApproval == true {
-                        device = nil
-                        form = MobileCodeForm()
-                        self.error = AppLanguage.message(LocalizedStringResource("This device code is no longer valid. Start sign-in again.", table: "StartupBotMobile"))
-                    } else if startingDevice || device != nil {
-                        self.error = AppLanguage.message((reason == .rateLimited ? MobileAuthFailure.rateLimited : .unavailable).loginMessage)
-                    } else if !verifying {
-                        if reason != .rateLimited {
-                            recovery.remember(email.trimmingCharacters(in: .whitespacesAndNewlines), handoff: false)
-                        }
-                        form.failedCodeRequest(reason)
-                        self.error = AppLanguage.message((reason ?? .sendUnconfirmed).loginMessage)
-                    } else if let reason {
-                        self.error = AppLanguage.message(reason.loginMessage)
-                    } else {
-                        self.error = error.localizedDescription
-                    }
+                    .font(CompanionType.content)
+                    .disabled(submitting)
+                    .frame(maxWidth: 420)
+                    .padding(.horizontal, CompanionSpacing.section)
+                    .padding(.vertical, CompanionSpacing.small)
+                    .frame(maxWidth: .infinity)
+                    .background(.regularMaterial)
+                } else {
+                    Color.clear.frame(height: 24).allowsHitTesting(false)
                 }
             }
+            // The welcome panel has its own top controls, with no overlaid toolbar.
+            if #available(iOS 26.0, *), onConnect != nil {
+                page.scrollEdgeEffectHidden(true, for: .top)
+            } else {
+                page
+            }
+        }
+    }
+
+    @ViewBuilder private var terms: some View {
+        let edition = AppLanguage.message(LocalizedStringResource("terms_edition", defaultValue: "en", table: "ProductPrivacy"))
+        if let terms = URL(string: "https://startupbot.ai/\(edition)/terms/") {
+            Link(destination: terms) {
+                Text(LocalizedStringResource(
+                    "account_terms", defaultValue: "By continuing, you agree to the StartupBot Terms.", table: "ProductPrivacy"
+                ))
+                    .font(CompanionType.detail).underline().foregroundStyle(Color.primary.opacity(0.78))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("mobile-login-terms")
+        }
+    }
+
+    private func content(pinned: Bool) -> some View {
+        VStack(spacing: 2) {
+            panel(pinned: pinned)
+            if !verifying { terms }
+        }.frame(maxWidth: 460).frame(maxWidth: .infinity)
+    }
+
+    // Signing in must never grant permission to forward chat content.
+    private func submit() async {
+        do {
+            let client = CompanionClient(connection: connection, token: nil)
+            if device == nil && !form.acceptsCode {
+                if !passwordMode, try await client.usesPrivateEmailCodes() {
+                    try Task.checkCancellation()
+                    try await legacyCode(client)
+                    return
+                }
+                device = try await client.startMobileDevice(email: address)
+            }
+            try Task.checkCancellation()
+            if let device {
+                if confirmation == nil && (passwordMode || !form.acceptsCode) && answer.isEmpty {
+                    checkFailed = false
+                    checking = true
+                    return
+                }
+                let login = NativeAccountLogin()
+                if !verifying {
+                    let delivery = try await login.send(email: address, device: device, check: answer)
+                    try Task.checkCancellation()
+                    form.receivedCodeResponse(desktopHandoff: device.desktopHandoff)
+                    if delivery == .unconfirmed {
+                        error = AppLanguage.message(MobileAuthFailure.sendUnconfirmed.loginMessage)
+                    }
+                    return
+                }
+                if confirmation == nil {
+                    let next = try await login.confirm(email: address, device: device,
+                        otp: form.code.trimmingCharacters(in: .whitespacesAndNewlines),
+                        password: password, factor: factor, check: passwordMode ? answer : nil)
+                    if next == .authenticator {
+                        needsFactor = true
+                        return
+                    }
+                    confirmation = next
+                    if next == .approved {
+                        password = ""
+                        form.code = ""
+                        factor = ""
+                    }
+                }
+                // Retain the polling step across network errors. A pending grant is not a login.
+                guard let outcome = confirmation else { return }
+                let signedIn = try await outcome.exchange {
+                    try await session.finishMobileDevice(connection, email: address, device: device,
+                        allowDrafts: form.allowDrafts, aiSharing: false)
+                }
+                if !signedIn {
+                    confirmation = nil
+                    throw NativeAccountLogin.Failure.unavailable
+                }
+            } else {
+                try await session.signInToMobile(connection, email: address, code: form.code,
+                    allowDrafts: form.allowDrafts, aiSharing: false)
+            }
+            reset()
+            if onConnect == nil { dismiss() }
+        } catch {
+            guard !Task.isCancelled else { return }
+            let auth = error as? MobileAuthError
+            if auth?.invalidatesDeviceApproval == true || (error as? NativeAccountLogin.Failure) == .expired {
+                reset()
+            }
+            if let failure = error as? NativeAccountLogin.Failure {
+                self.error = needsFactor && failure == .credentials ? NativeAccountLogin.Failure.code.message : failure.message
+            } else if let auth {
+                self.error = AppLanguage.message(auth.reason.loginMessage)
+            } else {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    private func legacyCode(_ client: CompanionClient) async throws {
+        do {
+            let response = try await client.requestMobileCode(email: address)
+            recovery.remember(address, handoff: response.desktopHandoff)
+            form.receivedCodeResponse(desktopHandoff: response.desktopHandoff)
+        } catch {
+            let reason = (error as? MobileAuthError)?.reason
+            form.failedCodeRequest(reason)
+            if form.acceptsCode { recovery.remember(address, handoff: false) }
+            else if reason != .rateLimited { recovery.forget(address) }
+            throw error
         }
     }
 }
@@ -253,7 +573,7 @@ extension MobileAuthFailure {
         switch self {
         case .rateLimited:
             LocalizedStringResource("Too many sign-in attempts. Wait before trying again.", table: "StartupBotMobile")
-        case .unavailable:
+        case .unavailable, .codeDenied, .browserRequired:
             LocalizedStringResource("The sign-in service is unavailable. Try again later.", table: "StartupBotMobile")
         case .unverifiedCode:
             LocalizedStringResource("The code could not be verified. Check the code or request a new one.", table: "StartupBotMobile")

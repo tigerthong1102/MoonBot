@@ -285,6 +285,19 @@ describe("Brazilian Portuguese approval cards", () => {
 });
 
 describe("spoken permission scope", () => {
+  it.each(shippedLanguages)("keeps routine confirmation in chat in $tag", async ({ tag }) => {
+    await loadLocale(tag);
+    const { pending } = commandApproval();
+    const card = pending.message.card!;
+    card.title = "Daily?";
+    card.routineRequest = { scriptApprovalRequired: true } as typeof card.routineRequest;
+    const reminder = t("approval.voice.routineReview");
+    expect(reminder).toContain("no");
+    expect(spokenApprovalPrompt(pending, "Mochi")).toBe(
+      [t("approval.voice.routine", { requester: "Mochi", title: "Daily?" }), reminder].join(" "),
+    );
+  });
+
   it.each(shippedLanguages)("uses the actual question and choices in $tag", async ({ tag }) => {
     await loadLocale(tag);
     const { pending } = commandApproval();

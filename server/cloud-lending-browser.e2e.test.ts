@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Browsing through a lent PC, on one machine: a real server booted as a Cloud home, a second real server as the PC's
 // own desktop server (its screen lease), and the real outbound connector between them. A scripted cua-driver stands in
 // for the PC's screen and answers browser tools the way cua-driver does for a browser without a DevTools endpoint.

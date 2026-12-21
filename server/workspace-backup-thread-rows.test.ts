@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -78,9 +79,19 @@ describe("a later release's thread database (registry.db) in a workspace backup"
     expect(readFileSync(join(result.safetyCopyPath!, "data", "registry.db"), "utf8")).toBe("rows of the folder being replaced");
   });
 
+  it("recognizes an in-progress registry history write only at the workspace root", () => {
+    const writing = "registry-history.json.35547.b30b8fdb-0c75-4c98-90dd-5293af979325.tmp";
+    expect(threadRowsFile(writing)).toBe(true);
+    expect(omittedFromWorkspaceBackup(writing)).toBe(true);
+    for (const path of [`workspaces/bot/${writing}`, "registry-history.json.notes.tmp", writing + ".txt"]) {
+      expect(threadRowsFile(path), path).toBe(false);
+      expect(omittedFromWorkspaceBackup(path), path).toBe(false);
+    }
+  });
+
   it("is never carried by a backup this release makes, nor are the registry's copies; a restore moves the destination's own aside", async () => {
     const source = folderWithRows();
-    const copies = ["registry.generation", "bots.before-rows.json", "groups.before-rows.json", "bots.json.unaccepted-2026", "groups.json.unaccepted-2026", "registry.db.damaged-2026"];
+    const copies = ["registry-history.json.83.b30b8fdb-0c75-4c98-90dd-5293af979325.tmp", "registry.generation", "bots.before-rows.json", "groups.before-rows.json", "bots.json.unaccepted-2026", "groups.json.unaccepted-2026", "registry.db.damaged-2026"];
     for (const name of copies) writeFileSync(join(source, name), "a private thread inline");
     mkdirSync(join(source, "registry-backups"));
     writeFileSync(join(source, "registry-backups", "registry-2026-12-05.db"), "an older copy");

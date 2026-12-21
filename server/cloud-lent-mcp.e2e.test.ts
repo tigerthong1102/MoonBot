@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real server booted as a Cloud home, the real outbound connector on the Mac side, and two MCP servers on the Mac: one
 // a program, one at a loopback address. Each runs only where the Mac lends it, and a bot's turn on My Cloud reaches it as
 // any other MCP server.

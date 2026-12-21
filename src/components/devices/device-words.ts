@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Box, Cloud, Laptop, Monitor, Server, Smartphone, type LucideIcon } from "lucide-react";
 import type { LocaleKey } from "@/locales";
 import { t } from "@/lib/i18n";

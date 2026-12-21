@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { BotAvatar } from "@/components/Avatar";
 import { productName } from "@/lib/brand";

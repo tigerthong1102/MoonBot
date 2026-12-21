@@ -1,3 +1,4 @@
+import {logSubject} from "@/lib/discovery";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, X } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -67,6 +68,12 @@ export function SettingsWindow() {
   const [arrived, setArrived] = useState(0);
   const pages = visiblePages(ctx);
   const page = pageById(target.page);
+  useEffect(()=>{
+    const topic=target.page==="usage"?"cost":target.page==="skills"?"skills":target.page==="ai"?"models":target.page==="bots"?"agents":null;
+    if(!topic || narrow && !narrowPage)return;
+    const timer=window.setTimeout(()=>logSubject(topic),2500);
+    return ()=>window.clearTimeout(timer);
+  },[target.page,narrow,narrowPage]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 

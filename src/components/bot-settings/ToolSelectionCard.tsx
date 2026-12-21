@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";

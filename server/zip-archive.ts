@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Reads a ZIP that was already checked against a pinned SHA-256, without loading it into memory: the central directory
 // is parsed from the end of the file, and each member is inflated straight to disk, never past the size it declares.
 // No ZIP64, no encryption, no links: a pinned vendor archive needs none of them. listZipSync and readZipMemberSync

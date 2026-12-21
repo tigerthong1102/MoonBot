@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Modified for StartupBot.
 // The desktop's "Add a server" install, end to end, against a throwaway Linux container running sshd and systemd:
 // the real ssh client, install, service, tunnel and pairing code, with a key made here under a throwaway HOME.
 // Uses the candidate package assembled by node scripts/build-npm-package.mjs. Docker, outbound Node and dependency

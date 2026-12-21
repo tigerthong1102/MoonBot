@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The agents tool bridge as a pure module: which tools of a profile stay
 // listed, which go behind find_tool / use_tool, what a search returns, what a
 // bridged call comes to, and the three small helpers the gates and the

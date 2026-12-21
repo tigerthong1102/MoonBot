@@ -23,7 +23,7 @@ describe("call mode", () => {
 
   it("says, where Live is chosen, what a Live call sends to OpenAI", () => {
     const live = callModeHint("live");
-    expect(live).toContain("A Live call sends your voice to OpenAI, along with the chat's recent messages, the bot's answers and the details of any approval it asks for. The OpenAI key stays on your computer.");
+    expect(live).toContain("Your computer sends your API key to OpenAI to authenticate. Live calls send your voice and may share recent messages, bot replies and approval request details with the same service.");
     expect(callModeHint("turns")).toBe(t("call.mode.turnsHint"));
   });
 
@@ -72,9 +72,32 @@ describe("call mode", () => {
     }
   });
 
-  it("says the OpenAI key stays on the Cloud when the chat is on the person's Cloud", () => {
+  it("names the recipient of the API key and distinguishes it from the call credential", () => {
+    const recipients = {
+      openai: "OpenAI", azure: "your Azure OpenAI resource", custom: "your custom endpoint",
+      fish: "Fish Audio", gemini: "Google’s Gemini API", elevenlabs: "ElevenLabs",
+    };
+    for (const [provider, recipient] of Object.entries(recipients)) {
+      for (const cloudHome of [false, true]) {
+        const text = liveDisclosure({ cloudHome, [provider]: true });
+        const host = cloudHome ? "The Cloud" : "Your computer";
+        expect(text).toContain(`${host} sends your API key to ${recipient} to authenticate.`);
+        expect(text).toContain("recent messages, bot replies and approval request details");
+        if (provider === "gemini") {
+          expect(text).toContain("only when it answers directly");
+          expect(text).toContain("short-lived token");
+        } else {
+          expect(text).toContain("may share");
+        }
+        if (provider === "fish") expect(text).toContain("single-use token");
+        if (provider === "elevenlabs") expect(text).toContain("short-lived signed link");
+      }
+    }
+  });
+
+  it("identifies Cloud as the host that authenticates with OpenAI", () => {
     const live = callModeHint("live", { cloudHome: true });
-    expect(live).toContain("A Live call sends your voice to OpenAI, along with the chat's recent messages, the bot's answers and the details of any approval it asks for. The OpenAI key stays in the Cloud.");
+    expect(live).toContain("The Cloud sends your API key to OpenAI to authenticate. Live calls send your voice and may share recent messages, bot replies and approval request details with the same service.");
     expect(live).not.toContain("your computer");
     expect(liveDisclosure({ cloudHome: true })).toBe(t("call.live.disclosureCloud"));
     expect(liveDisclosure({ cloudHome: false })).toBe(t("call.live.disclosure"));

@@ -9,6 +9,12 @@ struct MobileCodeRecovery {
 
     func handoff(for address: String) -> Bool? { emails[key(address)] }
 
+    mutating func forget(_ address: String) {
+        let normalized = key(address)
+        emails.removeValue(forKey: normalized)
+        order.removeAll { $0 == normalized }
+    }
+
     mutating func remember(_ address: String, handoff: Bool) {
         let normalized = key(address)
         order.removeAll { $0 == normalized }
@@ -29,9 +35,12 @@ struct MobileCodeForm {
 
     var code = ""
     var allowDrafts = false
-    var saveHistory = false
     private(set) var acceptsCode = false
     private(set) var handoffAvailable = false
+
+    func canSubmit(hasDeviceApproval: Bool) -> Bool {
+        !acceptsCode || hasDeviceApproval || !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     mutating func receivedCodeResponse(desktopHandoff: Bool) {
         self = Self()
@@ -41,6 +50,6 @@ struct MobileCodeForm {
 
     mutating func failedCodeRequest(_ failure: MobileAuthFailure?) {
         self = Self()
-        acceptsCode = failure != .rateLimited
+        acceptsCode = failure != .rateLimited && failure != .browserRequired && failure != .codeDenied
     }
 }

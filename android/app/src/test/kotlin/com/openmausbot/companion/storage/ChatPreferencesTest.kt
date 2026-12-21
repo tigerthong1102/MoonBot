@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 package com.openmausbot.companion.storage
 
 import android.content.Context

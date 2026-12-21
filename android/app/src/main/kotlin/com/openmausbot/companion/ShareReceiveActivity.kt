@@ -33,7 +33,7 @@ class ShareReceiveActivity : Activity() {
                         )
                     } catch (error: Exception) {
                         SharePayload.Failed(
-                            (error as? ShareLoadException)?.message ?: SharePolicy.generic(),
+                            (error as? ShareLoadException)?.notice ?: SharePolicy.generic(),
                         )
                     }
                 },

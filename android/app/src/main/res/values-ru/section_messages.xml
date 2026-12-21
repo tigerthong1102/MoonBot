@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">Руководитель</string>
+    <string name="ui_section_chief_conflict">В разделе может быть только один руководитель. Выберите не более одного. Если в этом разделе уже есть другой руководитель, выберите раздел без руководителя.</string>
+    <string name="ui_section_pinned_stay">Боты останутся в разделе «Закреплённые», пока вы их не открепите.</string>
+    <string name="ui_section_at_limit">Вы выбрали 100 ботов. Это максимум для одного раздела.</string>
+    <string name="ui_section_under_limit">Выберите до 100 ботов для одного раздела.</string>
+</resources>

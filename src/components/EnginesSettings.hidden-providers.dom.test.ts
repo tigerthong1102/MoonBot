@@ -217,7 +217,7 @@ describe("Settings → AI: Sign out on other CLI sign-ins", () => {
     await click(rowButton("antigravity"));
     await click(container.querySelector('[data-account="antigravity"] button[aria-label="Options for Antigravity"]'));
     await click([...container.querySelectorAll('[data-account="antigravity"] [role="menuitem"]')].find((item) => item.textContent === "Sign out"));
-    expect(document.body.textContent).toContain("Bots that use this account need it signed in again before their next task.");
+    expect(document.body.textContent).toContain("Sign in to this account again before the bots that use it start their next task. Running tasks won’t be cancelled.");
     expect(document.body.textContent).not.toContain("keeps one sign-in");
   });
 

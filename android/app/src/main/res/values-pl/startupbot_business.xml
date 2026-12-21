@@ -27,7 +27,7 @@
         <item>Finanse i ubezpieczenia</item>
         <item>Usługi domowe i naprawy</item>
         <item>Wydarzenia i rozrywka</item>
-        <item>Organizacje non profit i społeczności lokalne</item>
+        <item>Organizacje non profit i społeczności</item>
     </string-array>
     <string name="ken_correction">Korekta do kolejnych kroków (opcjonalnie)</string>
     <string name="ken_remember">Zapisz zaszyfrowane zadanie na moim koncie na maksymalnie 24 godziny</string>
@@ -38,6 +38,6 @@
     <string name="ken_unavailable">Nie można otworzyć zapisanego zadania. Odśwież i spróbuj ponownie.</string>
     <string name="ken_market_area">Obszar działania · kraj, miejscowość i zasięg dostaw</string>
     <string name="ken_market_title">Konkurenci</string>
-    <string name="ken_market_ask">Poproś o propozycje od Ken</string>
-    <string name="ken_market_prompt">Tylko konkurenci obsługujący ten obszar. Zacytuj treść zadania (? Nazwa | ◇ | dowód zasięgu). Dopytaj, jeśli brakuje danych.</string>
+    <string name="ken_market_ask">Poproś Kena o propozycje</string>
+    <string name="ken_market_prompt">Tylko sprzedawcy obsługujący ten obszar. Dla każdego zacytuj jeden wiersz z opisu zadania (? Nazwa | ◇ | dowód zasięgu). W razie wątpliwości dopytaj.</string>
 </resources>

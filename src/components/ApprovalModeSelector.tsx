@@ -107,7 +107,7 @@ export function ApprovalModeSelector({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t("approvalMode.triggerAria", { mode: current.label, provider: providerName })}
-        title={wide ? undefined : current.chip}
+        title={wide ? undefined : current.label}
         {...press.triggerProps}
         className={cn(
           wide

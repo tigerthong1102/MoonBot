@@ -625,3 +625,25 @@ it.each(["before reservation", "before response"])("persists a stop on the first
     s.db.close();
   }
 });
+
+it("keeps localized file requirements visible for the prefilled spreadsheet column", () => {
+  const { phone, root, s } = setup();
+  try {
+    phone();
+    const mode = root.querySelector("select");
+    const column = root.querySelector('input[aria-label="commercialColumn"]');
+    const label = column.closest("label");
+    expect(label.hidden).toBe(true);
+    mode.value = "sheet";
+    mode.dispatchEvent(new Event("change"));
+    expect(label.hidden).toBe(false);
+    expect(label.textContent).toBe("commercialColumn");
+    expect(column.value).toBe("A");
+    expect(column.dir).toBe("ltr");
+    mode.value = "chat";
+    mode.dispatchEvent(new Event("change"));
+    expect(label.hidden).toBe(true);
+  } finally {
+    s.db.close();
+  }
+});

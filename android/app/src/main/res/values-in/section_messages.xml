@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">Kepala Staf</string>
+    <string name="ui_section_chief_conflict">Setiap bagian hanya boleh memiliki satu Kepala Staf. Pilih paling banyak satu Kepala Staf. Jika bagian ini sudah memiliki Kepala Staf lain, pilih bagian yang belum memilikinya.</string>
+    <string name="ui_section_pinned_stay">Bot tetap ada di bagian Disematkan sampai Anda melepas sematannya.</string>
+    <string name="ui_section_at_limit">Anda sudah memilih 100 bot. Ini batas maksimum per bagian.</string>
+    <string name="ui_section_under_limit">Pilih hingga 100 bot untuk satu bagian.</string>
+</resources>

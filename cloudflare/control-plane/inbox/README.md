@@ -4,6 +4,38 @@ This worker serves the inbox in all 19 StartupBot app languages at its HTTPS ori
 
 The open inbox uses session-authenticated WebSocket change notifications. The app retrieves content using its regular membership-checked API and polls when the connection is unavailable.
 
+## AI Twin conversations
+
+Apply migrations 0032 through 0034 in order before serving this Worker and its assets.
+A confirmed pairing or a saved reply profile activates the owner's derived
+`@AITwin.username` address. Unconfigured and paused Twins do not receive a draft.
+An explicit invitation uses the recipient's existing opt-out, block and cooldown
+controls. Grant selection, disclosures and paid attempt limits still apply.
+The separate Twin text allowance starts at 20 per 24 hours across senders.
+
+In an active direct conversation with someone else's AI Twin, recording a single
+voice message on iPhone can fill an empty caption with an on-device transcript.
+This requires a local speech recognizer for the selected language. The sender
+reviews, edits or clears the caption before sending. The Twin processes the
+caption as a regular text question under the owner's existing rules and limit.
+An audio file alone does not trigger an automated reply. Cancelling transcription
+leaves the recording available for playback. No audio goes to a transcription
+service.
+
+Open **My AI Twin** or address your own handle first in the composer. Review the
+exact recipient and outgoing lines before sending. To supply your own questions,
+put each line in quotes or on a new line after the address. Only a registered
+recipient can receive a task. A first contact must accept the introduction.
+Each task lasts at most 24 hours. A clear reply can advance up to three prepared
+questions. One fare response can use owner-provided text or a calculation from
+an approved base fare and price per kilometre. No location or payment details
+go to a third-party service. Live taxi quotes and bookings are unavailable.
+
+The owner can stop a task or send a single reviewed response to the most recent
+request. A manual message takes over. The worker checks the actor, recipient,
+current request, membership, blocks and policy on each transition. No turn from
+a task is eligible for a paid provider or another automated Inbox grant.
+
 ## Request safety
 
 Apply Inbox migrations 0029, 0030 and 0031 in order before serving the corresponding Worker and assets. Retain the compatible Worker and data when rolling back client assets. Restoring the older Worker also removes protection for new attachments and reports.
@@ -42,7 +74,7 @@ Settings are private to the signed-in account on this device. A chosen backgroun
 
 ### Writing and sending
 
-The desktop pane and the iOS and Android web views load the same Messages assets. Search checks messages and filenames in the loaded history. Open older messages to extend the search. Choose a message’s menu to copy or quote it. On touch screens, tapping the text opens the menu and swiping it right inserts an editable quote. A quote is part of the new message text. It does not grant access to the original message.
+The desktop pane and the iOS and Android web views load the same Messages assets. Search in Messages finds conversations, filenames and messages across active chats within the retention period. Selecting a result loads older posts as needed and opens the match in the conversation. Hidden, cleared and expired messages stay out of the results. Enter an exact email address or @username and choose **New conversation** to start a direct chat. Typing a search never sends an invitation. Email invitations require an explicit choice. Choose a message’s menu to copy or quote it. On touch screens, tapping the text opens the menu and swiping it right inserts an editable quote. A quote is part of the new message text. It does not grant access to the original message.
 
 Send moves ordinary messages and files into a per-conversation queue. The spinner shows an upload in progress. Multipart percentages count accepted bytes, including parts from a previous attempt. A check means the server accepted the post. It does not indicate that someone read it. The server includes a client nonce only on the sender’s own posts so the client can match an arriving post even if the upload response was lost. Retrying reuses that nonce. A failed file holds the rest of its batch, including its caption. Dismissing the failure discards the unsent remainder of that batch. Separate text messages go out in order without waiting for uploads. They can arrive before a file sent earlier. A server echo stops outstanding retries of the same post. First-contact and AI consent flows retain their existing submission checks.
 
@@ -50,13 +82,21 @@ Unsent drafts and unsubmitted attachments stay in memory while switching convers
 
 Desktop, iOS and Android check a Secure, host-only pending flag on startup. It contains no account or message details. When present they load the recovery script in the Inbox session without opening a chat. Opening Messages also checks for pending work. Recovery requires a valid session for the original account, active posting access and the same membership boundary. The server reports accepted parts and the client resends missing parts under the original nonce. A single-request file restarts from the beginning if interrupted. No upload runs while the app is terminated. If storage was cleared, the file must be selected again.
 
-The emoji picker remembers recent choices and up to 12 custom stickers per account on this device when local storage is available. It converts PNG, JPEG or WebP images of up to 10 MB to static PNG stickers with a maximum side of 160 pixels. Selecting a sticker stages it. Pressing Send uploads it as a regular file under the same quotas and access rules. Recipients see stickers inline. The sticker endpoint checks membership and accepts only sticker filenames with a static PNG at most 160 × 160 and 128 KiB. Ordinary photos use **Preview image**. Downloads still require confirmation.
+The emoji picker remembers recent choices and up to 12 custom stickers per account on this device when local storage is available. It converts PNG, JPEG or WebP images of up to 10 MB to static PNG stickers with a maximum side of 160 pixels. Selecting a sticker stages it. Pressing Send uploads it as a regular file under the same quotas and access rules. Recipients see stickers inline. The sticker endpoint checks membership and accepts only sticker filenames with a static PNG at most 160 × 160 and 128 KiB. Supported raster images load inline near the viewport. Tap a photo to enlarge it and tap again to return.
+
+Press and hold a message on mobile, right-click it on desktop or focus it and press Shift+F10. The menu adapts to the message type and group permissions. Emoji shortcuts prepare quoted replies. Pins identify a single message in this session for the current account and room. Select multiple items to copy their text or prepare a forward. Forwarding stages a draft in another active conversation for review before sending. Downloads still require confirmation.
+
+Choosing files switches the message field to an optional caption. The outbox sends the files in order followed by the caption as a text post. Tap a PDF to browse and enlarge its pages. Plain text, CSV and Markdown open as inert text up to 512 KB. For documents up to 1 MB, the browser can render a first-page or text thumbnail on this device when the message approaches the viewport. Desktop can reveal an available original or saved file in the system file manager for the current session. On macOS, Share and Open with Preview retrieve the attachment through the signed-in Inbox session and use a private temporary copy. Shared documents use the native share sheet on iOS. The user chooses any destination.
+
+In a group with two eligible bots, **Use message draft** copies only the text into an editable discussion topic. Review it before starting. Each bot gets the topic and the second gets the first answer. The request asks for one to three sentences and uses a 512-token output budget on drivers that support it. Opening a file or preparing a topic does not start inference.
+
+Long drafts reveal an expand button. The same editor keeps its selection and attachments while expanded. Return inserts a line break on touch devices or in the expanded editor. Use Send to submit. In the compact desktop editor, Enter sends and Shift+Enter adds a line break.
 
 Markdown files can be sent intact at the normal file limit. On a staged .md or .markdown file, **Chia sẻ dưới dạng skill** sends its UTF-8 text to the open conversation as a skill. The editor accepts up to 8,000 UTF-16 code units, including multibyte text. Other staged files and the current draft are preserved.
 
 **Skill dạng văn bản** and **Bàn giao công việc** use the same Send action as a message. A recipient can save a private copy, download a skill as SKILL.md, or mark a received task complete. Downloading or reading a skill does not install it. The received task belongs to the recipient's inbox. No agent starts and no workspace credentials, files, tools or chat history are shared.
 
-A member can attach a file up to 50 MB (50,000,000 bytes). For Markdown files of at least 2 KiB and other files of at least 128 KiB the app uses lossless gzip during upload when it saves at least 5%. For large multipart uploads the app compares a sample using Brotli and gzip, then compresses off the UI thread when Brotli wins. The file hashes are always over the original data. Compressible consecutive parts can share one request. If the sample does not shrink, files that fit one raw batch go directly in one request. Larger files probe each upload group separately. Groups that still do not shrink send up to four consecutive raw parts in one request. The uploader allows up to four concurrent raw batches, three for larger compressed batches and two when the connection reports data saving or a slow mobile network. A capable Worker publishes with the last verified batch and confirms it in the response. Older Workers and interrupted finalization use the separate completion request. A transient connection failure retries the same request up to twice. Each part is verified against its position and SHA-256 before publication. Retrying a staged upload sends only its missing parts. Quotas and displayed sizes use the original bytes. Each account can upload up to 20 retained files totaling 60 MB per rolling 24 hours. The internal pilot reserves up to 180 MB of raw attachment data in total. Uploads are published after all parts arrive. Uploads up to 3 MB that fit in a single request reserve storage and publish in the same database transaction. The daily cleanup reclaims incomplete uploads older than an hour. Downloads require current membership, respect the join boundary and expire with the post. The app asks before downloading and fetches inline previews automatically only for stickers. The Worker checks extensions and file prefixes on upload and download. It rejects archives, installers, scripts and macro-enabled Office extensions. Supported types are listed in the account response. These checks do not validate the full document, unpack Office containers, or scan for viruses. Only open expected files after checking the sender.
+A member can attach a file up to 50 MB (50,000,000 bytes). For Markdown files of at least 2 KiB and other files of at least 128 KiB the app uses lossless gzip during upload when it saves at least 5%. For large multipart uploads the app compares a sample using Brotli and gzip, then compresses off the UI thread when Brotli wins. The file hashes are always over the original data. Compressible consecutive parts can share one request. If the sample does not shrink, files that fit one raw batch go directly in one request. Larger files probe each upload group separately. Groups that still do not shrink send up to four consecutive raw parts in one request. The uploader allows up to four concurrent raw batches, three for larger compressed batches and two when the connection reports data saving or a slow mobile network. A capable Worker publishes with the last verified batch and confirms it in the response. Older Workers and interrupted finalization use the separate completion request. A transient connection failure retries the same request up to twice. Each part is verified against its position and SHA-256 before publication. Retrying a staged upload sends only its missing parts. Quotas and displayed sizes use the original bytes. Each account can upload up to 20 retained files totaling 60 MB per rolling 24 hours. The internal pilot reserves up to 180 MB of raw attachment data in total. Uploads are published after all parts arrive. Uploads up to 3 MB that fit in a single request reserve storage and publish in the same database transaction. The daily cleanup reclaims incomplete uploads older than an hour. Downloads require current membership, respect the join boundary and expire with the post. The app asks before downloading and fetches inline previews automatically for images and stickers. The Worker checks extensions and file prefixes on upload and download. It rejects archives, installers, scripts and macro-enabled Office extensions. Supported types are listed in the account response. These checks do not validate the full document, unpack Office containers, or scan for viruses. Only open expected files after checking the sender.
 
 Record a voice message from the conversation composer. Stop to preview the clip, remove it, or send it with the same attachment limits. Recording stops after one minute. Members can play and download the clip from the conversation. On a compatible desktop, the separate dictation button uses the workspace's existing speech engine and inserts the words into the draft before sending.
 
@@ -91,3 +131,22 @@ The inbox uses its own OTP identities. It does not contact any upstream account 
 Run `node scripts/testing/organization-email-example.mjs` from the repository root. In StartupBot, open Settings → Account → Organization, choose work sign-in and enter the loopback address printed in the terminal. Use `employee@example.test`. The terminal acts as its test mailbox. Enter the eight-digit code in the same settings panel. Disconnect the demo organization in Settings and stop the terminal process when finished.
 
 The example keeps one enrollment in memory and grants no model access. A managed portal that advertises `capabilities.desktopEmailOtp` must verify membership and bind the emailed challenge to the pending device before approving enrollment. Portals that support browser approval continue to use their existing flow.
+
+### Checking Messages translations
+
+The Inbox uses the app catalogs for enabled languages. The files in
+`localization/messages` are reviewed overlays for the new Messages controls,
+AI Twin, voice, and mobile navigation in languages that are still being prepared.
+The app language picker and the mail service use the shipping list.
+
+Run `node cloudflare/control-plane/inbox/prepare-assets.mjs` from the repository root.
+Then run `python3 -B scripts/l10n/messages.py --export <empty-directory>`.
+The export contains an Inbox script for an isolated browser fixture and two
+iOS string catalogs for compiler checks. Keep those files outside public assets.
+A missing key, a changed English source, or an invalid placeholder fails validation.
+
+Test voice messages with a sample audio stream. Check that Cancel releases
+the stream, Stop leaves a draft, and Send produces a playable copy for the
+recipient. For dictation, check the original text after cancellation and
+ignore late results from an earlier recording. Native speech recognition
+depends on the device's languages and permissions.

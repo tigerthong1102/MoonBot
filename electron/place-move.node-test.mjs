@@ -236,7 +236,7 @@ test("a server that does not say it moves one bot: older, or with other people o
   const old = world({ thereMoves: 0 });
   await old.moves.start({ bot: ROVER, key: KEY });
   assert.equal(old.view().code, "update");
-  assert.equal(old.view().error, "Update Mac mini to move bots here.");
+  assert.equal(old.view().error, "To move the bot, update Mac mini first.");
   const shared = world({ shared: true });
   await shared.moves.start({ bot: ROVER, key: KEY });
   assert.equal(shared.view().code, "shared");
@@ -489,7 +489,7 @@ test("at its switch with the place out of reach the line says so, with no Cancel
 
 /** A bot that lives on the Mac mini coming back to this computer: the Mac mini holds it with a hold that lapses (`far`,
  * each new hold a new `at`), this computer keeps its line (`line`). `lapse()` lets the Mac mini's hold run out. */
-function backWorld() {
+function backWorld(botMove = 1) {
   let journal = null, at = 0;
   const w = { calls: [], far: { held: null, bot: { ...ROVER } }, line: { team: MINI, state: "moved" }, sends: [], duringCheck: null };
   w.lapse = () => { w.far.held = null; };
@@ -497,7 +497,7 @@ function backWorld() {
   const far = (method, route, body) => {
     log("far", method, route, body);
     const bots = route === `/api/bot-moves/${ROVER.id}`;
-    if (route === "/.well-known/openmausbot/environment") return json(200, { environmentId: MINI_ENV, capabilities: { botMove: 1 } });
+    if (route === "/.well-known/openmausbot/environment") return json(200, { environmentId: MINI_ENV, capabilities: { botMove } });
     if (route === "/api/bots?messages=0") return json(200, { bots: [{ ...w.far.bot, ...(w.far.held ? { movedTo: { team: w.far.held.team, state: w.far.held.state } } : {}) }] });
     if (route === "/api/cloud-send/scope") return json(200, { v: 1, scope: "scope-1" });
     if (route === `/api/bot-moves/${ROVER.id}/size`) return json(200, { v: 1, bytes: 100, files: 3, cap: 200_000, overCap: false });
@@ -563,6 +563,17 @@ function backWorld() {
   w.move = () => journal?.moves.find((entry) => entry.bot.id === ROVER.id) ?? null;
   return w;
 }
+
+test("coming back from an older server asks for an update there before moving anything", async () => {
+  const w = backWorld(0);
+  await w.moves.start({ bot: ROVER, key: "computer", from: KEY });
+  assert.equal(w.view().state, "refused");
+  assert.equal(w.view().code, "update");
+  assert.equal(w.view().error, "To move the bot, update Mac mini first.");
+  assert.deepEqual(w.sends, []);
+  assert.equal(w.far.held, null);
+  assert.deepEqual(w.line, { team: MINI, state: "moved" });
+});
 
 test("coming back: this computer's line is held first, the place it leaves holds it with a lapsing hold and switches first, then it is made live here", async () => {
   const w = backWorld();

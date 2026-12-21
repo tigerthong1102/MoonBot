@@ -223,7 +223,7 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Balance and usage").performClick()
         try {
             compose.waitUntil(10_000) {
-                if (delayed) compose.onAllNodesWithText("Loading balance and usage").fetchSemanticsNodes().isNotEmpty() && entered.count == 0L
+                if (delayed) compose.onAllNodesWithText("Loading balance and usage…").fetchSemanticsNodes().isNotEmpty() && entered.count == 0L
                 else compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isNotEmpty()
             }
             compose.runOnIdle {

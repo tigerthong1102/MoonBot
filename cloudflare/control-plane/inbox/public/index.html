@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content" />
     <title data-i18n="personalInbox.pageTitle">Messages · StartupBot</title>
     <link rel="stylesheet" href="/inbox-skins.css" />
-    <link rel="stylesheet" href="/inbox.css?v=7" />
-    <link rel="stylesheet" href="/messages.css" />
+    <link rel="stylesheet" href="/inbox.css?v=8" />
+    <link rel="stylesheet" href="/messages.css?v=3" />
     <link rel="stylesheet" href="/inbox-preferences.css" />
-    <script type="module" src="/inbox.js?v=21"></script>
+    <link rel="stylesheet" href="/inbox-share.css" />
+    <script type="module" src="/inbox.js?v=24"></script>
   </head>
   <body>
     <header>
@@ -26,12 +27,12 @@
         <h2 data-i18n="personalInbox.signInTitle">Sign in or create a StartupBot account</h2>
         <p data-i18n="personalInbox.signInHelp">Verify your email to create your account. The internal pilot is for invited addresses. People in the same conversation can see each other’s email address.</p>
         <form id="send-code">
-          <label><span data-i18n="personalInbox.yourEmail">Your email</span><input dir="auto" name="email" type="email" required autocomplete="email" /></label
+          <label><span data-i18n="personalInbox.yourEmail">Your email</span><input dir="ltr" name="email" type="email" required autocomplete="email" /></label
           ><button class="ui-button" data-i18n="personalInbox.sendCode">Send sign-in code</button>
         </form>
         <form id="verify" hidden>
           <label
-            ><span data-i18n="personalInbox.code">Verification code</span><input dir="auto"
+            ><span data-i18n="personalInbox.code">Verification code</span><input dir="ltr"
               name="otp"
               inputmode="numeric"
               pattern="[0-9]{8}"
@@ -65,6 +66,7 @@
               <label
                 ><span data-i18n="personalInbox.createConversation">Start a conversation</span><inbox-select name="kind">
                   <option value="direct" data-i18n="personalInbox.direct">Direct chat</option>
+                  <option value="twin" data-i18n="personalInbox.groupTwinTitle">AI Twin</option>
                   <option value="group" data-i18n="personalInbox.group">Group chat</option>
                 </inbox-select></label
               >
@@ -82,11 +84,13 @@
                 </label>
                 <small data-i18n="personalInbox.firstContact">New recipients get an email with your note and email address.</small>
               </fieldset></details>
+              <div role="status" id="twin-unavailable" hidden></div>
               <button type="submit" class="ui-button" data-i18n="personalInbox.openChat">Open conversation</button>
             </form>
           </details>
-          <label class="search"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-search"></use></svg><input dir="auto" type="search" id="filter" placeholder="Search conversations" data-i18n-placeholder="personalInbox.search" aria-label="Search conversations" data-i18n-aria-label="personalInbox.search" /></label>
+          <label class="search"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-search"></use></svg><input dir="auto" type="search" id="filter" maxlength="254" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search conversations" data-i18n-placeholder="personalInbox.search" aria-label="Search conversations" data-i18n-aria-label="personalInbox.search" /></label>
           <nav id="rooms" aria-label="Conversations" data-i18n-aria-label="personalInbox.conversations"></nav>
+          <button class="ui-button" id="my-twin" type="button" hidden><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-skill"></use></svg><span></span></button>
           <button class="ui-button" id="open-saved" ><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-bookmark"></use></svg><span data-i18n="personalInbox.saved">Your skills and tasks</span></button>
           <details id="profile">
             <summary><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-account"></use></svg><span id="profile-email"></span><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-next"></use></svg></summary>
@@ -97,6 +101,7 @@
               <button class="ui-button" type="button" id="username-edit" data-i18n="personalInbox.edit">Edit</button>
               <span data-i18n="personalInbox.twinAddress">AI Twin address</span>
               <code id="twin-address-value" dir="ltr"></code>
+              <button type="button" class="ui-button" id="twin-direct-settings" data-i18n="personalInbox.twinInbox">AI Twin inbox</button>
             </div>
             <details id="twin-pairing">
               <summary data-i18n="personalInbox.pairTitle">Pair a desktop Twin</summary>
@@ -146,10 +151,15 @@
             <span id="room-avatar" class="avatar" aria-hidden="true"></span>
             <div><h2 dir="auto" id="title"></h2><small id="room-meta"></small></div>
           </div>
+          <button class="ui-button" type="button" id="twin-attention" hidden></button>
           <div id="actions"></div>
           <div id="conversation" hidden>
+            <button type="button" id="room-find" class="ui-icon-button round" aria-controls="find-bar" data-i18n-aria-label="chat.find" data-i18n-title="chat.find"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-search"></use></svg></button>
             <details id="room-options">
-              <summary title="Conversation info" data-i18n-title="personalInbox.roomInfo"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-info"></use></svg><span class="sr" data-i18n="personalInbox.roomInfo">Conversation info</span></summary>
+              <summary title="More" data-i18n-title="inbox.action.more"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-more"></use></svg><span class="sr" data-i18n="personalInbox.roomInfo">Conversation info</span></summary>
+              <div class="room-profile">
+                <span id="info-avatar"></span><strong id="info-title" dir="auto"></strong><small id="info-count"></small>
+              </div>
               <button class="ui-button" id="conversation-settings" type="button" aria-haspopup="dialog">
                 <svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-settings"></use></svg>
                 <span data-i18n="personalInbox.roomSettings">Conversation settings</span>
@@ -184,9 +194,11 @@
                 <button class="ui-button" type="button" id="cancel-invite" data-i18n="personalInbox.withdraw">Withdraw invitation to this email</button>
                 <button class="ui-button" type="submit" data-i18n="personalInbox.sendInvitation">Send invitation</button>
               </form>
-              <div id="manage"></div>
-              <h3 data-i18n="personalInbox.member">Member</h3>
+              <div id="room-tabs"></div>
+              <input type="search" id="member-filter" data-i18n-placeholder="sidebar.search" data-i18n-aria-label="sidebar.search">
+              <div id="room-results" hidden></div>
               <ul id="members"></ul>
+              <div id="manage"></div>
               <small class="retention"
                  data-i18n="personalInbox.retention">Messages are kept for 30 days. Your saved skills and tasks remain private until you delete them.</small
               >
@@ -238,6 +250,11 @@
                 <div class="draft-field">
                   <label class="sr" id="draft-label" for="draft" data-i18n="personalInbox.messages">Messages</label>
                   <textarea dir="auto" id="draft" name="body" rows="1" placeholder="Write a message…" data-i18n-placeholder="personalInbox.messagePlaceholder" maxlength="8000"></textarea>
+                  <button type="button" id="expand-draft" class="ui-icon-button round" aria-expanded="false" aria-controls="draft" hidden>
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" aria-hidden="true">
+                      <path d="M14 4h6v6M10 20H4v-6"></path><path d="M20 10h-6V4M4 14h6v6"></path>
+                    </svg>
+                  </button>
                 </div>
                 <div class="compose-row">
                   <button id="attach" type="button" class="ui-icon-button round" aria-label="Attach file" data-i18n-aria-label="personalInbox.attach" title="Attach file" data-i18n-title="personalInbox.attach"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-clip"></use></svg></button>
@@ -247,7 +264,9 @@
                   <div id="extra-tools">
                     <button type="button" id="attach-image" class="ui-icon-button round" data-i18n-aria-label="attach.image" data-i18n-title="attach.image" ><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-image"></use></svg><span data-i18n="attach.image"></span></button>
                     <input type="file" id="photos" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
-                    <label class="kind round" title="Share a skill or task" data-i18n-title="personalInbox.shareWork"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-more"></use></svg><span data-i18n="personalInbox.shareWork"></span>
+                    <button type="button" id="attach-skill" class="ui-icon-button round" data-i18n-aria-label="personalInbox.skill" data-i18n-title="personalInbox.skill" aria-haspopup="dialog" aria-controls="share-work"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-skill"></use></svg><span data-i18n="personalInbox.skill"></span></button>
+                    <button type="button" id="attach-plugin" class="ui-icon-button round" data-i18n-aria-label="personalInbox.plugin" data-i18n-title="personalInbox.plugin" aria-haspopup="dialog" aria-controls="share-work"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-plugin"></use></svg><span data-i18n="personalInbox.plugin"></span></button>
+                    <label class="kind round" title="Message type" data-i18n-title="personalInbox.messageKind"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-more"></use></svg><span data-i18n="personalInbox.messageKind"></span>
                       <inbox-select name="kind" aria-label="Message type" data-i18n-aria-label="personalInbox.messageKind">
                         <option value="text" data-i18n="personalInbox.messages">Messages</option>
                         <option value="skill" data-i18n="personalInbox.textSkill">Text skill</option>
@@ -285,6 +304,17 @@
           <a id="safety-download" class="ui-button" hidden></a>
         </div>
       </form>
+    </dialog>
+    <dialog id="share-work" aria-labelledby="share-heading" aria-describedby="share-audience">
+      <div class="preferences-head">
+        <h2 id="share-heading"></h2>
+        <button type="button" id="share-close" class="ui-icon-button round" data-i18n-aria-label="common.close" autofocus>
+          <svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-close"></use></svg>
+        </button>
+      </div>
+      <p id="share-audience" dir="auto"></p>
+      <div id="share-options"></div>
+      <p id="share-feedback" role="status" dir="auto"></p>
     </dialog>
     <dialog id="message-preferences" aria-labelledby="preferences-heading">
       <div class="preferences-head">
@@ -346,6 +376,7 @@
       </fieldset>
       <p role="status" id="preferences-status"></p>
       <p data-i18n="personalInbox.localSettings">Only on this device. Individual conversations can use their own settings.</p>
+      <button type="button" class="ui-button" id="preferences-twin" data-i18n="personalInbox.twinInbox">AI Twin inbox</button>
     </dialog>
   </body>
 </html>

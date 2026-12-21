@@ -4,7 +4,7 @@
     <string name="ui_desktop_idle">Очікування</string>
     <string name="ui_desktop_wait">Очікуємо на кадр…</string>
     <string name="ui_desktop_empty">Поки що немає даних</string>
-    <string name="ui_desktop_reason">Зображення з екрана комп’ютера цього бота фіксується лише під час його роботи.</string>
+    <string name="ui_desktop_reason">Зображення з екрана комп’ютера бота фіксується лише тоді, коли бот працює.</string>
     <string name="ui_desktop_open">Відкрити хмарний робочий стіл наживо</string>
     <string name="ui_desktop_title">Відкрити хмарний робочий стіл наживо?</string>
     <string name="ui_desktop_control">Цей пристрій отримає повний контроль над хмарним комп’ютером, зокрема доступ до всіх облікових записів, у які на ньому виконано вхід.</string>

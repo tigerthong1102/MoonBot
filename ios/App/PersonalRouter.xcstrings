@@ -12,25 +12,25 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mỗi tin nhắn bạn gửi sẽ được chuyển qua OpenRouter đến mô hình đã chọn và lưu thành một cuộc trò chuyện mới trong tài khoản của bạn. Phí sẽ được trừ vào số dư của bạn tại dịch vụ này."
+            "value": "Mỗi tin nhắn bạn gửi sẽ được chuyển qua OpenRouter đến mô hình đã chọn. Phí sẽ được trừ vào số dư của bạn tại dịch vụ này. Tin nhắn sẽ được lưu vào một cuộc trò chuyện mới trong tài khoản của bạn."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada mensaje que envías llega al modelo elegido a través de OpenRouter, consume saldo de ese servicio y se guarda en un chat nuevo de tu cuenta."
+            "value": "Cada mensaje que envías se transmite al modelo elegido a través de OpenRouter, consume parte de tu saldo en ese servicio y se guarda en un chat nuevo de tu cuenta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque message envoyé est transmis au modèle choisi via OpenRouter, décompté de votre crédit auprès de ce service et enregistré dans une nouvelle discussion de votre compte."
+            "value": "Chaque message que vous envoyez est transmis au modèle choisi via OpenRouter. Le coût est déduit de votre crédit auprès de ce service. Le message est enregistré dans une nouvelle discussion de votre compte."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jede gesendete Nachricht geht über OpenRouter an das gewählte Modell und wird in einem neuen Chat in deinem Konto gespeichert. Die Kosten werden von deinem dortigen Guthaben abgezogen."
+            "value": "Jede Nachricht, die du sendest, wird über OpenRouter an das gewählte Modell weitergeleitet. Die Kosten werden von deinem Guthaben bei diesem Dienst abgezogen. Die Nachricht wird in einem neuen Chat in deinem Konto gespeichert."
           }
         },
         "pt-BR": {
@@ -48,25 +48,25 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Każda wiadomość trafia przez OpenRouter do wybranego modelu i jest zapisywana w nowym czacie na Twoim koncie. Opłata jest pobierana z Twojego salda w tej usłudze."
+            "value": "Każda wiadomość, którą wysyłasz, trafia przez OpenRouter do wybranego modelu. Opłata jest pobierana z Twojego salda w tej usłudze. Wiadomość jest zapisywana w nowym czacie na Twoim koncie."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Her mesajınız OpenRouter üzerinden seçtiğiniz modele gönderilir ve hesabınızda yeni bir sohbete kaydedilir. Ücret, bu hizmetteki kredinizden düşülür."
+            "value": "Gönderdiğiniz her mesaj OpenRouter üzerinden seçtiğiniz modele iletilir. Ücret bu hizmetteki kredinizden düşülür. Mesaj, hesabınızda yeni bir sohbete kaydedilir."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Каждое отправленное сообщение передаётся выбранной модели через OpenRouter и сохраняется в новом чате вашего аккаунта. Плата списывается с вашего баланса в этом сервисе."
+            "value": "Каждое сообщение, которое вы отправляете, передаётся выбранной модели через OpenRouter. Плата списывается с вашего баланса в этом сервисе. Сообщение сохраняется в новом чате вашего аккаунта."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Кожне повідомлення надсилається вибраній моделі через OpenRouter і зберігається в новому чаті у вашому обліковому записі. Плата списується з вашого балансу в цьому сервісі."
+            "value": "Кожне повідомлення, яке ви надсилаєте, передається вибраній моделі через OpenRouter. Плата списується з вашого балансу в цьому сервісі. Повідомлення зберігається в новому чаті у вашому обліковому записі."
           }
         },
         "ja": {
@@ -90,7 +90,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每則訊息都會透過 OpenRouter 傳給所選模型，並儲存為你帳戶中的新對話。費用會從你在該服務的餘額中扣除。"
+            "value": "你傳送的每則訊息都會透過 OpenRouter 傳給所選模型，費用會從你在該服務的餘額中扣除。每則訊息都會儲存在你帳戶中的新對話裡。"
           }
         },
         "id": {
@@ -102,19 +102,19 @@
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "आपका हर संदेश OpenRouter के ज़रिए चुने गए मॉडल को भेजा जाता है। हर बार उस सेवा में आपका क्रेडिट इस्तेमाल होता है और संदेश आपके खाते में एक नई चैट में सेव होता है।"
+            "value": "आप जो भी संदेश भेजते हैं, वह OpenRouter के ज़रिए चुने गए मॉडल को भेजा जाता है। हर बार उस सेवा में आपका क्रेडिट इस्तेमाल होता है और संदेश आपके खाते में एक नई चैट में सेव होता है।"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ระบบจะส่งทุกข้อความผ่าน OpenRouter ไปยังโมเดลที่เลือก โดยใช้เครดิตที่คุณมีกับบริการนี้และบันทึกแต่ละข้อความในแชทใหม่ในบัญชีของคุณ"
+            "value": "ทุกครั้งที่คุณส่งข้อความ ระบบจะส่งข้อความนั้นผ่าน OpenRouter ไปยังโมเดลที่เลือก หักเครดิตของคุณในบริการดังกล่าว และบันทึกข้อความไว้ในแชทใหม่ในบัญชีของคุณ"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "هر پیامی که می‌فرستید از طریق OpenRouter به مدل انتخابی می‌رسد، از اعتبارتان در آن سرویس مصرف می‌کند و در گفت‌وگویی جدید در حسابتان ذخیره می‌شود."
+            "value": "هر پیامی که می‌فرستید از طریق ⁦OpenRouter⁩ به مدل انتخابی ارسال می‌شود. هزینهٔ هر پیام از اعتبارتان در همان سرویس کسر می‌شود و پیام در گفت‌وگویی جدید در حسابتان ذخیره می‌شود."
           }
         }
       }
@@ -124,115 +124,115 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authorize OpenRouter for this session. StartupBot stores the encrypted key on its gateway."
+            "value": "Authorize OpenRouter for this session. StartupBot stores the encrypted API key on its gateway."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cho phép dùng OpenRouter trong phiên này. StartupBot lưu khóa đã mã hóa trên máy chủ kết nối."
+            "value": "Cho phép dùng OpenRouter trong phiên này. StartupBot lưu khóa API đã mã hóa trên cổng kết nối của mình."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autoriza OpenRouter para esta sesión. StartupBot guarda la clave cifrada en su servidor de enlace."
+            "value": "Autoriza OpenRouter para esta sesión. StartupBot guarda la clave de API cifrada en su puerta de enlace."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autorisez OpenRouter pour cette session. StartupBot conserve la clé chiffrée sur sa passerelle."
+            "value": "Autorisez OpenRouter pour cette session. StartupBot stocke la clé API chiffrée sur sa passerelle."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autorisiere OpenRouter für diese Sitzung. StartupBot speichert den Schlüssel verschlüsselt auf seinem Gateway."
+            "value": "Autorisiere OpenRouter für diese Sitzung. StartupBot speichert den API-Schlüssel verschlüsselt auf seinem Gateway."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autorize o OpenRouter para esta sessão. O StartupBot armazena a chave criptografada no gateway."
+            "value": "Autorize o OpenRouter para esta sessão. O StartupBot armazena a chave de API criptografada no próprio gateway."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autorizza OpenRouter per questa sessione. StartupBot salva la chiave cifrata sul proprio gateway."
+            "value": "Autorizza OpenRouter per questa sessione. StartupBot salva la chiave API cifrata sul proprio gateway."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autoryzuj OpenRouter na czas tej sesji. StartupBot przechowuje zaszyfrowany klucz na swojej bramie."
+            "value": "Autoryzuj OpenRouter na czas tej sesji. StartupBot przechowuje zaszyfrowany klucz API na swojej bramie."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu oturum için OpenRouter’a yetki verin. StartupBot şifrelenmiş anahtarı ağ geçidinde saklar."
+            "value": "Bu oturum için OpenRouter’a yetki verin. StartupBot, şifrelenmiş API anahtarını kendi ağ geçidinde saklar."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Разрешите доступ к OpenRouter на время сеанса. StartupBot хранит зашифрованный ключ на своём шлюзе."
+            "value": "Авторизуйте OpenRouter для этого сеанса. StartupBot хранит зашифрованный API-ключ на своём шлюзе."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Дозвольте доступ до OpenRouter на час сеансу. StartupBot зберігає зашифрований ключ на своєму шлюзі."
+            "value": "Авторизуйте OpenRouter для цього сеансу. StartupBot зберігає зашифрований ключ API на своєму шлюзі."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このセッションで OpenRouter の利用を許可してください。StartupBot は暗号化したキーを自身のゲートウェイに保存します。"
+            "value": "このセッションでOpenRouterの利用を許可してください。StartupBotは暗号化されたAPIキーを自身のゲートウェイに保存します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 세션에서 OpenRouter를 승인하세요. StartupBot은 암호화된 키를 게이트웨이에 저장합니다."
+            "value": "이번 세션에서 OpenRouter 사용을 승인하세요. StartupBot은 암호화된 API 키를 자체 게이트웨이에 저장합니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为本次会话授权 OpenRouter。StartupBot 会将密钥加密后保存在网关上。"
+            "value": "为本次会话授权使用 OpenRouter。StartupBot 会将加密后的 API 密钥存储在其网关上。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "授權這次工作階段使用 OpenRouter。StartupBot 會將金鑰加密後儲存在自己的閘道上。"
+            "value": "授權本次工作階段使用 OpenRouter。StartupBot 會將加密後的 API 金鑰儲存在其閘道上。"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Izinkan OpenRouter untuk sesi ini. StartupBot menyimpan kunci terenkripsi di gateway."
+            "value": "Izinkan penggunaan OpenRouter untuk sesi ini. StartupBot menyimpan kunci API yang terenkripsi di gateway miliknya sendiri."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "इस सत्र के लिए OpenRouter को अनुमति दें। StartupBot अपने गेटवे पर एन्क्रिप्ट की गई कुंजी रखता है।"
+            "value": "इस सत्र के लिए OpenRouter को अनुमति दें। StartupBot एन्क्रिप्ट की गई API कुंजी अपने गेटवे पर रखता है।"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "อนุญาตให้ใช้ OpenRouter สำหรับเซสชันนี้ StartupBot จัดเก็บคีย์ที่เข้ารหัสไว้บนเกตเวย์"
+            "value": "อนุญาตให้ใช้ OpenRouter สำหรับเซสชันนี้ StartupBot จะจัดเก็บคีย์ API ที่เข้ารหัสแล้วไว้บนเกตเวย์ของตนเอง"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "برای این نشست به OpenRouter مجوز بدهید. StartupBot کلید رمزگذاری‌شده را در درگاه خود ذخیره می‌کند."
+            "value": "برای این نشست به ⁦OpenRouter⁩ مجوز بدهید. ⁦StartupBot⁩ کلید ⁦API⁩ رمزگذاری‌شده را در درگاه خود ذخیره می‌کند."
           }
         }
       }

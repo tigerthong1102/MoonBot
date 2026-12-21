@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_instruction_limit">指令为选填项，最多可输入 20,000 个字符。</string>
+    <string name="share_channel_images">此频道中所有可能回复的机器人都必须使用支持图片的模型。</string>
+    <string name="share_bot_images">%1$s 当前使用的模型不支持图片。请选择其他机器人，或移除图片后再分享。</string>
+    <string name="share_automatic">自动</string>
+    <string name="share_https">安全 HTTPS 连接</string>
+    <string name="share_tailscale">Tailscale</string>
+    <string name="share_local_network">本地网络</string>
+    <string name="share_bot">机器人</string>
+    <string name="share_channel">频道</string>
+    <string name="share_bot_task">机器人 · %1$s</string>
+    <string name="share_channel_task">频道 · %1$s</string>
+    <string name="share_not_paired">更新后，请先打开一次 StartupBot。如果手机仍未连接，请先配对再分享。</string>
+    <string name="share_no_destinations">暂无可接收分享内容的机器人或频道。请先在电脑上创建一个。</string>
+    <string name="share_image_update">分享图片前，请先更新这台电脑上的 StartupBot。</string>
+    <string name="share_offline">无法连接到 %1$s。请在电脑上保持 StartupBot 运行，确认电脑允许手机连接后重试。</string>
+    <string name="share_offline_unknown">无法连接到电脑。请在电脑上保持 StartupBot 运行，确认电脑允许手机连接后重试。</string>
+    <string name="share_empty">没有可发送的文字、链接、图片或支持的文档。</string>
+    <string name="share_too_many">每次最多可发送 %1$d 项。</string>
+    <string name="share_too_much_text">这段文字太长，无法分享。请缩短所选内容后再发送。</string>
+    <string name="share_file_limit">%1$s 超过 %2$d MB。</string>
+    <string name="share_total_limit">文件总大小超过了 %1$d MB。</string>
+    <string name="share_unsupported">不支持文档“%1$s”。请尝试 PDF、文本、Word、Excel 或 PowerPoint。</string>
+    <string name="share_unreadable">StartupBot 无法读取“%1$s”。请将副本保存到手机上，然后分享该副本。</string>
+    <string name="share_upload_timeout">上传超时。请检查网络连接后重试。</string>
+    <string name="share_unconfirmed">无法确认消息是否已送达。请先查看所选聊天，再决定是否重试。</string>
+    <string name="share_generic">StartupBot 无法发送此内容。</string>
+    <string name="share_expired">此手机的配对已过期。请打开 StartupBot 重新配对。</string>
+    <string name="share_unlock">请解锁这部手机后重新分享。</string>
+    <string name="share_unavailable">这部手机上保存的连接已不可用。请移除连接并重新配对。</string>
+    <string name="share_ignored_count">因不支持而跳过的项目：%1$d</string>
+    <string name="share_link_count">链接：%1$d</string>
+    <string name="share_text_count">所选文本片段：%1$d</string>
+</resources>

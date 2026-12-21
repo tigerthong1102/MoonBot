@@ -39,5 +39,5 @@
     <string name="ken_market_area">Área atendida · país, localidade e alcance da entrega</string>
     <string name="ken_market_title">Concorrentes</string>
     <string name="ken_market_ask">Pedir sugestões ao Ken</string>
-    <string name="ken_market_prompt">Somente concorrentes que atendam a região. Cite o pedido (? Nome | ◇ | prova de cobertura). Se faltarem dados, pergunte.</string>
+    <string name="ken_market_prompt">Só vendedores que atendam a região. Para cada um, cite uma linha do pedido (? Nome | ◇ | prova de cobertura). Em caso de dúvida, pergunte.</string>
 </resources>

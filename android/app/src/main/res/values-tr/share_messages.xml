@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_instruction_limit">İsteğe bağlı talimat en fazla 20.000 karakter olabilir.</string>
+    <string name="share_channel_images">Bu kanalda yanıt verebilecek her botun görselleri destekleyen bir model kullanması gerekir.</string>
+    <string name="share_bot_images">%1$s adlı botun mevcut modeli görselleri desteklemiyor. Başka bir bot seçin veya içeriği görsel olmadan paylaşın.</string>
+    <string name="share_automatic">Otomatik</string>
+    <string name="share_https">Güvenli HTTPS</string>
+    <string name="share_tailscale">Tailscale</string>
+    <string name="share_local_network">Yerel ağ</string>
+    <string name="share_bot">Bot</string>
+    <string name="share_channel">Kanal</string>
+    <string name="share_bot_task">Bot · %1$s</string>
+    <string name="share_channel_task">Kanal · %1$s</string>
+    <string name="share_not_paired">Güncellemeden sonra StartupBot uygulamasını bir kez açın. Bu telefon hâlâ bağlı değilse paylaşmadan önce eşleştirin.</string>
+    <string name="share_no_destinations">Henüz gönderim yapabileceğiniz bir bot veya kanal yok. Önce bilgisayarınızda bir bot veya kanal oluşturun.</string>
+    <string name="share_image_update">Görsel paylaşmadan önce bu bilgisayardaki StartupBot’u güncelleyin.</string>
+    <string name="share_offline">%1$s adlı bilgisayara bağlanılamadı. Bilgisayarda StartupBot’u açık tutun ve telefonunuzdan gelen bağlantılara izin verildiğinden emin olun. Ardından tekrar deneyin.</string>
+    <string name="share_offline_unknown">Bilgisayarınıza ulaşılamadı. Bilgisayarda StartupBot’u açık tutun ve telefonunuzdan gelen bağlantılara izin verildiğinden emin olun. Ardından tekrar deneyin.</string>
+    <string name="share_empty">Gönderilecek metin, bağlantı, görsel veya desteklenen belge yok.</string>
+    <string name="share_too_many">Bir defada en fazla %1$d öğe gönderin.</string>
+    <string name="share_too_much_text">Bu metin paylaşılamayacak kadar uzun. Daha kısa bir bölüm seçip gönderin.</string>
+    <string name="share_file_limit">%1$s dosyası %2$d MB sınırını aşıyor.</string>
+    <string name="share_total_limit">Dosyaların toplam boyutu %1$d MB sınırını aşıyor.</string>
+    <string name="share_unsupported">%1$s dosyasının biçimi desteklenmiyor. PDF, metin, Word, Excel veya PowerPoint dosyası deneyin.</string>
+    <string name="share_unreadable">StartupBot, %1$s dosyasını okuyamadı. Telefonunuza bir kopyasını kaydedip bu kopyayı paylaşın.</string>
+    <string name="share_upload_timeout">Yükleme çok uzun sürdü. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="share_unconfirmed">Mesajın ulaşıp ulaşmadığı doğrulanamadı. Tekrar denemeden önce seçtiğiniz sohbeti kontrol edin.</string>
+    <string name="share_generic">StartupBot bu içeriği gönderemedi.</string>
+    <string name="share_expired">Bu telefonun eşleştirme süresi doldu. StartupBot’u açıp telefonu yeniden eşleştirin.</string>
+    <string name="share_unlock">Bu telefonun kilidini açıp tekrar paylaşmayı deneyin.</string>
+    <string name="share_unavailable">Bu kayıtlı bağlantı artık bu telefonda kullanılamıyor. Bağlantıyı kaldırıp telefonu yeniden eşleştirin.</string>
+    <string name="share_ignored_count">Desteklenmediği için atlanan öğe sayısı: %1$d</string>
+    <string name="share_link_count">Bağlantı sayısı: %1$d</string>
+    <string name="share_text_count">Metin parçası sayısı: %1$d</string>
+</resources>

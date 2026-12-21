@@ -24,7 +24,7 @@ beforeEach(() => {
 
 describe("keeping a bot's own desktop running", () => {
   it("shows only in Advanced, for a saved bot on its own Local VM", () => {
-    expect(html(bot())).toContain("Keep this bot&#x27;s desktop always running");
+    expect(html(bot())).toContain("Keep this bot&#x27;s desktop running when idle");
     fixture.advanced = false;
     expect(html(bot())).toBe("");
     fixture.advanced = true;

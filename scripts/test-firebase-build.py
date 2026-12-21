@@ -1,4 +1,5 @@
 import base64
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -6,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 SCRIPTS = Path(__file__).resolve().parent
 
@@ -17,6 +19,9 @@ class FirebaseBuild(unittest.TestCase):
         self.root = Path(temporary.name)
         self.app = self.root / "Fixture.app"
         self.app.mkdir()
+        (self.app / "Info.plist").write_bytes(plistlib.dumps({
+            "CFBundleIdentifier": "ai.startupbot.ios", "FIREBASE_ANALYTICS_COLLECTION_ENABLED": False,
+        }))
         self.env = dict(os.environ, RUNNER_TEMP=str(self.root), GITHUB_ENV=str(self.root / "env"),
                         TARGET_BUILD_DIR=str(self.root), UNLOCALIZED_RESOURCES_FOLDER_PATH=self.app.name,
                         CONFIGURATION="Release", PLATFORM_NAME="iphoneos", PRODUCT_BUNDLE_IDENTIFIER="ai.startupbot.ios",
@@ -43,12 +48,33 @@ class FirebaseBuild(unittest.TestCase):
                 self.env["PLATFORM_NAME"] = "iphonesimulator"
             self.check("embed-ios-firebase.py")
             self.check("verify-firebase-package.py", mode, self.app)
+            config = self.app / "GoogleService-Info.plist"
+            config.write_bytes(plistlib.dumps(dict(plistlib.loads(data), API_KEY="wrong")))
+            self.check("verify-firebase-package.py", mode, self.app, success=False)
+            config.write_bytes(data)
             if mode == "qa":
                 self.check("verify-firebase-package.py", "production", self.app, success=False)
                 root = Path(self.env["STARTUPBOT_FIREBASE_DIR"])
                 (root / "qa").rename(root / "production")
                 self.env["PLATFORM_NAME"] = "iphoneos"
                 self.check("embed-ios-firebase.py", success=False)
+
+    def test_packaged_android_key(self):
+        app_id = "1:534033596003:android:00cd3b56b43a839f7fc256"
+        config = {
+            "project_info": {"project_id": "startupbotai", "project_number": app_id.split(":")[1]},
+            "client": [{"client_info": {"mobilesdk_app_id": app_id,
+                                        "android_client_info": {"package_name": "ai.startupbot.android"}},
+                        "api_key": [{"current_key": "fixture-value"}]}],
+        }
+        (self.root / "production").mkdir()
+        (self.root / "production/google-services.json").write_text(json.dumps(config))
+        for kind, filename, encoding in [("apk", "resources.arsc", "utf-16-le"), ("aab", "base/resources.pb", "utf-8")]:
+            path = self.root / ("test." + kind)
+            for key in ["fixture-value", "wrong", ""]:
+                with zipfile.ZipFile(path, "w") as archive:
+                    archive.writestr(filename, (app_id + " " + key).encode(encoding))
+                self.check("verify-firebase-package.py", "production", path, success=key == "fixture-value")
 
     def test_android(self):
         self.env.update(PRODUCTION_B64="", QA_B64="cWE=")

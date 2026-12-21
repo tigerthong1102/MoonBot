@@ -11,7 +11,7 @@
     <string name="usage_pending">Pending reservation</string>
     <string name="usage_failed">Balance and usage are unavailable. Try refreshing.</string>
     <string name="usage_refresh">Refresh balance and usage</string>
-    <string name="usage_loading">Loading balance and usage</string>
+    <string name="usage_loading">Loading balance and usage…</string>
     <string name="usage_close">Close</string>
     <string name="usage_prior">Earlier OpenRouter reservations still pending (before today, UTC)</string>
     <string name="usage_missing">Data unavailable</string>

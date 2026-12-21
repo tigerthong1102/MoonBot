@@ -5,7 +5,7 @@ import { planTeam, teamPlan } from "../../electron/cloud-team-plan.mjs";
 import { teamAdminPage, teamPeoplePage } from "@/lib/app-links";
 import { cloudFilesBridge } from "@/lib/cloud-files";
 import { moveLine } from "@/lib/cloud-send";
-import { activeLocale, t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 import { buyOfferAllowed, cloudCreditLine, cloudPlanLabel, cloudPlanLine, cloudPlanView, cloudTrialView, moneyBackLine, offerTrialDays, trialRunning, type CloudPlanView } from "@/lib/cloud-plan";
 import { useCloudOffer } from "@/lib/use-cloud-offer";
 import type { LocaleKey } from "@/locales";
@@ -33,8 +33,8 @@ const MACHINE_TEXT = {
   failed: "cloudHome.failed",
 } as const;
 
-const time = (value: number) => new Intl.DateTimeFormat(activeLocale(), { timeStyle: "short" }).format(new Date(value));
-const day = (value: number) => new Intl.DateTimeFormat(activeLocale(), { dateStyle: "medium" }).format(new Date(value));
+const time = (value: number) => new Intl.DateTimeFormat(intlLocale(), { timeStyle: "short" }).format(new Date(value));
+const day = (value: number) => new Intl.DateTimeFormat(intlLocale(), { dateStyle: "medium" }).format(new Date(value));
 
 function trialLines(trial: CloudTrial | undefined, credit: CloudCredit | undefined) {
   if (!trial && !credit) return null;
@@ -67,7 +67,7 @@ function cloudHomeCard({ machine, busy, failed, onConnect, trial = false, waking
   if (connectable && !moving) {
     // A Cloud that can open is one link row: its state as the value, the row the way in.
     return <div data-cloud-home={machine.status} data-cloud-team={team ? true : undefined} data-cloud-waking={waking ? true : undefined} className="contents">
-      <SettingsLinkRow title={label} subtitle={team?.name ? t("cloudHome.team.ready", { name: team.name }) : t("settings.plan.cloudReadyLine")}
+      <SettingsLinkRow title={label} subtitle={text}
         value={t(waking ? "settings.plan.cloudWaking" : "settings.plan.cloudReady")} external onClick={() => { if (!busy) onConnect(); }} data={{ "data-plan-open-cloud": "" }} />
       {!team && cloudFilesBridge() && <p className="px-4 pb-3"><OpenFilesButton label={t("cloudHome.filesLink")} className="text-[12px] leading-4 text-accent-text hover:underline" /></p>}
       {failed && <p role="alert" className="px-4 pb-3 text-[12px] leading-4 text-danger">{t("cloudHome.connectFailed")}</p>}
@@ -106,10 +106,10 @@ const SAVED_STUCK: Partial<Record<DesktopCapabilities["host"]["platform"], Local
 
 function accountMessage(account: CloudAccountState | null, view: CloudPlanView, platform: DesktopCapabilities["host"]["platform"]): string | null {
   if (!account) return null;
+  if (account.message === "signout-storage-failed") return t("cloudAccount.storageFailed");
   // A saved sign-in this computer can't read or remove: Clear and sign in again is the way on (main offers it after a few tries).
   if (account.reset) return t(SAVED_STUCK[platform] ?? "cloudAccount.savedStuck");
   if (account.message === "signout-local-only") return t("cloudAccount.signoutLocalOnly");
-  if (account.message === "signout-storage-failed") return t("cloudAccount.storageFailed");
   if (account.message === "restore-failed") return t(RESTORE_RETRY[platform] ?? "cloudAccount.restoreRetry");
   if (view.kind === "reauth") return t(view.reason === "expired" ? "cloudAccount.reauthExpired" : "cloudAccount.reauthEnded");
   if (view.kind === "unverified") return t("cloudAccount.unavailable");
@@ -280,22 +280,23 @@ export function CloudAccountSettings({ linkRequest = 0, cloudHome = false, teamH
     return bridge.begin();
   }) : null;
   // Never the primary button: a saved sign-in that a restart would read is gone once cleared.
-  const resetButton = () => resetSaved && <button type="button" disabled={busy} data-cloud-reset="" className="ui-button" onClick={resetSaved}>{t("cloudAccount.resetSaved")}</button>;
+  const resetButton = () => resetSaved && <button type="button" disabled={busy} data-cloud-reset="" data-settings-drop="" className="ui-button" onClick={resetSaved}>{t("cloudAccount.resetSaved")}</button>;
 
   if (part === "account") {
     // One layout on every rail (§1.6): an icon card with the person's picture in the first row's slot, who is signed in,
     // and Sign out as the card's last row. A Cloud's page draws the same card with "from This computer" in that place.
-    const blank = <span aria-hidden="true" />;
+    const blank = <span aria-hidden="true" data-empty-account-icon="" />;
     return <>
       <SettingsGroup label={t("settings.account.mausbot", { app: productName() })} block="mausbot-account">
         <SettingsRows icons>
           {(!account || view.kind === "unknown") && <SettingRow title={t("cloudAccount.loading")} leading={avatar ?? blank}>{!account && <button type="button" disabled={busy} className="ui-button" onClick={() => void perform(() => bridge.state())}>{t("organization.refresh")}</button>}</SettingRow>}
           {signedOut && <SettingRow title={t("settings.account.signInTitle", { app: productName() })} subtitle={t("settings.account.signInBody")} message={message && <p role="status">{message}</p>} leading={avatar ?? blank}>
-            <button type="button" disabled={busy} className="ui-button ui-button-primary" data-account-sign-in="" onClick={() => onSignIn ? onSignIn() : void perform(() => bridge.begin())}>{t("settings.account.signIn")}</button>
+            <button type="button" disabled={busy} className="ui-button ui-button-primary" data-account-sign-in="" data-settings-drop="" onClick={() => onSignIn ? onSignIn() : void perform(() => bridge.begin())}>{t("settings.account.signIn")}</button>
           </SettingRow>}
-          {account?.status === "connecting" && <SettingRow title={t("cloudAccount.browser")} leading={avatar ?? blank} subtitle={enrollment ? `${t("cloudAccount.codeCheck")} ${t("cloudAccount.codeUntil", { time: time(enrollment.expiresAt) })}` : undefined}
-            message={enrollment && <code data-cloud-code dir="ltr" className="select-all text-[20px] font-medium leading-7 tracking-[0.08em] text-ink">{enrollment.userCode}</code>}>
-            <button type="button" disabled={busy} className="ui-button" onClick={() => void perform(() => bridge.reopen())}>{t("organization.reopen")}</button>
+          {account?.status === "connecting" && <SettingRow title={t("cloudAccount.browser")} leading={avatar ?? blank} subtitle={enrollment ? t("cloudAccount.codeCheck") : undefined}
+            message={enrollment && <><code data-cloud-code dir="ltr" className="block select-all [overflow-wrap:anywhere] text-[20px] font-medium leading-7 tracking-[0.08em] text-ink">{enrollment.userCode}</code>
+              <span>{t("cloudAccount.codeUntil", { time: time(enrollment.expiresAt) })}</span></>}>
+            <button type="button" disabled={busy} className="ui-button" data-settings-drop="" onClick={() => void perform(() => bridge.reopen())}>{t("organization.reopen")}</button>
             <button type="button" disabled={busy} className="settings-quiet cursor-pointer" onClick={() => void perform(() => bridge.cancel())}>{t("organization.cancel")}</button>
           </SettingRow>}
           {signed && <SettingRow title={account.account?.email ?? t("settings.account.signedIn")} leading={avatar ?? blank} subtitle={message ? <p role="status">{message}</p> : t("settings.account.signedIn")}>

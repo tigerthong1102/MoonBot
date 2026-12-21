@@ -25,8 +25,8 @@ const COLUMNS: Record<number, string> = { 1: "md:grid-cols-1", 2: "md:grid-cols-
 const detailsId = (tier: string) => `cloud-plan-details-${tier}`;
 
 /** On a wide sheet the cards share their rows (a subgrid), so every card's price, numbers and button line up. */
-function PlanCard({ card, shown, details, compare, busy, onStart }: {
-  card: CloudPlanCard; shown: CloudPlanCardRow[]; details: CloudPlanCardRow[]; compare: boolean; busy: boolean; onStart: (tier: string) => void;
+function PlanCard({ card, shown, details, compare, busy, showTrialTerms, onStart }: {
+  card: CloudPlanCard; showTrialTerms: boolean; shown: CloudPlanCardRow[]; details: CloudPlanCardRow[]; compare: boolean; busy: boolean; onStart: (tier: string) => void;
 }) {
   const nameId = `cloud-plan-${card.tier}`;
   return <li data-plan={card.tier} aria-labelledby={nameId} data-plan-current={card.current ? "" : undefined}
@@ -37,8 +37,8 @@ function PlanCard({ card, shown, details, compare, busy, onStart }: {
       {card.popular && <Tag data-plan-popular="">{t("cloudAdd.popular")}</Tag>}
     </div>
     <div className="flex flex-col gap-1.5">
-      <p className="flex items-baseline gap-1">
-        <span className="text-[28px] font-semibold leading-8 tracking-[-0.02em] tabular-nums text-ink">{card.price}</span>
+      <p className="flex flex-wrap items-baseline gap-1 pb-1">
+        <span dir="ltr" className="text-[28px] font-semibold leading-8 tracking-[-0.02em] tabular-nums text-ink">{card.price}</span>
         <span className="text-[13px] text-ink-tertiary">{t("cloudBuy.perMonth")}</span>
       </p>
       {card.promise && <p data-plan-promise="" className="text-[13px] leading-[18px] text-ink-secondary">{card.promise}</p>}
@@ -59,10 +59,12 @@ function PlanCard({ card, shown, details, compare, busy, onStart }: {
     </ul>
     <div className="flex flex-col gap-2 self-start pt-1">
       {card.action
-        ? <button type="button" data-plan-buy={card.tier} aria-describedby={nameId} className={card.popular ? PRIMARY_WIDE : QUIET_WIDE} disabled={busy}
+        ? <button type="button" data-plan-buy={card.tier} aria-describedby={card.terms ? `${nameId} ${nameId}-terms` : nameId} className={card.popular ? PRIMARY_WIDE : QUIET_WIDE} disabled={busy}
           onClick={() => onStart(card.tier)}>{card.action}</button>
         : <p data-plan-mine="" className="grid min-h-9 place-items-center rounded-full bg-ink/[0.04] px-4 text-[14px] text-ink-secondary">{t("cloudBuy.card.current")}</p>}
-      {card.terms && <p className="text-center text-[12px] leading-4 text-ink-tertiary">{card.terms}</p>}
+      {card.terms && <p id={`${nameId}-terms`} className="text-center text-[12px] leading-4 text-ink-secondary">
+        {card.terms}{showTrialTerms && <span className="mt-1 block">{t("cloudBuy.trialTerms")}</span>}
+      </p>}
     </div>
   </li>;
 }
@@ -82,7 +84,7 @@ export function ChooseScreen({ offer, current = null, own = null, now, busy, sig
   const timeline = trialTimeline(offer, now);
   const moneyBack = moneyBackShort(offer);
   const trial = Boolean(sharedTrialDays(offer));
-  return <div data-cloud-add={offer.plans.some(plan => plan.trialDays) ? "offer-trial" : "offer"} className={SCREEN}>
+  return <div data-cloud-add={offer.plans.some(plan => plan.trialDays) ? "offer-trial" : "offer"} className={cn(SCREEN, "[overflow-wrap:anywhere] max-sm:[&_button]:min-h-11")}>
     <div className="-mx-4 -mt-3">
       <NightCard>
         <h2 id="cloud-add-title" tabIndex={-1} className="text-[17px] font-medium leading-6 tracking-[-0.008em] outline-none!">{t("pro.name")}</h2>
@@ -100,7 +102,7 @@ export function ChooseScreen({ offer, current = null, own = null, now, busy, sig
     <section aria-labelledby="cloud-add-plans">
       <h3 id="cloud-add-plans" className="sr-only">{t("cloudBuy.choose")}</h3>
       <ul aria-labelledby="cloud-add-plans" className={cn("grid gap-3", COLUMNS[cards.length] ?? "md:grid-cols-3")}>
-        {cards.map((card, index) => <PlanCard key={card.tier} card={card} shown={rows[index]!.shown} details={rows[index]!.details} compare={compare} busy={busy} onStart={onStart} />)}
+        {cards.map((card, index) => <PlanCard key={card.tier} card={card} shown={rows[index]!.shown} details={rows[index]!.details} showTrialTerms={!trial && offer.plans.some(plan => plan.tier === card.tier && !!plan.trialDays)} compare={compare} busy={busy} onStart={onStart} />)}
       </ul>
     </section>
     <div aria-live="polite" className="flex flex-col gap-1.5 text-[13px] leading-[18px] text-ink-secondary">

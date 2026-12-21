@@ -6,6 +6,7 @@ import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } fro
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { checkBreach } from "../../startupbot-accounts/password";
 import worker from "../../startupbot-accounts/index";
+import { digest } from "../src/standalone-crypto";
 
 const origin = "https://auth.openmausbot.test";
 const email = "person@example.test";
@@ -83,6 +84,58 @@ async function totpSetup(cookie: string) {
 }
 
 describe("standalone account protection", () => {
+  it.each([["public-mail-minute", 30], ["public-mail-hour", 300]] as const)(
+    "a later signup from another source cannot detect account existence at the %s boundary",
+    async (name, maximum) => {
+      await signup();
+      await expireCooldown();
+      const key = await digest(env, "limit", name, "signup");
+      const request = (address: string, ip: string) => call("email-otp/send-verification-otp",
+        { email: address, type: "sign-in" }, "", { "CF-Connecting-IP": ip });
+      const lastSlot = async (address: string, probe: string) => {
+        messages.length = 0;
+        await env.DB.prepare("INSERT OR REPLACE INTO sb_auth_limit VALUES (?,?,?)")
+          .bind(key, maximum - 1, Date.now() + 600000).run();
+        const first = await request(address, "192.0.2.1");
+        const next = await request(probe, "192.0.2.2");
+        expect(first.status).toBe(200);
+        expect(next.status).toBe(429);
+        return [await first.json(), await next.json()];
+      };
+      const known = await lastSlot(email, "one@example.test");
+      expect(messages).toHaveLength(0);
+      const unknown = await lastSlot("new@example.test", "two@example.test");
+      expect(messages).toHaveLength(1);
+      expect(known).toEqual(unknown);
+    },
+  );
+
+  it("limits recovery by source regardless of eligibility and keeps other sources independent", async () => {
+    await signup();
+    await expireCooldown();
+    messages.length = 0;
+    const reset = (address: string, ip: string) => call("email-otp/request-password-reset",
+      { email: address }, "", { "CF-Connecting-IP": ip });
+    const sources = ["192.0.2.1", "192.0.2.2"];
+    for (const ip of sources) {
+      const key = await digest(env, "limit", "reset-source", ip);
+      await env.DB.prepare("INSERT OR REPLACE INTO sb_auth_limit VALUES (?,?,?)")
+        .bind(key, 29, Date.now() + 600000).run();
+    }
+    const unknown = await reset("unknown@example.test", sources[0]);
+    expect(unknown.status).toBe(200);
+    expect(messages).toHaveLength(0);
+    const blocked = await reset(email, sources[0]);
+    expect(blocked.status).toBe(429);
+    const known = await reset(email, sources[1]);
+    expect(known.status).toBe(200);
+    expect(messages).toHaveLength(1);
+    const decoy = await reset("unused@example.test", sources[1]);
+    expect(decoy.status).toBe(429);
+    expect(await blocked.json()).toEqual(await decoy.json());
+    expect(await known.json()).toEqual(await unknown.json());
+  });
+
   it("throttles resends, bounds attempts and rejects reused, expired and cross-origin codes", async () => {
     expect((await requestCode()).status).toBe(200);
     expect((await requestCode()).status).toBe(429);
@@ -481,4 +534,44 @@ it("checks a deletion code only on the original session, including after TOTP en
   const results = await Promise.all([1, 2].map(() => call("account-deletion/verify-code", body, "", headers)));
   expect(results.map(result => result.status).sort()).toEqual([200, 401]);
   expect(await (await call("security", undefined, "", headers)).json()).toMatchObject({twoFactorEnabled:true});
+});
+
+async function legacy(path: "code" | "verify", body: unknown) {
+  const { LegacySignIn } = await import("../../startupbot-accounts/legacy");
+  const ctx = createExecutionContext();
+  const testEnv = { ...env, EMAIL: { async send(m: {text: string}) { messages.push(m.text); } } } as unknown as Env;
+  const res = await new LegacySignIn(ctx, testEnv).fetch(new Request("https://legacy.internal/" + path, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  }));
+  await waitOnExecutionContext(ctx);
+  return res;
+}
+
+it("keeps invited sign-in independent of public OTP replacement and quota exhaustion", async () => {
+  expect((await legacy("code", email)).status).toBe(403);
+  await signup(true);
+  expect((await legacy("code", email)).status).toBe(200);
+  const code = otp();
+  expect((await legacy("code", email)).status).toBe(429);
+  expect((await call("sign-in/email-otp", {email, otp:code})).status).toBe(401);
+  for (const status of [200, 200, 429]) {
+    await expireCooldown();
+    expect((await requestCode()).status).toBe(status);
+  }
+  const verify = () => legacy("verify", {email, otp:code});
+  const results = await Promise.all([verify(), verify()]);
+  expect(results.map(r => r.status).sort()).toEqual([200, 401]);
+  expect(results.find(r => r.ok)?.headers.get("set-auth-token")).toBeTruthy();
+  expect((await verify()).status).toBe(401);
+  expect((await legacy("code", email)).status).toBe(200);
+});
+
+it("rejects pending private codes and new sends after password enrollment", async () => {
+  const cookie = await signup(true);
+  expect((await legacy("code", email)).status).toBe(200);
+  const code = otp();
+  expect((await call("set-password", {newPassword}, cookie)).status).toBe(200);
+  expect((await legacy("verify", {email, otp:code})).status).toBe(401);
+  expect((await legacy("code", email)).status).toBe(403);
+  expect(messages).toHaveLength(2);
 });

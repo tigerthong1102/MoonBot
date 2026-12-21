@@ -10,11 +10,11 @@
     <string name="ui_run_cancelled">Скасовано</string>
     <string name="ui_run_missed">Пропущено</string>
     <string name="ui_run_failed">Не вдалося</string>
-    <string name="ui_thread_opener">відкрив агент %1$s</string>
-    <string name="ui_thread_closer">закрив агент %1$s</string>
+    <string name="ui_thread_opener">хто відкрив: %1$s</string>
+    <string name="ui_thread_closer">хто закрив: %1$s</string>
     <string name="ui_thread_closed">Закрито</string>
     <string name="ui_thread_snoozed">Відкладено</string>
-    <string name="ui_thread_teammate">Очікує на відповідь колеги</string>
+    <string name="ui_thread_teammate">Очікує на колегу</string>
     <string name="ui_thread_untitled">Гілка без назви</string>
     <string name="ui_run_deleted">Видалений агент</string>
     <string name="ui_run_maus">Цей комп’ютер</string>
@@ -23,7 +23,7 @@
     <string name="ui_run_needs_you">Чекає на вас</string>
     <string name="ui_run_completed">Завершено</string>
     <string name="ui_run_maus_note">Використовує модель і параметри комп’ютера, вибрані для цього агента на сполученому комп’ютері.</string>
-    <string name="ui_run_cloud_note">Агент і його інструменти працюють у віртуальній машині Box цього агента. Вона автоматично виходить із режиму сну для кожного запуску. Залиште StartupBot відкритим, щоб планувальник міг запустити завдання.</string>
+    <string name="ui_run_cloud_note">Агент і його інструменти працюють у віртуальній машині Box цього агента. Вона автоматично виходить із режиму сну для кожного запуску. Не завершуйте роботу StartupBot, щоб планувальник міг запустити завдання.</string>
     <string name="ui_run_blocked_note">Вибір Cloud VM збережено. Завдання можна буде запустити, коли на сполученому комп’ютері буде налаштовано ключ API Box і стане доступним агент Box.</string>
     <string name="ui_run_limit">До %1$s хв</string>
     <string name="ui_run_limit_info">Необов’язково. Коли час спливе, виконання завдання зупиниться. Це не впливає на частоту запусків.</string>

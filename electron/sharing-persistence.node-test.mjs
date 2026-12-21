@@ -7,6 +7,8 @@ import { randomUUID } from "node:crypto";
 import { createComputerSharing } from "./computer-sharing.mjs";
 import { createLendingIndicator } from "./lending-indicator.mjs";
 
+const UNSAVED_PAUSE = "Sharing has stopped for now. The pause couldn't be saved. Try saving it again before quitting StartupBot.";
+
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(tmpdir(), "omb-sharing-persistence-"));
   const file = path.join(dir, "computer-sharing.json");
@@ -61,7 +63,7 @@ test("a failed Pause save stops active sharing and reports that the pause is not
   assert.equal(f.polls[0].aborted, true);
   assert.equal(sharing.lendingToCloud(), false);
   assert.equal(f.saved().automatic.paused, false);
-  assert.match(f.summaries.at(-1).pauseError, /not saved/i);
+  assert.equal(f.summaries.at(-1).pauseError, UNSAVED_PAUSE);
 });
 
 test("lendingSomewhere: anything lent, running or not, to a Cloud or a server of the person's own; nothing while paused", t => {
@@ -121,7 +123,7 @@ test("Resume stays paused if its save fails and can be retried", async t => {
   assert.equal(sharing.paused(), true);
   assert.equal(sharing.lendingToCloud(), false);
   assert.equal(f.saved().automatic.paused, true);
-  assert.match(f.summaries.at(-1).pauseError, /not saved/i);
+  assert.equal(f.summaries.at(-1).pauseError, UNSAVED_PAUSE);
   f.unblock();
   await sharing.resume();
   assert.equal(sharing.paused(), false);
@@ -144,10 +146,10 @@ test("the tray reports an unsaved pause and offers a save retry alongside Resume
     iconPath: "fixture.png", onPause: () => retries++, onResume() {}, onActivity() {} });
   try {
     indicator.update({ clouds: ["Fixture"], using: [], paused: true });
-    indicator.update({ clouds: ["Fixture"], using: [], paused: true, pauseError: "Pause is not saved. Retry saving pause." });
-    assert.match(tray.tooltip, /not saved/);
+    indicator.update({ clouds: ["Fixture"], using: [], paused: true, pauseError: UNSAVED_PAUSE });
+    assert.equal(tray.tooltip, "StartupBot: " + UNSAVED_PAUSE);
     assert.match(tray.title, /save/i);
-    const retry = tray.menu.find(item => item.label === "Retry saving pause");
+    const retry = tray.menu.find(item => item.label === "Retry saving the pause");
     assert.ok(retry);
     retry.click();
     assert.equal(retries, 1);

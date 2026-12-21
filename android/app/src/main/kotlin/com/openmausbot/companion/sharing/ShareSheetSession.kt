@@ -2,6 +2,7 @@
 package com.openmausbot.companion.sharing
 
 import com.openmausbot.companion.ui.SharePolicy
+import com.openmausbot.companion.ui.ShareText
 
 class ShareSheetSession(
     val generation: Long,
@@ -9,7 +10,7 @@ class ShareSheetSession(
     var bootstrapped: Boolean = false
     var phase: ShareSheetPhase = ShareSheetPhase.LOADING
     var instruction: String = ""
-    var errorMessage: String? = null
+    var errorMessage: ShareText? = null
     var preview: SharePolicy.SharePreview = SharePolicy.SharePreview()
     var items: LoadedShareItems? = null
     var pendingDelivery: SharePreparedDelivery? = null

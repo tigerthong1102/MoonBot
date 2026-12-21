@@ -81,7 +81,7 @@ describe("the upgrade card in a chat", () => {
     await click([...document.querySelectorAll("button")].filter(item => item.textContent === "Upgrade to Pro").at(-1));
     expect(plan.upgrade).toHaveBeenCalledExactlyOnceWith("pro", "upgrade_card_memory");
     expect(card()?.getAttribute("data-upgrade-card")).toBe("upgraded");
-    expect(card()?.textContent).toBe("You're on Pro now. Your new allowances are ready.Got it");
+    expect(card()?.textContent).toBe("You're on Pro now. Check your usage for updated allowances.Got it");
     await click(button("Got it"));
     expect(card(), "Got it leaves nothing behind, though the session still lists a plan above").toBeNull();
     expect(store.track.mock.calls.map((call: unknown[]) => (call[1] as { action: string }).action)).toEqual(["shown", "clicked"]);

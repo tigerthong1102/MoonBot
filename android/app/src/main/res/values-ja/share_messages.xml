@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_instruction_limit">任意の指示は20,000文字以内で入力してください。</string>
+    <string name="share_channel_images">このチャンネルで回答する可能性のあるすべてのボットで、画像対応モデルを使用する必要があります。</string>
+    <string name="share_bot_images">%1$sの現在のモデルは画像に対応していません。別のボットを選ぶか、画像を除いて共有してください。</string>
+    <string name="share_automatic">自動</string>
+    <string name="share_https">安全なHTTPS接続</string>
+    <string name="share_tailscale">Tailscale</string>
+    <string name="share_local_network">ローカルネットワーク</string>
+    <string name="share_bot">ボット</string>
+    <string name="share_channel">チャンネル</string>
+    <string name="share_bot_task">ボット · %1$s</string>
+    <string name="share_channel_task">チャンネル · %1$s</string>
+    <string name="share_not_paired">アップデート後に一度StartupBotアプリを開いてください。このスマートフォンがまだ接続されていない場合は、共有する前にペアリングしてください。</string>
+    <string name="share_no_destinations">送信先のボットやチャンネルがまだありません。まずパソコンで作成してください。</string>
+    <string name="share_image_update">画像を共有する前に、このパソコンでStartupBotを更新してください。</string>
+    <string name="share_offline">%1$sに接続できません。パソコンでStartupBotを開いたままにし、スマートフォンからの接続が許可されていることを確認して、もう一度お試しください。</string>
+    <string name="share_offline_unknown">パソコンに接続できません。パソコンでStartupBotを開いたままにし、スマートフォンからの接続が許可されていることを確認して、もう一度お試しください。</string>
+    <string name="share_empty">送信できるテキスト、リンク、画像、対応形式の書類がありません。</string>
+    <string name="share_too_many">一度に送信できるのは%1$d件までです。</string>
+    <string name="share_too_much_text">テキストが長すぎて共有できません。選択範囲を短くして送信してください。</string>
+    <string name="share_file_limit">%1$sは%2$d MBを超えています。</string>
+    <string name="share_total_limit">ファイルの合計サイズが%1$d MBを超えています。</string>
+    <string name="share_unsupported">%1$sは対応していない形式の書類です。PDF、テキスト、Word、Excel、PowerPointをお試しください。</string>
+    <string name="share_unreadable">StartupBotで%1$sを読み取れませんでした。スマートフォンにコピーを保存し、そのコピーを共有してください。</string>
+    <string name="share_upload_timeout">アップロードに時間がかかりすぎました。接続状況を確認して、もう一度お試しください。</string>
+    <string name="share_unconfirmed">メッセージが届いたか確認できませんでした。再試行する前に、送信先のチャットを確認してください。</string>
+    <string name="share_generic">StartupBotでこの内容を送信できませんでした。</string>
+    <string name="share_expired">このスマートフォンのペアリングの有効期限が切れました。StartupBotを開き、もう一度ペアリングしてください。</string>
+    <string name="share_unlock">このスマートフォンのロックを解除し、もう一度共有してください。</string>
+    <string name="share_unavailable">このスマートフォンでは保存済みの接続を利用できなくなりました。接続を削除し、もう一度ペアリングしてください。</string>
+    <string name="share_ignored_count">未対応のため除外した項目：%1$d件</string>
+    <string name="share_link_count">リンク：%1$d件</string>
+    <string name="share_text_count">選択したテキスト：%1$d件</string>
+</resources>

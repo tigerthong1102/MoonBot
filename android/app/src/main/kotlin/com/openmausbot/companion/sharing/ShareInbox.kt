@@ -1,6 +1,7 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.sharing
 
+import com.openmausbot.companion.ui.ShareText
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,5 +62,5 @@ sealed interface SharePayload {
         override val inboxDir: File get() = items.inboxDir
     }
 
-    data class Failed(val message: String, override val inboxDir: File? = null) : SharePayload
+    data class Failed(val message: ShareText, override val inboxDir: File? = null) : SharePayload
 }

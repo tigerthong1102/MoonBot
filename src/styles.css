@@ -240,7 +240,7 @@
   --chat-card-pct: 88%;
   --chat-prose-max: 44rem;
   /* .chat-column: fills a narrow pane, then stops at this width and centers, so wider windows only grow the gutters. */
-  --chat-column-max: 60rem;
+  --chat-column-max: 56.75rem;
   /* Menus; a phone rounds them like its sheets. */
   --radius-menu: 12px;
   /* One set of timings for menus, popovers, dialogs and hover (MenuMotion.tsx). A menu or popover enters over
@@ -291,7 +291,7 @@
   --chat-text-line-height: 36px;
 }
 :root[data-chat-paper] :is([data-chat-canvas], [data-personal-inbox-pane], [data-reading-preview]) {
-  background: linear-gradient(var(--paper-shade), var(--paper-shade)), var(--chat-paper) center / cover no-repeat var(--color-app);
+  background: linear-gradient(var(--paper-shade), var(--paper-shade)), var(--chat-paper) center / var(--chat-paper-fit, cover) no-repeat var(--color-app);
   --paper-shade: color-mix(in srgb, var(--color-app) 82%, transparent);
 }
 :root[data-chat-paper] [data-personal-inbox-pane] {
@@ -2042,6 +2042,71 @@ body {
   left: 14px;
   background: var(--switch-knob-on);
 }
+[data-voice-hearing] {
+  overflow-wrap: anywhere;
+}
+[data-hearing-language] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: center;
+  gap: 8px 16px;
+}
+[data-voice-hearing] [data-settings-control] {
+  min-width: 0;
+  max-width: 100%;
+}
+[data-voice-hearing] [data-settings-select] {
+  min-width: min(100%, 160px);
+  max-width: 100%;
+}
+[data-voice-hearing] [data-settings-select] > select {
+  max-width: 100%;
+}
+[data-voice-hearing] :is([data-select-trigger], select) {
+  padding-inline: 8px 20px;
+}
+[data-voice-hearing] :is([data-look="select"], [data-select-native]) ~ svg {
+  right: auto;
+  inset-inline-end: 4px;
+}
+[data-voice-hearing] [data-switch]:dir(rtl) {
+  transform: scaleX(-1);
+}
+@container rows (max-width: 360px) {
+  [data-voice-hearing] [data-setting-row] {
+    padding-inline: 12px;
+  }
+  [data-voice-hearing] [data-settings-slot] {
+    display: none;
+  }
+}
+@media (width < 640px), (pointer: coarse) {
+  [data-hearing-language] {
+    padding-inline: 12px;
+  }
+  [data-voice-hearing] :is([data-select-trigger], select) {
+    min-height: 44px;
+  }
+  [data-voice-hearing] [data-switch] {
+    width: 44px;
+    height: 44px;
+    border-block: 10px solid transparent;
+    background-clip: padding-box;
+  }
+  [data-settings-look] [data-voice-hearing] [data-switch] {
+    border: solid transparent;
+    border-width: 12px 6px;
+    box-shadow: none;
+    background-clip: padding-box;
+  }
+  [data-settings-look] [data-voice-hearing] [data-switch][aria-checked="false"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--switch-outline);
+  }
+}
 /* One button family in Settings: 28 tall pills, 13/20 500; secondary on a 5% ink fill. */
 [data-settings-look] .ui-button {
   height: 28px;
@@ -2052,6 +2117,46 @@ body {
   font-size: 13px;
   line-height: 20px;
   font-weight: 500;
+}
+[data-settings-block="this-week"] :has(> [data-settings-actions]) { flex-wrap: wrap; }
+[data-settings-block="this-week"] [data-settings-actions] { max-width: 100%; margin-inline: auto 0; }
+[data-settings-block="mausbot-account"] [data-settings-control],
+[data-settings-control]:has([data-cloud-reset], [data-cloud-cancel]) {
+  max-width: 100%;
+  flex-wrap: wrap;
+  margin-block: 0;
+}
+[data-settings-look] :is([data-get-cloud], [data-plan-upgrade], [data-settings-block="mausbot-account"] .ui-button, [data-cloud-reset], [data-cloud-cancel].ui-button, [data-cloud-cancel] .ui-button, [data-cloud-replace] .ui-button) {
+  max-width: 100%;
+  height: auto;
+  padding-block: 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container rows (max-width: 480px) {
+  [data-settings-block="mausbot-account"] [data-settings-slot]:has(> [data-empty-account-icon]) {
+    display: none;
+  }
+  [data-settings-block="mausbot-account"] [data-setting-row] {
+    overflow-wrap: anywhere;
+  }
+}
+[data-cloud-add-dialog]:lang(ko), [data-cloud-cancel-sheet]:lang(ko), [data-settings-dialog]:lang(ko),
+:is([data-cloud-intent], [data-cloud-setup], [data-cloud-welcome], [data-cloud-sign-in], [data-cloud-usage], [data-cloud-usage-card], [role="alertdialog"]):lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+@media (width < 40rem), (pointer: coarse) {
+  :is([data-share-bot], [data-access-overview], [data-phone-permissions]) :is(button, input) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+@media (width < 40rem) {
+  [data-settings-look] :is([data-get-cloud], [data-plan-upgrade], [data-settings-block="mausbot-account"] button, [data-cloud-reset], [data-cloud-cancel].ui-button, [data-cloud-cancel] .ui-button, [data-cloud-replace] .ui-button) {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 [data-settings-look] .ui-button:not(.ui-button-primary) {
   background: color-mix(in srgb, var(--color-ink) 5%, transparent);

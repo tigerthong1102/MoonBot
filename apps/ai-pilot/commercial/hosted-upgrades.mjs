@@ -216,6 +216,7 @@ export function hostedUpgrades(s, adapter, operations) {
     const q = typeof p.upgrade === "string" && read(p.upgrade);
     check(q && p.planChange && p.renewal && p.order === q.orderId && p.amount === q.amount && p.tax === q.tax &&
       p.discountId === q.discountId && p.discounts.length <= 1 && p.discounts.every(id => id === q.discountId) &&
+      Math.abs(p.end - q.nextAt) <= 180000 &&
       p.start >= q.quotedAt - 5000 && p.start <= q.expiresAt + 300000, "upgrade_review");
     const sub = await adapter.subscription(p.subscription);
     return tx(() => {

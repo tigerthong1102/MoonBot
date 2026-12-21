@@ -400,19 +400,19 @@ final class Session: ObservableObject {
         try commitPairing(stored, token: paired.token, winner: winner)
     }
 
-    func signInToMobile(_ connection: Connection, email: String, code: String, allowDrafts: Bool) async throws {
+    func signInToMobile(_ connection: Connection, email: String, code: String, allowDrafts: Bool, aiSharing: Bool = false) async throws {
         let result = try await CompanionClient(connection: connection, token: nil).mobileLogin(email: email, code: code, allowDrafts: allowDrafts)
-        try commitMobile(connection, result)
+        try commitMobile(connection, result, aiSharing: aiSharing)
     }
 
-    func finishMobileDevice(_ connection: Connection, email: String, device: CompanionClient.MobileDevice, allowDrafts: Bool) async throws -> Bool {
+    func finishMobileDevice(_ connection: Connection, email: String, device: CompanionClient.MobileDevice, allowDrafts: Bool, aiSharing: Bool = false) async throws -> Bool {
         guard let result = try await CompanionClient(connection: connection, token: nil)
             .pollMobileDevice(device, email: email, allowDrafts: allowDrafts) else { return false }
-        try commitMobile(connection, result)
+        try commitMobile(connection, result, aiSharing: aiSharing)
         return true
     }
 
-    private func commitMobile(_ connection: Connection, _ result: CompanionClient.MobileLogin) throws {
+    private func commitMobile(_ connection: Connection, _ result: CompanionClient.MobileLogin, aiSharing: Bool) throws {
         try Task.checkCancellation()
         guard let origin = connection.activeEndpoint?.url,
               result.environment.environmentId == "startupbot-mobile:" + origin,
@@ -424,6 +424,9 @@ final class Session: ObservableObject {
         stored.serverScopes = ["chat"]
         stored.id = result.connectionId
         try commitPairing(stored, token: result.token)
+        // No suspension between committing the authenticated client and recording this choice.
+        status = .connecting
+        allowAI(aiSharing, for: clientRevision)
     }
 
     /// Device tokens must remain in Keychain, separate from backed-up connection metadata.

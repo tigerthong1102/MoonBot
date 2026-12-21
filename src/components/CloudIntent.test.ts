@@ -14,7 +14,7 @@ vi.mock("@/lib/cloud-intent", async original => {
   return { ...actual, dismissCloudIntent: vi.fn(actual.dismissCloudIntent) };
 });
 import { CloudIntent } from "./CloudIntent";
-import { dismissCloudIntent } from "@/lib/cloud-intent";
+import { dismissCloudIntent, setPendingIntent } from "@/lib/cloud-intent";
 import { api } from "@/state/store";
 
 type Node = ReactElement<{ children?: ReactNode; onClick?: () => void }>;
@@ -44,8 +44,22 @@ it("asks with /setup in front, offers ideas, and says plainly how to skip", () =
   for (const idea of ["News digest", "Watch a page", "Research roundup", "Plan my day"]) expect(html).toContain(idea);
   expect(html).toContain("Skip for now");
   expect(html).toContain("Esc");
-  expect(html).toContain("You can come back to it any time");
+  expect(html).toContain("sends it automatically when an AI connects");
+  expect(html).not.toContain("Skipping won&#x27;t cancel an earlier setup request.");
   expect(html).not.toContain('aria-modal="true"');
+});
+
+it("explains that skipping leaves the earlier request pending", () => {
+  setPendingIntent("A previous task");
+  try {
+    const { html } = render();
+    expect(html).toContain("A previous task");
+    expect(html).not.toContain("Esc");
+    expect(html).toContain("Skipping won&#x27;t cancel an earlier setup request.");
+    expect(store.dispatch).not.toHaveBeenCalled();
+  } finally {
+    setPendingIntent(null);
+  }
 });
 
 it("Skip for now steps aside at once and is kept in the Cloud's record, so no device asks again", async () => {
@@ -57,7 +71,7 @@ it("Skip for now steps aside at once and is kept in the Cloud's record, so no de
 });
 
 it("sends nothing while the box is empty", () => {
-  const send = render().nodes.find(node => node.type === "button" && (node.props as { "aria-label"?: string })["aria-label"] === "Start setting it up")!;
+  const send = render().nodes.find(node => node.type === "button" && (node.props as { "aria-label"?: string })["aria-label"] === "Send setup request")!;
   expect((send.props as { disabled?: boolean }).disabled).toBe(true);
   send.props.onClick!();
   expect(store.dispatch).not.toHaveBeenCalled();

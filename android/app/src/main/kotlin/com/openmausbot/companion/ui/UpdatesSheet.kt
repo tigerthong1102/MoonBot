@@ -220,7 +220,7 @@ private fun UpdateRow(update: ChatUpdate, face: MausState, onOpen: () -> Unit) {
         ) {
             Text(update.chat.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                text = update.chat.threadTitle,
+                text = update.chat.localizedThreadTitle(),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = secondaryTint,

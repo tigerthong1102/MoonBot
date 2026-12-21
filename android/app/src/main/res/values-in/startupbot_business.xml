@@ -3,7 +3,7 @@
     <string name="ken_business_title">Jenis usaha</string>
     <string name="ken_business_custom">Jelaskan jenis usaha Anda</string>
     <string-array name="ken_business_choices">
-        <item>Belum ditentukan</item>
+        <item>Belum yakin</item>
         <item>Lainnya — isi sendiri</item>
         <item>Langganan perangkat lunak</item>
         <item>Agensi atau pekerja lepas</item>
@@ -39,5 +39,5 @@
     <string name="ken_market_area">Wilayah layanan · negara, daerah, dan jangkauan pengiriman</string>
     <string name="ken_market_title">Pesaing</string>
     <string name="ken_market_ask">Minta saran Ken</string>
-    <string name="ken_market_prompt">Hanya pesaing yang melayani wilayah ini. Kutip dari tugas (? Nama | ◇ | bukti jangkauan). Tanyakan jika data kurang.</string>
+    <string name="ken_market_prompt">Hanya penjual yang melayani wilayah ini. Untuk tiap penjual, kutip satu baris dari deskripsi tugas (? Nama | ◇ | bukti jangkauan). Tanyakan jika kurang jelas.</string>
 </resources>

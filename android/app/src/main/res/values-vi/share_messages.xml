@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_instruction_limit">Chỉ dẫn tùy chọn có thể dài tối đa 20.000 ký tự.</string>
+    <string name="share_channel_images">Mọi bot có thể trả lời trong kênh này phải dùng mô hình hỗ trợ hình ảnh.</string>
+    <string name="share_bot_images">Mô hình hiện tại của %1$s không hỗ trợ hình ảnh. Chọn bot khác hoặc bỏ ảnh trước khi chia sẻ.</string>
+    <string name="share_automatic">Tự động</string>
+    <string name="share_https">Kết nối HTTPS bảo mật</string>
+    <string name="share_tailscale">Tailscale</string>
+    <string name="share_local_network">Mạng cục bộ</string>
+    <string name="share_bot">Bot</string>
+    <string name="share_channel">Kênh</string>
+    <string name="share_bot_task">Bot · %1$s</string>
+    <string name="share_channel_task">Kênh · %1$s</string>
+    <string name="share_not_paired">Sau khi cập nhật, hãy mở StartupBot một lần. Nếu điện thoại vẫn chưa kết nối, hãy ghép nối trước khi chia sẻ.</string>
+    <string name="share_no_destinations">Chưa có bot hoặc kênh nào để nhận nội dung này. Hãy tạo bot hoặc kênh trên máy tính trước.</string>
+    <string name="share_image_update">Hãy cập nhật StartupBot trên máy tính này trước khi chia sẻ ảnh.</string>
+    <string name="share_offline">Không thể kết nối với %1$s. Trên máy tính, hãy để StartupBot mở và kiểm tra xem máy tính có cho phép điện thoại kết nối không. Sau đó thử lại.</string>
+    <string name="share_offline_unknown">Không thể kết nối với máy tính. Trên máy tính, hãy để StartupBot mở và kiểm tra xem máy tính có cho phép điện thoại kết nối không. Sau đó thử lại.</string>
+    <string name="share_empty">Không có văn bản, liên kết, hình ảnh hoặc tài liệu được hỗ trợ để gửi.</string>
+    <string name="share_too_many">Mỗi lần bạn có thể gửi tối đa %1$d mục.</string>
+    <string name="share_too_much_text">Văn bản quá dài để chia sẻ. Hãy chọn một đoạn ngắn hơn rồi gửi.</string>
+    <string name="share_file_limit">%1$s vượt quá %2$d MB.</string>
+    <string name="share_total_limit">Tổng dung lượng các tệp vượt quá %1$d MB.</string>
+    <string name="share_unsupported">Định dạng của %1$s chưa được hỗ trợ. Hãy thử tệp PDF, văn bản, Word, Excel hoặc PowerPoint.</string>
+    <string name="share_unreadable">StartupBot không đọc được tệp %1$s. Lưu một bản sao trên điện thoại rồi chia sẻ bản sao đó.</string>
+    <string name="share_upload_timeout">Tải lên mất quá nhiều thời gian. Kiểm tra kết nối rồi thử lại.</string>
+    <string name="share_unconfirmed">Không thể xác nhận tin nhắn đã đến nơi hay chưa. Hãy kiểm tra cuộc trò chuyện đã chọn trước khi thử lại.</string>
+    <string name="share_generic">StartupBot không gửi được nội dung này.</string>
+    <string name="share_expired">Phiên ghép nối của điện thoại này đã hết hạn. Mở StartupBot rồi ghép nối lại.</string>
+    <string name="share_unlock">Mở khóa điện thoại này rồi thử chia sẻ lại.</string>
+    <string name="share_unavailable">Kết nối đã lưu không còn dùng được trên điện thoại này. Gỡ kết nối rồi ghép nối lại.</string>
+    <string name="share_ignored_count">Số mục bị bỏ qua do không được hỗ trợ: %1$d</string>
+    <string name="share_link_count">Liên kết: %1$d</string>
+    <string name="share_text_count">Đoạn văn bản: %1$d</string>
+</resources>

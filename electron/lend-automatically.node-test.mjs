@@ -110,15 +110,15 @@ test("a Cloud that won't take this computer, or a signed-in My Cloud with no sav
   const mac = await computer(t, { homes: { [HOME]: refuses }, places: [myCloud] });
   mac.sharing.start();
   await until(() => mac.summaries.at(-1)?.problems?.length === 1, "the refusal to be reported");
-  assert.deepEqual(mac.summaries.at(-1).problems, [{ name: "My Cloud", why: "this app's sign-in to it ended. Open it from this app to sign in again." }]);
-  assert.equal(indicatorText(mac.summaries.at(-1), "Mac").problems[0], "My Cloud can't use this Mac: this app's sign-in to it ended. Open it from this app to sign in again.");
+  assert.deepEqual(mac.summaries.at(-1).problems, [{ name: "My Cloud", why: "your session with this Cloud has ended in this app. Open the Cloud from this app to sign in again." }]);
+  assert.equal(indicatorText(mac.summaries.at(-1), "Mac").problems[0], "My Cloud can't use this Mac: your session with this Cloud has ended in this app. Open the Cloud from this app to sign in again.");
   mac.sharing.pause();
   assert.equal(mac.summaries.at(-1).problems, undefined, "Paused is the person's own choice, not a problem");
 
   const homeless = await computer(t, { places: [] });
   homeless.sharing.start();
   await until(() => homeless.summaries.at(-1)?.problems?.length === 1, "the missing place to be reported");
-  assert.deepEqual(homeless.summaries.at(-1).problems, [{ name: "My Cloud", why: "this app has no saved place for it yet. Open My Cloud from this app once." }]);
+  assert.deepEqual(homeless.summaries.at(-1).problems, [{ name: "My Cloud", why: "this app hasn't saved an address for this Cloud yet. Open My Cloud from this app once." }]);
 });
 
 test("the menu shows what is keeping a Cloud away, and one notification says so once it has lasted", t => {
@@ -196,7 +196,7 @@ test("a server of the person's own their bots moved to is lent as their Clouds a
   assert.match(strangers.cloudState(garage).error ?? "", /not your bots' home any more/u);
   const garageProblem = summaries => summaries.at(-1)?.problems?.find(problem => problem.name === "Garage server");
   await until(() => garageProblem(mac.summaries), "the reason to reach the menu");
-  assert.equal(garageProblem(mac.summaries).why, "other people sign in to it now, so it no longer uses this computer as yours alone.",
+  assert.equal(garageProblem(mac.summaries).why, "other people now sign in to this Cloud, so it can no longer use this computer on your behalf alone.",
     "the menu names the real reason, not an address change");
 
   own = true;
@@ -207,7 +207,7 @@ test("a server of the person's own their bots moved to is lent as their Clouds a
   assert.equal(server.connects.length, 2, "another server behind the same address than the one the move chose is never lent");
   assert.match(elsewhere.sharing.cloudState(garage).error, /not your bots' home any more/u);
   await until(() => garageProblem(elsewhere.summaries), "the move to reach the menu");
-  assert.match(garageProblem(elsewhere.summaries).why, /^its address changed/u, "another server behind the address is still an address change");
+  assert.match(garageProblem(elsewhere.summaries).why, /^the Cloud's address has changed/u, "another server behind the address is still an address change");
 });
 
 test("apps and screen are lent once computer control works here, and follow it", async t => {

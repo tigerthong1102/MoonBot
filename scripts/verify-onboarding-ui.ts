@@ -38,9 +38,9 @@ const screenshot = (name: string) => ui("screenshot", "--out", resolve(evidence,
 const openSettings = async () => {
   await click("Onboarding fixture");
   await click("Settings");
-  // Simple Settings keeps the replay with the version, on Updates; it reopens on the page it was left on.
   await delay(400);
-  if (!(await snapshot()).includes("Replay app tour")) await click("Updates");
+  if ((await snapshot()).includes('switch "Advanced mode" [checked=false')) await click("Advanced mode");
+  if (!(await snapshot()).includes("Replay app tour")) await click("This browser Saved in this browser");
   await textVisible("Replay app tour");
 };
 const holdConfigWrite = () => evaluate(`(() => {
@@ -111,7 +111,7 @@ console.log("PASS connected default selected automatically; first message succee
 // The app tour still runs from Settings. Complete every live-interface step and verify its server record. A missing
 // optional browser tab may skip itself, but every required anchor must work.
 await openSettings();
-await click("Replay app tour");
+await click("Replay");
 for (const step of TOUR_STEPS) {
   if ((await config()).onboarding.hintsSeen.includes(step.id)) continue;
   await poll(() => evaluate("Boolean(document.querySelector('[data-tour-card] button'))"), true, step.id);
@@ -126,7 +126,7 @@ assert.equal(await evaluate("document.querySelectorAll('[data-welcome], [data-to
 console.log("PASS full app tour from Settings, saved progress, reload stays dismissed");
 
 await openSettings();
-await click("Replay app tour");
+await click("Replay");
 await textVisible("This is where you talk to your bots");
 await holdConfigWrite();
 await click("Next");
@@ -154,9 +154,9 @@ await evaluate(`(() => {
   };
   return true;
 })()`);
-await click("Replay app tour");
+await click("Replay");
 await textVisible("Couldn't save your progress");
-await click("Replay app tour");
+await click("Replay");
 await textVisible("This is where you talk to your bots");
 await click("Skip tour");
 await poll(async () => (await config()).onboarding.hintsSeen.filter((id: string) => id.startsWith("tour.")).length, TOUR_STEPS.length, "legacy replay saved");

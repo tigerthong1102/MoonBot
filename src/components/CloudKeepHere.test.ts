@@ -59,27 +59,27 @@ it("in Advanced mode, before the move: one switch and one plain line; turning it
   await ready(before);
   const { html } = render();
   expect(html).toContain("Keep this computer&#x27;s bots on this computer");
-  expect(html).toContain("stay here instead of moving to My Cloud");
+  expect(html).toContain("Turning it off lets the app move them to My Cloud automatically, along with files, saved logins and API keys.");
   expect(toggle()!.props.checked).toBe(false);
   toggle()!.props.onClick!();
   await flush();
   expect(bridge.setKeepHere).toHaveBeenCalledExactlyOnceWith(true);
-  expect(render().html).not.toContain("Bring them back");
+  expect(render().html).not.toContain("Replace local app data");
 });
 
-it("after the move, turning it on first says what happens; only Bring them back brings this computer's bots home, and then it can't be turned back while they come", async () => {
+it("after the move, turning it on first says what happens; only Replace local app data brings this computer's bots home, and then it can't be turned back while they come", async () => {
   await ready(moved);
   toggle()!.props.onClick!();
   let html = render().html;
-  for (const text of ["Bring this computer&#x27;s bots back here?", "come back from My Cloud with what they did there", "Their automations run here again and stop on My Cloud",
-    "Your other computers don&#x27;t change", "The app opens again once they&#x27;re here"]) expect(html).toContain(text);
+  for (const text of ["Bring this computer&#x27;s bots back here?", "The app will make a safety copy, then replace its data on this computer with a backup from My Cloud", "Pending delegations, queued messages and queued runs won&#x27;t resume",
+    "Your other computers won&#x27;t change", "will stop on My Cloud and resume here after the app restarts"]) expect(html).toContain(text);
   expect(bridge.setKeepHere).not.toHaveBeenCalled();
   press("Cancel");
-  expect(render().html).not.toContain("Bring them back");
+  expect(render().html).not.toContain("Replace local app data");
   expect(bridge.setKeepHere).not.toHaveBeenCalled();
 
   toggle()!.props.onClick!();
-  press("Bring them back");
+  press("Replace local app data");
   await flush();
   expect(bridge.setKeepHere).toHaveBeenCalledExactlyOnceWith(true);
   html = render().html;

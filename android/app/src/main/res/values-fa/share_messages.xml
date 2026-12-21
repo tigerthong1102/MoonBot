@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_instruction_limit">دستور اختیاری می‌تواند حداکثر ۲۰٬۰۰۰ نویسه داشته باشد.</string>
+    <string name="share_channel_images">همهٔ ربات‌هایی که ممکن است در این کانال پاسخ دهند باید از مدلی با پشتیبانی از تصویر استفاده کنند.</string>
+    <string name="share_bot_images">مدل فعلی ربات «%1$s» از تصویر پشتیبانی نمی‌کند. ربات دیگری انتخاب کنید یا محتوا را بدون تصویر به اشتراک بگذارید.</string>
+    <string name="share_automatic">خودکار</string>
+    <string name="share_https">HTTPS امن</string>
+    <string name="share_tailscale">Tailscale</string>
+    <string name="share_local_network">شبکهٔ محلی</string>
+    <string name="share_bot">ربات</string>
+    <string name="share_channel">کانال</string>
+    <string name="share_bot_task">ربات · %1$s</string>
+    <string name="share_channel_task">کانال · %1$s</string>
+    <string name="share_not_paired">پس از به‌روزرسانی، StartupBot را یک بار باز کنید. اگر این تلفن هنوز متصل نیست، پیش از اشتراک‌گذاری آن را جفت کنید.</string>
+    <string name="share_no_destinations">هنوز ربات یا کانالی برای ارسال وجود ندارد. ابتدا در رایانه یک ربات یا کانال بسازید.</string>
+    <string name="share_image_update">پیش از اشتراک‌گذاری تصاویر، StartupBot را روی این رایانه به‌روز کنید.</string>
+    <string name="share_offline">اتصال به %1$s برقرار نشد. در رایانه، StartupBot را باز نگه دارید و مطمئن شوید که اتصال از تلفن مجاز است. سپس دوباره تلاش کنید.</string>
+    <string name="share_offline_unknown">اتصال به رایانهٔ شما برقرار نشد. در رایانه، StartupBot را باز نگه دارید و مطمئن شوید که اتصال از تلفن مجاز است. سپس دوباره تلاش کنید.</string>
+    <string name="share_empty">متن، پیوند، تصویر یا سند پشتیبانی‌شده‌ای برای ارسال وجود ندارد.</string>
+    <string name="share_too_many">هر بار حداکثر %1$d مورد بفرستید.</string>
+    <string name="share_too_much_text">این متن برای اشتراک‌گذاری بیش از حد طولانی است. بخش کوتاه‌تری را انتخاب و ارسال کنید.</string>
+    <string name="share_file_limit">حجم %1$s بیشتر از %2$d مگابایت است.</string>
+    <string name="share_total_limit">حجم کل فایل‌ها بیشتر از %1$d مگابایت است.</string>
+    <string name="share_unsupported">از سند %1$s پشتیبانی نمی‌شود. یک فایل PDF، متنی، Word، Excel یا PowerPoint را امتحان کنید.</string>
+    <string name="share_unreadable">StartupBot نتوانست فایل «%1$s» را بخواند. یک کپی در تلفن ذخیره کنید و همان کپی را به اشتراک بگذارید.</string>
+    <string name="share_upload_timeout">بارگذاری بیش از حد طول کشید. اتصال به شبکه را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="share_unconfirmed">مشخص نیست پیام به مقصد رسیده است یا نه. پیش از تلاش دوباره، گفت‌وگوی انتخاب‌شده را بررسی کنید.</string>
+    <string name="share_generic">StartupBot نتوانست این محتوا را ارسال کند.</string>
+    <string name="share_expired">جفت‌سازی این تلفن منقضی شده است. StartupBot را باز کنید و تلفن را دوباره جفت کنید.</string>
+    <string name="share_unlock">قفل این تلفن را باز کنید و دوباره برای اشتراک‌گذاری تلاش کنید.</string>
+    <string name="share_unavailable">این اتصال ذخیره‌شده دیگر در این تلفن در دسترس نیست. آن را حذف کنید و تلفن را دوباره جفت کنید.</string>
+    <string name="share_ignored_count">مواردی که به‌دلیل پشتیبانی نشدن کنار گذاشته شدند: %1$d</string>
+    <string name="share_link_count">پیوندها: %1$d</string>
+    <string name="share_text_count">بخش‌های متن: %1$d</string>
+</resources>

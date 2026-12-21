@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_instruction_limit">Необов’язкова інструкція може містити до 20 000 символів.</string>
+    <string name="share_channel_images">Усі боти, які можуть відповідати в цьому каналі, мають використовувати моделі з підтримкою зображень.</string>
+    <string name="share_bot_images">Поточна модель бота «%1$s» не підтримує зображення. Виберіть іншого бота або поділіться вмістом без зображення.</string>
+    <string name="share_automatic">Автоматично</string>
+    <string name="share_https">Безпечний HTTPS</string>
+    <string name="share_tailscale">Tailscale</string>
+    <string name="share_local_network">Локальна мережа</string>
+    <string name="share_bot">Бот</string>
+    <string name="share_channel">Канал</string>
+    <string name="share_bot_task">Бот · %1$s</string>
+    <string name="share_channel_task">Канал · %1$s</string>
+    <string name="share_not_paired">Після оновлення відкрийте StartupBot один раз. Якщо телефон досі не підключено, створіть пару, перш ніж ділитися вмістом.</string>
+    <string name="share_no_destinations">Ще немає ботів або каналів для надсилання. Спочатку створіть бота або канал на комп’ютері.</string>
+    <string name="share_image_update">Оновіть StartupBot на цьому комп’ютері, перш ніж ділитися зображеннями.</string>
+    <string name="share_offline">Не вдалося підключитися до %1$s. Залиште StartupBot відкритим на комп’ютері й переконайтеся, що на ньому дозволено підключення з телефона. Потім повторіть спробу.</string>
+    <string name="share_offline_unknown">Не вдалося підключитися до комп’ютера. Залиште StartupBot відкритим на комп’ютері й переконайтеся, що на ньому дозволено підключення з телефона. Потім повторіть спробу.</string>
+    <string name="share_empty">Немає тексту, посилання, зображення чи підтримуваного документа для надсилання.</string>
+    <string name="share_too_many">Максимальна кількість елементів за одне надсилання: %1$d.</string>
+    <string name="share_too_much_text">Текст задовгий для надсилання. Надішліть коротший фрагмент.</string>
+    <string name="share_file_limit">Розмір %1$s перевищує %2$d МБ.</string>
+    <string name="share_total_limit">Загальний розмір файлів перевищує %1$d МБ.</string>
+    <string name="share_unsupported">Документ %1$s не підтримується. Спробуйте PDF, текст, Word, Excel або PowerPoint.</string>
+    <string name="share_unreadable">Не вдалося прочитати файл «%1$s» у StartupBot. Збережіть копію на телефоні й поділіться нею.</string>
+    <string name="share_upload_timeout">Завантаження тривало надто довго. Перевірте з’єднання з мережею та спробуйте ще раз.</string>
+    <string name="share_unconfirmed">Не вдалося підтвердити доставку повідомлення. Перевірте вибраний чат, перш ніж повторити спробу.</string>
+    <string name="share_generic">Не вдалося надіслати цей вміст через StartupBot.</string>
+    <string name="share_expired">Строк дії сполучення цього телефона минув. Відкрийте StartupBot і знову створіть пару.</string>
+    <string name="share_unlock">Розблокуйте цей телефон і спробуйте поділитися ще раз.</string>
+    <string name="share_unavailable">Збережене підключення вже недоступне на цьому телефоні. Видаліть його й знову створіть пару.</string>
+    <string name="share_ignored_count">Пропущено непідтримуваних елементів: %1$d</string>
+    <string name="share_link_count">Посилань: %1$d</string>
+    <string name="share_text_count">Фрагментів тексту: %1$d</string>
+</resources>

@@ -39,6 +39,14 @@ export function hostedBilling(s, adapter) {
     return () => { listener = undefined; };
   }
 
+  function expireOrder(order) {
+    check(run(`UPDATE ai_contracts SET state='canceled',retired=1 WHERE orderId=?
+      AND state='pending' AND subscription IS NULL AND retired=0`, order).changes, "subscription_changed");
+    run("UPDATE orders SET state='expired',url=NULL WHERE id=?", order);
+    marketing.release(order);
+    s.audit("checkout_expired", order, { provider });
+  }
+
   async function checkPending(c, authorize) {
     check(c?.state === "pending" && c.url && !c.subscription, "subscription_changed");
     const order = get("SELECT session FROM hosted_orders WHERE orderId=?", c.orderId);
@@ -53,13 +61,7 @@ export function hostedBilling(s, adapter) {
     }
     check(!status.paid && !status.processing, "checkout_in_review");
     if (status.expired) {
-      tx(() => {
-        check(run(`UPDATE ai_contracts SET state='canceled',retired=1 WHERE orderId=?
-          AND state='pending' AND subscription IS NULL AND retired=0`, c.orderId).changes, "subscription_changed");
-        run("UPDATE orders SET state='expired',url=NULL WHERE id=?", c.orderId);
-        marketing.release(c.orderId);
-        s.audit("checkout_expired", c.orderId, { provider });
-      });
+      tx(() => expireOrder(c.orderId));
       check(false, "checkout_expired");
     }
     const current = s.contract(c.owner);
@@ -95,27 +97,39 @@ export function hostedBilling(s, adapter) {
         run("INSERT OR IGNORE INTO hosted_orders(orderId,product) VALUES(?,?)", row.orderId, product);
         check(get("SELECT 1 FROM hosted_orders WHERE orderId=? AND product=?", row.orderId, product),
           "subscription_changed");
-        if (!pending) marketing.reserve(row.orderId, owner, offer, selection);
+        if (!pending && selection) {
+          marketing.reserve(row.orderId, owner, offer, selection);
+          const id = "promotion:" + row.orderId;
+          run(`INSERT INTO hosted_events(id,kind,resource,hash,state,nextAt)
+            SELECT ?, 'reservation', id, ?, 'queued', created + ? FROM orders WHERE id=?`,
+          id, digest(id), 25 * 3600000, row.orderId);
+        }
         return row;
       });
       check(!c.url && (!c.customer || c.customer.startsWith(provider + ":")), "wrong_merchant");
       const customerId = c.customer?.slice(provider.length + 1);
       const discountCode = await marketing.issue(c.orderId, offer, customerId, product);
+      // Mark the dispatch before network I/O. From here on, only provider
+      // readback can release the slot, even after a lost HTTP response.
+      if (discountCode) check(run(`UPDATE hosted_events SET kind='promotion' WHERE id=?
+        AND kind IN ('reservation','promotion') AND state='queued'
+        AND EXISTS (SELECT 1 FROM orders WHERE id=? AND state='pending' AND created+?>?)`,
+      "promotion:" + c.orderId, c.orderId, 25 * 3600000, Date.now()).changes, "checkout_in_review");
       const session = await adapter.start({ order: c.orderId, email, product, customerId, discountCode });
-      await authorize();
-      s.enabled("checkout", owner);
-      s.catalog.sale(plan, revision);
-      tx(() => {
-        check(run("UPDATE hosted_orders SET session=? WHERE orderId=? AND session IS NULL",
-          session.id, c.orderId).changes, "checkout_in_review");
-        check(run("UPDATE orders SET session=?,url=?,state='dispatching' WHERE id=? AND state='pending'",
-          ref(session.id), session.url, c.orderId).changes, "checkout_in_review");
-        if (discountCode) {
-          const id = "promotion:" + c.orderId;
-          run(`INSERT INTO hosted_events(id,kind,resource,hash,state,nextAt)
-               VALUES(?,'promotion',?,?,'queued',?)`, id, c.orderId, digest(id), Date.now() + 25 * 3600000);
-        }
-      });
+      // Validate the caller against the pre-dispatch view. A logout or sale
+      // pause must not orphan a session that the processor already issued.
+      try {
+        await authorize();
+        s.enabled("checkout", owner);
+        s.catalog.sale(plan, revision);
+      } finally {
+        tx(() => {
+          check(run("UPDATE hosted_orders SET session=? WHERE orderId=? AND session IS NULL",
+            session.id, c.orderId).changes, "checkout_in_review");
+          check(run("UPDATE orders SET session=?,url=?,state='dispatching' WHERE id=? AND state='pending'",
+            ref(session.id), session.url, c.orderId).changes, "checkout_in_review");
+        });
+      }
       const current = s.contract(owner);
       check(current?.orderId === c.orderId && current.state === "pending", "subscription_changed");
       return session.url;
@@ -485,15 +499,17 @@ export function hostedBilling(s, adapter) {
     const before = contract("c.subscription", ref(id));
     if (!before) return;
     const sub = await adapter.subscription(id);
-    tx(() => {
+    return tx(() => {
       const c = contract("c.subscription", ref(id));
       if (!c) return;
       check(!upgrades.pending(c), "upgrade_pending");
       check(c.updated === before.updated && !busy.has(c.owner), "subscription_changed");
       const g = latest(c);
       matchesPeriod(c, g, sub);
-      if (sub.state === "active" && sub.renews) check(!pendingCancellation(c), "cancellation_pending");
       applyState(c, sub);
+      // Commit a verified pause/resumption even while a cancellation is unresolved.
+      const intent = pendingCancellation(c);
+      if (intent) return "cancel:" + intent.request;
       if (sub.state === "active" && sub.renews) syncChange(c, g, sub);
     });
   }
@@ -536,9 +552,18 @@ export function hostedBilling(s, adapter) {
         ORDER BY rowid LIMIT 20`, Date.now())) {
       try {
         if (event.kind === "payment") await reconcile(event.resource);
-        else if (event.kind === "promotion") await checkPromotion(event.resource);
+        else if (event.kind === "reservation") {
+          tx(() => {
+            check(get("SELECT 1 FROM hosted_events WHERE id=? AND kind='reservation' AND state='queued' AND nextAt<=?",
+              event.id, Date.now()), "checkout_in_review");
+            expireOrder(event.resource);
+          });
+        } else if (event.kind === "promotion") await checkPromotion(event.resource);
         else if (event.kind === "upgrade") check(!await upgrades.poll(event.resource), "upgrade_pending");
-        else await refresh(event.resource);
+        else if (await refresh(event.resource) === event.id) {
+          run("UPDATE hosted_events SET nextAt=? WHERE id=? AND state='queued'", Date.now() + 300000, event.id);
+          continue;
+        }
         run("UPDATE hosted_events SET state='processed' WHERE id=?", event.id);
       } catch {
         run("UPDATE hosted_events SET state=?,attempts=attempts+1,nextAt=? WHERE id=? AND state='queued'",

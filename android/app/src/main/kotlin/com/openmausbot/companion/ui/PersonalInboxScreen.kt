@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -158,7 +157,7 @@ internal fun PersonalInboxButton(modifier: Modifier = Modifier, compact: Boolean
     var open by rememberSaveable { mutableStateOf(false) }
     val label = stringResource(R.string.ui_messages)
     if (compact) {
-        ChromeButton(Icons.Filled.Email, label, { open = true }, modifier, size = 48.dp)
+        ChromeButton(painterResource(R.drawable.ic_messages_crest), label, { open = true }, modifier)
     } else {
         TextButton(onClick = { open = true }, modifier = modifier.heightIn(min = 48.dp)) {
             Text(label, textAlign = TextAlign.Center)

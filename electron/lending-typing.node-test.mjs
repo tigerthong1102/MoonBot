@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { createLendingIndicator } from "./lending-indicator.mjs";
 
 const ready = { ready: true, reason: null };
-const TYPING = "When you type on this PC, bots use it";
+const TYPING = "Bots keep using this PC while you type";
 
 function trayMenu(device) {
   const trays = [];

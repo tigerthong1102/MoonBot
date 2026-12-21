@@ -53,7 +53,10 @@ real `URLSession` tests:
 
 ## Threads on iPhone and iPad
 
-Tap **Threads** beneath a bot on the home screen to expand its conversations.
+**Home** opens recent chats directly. **Bots** shows the full roster.
+Tap **Threads** beneath a bot to expand its conversations. **Messages** opens
+the personal and group inbox when configured. **Search** looks through
+workspace threads. Cancel returns to the previous tab.
 Desktop folders appear in the same order, with working, queued, waiting and
 unread state shown on each thread. Search matches thread and folder names.
 Internal routine runs are kept out of this list.

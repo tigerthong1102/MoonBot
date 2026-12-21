@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUp, CalendarCheck, Eye, Newspaper, Search, type LucideIcon } from "lucide-react";
 import { MausAvatar } from "@/components/Avatar";
+import { CloudDescription } from "@/components/cloud-welcome/CloudDescription";
 import { engineReady } from "@/components/EngineLibrary";
 import { staggerIndex } from "@/components/onboarding/beats/shared";
 import { withViewTransition } from "@/components/onboarding/view-transition";
@@ -88,9 +89,22 @@ export function CloudIntent() {
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
-    element.style.height = "auto";
-    element.style.height = `${Math.min(element.scrollHeight, 6 * 24 + 4)}px`;
-  }, [job]);
+    const fit = () => {
+      element.style.height = "auto";
+      const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight) || 24;
+      element.style.height = `${job ? Math.min(element.scrollHeight, 6 * lineHeight + 4) : element.scrollHeight}px`;
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    let width = element.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      fit();
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [job, indent, peek]);
 
   const submit = () => {
     const text = job.trim();
@@ -147,7 +161,7 @@ export function CloudIntent() {
   else if (peek) face = "curious";
 
   return (
-    <main data-cloud-intent className="relative flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-app">
+    <main data-cloud-intent className="relative flex h-full [overflow-wrap:anywhere] max-sm:[&_button]:min-h-11 min-w-0 flex-1 flex-col overflow-y-auto bg-app">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(55%_100%_at_50%_0%,color-mix(in_oklab,var(--color-accent)_9%,transparent),transparent)]"
@@ -160,16 +174,16 @@ export function CloudIntent() {
           {t("cloudIntent.title")}
         </h1>
         <p className="animate-rise mx-auto mt-2 max-w-[460px] text-center text-[14px] leading-relaxed text-ink-secondary [text-wrap:pretty]" style={staggerIndex(2)}>
-          {t("cloudIntent.intro")}
+          <CloudDescription text={t("cloudIntent.intro")} />
         </p>
 
         <div className="animate-rise mt-8" style={staggerIndex(3)}>
           <div
-            className="relative rounded-2xl bg-composer py-3.5 pl-4 pr-14 shadow-[0_22px_50px_-30px_rgba(0,0,0,0.65)] ring-1 ring-composer-ring transition-[box-shadow] duration-200 ease-out focus-within:ring-accent/30"
+            className="relative rounded-2xl bg-composer py-3.5 ps-4 pe-14 max-sm:pe-16 shadow-[0_22px_50px_-30px_rgba(0,0,0,0.65)] ring-1 ring-composer-ring transition-[box-shadow] duration-200 ease-out focus-within:ring-accent/30"
             style={{ viewTransitionName: "cloud-intent" }}
           >
-            <span ref={token} aria-hidden="true" className="absolute left-4 top-[15px] inline-flex h-[22px] items-center rounded-md bg-accent/[0.14] px-1.5 text-[13px] font-semibold text-accent">
-              /setup
+            <span ref={token} aria-hidden="true" className="absolute start-4 top-[15px] inline-flex h-[22px] items-center rounded-md bg-accent/[0.14] px-1.5 text-[13px] font-semibold text-accent">
+              <bdi dir="ltr">/setup</bdi>
             </span>
             <textarea
               ref={box}
@@ -180,7 +194,7 @@ export function CloudIntent() {
               onKeyDown={onKeyDown}
               placeholder={peek ?? t("cloudIntent.placeholder")}
               aria-label={t("cloudIntent.title")}
-              className="block min-h-12 w-full resize-none bg-transparent text-[15px] leading-6 text-ink outline-none placeholder:text-ink-tertiary"
+              className="block min-h-12 w-full resize-none bg-transparent text-[15px] leading-6 text-ink outline-none max-sm:text-base placeholder:text-ink-tertiary"
               style={{ textIndent: indent }}
             />
             <button
@@ -190,7 +204,7 @@ export function CloudIntent() {
               aria-label={t("cloudIntent.send")}
               title={`${t("cloudIntent.send")} (${sendKeyLabel(sendKey)})`}
               className={cn(
-                "absolute bottom-3 right-3 flex size-8 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 ease-out active:scale-95",
+                "absolute bottom-3 end-3 flex size-8 max-sm:size-11 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 ease-out active:scale-95",
                 filled ? "bg-accent text-white" : "bg-raised text-ink-secondary",
               )}
             >
@@ -216,7 +230,7 @@ export function CloudIntent() {
                 onFocus={() => setPeek(text)}
                 onBlur={() => setPeek(null)}
                 className={cn(
-                  "animate-rise inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97]",
+                  "animate-rise inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 text-[13px] transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97]",
                   chosen ? "border-accent/45 bg-accent/10 text-ink" : "border-hairline/50 bg-card/40 text-ink-secondary hover:border-hairline hover:bg-card hover:text-ink",
                 )}
                 style={staggerIndex(4 + index)}
@@ -230,12 +244,14 @@ export function CloudIntent() {
 
         <p className="animate-rise mt-10 text-center text-[13px] leading-relaxed text-ink-secondary" style={staggerIndex(8)}>
           {t("cloudIntent.notSure")}{" "}
-          <button type="button" onClick={skip} className="rounded font-medium text-ink underline decoration-ink-secondary/40 underline-offset-[3px] transition-colors hover:decoration-ink">
-            {t("cloudIntent.skip")}
-          </button>
-          <kbd className="ml-1.5 rounded border border-hairline/60 px-1 py-px font-sans text-[11px] text-ink-secondary">Esc</kbd>
+          <span className="inline-flex max-w-full items-center align-middle">
+            <button type="button" onClick={skip} className="max-sm:min-w-11 rounded font-medium text-ink underline decoration-ink-secondary/40 underline-offset-[3px] transition-colors hover:decoration-ink">
+              {t("cloudIntent.skip")}
+            </button>
+            {!job.trim() && <kbd className="ms-1.5 shrink-0 rounded border border-hairline/60 px-1 py-px font-sans text-[11px] text-ink-secondary">Esc</kbd>}
+          </span>
           <br />
-          {t("cloudIntent.later")}
+          {intent.pending && t("cloudIntent.later")}
         </p>
       </div>
     </main>

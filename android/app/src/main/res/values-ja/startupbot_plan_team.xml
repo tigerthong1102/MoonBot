@@ -7,7 +7,7 @@
     <string name="team_progress">ステップ</string>
     <string name="team_cost">費用</string>
     <string name="team_pending">保留中</string>
-    <string name="team_uncertain">送信を確認できません。再開前に利用状況を確認してください。</string>
+    <string name="team_uncertain">送信先に届いたか確認できません。もう一度開始する前に利用状況を確認してください。</string>
     <string name="team_changed">アカウントまたはプランが変更されました。利用状況を更新してください。</string>
     <string name="team_chief">戦略</string>
     <string name="team_sales_desk">営業</string>

@@ -62,6 +62,34 @@ describe("t", () => {
     }
   });
 
+  it.each(["360 AI", "Acme+", "ربات من"])("isolates a custom product name once in RTL text (%s)", async (name) => {
+    applyBrand({ brand: { name }, source: "file", file: "/brand.json" });
+    try {
+      expect(await loadLocale("fa")).toBe("fa");
+      const isolated = "\u2068" + name + "\u2069";
+      expect(t("server.connect.card")).toBe(locales.fa!["server.connect.card"]!.replace("{app}", isolated));
+      expect(t("server.connect.card", { app: name })).toBe(t("server.connect.card"));
+      expect(t("remote.devices.retiredShort")).toBe(locales.fa!["remote.devices.retiredShort"]!.replace("{app}", name));
+      expect(t("server.connect.card", { app: "Custom" })).toBe(locales.fa!["server.connect.card"]!.replace("{app}", "Custom"));
+      setLocale("en");
+      expect(t("server.connect.card")).toBe(en["server.connect.card"].replace("{app}", name));
+    } finally {
+      applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "" });
+    }
+  });
+
+  it("preserves an already isolated brand in RTL copy", async () => {
+    const name = "\u2068360 AI\u2069";
+    applyBrand({ brand: { name }, source: "file", file: "/brand.json" });
+    try {
+      expect(await loadLocale("fa")).toBe("fa");
+      expect(t("server.connect.card")).toBe(locales.fa!["server.connect.card"]!.replace("{app}", name));
+      expect(t("remote.devices.retiredShort")).toBe(locales.fa!["remote.devices.retiredShort"]!.replace("{app}", "360 AI"));
+    } finally {
+      applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "" });
+    }
+  });
+
   it("keeps new department lifecycle labels available in partial packs, with interpolated names and counts", () => {
     // Hindi does not translate the department dialogs yet, so they fall back to English with their names and counts.
     setLocale("hi");

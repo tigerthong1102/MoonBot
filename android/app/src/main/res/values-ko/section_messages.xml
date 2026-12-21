@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">비서실장</string>
+    <string name="ui_section_chief_conflict">섹션마다 비서실장은 한 명만 둘 수 있습니다. 비서실장은 최대 한 명만 선택하세요. 이 섹션에 이미 다른 비서실장이 있으면 비서실장이 없는 섹션을 선택하세요.</string>
+    <string name="ui_section_pinned_stay">고정한 봇은 고정을 해제할 때까지 ‘고정됨’에 표시됩니다.</string>
+    <string name="ui_section_at_limit">봇 100개를 선택했습니다. 한 섹션에서 선택할 수 있는 최대 개수입니다.</string>
+    <string name="ui_section_under_limit">섹션 하나에 봇을 최대 100개까지 선택하세요.</string>
+</resources>

@@ -107,12 +107,16 @@ final class AccountRecoveryTests: XCTestCase {
         let first = try make("sb_mobile_first")
         XCTAssertFalse(first.allowsAI)
         first.allowAI(true, for: first.clientRevision)
+        let destination = try XCTUnwrap(first.connection)
+        XCTAssertTrue(AccountSharingPreference.permitsShare(to: destination, session: "sb_mobile_first"))
+        XCTAssertFalse(AccountSharingPreference.permitsShare(to: destination, session: "sb_mobile_next"))
         XCTAssertTrue(try make("sb_mobile_first").allowsAI)
         XCTAssertFalse(try make("sb_mobile_first", host: "other").allowsAI)
         let next = try make("sb_mobile_next")
         next.allowAI(true, for: first.clientRevision)
         XCTAssertFalse(next.allowsAI)
         first.allowAI(false, for: first.clientRevision)
+        XCTAssertFalse(AccountSharingPreference.permitsShare(to: destination, session: "sb_mobile_first"))
         XCTAssertFalse(try make("sb_mobile_first").allowsAI)
         first.allowAI(true, for: first.clientRevision)
         AccountSharingPreference.forget(id)
@@ -147,6 +151,12 @@ final class AccountRecoveryTests: XCTestCase {
         }
         revoked.allowAI(true, for: revoked.clientRevision)
         sessions.forEach { $0.connect() }
+        func allAccountsConnected() -> Bool { traces.allSatisfy { $0.contains(.live) } }
+        for _ in 0..<200 {
+            if allAccountsConnected() { break }
+            try await Task.sleep(for: .milliseconds(75))
+        }
+        guard allAccountsConnected() else { return XCTFail("Each account must connect before recovery is tested") }
         for _ in 0..<200 {
             if case .offline = outage.status, revoked.status == .unauthorized,
                traces.prefix(2).allSatisfy({ $0.filter { $0 == .live }.count >= 2 }) { break }

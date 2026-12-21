@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_instruction_limit">A instrução opcional pode ter até 20.000 caracteres.</string>
+    <string name="share_channel_images">Todo bot que puder responder neste canal precisa usar um modelo compatível com imagens.</string>
+    <string name="share_bot_images">O modelo atual de %1$s não aceita imagens. Escolha outro bot ou compartilhe o conteúdo sem a imagem.</string>
+    <string name="share_automatic">Automático</string>
+    <string name="share_https">Conexão HTTPS segura</string>
+    <string name="share_tailscale">Tailscale</string>
+    <string name="share_local_network">Rede local</string>
+    <string name="share_bot">Bot</string>
+    <string name="share_channel">Canal</string>
+    <string name="share_bot_task">Bot · %1$s</string>
+    <string name="share_channel_task">Canal · %1$s</string>
+    <string name="share_not_paired">Após a atualização, abra o app StartupBot uma vez. Se este celular ainda não estiver conectado, faça o pareamento antes de compartilhar.</string>
+    <string name="share_no_destinations">Ainda não há bots nem canais para receber este conteúdo. Crie um bot ou canal no computador primeiro.</string>
+    <string name="share_image_update">Atualize o StartupBot neste computador antes de compartilhar imagens.</string>
+    <string name="share_offline">Não foi possível conectar a %1$s. Mantenha o StartupBot aberto no computador e verifique se ele permite conexões do seu celular. Depois, tente novamente.</string>
+    <string name="share_offline_unknown">Não foi possível conectar ao computador. Mantenha o StartupBot aberto no computador e verifique se ele permite conexões do seu celular. Depois, tente novamente.</string>
+    <string name="share_empty">Não há texto, link, imagem nem documento compatível para enviar.</string>
+    <string name="share_too_many">Envie até %1$d itens por vez.</string>
+    <string name="share_too_much_text">Esse texto é longo demais para compartilhar. Envie um trecho menor.</string>
+    <string name="share_file_limit">%1$s tem mais de %2$d MB.</string>
+    <string name="share_total_limit">O tamanho total dos arquivos ultrapassa %1$d MB.</string>
+    <string name="share_unsupported">O documento %1$s não é compatível. Tente PDF, texto, Word, Excel ou PowerPoint.</string>
+    <string name="share_unreadable">O StartupBot não conseguiu ler %1$s. Salve uma cópia no celular e compartilhe essa cópia.</string>
+    <string name="share_upload_timeout">O upload demorou demais. Verifique sua conexão e tente de novo.</string>
+    <string name="share_unconfirmed">Não foi possível confirmar a entrega. Confira a conversa selecionada antes de tentar de novo.</string>
+    <string name="share_generic">O StartupBot não conseguiu enviar este conteúdo.</string>
+    <string name="share_expired">O pareamento deste celular expirou. Abra o StartupBot e faça o pareamento novamente.</string>
+    <string name="share_unlock">Desbloqueie este celular e tente compartilhar de novo.</string>
+    <string name="share_unavailable">Esta conexão salva não está mais disponível neste celular. Remova a conexão e faça o pareamento de novo.</string>
+    <string name="share_ignored_count">Itens incompatíveis ignorados: %1$d</string>
+    <string name="share_link_count">Links: %1$d</string>
+    <string name="share_text_count">Trechos de texto: %1$d</string>
+</resources>

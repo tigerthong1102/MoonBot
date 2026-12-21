@@ -19,7 +19,7 @@ function accountText(language) {
     settingsLabel: t("native.menu.settings"),
     maxMessageBytes: MAX_MESSAGE_BYTES,
     toolLabels: {
-      nextTime: t("alwaysOn.next"),
+      nextTime: t("mobileChat.nextTime"),
       unknownErase: t("mobileChat.aiState_unconfirmed"),
       privacy: t("settings.general.privacy"),
       eraseHistory: t("mobileChat.eraseHistory"),

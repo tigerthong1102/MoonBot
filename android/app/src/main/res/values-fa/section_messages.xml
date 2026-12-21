@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">رئیس دفتر</string>
+    <string name="ui_section_chief_conflict">هر بخش فقط یک رئیس دفتر می‌تواند داشته باشد. حداکثر یک رئیس دفتر انتخاب کنید. اگر این بخش رئیس دفتر دیگری دارد، بخشی را انتخاب کنید که رئیس دفتر ندارد.</string>
+    <string name="ui_section_pinned_stay">ربات‌های سنجاق‌شده تا وقتی سنجاقشان را برندارید در بخش «سنجاق‌شده‌ها» می‌مانند.</string>
+    <string name="ui_section_at_limit">۱۰۰ ربات انتخاب کرده‌اید. این حداکثر تعداد مجاز برای هر بخش است.</string>
+    <string name="ui_section_under_limit">برای هر بخش حداکثر ۱۰۰ ربات انتخاب کنید.</string>
+</resources>

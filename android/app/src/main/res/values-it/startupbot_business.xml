@@ -25,7 +25,7 @@
         <item>Tecnologia e servizi IT</item>
         <item>Consulenza e servizi professionali</item>
         <item>Finanza e assicurazioni</item>
-        <item>Servizi a domicilio e riparazioni</item>
+        <item>Servizi per la casa e riparazioni</item>
         <item>Eventi e intrattenimento</item>
         <item>Terzo settore e comunità</item>
     </string-array>
@@ -39,5 +39,5 @@
     <string name="ken_market_area">Area servita · paese, località e raggio di consegna</string>
     <string name="ken_market_title">Concorrenti</string>
     <string name="ken_market_ask">Chiedi suggerimenti a Ken</string>
-    <string name="ken_market_prompt">Solo concorrenti che servono questa zona. Cita la richiesta (? Nome | ◇ | prova di copertura). Se mancano dati, chiedi.</string>
+    <string name="ken_market_prompt">Solo venditori che servono questa zona. Per ciascuno cita una riga della richiesta (? Nome | ◇ | prova di copertura). Se hai dubbi, chiedi.</string>
 </resources>

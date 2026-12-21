@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">Керівник</string>
+    <string name="ui_section_chief_conflict">У розділі може бути лише один керівник. Виберіть щонайбільше одного. Якщо в цьому розділі вже є інший керівник, виберіть розділ без керівника.</string>
+    <string name="ui_section_pinned_stay">Закріплені боти залишаються в розділі «Закріплені», доки ви їх не відкріпите.</string>
+    <string name="ui_section_at_limit">Ви вибрали 100 ботів. Це максимум для одного розділу.</string>
+    <string name="ui_section_under_limit">Виберіть до 100 ботів для одного розділу.</string>
+</resources>

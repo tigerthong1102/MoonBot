@@ -39,9 +39,10 @@ export function hostedPromotions(s, adapter) {
   async function issue(order, offer, customerId, product) {
     const deal = promotions.get(order);
     if (!deal) return;
+    const { created } = get("SELECT created FROM orders WHERE id=?", order);
+    check(Date.now() < created + 25 * 3600000, "checkout_in_review");
     let record = saved(order);
     if (!record) {
-      const { created } = get("SELECT created FROM orders WHERE id=?", order);
       const result = await adapter.discount({ initial: true, request: order, product, list: offer.amount,
         credit: deal.promoAmount, expiresAt: created + 25 * 3600000 }, customerId);
       run("INSERT OR IGNORE INTO hosted_checkout_discounts VALUES(?,?,?)", order, result.discountId, result.discountCode);
@@ -54,7 +55,7 @@ export function hostedPromotions(s, adapter) {
 
   function clear(order) {
     run("UPDATE hosted_checkout_discounts SET discountCode=NULL WHERE orderId=?", order);
-    run("UPDATE hosted_events SET state='processed' WHERE id=? AND kind='promotion'", "promotion:" + order);
+    run("UPDATE hosted_events SET state='processed' WHERE id=? AND kind IN ('reservation','promotion')", "promotion:" + order);
   }
   function release(order) {
     if (promotions.release(order)) clear(order);

@@ -132,7 +132,7 @@ it("shows earlier unresolved holds separately from today's personal usage", asyn
   el("usage").open = true;
   await el("usage").ontoggle();
   expect(el("usageText").textContent).toContain("$0.01 / $0.02");
-  expect(el("usageText").textContent).toContain("OpenRouter awaiting cost from earlier days (UTC) · $0.22");
+  expect(el("usageText").textContent).toContain("OpenRouter · Amounts still reserved for earlier days (UTC) · $0.22");
 });
 
 it("checks the selected personal cost only on request and refreshes the held amount", async () => {

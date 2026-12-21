@@ -14,6 +14,7 @@ enum ProductAnalytics {
     static let preference = "startupbot.ga4.optIn"
     private static var account: String?
     private static var active = false
+    static var isAvailable: Bool { environment != nil }
     private static var environment: String? {
         #if DEBUG || targetEnvironment(simulator)
         guard ProcessInfo.processInfo.environment["STARTUPBOT_GA4_QA"] == "1",

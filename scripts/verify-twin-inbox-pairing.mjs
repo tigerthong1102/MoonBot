@@ -200,10 +200,12 @@ try {
       .getSetCookie()
       .find((c) => c.includes("session_token"))
       .split(";")[0];
-    const account = await (await call("me", cookie)).json();
-    if (account.usernameRequired) {
-      const username = addr.startsWith("peer@") ? "fixture-peer" : "fixture-owner";
-      assert.equal((await call("account/twin-username",cookie,{actor:account.id,username})).status,200);
+    const profile = await call("me", cookie);
+    assert.equal(profile.status, 200);
+    const { id, usernameRequired } = await profile.json();
+    if (usernameRequired) {
+      const username = "fixture-" + id.replaceAll("-", "").slice(0, 12);
+      assert.equal((await call("account/twin-username", cookie, { actor: id, username })).status, 200);
     }
     const split = cookie.indexOf("=");
     return { name: cookie.slice(0, split), value: cookie.slice(split + 1) };
@@ -215,11 +217,12 @@ try {
   if (exact || generated) {
     cookies.push(await login("peer@example.test"));
     const cookie = cookies[0].name + "=" + cookies[0].value;
-    if (!future) assert.equal(
-      (await call("rooms", cookie, { id: room, kind: "direct", email: "peer@example.test", instant: true }))
-        .status,
-      200,
-    );
+    if (!future) {
+      const opened = await call("rooms", cookie, { id: room, kind: "direct", email: "peer@example.test" });
+      assert.equal(opened.status, 200);
+      const peer = cookies[3];
+      assert.equal((await call("rooms/" + room + "/accept", peer.name + "=" + peer.value, {})).status, 200);
+    }
   }
   let endpoint, generations = 0;
   if (generated) {

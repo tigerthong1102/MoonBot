@@ -1692,11 +1692,11 @@ const campaign = (overrides = {}) => ({
   allowReferral: true, funded: false, ...overrides,
 });
 
-async function discountedOrder(t) {
+async function discountedOrder(t, options) {
   const f = await setup(t, commercialPlans[2]);
   const admin = await f.login("admin@example.org");
   const publish = (campaigns, subject = 1) => f.post("/admin", admin, { action: "promotions", subject, campaigns, confirm: "promotions:" + subject });
-  const result = await publish([campaign()]);
+  const result = await publish([campaign(options)]);
   assert.equal(result.status, 200);
   assert.equal((await result.json()).promotions.revision, 2);
   const discounts = [];
@@ -1932,4 +1932,92 @@ test("a signed-out session cannot receive a PDF requested before logout", async 
   const response = await request;
   assert.equal(response.status, 401);
   assert.doesNotMatch(await response.text(), /private|%PDF/);
+});
+
+test("a paused subscription can resume while an uncertain cancellation is being reconciled", async t => {
+  const f = await subscribed(t);
+  f.behavior.status = 503;
+  const cancel = a => f.selection(commercialPlans[0], a, "cancel");
+  assert.equal((await (await f.manage(cancel(f.original))).json()).error, "cancellation_pending");
+  f.subscription.status = "paused";
+  f.s.run("UPDATE hosted_events SET nextAt=0 WHERE kind='subscription'");
+  await f.billing.drain();
+  assert.equal(f.s.contract("buyer").state, "paused");
+  const state = () => f.s.get("SELECT state FROM hosted_events WHERE id LIKE 'cancel:%'").state;
+  assert.equal(state(), "queued");
+  f.subscription.status = "active";
+  await f.webhook(f.delivery("subscription.updated", f.subscription));
+  const resumed = await f.account();
+  assert.equal(resumed.cancellationPending, true);
+  assert.equal(resumed.period.id, f.original.period.id);
+  assert.equal(resumed.renew, 1);
+  assert.equal(f.changes.length, 1);
+  delete f.behavior.status;
+  assert.equal((await f.manage(cancel(resumed))).status, 200);
+  assert.equal(state(), "processed");
+  assert.equal((await f.account()).renew, 0);
+});
+
+test("a shorter paid month than quoted stays in review even if both provider records agree", async t => {
+  const f = await immediateUpgrade(t);
+  f.behavior.delayed = true;
+  assert.equal((await f.confirm(await f.offer())).status, 200);
+  f.settle();
+  f.payment.service_periods[0].ends_at = f.subscription.next_billing_date = new Date(f.start + 28 * 86400000).toISOString();
+  await f.webhook(f.activated());
+  assert.equal((await f.account()).upgradePending, true);
+  assert.equal(f.s.active("buyer").id, f.original.period.id);
+  assert.equal(f.keys.length, 1);
+});
+
+test("a failed discount request releases its unused slot after expiry without replaying an expired coupon", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const f = await discountedOrder(t, { end: Date.now() + 72 * 3600000 });
+  const normal = f.behavior.immediate;
+  f.behavior.immediate = url => url.pathname === "/discounts" ? new Response(null, { status: 503 }) : undefined;
+  assert.equal((await f.order()).ok, false);
+  const id = f.s.contract("buyer").orderId;
+  assert.ok(f.s.promotions.get(id));
+  f.behavior.immediate = normal;
+  t.mock.timers.setTime(Date.now() + 48 * 3600000);
+  await f.billing.drain();
+  assert.equal(f.s.contract("buyer"), undefined);
+  assert.equal(f.s.promotions.get(id), undefined);
+  assert.equal(f.checkouts.length, 0);
+  const buyer = await f.login(customer.email);
+  await f.ai.funding();
+  const { checkoutGeneration } = await f.profile(buyer);
+  const retry = await f.post("/checkout", buyer, { checkoutGeneration, revision: 1, plan: "pro", amount: 5000, promo: "save10",
+    promoAmount: 500, allowancePercent: 90 });
+  assert.equal(retry.status, 200, await retry.text());
+  assert.ok(Date.parse(f.discounts[0].expires_at) > Date.now());
+});
+
+test("a lost checkout response cannot release a campaign reservation by age alone", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const f = await discountedOrder(t);
+  f.failures.push(503);
+  assert.equal((await f.order()).ok, false);
+  const id = f.s.contract("buyer").orderId;
+  assert.equal(f.checkouts.length, 1);
+  t.mock.timers.setTime(Date.now() + 48 * 3600000);
+  await f.billing.drain();
+  assert.ok(f.s.promotions.get(id));
+  assert.equal(f.s.contract("buyer").orderId, id);
+});
+
+test("logout after the processor issued a session keeps readback available without returning its URL", async t => {
+  const f = await discountedOrder(t);
+  let checks = 0;
+  await assert.rejects(f.billing.checkout("buyer", customer.email, "pro", async () => {
+    if (++checks === 2) throw new Error("signed_out");
+  }, 1, { promo: "save10", promoAmount: 500, allowancePercent: 90 }), /signed_out/);
+  const c = f.s.contract("buyer");
+  assert.equal(c.session, "dodo:" + session);
+  assert.equal(f.checkouts.length, 1);
+  f.checkoutStatus.created_at = new Date(Date.now() - 26 * 3600000).toISOString();
+  f.s.run("UPDATE hosted_events SET nextAt=0 WHERE kind='promotion'");
+  await f.billing.drain();
+  assert.equal(f.s.contract("buyer"), undefined);
+  assert.equal(f.s.promotions.get(c.orderId), undefined);
 });

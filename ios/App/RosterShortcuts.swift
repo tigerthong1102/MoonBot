@@ -51,6 +51,7 @@ struct ThreadShortcuts {
         let thread: String
         let title: String
         let created: Double
+        let lastActivity: Double
     }
 
     func entries(_ state: CompanionState, includeRooms: Bool = true) -> [Entry] {
@@ -60,6 +61,10 @@ struct ThreadShortcuts {
     struct Snapshot {
         var entries: [Entry] = []
         var nextSnooze: Double?
+
+        var recentChats: [Entry] {
+            entries.sorted { $0.lastActivity > $1.lastActivity }
+        }
     }
 
     func snapshot(_ state: CompanionState, includeRooms: Bool = true,
@@ -67,11 +72,13 @@ struct ThreadShortcuts {
         var result = Snapshot()
         var seen = Set<String>()
         func add(_ parent: Chat, tasks: [BotTask]?, created: Double) {
-            func append(_ thread: String, _ title: String, _ stamp: Double) {
+            func append(_ thread: String, _ title: String, _ stamp: Double, updated: Double? = nil) {
                 guard !thread.isEmpty else { return }
                 let id = key(parent, thread: thread)
                 guard seen.insert(id).inserted else { return }
-                result.entries.append(Entry(id: id, parent: parent, thread: thread, title: title, created: stamp))
+                let last = max(stamp, updated ?? 0, state.messages[thread]?.last?.at ?? 0)
+                result.entries.append(Entry(id: id, parent: parent, thread: thread, title: title,
+                                            created: stamp, lastActivity: last))
             }
             guard let tasks else {
                 append(parent.threadId, parent.name, created)
@@ -89,7 +96,7 @@ struct ThreadShortcuts {
                         }
                     }
                 }
-                append(task.threadId, task.localizedDisplayTitle, task.createdAt)
+                append(task.threadId, task.localizedDisplayTitle, task.createdAt, updated: task.updatedAt)
             }
         }
         for bot in state.bots where bot.hidden != true {

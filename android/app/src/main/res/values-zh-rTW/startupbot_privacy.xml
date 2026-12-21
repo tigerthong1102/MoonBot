@@ -1,4 +1,12 @@
 <resources>
+    <string name="startupbot_privacy_title">隱私權</string>
     <string name="startupbot_privacy_delete">隱私權與刪除帳號</string>
     <string name="startupbot_privacy_edition">zh-tw</string>
+    <string name="startupbot_privacy_inactive">此版本已停用資料分析。你的選擇仍會儲存。</string>
+    <string name="startupbot_account_terms">繼續即表示您同意 StartupBot 的服務條款。</string>
+    <string name="startupbot_sign_in_with_ai">允許使用 AI 並登入</string>
+    <string name="startupbot_sign_in_without_ai">登入但不啟用 AI</string>
+    <string name="startupbot_chat_disclosure">為了回覆您，StartupBot 會將您的訊息和近期聊天記錄傳送給第三方 AI 供應商。使用 AI 可能會消耗點數。您可以在隱私權設定中變更此選項。</string>
+    <string name="startupbot_sharing">允許與 AI 服務供應商和工具分享資料</string>
+    <string name="startupbot_allow_and_send">允許並傳送</string>
 </resources>

@@ -61,10 +61,10 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Email").performTextInput("test@example.com")
         compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText(grant.code).assertExists()
-        compose.onNodeWithText("Save chats to my account (required)").assertHasNoClickAction()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertHasNoClickAction()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText(grant.code).assertExists()
-        compose.onNodeWithText("Save chats to my account (required)").assertHasNoClickAction()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertHasNoClickAction()
         compose.onNodeWithText("Change email").performClick()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText(grant.code).assertDoesNotExist()
@@ -102,22 +102,27 @@ class MobileEmailLoginRestorationTest {
             }
         }
         compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.startupbot_account_terms)).assertHasClickAction()
         compose.onNodeWithText("Email").performTextInput("test@example.com")
         compose.onNodeWithText("Send email code").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.startupbot_chat_disclosure)).assertExists()
         compose.onNodeWithText("Email code").performTextInput("123456")
-        compose.onNodeWithText("Sign in").assertIsEnabled()
-        compose.onNodeWithText("Save chats to my account (required)").assertHasNoClickAction()
-        compose.onNodeWithText("Send desktop tasks to my receiving computer").performClick()
-        compose.onNodeWithText("Sign in").assertIsEnabled()
+        compose.onNodeWithText("Allow AI and sign in").assertIsEnabled()
+        compose.onNodeWithText("Sign in without AI").assertIsEnabled()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertHasNoClickAction()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").performClick()
+        compose.onNodeWithText("Allow AI and sign in").assertIsEnabled()
+        compose.onNodeWithText("Sign in without AI").assertIsEnabled()
 
         restoration.emulateSavedInstanceStateRestore()
 
         compose.onNodeWithText("test@example.com").assertExists()
         compose.onNodeWithText("Email code").assertExists()
         compose.onNodeWithText("123456").assertDoesNotExist()
-        compose.onNodeWithText("Save chats to my account (required)").assertHasNoClickAction()
-        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertIsOff()
-        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertHasNoClickAction()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertIsOff()
+        compose.onNodeWithText("Allow AI and sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Sign in without AI").assertIsNotEnabled()
         assertEquals(1, requests)
 
     }
@@ -143,17 +148,18 @@ class MobileEmailLoginRestorationTest {
 
         compose.onNodeWithText("test@example.com").assertExists()
         compose.onNodeWithText("Email code").assertExists().assertIsNotEnabled()
-        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertDoesNotExist()
-        compose.onNodeWithText("Save chats to my account (required)").assertHasNoClickAction()
-        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertHasNoClickAction()
+        compose.onNodeWithText("Allow AI and sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Sign in without AI").assertIsNotEnabled()
         assertEquals(1, requests)
 
         response.complete(true)
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Send desktop tasks to my receiving computer").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Send desktop tasks as drafts to my receiving computer").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Email code").assertIsEnabled()
-        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertIsOff()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertIsOff()
         assertEquals(1, requests)
     }
 
@@ -243,15 +249,15 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Chat without a computer").performClick()
         compose.onNodeWithText("Email").performTextInput("user@example.invalid")
         compose.onNodeWithText("Send email code").performClick()
-        compose.onNodeWithText("Save chats to my account (required)").assertHasNoClickAction()
-        compose.onNodeWithText("Send desktop tasks to my receiving computer").performClick()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertHasNoClickAction()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").performClick()
         compose.onNodeWithText("Change email").performClick()
         compose.onNodeWithText("Send email code").performClick()
         compose.onNodeWithText("Email").assertIsEnabled()
         compose.onNodeWithText("I already have a code").performClick()
         compose.onNodeWithText("Email code").assertExists()
-        compose.onNodeWithText("Save chats to my account (required)").assertHasNoClickAction()
-        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertIsOff()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertHasNoClickAction()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertIsOff()
         assertEquals(2, requests)
     }
 
@@ -316,7 +322,7 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Send email code").performClick()
         compose.onNodeWithText("I already have a code").performClick()
         compose.onNodeWithText("Email code").assertExists()
-        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertExists()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertExists()
         assertEquals(3, requests)
     }
 
@@ -345,10 +351,10 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Email").performTextInput("second@example.com")
         compose.onNodeWithText("Send email code").performClick()
         compose.waitUntil(5_000) { requests == 2 }
-        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertDoesNotExist()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
         second.complete(false)
         compose.onNodeWithText("Email code").assertIsEnabled()
-        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertDoesNotExist()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
         assertEquals(2, requests)
     }
 
@@ -373,7 +379,7 @@ class MobileEmailLoginRestorationTest {
         compose.runOnIdle { visible.value = true }
         compose.onNodeWithText("Chat without a computer").performClick()
         compose.onNodeWithText("Email").assertIsEnabled()
-        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertDoesNotExist()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
     }
 
     @Test fun processLossKeepsTheCodeFieldUsableWithoutResending() {
@@ -401,7 +407,7 @@ class MobileEmailLoginRestorationTest {
         }
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Email code").assertExists().assertIsEnabled()
-        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertDoesNotExist()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
         assertEquals(1, requests)
         current.value.viewModelStore.clear()
     }
@@ -436,7 +442,7 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Chat without a computer").performClick()
         compose.onNodeWithText("Email").performTextInput("test@example.com")
         compose.onNodeWithText("Send email code").performClick()
-        compose.onNodeWithText("We could not confirm that the code was sent. Check your email, or request another code.").assertExists()
+        compose.onNodeWithText("We couldn’t confirm that the code was sent. Check your email before requesting another code.").assertExists()
         compose.onNodeWithText("Email code").assertExists()
         assertEquals(1, requests)
         compose.onNodeWithText("Change email").performClick()
@@ -463,7 +469,7 @@ class MobileEmailLoginRestorationTest {
         compose.waitUntil(5_000) { requests == 1 }
         response.cancel()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("We could not confirm that the code was sent. Check your email, or request another code.")
+            compose.onAllNodesWithText("We couldn’t confirm that the code was sent. Check your email before requesting another code.")
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Email code").assertIsEnabled()

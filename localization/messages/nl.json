@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Dicteren is voorlopig alleen beschikbaar op macOS.",
+    "composer.dictation.macOnly": "De ingebouwde dicteerfunctie is hier niet beschikbaar.",
     "composer.dictation.permission": "Voor dicteren is toegang tot de microfoon en spraakherkenning nodig. Schakel beide in via Systeeminstellingen → Privacy en beveiliging.",
     "composer.dictation.disabled": "Schakel ‘Dicteerfunctie’ in via Systeeminstellingen → Toetsenbord en probeer het opnieuw.",
     "composer.dictation.failed": "Dicteren kan niet worden gestart. Probeer het opnieuw.",
-    "composer.dictation.languageMissing": "Windows heeft voor je taal geen spraakherkenning die de dicteerfunctie kan gebruiken. Voeg een sleutel voor Fish Audio of ElevenLabs toe via Instellingen → AI → Andere diensten om hier te dicteren, of gebruik spraakgestuurd typen in Windows (Windows-toets + H).",
+    "composer.dictation.languageMissing": "StartupBot kan de spraakherkenning van Windows niet gebruiken voor je taal. Probeer spraakgestuurd typen in Windows (Windows-toets + H) of voeg via Instellingen → AI → Andere diensten een API-sleutel van Fish Audio of ElevenLabs toe. Als je die sleutel gebruikt, gaat je audio naar die aanbieder voor transcriptie.",
     "composer.dictation.unavailable": "Dicteren is niet beschikbaar in deze versie.",
     "composer.dictation.start": "Dicteren starten",
     "composer.dictation.stop": "Dicteren stoppen",

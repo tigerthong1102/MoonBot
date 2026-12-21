@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Kuri ubu, kwandika uvuga birashoboka kuri macOS gusa.",
+    "composer.dictation.macOnly": "Uburyo bwo kwandika uvuga busanzwe muri iyi porogaramu ntibuboneka hano.",
     "composer.dictation.permission": "Kwandika uvuga bisaba uburenganzira bwo gukoresha mikoro no kumenya amagambo avuzwe. Byombi bifungure mu Igenamiterere rya sisitemu → Ubuzima bwite n'umutekano.",
     "composer.dictation.disabled": "Fungura Kwandika uvuga mu Igenamiterere rya sisitemu → Mwandikisho, hanyuma wongere ugerageze.",
     "composer.dictation.failed": "Ntibyashobotse gutangira kwandika uvuga. Ongera ugerageze.",
-    "composer.dictation.languageMissing": "Windows nta buryo ifite bwo kumenya amagambo avuzwe mu rurimi rwawe bwakoreshwa mu kwandika uvuga. Kugira ngo wandike uvuga hano, ongeraho urufunguzo rwa Fish Audio cyangwa ElevenLabs mu Igenamiterere → AI → Izindi serivisi, cyangwa ukoreshe uburyo bwa Windows bwo kwandika uvuga (buto ya Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot ntishobora gukoresha uburyo bwa Windows bwo kumenya amagambo avuzwe mu rurimi rwawe. Gerageza kwandika uvuga muri Windows (buto ya Windows + H), cyangwa wongere urufunguzo rwa API rwa Fish Audio cyangwa ElevenLabs mu Igenamiterere → AI → Izindi serivisi. Iyo ukoresheje urwo rufunguzo, ijwi ryawe ryohererezwa utanga iyo serivisi kugira ngo arihindure inyandiko.",
     "composer.dictation.unavailable": "Kwandika uvuga ntibishoboka muri iyi verisiyo.",
     "composer.dictation.start": "Tangira kwandika uvuga",
     "composer.dictation.stop": "Hagarika kwandika uvuga",

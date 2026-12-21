@@ -24,10 +24,20 @@ it("says one plain thing, names OpenAI, and offers only the way to Settings → 
   expect(html).toContain("Live calls use your own OpenAI key. Add it in Settings → AI → Other services.");
   expect(html).toContain(">Open AI › Other services</button>");
   expect(html.match(/<button(?![^>]*aria-haspopup="listbox")/g), "one action besides the provider dropdown").toHaveLength(1);
-  expect(html).toContain("The OpenAI key stays on your computer.");
+  expect(html).toContain("Your computer sends your API key to OpenAI to authenticate.");
   for (const gone of ["Pro", "plan", "<input", "$15"]) expect(html).not.toContain(gone);
   f.cloudHome = true;
-  expect(renderToStaticMarkup(createElement(LiveKeyNeeded))).toContain("The OpenAI key stays in the Cloud.");
+  expect(renderToStaticMarkup(createElement(LiveKeyNeeded))).toContain("The Cloud sends your API key to OpenAI to authenticate.");
+});
+
+it.each(["openai", "fish"] as const)("explains the bot's %s override and separate charges", (override) => {
+  f.live = { provider: "gemini" };
+  f.cloudHome = true;
+  const html = renderToStaticMarkup(createElement<{ override: "openai" | "fish" }>(LiveKeyNeeded, { override }));
+  expect(html).toContain(override === "fish" ? "Fish Audio" : "OpenAI");
+  expect(html).toContain(override === "fish" ? "$0.07" : "$0.05");
+  expect(html).toContain("The bot’s work is billed separately as usual.");
+  expect(html).not.toContain("Gemini");
 });
 
 it("opens Settings at the OpenAI key in Voice and calls, and puts the prompt away", () => {
@@ -49,9 +59,9 @@ it("with Azure chosen, asks for the endpoint, deployment and resource key in pla
   expect(html).toContain('value="https://my-res.openai.azure.com"');
   expect(html).toContain('placeholder="gpt-live-1"');
   expect(html).toContain('aria-label="Azure OpenAI key for Live calls"');
-  expect(html).toContain("The Azure key stays on your computer.");
+  expect(html).toContain("Your computer sends your API key to your Azure OpenAI resource to authenticate.");
   expect(html).not.toContain("Open AI › Other services");
-  expect(html).not.toContain("OpenAI key stays");
+  expect(html).not.toContain("sends your API key to OpenAI");
 });
 
 it("with Azure chosen and no endpoint yet, asks for the endpoint first: a key is tied to it", () => {

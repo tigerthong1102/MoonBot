@@ -91,7 +91,7 @@ export function callSpeechEndNote(reason: string | undefined): LocaleKey {
     case "speech-not-authorized": return "call.turns.speechNotAuthorized";
     case "speech-language-missing": return "call.turns.languageMissing";
     case "speech-unavailable": return "call.turns.recognizerMissing";
-    default: return "composer.dictation.failed";
+    default: return "call.turns.speechFailed";
   }
 }
 

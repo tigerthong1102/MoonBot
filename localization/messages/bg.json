@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Засега диктовката е налична само в macOS.",
+    "composer.dictation.macOnly": "Вградената диктовка не е достъпна тук.",
     "composer.dictation.permission": "За диктовка са нужни разрешения за достъп до микрофона и за разпознаване на реч. Дайте и двете разрешения в „Системни настройки“ → „Поверителност и сигурност“.",
     "composer.dictation.disabled": "Включете „Диктовка“ в „Системни настройки“ → „Клавиатура“ и опитайте отново.",
     "composer.dictation.failed": "Диктовката не можа да стартира. Опитайте отново.",
-    "composer.dictation.languageMissing": "Windows няма система за разпознаване на реч на вашия език, която диктовката да може да използва. За да диктувате тук, добавете ключ за Fish Audio или ElevenLabs в „Настройки“ → „ИИ“ → „Други услуги“ или използвайте гласовото въвеждане на Windows (клавиш Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot не може да използва разпознаването на реч в Windows за вашия език. Опитайте гласовото въвеждане в Windows (клавиш Windows + H) или добавете API ключ за Fish Audio или ElevenLabs в „Настройки“ → „ИИ“ → „Други услуги“. Когато използвате ключа, аудиозаписът ви се изпраща на доставчика за преобразуване в текст.",
     "composer.dictation.unavailable": "Диктовката не е налична в тази версия.",
     "composer.dictation.start": "Стартиране на диктовката",
     "composer.dictation.stop": "Спиране на диктовката",

@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "በድምፅ መጻፍ ለጊዜው በmacOS ላይ ብቻ ይገኛል።",
+    "composer.dictation.macOnly": "አብሮ የተሰራውን በድምፅ የመጻፍ ባህሪ እዚህ መጠቀም አይቻልም።",
     "composer.dictation.permission": "በድምፅ ለመጻፍ ማይክሮፎንንና የንግግር ማወቂያን የመጠቀም ፈቃድ ያስፈልጋል። ሁለቱንም በስርዓት ቅንብሮች → ግላዊነትና ደህንነት ውስጥ ያብሩ።",
     "composer.dictation.disabled": "በስርዓት ቅንብሮች → የቁልፍ ሰሌዳ ውስጥ በድምፅ መጻፍን ያብሩና እንደገና ይሞክሩ።",
     "composer.dictation.failed": "በድምፅ መጻፍ ሊጀምር አልቻለም። እንደገና ይሞክሩ።",
-    "composer.dictation.languageMissing": "Windows በድምፅ ለመጻፍ የሚያገለግል የቋንቋዎ ንግግር ማወቂያ የለውም። እዚህ በድምፅ ለመጻፍ በቅንብሮች → AI → ሌሎች አገልግሎቶች ውስጥ የFish Audio ወይም የElevenLabs ቁልፍ ያክሉ፣ ወይም የWindows በድምፅ መጻፊያን (Windows key + H) ይጠቀሙ።",
+    "composer.dictation.languageMissing": "StartupBot ለቋንቋዎ የWindows ንግግር ማወቂያን መጠቀም አይችልም። የWindows በድምፅ መጻፊያን (የWindows ቁልፍ + H) ይሞክሩ፣ ወይም በቅንብሮች → AI → ሌሎች አገልግሎቶች ውስጥ የFish Audio ወይም የElevenLabs API ቁልፍ ያክሉ። ቁልፉን ሲጠቀሙ ድምፅዎ ወደ ጽሑፍ እንዲቀየር ለአገልግሎት አቅራቢው ይላካል።",
     "composer.dictation.unavailable": "በዚህ ስሪት በድምፅ መጻፍ አይገኝም።",
     "composer.dictation.start": "በድምፅ መጻፍ ይጀምሩ",
     "composer.dictation.stop": "በድምፅ መጻፍ ያቁሙ",

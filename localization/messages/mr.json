@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "सध्या फक्त macOS वर बोलून टाइप करता येते.",
+    "composer.dictation.macOnly": "बोलून टाइप करण्याची अंगभूत सुविधा येथे उपलब्ध नाही.",
     "composer.dictation.permission": "बोलून टाइप करण्यासाठी मायक्रोफोन आणि स्पीच रेकग्निशन या दोन्हींसाठी परवानगी आवश्यक आहे. सिस्टम सेटिंग्ज → गोपनीयता आणि सुरक्षा येथे दोन्ही सुरू करा.",
     "composer.dictation.disabled": "सिस्टम सेटिंग्ज → कीबोर्ड येथे डिक्टेशन सुरू करा, मग पुन्हा प्रयत्न करा.",
     "composer.dictation.failed": "बोलून टाइप करणे सुरू झाले नाही. पुन्हा प्रयत्न करा.",
-    "composer.dictation.languageMissing": "Windows मध्ये डिक्टेशनसाठी तुमच्या भाषेतील बोलणे ओळखणारी सुविधा उपलब्ध नाही. येथे बोलून टाइप करण्यासाठी सेटिंग्ज → AI → इतर सेवा येथे Fish Audio किंवा ElevenLabs ची की जोडा किंवा Windows मधील व्हॉइस टायपिंग वापरा (Windows key + H).",
+    "composer.dictation.languageMissing": "तुमच्या भाषेसाठी StartupBot ला Windows मधील बोलणे ओळखण्याची सुविधा वापरता येत नाही. Windows मधील व्हॉइस टायपिंग (Windows की + H) वापरून पाहा किंवा सेटिंग्ज → AI → इतर सेवा येथे Fish Audio किंवा ElevenLabs ची API की जोडा. ती की वापरल्यास तुमचा आवाज मजकुरात रूपांतरित करण्यासाठी संबंधित सेवा पुरवठादाराकडे पाठवला जातो.",
     "composer.dictation.unavailable": "या आवृत्तीत बोलून टाइप करण्याची सुविधा उपलब्ध नाही.",
     "composer.dictation.start": "बोलून टाइप करणे सुरू करा",
     "composer.dictation.stop": "बोलून टाइप करणे थांबवा",

@@ -12,10 +12,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -52,47 +56,69 @@ fun QrScannerScreen(onCancel: () -> Unit, validate: (String) -> String?) {
     val environment = LocalCompanion.current
     val access by environment.camera.access.collectAsState()
     var validationError by remember { mutableStateOf<String?>(null) }
-    var cameraFailure by remember { mutableStateOf<String?>(null) }
+    var cameraFailure by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { environment.camera.ensure() }
 
+    ScannerLayout(
+        access = access,
+        cameraFailure = cameraFailure,
+        onCancel = onCancel,
+        openSettings = environment.openAppSettings,
+    ) {
+        ScannerSurface(
+            validate = validate,
+            validationError = validationError,
+            onValidationError = { validationError = it },
+            onCameraFailure = { cameraFailure = true },
+        )
+    }
+}
+
+@Composable
+internal fun ScannerLayout(
+    access: CameraAccess,
+    cameraFailure: Boolean,
+    onCancel: () -> Unit,
+    openSettings: () -> Unit,
+    preview: @Composable () -> Unit,
+) {
     Column(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
-            TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.CenterStart)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onCancel) {
                 Text(stringResource(R.string.ui_cancel))
             }
             Text(
                 text = stringResource(R.string.ui_scan_qr_code),
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Start,
             )
         }
-
-        when {
-            cameraFailure != null -> EmptyState(
-                title = stringResource(R.string.ui_scanner_unavailable),
-                description = cameraFailure!!,
-            )
-
-            access == CameraAccess.UNKNOWN -> EmptyState(
-                title = stringResource(R.string.ui_requesting_camera_access),
-                description = stringResource(R.string.ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup),
-            )
-
-            access == CameraAccess.DENIED -> EmptyState(
-                title = stringResource(R.string.ui_camera_access_needed),
-                description = "Allow camera access to scan the pairing QR code shown by " +
-                    "StartupBot, or go back and enter the address and code by hand.",
-            ) {
-                Button(onClick = environment.openAppSettings) { Text(stringResource(R.string.ui_open_settings)) }
+        if (access == CameraAccess.GRANTED && !cameraFailure) {
+            preview()
+        } else {
+            val (title, description) = when {
+                cameraFailure -> R.string.ui_scanner_unavailable to R.string.pairing_camera_failed
+                access == CameraAccess.DENIED -> R.string.ui_camera_access_needed to R.string.pairing_camera_denied
+                else -> R.string.ui_requesting_camera_access to R.string.ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup
             }
-
-            else -> ScannerSurface(
-                validate = validate,
-                validationError = validationError,
-                onValidationError = { validationError = it },
-                onCameraFailure = { cameraFailure = it },
-            )
+            key(title) {
+                EmptyState(
+                    title = stringResource(title),
+                    description = stringResource(description),
+                    contentPadding = 24.dp,
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                ) {
+                    if (access == CameraAccess.DENIED && !cameraFailure) {
+                        Button(onClick = openSettings) { Text(stringResource(R.string.ui_open_settings)) }
+                    }
+                }
+            }
         }
     }
 }
@@ -102,7 +128,7 @@ private fun ScannerSurface(
     validate: (String) -> String?,
     validationError: String?,
     onValidationError: (String?) -> Unit,
-    onCameraFailure: (String) -> Unit,
+    onCameraFailure: () -> Unit,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val latched = remember { MutableStateFlow<String?>(null) }
@@ -160,10 +186,10 @@ private fun ScannerSurface(
                                     Log.w("PairingScanner", "could not bind the camera", error)
                                 },
                             )
-                            if (!started) onCameraFailure(CAMERA_UNAVAILABLE)
+                            if (!started) onCameraFailure()
                         } catch (error: Exception) {
                             Log.w("PairingScanner", "camera unavailable", error)
-                            onCameraFailure(CAMERA_UNAVAILABLE)
+                            onCameraFailure()
                         }
                     },
                     ContextCompat.getMainExecutor(viewContext),
@@ -229,11 +255,6 @@ internal fun <A> CameraLifecycle.startAnalyzing(
         false
     }
 }
-
-private const val CAMERA_UNAVAILABLE =
-    "This phone's camera could not be started. Use its Camera app to read the QR code, " +
-        "or enter the address and code by hand."
-
 
 private fun bindCamera(
     provider: ProcessCameraProvider,

@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Buat masa ini, imlak hanya tersedia pada macOS.",
+    "composer.dictation.macOnly": "Fungsi imlak terbina dalam tidak tersedia di sini.",
     "composer.dictation.permission": "Imlak memerlukan akses kepada Mikrofon dan Pengecaman Pertuturan. Hidupkan kedua-duanya dalam Seting Sistem → Privasi & Keselamatan.",
     "composer.dictation.disabled": "Hidupkan Imlak dalam Seting Sistem → Papan Kekunci, kemudian cuba lagi.",
     "composer.dictation.failed": "Imlak gagal dimulakan. Cuba lagi.",
-    "composer.dictation.languageMissing": "Tiada pengecam pertuturan Windows yang serasi dengan imlak untuk bahasa anda. Untuk menggunakan imlak di sini, tambah kunci Fish Audio atau ElevenLabs dalam Tetapan → AI → Perkhidmatan lain, atau gunakan penaipan suara Windows (kekunci Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot tidak dapat menggunakan pengecaman pertuturan Windows untuk bahasa anda. Cuba penaipan suara Windows (kekunci Windows + H) atau tambah kunci API Fish Audio atau ElevenLabs dalam Tetapan → AI → Perkhidmatan lain. Apabila anda menggunakan kunci itu, audio anda dihantar kepada penyedia berkenaan untuk ditukar kepada teks.",
     "composer.dictation.unavailable": "Imlak tidak tersedia dalam versi ini.",
     "composer.dictation.start": "Mulakan imlak",
     "composer.dictation.stop": "Hentikan imlak",

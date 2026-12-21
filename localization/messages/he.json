@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "בשלב זה ההכתבה זמינה רק ב-macOS.",
+    "composer.dictation.macOnly": "אפשרות ההכתבה המובנית אינה זמינה כאן.",
     "composer.dictation.permission": "להכתבה נדרשת גישה למיקרופון ולזיהוי דיבור. הפעילו את שתי ההרשאות בהגדרות המערכת ← פרטיות ואבטחה.",
     "composer.dictation.disabled": "הפעילו את ההכתבה בהגדרות המערכת ← מקלדת ונסו שוב.",
     "composer.dictation.failed": "לא ניתן היה להפעיל את ההכתבה. נסו שוב.",
-    "composer.dictation.languageMissing": "ב-Windows אין מנגנון לזיהוי דיבור בשפה שלכם שמתאים להכתבה. כדי להכתיב כאן, הוסיפו מפתח של Fish Audio או ElevenLabs בהגדרות ← AI ← שירותים נוספים, או השתמשו בהקלדה הקולית של Windows (מקש Windows + H).",
+    "composer.dictation.languageMissing": "אין ל-StartupBot אפשרות להשתמש בזיהוי הדיבור של Windows בשפה שלכם. נסו את ההקלדה הקולית של Windows (מקש Windows + H) או הוסיפו מפתח API של Fish Audio או ElevenLabs בהגדרות ← AI ← שירותים נוספים. כשמשתמשים במפתח, השמע שלכם נשלח לאותו ספק לצורך תמלול.",
     "composer.dictation.unavailable": "ההכתבה אינה זמינה בגרסה זו.",
     "composer.dictation.start": "התחלת הכתבה",
     "composer.dictation.stop": "עצירת ההכתבה",

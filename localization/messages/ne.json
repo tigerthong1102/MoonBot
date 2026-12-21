@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "हाल बोलेर लेख्ने सुविधा macOS मा मात्र उपलब्ध छ।",
+    "composer.dictation.macOnly": "बोलेर लेख्ने बिल्ट-इन सुविधा यहाँ उपलब्ध छैन।",
     "composer.dictation.permission": "बोलेर लेख्न माइक्रोफोन र बोली पहिचान सुविधा प्रयोग गर्ने अनुमति चाहिन्छ। सिस्टम सेटिङहरू → गोपनीयता र सुरक्षामा दुवै सक्रिय गर्नुहोस्।",
     "composer.dictation.disabled": "सिस्टम सेटिङहरू → किबोर्डमा बोलेर लेख्ने सुविधा सक्रिय गरेर फेरि प्रयास गर्नुहोस्।",
     "composer.dictation.failed": "बोलेर लेख्न सुरु गर्न सकिएन। फेरि प्रयास गर्नुहोस्।",
-    "composer.dictation.languageMissing": "Windows मा तपाईंको भाषामा बोलेर लेख्न मिल्ने बोली पहिचान प्रणाली छैन। यहाँ बोलेर लेख्न सेटिङहरू → AI → अन्य सेवाहरूमा Fish Audio वा ElevenLabs को कुञ्जी थप्नुहोस् वा Windows को भ्वाइस टाइपिङ (Windows key + H) प्रयोग गर्नुहोस्।",
+    "composer.dictation.languageMissing": "StartupBot ले तपाईंको भाषाका लागि Windows को बोली पहिचान प्रणाली प्रयोग गर्न सक्दैन। Windows को भ्वाइस टाइपिङ (Windows कुञ्जी + H) प्रयोग गरेर हेर्नुहोस् वा सेटिङहरू → AI → अन्य सेवाहरूमा Fish Audio वा ElevenLabs को API कुञ्जी थप्नुहोस्। उक्त कुञ्जी प्रयोग गर्दा तपाईंको आवाजलाई पाठमा बदल्न सम्बन्धित सेवा प्रदायककहाँ पठाइन्छ।",
     "composer.dictation.unavailable": "यो संस्करणमा बोलेर लेख्ने सुविधा उपलब्ध छैन।",
     "composer.dictation.start": "बोलेर लेख्न सुरु गर्नुहोस्",
     "composer.dictation.stop": "बोलेर लेख्न बन्द गर्नुहोस्",

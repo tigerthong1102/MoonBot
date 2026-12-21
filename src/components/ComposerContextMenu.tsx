@@ -4,10 +4,11 @@ import { Gauge, RotateCcw, Shrink } from "lucide-react";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { cn } from "@/lib/cn";
 import { canCompactConversation, compactedSinceReading } from "@/lib/context-warning";
-import { contextReading, contextRowLabel, contextRows, roomContextReadings, type ContextReading, type ContextRow } from "@/lib/context-usage";
-import { t } from "@/lib/i18n";
+import { contextTokens, contextReading, contextRowLabel, contextRows, roomContextReadings, type ContextReading, type ContextRow } from "@/lib/context-usage";
+import { intlLocale, t } from "@/lib/i18n";
+import { useFittedMenu } from "./use-fitted-menu";
 import { useAdvancedMode } from "@/lib/interface-mode";
-import { formatTokens, type ContextTone } from "@/lib/usage";
+import type { ContextTone } from "@/lib/usage";
 import { api } from "@/state/api";
 import { visibleMessages, type Bot, type Group, type Message } from "@/state/store";
 import type { ContextBreakdown } from "../../shared/context-breakdown";
@@ -22,6 +23,7 @@ const RING_RADIUS = 6;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 const PANEL_WRAP = "min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain";
 const WRAP_LABEL = `${MENU_LABEL} h-auto min-h-6 items-start whitespace-normal py-0.5`;
+const WRAP_ACTION = cn(MENU_ROW, "h-auto min-h-[30px] whitespace-normal text-start touch:h-auto touch:min-h-11");
 const WRAP_NOTE = `${MENU_NOTE} text-pretty break-words`;
 
 function ContextRing({ percent }: { percent: number }) {
@@ -36,18 +38,18 @@ function ContextRing({ percent }: { percent: number }) {
 
 function tokensLine(reading: ContextReading): string {
   return reading.window
-    ? t("contextMenu.tokensOfWindow", { tokens: formatTokens(reading.tokens), window: formatTokens(reading.window) })
-    : t("contextMenu.tokens", { tokens: formatTokens(reading.tokens) });
+    ? t("contextMenu.tokensOfWindow", { tokens: contextTokens(reading.tokens), window: contextTokens(reading.window) })
+    : t("contextMenu.tokens", { tokens: contextTokens(reading.tokens) });
 }
 
 function Meter({ reading, name, detailed }: { reading: ContextReading; name?: string; detailed: boolean }) {
   const tokens = detailed ? tokensLine(reading) : "";
-  const used = reading.percent === undefined ? tokens : t("contextMenu.used", { percent: reading.percent });
+  const used = reading.percent === undefined ? tokens : t("contextMenu.used", { percent: reading.percent.toLocaleString(intlLocale()) });
   return (
     <div data-context-meter={reading.percent ?? ""} className="flex flex-col gap-1.5 px-2 py-1">
-      <div className="flex items-baseline gap-3 text-[13px] leading-[18px]">
-        <span className={cn("min-w-0 truncate font-medium tabular-nums", TONE_INK[reading.tone] || "text-ink")}>{name ?? used}</span>
-        <span className="ms-auto shrink-0 text-[12px] leading-4 tabular-nums text-ink-tertiary">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] leading-[18px]">
+        <span className={cn("min-w-0 [overflow-wrap:anywhere] font-medium tabular-nums", TONE_INK[reading.tone] || "text-ink")}>{name ? <bdi>{name}</bdi> : used}</span>
+        <span className="ms-auto min-w-0 text-end text-[12px] leading-4 tabular-nums text-ink-tertiary">
           {name ? used : reading.percent === undefined ? "" : tokens}
         </span>
       </div>
@@ -57,7 +59,7 @@ function Meter({ reading, name, detailed }: { reading: ContextReading; name?: st
         </div>
       )}
       {name && detailed && reading.percent !== undefined && (
-        <div className="min-w-0 truncate text-[12px] leading-4 tabular-nums text-ink-tertiary">{tokens}</div>
+        <div className="min-w-0 [overflow-wrap:anywhere] text-[12px] leading-4 tabular-nums text-ink-tertiary">{tokens}</div>
       )}
     </div>
   );
@@ -67,10 +69,10 @@ function Breakdown({ rows }: { rows: ContextRow[] }) {
   return (
     <dl data-context-breakdown className="flex flex-col gap-1 px-2 py-1 text-[12px] leading-4">
       {rows.map((row) => (
-        <div key={row.id} className="flex items-baseline gap-3">
-          <dt className={cn("min-w-0 truncate", row.id === "free" ? "text-ink-tertiary" : "text-ink-secondary")}>{contextRowLabel(row.id)}</dt>
-          <dd className="ms-auto shrink-0 tabular-nums text-ink-tertiary">
-            {t("contextMenu.rowShare", { tokens: formatTokens(row.tokens), percent: row.percent })}
+        <div key={row.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <dt className={cn("min-w-0 [overflow-wrap:anywhere]", row.id === "free" ? "text-ink-tertiary" : "text-ink-secondary")}>{contextRowLabel(row.id)}</dt>
+          <dd className="ms-auto min-w-0 text-end tabular-nums text-ink-tertiary">
+            {t("contextMenu.rowShare", { tokens: contextTokens(row.tokens), percent: row.percent.toLocaleString(intlLocale()) })}
           </dd>
         </div>
       ))}
@@ -158,18 +160,18 @@ function ChatContext({ bot, reading, breakdown, detailed, onDone }: { bot: Bot; 
       {rows && <Breakdown rows={rows} />}
       {breakdown?.autoCompact === true && <p className={WRAP_NOTE}>{t("contextMenu.providerCompacts")}</p>}
       <div className={MENU_SEPARATOR} />
-      <button type="button" data-context-compact className={MENU_ROW} disabled={compact.pending || fresh.pending || !canCompactConversation(bot, messages)}
+      <button type="button" data-context-compact className={WRAP_ACTION} disabled={compact.pending || fresh.pending || !canCompactConversation(bot, messages)}
         title={t(bot.busy ? "contextWarning.busy" : "contextMenu.compactHint")}
         onClick={() => compact.run(`/api/bots/${bot.id}/compact`, { threadId: bot.threadId })}>
         <Shrink size={16} className={MENU_ICON} />
-        <span className="min-w-0 truncate">{compact.pending ? t("contextWarning.compacting") : t("contextMenu.compact")}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{compact.pending ? t("contextWarning.compacting") : t("contextMenu.compact")}</span>
       </button>
-      <button type="button" data-context-fresh className={MENU_ROW} disabled={!idle}
+      <button type="button" data-context-fresh className={WRAP_ACTION} disabled={!idle}
         title={t(bot.busy ? "contextWarning.busy" : "chat.startFresh.hint")}
         aria-keyshortcuts="Meta+Shift+K Control+Shift+K"
         onClick={() => { fresh.run(`/api/bots/${bot.id}/start-fresh`, { threadId: bot.threadId }); onDone(); }}>
         <RotateCcw size={16} className={MENU_ICON} />
-        <span className="min-w-0 truncate">{t("chat.startFresh")}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{t("chat.startFresh")}</span>
         <span className="ms-auto"><ShortcutHint id="start-fresh" /></span>
       </button>
     </>
@@ -189,10 +191,10 @@ function RoomContext({ group, members, detailed }: { group: Group; members: read
           <Meter reading={reading} name={bot.name} detailed={detailed} />
           {requested
             ? <p className={WRAP_NOTE}>{t("contextWarning.roomRequested")}</p>
-            : <button type="button" data-context-compact className={MENU_ROW} disabled={pending} title={t("contextWarning.roomHint")}
+            : <button type="button" data-context-compact className={WRAP_ACTION} disabled={pending} aria-busy={pending && target === bot.id} title={t("contextWarning.roomHint")}
               onClick={() => { setTarget(bot.id); run(`/api/groups/${group.id}/members/${bot.id}/compact`, {}); }}>
               <Shrink size={16} className={MENU_ICON} />
-              <span className="min-w-0 truncate">{pending && target === bot.id ? t("contextWarning.compacting") : t("contextMenu.compact")}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{t("contextMenu.compact")}</span>
             </button>}
         </div>
       ))}
@@ -209,6 +211,7 @@ export function ComposerContextMenu({ bot, group, members, className, handle }: 
   const close = () => { setOpen(false); trigger.current?.focus(); };
   const advanced = useAdvancedMode();
   usePopoverDismiss(open, root, close);
+  useFittedMenu(panel, open && Boolean(bot || group), "up", "end", 320);
   useEffect(() => {
     if (open) panel.current?.focus();
   }, [open]);
@@ -218,7 +221,7 @@ export function ComposerContextMenu({ bot, group, members, className, handle }: 
   const fullest = group
     ? roomContextReadings(group, members ?? []).map((entry) => entry.reading).sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0))[0]
     : contextReading(breakdown?.tokens, breakdown?.window) ?? contextReading(context?.tokens, context?.window);
-  const name = fullest?.percent === undefined ? t("contextMenu.title") : t("contextMenu.button", { percent: fullest.percent });
+  const name = fullest?.percent === undefined ? t("contextMenu.title") : t("contextMenu.button", { percent: fullest.percent.toLocaleString(intlLocale()) });
   return (
     <span ref={root} data-composer-context className="relative flex shrink-0">
       <button ref={trigger} type="button" aria-label={name} title={name} aria-haspopup="dialog" aria-expanded={open}
@@ -228,7 +231,7 @@ export function ComposerContextMenu({ bot, group, members, className, handle }: 
       </button>
       {open && (
         <div ref={panel} role="dialog" tabIndex={-1} aria-label={t("contextMenu.title")} data-context-panel
-          className={cn("animate-menu-in absolute bottom-full end-0 z-50 mb-2 max-h-[min(28rem,calc(100dvh-8rem))] w-72 min-w-0 max-w-[calc(100vw-1.5rem)] outline-none", PANEL_WRAP, MENU_SHEET)}>
+          className={cn("animate-menu-in absolute bottom-full z-50 min-w-0 [overflow-wrap:anywhere] [&>*]:shrink-0 outline-none", PANEL_WRAP, MENU_SHEET)}>
           {group ? <RoomContext group={group} members={members ?? []} detailed={advanced} /> : bot && <ChatContext bot={bot} reading={fullest ?? null} breakdown={breakdown} detailed={advanced} onDone={close} />}
         </div>
       )}

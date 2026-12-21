@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Hozircha ovoz bilan matn kiritish faqat macOS tizimida mavjud.",
+    "composer.dictation.macOnly": "Ovoz bilan matn kiritishning ichki funksiyasi bu yerda mavjud emas.",
     "composer.dictation.permission": "Ovoz bilan matn kiritish uchun mikrofon va nutqni aniqlash funksiyasidan foydalanishga ruxsat kerak. «Tizim sozlamalari» → «Maxfiylik va xavfsizlik» boʻlimida ikkalasini ham yoqing.",
     "composer.dictation.disabled": "«Tizim sozlamalari» → «Klaviatura» boʻlimida «Ovoz bilan matn kiritish» funksiyasini yoqing, keyin qayta urinib koʻring.",
     "composer.dictation.failed": "Ovoz bilan matn kiritishni boshlab boʻlmadi. Qayta urinib koʻring.",
-    "composer.dictation.languageMissing": "Windows tizimida ovoz bilan matn kiritish uchun tilingizdagi nutqni aniqlay oladigan vosita yoʻq. Bu yerda ovoz bilan matn kiritish uchun «Sozlamalar» → «AI» → «Boshqa xizmatlar» boʻlimida Fish Audio yoki ElevenLabs kalitini qoʻshing yoki Windows tizimining ovoz bilan yozish funksiyasidan foydalaning (Windows tugmasi + H).",
+    "composer.dictation.languageMissing": "StartupBot tilingizdagi nutqni aniqlash uchun Windows funksiyasidan foydalana olmaydi. Windows tizimida ovoz bilan yozib koʻring (Windows tugmasi + H) yoki «Sozlamalar» → «AI» → «Boshqa xizmatlar» boʻlimiga Fish Audio yoki ElevenLabs API kalitini qoʻshing. Kalitdan foydalansangiz, ovozingiz matnga aylantirish uchun xizmat provayderiga yuboriladi.",
     "composer.dictation.unavailable": "Bu versiyada ovoz bilan matn kiritish mavjud emas.",
     "composer.dictation.start": "Ovoz bilan matn kiritishni boshlash",
     "composer.dictation.stop": "Ovoz bilan matn kiritishni toʻxtatish",

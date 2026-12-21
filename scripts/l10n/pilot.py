@@ -1,4 +1,4 @@
-"""Validate staged account and sharing resources and optionally export for native compiler tests."""
+"""Validate staged account, connection and sharing resources and optionally export for native compiler tests."""
 import argparse
 import json
 import unicodedata
@@ -42,6 +42,66 @@ DESKTOP_KEYS = (
     "native.accountChat.reportPending", "native.accountChat.reportOwn",
     "native.accountChat.reportPrior", "native.accountChat.reportMissing",
 )
+IOS_ONLY = {
+    "ios_trusted_computer": "App/Localizable/You choose which trusted computer this device connects to.",
+}
+CONNECT_KEYS = (
+    "ui_messages",
+    "ui_language",
+    "ui_your_chats_in_your_pocket",
+    "ui_pick_up_the_same_conversations_from_your_computer",
+    "ui_respond_when_a_bot_needs_you",
+    "ui_review_approvals_without_going_back_to_your_desk",
+    "ui_private_by_design",
+    "ui_not_now",
+    "ui_onboardingcopy_unpaired_home_connect",
+    "ui_settings",
+    "ui_computer",
+    "ui_connect_a_computer",
+    "ui_connect_another_computer",
+    "ui_other_computers",
+    "ui_each_computer_is_paired_separately_only_the_selected_computer_is",
+    "ui_scan_qr_code",
+    "ui_requesting_camera_access",
+    "ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup",
+    "ui_camera_access_needed",
+    "ui_open_settings",
+    "ui_scanner_unavailable",
+    "ui_point_the_camera_at_the_qr_code_on_your_computer",
+    "ui_other_ways_to_connect",
+    "pairing_discovery_retrying",
+    "ui_continue",
+    "ui_choose_a_different_computer",
+    "ui_connect_291",
+    "ui_connecting",
+    "ui_connected",
+    "settings_not_paired",
+    "ui_troubleshooting",
+    "settings_connected",
+    "settings_connecting",
+    "ui_try_reconnecting",
+    "ui_pair_again",
+    "ui_use_another_computer",
+    "ui_edit_address",
+    "ui_show_full_address",
+    "ui_hide_full_address",
+    "ui_copy",
+    "ui_copied",
+    "ui_notifications",
+    "ui_onboardingcopy_notifications_title",
+    "ui_onboardingcopy_notifications_approvals",
+    "ui_onboardingcopy_notifications_finished",
+    "ui_onboardingcopy_notifications_enable",
+    "ui_agent_notifications",
+    "notification_other_computer",
+    "ui_back",
+    "ui_cancel",
+    "ui_done",
+    "ui_save",
+    "ui_something_went_wrong",
+    "ui_close",
+    "ui_more",
+)
 # This share_ label belongs to a consent dialog on both platforms.
 ANALYTICS_KEYS = ("share_google_analytics", "google_analytics_details")
 MOBILE_KEYS = (
@@ -67,6 +127,9 @@ MOBILE_KEYS = (
     "mobile_routines_background_limits", "mobile_import_text",
     "mobile_import_text_description", "mobile_import_text_format",
     "mobile_import_text_limit", "mobile_import_text_failed",
+    "pairing_camera_denied", "pairing_camera_failed",
+    "ui_you_choose_which_trusted_computer_this_phone_connects_to",
+    *CONNECT_KEYS,
 )
 
 
@@ -81,6 +144,8 @@ def source():
         raise ValueError(f"New mobile messages require staged translations {added}")
     selected = {k: mobile["main/" + k] for k in MOBILE_KEYS}
     selected.update({k[5:]: v for k, v in mobile.items() if k.startswith("main/share_") and k[5:] not in ANALYTICS_KEYS})
+    apple = ios_units()["en"]
+    selected.update({key: apple[identity] for key, identity in IOS_ONLY.items()})
     return {"desktop": {k: desktop[k] for k in DESKTOP_KEYS}, "mobile": selected}
 
 
@@ -137,6 +202,8 @@ def ios_identities(english, ios):
     }
     android_only = {
         "mobile_native_retry",
+        "pairing_camera_denied", "pairing_camera_failed",
+        "ui_you_choose_which_trusted_computer_this_phone_connects_to",
         "mobile_browser_unavailable", "mobile_sign_out", "mobile_logout_confirmation",
         "mobile_logout_unconfirmed", "mobile_logout_local_failed", "mobile_logout_previous_unconfirmed",
         "mobile_logout_replacement_retained", "mobile_routines_background_limits",
@@ -146,13 +213,18 @@ def ios_identities(english, ios):
     for key, original in english.items():
         if key in android_only or (key.startswith("share_") and key not in ANALYTICS_KEYS):
             continue
-        message = shared.get(key, "App/StartupBotMobile/" + original)
+        table = "Localizable" if key in CONNECT_KEYS else "StartupBotMobile"
+        message = IOS_ONLY.get(key) or shared.get(key, f"App/{table}/{original}")
         if ios.get(message) != original:
             raise ValueError("Different iOS context or source for " + key)
         if message in result.values():
             raise ValueError("Duplicate iOS context " + message)
         result[key] = message
     return result
+
+
+def android_drafts(mobile):
+    return {key: text for key, text in mobile.items() if key not in IOS_ONLY}
 
 
 def export(directory, rows, batches):
@@ -165,12 +237,12 @@ def export(directory, rows, batches):
         folder = directory / "res" / row["folder"]
         folder.mkdir(parents=True, exist_ok=True)
         xml = ["<resources>"]
-        for key, value in batch["mobile"].items():
+        for key, value in android_drafts(batch["mobile"]).items():
             escaped = escape(value).replace("'", "\\'").replace('"', '\\"')
             xml.append(f'    <string name="{key}">{escaped}</string>')
-            if key not in identities:
-                continue
-            _, table, identity = identities[key].split("/", 2)
+        for key, message in identities.items():
+            value = batch["mobile"][key]
+            _, table, identity = message.split("/", 2)
             entry = tables[table].setdefault(identity, {"localizations": {}})
             entry["localizations"][row["ios"]] = {"stringUnit": {"state": "translated", "value": value}}
         (folder / "strings.xml").write_text("\n".join(xml + ["</resources>"]) + "\n", encoding="utf-8")
@@ -213,7 +285,7 @@ def main():
         if args.export.exists() and any(args.export.iterdir()):
             parser.error("Use an empty output directory for compiler fixtures")
         export(args.export, rows, batches)
-    print("Account and sharing drafts validated", ", ".join(list(batches)[1:]))
+    print("Account, connection and sharing drafts validated", ", ".join(list(batches)[1:]))
 
 
 if __name__ == "__main__":

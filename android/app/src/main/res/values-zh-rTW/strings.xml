@@ -636,4 +636,6 @@
     <string name="usage_detail_today">今天（UTC）</string>
     <string name="share_google_analytics">協助改善 StartupBot</string>
     <string name="google_analytics_details">Google Analytics 會收到功能使用情形、隨機安裝 ID 及登入後的假名化帳戶 ID。不會傳送訊息、檔案或金鑰。</string>
+    <string name="pairing_camera_denied">請允許使用相機，以掃描 StartupBot 顯示的配對 QR 碼。也可以返回上一頁，手動輸入位址和配對碼。</string>
+    <string name="pairing_camera_failed">無法啟動相機。請試著用手機的相機應用程式掃描 QR 碼，或手動輸入位址和配對碼。</string>
 </resources>

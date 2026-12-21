@@ -23,14 +23,14 @@ describe("attachment notices", () => {
     expect(attachNoticeText(problems)).toBe("A message takes up to 10 images, 40 MB in all. left.png wasn't attached. Unable to attach b.bin. Choose a supported image, document, or audio file. (c.pdf: disk full)");
     expect(attachNoticeText([{ kind: "image-limit", names: ["a.png", "b.png"] }])).toBe("A message takes up to 10 images, 40 MB in all. a.png, b.png weren't attached.");
     setLocale("pt-br");
-    expect(attachNoticeText(problems)).toBe("Uma mensagem aceita até 10 imagens, com 40 MB no total. O arquivo left.png não foi anexado. Não foi possível anexar b.bin. Escolha um arquivo compatível: imagem, documento ou áudio. (c.pdf: não foi possível enviar. Motivo: disk full)");
+    expect(attachNoticeText(problems)).toBe("Você pode anexar até 10 imagens por mensagem, com no máximo 40 MB no total. O arquivo left.png não foi anexado. Não foi possível anexar b.bin. Escolha um arquivo compatível: imagem, documento ou áudio. (c.pdf: disk full)");
     expect(attachNoticeText([{ kind: "image-limit", names: ["a.png", "b.png"] }])).toContain("Os arquivos a.png, b.png não foram anexados.");
   });
 
   it("word them in the person's language", () => {
     setLocale("pt-br");
     expect(attachNoticeText([{ kind: "too-large", name: "big.png", limitMb: 25 }])).toBe("big.png tem mais de 25 MB");
-    expect(attachNoticeText([{ kind: "upload-failed", name: "c.pdf", reason: "disk full" }])).toBe("c.pdf: não foi possível enviar. Motivo: disk full");
+    expect(attachNoticeText([{ kind: "upload-failed", name: "c.pdf", reason: "disk full" }])).toBe("c.pdf: disk full");
   });
 
   it("carry an oversized image's limit through intake, keeping the English message on the error", async () => {
@@ -42,6 +42,7 @@ describe("attachment notices", () => {
   });
 
   it("size a pasted block with the person's number format", () => {
+    expect(pasteSummaryText({ lines: 1, size: 900 })).toBe("1 line, 900 B");
     expect(pasteSummaryText({ lines: 2, size: 1536 })).toBe("2 lines, 1.5 KB");
     expect(sizeText(512)).toBe("512 B");
     setLocale("pt-br");

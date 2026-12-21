@@ -43,14 +43,14 @@ export function ComposerSourceLines({ messages, threadId, draftId, attach }: { m
       if (!request.signal.aborted) setBusy(false);
     }
   };
-  return <details className="text-xs text-ink-secondary"><summary className="cursor-pointer">{t("composer.sourceLines")}</summary>
-    <fieldset disabled={busy} className="flex flex-wrap items-center gap-2 py-2">
+  return <details data-composer-sources="" className="text-xs text-ink-secondary"><summary className="cursor-pointer">{t("composer.sourceLines")}</summary>
+    <fieldset disabled={busy} className="flex min-w-0 flex-wrap items-center gap-2 py-2 [overflow-wrap:anywhere]">
       <Select size="sm" aria-label={t("composer.sourceLines")} value={selected.id} onChange={e => setChoice(e.target.value)}>
         {entries.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
       </Select>
-      <label>{t("composer.sourceFrom")} <input className="w-16" type="number" min="1" value={start} onChange={e => setStart(e.target.value)} /></label>
-      <label>{t("composer.sourceTo")} <input className="w-16" type="number" min={start} value={end} onChange={e => setEnd(e.target.value)} /></label>
-      <button type="button" data-attach-source-lines className="ui-button ui-button-sm" onClick={() => void add()}>{t("composer.attachFiles")}</button>
+      <label>{t("composer.sourceFrom")} <input className="w-16 rounded-lg border border-hairline/50 bg-control px-1 text-ink" type="number" min="1" value={start} onChange={e => setStart(e.target.value)} /></label>
+      <label>{t("composer.sourceTo")} <input className="w-16 rounded-lg border border-hairline/50 bg-control px-1 text-ink" type="number" min={start} value={end} onChange={e => setEnd(e.target.value)} /></label>
+      <button type="button" data-attach-source-lines className="ui-button ui-button-sm" onClick={() => void add()}>{t("composer.attachExcerpt")}</button>
     </fieldset>{error && <p role="alert">{error}</p>}
   </details>;
 }

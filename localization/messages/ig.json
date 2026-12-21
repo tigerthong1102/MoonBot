@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Ka ọ dị ugbu a, ọ bụ naanị na macOS ka e nwere ike iji olu dee ihe.",
+    "composer.dictation.macOnly": "Ị nweghị ike iji ọrụ ide ihe n’olu e tinyere na ngwa a site na mbụ ebe a.",
     "composer.dictation.permission": "Iji olu dee ihe chọrọ ikike iji maịkrofọn na ọrụ ịmata okwu ọnụ. Gbanye ha abụọ na Ntọala sistemụ → Nzuzo na nchekwa.",
     "composer.dictation.disabled": "Gbanye iji olu ede ihe na Ntọala sistemụ → Ahụigodo, wee nwaa ọzọ.",
     "composer.dictation.failed": "Enweghị ike ịmalite iji olu dee ihe. Nwaa ọzọ.",
-    "composer.dictation.languageMissing": "Na Windows, ọrụ iji olu ede ihe enweghị ngwa ọ pụrụ iji mata okwu n’asụsụ gị. Iji olu dee ihe ebe a, tinye igodo Fish Audio ma ọ bụ ElevenLabs na Ntọala → AI → Ọrụ ndị ọzọ, ma ọ bụ jiri ọrụ Windows e ji olu ede ihe (Windows key + H).",
+    "composer.dictation.languageMissing": "StartupBot enweghị ike iji usoro Windows e ji amata okwu n’asụsụ gị. Nwalee iji olu dee ihe na Windows (Windows key + H), ma ọ bụ tinye igodo API nke Fish Audio ma ọ bụ ElevenLabs na Ntọala → AI → Ọrụ ndị ọzọ. Ọ bụrụ na i jiri igodo ahụ, a ga-ezigara onye na-enye ọrụ ahụ olu gị ka o dee ihe i kwuru.",
     "composer.dictation.unavailable": "Enweghị ike iji olu dee ihe n’ụdị ngwa a.",
     "composer.dictation.start": "Malite iji olu dee ihe",
     "composer.dictation.stop": "Kwụsị iji olu dee ihe",

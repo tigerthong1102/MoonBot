@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "ప్రస్తుతానికి డిక్టేషన్ macOSలో మాత్రమే అందుబాటులో ఉంది.",
+    "composer.dictation.macOnly": "ఇక్కడ అంతర్నిర్మిత డిక్టేషన్ సదుపాయం అందుబాటులో లేదు.",
     "composer.dictation.permission": "డిక్టేషన్‌కు మైక్రోఫోన్, స్పీచ్ రికగ్నిషన్ యాక్సెస్ అవసరం. సిస్టమ్ సెట్టింగ్‌లు → గోప్యత & భద్రతలో రెండింటినీ ఆన్ చేయండి.",
     "composer.dictation.disabled": "సిస్టమ్ సెట్టింగ్‌లు → కీబోర్డ్‌లో డిక్టేషన్‌ను ఆన్ చేసి, మళ్లీ ప్రయత్నించండి.",
     "composer.dictation.failed": "డిక్టేషన్ ప్రారంభం కాలేదు. మళ్లీ ప్రయత్నించండి.",
-    "composer.dictation.languageMissing": "మీ భాషలో డిక్టేషన్‌కు ఉపయోగపడే స్పీచ్ రికగ్నైజర్ Windowsలో లేదు. ఇక్కడ మాట్లాడి టైప్ చేయడానికి సెట్టింగ్‌లు → AI → ఇతర సేవల్లో Fish Audio లేదా ElevenLabs కీని జోడించండి. లేదా Windows వాయిస్ టైపింగ్ (Windows కీ + H) ఉపయోగించండి.",
+    "composer.dictation.languageMissing": "StartupBot మీ భాష కోసం Windows స్పీచ్ రికగ్నిషన్‌ను ఉపయోగించలేకపోతోంది. Windows వాయిస్ టైపింగ్ (Windows కీ + H) ప్రయత్నించండి. లేదా సెట్టింగ్‌లు → AI → ఇతర సేవల్లో Fish Audio లేదా ElevenLabs API కీని జోడించండి. ఆ కీని ఉపయోగించినప్పుడు, మీరు మాట్లాడినదాన్ని వచనంగా మార్చేందుకు మీ ఆడియో ఆ సేవా ప్రదాతకు పంపబడుతుంది.",
     "composer.dictation.unavailable": "ఈ బిల్డ్‌లో డిక్టేషన్ అందుబాటులో లేదు.",
     "composer.dictation.start": "డిక్టేషన్ ప్రారంభించండి",
     "composer.dictation.stop": "డిక్టేషన్ ఆపండి",

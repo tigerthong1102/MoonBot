@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "الإملاء متاح حاليًا على macOS فقط.",
+    "composer.dictation.macOnly": "ميزة الإملاء المدمجة غير متاحة هنا.",
     "composer.dictation.permission": "يتطلب الإملاء السماح بالوصول إلى الميكروفون والتعرّف على الكلام. فعّل كليهما في إعدادات النظام ← الخصوصية والأمن.",
     "composer.dictation.disabled": "فعّل الإملاء في إعدادات النظام ← لوحة المفاتيح، ثم أعد المحاولة.",
     "composer.dictation.failed": "تعذّر بدء الإملاء. أعد المحاولة.",
-    "composer.dictation.languageMissing": "لا يتوفر في Windows نظام للتعرّف على الكلام بلغتك يمكن للإملاء استخدامه. للإملاء هنا، أضف مفتاح Fish Audio أو ElevenLabs في الإعدادات ← الذكاء الاصطناعي ← خدمات أخرى، أو استخدم الكتابة بالصوت في Windows (مفتاح Windows + H).",
+    "composer.dictation.languageMissing": "يتعذّر على StartupBot استخدام ميزة التعرّف على الكلام في Windows بلغتك. جرّب الكتابة بالصوت في Windows (مفتاح Windows + H)، أو أضف مفتاح API من Fish Audio أو ElevenLabs في الإعدادات ← الذكاء الاصطناعي ← خدمات أخرى. عند استخدام المفتاح، يُرسَل صوتك إلى مقدّم الخدمة لتحويله إلى نص.",
     "composer.dictation.unavailable": "الإملاء غير متاح في هذا الإصدار.",
     "composer.dictation.start": "بدء الإملاء",
     "composer.dictation.stop": "إيقاف الإملاء",

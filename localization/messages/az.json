@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Diktə hələlik yalnız macOS-da mövcuddur.",
+    "composer.dictation.macOnly": "Daxili diktə funksiyası burada əlçatan deyil.",
     "composer.dictation.permission": "Diktə üçün mikrofona və nitqin tanınmasına giriş lazımdır. Sistem parametrləri → Məxfilik və təhlükəsizlik bölməsində hər ikisini aktivləşdirin.",
     "composer.dictation.disabled": "Sistem parametrləri → Klaviatura bölməsində Diktəni aktivləşdirin, sonra yenidən cəhd edin.",
     "composer.dictation.failed": "Diktəni başlatmaq mümkün olmadı. Yenidən cəhd edin.",
-    "composer.dictation.languageMissing": "Windows-da diliniz üçün diktənin istifadə edə biləcəyi nitq tanıma vasitəsi yoxdur. Burada diktə etmək üçün Parametrlər → AI → Digər xidmətlər bölməsinə Fish Audio və ya ElevenLabs açarı əlavə edin, yaxud Windows-un səslə yazma funksiyasından istifadə edin (Windows düyməsi + H).",
+    "composer.dictation.languageMissing": "StartupBot diliniz üçün Windows-un nitq tanıma funksiyasından istifadə edə bilmir. Windows-da səslə yazmağı sınayın (Windows düyməsi + H) və ya Parametrlər → AI → Digər xidmətlər bölməsinə Fish Audio və ya ElevenLabs üçün API açarı əlavə edin. Açardan istifadə etdikdə səsiniz mətnə çevrilmək üçün xidmət təminatçısına göndərilir.",
     "composer.dictation.unavailable": "Bu versiyada diktə mövcud deyil.",
     "composer.dictation.start": "Diktəyə başla",
     "composer.dictation.stop": "Diktəni dayandır",

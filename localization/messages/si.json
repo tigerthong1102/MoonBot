@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "දැනට හඬින් ටයිප් කළ හැක්කේ macOS මත පමණි.",
+    "composer.dictation.macOnly": "හඬින් ටයිප් කිරීමට ඇතුළත් කර ඇති පහසුකම මෙහි භාවිත කළ නොහැක.",
     "composer.dictation.permission": "හඬින් ටයිප් කිරීමට Microphone සහ Speech Recognition යන දෙකටම අවසර අවශ්යයි. System Settings → Privacy & Security වෙත ගොස් දෙකම සක්රිය කරන්න.",
     "composer.dictation.disabled": "System Settings → Keyboard වෙත ගොස් Dictation සක්රිය කර නැවත උත්සාහ කරන්න.",
     "composer.dictation.failed": "හඬින් ටයිප් කිරීම ඇරඹීමට නොහැකි විය. නැවත උත්සාහ කරන්න.",
-    "composer.dictation.languageMissing": "මෙහි හඬින් ටයිප් කිරීමට ගැළපෙන කථන හඳුනාගැනීමේ පද්ධතියක් ඔබේ භාෂාව සඳහා Windows හි නැත. මෙහි හඬින් ටයිප් කිරීමට Settings → AI → Other services වෙත ගොස් Fish Audio හෝ ElevenLabs යතුරක් එක් කරන්න. නැතිනම් Windows හඬින් ටයිප් කිරීම (Windows key + H) භාවිත කරන්න.",
+    "composer.dictation.languageMissing": "ඔබේ භාෂාව සඳහා Windows කථන හඳුනාගැනීමේ පහසුකම භාවිත කිරීමට StartupBot හට නොහැක. Windows හඬින් ටයිප් කිරීම (Windows යතුර + H) අත්හදා බලන්න. නැතිනම් Settings → AI → Other services වෙත ගොස් Fish Audio හෝ ElevenLabs API යතුරක් එක් කරන්න. එම යතුර භාවිත කරන විට ඔබේ හඬ පෙළ බවට පත් කිරීම සඳහා අදාළ සේවා සපයන්නා වෙත යැවේ.",
     "composer.dictation.unavailable": "මෙම අනුවාදයේ හඬින් ටයිප් කිරීම ලබා ගත නොහැක.",
     "composer.dictation.start": "හඬින් ටයිප් කිරීම අරඹන්න",
     "composer.dictation.stop": "හඬින් ටයිප් කිරීම නවත්වන්න",

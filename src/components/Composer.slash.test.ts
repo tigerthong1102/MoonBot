@@ -87,7 +87,7 @@ describe("the / menu in the composer", () => {
     return fillOn(draft, text, caret);
   }
   const options = () => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')];
-  const labels = () => options().map((option) => option.querySelector(".truncate")?.textContent);
+  const labels = () => options().map((option) => option.querySelector("[data-command-label]")?.textContent);
   const press = (input: HTMLTextAreaElement, key: string) => flushSync(() => input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
 
   it("offers the built-in commands and skills at the start of a message", () => {

@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Ní báyìí, orí macOS nìkan ni ẹ ti lè fi ohùn kọ̀wé.",
+    "composer.dictation.macOnly": "Ẹ kò lè lo ètò fífi ohùn kọ̀wé tó wà nínú ìṣàfilọ́lẹ̀ yìí níbí.",
     "composer.dictation.permission": "Fífi ohùn kọ̀wé nílò àṣẹ láti lo maíkíròfóònù àti ìdámọ̀ ọ̀rọ̀ ẹnu. Ẹ tan méjèèjì ní Ètò ẹ̀rọ → Àṣírí àti ààbò.",
     "composer.dictation.disabled": "Ẹ tan Fífi ohùn kọ̀wé ní Ètò ẹ̀rọ → Àtẹ bọ́tìnì, kí ẹ sì gbìyànjú lẹ́ẹ̀kan sí i.",
     "composer.dictation.failed": "Kò ṣeé bẹ̀rẹ̀ sí í fi ohùn kọ̀wé. Ẹ gbìyànjú lẹ́ẹ̀kan sí i.",
-    "composer.dictation.languageMissing": "Windows kò ní ètò ìdámọ̀ ọ̀rọ̀ ẹnu fún èdè yín tí a lè lò láti fi ohùn kọ̀wé. Láti fi ohùn kọ̀wé níbí, ẹ fi kọ́kọ́rọ́ Fish Audio tàbí ElevenLabs kún un ní Ètò → AI → Àwọn iṣẹ́ mìíràn, tàbí kí ẹ lo ètò fífi ohùn kọ̀wé ti Windows (bọ́tìnì Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot kò lè lo ètò ìdámọ̀ ọ̀rọ̀ ẹnu ti Windows fún èdè yín. Ẹ gbìyànjú láti fi ohùn kọ̀wé lórí Windows (bọ́tìnì Windows + H), tàbí kí ẹ fi kọ́kọ́rọ́ API ti Fish Audio tàbí ElevenLabs kún un ní Ètò → AI → Àwọn iṣẹ́ mìíràn. Tí ẹ bá lo kọ́kọ́rọ́ náà, a ó fi ohùn yín ránṣẹ́ sí olùpèsè iṣẹ́ náà kí ó lè sọ ọ́ di àkọsílẹ̀.",
     "composer.dictation.unavailable": "Kò ṣeé fi ohùn kọ̀wé nínú ẹ̀dà yìí.",
     "composer.dictation.start": "Bẹ̀rẹ̀ sí í fi ohùn kọ̀wé",
     "composer.dictation.stop": "Dá fífi ohùn kọ̀wé dúró",

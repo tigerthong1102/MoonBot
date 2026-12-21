@@ -23,8 +23,8 @@ describe("call mode", () => {
 
   it("says, where Live is chosen, what a Live call sends to OpenAI", () => {
     const live = callModeHint("live");
-    expect(live).toContain("A Live call sends your voice to OpenAI, along with the chat's recent messages, the bot's answers and the details of any approval it asks for. The OpenAI key stays on your computer.");
-    expect(callModeHint("turns")).toBe("You talk, then the bot answers in its own voice. Listening stays on this computer.");
+    expect(live).toContain("Your computer sends your API key to OpenAI to authenticate. Live calls send your voice and may share recent messages, bot replies and approval request details with the same service.");
+    expect(callModeHint("turns")).toBe(t("call.mode.turnsHint"));
   });
 
   it("says the voice leaves this computer in Take turns once the person picked ElevenLabs to hear them", () => {
@@ -32,22 +32,72 @@ describe("call mode", () => {
     const dictation = { available: true, engine: "apple-speech", onDevice: true } as const;
     cacheDesktopCapabilities({ ...initialDesktopCapabilities(), dictation });
     expect(callModeHint("turns", { config: chosen })).toBe("You talk, then the bot answers in its own voice. ElevenLabs turns what you say into text, so your voice goes there.");
-    expect(callModeHint("turns", { config: { tts: {} } as unknown as ConfigStatus })).toBe(t("call.mode.turnsHint"));
+    expect(callModeHint("turns", { config: { tts: {} } as unknown as ConfigStatus })).toBe(t("call.mode.turnsHintMac"));
     cacheDesktopCapabilities({ ...initialDesktopCapabilities(), dictation: { ...dictation, available: false } });
     expect(callModeHint("turns", { config: chosen })).toBe(t("call.mode.turnsHint"));
   });
 
-  it("says listening stays on a Windows computer unless a saved Fish Audio key does the hearing", () => {
+  it("distinguishes Windows speech from transcription with a saved Fish Audio key", () => {
     const dictation = { available: true, engine: "windows-speech", onDevice: true } as const;
     cacheDesktopCapabilities({ ...initialDesktopCapabilities(), dictation });
-    expect(callModeHint("turns", { config: null })).toBe(t("call.mode.turnsHint"));
+    expect(callModeHint("turns", { config: null })).toBe(t("call.mode.turnsHintWindows"));
     const savedFish = { savedKeys: { fishAudioKey: { configured: true } } } as unknown as ConfigStatus;
     expect(callModeHint("turns", { config: savedFish })).toBe(t("call.mode.turnsHintFish"));
   });
 
-  it("says the OpenAI key stays on the Cloud when the chat is on the person's Cloud", () => {
+  it("distinguishes explicit Scribe from DeepSeek, Fish Audio and personal or included voices", () => {
+    const dictation = { available: true, engine: "fish-audio", onDevice: false } as const;
+    cacheDesktopCapabilities({ ...initialDesktopCapabilities(), dictation });
+    const config = (tts: object, fish: boolean, included = false) => ({
+      tts: { ...tts, included }, savedKeys: { ttsKey: { configured: true }, fishAudioKey: { configured: fish } },
+    }) as unknown as ConfigStatus;
+    expect(callModeHint("turns", { config: config({}, false) })).toBe(t("call.mode.turnsHintEleven"));
+    expect(callModeHint("turns", { config: config({}, true) })).toBe(t("call.mode.turnsHintFish"));
+    expect(callModeHint("turns", { config: config({}, false, true) })).toBe(t("call.mode.turnsHint"));
+    const deep = { provider: "deepseek", hearWith: "elevenlabs" };
+    expect(callModeHint("turns", { config: config(deep, true) })).toBe(t("call.mode.turnsHintEleven"));
+    expect(callModeHint("turns", { config: config(deep, true, true) })).toBe(t("call.mode.turnsHintDeepSeek"));
+  });
+
+  it("names the effective Live provider and key location, including a bot override", () => {
+    const config = (provider: string, cloudHome: boolean) => ({ live: { provider }, cloudHome }) as unknown as ConfigStatus;
+    for (const cloudHome of [false, true]) {
+      for (const provider of ["openai", "fish", "gemini", "elevenlabs", "azure", "custom", "codex"]) {
+        const where = { config: config(provider, cloudHome) };
+        const expected = provider === "codex" ? t("call.live.disclosureCodex") : liveDisclosure({ cloudHome, [provider]: true });
+        expect(callModeHint("live", where)).toContain(expected);
+        expect(callModeHint("live", { ...where, liveOverride: "openai" })).toContain(liveDisclosure({ cloudHome }));
+        expect(callModeHint("live", { ...where, liveOverride: "fish" })).toContain(liveDisclosure({ cloudHome, fish: true }));
+      }
+    }
+  });
+
+  it("names the recipient of the API key and distinguishes it from the call credential", () => {
+    const recipients = {
+      openai: "OpenAI", azure: "your Azure OpenAI resource", custom: "your custom endpoint",
+      fish: "Fish Audio", gemini: "Google’s Gemini API", elevenlabs: "ElevenLabs",
+    };
+    for (const [provider, recipient] of Object.entries(recipients)) {
+      for (const cloudHome of [false, true]) {
+        const text = liveDisclosure({ cloudHome, [provider]: true });
+        const host = cloudHome ? "The Cloud" : "Your computer";
+        expect(text).toContain(`${host} sends your API key to ${recipient} to authenticate.`);
+        expect(text).toContain("recent messages, bot replies and approval request details");
+        if (provider === "gemini") {
+          expect(text).toContain("only when it answers directly");
+          expect(text).toContain("short-lived token");
+        } else {
+          expect(text).toContain("may share");
+        }
+        if (provider === "fish") expect(text).toContain("single-use token");
+        if (provider === "elevenlabs") expect(text).toContain("short-lived signed link");
+      }
+    }
+  });
+
+  it("identifies Cloud as the host that authenticates with OpenAI", () => {
     const live = callModeHint("live", { cloudHome: true });
-    expect(live).toContain("A Live call sends your voice to OpenAI, along with the chat's recent messages, the bot's answers and the details of any approval it asks for. The OpenAI key stays in the Cloud.");
+    expect(live).toContain("The Cloud sends your API key to OpenAI to authenticate. Live calls send your voice and may share recent messages, bot replies and approval request details with the same service.");
     expect(live).not.toContain("your computer");
     expect(liveDisclosure({ cloudHome: true })).toBe(t("call.live.disclosureCloud"));
     expect(liveDisclosure({ cloudHome: false })).toBe(t("call.live.disclosure"));

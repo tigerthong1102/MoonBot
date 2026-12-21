@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Diktering is tans net op macOS beskikbaar.",
+    "composer.dictation.macOnly": "Ingeboude diktering is nie hier beskikbaar nie.",
     "composer.dictation.permission": "Diktering vereis toegang tot die mikrofoon en spraakherkenning. Skakel albei aan in Stelselinstellings → Privaatheid en sekuriteit.",
     "composer.dictation.disabled": "Skakel Diktering aan in Stelselinstellings → Sleutelbord en probeer dan weer.",
     "composer.dictation.failed": "Diktering kon nie begin nie. Probeer weer.",
-    "composer.dictation.languageMissing": "Windows het geen spraakherkenner vir jou taal wat diktering kan gebruik nie. Om hier te dikteer, voeg ’n Fish Audio- of ElevenLabs-sleutel by in Instellings → KI → Ander dienste, of gebruik Windows se stemtikfunksie (Windows-sleutel + H).",
+    "composer.dictation.languageMissing": "StartupBot kan nie Windows se spraakherkenning vir jou taal gebruik nie. Probeer Windows se stemtikfunksie (Windows-sleutel + H) of voeg ’n API-sleutel vir Fish Audio of ElevenLabs by onder Instellings → KI → Ander dienste. Wanneer jy die sleutel gebruik, word jou klankopname aan die diensverskaffer gestuur om dit in teks om te skakel.",
     "composer.dictation.unavailable": "Diktering is nie in hierdie weergawe beskikbaar nie.",
     "composer.dictation.start": "Begin diktering",
     "composer.dictation.stop": "Stop diktering",

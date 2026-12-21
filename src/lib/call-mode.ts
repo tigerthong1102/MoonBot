@@ -4,7 +4,8 @@ import type { LiveProvider, LiveSettings } from "../../shared/wire";
 import type { ConfigStatus } from "@/state/store";
 import { desktopCapabilitiesNow } from "./desktop";
 import { t } from "./i18n";
-import { pageRecords, scribeChosen } from "./speech";
+import { keyEntry, savedState } from "@/components/keys/key-catalog";
+import { ownElevenLabsKey, pageRecords, scribeChosen } from "./speech";
 
 export type CallMode = "turns" | "live";
 export const CALL_MODE_KEY = "openmausbot.callMode.v1";
@@ -50,12 +51,30 @@ export function liveKeyFormKey(live: Partial<Pick<LiveSettings, "provider" | "az
   return endpoint ? `${provider}|${endpoint}` : provider;
 }
 
-export function callModeHint(mode: CallMode, where: { cloudHome?: boolean; config?: ConfigStatus | null } = {}): string {
-  if (mode === "live" && where.config?.live?.provider === "codex") return t("call.live.disclosureCodex");
-  if (mode === "live") return `${t("call.mode.liveHint")} ${liveDisclosure(where)}`;
+export function callModeHint(mode: CallMode, where: { cloudHome?: boolean; config?: ConfigStatus | null; liveOverride?: "openai" | "fish" } = {}): string {
+  const { config, cloudHome } = where;
+  if (mode === "live") {
+    const provider = where.liveOverride ?? config?.live?.provider ?? "openai";
+    if (provider === "codex") return t("call.live.disclosureCodex");
+    const disclosure = liveDisclosure({
+      cloudHome: cloudHome ?? config?.cloudHome === true,
+      azure: provider === "azure", custom: provider === "custom",
+      fish: provider === "fish", gemini: provider === "gemini", elevenlabs: provider === "elevenlabs",
+    });
+    return `${t("call.mode.liveHint")} ${disclosure}`;
+  }
   const capabilities = desktopCapabilitiesNow();
-  if (capabilities.dictation.available && scribeChosen(where.config)) return t("call.mode.turnsHintEleven");
-  return t(pageRecords(capabilities, where.config) ? "call.mode.turnsHintFish" : "call.mode.turnsHint");
+  if (!capabilities.dictation.available) return t("call.mode.turnsHint");
+  if (scribeChosen(config)) return t("call.mode.turnsHintEleven");
+  if (config?.tts?.provider === "deepseek") return t("call.mode.turnsHintDeepSeek");
+  if (pageRecords(capabilities, config)) {
+    if (savedState(keyEntry("fishAudio"), config).configured) return t("call.mode.turnsHintFish");
+    if (ownElevenLabsKey(config)) return t("call.mode.turnsHintEleven");
+    return t("call.mode.turnsHint");
+  }
+  if (capabilities.dictation.engine === "apple-speech") return t("call.mode.turnsHintMac");
+  if (capabilities.dictation.engine === "windows-speech") return t("call.mode.turnsHintWindows");
+  return t("call.mode.turnsHint");
 }
 
 /** The call a button starts: the mode the person picked, always. Only someone who never picked one, on a page where

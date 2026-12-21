@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Kwa sasa, kuandika kwa sauti kunapatikana kwenye macOS pekee.",
+    "composer.dictation.macOnly": "Kipengele kilichojengewa ndani cha kuandika kwa sauti hakipatikani hapa.",
     "composer.dictation.permission": "Kuandika kwa sauti kunahitaji ruhusa ya kutumia Mikrofoni na Utambuzi wa Matamshi. Washa zote mbili katika Mipangilio ya Mfumo → Faragha na Usalama.",
     "composer.dictation.disabled": "Washa Kuandika kwa Sauti katika Mipangilio ya Mfumo → Kibodi, kisha ujaribu tena.",
     "composer.dictation.failed": "Imeshindikana kuanza kuandika kwa sauti. Jaribu tena.",
-    "composer.dictation.languageMissing": "Windows haina mfumo wa kutambua matamshi ya lugha yako unaoweza kutumika kuandika kwa sauti. Ili uandike kwa sauti hapa, ongeza ufunguo wa Fish Audio au ElevenLabs katika Mipangilio → AI → Huduma nyingine, au tumia kipengele cha Windows cha kuandika kwa sauti (kitufe cha Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot haiwezi kutumia mfumo wa Windows wa kutambua matamshi ya lugha yako. Jaribu kipengele cha Windows cha kuandika kwa sauti (kitufe cha Windows + H) au ongeza ufunguo wa API wa Fish Audio au ElevenLabs katika Mipangilio → AI → Huduma nyingine. Ukitumia ufunguo huo, sauti yako itatumwa kwa mtoa huduma huyo ili aibadilishe kuwa maandishi.",
     "composer.dictation.unavailable": "Kuandika kwa sauti hakupatikani katika toleo hili.",
     "composer.dictation.start": "Anza kuandika kwa sauti",
     "composer.dictation.stop": "Acha kuandika kwa sauti",

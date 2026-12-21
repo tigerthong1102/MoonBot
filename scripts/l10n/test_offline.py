@@ -202,6 +202,13 @@ class OfflineTests(unittest.TestCase):
         self.assertNotIn("format", findings("ios", "%1$@ %%", "%% %1$@"))
         self.assertTrue(sensitive("confirm", "ok"))
 
+    def test_url_commas_in_prose_and_paths(self):
+        example = "Use https://example.invalid/a,b, then save"
+        self.assertNotIn("urls", findings("desktop", example, "https://example.invalid/a,b"))
+        self.assertIn("urls", findings("desktop", example, "https://example.invalid/ab"))
+        self.assertIn("urls", findings("desktop", example, "https://example.invalid/a,c"))
+        self.assertIn("urls", findings("desktop", "https://example.invalid/a,", "https://example.invalid/a"))
+
     def test_foreign_script_detection_respects_names_and_quoted_source(self):
         self.assertEqual(foreign_scripts("Latn", "Read", "A Б"), {"CYRILLIC"})
         self.assertEqual(foreign_scripts("Jpan", "AI", "AI 日本語 ひらがな カタカナ"), set())

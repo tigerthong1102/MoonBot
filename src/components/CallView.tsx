@@ -10,6 +10,7 @@ import { openBot, visibleMessages, type Bot } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { sameFields, useStoreActions, useStoreDispatch, useStoreSelector } from "@/state/store-select"; import { isNewChatThread } from "@/state/new-chat";
 import { cn } from "@/lib/cn";
+import { useFittedMenu } from "./use-fitted-menu";
 import { useMenuMotion } from "./MenuMotion";
 import { callKey, currentCall, deferCallCleanup, endCall, newSince, startCall, useOnCall } from "@/lib/call";
 import { useCallLevel } from "@/lib/call-level";
@@ -25,8 +26,8 @@ import { BotAvatar } from "./Avatar";
 import { navigateThreadMenu } from "./BotProjects";
 import { LiveKeyNeeded } from "./LiveKeyNeeded";
 import { liveLineHeldElsewhere } from "./LiveCallBar";
-import { isRoutineApproval, isSkillApproval, pendingApprovals, spokenApprovalPrompt } from "./PendingApproval";
-import { titledCard } from "./ApprovalCard";
+import { isRoutineApproval, isSkillApproval, pendingApprovals } from "./PendingApproval";
+import { callApprovalPrompt, callDecisionFailed, callDecisionRetry, callQuestion } from "./call-prompts";
 import { callStarted } from "@/lib/product-events";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { callCapabilityHelp, type CallCapabilityHelp } from "@/lib/call-capability";
@@ -162,10 +163,14 @@ export function CallTargetButton({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const chevronRef = useRef<HTMLButtonElement>(null);
   const keyRef = useRef<HTMLDivElement>(null);
+  const helpRef = useRef<HTMLDivElement>(null);
   const helpId = useId();
   const menuId = useId();
   const keyId = useId();
   const composer = placement === "composer";
+  const direction = composer ? "up" : "down";
+  useFittedMenu(helpRef, helpMotion.shown && !lineHeldElsewhere, direction, "end", 300);
+  useFittedMenu(keyRef, startPrompt && !lineHeldElsewhere, direction, "end", 340);
   const round = Boolean(fill) || Boolean(inverse) || placement === "panel" || !modeMenu;
   const label = active
     ? t("call.hangUpOn", { name: targetName })
@@ -311,7 +316,7 @@ export function CallTargetButton({
         style={fill && !active ? { backgroundColor: fill, color: ink } : undefined}
         className={cn(
           "relative flex shrink-0 items-center justify-center disabled:opacity-60",
-          round ? "rounded-full transition-[color,background,filter]" : "rounded-l-3xl rounded-r-lg active:rounded-3xl transition-[color,background,border-radius]",
+          round ? "rounded-full transition-[color,background,filter]" : "rounded-s-3xl rounded-e-lg active:rounded-3xl transition-[color,background,border-radius]",
           composer && fill ? "size-7" : composer || placement === "panel" ? "size-8" : "size-9",
           active
             ? "bg-danger text-white hover:brightness-110"
@@ -334,7 +339,7 @@ export function CallTargetButton({
           ? <PhoneOff size={composer || round ? 15 : 17} />
           : composer ? fill ? <AudioLines size={16} strokeWidth={1.75} absoluteStrokeWidth aria-hidden="true" /> : <AudioLines size={16} aria-hidden="true" /> : <Phone size={round ? 15 : 17} />}
         {unavailable && (
-          <span className="absolute right-1 top-1 size-1.5 rounded-full bg-warning ring-2 ring-app" aria-hidden="true" />
+          <span className="absolute end-1 top-1 size-1.5 rounded-full bg-warning ring-2 ring-app" aria-hidden="true" />
         )}
       </button>
       {composer && canLive && setupBotId && !active && !liveElsewhere && !unavailable && ["darwin", "win32", "linux"].includes(globalThis.window?.ogb?.platform ?? "") && (
@@ -358,7 +363,7 @@ export function CallTargetButton({
           className={cn(
               "grid place-content-center",
               "bg-control w-8 hover:bg-raised-hover text-ink-secondary hover:text-ink disabled:opacity-40 transition-colors",
-              "rounded-l-lg rounded-r-3xl active:rounded-3xl transition-[color,background,border-radius]",
+              "rounded-s-lg rounded-e-3xl active:rounded-3xl transition-[color,background,border-radius]",
               composer ? "h-8" : "h-9"
             )}
         >
@@ -373,6 +378,7 @@ export function CallTargetButton({
           turnsUnavailable={turnsCanRun ? null : capabilityHelp}
           placement={placement}
           cloudHome={cloudHome}
+          liveOverride={liveOverride}
           onClose={closePopovers}
           onChoose={(next) => {
             setCallMode(next);
@@ -385,7 +391,7 @@ export function CallTargetButton({
         <div
           ref={keyRef}
           id={keyId}
-          className={cn("animate-menu-in absolute right-0 z-30 max-h-[calc(100dvh-80px)] w-[340px] max-w-[90vw] overflow-y-auto overscroll-contain rounded-xl shadow-2xl", composer ? "bottom-full mb-1.5" : "top-full mt-1.5")}
+          className={cn("animate-menu-in absolute z-30 overflow-y-auto overscroll-contain rounded-xl shadow-2xl", composer ? "bottom-full" : "top-full")}
         >
           <LiveKeyNeeded override={liveOverride} />
         </div>
@@ -393,10 +399,11 @@ export function CallTargetButton({
 
       {helpMotion.shown && (
         <div
+          ref={helpRef}
           id={helpId}
           role="group"
           aria-label={t("call.turns.unavailable")}
-          className={cn("absolute right-0 z-30 w-[280px]", composer ? "bottom-full mb-1.5" : "mt-1.5", "rounded-xl border border-hairline bg-panel p-3 text-left shadow-2xl", helpMotion.className)} {...helpMotion.exitProps}
+          className={cn("absolute z-30 overflow-y-auto overscroll-contain [overflow-wrap:anywhere]", composer ? "bottom-full" : "top-full", "rounded-xl border border-hairline bg-panel p-3 text-start shadow-2xl", helpMotion.className)} {...helpMotion.exitProps}
         >
           <div className="text-[13px] font-medium text-ink">{t("call.turns.unavailable")}</div>
           <div className="mt-1 text-[12px] leading-[1.45] text-ink-secondary">{reason}</div>
@@ -420,7 +427,7 @@ export function CallTargetButton({
                 start("live");
               }}
               className="mt-2.5 mr-2 rounded-lg border border-hairline px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-raised"
-              title={callModeHint("live", { cloudHome, config })}
+              title={callModeHint("live", { cloudHome, config, liveOverride })}
             >
               {t("call.live.startInstead")}
             </button>
@@ -464,17 +471,19 @@ export function CallTargetButton({
   );
 }
 
-export function CallModeMenu({ id, mode, onChoose, onClose, placement = "header", cloudHome = false, turnsUnavailable = null }: {
+export function CallModeMenu({ id, mode, onChoose, onClose, placement = "header", cloudHome, liveOverride, turnsUnavailable = null }: {
   id: string;
   mode: CallMode;
   turnsUnavailable?: CallCapabilityHelp | null;
   placement?: CallButtonPlacement;
   cloudHome?: boolean;
+  liveOverride?: "openai" | "fish";
   onChoose: (mode: CallMode) => void;
   onClose: () => void;
 }) {
   const config = useStoreSelector((state) => state.config);
   const ref = useRef<HTMLDivElement>(null);
+  useFittedMenu(ref, true, placement === "composer" ? "up" : "down", "end", 340);
   useEffect(() => {
     ref.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
   }, []);
@@ -482,13 +491,14 @@ export function CallModeMenu({ id, mode, onChoose, onClose, placement = "header"
     <div
       ref={ref}
       id={id}
+      data-call-menu=""
       role="menu"
       aria-label={t("call.mode.menu")}
       onKeyDown={(event) => {
         if (event.key === "Tab") onClose();
         else navigateThreadMenu(event);
       }}
-      className={cn("animate-menu-in absolute right-0 z-30 w-[280px] text-left", MENU_SHEET, placement === "composer" ? "bottom-full mb-1.5" : "top-full mt-1.5")}
+      className={cn("animate-menu-in absolute z-30 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] text-start", MENU_SHEET, placement === "composer" ? "bottom-full" : "top-full")}
     >
       {CALL_MODES.map((entry) => {
         const unavailable = entry.id === "turns" ? turnsUnavailable : null;
@@ -504,14 +514,14 @@ export function CallModeMenu({ id, mode, onChoose, onClose, placement = "header"
               if (!unavailable) onChoose(entry.id);
             }}
             className={cn(
-              "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-menu-hover aria-disabled:cursor-default aria-disabled:hover:bg-transparent",
+              "flex w-full shrink-0 items-start gap-2 rounded-md px-2 py-1.5 text-start outline-none hover:bg-menu-hover aria-disabled:cursor-default aria-disabled:hover:bg-transparent",
               mode === entry.id && "bg-menu-active",
             )}
           >
             <span className="min-w-0 flex-1">
               <span className={cn("block text-[14px] leading-[18px]", unavailable ? "text-ink-tertiary" : "text-ink")}>{t(entry.label)}</span>
               <span className="mt-0.5 block text-[12px] leading-[1.4] text-ink-secondary">
-                {unavailable ? `${unavailable.label}. ${unavailable.reason}` : callModeHint(entry.id, { cloudHome, config })}
+                {unavailable ? `${unavailable.label}. ${unavailable.reason}` : callModeHint(entry.id, { cloudHome, config, liveOverride })}
               </span>
             </span>
             {mode === entry.id && <Check size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />}
@@ -571,6 +581,7 @@ function Call({ bot }: { bot: Bot }) {
     requestId: string;
     routine: boolean;
     skill: boolean;
+    batch: boolean;
     submitted: boolean;
   } | null>(null);
   const askedQuestion = useRef<{ requestId: string; messageId: string } | null>(null);
@@ -668,7 +679,7 @@ function Call({ bot }: { bot: Bot }) {
           const allow = decision === "allow";
           if (allow && open.skill) {
             setHeard("");
-            void sayThenListen("Open this chat to review the complete skill before approving it. You can say no now to deny it.");
+            void sayThenListen(callDecisionRetry(open, false));
             return;
           }
           // Stay claimed until the server's card patch arrives, or a render in that gap submits the same approval
@@ -692,16 +703,12 @@ function Call({ bot }: { bot: Bot }) {
                 !pending.submitted
               ) return;
               pending.submitted = false;
-              const detail = error.trim().slice(0, 240);
-              const decision = open.routine ? "routine decision" : "approval";
-              void sayThenListen(
-                `I couldn't save that ${decision}${detail ? `: ${detail}` : "."} Please try again.`,
-              );
+              void sayThenListen(callDecisionFailed(open.routine, error));
             },
           });
           return;
         }
-        void sayThenListen("Sorry — is that a yes or a no?");
+        void sayThenListen(callDecisionRetry(open, false));
         return;
       }
 
@@ -767,13 +774,11 @@ function Call({ bot }: { bot: Bot }) {
         requestId: approval.requestId,
         routine: isRoutineApproval(approval),
         skill: isSkillApproval(approval),
+        batch: Boolean(approval.message.card?.skillBatch),
         submitted: false,
       };
       spokenIds.current.add(approval.message.id);
-      const skillPrompt = approval.message.card?.skillRequest?.action === "update"
-        ? `${bot.name} wants to update a learned skill. Open this chat to review the complete skill before replacing the current version. You can say no to deny it.`
-        : `${bot.name} wants to enable a new learned skill. Open this chat to review the complete skill before enabling it. You can say no to deny it.`;
-      void sayThenListen(isSkillApproval(approval) && !titledCard(approval.message.card) ? skillPrompt : spokenApprovalPrompt(approval, bot.name));
+      void sayThenListen(callApprovalPrompt(approval, bot.name, false));
       return;
     }
     if (
@@ -783,11 +788,7 @@ function Call({ bot }: { bot: Bot }) {
     ) {
       askedQuestion.current = { requestId: question.card.requestId, messageId: question.id };
       spokenIds.current.add(question.id);
-      const detail = question.card.subtitle.trim();
-      const choices = question.card.options.length
-        ? ` The options are ${question.card.options.join(", ")}.`
-        : "";
-      void sayThenListen(`${bot.name} asks: ${detail}${/[.!?]$/.test(detail) ? "" : "."}${choices}`);
+      void sayThenListen(callQuestion(bot.name, question.card.subtitle, question.card.options));
       return;
     }
     const fresh = newSince(messages, spokenIds.current);

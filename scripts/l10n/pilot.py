@@ -124,11 +124,7 @@ def check(data, english):
             raise ValueError("Resend instructions reference the wrong action " + key)
 
 
-def export(directory, rows, batches):
-    directory.mkdir(parents=True, exist_ok=True)
-    english = batches["en"]["mobile"]
-    tables = {"StartupBotMobile": {}, "Localizable": {}}
-    ios = ios_units()["en"]
+def ios_identities(english, ios):
     shared = {
         **{key: "App/Localizable/" + english[key] for key in ANALYTICS_KEYS},
         "mobile_code_uncertain": "App/StartupBotMobile/We could not confirm that the code was sent. Check your email, or request another code.",
@@ -146,6 +142,24 @@ def export(directory, rows, batches):
         "mobile_logout_replacement_retained", "mobile_routines_background_limits",
         "mobile_import_text_description", "mobile_import_text_format", "mobile_import_text_failed",
     }
+    result = {}
+    for key, original in english.items():
+        if key in android_only or (key.startswith("share_") and key not in ANALYTICS_KEYS):
+            continue
+        message = shared.get(key, "App/StartupBotMobile/" + original)
+        if ios.get(message) != original:
+            raise ValueError("Different iOS context or source for " + key)
+        if message in result.values():
+            raise ValueError("Duplicate iOS context " + message)
+        result[key] = message
+    return result
+
+
+def export(directory, rows, batches):
+    directory.mkdir(parents=True, exist_ok=True)
+    english = batches["en"]["mobile"]
+    tables = {"StartupBotMobile": {}, "Localizable": {}}
+    identities = ios_identities(english, ios_units()["en"])
     for code, batch in batches.items():
         row = rows[code]
         folder = directory / "res" / row["folder"]
@@ -154,12 +168,9 @@ def export(directory, rows, batches):
         for key, value in batch["mobile"].items():
             escaped = escape(value).replace("'", "\\'").replace('"', '\\"')
             xml.append(f'    <string name="{key}">{escaped}</string>')
-            if key in android_only or (key.startswith("share_") and key not in ANALYTICS_KEYS):
+            if key not in identities:
                 continue
-            message = shared.get(key, "App/StartupBotMobile/" + english[key])
-            if ios.get(message) != english[key]:
-                raise ValueError("Different iOS context or source for " + key)
-            _, table, identity = message.split("/", 2)
+            _, table, identity = identities[key].split("/", 2)
             entry = tables[table].setdefault(identity, {"localizations": {}})
             entry["localizations"][row["ios"]] = {"stringUnit": {"state": "translated", "value": value}}
         (folder / "strings.xml").write_text("\n".join(xml + ["</resources>"]) + "\n", encoding="utf-8")

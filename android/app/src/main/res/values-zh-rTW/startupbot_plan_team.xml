@@ -21,6 +21,6 @@
     <string name="team_wait">處理中…</string>
     <string name="team_note">五項評估和一份摘要。請逐步手動啟動。</string>
     <string name="team_auto">讓 Ken 選擇團隊和模型</string>
-    <string name="team_auto_note">請逐一核准每個步驟，最多七步。</string>
+    <string name="team_auto_note">請逐一核准每個步驟，最多十一步。</string>
     <string name="team_audit">獨立複核</string>
 </resources>

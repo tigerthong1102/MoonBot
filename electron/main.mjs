@@ -1,4 +1,4 @@
-import { isCompanyWindow, localCompanyWindow } from "./opc-window.mjs";
+/* Modified for StartupBot. */ import { isCompanyWindow, localCompanyWindow } from "./opc-window.mjs";
 import { clearForgottenEnvironment } from "./remote-sessions.mjs";
 import { phonePairingReadiness } from "./phone-pairing-readiness.mjs";
 import { createMacKeychainQuit, installQuitSignals } from "./mac-keychain-quit.mjs";
@@ -34,7 +34,8 @@ import {
   installDesktopCrashListeners,
 } from "./diagnostics.mjs";
 import { migrateWorkspaceConfigFile, workspaceCredentialEnv } from "./workspace-credentials.mjs";
-import { evictStartupCacheOnce } from "./startup-cache-eviction.mjs"; import { analyticsSilenced, desktopLaunchAnalytics } from "./launch-analytics.mjs"; import { installDesktopActive } from "./desktop-active.mjs";
+import { evictStartupCacheOnce } from "./startup-cache-eviction.mjs";
+import { analyticsSilenced, createDesktopGa } from "./ga4.mjs";
 import { activateExistingWindow, releaseSingleInstanceLock } from "./single-instance.mjs";
 import { bootFailureMessage, listeningSignal, pollServerIdentity, SERVER_BOOT_TIMEOUT_MS, SERVER_LISTENING_GRACE_MS } from "./server-boot-probe.mjs";
 import { createServerSupervisor } from "./server-supervisor.mjs";
@@ -90,6 +91,7 @@ import {
 } from "./desktop-companion-client.mjs";
 import { isKnownSkin, skinChrome } from "./skin-overlay.cjs";
 import { credentialResult, secureStoreAvailable, installCredentialStoreIpc, readSecureCredentials, writeSecureCredentials } from "./secure-credentials.mjs";
+import { storedAccount } from "./companion-account-documents.mjs";
 import { configuredAccountChat } from "./mobile-account-chat-window.mjs";
 import { createMobileDraftReceiver } from "./mobile-draft-receiver.mjs";
 import { createControlPlaneClient } from "./control-plane-client.mjs";
@@ -509,12 +511,10 @@ function slog(line) {
   }
 }
 
-// Synchronous: a fatal exception can end Electron before an async write flushes.
-// uncaughtExceptionMonitor observes Node's fatal path without handling it, so the process still exits.
-const readLocalConfig = () => jsonFile(path.join(desktopDataDir(), "config.json")).read(), launchAnalytics = desktopLaunchAnalytics({ app, session, prefs: nativeText.prefs, readConfig: readLocalConfig }); installDesktopActive({ app, session, prefs: nativeText.prefs, windows: appWindows, readConfig: readLocalConfig }); installDesktopCrashListeners({
-  appTarget: app,
-  processTarget: process,
-  record: (event) => { appendDesktopCrashRecord(DESKTOP_CRASH_LOG, DESKTOP_CRASH_LOG_MAX_BYTES, formatDesktopCrashRecord(event)); launchAnalytics.crashed(event); },
+const readLocalConfig = () => jsonFile(path.join(desktopDataDir(), "config.json")).read(), sendAnalytics = createDesktopGa({ app, session, WebContentsView, prefs: nativeText.prefs, readConfig: readLocalConfig, account: () => companionAccountCleanupPending(secureCredentials) ? null : storedAccount(secureCredentials)?.userId ?? cloudAccount?.state()?.account?.id });
+installDesktopCrashListeners({
+  appTarget: app, processTarget: process,
+  record: (event) => { appendDesktopCrashRecord(DESKTOP_CRASH_LOG, DESKTOP_CRASH_LOG_MAX_BYTES, formatDesktopCrashRecord(event)); },
   isShuttingDown: () => desktopShutdownStarted,
   mainWebContents: () => mainWindow?.webContents ?? null,
 });
@@ -1130,7 +1130,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     }
   });
   proc.once("spawn", () => {
-    slog(`spawned pid=${proc.pid}`); launchAnalytics.stage("server_spawned"); launchRecord.mark("serverSpawned");
+    slog(`spawned pid=${proc.pid}`); launchRecord.mark("serverSpawned");
     if (!serverSupervisor.isCurrent(proc)) return;
     void tailnetShare.attach(proc, port, companionSettings().routes.tailscale);
     syncPhoneSecretKey(proc); grantLocalComputer(proc, (child) => serverSupervisor.isCurrent(child)); browserPanes.attach(proc);
@@ -1167,7 +1167,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     slog(`child on port ${port} did not exit after termination; refusing to start a sibling server`);
   }
   if (stopped && registryRecovery.stopFor(dataDir)?.needsPerson) return { proc: null, reason: "registry-stop", abort: true }; // a choice is asked for: no retry, no other port
-  launchAnalytics.serverFailed(stopped ? identity.outcome : "stuck-child"); return { proc: null, reason: stopped ? identity.outcome : "stuck-child", abort: !stopped };
+  return { proc: null, reason: stopped ? identity.outcome : "stuck-child", abort: !stopped };
 }
 
 async function startServerPackaged() {
@@ -1179,7 +1179,7 @@ async function startServerPackaged() {
       const started = await startServerOn(port);
       if (started.proc) {
         SERVER_PORT = port;
-        if (serverSupervisor.ready(started.proc)) { launchAnalytics.stage("server_ready"); return true; }
+        if (serverSupervisor.ready(started.proc)) { return true; }
       }
       if (started.abort) return false;
       if (started.reason !== "foreign-owner") everyPortForeignOwned = false;
@@ -1493,7 +1493,7 @@ const inbox = createPersonalInbox({ safeStorage,
   previousChoice: () => nativeText.prefs.updatesConsent(),
 });
 inbox.install(ipcMain, localOnly, requireMainWindowSender);
-const openLocalCompany = localCompanyWindow({ powerMonitor, language: nativeText.language, skin: () => inbox.skin(mainWindow), t: nativeT, unavailable: () => void dialog.showMessageBox({ message: nativeT("native.menu.companyError") }) });
+const openLocalCompany = localCompanyWindow({ powerMonitor, toolsWindow: () => serverReady && !desktopRemoteAccess && !activeRemote(environmentsState) && mainWindow && !mainWindow.isDestroyed() && senderIsLocal({ sender: mainWindow.webContents }) ? mainWindow : null, language: nativeText.language, skin: () => inbox.skin(mainWindow), t: nativeT, unavailable: () => void dialog.showMessageBox({ message: nativeT("native.menu.companyError") }) });
 function refreshApplicationMenu() {
   Menu.setApplicationMenu(
     buildApplicationMenu({
@@ -1997,7 +1997,7 @@ function createWindow({ deferNavigation = false } = {}) {
     }
   });
   win.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
-    if (!isMainFrame || errorCode === -3 /* aborted by a newer navigation */) return; if (validatedURL.startsWith(`${rendererOrigin()}/`)) launchAnalytics.stage("page_load_failed");
+    if (!isMainFrame || errorCode === -3 /* aborted by a newer navigation */) return;
     const remote = activeRemote(environmentsState);
     if (!remote) return;
     let origin = null;
@@ -2782,14 +2782,14 @@ app.whenReady().then(async () => { launchRecord.mark("ready");
       slog(`system tray unavailable: ${error?.message ?? error}`);
     }
   }
-  hiddenStart = loginItem.startedHidden() || reopenedOutOfSight(); launchAnalytics.stage("started", { hidden: hiddenStart }); launchRecord.setHidden(hiddenStart);
+  hiddenStart = loginItem.startedHidden() || reopenedOutOfSight(); launchRecord.setHidden(hiddenStart);
   startupScreen = hiddenStart ? null : createStartupScreen({
     BrowserWindow, iconPath: APP_ICON, isQuitting: () => desktopShutdownStarted, t: nativeT, lang: nativeText.intlTag(),
     onQuit: () => app.quit(),
     onHide: desktopTray ? (win) => desktopTray.hide(win) : undefined,
     isHidden: () => desktopTray?.isHidden() ?? false,
     onShow: (win) => desktopTray?.windowShown(win),
-    onFinished: () => { startupScreen = null; }, onReveal: via => launchAnalytics.stage("window_shown", { reason: via }),
+    onFinished: () => { startupScreen = null; },
   });
   bootHeadStart.start(); await startupScreen?.ready;
   if (desktopShutdownStarted) return;
@@ -2914,7 +2914,7 @@ app.whenReady().then(async () => { launchRecord.mark("ready");
   registerUpdaterIpc({ pageAllowed: updaterPageAllowed, serverPage: event => activePageOrigin(event), confirmRestart: async (version, server) => Boolean(mainWindow && !mainWindow.isDestroyed()) && (await dialog.showMessageBox(mainWindow, { type: "question", message: nativeT("native.update.forServer", { version, server }), detail: nativeT("native.update.forServerDetail"), buttons: [nativeT("native.update.restartNow"), nativeT("native.update.notNow")], defaultId: 0, cancelId: 1, noLink: true })).response === 0 });
   desktopPrefs = nativeText.prefs;
   updatesConsent = registerDesktopPrefs({ ipcMain, cloudAccount: () => cloudAccount, prefs: desktopPrefs, localConfig: jsonFile(path.join(desktopDataDir(), "config.json")).read, cloudOffered: () => cloudAccountRestored().then(cloudOffersReady),
-    frame: { made: () => windowFrameMade, restarts: process.platform === "win32", changed: () => void broadcastDesktopCapabilities() }, silenced: () => analyticsSilenced({ packaged: app.isPackaged, env: process.env }), analyticsChosen: () => launchAnalytics.settled(),
+    frame: { made: () => windowFrameMade, restarts: process.platform === "win32", changed: () => void broadcastDesktopCapabilities() }, silenced: () => analyticsSilenced({ packaged: app.isPackaged, env: process.env }), analyticsChosen: () => { if (!nativeText.prefs.analytics()) void sendAnalytics("stop"); }, sendAnalytics,
     languageChanged: (language, sender) => {
       for (const win of appWindows()) if (!win.isDestroyed() && win.webContents !== sender) win.webContents.send("desktop-language:changed", language);
       chromeRail.send("desktop-language:changed", language);
@@ -2939,13 +2939,13 @@ app.whenReady().then(async () => { launchRecord.mark("ready");
           : path.join(app.getAppPath(), "dist"),
       });
       SERVER_PORT = desktopCompanionRelay.port;
-      serverReady = true; launchAnalytics.stage("server_ready", { reason: "relay" });
+      serverReady = true;
     } catch (error) {
       serverReady = false;
       slog(`desktop companion relay failed: ${error?.message ?? error}`);
     }
   } else if (app.isPackaged) {
-    const booted = await startServerPackaged(); if (!booted && !desktopShutdownStarted) launchAnalytics.stage("server_failed");
+    const booted = await startServerPackaged();
     if (!booted && !desktopShutdownStarted && !registryRecovery.stopFor(bootDataDir) && bootDataDir !== desktopDataDir()) {
       slog(`boot environment ${bootDataDir} did not start; falling back to the default data dir`);
       persistEnvironments({ ...environmentsState, activeId: LOCAL_ID });

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Grok Build through StartupBot's ACP runtime: the real engine process (bridge.ts) on a fake `@cursor/sdk`.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

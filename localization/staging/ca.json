@@ -1,5 +1,5 @@
 {
-  "source": "6ccf73adf4468c2ecb61ef53edc1a62b5eda52319199dffb4842a50c473a82f4",
+  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
   "desktop": {
     "brand.slogan": "Crea el teu equip d’IA",
     "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Envia el codi per correu electrònic (només per a comptes sense contrasenya)",
     "native.accountChat.accountSecurity": "Seguretat del compte",
     "personalInbox.signIn": "Inicia la sessió",
-    "native.accountChat.saving": "Desa les converses al meu compte (obligatori)",
+    "native.accountChat.saving": "Els xats es desen automàticament al teu compte. És un requisit.",
     "native.accountChat.codeLabel": "Codi del correu electrònic",
     "cloudBuy.signIn.codeLabel": "Introdueix el codi de 8 dígits enviat a {email}",
     "cloudBuy.signIn.invalidEmail": "Introdueix una adreça electrònica, per exemple name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Comprova el codi o demana’n un altre.",
     "native.accountChat.denied": "Aquest compte no hi té accés.",
     "native.accountChat.expired": "La sessió ha finalitzat. Per iniciar la sessió, tanca aquesta finestra i torna a obrir «Compte del mòbil».",
-    "native.accountChat.balance": "No tens prou saldo. Consulta el consum al mòbil.",
+    "native.accountChat.balance": "No tens prou crèdit de StartupBot per a aquest xat. El saldo del teu compte personal d’API és independent.",
     "native.accountChat.limit": "Hi ha massa sol·licituds. Torna-ho a provar més tard.",
     "native.accountChat.unavailable": "No s’ha pogut establir la connexió. Comprova la xarxa i torna-ho a provar.",
     "native.accountChat.uncertain": "No s’ha confirmat el lliurament. Actualitza la conversa i, si el missatge no hi apareix, torna a enviar el mateix missatge.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Vols tancar la sessió en aquest ordinador? Això pot interrompre temporalment les tasques d’IA programades al teu compte. Si només vols finalitzar la sessió local actual, tanca la finestra.",
     "native.accountChat.opening": "Obre aquesta acció al mòbil.",
     "native.accountChat.empty": "Inicia una conversa aquí o al mòbil.",
-    "native.menu.accountChat": "Compte del mòbil"
+    "native.menu.accountChat": "Compte del mòbil",
+    "native.accountChat.reportTokens": "Total de tòkens",
+    "native.accountChat.reportInput": "Tòkens d’entrada",
+    "native.accountChat.reportOutput": "Tòkens de sortida",
+    "native.accountChat.reportModels": "Per model",
+    "native.accountChat.reportPeriod": "Període actual",
+    "native.accountChat.reportLifetime": "Tot l’historial",
+    "native.accountChat.reportToday": "Avui (UTC)",
+    "native.accountChat.closeReport": "Tanca",
+    "native.accountChat.reportTitle": "Saldo i consum",
+    "native.accountChat.reportAvailable": "Saldo disponible per a la IA",
+    "native.accountChat.reportExpires": "Propera caducitat del crèdit",
+    "native.accountChat.reportSettled": "Cost del consum liquidat",
+    "native.accountChat.reportPending": "Import retingut temporalment",
+    "native.accountChat.reportOwn": "Consum d’avui amb la teva clau d’API (UTC)",
+    "native.accountChat.reportPrior": "Retencions d’OpenRouter de dies anteriors (UTC) encara pendents",
+    "native.accountChat.reportMissing": "Dades no disponibles"
   },
   "mobile": {
     "mobile_legacy_code": "Només pots fer servir un codi enviat per correu electrònic si el compte no té contrasenya.",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "Autoritza el dispositiu al navegador, torna aquí i selecciona de nou «Inicia la sessió».",
     "mobile_account_security": "Seguretat del compte",
     "mobile_sign_in": "Inicia la sessió",
-    "mobile_save_history": "Desa les converses al meu compte (obligatori)",
+    "mobile_save_history": "Els xats es desen automàticament al teu compte. És un requisit.",
     "mobile_otp": "Codi del correu electrònic",
     "mobile_standalone_chat": "Xateja sense ordinador",
     "mobile_browser_unavailable": "Instal·la un navegador per obrir el xat.",
@@ -130,6 +146,11 @@
     "share_unavailable": "Aquesta connexió desada ja no està disponible en aquest mòbil. Elimina-la i torna a vincular el mòbil.",
     "share_ignored_count": "Elements omesos per incompatibilitat: %1$d",
     "share_link_count": "Enllaços: %1$d",
-    "share_text_count": "Fragments de text seleccionats: %1$d"
+    "share_text_count": "Fragments de text seleccionats: %1$d",
+    "mobile_computer_options": "Pots fer servir un ordinador connectat (també pot ser al núvol) o baixar StartupBot Desktop.",
+    "mobile_copy_link": "Copia l’enllaç",
+    "mobile_computer_needed": "Per a aquesta tasca necessites un ordinador.",
+    "share_google_analytics": "Ajuda a millorar StartupBot",
+    "google_analytics_details": "Google Analytics rep informació sobre quines funcions utilitzes i un identificador aleatori de la instal·lació. Només si tens la sessió iniciada, també rep un identificador de compte pseudonimitzat. No rep missatges, fitxers ni claus."
   }
 }

@@ -57,6 +57,7 @@ struct ConnectedAppsView: View {
                 connectorSection(card)
             }
         }
+        .onAppear { ProductAnalytics.log(.connectors) }
         .navigationTitle("Connected Apps")
         .searchable(text: $query, prompt: "Search apps")
         .toolbar {

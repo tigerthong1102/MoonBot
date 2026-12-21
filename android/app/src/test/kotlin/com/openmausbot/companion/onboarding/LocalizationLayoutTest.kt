@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -319,26 +321,34 @@ class LocalizationLayoutTest {
         action(R.string.mobile_send_code).performClick()
         compose.waitForIdle()
         assertEquals(1, requests, tag)
-        listOf(
+        val signInActions = listOf(R.string.startupbot_sign_in_with_ai, R.string.startupbot_sign_in_without_ai)
+        assertNotEquals(localized.getString(signInActions[0]), localized.getString(signInActions[1]), tag)
+        (listOf(
             R.string.mobile_code_help,
             R.string.mobile_save_history,
             R.string.mobile_allow_drafts,
             R.string.mobile_change_email,
-            R.string.mobile_sign_in,
-        ).forEach(::assertCompleteText)
-        for (id in listOf(R.string.mobile_save_history, R.string.mobile_allow_drafts, R.string.mobile_sign_in)) {
+            R.string.startupbot_chat_disclosure,
+        ) + signInActions).forEach(::assertCompleteText)
+        action(R.string.startupbot_chat_disclosure).assertHasNoClickAction()
+        for (id in listOf(R.string.mobile_save_history, R.string.mobile_allow_drafts) + signInActions) {
             val bounds = action(id).getUnclippedBoundsInRoot()
             assertEquals(24f, bounds.left.value, 1f, tag)
             assertEquals(296f, bounds.right.value, 1f, tag)
-            assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag $bounds")
+            if (id == R.string.mobile_save_history) {
+                action(id).assertHasNoClickAction()
+            } else {
+                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag $bounds")
+            }
         }
+        signInActions.forEach { action(it).assertHasClickAction().assertIsNotEnabled() }
         action(R.string.mobile_otp).performTextInput("12345678")
         action(R.string.mobile_allow_drafts).assertIsOff()
-        action(R.string.mobile_sign_in).assertIsNotEnabled()
-        action(R.string.mobile_save_history).assertIsOff().performClick()
-        action(R.string.mobile_save_history).assertIsOn()
-        action(R.string.mobile_allow_drafts).assertIsOff()
-        action(R.string.mobile_sign_in).assertIsEnabled()
+        signInActions.forEach { action(it).assertIsEnabled() }
+        action(R.string.mobile_allow_drafts).performClick().assertIsOn()
+        signInActions.forEach { action(it).assertIsEnabled() }
+        action(R.string.mobile_allow_drafts).performClick().assertIsOff()
+        signInActions.forEach { action(it).assertIsEnabled() }
         action(android.R.string.cancel).performClick()
         assertEquals(1, requests, tag)
     }

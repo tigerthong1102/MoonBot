@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The lines the Chief says in a new Cloud's first hour and in the recap after it. The server writes these messages, so
 // their words come from here in the person's language, not from the app's packs.
 import { byLanguage } from "../language.ts";

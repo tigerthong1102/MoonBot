@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A generic `done` frame for the same failure would make two desktop notifications, so the marker PATCH below is an ordering barrier.
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";

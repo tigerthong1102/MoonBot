@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { type ServerText } from "../shared/server-text.ts";
 // Security invariants: only an "answer" may name an engine (a decline, or typed words matching no option, is "Not now"),
 // so a bot's own shell with decline-only service trust can never switch the engine or resend the person's message.

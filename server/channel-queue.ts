@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Follow-ups sent while a channel works stay off the transcript until it settles, so the current responder cannot appear
 // to answer words it never saw.
 
@@ -10,6 +11,7 @@ import type { UsageTrigger } from "./usage-ledger.ts";
 import type { RoomPick } from "./room-pointed.ts";
 
 export type QueuedTwinReply = {
+  checkpoint?: string;
   twinId: string;
   revision: number;
   actor: { kind: "desktop" }
@@ -33,6 +35,7 @@ export interface ChannelQueueItem {
   pointed?: RoomPick;
   queuedAt: number;
   twinReply?: QueuedTwinReply;
+  sharedTwinId?: string;
 }
 
 interface ChannelQueueEntry {
@@ -81,6 +84,7 @@ export function queueChannelMessage(
     mentions?: string[];
     pointed?: RoomPick;
     twinReply?: QueuedTwinReply;
+    sharedTwinId?: string;
   } = {},
 ): QueuedChannelMessage {
   const entry = queues.get(threadId) ?? { groupId, items: [] };
@@ -97,6 +101,7 @@ export function queueChannelMessage(
     ...(options.reaction ? { reaction: options.reaction } : {}),
     ...(options.mentions?.length ? { mentions: options.mentions } : {}),
     ...(options.pointed ? { pointed: options.pointed } : {}),
+    ...(options.sharedTwinId ? { sharedTwinId: options.sharedTwinId } : {}),
     ...(options.twinReply ? { twinReply: options.twinReply } : {}),
     queuedAt: Date.now(),
   };

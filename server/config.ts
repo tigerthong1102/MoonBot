@@ -1,4 +1,4 @@
-// ~/.startupbot/config.json, with env vars overriding its credentials.
+/* Modified for StartupBot. */ // ~/.startupbot/config.json, with env vars overriding its credentials.
 import { readFileSync, mkdirSync } from "node:fs";
 import { addDesktopLocals, desktopLocalHost } from "./desktop-local.ts";
 import { defaultDataDir } from "./data-dir.ts";

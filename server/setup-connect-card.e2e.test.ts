@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real server and connected-apps bridge, a fake Claude CLI that starts the connection as a model does, and a loopback connection service.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, type Server } from "node:http";

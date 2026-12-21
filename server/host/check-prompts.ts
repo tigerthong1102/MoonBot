@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a routine's run is told about the items its checks found, and how a watch run's answer is read back. Mail and
 // invite text reach the model only inside records blocks; the answer is one small JSON object the server parses, and an
 // answer it cannot parse is a failure, never posted.

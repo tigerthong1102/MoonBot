@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // One place holding several links at once: real coordinators, routes and dialers over HTTP on this machine, as in
 // link.test.ts. Only the engines are fake.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from "node:fs";

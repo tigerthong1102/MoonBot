@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The agents tool bridge: a turn lists a few tools plus find_tool and use_tool, which runs a hidden one.
 // Security invariant: a bridged call is never judged more permissively than the same call made directly.
 // use_tool hands the name back to the proxy's one unknown-tool check and callTool path, and a tool judged

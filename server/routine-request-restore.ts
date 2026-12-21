@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { RoutineRequestSchedule, RoutineRequestSnapshot } from "../shared/routine-request.ts";
 import type { RoutineInput, RoutineSchedule } from "./routines.ts";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { execFile } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { request as httpRequest, type IncomingHttpHeaders, type IncomingMessage } from "node:http";

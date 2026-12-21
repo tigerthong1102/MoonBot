@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, describe, expect, it } from "vitest";
 import { isTechnicalError, plainErrorLine } from "./plain-error";
 import { setLocale } from "./i18n";

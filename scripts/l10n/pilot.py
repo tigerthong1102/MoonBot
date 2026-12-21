@@ -33,12 +33,24 @@ DESKTOP_KEYS = (
     "native.accountChat.removed", "native.accountChat.offline",
     "native.accountChat.confirm", "native.accountChat.opening",
     "native.accountChat.empty", "native.menu.accountChat",
+    "native.accountChat.reportTokens", "native.accountChat.reportInput",
+    "native.accountChat.reportOutput", "native.accountChat.reportModels",
+    "native.accountChat.reportPeriod", "native.accountChat.reportLifetime",
+    "native.accountChat.reportToday", "native.accountChat.closeReport",
+    "native.accountChat.reportTitle", "native.accountChat.reportAvailable",
+    "native.accountChat.reportExpires", "native.accountChat.reportSettled",
+    "native.accountChat.reportPending", "native.accountChat.reportOwn",
+    "native.accountChat.reportPrior", "native.accountChat.reportMissing",
 )
+# This share_ label belongs to a consent dialog on both platforms.
+ANALYTICS_KEYS = ("share_google_analytics", "google_analytics_details")
 MOBILE_KEYS = (
+    *ANALYTICS_KEYS,
     "mobile_email", "mobile_change_email", "mobile_invalid_email", "mobile_send_code",
     "mobile_legacy_code", "mobile_code_help", "ui_onboardingcopy_welcome_subtitle", "mobile_device_login",
     "mobile_device_open", "mobile_device_match", "mobile_device_expired", "mobile_device_pending",
     "mobile_account_security", "mobile_sign_in", "mobile_save_history", "mobile_otp",
+    "mobile_computer_options", "mobile_copy_link", "mobile_computer_needed",
     "mobile_standalone_chat", "mobile_browser_unavailable",
     "mobile_code_uncertain", "mobile_sign_in_again",
     "mobile_allow_drafts", "mobile_sign_out",
@@ -66,7 +78,7 @@ def source():
     if added:
         raise ValueError(f"New mobile messages require staged translations {added}")
     selected = {k: mobile["main/" + k] for k in MOBILE_KEYS}
-    selected.update({k[5:]: v for k, v in mobile.items() if k.startswith("main/share_")})
+    selected.update({k[5:]: v for k, v in mobile.items() if k.startswith("main/share_") and k[5:] not in ANALYTICS_KEYS})
     return {"desktop": {k: desktop[k] for k in DESKTOP_KEYS}, "mobile": selected}
 
 
@@ -92,6 +104,9 @@ def check(data, english):
                 raise ValueError(f"{k} {errors}")
     mobile, desktop = data["mobile"], data["desktop"]
     check_instruction_limit(mobile["share_instruction_limit"])
+    # The switch names StartupBot. Its visible description identifies the recipient.
+    if "Google Analytics" not in mobile["google_analytics_details"]:
+        raise ValueError("The analytics consent description must name Google Analytics")
     if desktop["native.menu.accountChat"] not in desktop["native.accountChat.expired"]:
         raise ValueError("Session recovery references the wrong menu")
     if mobile["mobile_device_pending"] != desktop["native.accountChat.devicePending"]:
@@ -113,6 +128,7 @@ def export(directory, rows, batches):
     tables = {"StartupBotMobile": {}, "Localizable": {}}
     ios = ios_units()["en"]
     shared = {
+        **{key: "App/Localizable/" + english[key] for key in ANALYTICS_KEYS},
         "mobile_code_uncertain": "App/StartupBotMobile/We could not confirm that the code was sent. Check your email, or request another code.",
         "mobile_allow_drafts": "App/StartupBotMobile/Send desktop tasks to my receiving computer",
         "mobile_erase_history_confirm": "App/StartupBotMobile/Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.",
@@ -135,7 +151,7 @@ def export(directory, rows, batches):
         for key, value in batch["mobile"].items():
             escaped = escape(value).replace("'", "\\'").replace('"', '\\"')
             xml.append(f'    <string name="{key}">{escaped}</string>')
-            if key in android_only or key.startswith("share_"):
+            if key in android_only or (key.startswith("share_") and key not in ANALYTICS_KEYS):
                 continue
             message = shared.get(key, "App/StartupBotMobile/" + english[key])
             if ios.get(message) != english[key]:

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Meeting notes on this server: the meetings, their tools' routes, the Leave button and the computer they keep awake.
 import { MEETING_ROUTINE } from "../../shared/meetings.ts";
 import type { WidgetAction } from "../../shared/widget.ts";

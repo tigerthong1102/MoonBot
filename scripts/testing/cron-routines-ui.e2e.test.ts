@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real renderer and routes in a disposable fake-engine workspace only.
 import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";

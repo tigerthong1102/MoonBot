@@ -140,3 +140,30 @@ it("keeps the approved business type and omits stale custom values in the native
     expect(draft.tasks[0].output).not.toContain("previous entry");
   }
 });
+
+it("tracks observations per company and revision without refreshing the profile or calling the provider",async()=>{
+  const a=await (await phone({action:"create",version:0,profile})).json();
+  const b=await (await phone({action:"create",version:1,profile})).json();
+  const post=(company,fields)=>phone({id:company.id,revision:company.revision,...fields});
+  const add={action:"competitorAdd",name:"  Xưởng Vân  "};
+  const scoped=await (await post(a,{action:"competitorArea",area:"Bến Tre, VN"})).json();
+  expect(scoped.marketArea).toBe("Bến Tre, VN");
+  const view=await (await post(scoped,add)).json();
+  const entry=view.competitors[0].id;
+  expect(view.competitors).toEqual([{id:entry,name:"Xưởng Vân",observations:[],due:true}]);
+  expect((await post(a,add)).status).toBe(409);
+  expect((await post(view,{...add,name:"xưởng  vân"})).status).toBe(400);
+  const next={action:"competitorNote",entry,source:"Price list",note:"New plan"};
+  expect((await post(b,next)).status).toBe(400);
+  expect((await post(view,{...next,source:" "})).status).toBe(400);
+  const updated=await (await post(view,next)).json();
+  expect(updated.competitors[0]).toMatchObject({due:false,observations:[{note:"New plan",source:"Price list",area:"Bến Tre, VN"}]});
+  expect(updated.updatedAt).toBe(a.updatedAt);
+  const other=await (await phone({action:"read",id:b.id})).json();
+  expect(other.competitors).toEqual([]);
+  expect(other.marketArea).toBeUndefined();
+  const remove={action:"competitorRemove",entry};
+  expect((await post(updated,remove)).status).toBe(400);
+  expect((await (await post(updated,{...remove,confirm:entry})).json()).competitors).toEqual([]);
+  expect(f.generations).toHaveLength(0);
+});

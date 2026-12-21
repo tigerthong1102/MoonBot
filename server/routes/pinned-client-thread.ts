@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { IncomingMessage } from "node:http";
 
 import type { RequestAuth } from "../request-auth.ts";

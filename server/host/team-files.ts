@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { closeSync, constants, createReadStream, createWriteStream, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, unlinkSync, type Stats } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";

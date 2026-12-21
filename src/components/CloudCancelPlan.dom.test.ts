@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 import { createElement, type ReactElement } from "react";
 import { act } from "react";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Bundle electron-updater into one self-contained file the packaged app can
 // require: it ships no node_modules. `electron` stays external. The bundle is
 // then patched so an AppImage update keeps the path the user launches.

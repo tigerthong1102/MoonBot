@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The audit log on the server: one JSON line for each job and for each request MausBot's Admin makes to the home, written
 // by the connector to /var/log/mausbot/audit.jsonl on the host, root's, for the server's owner to read, and on a
 // customer-run server one before each licence it writes there (customer-run.ts, section 5). It is only ever appended to.

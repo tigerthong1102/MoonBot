@@ -144,7 +144,9 @@ export function RowMoveNote({ move, shown = true, inset = 32 }: { move: PlaceMov
   if ((sending && shown) || (move.state === "done" && move.to.key !== HERE)) return null;
   const link = "font-medium text-accent-text underline underline-offset-2 hover:text-ink";
   return <div role="status" data-row-move-note={move.state} data-place-move-bot={move.bot.id}
-    style={{ paddingInlineStart: inset }} className={cn("mb-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pe-3 text-[12px] leading-4", line.kind === "failed" ? "text-ink-secondary" : "text-ink-tertiary")}>
+    style={{ paddingInlineStart: inset }} className={cn("mb-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pe-3 text-[12px] leading-4 wrap-anywhere",
+      "max-sm:[&>button]:min-h-11 max-sm:[&>button]:min-w-11 pointer-coarse:[&>button]:min-h-11 pointer-coarse:[&>button]:min-w-11",
+      line.kind === "failed" ? "text-ink-secondary" : "text-ink-tertiary")}>
     {sending && <Loader2 size={12} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" />}
     <span dir="auto" data-row-move-line="" className="min-w-0">{line.text}</span>
     {line.kind === "done" && (move.offHere?.webhooks.length || move.offHere?.tools.length) ? <span dir="auto" data-row-move-off-here="">{t("placeMove.line.offHere")}</span> : null}

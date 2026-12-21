@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { retryDelay, unreadableRecord } from "./managed-desktop.mjs";
 
 const DAY = 24 * 60 * 60_000;

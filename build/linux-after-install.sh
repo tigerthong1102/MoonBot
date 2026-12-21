@@ -1,4 +1,5 @@
 #!/bin/sh
+# Modified for StartupBot.
 set -eu
 
 # dpkg preserves an existing directory's mode during an in-place upgrade.

@@ -17,6 +17,7 @@ struct ChatListView: View {
     @State private var searchOpen = false
     @State private var showingUpdates = false
     @State private var showingNewGroup = false
+    @State private var creatingBot = false
     @State private var showingNewSection = false
     @State private var expandedBots = Set<String>()
     @State private var collapsedFolders = Set<String>()
@@ -181,11 +182,7 @@ struct ChatListView: View {
 
     private var header: some View {
         HStack(alignment: .center) {
-            ProfileAvatar(name: session.connection?.name ?? "You", size: 30)
-                .frame(width: 44, height: 44)
-                .glassCapsule(interactive: false)
-                .accessibilityLabel(session.connection.map { LocalizedStringKey("Connected to \($0.name)") }
-                    ?? "Connected to your computer")
+            RosterShortcuts { path.append($0) }
 
             Spacer(minLength: 8)
 
@@ -193,17 +190,20 @@ struct ChatListView: View {
                 Text("Threads")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Color.primary)
-                headerSubtitle
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.secondary)
-                    .lineLimit(1)
+                if !session.isMobileAccount {
+                    headerSubtitle
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.secondary)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("paired-computer-status")
+                }
             }
 
             Spacer(minLength: 8)
 
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
-                    PersonalInboxView(origin: origin).navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
+                    PersonalInboxView(origin: origin).background { ChatPaperView() }.navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
                 } label: {
                     Image(systemName: "bubble.left.and.bubble.right").frame(width: 44, height: 44)
                 }
@@ -259,12 +259,30 @@ struct ChatListView: View {
                 let items = work.filter { $0.kind == kind }
                 if !items.isEmpty {
                     sectionLabel(kind == .needsYou ? Text("Needs you") : Text("Working"))
+                        .padding(.vertical, 6)
                     ForEach(items) { update in
                         NavigationLink(value: update.chat) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: update.chat.name).font(.headline)
-                                Text(verbatim: update.chat.threadTitle).foregroundStyle(.secondary).lineLimit(2)
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    let title = update.chat.threadTitle
+                                    Text(verbatim: title.isEmpty ? update.chat.name : title)
+                                        .font(.body.weight(.medium))
+                                        .lineLimit(2)
+                                    if !title.isEmpty && title != update.chat.name {
+                                        Text(verbatim: update.chat.name)
+                                            .font(.subheadline)
+                                            .foregroundStyle(Color.primary.opacity(0.68))
+                                            .lineLimit(1)
+                                    }
+                                }
+                                .multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.forward")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color.secondary)
+                                    .accessibilityHidden(true)
                             }
+                            .padding(.vertical, 8)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                         }
@@ -286,11 +304,13 @@ struct ChatListView: View {
             botRows(pinned)
         }
 
-        channelsStrip(
-            title: "Groups",
-            rooms: session.state.unsectionedChannels,
-            showsCreate: true
-        )
+        if !session.isMobileAccount {
+            channelsStrip(
+                title: "Groups",
+                rooms: session.state.unsectionedChannels,
+                showsCreate: true
+            )
+        }
 
         if !session.state.botChats.isEmpty {
             channelsStrip(title: "Bot threads", rooms: session.state.botChats, showsCreate: false)
@@ -512,7 +532,8 @@ struct ChatListView: View {
 
     private var newBotButton: some View {
         GlassButton(systemImage: "square.and.pencil", size: 48, weight: .medium, action: createBot)
-            .accessibilityLabel("New bot")
+            .disabled(creatingBot)
+            .accessibilityLabel(session.isMobileAccount ? Text("New thread") : Text("New bot"))
     }
 
     private var hasVisibleBots: Bool {
@@ -525,7 +546,10 @@ struct ChatListView: View {
     }
 
     private func createBot() {
+        guard !creatingBot else { return }
+        creatingBot = true
         Task {
+            defer { creatingBot = false }
             if let bot = await session.createBot() {
                 Haptics.success()
                 path.append(Chat.bot(bot))

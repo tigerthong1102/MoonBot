@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { basename } from "node:path";
 
 import { splitTranscriptAttachments } from "../shared/transcript-attachments.ts";

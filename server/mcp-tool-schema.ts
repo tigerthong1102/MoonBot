@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Strict providers (OpenAI, xAI, Bedrock, Kimi…) refuse a tool schema whose root is not a plain `type: "object"`, failing
 // the whole turn; cua-driver 0.22.1 ships such a root on browser_prepare. Servers still validate calls against their own.
 import { fitToolSchema, type ToolSchemaProfile } from "./tool-schema-profile.ts";

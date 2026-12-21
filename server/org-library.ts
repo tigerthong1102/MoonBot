@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { upstreamServiceHost } from "../shared/service-hosts.mjs";
 import { capabilityReview, newerRelease, type OrgCapabilityReview } from "../shared/org-capabilities.ts";
 import {

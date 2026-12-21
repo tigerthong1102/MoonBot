@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useState } from "react";
 import { bundledLogo, inkMark, lightTile, tileColour, type AppIconCard } from "@/lib/app-marks";
 import type { AppLogo } from "@/lib/app-logos";

@@ -5,6 +5,14 @@ import { Fault } from "../ledger.mjs";
 import { commissions } from "./commissions.mjs";
 import { planFor } from "./catalog.mjs";
 
+export function requestDelay(get, owner, now) {
+  const row = get(
+    "SELECT created FROM requests WHERE owner=? AND created>? ORDER BY created DESC LIMIT 1 OFFSET 9",
+    owner, now - 60000,
+  );
+  return row ? Math.min(60000, row.created + 60000 - now) : 0;
+}
+
 export function requireState(ok, code = "review_required") {
   if (!ok) throw new Fault(409, code);
 }
@@ -179,7 +187,7 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
       payment,
     );
   }
-  function grant(c, { payment, subscription, plan, start, end, fee, tax, invoice }) {
+  function grant(c, { payment, subscription, plan, start, end, fee, tax, invoice, confirmedInitialWindow = false }) {
     planFor(plan);
     return atomic(() => {
       ledger.requireOpen(c.owner);
@@ -199,7 +207,9 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
         Number.isSafeInteger(start) &&
           Number.isSafeInteger(end) &&
           end - start >= 28 * 86400000 &&
-          end - start <= 31 * 86400000,
+          // Dodo starts the first period when charging begins but calculates the
+          // next billing date on success. Keep both provider timestamps intact.
+          end - start <= 31 * 86400000 + (confirmedInitialWindow && !domestic ? 300000 : 0),
       );
       const existing = get(
         "SELECT g.*,p.plan FROM grants g JOIN ai_periods p ON p.grantId=g.id WHERE g.payment=?",
@@ -304,10 +314,7 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
       const g = requireAllowance(owner, grantId, amount, ceiling, now);
       requireState(!get("SELECT 1 FROM ai_controls WHERE scope=? AND paused=1", "model:" + model), "model_paused");
       catalog.admit(g, model, amount, now);
-      requireState(
-        get("SELECT count(*) n FROM requests WHERE owner=? AND created>?", owner, now - 60000).n < 10,
-        "rate_limit",
-      );
+      requireState(!requestDelay(get, owner, now), "rate_limit");
       coverage("dispatch", funds);
       ledger.assertRequestPayer(owner, id, "managed");
       run(

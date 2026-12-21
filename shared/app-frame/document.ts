@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // No byte of app content precedes the CSP meta. A leading BOM, whitespace, comments, bogus comments
 // (`<?xml …?>`, `<![CDATA[…]>`) and the app's own doctype are stripped first; the rest follows the meta,
 // which already sits in the head the parser opened for it.

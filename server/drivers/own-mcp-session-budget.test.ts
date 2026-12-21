@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The native Antigravity CLI's session budget over OpenMausBot's own tools. The golden pins the tool names and schemas,
 // descriptions left out, that a default Chief of Staff's session with agents, browser and data shows that CLI; the
 // budget itself is held by the tests, so rewording a description needs no new golden.

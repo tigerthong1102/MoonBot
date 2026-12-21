@@ -44,6 +44,11 @@ describe("StartupBot internal distribution boundary", () => {
       expect(job.env.STARTUPBOT_MOBILE_ORIGIN).toContain("inputs.mobile_mode == 'standalone' && vars.STARTUPBOT_MOBILE_PILOT_ORIGIN");
       const steps = job.steps as { run?: string; uses?: string; if?: string; with?: { name: string } }[];
       const config = steps.findIndex(step => step.run === "python3 scripts/mobile_package_origin.py config");
+      const firebase = steps.filter(step => JSON.stringify(step).includes("secrets.STARTUPBOT_FIREBASE_"));
+      expect(firebase).toHaveLength(1);
+      expect(firebase[0].if).toBe("github.ref == 'refs/heads/main' && steps.mobile_checkout.outputs.commit == github.sha");
+      expect(firebase[0].run).toBe("python3 scripts/stage-firebase-ci.py " + target);
+      expect(JSON.stringify(job.env)).not.toContain("secrets.");
       const verify = steps.findIndex(step => step.run?.trim().endsWith("scripts/mobile_package_origin.py " + target));
       expect(config).toBeGreaterThan(-1);
       expect(verify).toBeGreaterThan(config);

@@ -9,6 +9,7 @@ private final class ApprovalRequestStub: URLProtocol {
     static var capturedBody: Data?
     static var responseBody = Data()
     static var status = 200
+    static var routerStatus: Int?
     static var paths: [String] = []
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -20,7 +21,7 @@ private final class ApprovalRequestStub: URLProtocol {
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
             url: request.url!,
-            statusCode: Self.status,
+            statusCode: request.url?.path == "/api/mobile-openrouter" ? Self.routerStatus ?? Self.status : Self.status,
             httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
@@ -380,30 +381,32 @@ final class ApprovalClientTests: XCTestCase {
         let scope = CompanionClient.DraftScope(account: "alice", historyGeneration: 2, threadInstance: instance)
         let original: [String: Any] = ["sendId": id, "threadId": "thread", "scope": [
             "account": "alice", "historyGeneration": 2, "threadInstance": instance.uuidString] as [String: Any]]
-        for field in ["exact", "sendId", "threadId", "account", "historyGeneration", "threadInstance", "legacy"] {
-            var evidence = original
-            if field == "sendId" || field == "threadId" { evidence[field] = "other" }
-            if ["account", "historyGeneration", "threadInstance"].contains(field) {
-                var changed = try XCTUnwrap(evidence["scope"] as? [String: Any])
-                switch field {
-                case "historyGeneration": changed[field] = 3
-                case "threadInstance": changed[field] = UUID().uuidString
-                default: changed[field] = "other"
+        for responseStatus in [409, 402] {
+            for field in ["exact", "sendId", "threadId", "account", "historyGeneration", "threadInstance", "legacy"] {
+                var evidence = original
+                if field == "sendId" || field == "threadId" { evidence[field] = "other" }
+                if ["account", "historyGeneration", "threadInstance"].contains(field) {
+                    var changed = try XCTUnwrap(evidence["scope"] as? [String: Any])
+                    switch field {
+                    case "historyGeneration": changed[field] = 3
+                    case "threadInstance": changed[field] = UUID().uuidString
+                    default: changed[field] = "other"
+                    }
+                    evidence["scope"] = changed
                 }
-                evidence["scope"] = changed
-            }
-            var payload: [String: Any] = ["error": "Wait"]
-            if field != "legacy" { payload["unadmitted"] = evidence }
-            ApprovalRequestStub.status = 409
-            ApprovalRequestStub.responseBody = try JSONSerialization.data(withJSONObject: payload)
-            do {
-                _ = try await client.send(text: "draft", to: .bot(id: "bot", threadId: "thread"), sendId: id, draftScope: scope)
-                XCTFail("Unexpected acknowledgement")
-            } catch is CompanionClient.ScopedSendRefusal {
-                XCTAssertEqual(field, "exact")
-            } catch APIError.status(let status, _) {
-                XCTAssertEqual(status, 409)
-                XCTAssertNotEqual(field, "exact")
+                var payload: [String: Any] = ["error": "Wait"]
+                if field != "legacy" { payload["unadmitted"] = evidence }
+                ApprovalRequestStub.status = responseStatus
+                ApprovalRequestStub.responseBody = try JSONSerialization.data(withJSONObject: payload)
+                do {
+                    _ = try await client.send(text: "draft", to: .bot(id: "bot", threadId: "thread"), sendId: id, draftScope: scope)
+                    XCTFail("Unexpected acknowledgement")
+                } catch is CompanionClient.ScopedSendRefusal {
+                    XCTAssertEqual(field, "exact")
+                } catch APIError.status(let status, _) {
+                    XCTAssertEqual(status, responseStatus)
+                    XCTAssertNotEqual(field, "exact")
+                }
             }
         }
     }
@@ -625,6 +628,28 @@ final class ApprovalClientTests: XCTestCase {
         } catch {}
     }
 
+    func testModelUsageBelongsToTheAuthenticatedAccount() async throws {
+        let body = #"{"account":"alice","unit":"microUSD","available":1200000,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"breakdown":[{"source":"wallet","cost":526,"input":48,"output":63,"tokens":111,"models":[{"model":"fixture/alpha","cost":511,"input":18,"output":23,"tokens":41},{"model":"fixture/beta","cost":15,"input":30,"output":40,"tokens":70}]}]}"#
+        ApprovalRequestStub.responseBody = Data(body.utf8)
+        let result = try await client.accountUsage("alice")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-Usage"), "models-v1")
+        let wallet = try XCTUnwrap(result.breakdown?.first)
+        XCTAssertEqual(wallet.source, .wallet)
+        XCTAssertEqual(wallet.total.tokens, 111)
+        XCTAssertEqual(wallet.total.cost, 526)
+        XCTAssertEqual(wallet.models.first?.model, "fixture/alpha")
+        XCTAssertEqual(wallet.models.last?.output, 40)
+        for edited in [body.replacingOccurrences(of: "alice", with: "bob"),
+                       body.replacingOccurrences(of: "526", with: "-1"),
+                       body.replacingOccurrences(of: "wallet", with: "other")] {
+            ApprovalRequestStub.responseBody = Data(edited.utf8)
+            do {
+                _ = try await client.accountUsage("alice")
+                XCTFail("Accepted an invalid usage breakdown")
+            } catch {}
+        }
+    }
+
     func testAccountUsageRequiresOwnerUnitsAndCompleteAmounts() async throws {
         let body = #"{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"#
         ApprovalRequestStub.responseBody = Data(body.utf8)
@@ -735,7 +760,12 @@ final class ApprovalClientTests: XCTestCase {
         ApprovalRequestStub.responseBody = Data(#"{"ok":true}"#.utf8)
         let question = "Should we launch?\nInclude rollback options."
         XCTAssertEqual(RoomCouncilMode.off.message(question), question)
+        XCTAssertEqual(RoomCouncilMode.question(RoomCouncilMode.board.message(question)), question)
+        XCTAssertEqual(RoomCouncilMode.question(RoomCouncilMode.twin.message(question)), question)
+        XCTAssertEqual(RoomCouncilMode.question("Explain /twin here"), "Explain /twin here")
         XCTAssertEqual(RoomCouncilMode.independent.message(question), "/council " + question)
+        XCTAssertEqual(RoomCouncilMode.twin.message(question), "/twin \(question)")
+        XCTAssertEqual(RoomCouncilMode.board.message(question), "/council --board " + question)
         _ = try await client.send(
             text: RoomCouncilMode.critique.message(question),
             to: .room(id: "channel-1", threadId: "thread-a"),
@@ -793,6 +823,13 @@ extension ApprovalClientTests {
         XCTAssertEqual(body["modelQuote"] as? String, quote)
         XCTAssertEqual(body["payer"] as? String, "personal")
         XCTAssertEqual(body["historyGeneration"] as? Int, 4)
+        ApprovalRequestStub.routerStatus = 409
+        defer { ApprovalRequestStub.routerStatus = nil }
+        ApprovalRequestStub.responseBody = Data(#"{"error":"Computer required","computerNeeded":true}"#.utf8)
+        do {
+            _ = try await mobile.personalRouter(account: "alice", operation: request)
+            XCTFail("A computer request must not appear as a completed paid turn")
+        } catch is PersonalRouter.ComputerNeeded {}
         XCTAssertThrowsError(try result.validate(request, owner: "bob", origin: origin))
         for key in ["id", "model", "payer"] {
             let saved = reply[key]

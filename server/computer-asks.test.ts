@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ComputerAsks, type DesktopState, type OnlineComputer } from "./computer-asks.ts";

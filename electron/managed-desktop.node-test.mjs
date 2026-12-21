@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import assert from "node:assert/strict";
 import { remotePolicyAllows } from "./tailnet-share.mjs";
 import { test } from "node:test";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { FileText, Laptop, Loader2, Repeat2 } from "lucide-react";
 import { showBotLimit } from "@/lib/bot-limit";
 import { cn } from "@/lib/cn";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Security: thread notes never reach the bot-wide memory by themselves. They are not listed with the topics, not
 // indexed for recall or session_search, not journaled, not archived and not read by memory upkeep; another of the
 // bot's conversations reads them only through session_search scope "threads", on that bot's own conversations.

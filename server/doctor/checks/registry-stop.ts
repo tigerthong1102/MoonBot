@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Registry recovery requires an explicit --recover choice and the data directory lease; --fix cannot authorize it.
 import { existsSync } from "node:fs";
 import { join } from "node:path";

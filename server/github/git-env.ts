@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A bot's git settings for GitHub, carried in its environment only: never a file, never the person's ~/.gitconfig.
 // They go in GIT_CONFIG_PARAMETERS, the variable `git -c` itself hands to the gits it starts. GIT_CONFIG_COUNT with
 // GIT_CONFIG_KEY_<n> would not survive: Codex's shell drops every variable whose name holds KEY, and a count whose keys

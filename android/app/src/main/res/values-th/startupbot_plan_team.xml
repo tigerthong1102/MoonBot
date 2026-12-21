@@ -21,6 +21,6 @@
     <string name="team_wait">กำลังดำเนินการ…</string>
     <string name="team_note">การวิเคราะห์ห้าด้านและสรุปผล เริ่มแต่ละขั้นตอนด้วยตนเอง</string>
     <string name="team_auto">ให้ Ken เลือกทีมและโมเดล</string>
-    <string name="team_auto_note">อนุมัติทีละขั้นตอน มีไม่เกิน 7 ขั้นตอน</string>
+    <string name="team_auto_note">อนุมัติทีละขั้นตอน มีไม่เกิน 11 ขั้นตอน</string>
     <string name="team_audit">ตรวจสอบอย่างอิสระ</string>
 </resources>

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // An MCP server over stdio for one HTTP API, with nothing to install (Node 18 or later). Copy this file next to the
 // API's server.mjs and leave it unchanged: server.mjs holds the API's tools and calls serve().
 import http from "node:http";
@@ -72,7 +73,7 @@ async function send(url, { method, headers, body }, env) {
 }
 
 /** `auth`: null, or { env, header, prefix? } for a key in a header, or { env, query } for a key in the address. */
-export function createApi({ baseUrl, auth = null, userAgent = "OpenMausBot wrap-api" }, env = process.env) {
+export function createApi({ baseUrl, auth = null, userAgent = "StartupBot wrap-api" }, env = process.env) {
   const base = new URL(baseUrl);
   if (auth && (typeof auth.env !== "string" || !auth.env || !(auth.header || auth.query))) throw new Error("auth needs env and either header or query");
   if (auth && base.protocol !== "https:" && !LOOPBACK.has(base.hostname)) throw new Error(`a key goes only to an https address, not ${base.origin}`);
@@ -139,7 +140,7 @@ class RpcError extends Error {
 
 export function serve({ name, version = "0.1.0", baseUrl, auth = null, tools, userAgent }) {
   checkTools(tools);
-  const api = createApi({ baseUrl, auth, userAgent: userAgent ?? `${name} (OpenMausBot wrap-api)` });
+  const api = createApi({ baseUrl, auth, userAgent: userAgent ?? `${name} (StartupBot wrap-api)` });
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   // APIs echo keys back (next-page links, "invalid key ..." errors); none may reach the model.
   const redact = (text) => {

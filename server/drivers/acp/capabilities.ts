@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ProviderAdapter } from "../../contracts.ts";
 import type { AcpSupport } from "./core.ts";
 

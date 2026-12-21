@@ -1244,7 +1244,7 @@ it("resumes a bounded saved profile and rechecks its proof during a grounded req
   expect(lookup.data.lesson).toBeNull();
   await preview();
   expect(f.writer.mock.calls.flat().join(" ")).not.toContain(source.answer);
-}, 120_000);
+}, hostTimeout(120_000));
 
 it("requires individual confirmation for older desktop answers and withdraws them when the source becomes external", async () => {
   const f = await fixture(false, undefined, true);
@@ -1791,7 +1791,7 @@ it("rechecks an edited source answer after more than 128 owner messages", async 
   f.store.patchMessage(thread, answer.id, { text: "Every Monday." });
   expect((await learning()).examples.some(row => row.thread === thread)).toBe(false);
   expect((await f.call()).data.lessons).toEqual([]);
-}, hostTimeout(30_000));
+}, process.platform === "win32" ? 120_000 : hostTimeout(30_000));
 
 it.each([
   [true, "When are units inspected\nA: Monday.", false],

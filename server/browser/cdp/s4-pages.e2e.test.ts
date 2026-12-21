@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // S4 conformance on real Chrome: navigation, dialogs, downloads, popups, tabs,
 // evaluation, waiting, page health, screenshots and the screencast. The
 // deadline case marked (t3) is T3 Code's ServerBrowserPage.test.ts, Copyright

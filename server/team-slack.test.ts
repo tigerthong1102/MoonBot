@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { EXCLUDED } from "./workspace-backup-policy.ts";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

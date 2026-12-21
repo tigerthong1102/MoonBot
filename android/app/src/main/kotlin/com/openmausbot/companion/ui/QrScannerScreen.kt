@@ -3,7 +3,6 @@ package com.openmausbot.companion.ui
 
 import android.util.Log
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -41,10 +40,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
 import com.openmausbot.companion.R
 import java.util.concurrent.Executors
 import kotlinx.coroutines.delay
@@ -264,27 +259,23 @@ private fun bindCamera(
 }
 
 private class QrCodeAnalyzer(private val onPayload: (String) -> Unit) : ImageAnalysis.Analyzer {
-    private val scanner = BarcodeScanning.getClient(
-        BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-            .build(),
-    )
+    private val decoder = PairingQrDecoder()
+
+    @Volatile
+    private var closed = false
 
     fun close() {
-        runCatching { scanner.close() }
+        closed = true
     }
 
-    @androidx.annotation.OptIn(ExperimentalGetImage::class)
     override fun analyze(image: ImageProxy) {
-        val frame = image.image
-        if (frame == null) {
+        try {
+            if (closed) return
+            val y = image.planes.firstOrNull() ?: return
+            val payload = decoder.decode(y.buffer, image.width, image.height, y.rowStride, y.pixelStride)
+            if (!closed && payload != null) onPayload(payload)
+        } finally {
             image.close()
-            return
         }
-        scanner.process(InputImage.fromMediaImage(frame, image.imageInfo.rotationDegrees))
-            .addOnSuccessListener { codes ->
-                codes.firstNotNullOfOrNull { it.rawValue }?.let(onPayload)
-            }
-            .addOnCompleteListener { image.close() }
     }
 }

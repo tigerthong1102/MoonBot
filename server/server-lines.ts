@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The lines the server writes for a person to read (a bot's line, a status row, a card, a notification) come from the
 // app's language packs, under "server.", in the language of the person they are for (host/person-languages.ts). This
 // module reads English. Other packs load on first use. The packaged server

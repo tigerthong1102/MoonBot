@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Temp file, fsync, rename: rename(2) is atomic on one filesystem, so a reader sees the whole old or the whole new file.
 // The fsync (F_FULLFSYNC on macOS, ~4 ms) is what `durable: false` drops: a crash still never tears the file, only a power
 // loss can leave it empty.

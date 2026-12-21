@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The Vault: saved logins and saved secrets. Sealed under a key of its own (a 0600 file beside it), never the browser
 // engine's, which every browser process gets in its environment. None of its files is ever backed up, exported or moved: a
 // saved value stays on its computer, unless the person sends it to their own Cloud with Also use on My Cloud

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A turn's claimed browser, an active call and the person's Chrome are protected even under severe memory pressure.
 // Guest and temporary browsers can lose their sign-ins when closed.
 export interface ReclaimCandidate {

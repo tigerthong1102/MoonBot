@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The workspaces of this computer's own on the rail (each a profile, clean-workspace.mjs): their names and colours, a new
 // one from the rail's ＋, and switching between them. One runs at a time, on this computer's one server: opening another
 // stops the one that runs once the work under way in it has finished (as the move waits for it, server/move-waits.ts),

@@ -29,6 +29,7 @@ struct ComputerView: View {
                 waiting
             }
         }
+        .onAppear { ProductAnalytics.log(.computer) }
         .navigationTitle(current.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

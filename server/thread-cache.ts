@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { boxMemory, isSmallBox } from "./box-memory.ts";
 import type { ThreadRows } from "./message-db.ts";
 import type { Message } from "./store.ts";

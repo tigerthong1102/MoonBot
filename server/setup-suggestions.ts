@@ -1,8 +1,10 @@
+// Modified for StartupBot.
 // Personal answers for a new bot's setup card, written by the bot's own engine (or the helper) as a side job. A new
 // card waits for them for at most 6 s, and renaming the bot while its card is unanswered writes them again for the new
 // name. While they are written the card takes no pick, and they change only in the change that ends that wait, so a
 // letter key always picks a job the person could read. Without anything to go on the fixed answers (initial-greeting.ts)
 // show; when no one can write them, the card keeps what it shows.
+import { chineseScript } from "../shared/localization/languages.ts";
 import { redactSecretsInText } from "../shared/redact.ts";
 import { appLabel } from "./app-event-catalog.ts";
 import type { AppConfig } from "./config.ts";
@@ -366,7 +368,9 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
  * addresses or anything the person wrote in a chat. */
 export function suggestionBasis(bot: BotRecord, place: { bots: readonly BotRecord[]; shared: boolean; aboutMe?: string; languageCode: string; canBrowse: boolean }): SuggestionBasis {
   let language = "English";
-  try { language = new Intl.DisplayNames(["en"], { type: "language" }).of(place.languageCode) ?? "English"; } catch { language = "English"; }
+  try {
+    language = chineseScript(place.languageCode)?.english ?? new Intl.DisplayNames(["en"], { type: "language" }).of(place.languageCode) ?? "English";
+  } catch { language = "English"; }
   const aboutMe = place.shared ? undefined : aboutMeExcerpt(place.aboutMe, redactSecretsInText);
   return {
     ...(typedName(bot.name) ? { name: bot.name } : {}),

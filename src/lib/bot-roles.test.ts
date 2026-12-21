@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { BOT_ROLES, botRole, roleProfilePatch } from "./bot-roles";

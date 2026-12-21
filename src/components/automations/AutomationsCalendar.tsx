@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -29,6 +30,7 @@ export function AutomationsCalendar({ botFilter, department = "all", selectedAut
   onOpenAutomation: (id: string) => void;
   onOpenRoom: (id: string) => void;
 }) {
+  useEffect(() => { track("automations_opened"); }, []);
   const routines = useStoreSelector((state) => state.routines), routineRuns = useStoreSelector((state) => state.routineRuns);
   const bots = useBotsApartFromTurns(), groups = useGroupsApartFromTurns(), dispatch = useStoreDispatch();
   const routinesOnly = window.ogb?.remoteClient?.active === true;

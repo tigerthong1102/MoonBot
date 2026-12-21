@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The bot box's plan: what one boxed process sees, as a list of mounts and the bubblewrap argv that makes it.
 //
 // What the box sees:

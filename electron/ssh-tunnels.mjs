@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The ssh tunnels to servers this app set up: one `ssh -N -L` per saved server that has `ssh`, kept open while the app
 // runs and opened again (with backoff) when it drops, so the saved address keeps answering after a restart or sleep.
 import sshService from "./ssh-service.cjs";

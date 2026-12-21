@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { z } from "zod";

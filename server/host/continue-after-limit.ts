@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { AppConfig } from "../config.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { continueAfterReset, type LimitResetRouteDeps } from "../routes/limit-resets.ts";

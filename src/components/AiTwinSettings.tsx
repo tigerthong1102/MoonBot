@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { AiTwinRoutineAssignments } from "./AiTwinRoutineAssignments";
 import { AiTwinPairing, updateTwinPairingPanel, type TwinPairingPanelState } from "./AiTwinPairing";
 import { AiTwinZaloOwnerStyle } from "./AiTwinZaloOwnerStyle";
@@ -24,6 +25,7 @@ function applyProfile(previous: ProfileState, read: ProfileRead): ProfileState {
 }
 
 export function AiTwinSettings() {
+  useEffect(() => { track("ai_twin_opened"); }, []);
   const [{ view, lessonKey: visibleLessons }, dispatchView] = useReducer(applyProfile, { view: null, lessonKey: "" });
   const setView = (next: AiTwinView | null) => dispatchView({ view: next });
   const lastView = useRef(view);

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The server's side of MausBot Relay against the fake relay, driven by the reference phone: the server's own sessions
 // are the phones, and every relayed request reaches the handler as a remote one.
 import { generateKeyPairSync, randomBytes } from "node:crypto";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Company-wide or per-person connections on a Team Cloud. Every app (a Composio toolkit) and MCP server has a scope:
 // `team` is one connection an admin makes and every turn uses; `person` is one connection per member, used only in that
 // member's own turns in their private chat. An app or server nobody connected for the team yet becomes `person` when it

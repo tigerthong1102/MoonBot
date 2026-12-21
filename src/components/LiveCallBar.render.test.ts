@@ -36,7 +36,7 @@ const renderOnCloud = (element: ReturnType<typeof createElement>) => {
   const value = { state: { ...initialState, config }, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   return renderToStaticMarkup(createElement(BotEditorStore, { value, children: element }));
 };
-const CLOUD_DISCLOSURE = `A Live call sends your voice to OpenAI, along with the chat&#x27;s recent messages, the bot&#x27;s answers and the details of any approval it asks for. The OpenAI key stays in the Cloud.`;
+const CLOUD_DISCLOSURE = `The Cloud sends your API key to OpenAI to authenticate. Live calls send your voice and may share recent messages, bot replies and approval request details with the same service.`;
 
 afterEach(() => {
   mode.advanced = false;
@@ -145,7 +145,7 @@ describe("LiveCallSettings", () => {
     expect(markup).toContain("Read replies to typed messages");
     expect(markup).not.toContain("standby");
     expect(markup).toContain(`When this is off, the app won’t send typed messages or the bot’s replies to them to the call service for playback. This doesn’t change the chat history shared at the start of a call.`);
-    expect(markup).toContain(`A Live call sends your voice to OpenAI, along with the chat&#x27;s recent messages, the bot&#x27;s answers and the details of any approval it asks for. The OpenAI key stays on your computer.`);
+    expect(markup).toContain(`Your computer sends your API key to OpenAI to authenticate. Live calls send your voice and may share recent messages, bot replies and approval request details with the same service.`);
     expect(markup).toMatch(/<option value="5" selected="">5<\/option>/);
     expect(markup).toContain("Change key");
     expect(markup).not.toContain("Remove key");
@@ -196,10 +196,10 @@ describe("LiveCallSettings", () => {
     expect(plain).not.toContain("Default voice");
   });
 
-  it("says the key stays on the Cloud when the chat is on the person's Cloud", () => {
+  it("identifies Cloud as the host that authenticates with OpenAI", () => {
     const markup = renderOnCloud(createElement(LiveCallSettings, { onClose: vi.fn() }));
     expect(markup).toContain(CLOUD_DISCLOSURE);
-    expect(markup).not.toContain("stays on your computer");
+    expect(markup).not.toContain("Your computer sends your API key");
   });
 
   it("takes focus when it opens, so Escape closes it", () => {
@@ -226,16 +226,16 @@ describe("LiveKeySetup", () => {
   it("says what the key is for, in the app's language", () => {
     const markup = render(createElement(LiveKeySetup, { onSaved: vi.fn() }));
     expect(markup).toContain("Live calls use OpenAI GPT-Live");
-    expect(markup).toContain(`A Live call sends your voice to OpenAI, along with the chat&#x27;s recent messages, the bot&#x27;s answers and the details of any approval it asks for. The OpenAI key stays on your computer.`);
+    expect(markup).toContain(`Your computer sends your API key to OpenAI to authenticate. Live calls send your voice and may share recent messages, bot replies and approval request details with the same service.`);
     expect(markup).toContain('aria-label="OpenAI API key for Live calls"');
     expect(markup).toContain("Save and start the call");
     expect(render(createElement(LiveKeySetup, { onSaved: vi.fn(), compact: true }))).toContain(">Save<");
   });
 
-  it("says the key stays on the Cloud when the chat is on the person's Cloud", () => {
+  it("identifies Cloud as the host that authenticates with OpenAI", () => {
     const markup = renderOnCloud(createElement(LiveKeySetup, { onSaved: vi.fn() }));
     expect(markup).toContain(CLOUD_DISCLOSURE);
-    expect(markup).not.toContain("stays on your computer");
+    expect(markup).not.toContain("Your computer sends your API key");
   });
 });
 

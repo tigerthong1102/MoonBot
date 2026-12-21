@@ -1,0 +1,331 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { connectionApprovals, kenReviews } from "./ken-reviews.ts";
+import type { RouteContext } from "./pass.ts";
+import type { Meter } from "../host/room-council.ts";
+import type { Store, StoreChange } from "../store.ts";
+import { applyPendingWorkspaceRestore, commitPendingWorkspaceRestore, createWorkspaceBackup, stageWorkspaceBackup } from "../workspace-backup.ts";
+
+const folders: string[] = [];
+afterEach(() => {
+  while (folders.length) rmSync(folders.pop()!, { force: true, recursive: true });
+});
+
+function make() {
+  const directory = mkdtempSync(join(tmpdir(), "ken-review-"));
+  folders.push(directory);
+  const file = join(directory, "ken-reviews.json");
+  const first = Date.UTC(2025, 0, 1);
+  const people = ["ken", "cfo", "ops"].map(id => ({ id, model: "gpt-" + id, instance: "local", connection: "connection1" }));
+  const config = { goal: "Verify working capital", chair: "ken", staff: ["cfo", "ops"], advisers: [],
+    unit: "CAD", warning: 5, language: "en", first, everyDays: 7 };
+  const statement = { asOf: first, source: "Bank A", unit: "CAD", opening: 60, receipts: 40, payments: 20, statement: 80,
+    restricted: 10, due: 30, receivables: 900, floor: 25, capacity: [1], limit: 1, offers: [], risks: [], context: "Internal" };
+  const control = { defer: false, connection: "connection1", capped: false, closed: false, archived: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
+  const room = { id: "group", name: "One", get memberIds() { return people.map(a => a.id); } };
+  const missing = new Set<string>();
+  let emit = (_event: StoreChange) => {};
+  const store = {
+    onChange(listener: typeof emit) { emit = listener; return () => {}; },
+    group: () => room,
+    groupTaskByThread: (_group: string, thread: string) => missing.has(thread) ? undefined : {
+      closedAt: control.closed ? first : undefined, archivedAt: control.archived ? first : undefined,
+    },
+    boundedActivePath: () => [], roomPulse: () => undefined,
+  } as unknown as Store;
+  const instance = { driverKind: "openai-compat", instanceId: "local" };
+  const calls: string[] = [];
+  const signals: AbortSignal[] = [];
+  const book = vi.fn();
+  const meter = (): Omit<Meter, "checkBudget"> => ({
+    threadId: "task", prices: () => null, refreshUsage: async () => {}, cap: () => ({ tokens: control.cap }),
+    book, eligible: ((id: string) => {
+      const actor = people.find(a => a.id === id);
+      if (!actor || control.paused) return;
+      return { bot: { id, name: id }, instance, seat: id.startsWith("ken") ? "Ken" : "GPT", model: actor.model,
+        async call(prompt: string, opts: { signal: AbortSignal; timeoutMs: number; beforeRequest(): void; requireIsolatedText: boolean; onUsage(usage: unknown): void }) {
+          opts.beforeRequest();
+          expect(opts.timeoutMs).toBe(240000);
+          expect(opts.requireIsolatedText).toBe(true);
+          calls.push(prompt);
+          signals.push(opts.signal);
+          opts.onUsage({ model: actor.model, input: 12, output: 8, costUsd: 0.01 });
+          if (id === "ops") return JSON.stringify({ pick: 0, constraint: "Available" });
+          if (id === "cfo") return JSON.stringify({ available: 40, variance: 0, warning: "Balance reconciled" });
+          if (prompt.includes("As Ken delegate")) return JSON.stringify({ finance: "cfo", operations: "ops", instructions: "Review" });
+          return JSON.stringify({ pick: control.defer ? null : 0, basis: "No offers", next: "Check demand", reverse: "New offer" });
+        } };
+    }) as Meter["eligible"],
+  });
+  const open = () => kenReviews({ directory, store, meter, connections: () => () => control.connection,
+    assertBudget(_id, personWaiting) { if (!personWaiting && control.capped) throw new Error("Unattended cap reached"); },
+    now: () => control.now, shared: (_room, _thread, id) => id === "excerpt" ? { id, text: control.shared } : { id: "later", text: "Later unrelated lesson" } });
+  let host = open();
+  async function request(body?: unknown, owner = true, thread = "task") {
+    let code = 0, result: Record<string, any> = {};
+    const ctx = { path: "/api/ken-reviews/group/" + thread, method: body ? "POST" : "GET",
+      auth: { kind: "loopback", desktopOwner: owner }, res: { setHeader() {} },
+      readBody: async () => body, json: (_res: unknown, status: number, value: Record<string, any>) => {
+        code = status; result = value;
+      } } as unknown as RouteContext;
+    await host.handler(ctx);
+    return { code, ...result } as { code: number; schedule?: Record<string, any> };
+  }
+  const setup = { action: "setup", key: "", revision: 0, data: config, approval: people };
+  const submit = async (action: string, data?: object) => {
+    const { key, revision } = (await request()).schedule!;
+    return request({ key, revision, action, data });
+  };
+  return { setup, directory, file, request, submit, statement, people, control, calls, signals, book, missing,
+    emit: (event: StoreChange) => emit(event), restart: () => { host = open(); }, tick: () => host.tick() };
+}
+
+it("does not replay a paid review from a same-home backup without new consent", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  const { key, revision } = (await x.request()).schedule!;
+  const options = { password: "review test fixture only" };
+  const backup = await createWorkspaceBackup(x.directory, options);
+  await x.tick();
+  expect(x.calls).toHaveLength(4);
+  const staged = await stageWorkspaceBackup(x.directory, backup.path, options);
+  commitPendingWorkspaceRestore(x.directory, staged.id);
+  applyPendingWorkspaceRestore(x.directory);
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(4);
+  const restored = (await x.request()).schedule!;
+  expect(restored).toMatchObject({ state: "paused", pending: true, revision: revision + 1 });
+  expect(restored.key).not.toBe(key);
+  expect((await x.request({ action: "resume", key, revision })).code).toBe(409);
+  expect((await x.submit("resume")).code).toBe(200);
+  await x.tick();
+  expect(x.calls).toHaveLength(8);
+}, 30_000);
+
+it("aborts a deleted task during a metered request and removes only its journal", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.request(x.setup, true, "other");
+  x.book.mockImplementationOnce(() => x.emit({ type: "thread.deleted", threadId: "task" }));
+  await x.tick();
+  expect(x.signals[0]?.aborted).toBe(true);
+  expect(x.book).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(readFileSync(x.file, "utf8"))).toEqual([expect.objectContaining({ threadId: "other" })]);
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(1);
+  x.emit({ type: "group.deleted", groupId: "group" });
+  expect(JSON.parse(readFileSync(x.file, "utf8"))).toEqual([]);
+});
+
+it("reclaims orphaned slots on restart while retaining closed tasks", async () => {
+  const x = make();
+  await x.request(x.setup);
+  const [entry] = JSON.parse(readFileSync(x.file, "utf8"));
+  const rows = Array.from({ length: 99 }, (_, i) => ({ ...entry, threadId: String(i) }));
+  writeFileSync(x.file, JSON.stringify([entry, ...rows]));
+  x.control.closed = true;
+  x.missing.add("0");
+  x.restart();
+  expect(JSON.parse(readFileSync(x.file, "utf8"))).toHaveLength(99);
+  expect((await x.request()).schedule?.key).toBe(entry.key);
+  x.control.closed = false;
+  expect((await x.request(x.setup, true, "new")).code).toBe(200);
+  expect((await x.request(x.setup, true, "overflow")).code).toBe(409);
+});
+
+it("runs a real timer tick after restart with owner consent and posts the reports only to the scoped decision", async () => {
+  const x = make();
+  expect((await x.request(undefined, false)).code).toBe(403);
+  expect((await x.request(x.setup, false)).code).toBe(403);
+  expect(existsSync(x.file)).toBe(false);
+  expect((await x.request({ ...x.setup, approval: [] })).code).toBe(409);
+  expect((await x.request(x.setup)).code).toBe(200);
+  expect((await x.request(x.setup)).code).toBe(409);
+  if (process.platform !== "win32") expect(statSync(x.file).mode & 0o777).toBe(0o600);
+  expect((await x.submit("statement", x.statement)).code).toBe(200);
+  x.restart();
+  await Promise.all([x.tick(), x.tick()]);
+  expect(x.book).toHaveBeenCalledTimes(4);
+  expect(x.calls.at(-1)).toContain("Balance reconciled");
+  expect((await x.request()).schedule?.count).toBe(1);
+  expect((await x.request(undefined, true, "other")).schedule).toBeUndefined();
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(4);
+  expect((await x.submit("remove")).code).toBe(200);
+  expect(JSON.parse(readFileSync(x.file, "utf8"))).toEqual([]);
+});
+
+it("changes approval when the destination changes even under an existing connection name", () => {
+  const key = (url: string) => connectionApprovals({ team: { driver: "openai-compat", config: { url } } })("team");
+  expect(key("https://one.example")).not.toBe(key("https://two.example"));
+  expect(key("https://one.example")).not.toContain("one.example");
+  expect(connectionApprovals({})("team")).toBeUndefined();
+});
+
+it("invalidates stale connection approval before setup and after restart even for the same model name", async () => {
+  const x = make();
+  x.control.connection = "changed";
+  expect((await x.request(x.setup)).code).toBe(409);
+  x.control.connection = "connection1";
+  expect((await x.request(x.setup)).code).toBe(200);
+  await x.submit("statement", x.statement);
+  x.control.connection = "changed";
+  x.restart();
+  await x.tick();
+  expect((await x.request()).schedule?.state).toBe("blocked");
+  expect((await x.submit("resume")).code).toBe(409);
+  expect(x.calls).toHaveLength(0);
+});
+
+it.each(["closed", "archived"] as const)("keeps reports readable and removable while a task is %s", async state => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  expect(x.calls.join(" ")).not.toContain("connection1");
+  x.control[state] = true;
+  x.control.paused = true;
+  x.restart();
+  const report = await x.request();
+  expect(report.schedule?.last.source).toBe("Bank A");
+  expect(report).toMatchObject({ seats: [], closed: true });
+  expect((await x.request(undefined, false)).code).toBe(403);
+  for (const action of ["pause", "update", "resume", "statement", "close", "discard"]) expect((await x.submit(action)).code).toBe(409);
+  expect((await x.submit("remove")).code).toBe(200);
+  expect((await x.request()).schedule).toBeUndefined();
+});
+
+it("does not run, edit or leak a pending archived schedule after restart", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  x.control.archived = true;
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(0);
+  expect(await x.request()).toMatchObject({ code: 200, seats: [], closed: true, schedule: { pending: true } });
+  expect((await x.submit("discard")).code).toBe(409);
+  expect((await x.submit("resume")).code).toBe(409);
+  x.missing.add("task");
+  expect((await x.request()).code).toBe(409);
+});
+
+it("requires a fresh selection and consent to replace an unavailable chair without losing results", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  const successor = { ...x.people[0], id: "ken-next" };
+  x.people.push(successor);
+  const { key, revision } = (await x.request()).schedule!;
+  const replace = () => x.request({ key, revision, action: "update", data: { ...x.setup.data, chair: successor.id },
+    approval: x.people.filter(p => p.id !== "ken") });
+  expect((await replace()).code).toBe(409);
+  x.people.shift();
+  expect((await replace()).code).toBe(200);
+  expect((await x.request()).schedule?.count).toBe(1);
+});
+
+it("pins the approved lesson when a newer answer exists and keeps scores after reapproval", async () => {
+  const x = make();
+  const data = { ...x.setup.data, twin: { sharedId: "excerpt", growth: "Margin", risk: "Low", lessons: [] } };
+  expect((await x.request({ ...x.setup, data })).code).toBe(200);
+  await x.submit("statement", x.statement);
+  expect((await x.submit("discard")).code).toBe(409);
+  await x.tick();
+  expect(x.calls.at(-1)).toContain("Earlier case");
+  expect(x.calls.at(-1)).not.toContain("Later unrelated lesson");
+  x.control.now += 7 * 86400000;
+  const fresh = { ...x.statement, source: "Bank B", asOf: x.control.now };
+  await x.submit("statement", fresh);
+  x.people[2].model = "different";
+  await x.tick();
+  expect((await x.request()).schedule?.state).toBe("blocked");
+  expect((await x.submit("discard")).code).toBe(200);
+  const { key, revision } = (await x.request()).schedule!;
+  expect((await x.request({ key, revision, action: "update", data: { ...data, first: x.control.now }, approval: x.people })).code).toBe(200);
+  await x.tick();
+  expect(x.calls).toHaveLength(4);
+  expect((await x.request()).schedule?.count).toBe(1);
+  await x.submit("statement", fresh);
+  await x.tick();
+  expect((await x.request()).schedule?.count).toBe(2);
+  expect(x.calls).toHaveLength(8);
+});
+
+it.each(["seat", "model", "close", "lesson", "cap", "crash", "unattended"] as const)("blocks a stale or unauthorized schedule after %s", async reason => {
+  const x = make();
+  await x.request({ ...x.setup, data: { ...x.setup.data, twin: { sharedId: "excerpt", growth: "Margin", risk: "Low", lessons: [] } } });
+  await x.submit("statement", x.statement);
+  if (reason === "seat") x.control.paused = true;
+  if (reason === "model") x.people[2].model = "other";
+  if (reason === "close") x.control.closed = true;
+  if (reason === "lesson") x.control.shared = "";
+  if (reason === "unattended") x.control.capped = true;
+  if (reason === "cap") x.control.cap = 20;
+  if (reason === "crash") {
+    const data = JSON.parse(readFileSync(x.file, "utf8"));
+    data[0].state = "running";
+    writeFileSync(x.file, JSON.stringify(data));
+    x.restart();
+  }
+  await x.tick();
+  await x.tick();
+  expect(x.calls).toHaveLength(reason === "cap" ? 1 : 0);
+  expect(JSON.parse(readFileSync(x.file, "utf8"))[0].state).toBe("blocked");
+});
+
+it.each(["reconcile", "expired", "liquidity"])("keeps a corrected %s statement paused until the owner resumes", async reason => {
+  const x = make();
+  await x.request(x.setup);
+  const wrong = reason === "liquidity" ? { floor: 41 } : reason === "reconcile" ? { receipts: 41 } : {};
+  await x.submit("statement", { ...x.statement, ...wrong });
+  if (reason === "expired") x.control.now += 86_400_001;
+  await x.tick();
+  expect((await x.request()).schedule).toMatchObject({ state: "blocked", failure: reason });
+  expect((await x.submit("statement", { ...x.statement, asOf: x.control.now })).code).toBe(200);
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(0);
+  const snapshot = (await x.request()).schedule!;
+  expect(snapshot).toMatchObject({ state: "paused", pending: true, count: 0 });
+  expect(snapshot.failure).toBeUndefined();
+  await x.submit("resume");
+  await Promise.all([x.tick(), x.tick()]);
+  expect(x.calls).toHaveLength(4);
+  expect((await x.request()).schedule).toMatchObject({ state: "waiting", count: 1, pending: false });
+});
+
+it("allows fresh evidence after deferral only on explicit resume, keeping the next regular date", async () => {
+  const x = make();
+  x.control.defer = true;
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  const due = x.control.now + 7 * 86_400_000;
+  expect((await x.request()).schedule).toMatchObject({ state: "paused", due, count: 1 });
+  x.control.now += 2 * 86_400_000;
+  const update = { ...x.statement, asOf: x.control.now, source: "Inspection" };
+  expect((await x.submit("statement", { ...update, asOf: x.control.now - 86_400_001 })).code).toBe(409);
+  expect((await x.submit("statement", update)).code).toBe(200);
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(4);
+  await x.submit("discard");
+  expect((await x.request()).schedule).toMatchObject({ state: "paused", due, pending: false });
+  await x.submit("statement", update);
+  x.control.defer = false;
+  expect((await x.submit("resume")).code).toBe(200);
+  await Promise.all([x.tick(), x.tick()]);
+  expect(x.calls).toHaveLength(7);
+  expect((await x.request()).schedule).toMatchObject({ state: "waiting", due, pending: false, count: 2 });
+  await x.submit("pause");
+  expect((await x.submit("statement", { ...update, asOf: ++x.control.now, source: "Unscheduled" })).code).toBe(409);
+});

@@ -1,6 +1,7 @@
 import { accountSession, createAuth } from "../control-plane/src/auth";
 import { handleAccountAuth, checkScheduleProof, issueScheduleProof } from "../control-plane/src/mobile-schedule-authority";
-import { errorResponse, HTTPError, json, withBoundedRequestBody } from "../control-plane/src/http";
+import { accountDiscovery, expireDiscovery, readPin, refreshBrief } from "./discovery.mjs";
+import { errorResponse, HTTPError, json, readBoundedJSON, withBoundedRequestBody } from "../control-plane/src/http";
 import { handleSecurity, isSecurityRoute } from "./security";
 import { handleExtension, isExtensionRoute } from "./extension";
 
@@ -8,17 +9,23 @@ const methods = new Map([
   ["/api/auth/sign-out","POST"], ["/api/auth/revoke-sessions","POST"],
   ["/api/auth/get-session","GET"], ["/api/auth/list-sessions","GET"],
   ["/api/auth/revoke-session","POST"], ["/api/auth/revoke-other-sessions","POST"],
-  ["/v1/me","GET"], ["/v1/mobile-schedule-proof","POST"], ["/v1/mobile-schedule-proof/check","POST"],
+  ["/v1/discovery","POST"], ["/v1/me","GET"], ["/v1/mobile-schedule-proof","POST"], ["/v1/mobile-schedule-proof/check","POST"],
 ]);
 
 export default {
-  async fetch(input: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async scheduled(_event: ScheduledController, env: Env) { await expireDiscovery(env.DB); await refreshBrief(env.DB); },
+  async fetch(input: Request, env: Env & { NEWS_PUBLIC?: Fetcher; BLOG_PUBLIC?: Fetcher }, ctx: ExecutionContext): Promise<Response> {
     try {
       if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) return errorResponse(503,"account_unavailable");
       const url = new URL(input.url);
       if (url.origin !== env.BETTER_AUTH_URL) return errorResponse(404,"not_found");
       if (input.headers.has("Origin") && input.headers.get("Origin") !== url.origin) return errorResponse(403,"origin_denied");
       if (input.method === "POST" && input.headers.get("sec-fetch-site") === "cross-site") return errorResponse(403,"origin_denied");
+      if (input.method === "GET" && url.pathname === "/v1/discovery/pin") {
+        return Response.json({ href: await readPin(env.DB, url.searchParams.get("lang") ?? "") }, {
+          headers: { "cache-control": "public, max-age=30", "x-content-type-options": "nosniff" },
+        });
+      }
       if (methods.get(url.pathname) !== input.method &&
           !isSecurityRoute(url.pathname, input.method) && !isExtensionRoute(url.pathname, input.method))
         return errorResponse(404, "not_found");
@@ -32,6 +39,16 @@ export default {
       if (methods.get(url.pathname) !== input.method) return errorResponse(404,"not_found");
       if (url.pathname === "/v1/mobile-schedule-proof") return await issueScheduleProof(req,env,auth);
       if (url.pathname === "/v1/mobile-schedule-proof/check") return await checkScheduleProof(req,env);
+      if (url.pathname === "/v1/discovery") {
+        if (req.headers.get("origin") !== url.origin && !req.headers.get("authorization")?.startsWith("Bearer "))
+          return errorResponse(403,"origin_denied");
+        // Never fall back to a cookie when a supplied bearer failed verification.
+        const session = req.headers.has("authorization")
+          ? await accountSession(req, auth)
+          : await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true, disableRefresh: true } });
+        if (!session?.user.emailVerified || session.session.expiresAt.getTime() <= Date.now()) return errorResponse(401,"unauthorized");
+        return await accountDiscovery(env, session.user.id, await readBoundedJSON(req,2048),input.cf?.country);
+      }
       if (url.pathname === "/v1/me") {
         const session = await accountSession(req,auth);
         if (!session) return errorResponse(401,"unauthorized");
@@ -55,3 +72,4 @@ export default {
     }
   }
 };
+export { LegacySignIn } from "./legacy";

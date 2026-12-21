@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // This computer's connections, as they move once to the person's own Cloud: MCP servers with their secrets and
 // sign-ins, the AI keys bots run on, the connected-apps account and mailboxes. GET /api/cloud-connections names each,
 // never a secret; the secrets reach the desktop's main process only over its private port (login-handoff.ts), which

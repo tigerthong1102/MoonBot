@@ -87,6 +87,18 @@ class PairingClientTest {
             CompanionClient(connection, null, stub.client).requestMobileCode("user@example.invalid")
         }
         assertEquals(MobileAuthFailure.SEND_UNCONFIRMED, error.reason)
+        for ((body, expected) in listOf(
+            """{"error":"browser_required"}""" to MobileAuthFailure.BROWSER_REQUIRED,
+            """{"error":"not_invited"}""" to MobileAuthFailure.BROWSER_REQUIRED,
+            """{"error":"origin_denied","message":"browser_required"}""" to MobileAuthFailure.CODE_DENIED,
+            "browser_required" to MobileAuthFailure.CODE_DENIED,
+        )) {
+            val refusal = PairingStub { StubAction.reply(403, body) }
+            val failure = assertFailsWith<MobileAuthError> {
+                CompanionClient(connection, null, refusal.client).requestMobileCode("user@example.invalid")
+            }
+            assertEquals(expected, failure.reason)
+        }
 
         val success = PairingStub { StubAction.reply(200, """{"desktopHandoff":true}""") }
         assertTrue(CompanionClient(connection, null, success.client).requestMobileCode("user@example.invalid").desktopHandoff)

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 import { MODELGO_URL } from "../../shared/modelgo.ts";
 import { retainDisabledPin, withInventory } from "./account-catalog.ts";

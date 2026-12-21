@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Security: only Electron main confirms, allows and removes (`desktopMain`); the window or main lists and denies
 // (`desktopViewer`); no session of any scope does any of it. Any program here can ask, so the boundary is the person typing
 // the code MausBot shows: the desktop never shows it, and a request is allowed only after main confirmed the typed code

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { catalogEntry, skillDescription } from "@/lib/library-skill-presentation";
 import { activateLibrarySkill } from "@/lib/library-skill-use";
 import { offersSkillCommand } from "../../shared/skill-command";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Engines never see this, only an Authorization header. Callbacks: one pending sign-in per server, state
 // compared in constant time, single-valued parameters, and a listener that lives only until its last sign-in settles.
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";

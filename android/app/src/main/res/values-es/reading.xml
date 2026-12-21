@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">Tamaño del texto</string>
+    <string name="reading_width">Ancho del chat</string>
+    <string name="reading_standard">Estándar</string>
+    <string name="reading_wide">Amplio</string>
+    <string name="reading_full">Ancho completo</string>
+    <string name="reading_canvas">Fondo</string>
+    <string name="reading_photo">Elegir foto</string>
+    <string name="reading_error">No se pudo guardar esta foto.</string>
+    <string name="reading_blue">Azul</string>
+    <string name="reading_pink">Rosa</string>
+    <string name="reading_purple">Morado</string>
+    <string name="reading_green">Verde</string>
+    <string name="reading_reset">Restablecer</string>
+    <string name="reading_preview">Ajusta el tamaño del texto en este dispositivo.</string>
+    <string name="reading_default">Predeterminado</string>
+    <string name="reading_large">Grande</string>
+    <string name="reading_title">Apariencia</string>
+</resources>

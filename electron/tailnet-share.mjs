@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // This computer's own server for the person's other computers on the tailnet. `tailscale serve` fronts it with HTTPS when
 // the tailnet hands out certificates and nothing else holds the port; otherwise the server listens on its tailnet
 // addresses itself. Never Funnel: nothing here is reachable from outside the tailnet.

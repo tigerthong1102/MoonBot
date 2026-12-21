@@ -1,6 +1,8 @@
+// Modified for StartupBot.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { personalLook } from "./bot-look.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DEFAULT_BOT_COLOR, DEFAULT_BOT_NAME, MEMBER_BOT_NAME, defaultBotPerson, isDefaultCeo } from "../shared/default-bot.ts";
 import { takeImportName } from "../shared/import-name.ts";
@@ -98,12 +100,13 @@ function introduce(store: DefaultBotStore, bot: BotRecord, team?: string | null)
 export type DefaultBotIntro = (bot: BotRecord) => Omit<Message, "id" | "at">;
 
 /** A new MausBot, with its intro as its first message. On a Team Cloud it is its member's alone. */
-export function createDefaultBot(store: DefaultBotStore, options: { person?: string; team?: string | null; chief?: (id: string) => void; intro?: DefaultBotIntro; opened?: (bot: BotRecord) => void } = {}): BotRecord {
+export function createDefaultBot(store: DefaultBotStore, options: { language?: string; person?: string; team?: string | null; chief?: (id: string) => void; intro?: DefaultBotIntro; opened?: (bot: BotRecord) => void } = {}): BotRecord {
   const person = options.person?.trim().toLowerCase() ?? "";
   const taken = new Set(person ? [] : store.bots.map((bot) => bot.name.trim().toLowerCase()));
   const created = store.createBot({
     name: takeImportName(person ? MEMBER_BOT_NAME : DEFAULT_BOT_NAME, taken),
     color: DEFAULT_BOT_COLOR,
+    mascotBody: personalLook(store.bots, person, options.language).mascotBody,
     ...(person ? { visibility: { people: [person] } } : {}),
   }, { seedMessages: false, beforeShown: (made) => options.opened?.({ ...made, defaultBot: person ? { person } : {} }) });
   options.chief?.(created.id);
@@ -117,7 +120,7 @@ export function createDefaultBot(store: DefaultBotStore, options: { person?: str
  * place with no Chief of Staff at all gets MausBot as its Chief, so someone keeps an eye on the day; one that has a
  * Chief keeps it. */
 /** `opened`: a new one, before anyone is told of it, so its person's main chat is theirs from its first frame. */
-export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: string; person?: string; team?: string | null; opened?: (bot: BotRecord) => void }): BotRecord | null {
+export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: string; language?: string; person?: string; team?: string | null; opened?: (bot: BotRecord) => void }): BotRecord | null {
   const person = options.person?.trim().toLowerCase() ?? "";
   const marked = store.bots.filter((bot) => bot.defaultBot && defaultBotPerson(bot) === person)
     .sort((a, b) => a.createdAt - b.createdAt);
@@ -142,7 +145,7 @@ export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: str
     bot = store.bot(bot.id) ?? bot;
     introduce(store, bot, options.team);
   } else {
-    bot = createDefaultBot(store, { person, team: options.team, chief, opened: options.opened });
+    bot = createDefaultBot(store, { person, language: options.language, team: options.team, chief, opened: options.opened });
   }
   remember(options.dataDir, person, bot.id);
   return bot;

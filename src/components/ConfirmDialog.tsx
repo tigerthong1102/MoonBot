@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { AlertTriangle } from "lucide-react";
 

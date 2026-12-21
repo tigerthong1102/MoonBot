@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The server's own settings from the Settings pages, each applied with Undo. Writes go through PUT /api/config (or the one
 // route the page itself calls), so that route's checks, side effects and broadcasts still run.
 import { randomUUID } from "node:crypto";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import "../testing/scrub-ambient-omb-env.ts";
 
 import { mkdtempSync, readFileSync, statSync } from "node:fs";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The Claude driver's half of prompt-cache keep-warm: one tool-less request forked from a live session.
 //
 // Design ported from Cache Tax (MIT, Copyright (c) 2026 Karan Bansal,

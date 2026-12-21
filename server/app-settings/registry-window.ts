@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // More preferences the app window keeps, or reaches through the desktop app's bridge, each applied with Undo on a card
 // saying what it does. A window that can't apply one (a browser has no desktop bridge) refuses it.
 import { PLACE_SWATCHES, TALK_KEYS, type WindowPrefId } from "../../shared/app-settings.ts";
@@ -44,9 +45,9 @@ export function windowEntries(windowPref: WindowPref, read: (id: WindowPrefId) =
     flag("general.notificationFeed", "Notification feed", "Keep a feed of what bots did in the notifications panel.", "notifications", ["feed", "notification feed", "inbox"],
       "Keep a feed of bot updates", "Turn off the feed of bot updates"),
     // A privacy choice: a bot may turn it off, but only the person turns it on.
-    windowPref("general.analytics", "Share usage data and fetch website icons", "Anonymous usage data helps improve StartupBot. Turning this off also turns off @devs feedback and loads no website icons.", "analytics",
+    windowPref("general.analytics", "Help improve StartupBot", "Google Analytics receives feature usage and pseudonymous identifiers. Turning this off also turns off @devs feedback and loads no website icons.", "analytics",
       ["analytics", "telemetry", "privacy", "tracking", "usage data", "website icons", "favicons", "@devs"], "false (turning it on is done by the person, in Settings)",
-      { says: () => "Stop sharing usage data: @devs feedback and website icons turn off too", refusal: (on: boolean) => (on ? personOnly("Turning on Share usage data and fetch website icons", "analytics") : null) }),
+      { says: () => "Stop sharing usage data: @devs feedback and website icons turn off too", refusal: (on: boolean) => (on ? personOnly("Turning on Help improve StartupBot", "analytics") : null) }),
     flag("general.openAtLogin", "Open at login", "Start StartupBot when you log in to this computer (desktop app).", "startup", ["startup", "launch", "login", "open at login"],
       "Open StartupBot when you log in", "Don't open StartupBot at login"),
     windowPref("general.talkShortcut", "Talk shortcut", "A key held anywhere on this Mac to talk to StartupBot (desktop app).", "talk", ["talk", "voice", "dictation", "microphone", "hotkey"],

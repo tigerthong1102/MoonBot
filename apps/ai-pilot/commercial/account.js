@@ -1,3 +1,4 @@
+import { renderManagedTerms } from "./managed-terms-ui.js";
 import { commissionQueue } from "./commission-ui.js";
 import { billingLogin } from "./billing-login.js";
 import { rateEditor } from "./rate-ui.js";
@@ -7,6 +8,7 @@ import { noticeSettings, allowanceProgress, renderAllowanceNotice, renderSandbox
 import { routinePanel } from "./recurring-ui.js";
 import { workPanel, populateModels } from "./work-ui.js";
 import { accountLookup } from "./account-lookup-ui.js";
+import { checkoutActionLabel, checkoutDestination, checkoutPendingCopy, checkoutProviderName, checkoutResumeLabel } from "./dodo-checkout-ui.js";
 billingLanguage();
 const el = (id) => document.getElementById(id);
 const usd = (n) =>
@@ -22,6 +24,7 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  model_terms_required: t("Xem và xác nhận điều khoản dùng AI ở đầu trang.", "Review the AI terms at the top of this page."),
   subscription_changed: t("Thông tin thuê bao đã thay đổi. Hãy cập nhật và xem lại trước khi xác nhận.", "Your subscription changed. Refresh and review it before confirming."),
   stale_notices: t("Mốc cảnh báo vừa thay đổi. Hãy tải lại trước khi lưu.", "Your alert thresholds changed. Refresh before saving."),
   invalid_notices: t("Nhập ba số nguyên tăng dần từ 1 đến 99.", "Enter three increasing whole numbers from 1 to 99."),
@@ -40,8 +43,8 @@ const errors = {
   stale_catalog: t("Danh mục đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi chọn gói.", "Pricing has changed. Refresh and review the new terms before choosing a plan."),
   renewal_shortfall: t("Tạm ngừng nhận đơn mới và nâng gói. Hạn mức đã mua không thay đổi.", "New orders and upgrades are paused. Your existing allowance is unchanged."),
   sale_paused: t("Gói đang tạm dừng bán.", "This plan is temporarily unavailable."),
-  price_reused: "Hãy tạo mã giá mới trên Paddle cho phiên bản này.",
-  price_review: "Kiểm tra giá tháng USD, mã sản phẩm và trạng thái giá trên Paddle.",
+  price_reused: "Hãy tạo mã giá hoặc sản phẩm mới cho phiên bản này.",
+  price_review: t("Kiểm tra giá tháng USD và trạng thái sản phẩm.", "Check the monthly USD price and product status."),
   paddle_id: "Kiểm tra mã giá Paddle bắt đầu bằng pri_.",
   invalid_catalog: "Kiểm tra tên, mô hình đã chọn và giới hạn từng gói.",
   five_hour_limit: t("Đã chạm giới hạn 5 giờ của Plus. Kiểm tra lúc hạn mức bắt đầu phục hồi.", "You reached the Plus five-hour limit. Check when usage recovers."),
@@ -70,6 +73,7 @@ const errors = {
   payos_review: "Đang đối soát đơn payOS. Không thanh toán lại.",
   payos_unavailable: "Chưa xác nhận được trạng thái từ payOS. Kiểm tra đơn trước khi thử lại.",
   invalid_vnd: "Giá VND không hợp lệ. Hãy cập nhật bảng giá.",
+  checkout_expired: t("Đơn chưa thanh toán đã hết hạn. Hãy chọn lại gói.", "Your unpaid checkout has expired. Select a plan again."),
   checkout_domain: t("Chưa mở được trang thanh toán. Kiểm tra đơn trước khi tiếp tục.", "Checkout could not open. Check your order before continuing."),
   checkout_in_review: t("Đơn đang chờ kiểm tra. Không thanh toán lại.", "Your payment is under review. Do not pay again."),
 };
@@ -86,6 +90,7 @@ function clearView() {
   latestRefresh++;
   epoch++;
   view = undefined;
+  el("managedTerms").replaceChildren();
   el("member").hidden = true;
   el("preview").hidden = true;
   el("logout").hidden = true;
@@ -384,6 +389,7 @@ function catalogSettings(root, data, control) {
   node(
     section,
     "p",
+    data.billingProvider === "dodo" ? "Giá tháng bằng USD được đối chiếu với sản phẩm trên Dodo. Thay đổi chỉ áp dụng cho hợp đồng mới." :
     "Điều kiện mới chỉ áp dụng cho hợp đồng mới. Dừng bán cũng chặn chuyển vào gói. Tạo giá tháng USD mới trên cùng sản phẩm Paddle trước khi đổi giá. Giữ giá cũ cho hợp đồng hiện tại. Không bao gồm cloud.",
   );
   const rows = plans.map((p) => {
@@ -396,7 +402,7 @@ function catalogSettings(root, data, control) {
       else input.value = value ?? "";
       return input;
     }
-    rateEditor(group, p, (rate) => control("rate", revision, { rate }), { node, action });
+    rateEditor(group, p, (rate) => control("rate", revision, { rate }), { node, action, provider: data.billingProvider });
     const name = field("Tên gói", p.name, "text");
     const available = field("Mở bán", p.available, "checkbox");
     const follow = field("Tất cả mô hình tương thích của workspace, kể cả mô hình mới", p.models.includes("*"), "checkbox");
@@ -615,7 +621,7 @@ function renderAdmin(data) {
   for (const [key, title] of Object.entries({
     accounts: "Chi phí cao nhất · tối đa 200 kỳ và đơn hàng",
     holds: "Chờ đối soát",
-    events: "Thông báo Paddle cần xử lý",
+    events: data.billingProvider === "dodo" ? "Thông báo Dodo cần xử lý" : "Thông báo Paddle cần xử lý",
     adjustments: "Hoàn tiền và tranh chấp · số tiền tính bằng cent, chi phí AI tính bằng phần triệu USD",
     payouts: "Đợt chi đã ghi nhận, không tự động chuyển tiền",
     history: "Nhật ký thao tác",
@@ -625,7 +631,7 @@ function renderAdmin(data) {
     for (const row of data[key]) {
       node(section, "pre", JSON.stringify(row, null, 2));
       if (key === "events" && row.retryable)
-        action(section, t("Đối soát lại với Paddle · ", "Check again with Paddle · ") + row.id, () =>
+        action(section, t("Đối soát lại · ", "Check payment again · ") + row.id, () =>
           control("retryPayment", row.id, { attempts: row.attempts }),
         );
     }
@@ -678,6 +684,8 @@ async function refresh() {
   const request = ++latestRefresh;
   const a = await api("account");
   if (request !== latestRefresh) return;
+  const isDodo = a.billingProvider === "dodo";
+  const paymentProvider = checkoutProviderName(a.billingProvider, a.environment);
   if (!a.paddlePending) checkingCheckout = false;
   panel(a);
   schedules(a);
@@ -686,6 +694,16 @@ async function refresh() {
   el("member").hidden = false;
   el("logout").hidden = false;
   el("identity").textContent = a.email;
+  const ticket = epoch, accountView = view;
+  renderManagedTerms({
+    box: el("managedTerms"), terms: a.modelTerms, t, node, notify: msg,
+    models: [...a.models, ...a.plans.filter(p => p.available).flatMap(p => p.models)],
+    accept: async (choice) => {
+      if (ticket !== epoch || accountView !== view) return;
+      await api("model-terms", choice);
+      await refresh();
+    },
+  });
   const summary = el("summary"),
     g = a.period;
   summary.replaceChildren();
@@ -707,10 +725,14 @@ async function refresh() {
     : a.scheduledAction === "pause"
       ? t("Đã hẹn tạm dừng. Gói có thể tự hoạt động lại.", "A pause is scheduled. Your plan may resume automatically.")
       : a.state === "paused" || a.scheduledAction === "resume"
-        ? t("Kiểm tra ngày mở lại và khoản thu tiếp theo trên Paddle.", "Check the restart date and next charge on Paddle.")
+        ? isDodo
+          ? t("Kiểm tra ngày mở lại và khoản thu trên biên lai " + paymentProvider + ".", "Check the restart date and next charge on your " + paymentProvider + " receipt.")
+          : t("Kiểm tra ngày mở lại và khoản thu tiếp theo trên Paddle.", "Check the restart date and next charge on Paddle.")
         : a.renew && a.nextAt
           ? t("Gia hạn ", "Renews on ") + date(a.nextAt)
-          : t("Kiểm tra tình trạng gia hạn trên Paddle.", "Check your next billing date on Paddle.");
+          : isDodo
+            ? t("Kiểm tra tình trạng gia hạn trên biên lai " + paymentProvider + ".", "Check your next billing date on your " + paymentProvider + " receipt.")
+            : t("Kiểm tra tình trạng gia hạn trên Paddle.", "Check your next billing date on Paddle.");
   if (!g && a.subscribed && a.state === "paused") node(summary, "p", renewal);
   if (g) {
     const pending = g.pending ?? 0;
@@ -787,12 +809,14 @@ async function refresh() {
     const selected = a.plans.find((p) => p.id === waiting.plan);
     const status = node(summary, "p", "");
     status.setAttribute("role", "status");
-    const title = (selected ? monthlyTerms(selected) : t("Gói AI", "AI plan")) + " · Paddle. ";
-    const advice =
-      t("Nếu đã trả tiền, đừng thanh toán lần nữa. Chọn Cập nhật để kiểm tra hoặc liên hệ hỗ trợ kèm mã giao dịch.", "If you have paid, do not pay again. Select Refresh or contact support with your transaction ID.");
+    const { title, waiting: waitingCopy, advice } = checkoutPendingCopy({
+      billingProvider: a.billingProvider,
+      environment: a.environment,
+      plan: selected ? monthlyTerms(selected) : t("Gói AI", "AI plan"),
+      t,
+    });
     if (checkingCheckout && polls < 6) {
-      status.textContent =
-        title + t("Đang chờ máy chủ xác nhận thanh toán. Trang sẽ tự cập nhật. Không thanh toán lại.", "Waiting for payment confirmation. This page updates automatically. Do not pay again.");
+      status.textContent = title + waitingCopy;
       const wait = [1500, 2500, 4000, 6000, 10000, 15000][polls++];
       checkoutTimer = setTimeout(async () => {
         if (request !== latestRefresh || !checkingCheckout) return;
@@ -805,12 +829,17 @@ async function refresh() {
       }, wait);
     } else {
       status.textContent = title + t("Chưa xác nhận kích hoạt. ", "Activation is pending. ") + advice;
-      if (!checkingCheckout && waiting.canResume && selected?.available)
-        action(summary, t("Tiếp tục đơn Paddle nếu chưa trả tiền", "Resume Paddle checkout only if unpaid"), async () => {
-          const result = await checkoutRequest("checkout", { plan: selected.id, revision: a.revision, checkoutGeneration: a.checkoutGeneration, checkoutView: a.checkoutView });
-          location.assign(result.url);
+      if (isDodo && waiting.canCheckStatus && a.checkoutView)
+        action(summary, t("Kiểm tra trạng thái đơn", "Check order status"), async () => {
+          await checkoutRequest("checkout-status", { checkoutView: a.checkoutView });
+          await refresh();
         });
-      if (!checkingCheckout && a.checkoutView)
+      if (!checkingCheckout && waiting.canResume && selected?.available && a.accepting !== false)
+        action(summary, checkoutResumeLabel({ billingProvider: a.billingProvider, environment: a.environment, t }), async () => {
+          const result = await checkoutRequest("checkout", { plan: selected.id, revision: a.revision, checkoutGeneration: a.checkoutGeneration, checkoutView: a.checkoutView });
+          location.assign(checkoutDestination(result.url, a.billingProvider, a.environment, errors.checkout_domain));
+        });
+      if (!checkingCheckout && a.checkoutView && !isDodo)
         action(summary, t("Hủy đơn chưa thanh toán", "Cancel unpaid order"), async () => {
           if (!window.confirm(title + t("Hủy đơn này để chọn lại gói? Nếu đã trả tiền, hãy quay lại và cập nhật trạng thái.", "Cancel this order to choose another plan? If you have paid, go back and refresh your payment status."))) return;
           await checkoutRequest("cancel-checkout", { checkoutView: a.checkoutView });
@@ -820,9 +849,11 @@ async function refresh() {
   }
   const payosPending = a.payos?.pending;
   const payosPrepaid = a.payos?.prepaid === true;
+  if (isDodo && a.subscribed)
+    node(summary, "p", t("Quản lý hoặc hủy thuê bao từ biên lai do " + paymentProvider + " gửi.", "Manage or cancel your subscription from the receipt sent by " + paymentProvider + "."));
   const paddlePayments = a.payments.some((payment) => payment.currency !== "VND");
-  const hasPaddleBilling = a.subscribed && (!a.payments.length || paddlePayments);
-  if (!payosPending && !payosPrepaid && (hasPaddleBilling || paddlePayments)) {
+  const hasPaddleBilling = !isDodo && a.subscribed && (!a.payments.length || paddlePayments);
+  if (!isDodo && !payosPending && !payosPrepaid && (hasPaddleBilling || paddlePayments)) {
     action(summary, t("Hóa đơn và hỗ trợ thanh toán", "Invoices and billing support"), () => manage("portal"));
     if (a.renew)
       action(summary, t("Hủy gia hạn", "Cancel renewal"), () => {
@@ -862,8 +893,13 @@ async function refresh() {
     if (a.accepting === false || !p.available || payosPending || waiting) continue;
     const canBuy = !a.subscribed || a.restart;
     if (canBuy && !payosPrepaid)
-      action(card, a.restart ? t("Đăng ký lại qua Paddle", "Resubscribe via Paddle") : t("Chọn gói qua Paddle", "Choose plan via Paddle"), async () =>
-        location.assign((await checkoutRequest("checkout", { plan: p.id, revision: a.revision, checkoutGeneration: a.checkoutGeneration })).url),
+      action(
+        card,
+        checkoutActionLabel({ billingProvider: a.billingProvider, environment: a.environment, restart: a.restart, t }),
+        async () => {
+          const result = await checkoutRequest("checkout", { plan: p.id, revision: a.revision, checkoutGeneration: a.checkoutGeneration });
+          location.assign(checkoutDestination(result.url, a.billingProvider, a.environment, errors.checkout_domain));
+        },
       );
     const payosPrice = a.payos?.prices?.[p.id];
     if (canBuy && !payosPrepaid && Number.isSafeInteger(payosPrice) && payosPrice > 0) {
@@ -873,7 +909,7 @@ async function refresh() {
         payos(p, payosPrice, a.revision, a.payos.version, api, refresh),
       );
     }
-    if (!canBuy && !payosPrepaid && a.renew && p.id !== g?.plan && !a.nextPlan)
+    if (!isDodo && !canBuy && !payosPrepaid && a.renew && p.id !== g?.plan && !a.nextPlan)
       action(card, t("Đổi từ kỳ sau", "Change next period"), () => {
         if (
           window.confirm(

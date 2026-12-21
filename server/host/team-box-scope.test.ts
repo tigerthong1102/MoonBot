@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The fixture records the bubblewrap plan without executing a sandbox.
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";

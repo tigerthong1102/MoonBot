@@ -170,6 +170,10 @@
      ring, transparent everywhere else) of its own. */
   --color-composer: #1f1f1f;
   --color-composer-ring: #2a2a2a;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   /* popover and right-click menus. Same story as the composer: every skin
      but Daylight paints them in `card`, which there is the bot's bubble and
      a shade too grey for a menu. */
@@ -236,7 +240,7 @@
   --chat-card-pct: 88%;
   --chat-prose-max: 44rem;
   /* .chat-column: fills a narrow pane, then stops at this width and centers, so wider windows only grow the gutters. */
-  --chat-column-max: 60rem;
+  --chat-column-max: 56.75rem;
   /* Menus; a phone rounds them like its sheets. */
   --radius-menu: 12px;
   /* One set of timings for menus, popovers, dialogs and hover (MenuMotion.tsx). A menu or popover enters over
@@ -277,6 +281,28 @@
     --chat-bubble-pct: 88%;
     --chat-bubble-inset: 44px;
   }
+}
+:root[data-chat-text-size="xl"] {
+  --chat-text-font-size: 20px;
+  --chat-text-line-height: 30px;
+}
+:root[data-chat-text-size="xxl"] {
+  --chat-text-font-size: 24px;
+  --chat-text-line-height: 36px;
+}
+:root[data-chat-paper] :is([data-chat-canvas], [data-personal-inbox-pane], [data-reading-preview]) {
+  background: linear-gradient(var(--paper-shade), var(--paper-shade)), var(--chat-paper) center / var(--chat-paper-fit, cover) no-repeat var(--color-app);
+  --paper-shade: color-mix(in srgb, var(--color-app) 82%, transparent);
+}
+:root[data-chat-paper] [data-personal-inbox-pane] {
+  --paper-shade: transparent;
+}
+:root[data-chat-paper] [data-reading-preview] {
+  --paper-shade: color-mix(in srgb, var(--color-app) 65%, transparent);
+}
+:root[data-chat-text-size] :is([data-reading-preview], .chat-column-dock .mention-editor textarea) {
+  font-size: var(--chat-text-font-size);
+  line-height: var(--chat-text-line-height);
 }
 :root[data-chat-text-size="small"] {
   --chat-text-font-size: 13px;
@@ -331,6 +357,10 @@
   --color-raised-hover: #2c2c2c;
   --color-composer: #1f1f1f;
   --color-composer-ring: #2a2a2a;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #1f1f1f;
   --color-menu: #1f1f1f;    /* = card: unchanged */
   --color-menu-hover: #f5f5f50f;
@@ -403,6 +433,10 @@
   --color-raised-hover: #f2e9dc;  /* warm beige doubles as the hover fill */
   --color-composer: #ffffff;    /* = raised: unchanged */
   --color-composer-ring: transparent;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #ffffff;
   --color-menu: #ffffff;    /* = card: unchanged */
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -482,6 +516,10 @@
   --color-raised-hover: #322b21;
   --color-composer: #262019;    /* = raised: unchanged */
   --color-composer-ring: transparent;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #1e1a14;
   --color-menu: #1e1a14;    /* = card: unchanged */
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -560,6 +598,10 @@
   --color-raised-hover: #cfe4e1;
   --color-composer: #ffffff;    /* = raised: unchanged */
   --color-composer-ring: transparent;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #ffffff;
   --color-menu: #ffffff;    /* = card: unchanged */
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -629,6 +671,10 @@
   --color-raised-hover: #353941;
   --color-composer: #2a2d32;    /* = raised: unchanged */
   --color-composer-ring: transparent;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #22252a;
   --color-menu: #22252a;    /* = card: unchanged */
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -692,6 +738,10 @@
   --color-raised-hover: #e1e6ed;
   --color-composer: #ffffff;    /* = raised: unchanged */
   --color-composer-ring: transparent;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #ffffff;
   --color-menu: #ffffff;    /* = card: unchanged */
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -754,6 +804,10 @@
   --color-raised-hover: #37303d;
   --color-composer: #2b2630;    /* = raised: unchanged */
   --color-composer-ring: transparent;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #231f27;
   --color-menu: #231f27;    /* = card: unchanged */
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -845,6 +899,10 @@
   --color-accent-ink: #ffffff;
   --color-composer: #ffffff;
   --color-composer-ring: #1c1c1c1f;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-menu: #ffffff;
   --color-menu-hover: #1c1c1c0f;
   --color-menu-active: #1c1c1c14;
@@ -913,6 +971,10 @@
   --color-accent-ink: #ffffff;
   --color-composer: #ffffff;
   --color-composer-ring: #e3e9e4;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-menu: #ffffff;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
   --color-menu-active: var(--color-raised);
@@ -978,6 +1040,10 @@
   --color-accent-ink: #ffffff;
   --color-composer: #ffffff;
   --color-composer-ring: #1b1613;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-menu: #ffffff;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
   --color-menu-active: var(--color-raised);
@@ -1022,6 +1088,10 @@
   --color-raised-hover: #2e2539;
   --color-composer: #1d1725;
   --color-composer-ring: #352a40;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #201a29;
   --color-menu: #1e1827;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -1080,6 +1150,10 @@
   --color-raised-hover: #30284d;
   --color-composer: #1c1732;
   --color-composer-ring: #342b52;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #1f1936;
   --color-menu: #1d1834;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -1139,6 +1213,10 @@
   --color-raised-hover: #272a27;
   --color-composer: #161816;
   --color-composer-ring: #2c302c;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #1a1c1a;
   --color-menu: #1a1c1a;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -1330,7 +1408,7 @@
 /* Not `* + *`: a rule ending in "any element after a sibling" restyles all of a parent's children when one is put in front
    of them (see the settings rows' hairlines below). */
 [data-chat-bubble="simple"] .chat-md > :where(:not(:first-child)) {
-  margin-top: 10px;
+  margin-top: var(--space-row);
 }
 /* No lone last word in a bubble or a reply's paragraphs. */
 [data-chat-bubble="simple"],
@@ -1338,7 +1416,7 @@
   text-wrap: pretty;
 }
 .chat-md > * + .md-heading {
-  margin-top: 18px;
+  margin-top: var(--space-panel);
 }
 .chat-md > .md-heading:first-child {
   margin-top: 0;
@@ -1346,7 +1424,7 @@
 /* A short line keeps the tight chat bubble; a structured reply gets room to breathe. */
 [data-chat-bubble="simple"]:has(> .chat-md > :is(.md-heading, ul, ol, blockquote), > .chat-md pre),
 [data-reply-bubble] {
-  padding: 12px 16px;
+  padding: var(--space-row) var(--space-panel);
 }
 /* A table inside a reply is drawn in lines on the bubble, not as another grey box: a hairline edge, a faint header. */
 [data-reply-bubble] [data-table-card] {
@@ -1714,11 +1792,13 @@ body {
     background: color-mix(in srgb, var(--color-ink) 12%, transparent);
   }
   /* Dims the app under a first-run dialog as a sheet does: half in a light skin, deeper in a dark one. */
+  dialog.ui-modal::backdrop,
   .ui-scrim {
     background: rgb(0 0 0 / 0.5);
     animation: fade-in 200ms ease-out both;
   }
   @container style(--code-color-scheme: dark) {
+    dialog.ui-modal::backdrop,
     .ui-scrim { background: rgb(0 0 0 / 0.7); }
   }
   /* A lighter dim, for a dialog about the app behind it, which should still show through as it changes. */
@@ -1961,6 +2041,71 @@ body {
 [data-settings-look] [data-switch][aria-checked="true"] > span {
   left: 14px;
   background: var(--switch-knob-on);
+}
+[data-voice-hearing] {
+  overflow-wrap: anywhere;
+}
+[data-hearing-language] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: center;
+  gap: 8px 16px;
+}
+[data-voice-hearing] [data-settings-control] {
+  min-width: 0;
+  max-width: 100%;
+}
+[data-voice-hearing] [data-settings-select] {
+  min-width: min(100%, 160px);
+  max-width: 100%;
+}
+[data-voice-hearing] [data-settings-select] > select {
+  max-width: 100%;
+}
+[data-voice-hearing] :is([data-select-trigger], select) {
+  padding-inline: 8px 20px;
+}
+[data-voice-hearing] :is([data-look="select"], [data-select-native]) ~ svg {
+  right: auto;
+  inset-inline-end: 4px;
+}
+[data-voice-hearing] [data-switch]:dir(rtl) {
+  transform: scaleX(-1);
+}
+@container rows (max-width: 360px) {
+  [data-voice-hearing] [data-setting-row] {
+    padding-inline: 12px;
+  }
+  [data-voice-hearing] [data-settings-slot] {
+    display: none;
+  }
+}
+@media (width < 640px), (pointer: coarse) {
+  [data-hearing-language] {
+    padding-inline: 12px;
+  }
+  [data-voice-hearing] :is([data-select-trigger], select) {
+    min-height: 44px;
+  }
+  [data-voice-hearing] [data-switch] {
+    width: 44px;
+    height: 44px;
+    border-block: 10px solid transparent;
+    background-clip: padding-box;
+  }
+  [data-settings-look] [data-voice-hearing] [data-switch] {
+    border: solid transparent;
+    border-width: 12px 6px;
+    box-shadow: none;
+    background-clip: padding-box;
+  }
+  [data-settings-look] [data-voice-hearing] [data-switch][aria-checked="false"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--switch-outline);
+  }
 }
 /* One button family in Settings: 28 tall pills, 13/20 500; secondary on a 5% ink fill. */
 [data-settings-look] .ui-button {
@@ -2904,7 +3049,7 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   transition: none !important;
 }
 
-/* SupaMaus vector motion. The fast horizontal compression is the edge-on
+/* Avatar motion. The fast horizontal compression is the edge-on
    moment of a turn; face parallax, surface lighting, and orbiting vector marks
    sell the 3D rotation without duplicate silhouettes, raster frames, or WebGL. */
 .maus-character,
@@ -4274,3 +4419,94 @@ button:disabled.bg-danger {
 [data-composer-actions] > [data-composer-end="mic"] { order: var(--composer-order-mic, 0); }
 [data-composer-actions] > [data-call-root] { order: var(--composer-order-call, 0); }
 [data-composer-actions] > :is([data-composer-send], [data-composer-follow-up]) { order: var(--composer-order-send, 0); }
+
+/* Keep dense controls and reading preferences independent of the rhythm.
+   Three steps per golden ratio interval, rounded to the native type roles.
+   13, 15, 17 at the default size. Spacing follows 5, 8, 13, 21, 34, 55. */
+:root {
+  --sb-detail: 0.8125rem;
+  --sb-content: 0.9375rem;
+  --sb-title: 1.0625rem;
+  --space-tight: 0.3125rem;
+  --space-small: 0.5rem;
+  --space-row: 0.8125rem;
+  --space-panel: 1.3125rem;
+  --size-compact: 2.125rem;
+  --size-primary: 3.4375rem;
+}
+#welcome-title {
+  font-size: var(--sb-title);
+  line-height: 1.5rem;
+}
+[data-account-entry] form {
+  gap: var(--space-small);
+}
+/* A long translated action must not squeeze the email field into a sliver. */
+[data-account-entry] form:has(input[type="email"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-account-entry] form button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-account-entry] form :is(label, input, button[data-primary]) {
+  font-size: var(--sb-content);
+  line-height: 1.375rem;
+}
+[data-account-entry] form :is(input, button[data-primary]) {
+  min-height: var(--size-primary);
+}
+[data-account-entry] > p, [data-provider-grid] + .ui-button {
+  font-size: var(--sb-detail);
+  line-height: 1.25rem;
+}
+[data-provider-grid] {
+  gap: var(--space-small);
+  max-width: 23.75rem;
+}
+/* Balance the six shortcuts. Keep smaller, filtered sets centered. */
+[data-provider-grid]:has(> :nth-child(6):last-child) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6.75rem, 100%), 1fr));
+}
+[data-provider-grid]:has(> :nth-child(6):last-child) .ui-button-pill {
+  min-width: 0;
+  width: 100%;
+}
+[data-provider-grid] .ui-button-pill {
+  font-size: var(--sb-detail);
+  line-height: 1.125rem;
+  min-height: var(--size-compact);
+  padding-inline: var(--space-small);
+  gap: var(--space-tight);
+}
+[data-chathead-identity], [data-settings-look] [data-settings-actions] {
+  gap: var(--space-small);
+}
+[data-settings-look] [data-settings-field] {
+  gap: var(--space-tight);
+}
+[data-settings-rows] > [data-setting-row] {
+  gap: var(--space-row);
+  padding-block: var(--space-row);
+}
+[data-settings-look] :is([data-settings-reason], [data-settings-empty]) {
+  font-size: var(--sb-detail);
+  line-height: 1.25rem;
+}
+[data-sidebar-folder-row], [data-sidebar-group-row] {
+  column-gap: var(--space-tight);
+}
+[data-composer-row] {
+  row-gap: var(--space-tight);
+}
+@media (pointer: coarse), (max-width: 639px) {
+  [data-provider-grid] .ui-button-pill, [data-provider-grid] + .ui-button,
+  [data-account-entry] form button:not([data-primary]) {
+    min-height: max(44px, 2.75rem);
+  }
+  [data-account-entry] form input {
+    font-size: max(16px, var(--sb-content));
+  }
+}

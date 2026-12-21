@@ -304,3 +304,39 @@ test("a recent reasoning planner fits the approved ceiling including cache write
   assert.equal(calls[0].body.model,astra);
   assert.equal(calls[0].body.max_tokens,3072);
 });
+
+test("live catalog requires explicit version and provider lists, including after a refresh", async () => {
+  const { workspaceRoutes } = await import("./inference.mjs");
+  const config = { environment: "live", guardrail: "selected", workspace: "shop" };
+  const pins = [item(astra).canonical_slug];
+  const providers = ["openai"];
+  const policy = { allowed_models: pins, allowed_providers: providers };
+  let reads = 0;
+  const api = async (path) => {
+    if (path.startsWith("guardrails/"))
+      return { data: { id: config.guardrail, policy_type: "model_availability", config: policy } };
+    assert.equal(path, "models");
+    reads++;
+    return { data: [item(astra), item(future)] };
+  };
+  const list = () => workspaceRoutes(api, config, "fixture");
+  assert.deepEqual(await list(), [astra]);
+  for (const [allowed_models, allowed_providers] of [[pins, []], [[], providers], [[], []]]) {
+    Object.assign(policy, { allowed_models, allowed_providers });
+    await assert.rejects(list(), /policy_review/);
+  }
+  assert.equal(reads, 1);
+  assert.deepEqual(await workspaceRoutes(api, { ...config, environment: "sandbox" }, "fixture"), [astra, future]);
+});
+
+test("provider withdrawn during endpoint selection blocks the dispatch", async (t) => {
+  const { options, calls, draft, s } = await setup();
+  t.after(() => s.db.close());
+  options.providers = ["openai"];
+  options.endpointFor = () => {
+    options.providers = ["other"];
+    return options.endpoint;
+  };
+  await assert.rejects(draft("a", astra), /guardrail_review/);
+  assert.equal(calls.length, 0);
+});

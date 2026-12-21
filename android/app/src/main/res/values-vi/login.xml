@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">Đăng ký bằng email</string>
+    <string name="ui_login_your_email">Email của bạn</string>
+    <string name="ui_login_connect_with">Hoặc kết nối với</string>
+    <string name="ui_login_see_more">Xem thêm</string>
+</resources>

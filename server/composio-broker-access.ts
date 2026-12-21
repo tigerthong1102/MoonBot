@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Where connected apps go without a project key: the managed connected-apps
 // service (the desktop app hands its URL and token over; a Cloud computer reads
 // them from the environment). `composio.ts` re-exports these.

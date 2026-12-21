@@ -21,6 +21,6 @@
     <string name="team_wait">در حال پردازش…</string>
     <string name="team_note">پنج بررسی و یک خلاصه. هر مرحله را خودتان شروع کنید.</string>
     <string name="team_auto">انتخاب تیم و مدل‌ها با Ken</string>
-    <string name="team_auto_note">هر مرحله را تأیید کنید. حداکثر هفت مرحله.</string>
+    <string name="team_auto_note">هر مرحله را تأیید کنید. حداکثر ۱۱ مرحله.</string>
     <string name="team_audit">بررسی مستقل</string>
 </resources>

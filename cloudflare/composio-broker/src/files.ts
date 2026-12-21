@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Composio tools read uploaded files by s3key, not from the caller's disk.
 // File bytes must go directly to approved storage, never through this Worker.
 import { z } from "zod";

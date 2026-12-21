@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { applyDecisions, parseDecisions } from "../../shared/skill-burger/decisions.ts";

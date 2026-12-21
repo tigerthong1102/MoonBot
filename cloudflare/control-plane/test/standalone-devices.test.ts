@@ -192,52 +192,15 @@ it("registers an ES256 passkey, verifies a signed assertion, rejects replay and 
   expect(await (await call("/v1/passkey/list", undefined, jar)).json()).toEqual({ passkeys: [] });
 });
 
-it("keeps mandatory verification closed if deployment loses the widget configuration", async () => {
-  for (const bindings of [{}, { TURNSTILE_SITE_KEY: "site" }, { TURNSTILE_SECRET: "secret" }]) {
+it("serves a self-contained account page even with legacy widget bindings", async () => {
+  for (const bindings of [{}, { TURNSTILE_SITE_KEY: "old-key" }, { TURNSTILE_SECRET: "old-secret", TURNSTILE_SITE_KEY: "old-key" }]) {
     const settings = { ...env, STARTUPBOT_REQUIRE_TURNSTILE: "on", ...bindings };
     const page = await worker.fetch(new Request(origin + "/account"), settings, createExecutionContext());
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain('data-verification-unavailable="true"');
-    const options = new Request(origin + "/v1/passkey/login-options", {
-      method: "POST", headers: { origin, "content-type": "application/json" }, body: "{}",
-    });
-    expect((await worker.fetch(options, settings, createExecutionContext())).status).toBe(200);
-    for (const path of ["email-otp/send-verification-otp", "email-otp/request-password-reset", "sign-in/email"]) {
-      const req = new Request(origin + "/api/auth/" + path, { method: "POST" });
-      expect((await worker.fetch(req, settings, createExecutionContext())).status).toBe(503);
-    }
+    expect(await page.text()).not.toMatch(/turnstile|old-key|old-secret|data-sitekey|challenges\.cloudflare\.com/i);
+    expect(page.headers.get("content-security-policy")).toContain("frame-src 'none'");
     const me = await worker.fetch(new Request(origin + "/v1/me"), settings, createExecutionContext());
     expect(me.status).toBe(401);
-  }
-});
-
-it("guards both signup and password login when Turnstile is configured", async () => {
-  const { checkTurnstile } = await import("../../startupbot-accounts/turnstile");
-  const settings = { ...env, TURNSTILE_SITE_KEY: "public-test-key", TURNSTILE_SECRET: "fixture-secret" };
-  const page = await worker.fetch(new Request(origin + "/account"), settings, createExecutionContext());
-  const html = await page.text();
-  expect(html).toContain("public-test-key");
-  expect(html).not.toContain("fixture-secret");
-  expect(page.headers.get("content-security-policy")).toContain("frame-src https://challenges.cloudflare.com");
-  for (const endpoint of [
-    "email-otp/send-verification-otp",
-    "email-otp/request-password-reset",
-    "sign-in/email",
-  ]) {
-    const url = origin + "/api/auth/" + endpoint;
-    const req = new Request(url, { method: "POST", headers: { "x-startupbot-challenge": "test" } });
-    await expect(checkTurnstile(new Request(url, { method: "POST" }), settings)).rejects.toMatchObject({
-      status: 403,
-    });
-    const verify = (hostname: string) =>
-      checkTurnstile(req, settings, async (_url, options) => {
-        expect(options?.redirect).toBe("manual");
-        return Response.json({ success: true, hostname, action: "account" });
-      });
-    await expect(checkTurnstile(req, settings, async () => Response.redirect("https://other.test/")))
-      .rejects.toMatchObject({ status: 503 });
-    await expect(verify("other.example")).rejects.toMatchObject({ status: 403 });
-    await expect(verify(new URL(origin).hostname)).resolves.toBeUndefined();
   }
 });
 
@@ -246,6 +209,9 @@ it("keeps the verified identity stable from first browser enrollment through app
   const issuer = {
     ...env,
     STARTUPBOT_REQUIRE_PASSWORD: "on",
+    STARTUPBOT_REQUIRE_TURNSTILE: "on",
+    TURNSTILE_SITE_KEY: "old-key",
+    TURNSTILE_SECRET: "old-secret",
     EMAIL: {
       async send({ text }: { text: string }) {
         inbox.push(text);
@@ -335,4 +301,26 @@ it("only retries the original exchange with both secrets while the same delegate
   const id = sessions.find(s=>!s.current)!.id;
   expect((await call("/v1/sessions",{id},jar)).status).toBe(200);
   expect((await poll()).status).toBe(410);
+});
+
+it("serves an isolated human check without forms, credentials or a session", async () => {
+  const settings = { ...env, TURNSTILE_SITE_KEY: "public-test-key", TURNSTILE_SECRET: "fixture-secret" };
+  const url = origin + "/account/mobile-check";
+  const get = () => worker.fetch(new Request(url), settings, createExecutionContext());
+  const page = await get();
+  expect(page.status).toBe(200);
+  const html = await page.text();
+  expect(html).toContain("public-test-key");
+  expect(html).toContain('action: "account"');
+  expect(html).not.toMatch(/fixture-secret|<form|<input|document.cookie|fetch\(|localStorage|\/api\/auth\//);
+  expect(page.headers.get("set-cookie")).toBeNull();
+  expect(page.headers.get("cache-control")).toBe("no-store");
+  const csp = page.headers.get("content-security-policy")!;
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).toContain("form-action 'none'");
+  expect(csp).toContain("frame-src https://challenges.cloudflare.com");
+  expect(csp).not.toBe((await get()).headers.get("content-security-policy"));
+  const misconfigured = { ...settings, TURNSTILE_SECRET: "" };
+  expect((await worker.fetch(new Request(url), misconfigured, createExecutionContext())).status).toBe(503);
+  expect((await worker.fetch(new Request(url, { method:"POST" }), settings, createExecutionContext())).status).toBe(404);
 });

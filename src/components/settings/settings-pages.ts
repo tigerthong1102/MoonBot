@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { SettingsPageId } from "@/state/store";
 
 export const SETTINGS_PAGE_IDS = [

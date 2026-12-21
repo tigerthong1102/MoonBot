@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { redactParams, redactSecretsInText } from "../shared/redact.ts";
 import { formatServerText, isReferenceParam, type ServerText, type ServerTextParams } from "../shared/server-text.ts";
 import { CHAT_NOTICE } from "./chat-notices.ts";

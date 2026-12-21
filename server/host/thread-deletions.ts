@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Only an explicit thread.deleted event establishes deletion. Room and bot deletions have separate wire events.
 // Without a durable tombstone, a missing thread after restart has unknown status (404).
 /** The newest deletions kept; an older one reads as unknown. */

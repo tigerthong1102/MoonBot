@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Layer } from "../Layer";
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { UserPlus, Users } from "lucide-react";

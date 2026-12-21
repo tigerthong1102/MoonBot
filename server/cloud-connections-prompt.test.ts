@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it, vi } from "vitest";
 
 import { createConnectionPrompt, type ConnectionPromptSources } from "./cloud-connections-prompt.ts";

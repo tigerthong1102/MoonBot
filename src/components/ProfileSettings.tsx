@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState } from "react";
 import { api, type ConfigStatus } from "@/state/store";
 import { t } from "@/lib/i18n";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { InstanceInfo, ModelSelection } from "@/state/store";
 import { needsCli, needsSignIn } from "@/components/EngineSetup";
 import { t } from "./i18n";

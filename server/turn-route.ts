@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { sameModelSelection } from "../shared/thread-model.ts";
 import type { ModelCatalog, ModelSelection } from "./contracts.ts";
 import { isConversational, type ReplyStyle } from "../shared/reply-style.ts";

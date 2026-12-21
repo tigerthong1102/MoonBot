@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 

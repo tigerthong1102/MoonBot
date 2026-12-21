@@ -12,13 +12,13 @@ public enum MarkdownBlock: Equatable, Sendable {
 }
 
 public enum Markdown {
-    public static func blocks(_ source: String) -> [MarkdownBlock] {
+    public static func blocks(_ source: String, preserveLineBreaks: Bool = false) -> [MarkdownBlock] {
         var blocks: [MarkdownBlock] = []
         var paragraph: [String] = []
 
         func flushParagraph() {
             guard !paragraph.isEmpty else { return }
-            blocks.append(.paragraph(paragraph.joined(separator: " ")))
+            blocks.append(.paragraph(paragraph.joined(separator: preserveLineBreaks ? "\n" : " ")))
             paragraph.removeAll()
         }
 

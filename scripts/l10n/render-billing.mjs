@@ -29,10 +29,11 @@ const views = {
   composer: ["commands", "mention", "unmatched", "retry", "excerpt", "stop", "stopping", "next", "capacity", "context", "roomContext"],
   approval: ["menuWide", "menuCompact", "session", "key", "command", "computer", "longSite", "outbound"],
   access: ["none", "view", "chat", "edit", "phone", "suggest", "department"],
-  setup: ["pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"],
+  setup: ["accountEntry", "pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"],
   billing: ["choose", "pay", "late", "cancel", "done", "resume", "reset", "code", "replace"],
 }[mode];
 const screens = [[320, 568, 16], [390, 780, 16], [568, 320, 16], [640, 780, 16], [1024, 800, 16], [320, 568, 20], [568, 320, 20]];
+if (mode === "composer") screens.push([667, 375, 20], [844, 390, 20]);
 const chrome = await launchChrome(executable);
 const failures = [];
 let checks = 0;
@@ -43,8 +44,12 @@ try {
   const html = '<!DOCTYPE html><html data-skin="daylight"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
     css + '</style></head><body><div id="root" style="height:100dvh;overflow-y:auto"></div></body></html>';
   await page.evaluate(`document.open();document.write(${JSON.stringify(html)});document.close()`);
-  const avatar = readFileSync("public/startupbot-icon-192.png").toString("base64");
-  await page.evaluate(bundle.outputFiles[0].text.replaceAll("/startupbot-icon-192.png", "data:image/png;base64," + avatar));
+  let script = bundle.outputFiles[0].text;
+  for (const path of ["/startupbot-icon-192.png", "/startupbot-mascot-192.png"]) {
+    const image = readFileSync("public" + path).toString("base64");
+    script = script.replaceAll(path, "data:image/png;base64," + image);
+  }
+  await page.evaluate(script);
   for (const [width, height, font] of screens) {
     await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
     for (const row of rows) for (const view of views) {
@@ -55,6 +60,17 @@ try {
         await window.renderScene("${row.id}", "${view}");
         const root = document.querySelector("[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
         const failures = [];
+        if ("${view}" === "accountEntry") {
+          const email = root.querySelector('input[type="email"]');
+          const tiles = [...root.querySelectorAll("[data-provider-grid] button")];
+          const rows = new Map();
+          for (const tile of tiles) {
+            const y = Math.round(tile.getBoundingClientRect().top);
+            rows.set(y, (rows.get(y) ?? 0) + 1);
+          }
+          if (!email || email.clientWidth < 140 || email.scrollWidth > email.clientWidth + 1) failures.push("email width");
+          if (tiles.length !== 6 || new Set(rows.values()).size !== 1) failures.push("uneven provider grid");
+        }
         if (root.matches("[data-share-bot]") && /(botAccess|lookedAfter)[.][a-zA-Z]/.test(root.textContent)) failures.push("untranslated key");
         if (root.scrollWidth > innerWidth + 1) failures.push("page overflow");
         if (root.closest(".ui-scrim") && Number(getComputedStyle(root.closest(".ui-scrim")).opacity) < 1) failures.push("opening transition");

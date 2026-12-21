@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_computer_options">आप किसी कनेक्ट किए गए कंप्यूटर (क्लाउड पीसी सहित) का इस्तेमाल कर सकते हैं या StartupBot Desktop डाउनलोड कर सकते हैं।</string>
+    <string name="mobile_copy_link">लिंक कॉपी करें</string>
+    <string name="mobile_computer_needed">इस काम के लिए कंप्यूटर चाहिए।</string>
+    <string name="mobile_native_factor">ऑथेंटिकेटर ऐप का कोड</string>
+    <string name="mobile_native_credentials">अपना ईमेल और पासवर्ड जाँचें।</string>
+    <string name="mobile_native_password">पासवर्ड</string>
+    <string name="mobile_native_retry">फिर कोशिश करें</string>
+</resources>

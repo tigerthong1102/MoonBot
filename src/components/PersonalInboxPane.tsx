@@ -34,7 +34,8 @@ export function PersonalInboxPane({ overlay }: { overlay: boolean }) {
         return rect.left < pane.right && pane.left < rect.right && rect.top < pane.bottom && pane.top < rect.bottom;
       });
       const { x, y, width, height } = pane;
-      const bounds = overlay || modal || !width || !height ? null : { x, y, width, height };
+      const { chatTextSize: text, chatWidth: column, chatPaper } = document.documentElement.dataset;
+      const bounds = overlay || modal || !width || !height ? null : { x, y, width, height, text, column, paper: !!chatPaper };
       const key = JSON.stringify(bounds);
       if (key === previous) return;
       previous = key;
@@ -49,6 +50,7 @@ export function PersonalInboxPane({ overlay }: { overlay: boolean }) {
     window.addEventListener("resize", queue);
     const dialogs = new MutationObserver(queue);
     dialogs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["open", "hidden", "aria-modal"] });
+    dialogs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-chat-text-size", "data-chat-width", "data-chat-paper"] });
     render();
     return () => {
       layout.disconnect();

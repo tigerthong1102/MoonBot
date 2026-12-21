@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
 import { BrandTitle } from '@/components/brand-title';
 import { gitConfig } from './shared';

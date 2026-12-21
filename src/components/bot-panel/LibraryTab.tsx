@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { AppWindow, ChevronDown, FileText, Globe } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 

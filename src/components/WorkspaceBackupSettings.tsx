@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { TEAM_APP_EVENT_OMISSION, type WorkspaceBackupExportStatus, WorkspaceBackupSummary } from "../../shared/workspace-backup";

@@ -155,6 +155,22 @@ describe("kept Codex app-servers", () => {
     expect(kept.connection.alive).toBe(false);
   });
 
+  it("removes the idle timer and process when stdin fails during the configuration read", async () => {
+    const warm = codexWarmSessions<null>("idle-epipe");
+    const armed = armedIdleCount();
+    const kept = session();
+    const { child } = kept.connection;
+    expect(warm.keep("thread", kept)).toBe(true);
+    const closed = new Promise<void>((resolve) => child.stdin.once("close", resolve));
+    child.stdin.destroy(Object.assign(new Error("write EPIPE"), { code: "EPIPE" }));
+    await closed;
+    expect(warm.has("thread")).toBe(false);
+    expect(warm.take("thread", "{}", "native-1")).toBeNull();
+    expect(armedIdleCount()).toBe(armed);
+    await warm.retired();
+    expect(child.exitCode ?? child.signalCode).not.toBeNull();
+  });
+
   it("keep nothing when switched off", () => {
     vi.stubEnv("OMB_CODEX_SESSION_KEEP", "0");
     const warm = codexWarmSessions<null>("instance-d");
@@ -354,4 +370,37 @@ describe("a kept app-server lent for work of its own", () => {
     await second.release();
     expect(warm.has("thread-2")).toBe(false);
   });
+});
+
+it("retires an idle Codex connection when its input breaks before process exit", async () => {
+  const child = idleChild();
+  const connection = new CodexConnection(child);
+  const retired = vi.fn();
+  connection.exitedIdle = retired;
+  const closed = new Promise<void>((resolve) => child.stdin.once("close", resolve));
+  child.stdin.destroy(Object.assign(new Error("write EPIPE"), { code: "EPIPE" }));
+  await closed;
+  expect(connection.alive).toBe(false);
+  expect(retired).toHaveBeenCalledTimes(1);
+  const exited = once(child, "exit");
+  child.kill();
+  await exited;
+  expect(retired).toHaveBeenCalledTimes(1);
+});
+
+it("reports a broken input to the active turn instead of retiring another session", async () => {
+  const child = idleChild();
+  const connection = new CodexConnection(child);
+  const retired = vi.fn();
+  const error = vi.fn();
+  connection.exitedIdle = retired;
+  connection.attach({ message: vi.fn(), error, close: vi.fn() });
+  const closed = new Promise<void>((resolve) => child.stdin.once("close", resolve));
+  const failure = Object.assign(new Error("write EPIPE"), { code: "EPIPE" });
+  child.stdin.destroy(failure);
+  await closed;
+  expect(error).toHaveBeenCalledTimes(1);
+  expect(error).toHaveBeenCalledWith(failure, "stdin");
+  expect(retired).not.toHaveBeenCalled();
+  expect(connection.alive).toBe(false);
 });

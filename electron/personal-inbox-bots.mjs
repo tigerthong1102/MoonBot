@@ -1,3 +1,4 @@
+import { registerInboxSkills } from "./personal-inbox-skills.mjs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { app, dialog, Menu, safeStorage as nativeSafeStorage } from "electron";
@@ -11,7 +12,7 @@ import { createBotWorkspaceIdentities } from "./bot-workspace-identities.mjs";
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const preparations = new Map();
 
-export function personalInboxBots(window, page, origin, localRequest, language = "en", { identityOnly = false, safeStorage = nativeSafeStorage } = {}) {
+export function personalInboxBots(window, page, origin, localRequest, language = "en", { identityOnly = false, safeStorage = nativeSafeStorage, translate } = {}) {
   const workspace = window.webContents;
   const localOrigin = new URL(workspace.getURL()).origin;
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(localOrigin)) return null;
@@ -87,6 +88,7 @@ export function personalInboxBots(window, page, origin, localRequest, language =
     }
     return response.json();
   }
+  if (!identityOnly && translate) registerInboxSkills({ page, window, local, cloud, current, origin, bindings, translate });
   const claims = createPersonalInboxClaims(cloud);
   const picksInFlight = new Set();
   const preparationRetryAt = new Map();
@@ -374,6 +376,7 @@ export function personalInboxBots(window, page, origin, localRequest, language =
             id: entry[0],
             ...(entry[1].workspaceId ? { workspaceId: entry[1].workspaceId } : {}),
             topic: job.topic,
+            ...(job.artifact && { artifact: job.artifact }),
             prior: job.prior,
             locale: job.locale,
           });

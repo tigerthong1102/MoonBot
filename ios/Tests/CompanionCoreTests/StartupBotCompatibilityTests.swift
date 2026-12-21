@@ -15,7 +15,7 @@ final class StartupBotCompatibilityTests: XCTestCase {
     func testNativeCredentialEncryptionKeepsThePublishedV1Domain() {
         XCTAssertEqual(PhoneSecretCrypto.info, "OpenMausBot phone credential v1")
     }
-    func testUnknownAndDefaultBodiesUseTheStartupBotLogo() {
+    func testUnknownAndDefaultBodiesUseTheStartupBotMascot() {
         XCTAssertTrue(MausSilhouette.usesDefaultBody(nil))
         XCTAssertTrue(MausSilhouette.usesDefaultBody("cursor"))
         XCTAssertTrue(MausSilhouette.usesDefaultBody("unknown"))

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Automations as a person uses them, end to end in the real app: the real server and its webhook receiver in a
 // temporary home, a scripted engine that obeys tool calls, the real renderer in headless Chrome. Every step leaves a
 // screenshot. Run with OMB_UI_E2E=1; OMB_AUTOMATIONS_JOURNEY_SHOTS=DIR keeps the screenshots there.

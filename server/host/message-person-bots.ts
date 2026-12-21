@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { allowsTool } from "../../shared/tool-scope.ts";
 import { linkedId } from "../bot-link/protocol.ts";
 import { namesTeammate, peerName, sharedNameChoices, type RosterMember } from "../peer-roster.ts";

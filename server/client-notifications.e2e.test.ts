@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // Who a team bot is shared with, at the top right of its chat header beside Share: the faces of the people added for
 // someone who can edit it, one "Everyone in Acme" mark when everyone can use it, nothing for a bot only its owner uses,

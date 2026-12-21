@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The announcements feed: cards the project publishes by editing announcements/announcements.json on main. The app
 // downloads that file and draws each card itself with its own notice card; the file carries words, a picture's
 // address, one of a few fixed button actions and who the card is for, never markup or code.

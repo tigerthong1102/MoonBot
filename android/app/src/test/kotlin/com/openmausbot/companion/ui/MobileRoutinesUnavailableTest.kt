@@ -50,11 +50,14 @@ class MobileRoutinesUnavailableTest {
         MockWebServer().use { server ->
             server.start()
             mount(server.port, "startupbot-mobile:fixture") {
-                SettingsScreen(onBack = {}, onOpenRoutines = {})
+                SettingsScreen(onBack = {}, onOpenRoutines = {}, onOpenConnectedApps = {}, onOpenVoice = {})
             }
             compose.onNodeWithText(compose.activity.getString(R.string.ui_threads_routines)).assertExists()
             compose.onNodeWithText(compose.activity.getString(R.string.mobile_routines_background_limits)).assertExists()
             compose.onNodeWithText(compose.activity.getString(R.string.mobile_routines_notifications_unavailable)).assertExists()
+            listOf(R.string.ai_twin_title, R.string.ui_connected_apps, R.string.ui_voice).forEach {
+                compose.onNodeWithText(compose.activity.getString(it)).assertDoesNotExist()
+            }
             assertEquals(0, server.requestCount)
         }
     }

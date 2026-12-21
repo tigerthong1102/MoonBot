@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { AppConfig } from "./config.ts";
 import type { BotRecord } from "./store.ts";
 import type { ProviderInstance, TextGenerationOptions } from "./contracts.ts";

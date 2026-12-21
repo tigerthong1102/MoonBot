@@ -1,4 +1,4 @@
-// This module only exports: openmausbot.ts runs main(), so bundling this file into other entries never runs it twice.
+/* Modified for StartupBot. */ // This module only exports: openmausbot.ts runs main(), so bundling this file into other entries never runs it twice.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from "node:fs";

@@ -1,3 +1,4 @@
+import { exportHistory, searchHistory, visiblePost } from "./inbox-history";
 import { checkOutreach, day, firstMessageLink, requestBanner, spamReport } from "./inbox-safety";
 import { contact, introduction, openContact, requireAccounts } from "./inbox-contact";
 import { groupAuthorUsername } from "./inbox-twin-username";
@@ -5,6 +6,8 @@ import { grantedNoticeAtPost } from "./inbox-generated-scope";
 import { pendingBotTurns, roomBots } from "./inbox-bots";
 import { botIdentities } from "./inbox-bot-identities";
 import { routineQuestion } from "./inbox-routine-question";
+import { missionSignal, taxiDistance, missionSummary, twinMission } from "./inbox-twin-mission";
+import { openTwin, twinContact, twinSettings, twinCanReceive } from "./inbox-twin-direct";
 import { canPost } from "./inbox-files";
 import { groupManager, joinGroup, moderate } from "./inbox-group";
 import { z } from "zod";
@@ -21,6 +24,7 @@ const email = z
   .max(254)
   .transform((value) => value.toLowerCase());
 const create = z.discriminatedUnion("kind", [
+  twinContact,
   contact,
   z.object({ kind: z.literal("direct"), id: z.uuid(), email, guest: guestOptions.optional(), instant: z.boolean().default(false) }),
   z.object({
@@ -32,6 +36,7 @@ const maxPostLength = 8000;
 export const maxPostBytes = 6 * maxPostLength + 1024;
 const post = z.object({
   nonce: z.uuid(),
+  bot: z.uuid().optional(), afterSeq:z.number().int().nonnegative().optional(),
   generatedNotice: z.uuid().optional(),
   kind: z.enum(["text", "skill", "task"]),
   body: z.string().trim().min(1).max(maxPostLength),
@@ -107,7 +112,10 @@ function changed(result: D1Result) {
 
 async function roomDetail(db: D1Database, user: string, room: string, before: number, now: number, exact: boolean) {
   const [access, members, posts, requests, bans] = await db.batch<Row>([
-    db.prepare(`SELECT r.owner,r.approval,r.announcements,
+    db.prepare(`SELECT r.owner,r.approval,r.announcements,r.ttl_days AS ttlDays,
+      (SELECT json_group_array(json_object('id',b.id,'name',b.name,'owner',u.email,'muted',coalesce(1-s.banned,0)))
+        FROM inbox_room_bots rb JOIN inbox_bots b ON b.id=rb.bot JOIN "user" u ON u.id=rb.owner
+        LEFT JOIN inbox_bot_restrictions s ON s.room=rb.room AND s.bot=rb.bot WHERE rb.room=r.id) AS roomBots,
       (SELECT json_group_array(q.id) FROM inbox_routine_questions q JOIN inbox_group_twins seat
         ON seat.room=q.room AND seat.owner=q.owner AND seat.stamp=q.stamp
         WHERE q.room=r.id AND q.peer=m.person AND q.post>m.after_seq AND q.picked IS NULL AND q.expires>?3
@@ -127,11 +135,11 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
       .bind(user, room, room, user),
     db
       .prepare(
-        `SELECT p.*, (SELECT linked.post FROM inbox_routine_questions linked WHERE linked.reply=p.seq AND linked.post>m.after_seq) AS replyTo,q.id AS questionId,q.owner AS questionOwner,q.choices AS questionChoices,q.expires AS questionExpires,q.picked AS questionPicked,CASE WHEN f.post IS NULL AND upload.post IS NULL THEN p.kind ELSE 'file' END AS shownKind,coalesce(upload.size,length(f.bytes)) AS fileSize,CASE WHEN r.contact_peer IS NOT NULL AND u.id!=m.person THEN '@'||h.handle ELSE u.email END AS authorEmail
+        `SELECT p.*, CASE WHEN r.kind='direct' AND ((p.bot_name='AI Twin' AND p.twin_handle IS NOT NULL) OR (r.twin_dm=1 AND (p.generated_reply OR p.exact_reply))) THEN h.handle END AS directTwin, (SELECT linked.post FROM inbox_routine_questions linked WHERE linked.reply=p.seq AND linked.post>m.after_seq) AS replyTo,q.id AS questionId,q.owner AS questionOwner,q.choices AS questionChoices,q.expires AS questionExpires,q.picked AS questionPicked,CASE WHEN f.post IS NULL AND upload.post IS NULL THEN p.kind ELSE 'file' END AS shownKind,coalesce(upload.size,length(f.bytes)) AS fileSize,CASE WHEN r.contact_peer IS NOT NULL AND u.id!=m.person THEN '@'||h.handle ELSE u.email END AS authorEmail
       FROM inbox_posts p JOIN inbox_rooms r ON r.id=p.room LEFT JOIN inbox_twin_handles h ON h.owner=p.author LEFT JOIN inbox_routine_questions q ON q.post=p.seq AND q.peer=? AND q.expires>? AND EXISTS(SELECT 1 FROM inbox_group_twins seat WHERE seat.room=q.room AND seat.owner=q.owner AND seat.stamp=q.stamp) LEFT JOIN inbox_files f ON f.post=p.seq
       LEFT JOIN inbox_uploads upload ON upload.post=p.seq
       JOIN inbox_members m ON m.room=p.room AND m.person=? AND m.state='active'
-      JOIN "user" u ON u.id=p.author WHERE p.room=? AND p.seq>m.after_seq AND p.seq<? AND p.created>=?
+      JOIN "user" u ON u.id=p.author WHERE p.room=? AND ${visiblePost} AND p.seq<? AND p.created>=?
       ORDER BY p.seq DESC LIMIT ?`,
       )
       .bind(user,now,user, room, before, now - inboxRetention, pageSize + 1),
@@ -141,20 +149,23 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
       WHERE b.room=?1 AND EXISTS(${groupManager}) ORDER BY u.email`).bind(room,user),
   ]);
   if (!access.results.length) return null;
-  const {liveRoutineQuestions,...group}=access.results[0];
+  const {liveRoutineQuestions,roomBots,...group}=access.results[0];
   return {
     liveRoutineQuestions:JSON.parse(String(liveRoutineQuestions)),
+    bots:JSON.parse(String(roomBots)),
     group, requests: requests.results, bans: bans.results,
     members: members.results.map(({username,twinHandle,twinInvited,...member}) => ({
       ...member, ...(username && {username}), ...(twinHandle && {twinHandle}), ...(twinInvited && {twinInvited}),
     })),
     posts: posts.results.slice(0, pageSize).reverse().map(p => ({
       seq: p.seq, kind: p.shownKind, fileSize: p.fileSize, body: p.body, created: p.created,
+      ...(p.author === user && z.uuid().safeParse(p.nonce).success && {clientNonce:p.nonce}),
       ...(p.replyTo && {replyTo:p.replyTo}),
       ...(p.questionId && {routineQuestion: {id:p.questionId,owner:p.questionOwner,choices:JSON.parse(String(p.questionChoices)),expires:p.questionExpires,picked:p.questionPicked}}),
-      botName: p.bot_name, author: p.authorEmail,
+      ...(p.expires_at && {expiresAt:p.expires_at}),
+      ...(p.bot_id && {botId:p.bot_id}), botName: p.bot_name, author: p.authorEmail,
       ...(p.author_username && { authorUsername:p.author_username }),
-      ...(p.twin_handle && { twinHandle:p.twin_handle }),
+      ...(p.directTwin ? {directTwin:p.directTwin} : p.twin_handle && { twinHandle:p.twin_handle }),
       ...(exact && { exactReply: p.exact_reply }),
       ...(p.generated_reply && { generatedReply: p.generated_reply }),
     })),
@@ -172,6 +183,20 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
   };
   const db = env.DB;
   const url = new URL(req.url);
+  if (url.pathname === "/api/twin-mission" && req.method === "POST") {
+    await limit(db,user,"inbox_twin_mission",12,60_000);
+    await limit(db,user,"inbox_post",60,60_000);
+    return twinMission(req,db,user,beforeOutreach);
+  }
+  if (url.pathname === "/api/twin-direct") return twinSettings(req,env,user,beforeOutreach);
+  if (url.pathname === "/api/rooms/search" && req.method === "POST") {
+    const input = await body(req, z.strictObject({
+      query: z.string().trim().min(1).max(128),
+      before: z.int().positive().optional(),
+    }));
+    await limit(db, user, "inbox_search", 90, 60_000);
+    return searchHistory(db, user, input.query, input.before, inboxRetention, req.headers.get("x-inbox-language"));
+  }
   const skillDownload = /^\/api\/saved\/([0-9]{1,16})\/download$/.exec(url.pathname);
   if (skillDownload && req.method === "GET") {
     const seq = Number(skillDownload[1]);
@@ -199,7 +224,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
   if (botRoom) {
     if (req.method === "POST") {
       const input = await req.clone().json<{action?:string; username?:unknown}>().catch(() => ({} as {action?:string; username?:unknown}));
-      if (input?.action === "start") await limit(db,user,"inbox_bot_discussions",8,86400_000);
+      if (input?.action === "start" || input?.action === "create") await limit(db,user,"inbox_bot_discussions",8,86400_000);
       if (input?.action === "challenge" || (input?.action === "invite" && typeof input.username === "string")) await limit(db,user,"inbox_bot_claim",30,60_000);
     }
     return roomBots(req,db,botRoom[1],user);
@@ -260,7 +285,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
           `INSERT INTO inbox_saved(person,source_seq,kind,body)
       SELECT ?,p.seq,p.kind,p.body FROM inbox_posts p JOIN inbox_members m ON m.room=p.room
       WHERE p.seq=? AND p.kind IN ('skill','task') AND m.person=? AND m.state='active'
-      AND p.seq>m.after_seq AND p.created>=? AND
+      AND ${visiblePost} AND p.created>=? AND
       ((SELECT count(*) FROM inbox_saved WHERE person=?)<200 OR EXISTS
         (SELECT 1 FROM inbox_saved WHERE person=? AND source_seq=p.seq))
       ON CONFLICT(person,source_seq) DO UPDATE SET source_seq=excluded.source_seq`,
@@ -273,24 +298,33 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     if (req.method === "GET") {
       const rooms = await db
         .prepare(
-          `SELECT r.id,r.kind,r.title,m.state,m.after_seq AS afterSeq,CASE WHEN m.state='active' THEN r.revision ELSE 0 END AS revision,m.admin,m.muted,r.announcements,r.owner=?1 AS isOwner,
+          `SELECT r.id,r.kind,r.title,${missionSummary} AS mission,
+        CASE WHEN r.twin_dm=1 THEN CASE WHEN coalesce(t.enabled,0)=0 THEN 'off' WHEN NOT ${twinCanReceive} THEN 'budget' ELSE t.mode END END AS twinState,m.state,m.after_seq AS afterSeq,CASE WHEN m.state='active' THEN r.revision ELSE 0 END AS revision,m.admin,m.muted,m.silenced,r.announcements,r.owner=?1 AS isOwner,
+        CASE WHEN m.state='active' THEN r.history_revision + m.private_revision + m.cleared_through ELSE 0 END AS historyRevision,
         ${requestBanner} AS requestBanner,
         ${env.INBOX_GENERATED_ANSWER === "1" ? "(SELECT stamp FROM inbox_group_twins seat WHERE seat.room=r.id AND seat.owner=m.person AND m.state='active') AS routineSeat," : ""}
         last.seq AS lastSeq,substr(last.body,1,100) AS snippet,last.created AS lastAt,
         CASE WHEN r.contact_peer IS NOT NULL THEN '@'||h.handle ELSE u.email END AS inviter,
         CASE WHEN r.contact_peer IS NOT NULL AND EXISTS(SELECT 1 FROM inbox_members waiting WHERE waiting.room=r.id AND waiting.person=r.contact_peer AND waiting.state='pending')
           THEN CASE WHEN r.intro_nonce IS NULL THEN 'open' ELSE 'sent' END END AS introduction,
-        CASE WHEN m.state='pending' AND r.contact_peer=m.person THEN (SELECT body FROM inbox_posts WHERE room=r.id AND author=r.owner AND nonce=r.intro_nonce AND created>=?2) END AS firstText
+        CASE WHEN m.state='pending' AND r.contact_peer=m.person THEN (SELECT iif(bot_name='AI Twin','@AITwin.'||twin_handle||' · ','')||body FROM inbox_posts WHERE room=r.id AND author=r.owner AND nonce=r.intro_nonce AND created>=?2) END AS firstText
         FROM inbox_members m JOIN inbox_rooms r ON r.id=m.room LEFT JOIN inbox_twin_handles h ON h.owner=r.owner
         JOIN "user" u ON u.id=r.owner
+        LEFT JOIN inbox_twin_direct t ON t.owner=r.contact_peer AND r.twin_dm=1
         LEFT JOIN inbox_posts last ON last.seq=(SELECT p.seq FROM inbox_posts p
-          WHERE m.state='active' AND p.room=r.id AND p.seq>m.after_seq AND p.created>=?2
+          WHERE m.state='active' AND p.room=r.id AND ${visiblePost} AND p.created>=?2
           ORDER BY p.seq DESC LIMIT 1)
-        WHERE m.person=?1 AND (m.state='active' OR r.contact_peer IS NULL OR r.intro_nonce IS NOT NULL OR r.contact_requested=1)
+        WHERE m.person=?1 AND (r.twin_dm=0 OR m.person=r.owner OR last.seq IS NOT NULL)
+        AND (m.state='active' OR r.contact_peer IS NULL OR r.intro_nonce IS NOT NULL OR r.contact_requested=1)
         ORDER BY coalesce(last.created,r.created) DESC,r.id`,
         )
         .bind(user, Date.now() - inboxRetention, Date.now())
         .all<Row>();
+      for (const room of rooms.results) {
+        if (room.twinState === null) delete room.twinState;
+        if (room.mission) room.mission=JSON.parse(String(room.mission));
+        else delete room.mission;
+      }
       const open = url.searchParams.get("open");
       if (!open) return json({ rooms: rooms.results });
       const selected = rooms.results.find((r) => r.id === open && r.state === "active");
@@ -303,8 +337,9 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     if (req.method !== "POST") throw new HTTPError(405, "method_not_allowed");
     const input = await body(req, create);
     await limit(db, user, "inbox_create", 20, 86400_000);
+    if (input.kind === "twin") return openTwin(db,user,input,beforeOutreach);
     if (input.kind === "contact") return openContact(db,user,input,beforeOutreach);
-    if (input.kind === "direct" || input.invitees.length) await beforeOutreach();
+    if (input.kind === "group" && input.invitees.length) await beforeOutreach();
     if (input.kind === "group" && input.accountsOnly) {
       if (input.guest) throw new HTTPError(400,"invalid_request");
       await requireAccounts(db,input.invitees);
@@ -319,10 +354,17 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     const title = input.kind === "group" ? input.title : input.email;
     const direct = `SELECT r.id FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id
       JOIN "user" owner ON owner.id=r.owner
-      WHERE r.kind='direct' AND m.person=?1 AND
+      WHERE r.kind='direct' AND r.twin_dm=0 AND m.person=?1 AND
       ((r.owner=?1 AND (r.title=?2 OR r.contact_peer=(SELECT id FROM "user" WHERE email=?2)))
         OR (r.owner!=?1 AND owner.email=?2))
       ORDER BY (SELECT count(*) FROM inbox_members WHERE room=r.id AND state='active') DESC,r.created,r.id LIMIT 1`;
+    if (input.kind === "direct") {
+      if (!input.guest) {
+        const known = await db.prepare(direct).bind(user, title).first<string>("id");
+        if (known) return json({ id: known });
+      }
+      await beforeOutreach();
+    }
     const insertRoom = db.prepare(`INSERT INTO inbox_rooms(id,kind,title,owner,created,membership_history_complete)
         SELECT ?3,?4,?2,?1,?5,?4='group' WHERE (SELECT count(*) FROM inbox_rooms WHERE owner=?1)<100
         AND (?4!='direct' OR NOT EXISTS (${direct})) ON CONFLICT DO NOTHING`)
@@ -357,11 +399,15 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     }
     return json({ id });
   }
-  const match = /^\/api\/rooms\/([0-9a-f-]{36})(?:\/(invite|accept|leave|close|remove|block|report|hide-banner|posts|moderate))?$/.exec(
+  const match = /^\/api\/rooms\/([0-9a-f-]{36})(?:\/(invite|accept|leave|close|remove|block|report|hide-banner|posts|moderate|export))?$/.exec(
     url.pathname,
   );
   if (!match) throw new HTTPError(404, "unavailable");
   const [, room, action] = match;
+  if (action === "export" && req.method === "GET") {
+    await limit(db,user,"inbox_export",10,60000);
+    return exportHistory(db,room,user,inboxRetention);
+  }
   const now = Date.now();
   if (req.method === "GET" && !action) {
     const before = z.coerce
@@ -474,19 +520,36 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     const input = await body(req, post, maxPostBytes);
     if (redactSecretsInText(input.body) !== input.body) throw new HTTPError(400, "contains_secret");
     await limit(db, user, "inbox_post", 60, 60000);
+    if (input.bot) {
+      if (input.afterSeq === undefined || input.generatedNotice) throw new HTTPError(400,"invalid_request");
+      return changed(await db.prepare(`INSERT INTO inbox_posts(room,author,nonce,kind,body,created,bot_name,bot_id)
+        SELECT room,owner,?3,?4,?5,?6,name,bot FROM inbox_writable_bots
+        WHERE room=?1 AND owner=?2 AND bot=?7 AND after_seq=?8
+        ON CONFLICT(room,author,nonce) DO UPDATE SET nonce=excluded.nonce
+        WHERE kind=excluded.kind AND body=excluded.body AND bot_id=excluded.bot_id`)
+        .bind(room,user,input.nonce,input.kind,input.body,now,input.bot,input.afterSeq).run());
+    }
+    const km = input.kind==="text" ? taxiDistance(input.body) : null;
     const noLink = input.body.length <= 500 && !firstMessageLink.test(input.body.normalize("NFKC").replace(/\p{Cf}/gu,""));
     const generated = env.INBOX_GENERATED_ANSWER === "1";
     const result = await db
       .prepare(
-        `INSERT INTO inbox_posts(room,author,nonce,kind,body,created,author_username${generated?",generated_notice":""})
-      SELECT ?1,?2,?3,?4,?5,?6,${groupAuthorUsername("?1","?2")}${generated ? ","+grantedNoticeAtPost : ""} WHERE EXISTS (${canPost}) ${noLink ? `OR EXISTS (${introduction})` : ""}
+        `INSERT INTO inbox_posts(room,author,nonce,kind,body,created,twin_prompt,twin_km,author_username${generated?",generated_notice":""})
+      SELECT ?1,?2,?3,?4,?5,?6,CASE WHEN (SELECT twin_dm FROM inbox_rooms WHERE id=?1)=1 THEN 1
+        WHEN EXISTS(SELECT 1 FROM inbox_twin_missions x WHERE x.room=?1 AND x.peer=?2 AND x.expires>?6 AND x.phase IN ('waiting','review'))
+        THEN ${generated?"?9":"?7"} ELSE 0 END,${generated?"?10":"?8"},${groupAuthorUsername("?1","?2")}${generated ? ","+grantedNoticeAtPost : ""} WHERE EXISTS (${canPost}) ${noLink ? `OR EXISTS (${introduction})` : ""}
       ON CONFLICT(room,author,nonce) DO UPDATE SET nonce=excluded.nonce
-      WHERE kind=excluded.kind AND body=excluded.body`,
+      WHERE kind=excluded.kind AND body=excluded.body AND bot_id IS NULL`,
       )
-      .bind(room, user, input.nonce, input.kind, input.body, now, ...(generated ? [input.generatedNotice ?? null,new URL(req.url).origin] : []))
+      .bind(room, user, input.nonce, input.kind, input.body, now, ...(generated ? [input.generatedNotice ?? null,new URL(req.url).origin] : []), input.kind==="text" ? missionSignal(input.body,km) : 4, km)
       .run();
+    // An acknowledged Twin post may have consumed the final unit before the client saw the response.
+    if (!result.meta.changes && await db.prepare(`SELECT 1 FROM inbox_posts p JOIN inbox_rooms r ON r.id=p.room
+      JOIN inbox_members m ON m.room=r.id AND m.person=p.author AND m.state='active'
+      WHERE r.twin_dm=1 AND p.room=? AND p.author=? AND p.nonce=? AND p.kind=? AND p.body=? AND p.bot_name IS NULL AND ${visiblePost}`)
+      .bind(room,user,input.nonce,input.kind,input.body).first()) return json({ok:true});
     if (!result.meta.changes && await db.prepare(
-      "SELECT 1 FROM inbox_rooms WHERE id=? AND owner=? AND contact_peer IS NOT NULL AND intro_nonce IS NULL",
+      "SELECT 1 FROM inbox_rooms WHERE id=? AND owner=? AND contact_peer IS NOT NULL AND twin_dm=0 AND intro_nonce IS NULL",
     ).bind(room,user).first()) {
       await checkOutreach(db,user);
       if (!noLink) throw new HTTPError(400,"intro_restricted");

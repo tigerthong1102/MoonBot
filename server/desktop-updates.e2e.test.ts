@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real server after an app update, with the Local VM's container boundary replaced (group-local-vm-hooks.mjs) and a fake
 // docker standing in for a VPS: a bot's old desktop is never swapped for the person's own computer, an old Local VM updates
 // itself while nothing uses it and keeps its sign-ins, and a turn that needs that desktop waits for it.

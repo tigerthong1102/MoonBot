@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import type { AdminActionRow } from "../admin-activity.ts";

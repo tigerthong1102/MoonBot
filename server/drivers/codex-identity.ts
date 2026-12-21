@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Codex resolves its own effective account (keyring included): reading auth.json directly can label an
 // API-key or keyring login with an old file's email. Only the protocol's display email leaves here.
 import { homedir } from "node:os";

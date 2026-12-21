@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Automatic answers require the person's Full access choice and work originating from that person.
 // Answers carried by a bot must resolve to a question its role permits it to answer.
 import type { ApprovalMode } from "../../shared/approval-mode.ts";

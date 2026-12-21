@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { execFile, spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import net from "node:net";

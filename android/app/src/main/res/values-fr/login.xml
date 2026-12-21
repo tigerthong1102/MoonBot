@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">S’inscrire par e-mail</string>
+    <string name="ui_login_your_email">Votre adresse e-mail</string>
+    <string name="ui_login_connect_with">Ou connecter un service d’IA</string>
+    <string name="ui_login_see_more">Voir plus</string>
+</resources>

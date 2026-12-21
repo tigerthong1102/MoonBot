@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A finished run as the card explains it before it is saved: the goal, the inputs it found, each step in plain words
 // with who did it, what each teammate was asked and sent back, what "done" meant, the tries it took, and whether the
 // step repeats exactly or is the bot's to redo with judgement. Built on the server from the same draft a save writes,

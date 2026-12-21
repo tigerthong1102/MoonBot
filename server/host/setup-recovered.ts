@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Only an engine response establishes recovery from sign-in or credit failures. Saved steps and stopped turns
 // cannot clear a failure, and a response cannot clear a newer failure or a failure on another applicable engine.
 import type { Store } from "../store.ts";

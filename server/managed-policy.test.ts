@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync } from "node:fs";
 import ts from "@typescript/typescript6";
 import { afterEach, describe, expect, it, vi } from "vitest";

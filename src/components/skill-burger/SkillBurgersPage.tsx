@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 

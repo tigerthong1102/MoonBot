@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";

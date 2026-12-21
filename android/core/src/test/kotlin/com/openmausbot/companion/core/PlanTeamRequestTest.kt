@@ -18,6 +18,7 @@ class PlanTeamRequestTest {
         assertEquals("50000", first["budget"].toString())
         assertFalse("text" in next)
         assertFalse("step" in status)
+        assertFalse("maxTeamSteps" in first)
         assertFailsWith<IllegalArgumentException> {
             PlanTeamRequest("a", "p", task, "step", 1, "m", "brief", "sealed")
         }
@@ -31,10 +32,13 @@ class PlanTeamRequestTest {
         assertEquals("200000", input.toJson()["budget"].toString())
         assertEquals("kenTeam", input.toJson()["kind"].toString().trim('"'))
         assertFalse("model" in input.toJson())
+        assertEquals("11", input.toJson()["maxTeamSteps"].toString())
         assertEquals("false", input.toJson()["saveProgress"].toString())
         assertEquals("true", input.copy(saveProgress = true).toJson()["saveProgress"].toString())
         val next = input.copy(step = 1, continuation = "sealed", text = null, correction = "Capacity changed")
         assertEquals("Capacity changed", next.toJson()["correction"].toString().trim('"'))
+        assertFalse("maxTeamSteps" in next.copy(step = 10).toJson())
+        assertFailsWith<IllegalArgumentException> { next.copy(step = 11) }
         assertFailsWith<IllegalArgumentException> { input.copy(correction = "no first-step update") }
         assertFailsWith<IllegalArgumentException> { next.copy(saveProgress = true) }
         assertFailsWith<IllegalArgumentException> { next.copy(correction = "à".repeat(301)) }

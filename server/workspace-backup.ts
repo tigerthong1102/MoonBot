@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Encrypted filesystem snapshot: quiesce writers before create/commit; restore runs before config/store load.
 import { stripDesktopTwinProvenance } from "./desktop-twin-provenance.ts";
 import { databaseCounts } from "./workspace-backup-db.ts";
@@ -784,6 +785,17 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
   changeJson("calendar-calls.json", (value) => {
     if (!record(value)) throw new Error("Invalid calendar definitions in workspace backup.");
     if (Array.isArray(value.calls)) for (const call of value.calls) if (record(call)) call.nextRunAt = null;
+  });
+  changeJson("ken-reviews.json", (value) => {
+    if (!Array.isArray(value)) throw new Error("Invalid review journal in workspace backup.");
+    for (const review of value) {
+      if (!record(review) || typeof review.revision !== "number" || review.revision < 0 || !Number.isSafeInteger(review.revision + 1))
+        throw new Error("Invalid review revision in workspace backup.");
+      // Keep the evidence, but require fresh consent even when restoring to the same desktop.
+      if (review.state === "waiting" || review.state === "running") review.state = "paused";
+      review.key = randomUUID();
+      review.revision++;
+    }
   });
   changeJson("app-triggers.json", (value) => {
     if (!record(value)) throw new Error("Invalid app automations in workspace backup.");

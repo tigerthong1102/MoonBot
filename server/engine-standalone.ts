@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { userError, userErrorFields } from "./user-errors.ts";
 // An AI's own standalone build, installed without Node.js or npm. The release is pinned in code (URLs, archive and
 // program SHA-256, size, hosts, macOS signer), downloaded over HTTPS from those hosts only, and checked before anything

@@ -3,7 +3,56 @@ import SwiftUI
 import UIKit
 import WebKit
 
-struct PersonalInboxView: UIViewRepresentable {
+@MainActor
+final class InboxTransferRecovery: NSObject, WKNavigationDelegate {
+    private var page: WKWebView?
+    private var checking = false
+    private var address: URL?
+
+    func start() {
+        guard !checking, page == nil, let origin = PersonalInboxView.origin else { return }
+        checking = true
+        WKWebsiteDataStore.default().httpCookieStore.getAllCookies { [weak self] cookies in
+            guard let self else { return }
+            self.checking = false
+            guard cookies.contains(where: { $0.name == "__Host-inbox-pending" && $0.domain == origin.host }),
+                  let url = URL(string: "/?resumeUploads=1", relativeTo: origin)?.absoluteURL else { return }
+            let view = WKWebView(frame: .zero)
+            self.address = url
+            self.page = view
+            view.navigationDelegate = self
+            view.load(URLRequest(url: url))
+            Task { @MainActor [weak self, weak view] in
+                try? await Task.sleep(for: .seconds(600))
+                if let view { self?.finish(view) }
+            }
+        }
+    }
+
+    private func finish(_ webView: WKWebView) {
+        guard page === webView else { return }
+        webView.navigationDelegate = nil
+        webView.stopLoading()
+        page = nil
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let initial = action.targetFrame?.isMainFrame == true && action.request.url == address
+        decisionHandler(initial ? .allow : .cancel)
+        if !initial { finish(webView) }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        finish(webView)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        finish(webView)
+    }
+}
+
+struct PersonalInboxView: View {
     static let origin: URL? = {
         guard let setting = Bundle.main.object(forInfoDictionaryKey: "StartupBotInboxOrigin") as? String,
               let url = URL(string: setting), url.scheme == "https", url.host != nil,
@@ -13,15 +62,65 @@ struct PersonalInboxView: UIViewRepresentable {
     }()
 
     let origin: URL
-    @Environment(\.locale) private var locale
+    @State private var attempt = 0
 
-    func makeCoordinator() -> Coordinator { Coordinator(origin: origin) }
+    var body: some View {
+        InboxAttempt(origin: origin) { attempt += 1 }.id(attempt)
+    }
+}
+
+private struct InboxAttempt: View {
+    let origin: URL
+    let retry: () -> Void
+    @State private var ready = false
+    @State private var failed = false
+
+    var body: some View {
+        if failed {
+            ContentUnavailableView {
+                Label("Couldn't load", systemImage: "bubble.left.and.bubble.right")
+            } actions: {
+                Button("Retry", action: retry).buttonStyle(.borderedProminent).controlSize(.large)
+                    .accessibilityIdentifier("retry-personal-inbox")
+            }
+        } else {
+            InboxWebPage(origin: origin) { loaded in
+                if loaded { ready = true } else { failed = true }
+            }
+            .opacity(ready ? 1 : 0)
+            .allowsHitTesting(ready)
+            .accessibilityHidden(!ready)
+            .overlay { if !ready { ProgressView().accessibilityLabel("Messages") } }
+            .task(id: ready) {
+                guard !ready else { return }
+                try? await Task.sleep(for: .seconds(18))
+                if !Task.isCancelled && !ready { failed = true }
+            }
+        }
+    }
+}
+
+struct InboxWebPage: UIViewRepresentable {
+    let origin: URL
+    let completion: (Bool) -> Void
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage("reading.width") private var width = ReadingWidth.standard
+    @AppStorage("reading.paper") private var paper = ChatPaper.standard
+
+    func makeCoordinator() -> Coordinator { Coordinator(origin: origin, completion: completion) }
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
         configuration.userContentController.add(context.coordinator, name: "startupbotVoice")
+        configuration.userContentController.add(context.coordinator, name: "startupbotVoiceCaption")
         let view = WKWebView(frame: .zero, configuration: configuration)
+        if paper != .standard {
+            view.isOpaque = false
+            view.backgroundColor = .clear
+            view.scrollView.backgroundColor = .clear
+        }
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
         context.coordinator.view = view
@@ -29,6 +128,9 @@ struct PersonalInboxView: UIViewRepresentable {
         address.queryItems = [
             URLQueryItem(name: "mobile", value: "ios"),
             URLQueryItem(name: "lang", value: locale.identifier),
+            URLQueryItem(name: "readingSize", value: ReadingSize.web(typeSize)),
+            URLQueryItem(name: "readingWidth", value: width.rawValue),
+            URLQueryItem(name: "readingPaper", value: paper == .standard ? "" : "on"),
         ]
         view.load(URLRequest(url: address.url!))
         return view
@@ -37,8 +139,12 @@ struct PersonalInboxView: UIViewRepresentable {
     func updateUIView(_ view: WKWebView, context: Context) {}
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
+        coordinator.view = nil
+        coordinator.check?.cancel()
+        view.navigationDelegate = nil
         coordinator.stop()
         view.configuration.userContentController.removeScriptMessageHandler(forName: "startupbotVoice")
+        view.configuration.userContentController.removeScriptMessageHandler(forName: "startupbotVoiceCaption")
         view.stopLoading()
     }
 
@@ -47,13 +153,18 @@ struct PersonalInboxView: UIViewRepresentable {
         weak var view: WKWebView?
         private let origin: URL
         private let dictation = SpeechDictation()
+        private let caption = InboxVoiceCaption()
         private var subscription: AnyCancellable?
         private var token: String?
         private var started = false
         private var last = ""
         private var downloads: [ObjectIdentifier: URL] = [:]
 
-        init(origin: URL) {
+        var check: Task<Void, Never>?
+        let completion: (Bool) -> Void
+
+        init(origin: URL, completion: @escaping (Bool) -> Void) {
+            self.completion = completion
             self.origin = origin
             super.init()
         }
@@ -67,6 +178,19 @@ struct PersonalInboxView: UIViewRepresentable {
             guard message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url), trusted(view?.url), view?.window != nil,
                   let command = message.body as? [String: String], let id = command["id"], UUID(uuidString: id) != nil else { return }
             switch command["action"] {
+            case "caption" where token == nil && message.name == "startupbotVoiceCaption":
+                token = id
+                let accepted = caption.start(language: command["language"] ?? "", pcm: command["pcm"] ?? "") { [weak self] text in
+                    guard let self, token == id else { return }
+                    caption.stop()
+                    token = nil
+                    guard trusted(view?.url), view?.window != nil else { return }
+                    send(text.map { ["id": id, "text": $0] } ?? ["id": id, "status": "failed"])
+                }
+                if !accepted {
+                    token = nil
+                    send(["id": id, "status": "unavailable"])
+                }
             case "start" where token == nil:
                 token = id
                 started = false
@@ -93,7 +217,43 @@ struct PersonalInboxView: UIViewRepresentable {
             decisionHandler(.allow)
         }
 
-        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { stop() }
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            check?.cancel()
+            stop()
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            if (error as NSError).code != NSURLErrorCancelled { completion(false) }
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            if (error as NSError).code != NSURLErrorCancelled { completion(false) }
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { completion(false) }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            guard trusted(webView.url) else { completion(false); return }
+            // A successful HTTP response may still have an empty body or a missing script.
+            check?.cancel()
+            check = Task { @MainActor [weak self, weak webView] in
+                guard let webView else { return }
+                let script = """
+                (() => {
+                  const panels = ['inbox', 'signin', 'twin-username-setup'].map(id => document.getElementById(id)).filter(Boolean);
+                  if (!panels.length) return 'missing';
+                  return panels.some(panel => !panel.hidden) ? 'ready' : 'loading';
+                })()
+                """
+                for _ in 0..<72 {
+                    let state = try? await webView.evaluateJavaScript(script) as? String
+                    guard !Task.isCancelled, self?.view === webView else { return }
+                    if state != "loading" { self?.completion(state == "ready"); return }
+                    do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+                }
+                self?.completion(false)
+            }
+        }
 
         func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
             download.delegate = self
@@ -147,6 +307,7 @@ struct PersonalInboxView: UIViewRepresentable {
 
         func stop() {
             token = nil
+            caption.stop()
             subscription?.cancel()
             subscription = nil
             dictation.stop()

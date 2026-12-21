@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, expect, it, vi } from "vitest";
 import { accountMenuItems, cloudRowLabel, switchNote } from "./AccountMenu";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A personal connection is usable only in its owner's private chat by a turn acting for that owner.
 // The relay rechecks access on each call. Shared chats receive no private results.
 // An unconfigured app defaults to personal scope unless an admin explicitly chooses team sharing.

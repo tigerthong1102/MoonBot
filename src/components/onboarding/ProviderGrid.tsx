@@ -1,4 +1,4 @@
-import { InstanceProviderMark } from "@/components/ProviderIcons";
+import { InstanceProviderMark, PresetProviderMark } from "@/components/ProviderIcons";
 import { engineReady } from "@/components/EngineLibrary";
 import { t } from "@/lib/i18n";
 import { firstAis } from "@/lib/onboarding";
@@ -34,12 +34,18 @@ export function ProviderPills({ instances, exclude, onChoose }: Props & { exclud
     const instance = drivers.map((driver) => available.find((entry) => entry.driverKind === driver)).find(Boolean);
     return instance ? [{ name, instance }] : [];
   });
-  return [...first, ...others].map(({ name, instance }) => {
+  const router = available.find(entry => entry.instanceId === "openrouter" && entry.driverKind === "openai-compat");
+  const choices = [...first, ...others];
+  if (router) choices.push({ name: "OpenRouter", instance: router });
+  const priority = ["ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"];
+  const visible = exclude ? choices : priority.flatMap(label => choices.filter(choice => choice.name === label));
+  return visible.map(({ name, instance }) => {
     const label = t("onboarding.meet.connectNamed", { name });
     return (
       <button key={name} type="button" title={label} aria-label={label} aria-haspopup="dialog"
         className="ui-button ui-button-pill" onClick={() => onChoose({ preferredId: instance.instanceId })}>
-        {instance.driverKind !== "minimaxCodeAgent" && <InstanceProviderMark instance={instance} size={16} />}
+        {name === "OpenRouter" ? <PresetProviderMark preset="openrouter" size={14} /> :
+          instance.driverKind !== "minimaxCodeAgent" && <InstanceProviderMark instance={instance} size={14} />}
         {name}
       </button>
     );

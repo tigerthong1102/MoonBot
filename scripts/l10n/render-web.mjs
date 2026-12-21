@@ -78,13 +78,14 @@ try {
   const page = await chrome.newPage({ storage: {} });
   await page.send("Network.enable");
   await page.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
-  const load = async html => {
-    const safe = html.replace(/<link\b[^>]*>|<script\b[^>]*>[\s\S]*?<\/script>/gi, "").replace("<head>", "<head><style>" + css + "</style>");
+  const load = async (html, extraStyles = "") => {
+    const safe = html.replace(/<link\b[^>]*>|<script\b[^>]*>[\s\S]*?<\/script>/gi, "").replace("<head>", "<head><style>" + css + extraStyles + "</style>");
     await page.evaluate(`document.open(); document.write(${JSON.stringify(safe)}); document.close();`);
   };
   for (const section of ["signin", "login"]) {
     if (section === "signin") {
-      await load(inbox("index.html").replaceAll("/inbox-icons.svg#", "#").replace("<body>", "<body>" + icons));
+      await load(inbox("index.html").replaceAll("/inbox-icons.svg#", "#").replace("<body>", "<body>" + icons),
+        inbox("messages.css") + inbox("inbox-preferences.css"));
       await page.evaluate(`(async () => {
         const select = await import("${select}");
         select.installInboxSelects();
@@ -92,6 +93,7 @@ try {
         for (const field of document.querySelectorAll('#mail-lang, select[name="locale"]')) {
           for (const row of ${JSON.stringify(rows)}) field.add(new Option(row.native, row.id));
         }
+        document.getElementById("profile-email").textContent = "member@example.test";
         document.getElementById("signin").hidden = false;
       })()`);
     }

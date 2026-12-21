@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Three places of one person, end to end: this computer's server as the desktop app starts it, a server of theirs (a
 // real `openmausbot serve`), and a stand-in for My Cloud (the real server booted as a Cloud home, signed in as the Admin
 // signs a pairing; nothing of MausBot's own is asked). Main's own wiring (electron/bot-link-main.mjs with

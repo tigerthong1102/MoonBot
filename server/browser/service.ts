@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The bots' browsers on the CDP driver: one Chrome per profile, started on a bot's first call and closed when idle,
 // tools and people's viewers on top. A person holding the browser holds all of it; one bot call runs at a time.
 //

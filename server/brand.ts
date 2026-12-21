@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // White-label: a brand.json next to the data dir, applied only with the `whitelabel` entitlement (an unlicensed server
 // reports what it found and keeps the default). Read on every request, so an edit shows on the next reload.
 import { existsSync, readFileSync } from "node:fs";

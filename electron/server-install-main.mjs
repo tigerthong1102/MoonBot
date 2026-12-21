@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Main's side of setting up a server over ssh: the ssh client, its tunnels and the install, joined to the saved list.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:net";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/state/store";
@@ -5,20 +6,18 @@ import { keySaveFailure, keyTestResult, savedKeyResult } from "./product-events"
 
 const ph = vi.hoisted(() => ({
   captured: [] as Array<{ event: string; props: unknown }>,
-  module: () => ({
-    default: {
-      init: () => {},
-      has_opted_out_capturing: () => false,
-      opt_in_capturing: () => {},
-      opt_out_capturing: () => {},
-      register: () => {},
-      unregister: () => {},
-      capture: (event: string, props?: unknown) => void ph.captured.push({ event, props }),
-      identify: () => {},
+ }));
+vi.mock("./analytics", async (original) => {
+  const usage = await import("./usage-data");
+  const analytics = await original<typeof import("./analytics")>();
+  return {
+    ...analytics,
+    analyticsEnabled: () => usage.localUsageChoice(),
+    track: (event: string, props: Record<string, unknown> = {}) => {
+      if (usage.localUsageChoice()) ph.captured.push({ event, props });
     },
-  }),
-}));
-vi.mock("posthog-js", () => ph.module());
+  };
+});
 
 const store = new Map<string, string>();
 vi.stubGlobal("localStorage", {
@@ -28,8 +27,8 @@ vi.stubGlobal("localStorage", {
 });
 
 beforeEach(() => {
-  vi.stubEnv("VITE_STARTUPBOT_POSTHOG_TOKEN", "phc_startupbot_fixture");
-  vi.stubEnv("VITE_STARTUPBOT_POSTHOG_HOST", "https://analytics.example.test");
+
+
   store.clear();
   ph.captured = [];
 });
@@ -74,11 +73,11 @@ describe("what a saved key's check said", () => {
   });
 });
 
-describe("what reaches PostHog", () => {
+describe("what the product event helpers pass to track", () => {
   beforeEach(() => { store.set("omb-analytics-opt-out", "0"); });
   it("is exactly provider, via and result for a key save, with app_version and surface registered beside it", async () => {
     vi.resetModules();
-    vi.doMock("posthog-js", () => ph.module());
+
     const analytics = await import("./analytics");
     const events = await import("./product-events");
     analytics.serverPrivacyArrived(undefined);
@@ -96,7 +95,7 @@ describe("what reaches PostHog", () => {
 
   it("names a starting role only from the built-in list, and never a preset", async () => {
     vi.resetModules();
-    vi.doMock("posthog-js", () => ph.module());
+
     const analytics = await import("./analytics");
     const events = await import("./product-events");
     analytics.serverPrivacyArrived(undefined);

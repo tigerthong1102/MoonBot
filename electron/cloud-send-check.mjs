@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a move to the person's own Cloud checks once it has run, from both servers' own answers and never a secret:
 // the two manifests (GET /api/cloud-send/manifest), each conversation's rows, its owner's lines and its visible path
 // (this computer's /api/cloud-send/chats/ids against My Cloud's /chats/verify), the attachments the rows name, and each

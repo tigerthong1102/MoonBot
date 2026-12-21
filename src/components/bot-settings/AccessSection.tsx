@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { approvalModeFor } from "../../../shared/approval-mode";
 import { needsReconnect, type ConnectorAccount } from "@/lib/connector-status";
 import { useEffect, useState } from "react";

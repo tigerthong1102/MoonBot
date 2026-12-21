@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Prove the built server starts with no node_modules in reach. dist-server is
 // copied out of the repo first: inside it, a bare import still resolves by
 // walking up to ./node_modules.
@@ -196,9 +197,7 @@ writeFileSync(
   ].join("\n"),
 );
 
-// The packaged tree carries the bundled enterprise layer inside the server
-// root, or a licensed install silently runs the open-source edition.
-const layerShipped = existsSync(join(staging, "server", "enterprise", "server", "index.js"));
+const layerShipped = existsSync(join(staging, "server", "enterprise"));
 let editionReport = null;
 if (listening) {
   try {
@@ -394,7 +393,10 @@ if (listening && process.platform !== "win32") {
     const launcherCache = join(launcherHome, ".openmausbot", "cache", "node-compile");
     let cached = false;
     for (const written = Date.now() + 30_000; serverPid !== null && !cached && Date.now() < written && launcher.exitCode === null;) {
-      try { cached = readdirSync(launcherCache).some((name) => /^v\d+\.\d+\.\d+-/.test(name)); } catch { /* not yet */ }
+      try {
+        cached = readdirSync(launcherCache).some((name) =>
+          /^v\d+\.\d+\.\d+-/.test(name) && readdirSync(join(launcherCache, name), { withFileTypes: true }).some((entry) => entry.isFile()));
+      } catch { /* not yet */ }
       if (!cached) await new Promise((resolve) => setTimeout(resolve, 300));
     }
     launcher.kill("SIGTERM");
@@ -511,8 +513,8 @@ if (!startersReport || startersReport.error || startersReport.ids.join() !== STA
   process.exit(1);
 }
 
-if (layerShipped && (!editionReport || editionReport.error || String(editionReport.notice ?? "").includes("no enterprise layer exists"))) {
-  console.error("the packaged server ships an enterprise layer but did not find it:");
+if (layerShipped || editionReport?.edition !== "oss" || !Array.isArray(editionReport.features) || editionReport.features.length) {
+  console.error("Expected a StartupBot OSS package without restricted modules");
   console.error(JSON.stringify(editionReport, null, 2));
   process.exit(1);
 }
@@ -572,5 +574,5 @@ console.log("packaged backup worker exported an encrypted archive ✓");
 console.log("packaged loopback trust gate: health serves, a public mutation is refused at service trust ✓");
 if (launcherReport) console.log("packaged container launcher ran the server as its child and stopped it cleanly ✓");
 if (desktopEntryReport) console.log(`packaged desktop entry started the server twice on its compile cache (${desktopEntryReport.starts[0].cached.length} entries) ✓`);
-if (layerShipped) console.log("packaged server found its enterprise layer inside the server dir ✓");
+console.log("packaged server reports OSS with no entitlements ✓");
 if (browserBundle) console.log(`packaged browser discovered without installation; access on by default ✓ ${JSON.stringify(browserReport)}`);

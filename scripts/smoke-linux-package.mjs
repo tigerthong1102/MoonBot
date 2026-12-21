@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import {

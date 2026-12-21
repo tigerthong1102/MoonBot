@@ -18,6 +18,8 @@ launcher/default avatar artwork are modified for StartupBot.
 
 ## Select the mobile mode
 
+For [Firebase package verification](verification/startupbot-ga4.md), dispatch on main with the optional ref empty. Other revisions run without the Firebase files. Only the Android Release bundle and device Release archive include the production configuration. Never use them for test traffic.
+
 In **Internal package verification**, enable mobile and select the intended mode.
 The default `standalone` requires the repository variable `STARTUPBOT_MOBILE_PILOT_ORIGIN`.
 Set it to the approved public HTTPS origin for this build, using a lowercase DNS host
@@ -84,11 +86,11 @@ does not revoke that host authorization.
 
 Android uses Kotlin/AndroidX/CameraX/OkHttp/coroutines/serialization under their
 respective licenses; iOS core has no external Swift package dependency. The
-bundled QR scanner uses Google ML Kit barcode-scanning 17.3.0 under
-[ML Kit terms](https://developers.google.com/ml-kit/terms), not Apache-2.0.
-Google documents on-device image processing and possible service metrics and
-model/compatibility communication. That must be reflected in privacy and
-store disclosures; this is not a claim of a fully offline Android SDK stack.
+QR scanner reads the CameraX luminance plane with
+[ZXing Core 3.5.4](https://github.com/zxing/zxing/tree/zxing-3.5.4/core)
+under Apache-2.0. Decoding requires no service or model download.
+Older APKs using ML Kit need separate assessment under the
+[ML Kit terms](https://developers.google.com/ml-kit/terms).
 No Google Cloud API key or paid service is provisioned.
 
 Native interface translation coverage is inherited and incomplete; desktop's
@@ -303,8 +305,8 @@ requires the owner's profiles and certificate. Desktop update sources remain
 StartupBot-owned and disabled pending update-integrity acceptance.
 
 Before public submission, complete physical-device pairing/chat/approval/
-reconnect acceptance, signed Release installation, privacy/data-safety and
-ML Kit disclosures, final published privacy/support URLs, required-reason API
+reconnect acceptance, signed Release installation, privacy and data-safety
+disclosures, final published privacy/support URLs, required-reason API
 review for every extension, and asset/license/history clearance. Public store
 approval is not proven by a simulator build or an unsigned AAB/archive.
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A cloud computer woken for a turn that is slow to answer, or never answers: the turn waits for it patiently, then
 // restarts it (its files kept) and waits again, and only one still silent after that, with every guard holding, is set
 // aside (stopped, renamed, kept with its files) for a new one. Nothing here is ever deleted by the automatic path.

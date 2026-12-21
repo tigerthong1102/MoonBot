@@ -1,0 +1,12 @@
+{
+  "US": { "news": ["OpenAI", "Anthropic", "Waymo"], "blog": ["ChatGPT", "Claude"] },
+  "VN": { "news": ["Việt Nam", "Vietnam", "VinAI", "Gemini"], "blog": ["email", "demo"] },
+  "CN": { "news": ["DeepSeek", "Qwen", "WAICO"], "blog": ["Qwen", "DeepSeek"] },
+  "GB": { "news": ["DeepMind", "Wayve", "Sablefell"], "blog": ["Gemini"] },
+  "FR": { "news": ["Mistral", "Paris"], "blog": ["Mistral"] },
+  "SG": { "news": ["Singapore", "LionsBot"], "blog": ["Singapore"] },
+  "JP": { "news": ["Tokyo", "Toyota", "SoftBank"], "blog": ["Japan"] },
+  "DE": { "news": ["Berlin", "Siemens", "Volkswagen"], "blog": ["Berlin"] },
+  "KR": { "news": ["Seoul", "Samsung", "Hyundai"], "blog": ["Samsung"] },
+  "IN": { "news": ["Bengaluru", "Sarvam", "Mumbai"], "blog": ["India"] }
+}

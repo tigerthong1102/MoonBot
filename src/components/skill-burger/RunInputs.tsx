@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { CirclePlay } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 

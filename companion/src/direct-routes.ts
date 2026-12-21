@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Which direct ways in are on: Same Wi-Fi (this computer's LAN addresses and Bonjour) and Tailscale (its tailnet
 // address). The desktop app decides; a sidecar standing alone serves Same Wi-Fi unless told otherwise.
 import { isIP } from "node:net";

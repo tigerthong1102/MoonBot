@@ -33,8 +33,10 @@ private struct RouterForm: View {
     @State private var receipt: PersonalRouter?
     @State private var prompt = ""
     @State private var operation: Task<Void, Never>?
+    @State private var unavailable = false
     @State private var failed = false
     @State private var uncertain = false
+    @State private var computerNeeded = false
     @State private var confirm = false
 
     var body: some View {
@@ -70,8 +72,14 @@ private struct RouterForm: View {
                     Text("Authorize OpenRouter for this session. StartupBot stores the encrypted key on its gateway.", tableName: "PersonalRouter")
                     Button("Connect") { run { try await connect() } }
                 }
-            } else if catalog?.enabled == false {
+            } else if unavailable || catalog?.enabled == false {
                 Text("Current provider (unavailable)")
+            }
+            if computerNeeded {
+                Section {
+                    Text("This task needs a computer.", tableName: "StartupBotMobile")
+                    ComputerHelp()
+                }
             }
             if uncertain {
                 Section {
@@ -119,6 +127,7 @@ private struct RouterForm: View {
     private func run(_ action: @escaping @MainActor () async throws -> Void) {
         guard operation == nil else { return }
         failed = false
+        computerNeeded = false
         operation = Task { @MainActor in
             defer { operation = nil }
             do { try await action() }
@@ -141,7 +150,16 @@ private struct RouterForm: View {
         }
         guard account == nil || owner == account else { throw CancellationError() }
         account = owner
-        let status = try await fetch(.status)
+        let status: PersonalRouter
+        do {
+            status = try await fetch(.status)
+        } catch APIError.status(code: 404, message: _) {
+            catalog = nil
+            choice = nil
+            unavailable = true
+            return
+        }
+        unavailable = false
         catalog = status
         if status.enabled == true, status.connected == true {
             catalog = try await fetch(.models)
@@ -162,7 +180,13 @@ private struct RouterForm: View {
         run {
             receipt = nil
             uncertain = true
-            receipt = try await fetch(.ask(choice, generation: generation, prompt: question, id: UUID()))
+            do {
+                receipt = try await fetch(.ask(choice, generation: generation, prompt: question, id: UUID()))
+            } catch is PersonalRouter.ComputerNeeded {
+                uncertain = false
+                computerNeeded = true
+                return
+            }
             uncertain = false
             prompt = ""
         }
@@ -192,6 +216,7 @@ private struct RouterModels: View {
             }
         }
         .navigationTitle("Model")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query)
     }
 }

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Settings → Features → Skill Burger, as the server sees it: on unless config.json says false, and off it takes the run
 // and edit tools out of every conversation's list.
 import { describe, expect, it } from "vitest";

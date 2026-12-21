@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The cache cap (docs/bot-box.md, "Tool caches: the cap"): behind OMB_CACHE_SWEEP (off), a background sweeper keeps each
 // tools' cache root, and the app's own cache folder, under its cap, removing whole folders, least recently written first
 // (units.ts). What makes it safe:

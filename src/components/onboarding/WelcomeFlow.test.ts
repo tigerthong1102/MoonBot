@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // The first run: straight into MausBot's chat, unless no AI works yet, when one screen asks for one first. What it saves,
 // where it lands, and that someone new gets no What's new.
@@ -361,13 +362,13 @@ describe("with no AI working yet", () => {
     expect(f.onDone).not.toHaveBeenCalled();
   });
 
-  it("orders nine signup shortcuts and opens the full setup list in one click", async () => {
+  it("keeps six frequent providers on signup and puts MiniMax in the full list", async () => {
     vi.stubGlobal("ogb", { personalAccount: { state: async () => null, onChange: () => () => {} } });
     const drivers = ["kimiAgent", "grokAgent", "claudeAgent", "minimaxCodeAgent", "codex", "mistral", "deepseekAgent", "qwenAgent", "geminiAgent"];
-    f.state = { ...f.state, instances: [notInstalledOpenCode, ...drivers.map(driverKind => ({ ...claude(false), driverKind, instanceId: driverKind, access: driverKind === "claudeAgent" ? "api" : undefined }))] };
+    f.state = { ...f.state, instances: [notInstalledOpenCode, { ...claude(false), instanceId: "openrouter", driverKind: "openai-compat", access: "api" }, ...drivers.map(driverKind => ({ ...claude(false), driverKind, instanceId: driverKind, access: driverKind === "claudeAgent" ? "api" : undefined }))] };
     await show();
     expect([...host.querySelectorAll("[data-provider-grid] button")].map(node => node.lastChild?.textContent)).toEqual([
-      "Claude", "ChatGPT", "Gemini", "Grok", "DeepSeek", "Mistral", "Qwen Code", "Kimi", "MiniMax",
+      "ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek",
     ]);
     await press("See more");
     expect(host.querySelector("[data-connect-ai]")).not.toBeNull();

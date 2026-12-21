@@ -34,7 +34,7 @@ struct BotThreadTree: View {
                             Text("\(count)").foregroundStyle(.secondary)
                             Spacer(minLength: 0)
                         }
-                        .font(.system(size: 13, weight: .medium))
+                        .font(CompanionType.detail.weight(.medium))
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
@@ -76,9 +76,9 @@ struct BotThreadTree: View {
                                     else { Image(systemName: "folder") }
                                     Text(folder.name).lineLimit(1)
                                 }
-                                .font(.system(size: 13, weight: .medium))
+                                .font(CompanionType.detail.weight(.medium))
                                 .foregroundStyle(.secondary)
-                                .frame(minHeight: 40)
+                                .frame(minHeight: 44)
                             }
                         } else {
                             threadLinks(group.tasks, bot: bot)

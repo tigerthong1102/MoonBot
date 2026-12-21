@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 type ThreadKeyed = { delete(threadId: string): unknown; keys(): IterableIterator<string> };
 
 export const THREAD_MAPS_SWEEP_MS = 10 * 60_000;

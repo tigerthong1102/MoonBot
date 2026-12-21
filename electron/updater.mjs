@@ -1,5 +1,7 @@
+// Modified for StartupBot.
 // macOS auto-update requires a signed app, so this runs only when packaged. electron-updater is vendored
 // because the packaged app ships no node_modules.
+import { notice } from "./desktop-notice.mjs";
 import { app, clipboard, ipcMain } from "electron";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -28,6 +30,7 @@ let autoUpdater = null;
 let win = null;
 let state = { status: "idle" };
 let updaterCoordinator = null;
+let websiteCheck = null;
 let pageAllowed = () => false;
 let workSignals = null;
 let launch = null;
@@ -244,10 +247,22 @@ export function attachUpdaterWindow(mainWindow) {
 
 export async function startUpdater(signals = null, given = null) {
   prefs = given;
+  websiteCheck = null;
   const policy = desktopUpdatePolicy(app);
   if (!policy) {
     updaterCoordinator = null;
     setState({ status: "idle", disabled: true });
+    if (app.isPackaged && ["win32", "linux"].includes(process.platform) && app.getName().toLowerCase() === "startupbot") {
+      websiteCheck = async () => {
+        const websiteVersion = await notice({
+          target: process.platform + "-" + process.arch,
+          current: app.getVersion(),
+          request: fetch,
+        });
+        if (automatic() && websiteVersion !== state.websiteVersion) setState({ websiteVersion });
+      };
+      scheduleChecks(websiteCheck);
+    }
     return;
   }
   try {
@@ -279,13 +294,20 @@ export async function startUpdater(signals = null, given = null) {
   });
   workSignals = signals;
 
-  setTimeout(whenAutomatic(() => updaterCoordinator?.check()), 15_000).unref?.();
-  setInterval(whenAutomatic(() => updaterCoordinator?.check()), 60 * 60 * 1000).unref?.();
+  scheduleChecks(() => updaterCoordinator?.check());
+}
+
+function scheduleChecks(check) {
+  setTimeout(whenAutomatic(check), 15_000).unref?.();
+  setInterval(whenAutomatic(check), 60 * 60 * 1000).unref?.();
 }
 
 function setAutomatic(on) {
   prefs?.setAutoUpdates(on);
   applyQuitInstall();
   setState({});
-  if (on) void updaterCoordinator?.check();
+  if (on) {
+    if (websiteCheck) void websiteCheck();
+    else void updaterCoordinator?.check();
+  }
 }

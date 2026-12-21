@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A batch skill approval covers the exact skills shown on the card. Undo applies only to the versions that approval changed.
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";

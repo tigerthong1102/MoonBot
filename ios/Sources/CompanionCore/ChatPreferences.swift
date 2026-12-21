@@ -28,6 +28,8 @@ public enum IslandIntro: String, CaseIterable, Codable, Sendable {
     case oncePerBot
     case never
 
+    public static let defaultValue: Self = .never
+
     public var label: String {
         switch self {
         case .always: "Always"

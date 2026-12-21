@@ -73,6 +73,7 @@ struct BotOverviewView: View {
             }
         }
         .navigationTitle("What \(bot.name) does")
+        .navigationBarTitleDisplayMode(.inline)
         .overlay { if loading && overview == nil { ProgressView() } }
         .task(id: session.connection?.id) {
             overview = nil

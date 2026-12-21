@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Ní báyìí, orí macOS nìkan ni ẹ ti lè fi ohùn kọ̀wé.",
     "composer.dictation.permission": "Fífi ohùn kọ̀wé nílò àṣẹ láti lo maíkíròfóònù àti ìdámọ̀ ọ̀rọ̀ ẹnu. Ẹ tan méjèèjì ní Ètò ẹ̀rọ → Àṣírí àti ààbò.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Ìfiránṣẹ́ àkọ́kọ́",
     "personalInbox.taskFollow": "Àwọn ìbéèrè àtẹ̀lé · kò ju 3 lọ, ọ̀kọ̀ọ̀kan lórí ìlà tirẹ̀",
     "personalInbox.taskFare": "Àlàyé owó ọkọ̀ tí mo fọwọ́ sí pé kí a pín (àṣàyàn)",
-    "personalInbox.taskRules": "Fún wákàtí 24, àwọn ìfiránṣẹ́ tó wà nísàlẹ̀ yìí nìkan ni a lè fi ránṣẹ́. Tí ẹni náà bá sọ “bẹ́ẹ̀ ni”, sọ àkókò tàbí yan ọ̀nà ìrìnàjò ní kedere, AI Twin yóò tẹ̀ síwájú sí ìbéèrè kan ṣoṣo tó tẹ̀ lé e. Tí ẹni náà bá béèrè iye owó, AI Twin lè lo àlàyé owó ọkọ̀ yín lẹ́ẹ̀kan. Gbogbo ohun mìíràn ni yóò padà tọ̀ yín wá. Kò ní ṣètò ìfipamọ́ ààyè tàbí san owó.",
+    "personalInbox.taskRules": "Fún wákàtí 24, àwọn ìfiránṣẹ́ tí ẹ fọwọ́ sí nísàlẹ̀ yìí nìkan ni a lè fi ránṣẹ́ sí ẹni tí ẹ fọwọ́ sí, láìyí ọ̀rọ̀ kankan padà. Tí ẹni náà bá sọ “bẹ́ẹ̀ ni”, sọ àkókò tàbí yan ọ̀nà ìrìnàjò ní kedere, AI Twin yóò tẹ̀ síwájú sí ìbéèrè kan ṣoṣo tó tẹ̀ lé e. Tí ẹni náà bá béèrè iye owó, AI Twin lè lo àlàyé owó ọkọ̀ yín lẹ́ẹ̀kan. Gbogbo ohun mìíràn ni yóò padà tọ̀ yín wá. Kò ní ṣètò ìfipamọ́ ààyè tàbí san owó.",
     "personalInbox.taskBlocked": "Ẹ kọ́kọ́ tan iṣẹ́ kíkàn sí ẹlòmíràn nínú ètò àpótí ìwọlé AI Twin.",
     "personalInbox.taskSend": "Fi ránṣẹ́ gẹ́gẹ́ bí AI Twin mi",
     "personalInbox.taskPrivate": "Àṣírí ni ìtọ́nisọ́nà yín. Ẹ ṣàyẹ̀wò ẹni tí yóò gba ìfiránṣẹ́ náà àti ọ̀rọ̀ rẹ̀ gẹ́gẹ́ bí a ṣe kọ ọ́, kí ẹ sì fọwọ́ sí méjèèjì kí a tó fi í ránṣẹ́.",

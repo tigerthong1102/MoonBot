@@ -1,5 +1,6 @@
+// @vitest-environment happy-dom
 import { expect, it } from "vitest";
-import { draftMission } from "../cloudflare/control-plane/inbox/public/twin-missions.js";
+import { draftMission, installTwinMissions } from "../cloudflare/control-plane/inbox/public/twin-missions.js";
 import { contactTarget } from "../cloudflare/control-plane/inbox/public/inbox-search.js";
 import { inboxAuthorLabel } from "../cloudflare/control-plane/inbox/public/inbox-identities.js";
 
@@ -40,4 +41,34 @@ it("previews a single reviewed recipient and separates an owner's instruction fr
     message: "First question?",
     followups: ["Second question?"],
   });
+});
+
+it("keeps addresses readable in a right-to-left approval dialog without changing message direction", async () => {
+  const node = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  const home = node("button", "");
+  const attention = node("button", "");
+  const twin = installTwinMissions({
+    me: () => ({ id: 1, username: "demo" }),
+    el: (id) => (id === "my-twin" ? home : attention),
+    api: async () => ({ enabled: true, missions: "free" }),
+    t: label,
+    node,
+    button: (text, action) => Object.assign(node("button", text), { onclick: action }),
+    run: (callback) => callback,
+  });
+  const original = document.body.dir;
+  try {
+    document.body.dir = "rtl";
+    await twin.open('@alex "مرحبًا"');
+    const dialog = document.querySelector("#twin-mission");
+    dialog.querySelector("section > button").click();
+    const recipient = dialog.querySelector('input[name="recipient"]');
+    expect(recipient.value).toBe("@alex");
+    expect(recipient.dir).toBe("ltr");
+    expect(dialog.querySelector("#twin-mission-title").dir).toBe("ltr");
+    expect(dialog.querySelector('textarea[name="message"]').dir).toBe("auto");
+  } finally {
+    document.querySelector("#twin-mission")?.remove();
+    document.body.dir = original;
+  }
 });

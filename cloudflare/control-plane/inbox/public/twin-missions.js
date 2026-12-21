@@ -79,6 +79,7 @@ export function installTwinMissions({ me, el, api, t, button, node, run, select,
     head.className = "preferences-head";
     const title = node("strong", own());
     title.id = "twin-mission-title";
+    title.dir = "ltr";
     const close = button("×", () => dialog.close());
     close.setAttribute("aria-label", t("common.close"));
     head.append(title, close);
@@ -149,6 +150,7 @@ export function installTwinMissions({ me, el, api, t, button, node, run, select,
       const draft = node("fieldset", "");
       const target = Object.assign(node("input", ""), {
         name: "recipient",
+        dir: "ltr",
         maxLength: 254,
         autocomplete: "off",
         spellcheck: false,

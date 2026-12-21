@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Deocamdată, dictarea este disponibilă doar pe macOS.",
     "composer.dictation.permission": "Dictarea necesită acces la Microfon și Recunoaștere vocală. Activează ambele opțiuni în Configurări sistem → Intimitate și securitate.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Primul mesaj",
     "personalInbox.taskFollow": "Întrebări suplimentare · maximum 3, fiecare pe un rând separat",
     "personalInbox.taskFare": "Informații despre tarif pe care sunt de acord să le comunic (opțional)",
-    "personalInbox.taskRules": "Timp de 24 de ore se pot trimite doar mesajele de mai jos. Un „da” clar, o oră sau alegerea unui mijloc de transport permite trecerea la următoarea întrebare. Dacă se cere un preț, informațiile tale despre tarif pot fi folosite o singură dată. Orice alt răspuns îți este transmis pentru a decide cum continui. Fără rezervări sau plăți.",
+    "personalInbox.taskRules": "Timp de 24 de ore se pot trimite doar mesajele pe care le aprobi mai jos, fără nicio modificare și numai destinatarului pe care îl aprobi. Un „da” clar, o oră sau alegerea unui mijloc de transport permite trecerea la următoarea întrebare. Dacă se cere un preț, informațiile tale despre tarif pot fi folosite o singură dată. Orice altă situație îți este semnalată pentru a decide cum continui. Fără rezervări sau plăți.",
     "personalInbox.taskBlocked": "Mai întâi, activează sarcinile de contactare în setările căsuței de mesaje AI Twin.",
     "personalInbox.taskSend": "Trimite ca agentul meu AI Twin",
     "personalInbox.taskPrivate": "Instrucțiunile tale rămân private. Verifică și aprobă destinatarul și textul exact înainte de trimitere.",

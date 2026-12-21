@@ -47,21 +47,24 @@ final class LocalizationLayoutTests: XCTestCase {
             let intro = app.textFields["mobile-login-email"]
             XCTAssertEqual(entry.label, chat, tag)
             XCTAssertTrue(intro.exists, tag)
-            XCTAssertLessThanOrEqual(intro.frame.maxY, entry.frame.minY - 8, tag)
-            XCTAssertGreaterThanOrEqual(intro.frame.minX, screen.minX + 12, tag)
-            XCTAssertLessThanOrEqual(intro.frame.maxX, screen.maxX - 12, tag)
+            let introFrame = intro.frame
+            let entryFrame = entry.frame
+            XCTAssertLessThanOrEqual(introFrame.maxY, entryFrame.minY - 8, tag)
+            XCTAssertGreaterThanOrEqual(introFrame.minX, screen.minX + 12, tag)
+            XCTAssertLessThanOrEqual(introFrame.maxX, screen.maxX - 12, tag)
             XCTAssertTrue(entry.isHittable, tag)
-            XCTAssertGreaterThanOrEqual(entry.frame.minX, screen.minX + 12, tag)
-            XCTAssertLessThanOrEqual(entry.frame.maxX, screen.maxX - 12, tag)
-            XCTAssertEqual(entry.frame.midX, screen.midX, accuracy: 2, tag)
-            XCTAssertGreaterThanOrEqual(entry.frame.height, 44, tag)
+            XCTAssertGreaterThanOrEqual(entryFrame.minX, screen.minX + 12, tag)
+            XCTAssertLessThanOrEqual(entryFrame.maxX, screen.maxX - 12, tag)
+            XCTAssertEqual(entryFrame.midX, screen.midX, accuracy: 2, tag)
+            XCTAssertGreaterThanOrEqual(entryFrame.height, 44, tag)
             let skip = app.buttons["welcome-skip"]
             XCTAssertTrue(skip.exists, tag)
             XCTAssertTrue(skip.isHittable, tag)
-            XCTAssertLessThanOrEqual(skip.frame.maxY, screen.maxY + 1, tag)
-            XCTAssertGreaterThanOrEqual(skip.frame.height, 44, tag)
-            XCTAssertGreaterThanOrEqual(skip.frame.width, 44, tag)
-            XCTAssertTrue(screen.contains(skip.frame), tag)
+            let skipFrame = skip.frame
+            XCTAssertLessThanOrEqual(skipFrame.maxY, screen.maxY + 1, tag)
+            XCTAssertGreaterThanOrEqual(skipFrame.height, 44, tag)
+            XCTAssertGreaterThanOrEqual(skipFrame.width, 44, tag)
+            XCTAssertTrue(screen.contains(skipFrame), tag)
             let terms = app.descendants(matching: .any)["mobile-login-terms"].firstMatch
             XCTAssertTrue(terms.exists, tag)
             XCTAssertFalse(terms.label.isEmpty, tag)
@@ -70,9 +73,10 @@ final class LocalizationLayoutTests: XCTestCase {
             if ["en", "tr", "fa"].contains(tag) {
                 let language = app.buttons["welcome-language"]
                 XCTAssertTrue(language.isHittable, tag)
-                XCTAssertGreaterThanOrEqual(language.frame.height, 44, tag)
-                XCTAssertGreaterThanOrEqual(language.frame.width, 44, tag)
-                XCTAssertFalse(skip.frame.intersects(language.frame), tag)
+                let languageFrame = language.frame
+                XCTAssertGreaterThanOrEqual(languageFrame.height, 44, tag)
+                XCTAssertGreaterThanOrEqual(languageFrame.width, 44, tag)
+                XCTAssertFalse(skipFrame.intersects(languageFrame), tag)
                 let tiles = ["ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"].map {
                     app.buttons[$0].frame
                 }
@@ -94,25 +98,34 @@ final class LocalizationLayoutTests: XCTestCase {
             let email = app.textFields["mobile-login-email"]
             XCTAssertTrue(email.waitForExistence(timeout: 6), tag)
             XCTAssertFalse(email.label.isEmpty, tag)
-            XCTAssertGreaterThanOrEqual(email.frame.minX, screen.minX + 12, tag)
-            XCTAssertEqual(email.frame.midX, screen.midX, accuracy: 2, tag)
+            let emailFrame = email.frame
+            XCTAssertGreaterThanOrEqual(emailFrame.minX, screen.minX + 12, tag)
+            XCTAssertEqual(emailFrame.midX, screen.midX, accuracy: 2, tag)
             let send = app.buttons["mobile-login-send"]
             XCTAssertTrue(send.waitForExistence(timeout: 3), tag)
             XCTAssertFalse(send.isEnabled, tag)
             XCTAssertFalse(send.label.isEmpty, tag)
-            XCTAssertGreaterThanOrEqual(send.frame.minX, screen.minX, tag)
-            XCTAssertLessThanOrEqual(send.frame.maxX, screen.maxX, tag)
+            let initialSendFrame = send.frame
+            XCTAssertGreaterThanOrEqual(initialSendFrame.minX, screen.minX, tag)
+            XCTAssertLessThanOrEqual(initialSendFrame.maxX, screen.maxX, tag)
             XCTAssertTrue(skip.isHittable, tag)
             snapshot(app, "\(tag)-email")
             guard email.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
                 XCTFail("Email field is not ready for input (\(tag))")
                 continue
             }
-            email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+            email.tap()
             let address = "layout@example.invalid"
             email.typeText(address)
-            let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", address), object: email)
-            XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 15), .completed, tag)
+            // A failed predicate can spend the input deadline taking an accessibility snapshot.
+            let inputDeadline = ContinuousClock.now.advanced(by: .seconds(15))
+            var typed = email.value as? String
+            while typed != address && ContinuousClock.now < inputDeadline {
+                try await Task.sleep(for: .milliseconds(200))
+                typed = email.value as? String
+            }
+            XCTAssertEqual(typed, address, tag)
+            XCTAssertLessThanOrEqual(ContinuousClock.now, inputDeadline, tag)
             let cancel = skip
             XCTAssertEqual(email.value as? String, address, tag)
             XCTAssertTrue(send.isEnabled, tag)
@@ -149,9 +162,10 @@ final class LocalizationLayoutTests: XCTestCase {
                 )
             }
             XCTAssertTrue(send.isHittable, tag)
-            XCTAssertLessThanOrEqual(send.frame.maxY, visibleBottom, tag)
-            XCTAssertGreaterThanOrEqual(send.frame.minX, screen.minX + 12, tag)
-            XCTAssertLessThanOrEqual(send.frame.maxX, screen.maxX - 12, tag)
+            let visibleSendFrame = send.frame
+            XCTAssertLessThanOrEqual(visibleSendFrame.maxY, visibleBottom, tag)
+            XCTAssertGreaterThanOrEqual(visibleSendFrame.minX, screen.minX + 12, tag)
+            XCTAssertLessThanOrEqual(visibleSendFrame.maxX, screen.maxX - 12, tag)
             snapshot(app, "\(tag)-send")
             for _ in 0..<3 where !skip.isHittable { app.swipeDown() }
             XCTAssertTrue(skip.isHittable, tag)

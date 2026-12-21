@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Hadda cod ku qorista waxaa laga heli karaa macOS oo keliya.",
     "composer.dictation.permission": "Cod ku qoristu waxay u baahan tahay oggolaanshaha isticmaalka makarafoonka iyo aqoonsiga hadalka. Labadaba ka daar Dejimaha nidaamka → Asturnaanta iyo amniga.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Farriinta koowaad",
     "personalInbox.taskFollow": "Su'aalo daba socda · ugu badnaan 3, sadar kasta hal su'aal",
     "personalInbox.taskFare": "Xogta qiimaha safarka ee aan oggolaaday in la wadaago (ikhtiyaari)",
-    "personalInbox.taskRules": "Farriimaha hoose oo keliya ayaa la diri karaa muddo 24 saacadood ah. Haddii jawaabtu si cad u sheegto “haa”, waqti ama habka safarka, waxaa loo gudbaa hal su'aal oo xigta. Haddii qiimaha la weydiiyo, xogtaada qiimaha safarka hal mar ayaa la adeegsan karaa. Wixii kale adiga ayaa laguu soo celinayaa. Waxba lama sii qabsanayo, lacagna lama bixinayo.",
+    "personalInbox.taskRules": "Muddo 24 saacadood ah, qofka aad ansixiso waxaa loo diri karaa oo keliya farriimaha aad hoos ku ansixiso, iyada oo aan waxba laga beddelin. Haddii jawaabtu si cad u sheegto “haa”, waqti ama habka safarka, waxaa loo gudbaa hal su'aal oo xigta. Haddii qiimaha la weydiiyo, xogtaada qiimaha safarka hal mar ayaa la adeegsan karaa. Wixii kale adiga ayaa laguu soo celinayaa. Waxba lama sii qabsanayo, lacagna lama bixinayo.",
     "personalInbox.taskBlocked": "Marka hore dejimaha sanduuqa farriimaha AI Twin ka daar hawlaha xiriirka dibadda.",
     "personalInbox.taskSend": "Ku dir magaca AI Twin-kayga",
     "personalInbox.taskPrivate": "Tilmaamahaagu adiga ayay kuu gaar yihiin. Ka hor dirista, dib u eeg oo ansixi qofka loo dirayo iyo qoraalka sida uu u qoran yahay.",

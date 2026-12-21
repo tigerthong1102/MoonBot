@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Sa macOS lang puwedeng magdikta sa ngayon.",
     "composer.dictation.permission": "Kailangan ng access sa Microphone at Speech Recognition para makapagdikta. I-on ang dalawa sa System Settings → Privacy & Security.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Unang mensahe",
     "personalInbox.taskFollow": "Mga kasunod na tanong · hanggang 3, isa bawat linya",
     "personalInbox.taskFare": "Impormasyon sa pamasahe na pumapayag akong ibahagi (opsyonal)",
-    "personalInbox.taskRules": "Ang mga mensahe lang sa ibaba ang puwedeng ipadala, at sa loob lang ng 24 na oras. Kapag malinaw ang sagot na oo, ang oras o ang napiling paraan ng pagbiyahe, isang tanong lang ang isusunod. Kung may magtanong ng presyo, isang beses lang magagamit ang impormasyon mo sa pamasahe. Sa iyo ibabalik ang lahat ng iba pa. Walang pag-book o pagbabayad.",
+    "personalInbox.taskRules": "Sa loob ng 24 na oras, ang mga mensahe lang na aaprubahan mo sa ibaba ang puwedeng ipadala, nang walang pagbabago at sa tatanggap lang na aaprubahan mo. Kapag malinaw ang sagot na oo, ang oras o ang napiling paraan ng pagbiyahe, itutuloy ang usapan sa susunod na tanong. Kung magtanong ang tatanggap tungkol sa presyo, isang beses lang magagamit ang impormasyon mo sa pamasahe. Sa iyo ibabalik ang lahat ng iba pa. Walang pag-book o pagbabayad.",
     "personalInbox.taskBlocked": "I-on muna ang mga gawain para makipag-ugnayan sa iba sa mga setting ng inbox ng AI Twin.",
     "personalInbox.taskSend": "Ipadala bilang AI Twin ko",
     "personalInbox.taskPrivate": "Mananatiling pribado ang mga tagubilin mo. Suriin at aprubahan mo ang tatanggap at ang eksaktong teksto bago ipadala.",

@@ -72,6 +72,8 @@ describe("remembering exact command approvals", () => {
     const result = view();
     expect(result.html).toContain("Always allow this command");
     expect(result.html).toContain("/work/project");
+    expect(result.html).toContain('aria-description="Always allow this exact command');
+    expect(result.html).toContain(">Always allow this exact command for this bot and provider in /work/project, including in other threads that use this folder<");
     expect(result.html).not.toContain("Allow for this session");
     result.buttons.find((button) => button.props["aria-label"] === "Always allow this command")!.props.onClick!();
     expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({

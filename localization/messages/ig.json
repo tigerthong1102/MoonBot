@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Ka ọ dị ugbu a, ọ bụ naanị na macOS ka e nwere ike iji olu dee ihe.",
     "composer.dictation.permission": "Iji olu dee ihe chọrọ ikike iji maịkrofọn na ọrụ ịmata okwu ọnụ. Gbanye ha abụọ na Ntọala sistemụ → Nzuzo na nchekwa.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Ozi mbụ",
     "personalInbox.taskFollow": "Ajụjụ ndị na-esote · ruo 3, otu n’ahịrị ọ bụla",
     "personalInbox.taskFare": "Ozi gbasara ụgwọ ụgbọ m kwadoro ka e kesaa (ọ bụrụ na m chọrọ)",
-    "personalInbox.taskRules": "Naanị ozi ndị dị n’okpuru ka e nwere ike iziga n’ime awa 24. Ọ bụrụ na onye ahụ azaa “ee” n’ụzọ doro anya, kwuo oge ma ọ bụ họrọ ụzọ ọ ga-esi gaa, a ga-aga naanị n’ajụjụ na-esote. Ọ bụrụ na ọ jụọ ọnụahịa, e nwere ike iji ozi ị nyere gbasara ụgwọ njem zaa ya otu ugboro. A ga-ezigaghachi gị ihe ọ bụla ọzọ. A naghị eme ndoputa ma ọ bụ akwụ ụgwọ.",
+    "personalInbox.taskRules": "N’ime awa 24, naanị ozi ndị ị kwadoro n’okpuru ebe a ka e nwere ike izigara onye ị kwadoro ka ọ nata ha, n’agbanweghị otu mkpụrụ okwu. Ọ bụrụ na onye ahụ azaa “ee” n’ụzọ doro anya, kwuo oge ma ọ bụ họrọ ụzọ ọ ga-esi gaa, a ga-aga naanị n’ajụjụ na-esote. Ọ bụrụ na ọ jụọ ọnụahịa, e nwere ike iji ozi ị nyere gbasara ụgwọ njem zaa ya otu ugboro. A ga-ezigaghachi gị ihe ọ bụla ọzọ. A naghị eme ndoputa ma ọ bụ akwụ ụgwọ.",
     "personalInbox.taskBlocked": "Buru ụzọ gbanye ọrụ ịkpọtụrụ ndị ọzọ na ntọala igbe ozi AI Twin.",
     "personalInbox.taskSend": "Ziga dịka AI Twin m",
     "personalInbox.taskPrivate": "Ntụziaka gị ga-anọ na nzuzo. Tupu iziga ozi, nyochaa ma kwado onye ga-anata ya na okwu niile dị na ya kpọmkwem.",

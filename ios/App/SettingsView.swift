@@ -9,11 +9,9 @@ struct SettingsView: View {
     @State private var eraseHistory: (() async -> Void)?
     @State private var showingEraseConfirmation = false
     @State private var erasing = false
-    @State private var enablingNotifications = false
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.defaultValue.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
-    @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
     private let onConnect: (() -> Void)?
 
     init(onConnect: (() -> Void)? = nil) {
@@ -22,26 +20,11 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            if session.connection != nil {
-                Section {
-                    Toggle(isOn: Binding(get: { session.allowsAI }, set: { session.allowAI($0, for: session.clientRevision) })) {
-                        Text("sharing", tableName: "ProductPrivacy")
-                    }
-                } footer: {
-                    Text("disclosure", tableName: "ProductPrivacy")
-                }
-            }
-            Section {
-                Toggle("Share usage data with Google Analytics", isOn: $shareAnalytics)
-                    .onChange(of: shareAnalytics) { _, value in ProductAnalytics.configure(value) }
-            } footer: {
-                Text("Google receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
-            }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
                     PersonalInboxView(origin: origin).background { ChatPaperView() }.navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
                 } label: {
-                    Label("Messages", systemImage: "bubble.left.and.bubble.right")
+                    Label("Messages", image: "MessagesCrest")
                 }
             }
             if session.isMobileAccount, let connection = session.connection {
@@ -87,7 +70,6 @@ struct SettingsView: View {
 
             MobileChatButton(title: session.isMobileAccount ? "Sign in to another account" : "Chat without a computer")
             if session.isMobileAccount, let id = session.connection?.id {
-                if let drafts = session.localDrafts { LocalDraftPreference(store: drafts, revision: session.clientRevision).id(session.clientRevision) }
                 Section {
                     if let gateway = MobileChatButton.connection, gateway.activeEndpoint?.url == session.connection?.activeEndpoint?.url {
                         MobileSecurityButton(connection: gateway)
@@ -127,34 +109,10 @@ struct SettingsView: View {
                         Text("Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.", tableName: "StartupBotMobile")
                     }
                 } footer: {
-                    Text("Save chats to my account (required)", tableName: "StartupBotMobile")
-                }
-            }
-            Section {
-                if notificationsAreEnabled {
-                    notificationRow
-                        .accessibilityHint(notificationAccessibilityHint)
-                } else {
-                    Button {
-                        enablingNotifications = true
-                        Task {
-                            await session.enableNotifications()
-                            enablingNotifications = false
-                        }
-                    } label: {
-                        notificationRow
-                    }
-                    .disabled(enablingNotifications)
-                    .accessibilityHint(notificationAccessibilityHint)
-                }
-            } footer: {
-                if session.isMobileAccount {
+                    Text("Chats are automatically saved to your account. This is required.", tableName: "StartupBotMobile")
                     Text("View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.", tableName: "StartupBotMobile")
-                } else {
-                    Text("Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet.")
                 }
             }
-
             Section {
                 Picker(selection: $activityDetail) {
                     ForEach(ActivityDetail.allCases, id: \.rawValue) { level in
@@ -219,6 +177,17 @@ struct SettingsView: View {
                 Text("Changes the language inside StartupBot. Buttons drawn by iOS itself follow the phone's language, which you can set for this app in iOS Settings.")
             }
 
+            Section {
+                NavigationLink {
+                    PrivacySettingsView()
+                } label: {
+                    Label { Text("privacy", tableName: "ProductPrivacy") } icon: {
+                        SettingsIcon(symbol: "hand.raised.fill", color: .blue)
+                    }
+                }
+                .accessibilityIdentifier("settings-privacy")
+            }
+
             if session.connection != nil {
                 Section("Workspace") {
                     if !session.isMobileAccount {
@@ -256,36 +225,6 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await session.refreshNotificationAuthorization() }
-    }
-
-    private var notificationsAreEnabled: Bool {
-        switch session.notificationAuthorization {
-        case .authorized, .provisional, .ephemeral: return true
-        default: return false
-        }
-    }
-
-    private var notificationAccessibilityHint: LocalizedStringKey {
-        if notificationsAreEnabled { return "Notifications are enabled" }
-        if session.notificationAuthorization == .denied { return "Opens device Settings" }
-        return "Asks for permission to send notifications"
-    }
-
-    private var notificationRow: some View {
-        HStack(spacing: 12) {
-            SettingsIcon(symbol: "bell.fill", color: .red)
-            Text("Notifications")
-                .foregroundStyle(.primary)
-            Spacer()
-            if enablingNotifications {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Text(LocalizedStringKey(session.notificationStatusText))
-                    .foregroundStyle(.secondary)
-            }
-        }
     }
 
     private var statusText: Text { session.status.settingsText }
@@ -635,6 +574,61 @@ private extension Session.Status {
         case .unauthorized: return Text("Needs pairing")
         case .offline: return Text("Offline")
         }
+    }
+}
+
+private struct PrivacySettingsView: View {
+    @EnvironmentObject private var session: Session
+    @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
+
+    var body: some View {
+        Form {
+            if session.connection != nil {
+                let revision = session.clientRevision
+                Section {
+                    Toggle(isOn: Binding(get: { session.allowsAI }, set: { session.allowAI($0, for: revision) })) {
+                        Text("sharing", tableName: "ProductPrivacy")
+                    }
+                    .accessibilityIdentifier("privacy-ai-sharing")
+                } footer: {
+                    Text(session.isMobileAccount ? "chat_disclosure" : "disclosure", tableName: "ProductPrivacy")
+                }
+            }
+            if let drafts = session.localDrafts {
+                LocalDraftPreference(store: drafts, revision: session.clientRevision)
+                    .id(session.clientRevision)
+            }
+            Section {
+                let consent = Binding(
+                    get: { shareAnalytics },
+                    set: { enabled in
+                        shareAnalytics = enabled
+                        ProductAnalytics.configure(enabled)
+                    }
+                )
+                let label = Text("Help improve StartupBot")
+                HStack(spacing: 12) {
+                    Button { consent.wrappedValue.toggle() } label: {
+                        label.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHidden(true)
+                    Toggle(isOn: consent) { label }
+                        .labelsHidden()
+                        .accessibilityLabel(label)
+                        .accessibilityIdentifier("privacy-analytics")
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    if !ProductAnalytics.isAvailable {
+                        Text("inactive", tableName: "ProductPrivacy")
+                    }
+                    Text("Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
+                }
+            }
+        }
+        .navigationTitle(Text("privacy", tableName: "ProductPrivacy"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

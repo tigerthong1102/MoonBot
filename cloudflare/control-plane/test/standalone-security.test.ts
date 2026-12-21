@@ -482,3 +482,43 @@ it("checks a deletion code only on the original session, including after TOTP en
   expect(results.map(result => result.status).sort()).toEqual([200, 401]);
   expect(await (await call("security", undefined, "", headers)).json()).toMatchObject({twoFactorEnabled:true});
 });
+
+async function legacy(path: "code" | "verify", body: unknown) {
+  const { LegacySignIn } = await import("../../startupbot-accounts/legacy");
+  const ctx = createExecutionContext();
+  const testEnv = { ...env, EMAIL: { async send(m: {text: string}) { messages.push(m.text); } } } as unknown as Env;
+  const res = await new LegacySignIn(ctx, testEnv).fetch(new Request("https://legacy.internal/" + path, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  }));
+  await waitOnExecutionContext(ctx);
+  return res;
+}
+
+it("keeps invited sign-in independent of public OTP replacement and quota exhaustion", async () => {
+  expect((await legacy("code", email)).status).toBe(403);
+  await signup(true);
+  expect((await legacy("code", email)).status).toBe(200);
+  const code = otp();
+  expect((await legacy("code", email)).status).toBe(429);
+  expect((await call("sign-in/email-otp", {email, otp:code})).status).toBe(401);
+  for (const status of [200, 200, 429]) {
+    await expireCooldown();
+    expect((await requestCode()).status).toBe(status);
+  }
+  const verify = () => legacy("verify", {email, otp:code});
+  const results = await Promise.all([verify(), verify()]);
+  expect(results.map(r => r.status).sort()).toEqual([200, 401]);
+  expect(results.find(r => r.ok)?.headers.get("set-auth-token")).toBeTruthy();
+  expect((await verify()).status).toBe(401);
+  expect((await legacy("code", email)).status).toBe(200);
+});
+
+it("rejects pending private codes and new sends after password enrollment", async () => {
+  const cookie = await signup(true);
+  expect((await legacy("code", email)).status).toBe(200);
+  const code = otp();
+  expect((await call("set-password", {newPassword}, cookie)).status).toBe(200);
+  expect((await legacy("verify", {email, otp:code})).status).toBe(401);
+  expect((await legacy("code", email)).status).toBe(403);
+  expect(messages).toHaveLength(2);
+});

@@ -187,7 +187,7 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
       payment,
     );
   }
-  function grant(c, { payment, subscription, plan, start, end, fee, tax, invoice }) {
+  function grant(c, { payment, subscription, plan, start, end, fee, tax, invoice, confirmedInitialWindow = false }) {
     planFor(plan);
     return atomic(() => {
       ledger.requireOpen(c.owner);
@@ -207,7 +207,9 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
         Number.isSafeInteger(start) &&
           Number.isSafeInteger(end) &&
           end - start >= 28 * 86400000 &&
-          end - start <= 31 * 86400000,
+          // Dodo starts the first period when charging begins but calculates the
+          // next billing date on success. Keep both provider timestamps intact.
+          end - start <= 31 * 86400000 + (confirmedInitialWindow && !domestic ? 300000 : 0),
       );
       const existing = get(
         "SELECT g.*,p.plan FROM grants g JOIN ai_periods p ON p.grantId=g.id WHERE g.payment=?",

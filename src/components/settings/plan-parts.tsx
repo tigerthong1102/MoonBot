@@ -18,17 +18,16 @@ export function planTitle(label: string, renewal?: CloudRenewal | null, trial = 
   return at ? t("settings.plan.ends", { plan: name, date: day(at) }) : name;
 }
 
-/** This week: one row per allowance, its bar in ink on an ink 8% track, and when it resets under the card. */
 export function ThisWeek({ usage, upgrade }: { usage: CloudUsage; upgrade?: UpgradeUi }) {
   return (
-    <SettingsGroup label={t("settings.plan.thisWeek")} block="this-week" footnote={resetLine(usage)}
+    <SettingsGroup label={t("usageMeter.title")} block="this-week" footnote={resetLine(usage)}
       actions={upgrade ? <UpgradeButton usage={usage} upgrade={upgrade} secondary /> : undefined}>
       <SettingsRows>
         {usage.meters.map((meter) => (
           <div key={meter.kind} data-plan-meter={meter.kind} className="flex flex-col gap-2 px-4 py-3">
-            <div className="flex items-baseline justify-between gap-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere]">
               <span className="text-[14px] leading-5 text-ink">{meterLabel(meter.kind)}</span>
-              <span className="shrink-0 text-[13px] leading-5 tabular-nums text-ink-secondary">{meterAmounts(meter)} · {meterPercent(meter)}%</span>
+              <span className="ms-auto min-w-0 max-w-full text-end text-[13px] leading-5 tabular-nums text-ink-secondary">{meterAmounts(meter)} · {meterPercent(meter)}%</span>
             </div>
             <MeterBar meter={meter} label={meterLabel(meter.kind)} compact />
           </div>
@@ -64,16 +63,16 @@ export function renewalLine(renewal?: CloudRenewal | null): string | undefined {
 /** Keep my plan: the page's one primary while the plan is cancelled. */
 export function KeepPlanButton({ actions, onChanged }: { actions: CloudRenewalActions; onChanged?: () => void }) {
   const [busy, setBusy] = useState(false), [note, setNote] = useState<string | null>(null);
-  return <>
-    <button type="button" className="ui-button ui-button-primary" data-cloud-cancel="cancelled" disabled={busy} onClick={() => {
+  return <div className="flex min-w-0 max-w-full flex-col items-end gap-1">
+    <button type="button" className="ui-button ui-button-primary max-w-full whitespace-normal" data-settings-drop="" data-cloud-cancel="cancelled" disabled={busy} onClick={() => {
       setBusy(true); setNote(null);
       void actions.keep().then((result) => {
         if (result.outcome === "kept") onChanged?.();
         else setNote(t(result.outcome === "browser" ? "cloudCancel.browser" : "cloudCancel.failed"));
       }, () => setNote(t("cloudCancel.failed"))).finally(() => setBusy(false));
-    }}>{t(busy ? "cloudCancel.keeping" : "cloudCancel.keep")}</button>
-    {note && <span className="sr-only" role="status">{note}</span>}
-  </>;
+    }}>{t(busy ? "cloudCancel.keeping" : "cloudCancel.resume")}</button>
+    {note && <span className="max-w-sm text-start text-[13px] text-ink-secondary [overflow-wrap:anywhere]" role="status">{note}</span>}
+  </div>;
 }
 
 /** One Plan & billing page on every rail: one Plan card (the plan with its one primary, Compare plans, the way to My

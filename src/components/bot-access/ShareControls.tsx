@@ -15,20 +15,20 @@ export function QuietMenu({ label, shown, items, align = "end", className }: {
   return (
     <SidebarPopoverMenu items={items} ariaLabel={label} align={align}
       triggerClassName={cn("flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-[13px] leading-[18px] hover:bg-ink/[0.06] aria-expanded:bg-ink/[0.06]", className ?? "text-ink-secondary hover:text-ink")}
-      renderTrigger={() => <><span className="truncate">{shown}</span><ChevronDown size={14} aria-hidden="true" className="shrink-0 opacity-70" /></>} />
+      renderTrigger={() => <><span className="min-w-0 whitespace-normal text-start [overflow-wrap:anywhere]">{shown}</span><ChevronDown size={14} aria-hidden="true" className="shrink-0 opacity-70" /></>} />
   );
 }
 
 export const choiceItem = (key: string, name: string, chosen: boolean, onSelect: () => void, more: Partial<SidebarMenuItem> = {}): SidebarMenuItem =>
-  ({ key, label: name, checked: chosen, icon: gutter(chosen), onSelect, ...more });
+  ({ key, label: name, checked: chosen, wrap: true, icon: gutter(chosen), onSelect, ...more });
 
 /** What can change for a person added: someone else looking after the bot, and taking their access away. */
 export function PersonMenu({ disabled = false, label, onRemove, onMakeOwner, makeOwnerLabel }: {
   disabled?: boolean; label: string; onRemove: () => void; onMakeOwner?: () => void; makeOwnerLabel?: string;
 }) {
   const items: SidebarMenuItem[] = [];
-  if (onMakeOwner) items.push({ key: "owner", label: makeOwnerLabel ?? "", icon: gutter(false), disabled, onSelect: onMakeOwner });
-  items.push({ key: "remove", label: t("botAccess.remove"), icon: gutter(false), separatorBefore: Boolean(onMakeOwner), disabled, onSelect: onRemove });
+  if (onMakeOwner) items.push({ key: "owner", wrap: true, label: makeOwnerLabel ?? "", icon: gutter(false), disabled, onSelect: onMakeOwner });
+  items.push({ key: "remove", wrap: true, label: t("botAccess.remove"), icon: gutter(false), separatorBefore: Boolean(onMakeOwner), disabled, onSelect: onRemove });
   return <QuietMenu label={label} shown={t("botAccess.added")} items={items} />;
 }
 

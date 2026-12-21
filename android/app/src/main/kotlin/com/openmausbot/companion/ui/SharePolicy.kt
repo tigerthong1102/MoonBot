@@ -1,6 +1,7 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.R
 import com.openmausbot.companion.core.APIError
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.CompanionClient
@@ -42,13 +43,13 @@ object SharePolicy {
     data class ShareComputer(
         val id: String,
         val name: String,
-        val routeLabel: String,
+        val routeLabel: ShareText,
     )
 
     data class ShareDestination(
         val id: String,
         val name: String,
-        val subtitle: String,
+        val subtitle: ShareText,
         val kind: Kind,
         val latestActivity: Double,
         val supportsImages: Boolean,
@@ -114,19 +115,19 @@ object SharePolicy {
 
     fun tooManyItems(providerCount: Int): Boolean = providerCount > MAXIMUM_ITEMS
 
-    fun instructionValidationMessage(instruction: String): String? =
+    fun instructionValidationMessage(instruction: String): ShareText? =
         if (instruction.length > MAXIMUM_INSTRUCTION_CHARACTERS) {
-            "Keep the optional instruction under 20,000 characters."
+            ShareText(R.string.share_instruction_limit)
         } else {
             null
         }
 
-    fun imageCompatibilityMessage(preview: SharePreview, destination: ShareDestination?): String? {
+    fun imageCompatibilityMessage(preview: SharePreview, destination: ShareDestination?): ShareText? {
         if (preview.imageCount == 0 || destination == null || destination.supportsImages) return null
         return if (destination.kind == ShareDestination.Kind.CHANNEL) {
-            "Every bot that may answer in this channel must use a model that supports images."
+            ShareText(R.string.share_channel_images)
         } else {
-            "${destination.name}'s current model doesn't support images. Choose another bot or share without the image."
+            ShareText(R.string.share_bot_images, listOf(destination.name))
         }
     }
 
@@ -150,12 +151,12 @@ object SharePolicy {
             )
         }
 
-    fun routeLabel(connection: Connection): String {
-        val kind = connection.activeEndpoint?.kind ?: return "Automatic"
+    fun routeLabel(connection: Connection): ShareText {
+        val kind = connection.activeEndpoint?.kind ?: return ShareText(R.string.share_automatic)
         return when (kind) {
-            CompanionEndpointKind.HOSTED -> "Secure HTTPS"
-            CompanionEndpointKind.TAILNET -> "Tailscale"
-            CompanionEndpointKind.LAN, CompanionEndpointKind.BONJOUR -> "Local network"
+            CompanionEndpointKind.HOSTED -> ShareText(R.string.share_https)
+            CompanionEndpointKind.TAILNET -> ShareText(R.string.share_tailscale)
+            CompanionEndpointKind.LAN, CompanionEndpointKind.BONJOUR -> ShareText(R.string.share_local_network)
         }
     }
 
@@ -166,7 +167,7 @@ object SharePolicy {
             ShareDestination(
                 id = "bot:${bot.id}",
                 name = bot.name,
-                subtitle = task?.let { "Bot · $it" } ?: "Bot",
+                subtitle = task?.let { ShareText(R.string.share_bot_task, listOf(it)) } ?: ShareText(R.string.share_bot),
                 kind = ShareDestination.Kind.BOT,
                 latestActivity = bot.messages?.maxOfOrNull { it.at } ?: bot.createdAt,
                 supportsImages = bot.forTask(bot.threadId)?.modelSelection?.instanceId?.let(imageCapableInstances::contains) == true,
@@ -178,7 +179,7 @@ object SharePolicy {
             ShareDestination(
                 id = "channel:${room.id}",
                 name = room.name,
-                subtitle = task?.let { "Channel · $it" } ?: "Channel",
+                subtitle = task?.let { ShareText(R.string.share_channel_task, listOf(it)) } ?: ShareText(R.string.share_channel),
                 kind = ShareDestination.Kind.CHANNEL,
                 latestActivity = room.messages?.maxOfOrNull { it.at } ?: room.createdAt,
                 supportsImages = roomSupportsImages(room, botById, imageCapableInstances),
@@ -220,28 +221,24 @@ object SharePolicy {
 
     fun destinationKey(connectionId: String): String = "share.last-destination.$connectionId"
 
-    fun friendlyMessage(error: Throwable, computerName: String?): String {
-        when (error) {
-            is ShareLoadException -> return error.message ?: generic()
-        }
+    fun friendlyMessage(error: Throwable, computerName: String?, deliveryPending: Boolean = false): ShareText {
+        if (error is ShareLoadException) return error.notice
         val api = generateSequence(error) { it.cause }.filterIsInstance<APIError>().firstOrNull()
         if (api?.isUnauthorized == true) return pairingExpired()
-        if (api is APIError.Transport && isKnownShareTransport(api.detail)) {
-            return api.detail
+        if (api is APIError.Transport) {
+            when (api.detail) {
+                "Unlock this phone, then try sharing again." -> return ShareText(R.string.share_unlock)
+                "This saved connection is no longer available on this phone. Remove it and pair again." ->
+                    return ShareText(R.string.share_unavailable)
+            }
         }
+        if (deliveryPending) return ShareText(R.string.share_unconfirmed)
         if (api != null && isAmbiguousTransport(api)) {
-            return computerName?.let(::offline) ?: "Couldn't reach your computer. Keep StartupBot open and Phone access on, then try again."
+            return if (computerName == null) ShareText(R.string.share_offline_unknown)
+            else ShareText(R.string.share_offline, listOf(computerName))
         }
         return generic()
     }
-
-    private fun isKnownShareTransport(detail: String): Boolean =
-        detail == "Unlock this phone, then try sharing again." ||
-            detail == "This saved connection is no longer available on this phone. Remove it and pair again." ||
-            (
-                detail.startsWith("Couldn't reach ") &&
-                    detail.endsWith(". Keep StartupBot open and Phone access on, then try again.")
-                )
 
     private fun isAmbiguousTransport(error: APIError): Boolean = when (error) {
         is APIError.Transport -> true
@@ -249,51 +246,26 @@ object SharePolicy {
         APIError.BadUrl -> false
     }
 
-    fun notPaired(): String =
-        "Open the StartupBot app once after updating. If this phone still isn't connected, pair it before sharing."
+    fun notPaired() = ShareText(R.string.share_not_paired)
+    fun noDestinations() = ShareText(R.string.share_no_destinations)
+    fun imageSupportUnavailable() = ShareText(R.string.share_image_update)
+    fun nothingSupported() = ShareText(R.string.share_empty)
+    fun tooManyItems() = ShareText(R.string.share_too_many, listOf(MAXIMUM_ITEMS))
+    fun tooMuchText() = ShareText(R.string.share_too_much_text)
+    fun tooLarge(name: String, limitMb: Int) = ShareText(R.string.share_file_limit, listOf(name, limitMb))
+    fun totalLimit() = ShareText(R.string.share_total_limit, listOf(MAXIMUM_TOTAL_ATTACHMENT_BYTES / (1_024 * 1_024)))
+    fun unsupportedDocument(name: String) = ShareText(R.string.share_unsupported, listOf(name))
+    fun unreadable(name: String) = ShareText(R.string.share_unreadable, listOf(name))
+    fun sendTimedOut(deliveryPending: Boolean) =
+        ShareText(if (deliveryPending) R.string.share_unconfirmed else R.string.share_upload_timeout)
+    fun generic() = ShareText(R.string.share_generic)
+    fun pairingExpired() = ShareText(R.string.share_expired)
+    fun ignoredCaption(count: Int) = ShareText(R.string.share_ignored_count, listOf(count))
 
-    fun noDestinations(): String =
-        "There aren't any bots or channels to send this to yet. Create one on your computer first."
-
-    fun imageSupportUnavailable(): String =
-        "Update StartupBot on this computer before sharing images."
-
-    fun offline(name: String): String =
-        "Couldn't reach $name. Keep StartupBot open and Phone access on, then try again."
-
-    fun nothingSupported(): String =
-        "There isn't any text, link, image, or supported document to send."
-
-    fun tooManyItems(): String = "Send up to 4 items at a time."
-
-    fun tooMuchText(): String = "That text is too large to share. Send a shorter selection."
-
-    fun tooLarge(name: String, limitMb: Int): String = "$name is larger than $limitMb MB."
-
-    fun unsupportedDocument(name: String): String =
-        "$name isn't a supported document. Try PDF, text, Word, Excel, or PowerPoint."
-
-    fun unreadable(name: String): String =
-        "StartupBot couldn't read $name. Try exporting it to Files first."
-
-    fun sendTimedOut(): String = "Sending took too long. Check your connection and try again."
-
-    fun generic(): String = "StartupBot couldn't send this. Please try again."
-
-    fun pairingExpired(): String =
-        "This phone's pairing has expired. Open StartupBot and pair it again."
-
-    fun ignoredCaption(count: Int): String = if (count == 1) {
-        "1 unsupported item was left out."
-    } else {
-        "$count unsupported items were left out."
-    }
-
-    fun previewChip(preview: SharePreview): List<String> = buildList {
-        if (preview.linkCount > 0) add(if (preview.linkCount == 1) "Link" else "${preview.linkCount} links")
-        if (preview.textCount > 0) add(if (preview.textCount == 1) "Text" else "${preview.textCount} text items")
-        addAll(preview.attachmentNames)
+    fun previewCounts(preview: SharePreview): List<ShareText> = buildList {
+        if (preview.linkCount > 0) add(ShareText(R.string.share_link_count, listOf(preview.linkCount)))
+        if (preview.textCount > 0) add(ShareText(R.string.share_text_count, listOf(preview.textCount)))
     }
 }
 
-class ShareLoadException(message: String) : Exception(message)
+class ShareLoadException(val notice: ShareText) : Exception()

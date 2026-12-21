@@ -31,7 +31,7 @@ it("syncs account chat both ways and persists a computer notice while the deskto
   const ready = await (await f.call("/sync", desktop, scope)).json();
   const request = message({prompt:"Mở Excel", language:"vi"});
   const sent = await f.call("/send", mobile, request);
-  expect(await sent.text()).toContain("Việc này cần thực hiện trên máy tính.");
+  expect(await sent.text()).toContain("Việc này cần có máy tính.");
   const changed = await (await f.call("/sync",desktop,{...scope,revision:ready.revision})).json();
   expect(changed.turns).toMatchObject([{id:request.id,prompt:"Mở Excel",state:"computer_needed"}]);
   expect((await (await f.call("/sync",desktop,{...scope,revision:changed.revision})).json()).unchanged).toBe(true);
@@ -1086,10 +1086,10 @@ it("serves a browser-ready shared clipboard module and uses neutral reference-sk
 
 it("serves mobile copy from the registered catalogs with script, region and fallback handling", async () => {
   for (const [tag, locale, signIn] of [
-    ["fr-CA", "fr", "Continuer par e-mail"], ["ja-JP", "ja", "メールで続行"],
-    ["zh_Hant_HK", "zh-tw", "使用電子郵件繼續"], ["zh-CN", "zh", "使用邮箱继续"],
-    ["pt-PT", "pt-br", "Continuar com e-mail"], ["vi-VN", "vi", "Tiếp tục bằng email"],
-    ["ar-EG", "en", "Continue with email"],
+    ["fr-CA", "fr", "Envoyer le code par e-mail"], ["ja-JP", "ja", "メールで確認コードを送信"],
+    ["zh_Hant_HK", "zh-tw", "傳送電子郵件驗證碼"], ["zh-CN", "zh", "发送邮箱验证码"],
+    ["pt-PT", "pt-br", "Enviar código por e-mail"], ["vi-VN", "vi", "Gửi mã qua email"],
+    ["ar-EG", "en", "Send code by email"],
   ]) {
     const response = await f.call("/messages?lang=" + encodeURIComponent(tag));
     expect(response.status).toBe(200);
@@ -1121,6 +1121,7 @@ it("serves the shared Inbox Select module, rendered template and skin stylesheet
   const page = await (await fetch(f.url + "/mobile")).text();
   expect(page).toContain('href="/mobile/inbox-select.css"');
   const assets = [
+    ["catalog-i18n.js", "application/javascript", "export function localizeCodeField"],
     ["inbox-select.js", "application/javascript", 'from "./inbox-select-template.js"'],
     ["inbox-select-template.js", "application/javascript", 'export const selectMarkup'],
     ["inbox-select.css", "text/css", "[data-inbox-select] > svg"],

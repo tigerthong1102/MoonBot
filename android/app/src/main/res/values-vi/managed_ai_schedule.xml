@@ -17,7 +17,7 @@
     <string name="ai_run_planned">Đã lên lịch</string>
     <string name="ai_run_reserved">Đã tạm giữ tiền</string>
     <string name="ai_run_dispatched">Đã gửi đến nhà cung cấp</string>
-    <string name="ai_run_received">Đang chờ đối soát</string>
+    <string name="ai_run_received">Đang chờ quyết toán</string>
     <string name="ai_run_skipped">Đã bỏ qua</string>
     <string name="ai_run_completed">Đã hoàn thành</string>
     <string name="ai_run_incomplete">Chưa hoàn thành</string>

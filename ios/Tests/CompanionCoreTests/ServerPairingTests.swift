@@ -72,6 +72,20 @@ final class ServerPairingTests: XCTestCase {
         session = URLSession(configuration: configuration)
     }
 
+    func testBrowserAvailabilityDoesNotSubmitAnEmailOrTreatAnOutageAsALegacyGateway() async throws {
+        let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
+        for status in [401, 404, 429, 503] {
+            ServerRequestStub.reset { _ in (status, Data()) }
+            let offered = await client.offersBrowserSignIn()
+            XCTAssertEqual(offered, status == 429 || status == 503)
+            let requests = ServerRequestStub.captured()
+            XCTAssertEqual(requests.map { $0.url?.path }, ["/mobile/device/issuer"])
+            let request = try XCTUnwrap(requests.first)
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+            XCTAssertEqual(ServerRequestStub.body(of: request) as? [String: String], ["client": "companion"])
+        }
+    }
+
     func testDeviceLoginUsesOnlyThePublicCodeInTheBrowser() async throws {
         let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
         let email = "user@example.invalid"
@@ -82,6 +96,8 @@ final class ServerPairingTests: XCTestCase {
             XCTAssertEqual(ServerRequestStub.body(of: request)?["client"] as? String, "companion")
             return (200, Data(#"{"issuer":"\#(trusted)"}"#.utf8))
         }
+        let supported = await client.offersBrowserSignIn()
+        XCTAssertTrue(supported)
         let securityURL = try await client.mobileSecurityURL()
         XCTAssertEqual(securityURL.absoluteString, trusted + "/account")
         for issuer in ["http://example.com", "https://evil@test.invalid", "https://example.com/login", "https://startupbot-accounts.startupbot-pilot-038904.workers.dev.example.org", "https://startupbot-accounts.startupbot-pilot-038904.workers.dev"] {

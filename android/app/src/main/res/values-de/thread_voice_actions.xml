@@ -12,7 +12,7 @@
     <string name="ui_voice_save_key">Schlüssel speichern</string>
     <string name="ui_choose_custom_repeat_interval">Eigenes Wiederholungsintervall wählen</string>
     <string name="ui_repeat_interval_minutes">Wiederholung alle %1$s Minuten</string>
-    <string name="ui_alignment_time">Beginn der Wiederholung</string>
+    <string name="ui_alignment_time">Startzeit des Intervalls</string>
     <string name="ui_update_thread_failure">Dieser Thread konnte nicht aktualisiert werden. Versuche es erneut.</string>
     <string name="ui_pin">Anheften</string>
     <string name="ui_unpin">Anheftung lösen</string>

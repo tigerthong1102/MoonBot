@@ -785,7 +785,7 @@ it("binds companion history confirmation to its signed-in account and original g
 it("returns the active-turn erasure instruction in the mobile client's requested language", async () => {
   const token = await signIn("alice");
   fixture.ledger.db.prepare("INSERT INTO mobile_history_writers VALUES (?,?,?)").run(randomUUID(),"alice",Date.now()+60000);
-  for (const [language,notice] of [["vi","Hãy chờ lượt chat hiện tại hoàn tất rồi thử lại."],["en","Wait for the current chat request to finish, then try again."]]) {
+  for (const [language,notice] of [["vi","Hãy chờ yêu cầu hiện tại trong cuộc trò chuyện hoàn tất rồi thử lại."],["en","Wait for the current chat request to finish, then try again."]]) {
     const response = await fetch(fixture.url+"/api/mobile-history/erase",{method:"POST",
       headers:{authorization:"Bearer "+token,"content-type":"application/json","accept-language":language},
       body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"})});
@@ -1065,6 +1065,29 @@ it.each(["interrupted","stopped"])("does not infer a legacy preference from a ne
   expect(db.prepare("SELECT model FROM mobile_thread_models WHERE owner=? AND thread=?").get(account,thread)).toBeUndefined();
   expect(await (await send({})).text()).toContain("complete");
   expect(fixture.generations.map(g => g.model)).toEqual([alternate.model,fixture.config.model]);
+});
+
+it("confirms only a scoped pre-admission credit refusal, then accepts one explicit retry after funding", async () => {
+  const token = await signIn("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const threadId = bot.threadId;
+  const path = "/api/bots/"+bot.id+"/scoped-messages";
+  const page = await (await request(token,"/api/threads/"+threadId+"/messages?limit=1")).json();
+  const scope = {account:page.account,historyGeneration:page.historyGeneration,threadInstance:page.threadInstance};
+  const body = {...scope,threadId,sendId:randomUUID(),text:"Keep this draft"};
+  const wrong = await request(token,path,{...body,threadInstance:randomUUID()});
+  expect(wrong.status).toBe(409);
+  expect(await wrong.json()).not.toHaveProperty("unadmitted");
+  const refusal = await request(token,path,body);
+  expect(refusal.status).toBe(402);
+  expect(await refusal.json()).toMatchObject({error:expect.stringContaining("StartupBot"),unadmitted:{sendId:body.sendId,threadId,scope}});
+  const turn = fixture.ledger.db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?");
+  expect(turn.get("alice",body.sendId)).toBeUndefined();
+  expect(fixture.generations).toHaveLength(0);
+  fixture.grant("alice");
+  expect((await request(token,path,body)).status).toBe(200);
+  expect((await request(token,path,body)).status).toBe(200);
+  expect(fixture.generations).toHaveLength(1);
 });
 
 it("proves busy and full scoped sends were not admitted without certifying a lost acknowledgement", async () => {

@@ -4,6 +4,7 @@ import json
 import re
 
 from audit import MODEL, PROFILES
+from chinese_names import review_versions
 from resources import DESKTOP, registry, read, digest, findings, catalogs, ios_units, sensitive
 from work import CACHE, batches, invoke, save
 
@@ -68,7 +69,7 @@ def main():
     for code in selected:
         current = catalogs(rows[code], ios)
         profile = (PROFILES / (code + ".md")).read_text(encoding="utf-8")
-        version = digest(profile)
+        versions = review_versions(code, profile)
         pending = []
         reviewed = 0
         for surface in ("ios", "android", "desktop"):
@@ -82,11 +83,11 @@ def main():
                 if args.section == "sensitive" and not sensitive(key, text):
                     continue
                 item = [surface + "/" + key, text, current[surface][key]]
-                unit = digest([code, version, *item])
-                if unit in seen:
+                signatures = [digest([code, version, *item]) for version in versions]
+                if any(unit in seen for unit in signatures):
                     reviewed += 1
                 else:
-                    pending.append((unit, item))
+                    pending.append((signatures[0], item))
         print(code, "prior", reviewed, "pending", len(pending), flush=True)
         queue[code] = (profile, batches(pending, args.size))
     count = 0

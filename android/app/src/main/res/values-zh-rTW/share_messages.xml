@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_instruction_limit">指示為選填項目，最多可輸入 20,000 個字元。</string>
+    <string name="share_channel_images">此頻道中所有可能回覆的機器人都必須使用支援圖片的模型。</string>
+    <string name="share_bot_images">%1$s 目前使用的模型不支援圖片。請選擇其他機器人，或移除圖片後再分享。</string>
+    <string name="share_automatic">自動</string>
+    <string name="share_https">安全 HTTPS 連線</string>
+    <string name="share_tailscale">Tailscale</string>
+    <string name="share_local_network">區域網路</string>
+    <string name="share_bot">機器人</string>
+    <string name="share_channel">頻道</string>
+    <string name="share_bot_task">機器人 · %1$s</string>
+    <string name="share_channel_task">頻道 · %1$s</string>
+    <string name="share_not_paired">更新後，請先開啟一次 StartupBot。如果這支手機仍未連線，請先配對再分享。</string>
+    <string name="share_no_destinations">目前沒有可以接收內容的機器人或頻道。請先在電腦上建立一個。</string>
+    <string name="share_image_update">分享圖片前，請先更新這台電腦上的 StartupBot。</string>
+    <string name="share_offline">無法連線至 %1$s。請讓 StartupBot 保持開啟並允許從手機存取，再試一次。</string>
+    <string name="share_offline_unknown">無法連線至你的電腦。請讓 StartupBot 保持開啟並允許從手機存取，再試一次。</string>
+    <string name="share_empty">沒有可傳送的文字、連結、圖片或支援的文件。</string>
+    <string name="share_too_many">每次最多可傳送 %1$d 個項目。</string>
+    <string name="share_too_much_text">選取的文字太多，無法分享。請選取較短的內容再傳送。</string>
+    <string name="share_file_limit">%1$s 超過 %2$d MB。</string>
+    <string name="share_total_limit">檔案總大小超過 %1$d MB。</string>
+    <string name="share_unsupported">不支援 %1$s 的檔案格式。請改用 PDF、文字檔、Word、Excel 或 PowerPoint 文件。</string>
+    <string name="share_unreadable">StartupBot 無法讀取「%1$s」。請將副本儲存到手機，再分享該副本。</string>
+    <string name="share_upload_timeout">上傳逾時。請檢查網路連線後再試一次。</string>
+    <string name="share_unconfirmed">無法確認訊息是否已送達。請先查看所選的聊天室，再決定是否重試。</string>
+    <string name="share_generic">StartupBot 無法傳送這項內容。</string>
+    <string name="share_expired">這支手機的配對已過期。請開啟 StartupBot 重新配對。</string>
+    <string name="share_unlock">請解鎖這支手機，再試著分享一次。</string>
+    <string name="share_unavailable">這支手機已無法使用儲存的連線。請移除連線後重新配對。</string>
+    <string name="share_ignored_count">因不支援而略過的項目：%1$d</string>
+    <string name="share_link_count">連結：%1$d</string>
+    <string name="share_text_count">選取的文字片段：%1$d</string>
+</resources>

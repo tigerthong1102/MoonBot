@@ -5,18 +5,10 @@ import UserNotifications
 
 @main
 struct CompanionApp: App {
-    @State private var askAnalytics = UserDefaults.standard.object(forKey: ProductAnalytics.preference) == nil
-
-    private func chooseAnalytics(_ enabled: Bool) {
-        UserDefaults.standard.set(enabled, forKey: ProductAnalytics.preference)
-        ProductAnalytics.configure(enabled)
-    }
-
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scenePhase
     @State private var liveActivities = LiveActivityCoordinator()
     @AppStorage("reading.size") private var readingSize = ReadingSize.system
-    @Environment(\.dynamicTypeSize) private var deviceTextSize
     @State private var inboxRecovery = InboxTransferRecovery()
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
@@ -31,12 +23,9 @@ struct CompanionApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .dynamicTypeSize(readingSize.adjusted(deviceTextSize))
-                .alert("Share usage data with Google Analytics", isPresented: $askAnalytics) {
-                    Button("OK") { chooseAnalytics(true) }
-                    Button("Cancel", role: .cancel) { chooseAnalytics(false) }
-                } message: {
-                    Text("Google receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
+                // Read the window's text size before applying the app's reading preference.
+                .transformEnvironment(\.dynamicTypeSize) { [readingSize] size in
+                    size = readingSize.adjusted(size)
                 }
                 .environmentObject(session)
                 .environment(\.locale, AppLanguage.resolved(language).locale ?? .autoupdatingCurrent)

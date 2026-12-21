@@ -1,7 +1,7 @@
 // Display only: the usage meter never grants or limits anything; the Cloud's own relays do.
 import type { CloudOfferPlan, CloudPlanAllowances, CloudRoom, CloudUsage, CloudUsageKind, CloudUsageMeter } from "../../electron/cloud-home.mjs";
 import { cloudPlanLabel, usd } from "@/lib/cloud-plan";
-import { activeLocale, t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 
 /** The plan's own shapes, for the prompts that word them (upgrade-card.ts, cloud-popup.ts). */
@@ -71,7 +71,7 @@ const LABEL: Record<CloudUsageKind, LocaleKey> = {
 };
 export const meterLabel = (kind: CloudUsageKind) => t(LABEL[kind]);
 
-const number = (value: number, digits = 0) => new Intl.NumberFormat(activeLocale(), { maximumFractionDigits: digits }).format(value);
+const number = (value: number, digits = 0) => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: digits }).format(value);
 export function meterAmounts(meter: CloudUsageMeter): string {
   const used = Math.min(meter.used, meter.max);
   switch (meter.kind) {
@@ -84,7 +84,7 @@ export function meterAmounts(meter: CloudUsageMeter): string {
   }
 }
 
-const shortDate = (value: number) => new Intl.DateTimeFormat(activeLocale(), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(value));
+const shortDate = (value: number) => new Intl.DateTimeFormat(intlLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value));
 export function resetLine(usage: CloudUsage): string {
   return usage.trialEndsAt ? t("usageMeter.trialFull", { date: shortDate(usage.trialEndsAt) }) : t("usageMeter.resets", { date: shortDate(usage.resetsAt) });
 }

@@ -27,7 +27,7 @@
         <item>Finanzen und Versicherungen</item>
         <item>Haushaltsnahe Dienste und Reparaturen</item>
         <item>Veranstaltungen und Unterhaltung</item>
-        <item>Gemeinnützige und soziale Arbeit</item>
+        <item>Gemeinnütziges und bürgerschaftliches Engagement</item>
     </string-array>
     <string name="ken_correction">Korrektur für die nächsten Schritte (optional)</string>
     <string name="ken_remember">Diese Aufgabe bis zu 24 Stunden verschlüsselt in meinem Konto speichern</string>
@@ -39,5 +39,5 @@
     <string name="ken_market_area">Liefergebiet · Land, Ort und Reichweite</string>
     <string name="ken_market_title">Wettbewerber</string>
     <string name="ken_market_ask">Ken um Vorschläge bitten</string>
-    <string name="ken_market_prompt">Nur Anbieter in diesem Gebiet. Zitiere je einen Beleg aus der Aufgabe (? Name | ◇ | Liefernachweis). Frage bei Unklarheiten nach.</string>
+    <string name="ken_market_prompt">Nur Anbieter, die Kunden in diesem Gebiet bedienen. Zitiere für jeden eine Zeile aus dem Auftrag (? Name | ◇ | Beleg für die Gebietsabdeckung). Frage bei Unklarheiten nach.</string>
 </resources>

@@ -89,7 +89,7 @@ it("lists who looks after it first as quiet text, then each person added with no
   expect(dialog()!.textContent).not.toContain("Can edit");
   expect(dialog()!.querySelector("select")).toBeNull();
   expect(dialog()!.querySelector("[data-share-general]")!.getAttribute("data-share-general")).toBe("none");
-  expect(dialog()!.textContent).toContain("Admins can always edit every bot.");
+  expect(dialog()!.textContent).toContain("Admins can always edit team bots.");
 });
 
 it("opens a person's real menu: have them look after it, then a divider and Remove access, and no levels", async () => {
@@ -107,7 +107,7 @@ it("removes a person at once, says so with Undo, and Undo puts the sharing back 
   await choose("Bob's access", "remove");
   expect(server.calls).toEqual([{ path: "/api/bots/payroll/access", body: { everyone: "none", people: { [CARA.email]: "chat" } } }]);
   const toast = document.querySelector<HTMLElement>("[data-access-toast]")!;
-  expect(toast.textContent).toContain("Removed Bob");
+  expect(toast.textContent).toContain("Removed direct access for Bob. Other access may still apply.");
   toast.querySelector("button")!.click();
   await settle();
   expect(server.calls[1]).toEqual({ path: "/api/bots/payroll/access", body: editable.access });
@@ -120,6 +120,7 @@ it("suggests teammates not yet added, and arrow keys and Enter add one at Can ch
   await settle();
   expect(offered().map((row) => row.dataset.shareSuggestion)).toEqual([DAN.email, EVE.email]);
   expect(offered()[0]!.textContent).toContain("dan@acme.test");
+  expect(field().labels?.[0]?.textContent).toBe("Grant chat access by name or email");
   expect(field().getAttribute("aria-expanded")).toBe("true");
   expect(document.getElementById(field().getAttribute("aria-activedescendant")!)!.dataset.shareSuggestion).toBe(DAN.email);
   await press("ArrowDown");
@@ -129,7 +130,7 @@ it("suggests teammates not yet added, and arrow keys and Enter add one at Can ch
   expect(offered().find((row) => row.getAttribute("aria-selected") === "true")!.dataset.shareSuggestion).toBe(EVE.email);
   await press("Enter");
   expect(server.calls.at(-1)!.body).toEqual({ everyone: "none", people: { [BOB.email]: "view", [CARA.email]: "chat", [EVE.email]: "chat" } });
-  expect(document.querySelector("[data-access-toast]")!.textContent).toContain("Added Eve");
+  expect(document.querySelector("[data-access-toast]")!.textContent).toContain("Added Eve with chat access");
   expect(document.querySelector("[data-access-toast]")!.textContent).not.toContain("Can chat");
   expect(offered()).toEqual([]);
   expect(document.activeElement).toBe(field());
@@ -159,6 +160,17 @@ it.each([
   expect(server.calls.at(-1)!.body).toEqual({ everyone, people: { [BOB.email]: level } });
 });
 
+it.each([
+  ["view", "Everyone in Acme can view this bot"],
+  ["chat", "Everyone in Acme can chat with this bot"],
+  ["edit", "Everyone in Acme can edit this bot"],
+] as const)("shows the saved %s level without writing access", async (everyone, label) => {
+  await open(payroll({ yourAccess: "edit", access: { everyone, people: {} } }));
+  expect(menuOf("General access").textContent).toBe(label);
+  await choose("General access", "everyone");
+  expect(server.calls).toHaveLength(0);
+});
+
 it("has nobody to add when everyone can already edit", async () => {
   await open(payroll({ yourAccess: "edit", access: { everyone: "edit", people: {} } }));
   expect(dialog()!.querySelector('input[role="combobox"]')).toBeNull();
@@ -171,7 +183,7 @@ it("removes a person, and switches between everyone in the team using it and onl
   expect(server.calls.at(-1)!.body).toEqual({ everyone: "none", people: { [BOB.email]: "view" } });
   await choose("General access", "everyone");
   expect(server.calls.at(-1)!.body).toEqual({ everyone: "chat", people: editable.access!.people });
-  expect(document.querySelector("[data-access-toast]")!.textContent).toContain("Everyone in Acme can use it now");
+  expect(document.querySelector("[data-access-toast]")!.textContent).toContain("Everyone in Acme can now chat with this bot");
   flushSync(() => root.unmount());
   document.body.innerHTML = "";
   host = document.createElement("div");
@@ -179,7 +191,7 @@ it("removes a person, and switches between everyone in the team using it and onl
   root = createRoot(host);
   await open(payroll({ yourAccess: "edit", access: { everyone: "chat", people: {} } }));
   expect(dialog()!.textContent).toContain("Everyone in Acme can find it and chat with it.");
-  expect(menuOf("General access").textContent).toBe("Everyone in Acme can use it");
+  expect(menuOf("General access").textContent).toBe("Everyone in Acme can chat with this bot");
   expect(document.querySelector('[data-share-bot] button[aria-label="What everyone in Acme can do"]'), "no level for everyone on a team").toBeNull();
   await openMenu("General access");
   expect(rows().map((row) => row.dataset.menuKey)).toEqual(["none", "everyone"]);
@@ -191,11 +203,11 @@ it("removes a person, and switches between everyone in the team using it and onl
 it("offers a department's bot to its department as the narrowest choice, never as only the people added, and widens nothing", async () => {
   await open(payroll({ yourAccess: "edit", section: "Marketing", access: { everyone: "none", people: {} } }));
   expect(menuOf("General access").textContent).toBe("People in Marketing");
-  expect(dialog()!.textContent).toContain("People in Marketing and anyone added above can find it.");
-  expect(dialog()!.textContent).not.toContain("Only people added");
+  expect(dialog()!.textContent).toContain("Members of Marketing can chat with this bot, and department leads can edit it. The owner, admins and anyone added above also have access.");
+  expect(dialog()!.textContent).not.toContain("Restricted access");
   expect(server.calls, "opening it saves nothing").toEqual([]);
   await openMenu("General access");
-  expect(rows().map((row) => row.textContent)).toEqual(["People in Marketing", "Everyone in Acme can use it"]);
+  expect(rows().map((row) => row.textContent)).toEqual(["People in Marketing", "Everyone in Acme can chat with this bot"]);
   rows()[1]!.click();
   await settle();
   expect(server.calls.at(-1)!.body).toEqual({ everyone: "chat", people: {} });
@@ -207,7 +219,7 @@ it("offers a department's bot to its department as the narrowest choice, never a
   await open(payroll({ yourAccess: "edit", section: "Marketing", access: { everyone: "chat", people: {} } }));
   await choose("General access", "none");
   expect(server.calls.at(-1)!.body).toEqual({ everyone: "none", people: {} });
-  expect(document.querySelector("[data-access-toast]")!.textContent).toContain("Only people in Marketing and anyone added can find it now");
+  expect(document.querySelector("[data-access-toast]")!.textContent).toContain("Team-wide access is off. Members of Marketing, the owner, admins and anyone added to this bot still have access.");
 });
 
 it("hands the bot to someone added only after a confirmation", async () => {
@@ -262,7 +274,7 @@ it("shows someone who can't edit the same layout read only: themselves with no l
   const yours = dialog()!.querySelector("[data-share-yours]")!;
   expect(yours.textContent).toContain("Bob (you)");
   expect(yours.textContent).not.toContain("Can view");
-  expect(dialog()!.textContent).toContain("Admins can always edit every bot.");
+  expect(dialog()!.textContent).toContain("Admins can always edit team bots.");
   expect(dialog()!.querySelector("input, select, [data-share-general], [aria-haspopup=menu]")).toBeNull();
 });
 

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { activeLocale, intlLocale } from "@/lib/i18n";
+import { directionOf } from "../../shared/localization/languages";
 import { api } from "@/state/store";
 import {
   ALL_PHONE_APPS,
@@ -64,7 +66,9 @@ export function phoneAppRows(
 }
 
 export function phoneNames(phones: PublicPhone[]): string {
-  return phones.map((phone) => phone.registration.name).join(", ");
+  const rtl = directionOf(activeLocale()) === "rtl";
+  const names = phones.map(({ registration: { name } }) => rtl ? `\u2068${name}\u2069` : name);
+  return new Intl.ListFormat(intlLocale(), { type: "conjunction" }).format(names);
 }
 
 export function phoneAppChips(phone: PublicPhone): PhoneCapability[] {

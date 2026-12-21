@@ -117,7 +117,7 @@ it("out of view it holds: the mascots stop and the CSS animations pause until it
 
 it("the Cloud Pro popup's card is the smaller one", async () => {
   await render();
-  expect(card().className).toContain("h-[120px]");
+  expect(card().className).toContain("min-h-[120px]");
   await render(true);
-  expect(card().className).toContain("h-[92px]");
+  expect(card().className).toContain("min-h-[92px]");
 });

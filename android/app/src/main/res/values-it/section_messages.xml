@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">Capo dello staff</string>
+    <string name="ui_section_chief_conflict">Ogni sezione può avere un solo capo dello staff. Selezionane al massimo uno. Se in questa sezione ce n’è già un altro, scegli una sezione senza capo dello staff.</string>
+    <string name="ui_section_pinned_stay">I bot fissati restano in «Fissati» finché non rimuovi il pin.</string>
+    <string name="ui_section_at_limit">Hai selezionato 100 bot. È il limite per ogni sezione.</string>
+    <string name="ui_section_under_limit">Scegli fino a 100 bot per una sezione.</string>
+</resources>

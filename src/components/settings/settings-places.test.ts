@@ -22,7 +22,7 @@ describe("the places bots cite", () => {
     expect(place("keys")).toMatchObject({ path: "Settings → AI → Other services" });
     expect(place("wifi")).toMatchObject({ path: "Settings → Devices → How your phone reaches this computer → Same Wi-Fi", only: "the desktop app, on this computer's own page" });
     expect(place("language")).toMatchObject({ path: "Settings → General → Language", advanced: true, simplePath: "Settings → This app → Language" });
-    expect(place("this-week")?.path).toBe("Settings → Plan & billing → This week");
+    expect(place("this-week")?.path).toBe("Settings → Plan & billing → StartupBot Cloud usage");
     expect(place("apps")?.path).toMatch(/^the Apps panel/);
   });
 });

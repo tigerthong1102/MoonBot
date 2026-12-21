@@ -18,13 +18,13 @@
     <string name="ui_thread_untitled">Başlıksız konu</string>
     <string name="ui_run_deleted">Silinen yapay zekâ aracısı</string>
     <string name="ui_run_maus">Bu bilgisayar</string>
-    <string name="ui_run_cloud">Bulut sanal makinesi</string>
+    <string name="ui_run_cloud">Cloud sanal makinesi</string>
     <string name="ui_run_paused">Duraklatıldı</string>
     <string name="ui_run_needs_you">Sizi bekliyor</string>
     <string name="ui_run_completed">Tamamlandı</string>
     <string name="ui_run_maus_note">Eşleştirilen bilgisayarda bu aracı için seçilen modeli ve bilgisayar ayarını kullanır.</string>
     <string name="ui_run_cloud_note">Yapay zekâ aracısı ve araçları, aracıya ait Box sanal makinesinde çalışır. Sanal makine her çalıştırmada otomatik olarak uyanır. Zamanlayıcının işi başlatabilmesi için StartupBot’u açık tutun.</string>
-    <string name="ui_run_blocked_note">Bulut sanal makinesi seçiminiz korunur. Ancak eşleştirilen bilgisayarda bir Box API anahtarı ayarlanana ve bir Box aracısı kullanılabilir hâle gelene kadar rutin çalışamaz.</string>
+    <string name="ui_run_blocked_note">Cloud sanal makinesi seçiminiz korunur. Ancak eşleştirilen bilgisayarda bir Box API anahtarı ayarlanana ve bir Box aracısı kullanılabilir hâle gelene kadar rutin çalışamaz.</string>
     <string name="ui_run_limit">En fazla %1$s dk.</string>
     <string name="ui_run_limit_info">İsteğe bağlıdır. Belirlenen süre dolduğunda o anki çalışma durur. Bu ayar rutinin çalışma sıklığını değiştirmez.</string>
     <string name="ui_desktop_browser">Bu telefonda bulut bilgisayarın masaüstünü açabilecek bir tarayıcı yok.</string>

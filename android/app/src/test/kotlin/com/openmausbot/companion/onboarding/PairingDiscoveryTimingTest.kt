@@ -55,7 +55,7 @@ class PairingDiscoveryTimingTest {
         val scene = scene()
         mount(scene)
 
-        compose.onNodeWithText("Scan QR Code").assertIsDisplayed()
+        compose.onNodeWithText("Scan QR code").assertIsDisplayed()
         compose.onNodeWithText(otherWays).assertIsDisplayed()
 
         assertEquals(

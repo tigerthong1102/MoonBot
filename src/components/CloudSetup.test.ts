@@ -116,9 +116,9 @@ it("when the person steps away from the welcome, it is the welcome's steps in sh
   await mount();
   let { html } = render();
   expect(html).toContain("Set up StartupBot Cloud");
-  expect(html).toContain("1 of 4 done");
-  expect(html).toContain("Bring your stuff");
-  expect(html).toContain("Bring your bots, chats and memory, or start fresh.");
+  expect(html).toContain("1 of 4 steps");
+  expect(html).toContain("Bots and data");
+  expect(html).toContain("Check which bots, chats and other data move to this Cloud.");
   for (const title of ["Create the Cloud", "Connect your AI", "Files and apps"]) expect(html).toContain(title);
   expect(html).not.toContain("Give it a first job");
   expect(statuses()).toEqual({ cloud: "done", move: "todo", engine: "todo", files: "todo" });
@@ -128,11 +128,11 @@ it("when the person steps away from the welcome, it is the welcome's steps in sh
   f.state.config.onboarding = { ...EMPTY_ONBOARDING, hintsSeen: [welcomeStepHint("bring"), CLOUD_SETUP_MOVE_SKIPPED] };
   ({ html } = render());
   expect(statuses()).toEqual({ cloud: "done", move: "skipped", engine: "todo", files: "todo" });
-  expect(html).toContain("2 of 4 done");
+  expect(html).toContain("2 of 4 steps");
   expect(html).toContain("You&#x27;re on this step");
   f.state.activeView = "routines";
   ({ html } = render());
-  expect(html).toContain("Required. Cloud bots use your own Claude or ChatGPT account, or an API key.");
+  expect(html).toContain("Cloud bots need an AI connection or active AI credit to work. Provider charges may apply.");
   button("Continue setup")!.props.onClick!();
   expect(takeWelcomeRequest()).toBe("engine");
   expect(api).not.toHaveBeenCalled();
@@ -166,7 +166,7 @@ it("on a Cloud set up before the welcome, starts one step in and leads with a fi
   await mount();
   const { html } = render();
   expect(html).toContain("Set up StartupBot Cloud");
-  expect(html).toContain("1 of 3 done");
+  expect(html).toContain("1 of 3 steps");
   expect(html).toContain("Give it a first job");
   for (const title of ["Create the Cloud", "Connect your AI"]) expect(html).toContain(title);
   expect(statuses()).toEqual({ cloud: "done", job: "todo", engine: "todo" });
@@ -183,7 +183,7 @@ it("connecting an AI is done when any engine can run; its action shows the exist
   expect(dispatched).toEqual([{ type: "showChat" }]);
   f.state.instances = [signedOut, ready];
   expect(statuses().engine).toBe("done");
-  expect(render().html).toContain("3 of 4 done");
+  expect(render().html).toContain("3 of 4 steps");
 });
 it("a first job is done once given or once a turn has finished there, and Give it a job asks the question again", async () => {
   f.state.instances = [ready];
@@ -225,7 +225,7 @@ it("minimizes to its progress on this device, and opens again", async () => {
   const toggle = () => render().nodes.find(node => node.type === "button" && (node.props as Record<string, unknown>)["aria-controls"] === "cloud-setup-body")!.props.onClick!();
   toggle();
   let { html } = render();
-  expect(html).toContain("1 of 3 done");
+  expect(html).toContain("1 of 3 steps");
   expect(html).not.toContain("Give it a first job");
   expect(button("Hide setup")).toBeUndefined();
   expect(setItem).toHaveBeenLastCalledWith("omb.cloudSetup.collapsed", "1");
@@ -259,7 +259,7 @@ it("fills its progress from the left by how many steps are done, whichever they 
   expect(statuses()).toEqual({ cloud: "done", job: "done", engine: "todo", plan: "todo" });
   expect(filled()).toEqual([true, true, false, false]);
   expect(render().html).toContain('aria-valuenow="2"');
-  expand("Approve its plan");
+  expand("Review the routine");
   expect(filled()).toEqual([true, true, false, false]);
 });
 
@@ -270,7 +270,7 @@ it("counts a job as given the moment it is sent, before the Cloud's record answe
   markIntentSent("b1");
   await mount();
   expect(statuses()).toMatchObject({ job: "done", engine: "done", plan: "todo" });
-  expect(render().html).toContain("Approve its plan");
+  expect(render().html).toContain("Review the routine");
 });
 
 it("opens the chat the job went to as the bot's row does: with threads hidden at its main thread, not where an activity row left it", async () => {
@@ -305,4 +305,8 @@ it("is ready only once the job's routine exists, not when the bot's first turn a
   expect(html).toContain("Morning news digest");
   expect(html).toContain("runs tomorrow at");
   expect(html).toContain("Run it now");
+  const later = new Date(tomorrow);
+  later.setDate(later.getDate() + 14);
+  f.state.routines = [{ ...f.state.routines[0], nextRunAt: later.getTime() }];
+  expect(render().html).toContain(later.toLocaleDateString("en", { dateStyle: "full" }));
 });

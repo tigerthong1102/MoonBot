@@ -983,13 +983,16 @@ it("gives an engine switched in while a teammate works the full assignment when 
   await f.send("Please have Engineering build the export.");
   await leadRunning(f);
   await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "Assigned"), { timeout: 15_000 }).toBe(true);
+  await sourceWaiting(f);
   const model = (await f.cli("models")).instances.find((item: any) => item.instanceId === "codex").models.options[0].id;
   await f.api(`/api/bots/${f.chief.id}/tasks/${f.thread}`, { modelSelection: { instanceId: "codex", model }, requireAvailableModel: true }, "PATCH");
   await f.send("Switching engines while Engineering works.");
   await expect.poll(() => f.turns().length, { timeout: 20_000 }).toBe(3);
   await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "On Codex now"), { timeout: 10_000 }).toBe(true);
+  await sourceWaiting(f);
   f.open(f.gate("lead"));
   await f.wait();
+  expect(f.turns()).toHaveLength(4);
   const returned = f.turns().at(-1);
   expect(returned.resumedThread).toBeTruthy();
   expect(count(f.prompt(returned), "SWITCH_RESULT")).toBe(1);

@@ -105,7 +105,7 @@ class ChatActionsTest {
         )
         assertEquals("Photo Library", label(actions[0].title))
         assertEquals("Add a photo to this message", label(actions[0].subtitle, actions[0].subject))
-        assertEquals("Choose File", label(actions[1].title))
+        assertEquals("Choose file", label(actions[1].title))
         assertEquals("Add a document from Files", label(actions[1].subtitle, actions[1].subject))
         assertEquals("New thread", label(actions[2].title))
         assertEquals("Start a fresh thread with Scout", label(actions[2].subtitle, actions[2].subject))

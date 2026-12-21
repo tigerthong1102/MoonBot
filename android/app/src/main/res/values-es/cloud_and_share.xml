@@ -4,7 +4,7 @@
     <string name="ui_desktop_idle">Inactivo</string>
     <string name="ui_desktop_wait">Esperando una imagen…</string>
     <string name="ui_desktop_empty">Nada que mostrar aún</string>
-    <string name="ui_desktop_reason">Solo se captura la pantalla del equipo mientras el bot trabaja.</string>
+    <string name="ui_desktop_reason">La pantalla del equipo de este bot solo se captura mientras el bot trabaja.</string>
     <string name="ui_desktop_open">Abrir escritorio en la nube en directo</string>
     <string name="ui_desktop_title">¿Abrir el escritorio en la nube en directo?</string>
     <string name="ui_desktop_control">Este dispositivo tendrá el control total del equipo en la nube y podrá acceder a todas las cuentas con sesión iniciada en ese equipo.</string>

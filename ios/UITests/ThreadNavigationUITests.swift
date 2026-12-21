@@ -3,12 +3,40 @@ import XCTest
 
 final class ThreadNavigationUITests: XCTestCase {
     @MainActor
+    func testHomeOpensRecentThreadsAndReturnsFromSearch() {
+        let app = launchPreview(standalone: true, home: true)
+        let recent = app.buttons["home-thread.preview-gmail"]
+        XCTAssertTrue(recent.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["home-thread.preview-routine"].exists)
+        recent.tap()
+        assertThread("Triage Gmail", in: app)
+        app.buttons["Back"].tap()
+        XCTAssertTrue(recent.waitForExistence(timeout: 5))
+        app.tabBars.buttons["Bots"].tap()
+        XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(recent.waitForExistence(timeout: 5))
+        app.tabBars.buttons["Search"].tap()
+        let field = app.textFields["Search threads"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("iCloud")
+        app.buttons["thread.preview-icloud"].tap()
+        assertThread("Triage iCloud", in: app)
+        app.buttons["Back"].tap()
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(recent.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testQuickSwitchAcrossThreadsAndRelaunch() {
         let app = launchPreview(standalone: true)
         let shortcut = app.buttons["roster-shortcuts"]
         XCTAssertTrue(shortcut.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Settings"].exists)
-        recordScreenshot("Quick switch in the Threads header", in: app)
+        recordScreenshot("Quick switch in the Bots header", in: app)
         shortcut.tap()
         if app.buttons["switch.more"].waitForExistence(timeout: 2) { app.buttons["switch.more"].tap() }
         let favorite = app.buttons["switch.star.preview-icloud"]
@@ -70,15 +98,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         let draft = "Unsent navigation test"
         enterDraft(draft, into: input, in: app)
-        // A failed element predicate captures the entire hierarchy while typing is still in flight.
-        let deadline = ContinuousClock.now.advanced(by: .seconds(20))
-        var value = input.value as? String
-        while value != draft && ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(200))
-            value = input.value as? String
-        }
-        XCTAssertLessThanOrEqual(ContinuousClock.now, deadline)
-        XCTAssertEqual(value, draft)
+        try await waitForDraft(draft, in: input, timeout: .seconds(20))
         XCTAssertEqual(input.value as? String, draft)
         let back = app.buttons["Back"]
         XCTAssertTrue(back.isHittable)
@@ -117,7 +137,7 @@ final class ThreadNavigationUITests: XCTestCase {
     func testHomeSearchFindsSiblingTitlesAndFolders() {
         let app = launchPreview()
         app.buttons["threads-toggle.preview-pepper"].tap()
-        app.buttons["Search"].tap()
+        app.tabBars.buttons["Search"].tap()
         let search = app.textFields["Search threads"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -129,7 +149,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["thread.preview-weekend"].exists)
 
         app.buttons["Cancel"].tap()
-        app.buttons["Search"].tap()
+        app.tabBars.buttons["Search"].tap()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         search.typeText("Email")
@@ -138,12 +158,12 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["thread.preview-weekend"].exists)
         XCTAssertFalse(app.buttons["thread.preview-routine"].exists)
         let result = app.buttons["thread.preview-icloud"]
-        if !result.isHittable || result.frame.maxY > search.frame.minY {
+        if !result.isHittable || result.frame.maxY > app.keyboards.firstMatch.frame.minY {
             search.typeText("\n")
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         }
         XCTAssertTrue(result.isHittable)
-        XCTAssertLessThanOrEqual(result.frame.maxY, search.frame.minY)
+        XCTAssertGreaterThanOrEqual(result.frame.minY, search.frame.maxY)
         recordScreenshot("Home search for Email folder", in: app)
 
         result.tap()
@@ -156,12 +176,12 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testOpeningThreadsFromSlashButtonPreservesUnsentDraft() {
+    func testOpeningThreadsFromSlashButtonPreservesUnsentDraft() async throws {
         let app = launchPreview()
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         enterDraft("Unsent manual command draft", into: input, in: app)
-        waitForDraft("Unsent manual command draft", in: input)
+        try await waitForDraft("Unsent manual command draft", in: input)
         app.buttons["Slash commands"].tap()
         let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
@@ -173,7 +193,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testFirstSendOffersInlineSharingWithoutAModalAndPreservesDeclinedDraft() {
+    func testFirstSendOffersInlineSharingWithoutAModalAndPreservesDeclinedDraft() async throws {
         let app = launchPreview(standalone: true)
         app.buttons["threads-toggle.preview-pepper"].tap()
         app.buttons["thread.preview-icloud"].tap()
@@ -182,21 +202,23 @@ final class ThreadNavigationUITests: XCTestCase {
         let action = app.buttons["Allow and send"]
         XCTAssertFalse(action.exists)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        enterDraft("Review the orchard notes", into: input, in: app)
+        let draft = "Review the orchard notes"
+        enterDraft(draft, into: input, in: app)
+        try await waitForDraft(draft, in: input)
         XCTAssertTrue(action.waitForExistence(timeout: 5))
         XCTAssertTrue(action.isHittable)
         XCTAssertFalse(app.alerts.firstMatch.exists)
         app.buttons["Not now"].tap()
         XCTAssertFalse(action.exists)
-        waitForDraft("Review the orchard notes", in: input)
+        try await waitForDraft(draft, in: input)
         app.buttons["Send message"].tap()
         XCTAssertTrue(action.waitForExistence(timeout: 5))
         XCTAssertFalse(app.alerts.firstMatch.exists)
-        waitForDraft("Review the orchard notes", in: input)
+        try await waitForDraft(draft, in: input)
     }
 
     @MainActor
-    func testComputerSuggestionIsOptionalAndOnlyInAccountChat() {
+    func testComputerSuggestionIsOptionalAndOnlyInAccountChat() async throws {
         func openExample(standalone: Bool) -> XCUIApplication {
             let app = launchPreview(standalone: standalone, computerHelp: true)
             app.buttons["threads-toggle.preview-pepper"].tap()
@@ -217,7 +239,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertEqual(copy.label, "Copied")
         let input = app.descendants(matching: .any)["message-input"]
         enterDraft("Explain the formula instead", into: input, in: app)
-        waitForDraft("Explain the formula instead", in: input)
+        try await waitForDraft("Explain the formula instead", in: input)
         app.terminate()
         let paired = openExample(standalone: false)
         XCTAssertFalse(paired.buttons["desktop-copy-link"].exists)
@@ -225,9 +247,30 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testPrivacyControlsAreGroupedOutsideTheMainSettingsList() {
+        let app = launchPreview(standalone: true)
+        app.buttons["Settings"].tap()
+        let privacy = app.buttons["settings-privacy"]
+        for _ in 0..<8 {
+            if privacy.waitForExistence(timeout: 1) && privacy.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(privacy.isHittable)
+        XCTAssertFalse(app.switches["privacy-ai-sharing"].exists)
+        XCTAssertFalse(app.switches["privacy-analytics"].exists)
+        XCTAssertFalse(app.buttons["Notifications"].exists)
+        privacy.tap()
+        XCTAssertTrue(app.navigationBars["Privacy"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["privacy-ai-sharing"].exists)
+        XCTAssertTrue(app.switches["privacy-analytics"].exists)
+        XCTAssertEqual(app.switches["privacy-analytics"].firstMatch.label, "Help improve StartupBot")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Google Analytics")).firstMatch.exists)
+    }
+
+    @MainActor
     func testStandaloneRosterAndComposerOnlyOfferAccountActions() {
         let app = launchPreview(standalone: true)
-        XCTAssertTrue(app.staticTexts["Threads"].exists)
+        XCTAssertTrue(app.staticTexts["Bots"].exists)
         XCTAssertFalse(app.staticTexts["paired-computer-status"].exists)
         recordScreenshot("Account threads without a computer status", in: app)
         XCTAssertTrue(app.buttons["New thread"].exists)
@@ -247,7 +290,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone() {
+    func testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone() async throws {
         let app = launchPreview(standalone: true)
         openGmail(in: app)
         app.buttons["Slash commands"].tap()
@@ -257,12 +300,12 @@ final class ThreadNavigationUITests: XCTestCase {
         app.buttons["Close slash commands"].tap()
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         enterDraft("/steer", into: input, in: app)
-        waitForDraft("/steer", in: input)
+        try await waitForDraft("/steer", in: input)
         XCTAssertFalse(app.buttons["Close slash commands"].exists)
 
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
         enterDraft("/thr", into: input, in: app)
-        waitForDraft("/thr", in: input)
+        try await waitForDraft("/thr", in: input)
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
         app.buttons["Close slash commands"].tap()
         selectThread("preview-gmail", title: "Triage Gmail", in: app)
@@ -309,7 +352,7 @@ final class ThreadNavigationUITests: XCTestCase {
 
     @MainActor
     func testUpdatesKeepSiblingThreadsSeparate() {
-        let app = launchPreview()
+        let app = launchPreview(home: true)
         app.buttons["updates-button"].tap()
         let gmail = app.buttons["update-preview-gmail"]
         let iCloud = app.buttons["update-preview-icloud"]
@@ -344,13 +387,21 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    private func waitForDraft(_ text: String, in input: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: input)
-        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 15), .completed, file: file, line: line)
+    private func waitForDraft(_ text: String, in input: XCUIElement, timeout: Duration = .seconds(15),
+                              file: StaticString = #filePath, line: UInt = #line) async throws {
+        // A failed element predicate can spend the whole wait capturing the accessibility tree.
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        var value = input.value as? String
+        while value != text && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+            value = input.value as? String
+        }
+        XCTAssertEqual(value, text, file: file, line: line)
+        XCTAssertLessThanOrEqual(ContinuousClock.now, deadline, file: file, line: line)
     }
 
     @MainActor
-    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false) -> XCUIApplication {
+    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.terminate()
@@ -365,11 +416,11 @@ final class ThreadNavigationUITests: XCTestCase {
         if computerHelp { app.launchArguments.append("-computer-help-preview") }
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
         app.launch()
-        let roster = app.buttons["threads-toggle.preview-pepper"]
-        if !roster.waitForExistence(timeout: 10) {
-            app.terminate()
-            app.launch()
-            XCTAssertTrue(roster.waitForExistence(timeout: 10))
+        let bots = app.tabBars.buttons["Bots"]
+        XCTAssertTrue(bots.waitForExistence(timeout: 10))
+        if !home {
+            bots.tap()
+            XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
         }
         return app
     }

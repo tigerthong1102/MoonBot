@@ -7,9 +7,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -17,13 +23,19 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
+import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.ui.MobileChatEntry
+import com.openmausbot.companion.ui.BotPickerHeader
 import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MobileFormDialog
+import com.openmausbot.companion.ui.ShareAction
+import com.openmausbot.companion.ui.ShareText
 import com.openmausbot.companion.ui.WelcomeScreen
 import com.openmausbot.companion.ui.discoveryPermissionHint
 import com.openmausbot.companion.ui.personalInboxOrigin
@@ -43,6 +55,114 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w320dp-h540dp")
 class LocalizationLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun shareActionsAndFileLimitsRespectEachLocaleAtLargeType() {
+        val activity = compose.activity
+        val tag = mutableStateOf("en")
+        val action = mutableStateOf(R.string.ui_send)
+        val history = mutableListOf<String>()
+        fun localized(language: String) = activity.createConfigurationContext(
+            android.content.res.Configuration(activity.resources.configuration).apply {
+                setLocale(java.util.Locale.forLanguageTag(language))
+            },
+        )
+        compose.setContent {
+            val context = localized(tag.value)
+            val configuration = context.resources.configuration
+            val rtl = configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, 1.5f),
+                androidx.compose.ui.platform.LocalLayoutDirection provides
+                    if (rtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
+                androidx.compose.ui.platform.LocalContext provides context,
+                androidx.compose.ui.platform.LocalConfiguration provides configuration,
+            ) {
+                androidx.compose.foundation.layout.Column(Modifier.size(320.dp, 450.dp)) {
+                    ShareAction(
+                        failed = action.value != R.string.ui_send,
+                        retryDelivery = action.value == R.string.ui_retry_send,
+                        canSend = true,
+                        onRetry = { history.add("retry") },
+                        onSend = { history.add("send") },
+                    )
+                    Text(ShareText(R.string.share_file_limit, listOf("Budget.xlsx", 12)).localized())
+                }
+            }
+        }
+        for (language in "en de es fr hi ja pt-BR zh zh-TW uk vi tr pl ru it ko id th fa".split(" ")) {
+            val context = localized(language)
+            for (id in listOf(R.string.ui_send, R.string.ui_try_again, R.string.ui_retry_send)) {
+                compose.runOnIdle {
+                    tag.value = language
+                    action.value = id
+                    history.clear()
+                }
+                val button = compose.onNodeWithText(context.getString(id)).assertIsDisplayed().assertIsEnabled()
+                val bounds = button.getUnclippedBoundsInRoot()
+                assertEquals(20f, bounds.left.value, 1f, language)
+                assertEquals(300f, bounds.right.value, 1f, language)
+                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$language $bounds")
+                button.performClick()
+                compose.runOnIdle {
+                    assertEquals(listOf(if (id == R.string.ui_send) "send" else "retry"), history.toList(), language)
+                }
+            }
+            val notice = context.getString(R.string.share_file_limit, "\u2068Budget.xlsx\u2069", 12)
+            compose.onNodeWithText(notice).assertIsDisplayed()
+        }
+    }
+
+    @Test fun pickerActionsDoNotCoverLongTitlesInEitherDirection() {
+        val locale = mutableStateOf("en")
+        val grouping = mutableStateOf(false)
+        val activity = compose.activity
+        fun context(tag: String) = activity.createConfigurationContext(
+            android.content.res.Configuration(activity.resources.configuration).apply {
+                setLocale(java.util.Locale.forLanguageTag(tag))
+            },
+        )
+        val section = listOf(R.string.ui_organize_bots, R.string.ui_done, R.string.ui_save)
+        val group = listOf(R.string.ui_new_group, R.string.ui_cancel, R.string.ui_create)
+        compose.setContent {
+            val tag = locale.value
+            val direction = if (tag == "fa") androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
+            val (title, cancel, save) = (if (grouping.value) group else section).map { context(tag).getString(it) }
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, 1.5f),
+                androidx.compose.ui.platform.LocalLayoutDirection provides direction,
+            ) {
+                Box(Modifier.size(320.dp, 240.dp)) {
+                    BotPickerHeader(title, cancel, save, canDismiss = true, canSave = true, onDismiss = {}, onSave = {})
+                }
+            }
+        }
+        val tags = "en de es fr hi ja pt-BR zh zh-TW uk vi tr pl ru it ko id th fa".split(" ")
+        for (tag in tags) for (items in listOf(section, group)) {
+            compose.runOnIdle {
+                locale.value = tag
+                grouping.value = items === group
+            }
+            val (heading, cancel, save) = items.map { id ->
+                val text = context(tag).getString(id)
+                val node = compose.onNodeWithText(text, useUnmergedTree = true)
+                node.assertIsDisplayed()
+                val results = mutableListOf<TextLayoutResult>()
+                node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+                val layout = results.single()
+                assertFalse(layout.didOverflowHeight, "$tag $text")
+                assertEquals(text.length, layout.getLineEnd(layout.lineCount - 1), "$tag $text")
+                for (line in 0 until layout.lineCount) {
+                    val width = layout.getLineRight(line) - layout.getLineLeft(line)
+                    assertFalse(layout.isLineEllipsized(line), "$tag $text")
+                    assertTrue(width <= layout.size.width + 1f, "$tag $text $width vs ${layout.size.width}")
+                }
+                node.getUnclippedBoundsInRoot()
+            }
+            assertTrue(heading.bottom <= minOf(cancel.top, save.top), tag)
+            assertTrue(if (tag == "fa") save.right <= cancel.left else cancel.right <= save.left, tag)
+            assertTrue(heading.left >= 12.dp && heading.right <= 308.dp, tag)
+        }
+    }
 
     @Test @Config(qualifiers = "fa-w320dp-h540dp")
     fun longConsentAndActionsScrollInRtl() {
@@ -108,12 +228,25 @@ class LocalizationLayoutTest {
 
     private fun narrowScreen(tag: String) {
         val scene = OnboardingScene()
+        val showCodeFixture = mutableStateOf(false)
+        val connection = requireNotNull(Connection.parse("https://example.invalid"))
+        var requests = 0
         compose.setContent {
             CompositionLocalProvider(
                 LocalDensity provides Density(LocalDensity.current.density, 1.5f),
                 LocalCompanion provides scene.environment,
             ) {
-                Box(Modifier.size(320.dp, 520.dp)) { WelcomeScreen({}, {}) }
+                Box(Modifier.size(320.dp, 520.dp)) {
+                    if (showCodeFixture.value) {
+                        MobileChatEntry(
+                            connection,
+                            requestCode = { requests++; true },
+                            requestDevice = { error("This fixture only requests a local email code") },
+                        )
+                    } else {
+                        WelcomeScreen({}, {})
+                    }
+                }
             }
         }
         compose.waitForIdle()
@@ -181,6 +314,43 @@ class LocalizationLayoutTest {
             }
             compose.onNodeWithText(localized.getString(android.R.string.cancel)).performScrollTo().performClick()
         }
+        compose.runOnIdle { showCodeFixture.value = true }
+        fun action(id: Int) = compose.onNodeWithText(localized.getString(id)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(localized.getString(R.string.mobile_standalone_chat)).assertIsDisplayed().performClick()
+        action(R.string.mobile_email).performTextInput("layout@example.invalid")
+        action(R.string.mobile_send_code).performClick()
+        compose.waitForIdle()
+        assertEquals(1, requests, tag)
+        val signInActions = listOf(R.string.startupbot_sign_in_with_ai, R.string.startupbot_sign_in_without_ai)
+        assertNotEquals(localized.getString(signInActions[0]), localized.getString(signInActions[1]), tag)
+        (listOf(
+            R.string.mobile_code_help,
+            R.string.mobile_save_history,
+            R.string.mobile_allow_drafts,
+            R.string.mobile_change_email,
+            R.string.startupbot_chat_disclosure,
+        ) + signInActions).forEach(::assertCompleteText)
+        action(R.string.startupbot_chat_disclosure).assertHasNoClickAction()
+        for (id in listOf(R.string.mobile_save_history, R.string.mobile_allow_drafts) + signInActions) {
+            val bounds = action(id).getUnclippedBoundsInRoot()
+            assertEquals(24f, bounds.left.value, 1f, tag)
+            assertEquals(296f, bounds.right.value, 1f, tag)
+            if (id == R.string.mobile_save_history) {
+                action(id).assertHasNoClickAction()
+            } else {
+                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag $bounds")
+            }
+        }
+        signInActions.forEach { action(it).assertHasClickAction().assertIsNotEnabled() }
+        action(R.string.mobile_otp).performTextInput("12345678")
+        action(R.string.mobile_allow_drafts).assertIsOff()
+        signInActions.forEach { action(it).assertIsEnabled() }
+        action(R.string.mobile_allow_drafts).performClick().assertIsOn()
+        signInActions.forEach { action(it).assertIsEnabled() }
+        action(R.string.mobile_allow_drafts).performClick().assertIsOff()
+        signInActions.forEach { action(it).assertIsEnabled() }
+        action(android.R.string.cancel).performClick()
+        assertEquals(1, requests, tag)
     }
 
     @Test @Config(qualifiers = "en-w320dp-h540dp")

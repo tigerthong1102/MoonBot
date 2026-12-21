@@ -19,7 +19,7 @@ async function presentFile(session, url, action, win, current) {
   const name = decodeURIComponent(match[1]);
   const preview = /\.(pdf|png|jpeg|jpg|gif|webp)$/i.test(name);
   if (!name || /[/\\:\p{Cc}\p{Cf}]/u.test(name) || name.startsWith(".") ||
-      (!preview && (action !== "share" || !/\.(txt|csv|md|markdown)$/i.test(name)))) {
+      (!preview && (action !== "share" || !/\.(txt|csv|md|markdown|plugin\.json)$/i.test(name)))) {
     await response.body.cancel();
     return false;
   }

@@ -39,5 +39,5 @@
     <string name="ken_market_area">Vùng phục vụ · quốc gia, địa phương và phạm vi giao hàng</string>
     <string name="ken_market_title">Đối thủ</string>
     <string name="ken_market_ask">Nhờ Ken đề xuất</string>
-    <string name="ken_market_prompt">Chỉ xét đối thủ phục vụ địa bàn này. Trích từ đề bài theo mẫu (? Tên | ◇ | bằng chứng phục vụ). Thiếu dữ liệu thì hỏi.</string>
+    <string name="ken_market_prompt">Chỉ đề xuất bên bán phục vụ khu vực này. Với mỗi bên, trích một dòng từ đề bài (? Tên | ◇ | bằng chứng về khu vực phục vụ). Chưa rõ thì hỏi lại.</string>
 </resources>

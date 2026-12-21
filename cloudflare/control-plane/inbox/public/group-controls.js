@@ -1,6 +1,8 @@
-import { t } from "./inbox-i18n.js";
+import { roomAvatar } from "./inbox-tools.js";
+import { botAddress } from "./inbox-share.js";
+import { language, t } from "./inbox-i18n.js";
 
-export function groupControls({ room, detail, me, node, button, api, refresh, status }) {
+export function groupControls({ room, detail, me, node, button, api, refresh, status, expanded = new Set() }) {
   const owner = !!room.isOwner,
     manager = owner || !!room.admin;
   const run = async (action, fields = {}) => {
@@ -23,13 +25,31 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
       }
     });
   const list = document.createDocumentFragment();
+  function participant(name, role, muted, bot = false) {
+    const li=node("li",""), avatar=node("span",""), label=node("strong",name);
+    li.className="group-participant";
+    avatar.className="avatar";
+    avatar.setAttribute("aria-hidden","true");
+    roomAvatar(avatar,name,bot ? "group" : "direct",language);
+    label.append(node("small",role + (muted ? t("personalInbox.mutedSuffix") : "")));
+    li.append(avatar,label);
+    return li;
+  }
+  function participantMenu(name, key) {
+    const menu = node("details",""), toggle = node("summary","•••");
+    toggle.setAttribute("aria-label",t("personalInbox.managePerson",{email:name}));
+    menu.dataset.participant = key;
+    menu.open = expanded.has(key);
+    menu.append(toggle);
+    return menu;
+  }
   for (const m of detail.members) {
     const isOwner = m.id === detail.group.owner;
     const role = isOwner ? t("personalInbox.owner") : m.admin ? t("personalInbox.admin") : t("personalInbox.member");
-    const li = node("li", (m.username ?? m.email) + " · " + role + (m.muted ? t("personalInbox.mutedSuffix") : ""));
+    const li = participant(m.username ?? m.email, role, m.muted);
+    li.dataset.search = m.email;
     if (manager && m.id !== me.id && !isOwner && (owner || !m.admin)) {
-      const menu = node("details", "");
-      menu.append(node("summary", t("personalInbox.managePerson", { email: m.email })));
+      const menu = participantMenu(m.username ?? m.email, "user:" + m.id);
       const fields = { person: m.id };
       if (owner) {
         menu.append(
@@ -56,6 +76,21 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
         : t("personalInbox.groupTwinOwner", { owner });
       list.append(node("li", label));
     }
+  }
+  for (const bot of detail.bots ?? []) {
+    const label = t("personalInbox.botOwner",{bot:botAddress(bot,detail.bots),owner:bot.owner});
+    const li=participant(bot.name,label,bot.muted,true);
+    if (manager) {
+      const menu=participantMenu(bot.name, "bot:" + bot.id);
+      for (const action of [bot.muted ? "unmute" : "mute","remove","ban"]) {
+        menu.append(button(t("personalInbox."+(action==="remove" ? "removeBot" : action)),async()=>{
+          await api("rooms/"+room.id+"/bots",{action,bot:bot.id});
+          await refresh();
+        }));
+      }
+      li.append(menu);
+    }
+    list.append(li);
   }
   const controls = document.createDocumentFragment();
   if (manager) {

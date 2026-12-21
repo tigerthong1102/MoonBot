@@ -250,7 +250,7 @@ async function openAs(who: Who, size: readonly [string, string], query = "") {
     await expect.poll(marta.audience, { timeout: 30_000 }).toBe("me:Private · only you");
     await marta.say("What does a quote for ten seats cost?");
     await expect.poll(marta.sharedWith, { timeout: 30_000 }).toBe("added");
-    expect(await marta.marker(), "she is told it is shared, never with whom").toBe("Only people added");
+    expect(await marta.marker(), "she is told it is shared, never with whom").toBe("Restricted access");
     expect(await marta.faces()).toEqual([]);
     await marta.shot("07-marta-chats-desktop");
     const mine = (await botsOf("marta")).find((bot) => bot.id === quotes.id)!;
@@ -332,7 +332,7 @@ async function openAs(who: Who, size: readonly [string, string], query = "") {
     await marta.openList();
     await marta.click(`[data-sidebar-bot-row="${quotes.id}"]`);
     await marta.until("document.querySelector('[data-header-share] [data-shared-with-marker]')");
-    expect(await marta.marker()).toBe("Only people added");
+    expect(await marta.marker()).toBe("Restricted access");
     expect(await marta.fits("[data-header-share]")).toBe(true);
     expect(await marta.evaluate<number>("document.scrollingElement.scrollWidth - window.innerWidth")).toBeLessThanOrEqual(1);
     await marta.shot("11-marta-shared-mark-phone");

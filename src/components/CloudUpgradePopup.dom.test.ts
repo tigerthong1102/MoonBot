@@ -16,7 +16,7 @@ import { otherDialogOpen } from "./notice-dialogs";
 
 // The upgrade form of the Cloud popup, as the notice queue renders it, against a bridge that answers as main does.
 const usage: CloudUsage = { tier: "starter", resetsAt: Date.UTC(2027, 0, 1), meters: [], upgrades: [{ tier: "pro", amount: 4900 }] };
-const VIEW: UpgradePopupView = { tier: "pro", title: "Give your bots more room with Pro", points: ["4 GB of memory and 2 CPUs, so more bots can work at once", "50 cloud desktop hours a month"],
+const VIEW: UpgradePopupView = { tier: "pro", title: "Give your bots more room with Pro", points: ["4 GB of memory and 2 CPUs for your bots", "50 cloud desktop hours a month"],
   price: "$49 a month. Today you pay only for the rest of this month.", action: "Upgrade to Pro" };
 const PREVIEW = { plan: "pro", from: "starter", trial: false, price: 4900, chargeNow: 3120, tax: 0, nextBillingAt: Date.UTC(2027, 0, 18), expiresAt: Date.now() + 600_000 };
 let container: HTMLDivElement, root: Root;
@@ -45,7 +45,7 @@ describe("the Cloud popup's upgrade form", () => {
   it("is one dialog of the queue's own: a title, what the next plan raises, its price, one Upgrade, Not now, Don't show again and a close", async () => {
     await show(bridge());
     expect(popup()?.getAttribute("role")).toBe("dialog"); expect(popup()?.getAttribute("aria-modal")).toBe("true");
-    expect(popup()?.textContent).toBe("Give your bots more room with Pro4 GB of memory and 2 CPUs, so more bots can work at once50 cloud desktop hours a month$49 a month. Today you pay only for the rest of this month.Upgrade to ProNot nowDon't show again");
+    expect(popup()?.textContent).toBe("Give your bots more room with Pro4 GB of memory and 2 CPUs for your bots50 cloud desktop hours a month$49 a month. Today you pay only for the rest of this month.Upgrade to ProNot nowDon't show again");
     expect([...popup()!.querySelectorAll("button")].map(item => item.textContent || item.getAttribute("aria-label"))).toEqual(["Upgrade to Pro", "Not now", "Don't show again", "Close"]);
     expect(otherDialogOpen(true, true), "the queue never counts its own popup as another dialog").toBe(false);
     expect(document.activeElement, "focus is on the dialog, never on Upgrade").toBe(popup());
@@ -59,10 +59,10 @@ describe("the Cloud popup's upgrade form", () => {
     expect(plan.upgradePreview).toHaveBeenCalledExactlyOnceWith("pro", "upgrade_popup");
     expect(plan.upgrade, "nothing changes before the confirmation").not.toHaveBeenCalled();
     expect(popup(), "the confirmation stands alone").toBeNull();
-    expect(document.body.textContent).toContain("Pro is $49 a month and starts right away. Today you pay $31.20");
+    expect(document.body.textContent).toContain("Pro starts now at $49 a month plus any tax. Today you pay $31.20");
     await click([...document.querySelectorAll("button")].find(item => item.textContent === "Upgrade to Pro"));
     expect(plan.upgrade).toHaveBeenCalledExactlyOnceWith("pro", "upgrade_popup");
-    expect(popup()?.textContent).toBe("Give your bots more room with ProYou're on Pro now. Your new allowances are ready.Got it");
+    expect(popup()?.textContent).toBe("Give your bots more room with ProYou're on Pro now. Check your usage for updated allowances.Got it");
     await click(button("Got it"));
     expect(calls.dismiss).toHaveBeenCalledOnce(); expect(calls.never).not.toHaveBeenCalled();
   });
@@ -90,11 +90,11 @@ describe("the Cloud popup's upgrade form", () => {
 
 describe("the Cloud popup for someone with no plan", () => {
   it("has Don't show again only where it comes back", async () => {
-    const view = { price: "Plans from $15 a month", credit: false };
+    const view = { price: "Plans from $15 a month plus tax", credit: false };
     await act(async () => { root.render(createElement(CloudOfferPopup, { view, onBuy: calls.clicked, onDismiss: calls.dismiss })); });
-    expect([...popup()!.querySelectorAll("button")].map(item => item.textContent || item.getAttribute("aria-label"))).toEqual(["Get StartupBot Cloud", "Not now", "Close"]);
+    expect([...popup()!.querySelectorAll("button")].map(item => item.textContent || item.getAttribute("aria-label"))).toEqual(["View Cloud plans", "Not now", "Close"]);
     await act(async () => { root.render(createElement(CloudOfferPopup, { view, onBuy: calls.clicked, onDismiss: calls.dismiss, onNever: calls.never })); });
-    expect(popup()?.textContent).toBe("Keep your bots working with StartupBot CloudYour bots keep running when this computer is off or asleepReach them from your phone, wherever you areNothing to set up: we run it for youPlans from $15 a monthGet StartupBot CloudNot nowDon't show again");
+    expect(popup()?.textContent).toBe("Keep your bots working with StartupBot CloudCloud bots can work while this computer is off or asleepReach them from your phone, wherever you areWe manage the Cloud for youPlans from $15 a month plus taxView Cloud plansNot nowDon't show again");
     await click(button("Don't show again"));
     expect(calls.never).toHaveBeenCalledOnce(); expect(calls.clicked).not.toHaveBeenCalled();
   });

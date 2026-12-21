@@ -127,7 +127,7 @@ const discardLabels = {
   "zh": ["丢弃导入草稿", "丢弃副本"],
   "zh-tw": ["捨棄匯入草稿", "捨棄副本"],
   "uk": ["Відкинути чернетку імпорту", "Видалити копії"],
-  "vi": ["Bỏ bản nháp nhập", "Bỏ các bản sao"],
+  "vi": ["Bỏ bản nháp đoạn trích", "Bỏ các bản sao"],
   "tr": ["İçe aktarma taslağını sil", "Kopyaları sil"],
   "pl": ["Odrzuć szkic importu", "Usuń kopie"],
   "ru": ["Удалить черновик импорта", "Удалить копии"],
@@ -141,7 +141,7 @@ const discardLabels = {
 const writingHabits = {
   en: "writing habits", de: "Schreibgewohnheiten", es: "hábitos de escritura", fr: "habitudes d’écriture",
   hi: "लिखने की आदतें", ja: "書き方の傾向", "pt-br": "hábitos de escrita", zh: "写作习惯", "zh-tw": "寫作習慣",
-  uk: "звички письма", vi: "thói quen viết", tr: "yazma alışkanlıklarınız", pl: "nawyki pisarskie",
+  uk: "як ви зазвичай пишете", vi: "thói quen viết", tr: "yazma alışkanlıklarınız", pl: "nawyki pisarskie",
   ru: "привычках при письме", it: "abitudini di scrittura", ko: "글쓰기 습관", id: "kebiasaan menulis",
   th: "นิสัยการเขียน", fa: "عادت‌های نوشتاری",
 };
@@ -197,7 +197,9 @@ test("Android exposes every desktop language and preserves translated format arg
             assert.equal(localized.get(name).replaceAll("\\'", "'"), twin[source].localizations[iosTag(tag)].stringUnit.value, tag + " " + name);
           }
           for (const name of ["usage_title", "usage_available", "usage_settled", "usage_pending", "usage_expiry", "usage_byok", "usage_loading", "usage_refresh", "usage_failed"]) {
-            assert.equal(localized.get(name), mobile[english.get(name)].localizations[iosTag(tag)].stringUnit.value, tag + " " + name);
+            const identity = name === "usage_loading" ? "Loading balance and usage" : english.get(name);
+            assert.equal(mobile[identity].localizations.en.stringUnit.value, english.get(name), name);
+            assert.equal(localized.get(name), mobile[identity].localizations[iosTag(tag)].stringUnit.value, tag + " " + name);
           }
           assert.ok(localized.get("ui_claude_updated_send_your_message_again").includes("Claude"), tag);
           for (const name of ["today_zone", "today_clock", "ui_open_the_chat_to_review_skill_md"]) {

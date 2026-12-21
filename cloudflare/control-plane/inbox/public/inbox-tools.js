@@ -39,7 +39,7 @@ export function roomAvatar(target, name, kind, language) {
   target.dataset.tone = String(Array.from(name).reduce((sum, c) => sum + c.codePointAt(0), 0) % 4);
 }
 
-export function conversationTools({ el, t, status, getLanguage, latest, fail }) {
+export function conversationTools({ el, t, status, getLanguage, latest, older, fail }) {
   const history = el("history"), jump = el("jump-latest"), draft = el("draft");
   const bar = el("find-bar"), query = el("find-text");
   const nearEnd = () => history.scrollHeight - history.clientHeight - history.scrollTop < 18;
@@ -107,7 +107,16 @@ export function conversationTools({ el, t, status, getLanguage, latest, fail }) 
     }
     draft.scrollTop = draft.selectionEnd === draft.value.length ? draft.scrollHeight : scroll;
   }
-  new ResizeObserver(() => resizeDraft()).observe(draft.parentElement);
+  // Changing the draft height resizes this same box. Let WebKit finish
+  // delivering the current measurements before writing the new height.
+  let resizeFrame;
+  new ResizeObserver(() => {
+    if (resizeFrame || draft.parentElement.clientWidth === lastWidth) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = undefined;
+      resizeDraft();
+    });
+  }).observe(draft.parentElement);
   window.addEventListener("resize", () => resizeDraft(true));
   function resizeViewport() {
     if (!window.visualViewport || window.visualViewport.scale !== 1) return;
@@ -131,8 +140,9 @@ export function conversationTools({ el, t, status, getLanguage, latest, fail }) 
     const matches = [];
     for (const row of el("posts").querySelectorAll("[data-seq]")) {
       row.classList.remove("found");
-      const content = row.querySelector("pre, .file-details strong, .voice-message strong");
-      if (term && content?.textContent.toLocaleLowerCase(language).includes(term)) matches.push(row);
+      const content = row.querySelector("pre, .file-details strong, .voice-message strong, [data-filename]");
+      const text = content?.dataset.filename ?? content?.textContent;
+      if (term && text?.toLocaleLowerCase(language).includes(term)) matches.push(row);
     }
     const count = matches.length;
     const old = matches.findIndex(row => row.dataset.seq === selected);
@@ -142,7 +152,11 @@ export function conversationTools({ el, t, status, getLanguage, latest, fail }) 
     selected = matches[index]?.dataset.seq;
     if (!count) return;
     matches[index].classList.add("found");
-    if (reveal) matches[index].scrollIntoView({ block:"center" });
+    if (reveal) {
+      const details = matches[index].querySelector?.("details.shared-skill");
+      if (details) details.open = true;
+      matches[index].scrollIntoView({ block:"center" });
+    }
   }
   function closeFind() {
     bar.hidden = true;
@@ -172,7 +186,20 @@ export function conversationTools({ el, t, status, getLanguage, latest, fail }) 
   }
   el("find").onclick = () => bar.hidden ? openFind() : closeFind();
   el("find-close").onclick = () => { closeFind(); (more.offsetWidth ? more : el("find")).focus(); };
-  query.oninput = () => { selected = undefined; search(); };
+  let scanning = false;
+  async function scanHistory() {
+    if (scanning || !older) return;
+    scanning = true;
+    try {
+      while (!bar.hidden && query.value.trim() && !el("older").hidden) {
+        const found = selected;
+        if (!(await older())?.length || bar.hidden) break;
+        search(0, !found);
+      }
+    } catch(error) { fail(error); }
+    finally { scanning = false; }
+  }
+  query.oninput = () => { selected = undefined; search(); void scanHistory(); };
   el("find-prev").onclick = () => search(-1);
   el("find-next").onclick = () => search(1);
   bar.onkeydown = event => {
@@ -209,6 +236,14 @@ export function conversationTools({ el, t, status, getLanguage, latest, fail }) 
 
   return {
     resizeDraft, reply, bottom, nearEnd,
+    reveal(term, seq) {
+      closeExtra();
+      bar.hidden = false;
+      el("find").setAttribute("aria-expanded", "true");
+      query.value = term;
+      selected = String(seq);
+      search();
+    },
     refresh: () => search(0, false),
     close() { expand(false); lastWidth = 0; closeExtra(); closeFind(); following = true; jump.hidden = true; },
   };

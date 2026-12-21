@@ -51,7 +51,7 @@ async function copyPixels(img) {
   await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
 }
 
-export function messageActions({ copyText, el, icon, node, button, status, account, room, destinations, roomName, select, stageFiles }) {
+export function messageActions({ copyText, el, icon, node, button, status, account, room, destinations, roomName, select, stageFiles, deleteSelection }) {
   let active, restore, pending;
   const selected = new Set();
   const dialog = document.createElement("dialog");
@@ -152,6 +152,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
       const cancel = button(t("common.cancel"), () => { clearSelection(); refresh(); });
       toolbar.append(node("strong", String(selected.size)));
       if (canForward()) toolbar.append(action("trace.action.forward", "forward", () => forward([...selected])));
+      if (deleteSelection) toolbar.append(action("common.delete", "trash", () => confirmDelete([...selected])));
       toolbar.append(action("common.copy", "copy", async () => {
         const text = [...selected].filter(visible).sort((a, b) => a.post.seq - b.post.seq).map(item => item.post.body).join("\n");
         if (text) status(t(await copyText(text) === "copied" ? "chat.copyMessageDone" : "chat.copyMessageFailed"));
@@ -179,9 +180,15 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
         if (pending || !items.every(visible)) return;
         const controller = pending = new AbortController();
         try {
-          const files = [], lines = [];
+          const files = [], lines = [], work = new Map();
           let size = 0;
           for (const item of items) {
+            if (item.post.kind === "skill") {
+              const file = new File([item.post.body], "SKILL.md", { type:"text/markdown" });
+              work.set(file, "skill");
+              files.push(file);
+              continue;
+            }
             if (item.post.kind !== "file") { lines.push(item.post.body); continue; }
             size += item.post.fileSize;
             if (!Number.isFinite(size) || size > 50_000_000) throw Error("too_large");
@@ -190,7 +197,9 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
             const blob = await response.blob();
             const ext = item.post.body.split(".").pop().toLowerCase();
             const type = { jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp", gif:"image/gif" }[ext];
-            files.push(new File([blob], item.post.body, { type: type || blob.type }));
+            const file = new File([blob], item.post.body, { type: type || blob.type });
+            if (file.name.endsWith(".plugin.json")) work.set(file, "plugin");
+            files.push(file);
           }
           if (pending !== controller || !items.every(visible)) return;
           pending = null;
@@ -205,13 +214,45 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
             draft.value = text;
             draft.dispatchEvent(new Event("input", { bubbles:true }));
           }
-          if (files.length) stageFiles(files);
+          if (files.length) stageFiles(files, work);
           draft.focus({ preventScroll:true });
         } catch (error) {
           if (!controller.signal.aborted) { close(); status(t(error.message === "too_large" ? "personalInbox.tooLarge" : "personalInbox.unavailable"), true); }
         } finally { if (pending === controller) pending = null; }
       }));
     }
+    dialog.showModal();
+  }
+  function confirmDelete(items) {
+    if (!items.length || !items.every(visible)) return;
+    if (items.length > 200) return status(t("personalInbox.tooLarge"), true);
+    const title = t(items.length === 1 ? "personalInbox.deleteOne" : "personalInbox.deleteMany", {count:items.length});
+    if (!open(items[0], "message-delete", title)) return;
+    const conversation = room(), body = node("div", ""), label = node("label", "");
+    const all = items.every(item => item.canDeleteForEveryone);
+    const box = node("input", "");
+    box.type = "checkbox";
+    box.checked = all;
+    if (all) label.append(box, node("span", conversation.kind === "group" ? t("personalInbox.deleteAll") :
+      t("personalInbox.deleteBoth", {name:roomName(conversation)})));
+    else label.append(node("span", t("personalInbox.deleteMine")));
+    const cancel = button(t("common.cancel"), close);
+    cancel.autofocus = true;
+    const confirm = button(t("common.delete"), async () => {
+      if (!items.every(visible) || !confirm.isConnected) return close();
+      const seqs = items.map(item => item.post.seq);
+      close();
+      await deleteSelection(conversation.id, seqs, all && box.checked);
+      if (conversation.id === room()?.id && items[0].owner === account()) {
+        if (seqs.includes(Number(pinned()))) sessionStorage.removeItem(pinKey());
+        clearSelection();
+        refresh();
+      }
+    });
+    const buttons = node("div", "");
+    buttons.append(cancel,confirm);
+    body.append(node("strong", title), label, buttons);
+    dialog.append(body);
     dialog.showModal();
   }
   function menu(item, x, y) {
@@ -247,8 +288,8 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
     list.append(action(pinned() === String(item.post.seq) ? "chat.unpin" : "sidebar.bot.pin", "pin", run(() => pin(item))));
     if (canForward()) list.append(action("trace.action.forward", "forward", run(() => forward([item]))));
     list.append(action("trace.action.select", "select", run(() => toggle(item))));
-    if (item.remove) {
-      const remove = action("common.delete", "trash", run(() => item.remove.click()));
+    if (deleteSelection) {
+      const remove = action("common.delete", "trash", run(() => confirmDelete([item])));
       remove.classList.add("error-text");
       list.append(remove);
     }
@@ -259,7 +300,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
     dialog.style.top = Math.max(8, Math.min(y - 40, innerHeight - rect.height - 8)) + "px";
   }
   return {
-    connect(row, post, reply, remove) {
+    connect(row, post, reply, canDeleteForEveryone) {
       const bubble = row.querySelector(".bubble");
       const target = bubble.querySelector(".photo-open") ?? bubble;
       if (target === bubble) bubble.tabIndex = 0;
@@ -274,7 +315,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
         });
       }
       target.setAttribute("aria-keyshortcuts", "Shift+F10");
-      const item = { target, post, row, reply, remove, owner: account(), room: room()?.id,
+      const item = { target, post, row, reply, canDeleteForEveryone, owner: account(), room: room()?.id,
         img: target.querySelector("img"), url: "/api/rooms/" + room()?.id + "/files/" + post.seq };
       messageGestures(target, () => view(item), (x, y) => menu(item, x, y));
       let start;

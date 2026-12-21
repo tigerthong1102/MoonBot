@@ -40,12 +40,13 @@ import com.openmausbot.companion.core.threadGroups
 internal fun rosterThreadRows(
     summaries: List<ChatSummary>,
     query: String,
+    untitled: String,
     queuedThreadIds: Set<String> = emptySet(),
 ): List<ChatSummary> {
     val matching = RosterLayout.rows(summaries, query).mapTo(mutableSetOf()) { it.id }
     return summaries.filter { summary ->
         summary.id in matching || (summary.chat as? Chat.BotChat)?.bot
-            ?.threadGroups(matching = query, queuedThreadIds = queuedThreadIds)?.isNotEmpty() == true
+            ?.threadGroups(matching = query, queuedThreadIds = queuedThreadIds, untitled = untitled)?.isNotEmpty() == true
     }
 }
 
@@ -70,6 +71,7 @@ internal fun BotThreadTree(
         matching = if (bot.name.contains(query, ignoreCase = true)) "" else query,
         now = now,
         queuedThreadIds = queuedThreadIds,
+        untitled = stringResource(R.string.ui_thread_untitled),
     )
     val count = bot.threadGroups(queuedThreadIds = queuedThreadIds).sumOf { it.tasks.size }
 

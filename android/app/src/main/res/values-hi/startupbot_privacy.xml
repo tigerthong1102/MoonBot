@@ -1,4 +1,12 @@
 <resources>
+    <string name="startupbot_privacy_title">निजता</string>
     <string name="startupbot_privacy_delete">निजता और खाता हटाना</string>
     <string name="startupbot_privacy_edition">hi</string>
+    <string name="startupbot_privacy_inactive">इस संस्करण में ऐनलिटिक्स बंद है। आपकी पसंद सहेजी जाती है।</string>
+    <string name="startupbot_account_terms">आगे बढ़कर आप StartupBot की शर्तें स्वीकार करते हैं।</string>
+    <string name="startupbot_sign_in_with_ai">AI की अनुमति दें और साइन इन करें</string>
+    <string name="startupbot_sign_in_without_ai">AI के बिना साइन इन करें</string>
+    <string name="startupbot_chat_disclosure">जवाब पाने के लिए StartupBot आपके संदेश और चैट का हाल का इतिहास बाहरी AI प्रदाताओं को भेजता है। AI के इस्तेमाल पर क्रेडिट खर्च हो सकते हैं। निजता में इसे बदलें।</string>
+    <string name="startupbot_sharing">AI सेवा प्रदाताओं और टूल के साथ जानकारी साझा करने की अनुमति दें</string>
+    <string name="startupbot_allow_and_send">अनुमति दें और भेजें</string>
 </resources>

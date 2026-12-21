@@ -33,6 +33,18 @@ it("returns only registered unique usernames for eligible local bots", async () 
     }
     expect(generateText).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(generateText.mock.calls)).not.toContain("PRIVATE");
+    async function create(artifact:string, result:string) {
+      generateText.mockResolvedValueOnce(result);
+      return fetch(response.url,{method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({id:"first",locale:"en",artifact,topic:"Weekly plan",prior:"PRIVATE"})});
+    }
+    expect(await (await create("file","Friday report")).json()).toEqual({text:"Friday report"});
+    expect(await (await create("skill","# Plan\nDo this")).json()).toEqual({text:"# Plan\nDo this"});
+    const dashboard=await create("plugin",JSON.stringify({id:"summary",name:"Plan",rows:[{label:"Deliver",value:"Friday"}]}));
+    expect(JSON.parse((await dashboard.json() as {text:string}).text)).toMatchObject({id:"summary",execution:"sandboxed-ui",capabilities:[]});
+    expect((await create("plugin",'{"script":"danger"}')).status).toBe(422);
+    expect((await create("file","token="+"a".repeat(54))).status).toBe(422);
+    expect(JSON.stringify(generateText.mock.calls)).not.toContain("PRIVATE");
     for (const id of ["hidden", "held"]) {
       const duplicate = bots.find(bot => bot.id === id)!;
       duplicate.groupUsername = username;

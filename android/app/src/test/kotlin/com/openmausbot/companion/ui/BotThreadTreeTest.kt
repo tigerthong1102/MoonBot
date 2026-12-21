@@ -140,9 +140,36 @@ class BotThreadTreeTest {
     @Test
     fun `roster filtering keeps bots matched by a thread or folder`() {
         val summary = ChatSummary(Chat.BotChat(fixture), preview = "", lastActivity = 0.0, pinned = false)
-        assertEquals(listOf(summary), rosterThreadRows(listOf(summary), "RELEASE NOTES"))
-        assertEquals(listOf(summary), rosterThreadRows(listOf(summary), "Launch"))
-        assertEquals(emptyList(), rosterThreadRows(listOf(summary), "Private run"))
-        assertEquals(emptyList(), rosterThreadRows(listOf(summary), "kangaroo"))
+        fun matches(query: String) = rosterThreadRows(listOf(summary), query, untitled = "Untitled thread")
+        assertEquals(listOf(summary), matches("RELEASE NOTES"))
+        assertEquals(listOf(summary), matches("Launch"))
+        assertEquals(emptyList(), matches("Private run"))
+        assertEquals(emptyList(), matches("kangaroo"))
+    }
+
+    @Test
+    @Config(qualifiers = "vi-rVN")
+    fun `searching the displayed Vietnamese fallback reveals the untitled thread`() {
+        val label = "Luồng chưa đặt tên"
+        val blank = fixture.copy(tasks = listOf(BotTask("main", "  ", 0.0)))
+        val summary = ChatSummary(Chat.BotChat(blank), preview = "", lastActivity = 0.0, pinned = false)
+        assertEquals(listOf(summary), rosterThreadRows(listOf(summary), label, untitled = label))
+        var opened by mutableStateOf<Chat?>(null)
+        compose.setContent {
+            CompanionTheme(darkTheme = false) {
+                val current = opened
+                if (current == null) {
+                    BotThreadTree(
+                        blank, query = label, expanded = false, collapsedFolders = emptySet(), creating = false,
+                        onToggle = {}, onToggleFolder = {}, onCreate = {}, onManage = {}, onOpen = { opened = it },
+                    )
+                } else {
+                    androidx.compose.material3.Text(current.localizedThreadTitle())
+                }
+            }
+        }
+        compose.onNodeWithText(label).assertIsDisplayed().performClick()
+        compose.onNodeWithTag("thread.main").assertDoesNotExist()
+        compose.onNodeWithText(label).assertIsDisplayed()
     }
 }

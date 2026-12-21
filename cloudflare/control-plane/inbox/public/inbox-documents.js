@@ -28,7 +28,7 @@ export function revealFile(card, post, url) {
 
 export function documentKind(name) {
   if (/\.pdf$/i.test(name)) return "pdf";
-  if (/\.(?:txt|csv|md|markdown)$/i.test(name)) return "text";
+  if (/\.(?:txt|csv|md|markdown|plugin\.json)$/i.test(name)) return "text";
 }
 
 async function read(source, signal, limit) {
@@ -181,7 +181,8 @@ export async function showDocument({ dialog, item, exit, save, signal, icon }) {
     signal.throwIfAborted();
     if (kind === "text") {
       const pre = document.createElement("pre");
-      pre.textContent = new TextDecoder().decode(bytes) + (item.post.fileSize > bytes.byteLength ? "\n…" : "");
+      const text = new TextDecoder().decode(bytes);
+      pre.textContent = (item.post.body.endsWith(".plugin.json") ? JSON.stringify(JSON.parse(text), null, 2) : text) + (item.post.fileSize > bytes.byteLength ? "\n…" : "");
       body.replaceChildren(pre);
       return;
     }

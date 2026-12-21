@@ -1,3 +1,4 @@
+import { billingEnvironment, dodoConnection, providerFor } from "./billing-provider.mjs";
 import { stagingAudience } from "./enrollment.mjs";
 import { stagingBudget } from "./provider-operations.mjs";
 import { readFileSync } from "node:fs";
@@ -6,7 +7,7 @@ import { verifyPayments, withPublishedCatalog } from "./deployment.mjs";
 import { requireState as check } from "./periods.mjs";
 
 export async function preflight(config, env, http = fetch, catalog, candidates = ids => ids, publish) {
-  check(config.environment === "sandbox" && env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
+  check(config.environment === "sandbox" && billingEnvironment(env) === "sandbox", "sandbox_only");
   check(
     new URL(config.origin).origin === config.origin &&
       config.origin.startsWith("https://") &&
@@ -15,9 +16,10 @@ export async function preflight(config, env, http = fetch, catalog, candidates =
     "origins",
   );
   stagingAudience(config);
+  const hosted = providerFor(config) === "dodo" ? dodoConnection(config, env, http) : null;
   check(
-    /^test_[a-zA-Z0-9]+$/.test(config.clientToken) &&
-      env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_") &&
+    (hosted || (/^test_[a-zA-Z0-9]+$/.test(config.clientToken) &&
+      env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"))) &&
       Buffer.from(env.STARTUPBOT_AI_ENCRYPTION_KEY ?? "", "base64").length === 32 &&
       env.OPENROUTER_MANAGEMENT_KEY,
     "configuration_incomplete",
@@ -27,7 +29,8 @@ export async function preflight(config, env, http = fetch, catalog, candidates =
     "workspace_or_policy",
   );
   const snapshot = catalog?.read();
-  const { prices } = await verifyPayments(config, env, http, snapshot?.plans);
+  const { prices } = hosted ? await hosted.verify(snapshot?.plans) :
+    await verifyPayments(config, { ...env, PADDLE_ENVIRONMENT: "sandbox" }, http, snapshot?.plans);
   const router = openRouter(http);
   const key = env.OPENROUTER_MANAGEMENT_KEY;
   const inventory = await routeSnapshot(router, config, key, candidates);

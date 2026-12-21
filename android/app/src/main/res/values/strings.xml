@@ -13,8 +13,8 @@
     <string name="always_on_notification_text">Background connection is on.</string>
     <string name="ui_room_council">AI council</string>
     <string name="ui_council_setup">Choose one CEO and 2–3 advisors with different models. Saving adds the selected bots to this group.</string>
-    <string name="ui_council_twin">AI Twin uses only approved answers for this group. Set them up in AI Twin → Answer in groups.</string>
-    <string name="ui_council_missing">Add Ken and at least two advisors with distinct active models from Claude, GPT or Grok. No AI calls were made.</string>
+    <string name="ui_council_twin">AI Twin uses only answers approved for this group. Set them up in AI Twin on your computer.</string>
+    <string name="ui_council_missing">Choose one CEO and 2–3 advisors. Each bot must use a different active model. No AI calls were made.</string>
     <string name="ui_ken_status_notes">Notes</string>
     <string name="ui_ken_status_source">Source</string>
     <string name="ui_ken_status_title">Status</string>
@@ -43,7 +43,7 @@
     <string name="ai_twin_refresh">Refresh</string>
     <string name="ai_twin_match">Possible lesson match</string>
     <string name="ai_twin_approved">Approved lesson</string>
-    <string name="ai_twin_scanning">Checking saved lessons. Try lookup again.</string>
+    <string name="ai_twin_scanning">Saved lessons are still being checked. Try looking up the lesson again.</string>
     <string name="ai_twin_workspace_changed">The workspace changed. Refresh and try again.</string>
     <string name="ai_twin_incomplete">Saved lessons could not be fully verified.</string>
     <string name="ai_twin_missing">No matching lesson.</string>
@@ -58,6 +58,6 @@
     <string name="settings_removed">This phone was removed from the computer. Pair it again to reconnect.</string>
     <string name="settings_unpaired">This phone is not paired with a computer.</string>
     <string name="settings_always_on">On</string>
-    <string name="share_google_analytics">Share usage data with Google Analytics</string>
-    <string name="google_analytics_details">Google receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.</string>
+    <string name="share_google_analytics">Help improve StartupBot</string>
+    <string name="google_analytics_details">Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.</string>
 </resources>

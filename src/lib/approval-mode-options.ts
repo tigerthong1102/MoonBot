@@ -59,7 +59,6 @@ export function approvalModeOptionsFor(driverKind: string, trustedModesAvailable
         return {
           ...option,
           label: t("approvalMode.antigravity.label"),
-          chip: t("approvalMode.auto.chip"),
           description: t("approvalMode.antigravity.desc"),
         };
       }

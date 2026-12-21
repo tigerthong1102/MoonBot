@@ -3,6 +3,30 @@ import XCTest
 @testable import StartupBot
 
 final class ThreadShortcutTests: XCTestCase {
+    @MainActor
+    func testVoiceCaptionKeepsLanguageAndScript() {
+        let locales = Set(["en-US", "zh-Hans-CN", "zh-Hant-TW", "es-MX"].map { Locale(identifier: $0) })
+        let options = InboxVoiceCaption.candidates("zh-TW", supported: locales)
+        XCTAssertTrue(options.contains(Locale(identifier: "zh-Hant-TW")))
+        XCTAssertFalse(options.contains(Locale(identifier: "zh-Hans-CN")))
+        XCTAssertFalse(options.contains(Locale(identifier: "en-US")))
+        XCTAssertTrue(InboxVoiceCaption.candidates("", supported: locales).isEmpty)
+    }
+
+    func testHomeOrdersVisibleThreadsByActivityAndOmitsHiddenBots() throws {
+        let connection = Connection(id: "test", name: "Demo", host: "127.0.0.1", port: 443)
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "ThreadPreview", withExtension: "json"))
+        let fixture = try JSONDecoder().decode(Fleet.self, from: Data(contentsOf: url))
+        var state = CompanionState()
+        state.hydrate(fixture)
+        state.bots[0].tasks?[0].updatedAt = 4_102_444_800_000
+        let store = ThreadShortcuts(connection)
+        let rows = store.snapshot(state).recentChats
+        XCTAssertEqual(rows.map(\.thread), ["preview-gmail", "preview-weekend", "preview-icloud"])
+        state.bots[0].hidden = true
+        XCTAssertTrue(store.snapshot(state).recentChats.isEmpty)
+    }
+
     func testQuickSwitchRespectsDesktopClosuresAndSnoozes() throws {
         let connection = Connection(id: "filter-test", name: "Demo", host: "127.0.0.1", port: 443)
         let url = try XCTUnwrap(Bundle.main.url(forResource: "ThreadPreview", withExtension: "json"))

@@ -70,9 +70,22 @@ async function persistBatch(records) {
       record.bytes = copy.slice(0, copy.size, record.bytes.type);
     }
   }
-  await transact("readwrite", entries => {
+  const store = () => transact("readwrite", entries => {
     for (const record of records) entries.add(record);
   });
+  try {
+    await store();
+  } catch (error) {
+    // Some ephemeral WebKit stores accept IndexedDB transactions but reject Blob records.
+    // Preserve atomic batches and MIME types, keeping the normal large-file path zero-copy.
+    if (!["UnknownError","DataCloneError"].includes(error.name)) throw error;
+    for (const record of records) {
+      if (!record.bytes) continue;
+      record.mime = record.bytes.type;
+      record.bytes = await record.bytes.arrayBuffer();
+    }
+    await store();
+  }
 }
 
 export function transferStore({ account, warn }) {
@@ -98,9 +111,9 @@ export function transferStore({ account, warn }) {
     const owner = account();
     const created = lastTime = Math.max(Date.now(), lastTime + 1);
     const batch = items[0].nonce;
-    const records = items.map(({file, nonce, body}, index) => ({
-      owner, nonce, batch, created, index, room:room.id, afterSeq:room.afterSeq,
-      ...(file ? { name:file.name, bytes:file.slice(0, file.size, file.type) } : { body }),
+    const records = items.map(({file, nonce, body, share, sender}, index) => ({
+      owner, nonce, batch, created, index, sender, room:room.id, afterSeq:room.afterSeq,
+      ...(file ? { share, name:file.name, bytes:file.slice(0, file.size, file.type) } : { body }),
     }));
     markPending(true);
     const saved = persistBatch(records).then(() => true, () => {
@@ -155,7 +168,8 @@ export function transferStore({ account, warn }) {
         const items = [];
         for (const record of records) {
           const { nonce, bytes, name, body } = record;
-          const item = bytes ? { nonce, file:new File([bytes], name, {type:bytes.type}) } : { nonce, kind:"text", body };
+          const item = bytes ? { nonce, share:record.share, file:new File([bytes], name, {type:record.mime ?? bytes.type}) } : { nonce, kind:"text", body };
+          if (record.sender) item.sender = record.sender;
           if (bytes) item.manifest = await transact("readonly", (_, manifests) => manifests.get([owner,nonce]));
           items.push(bind({ ...item, restored:true }, owner, Promise.resolve(true)));
         }

@@ -1,4 +1,12 @@
 <resources>
+    <string name="startupbot_privacy_title">Privacy</string>
     <string name="startupbot_privacy_delete">Privacy and account deletion</string>
     <string name="startupbot_privacy_edition">en</string>
+    <string name="startupbot_privacy_inactive">Analytics is off in this build. Your preference is saved.</string>
+    <string name="startupbot_account_terms">By continuing, you agree to the StartupBot Terms.</string>
+    <string name="startupbot_sign_in_with_ai">Allow AI and sign in</string>
+    <string name="startupbot_sign_in_without_ai">Sign in without AI</string>
+    <string name="startupbot_chat_disclosure">For replies, StartupBot sends your messages and recent chat history to third-party AI providers. AI usage may cost credits. Change this in Privacy.</string>
+    <string name="startupbot_sharing">Allow sharing with AI providers and tools</string>
+    <string name="startupbot_allow_and_send">Allow and send</string>
 </resources>

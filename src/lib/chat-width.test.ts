@@ -27,13 +27,15 @@ describe("chat width", () => {
     expect(readChatWidth()).toBe("standard");
   });
 
-  it("sizes the standard width like Grok Bot: a 960px column and bubbles of min(80%, 560px)", () => {
+  it("fits the standard column to the golden ratio while keeping the 560px bubble cap", () => {
     const body = css.match(/:root\s*\{\s*(--chat-bubble-max[^}]*)\}/)?.[1] ?? "";
     expect(body).toMatch(/--chat-bubble-max:\s*35rem/);
     expect(body).toMatch(/--chat-bubble-pct:\s*80%/);
     expect(body).toMatch(/--chat-bubble-inset:\s*82px/);
     expect(body).toMatch(/--chat-card-pct:\s*88%/);
-    expect(body).toMatch(/--chat-column-max:\s*60rem/);
+    const column = Number(body.match(/--chat-column-max:\s*([\d.]+)rem/)?.[1]) * 16;
+    const phi = (1 + Math.sqrt(5)) / 2;
+    expect(column).toBe(Math.round((560 * phi) / 4) * 4);
   });
 
   it("widens phone bubbles and formatted replies below 768px while keeping user bubbles indented", () => {

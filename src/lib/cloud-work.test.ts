@@ -17,6 +17,12 @@ beforeEach(() => setLocale("en"));
 afterEach(() => { endCloudWork(); vi.useRealTimers(); });
 
 describe("the words", () => {
+  it("uses each language's sentence boundary in the connection strip", () => {
+    for (const [locale, separator] of [["hi", "। "], ["th", " "], ["ja", "。"], ["zh-tw", "。"]] as const) {
+      setLocale(locale);
+      expect(cloudWorkLine(update, AT)).toBe(cloudWorkTitle(update) + separator + cloudWorkWhen(update, AT));
+    }
+  });
   it("say what each operation is, for My Cloud or a Cloud by its name; a kind this app doesn't know is \"restarting\"", () => {
     const titles = (["update", "move", "disk", "restore", "start", "teleport"] as const).map((kind) => cloudWorkTitle({ ...update, kind }));
     expect(titles).toEqual(["Updating My Cloud to the latest version", "Moving My Cloud to a new server", "Moving My Cloud to a new disk",
@@ -32,12 +38,12 @@ describe("the words", () => {
   it("never claim bots' work is safe or starts again by itself", () => {
     const said = Object.entries(en).filter(([key]) => key.startsWith("cloudWork.")).map(([, text]) => text);
     for (const text of said) expect(text).not.toMatch(/\bsafe\b|starts again by itself|nothing (?:is|was) lost/i);
-    expect(t("cloudWork.bots")).toBe("Bots pick up where they can once it's back.");
+    expect(t("cloudWork.bots")).toBe("Check for unfinished work when the Cloud is back.");
   });
 
   it("say when it is back as honestly as the Admin knows: its usual time, then a little longer, then that we've been told", () => {
-    expect(cloudWorkWhen(update, AT)).toBe("Back in a minute or two.");
-    expect(cloudWorkWhen({ ...update, expectedAt: update.since + 5 * MINUTE }, AT)).toBe("Back in a few minutes.");
+    expect(cloudWorkWhen(update, AT)).toBe("Expected back in a few minutes.");
+    expect(cloudWorkWhen({ ...update, expectedAt: update.since + 5 * MINUTE }, AT)).toBe("Expected back within about 10 minutes.");
     expect(cloudWorkWhen(update, AT + 3 * MINUTE), "past its usual time").toBe("Taking a little longer than usual.");
     expect(cloudWorkWhen(update, update.until), "past its own deadline, when the Admin's alert goes out").toBe("This is taking longer than usual, and we've been told.");
     const { expectedAt: _none, ...move } = { ...update, kind: "move" };
@@ -45,21 +51,21 @@ describe("the words", () => {
     const long = { ...update, backup: true as const, expectedAt: AT + 68 * MINUTE, until: AT + 177 * MINUTE };
     expect(cloudWorkWhen(long, AT)).toMatch(/^Expected back around \d{1,2}:\d{2}/);
     expect(cloudWorkWhen(long, AT), "a long one is never \"a minute\"").not.toMatch(/minute/);
-    expect(cloudWorkText(long, AT).backup).toBe("This update first backs up everything on it, so a big Cloud takes longer.");
+    expect(cloudWorkText(long, AT).backup).toBe("This update starts with a backup. Larger Clouds may take longer.");
     expect(cloudWorkText(long, long.until).backup, "past its deadline only the late line").toBeNull();
   });
 
   it("this computer's screen: the title, when it is back, that the window reconnects, and one line about the bots; nothing to press", () => {
     const text = homeScreenText({ screen: "working", operation: update } as never, AT);
-    expect(text).toEqual({ title: "Updating My Cloud to the latest version", body: "Back in a minute or two. This window reconnects by itself.",
-      reason: "Bots pick up where they can once it's back.", action: null, busy: true });
+    expect(text).toEqual({ title: "Updating My Cloud to the latest version", body: "Expected back in a few minutes. This window reconnects by itself.",
+      reason: "Check for unfinished work when the Cloud is back.", action: null, busy: true });
     expect(homeScreenText({ screen: "working", operation: update, name: "Acme" } as never, AT).title).toBe("Updating Acme to the latest version");
     for (const words of Object.values(text)) expect(String(words)).not.toMatch(/can't|unable|error|Try again|Fly|Hetzner/i);
   });
 
   it("the strip on the Cloud's own page is one line, naming a team's Cloud by its name", () => {
-    expect(cloudWorkLine(update, AT)).toBe("Updating My Cloud to the latest version. Back in a minute or two.");
-    expect(cloudWorkLine({ ...update, name: "Acme" }, AT)).toBe("Updating Acme to the latest version. Back in a minute or two.");
+    expect(cloudWorkLine(update, AT)).toBe("Updating My Cloud to the latest version. Expected back in a few minutes.");
+    expect(cloudWorkLine({ ...update, name: "Acme" }, AT)).toBe("Updating Acme to the latest version. Expected back in a few minutes.");
   });
 
   it("\"longer than usual\" only past the usual time the Admin sent; a long usual time names when it is expected instead", () => {
@@ -103,7 +109,7 @@ describe("a send that failed while the Cloud is being updated", () => {
     setCloudWork(update);
     const calm = renderToStaticMarkup(createElement(ChatErrorBanner, { message: "TypeError: Failed to fetch", onDismiss: () => {} }));
     expect(calm).toContain("data-chat-cloud-work");
-    expect(calm).toContain("Updating My Cloud to the latest version. Your message wasn&#x27;t sent and is still in the box.");
+    expect(calm).toContain("Updating My Cloud to the latest version. We couldn&#x27;t confirm delivery. Check the chat before sending again.");
     expect(calm).not.toContain("text-danger");
     const other = renderToStaticMarkup(createElement(ChatErrorBanner, { message: "forbidden: not yours", onDismiss: () => {} }));
     expect(other).toContain("text-danger");

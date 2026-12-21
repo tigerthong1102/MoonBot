@@ -1,5 +1,6 @@
 import { language, t } from "./inbox-i18n.js";
 
+import { botAddress } from "./inbox-share.js";
 import { inboxSelect } from "./inbox-select.js";
 
 export function groupBots({ room, me, node, button, api, refresh, status, manager, writable }) {
@@ -11,7 +12,7 @@ export function groupBots({ room, me, node, button, api, refresh, status, manage
   let expiryTimer;
   async function render() {
     clearTimeout(expiryTimer);
-    const { bots, round } = await api(endpoint);
+    const { bots:members, round, banned=[] } = await api(endpoint);
     if (!panel.open || !panel.isConnected) return;
     if (round)
       expiryTimer = setTimeout(
@@ -24,21 +25,62 @@ export function groupBots({ room, me, node, button, api, refresh, status, manage
         Math.max(1000, round.expires - Date.now() + 1000),
       );
     const children = [];
-    for (const bot of bots) {
-      const row = node(
-        "div",
-        t("personalInbox.botOwner", { bot: bot.name, owner: bot.owner }),
-      );
-      if (manager)
-        row.append(
-          button(t("personalInbox.removeBot"), async () => {
-            await api(endpoint, { action: "remove", bot: bot.id });
-            await refresh();
-          }),
-        );
+    const bots = members.filter(bot => !bot.muted && !room.announcements);
+    const moderate = (bot, action, label = action) => button(t("personalInbox." + label), async () => {
+      await api(endpoint, { action, bot:bot.id });
+      await refresh();
+    });
+    for (const bot of members) {
+      const row = node("div", t("personalInbox.botOwner", { bot:botAddress(bot,members), owner:bot.owner }));
+      row.className = "group-bot-row";
+      if (bot.muted) row.append(t("personalInbox.mutedSuffix"));
+      if (manager) {
+        const menu = node("details","");
+        menu.append(node("summary",t("personalInbox.managePerson",{email:bot.name})),
+          moderate(bot,bot.muted ? "unmute" : "mute"), moderate(bot,"remove","removeBot"), moderate(bot,"ban"));
+        row.append(menu);
+      }
       children.push(row);
     }
-    if (writable && bots.length >= 2) children.push(node("small", t("personalInbox.botTalkHelp")));
+    if (manager && banned.length) {
+      children.push(node("strong",t("personalInbox.banned")));
+      for (const bot of banned) {
+        const row=node("div",t("personalInbox.botOwner",{bot:bot.name,owner:bot.owner}));
+        row.append(moderate(bot,"unban"));
+        children.push(row);
+      }
+    }
+    if (writable && bots.length) children.push(node("small", t("personalInbox.botTalkHelp")));
+    if (writable && bots.length && (!round || round.step === -1)) {
+      const form = node("form", "");
+      form.className = "bot-create";
+      const target = inboxSelect(), format = inboxSelect();
+      target.select.setAttribute("aria-label",t("personalInbox.bots"));
+      format.select.setAttribute("aria-label",t("personalInbox.createBot"));
+      for (const bot of bots) target.select.add(new Option(botAddress(bot,bots)+" · "+bot.owner,bot.id));
+      for (const kind of ["file","skill","plugin"]) format.select.add(new Option(t("personalInbox."+kind),kind));
+      const topic=node("textarea","");
+      topic.placeholder = t("personalInbox.botTopic");
+      topic.setAttribute("aria-label",topic.placeholder);
+      topic.maxLength=1600;
+      topic.required=true;
+      const submit=node("button",t("personalInbox.createBot"));
+      submit.disabled=true;
+      topic.oninput=()=>{ submit.disabled=!topic.value.trim(); };
+      form.append(target.wrapper,format.wrapper,topic,submit);
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        if (submit.disabled || !form.isConnected || !topic.value.trim()) return;
+        submit.disabled=topic.readOnly=true;
+        try {
+          await api(endpoint,{action:"create",round:crypto.randomUUID(),bot:target.select.value,artifact:format.select.value,
+            topic:topic.value.trim(),locale:language});
+          await refresh();
+        } catch { status(t("personalInbox.unavailable"),true); }
+        finally { submit.disabled=topic.readOnly=false; }
+      };
+      children.push(form);
+    }
     if (round?.step === -1)
       children.push(node("p", t("personalInbox.botFailed")));
     if (round && round.step !== -1) {

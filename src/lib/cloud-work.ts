@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { activeLocale, t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { createOperationOutages, OPERATION_ASK_MS, type CloudOperation } from "../../electron/cloud-operation.mjs";
 
@@ -42,7 +42,7 @@ export function cloudWorkWhen(operation: CloudOperation, now = Date.now()): stri
   const usual = operation.expectedAt - operation.since;
   if (usual <= SOON_MS) return t("cloudWork.backSoon");
   if (usual <= SOON_MAX_MS) return t("cloudWork.backMinutes");
-  return t("cloudWork.backAround", { time: new Intl.DateTimeFormat(activeLocale(), { timeStyle: "short" }).format(new Date(operation.expectedAt)) });
+  return t("cloudWork.backAround", { time: new Intl.DateTimeFormat(intlLocale(), { timeStyle: "short" }).format(new Date(operation.expectedAt)) });
 }
 
 /** The whole of it for this computer's screen: the title, the backup's note (an update that backs everything up first), when
@@ -54,7 +54,9 @@ export function cloudWorkText(operation: CloudOperation, now = Date.now(), name:
 
 /** The strip's one line on the Cloud's own page: "Updating My Cloud to the latest version. Back in a minute or two.", with a
  * team's or other Cloud's own name. */
-export const cloudWorkLine = (operation: CloudWork, now = Date.now()) => `${cloudWorkTitle(operation, operation.name ?? null)}. ${cloudWorkWhen(operation, now)}`;
+export const cloudWorkLine = (operation: CloudWork, now = Date.now()) => t("cloudWork.line", {
+  title: cloudWorkTitle(operation, operation.name ?? null), when: cloudWorkWhen(operation, now),
+});
 
 const PAGE = "page";
 /** This page's outage: from the first time it shows what has its Cloud down until its live stream is back. Past its hard end

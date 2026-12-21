@@ -299,7 +299,7 @@ describe("the send key in hints", () => {
   it("names the key on the Cloud's first-job button", () => {
     setSendKey("mod-enter");
     render(createElement(CloudIntent));
-    expect(host.querySelector('button[aria-label="Start setting it up"]')?.getAttribute("title")).toBe("Start setting it up (Ctrl+Enter)");
+    expect(host.querySelector('button[aria-label="Send setup request"]')?.getAttribute("title")).toBe("Send setup request (Ctrl+Enter)");
   });
 });
 

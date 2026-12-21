@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { loadLocale } from "./i18n";
 import { effectivePhoneApps, nextPhoneApps, phoneAppChips, phoneAppRows, phoneNames, phonePlatformLabel, phoneRemovePath, type PublicPhone } from "./phones";
 
 function phone(name: string, capabilities: PublicPhone["registration"]["capabilities"]): PublicPhone {
@@ -47,7 +48,7 @@ describe("phone apps card decisions", () => {
   });
 
   it("joins phone names", () => {
-    expect(phoneNames([phone("Pixel", {}), phone("iPhone", {})])).toBe("Pixel, iPhone");
+    expect(phoneNames([phone("Pixel", {}), phone("iPhone", {})])).toBe("Pixel and iPhone");
   });
 });
 
@@ -66,4 +67,16 @@ describe("phone list helpers", () => {
     expect(phoneRemovePath("session:abc")).toBe("/api/phones/session%3Aabc");
     expect(phoneRemovePath("companion:d1")).toBe("/api/phones/companion%3Ad1");
   });
+});
+
+it("formats paired names in the active locale and isolates mixed-direction names", async () => {
+  const paired = [phone("Pixel", {}), phone("iPhone", {})];
+  try {
+    await loadLocale("ja");
+    expect(phoneNames(paired)).toBe(new Intl.ListFormat("ja").format(["Pixel", "iPhone"]));
+    await loadLocale("fa");
+    expect(phoneNames(paired)).toBe(new Intl.ListFormat("fa").format(["\u2068Pixel\u2069", "\u2068iPhone\u2069"]));
+  } finally {
+    await loadLocale("en");
+  }
 });

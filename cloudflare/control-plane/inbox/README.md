@@ -4,6 +4,38 @@ This worker serves the inbox in all 19 StartupBot app languages at its HTTPS ori
 
 The open inbox uses session-authenticated WebSocket change notifications. The app retrieves content using its regular membership-checked API and polls when the connection is unavailable.
 
+## AI Twin conversations
+
+Apply migrations 0032 through 0034 in order before serving this Worker and its assets.
+A confirmed pairing or a saved reply profile activates the owner's derived
+`@AITwin.username` address. Unconfigured and paused Twins do not receive a draft.
+An explicit invitation uses the recipient's existing opt-out, block and cooldown
+controls. Grant selection, disclosures and paid attempt limits still apply.
+The separate Twin text allowance starts at 20 per 24 hours across senders.
+
+In an active direct conversation with someone else's AI Twin, recording a single
+voice message on iPhone can fill an empty caption with an on-device transcript.
+This requires a local speech recognizer for the selected language. The sender
+reviews, edits or clears the caption before sending. The Twin processes the
+caption as a regular text question under the owner's existing rules and limit.
+An audio file alone does not trigger an automated reply. Cancelling transcription
+leaves the recording available for playback. No audio goes to a transcription
+service.
+
+Open **My AI Twin** or address your own handle first in the composer. Review the
+exact recipient and outgoing lines before sending. To supply your own questions,
+put each line in quotes or on a new line after the address. Only a registered
+recipient can receive a task. A first contact must accept the introduction.
+Each task lasts at most 24 hours. A clear reply can advance up to three prepared
+questions. One fare response can use owner-provided text or a calculation from
+an approved base fare and price per kilometre. No location or payment details
+go to a third-party service. Live taxi quotes and bookings are unavailable.
+
+The owner can stop a task or send a single reviewed response to the most recent
+request. A manual message takes over. The worker checks the actor, recipient,
+current request, membership, blocks and policy on each transition. No turn from
+a task is eligible for a paid provider or another automated Inbox grant.
+
 ## Request safety
 
 Apply Inbox migrations 0029, 0030 and 0031 in order before serving the corresponding Worker and assets. Retain the compatible Worker and data when rolling back client assets. Restoring the older Worker also removes protection for new attachments and reports.
@@ -42,7 +74,7 @@ Settings are private to the signed-in account on this device. A chosen backgroun
 
 ### Writing and sending
 
-The desktop pane and the iOS and Android web views load the same Messages assets. Search checks messages and filenames in the loaded history. Open older messages to extend the search. Choose a message’s menu to copy or quote it. On touch screens, tapping the text opens the menu and swiping it right inserts an editable quote. A quote is part of the new message text. It does not grant access to the original message.
+The desktop pane and the iOS and Android web views load the same Messages assets. Search in Messages finds conversations, filenames and messages across active chats within the retention period. Selecting a result loads older posts as needed and opens the match in the conversation. Hidden, cleared and expired messages stay out of the results. Enter an exact email address or @username and choose **New conversation** to start a direct chat. Typing a search never sends an invitation. Email invitations require an explicit choice. Choose a message’s menu to copy or quote it. On touch screens, tapping the text opens the menu and swiping it right inserts an editable quote. A quote is part of the new message text. It does not grant access to the original message.
 
 Send moves ordinary messages and files into a per-conversation queue. The spinner shows an upload in progress. Multipart percentages count accepted bytes, including parts from a previous attempt. A check means the server accepted the post. It does not indicate that someone read it. The server includes a client nonce only on the sender’s own posts so the client can match an arriving post even if the upload response was lost. Retrying reuses that nonce. A failed file holds the rest of its batch, including its caption. Dismissing the failure discards the unsent remainder of that batch. Separate text messages go out in order without waiting for uploads. They can arrive before a file sent earlier. A server echo stops outstanding retries of the same post. First-contact and AI consent flows retain their existing submission checks.
 
@@ -99,3 +131,22 @@ The inbox uses its own OTP identities. It does not contact any upstream account 
 Run `node scripts/testing/organization-email-example.mjs` from the repository root. In StartupBot, open Settings → Account → Organization, choose work sign-in and enter the loopback address printed in the terminal. Use `employee@example.test`. The terminal acts as its test mailbox. Enter the eight-digit code in the same settings panel. Disconnect the demo organization in Settings and stop the terminal process when finished.
 
 The example keeps one enrollment in memory and grants no model access. A managed portal that advertises `capabilities.desktopEmailOtp` must verify membership and bind the emailed challenge to the pending device before approving enrollment. Portals that support browser approval continue to use their existing flow.
+
+### Checking Messages translations
+
+The Inbox uses the app catalogs for enabled languages. The files in
+`localization/messages` are reviewed overlays for the new Messages controls,
+AI Twin, voice, and mobile navigation in languages that are still being prepared.
+The app language picker and the mail service use the shipping list.
+
+Run `node cloudflare/control-plane/inbox/prepare-assets.mjs` from the repository root.
+Then run `python3 -B scripts/l10n/messages.py --export <empty-directory>`.
+The export contains an Inbox script for an isolated browser fixture and two
+iOS string catalogs for compiler checks. Keep those files outside public assets.
+A missing key, a changed English source, or an invalid placeholder fails validation.
+
+Test voice messages with a sample audio stream. Check that Cancel releases
+the stream, Stop leaves a draft, and Send produces a playable copy for the
+recipient. For dictation, check the original text after cancellation and
+ignore late results from an earlier recording. Native speech recognition
+depends on the device's languages and permissions.

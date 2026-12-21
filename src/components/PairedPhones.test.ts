@@ -33,7 +33,7 @@ describe("paired phones", () => {
   it("says the live route, or when it was last seen, in one line", () => {
     expect(phoneSubtitle(phone({ route: "relay", e2eAt: NOW }), true, true)).toBe("Connected · Relay");
     expect(phoneSubtitle(phone({ route: "tailscale", routes: "local", e2eAt: NOW }), true, true)).toBe("Connected · Tailscale · Only at home or on my private network");
-    expect(phoneSubtitle(phone(), true, true)).toBe("Connected · update the app to encrypt");
+    expect(phoneSubtitle(phone(), true, true)).toBe("Connected · update the app to encrypt this connection");
     expect(phoneSubtitle(phone(), true, false)).toBe("Connected");
     expect(phoneSubtitle(phone(), false, true)).toMatch(/^Last seen /);
   });

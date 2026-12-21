@@ -17,10 +17,12 @@ sealed class Chat {
         }
 
     val threadTitle: String
-        get() = when (this) {
-            is BotChat -> bot.tasks?.firstOrNull { it.threadId == threadId }?.displayTitle ?: "Untitled thread"
-            is RoomChat -> room.tasks?.firstOrNull { it.threadId == threadId }?.displayTitle ?: "Conversation"
-        }
+        get() = threadTitle(UNTITLED_THREAD, "Conversation")
+
+    fun threadTitle(untitled: String, conversation: String): String = when (this) {
+        is BotChat -> bot.tasks?.firstOrNull { it.threadId == threadId }?.displayTitle(untitled) ?: untitled
+        is RoomChat -> room.tasks?.firstOrNull { it.threadId == threadId }?.displayTitle(untitled) ?: conversation
+    }
 
     val supportsTasks: Boolean
         get() = when (this) {

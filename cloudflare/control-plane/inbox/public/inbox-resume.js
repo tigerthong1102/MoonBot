@@ -26,7 +26,7 @@ async function resume() {
           if (item.file) return uploadFile(room, item, me, signal, () => controller.abort());
           const result = await fetch("/api/rooms/" + room + "/posts", {
             method:"POST", signal, headers:{ ...headers, "content-type":"application/json" },
-            body:JSON.stringify({ nonce:item.nonce, kind:"text", body:item.body }),
+            body:JSON.stringify({ nonce:item.nonce, kind:"text", body:item.body, ...item.sender }),
           });
           if (!result.ok) throw Error("caption_failed");
         });

@@ -649,3 +649,38 @@ it("reconnects a legacy bot only after explicit confirmation and keeps its cloud
   expect(fixture.menu[0].label).toContain(anchored.username);
   expect(JSON.parse(readFileSync(file, "utf8"))[JSON.stringify([workspaceId, "fixture-bot"])].id).toBe(bot);
 });
+
+it.each(["file","skill","plugin"])("relays one scoped %s request and publishes only the result under its claim", async artifact => {
+  fixture.home = mkdtempSync(join(tmpdir(), "startupbot-artifact-"));
+  mkdirSync(join(fixture.home,".startupbot"));
+  const workspaceId = "33333333-3333-4333-8333-333333333333", origin = "https://fixture.invalid";
+  const room = "11111111-1111-4111-8111-111111111111", bot = "22222222-2222-4222-8222-222222222222";
+  writeFileSync(join(fixture.home,".startupbot","personal-inbox-bots.json"),JSON.stringify({
+    [bot]:{id:bot, owner:"test-owner", origin, workspaceId, localBotId:"local-planner"},
+  }));
+  const local=[],sent=[];
+  const localFetch=async (endpoint,init)=>{
+    if (endpoint.endsWith("bot-identity")) return {ok:true,json:async()=>({workspaceId})};
+    if (!init?.body) return {ok:true,json:async()=>({bots:[]})};
+    local.push(JSON.parse(init.body));
+    return {ok:true,json:async()=>({text:"Generated output"})};
+  };
+  const workspace={getURL:()=>"http://127.0.0.1:4000",isDestroyed:()=>false,
+    executeJavaScript:code=>runInNewContext(code,{location:{origin:"http://127.0.0.1:4000"},fetch:localFetch})};
+  const page={isDestroyed:()=>false,once:(_event,cb)=>{fixture.destroyed=cb;},session:{
+    fetch:async(url,init)=>{
+      if (url.endsWith("/bot-turns")) return {ok:true,json:async()=>({jobs:[{bot,room}]})};
+      const payload=JSON.parse(init.body);
+      if (payload.action==="claim") return {ok:true,json:async()=>({job:{
+        id:"round",claim:"ticket",topic:"Prepare launch",artifact,locale:"en",prior:null,history:"PRIVATE",
+      }})};
+      sent.push(payload);
+      return {ok:true,json:async()=>({ok:true})};
+    },
+  }};
+  vi.useFakeTimers();
+  personalInboxBots({webContents:workspace},page,origin,localFetch);
+  await vi.advanceTimersByTimeAsync(8000);
+  expect(local).toEqual([{id:"local-planner",workspaceId,topic:"Prepare launch",prior:null,locale:"en",artifact}]);
+  expect(sent).toEqual([{action:"reply",bot,round:"round",claim:"ticket",text:"Generated output"}]);
+});

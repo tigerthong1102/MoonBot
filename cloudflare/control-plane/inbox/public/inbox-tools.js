@@ -39,7 +39,7 @@ export function roomAvatar(target, name, kind, language) {
   target.dataset.tone = String(Array.from(name).reduce((sum, c) => sum + c.codePointAt(0), 0) % 4);
 }
 
-export function conversationTools({ el, t, icon, node, button, status, copyText, getLanguage, latest, fail }) {
+export function conversationTools({ el, t, status, getLanguage, latest, older, fail }) {
   const history = el("history"), jump = el("jump-latest"), draft = el("draft");
   const bar = el("find-bar"), query = el("find-text");
   const nearEnd = () => history.scrollHeight - history.clientHeight - history.scrollTop < 18;
@@ -65,22 +65,68 @@ export function conversationTools({ el, t, icon, node, button, status, copyText,
       bottom();
     } catch (error) { fail(error); }
   };
+  const toggle = el("expand-draft"), compose = el("compose");
+  function expand(value) {
+    compose.classList.toggle("expanded", value);
+    toggle.setAttribute("aria-expanded", String(value));
+    toggle.title = t(value ? "sidebar.section.collapse" : "sidebar.section.expand", { name: t("chat.draftBlock.title") });
+    toggle.setAttribute("aria-label", toggle.title);
+  }
+  function toggleDraft() {
+    expand(!compose.classList.contains("expanded"));
+    resizeDraft(true);
+    draft.focus({ preventScroll: true });
+  }
+  toggle.onmousedown = event => event.preventDefault();
+  toggle.onclick = toggleDraft;
+  compose.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !event.isComposing && compose.classList.contains("expanded") &&
+        event.target === draft && el("expressions").hidden) {
+      event.preventDefault();
+      toggleDraft();
+    }
+  });
   let lastWidth, lastValue;
   function resizeDraft(force = false) {
-    const width = draft.clientWidth;
+    const width = draft.parentElement.clientWidth;
     if (!width || (!force && width === lastWidth && lastValue === draft.value)) return;
     lastWidth = width;
     lastValue = draft.value;
     const scroll = draft.scrollTop;
-    draft.style.height = "auto";
-    draft.style.height = draft.scrollHeight + "px";
+    if (!draft.value) expand(false);
+    if (!compose.classList.contains("expanded")) {
+      draft.style.height = "auto";
+      toggle.hidden = true;
+      const style = getComputedStyle(draft);
+      const textHeight = draft.scrollHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      if (textHeight > 2 * parseFloat(style.lineHeight) + 1) {
+        toggle.hidden = false;
+        expand(false);
+      }
+      draft.style.height = draft.scrollHeight + "px";
+    }
     draft.scrollTop = draft.selectionEnd === draft.value.length ? draft.scrollHeight : scroll;
   }
-  window.addEventListener("resize", () => { lastWidth = 0; resizeDraft(); });
+  // Changing the draft height resizes this same box. Let WebKit finish
+  // delivering the current measurements before writing the new height.
+  let resizeFrame;
+  new ResizeObserver(() => {
+    if (resizeFrame || draft.parentElement.clientWidth === lastWidth) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = undefined;
+      resizeDraft();
+    });
+  }).observe(draft.parentElement);
+  window.addEventListener("resize", () => resizeDraft(true));
   function resizeViewport() {
     if (!window.visualViewport || window.visualViewport.scale !== 1) return;
     document.body.style.height = window.visualViewport.height + "px";
-    document.body.classList.toggle("compact", window.visualViewport.height < 480);
+    document.body.classList.toggle("narrow-height", window.visualViewport.height < 320);
+    const compact = window.visualViewport.height < 480;
+    if (compact !== document.body.classList.contains("compact")) {
+      document.body.classList.toggle("compact", compact);
+      resizeDraft(true);
+    }
     document.body.style.top = window.visualViewport.offsetTop + "px";
   }
   window.visualViewport?.addEventListener("resize", resizeViewport);
@@ -90,12 +136,13 @@ export function conversationTools({ el, t, icon, node, button, status, copyText,
   function search(step = 0, reveal = true) {
     if (bar.hidden) return;
     const language = getLanguage();
-    const term = query.value.trim().toLocaleLowerCase(language);
+    const term = query.value.trim().normalize().toLocaleLowerCase(language);
     const matches = [];
     for (const row of el("posts").querySelectorAll("[data-seq]")) {
       row.classList.remove("found");
-      const content = row.querySelector("pre, .file-details strong, .voice-message strong");
-      if (term && content?.textContent.toLocaleLowerCase(language).includes(term)) matches.push(row);
+      const content = row.querySelector("pre, .file-details strong, .voice-message strong, [data-filename]");
+      const text = content?.dataset.filename ?? content?.textContent;
+      if (term && text?.normalize().toLocaleLowerCase(language).includes(term)) matches.push(row);
     }
     const count = matches.length;
     const old = matches.findIndex(row => row.dataset.seq === selected);
@@ -105,7 +152,11 @@ export function conversationTools({ el, t, icon, node, button, status, copyText,
     selected = matches[index]?.dataset.seq;
     if (!count) return;
     matches[index].classList.add("found");
-    if (reveal) matches[index].scrollIntoView({ block:"center" });
+    if (reveal) {
+      const details = matches[index].querySelector?.("details.shared-skill");
+      if (details) details.open = true;
+      matches[index].scrollIntoView({ block:"center" });
+    }
   }
   function closeFind() {
     bar.hidden = true;
@@ -135,7 +186,20 @@ export function conversationTools({ el, t, icon, node, button, status, copyText,
   }
   el("find").onclick = () => bar.hidden ? openFind() : closeFind();
   el("find-close").onclick = () => { closeFind(); (more.offsetWidth ? more : el("find")).focus(); };
-  query.oninput = () => { selected = undefined; search(); };
+  let scanning = false;
+  async function scanHistory() {
+    if (scanning || !older) return;
+    scanning = true;
+    try {
+      while (!bar.hidden && query.value.trim() && !el("older").hidden) {
+        const found = selected;
+        if (!(await older())?.length || bar.hidden) break;
+        search(0, !found);
+      }
+    } catch(error) { fail(error); }
+    finally { scanning = false; }
+  }
+  query.oninput = () => { selected = undefined; search(); void scanHistory(); };
   el("find-prev").onclick = () => search(-1);
   el("find-next").onclick = () => search(1);
   bar.onkeydown = event => {
@@ -154,98 +218,33 @@ export function conversationTools({ el, t, icon, node, button, status, copyText,
       closeExtra();
       more.focus();
     }
-    const options = event.target.closest?.(".message-options[open]");
-    if (options && event.key === "Escape") {
-      options.open = false;
-      options.querySelector("summary").focus();
-    }
   });
   for (const event of ["pointerdown", "focusin"]) document.addEventListener(event, e => {
     if (!extra.contains(e.target) && !more.contains(e.target)) closeExtra();
-    if (event === "focusin" && e.target === history) return;
-    for (const open of el("posts").querySelectorAll(".message-options[open]")) {
-      if (!open.contains(e.target)) open.open = false;
-    }
   });
 
-  function actions(row, post, expanded, remove) {
-    const options = node("details", "");
-    options.dir = document.documentElement.dir;
-    options.className = "message-options";
-    options.open = expanded;
-    const toggle = node("summary", "");
-    toggle.append(icon("more"));
-    toggle.title = t("personalInbox.messageOptions");
-    toggle.setAttribute("aria-label", toggle.title);
-    const menu = node("div", "");
-    const copy = button(t("chat.copyMessage"), async () => {
-      options.open = false;
-      toggle.focus({preventScroll:true});
-      status(t(await copyText(post.body) === "copied" ? "chat.copyMessageDone" : "chat.copyMessageFailed"));
-    });
-    copy.prepend(icon("copy"));
-    const quote = button(t("personalInbox.quote"), () => {
-      if (draft.readOnly || el("compose").hidden) return;
-      const excerpt = Array.from(post.body.trim().replace(/\s+/g, " ")).slice(0, 160).join("");
-      const text = "> " + excerpt + (excerpt.length < post.body.trim().length ? "…" : "") + "\n";
-      if (draft.value.length + text.length > draft.maxLength) return status(t("personalInbox.tooLarge"));
-      options.open = false;
-      draft.setRangeText(text, 0, 0, "preserve");
-      draft.focus({preventScroll:true});
-      draft.setSelectionRange(draft.value.length, draft.value.length);
-      draft.dispatchEvent(new Event("input", {bubbles:true}));
-    });
-    quote.prepend(icon("quote"));
-    if (!el("compose").hidden) menu.append(quote);
-    menu.append(copy);
-    if (remove) {
-      remove.classList.add("error-text");
-      menu.append(remove);
-    }
-    options.append(toggle, menu);
-    const bubble = row.querySelector(".bubble");
-    bubble.addEventListener("click", event => {
-      if (event.target.closest("button, a, audio") || !matchMedia("(pointer: coarse)").matches ||
-        !document.getSelection()?.isCollapsed) return;
-      options.open = true;
-    });
-    let start;
-    bubble.addEventListener("touchstart", event => {
-      const touch = event.touches[0];
-      start = event.touches.length === 1 && !event.target.closest("button, a, audio")
-        ? { x: touch.clientX, y: touch.clientY } : null;
-    }, { passive:true });
-    bubble.addEventListener("touchmove", event => {
-      if (!start || event.touches.length !== 1 || Math.abs(event.touches[0].clientY - start.y) > 26) start = null;
-    }, { passive:true });
-    bubble.addEventListener("touchend", event => {
-      if (start && event.changedTouches[0].clientX - start.x > 64 && document.getSelection()?.isCollapsed) quote.click();
-      start = null;
-    }, { passive:true });
-    options.onkeydown = event => {
-      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-      event.preventDefault();
-      options.open = true;
-      const controls = [...menu.children];
-      const active = controls.indexOf(event.target);
-      const next = event.key === "Home" ? 0 : event.key === "End" ? controls.length - 1 :
-        (active + (event.key === "ArrowUp" ? -1 : 1) + controls.length) % controls.length;
-      controls[next].focus();
-    };
-    options.ontoggle = () => {
-      if (!options.open) return;
-      row.classList.toggle("menu-above", history.getBoundingClientRect().bottom - toggle.getBoundingClientRect().bottom < menu.offsetHeight + 8);
-      menu.style.translate = "";
-      const bounds = history.getBoundingClientRect(), rect = menu.getBoundingClientRect();
-      const shift = Math.max(bounds.left + 8 - rect.left, Math.min(0, bounds.right - 8 - rect.right));
-      menu.style.translate = shift + "px";
-      menu.scrollIntoView({block:"nearest"});
-    };
-    row.append(options);
+  function reply(post, emoji = "") {
+    if (draft.readOnly || el("compose").hidden) return;
+    const excerpt = Array.from(post.body.trim().replace(/\s+/g, " ")).slice(0, 160).join("");
+    const text = "> " + excerpt + (excerpt.length < post.body.trim().length ? "…" : "") + "\n" + emoji;
+    if (draft.value.length + text.length > draft.maxLength) return status(t("personalInbox.tooLarge"));
+    draft.setRangeText(text, 0, 0, "preserve");
+    draft.focus({preventScroll:true});
+    draft.setSelectionRange(draft.value.length, draft.value.length);
+    draft.dispatchEvent(new Event("input", {bubbles:true}));
   }
+
   return {
-    resizeDraft, actions, bottom, nearEnd,
+    resizeDraft, reply, bottom, nearEnd,
+    reveal(term, seq) {
+      closeExtra();
+      bar.hidden = false;
+      el("find").setAttribute("aria-expanded", "true");
+      query.value = term;
+      selected = String(seq);
+      search();
+    },
     refresh: () => search(0, false),
-    close() { closeExtra(); closeFind(); following = true; jump.hidden = true; },
+    close() { expand(false); lastWidth = 0; closeExtra(); closeFind(); following = true; jump.hidden = true; },
   };
 }

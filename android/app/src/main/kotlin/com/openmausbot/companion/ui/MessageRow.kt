@@ -456,7 +456,7 @@ private fun TextBubble(
                                 if (mine) BubbleColor.mine else BubbleColor.theirs,
                                 SpeechBubbleShape.of(tail),
                             )
-                            .padding(horizontal = 15.dp, vertical = 11.dp)
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
                     } else {
                         Modifier
                     },
@@ -1277,7 +1277,7 @@ fun StreamingBubble(text: String?, reasoning: String?) {
                 .weight(1f, fill = false)
                 .padding(bottom = SpeechBubble.tailDrop())
                 .background(BubbleColor.theirs, SpeechBubbleShape.of(BubbleTail.LEADING))
-                .padding(horizontal = 15.dp, vertical = 11.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (!reasoning.isNullOrEmpty() && text.isNullOrEmpty()) {
@@ -1312,7 +1312,7 @@ fun WorkingBubble(name: String, color: String) {
             modifier = Modifier
                 .padding(bottom = SpeechBubble.tailDrop())
                 .background(BubbleColor.theirs, SpeechBubbleShape.of(BubbleTail.LEADING))
-                .padding(horizontal = 15.dp, vertical = 11.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
                 .semantics {
                     contentDescription = label
                     liveRegion = LiveRegionMode.Polite

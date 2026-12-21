@@ -165,9 +165,19 @@ export async function uploadFile(room, item, me, signal, signedOut) {
     await postFile(url + "/complete", null, headers);
   }
 
+  if (item.share) {
+    const { kind, bot, afterSeq } = item.share;
+    const body = new TextDecoder("utf-8", { fatal:true, ignoreBOM:true }).decode(await item.file.arrayBuffer());
+    return postFile("/api/rooms/" + room + "/shares", JSON.stringify({ kind, bot, afterSeq, nonce:item.nonce, body }),
+      { "content-type":"application/json", "x-inbox-sender":me.id });
+  }
   const url = "/api/rooms/" + room + "/files/" + item.nonce;
   const headers = { "content-type": "application/octet-stream", "x-inbox-name": encodeURIComponent(item.file.name) };
   if (me.id) headers["x-inbox-sender"] = me.id;
+  if (item.sender) {
+    headers["x-inbox-bot"] = item.sender.bot;
+    headers["x-inbox-after"] = String(item.sender.afterSeq);
+  }
   const partSize = me.filePartBytes;
   if (partSize && item.manifest?.partSize === partSize && me.fileRawBatchParts)
     return uploadParts(url, item, headers, partSize, me.fileRawBatchParts, null, me.fileGzip);

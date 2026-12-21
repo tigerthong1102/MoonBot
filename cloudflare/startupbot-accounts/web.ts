@@ -466,52 +466,19 @@ function form(label, fn) {
     } catch (err) {
       if (epoch === viewEpoch) showError(err);
     } finally {
-      submit.disabled = f.dataset.verificationUnavailable === "true";
+      submit.disabled = false;
     }
   };
-  return [f, () => {
-    submit.disabled = f.dataset.verificationUnavailable === "true";
-    f.append(submit);
-  }];
+  return [f, () => f.append(submit)];
 }
-let widgetId;
-function challengeWidget(f) {
-  if (document.body.dataset.verificationUnavailable === "true") {
-    f.dataset.verificationUnavailable = "true";
-    note(f, t("Password sign-in and email codes are temporarily unavailable. You can still sign in with a passkey.", "Tạm thời không thể đăng nhập bằng mật khẩu hoặc dùng mã email. Bạn vẫn có thể đăng nhập bằng khóa truy cập."));
-    return;
-  }
-  const sitekey = document.body.dataset.sitekey;
-  if (!sitekey) return;
-  const box = el("div");
-  f.append(box);
-  const renderWidget = () => {
-    if (box.isConnected) widgetId = window.turnstile.render(box, {
-      sitekey, action: "account", size: "flexible", "response-field": false,
-    });
-  };
-  if (typeof window.turnstile?.render === "function") queueMicrotask(renderWidget);
-  else document.getElementById("account-verification-script").addEventListener("load", renderWidget, {once:true});
-}
-const protectedPaths = ["/api/auth/sign-in/email", "/api/auth/email-otp/send-verification-otp", "/api/auth/email-otp/request-password-reset"];
 async function api(path, body, guard = true) {
   const epoch = viewEpoch;
-  if (document.body.dataset.verificationUnavailable === "true" && protectedPaths.includes(path))
-    throw Error(t("Security verification is temporarily unavailable. Use a passkey or try again later.", "Kiểm tra bảo mật tạm thời không khả dụng. Hãy dùng khóa truy cập hoặc thử lại sau."));
-  const challengeHeaders = {};
-  if (document.body.dataset.sitekey && ["/api/auth/sign-in/email", "/api/auth/email-otp/send-verification-otp",
-    "/api/auth/email-otp/request-password-reset"].includes(path)) {
-    const token = widgetId == null ? "" : window.turnstile.getResponse(widgetId);
-    if (!token) throw Error(t("Complete the security check.", "Vui lòng hoàn thành kiểm tra bảo mật."));
-    challengeHeaders["X-StartupBot-Challenge"] = token;
-    window.turnstile.reset(widgetId);
-  }
   let r;
   try {
     r = await fetch(path, {
       method: body === undefined ? "GET" : "POST",
       credentials: "same-origin",
-      headers: { ...challengeHeaders, "X-StartupBot-Web": "1", "X-Inbox-Language": lang, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      headers: { "X-StartupBot-Web": "1", "X-Inbox-Language": lang, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });
@@ -537,10 +504,8 @@ async function api(path, body, guard = true) {
     }
     if (data.error === "weak_password")
       throw Error(t("Use a unique password of at least 15 characters. Common or exposed passwords are rejected.", "Hãy chọn mật khẩu riêng dài ít nhất 15 ký tự. Không dùng mật khẩu phổ biến hoặc đã bị lộ."));
-    if (data.error === "password_check_unavailable" || data.error === "verification_unavailable")
+    if (data.error === "password_check_unavailable")
       throw Error(t("Security checks are temporarily unavailable. Try again later.", "Chưa thể kiểm tra bảo mật. Vui lòng thử lại sau."));
-    if (data.error === "verification_required")
-      throw Error(t("Repeat the security check.", "Vui lòng thực hiện lại kiểm tra bảo mật."));
     if (data.error === "unauthorized" && user) {
       user = null;
       security = {};
@@ -621,10 +586,6 @@ function render() {
     page === "account"
       ? t("Manage your sign-in and security.", "Quản lý đăng nhập và bảo mật.")
       : t("Build Your AI Team", "Xây dựng đội ngũ AI của bạn");
-  if (widgetId != null) {
-    window.turnstile.remove(widgetId);
-    widgetId = undefined;
-  }
   root.replaceChildren();
   const p = el("section", undefined, "panel stack");
   root.append(p);
@@ -646,7 +607,6 @@ function render() {
     });
     emailField(f);
     passwordField(f);
-    challengeWidget(f);
     finish(p, f, end);
     f.querySelector("button").className = "secondary";
     links(p, [
@@ -678,7 +638,6 @@ function render() {
       },
     );
     emailField(f);
-    challengeWidget(f);
     finish(p, f, end);
     links(p, [[t("Back to sign in", "Quay lại đăng nhập"), () => go("login")]]);
   } else if (page === "signupCode" || page === "resetCode") {
@@ -1242,19 +1201,19 @@ async function init() {
 init();
 `;
 
-const html = (nonce: string, key: string, verificationUnavailable: boolean) => `<!doctype html>
+const html = (nonce: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>StartupBot account</title><style nonce="${nonce}">${styles}</style></head>
-<body data-sitekey="${key}" data-verification-unavailable="${verificationUnavailable}">${key ? `<script id="account-verification-script" nonce="${nonce}" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async></script>` : ""}<header><div class="brand"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z"/><path d="M12 8V4m-3 10h.01m6 0h.01M9 17h6"/></svg></span>StartupBot</div><button id="language" class="lang" type="button">Tiếng Việt</button></header>
+<body><header><div class="brand"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z"/><path d="M12 8V4m-3 10h.01m6 0h.01M9 17h6"/></svg></span>StartupBot</div><button id="language" class="lang" type="button">Tiếng Việt</button></header>
 <main><div class="intro"><p class="eyebrow">StartupBot ID</p><h1 id="heading">StartupBot account</h1><p class="muted" id="subtitle">Build Your AI Team</p></div><div id="status" role="status" aria-live="polite"></div><div id="content"></div><p class="foot">StartupBot</p></main>
 <script nonce="${nonce}">${script}</script></body></html>`;
 
-export function accountPage(key = "", verificationUnavailable = false): Response {
+export function accountPage(): Response {
   const nonce = crypto.randomUUID();
-  return new Response(html(nonce, /^[\w-]{1,100}$/.test(key) ? key : "", verificationUnavailable), {
+  return new Response(html(nonce), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
-      "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; ${key ? "frame-src https://challenges.cloudflare.com;" : ""} base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+      "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; frame-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "no-referrer",

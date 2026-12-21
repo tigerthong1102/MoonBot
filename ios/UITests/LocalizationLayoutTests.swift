@@ -94,7 +94,9 @@ final class LocalizationLayoutTests: XCTestCase {
                 XCTFail("Email field is not ready for input (\(tag))")
                 continue
             }
-            email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+            // LoginField can expose one accessibility frame for the label and editor.
+            // Tap inside the editor in the lower half, including at large text sizes.
+            email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).tap()
             let address = "layout@example.invalid"
             email.typeText(address)
             // A failed predicate can spend the input deadline taking an accessibility snapshot.

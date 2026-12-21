@@ -222,12 +222,29 @@ VITE_STARTUPBOT_BROWSER_APP=1 pnpm exec vite build
    Disable access to the report if the daily update is unhealthy. Never
    remove account, chat, billing or scheduler tables for a discovery rollback.
 
+## Layout checks
+
+Check the same five stories with a pin, without a pin and with personalized
+controls. Start with the sidebar collapsed on desktop and the drawer closed
+on mobile. The shortcut should appear only when expanded. Closing and
+reopening should leave the chat draft intact.
+
+- Test both directions of text, 320 px phones, landscape, tablets and desktop.
+  Use normal and enlarged text. Check the full heading, keyboard focus,
+  country picker and topic editor. A short viewport can scroll vertically.
+- The release pin belongs at the trailing edge. Keep the start of every
+  headline aligned. Use up to three lines for the pin and two for other
+  stories at normal size, with extra room for large text.
+- Measure the link and its adjacent feedback button separately. Check for
+  at least 44 pt on iOS, 48 dp on Android and 44 CSS px for touch on the web.
+  Check that the region and close controls remain usable with long names.
+
 ## Automated checks
 
 ```sh
 node --test cloudflare/startupbot-accounts/discovery.test.ts cloudflare/startupbot-accounts/whats-new.test.ts apps/ai-pilot/commercial/live-companion.test.mjs
-pnpm exec vitest run src/lib/question-hints.test.ts src/components/ArticleAlerts.dom.test.ts electron/shared-account.test.mjs electron/control-plane-client.test.mjs src/components/SidebarProfileMenu.test.ts src/lib/whats-new.test.ts
+pnpm exec vitest run src/lib/relay-server-callers.test.ts src/lib/question-hints.test.ts src/components/ArticleAlerts.dom.test.ts electron/shared-account.test.mjs electron/control-plane-client.test.mjs src/components/SidebarProfileMenu.test.ts src/lib/whats-new.test.ts
 pnpm typecheck
 (cd ios && swift test --filter OverviewClientTests)
-(cd android && ./gradlew :core:test --tests '*OverviewClientTest' :app:compileDebugKotlin)
+(cd android && ./gradlew :core:test --tests '*OverviewClientTest' :app:testDebugUnitTest --tests '*UpdateHeadlineTest')
 ```

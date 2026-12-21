@@ -54,7 +54,7 @@ function panelCopy() {
 const icon = "ui-icon-button ui-button-ghost shrink-0 touch:size-11!";
 const external = { target: "_blank", rel: "noopener noreferrer" };
 const row =
-  "flex min-h-10 touch:min-h-11 items-center gap-2 rounded-lg px-2 text-start hover:bg-ink/[0.06] focus-visible:bg-ink/[0.06]";
+  "flex min-h-10 touch:min-h-11 items-center gap-2 rounded-md px-2 text-start hover:bg-ink/[0.06] focus-visible:bg-ink/[0.06]";
 
 function RegionList({
   lang,
@@ -98,7 +98,7 @@ function RegionList({
           aria-label={panelCopy().country}
         />
       </label>
-      <div key={term} className="min-h-0 overflow-y-auto overscroll-contain px-1.5 pb-2" data-region-list="">
+      <div key={term} className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2" data-region-list="">
         {matches.map(({ code, name }) => (
           <button
             key={code}
@@ -139,20 +139,17 @@ function Feed({
   return (
     <>
       {data?.tip && (
-        <details className="mx-3 mt-1 max-h-[40%] shrink-0 overflow-auto rounded-lg px-2 py-1 text-sm">
-          <summary className="cursor-pointer py-1 font-medium text-accent">{t("personalUpdates.tipForYou")}</summary>
+        <details className="mx-2 mt-1 rounded-lg px-2 py-1 text-sm">
+          <summary className="min-h-8 cursor-pointer py-1 font-medium text-accent touch:min-h-11">
+            {t("personalUpdates.tipForYou")}
+          </summary>
           <p className="pb-1">{data.questionHint ? (questionGuidance(data.tipKind)?.tip ?? data.tip) : data.tip}</p>
           {data.profile?.settings.questions && data.questionHint && data.tipKind && (
             <CopyTwinTip key={data.tipKind} id={data.tipKind} />
           )}
         </details>
       )}
-      <div
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-1"
-        aria-busy={!data}
-        aria-live="polite"
-        data-feed="news"
-      >
+      <div className="px-2 py-1" aria-busy={!data} aria-live="polite" data-feed="news">
         {!data ? (
           <div className="space-y-4 px-1 py-3" aria-hidden="true">
             {[0, 1, 2, 3, 4].map((n) => (
@@ -165,7 +162,9 @@ function Feed({
               <li key={story.href} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center">
                 <a
                   data-pinned={story.pinned || undefined}
-                  className={row + " -mx-1 py-1.5 text-sm leading-5 " + (story.pinned ? "font-bold" : "font-medium")}
+                  className={
+                    row + " min-w-0 py-1.5 text-sm leading-5 " + (story.pinned ? "font-semibold" : "font-normal")
+                  }
                   href={story.href}
                   title={
                     story.reason === "activity"
@@ -180,20 +179,22 @@ function Feed({
                   }}
                   {...external}
                 >
-                  {story.pinned && (
-                    <>
-                      <Pin size={15} className="shrink-0 text-accent" fill="currentColor" aria-hidden="true" />
-                      <span className="sr-only">{t("task.pinned")} </span>
-                    </>
-                  )}
                   <span
                     dir="auto"
                     className={
-                      story.pinned ? "line-clamp-3 [overflow-wrap:anywhere]" : "line-clamp-2 [overflow-wrap:anywhere]"
+                      story.pinned
+                        ? "line-clamp-3 min-w-0 flex-1 @max-[18rem]/updates:line-clamp-none [overflow-wrap:anywhere]"
+                        : "line-clamp-2 min-w-0 flex-1 @max-[18rem]/updates:line-clamp-none [overflow-wrap:anywhere]"
                     }
                   >
                     {story.title}
                   </span>
+                  {story.pinned && (
+                    <>
+                      <Pin size={16} className="shrink-0 text-accent" fill="currentColor" aria-hidden="true" />
+                      <span className="sr-only">{t("task.pinned")} </span>
+                    </>
+                  )}
                 </a>
                 {data.profile?.settings.enabled && (
                   <UpdateFeedback story={story} profile={data.profile} busy={busy} save={save} />
@@ -221,7 +222,7 @@ function Feed({
         )}
       </div>
       <a
-        className="flex min-h-9 shrink-0 items-center justify-center gap-1 border-t border-hairline text-[13px] font-medium text-ink-secondary hover:text-ink hover:underline touch:min-h-11"
+        className="flex min-h-9 shrink-0 flex-wrap items-center justify-center gap-1 border-t border-hairline px-2 text-[13px] font-medium text-ink-secondary hover:text-ink hover:underline touch:min-h-11"
         {...external}
         href={siteHome("news", lang)}
         dir="ltr"
@@ -334,12 +335,12 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
         return;
       }
       const edge = document.dir === "rtl" ? rect.right - card.offsetWidth : rect.left;
-      card.style.left = Math.max(10, Math.min(edge, innerWidth - card.offsetWidth - 10)) + "px";
+      card.style.left = Math.max(8, Math.min(edge, innerWidth - card.offsetWidth - 8)) + "px";
       const below = rect.top < innerHeight / 2;
       card.style.top = below ? rect.bottom + 4 + "px" : "auto";
       card.style.bottom = below ? "auto" : innerHeight - rect.top + 4 + "px";
       const room = below ? innerHeight - rect.bottom : rect.top;
-      card.style.maxHeight = Math.max(0, Math.min(420, room - 14)) + "px";
+      card.style.maxHeight = Math.max(0, Math.min(456, room - 12)) + "px";
     }
     function escape(e: KeyboardEvent) {
       if (e.key !== "Escape" || e.isComposing) return;
@@ -427,9 +428,12 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
           role="region"
           aria-label={copy.title}
           data-whats-new-panel=""
-          className="popover-surface fixed inset-auto z-50 m-0 flex h-[406px] w-[min(348px,calc(100vw-20px))] touch:h-[420px] flex-col overflow-hidden rounded-xl border border-hairline p-0 text-ink"
+          className={
+            "popover-surface @container/updates fixed inset-auto z-50 m-0 flex w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden rounded-xl border border-hairline p-0 text-ink [overflow-wrap:anywhere] " +
+            (editing || choosing ? "h-[456px]" : "h-auto")
+          }
         >
-          <div className="flex min-h-12 shrink-0 items-center gap-1 px-2">
+          <div className="flex min-h-12 shrink-0 items-center gap-1 px-2 @max-[18rem]/updates:[--spacing:4px] @max-[18rem]/updates:[&>button]:min-h-11!">
             <h2 className="min-w-0 flex-1 ps-2 text-[15px] font-semibold leading-5">
               {choosing ? copy.country : copy.title}
             </h2>
@@ -452,14 +456,14 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
               aria-expanded={choosing}
               aria-label={copy.country + " · " + country}
               onClick={() => setChoosing(!choosing)}
-              className="ui-button ui-button-ghost max-w-[46%] gap-1! px-2! text-ink-secondary touch:min-h-11!"
+              className="ui-button ui-button-ghost min-w-0 max-w-[38.2%] @max-[18rem]/updates:w-11 gap-1! px-2! text-ink-secondary touch:min-h-11!"
             >
               {choosing ? (
                 <ArrowLeft className="rtl:rotate-180" size={15} aria-hidden="true" />
               ) : (
                 <>
                   <MapPin size={14} className="shrink-0" aria-hidden="true" />
-                  <span className="truncate">{country}</span>
+                  <span className="truncate @max-[18rem]/updates:sr-only">{country}</span>
                 </>
               )}
             </button>
@@ -480,22 +484,33 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
               {t("personalUpdates.couldNotSaveReviewYour")}
             </p>
           )}
-          {!editing && !choosing && data?.profile && !data.profile.settings.dismissed && (
-            <div className="flex flex-wrap items-center justify-center">
-              <button type="button" onClick={() => edit(true)} className="ui-button ui-button-ghost mx-2 text-accent">
-                {t("personalUpdates.chooseYourInterests")}
-              </button>
-              <button type="button" disabled={busy} onClick={() => save("later")} className="ui-button ui-button-ghost">
-                {t("personalUpdates.notNow")}
-              </button>
-            </div>
-          )}
           {editing && data?.profile ? (
             <UpdateChoices profile={data.profile} busy={busy} close={() => edit(false)} save={save} />
           ) : choosing ? (
             <RegionList lang={lang} region={region} detected={detected} choose={changeRegion} />
           ) : (
-            <Feed save={save} busy={busy} lang={lang} data={data} retry={() => setRevision((n) => n + 1)} />
+            <div key={key} className="min-h-0 flex-auto overflow-y-auto overscroll-contain">
+              {data?.profile && !data.profile.settings.dismissed && (
+                <div className="flex flex-wrap items-center justify-center @max-[18rem]/updates:[--spacing:4px]">
+                  <button
+                    type="button"
+                    onClick={() => edit(true)}
+                    className="ui-button ui-button-ghost h-auto! whitespace-normal! px-2! text-accent touch:min-h-11!"
+                  >
+                    {t("personalUpdates.chooseYourInterests")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => save("later")}
+                    className="ui-button ui-button-ghost px-2! touch:min-h-11!"
+                  >
+                    {t("personalUpdates.notNow")}
+                  </button>
+                </div>
+              )}
+              <Feed save={save} busy={busy} lang={lang} data={data} retry={() => setRevision((n) => n + 1)} />
+            </div>
           )}
         </div>
       )}

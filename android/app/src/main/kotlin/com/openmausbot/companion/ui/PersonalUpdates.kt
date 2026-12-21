@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
@@ -57,10 +58,10 @@ internal fun PersonalUpdates(session: Session, connectionId: String, settings: B
         onDispose { lifecycle.removeObserver(observer) }
     }
     ModalBottomSheet(onDismissRequest = { open = false }) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(title, modifier = Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
                 TextButton(onClick = { open = false }) { Text(if (locale.language == "vi") "Đóng" else "Close") }
             }
             key(connectionId, epoch, locale) { UpdatePanel(session, connectionId, locale.toLanguageTag()) }
@@ -141,67 +142,66 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
             }) { Text(copy("Copy tip for AI Twin", "Sao chép gợi ý cho AI Twin")) }
         }
     }
-    for (article in result.headlines) {
-        val url = runCatching { URI(article.href) }.getOrNull() ?: continue
-        val site = when (url.rawAuthority) {
-            "blog.startupbot.ai" -> "blog"
-            "news.startupbot.ai" -> "news"
-            else -> continue
-        }
-        if (url.scheme != "https" || (result.edition != null && !url.path.startsWith("/" + result.edition + "/")) ||
-            url.query != null || url.fragment != null || !url.path.matches(Regex("/[^/]+/" + site + "/[^/]+/?"))) continue
-        Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(modifier = Modifier.weight(1f), onClick = {
-            if (result.settings.enabled && (result.settings.learn || result.settings.measure) && article.topic in result.topics) {
-                scope.launch {
-                    try {
-                        session.mobileAccountRequest(id) {
-                            it.changeUpdates(result, "signal", topic = article.topic)
-                            if (result.settings.measure && article.guide != null)
-                                it.changeUpdates(result, "guide", guide = article.guide, language = lang)
+    Column {
+        var firstStory = true
+        for (article in result.headlines) {
+            val url = runCatching { URI(article.href) }.getOrNull() ?: continue
+            val site = when (url.rawAuthority) {
+                "blog.startupbot.ai" -> "blog"
+                "news.startupbot.ai" -> "news"
+                else -> continue
+            }
+            if (url.scheme != "https" || (result.edition != null && !url.path.startsWith("/" + result.edition + "/")) ||
+                url.query != null || url.fragment != null || !url.path.matches(Regex("/[^/]+/" + site + "/[^/]+/?"))) continue
+            if (!firstStory) HorizontalDivider(Modifier.padding(horizontal = 8.dp))
+            firstStory = false
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                UpdateHeadline(
+                    title = article.title,
+                    pinnedLabel = if (article.pinned) copy("Pinned", "Đã ghim") else null,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (result.settings.enabled && (result.settings.learn || result.settings.measure) && article.topic in result.topics) {
+                        scope.launch {
+                            try {
+                                session.mobileAccountRequest(id) {
+                                    it.changeUpdates(result, "signal", topic = article.topic)
+                                    if (result.settings.measure && article.guide != null)
+                                        it.changeUpdates(result, "guide", guide = article.guide, language = lang)
+                                }
+                            } catch (e: CancellationException) { throw e } catch (_: Exception) { return@launch }
                         }
-                    } catch (e: CancellationException) { throw e } catch (_: Exception) { return@launch }
-                }
-            }
-            try { links.openUri(article.href) } catch (_: IllegalArgumentException) { failed = true }
-        }) {
-            if (article.pinned) {
-                Icon(painterResource(R.drawable.ic_pinned_update), contentDescription = copy("Pinned", "Đã ghim"),
-                    modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(article.title, modifier = Modifier.fillMaxWidth(), maxLines = if (article.pinned) 3 else 2,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = if (article.pinned) FontWeight.Bold else FontWeight.Normal,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        }
-        if (result.settings.enabled && article.topic in result.topics) {
-            var more by remember(article.href) { mutableStateOf(false) }
-            Box {
-                IconButton(onClick = { more = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = copy("Why this article?","Vì sao tôi thấy bài này?"))
-                }
-                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                    val reason = when(article.reason) {
-                        "activity" -> copy("Recent activity","Hoạt động gần đây")
-                        "follow" -> copy("Following","Đang theo dõi")
-                        "explore" -> copy("Discover","Khám phá")
-                        else -> copy("Recent","Mới đăng")
                     }
-                    Text(reason + " · " + result.topics[article.topic], modifier=Modifier.padding(12.dp))
-                    listOf(copy("More like this","Xem thêm"),copy("Less like this","Xem ít hơn"),copy("Hide topic","Ẩn chủ đề")).forEachIndexed { index, label ->
-                        DropdownMenuItem(text={ Text(label) },onClick={
-                            val key=article.topic
-                            val next=(selected.follow-key)+listOfNotNull(key.takeIf{index==0})
-                            draft=selected.copy(follow=next,less=(selected.less-key)+listOfNotNull(key.takeIf{index==1}),
-                                mute=(selected.mute-key)+listOfNotNull(key.takeIf{index==2}),alerts=selected.alerts && next.isNotEmpty())
-                            more=false
-                            scope.launch { run("save") }
-                        })
+                    try { links.openUri(article.href) } catch (_: IllegalArgumentException) { failed = true }
+                }
+                if (result.settings.enabled && article.topic in result.topics) {
+                    var more by remember(article.href) { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { more = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = copy("Why this article?","Vì sao tôi thấy bài này?"))
+                        }
+                        DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                            val reason = when(article.reason) {
+                                "activity" -> copy("Recent activity","Hoạt động gần đây")
+                                "follow" -> copy("Following","Đang theo dõi")
+                                "explore" -> copy("Discover","Khám phá")
+                                else -> copy("Recent","Mới đăng")
+                            }
+                            Text(reason + " · " + result.topics[article.topic], modifier=Modifier.padding(12.dp))
+                            listOf(copy("More like this","Xem thêm"),copy("Less like this","Xem ít hơn"),copy("Hide topic","Ẩn chủ đề")).forEachIndexed { index, label ->
+                                DropdownMenuItem(text={ Text(label) },onClick={
+                                    val key=article.topic
+                                    val next=(selected.follow-key)+listOfNotNull(key.takeIf{index==0})
+                                    draft=selected.copy(follow=next,less=(selected.less-key)+listOfNotNull(key.takeIf{index==1}),
+                                        mute=(selected.mute-key)+listOfNotNull(key.takeIf{index==2}),alerts=selected.alerts && next.isNotEmpty())
+                                    more=false
+                                    scope.launch { run("save") }
+                                })
+                            }
+                        }
                     }
                 }
             }
-        }
         }
     }
     HorizontalDivider()
@@ -260,5 +260,33 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
     if (result.settings.enabled) {
         TextButton(onClick = { scope.launch { run("clear") } }) { Text(copy("Clear activity","Xóa hoạt động")) }
         TextButton(onClick = { scope.launch { run("disable") } }) { Text(copy("Turn off and erase","Tắt và xóa sở thích")) }
+    }
+}
+
+@Composable
+internal fun UpdateHeadline(title: String, pinnedLabel: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    TextButton(
+        modifier = modifier.heightIn(min = 48.dp),
+        contentPadding = PaddingValues(8.dp),
+        onClick = onClick,
+    ) {
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (pinnedLabel != null) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = when {
+                LocalDensity.current.fontScale >= 1.3f -> Int.MAX_VALUE
+                pinnedLabel != null -> 3
+                else -> 2
+            },
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        if (pinnedLabel != null) {
+            Spacer(Modifier.width(8.dp))
+            Icon(painterResource(R.drawable.ic_pinned_update), contentDescription = pinnedLabel,
+                modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+        }
     }
 }

@@ -44,7 +44,7 @@ struct UpdatesShortcut: View {
                         }
                     }
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.fraction(0.618), .large])
             .presentationDragIndicator(.visible)
         }
     }
@@ -63,6 +63,31 @@ struct PersonalUpdatesView: View {
                     .id(session.clientRevision).id(session.credentialEntryResetGeneration).id(locale.identifier)
             }
         }.navigationTitle(UpdatesTitle.localized(locale))
+    }
+}
+
+struct UpdateHeadline: View {
+    let title: String
+    let pinnedLabel: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .fontWeight(pinnedLabel == nil ? .regular : .semibold)
+                .lineLimit(typeSize >= .xxLarge ? nil : (pinnedLabel == nil ? 2 : 3))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let pinnedLabel {
+                Image(systemName: "pin.fill")
+                    .foregroundStyle(.tint)
+                    .accessibilityLabel(pinnedLabel)
+            }
+        }
+        .font(.subheadline)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
 }
 
@@ -112,16 +137,8 @@ private struct UpdateList: View {
                             }
                             openURL(url)
                         } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                if item.pinned == true {
-                                    Image(systemName: "pin.fill").foregroundStyle(.tint)
-                                        .accessibilityLabel(copy("Pinned", "Đã ghim"))
-                                }
-                                Text(item.title).fontWeight(item.pinned == true ? .bold : .regular)
-                                    .lineLimit(item.pinned == true ? 3 : 2)
-                                    .multilineTextAlignment(.leading)
-                            }
-                        }.foregroundStyle(.primary).lineLimit(2).font(.subheadline)
+                            UpdateHeadline(title: item.title, pinnedLabel: item.pinned == true ? copy("Pinned", "Đã ghim") : nil)
+                        }.foregroundStyle(.primary)
                         .contextMenu {
                             if snapshot.settings.enabled, let label = snapshot.topics[item.topic] {
                                 Text(label + " · " + (item.reason == "activity" ? copy("Recent activity","Hoạt động gần đây") : item.reason == "follow" ? copy("Following","Đang theo dõi") : item.reason == "explore" ? copy("Discover","Khám phá") : copy("Recent","Mới đăng")))

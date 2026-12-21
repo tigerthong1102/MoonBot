@@ -96,7 +96,7 @@ it("someone who can only chat or view sees that it is shared, never who with", (
   const sent = { yourAccess: "chat" as const, createdBy: RUI.email };
   render(quotes({ ...sent, onlyPeopleAdded: true }));
   expect(wide()).toBeNull();
-  expect([marker()!.title, marker()!.dataset.sharedWithMarker]).toEqual(["Only people added", "added"]);
+  expect([marker()!.title, marker()!.dataset.sharedWithMarker]).toEqual(["Restricted access", "added"]);
   expect(host.textContent).not.toContain("Marta");
   render(quotes({ ...sent }));
   expect(marker()!.title).toBe("Everyone in Acme");

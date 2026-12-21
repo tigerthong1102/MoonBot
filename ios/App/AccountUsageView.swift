@@ -22,6 +22,7 @@ struct AccountUsageView: View {
             }
         }
         .navigationTitle(Text("Balance and usage", tableName: "StartupBotMobile"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

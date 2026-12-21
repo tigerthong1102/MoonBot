@@ -3,7 +3,7 @@ import { createOTP } from "@better-auth/utils/otp";
 import { base32 } from "@better-auth/utils/base32";
 import { env } from "cloudflare:workers";
 import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkBreach } from "../../startupbot-accounts/password";
 import worker from "../../startupbot-accounts/index";
 import { digest } from "../src/standalone-crypto";
@@ -22,14 +22,14 @@ beforeEach(async () => {
   await env.DB.batch([env.DB.prepare("DELETE FROM sb_auth_limit"), env.DB.prepare("DELETE FROM sb_challenge")]);
 });
 
-async function call(path: string, data?: unknown, cookie = "", overrides = {}, requirePassword = false) {
+async function call(path: string, data?: unknown, cookie = "", overrides = {}, requirePassword = false, bindings = {}) {
   const ctx = createExecutionContext();
   const headers = new Headers({ origin, "content-type": "application/json", ...overrides });
   if (cookie) headers.set("cookie", cookie);
   const req = new Request(origin + (path.startsWith("/v1/") ? path : "/api/auth/" + path), {
     method: data ? "POST" : "GET", headers, body: JSON.stringify(data),
   });
-  const testEnv = { ...env, STARTUPBOT_REQUIRE_PASSWORD: requirePassword ? "on" : "", EMAIL: { async send(message: { text: string }) { messages.push(message.text); } } } as unknown as Env;
+  const testEnv = { ...env, ...bindings, STARTUPBOT_REQUIRE_PASSWORD: requirePassword ? "on" : "", EMAIL: { async send(message: { text: string }) { messages.push(message.text); } } } as unknown as Env;
   const res = await worker.fetch(req, testEnv, ctx);
   await waitOnExecutionContext(ctx);
   return res;
@@ -574,4 +574,155 @@ it("rejects pending private codes and new sends after password enrollment", asyn
   expect((await legacy("verify", {email, otp:code})).status).toBe(401);
   expect((await legacy("code", email)).status).toBe(403);
   expect(messages).toHaveLength(2);
+});
+
+it.each(["signup", "login"])("exchanges native %s for a revocable chat-only device session", async flow => {
+  const started = await call("/v1/device/start", { email });
+  const { code, secret } = await started.json<{ code: string; secret: string }>();
+  let verified: Response;
+  if (flow === "signup") {
+    expect((await call("email-otp/send-verification-otp", { email, type: "sign-in" }, "", {}, true)).status).toBe(200);
+    expect((await call("/v1/device/poll", { code, secret })).status).toBe(202);
+    verified = await call("sign-in/email-otp", { email, password, otp: otp() }, "", {}, true);
+  } else {
+    await signup();
+    await expireCooldown();
+    const { challengeId, challenge } = await beginLogin();
+    expect(challenge).toBe("email-otp");
+    verified = await call("two-factor/verify", { challengeId, code: otp() });
+  }
+  expect(verified.status).toBe(200);
+  const profile = await verified.json<{ user: { email: string; emailVerified: boolean } }>();
+  expect(profile.user).toMatchObject({ email, emailVerified: true });
+  const signed = verified.headers.get("set-auth-token");
+  expect(signed).toBeTruthy();
+  const authority = { authorization: "Bearer " + signed };
+  const approved = await call("/v1/device/approve", {code}, "", authority);
+  expect(approved.status).toBe(200);
+  expect(await approved.json()).toEqual({ok:true});
+  const issued = await call("/v1/device/poll", {code, secret});
+  expect(issued.status).toBe(200);
+  const delegated = { authorization: "Bearer " + issued.headers.get("set-auth-token") };
+  expect((await call("sign-out", {}, "", authority)).status).toBe(200);
+  expect((await call("/v1/me", undefined, "", authority)).status).toBe(401);
+  expect((await call("/v1/me", undefined, "", delegated)).status).toBe(200);
+  expect((await call("/v1/device/approve", {code}, "", delegated)).status).toBe(403);
+  expect((await call("/v1/device/poll", {code, secret})).status).toBe(410);
+  expect((await call("sign-out", {}, "", delegated)).status).toBe(200);
+  expect((await call("/v1/me", undefined, "", delegated)).status).toBe(401);
+});
+
+describe("native email sign-in", () => {
+  async function start() {
+    const response = await call("/v1/device/start", { email });
+    const { code, secret } = await response.json<{ code: string; secret: string }>();
+    return { email, device: code, secret };
+  }
+
+  const keys = { TURNSTILE_SITE_KEY: "fixture-key", TURNSTILE_SECRET: "fixture-secret" };
+  function checked(path: string, body: unknown, requirePassword = false) {
+    return call(path, body, "", { "x-startupbot-challenge": "proof" }, requirePassword, keys);
+  }
+
+  beforeEach(() => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
+      if (String(url) !== "https://challenges.cloudflare.com/turnstile/v0/siteverify" ||
+          options?.method !== "POST" || options.redirect !== "manual" ||
+          String(options.body) !== "secret=fixture-secret&response=proof") throw new Error("Unexpected verification");
+      return Response.json({ success: true, hostname: new URL(origin).hostname, action: "account" });
+    });
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it.each(["mobile/send-code", "mobile/password"])("requires a verified native human check for %s", async path => {
+    const body = { ...await start(), password };
+    expect((await call(path, body)).status).toBe(503);
+    expect((await call(path, body, "", {}, false, keys)).status).toBe(403);
+    expect(fetch).not.toHaveBeenCalled();
+    for (const [hostname, action] of [["other.test", "account"], [new URL(origin).hostname, "other"]]) {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ success: true, hostname, action }));
+      expect((await checked(path, body)).status).toBe(403);
+    }
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 302 }));
+    expect((await checked(path, body)).status).toBe(503);
+    expect(messages).toHaveLength(0);
+  });
+
+  it.each([
+    ["public-mail-minute", "signup", 30],
+    ["public-mail-hour", "signup", 300],
+    ["signup-source", "local", 30],
+  ] as const)("shares %s capacity across browser and native requests", async (window, subject, ceiling) => {
+    const device = await start();
+    const bucket = await digest(env, "limit", window, subject);
+    await env.DB.prepare("INSERT INTO sb_auth_limit(bucket,attempts,expires) VALUES(?,?,?)")
+      .bind(bucket, ceiling - 1, Date.now() + 60_000).run();
+    expect((await checked("mobile/send-code", device)).status).toBe(200);
+    const browser = () => call("email-otp/send-verification-otp", { email: "browser@example.test", type: "sign-in" });
+    expect((await browser()).status).toBe(429);
+    expect(messages).toHaveLength(1);
+    await env.DB.prepare("DELETE FROM sb_auth_limit").run();
+    await env.DB.prepare("INSERT INTO sb_auth_limit(bucket,attempts,expires) VALUES(?,?,?)")
+      .bind(bucket, ceiling - 1, Date.now() + 60_000).run();
+    expect((await browser()).status).toBe(200);
+    expect((await checked("mobile/send-code", device)).status).toBe(429);
+    expect(messages).toHaveLength(2);
+  });
+
+  it("creates a verified chat account only after proof and grants one matching device", async () => {
+    const first = await start();
+    const other = await start();
+    expect((await checked("mobile/send-code", { ...first, email: "other@example.test" })).status).toBe(410);
+    expect(messages).toHaveLength(0);
+    expect((await checked("mobile/send-code", first, true)).status).toBe(200);
+    expect((await checked("mobile/send-code", first)).status).toBe(429);
+    expect(messages).toHaveLength(1);
+    const proof = otp();
+    expect((await call("mobile/confirm", { ...other, otp: proof })).status).toBe(401);
+    expect((await call("mobile/confirm", { ...first, otp: proof, secret: other.secret })).status).toBe(410);
+    expect(await env.DB.prepare("SELECT id FROM user WHERE email=?").bind(email).first()).toBeNull();
+    const approved = await call("mobile/confirm", { ...first, otp: proof }, "", {}, true);
+    expect(approved.status).toBe(200);
+    expect(approved.headers.has("set-auth-token")).toBe(false);
+    expect(approved.headers.has("set-cookie")).toBe(false);
+    expect((await call("mobile/confirm", { ...first, otp: proof })).status).toBe(410);
+    const poll = { code: first.device, secret: first.secret };
+    expect((await call("/v1/device/poll", poll)).status).toBe(200);
+    expect((await call("/v1/device/poll", poll)).status).toBe(410);
+    expect((await call("/v1/device/poll", { code: other.device, secret: other.secret })).status).toBe(202);
+    expect(await env.DB.prepare("SELECT * FROM sb_security").first()).toBeNull();
+    await expireCooldown();
+    expect((await checked("mobile/send-code", other)).status).toBe(200);
+    expect((await call("mobile/confirm", { ...other, otp: otp() })).status).toBe(200);
+  });
+
+  it("accepts either proof for chat and requires the enrolled authenticator on both paths", async () => {
+    const cookie = await signup();
+    const device = await start();
+    expect((await checked("mobile/password", { ...device, password: newPassword })).status).toBe(401);
+    expect((await checked("mobile/password", { ...device, password })).status).toBe(200);
+    const { backupCodes } = await totpSetup(cookie);
+    const next = await start();
+    await expireCooldown();
+    expect((await checked("mobile/send-code", next)).status).toBe(200);
+    const protectedBody = { ...next, otp: otp() };
+    expect(await (await call("mobile/confirm", protectedBody)).json()).toEqual({ challenge: "totp" });
+    expect((await call("mobile/confirm", { ...protectedBody, code: "invalid" })).status).toBe(401);
+    expect((await call("/v1/device/poll", { code: next.device, secret: next.secret })).status).toBe(202);
+    expect((await call("mobile/confirm", { ...protectedBody, code: backupCodes[0] })).status).toBe(200);
+    const third = { ...await start(), password };
+    expect(await (await checked("mobile/password", third)).json()).toEqual({ challenge: "totp" });
+    expect((await checked("mobile/password", { ...third, code: backupCodes[0] })).status).toBe(401);
+    expect((await checked("mobile/password", { ...third, code: backupCodes[1] })).status).toBe(200);
+  });
+
+  it("never approves a stale code after credential changes", async () => {
+    const cookie = await signup();
+    const device = await start();
+    await expireCooldown();
+    expect((await checked("mobile/send-code", device)).status).toBe(200);
+    const proof = otp();
+    await totpSetup(cookie);
+    expect((await call("mobile/confirm", { ...device, otp: proof })).status).toBe(401);
+  });
 });

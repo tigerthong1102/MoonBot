@@ -3,4 +3,8 @@
     <string name="mobile_computer_options">Du kannst einen verbundenen Computer nutzen, auch einen Cloud-PC, oder StartupBot Desktop herunterladen.</string>
     <string name="mobile_copy_link">Link kopieren</string>
     <string name="mobile_computer_needed">Für diese Aufgabe ist ein Computer erforderlich.</string>
+    <string name="mobile_native_factor">Code aus der Authenticator-App</string>
+    <string name="mobile_native_credentials">Prüfe deine E-Mail-Adresse und dein Passwort.</string>
+    <string name="mobile_native_password">Passwort</string>
+    <string name="mobile_native_retry">Erneut versuchen</string>
 </resources>

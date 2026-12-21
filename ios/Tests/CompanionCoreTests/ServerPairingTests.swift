@@ -86,6 +86,20 @@ final class ServerPairingTests: XCTestCase {
         }
     }
 
+    func testPrivateCodeSelectionRequiresAnAbsentIssuerRoute() async throws {
+        let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
+        for status in [401, 404, 200, 429, 503] {
+            ServerRequestStub.reset { _ in (status, Data(#"{"issuer":"https://example.invalid"}"#.utf8)) }
+            do {
+                let legacy = try await client.usesPrivateEmailCodes()
+                XCTAssertTrue(legacy && [401, 404].contains(status))
+            } catch {
+                XCTAssertTrue([200, 429, 503].contains(status))
+            }
+            XCTAssertEqual(ServerRequestStub.captured().map { $0.url?.path }, ["/mobile/device/issuer"])
+        }
+    }
+
     func testDeviceLoginUsesOnlyThePublicCodeInTheBrowser() async throws {
         let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
         let email = "user@example.invalid"
@@ -160,6 +174,20 @@ final class ServerPairingTests: XCTestCase {
             XCTFail("Expected code request to fail")
         } catch let error as MobileAuthError {
             XCTAssertEqual(error.reason, .sendUnconfirmed)
+        }
+        for (body, expected) in [
+            (#"{"error":"browser_required"}"#, MobileAuthFailure.browserRequired),
+            (#"{"error":"not_invited"}"#, .browserRequired),
+            (#"{"error":"origin_denied","message":"browser_required"}"#, .codeDenied),
+            ("browser_required", .codeDenied)
+        ] {
+            ServerRequestStub.reset { _ in (403, Data(body.utf8)) }
+            do {
+                _ = try await client.requestMobileCode(email: "user@example.invalid")
+                XCTFail("Expected email sign-in to be refused")
+            } catch let error as MobileAuthError {
+                XCTAssertEqual(error.reason, expected)
+            }
         }
         ServerRequestStub.reset { _ in (200, Data(#"{"desktopHandoff":true}"#.utf8)) }
         let success = try await client.requestMobileCode(email: "user@example.invalid")

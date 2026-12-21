@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Okupite svoj tim AI agenata",
     "native.accountChat.deviceLogin": "Registracija ili prijava",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Kopiraj poveznicu",
     "mobile_computer_needed": "Za ovaj je zadatak potrebno računalo.",
     "share_google_analytics": "Pomozite poboljšati StartupBot",
-    "google_analytics_details": "Google Analytics prima podatke o tome koje funkcije upotrebljavate i nasumično generirani ID instalacije. Samo dok ste prijavljeni prima i pseudonimizirani ID računa. Ne prima poruke, datoteke ni ključeve."
+    "google_analytics_details": "Google Analytics prima podatke o tome koje funkcije upotrebljavate i nasumično generirani ID instalacije. Samo dok ste prijavljeni prima i pseudonimizirani ID računa. Ne prima poruke, datoteke ni ključeve.",
+    "mobile_native_factor": "Kôd iz aplikacije za autentifikaciju",
+    "mobile_native_credentials": "Provjerite adresu e-pošte i lozinku.",
+    "mobile_native_password": "Lozinka",
+    "mobile_native_retry": "Pokušaj ponovno"
   }
 }

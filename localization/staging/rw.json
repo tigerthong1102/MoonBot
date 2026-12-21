@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Shyiraho itsinda ryawe rya AI",
     "native.accountChat.deviceLogin": "Iyandikishe cyangwa winjire",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Koporora ihuza",
     "mobile_computer_needed": "Gukora uyu murimo bisaba mudasobwa.",
     "share_google_analytics": "Fasha kunoza StartupBot",
-    "google_analytics_details": "Google Analytics yakira amakuru ku bice bya porogaramu ukoresha n’ikiranga iyinjizwa ryayo cyakozwe hadakurikijwe gahunda runaka. Iyo winjiye muri konti yawe gusa ni bwo yakira n’ikiranga konti gihagarariwe na kode. Ntiyakira ubutumwa, dosiye cyangwa imfunguzo."
+    "google_analytics_details": "Google Analytics yakira amakuru ku bice bya porogaramu ukoresha n’ikiranga iyinjizwa ryayo cyakozwe hadakurikijwe gahunda runaka. Iyo winjiye muri konti yawe gusa ni bwo yakira n’ikiranga konti gihagarariwe na kode. Ntiyakira ubutumwa, dosiye cyangwa imfunguzo.",
+    "mobile_native_factor": "Kode ya porogaramu yo kwemeza umwirondoro",
+    "mobile_native_credentials": "Reba niba imeli n’ijambobanga byawe ari byo.",
+    "mobile_native_password": "Ijambobanga",
+    "mobile_native_retry": "Ongera ugerageze"
   }
 }

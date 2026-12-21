@@ -69,7 +69,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Routine
 import com.openmausbot.companion.core.RoutineRunAvailability
@@ -198,7 +197,7 @@ internal fun RoutineEditorSheet(
                 }
                 Text(
                     text = if (opened.routineId == null) stringResource(R.string.ui_new_routine) else stringResource(R.string.ui_edit_routine),
-                    fontSize = 17.sp,
+                    fontSize = CompanionType.title,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.align(Alignment.Center),
                 )
@@ -302,7 +301,7 @@ internal fun RoutineEditorSheet(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
                         )
-                        Text(stringResource(R.string.ui_routinerules_checking_cloud), fontSize = 13.sp, color = secondaryTint)
+                        Text(stringResource(R.string.ui_routinerules_checking_cloud), fontSize = CompanionType.detail, color = secondaryTint)
                     }
                 } else if (availability == null) {
                     IconNote(
@@ -760,7 +759,7 @@ private fun RadioRow(
         }
         Text(
             text = label,
-            fontSize = 15.sp,
+            fontSize = CompanionType.content,
             color = if (enabled) {
                 MaterialTheme.colorScheme.onSurface
             } else {
@@ -779,8 +778,8 @@ private fun ValueRow(label: String, value: String, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 15.sp, color = secondaryTint, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+        Text(label, fontSize = CompanionType.content, color = secondaryTint, modifier = Modifier.weight(1f))
+        Text(value, fontSize = CompanionType.content, color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -803,7 +802,7 @@ private fun DayToggle(letter: String, name: String, on: Boolean, onToggle: (Bool
     ) {
         Text(
             text = letter,
-            fontSize = 15.sp,
+            fontSize = CompanionType.content,
             fontWeight = FontWeight.SemiBold,
             color = if (on) {
                 MaterialTheme.colorScheme.onPrimary

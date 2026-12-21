@@ -30,6 +30,7 @@ struct TasksRoutinesView: View {
             }
         }
         .navigationTitle("Threads & Routines")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private var routineList: some View {

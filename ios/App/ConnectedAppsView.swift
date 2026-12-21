@@ -59,6 +59,7 @@ struct ConnectedAppsView: View {
         }
         .onAppear { ProductAnalytics.log(.connectors) }
         .navigationTitle("Connected Apps")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Search apps")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

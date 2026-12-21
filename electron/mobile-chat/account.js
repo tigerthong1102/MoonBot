@@ -128,13 +128,13 @@ async function read(threadId, before) {
   const oldHeight = scroller.scrollHeight;
   if (!changed && view?.threads.find(r => r.id === data.id)?.model !== data.threads.find(r => r.id === data.id)?.model) {
     $("consent").checked = false;
-    preferencesOpen = Boolean($("prompt").value.trim());
+    preferencesOpen = false;
   }
   if (changed) {
     sendError = undefined;
     $("prompt").value = drafts.get(data.viewId) || "";
     $("consent").checked = false;
-    preferencesOpen = Boolean($("prompt").value.trim());
+    preferencesOpen = false;
   }
   if (!changed && view) {
     const first = view.messages.findIndex((m) => m.id === data.messages[0]?.id);
@@ -208,8 +208,16 @@ $("login").onsubmit = (event) => {
   event.preventDefault();
   run(async () => {
     if ($("verify").hidden) {
-      const legacy = !offersBrowser || event.submitter === $("legacyCode");
-      const result = await call(legacy ? "code" : "device", { email: $("email").value.trim() });
+      let legacy = !offersBrowser || event.submitter === $("legacyCode");
+      const args = { email: $("email").value.trim() };
+      let result;
+      try {
+        result = await call(legacy ? "code" : "device", args);
+      } catch (error) {
+        if (!legacy || error.message !== "browserRequired" || !offersBrowser || ended) throw error;
+        legacy = false;
+        result = await call("device", args);
+      }
       $("verify").hidden = $("change").hidden = false;
       $("legacyCode").hidden = true;
       $("device").hidden = $("otp").required = legacy;
@@ -349,7 +357,7 @@ $("otp").oninput = () => {
   controls();
 };
 $("preferences").onclick = () => {
-  preferencesOpen = !preferencesOpen || (!$("consent").checked && Boolean($("prompt").value.trim()));
+  preferencesOpen = !preferencesOpen;
   controls();
   if (preferencesOpen) $("consent").focus();
 };
@@ -364,7 +372,6 @@ $("prompt").oninput = () => {
     status();
   }
   if (view) drafts.set(view.viewId, $("prompt").value);
-  if (!$("consent").checked) preferencesOpen = Boolean($("prompt").value.trim());
   controls();
 };
 window.account.listen((event) => {

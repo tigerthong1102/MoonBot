@@ -37,4 +37,8 @@
     <string name="mobile_computer_options">Bạn có thể dùng máy tính đã kết nối, kể cả máy tính trên đám mây, hoặc tải StartupBot Desktop.</string>
     <string name="mobile_copy_link">Sao chép liên kết</string>
     <string name="mobile_computer_needed">Việc này cần có máy tính.</string>
+    <string name="mobile_native_factor">Mã từ ứng dụng xác thực</string>
+    <string name="mobile_native_credentials">Kiểm tra lại email và mật khẩu.</string>
+    <string name="mobile_native_password">Mật khẩu</string>
+    <string name="mobile_native_retry">Thử lại</string>
 </resources>

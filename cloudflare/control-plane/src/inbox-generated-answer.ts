@@ -1,3 +1,5 @@
+import { allowsTwinModel, twinProvider } from "./inbox-twin-direct";
+import { visiblePost } from "./inbox-history";
 import { contactTitle } from "./inbox-contact";
 import { twinHandleInput } from "./inbox-twin-username";
 import { groupMandate, historySnapshot, safeHistory, type GroupMandate } from "./inbox-group-mandate";
@@ -119,7 +121,7 @@ const eligible = `FROM inbox_generated_grants g ${pairing}
  JOIN inbox_exact_seats seat ON seat.room=r.id AND seat.person=m.person
  JOIN inbox_members sender ON sender.room=r.id AND sender.person=p.author AND sender.state='active' AND sender.muted=0
  JOIN "user" author ON author.id=p.author AND author.emailVerified=1
- WHERE (${session} AND ${manages}) AND (p.author!=g.owner AND p.seq>g.after_seq AND p.seq>COALESCE(a.after_gap_seq,0) AND p.seq>m.after_seq AND p.seq>sender.after_seq)
+ WHERE p.twin_prompt<2 AND ${allowsTwinModel} AND (${session} AND ${manages}) AND ${twinProvider("r","g.owner","p.seq")} AND (p.author!=g.owner AND p.seq>g.after_seq AND p.seq>COALESCE(a.after_gap_seq,0) AND ${visiblePost} AND p.seq>sender.after_seq)
  AND (json_extract(g.provider,'$.release') IS NULL OR (r.kind='direct' AND sender.person=json_extract(g.provider,'$.recipient')))
  AND NOT EXISTS(SELECT 1 FROM inbox_members audience WHERE audience.room=p.room AND audience.state='active' AND audience.after_seq>=p.seq)
  AND (p.kind='text' AND p.bot_name IS NULL AND length(p.body) BETWEEN 1 AND 1000)

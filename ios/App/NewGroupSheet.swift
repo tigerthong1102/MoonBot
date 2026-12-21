@@ -18,6 +18,12 @@ struct NewGroupSheet: View {
                 Section {
                     TextField("Group name (optional)", text: $name)
                         .autocorrectionDisabled()
+                } header: {
+                    Text("New group")
+                        .font(CompanionType.title)
+                        .foregroundStyle(.primary)
+                        .textCase(nil)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 Section("Bots") {
                     ForEach(bots) { bot in
@@ -28,9 +34,9 @@ struct NewGroupSheet: View {
                             HStack(spacing: 12) {
                                 BotAvatarView(bot: bot, size: 36, state: .idle, animated: false)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(bot.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.primary)
+                                    Text(bot.name).font(CompanionType.content.weight(.semibold)).foregroundStyle(Color.primary)
                                     if !bot.title.isEmpty {
-                                        Text(bot.title).font(.system(size: 13)).foregroundStyle(Color.secondary)
+                                        Text(bot.title).font(CompanionType.detail).foregroundStyle(Color.secondary)
                                     }
                                 }
                                 Spacer()
@@ -43,7 +49,6 @@ struct NewGroupSheet: View {
                     }
                 }
             }
-            .navigationTitle("New group")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

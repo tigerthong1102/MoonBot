@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">Регистрация по электронной почте</string>
+    <string name="ui_login_your_email">Ваша электронная почта</string>
+    <string name="ui_login_connect_with">Или подключите</string>
+    <string name="ui_login_see_more">Показать ещё</string>
+</resources>

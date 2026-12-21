@@ -73,6 +73,21 @@ it("keeps a new session when a public issuer check finishes with a late 401", as
   expect((await app.run("read")).threads).toBeDefined();
 });
 
+it.each([
+  [403, "browser_required", "browserRequired"],
+  [403, "not_invited", "browserRequired"],
+  [403, "origin_denied", "denied"],
+  [401, "browser_required", "code"],
+  [429, "browser_required", "quota"],
+])("distinguishes a browser requirement from refused delivery (%i, %s)", async (status, error, expected) => {
+  const http = vi.fn(async () => Response.json({ error, message: "browser_required" }, { status }));
+  const client = nativeAccount(origin, notify, http, openBrowser);
+  expect(await client.run("code", { email })).toEqual({ error: expected });
+  expect(http).toHaveBeenCalledTimes(1);
+  expect(openBrowser).not.toHaveBeenCalled();
+  client.dispose();
+});
+
 it("offers browser sign-in only for the configured issuer on a successful reply", async () => {
   expect(await app.run("browserAvailable")).toEqual({ available: true });
   const client = nativeAccount(origin, notify, async () => Response.json({ issuer: "https://other.invalid" }), openBrowser);

@@ -963,6 +963,91 @@ class CompanionClient(
         val breakdown: List<UsageSection>? = null,
     )
 
+    @Serializable
+    data class UpdateItem(val title: String, val href: String, val topic: String, val guide: Long? = null, val reason: String? = null, val pinned: Boolean = false)
+
+    @Serializable
+    data class UpdateProfile(val owner: String, val revision: String, val settings: UpdateSettings)
+
+    suspend fun recordQuestion(code: String, profile: UpdateProfile) {
+        val body = buildJsonObject {
+            put("owner", profile.owner)
+            put("revision", profile.revision)
+            put("action", "pulse")
+            put("key", "q.$code")
+        }
+        send<JsonObject>(makeRequest("POST", "/api/discovery", body = body))
+    }
+
+    @Serializable
+    data class ArticleAlert(val subscribed: Boolean, val profile: UpdateProfile? = null, val story: UpdateItem? = null)
+
+    suspend fun nextArticle(language: String): ArticleAlert {
+        val body = buildJsonObject {
+            put("action", "next")
+            put("lang", language)
+        }
+        return send(makeRequest("POST", "/api/discovery", body = body))
+    }
+
+    @Serializable
+    data class UpdateSettings(
+        val questions: Boolean = false,
+        val less: List<String> = emptyList(),
+        val alerts: Boolean = false,
+        val enabled: Boolean,
+        val follow: List<String>, val mute: List<String>,
+        val learn: Boolean, val measure: Boolean,
+    )
+
+    @Serializable
+    data class Updates(
+        val owner: String, val revision: String, val settings: UpdateSettings,
+        val news: List<UpdateItem>, val blog: List<UpdateItem>, val topics: Map<String,String>,
+        val tip: String? = null,
+        val edition: String? = null,
+        private val stories: List<UpdateItem>? = null,
+    ) {
+        val headlines: List<UpdateItem>
+            get() = (stories ?: (0..4).flatMap { listOfNotNull(news.getOrNull(it), blog.getOrNull(it)) }).take(5)
+    }
+
+    suspend fun updates(language: String): Updates {
+        val body = buildJsonObject {
+            put("action", "read")
+            put("lang", language)
+            put("region", "auto")
+        }
+        return send(makeRequest("POST", "/api/discovery", body = body))
+    }
+
+    suspend fun changeUpdates(data: Updates, action: String, choices: UpdateSettings? = null, topic: String? = null, guide: Long? = null, language: String? = null) {
+        val body = buildJsonObject {
+            put("action", action)
+            put("owner", data.owner)
+            put("revision", data.revision)
+            if (choices != null) put("preferences", buildJsonObject {
+                put("follow", JsonArray(choices.follow.map { JsonPrimitive(it) }))
+                put("mute", JsonArray(choices.mute.map { JsonPrimitive(it) }))
+                put("less", JsonArray(choices.less.map { JsonPrimitive(it) }))
+                put("questions", choices.questions)
+                put("learn", choices.learn)
+                put("measure", choices.measure)
+                put("alerts", choices.alerts)
+            })
+            if (guide != null && language != null) {
+                put("stamp", guide)
+                put("lang", language)
+            }
+            if (topic != null) {
+                put("kind", "open")
+                put("topic", topic)
+            }
+        }
+        val result = send<JsonObject>(makeRequest("POST", "/api/discovery", body = body))
+        require(result["ok"] == JsonPrimitive(true))
+    }
+
     suspend fun accountUsage(account: String): AccountUsage {
         val request = makeRequest("GET", "/api/account-usage").newBuilder()
             .header("X-StartupBot-Usage", "models-v1").build()
@@ -1005,7 +1090,7 @@ class CompanionClient(
     @Serializable
     private class MobileIssuer(private val issuer: String) {
         fun accountURL(): String {
-            require(issuer == "https://startupbot-accounts.startupbot-pilot-038904.workers.dev")
+            require(issuer == NativeAccountLogin.ISSUER)
             val url = URI(issuer)
             require(url.scheme == "https" && !url.host.isNullOrEmpty() && url.userInfo == null &&
                 url.rawPath.isEmpty() && url.query == null && url.fragment == null)
@@ -1118,7 +1203,7 @@ class CompanionClient(
         noinline recoverConflict: ((APIErrorBody) -> T?)? = null,
     ): T {
         val raw = perform(request, requestClient)
-        if (mobileAuth != null && raw.code !in 200..299) throw mobileAuth.error(raw.code)
+        if (mobileAuth != null && raw.code !in 200..299) throw mobileAuth.error(raw.code, raw.data)
         if (raw.code == 409 && recoverConflict != null) {
             val body = try {
                 CompanionJson.decodeFromString<APIErrorBody>(raw.data.toString(Charsets.UTF_8))

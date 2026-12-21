@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "בנו את צוות ה־AI שלכם",
     "native.accountChat.deviceLogin": "יצירת חשבון או כניסה לחשבון",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "העתקת קישור",
     "mobile_computer_needed": "נדרש מחשב לביצוע המשימה הזו.",
     "share_google_analytics": "עזרו לשפר את StartupBot",
-    "google_analytics_details": "Google Analytics מקבל מידע על התכונות שבשימושכם ומזהה התקנה אקראי. רק כשאתם מחוברים לחשבון, הוא מקבל גם מזהה חשבון מקודד. הוא לא מקבל הודעות, קבצים או מפתחות."
+    "google_analytics_details": "Google Analytics מקבל מידע על התכונות שבשימושכם ומזהה התקנה אקראי. רק כשאתם מחוברים לחשבון, הוא מקבל גם מזהה חשבון מקודד. הוא לא מקבל הודעות, קבצים או מפתחות.",
+    "mobile_native_factor": "קוד מאפליקציית האימות",
+    "mobile_native_credentials": "יש לבדוק את כתובת האימייל והסיסמה.",
+    "mobile_native_password": "סיסמה",
+    "mobile_native_retry": "ניסיון נוסף"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Crea el teu equip d’IA",
     "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Copia l’enllaç",
     "mobile_computer_needed": "Per a aquesta tasca necessites un ordinador.",
     "share_google_analytics": "Ajuda a millorar StartupBot",
-    "google_analytics_details": "Google Analytics rep informació sobre quines funcions utilitzes i un identificador aleatori de la instal·lació. Només si tens la sessió iniciada, també rep un identificador de compte pseudonimitzat. No rep missatges, fitxers ni claus."
+    "google_analytics_details": "Google Analytics rep informació sobre quines funcions utilitzes i un identificador aleatori de la instal·lació. Només si tens la sessió iniciada, també rep un identificador de compte pseudonimitzat. No rep missatges, fitxers ni claus.",
+    "mobile_native_factor": "Codi de l’aplicació d’autenticació",
+    "mobile_native_credentials": "Comprova el correu electrònic i la contrasenya.",
+    "mobile_native_password": "Contrasenya",
+    "mobile_native_retry": "Torna-ho a provar"
   }
 }

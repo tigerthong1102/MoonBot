@@ -25,12 +25,12 @@ header,
 nav,
 #compose div {
   display: flex;
-  gap: 12px;
+  gap: 13px;
   align-items: center;
 }
 header {
   flex-wrap: wrap;
-  padding: 12px 20px;
+  padding: 13px 21px;
   border-bottom: 1px solid var(--color-hairline);
 }
 #host {
@@ -45,7 +45,7 @@ label,
 p,
 #older,
 #status {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--color-ink-secondary);
 }
 #status:not(:empty) {
@@ -55,8 +55,8 @@ p,
 }
 #login {
   margin: auto;
-  width: min(410px, 100%);
-  padding: 24px;
+  width: min(425px, 100%);
+  padding: 21px;
   overflow-wrap: anywhere;
   scrollbar-gutter: stable both-edges;
   overflow: auto;
@@ -66,13 +66,13 @@ p,
   text-align: match-parent;
 }
 h1 {
-  font-size: 24px;
+  font-size: 17px;
   font-weight: 600;
   margin: 0;
 }
 label {
   display: block;
-  margin: 12px 0 6px;
+  margin: 13px 0 5px;
 }
 label:has(input[type="checkbox"]) {
   display: flex;
@@ -97,6 +97,7 @@ select {
 }
 input:not([type="checkbox"]),
 #login button {
+  min-height: 55px;
   width: 100%;
 }
 .ui-button {
@@ -119,10 +120,13 @@ button:disabled {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+#login label, #login button {
+  font-size: 15px;
+}
 #login button {
   white-space: normal;
   height: auto;
-  margin-top: 16px;
+  margin-top: 13px;
 }
 main {
   flex: 1;
@@ -131,7 +135,7 @@ main {
 }
 nav,
 #compose {
-  padding: 12px 20px;
+  padding: 13px 21px;
 }
 select,
 textarea {
@@ -144,7 +148,7 @@ textarea {
 #history {
   flex: 1;
   overflow: auto;
-  padding: 12px 20px;
+  padding: 13px 21px;
   overflow-anchor: none;
 }
 #older {
@@ -156,7 +160,7 @@ textarea {
   flex-direction: column;
 }
 article {
-  margin: 0 0 20px;
+  margin: 0 0 21px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -167,7 +171,7 @@ article.user {
   width: fit-content;
   align-self: flex-end;
   border-radius: var(--radius-4xl);
-  padding: 10px 16px;
+  padding: 8px 13px;
 }
 #compose {
   border-top: 1px solid var(--color-hairline);
@@ -181,6 +185,10 @@ article.user {
   min-height: 44px;
   justify-content: center;
   padding: 0;
+}
+#compose:has(#consent:checked) #preferences .locked,
+#compose:has(#consent:not(:checked)) #preferences svg:not(.locked) {
+  display: none;
 }
 #compose :is(#send, #stopTurn) {
   min-width: 44px;
@@ -197,7 +205,7 @@ article.user {
     padding: 8px 12px;
   }
   #host {
-    font-size: 12px;
+    font-size: 13px;
   }
   #threads {
     grid-column: 1 / -1;
@@ -258,7 +266,7 @@ dialog::backdrop { background: var(--color-scrim); }
   border-bottom: 1px solid var(--color-hairline);
   padding: 12px 0;
 }
-.report-top h2 { font-size: 1.125rem; flex: 1; margin: 0; }
+.report-top h2 { font-size: 17px; flex: 1; margin: 0; }
 #report .ui-button {
   min-inline-size: 44px;
   max-inline-size: 100%;

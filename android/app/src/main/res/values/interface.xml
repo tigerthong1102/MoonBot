@@ -160,7 +160,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">Connect computer</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">On your computer, open the account menu in StartupBot and choose “Connect your phone”.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Connect when you\'re ready</string>
-    <string name="ui_onboardingcopy_welcome_connect">Connect my computer</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Build Your AI Team</string>
     <string name="ui_one_time">One time</string>
     <string name="ui_open">Open</string>

@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Kopiera länk",
     "mobile_computer_needed": "Den här uppgiften kräver en dator.",
     "share_google_analytics": "Hjälp till att förbättra StartupBot",
-    "google_analytics_details": "Google Analytics får information om vilka funktioner du använder och ett slumpmässigt installations-id. Bara när du är inloggad får tjänsten även ett pseudonymiserat konto-id. Den får inga meddelanden, filer eller nycklar."
+    "google_analytics_details": "Google Analytics får information om vilka funktioner du använder och ett slumpmässigt installations-id. Bara när du är inloggad får tjänsten även ett pseudonymiserat konto-id. Den får inga meddelanden, filer eller nycklar.",
+    "mobile_native_factor": "Kod från autentiseringsappen",
+    "mobile_native_credentials": "Kontrollera din e-postadress och ditt lösenord.",
+    "mobile_native_password": "Lösenord",
+    "mobile_native_retry": "Försök igen"
   }
 }

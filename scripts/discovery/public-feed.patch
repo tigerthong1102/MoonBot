@@ -1,0 +1,23 @@
+--- a/src/lib/relay-server.ts
++++ b/src/lib/relay-server.ts
+@@ -63,4 +63,10 @@
+ export async function serverFetch(input: string | Request | URL, init?: RequestInit): Promise<Response> {
+   const current = link;
++  // The public edition is readable before sign-in. Never attach the browser
++  // session or forward caller headers when falling back to this endpoint.
++  if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && typeof input === "string" &&
++      input.startsWith("/api/web/whats-new?") && init?.credentials === "omit" && (init.method ?? "GET") === "GET") {
++    return fetch(input, { signal: init.signal, credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" });
++  }
+   if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && guest) {
+     const url = new URL(input instanceof Request ? input.url : String(input), location.origin);
+--- a/src/components/GuestChat.tsx
++++ b/src/components/GuestChat.tsx
+@@ -2,2 +2,3 @@
+ import { BrowserDownloads } from "./BrowserDownloads";
++import { BrowserWhatsNew } from "./BrowserWhatsNew";
+ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+@@ -87,2 +88,3 @@
+           <button type="button" className={circle+" me-auto md:hidden"} onClick={closeDrawer} aria-label={t("common.close")}><X size={18}/></button>
++          <div className="md:hidden"><BrowserWhatsNew mobile/></div>
+           {action(t("inbox.panel.title"),<Inbox size={16}/>)}

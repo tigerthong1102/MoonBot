@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Stel je eigen AI-team samen",
     "native.accountChat.deviceLogin": "Account aanmaken of inloggen",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Link kopiëren",
     "mobile_computer_needed": "Voor deze taak heb je een computer nodig.",
     "share_google_analytics": "Help StartupBot te verbeteren",
-    "google_analytics_details": "Google Analytics ontvangt informatie over welke functies je gebruikt en een willekeurige installatie-ID. Alleen als je bent ingelogd, ontvangt Google Analytics ook een gepseudonimiseerde account-ID. Het ontvangt geen berichten, bestanden of sleutels."
+    "google_analytics_details": "Google Analytics ontvangt informatie over welke functies je gebruikt en een willekeurige installatie-ID. Alleen als je bent ingelogd, ontvangt Google Analytics ook een gepseudonimiseerde account-ID. Het ontvangt geen berichten, bestanden of sleutels.",
+    "mobile_native_factor": "Code uit de verificatie-app",
+    "mobile_native_credentials": "Controleer je e-mailadres en wachtwoord.",
+    "mobile_native_password": "Wachtwoord",
+    "mobile_native_retry": "Opnieuw proberen"
   }
 }

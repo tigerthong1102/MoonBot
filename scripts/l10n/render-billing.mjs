@@ -22,7 +22,7 @@ const bundle = await build({
   banner: { js: "var fixtureImages = () => ({});" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": "{}", "import.meta.glob": "fixtureImages" },
 });
-const views = process.env.APPROVAL_SCENES ? ["menuWide", "menuCompact", "session", "key", "command", "computer", "longSite", "outbound"] : process.env.ACCESS_SCENES ? ["none", "view", "chat", "edit", "phone", "suggest", "department"] : process.env.SETUP_SCENES ? ["pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"] : ["choose", "pay", "late", "cancel", "done", "resume", "reset", "code", "replace"];
+const views = process.env.APPROVAL_SCENES ? ["menuWide", "menuCompact", "session", "key", "command", "computer", "longSite", "outbound"] : process.env.ACCESS_SCENES ? ["none", "view", "chat", "edit", "phone", "suggest", "department"] : process.env.SETUP_SCENES ? ["accountEntry", "pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"] : ["choose", "pay", "late", "cancel", "done", "resume", "reset", "code", "replace"];
 const screens = [[320, 568, 16], [390, 780, 16], [568, 320, 16], [640, 780, 16], [1024, 800, 16], [320, 568, 20], [568, 320, 20]];
 const chrome = await launchChrome(executable);
 const failures = [];
@@ -50,6 +50,17 @@ try {
         await window.renderScene("${row.id}", "${view}");
         const root = document.querySelector("[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
         const failures = [];
+        if ("${view}" === "accountEntry") {
+          const email = root.querySelector('input[type="email"]');
+          const tiles = [...root.querySelectorAll("[data-provider-grid] button")];
+          const rows = new Map();
+          for (const tile of tiles) {
+            const y = Math.round(tile.getBoundingClientRect().top);
+            rows.set(y, (rows.get(y) ?? 0) + 1);
+          }
+          if (!email || email.clientWidth < 140 || email.scrollWidth > email.clientWidth + 1) failures.push("email width");
+          if (tiles.length !== 6 || new Set(rows.values()).size !== 1) failures.push("uneven provider grid");
+        }
         if (root.matches("[data-share-bot]") && /(botAccess|lookedAfter)[.][a-zA-Z]/.test(root.textContent)) failures.push("untranslated key");
         if (root.scrollWidth > innerWidth + 1) failures.push("page overflow");
         if (root.closest(".ui-scrim") && Number(getComputedStyle(root.closest(".ui-scrim")).opacity) < 1) failures.push("opening transition");

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">ثبت‌نام با ایمیل</string>
+    <string name="ui_login_your_email">ایمیل شما</string>
+    <string name="ui_login_connect_with">یا اتصال به سرویس هوش مصنوعی</string>
+    <string name="ui_login_see_more">مشاهده بیشتر</string>
+</resources>

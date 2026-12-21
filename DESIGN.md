@@ -60,6 +60,13 @@ where they belong instead of adding new places.
   usage caps and choose whether they stop all new work or unattended work,
   because spending limits depend on the owner's budget and cannot be chosen
   safely for everyone. Keep these controls together in Settings.
+  What's new may offer account-wide choices because only the reader can
+  decide how StartupBot uses their activity. Keep them together in the
+  updates panel. Reading headlines needs no opt-in. Following a topic may
+  offer article alerts, which take effect only after the reader saves that
+  choice. Keep suggestions based on usage, suggestions based on questions
+  and participation in group statistics separate and off by default.
+  Readers can withdraw each permission and erase saved activity.
   Reading comfort is an exception because screen sizes and visual needs vary.
   Keep desktop app zoom, text size, chat width and chat backgrounds together
   in Settings on the platforms that support them. Use the system text scale

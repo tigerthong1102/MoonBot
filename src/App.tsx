@@ -62,6 +62,7 @@ import { newChatBot } from "@/state/new-chat";
 import { useTeamPresence } from "@/state/team-presence";
 import { closeInbox, inboxVersion, useInboxLoader, useInboxPanel, useInboxReady } from "@/state/inbox";
 import { PlacesRail } from "@/components/PlacesRail";
+import { ArticleAlerts } from "@/components/ArticleAlerts";
 import { RailFootRelay } from "@/components/RailFoot";
 import { NewLocalFromMenu } from "@/components/PlaceAddSheet";
 import { CloudHowTo } from "@/components/CloudHowTo";
@@ -503,6 +504,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       )}
       {!calendarFocus && <PlacesRail />}
       <RailFootRelay />
+      <ArticleAlerts />
       <NewLocalFromMenu />
       {/* A framed window: the sidebar sits on the frame with the top bar and the rail, one field in one colour, and the
           chat or page sits in a rounded card beside it. The sidebar and the frame share a colour, so a card around the

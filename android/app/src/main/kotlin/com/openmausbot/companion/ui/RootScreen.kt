@@ -254,6 +254,9 @@ fun CompanionRoot(
                                 ?.let { other -> { session.switchComputer(other.id) } },
                         )
                     }
+                    if (route == OnboardingRoute.CHATS) {
+                        connection?.takeIf { it.isMobileAccount }?.let { ArticleAlertDelivery(session, it.id) }
+                    }
                     val pendingShare by environment.shareInbox.pending.collectAsState()
                     pendingShare?.let { share ->
                         ShareSheet(pending = share, onDismiss = environment.shareInbox::consume)

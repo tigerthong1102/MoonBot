@@ -27,6 +27,28 @@ class OverviewClientTest {
     }
 
     @Test
+    fun followedTopicsAndAlertsUseTheAccountConnection() = runBlocking {
+        server.enqueue(json("""{"owner":"account-1","revision":"version-1","settings":{"follow":["coding"],"mute":["marketing"],"learn":false,"measure":false,"enabled":true,"alerts":true,"dismissed":true},"news":[{"title":"New coding article","href":"https://news.startupbot.ai/en/news/code/","topic":"coding","reason":"follow"}],"blog":[],"topics":{"coding":"Coding"},"tip":"Test the change."}"""))
+        val snapshot = client.updates("en-US")
+        assertEquals(true, snapshot.settings.alerts)
+        assertEquals(false, snapshot.settings.learn)
+        assertEquals("coding", snapshot.news.first().topic)
+        val first = server.takeRequest()
+        assertEquals("POST", first.method)
+        assertEquals("/api/discovery", first.path)
+        assertEquals("Bearer paired-token", first.getHeader("Authorization"))
+        server.enqueue(json("""{"ok":true}"""))
+        client.changeUpdates(snapshot, "save", snapshot.settings)
+        val request = server.takeRequest().body.readUtf8()
+        assertEquals(true, request.contains(""""alerts":true"""))
+        assertEquals(false, request.contains("dismissed"))
+        server.enqueue(json("""{"subscribed":true,"story":{"title":"New coding article","href":"https://news.startupbot.ai/en/news/code/","topic":"coding","reason":"follow"}}"""))
+        assertEquals(snapshot.news.first().href, client.nextArticle("en-US").story?.href)
+        server.enqueue(json("""{"subscribed":false}"""))
+        assertEquals(null, client.nextArticle("en-US").story)
+    }
+
+    @Test
     fun fetchesABotOverview() = runBlocking {
         server.enqueue(json(fixtureText("bot-overview")))
 

@@ -449,6 +449,12 @@ export function createControlPlaneClient({
       return user;
     },
 
+    async discovery(token, body) {
+      if (!boundedSecret(token)) throw new ControlPlaneError("signed_out",401);
+      const { payload } = await request("/v1/discovery",{method:"POST",token,body});
+      return payload;
+    },
+
     async mobileDesktopDraft(token, body, operation) {
       if (!boundedSecret(token)) throw new ControlPlaneError("signed_out", 401);
       const path = { arm:"/v1/mobile-drafts/arm", offer:"/v1/mobile-drafts", targets:"/v1/mobile-drafts/targets", status:"/v1/mobile-drafts/status", device:"/v1/installations/self/mobile-drafts" }[operation];

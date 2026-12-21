@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // The Simple model menu in a real DOM, where effects run, focus moves and the menu floats in a portal.
 import { createElement } from "react";

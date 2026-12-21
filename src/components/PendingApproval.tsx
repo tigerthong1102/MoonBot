@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { memo, useState, type ReactNode } from "react";
 import { useStoreDispatch } from "@/state/store-select";
 import { ChevronDown, Monitor, Send, ShieldCheck, TriangleAlert } from "lucide-react";

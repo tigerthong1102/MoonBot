@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The person's mailboxes with their passwords, sealed under a key of their own (a 0600 file beside the store), so they
 // rest encrypted on a desktop and on a Cloud home alike. No route, card, bot or log ever gets a password back; the box
 // hides the data folder, so no bot's shell can open these files.

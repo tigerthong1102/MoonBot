@@ -76,6 +76,7 @@ await rm(output,{recursive:true,force:true});
 await mkdir(output,{recursive:true});
 for (const name of ['mark.png','desktop-preview.png','desktop-preview-vi.png','theme.js','style.css','site.js']) await copyFile(join(root,name),join(output,name));
 await cp(join(root,'web'),join(output,'web'),{recursive:true});
+await copyFile(join(root,'web/notices.txt'),join(output,'THIRD_PARTY_NOTICES.txt'));
 if (installers) {
   const dir = join(output,'files');
   await mkdir(dir);

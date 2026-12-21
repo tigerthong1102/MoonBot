@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export interface WireElement {
   element_index: number;
   element_token?: string;

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A person writes to a bot that is stuck in a long tool call (a CI poll): the fake Claude CLI's scripted Bash call holds
 // until it is stopped, so the steered message is never read. With the wait set to 1.5 s, the server stops that turn and
 // the bot answers in a new turn that leads with the person's words and says what was stopped.

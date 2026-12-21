@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { groupDisplayName } from "@/lib/group-name";
 // Half-duplex like CallView: the native recognizer has no echo cancellation. Replies are queued so a fast second member
 // never cuts off the first.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A room turn can hold a member bot's computer without identifying which member owns the turn.
 // Treat such a holder as another user unless it is the requesting turn itself.
 export interface CloudComputerUsersDeps {

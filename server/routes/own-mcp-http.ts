@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Every transport must enforce the same turn capability and permissions.
 import type { IncomingHttpHeaders, ServerResponse } from "node:http";
 

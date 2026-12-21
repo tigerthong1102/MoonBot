@@ -7,14 +7,20 @@ const PRELOAD = readFileSync(new URL("./preload.cjs", import.meta.url), "utf8");
 const MAIN = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const LOCAL = "http://127.0.0.1:8799";
 
-function app(origin, argv = [`--omb-local-origin=${LOCAL}`, "--omb-company-desktop=1", "--omb-app-version=0.1.127"]) {
+function loadBridge(origin, argv = [`--omb-local-origin=${LOCAL}`, "--omb-company-desktop=1", "--omb-app-version=0.1.127"]) {
   let bridge;
+  let factor = 1;
   vm.runInNewContext(PRELOAD, {
     process: { platform: "darwin", argv },
     location: { origin }, navigator: { userActivation: { isActive: false } }, TextEncoder, localStorage: { getItem: () => null },
-    require: () => ({ webUtils: {}, contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
+    require: () => ({ webUtils: {}, webFrame: { getZoomFactor: () => factor, setZoomFactor: value => { factor = value; } }, contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
       ipcRenderer: { on() {}, removeListener() {}, send() {}, sendSync: () => undefined, invoke: () => Promise.resolve() } }),
   });
+  return bridge;
+}
+
+function app(origin, argv) {
+  const bridge = loadBridge(origin, argv);
   return bridge.app ? { ...bridge.app } : undefined;
 }
 
@@ -29,4 +35,14 @@ test("main passes the app's version to the window it opens", () => {
   const start = MAIN.indexOf("additionalArguments: [");
   assert.ok(start >= 0);
   assert.ok(MAIN.slice(start, MAIN.indexOf("],\n", start)).includes("`--omb-app-version=${app.getVersion()}`"));
+});
+
+test("reading zoom stays local and accepts only the offered percentages", () => {
+  const { appZoom } = loadBridge(LOCAL);
+  assert.equal(appZoom(), 100);
+  assert.equal(appZoom(150), 150);
+  assert.equal(appZoom(0), 150);
+  assert.equal(appZoom("100"), 150);
+  assert.equal(appZoom(100), 100);
+  assert.equal(loadBridge("https://bots.example.test").appZoom, undefined);
 });

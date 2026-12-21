@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --experimental-strip-types
+// Modified for StartupBot.
 // The desktop app's performance baseline, on isolated fixtures only: a temporary HOME and data folder per server, the
 // fake engine, and a headless Chrome with its own profile. Prints one JSON object, so a change can show before/after.
 //   node --experimental-strip-types scripts/bench-desktop.ts [--only bundle,server,start,screens,idle,stream,big,routines]

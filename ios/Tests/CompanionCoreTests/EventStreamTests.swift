@@ -144,3 +144,47 @@ final class EventStreamTests: XCTestCase {
         XCTAssertGreaterThan(StreamingStub.stopCount, 0, "leaving the stream should cancel the request")
     }
 }
+
+final class EventBatchTests: XCTestCase {
+    private let requestURL = "https://phone.example/api/events?screens=off&since=abc:2"
+    private let hello = #"{"kind":"hello","cursor":"abc:70","resumed":true}"#
+    private let change = #"{"kind":"config","seq":3}"#
+
+    func testPartialReplayAdvancesOnlyToDeliveredSequence() throws {
+        var request = URLRequest(url: URL(string: requestURL)!)
+        request.setValue("1", forHTTPHeaderField: "X-StartupBot-Event-Batches")
+        let batch = try EventBatch(Data("[\(hello),\(change)]".utf8), request: request)
+        XCTAssertTrue(batch.resumed)
+        XCTAssertEqual(batch.frames.last?.seq, 3)
+        XCTAssertEqual(batch.next.url?.absoluteString, requestURL.replacingOccurrences(of: "abc:2", with: "abc:3"))
+        XCTAssertEqual(batch.next.value(forHTTPHeaderField: "X-StartupBot-Event-Batches"), "1")
+        let idle = try EventBatch(Data("[\(hello)]".utf8), request: batch.next)
+        XCTAssertEqual(idle.next.url, batch.next.url)
+    }
+
+    func testEventHeartbeatDoesNotAdvanceOrDiscardReplayedChanges() throws {
+        let request = URLRequest(url: URL(string: requestURL)!)
+        let ping = #"{"kind":"ping"}"#
+        let idle = try EventBatch(Data("[\(hello),\(ping)]".utf8), request: request)
+        XCTAssertEqual(idle.next.url, request.url)
+        let replay = try EventBatch(Data("[\(hello),\(ping),\(change),\(ping)]".utf8), request: request)
+        XCTAssertEqual(replay.frames[2].seq, 3)
+        XCTAssertEqual(replay.next.url?.absoluteString, requestURL.replacingOccurrences(of: "abc:2", with: "abc:3"))
+        let missing = #"{"kind":"config"}"#
+        XCTAssertThrowsError(try EventBatch(Data("[\(hello),\(missing)]".utf8), request: request))
+    }
+
+    func testRejectsInvalidOrUnboundedBatches() {
+        let request = URLRequest(url: URL(string: requestURL)!)
+        let many = ([hello] + (3...50).map { #"{"kind":"config","seq":\#($0)}"# }).joined(separator: ",")
+        for body in ["", "[]", "[\(hello)", "[\(change)]", "[\(hello),\(hello)]", "[\(hello),\(change),\(change)]",
+                     "[\(hello),{}]", "[\(many)]", "[\(hello.replacingOccurrences(of: "abc", with: "def"))]"] {
+            XCTAssertThrowsError(try EventBatch(Data(body.utf8), request: request))
+        }
+        XCTAssertThrowsError(try EventBatch(Data(count: EventBatch.maxBytes + 1), request: request))
+        for endpoint in ["http://phone.example/api/events?since=abc:2", "https://phone.example/api/events",
+                         "https://phone.example/api/bots?since=abc:2"] {
+            XCTAssertThrowsError(try EventBatch(Data("[\(hello)]".utf8), request: URLRequest(url: URL(string: endpoint)!)))
+        }
+    }
+}

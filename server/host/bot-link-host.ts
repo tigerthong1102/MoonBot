@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // index.ts's wiring of the link between a person's computer and their Cloud (server/bot-link/link.ts): the link over this
 // server's store and coordinator, the computer's end that asks the Cloud, and the routes. With the link off (no
 // bot-link.json in the data folder) `start` asks nobody and every hook here answers as if the link did not exist.

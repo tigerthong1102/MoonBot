@@ -32,6 +32,36 @@ class BotModelClientTest {
     }
 
     @Test
+    fun adaptiveReceiptsContinueThroughTheLastReviewAndStayBounded() = runBlocking {
+        val task = "00000000-0000-4000-8000-000000000001"
+        fun receipt(n: Int) = json("""
+            {"account":"alice","task":"$task","cost":$n,"pending":0,"steps":$n,"reply":"Report $n",
+             "continuation":"next-$n","done":${n == MAX_KEN_TEAM_STEPS},"stopped":false,
+             "commercial":{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,
+                           "pending":0,"remaining":70,"active":true,"models":["small"]}}
+        """.trimIndent())
+        var token: String? = null
+        for (step in 0 until MAX_KEN_TEAM_STEPS) {
+            server.enqueue(receipt(step + 1))
+            val request = PlanTeamRequest("alice", "p", task, "step", step, adaptive = true,
+                text = if (step == 0) "Compare the reports" else null, continuation = token)
+            val result = client.planTeam(request)
+            val sent = CompanionJson.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+            assertEquals(token, sent["continuation"]?.jsonPrimitive?.content)
+            assertEquals("Report ${step + 1}", result.reply)
+            assertEquals(step + 1 == MAX_KEN_TEAM_STEPS, result.done)
+            token = result.continuation
+        }
+        for ((adaptive, limit) in listOf(true to MAX_KEN_TEAM_STEPS, false to 6)) {
+            val status = PlanTeamRequest("alice", "p", task, "status", adaptive = adaptive)
+            server.enqueue(receipt(limit))
+            assertEquals(limit, client.planTeam(status).steps)
+            server.enqueue(receipt(limit + 1))
+            assertFailsWith<IllegalArgumentException> { client.planTeam(status) }
+        }
+    }
+
+    @Test
     fun planChatRequiresBoundAccountAndTask() = runBlocking {
         val grant = CompanionClient.PlanUsage("p","Plus",1234,100,30,0,70,true,listOf("small"))
         val prior = CompanionClient.PlanTurn("alice","t",1,false,"Hi",grant,"sealed")
@@ -91,6 +121,23 @@ class BotModelClientTest {
         server.enqueue(json(body.replace("false", "true")))
         assertFailsWith<Exception> { client.accountUsage("alice") }
         Unit
+    }
+
+    @Test
+    fun modelUsageBelongsToTheAuthenticatedAccount() = runBlocking {
+        val body = """{"account":"alice","unit":"microUSD","available":1200000,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"breakdown":[{"source":"wallet","cost":526,"input":48,"output":63,"tokens":111,"models":[{"model":"fixture/alpha","cost":511,"input":18,"output":23,"tokens":41},{"model":"fixture/beta","cost":15,"input":30,"output":40,"tokens":70}]}]}"""
+        server.enqueue(json(body))
+        val wallet = requireNotNull(client.accountUsage("alice").breakdown).single()
+        assertEquals("models-v1", server.takeRequest().getHeader("X-StartupBot-Usage"))
+        assertEquals("wallet", wallet.source)
+        assertEquals(111L, wallet.total.tokens)
+        assertEquals(526L, wallet.total.cost)
+        assertEquals("fixture/alpha", wallet.models.first().model)
+        assertEquals(40L, wallet.models.last().output)
+        for (edited in listOf(body.replace("alice","bob"), body.replace("526","-1"), body.replace("wallet","other"))) {
+            server.enqueue(json(edited))
+            assertFailsWith<Exception> { client.accountUsage("alice") }
+        }
     }
 
     @Test

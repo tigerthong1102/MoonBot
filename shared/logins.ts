@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /**
  * Saved logins: a website username and password (and optionally its 2FA key)
  * a bot signs in with but never receives: it calls fill_login and the server

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real server and the real injected agents proxy; only the provider's planning is scripted (room-handoff-agent).
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";

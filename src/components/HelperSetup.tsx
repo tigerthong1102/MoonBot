@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useState } from "react";
 import { AppWindow, Bell, Bot as BotIcon, Cloud, Download, Mail, Smartphone, Sparkles, type LucideIcon } from "lucide-react";
 

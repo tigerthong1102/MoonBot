@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Team Cloud's side of the audience rule (server/audience.ts, docs/team-cloud.md): which conversation is whose, which
 // memory layer a turn reads and writes, whose "About you" and profile a turn gets, who "you" is for a member session,
 // and what that session is told. On any server that is not a Team Cloud every answer here is the plain one (the bot's own

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readTemplateSkillText } from "./template-fs.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type Server, type Socket } from "node:net";
 

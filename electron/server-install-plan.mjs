@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import sshService from "./ssh-service.cjs";
 // What the desktop runs on a machine of the person's own to install StartupBot's server there over ssh: the host list from
 // ~/.ssh/config, the checks, the install, start, uninstall scripts, and how to read what they print. Pure: no processes.

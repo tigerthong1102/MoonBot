@@ -60,6 +60,13 @@ where they belong instead of adding new places.
   usage caps and choose whether they stop all new work or unattended work,
   because spending limits depend on the owner's budget and cannot be chosen
   safely for everyone. Keep these controls together in Settings.
+  Reading comfort is an exception because screen sizes and visual needs vary.
+  Keep desktop app zoom, text size, chat width and chat backgrounds together
+  in Settings on the platforms that support them. Use the system text scale
+  as the starting point on mobile. Keep these preferences and any background
+  photo on the device. Messages may override the chat defaults and list
+  previews for direct chats, groups or one conversation. These choices affect
+  only the viewer and never change another member's view.
   A desktop-only Zalo Bot authentication pilot may use an internal release
   gate while its owner identity, secure local execution and real-provider
   acceptance remain unverified. The gate does not represent a user setting.

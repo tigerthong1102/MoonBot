@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { dreamPrompt } from "../../server/memory-dream.ts";
 import { dreamConversationsOf, notebookOf, scoreDream, summarize, type DreamCase, type DreamScore } from "./score.ts";
 

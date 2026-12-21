@@ -1,3 +1,4 @@
+import { acceptTerms, acceptedTerms, managedTermsRevision, requireTerms } from "./managed-terms.mjs";
 import { prepareLiveAccount } from "./live-account.mjs";
 import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
@@ -66,6 +67,7 @@ function account(s, owner, billing) {
     ? "COALESCE(x.role,y.role,CASE WHEN z.id IS NOT NULL THEN 'scheduler' END)"
     : "COALESCE(x.role,y.role)";
   return {
+    billingProvider: billing.provider,
     revision: latest.revision,
     contractRevision: pinned.revision,
     plans: visible,
@@ -84,6 +86,7 @@ function account(s, owner, billing) {
     paddlePending: pending
       ? {
           plan: c.sku,
+          ...(billing.provider === "dodo" && c.url ? { canCheckStatus: true } : {}),
           canResume: !confirming && !c.subscription && (!!c.url || c.phase === "pending"),
         }
       : undefined,
@@ -217,6 +220,8 @@ function createAccount(
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/dodo-checkout-ui.js", "dodo-checkout-ui.js"],
+    ["/managed-terms-ui.js", "managed-terms-ui.js"],
     ["/billing-login.js", "billing-login.js"],
     ["/commission-ui.js", "commission-ui.js"],
     ["/account-lookup-ui.js", "account-lookup-ui.js"],
@@ -265,7 +270,7 @@ function createAccount(
       };
       const requestUrl = new URL(req.url, config.origin);
       const path = requestUrl.pathname;
-      if (req.method === "GET" && requestUrl.searchParams.has("_ptxn") && path !== "/checkout") {
+      if (!billing.provider && req.method === "GET" && requestUrl.searchParams.has("_ptxn") && path !== "/checkout") {
         const transaction = requestUrl.searchParams.get("_ptxn");
         if (requestUrl.searchParams.getAll("_ptxn").length !== 1 || !/^txn_[a-z0-9]{26}$/.test(transaction))
           throw new Fault(400, "invalid_transaction");
@@ -290,6 +295,7 @@ function createAccount(
               !order.url || order.subscription || paymentReported(s, order.session) ||
               (req.method === "HEAD" && req.headers["x-checkout-view"] !== paymentView))
             throw new Fault(403, "checkout_unavailable");
+          requireTerms(s, session.owner);
           if (req.method === "HEAD") {
             res.writeHead(204);
             return res.end();
@@ -298,6 +304,7 @@ function createAccount(
       }
       if (req.method === "GET" && files.has(path)) {
         const file = files.get(path);
+        if (billing.provider === "dodo" && path.startsWith("/checkout")) throw new Fault(404, "not_found");
         if (path.startsWith("/checkout")) {
           if (live) {
             check(/^live_[a-zA-Z0-9]+$/.test(config.clientToken), "client_token");
@@ -307,7 +314,9 @@ function createAccount(
             "default-src 'self'; script-src 'self' https://cdn.paddle.com; frame-src https://*.paddle.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.paddle.com; frame-ancestors 'none'; base-uri 'none'",
           );
         }
-        const data = readFileSync(new URL(file, import.meta.url), "utf8");
+        let data = readFileSync(new URL(file, import.meta.url), "utf8");
+        if (billing.provider === "dodo" && file === "index.html")
+          data = data.replaceAll("Paddle", live ? "Dodo Payments" : "Dodo Payments (Test)");
         res.setHeader(
           "Content-Type",
           { html: "text/html", js: "text/javascript", css: "text/css" }[file.split(".")[1]] +
@@ -323,6 +332,7 @@ function createAccount(
             '<a href="/?checkout=returned">Return to your account to check payment status</a></div>')
           .replace("Thanh toán thử nghiệm. Chỉ dùng phương thức thử của Paddle.",
             "Thanh toán thật qua Paddle. Kiểm tra tổng tiền, thuế và kỳ gia hạn trước khi xác nhận."));
+
         if (live && file === "index.html") return res.end(data
           .replace('<html lang="vi">', '<html lang="vi" data-billing="' + (config.liveAccess === "verified" ? "verified" : "listed") + '">')
           .replace(/<!--sandbox-->[\s\S]*?<!--end-sandbox-->/g, "")
@@ -348,7 +358,11 @@ function createAccount(
         await vn.webhook(JSON.parse((await bytes(req)).toString("utf8")));
         return json({ ok: true });
       }
-      if (path === "/webhooks/paddle") {
+      if (billing.provider === "dodo" && path === "/webhooks/dodo") {
+        billing.accept(await bytes(req), req.headers);
+        return json({ ok: true });
+      }
+      if (path === "/webhooks/paddle" && !billing.provider) {
         billing.accept(await bytes(req), req.headers["paddle-signature"]);
         return json({ ok: true });
       }
@@ -452,6 +466,7 @@ function createAccount(
           view,
           email: user.email,
           admin: owner === config.admin,
+          modelTerms: live && owner !== config.admin ? { revision: managedTermsRevision, accepted: acceptedTerms(s, owner) } : undefined,
           scheduling: !!ai.recurring && owner !== config.admin,
 
           code: live ? undefined : s.referrals.code(owner),
@@ -528,7 +543,9 @@ function createAccount(
             check(typeof subject === "string" && Number.isSafeInteger(body.attempts), "payment_review");
             s.ledger.tx(() => {
               const queued = s.run(
-                `UPDATE ai_events SET state='retry',nextAt=0 WHERE id=? AND attempts=? AND ${retryablePayment}`,
+                billing.provider === "dodo"
+                  ? "UPDATE hosted_events SET state='queued',nextAt=0 WHERE id=? AND attempts=? AND state='review'"
+                  : `UPDATE ai_events SET state='retry',nextAt=0 WHERE id=? AND attempts=? AND ${retryablePayment}`,
                 subject,
                 body.attempts,
               );
@@ -555,12 +572,24 @@ function createAccount(
           } else throw new Fault(400, "unknown_control");
         }
         const data = dashboard(s, owner);
+        if (billing.provider === "dodo") {
+          data.billingProvider = billing.provider;
+          data.events = s.all("SELECT id,kind,state,attempts,state='review' retryable FROM hosted_events WHERE state<>'processed' ORDER BY rowid LIMIT 100");
+        }
         if (live) return json({ ...data, policy: undefined, environment: "live" });
         const payosSummary = vn.summary();
         if (payosSummary.some((row) => row.status === "paid")) data.totals.estimate = null;
         return json({ ...data, payosRates: vn.rates(), payosSummary });
       }
       check(config.owners.includes(owner), "staging_only");
+      if (live && path === "/model-terms" && owner !== config.admin) {
+        acceptTerms(s, owner, body);
+        return json({ accepted: true, revision: managedTermsRevision });
+      }
+      // Leave history, cancellation, exports, sign-out and stopping jobs available.
+      if (path === "/checkout" || (path === "/manage" && body.action === "change") ||
+          path === "/draft" || (path === "/work" && body.operation === "step") ||
+          (path === "/routine" && body.operation === "enable")) requireTerms(s, owner);
       if (live && (path === "/payos" || path === "/referral")) throw new Fault(403, "not_available");
       if (path === "/payos") return json(await vn.checkout(owner, body, authorize));
       if (path === "/checkout" || path === "/manage")
@@ -609,6 +638,11 @@ function createAccount(
         const result = await ai.draft(owner, body, authorize);
         await authorize();
         return json(result);
+      } else if (path === "/checkout-status" && billing.provider === "dodo") {
+        const pending = s.contract(owner);
+        check(body.checkoutView && body.checkoutView === checkoutView(pending), "subscription_changed");
+        await billing.checkPending(pending, authorize);
+        return json({ pending: true });
       } else if (path === "/cancel-checkout") {
         await billing.cancelCheckout(owner, body.checkoutView, authorize);
       } else if (path === "/checkout") {

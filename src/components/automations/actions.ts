@@ -1,3 +1,5 @@
+// Modified for StartupBot.
+import { track } from "@/lib/analytics";
 // What a person can do to an automation, the same from the page, its panel and the chat card.
 import { useLayoutEffect, useRef, useState } from "react";
 
@@ -65,7 +67,7 @@ export function useAutomationActions() {
   const clearError = () => { setError(""); setErrorFor(null); };
 
   const runNow = (automation: Automation) => attempt(`run:${automation.id}`, () => automation.kind === "schedule"
-    ? new Promise<void>((resolve, reject) => dispatch({ type: "runRoutine", routineId: automation.id, onStarted: () => resolve(), onError: reject }))
+    ? new Promise<void>((resolve, reject) => dispatch({ type: "runRoutine", routineId: automation.id, onStarted: () => { resolve(); track("automation_started"); }, onError: reject }))
     : api(`/api/webhooks/${automation.id}/test`, { method: "POST", body: JSON.stringify({ event: "openmaus.test", message: "A test run from Automations" }) }));
 
   /** Deletes it once the person said yes to the question; false when it is kept, so a refusal stays in view. */

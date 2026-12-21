@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 import { TalkServerError } from "./talk-server.mjs";

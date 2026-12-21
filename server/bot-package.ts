@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { stringify as stringifyYaml } from "yaml";
 
 import type { JsonValue } from "./schema.ts";

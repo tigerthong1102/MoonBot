@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export function postDesktopMutationToken(proc, token, companionToken, slog) {
   try {
     proc.postMessage({

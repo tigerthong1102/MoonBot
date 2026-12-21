@@ -55,3 +55,4 @@ export default {
     }
   }
 };
+export { LegacySignIn } from "./legacy";

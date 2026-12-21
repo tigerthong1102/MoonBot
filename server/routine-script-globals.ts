@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Scripts may see only tool families that were declared when the program was scanned.
 import { Host, type Json } from "psychoscript";
 

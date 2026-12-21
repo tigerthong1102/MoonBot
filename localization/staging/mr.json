@@ -1,5 +1,5 @@
 {
-  "source": "6ccf73adf4468c2ecb61ef53edc1a62b5eda52319199dffb4842a50c473a82f4",
+  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
   "desktop": {
     "brand.slogan": "तुमची AI टीम तयार करा",
     "native.accountChat.deviceLogin": "नोंदणी करा किंवा साइन इन करा",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ईमेलने कोड पाठवा (फक्त पासवर्ड नसलेल्या खात्यांसाठी)",
     "native.accountChat.accountSecurity": "खात्याची सुरक्षितता",
     "personalInbox.signIn": "साइन इन करा",
-    "native.accountChat.saving": "माझ्या खात्यात चॅट जतन करा (आवश्यक)",
+    "native.accountChat.saving": "चॅट तुमच्या खात्यात आपोआप सेव्ह होतात. हे अनिवार्य आहे.",
     "native.accountChat.codeLabel": "ईमेलवर आलेला कोड",
     "cloudBuy.signIn.codeLabel": "{email} वर पाठवलेला ८ अंकी कोड टाका",
     "cloudBuy.signIn.invalidEmail": "name@example.com सारखा ईमेल पत्ता टाका.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "कोड तपासा किंवा नवीन कोडची विनंती करा.",
     "native.accountChat.denied": "या खात्याला प्रवेशाची परवानगी नाही.",
     "native.accountChat.expired": "सत्र संपले आहे. साइन इन करण्यासाठी ही विंडो बंद करा आणि “मोबाइल खाते” पुन्हा उघडा.",
-    "native.accountChat.balance": "खात्यात पुरेशी शिल्लक नाही. तुमचा वापर फोनवर तपासा.",
+    "native.accountChat.balance": "या चॅटसाठी तुमच्याकडे पुरेसे StartupBot क्रेडिट नाही. तुमच्या वैयक्तिक API खात्यातील शिल्लक वेगळी आहे.",
     "native.accountChat.limit": "खूप जास्त विनंत्या आल्या आहेत. नंतर पुन्हा प्रयत्न करा.",
     "native.accountChat.unavailable": "जोडणी झाली नाही. तुमचे नेटवर्क कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.",
     "native.accountChat.uncertain": "संदेश पोहोचल्याची पुष्टी झालेली नाही. आधी रिफ्रेश करा. संदेश दिसत नसेल तरच तोच संदेश पुन्हा पाठवा.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "या कॉम्प्युटरवर साइन आउट करायचे आहे का? यामुळे तुमच्या खात्यात ठरलेल्या वेळी चालणारी AI ची कामे तात्पुरती थांबू शकतात. फक्त या कॉम्प्युटरवरील सध्याचे सत्र संपवण्यासाठी साइन आउट न करता विंडो बंद करा.",
     "native.accountChat.opening": "ही कृती तुमच्या फोनवर उघडा.",
     "native.accountChat.empty": "इथे किंवा तुमच्या फोनवर चॅट सुरू करा.",
-    "native.menu.accountChat": "मोबाइल खाते"
+    "native.menu.accountChat": "मोबाइल खाते",
+    "native.accountChat.reportTokens": "एकूण टोकन",
+    "native.accountChat.reportInput": "इनपुट टोकन",
+    "native.accountChat.reportOutput": "आउटपुट टोकन",
+    "native.accountChat.reportModels": "AI मॉडेलनुसार",
+    "native.accountChat.reportPeriod": "चालू कालावधी",
+    "native.accountChat.reportLifetime": "सुरुवातीपासून आतापर्यंत",
+    "native.accountChat.reportToday": "आज (UTC)",
+    "native.accountChat.closeReport": "बंद करा",
+    "native.accountChat.reportTitle": "शिल्लक आणि वापर",
+    "native.accountChat.reportAvailable": "AI साठी उपलब्ध शिल्लक",
+    "native.accountChat.reportExpires": "क्रेडिटची मुदत संपण्याची पुढील वेळ",
+    "native.accountChat.reportSettled": "वापराचे अंतिम शुल्क",
+    "native.accountChat.reportPending": "तात्पुरती राखून ठेवलेली रक्कम",
+    "native.accountChat.reportOwn": "तुमच्या स्वतःच्या API कीने आज केलेला वापर (UTC)",
+    "native.accountChat.reportPrior": "आजचा दिवस (UTC) सुरू होण्यापूर्वीपासून OpenRouter साठी अजूनही राखून ठेवलेली रक्कम",
+    "native.accountChat.reportMissing": "माहिती उपलब्ध नाही"
   },
   "mobile": {
     "mobile_email": "ईमेल",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "ब्राउझरमध्ये डिव्हाइसला मंजुरी द्या. त्यानंतर इथे परत या आणि पुन्हा “साइन इन करा” निवडा.",
     "mobile_account_security": "खात्याची सुरक्षितता",
     "mobile_sign_in": "साइन इन करा",
-    "mobile_save_history": "माझ्या खात्यात चॅट जतन करा (आवश्यक)",
+    "mobile_save_history": "चॅट तुमच्या खात्यात आपोआप सेव्ह होतात. हे अनिवार्य आहे.",
     "mobile_otp": "ईमेलवर आलेला कोड",
     "mobile_standalone_chat": "संगणकाशिवाय चॅट करा",
     "mobile_browser_unavailable": "चॅट उघडण्यासाठी ब्राउझर इंस्टॉल करा.",
@@ -130,6 +146,11 @@
     "share_unavailable": "ही जतन केलेली जोडणी आता या फोनवर उपलब्ध नाही. ती काढा आणि पुन्हा पेअर करा.",
     "share_ignored_count": "सपोर्ट नसल्याने वगळलेले आयटम: %1$d",
     "share_link_count": "लिंकची संख्या: %1$d",
-    "share_text_count": "मजकुरातील निवडलेल्या भागांची संख्या: %1$d"
+    "share_text_count": "मजकुरातील निवडलेल्या भागांची संख्या: %1$d",
+    "mobile_computer_options": "तुम्ही जोडलेला संगणक (उदा. क्लाउड पीसी) वापरू शकता किंवा StartupBot Desktop डाउनलोड करू शकता.",
+    "mobile_copy_link": "लिंक कॉपी करा",
+    "mobile_computer_needed": "या कामासाठी संगणक आवश्यक आहे.",
+    "share_google_analytics": "StartupBot सुधारण्यास मदत करा",
+    "google_analytics_details": "Google Analytics ला तुम्ही कोणती वैशिष्ट्ये वापरता याची माहिती आणि यादृच्छिकपणे तयार केलेला इन्स्टॉलेशन आयडी मिळतो. तुम्ही साइन इन केलेले असतानाच खात्याचा कोड स्वरूपातील आयडीही मिळतो. कोणतेही मेसेज, फाइल किंवा की मिळत नाहीत."
   }
 }

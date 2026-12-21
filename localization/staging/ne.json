@@ -1,5 +1,5 @@
 {
-  "source": "6ccf73adf4468c2ecb61ef53edc1a62b5eda52319199dffb4842a50c473a82f4",
+  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
   "desktop": {
     "brand.slogan": "आफ्नो AI टोली बनाउनुहोस्",
     "native.accountChat.deviceLogin": "दर्ता गर्नुहोस् वा साइन इन गर्नुहोस्",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "इमेलबाट कोड पठाउनुहोस् (पासवर्ड नभएका खाताका लागि मात्र)",
     "native.accountChat.accountSecurity": "खाताको सुरक्षा",
     "personalInbox.signIn": "साइन इन गर्नुहोस्",
-    "native.accountChat.saving": "मेरो खातामा च्याटहरू सुरक्षित गर्नुहोस् (अनिवार्य)",
+    "native.accountChat.saving": "च्याटहरू तपाईंको खातामा स्वतः सेभ हुन्छन्। यो अनिवार्य छ।",
     "native.accountChat.codeLabel": "इमेलमा आएको कोड",
     "cloudBuy.signIn.codeLabel": "{email} मा पठाइएको ८ अङ्कको कोड हाल्नुहोस्",
     "cloudBuy.signIn.invalidEmail": "name@example.com जस्तो इमेल ठेगाना हाल्नुहोस्।",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "कोड जाँच्नुहोस् वा अर्को कोड माग्नुहोस्।",
     "native.accountChat.denied": "यो खातालाई पहुँच छैन।",
     "native.accountChat.expired": "सत्र सकिएको छ। साइन इन गर्न यो विन्डो बन्द गरेर “मोबाइल खाता” फेरि खोल्नुहोस्।",
-    "native.accountChat.balance": "खातामा पर्याप्त रकम छैन। आफ्नो फोनमा प्रयोगको विवरण हेर्नुहोस्।",
+    "native.accountChat.balance": "यो च्याटका लागि तपाईंसँग पर्याप्त StartupBot क्रेडिट छैन। तपाईंको व्यक्तिगत API खाताको मौज्दात छुट्टै छ।",
     "native.accountChat.limit": "धेरै अनुरोध आएका छन्। पछि फेरि प्रयास गर्नुहोस्।",
     "native.accountChat.unavailable": "जडान हुन सकेन। आफ्नो नेटवर्क जाँचेर फेरि प्रयास गर्नुहोस्।",
     "native.accountChat.uncertain": "सन्देश पुगेको पुष्टि भएको छैन। रिफ्रेस गर्नुहोस्। सन्देश नदेखिएमा उही सन्देश फेरि पठाउनुहोस्।",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "यो कम्प्युटरमा साइन आउट गर्ने हो? यसो गर्दा तपाईंको खातामा तोकिएको समयमा चल्ने AI का कामहरू अस्थायी रूपमा रोकिन सक्छन्। यो कम्प्युटरको यही सत्र मात्र अन्त्य गर्न साइन आउट नगरी विन्डो बन्द गर्नुहोस्।",
     "native.accountChat.opening": "यो कार्य आफ्नो फोनमा खोल्नुहोस्।",
     "native.accountChat.empty": "यहाँ वा आफ्नो फोनमा च्याट सुरु गर्नुहोस्।",
-    "native.menu.accountChat": "मोबाइल खाता"
+    "native.menu.accountChat": "मोबाइल खाता",
+    "native.accountChat.reportTokens": "कुल टोकन",
+    "native.accountChat.reportInput": "इनपुट टोकन",
+    "native.accountChat.reportOutput": "आउटपुट टोकन",
+    "native.accountChat.reportModels": "AI मोडेलअनुसार",
+    "native.accountChat.reportPeriod": "हालको अवधि",
+    "native.accountChat.reportLifetime": "सुरुदेखि अहिलेसम्म",
+    "native.accountChat.reportToday": "आज (UTC)",
+    "native.accountChat.closeReport": "बन्द गर्नुहोस्",
+    "native.accountChat.reportTitle": "मौज्दात र प्रयोग",
+    "native.accountChat.reportAvailable": "AI का लागि उपलब्ध रकम",
+    "native.accountChat.reportExpires": "क्रेडिटको म्याद सकिने अर्को समय",
+    "native.accountChat.reportSettled": "प्रयोगको अन्तिम शुल्क",
+    "native.accountChat.reportPending": "अस्थायी रूपमा रोक्का गरिएको रकम",
+    "native.accountChat.reportOwn": "तपाईंको आफ्नै API कुञ्जीबाट आजको प्रयोग (UTC)",
+    "native.accountChat.reportPrior": "आज (UTC) सुरु हुनुअघिदेखि OpenRouter का लागि अझै रोक्का रहेको रकम",
+    "native.accountChat.reportMissing": "डेटा उपलब्ध छैन"
   },
   "mobile": {
     "mobile_email": "इमेल",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "ब्राउजरमा यो डिभाइसलाई स्वीकृति दिनुहोस्। त्यसपछि यहाँ फर्केर फेरि “साइन इन गर्नुहोस्” छान्नुहोस्।",
     "mobile_account_security": "खाताको सुरक्षा",
     "mobile_sign_in": "साइन इन गर्नुहोस्",
-    "mobile_save_history": "मेरो खातामा च्याटहरू सुरक्षित गर्नुहोस् (अनिवार्य)",
+    "mobile_save_history": "च्याटहरू तपाईंको खातामा स्वतः सेभ हुन्छन्। यो अनिवार्य छ।",
     "mobile_otp": "इमेलमा आएको कोड",
     "mobile_standalone_chat": "कम्प्युटरबिना च्याट गर्नुहोस्",
     "mobile_browser_unavailable": "च्याट खोल्न ब्राउजर इन्स्टल गर्नुहोस्।",
@@ -130,6 +146,11 @@
     "share_unavailable": "सेभ गरिएको यो जडान अब यो फोनमा उपलब्ध छैन। यसलाई हटाएर फेरि पेयर गर्नुहोस्।",
     "share_ignored_count": "सपोर्ट नभएकाले छोडिएका आइटमको सङ्ख्या: %1$d",
     "share_link_count": "लिङ्कको सङ्ख्या: %1$d",
-    "share_text_count": "टेक्स्टका छानिएका अंशको सङ्ख्या: %1$d"
+    "share_text_count": "टेक्स्टका छानिएका अंशको सङ्ख्या: %1$d",
+    "mobile_computer_options": "तपाईं जोडिएको कम्प्युटर (जस्तै क्लाउड पीसी) प्रयोग गर्न वा StartupBot Desktop डाउनलोड गर्न सक्नुहुन्छ।",
+    "mobile_copy_link": "लिङ्क कपी गर्नुहोस्",
+    "mobile_computer_needed": "यो कामका लागि कम्प्युटर चाहिन्छ।",
+    "share_google_analytics": "StartupBot सुधार्न मद्दत गर्नुहोस्",
+    "google_analytics_details": "Google Analytics ले तपाईंले कुन-कुन सुविधा प्रयोग गर्नुहुन्छ भन्ने जानकारी र अनियमित रूपमा सिर्जना गरिएको इन्स्टलेसन आईडी प्राप्त गर्छ। तपाईंले साइन इन गरेको अवस्थामा मात्र यसले कोडको रूपमा रहेको खाता आईडी पनि प्राप्त गर्छ। यसले कुनै सन्देश, फाइल वा की प्राप्त गर्दैन।"
   }
 }

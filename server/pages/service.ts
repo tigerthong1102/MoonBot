@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { PublishedPageCard } from "../../shared/published-page.ts";

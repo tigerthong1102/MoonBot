@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a one-to-one send carries into acceptDirectSend (server/index.ts), and the receipt it answers with.
 import type { FollowUp } from "../shared/follow-up.ts";
 import type { ResolvedSender, SteerQueueReason } from "../shared/wire.ts";

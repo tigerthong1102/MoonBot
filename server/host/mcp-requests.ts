@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { McpChangeRequest } from "../../shared/mcp-request.ts";
 import type { OptionCardData } from "../../shared/wire.ts";
 import { redactSecretsInText } from "../../shared/redact.ts";

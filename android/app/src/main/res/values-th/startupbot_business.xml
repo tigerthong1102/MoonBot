@@ -36,4 +36,8 @@
     <string name="ken_expires">หมดอายุ</string>
     <string name="ken_forget">ลบสำเนาที่บันทึกไว้และหยุดขั้นตอนที่เหลือทั้งหมดไหม</string>
     <string name="ken_unavailable">เปิดงานที่บันทึกไว้ไม่ได้ โปรดรีเฟรชแล้วลองอีกครั้ง</string>
+    <string name="ken_market_area">พื้นที่ให้บริการ · ประเทศ ท้องถิ่น และระยะจัดส่ง</string>
+    <string name="ken_market_title">คู่แข่ง</string>
+    <string name="ken_market_ask">ขอคำแนะนำจาก Ken</string>
+    <string name="ken_market_prompt">เสนอเฉพาะผู้ขายที่ให้บริการในพื้นที่นี้ อ้างข้อความจากโจทย์รายละหนึ่งบรรทัด (? ชื่อ | ◇ | หลักฐานพื้นที่ให้บริการ) หากไม่ชัดเจนให้ถามก่อน</string>
 </resources>

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The DREAM step: one call that reads a bot's recent chats together, so it can notice what only shows across them
 // (after the Dreams of Claude Managed Agents, which does the same over hosted sessions). Capture reads one chat at a
 // time and tidy reads only the notebook; a dream keeps nothing a single chat could have told it.

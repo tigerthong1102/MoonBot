@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a person reads when the secure connection service refuses or fails: one line per control-plane code.
 import { ControlPlaneError } from "./control-plane-client.mjs";
 

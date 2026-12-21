@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What an older desktop's Copy this computer and Bring newer chats ask for: the move to My Cloud carries everything by
 // itself, so each of their steps is answered with the one thing to do.
 import type { ServerResponse } from "node:http";

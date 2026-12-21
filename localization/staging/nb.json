@@ -1,5 +1,5 @@
 {
-  "source": "6ccf73adf4468c2ecb61ef53edc1a62b5eda52319199dffb4842a50c473a82f4",
+  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
   "desktop": {
     "brand.slogan": "Sett sammen ditt eget KI-team",
     "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Send kode på e-post (kun for kontoer uten passord)",
     "native.accountChat.accountSecurity": "Kontosikkerhet",
     "personalInbox.signIn": "Logg inn",
-    "native.accountChat.saving": "Lagre samtaler på kontoen min (obligatorisk)",
+    "native.accountChat.saving": "Chatter lagres automatisk på kontoen din. Dette er obligatorisk.",
     "native.accountChat.codeLabel": "Kode fra e-posten",
     "cloudBuy.signIn.codeLabel": "Skriv inn den åttesifrede koden som ble sendt til {email}",
     "cloudBuy.signIn.invalidEmail": "Skriv inn en e-postadresse, for eksempel name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Sjekk koden eller be om en ny.",
     "native.accountChat.denied": "Denne kontoen har ikke tilgang.",
     "native.accountChat.expired": "Økten er avsluttet. Lukk dette vinduet og åpne «Mobilkonto» på nytt for å logge inn.",
-    "native.accountChat.balance": "Saldoen er for lav. Sjekk forbruket på telefonen.",
+    "native.accountChat.balance": "Du har ikke nok kreditt hos StartupBot til denne samtalen. Den personlige API-kontoen din har en egen saldo.",
     "native.accountChat.limit": "For mange forespørsler. Prøv igjen senere.",
     "native.accountChat.unavailable": "Kunne ikke koble til. Sjekk nettverkstilkoblingen og prøv på nytt.",
     "native.accountChat.uncertain": "Det er ikke bekreftet at meldingen er levert. Oppdater og send den samme meldingen på nytt bare hvis den mangler.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Vil du logge ut på denne datamaskinen? Det kan sette planlagte KI-oppgaver på kontoen din på pause. Lukk heller vinduet hvis du bare vil avslutte denne lokale økten.",
     "native.accountChat.opening": "Åpne denne handlingen på telefonen.",
     "native.accountChat.empty": "Start en samtale her eller på telefonen.",
-    "native.menu.accountChat": "Mobilkonto"
+    "native.menu.accountChat": "Mobilkonto",
+    "native.accountChat.reportTokens": "Totalt antall tokener",
+    "native.accountChat.reportInput": "Inngående tokener",
+    "native.accountChat.reportOutput": "Utgående tokener",
+    "native.accountChat.reportModels": "Per modell",
+    "native.accountChat.reportPeriod": "Gjeldende periode",
+    "native.accountChat.reportLifetime": "Hele tidsrommet",
+    "native.accountChat.reportToday": "I dag (UTC)",
+    "native.accountChat.closeReport": "Lukk",
+    "native.accountChat.reportTitle": "Saldo og forbruk",
+    "native.accountChat.reportAvailable": "Tilgjengelig for KI",
+    "native.accountChat.reportExpires": "Neste kreditt utløper",
+    "native.accountChat.reportSettled": "Avregnet forbruk",
+    "native.accountChat.reportPending": "Midlertidig reservert",
+    "native.accountChat.reportOwn": "Forbruk med egen API-nøkkel i dag (UTC)",
+    "native.accountChat.reportPrior": "Beløp fra tidligere dager (UTC) som OpenRouter fortsatt har reservert",
+    "native.accountChat.reportMissing": "Data er ikke tilgjengelige"
   },
   "mobile": {
     "mobile_legacy_code": "Du kan bare bruke en kode sendt på e-post hvis kontoen din ikke har passord.",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "Godkjenn enheten i nettleseren, gå tilbake hit og velg «Logg inn» på nytt.",
     "mobile_account_security": "Kontosikkerhet",
     "mobile_sign_in": "Logg inn",
-    "mobile_save_history": "Lagre samtaler på kontoen min (obligatorisk)",
+    "mobile_save_history": "Chatter lagres automatisk på kontoen din. Dette er obligatorisk.",
     "mobile_otp": "Kode fra e-posten",
     "mobile_standalone_chat": "Chatt uten datamaskin",
     "mobile_browser_unavailable": "Installer en nettleser for å åpne chatten.",
@@ -130,6 +146,11 @@
     "share_unavailable": "Denne lagrede tilkoblingen er ikke lenger tilgjengelig på telefonen. Fjern den og koble enhetene sammen på nytt.",
     "share_ignored_count": "Hoppet over (støttes ikke): %1$d",
     "share_link_count": "Lenker: %1$d",
-    "share_text_count": "Merkede tekstutdrag: %1$d"
+    "share_text_count": "Merkede tekstutdrag: %1$d",
+    "mobile_computer_options": "Du kan bruke en tilkoblet datamaskin, også en sky-PC, eller laste ned StartupBot Desktop.",
+    "mobile_copy_link": "Kopier lenke",
+    "mobile_computer_needed": "Denne oppgaven krever en datamaskin.",
+    "share_google_analytics": "Hjelp oss med å forbedre StartupBot",
+    "google_analytics_details": "Google Analytics mottar informasjon om hvilke funksjoner du bruker, og en tilfeldig installasjons-ID. Bare når du er logget inn, mottar tjenesten også en pseudonymisert konto-ID. Den mottar ingen meldinger, filer eller nøkler."
   }
 }

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The person's mailboxes: connecting one (find its servers, prove it reads a real header, keep the password sealed),
 // what the app shows of them, and a guard over where they connect. Shared by the Apps card, the card in a chat and a
 // move from the person's computer.

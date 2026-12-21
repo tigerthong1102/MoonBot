@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /**
  * Open Bot Avatar's avatars, worn as bodies: its seven starters, then its gallery. MIT, Copyright (c) 2026
  * Dominik Scholz. Ids carry "obj-" so they never meet a shape or festival body's.

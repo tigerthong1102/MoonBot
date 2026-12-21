@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The record travels whole in the json column and is validated on every read: a row from another build is refused, never half-read.
 import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";

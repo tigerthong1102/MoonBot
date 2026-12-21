@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Active, handed-off and unknown conversations retain their logs. Preserve session.started records needed to identify engine sessions.
 // Only plain files may be replaced. Reject symlink traversal and recheck the file identity before rename.
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";

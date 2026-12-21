@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -8,9 +9,13 @@ import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.
 import { RoutineManager, type RoutineRun } from "./routines.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 
 it("recovers queued/due work and a waiting routine's imported hand-off after restart", async () => {
-  const fixture = await launchVerificationServer();
+  const fixture = await launchVerificationServer(
+    process.env, undefined, undefined, undefined, undefined, { scripted: false, emptySkillCatalog: true }, [], undefined, undefined,
+    (config) => { config.features = { ...config.features, skillsLibrary: false }; },
+  );
   const { url, dataDir, logPath } = fixture.info;
   let restarted: ChildProcess | undefined;
   const api = async (method: string, path: string, body?: unknown) => {
@@ -20,7 +25,7 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
         method,
         headers: { "content-type": "application/json" },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(2_000),
+        signal: AbortSignal.timeout(hostTimeout(2_000)),
       });
       expect(response.ok, `${method} ${path}`).toBe(true);
       return await response.json() as any;
@@ -209,4 +214,4 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
     await waitForExit(restarted, { signal: "SIGTERM" });
     await fixture.close();
   }
-}, 60_000);
+}, hostTimeout(60_000));

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A script run owns its turn-scoped capabilities and releases them when the run ends.
 import { mkdirSync } from "node:fs";
 

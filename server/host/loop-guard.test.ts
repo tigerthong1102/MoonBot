@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The loop guard's contract. The notice is what it always was, whatever the
 // setting. With the setting on, a turn whose shell command keeps failing the
 // same way, back to back, is told once per command; it is stopped only when

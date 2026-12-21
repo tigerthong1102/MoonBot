@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import type { Message } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What crosses the link between a person's computer and their Cloud (server/bot-link/link.ts). Every frame may arrive
 // twice: a hand-off and its result carry the assignment's id, and the receiving side acts on an id once.
 import { createHash } from "node:crypto";

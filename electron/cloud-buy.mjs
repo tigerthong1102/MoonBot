@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The buying sheet's main-process side: the email sign-in, the kept checkout page, the Cloud's name and colour, and
 // "{name} is ready". Every handler takes the page's words as plain text and checks them here; no token, checkout
 // address or account leaves main (Copy link writes the clipboard from here).

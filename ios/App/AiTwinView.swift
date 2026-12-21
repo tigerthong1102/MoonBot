@@ -70,6 +70,7 @@ struct AiTwinView: View {
                 Button("Refresh") { retry += 1 }
             }
         }
+        .onAppear { ProductAnalytics.log(.twin) }
         .navigationTitle("AI Twin")
         .task(id: scenePhase == .background ? nil : retry) {
             guard scenePhase != .background else { return }

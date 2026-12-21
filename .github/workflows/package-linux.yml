@@ -160,6 +160,7 @@ jobs:
           echo "version: $version"
           echo "commit:  $(git rev-parse HEAD)"
           cat release/SHA256SUMS-ubuntu-x64.txt
+          python3 -B compliance/artifact.py desktop release/linux-unpacked release/linux.cdx.json
       - name: Upload smoke diagnostics on failure
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: failure()
@@ -181,6 +182,7 @@ jobs:
             release/STARTUPBOT_LINUX_VI.md
             release/StartupBot-*-x86_64.rpm
             release/SHA256SUMS-ubuntu-x64.txt
+            release/linux.cdx.json
           if-no-files-found: error
           retention-days: 14
 
@@ -246,6 +248,15 @@ jobs:
         run: |
           node scripts/stage-internal-arch.mjs --source release/internal --destination release/downloads/arm64 --arch arm64
           node scripts/stage-internal-arch.mjs --source release/internal --destination release/downloads/x64 --arch x64
+          for arch in arm64 x64; do
+            mount=$(mktemp -d)
+            trap 'hdiutil detach "$mount"' EXIT
+            hdiutil attach -nobrowse -readonly -mountpoint "$mount" release/downloads/"$arch"/*.dmg
+            python3 -B compliance/artifact.py desktop "$mount/StartupBot.app" "release/downloads/$arch/mac.cdx.json"
+            hdiutil detach "$mount"
+            trap - EXIT
+            test ! -d "$mount" || rmdir "$mount"
+          done
           for arch in arm64 x64; do cp docs/STARTUPBOT_INTERNAL_TEST.md "release/downloads/$arch/STARTUPBOT_INTERNAL_TEST.md"; done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -327,6 +338,8 @@ jobs:
           $unpacked = if ((node -p process.arch) -eq 'arm64') { 'win-arm64-unpacked' } else { 'win-unpacked' }
           node scripts/package-payload.mjs --source "release/internal/$unpacked" --installed "$destination" --report release/internal/smoke/payload-integrity.json
           if ($LASTEXITCODE -ne 0) { throw 'Installed payload bytes differ' }
+          python -B compliance/artifact.py desktop "$destination" release/internal/smoke/windows.cdx.json
+          if ($LASTEXITCODE -ne 0) { throw 'Installed desktop compliance check failed' }
           if ((node -p process.arch) -eq 'arm64') {
             node scripts/smoke-windows-arm64.mjs "$destination"
             if ($LASTEXITCODE -ne 0) { throw 'Installed ARM64 payload failed' }
@@ -377,6 +390,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
+      STARTUPBOT_INTERNAL_OFFLINE: "1"
       MOBILE_MODE: ${{ inputs.mobile_mode }}
       STARTUPBOT_MOBILE_ORIGIN: ${{ inputs.mobile_mode == 'standalone' && vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || '' }}
     steps:
@@ -402,9 +416,22 @@ jobs:
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
           node scripts/verify-startupbot-mobile.mjs
           python3 scripts/verify-android-apk-payload-test.py
+      - name: Stage Firebase client configuration for the main revision
+        if: github.ref == 'refs/heads/main' && steps.mobile_checkout.outputs.commit == github.sha
+        env:
+          PRODUCTION_B64: ${{ secrets.STARTUPBOT_FIREBASE_ANDROID_PRODUCTION_B64 }}
+          QA_B64: ${{ secrets.STARTUPBOT_FIREBASE_ANDROID_QA_B64 }}
+        run: python3 scripts/stage-firebase-ci.py android
       - name: Build and test native Android code
         working-directory: android
         run: ./gradlew "-PstartupbotMobileOrigin=$STARTUPBOT_MOBILE_ORIGIN" --no-daemon --max-workers=2 :core:test :app:testDebugUnitTest :app:assembleDebug :app:bundleRelease
+      - name: Verify Firebase isolation in Android packages
+        if: env.STARTUPBOT_FIREBASE_REQUIRED == '1'
+        run: |
+          android/gradlew -p android --no-daemon --max-workers=2 :app:assemblePreview
+          python3 scripts/verify-firebase-package.py production android/app/build/outputs/bundle/release/app-release.aab
+          python3 scripts/verify-firebase-package.py qa android/app/build/outputs/apk/preview/*.apk
+          python3 scripts/verify-firebase-package.py off android/app/build/outputs/apk/debug/*.apk
       - name: Test APK on a clean emulator
         run: |
           sudo chmod a+rw /dev/kvm
@@ -425,6 +452,11 @@ jobs:
           export AAPT2="$aapt2"
           python3 scripts/test-mobile-package-origin.py
           python3 scripts/mobile_package_origin.py android
+      - name: Check the ABI and universal APKs and the release bundle
+        run: |
+          for file in mobile-artifacts/downloads/android/*/*.apk mobile-artifacts/downloads/android/bundle/*.aab; do
+            python3 -B compliance/artifact.py android "$file" "$file.cdx.json"
+          done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: StartupBot-Android-arm64-v8a-INTERNAL-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
@@ -515,6 +547,11 @@ jobs:
           node --test scripts/ios-simulator-entitlements.node-test.mjs scripts/package-payload.node-test.mjs scripts/opaque-icon.node-test.mjs
           xcodebuild -version
           swift test --package-path ios
+      - name: Stage Firebase client configuration for the main revision
+        if: github.ref == 'refs/heads/main' && steps.mobile_checkout.outputs.commit == github.sha
+        env:
+          QA_B64: ${{ secrets.STARTUPBOT_FIREBASE_IOS_QA_B64 }}
+        run: python3 scripts/stage-firebase-ci.py ios
       - name: Generate StartupBot Xcode project
         run: |
           command -v xcodegen || brew install xcodegen
@@ -529,6 +566,13 @@ jobs:
         run: bash scripts/stage-ios-simulators.sh
       - name: Verify the origin embedded in every staged package
         run: python3 scripts/mobile_package_origin.py ios
+      - name: Check the two staged simulator packages
+        run: |
+          for arch in arm64 x86_64; do
+            for file in mobile-artifacts/ios-"$arch"/*.zip; do
+              python3 -B compliance/artifact.py ios "$file" "$file.cdx.json"
+            done
+          done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: StartupBot-iOS-arm64-SIMULATOR-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
@@ -556,6 +600,7 @@ jobs:
     runs-on: ${{ inputs.ios_runner || 'macos-26' }}
     timeout-minutes: 45
     env:
+      STARTUPBOT_INTERNAL_OFFLINE: "1"
       MOBILE_MODE: ${{ inputs.mobile_mode }}
       STARTUPBOT_MOBILE_ORIGIN: ${{ inputs.mobile_mode == 'standalone' && vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || '' }}
     steps:
@@ -573,6 +618,11 @@ jobs:
         run: node --input-type=module -e "import { packageInboxOrigin } from './scripts/package-inbox-origin.mjs'; packageInboxOrigin()"
       - name: Require the selected mobile configuration
         run: python3 scripts/mobile_package_origin.py config
+      - name: Stage Firebase client configuration for the main revision
+        if: github.ref == 'refs/heads/main' && steps.mobile_checkout.outputs.commit == github.sha
+        env:
+          PRODUCTION_B64: ${{ secrets.STARTUPBOT_FIREBASE_IOS_PRODUCTION_B64 }}
+        run: python3 scripts/stage-firebase-ci.py ios-device
       - name: Generate StartupBot Xcode project
         run: |
           command -v xcodegen || brew install xcodegen
@@ -582,6 +632,11 @@ jobs:
         run: bash scripts/archive-ios-device.sh
       - name: Verify the origin embedded in every staged package
         run: python3 scripts/mobile_package_origin.py ios-device
+      - name: Check the unsigned device archive
+        run: |
+          for file in mobile-artifacts/ios-device/*.xcarchive.zip; do
+            python3 -B compliance/artifact.py ios "$file" "$file.cdx.json"
+          done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: StartupBot-iOS-DEVICE-UNSIGNED-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}

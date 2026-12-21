@@ -14,6 +14,7 @@ const handoff = { id: "h-42", rootId: "h-1", parentId: "h-1", threadId: "t-ops-n
 const tasks: Record<string, TaskRecord[]> = {
   "bot-lead": [task("t-lead", "Lead main")],
   "bot-ops": [
+    { ...task("t-lesson", "Private packing", { botId: lead.id, name: lead.name, at: 5 }), kenLesson: { owner: "private" } },
     task("t-ops-busy", "Weekly report"),
     task("t-ops-new", "Export CSV", { botId: "bot-lead", name: "Lead", at: 5 }),
     { ...task("t-ops-closed", "Closed question"), activity: "waiting-on-you", closedBy: { botId: ops.id, name: ops.name, at: 2 } },
@@ -37,6 +38,12 @@ async function listThreads(from: BotRecord) {
 }
 
 describe("list_threads on a queued handoff", () => {
+  it("omits private lesson chats from the bot and its teammates", async () => {
+    for (const bot of [lead, ops]) {
+      expect((await listThreads(bot)).map(row => row.threadId)).not.toContain("t-lesson");
+    }
+  });
+
   it("tells the sender why it waits and which handoff it is, without the receiver's thread titles", async () => {
     const row = (await listThreads(lead)).find((thread) => thread.threadId === "t-ops-new");
     expect(row).toMatchObject({ state: "queued", waiting: "h-42 waits", delegationId: "h-42", own: false });

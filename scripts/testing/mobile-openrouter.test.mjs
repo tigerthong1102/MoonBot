@@ -64,8 +64,10 @@ it("prices a selected model on the personal key and preserves the thread payer",
 
 it("requires a capped provider key and drops key material on logout", async () => {
   f.settings.openRouterOAuth = true;
-  f.behavior.oauthLimit = null;
-  expect((await complete(await begin())).status).toBe(402);
+  for (const remaining of [null, 0]) {
+    f.behavior.oauthLimit = remaining;
+    expect((await complete(await begin())).status).toBe(402);
+  }
   f.behavior.oauthLimit = 1;
   expect((await complete(await begin())).status).toBe(200);
   await post("/logout");

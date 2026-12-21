@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_computer_options">接続済みのパソコン（クラウド PC を含む）を使うか、StartupBot Desktop をダウンロードできます。</string>
+    <string name="mobile_copy_link">リンクをコピー</string>
+    <string name="mobile_computer_needed">この操作にはパソコンが必要です。</string>
+</resources>

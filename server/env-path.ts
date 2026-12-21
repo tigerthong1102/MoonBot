@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A macOS app launched from Finder inherits a bare PATH (no ~/.local/bin, /opt/homebrew/bin or nvm/volta/asdf shims),
 // so every agent CLI spawn goes through augmentedPath().
 import { spawn } from "node:child_process";

@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { t } from "@/lib/i18n";
@@ -20,6 +21,7 @@ export function McpAppsSwitch<T>({ server, disabled, onSaved }: {
     try {
       const result = await api<{ servers?: T[] }>(`/api/mcp/servers/${encodeURIComponent(server.name)}`, { method: "PATCH", body: JSON.stringify({ apps: !on }) });
       onSaved(result.servers ?? []);
+      track("mcp_apps_changed");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {

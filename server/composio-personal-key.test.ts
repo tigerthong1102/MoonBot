@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A personal Composio key (uak_) opens the person's own Composio For You apps, the ones composio.dev shows them: the same
 // connections both ways, never another person's, and never on a server several people share. The fake below answers
 // the routes Composio's own CLI uses for it (API v3.1, Dec 2026), with the headers each one needs.

@@ -1,5 +1,5 @@
 {
-  "source": "6ccf73adf4468c2ecb61ef53edc1a62b5eda52319199dffb4842a50c473a82f4",
+  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
   "desktop": {
     "brand.slogan": "તમારી AI ટીમ બનાવો",
     "native.accountChat.deviceLogin": "નોંધણી કરો અથવા સાઇન ઇન કરો",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ઇમેઇલથી કોડ મોકલો (ફક્ત પાસવર્ડ વગરનાં એકાઉન્ટ માટે)",
     "native.accountChat.accountSecurity": "એકાઉન્ટની સુરક્ષા",
     "personalInbox.signIn": "સાઇન ઇન કરો",
-    "native.accountChat.saving": "મારા એકાઉન્ટમાં ચૅટ સાચવો (ફરજિયાત)",
+    "native.accountChat.saving": "ચેટ તમારા ખાતામાં આપમેળે સેવ થાય છે. આ ફરજિયાત છે.",
     "native.accountChat.codeLabel": "ઇમેઇલથી મળેલો કોડ",
     "cloudBuy.signIn.codeLabel": "{email} પર મોકલેલો 8 અંકનો કોડ દાખલ કરો",
     "cloudBuy.signIn.invalidEmail": "name@example.com જેવું ઇમેઇલ સરનામું દાખલ કરો.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "કોડ તપાસો અથવા નવા કોડની વિનંતી કરો.",
     "native.accountChat.denied": "આ એકાઉન્ટને ઍક્સેસ નથી.",
     "native.accountChat.expired": "સેશન સમાપ્ત થયું છે. સાઇન ઇન કરવા માટે આ વિન્ડો બંધ કરો અને “મોબાઇલ એકાઉન્ટ” ફરી ખોલો.",
-    "native.accountChat.balance": "ઉપલબ્ધ બૅલેન્સ પૂરતું નથી. તમારો વપરાશ ફોન પર તપાસો.",
+    "native.accountChat.balance": "આ ચૅટ માટે તમારી પાસે પૂરતી StartupBot ક્રેડિટ નથી. તમારા વ્યક્તિગત API ખાતાનું બૅલેન્સ અલગ છે.",
     "native.accountChat.limit": "ઘણી બધી વિનંતીઓ આવી છે. પછીથી ફરી પ્રયાસ કરો.",
     "native.accountChat.unavailable": "કનેક્ટ થઈ શક્યું નથી. તમારું નેટવર્ક કનેક્શન તપાસો અને ફરી પ્રયાસ કરો.",
     "native.accountChat.uncertain": "સંદેશ પહોંચ્યાની પુષ્ટિ થઈ નથી. પહેલાં રિફ્રેશ કરો. સંદેશ ન દેખાય તો જ એ જ સંદેશ ફરી મોકલો.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "આ કમ્પ્યુટર પર સાઇન આઉટ કરવું છે? આમ કરવાથી તમારા એકાઉન્ટમાં નક્કી કરેલા સમયે ચાલતાં AIનાં કાર્યો થોડા સમય માટે અટકી શકે છે. ફક્ત આ કમ્પ્યુટર પરનું હાલનું સેશન સમાપ્ત કરવા માટે સાઇન આઉટ કર્યા વિના વિન્ડો બંધ કરો.",
     "native.accountChat.opening": "આ ક્રિયા તમારા ફોન પર ખોલો.",
     "native.accountChat.empty": "અહીં અથવા તમારા ફોન પર ચૅટ શરૂ કરો.",
-    "native.menu.accountChat": "મોબાઇલ એકાઉન્ટ"
+    "native.menu.accountChat": "મોબાઇલ એકાઉન્ટ",
+    "native.accountChat.reportTokens": "કુલ ટોકન",
+    "native.accountChat.reportInput": "ઇનપુટ ટોકન",
+    "native.accountChat.reportOutput": "આઉટપુટ ટોકન",
+    "native.accountChat.reportModels": "AI મૉડલ પ્રમાણે",
+    "native.accountChat.reportPeriod": "વર્તમાન સમયગાળો",
+    "native.accountChat.reportLifetime": "શરૂઆતથી અત્યાર સુધી",
+    "native.accountChat.reportToday": "આજે (UTC)",
+    "native.accountChat.closeReport": "બંધ કરો",
+    "native.accountChat.reportTitle": "બૅલેન્સ અને વપરાશ",
+    "native.accountChat.reportAvailable": "AI માટે ઉપલબ્ધ બૅલેન્સ",
+    "native.accountChat.reportExpires": "ક્રેડિટની મુદત પૂરી થવાનો આગામી સમય",
+    "native.accountChat.reportSettled": "વપરાશનો અંતિમ ચાર્જ",
+    "native.accountChat.reportPending": "કામચલાઉ ધોરણે રોકી રાખેલી રકમ",
+    "native.accountChat.reportOwn": "તમારી પોતાની API કીથી આજનો વપરાશ (UTC)",
+    "native.accountChat.reportPrior": "આજનો દિવસ (UTC) શરૂ થયા પહેલાંથી OpenRouter માટે હજી પણ રોકી રાખેલી રકમ",
+    "native.accountChat.reportMissing": "ડેટા ઉપલબ્ધ નથી"
   },
   "mobile": {
     "mobile_email": "ઇમેઇલ",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "બ્રાઉઝરમાં ડિવાઇસને મંજૂરી આપો. પછી અહીં પાછા આવો અને ફરીથી “સાઇન ઇન કરો” પસંદ કરો.",
     "mobile_account_security": "એકાઉન્ટની સુરક્ષા",
     "mobile_sign_in": "સાઇન ઇન કરો",
-    "mobile_save_history": "મારા એકાઉન્ટમાં ચૅટ સાચવો (ફરજિયાત)",
+    "mobile_save_history": "ચેટ તમારા ખાતામાં આપમેળે સેવ થાય છે. આ ફરજિયાત છે.",
     "mobile_otp": "ઇમેઇલથી મળેલો કોડ",
     "mobile_standalone_chat": "કમ્પ્યુટર વગર ચૅટ કરો",
     "mobile_browser_unavailable": "ચૅટ ખોલવા માટે બ્રાઉઝર ઇન્સ્ટૉલ કરો.",
@@ -130,6 +146,11 @@
     "share_unavailable": "આ સાચવેલું કનેક્શન હવે આ ફોન પર ઉપલબ્ધ નથી. તેને દૂર કરો અને ફરી પેર કરો.",
     "share_ignored_count": "સપોર્ટ ન હોવાથી અવગણેલી આઇટમની સંખ્યા: %1$d",
     "share_link_count": "લિંકની સંખ્યા: %1$d",
-    "share_text_count": "ટેક્સ્ટના પસંદ કરેલા ભાગોની સંખ્યા: %1$d"
+    "share_text_count": "ટેક્સ્ટના પસંદ કરેલા ભાગોની સંખ્યા: %1$d",
+    "mobile_computer_options": "તમે જોડાયેલું કમ્પ્યુટર (જેમ કે ક્લાઉડ પીસી) વાપરી શકો છો અથવા StartupBot Desktop ડાઉનલોડ કરી શકો છો.",
+    "mobile_copy_link": "લિંક કૉપિ કરો",
+    "mobile_computer_needed": "આ કામ માટે કમ્પ્યુટર જરૂરી છે.",
+    "share_google_analytics": "StartupBot સુધારવામાં મદદ કરો",
+    "google_analytics_details": "Google Analytics ને તમે કઈ સુવિધાઓ વાપરો છો તેની માહિતી અને રેન્ડમ રીતે બનાવેલું ઇન્સ્ટોલેશન ID મળે છે. તમે સાઇન ઇન કર્યું હોય ત્યારે જ તેને કોડ સ્વરૂપે એકાઉન્ટ ID પણ મળે છે. તેને કોઈ મેસેજ, ફાઇલ કે કી મળતી નથી."
   }
 }

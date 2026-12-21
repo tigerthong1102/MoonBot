@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a move asks of a big workspace's server: 100 bots and thousands of conversations with attachments. Its check reads
 // conversations straight from messages.db, never parsing one through the store (which keeps every conversation it parsed
 // in memory for ten minutes, more than a 2 GB Cloud holds), and its answers are the ones a full read gives.

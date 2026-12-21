@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">اندازهٔ متن</string>
+    <string name="reading_width">پهنای گفتگو</string>
+    <string name="reading_standard">استاندارد</string>
+    <string name="reading_wide">پهن</string>
+    <string name="reading_full">تمام‌عرض</string>
+    <string name="reading_canvas">پس‌زمینه</string>
+    <string name="reading_photo">انتخاب عکس</string>
+    <string name="reading_error">ذخیرهٔ عکس ممکن نشد.</string>
+    <string name="reading_blue">آبی</string>
+    <string name="reading_pink">صورتی</string>
+    <string name="reading_purple">بنفش</string>
+    <string name="reading_green">سبز</string>
+    <string name="reading_reset">بازنشانی</string>
+    <string name="reading_preview">اندازهٔ متن را در این دستگاه تغییر دهید.</string>
+    <string name="reading_default">پیش‌فرض</string>
+    <string name="reading_large">بزرگ</string>
+    <string name="reading_title">ظاهر</string>
+</resources>

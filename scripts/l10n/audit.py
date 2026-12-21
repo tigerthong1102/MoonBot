@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 
+from chinese_names import check as check_chinese_names
 from resources import (DATA, DESKTOP, ROOT, ANDROID, IOS, ET, catalogs, digest, findings,
                        ios_units, read, registry, sensitive, VARS, foreign_scripts)
 
@@ -17,6 +18,7 @@ HARD = {"empty", "variables", "format", "corrupt", "upstream", "mixedScript"}
 
 
 def gate(rows):
+    check_chinese_names()
     enabled = [r for r in rows.values() if r["shipping"]]
     identifiers = [name for row in rows.values() for name in [row["id"], *row["aliases"]]]
     if len(rows) != 69 or len(identifiers) != len(set(identifiers)):

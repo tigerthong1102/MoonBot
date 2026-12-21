@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 type Outcome = { id: string; routineId: string; status: string; error?: string | null; createdAt: number; finishedAt?: number | null };
 
 /** A routine's finished runs (failed or completed), newest first. */

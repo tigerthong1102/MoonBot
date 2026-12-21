@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export const UPDATE_TEXT = Object.freeze({
   tls: "The update connection could not be verified. Check your clock, VPN or proxy; do not disable certificate checks.",
   integrity: "The update failed verification. Download a fresh installer from the official release page.",

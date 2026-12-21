@@ -1,4 +1,5 @@
-# OpenMausBot documentation
+<!-- Modified for StartupBot. -->
+# StartupBot documentation
 
 The public documentation site is a Next.js 16 + Fumadocs app. User-facing content lives in `content/docs`; the repository's top-level `docs` folder remains available for implementation notes and detailed platform records.
 
@@ -32,13 +33,13 @@ This deploys only the public documentation. It does not deploy the Electron app,
 local harness, credentials, agents, or user data. The changelog page uses Next.js
 incremental regeneration so published releases appear without a source commit.
 
-Create a second Vercel project beside the existing `openmausbot.com` project:
+Use a separate Vercel project for the public documentation.
 
 1. Import the `tigerthong1102/MoonBot` repository.
 2. Set **Root Directory** to `apps/docs`.
 3. Keep the detected **Next.js** framework settings.
 4. Set the production branch to `main` and deploy.
-5. Add `docs.openmausbot.com` under **Settings → Domains**.
+5. Under **Settings → Domains**, add a verified documentation domain you control.
 
 For an immediate changelog refresh after each desktop release, create a Vercel
 Deploy Hook for the production branch and save it in the GitHub repository as
@@ -46,6 +47,4 @@ the `DOCS_DEPLOY_HOOK_URL` Actions secret. Without the optional hook, the next
 normal docs deployment still pulls the current published releases.
 
 Vercel will build the Next.js docs app, publish every push to `main`, and create
-preview URLs for documentation pull requests. Keep `openmausbot.com` on the
-existing marketing project and add a Docs link there after the new domain is
-live.
+preview URLs for documentation pull requests. Keep the marketing site on its current project and link the documentation once its domain is live.

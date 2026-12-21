@@ -1,4 +1,4 @@
-// BYO Linux VPS: Docker's SSH transport reaches the user's daemon; one Cua MCP container per bot.
+/* Modified for StartupBot. */ // BYO Linux VPS: Docker's SSH transport reaches the user's daemon; one Cua MCP container per bot.
 import { createHash, randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { loopbackAnswers, unusedLoopbackPort } from "./vps-loopback.ts";

@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -370,17 +369,13 @@ internal fun MobileEmailLogin(
                             passwordMode -> account.password
                             else -> code
                         }
-                        OutlinedTextField(value, {
+                        SignInSecretField(value, {
                             if (account.needsFactor) account.factor = it
                             else if (passwordMode) account.password = it
                             else code = it
                             error = null
-                        }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth(), textStyle = inputStyle,
-                            visualTransformation = PasswordVisualTransformation(),
-                            // Keep long labels at their floating size so entering a code
-                            // cannot collapse a line and move the action under a finger.
-                            label = { Text(stringResource(label), style = MaterialTheme.typography.bodySmall) },
-                            keyboardOptions = KeyboardOptions(keyboardType =
+                        }, enabled = !busy, label = stringResource(label),
+                            options = KeyboardOptions(keyboardType =
                                 if (!account.needsFactor && !passwordMode) KeyboardType.NumberPassword else KeyboardType.Password))
                     }
                     Text(stringResource(R.string.mobile_save_history), modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall)

@@ -4388,6 +4388,15 @@ button:disabled.bg-danger {
 [data-account-entry] form {
   gap: var(--space-small);
 }
+/* A long translated action must not squeeze the email field into a sliver. */
+[data-account-entry] form:has(input[type="email"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-account-entry] form button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 [data-account-entry] form :is(label, input, button[data-primary]) {
   font-size: var(--sb-content);
   line-height: 1.375rem;
@@ -4402,6 +4411,15 @@ button:disabled.bg-danger {
 [data-provider-grid] {
   gap: var(--space-small);
   max-width: 23.75rem;
+}
+/* Balance the six shortcuts. Keep smaller, filtered sets centered. */
+[data-provider-grid]:has(> :nth-child(6):last-child) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6.75rem, 100%), 1fr));
+}
+[data-provider-grid]:has(> :nth-child(6):last-child) .ui-button-pill {
+  min-width: 0;
+  width: 100%;
 }
 [data-provider-grid] .ui-button-pill {
   font-size: var(--sb-detail);
@@ -4430,8 +4448,9 @@ button:disabled.bg-danger {
 [data-composer-row] {
   row-gap: var(--space-tight);
 }
-@media (pointer: coarse) {
-  [data-provider-grid] .ui-button-pill, [data-provider-grid] + .ui-button {
+@media (pointer: coarse), (max-width: 639px) {
+  [data-provider-grid] .ui-button-pill, [data-provider-grid] + .ui-button,
+  [data-account-entry] form button:not([data-primary]) {
     min-height: max(44px, 2.75rem);
   }
   [data-account-entry] form input {

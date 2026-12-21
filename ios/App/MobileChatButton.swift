@@ -180,6 +180,34 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         submitting = true
     }
 
+    private func method(_ title: Text, password: Bool) -> some View {
+        let selected = passwordMode == password
+        return Button {
+            passwordMode = password
+        } label: {
+            HStack(spacing: CompanionSpacing.tight) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+                title
+                    .font(CompanionType.content)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, CompanionSpacing.small)
+            .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(password ? "login-use-password" : "login-use-email-code")
+    }
+
+    @ViewBuilder private var methods: some View {
+        method(Text("Email code", tableName: "StartupBotMobile"), password: false)
+        method(Text("Password", tableName: "StartupBotMobile"), password: true)
+    }
+
     @ViewBuilder private var addressField: some View {
         if choosing {
             Button {
@@ -191,11 +219,13 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                     .font(CompanionType.content).frame(minHeight: 44)
             }.accessibilityHint(Text("Change email", tableName: "StartupBotMobile"))
             if !form.acceptsCode && !needsFactor && !approved && !checking {
-                Picker(selection: $passwordMode) {
-                    Text("Email code", tableName: "StartupBotMobile").tag(false)
-                    Text("Password", tableName: "StartupBotMobile").tag(true)
-                } label: { Text("Sign up or sign in", tableName: "StartupBotMobile") }
-                .pickerStyle(.segmented)
+                // A segmented picker clips long translations and ignores larger reading sizes.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: CompanionSpacing.small) { methods }.fixedSize(horizontal: true, vertical: false)
+                    VStack(spacing: 0) { methods }
+                }
+                .frame(maxWidth: .infinity)
+                .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: CompanionSpacing.row))
                 .onChange(of: passwordMode) { _, _ in
                     password = ""
                     device = nil
@@ -203,7 +233,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 }
             }
         } else {
-            Text("Sign up with email").font(CompanionType.content).padding(.top, CompanionSpacing.small)
+            Text("Sign up with email").font(CompanionType.content)
             TextField("Your email", text: $email)
                 .font(CompanionType.content)
                 .accessibilityLabel(Text("Email", tableName: "StartupBotMobile"))
@@ -306,10 +336,10 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
             if let error { Text(error).font(CompanionType.content).foregroundStyle(.red) }
             if !pinned {
                 if verifying { terms }
-                actions
+                actions.padding(.top, choosing || verifying ? 0 : CompanionSpacing.tight)
             }
             if !choosing, let onConnect {
-                ProviderChoices(onConnect: onConnect) { addressFocused = true }.padding(.top, CompanionSpacing.tight)
+                ProviderChoices(onConnect: onConnect) { addressFocused = true }
             }
         }
         .font(CompanionType.content)
@@ -319,17 +349,17 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: CompanionSpacing.section))
         .overlay(RoundedRectangle(cornerRadius: CompanionSpacing.section).strokeBorder(.primary.opacity(0.12)))
         .overlay(alignment: .topLeading) {
-            header().padding(6)
+            header().padding(4)
         }
         .overlay(alignment: .topTrailing) {
             if let onClose {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(CompanionType.content)
-                        .frame(minWidth: 44, minHeight: 44)
+                        .frame(minWidth: CompanionSpacing.tapTarget, minHeight: CompanionSpacing.tapTarget)
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Not now")
-                    .accessibilityIdentifier("welcome-skip").padding(6)
+                    .accessibilityIdentifier("welcome-skip").padding(4)
             }
         }
         .onChange(of: form.code) { _, value in if !submitting && !value.isEmpty { error = nil } }
@@ -398,10 +428,12 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     }
 
     @ViewBuilder private var terms: some View {
-        let edition = AppLanguage.message(LocalizedStringResource("terms_edition", table: "ProductPrivacy"))
+        let edition = AppLanguage.message(LocalizedStringResource("terms_edition", defaultValue: "en", table: "ProductPrivacy"))
         if let terms = URL(string: "https://startupbot.ai/\(edition)/terms/") {
             Link(destination: terms) {
-                Text("account_terms", tableName: "ProductPrivacy")
+                Text(LocalizedStringResource(
+                    "account_terms", defaultValue: "By continuing, you agree to the StartupBot Terms.", table: "ProductPrivacy"
+                ))
                     .font(CompanionType.detail).underline().foregroundStyle(Color.primary.opacity(0.78))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)

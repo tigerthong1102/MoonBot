@@ -62,10 +62,16 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(skip.frame.height, 44, tag)
             XCTAssertGreaterThanOrEqual(skip.frame.width, 44, tag)
             XCTAssertTrue(screen.contains(skip.frame), tag)
+            let terms = app.descendants(matching: .any)["mobile-login-terms"].firstMatch
+            XCTAssertTrue(terms.exists, tag)
+            XCTAssertFalse(terms.label.isEmpty, tag)
+            XCTAssertNotEqual(terms.label, "account_terms", tag)
             XCTAssertTrue(app.buttons["mobile-connect-computer"].exists, tag)
             if ["en", "tr", "fa"].contains(tag) {
                 let language = app.buttons["welcome-language"]
                 XCTAssertTrue(language.isHittable, tag)
+                XCTAssertGreaterThanOrEqual(language.frame.height, 44, tag)
+                XCTAssertGreaterThanOrEqual(language.frame.width, 44, tag)
                 XCTAssertFalse(skip.frame.intersects(language.frame), tag)
                 let tiles = ["ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"].map {
                     app.buttons[$0].frame
@@ -153,6 +159,46 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertTrue(skip.waitForNonExistence(timeout: 5), tag)
             XCTAssertTrue(entry.waitForExistence(timeout: 5), tag)
         }
+    }
+
+    @MainActor
+    func testSwitchingSignInMethodsNeverSubmitsOrRestoresAPassword() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-companion.prefs.language", "en",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL", "--startupbot-test-fresh-welcome"
+        ]
+        app.launch()
+        defer { app.terminate() }
+        let email = app.textFields["mobile-login-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 12))
+        email.tap()
+        email.typeText("layout@example.invalid")
+        let action = app.buttons["mobile-login-send"]
+        action.tap()
+        let code = app.buttons["login-use-email-code"]
+        let password = app.buttons["login-use-password"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        XCTAssertTrue(code.isSelected)
+        for button in [code, password] {
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+            XCTAssertTrue(button.isHittable)
+        }
+        XCTAssertFalse(code.frame.insetBy(dx: 1, dy: 1).intersects(password.frame))
+        password.tap()
+        let field = app.secureTextFields["mobile-login-password"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(password.isSelected)
+        XCTAssertFalse(action.isEnabled)
+        field.tap()
+        field.typeText("temporary")
+        XCTAssertTrue(action.isEnabled)
+        code.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        password.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(action.isEnabled)
+        XCTAssertFalse(app.secureTextFields["mobile-login-code"].exists)
     }
 
     @MainActor

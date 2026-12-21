@@ -85,7 +85,7 @@ struct ProviderChoices: View {
             .frame(maxWidth: .infinity, minHeight: CompanionSpacing.compactControl)
             .background(.primary.opacity(0.045), in: Capsule())
             .overlay(Capsule().strokeBorder(.primary.opacity(0.13)))
-            .frame(minHeight: 44)
+            .frame(minHeight: CompanionSpacing.tapTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -94,7 +94,6 @@ struct ProviderChoices: View {
     var body: some View {
         VStack(spacing: 0) {
             Text("Or connect with").font(CompanionType.detail).foregroundStyle(.secondary)
-                .padding(.bottom, CompanionSpacing.small)
             ProviderGridLayout {
                 ForEach(Self.featured) { pill($0) }
             }

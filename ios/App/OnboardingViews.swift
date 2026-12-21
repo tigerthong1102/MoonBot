@@ -91,7 +91,7 @@ struct CompanionWelcomeView: View {
             if iconOnly {
                 Image(systemName: "globe")
                     .font(CompanionType.title)
-                    .frame(width: 44, height: 44)
+                    .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
                     .contentShape(Rectangle())
                     .accessibilityLabel("Language")
                     .accessibilityValue(Text(name))
@@ -121,6 +121,8 @@ struct CompanionWelcomeView: View {
         if let connection = MobileChatButton.connection {
             MobileEmailLogin(connection: connection, onConnect: onConnect, onClose: onSkip, header: {
                 languageMenu(iconOnly: true)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.primary)
             })
             .background(Color(uiColor: .systemGroupedBackground))
         } else {

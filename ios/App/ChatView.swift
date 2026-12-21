@@ -1383,7 +1383,7 @@ struct ChatView: View {
                     deferredSharing = true
                     permissionRequest = nil
                 } label: {
-                    Text("decline", tableName: "ProductPrivacy").frame(minHeight: 44)
+                    ProductPrivacyCopy.decline.frame(minHeight: 44)
                 }
                 Spacer()
                 Button {
@@ -1395,7 +1395,7 @@ struct ChatView: View {
                         submit(approving: context.request.revision)
                     }
                 } label: {
-                    Text("allowAndSend", tableName: "ProductPrivacy").frame(minHeight: 32)
+                    ProductPrivacyCopy.allowAndSend.frame(minHeight: 32)
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(sendingMessage || preparingAttachments || (session.isMobileAccount && current.busy))
@@ -1407,7 +1407,7 @@ struct ChatView: View {
     }
 
     private var sharingDisclosure: some View {
-        Text(session.isMobileAccount ? "chat_disclosure" : "sendDisclosure", tableName: "ProductPrivacy")
+        (session.isMobileAccount ? ProductPrivacyCopy.chatDisclosure : ProductPrivacyCopy.sendDisclosure)
             .font(CompanionType.detail)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -1645,8 +1645,8 @@ struct ChatView: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(Text("privacy", tableName: "ProductPrivacy"))
-                            .accessibilityHint(Text("sharing", tableName: "ProductPrivacy"))
+                            .accessibilityLabel(ProductPrivacyCopy.title)
+                            .accessibilityHint(ProductPrivacyCopy.sharing)
                             .accessibilityIdentifier("composer-privacy")
                         } else if !showsSharingAction {
                             Button { submit() } label: {
@@ -2580,12 +2580,12 @@ struct CardView: View {
                         StructuredQuestionCardView(chat: chat, card: card, request: request)
                     } else if !card.isPermission && !session.allowsAI {
                         let revision = session.clientRevision
-                        Text("disclosure", tableName: "ProductPrivacy")
+                        ProductPrivacyCopy.disclosure
                             .font(CompanionType.detail).foregroundStyle(.secondary)
                         Button {
                             session.allowAI(true, for: revision)
                         } label: {
-                            Text("sharing", tableName: "ProductPrivacy")
+                            ProductPrivacyCopy.sharing
                         }
                         .buttonStyle(.bordered)
                     } else if card.transferSource != nil {

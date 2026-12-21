@@ -3,7 +3,10 @@ package com.openmausbot.companion.onboarding
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
@@ -26,11 +30,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.ui.MobileChatEntry
+import com.openmausbot.companion.ui.SignInSecretField
 import com.openmausbot.companion.ui.BotPickerHeader
 import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MobileFormDialog
@@ -55,6 +61,30 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w320dp-h540dp")
 class LocalizationLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test @Config(qualifiers = "ru-w320dp-h540dp")
+    fun longAuthenticatorLabelDoesNotMoveSignInWhenTyping() {
+        val value = mutableStateOf("")
+        val label = compose.activity.getString(R.string.mobile_native_factor)
+        val action = compose.activity.getString(R.string.mobile_sign_in)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                Column(Modifier.width(272.dp)) {
+                    SignInSecretField(value.value, { value.value = it }, label, true,
+                        KeyboardOptions(keyboardType = KeyboardType.Password))
+                    TextButton(onClick = {}) { Text(action) }
+                }
+            }
+        }
+        val field = compose.onNodeWithText(label)
+        assertTrue(SemanticsProperties.Password in field.fetchSemanticsNode().config)
+        val button = compose.onNodeWithText(action)
+        val before = button.getUnclippedBoundsInRoot()
+        field.performTextInput("123456")
+        compose.waitForIdle()
+        assertEquals("123456", value.value)
+        assertEquals(before, button.getUnclippedBoundsInRoot())
+    }
 
     @Test fun shareActionsAndFileLimitsRespectEachLocaleAtLargeType() {
         val activity = compose.activity

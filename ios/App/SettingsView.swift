@@ -181,7 +181,7 @@ struct SettingsView: View {
                 NavigationLink {
                     PrivacySettingsView()
                 } label: {
-                    Label { Text("privacy", tableName: "ProductPrivacy") } icon: {
+                    Label { ProductPrivacyCopy.title } icon: {
                         SettingsIcon(symbol: "hand.raised.fill", color: .blue)
                     }
                 }
@@ -577,6 +577,50 @@ private extension Session.Status {
     }
 }
 
+// Keep readable consent text when a locale has no ProductPrivacy table.
+enum ProductPrivacyCopy {
+    static var title: Text {
+        Text(LocalizedStringResource(
+            "privacy", defaultValue: "Privacy", table: "ProductPrivacy"
+        ))
+    }
+    static var sharing: Text {
+        Text(LocalizedStringResource(
+            "sharing", defaultValue: "Allow sharing with AI providers and tools", table: "ProductPrivacy"
+        ))
+    }
+    static var disclosure: Text {
+        Text(LocalizedStringResource(
+            "disclosure", defaultValue: "Your messages, attachments, and relevant context may go through the paired computer or mobile service to the configured third-party AI providers and tools for processing. AI can make mistakes. Allow this sharing for this connection until you disconnect or turn off sharing in Settings?", table: "ProductPrivacy"
+        ))
+    }
+    static var chatDisclosure: Text {
+        Text(LocalizedStringResource(
+            "chat_disclosure", defaultValue: "For replies, StartupBot sends your messages and recent chat history to third-party AI providers. AI usage may cost credits. Change this in Privacy.", table: "ProductPrivacy"
+        ))
+    }
+    static var sendDisclosure: Text {
+        Text(LocalizedStringResource(
+            "sendDisclosure", defaultValue: "Share messages, files and context with your AI providers and tools for this connection?", table: "ProductPrivacy"
+        ))
+    }
+    static var allowAndSend: Text {
+        Text(LocalizedStringResource(
+            "allowAndSend", defaultValue: "Allow and send", table: "ProductPrivacy"
+        ))
+    }
+    static var decline: Text {
+        Text(LocalizedStringResource(
+            "decline", defaultValue: "Not now", table: "ProductPrivacy"
+        ))
+    }
+    static var inactive: Text {
+        Text(LocalizedStringResource(
+            "inactive", defaultValue: "Analytics is off in this build. Your preference is saved.", table: "ProductPrivacy"
+        ))
+    }
+}
+
 struct PrivacySettingsView: View {
     @EnvironmentObject private var session: Session
     @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
@@ -587,11 +631,11 @@ struct PrivacySettingsView: View {
                 let revision = session.clientRevision
                 Section {
                     Toggle(isOn: Binding(get: { session.allowsAI }, set: { session.allowAI($0, for: revision) })) {
-                        Text("sharing", tableName: "ProductPrivacy")
+                        ProductPrivacyCopy.sharing
                     }
                     .accessibilityIdentifier("privacy-ai-sharing")
                 } footer: {
-                    Text(session.isMobileAccount ? "chat_disclosure" : "disclosure", tableName: "ProductPrivacy")
+                    (session.isMobileAccount ? ProductPrivacyCopy.chatDisclosure : ProductPrivacyCopy.disclosure)
                 }
             }
             if let drafts = session.localDrafts {
@@ -621,13 +665,13 @@ struct PrivacySettingsView: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if !ProductAnalytics.isAvailable {
-                        Text("inactive", tableName: "ProductPrivacy")
+                        ProductPrivacyCopy.inactive
                     }
                     Text("Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
                 }
             }
         }
-        .navigationTitle(Text("privacy", tableName: "ProductPrivacy"))
+        .navigationTitle(ProductPrivacyCopy.title)
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -22,6 +22,39 @@ generated from ios/project.yml. Run the Android core tests with
 These cover buffered greetings, account rejection, stream lifetime or
 cancellation using controlled transports. They do not contact a paid provider.
 
+## Account layout checks
+
+Use an installed Chrome executable in `CHROME`. The first render exercises
+account-window states with the shipping packs and staged account strings.
+The second uses the built CSS and React components for shipping languages.
+
+```sh
+pnpm i18n:verify
+node --experimental-strip-types scripts/l10n/render.ts "$CHROME"
+pnpm exec vite build --manifest
+SETUP_SCENES=1 node --experimental-strip-types scripts/l10n/render-billing.mjs "$CHROME" dist
+```
+
+Run `StartupBotUITests/LocalizationLayoutTests` in the simulator fixture build
+and the Android `LocalizationLayoutTest` class with the mobile origin configured.
+Use a narrow window, large text and a right-to-left locale. Check the following
+on a device before releasing.
+
+* Enter a long email. Check that the field, verification methods and computer
+  button remain readable and reachable. With all six provider shortcuts
+  available, the rows should have equal lengths.
+* On iOS choose Password, enter text, switch to Email code, then back to
+  Password. The previous password must be gone. Switching must not send a
+  request. On Android use Change email to return to the method choice.
+  Selecting Email code can start a new verification request.
+* Confirm the authenticator label wraps, the entry stays masked and the
+  final action stays in place while typing. Check Terms and Privacy in the
+  selected language, including after restarting the app.
+
+Keep staged languages disabled. An English fallback or a successful layout
+test does not establish translation coverage. Check release status separately
+with `pnpm i18n:audit release`.
+
 ## On-device acceptance
 
 1. Start with a signed test build and no paired computer. Sign in and verify

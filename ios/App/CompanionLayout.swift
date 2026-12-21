@@ -32,5 +32,7 @@ enum CompanionSpacing {
     static let row: CGFloat = 13
     static let section: CGFloat = 21
     static let compactControl: CGFloat = 34
+    // Give compact controls a margin above 44 pt even at fractional screen coordinates.
+    static let tapTarget: CGFloat = 48
     static let primaryControl: CGFloat = 55
 }

@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "Shyiraho itsinda ryawe rya AI",
     "native.accountChat.deviceLogin": "Iyandikishe cyangwa winjire",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "Amafaranga yafashwe by’agateganyo",
     "native.accountChat.reportOwn": "Ikoreshwa ry’urufunguzo rwawe bwite rwa API uyu munsi (UTC)",
     "native.accountChat.reportPrior": "Amafaranga OpenRouter yafashe mbere y’uyu munsi (UTC) ikaba ikiyafite",
-    "native.accountChat.reportMissing": "Amakuru ntabonetse"
+    "native.accountChat.reportMissing": "Amakuru ntabonetse",
+    "sidebar.tools": "Ibikoresho",
+    "kenGoal.stop": "Hagarika",
+    "native.menu.settings": "Igenamiterere…"
   },
   "mobile": {
     "mobile_email": "Imeyili",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "Kamera ntiyashoboye gufunguka hano. Gerageza gusoma kode ya QR ukoresheje porogaramu ya kamera ya telefoni yawe cyangwa wandike aderesi na kode ubwawe.",
     "ui_messages": "Ubutumwa",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ni wowe uhitamo mudasobwa wizeye iyi telefoni izahuzwa na yo.",
-    "ios_trusted_computer": "Ni wowe uhitamo mudasobwa wizeye iki gikoresho kizahuzwa na yo."
+    "ios_trusted_computer": "Ni wowe uhitamo mudasobwa wizeye iki gikoresho kizahuzwa na yo.",
+    "ios_account_intro": "Injira ukoresheje imeyili yawe kugira ngo uganirire hano. Nyuma ushobora guhuza iki gikoresho na mudasobwa.",
+    "ios_account_other": "Injira mu yindi konti",
+    "ios_account_sign_in": "Injira muri konti yawe"
   }
 }

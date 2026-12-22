@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "បង្កើតក្រុម AI របស់អ្នក",
     "native.accountChat.deviceLogin": "បង្កើតគណនី ឬចូលគណនី",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "ប្រាក់ដែលឃាត់ទុកជាបណ្ដោះអាសន្ន",
     "native.accountChat.reportOwn": "ការប្រើប្រាស់ដោយប្រើសោ API ផ្ទាល់ខ្លួនថ្ងៃនេះ (UTC)",
     "native.accountChat.reportPrior": "ប្រាក់សម្រាប់ OpenRouter ដែលនៅតែឃាត់ទុកតាំងពីមុនថ្ងៃនេះ (UTC)",
-    "native.accountChat.reportMissing": "មិនអាចទទួលបានទិន្នន័យ"
+    "native.accountChat.reportMissing": "មិនអាចទទួលបានទិន្នន័យ",
+    "sidebar.tools": "ឧបករណ៍",
+    "kenGoal.stop": "បញ្ឈប់",
+    "native.menu.settings": "ការកំណត់…"
   },
   "mobile": {
     "mobile_legacy_code": "លេខកូដតាមអ៊ីមែលសម្រាប់តែគណនីដែលគ្មានពាក្យសម្ងាត់ប៉ុណ្ណោះ។",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "មិនអាចបើកកាមេរ៉ានៅទីនេះបានទេ។ សូមសាកល្បងស្កេនកូដ QR ដោយប្រើកម្មវិធីកាមេរ៉ាលើទូរសព្ទ ឬបញ្ចូលអាសយដ្ឋាន និងលេខកូដដោយខ្លួនឯង។",
     "ui_messages": "សារ",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "អ្នកជាអ្នកជ្រើសរើសកុំព្យូទ័រដែលអ្នកទុកចិត្ត ដើម្បីភ្ជាប់ទូរសព្ទនេះ។",
-    "ios_trusted_computer": "អ្នកជាអ្នកជ្រើសរើសកុំព្យូទ័រដែលអ្នកទុកចិត្ត ដើម្បីភ្ជាប់ឧបករណ៍នេះ។"
+    "ios_trusted_computer": "អ្នកជាអ្នកជ្រើសរើសកុំព្យូទ័រដែលអ្នកទុកចិត្ត ដើម្បីភ្ជាប់ឧបករណ៍នេះ។",
+    "ios_account_intro": "សូមចូលគណនីដោយប្រើអ៊ីមែលរបស់អ្នក ដើម្បីជជែកនៅទីនេះ។ អ្នកអាចភ្ជាប់ទៅកុំព្យូទ័រនៅពេលក្រោយ។",
+    "ios_account_other": "ចូលគណនីផ្សេង",
+    "ios_account_sign_in": "ចូលគណនីរបស់អ្នក"
   }
 }

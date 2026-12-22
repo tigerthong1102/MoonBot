@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "നിങ്ങളുടെ AI ടീം രൂപീകരിക്കുക",
     "native.accountChat.deviceLogin": "അക്കൗണ്ട് തുടങ്ങുക അല്ലെങ്കിൽ സൈൻ ഇൻ ചെയ്യുക",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "താൽക്കാലികമായി തടഞ്ഞുവച്ച തുക",
     "native.accountChat.reportOwn": "ഇന്ന് സ്വന്തം API കീ വഴിയുള്ള ഉപയോഗം (UTC)",
     "native.accountChat.reportPrior": "മുൻ ദിവസങ്ങളിൽ (UTC) OpenRouter തടഞ്ഞുവച്ചതിൽ ഇനിയും വിട്ടുനൽകാത്ത തുക",
-    "native.accountChat.reportMissing": "വിവരങ്ങൾ ലഭ്യമല്ല"
+    "native.accountChat.reportMissing": "വിവരങ്ങൾ ലഭ്യമല്ല",
+    "sidebar.tools": "ഉപകരണങ്ങൾ",
+    "kenGoal.stop": "നിർത്തുക",
+    "native.menu.settings": "ക്രമീകരണങ്ങൾ…"
   },
   "mobile": {
     "mobile_email": "ഇമെയിൽ",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "ഇവിടെ ക്യാമറ തുറക്കാനായില്ല. ഫോണിലെ ക്യാമറ ആപ്പ് ഉപയോഗിച്ച് QR കോഡ് സ്കാൻ ചെയ്ത് നോക്കുക അല്ലെങ്കിൽ വിലാസവും കോഡും സ്വയം നൽകുക.",
     "ui_messages": "സന്ദേശങ്ങൾ",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "ഈ ഫോൺ വിശ്വസനീയമായ ഏത് കമ്പ്യൂട്ടറുമായി ബന്ധിപ്പിക്കണമെന്ന് നിങ്ങൾ തീരുമാനിക്കും.",
-    "ios_trusted_computer": "ഈ ഉപകരണം വിശ്വസനീയമായ ഏത് കമ്പ്യൂട്ടറുമായി ബന്ധിപ്പിക്കണമെന്ന് നിങ്ങൾ തീരുമാനിക്കും."
+    "ios_trusted_computer": "ഈ ഉപകരണം വിശ്വസനീയമായ ഏത് കമ്പ്യൂട്ടറുമായി ബന്ധിപ്പിക്കണമെന്ന് നിങ്ങൾ തീരുമാനിക്കും.",
+    "ios_account_intro": "ഇവിടെ ചാറ്റ് ചെയ്യാൻ നിങ്ങളുടെ ഇമെയിൽ ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക. പിന്നീട് കമ്പ്യൂട്ടറിലേക്ക് കണക്റ്റ് ചെയ്യാം.",
+    "ios_account_other": "മറ്റൊരു അക്കൗണ്ടിൽ സൈൻ ഇൻ ചെയ്യുക",
+    "ios_account_sign_in": "നിങ്ങളുടെ അക്കൗണ്ടിൽ സൈൻ ഇൻ ചെയ്യുക"
   }
 }

@@ -121,10 +121,33 @@ it.each(Object.keys(languages))("reads the packaged account labels from the %s d
   const win = windows[0];
   const senderFrame = win.webContents.mainFrame = { url: win.loadURL.mock.calls[0][0] };
   const [,handle] = win.webContents.ipc.handle.mock.calls[0];
-  const info = handle({ senderFrame }, "info");
+  // Record the actual keys requested by the window. English fallback can otherwise
+  // hide missing tool or accessibility labels behind a nonempty result.
+  const requested = new Set();
+  const create = nativeText.createNativeText;
+  const spy = vi.spyOn(nativeText, "createNativeText").mockImplementation(options => {
+    const text = create(options);
+    return { ...text, t(key, params) {
+      requested.add(key);
+      return text.t(key, params);
+    } };
+  });
+  let info;
+  try {
+    info = handle({ senderFrame }, "info");
+  } finally {
+    spy.mockRestore();
+  }
   const { readFileSync } = await import("node:fs");
   const pack = JSON.parse(readFileSync(new URL(`../src/locales/${language}.json`, import.meta.url), "utf8"));
   expect(info.language.toLowerCase()).toBe(language);
+  expect(requested.has("sidebar.tools")).toBe(true);
+  for (const key of requested) {
+    expect(pack[key]?.trim(), language + " " + key).toBeTruthy();
+  }
+  expect(info.settingsLabel).toBe(pack["native.menu.settings"]);
+  expect(info.toolLabels.tools).toBe(pack["sidebar.tools"]);
+  expect(info.toolLabels.stop).toBe(pack["kenGoal.stop"]);
   expect(info.toolLabels.nextTime).toBe(pack["mobileChat.nextTime"]);
   expect(info.toolLabels.nextTime.trim()).not.toBe("");
   expect(info.labels).toMatchObject({ terms: expect.any(String), confirm: expect.any(String), emailLabel: expect.any(String) });

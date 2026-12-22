@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "Ku kafa tawagarku ta AI",
     "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "Kuɗin da aka riƙe na ɗan lokaci",
     "native.accountChat.reportOwn": "Amfani da makullin API naku na kanku yau (UTC)",
     "native.accountChat.reportPrior": "Kuɗin da OpenRouter ke riƙe da su har yanzu tun kafin yau (UTC)",
-    "native.accountChat.reportMissing": "Ba a samun bayanai"
+    "native.accountChat.reportMissing": "Ba a samun bayanai",
+    "sidebar.tools": "Kayan aiki",
+    "kenGoal.stop": "A dakatar",
+    "native.menu.settings": "Saituna…"
   },
   "mobile": {
     "mobile_email": "Imel",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "An kasa kunna kyamara a nan. Ku gwada karanta lambar QR da manhajar kyamarar wayarku ko ku rubuta adireshin da lambar da kanku.",
     "ui_messages": "Saƙonni",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ku ne za ku zaɓi amintacciyar kwamfuta don haɗa wannan wayar da ita.",
-    "ios_trusted_computer": "Ku ne za ku zaɓi amintacciyar kwamfuta don haɗa wannan na’urar da ita."
+    "ios_trusted_computer": "Ku ne za ku zaɓi amintacciyar kwamfuta don haɗa wannan na’urar da ita.",
+    "ios_account_intro": "Ku shiga da imel ɗinku don tattaunawa a nan. Za ku iya haɗa wannan na’urar da kwamfuta daga baya.",
+    "ios_account_other": "A shiga wani asusu dabam",
+    "ios_account_sign_in": "A shiga asusunku"
   }
 }

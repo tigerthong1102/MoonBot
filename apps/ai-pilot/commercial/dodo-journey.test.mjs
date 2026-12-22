@@ -4,7 +4,7 @@ import { once } from "node:events";
 import test from "node:test";
 import { setImmediate as flush } from "node:timers/promises";
 import { digest, Ledger } from "../ledger.mjs";
-import { accountServer, liveAccountServer } from "./account.mjs";
+import { accountServer, invoiceDownloads, liveAccountServer } from "./account.mjs";
 import { commercialPlans, previousCommercialPlans } from "./catalog.mjs";
 import { createDodoApi } from "./dodo-api.mjs";
 import { dodoBilling } from "./dodo.mjs";
@@ -1909,6 +1909,50 @@ test("downloaded invoices require a current session, an owned grant and matching
   assert.match(response.headers.get("content-disposition"), /^attachment;/);
   assert.equal(await response.text(), pdf);
   assert.equal(reads, 1);
+});
+
+test("invoice capacity is bounded across accounts and recovers after a failed transfer", async () => {
+  const download = invoiceDownloads();
+  const gate = Promise.withResolvers();
+  const active = ["a", "b", "c", "d"].map(owner => download(owner, () => gate.promise));
+  try {
+    await assert.rejects(download("e", () => assert.fail("no free slot")), { status: 429 });
+  } finally {
+    gate.resolve();
+    await Promise.all(active);
+  }
+  await assert.rejects(download("e", async () => { throw new Error("unavailable"); }), /unavailable/);
+  await download("e", async () => {});
+});
+
+test("only one invoice transfer per buyer reaches Dodo and the next download can proceed", async t => {
+  const { buyer, post, profile, checkout, success, webhook, behavior } = await setup(t);
+  await checkout();
+  await webhook(success());
+  const { invoiceView } = (await profile(buyer)).payments[0];
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  let reads = 0;
+  behavior.immediate = url => {
+    if (url.pathname === "/payments/pay_fixture") reads++;
+    if (url.pathname !== "/invoices/payments/pay_fixture") return;
+    started.resolve();
+    return release.promise.then(() =>
+      new Response("%PDF-1.7\nreceipt\n%%EOF", { headers: { "Content-Type": "application/pdf" } }));
+  };
+  const first = post("/invoice", buyer, { invoiceView });
+  try {
+    await Promise.race([started.promise, first.then(() => assert.fail("invoice not started"))]);
+    const busy = await post("/invoice", buyer, { invoiceView });
+    assert.equal(busy.status, 429);
+    assert.deepEqual(await busy.json(), { error: "invoice_busy" });
+    assert.equal(reads, 1);
+  } finally {
+    release.resolve();
+  }
+  assert.equal((await first).status, 200);
+  assert.equal((await post("/invoice", buyer, { invoiceView })).status, 200);
+  assert.equal(reads, 2);
 });
 
 test("a signed-out session cannot receive a PDF requested before logout", async t => {

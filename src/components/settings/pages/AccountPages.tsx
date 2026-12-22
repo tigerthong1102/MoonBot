@@ -43,6 +43,7 @@ export function AccountPage() {
   const billing = planBrowser(config, ctx.admin, setBillingError,
     session?.kind === "session" && !session.cloudGuest && !session.team ? session.id : undefined);
   const webPlan = useWebPlan(billing?.hosted === true, session);
+  const browserTitle = billing && `${t("native.accountChat.browserOpen")} · ${billing.url.hostname}`;
   const sheet = window.ogb?.accountSheet;
   // Main refuses the sheet on a page that isn't the person's own (a self-hosted VPS), and the click would do nothing.
   const sheetOffered = useSheetOffered(elsewhere);
@@ -62,7 +63,7 @@ export function AccountPage() {
           <div className="flex max-w-full flex-wrap justify-end gap-2">
             <a className="ui-button ui-button-pill" data-billing-browser=""
               href={billing.billingUrl.href} target="_blank" rel="noopener noreferrer"
-              title={t("html.openInBrowser", { name: billing.billingUrl.hostname })}
+              title={browserTitle}
               onClick={ctx.desktop || billing.hosted ? event => {
                 event.preventDefault();
                 setBillingError(null);
@@ -70,7 +71,7 @@ export function AccountPage() {
               } : undefined}>{t("settings.plan.browserTitle")}</a>
             <a className="ui-button ui-button-pill ui-button-primary" data-plan-browser=""
               href={billing.url.href} target="_blank" rel="noopener noreferrer"
-              title={t("html.openInBrowser", { name: billing.url.hostname })}
+              title={browserTitle}
               onClick={ctx.desktop || billing.hosted ? event => {
                 event.preventDefault();
                 setBillingError(null);

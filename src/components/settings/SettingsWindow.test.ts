@@ -72,6 +72,7 @@ describe("AI plan access in Account settings", () => {
         expect(html).toContain(block);
         expect(html).toContain('data-plan-browser=""');
         expect(html).toContain('data-billing-browser=""');
+        expect(html.match(/title="Open in browser · billing-test\.startupbot\.ai"/g)).toHaveLength(2);
         expect(html).toContain('href="' + origin + '/?lang=en#billing" target="_blank" rel="noopener noreferrer"');
         expect(html).toContain("Compare plans");
         expect(html).toContain(">billing-test.startupbot.ai<");

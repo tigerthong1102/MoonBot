@@ -261,7 +261,6 @@ export function planPicker({ node, t, price, modal, api, checkout, navigate, ref
       let request;
       try {
         if (entered && !/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(entered)) throw new Error(promoError);
-        // Dodo upgrade previews share a per-account lock with subscription changes.
         if (upgrade && upgradeRequest) await upgradeRequest.catch(() => {});
         if (!fresh()) return;
         const selection = { plan: p.id, amount: p.amount, revision: a.revision };

@@ -213,6 +213,21 @@ export async function liveAccountServer(s, raw, env, ai, { client, http } = {}) 
   return { server: createAccount(s, config, payments, ai, client), payments, owners: config.owners };
 }
 
+export function invoiceDownloads() {
+  const active = new Set();
+  return async (owner, send) => {
+    if (active.has(owner) || active.size >= 4) throw new Fault(429, "invoice_busy");
+    active.add(owner);
+    try {
+      await send();
+    } finally {
+      active.delete(owner);
+    }
+  };
+}
+
+const downloadInvoice = invoiceDownloads();
+
 export function accountServer(s, config, billing, ai, client) {
   check(s.environment === "sandbox", "staging_only");
   return createAccount(s, config, billing, ai, client);
@@ -483,19 +498,30 @@ function createAccount(
         const prior = s.contract(owner);
         if (!prior || s.restartable(prior)) await billing.refreshOffers();
       }
-      const user = await authorize();
       if (path === "/invoice" && billing.provider === "dodo" && billing.invoice) {
-        const row = s.all("SELECT payment FROM grants WHERE owner=?", owner)
-          .find(r => r.payment?.startsWith("dodo:pay_") && invoiceView(view, r.payment) === body.invoiceView);
-        if (!row) throw new Fault(404, "invoice_unavailable");
-        const pdf = await billing.invoice(owner, row.payment);
-        await authorize();
-        res.writeHead(200, {
-          "Content-Type": "application/pdf",
-          "Content-Disposition": 'attachment; filename="StartupBot-invoice.pdf"',
+        await downloadInvoice(owner, async () => {
+          await authorize();
+          const row = s.all("SELECT payment FROM grants WHERE owner=?", owner)
+            .find(r => r.payment?.startsWith("dodo:pay_") && invoiceView(view, r.payment) === body.invoiceView);
+          if (!row) throw new Fault(404, "invoice_unavailable");
+          if (res.destroyed) return;
+          const pdf = await billing.invoice(owner, row.payment);
+          if (res.destroyed) return;
+          await authorize();
+          if (res.destroyed) return;
+          res.setTimeout(30000, () => res.destroy());
+          res.writeHead(200, {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": 'attachment; filename="StartupBot-invoice.pdf"',
+          });
+          await new Promise(resolve => {
+            res.once("close", resolve);
+            res.end(pdf, resolve);
+          });
         });
-        return res.end(pdf);
+        return;
       }
+      const user = await authorize();
       if (path === "/account") {
         const contract = s.contract(owner);
         const managed = contract?.subscription && !s.restartable(contract);

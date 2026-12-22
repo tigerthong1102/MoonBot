@@ -10,7 +10,7 @@ const start = Date.UTC(2032, 1, 3, 12);
 const end = Date.UTC(2032, 2, 3, 12);
 const plans = commercialPlans.map(plan => ({ ...plan, models: ["openai/demo"], available: true }));
 
-async function setup(t, { hash = "#billing", flags, status, manage, quote } = {}) {
+async function setup(t, { hash = "#billing", flags, status, manage, quote, storage } = {}) {
   const win = new Window({
     url: "https://billing.example.org/?lang=en" + hash,
     settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true, disableJavaScriptEvaluation: true },
@@ -42,7 +42,7 @@ async function setup(t, { hash = "#billing", flags, status, manage, quote } = {}
     return Response.json({ error: "unexpected" }, { status: 400 });
   };
   for (const [key, value] of Object.entries({
-    window: win, document: doc, sessionStorage: win.sessionStorage, BroadcastChannel: undefined, fetch, location,
+    window: win, document: doc, sessionStorage: storage ?? win.sessionStorage, BroadcastChannel: undefined, fetch, location,
   })) {
     const prior = Object.getOwnPropertyDescriptor(globalThis, key);
     Object.defineProperty(globalThis, key, { configurable: true, value });
@@ -68,6 +68,14 @@ async function setup(t, { hash = "#billing", flags, status, manage, quote } = {}
   assert.equal(el("member").hidden, false);
   return { account, win, doc, el, calls, redirected, go, tick, paths: () => calls.map(c => c.url) };
 }
+
+for (const direct of [true, false]) test(`blocked session storage preserves only a direct web return link, direct=${direct}`, async t => {
+  const hash = direct ? "&entry=web#plans" : "#plans";
+  const blocked = () => { throw new DOMException("Storage disabled", "SecurityError"); };
+  const f = await setup(t, { hash, storage: { getItem: blocked, setItem: blocked, removeItem: blocked } });
+  assert.equal(Boolean(f.el("returnWeb")), direct);
+  assert.deepEqual(f.paths(), ["/account"]);
+});
 
 test("account, billing and plans switch screens and focus without implicit actions", async t => {
   const f = await setup(t, { hash: "#account" });

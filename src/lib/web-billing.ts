@@ -3,8 +3,6 @@ import { readSessionState, type SessionState } from "./session";
 
 export const webApp = "https://app.startupbot.ai";
 
-// Reuse the user's checkout, including a challenge on the provider's origin.
-// Never replace or inspect a payment page that's already open.
 let active: { origin: string; session: string; tab: Window } | undefined;
 export function openBillingTab(url: URL, session: string) {
   if (active && !active.tab.closed && active.origin === url.origin && active.session === session) {
@@ -32,8 +30,6 @@ export function openBillingTab(url: URL, session: string) {
   }
 }
 
-// The web gateway derives this reduced view from the verified account.
-// This is presentation only. It cannot authorize a charge or a managed AI call.
 export async function activeWebPlan(id: string, signal: AbortSignal) {
   if (!id || signal.aborted) return;
   const response = await fetch("/api/account-usage", {

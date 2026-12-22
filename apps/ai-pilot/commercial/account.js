@@ -105,17 +105,23 @@ if (dodoPage) {
 }
 
 // A return hint can change navigation only. Entitlements always come from /account.
-function setupWebReturn() {
-  const query = new URLSearchParams(location.search);
+function hasWebReturn() {
+  const direct = new URLSearchParams(location.search).get("entry") === "web";
   const key = "startupbot-billing-web-return";
-  let fromWeb = query.get("entry") === "web";
   try {
-    const deadline = Number(sessionStorage.getItem(key));
-    if (fromWeb) sessionStorage.setItem(key, String(Date.now() + 86400000));
-    else if (returned && deadline > Date.now()) fromWeb = true;
-    else sessionStorage.removeItem(key);
-  } catch { /* The initial link still works without storage. */ }
-  if (!fromWeb) return;
+    if (direct) {
+      sessionStorage.setItem(key, String(Date.now() + 86400000));
+      return true;
+    }
+    if (returned && Number(sessionStorage.getItem(key)) > Date.now()) return true;
+    sessionStorage.removeItem(key);
+    return false;
+  } catch {
+    return direct;
+  }
+}
+function setupWebReturn() {
+  if (!hasWebReturn()) return;
   const back = node(document.querySelector("header"), "button", t("Quay lại StartupBot", "Back to StartupBot"));
   back.id = "returnWeb";
   back.type = "button";

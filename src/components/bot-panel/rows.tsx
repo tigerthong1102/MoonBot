@@ -219,7 +219,8 @@ export interface SegmentOption<V extends string> {
   tooltip?: string;
 }
 
-export function Segmented<V extends string>({ options, value, onChange, label, attr }: {
+export function Segmented<V extends string>({ options, value, onChange, label, attr, wrap = false }: {
+  wrap?: boolean;
   options: readonly SegmentOption<V>[];
   value: string | null | undefined;
   onChange: (value: V) => void;
@@ -227,7 +228,7 @@ export function Segmented<V extends string>({ options, value, onChange, label, a
   attr: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex w-full rounded-full bg-ink/[0.05] p-[3px]">
+    <div role="group" aria-label={label} className={cn("flex w-full bg-ink/[0.05] p-[3px]", wrap ? "flex-wrap rounded-2xl" : "rounded-full")}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -238,7 +239,8 @@ export function Segmented<V extends string>({ options, value, onChange, label, a
           title={option.tooltip}
           onClick={() => onChange(option.value)}
           className={cn(
-            "min-w-0 flex-auto truncate whitespace-nowrap rounded-full px-1.5 py-1.5 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+            "min-w-0 px-1.5 py-1.5 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+            wrap ? "max-w-full flex-[1_1_9rem] whitespace-normal rounded-xl leading-5 [overflow-wrap:anywhere] max-sm:min-h-11" : "flex-auto truncate whitespace-nowrap rounded-full",
             value === option.value ? "bg-ink/[0.14] text-ink" : "text-ink-secondary enabled:hover:text-ink",
           )}
         >

@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "သင့် AI အဖွဲ့ကို ဖွဲ့စည်းပါ",
     "native.accountChat.deviceLogin": "အကောင့်ဖွင့်ပါ သို့မဟုတ် အကောင့်ဝင်ပါ",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "ယာယီထိန်းထားသည့်ငွေ",
     "native.accountChat.reportOwn": "ကိုယ်ပိုင် API ကီးဖြင့် ယနေ့သုံးစွဲမှု (UTC)",
     "native.accountChat.reportPrior": "ယနေ့ (UTC) မတိုင်မီကတည်းက OpenRouter အတွက် ထိန်းထားဆဲငွေ",
-    "native.accountChat.reportMissing": "ဒေတာ မရရှိနိုင်ပါ"
+    "native.accountChat.reportMissing": "ဒေတာ မရရှိနိုင်ပါ",
+    "sidebar.tools": "ကိရိယာများ",
+    "kenGoal.stop": "ရပ်ပါ",
+    "native.menu.settings": "ဆက်တင်များ…"
   },
   "mobile": {
     "mobile_legacy_code": "အီးမေးလ်ကုဒ်ကို စကားဝှက်မရှိသော အကောင့်များအတွက်သာ သုံးနိုင်ပါသည်။",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "ဤနေရာတွင် ကင်မရာဖွင့်၍ မရပါ။ ဖုန်း၏ ကင်မရာအက်ပ်ဖြင့် QR ကုဒ်ကို စကင်ဖတ်ကြည့်ပါ သို့မဟုတ် လိပ်စာနှင့် ကုဒ်ကို ကိုယ်တိုင်ထည့်ပါ။",
     "ui_messages": "စာများ",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "ဒီဖုန်းနဲ့ ချိတ်ဆက်ဖို့ ယုံကြည်ရတဲ့ ကွန်ပျူတာကို သင်ကိုယ်တိုင် ရွေးချယ်ပါတယ်။",
-    "ios_trusted_computer": "ဒီစက်နဲ့ ချိတ်ဆက်ဖို့ ယုံကြည်ရတဲ့ ကွန်ပျူတာကို သင်ကိုယ်တိုင် ရွေးချယ်ပါတယ်။"
+    "ios_trusted_computer": "ဒီစက်နဲ့ ချိတ်ဆက်ဖို့ ယုံကြည်ရတဲ့ ကွန်ပျူတာကို သင်ကိုယ်တိုင် ရွေးချယ်ပါတယ်။",
+    "ios_account_intro": "ဒီမှာ စကားပြောဖို့ သင့်အီးမေးလ်နဲ့ အကောင့်ဝင်ပါ။ ကွန်ပျူတာနဲ့ နောက်မှ ချိတ်ဆက်နိုင်ပါတယ်။",
+    "ios_account_other": "အခြားအကောင့်နဲ့ ဝင်ပါ",
+    "ios_account_sign_in": "သင့်အကောင့်နဲ့ ဝင်ပါ"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "ನಿಮ್ಮ AI ತಂಡವನ್ನು ಕಟ್ಟಿಕೊಳ್ಳಿ",
     "native.accountChat.deviceLogin": "ಖಾತೆ ತೆರೆಯಿರಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "ತಾತ್ಕಾಲಿಕವಾಗಿ ತಡೆಹಿಡಿದ ಮೊತ್ತ",
     "native.accountChat.reportOwn": "ಇಂದು ನಿಮ್ಮ ಸ್ವಂತ API ಕೀ ಮೂಲಕ ಬಳಕೆ (UTC)",
     "native.accountChat.reportPrior": "ಹಿಂದಿನ ದಿನಗಳಿಂದ (UTC) OpenRouter ಇನ್ನೂ ತಡೆಹಿಡಿದಿರುವ ಮೊತ್ತ",
-    "native.accountChat.reportMissing": "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
+    "native.accountChat.reportMissing": "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ",
+    "sidebar.tools": "ಪರಿಕರಗಳು",
+    "kenGoal.stop": "ನಿಲ್ಲಿಸಿ",
+    "native.menu.settings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು…"
   },
   "mobile": {
     "mobile_email": "ಇಮೇಲ್",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "ಇಲ್ಲಿ ಕ್ಯಾಮೆರಾ ತೆರೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಫೋನ್‌ನ ಕ್ಯಾಮೆರಾ ಆ್ಯಪ್ ಮೂಲಕ QR ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ನೋಡಿ ಅಥವಾ ವಿಳಾಸ ಮತ್ತು ಕೋಡ್ ಅನ್ನು ನೀವೇ ನಮೂದಿಸಿ.",
     "ui_messages": "ಸಂದೇಶಗಳು",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "ಈ ಫೋನನ್ನು ಯಾವ ವಿಶ್ವಾಸಾರ್ಹ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಬೇಕೆಂದು ನೀವೇ ನಿರ್ಧರಿಸುತ್ತೀರಿ.",
-    "ios_trusted_computer": "ಈ ಸಾಧನವನ್ನು ಯಾವ ವಿಶ್ವಾಸಾರ್ಹ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಬೇಕೆಂದು ನೀವೇ ನಿರ್ಧರಿಸುತ್ತೀರಿ."
+    "ios_trusted_computer": "ಈ ಸಾಧನವನ್ನು ಯಾವ ವಿಶ್ವಾಸಾರ್ಹ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಬೇಕೆಂದು ನೀವೇ ನಿರ್ಧರಿಸುತ್ತೀರಿ.",
+    "ios_account_intro": "ಇಲ್ಲಿ ಚಾಟ್ ಮಾಡಲು ನಿಮ್ಮ ಇಮೇಲ್ ಬಳಸಿ ಸೈನ್ ಇನ್ ಮಾಡಿ. ನಂತರ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಬಹುದು.",
+    "ios_account_other": "ಬೇರೆ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    "ios_account_sign_in": "ನಿಮ್ಮ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ"
   }
 }

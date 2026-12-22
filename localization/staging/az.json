@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "Öz AI komandanızı yaradın",
     "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "Müvəqqəti bloklanmış məbləğ",
     "native.accountChat.reportOwn": "Bu gün öz API açarınızla istifadə (UTC)",
     "native.accountChat.reportPrior": "OpenRouter üzrə əvvəlki günlərdən (UTC) bəri blokda qalan məbləğ",
-    "native.accountChat.reportMissing": "Məlumat əlçatan deyil"
+    "native.accountChat.reportMissing": "Məlumat əlçatan deyil",
+    "sidebar.tools": "Alətlər",
+    "kenGoal.stop": "Dayandır",
+    "native.menu.settings": "Parametrlər…"
   },
   "mobile": {
     "mobile_email": "E-poçt",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "Kameranı işə salmaq mümkün olmadı. QR kodunu telefonun Kamera tətbiqi ilə skan etməyə çalışın və ya ünvanı və kodu əl ilə daxil edin.",
     "ui_messages": "Mesajlar",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Bu telefonu qoşmaq üçün etibar etdiyiniz kompüteri özünüz seçirsiniz.",
-    "ios_trusted_computer": "Bu cihazı qoşmaq üçün etibar etdiyiniz kompüteri özünüz seçirsiniz."
+    "ios_trusted_computer": "Bu cihazı qoşmaq üçün etibar etdiyiniz kompüteri özünüz seçirsiniz.",
+    "ios_account_intro": "Burada söhbət etmək üçün e-poçt ünvanınızla daxil olun. Daha sonra kompüterə qoşula bilərsiniz.",
+    "ios_account_other": "Başqa hesaba daxil ol",
+    "ios_account_sign_in": "Hesabına daxil ol"
   }
 }

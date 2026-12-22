@@ -134,8 +134,8 @@
     },
     "android/app/build.gradle.kts": {
       "category": "C",
-      "sha256": "acf280320fc6b6535883df4d4b2edb1fc1e0120999b60e28155cbd63b6e9e307",
-      "evidence": "ZXing Core 3.5.4 and both gallery asset paths retained. Firebase Analytics 23.2.0 from main, exact Google inputs and SDK credits verified by compliance/mobile.py. No ML Kit. Service terms are separate from code credits. See compliance/README.md."
+      "sha256": "f31de1793385bd832d6f3f011b2d9a190368ec8e766c0f768bdbe7b4de80570a",
+      "evidence": "PR #662, blob 96a9949b8576894fc25c9c37686a03c5a252ae57 compared with 13aba30c26. First-party Direct APK variant, browser origin and host tests only. Unchanged plugins, dependencies, JNI inputs, assets and notices. ZXing Core 3.5.4 and both gallery asset paths retained. Firebase Analytics 23.2.0 from main, exact Google inputs and SDK credits verified by compliance/mobile.py. No ML Kit. Service terms are separate from code credits. See compliance/README.md."
     },
     "third_party/android/zxing-NOTICE.txt": {
       "category": "A",

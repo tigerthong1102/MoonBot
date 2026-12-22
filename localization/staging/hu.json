@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "Állítsa össze saját AI-csapatát",
     "native.accountChat.deviceLogin": "Regisztráció vagy bejelentkezés",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "Ideiglenesen zárolt összeg",
     "native.accountChat.reportOwn": "Mai használat saját API-kulccsal (UTC)",
     "native.accountChat.reportPrior": "Korábbi napokról (UTC) még érvényben lévő OpenRouter-zárolások",
-    "native.accountChat.reportMissing": "Az adatok nem érhetők el"
+    "native.accountChat.reportMissing": "Az adatok nem érhetők el",
+    "sidebar.tools": "Eszközök",
+    "kenGoal.stop": "Leállítás",
+    "native.menu.settings": "Beállítások…"
   },
   "mobile": {
     "mobile_legacy_code": "Az e-mailben kapott kód csak jelszó nélküli fiókokhoz használható.",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "Nem sikerült elindítani a kamerát. Próbálja meg beolvasni a QR-kódot a telefon kameraalkalmazásával, vagy adja meg kézzel a címet és a kódot.",
     "ui_messages": "Üzenetek",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ön dönti el, melyik megbízható számítógéphez csatlakozzon ez a telefon.",
-    "ios_trusted_computer": "Ön dönti el, melyik megbízható számítógéphez csatlakozzon ez az eszköz."
+    "ios_trusted_computer": "Ön dönti el, melyik megbízható számítógéphez csatlakozzon ez az eszköz.",
+    "ios_account_intro": "Ha itt szeretne csevegni, jelentkezzen be az e-mail-címével. Később számítógéphez is csatlakozhat.",
+    "ios_account_other": "Bejelentkezés másik fiókba",
+    "ios_account_sign_in": "Bejelentkezés saját fiókba"
   }
 }

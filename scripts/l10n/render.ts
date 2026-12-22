@@ -21,8 +21,9 @@ const script = await build({
   bundle: true, platform: "browser", format: "iife", write: false,
 });
 const styles = inboxSkinCSS(read("src/styles.css"));
-const fallback = JSON.parse(read("src/locales/en.json"));
-const accountKeys = Object.keys(fallback).filter(key => key.startsWith("native.accountChat."));
+const english = JSON.parse(read("src/locales/en.json"));
+const accountKeys = Object.keys(english).filter(key => key.startsWith("native.accountChat."));
+const viewports = [[320, 568], [390, 844], [568, 320], [667, 375], [800, 844]] as const;
 const checks: { locale: string; width: number; stage: string; defects: string[] }[] = [];
 
 async function measure(page: Page, locale: string, width: number, stage: string, direction: string) {
@@ -58,8 +59,8 @@ async function measure(page: Page, locale: string, width: number, stage: string,
 async function checkNotice(page: Page, locale: string, stage: string, label: string) {
   if (!await page.waitFor(`document.getElementById("status").textContent === ${JSON.stringify(label)}`, 2000))
     throw Error(locale + " incorrect notice for " + stage);
-  for (const width of [320, 390, 800]) {
-    await page.send("Emulation.setDeviceMetricsOverride", { width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: false });
+  for (const [width, height] of viewports) {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
     const defects = await page.evaluate<string[]>(`(async () => {
       const get = id => document.getElementById(id);
       const failures = [];
@@ -114,8 +115,8 @@ async function chat(page: Page, locale: string, direction: string, labels: Recor
   await checkNotice(page, locale, "devicePending", labels.devicePending);
   await page.evaluate(`document.getElementById("loginButton").click()`);
   if (!await page.waitFor("document.querySelectorAll('article').length === 3", 2000)) throw Error(locale + " chat not ready");
-  for (const width of [320, 390, 800]) {
-    await page.send("Emulation.setDeviceMetricsOverride", { width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: false });
+  for (const [width, height] of viewports) {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
     const defects = await page.evaluate<string[]>(`(async () => {
       await document.fonts.ready;
       const failures = [];
@@ -146,6 +147,9 @@ async function chat(page: Page, locale: string, direction: string, labels: Recor
         if (node.offsetWidth < 44 || node.offsetHeight < 44) failures.push(node.id + " target");
       };
       target(get("send"));
+      target(get("toolsTitle"));
+      if (!get("toolsTitle").textContent.trim() || !get("stopTurn").textContent.trim() ||
+          !get("preferences").getAttribute("aria-label")?.trim()) failures.push("missing account control");
       get("preferences").click();
       target(get("sharing"));
       const terms = get("terms");
@@ -169,8 +173,8 @@ async function chat(page: Page, locale: string, direction: string, labels: Recor
     document.getElementById("create").click();`);
   if (!await page.waitFor("document.getElementById('threads').value === 'second' && document.getElementById('prompt').value === ''", 2000))
     throw Error(locale + " new conversation");
-  for (const width of [320, 390, 800]) {
-    await page.send("Emulation.setDeviceMetricsOverride", { width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: false });
+  for (const [width, height] of viewports) {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
     const defects = await page.evaluate<string[]>(`(() => {
       const get = id => document.getElementById(id);
       const failures = [];
@@ -226,14 +230,15 @@ try {
     const staged = "localization/staging/" + row.id + ".json";
     if (!row.shipping && !existsSync(new URL(staged, root))) throw Error(row.id + " missing account fixture");
     const strings = row.shipping ? JSON.parse(read("src/locales/" + row.id + ".json")) : JSON.parse(read(staged)).desktop;
-    const labels = Object.fromEntries(accountKeys.map(key => {
-      if (typeof strings[key] !== "string" || !strings[key].trim()) throw Error(row.id + " missing " + key);
-      return [key.slice("native.accountChat.".length), strings[key]];
-    }));
-    const catalog = { ...fallback, ...strings };
-    const toolLabels = { tools: catalog["sidebar.tools"], stop: catalog["kenGoal.stop"] };
+    const required = (key: string): string => {
+      const value = strings[key];
+      if (typeof value !== "string" || !value.trim()) throw Error(row.id + " missing " + key);
+      return value;
+    };
+    const labels = Object.fromEntries(accountKeys.map(key => [key.slice("native.accountChat.".length), required(key)]));
+    const toolLabels = { tools: required("sidebar.tools"), stop: required("kenGoal.stop") };
     const info = {
-      language: row.tag, toolLabels, settingsLabel: catalog["native.menu.settings"],
+      language: row.tag, toolLabels, settingsLabel: required("native.menu.settings"),
       host: "mobile.example.invalid", labels, styles, maxMessageBytes: 1024, skin: "daylight",
     };
     const page = await chrome.newPage({ storage: {} });
@@ -263,8 +268,8 @@ try {
       });
       await page.send("Page.navigate", { url: pathToFileURL(join(fixture, "index.html")).href });
       if (!await page.waitFor("document.querySelector('#login')?.hidden === false", 8000)) throw Error(row.id + " not ready");
-      for (const width of [320, 390, 800]) {
-        await page.send("Emulation.setDeviceMetricsOverride", { width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: false });
+      for (const [width, height] of viewports) {
+        await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
         await measure(page, row.id, width, "login", row.dir);
         for (const [stage, button] of [["device", "loginButton"], ["otp", "legacyCode"]] as const) {
           await page.evaluate(`document.getElementById('email').value = "very.long.example.address.for.layout@mobile.example.invalid";

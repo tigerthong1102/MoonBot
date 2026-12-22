@@ -12,7 +12,7 @@ const entry = readFileSync(join(dist, "index.html"), "utf8");
 const cssPath = entry.match(/<link rel="stylesheet"[^>]*href="\/([^"]+)"/)[1];
 const css = readFileSync(join(dist, cssPath), "utf8").replace(/url\(\/?assets\/([\w.-]+\.woff2)\)/g,
   (_, font) => "url(data:font/woff2;base64," + readFileSync(join(dist, "assets", font)).toString("base64") + ")");
-const mode = process.env.CALL_SCENES ? "call" : process.env.COMPOSER_SCENES ? "composer" : process.env.APPROVAL_SCENES ? "approval" :
+const mode = process.env.DEVICE_SCENES ? "device" : process.env.CALL_SCENES ? "call" : process.env.COMPOSER_SCENES ? "composer" : process.env.APPROVAL_SCENES ? "approval" :
   process.env.ACCESS_SCENES ? "access" : process.env.SETUP_SCENES ? "setup" : "billing";
 const bundle = await build({
   entryPoints: [`scripts/l10n/${mode === "setup" ? "billing" : mode}-scenes.jsx`], bundle: true, platform: "browser", format: "iife", loader: { ".css": "empty", ".png": "dataurl" },
@@ -25,6 +25,7 @@ const bundle = await build({
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": "{}", "import.meta.glob": "fixtureImages" },
 });
 const views = {
+  device: ["typed", "linked", "details", "guestShare", "ownerShare", "emptyShare", "phones", "shared", "removed", "serverCommands"],
   call: ["openai", "azure", "custom", "gemini", "elevenlabs", "fish", "codex", "overrideFish", "overrideOpen"],
   composer: ["commands", "mention", "unmatched", "retry", "excerpt", "stop", "stopping", "next", "capacity", "context", "roomContext"],
   approval: ["menuWide", "menuCompact", "session", "key", "command", "computer", "longSite", "outbound"],
@@ -148,7 +149,7 @@ try {
       if (output && width === 320 && font === 16) {
         const { data } = await page.send("Page.captureScreenshot", { format: "png" });
         writeFileSync(join(output, row.id + "-" + view + ".png"), Buffer.from(data, "base64"));
-        if (mode === "call" || ["commands", "stop", "mention", "command", "menuWide", "menuCompact", "phone", "edit", "cancel", "replace", "late", "pending", "devices", "intent", "signin", "files", "lent", "welcome", "usage"].includes(view)) {
+        if (mode === "device" || mode === "call" || ["commands", "stop", "mention", "command", "menuWide", "menuCompact", "phone", "edit", "cancel", "replace", "late", "pending", "devices", "intent", "signin", "files", "lent", "welcome", "usage"].includes(view)) {
           const bottom = await page.evaluate(`(() => {
             const root = document.querySelector("[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
             const target = root.querySelector("[data-welcome-files=folders]") ?? root.querySelector("[role=alert]") ?? Array.from(root.querySelectorAll("button")).at(-1);

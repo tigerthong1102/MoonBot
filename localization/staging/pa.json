@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "ਆਪਣੀ AI ਟੀਮ ਬਣਾਓ",
     "native.accountChat.deviceLogin": "ਖਾਤਾ ਬਣਾਓ ਜਾਂ ਸਾਈਨ ਇਨ ਕਰੋ",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "ਆਰਜ਼ੀ ਤੌਰ ’ਤੇ ਰੋਕੀ ਹੋਈ ਰਕਮ",
     "native.accountChat.reportOwn": "ਤੁਹਾਡੀ ਆਪਣੀ API ਕੁੰਜੀ ਨਾਲ ਅੱਜ ਦੀ ਵਰਤੋਂ (UTC)",
     "native.accountChat.reportPrior": "OpenRouter ਦੇ ਬਜਟ ਵਿੱਚ ਪਿਛਲੇ ਦਿਨਾਂ (UTC) ਤੋਂ ਹਾਲੇ ਵੀ ਰੋਕੀ ਹੋਈ ਰਕਮ",
-    "native.accountChat.reportMissing": "ਡਾਟਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ"
+    "native.accountChat.reportMissing": "ਡਾਟਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ",
+    "sidebar.tools": "ਟੂਲ",
+    "kenGoal.stop": "ਰੋਕੋ",
+    "native.menu.settings": "ਸੈਟਿੰਗਾਂ…"
   },
   "mobile": {
     "mobile_email": "ਈਮੇਲ",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "ਇੱਥੇ ਕੈਮਰਾ ਚਾਲੂ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਫ਼ੋਨ ਦੀ ਕੈਮਰਾ ਐਪ ਨਾਲ QR ਕੋਡ ਸਕੈਨ ਕਰਕੇ ਦੇਖੋ ਜਾਂ ਪਤਾ ਅਤੇ ਕੋਡ ਆਪ ਦਾਖਲ ਕਰੋ।",
     "ui_messages": "ਸੁਨੇਹੇ",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "ਇਸ ਫ਼ੋਨ ਨੂੰ ਕਿਹੜੇ ਭਰੋਸੇਯੋਗ ਕੰਪਿਊਟਰ ਨਾਲ ਕਨੈਕਟ ਕਰਨਾ ਹੈ, ਇਹ ਤੁਸੀਂ ਤੈਅ ਕਰਦੇ ਹੋ।",
-    "ios_trusted_computer": "ਇਸ ਡੀਵਾਈਸ ਨੂੰ ਕਿਹੜੇ ਭਰੋਸੇਯੋਗ ਕੰਪਿਊਟਰ ਨਾਲ ਕਨੈਕਟ ਕਰਨਾ ਹੈ, ਇਹ ਤੁਸੀਂ ਤੈਅ ਕਰਦੇ ਹੋ।"
+    "ios_trusted_computer": "ਇਸ ਡੀਵਾਈਸ ਨੂੰ ਕਿਹੜੇ ਭਰੋਸੇਯੋਗ ਕੰਪਿਊਟਰ ਨਾਲ ਕਨੈਕਟ ਕਰਨਾ ਹੈ, ਇਹ ਤੁਸੀਂ ਤੈਅ ਕਰਦੇ ਹੋ।",
+    "ios_account_intro": "ਇੱਥੇ ਚੈਟ ਕਰਨ ਲਈ ਆਪਣੀ ਈਮੇਲ ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ। ਤੁਸੀਂ ਬਾਅਦ ਵਿੱਚ ਕੰਪਿਊਟਰ ਨਾਲ ਕਨੈਕਟ ਕਰ ਸਕਦੇ ਹੋ।",
+    "ios_account_other": "ਕਿਸੇ ਹੋਰ ਖਾਤੇ ਵਿੱਚ ਸਾਈਨ ਇਨ ਕਰੋ",
+    "ios_account_sign_in": "ਆਪਣੇ ਖਾਤੇ ਵਿੱਚ ਸਾਈਨ ਇਨ ਕਰੋ"
   }
 }

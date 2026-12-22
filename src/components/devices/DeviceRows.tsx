@@ -51,7 +51,7 @@ function DeviceRow({ device, mark, opened, onAction, now }: {
         <span aria-hidden="true" className={SLOT}>{mark ?? <SettingsMark><Icon /></SettingsMark>}</span>
         <button type="button" data-device-node={node} aria-expanded={open} aria-controls={detailsId} aria-label={label} title={device.name}
           onClick={() => opened.toggle(device.id)}
-          className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 text-start after:absolute after:inset-0 after:content-[''] hover:after:bg-ink/[0.03] focus-visible:outline-none! focus-visible:after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus">
+          className="flex min-w-0 flex-1 cursor-pointer flex-col max-sm:min-h-11 max-sm:justify-center gap-0.5 text-start after:absolute after:inset-0 after:content-[''] hover:after:bg-ink/[0.03] focus-visible:outline-none! focus-visible:after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus">
           <span className="break-words text-[14px] font-medium leading-5 text-ink">{device.name}</span>
           <StatusLine device={device} now={now} />
           {bots.length > 0 && <span className="pt-1 @min-[480px]/rows:hidden"><BotsOn bots={bots} /></span>}
@@ -59,7 +59,7 @@ function DeviceRow({ device, mark, opened, onAction, now }: {
         {bots.length > 0 && <span className="hidden @min-[480px]/rows:flex"><BotsOn bots={bots} /></span>}
         {need && !open && (
           <button type="button" data-row-action={need.type} onClick={() => onAction(device, need)} aria-label={`${actionLabel(need)}: ${device.name}`}
-            className="ui-button ui-button-sm relative z-10 shrink-0">{actionLabel(need)}</button>
+            className="ui-button ui-button-sm max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11 relative z-10 shrink-0">{actionLabel(need)}</button>
         )}
         <ChevronRight size={14} aria-hidden="true" className={cn("-me-1 shrink-0 text-ink-tertiary transition-transform duration-150 motion-reduce:transition-none rtl:-scale-x-100", open && "rotate-90")} />
       </div>
@@ -111,19 +111,19 @@ function NetworkRow({ network, line, action, secondary, share }: { network: Priv
             {shown && <span data-network-line={network.state} aria-live="polite" className="text-[13px] leading-[18px] text-ink-secondary">{shown}</span>}
             {phonesOff && share && <span className="pt-1.5">
               <button type="button" data-network-phones-off="" title={t("devicesPage.network.turnOffHint")} disabled={share.busy} onClick={phonesOff}
-                className="ui-button ui-button-sm">{t("devicesPage.network.turnOff")}</button>
+                className="ui-button ui-button-sm max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11">{t("devicesPage.network.turnOff")}</button>
             </span>}
           </div>
         </div>
         {(action || secondary || share) && (
-          <span className="ms-auto flex shrink-0 items-center gap-2 ps-11 @min-[480px]/rows:ps-0">
+          <span className="ms-auto flex max-w-full flex-wrap items-center gap-2 [overflow-wrap:anywhere] ps-11 @min-[480px]/rows:ps-0">
             {action && (action.href
-              ? <a href={action.href} target="_blank" rel="noreferrer" className="ui-button ui-button-sm" data-network-action="">{action.label}</a>
-              : <button type="button" className="ui-button ui-button-sm" data-network-action="" disabled={action.busy} onClick={action.run}>{action.label}</button>)}
+              ? <a href={action.href} target="_blank" rel="noreferrer" className="ui-button ui-button-sm max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11" data-network-action="">{action.label}</a>
+              : <button type="button" className="ui-button ui-button-sm max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11" data-network-action="" disabled={action.busy} onClick={action.run}>{action.label}</button>)}
             {secondary}
-            {share && <label className="flex cursor-pointer items-center gap-2 text-[13px] leading-[18px] text-ink">
+            {share && <label className="flex min-w-0 cursor-pointer items-center gap-2 text-[13px] max-sm:min-h-11 leading-[18px] text-ink">
               {shareLabel}
-              <Switch checked={share.on} aria-label={shareLabel} data-network-share={share.on ? "on" : "off"}
+              <Switch className="rtl:-scale-x-100 max-sm:h-[44px] max-sm:w-[44px] max-sm:border-y-[10px] max-sm:border-transparent max-sm:bg-clip-padding" checked={share.on} aria-label={shareLabel} data-network-share={share.on ? "on" : "off"}
                 disabled={share.busy || (share.blocked && !share.on)} onClick={share.onToggle} />
             </label>}
           </span>
@@ -202,7 +202,7 @@ export function DevicesNotice({ text, onDismiss }: { text: string; onDismiss: ()
     <div ref={line} role="status" className="flex scroll-mt-4 items-center gap-3 rounded-[12px] bg-menu py-1.5 ps-4 pe-2 shadow-[inset_0_0_0_0.5px_var(--settings-edge)]">
       <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success"><Check size={12} strokeWidth={2.5} /></span>
       <span data-devices-notice="" className="min-w-0 flex-1 py-1 text-[13px] font-medium leading-[18px] text-ink">{text}</span>
-      <button type="button" data-devices-notice-close="" aria-label={t("notice.dismiss")} title={t("notice.dismiss")} onClick={onDismiss} className="ui-icon-button size-7 shrink-0"><X size={14} aria-hidden="true" /></button>
+      <button type="button" data-devices-notice-close="" aria-label={t("notice.dismiss")} title={t("notice.dismiss")} onClick={onDismiss} className="ui-icon-button size-7 shrink-0 max-sm:min-h-11 max-sm:min-w-11"><X size={14} aria-hidden="true" /></button>
     </div>
   );
 }

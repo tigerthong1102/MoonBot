@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "ඔබේ AI කණ්ඩායම ගොඩනඟන්න",
     "native.accountChat.deviceLogin": "ලියාපදිංචි වන්න හෝ ඇතුළු වන්න",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "තාවකාලිකව රඳවා ඇති මුදල",
     "native.accountChat.reportOwn": "ඔබේම API යතුරෙන් අද කළ භාවිතය (UTC)",
     "native.accountChat.reportPrior": "අද (UTC) ආරම්භයට පෙර සිට OpenRouter සඳහා තවමත් රඳවා ඇති මුදල",
-    "native.accountChat.reportMissing": "දත්ත ලබාගත නොහැක"
+    "native.accountChat.reportMissing": "දත්ත ලබාගත නොහැක",
+    "sidebar.tools": "මෙවලම්",
+    "kenGoal.stop": "නවත්වන්න",
+    "native.menu.settings": "සැකසීම්…"
   },
   "mobile": {
     "mobile_email": "ඊමේල් ලිපිනය",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "මෙහි කැමරාව විවෘත කළ නොහැකි විය. දුරකථනයේ කැමරා යෙදුමෙන් QR කේතය ස්කෑන් කර බලන්න. නැත්නම් ලිපිනය සහ කේතය ඔබම ඇතුළත් කරන්න.",
     "ui_messages": "පණිවිඩ",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "මේ දුරකථනය සම්බන්ධ කිරීමට ඔබ විශ්වාස කරන පරිගණකයක් තෝරාගන්නේ ඔබයි.",
-    "ios_trusted_computer": "මේ උපාංගය සම්බන්ධ කිරීමට ඔබ විශ්වාස කරන පරිගණකයක් තෝරාගන්නේ ඔබයි."
+    "ios_trusted_computer": "මේ උපාංගය සම්බන්ධ කිරීමට ඔබ විශ්වාස කරන පරිගණකයක් තෝරාගන්නේ ඔබයි.",
+    "ios_account_intro": "මෙහි කතාබස් කිරීමට ඔබේ ඊමේල් ලිපිනයෙන් ඇතුළු වන්න. පසුව පරිගණකයකට සම්බන්ධ විය හැකියි.",
+    "ios_account_other": "වෙනත් ගිණුමකට ඇතුළු වන්න",
+    "ios_account_sign_in": "ඔබේ ගිණුමට ඇතුළු වන්න"
   }
 }

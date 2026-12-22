@@ -2,7 +2,7 @@ import { z } from "zod";
 import { redactSecretsInText } from "../../../shared/redact";
 import { HTTPError, json, readBoundedJSON } from "./http";
 import type { InboxEnv } from "./personal-inbox-worker";
-import { inboxLanguage, mailText } from "./inbox-language";
+import { sendInvitation } from "./inbox-invitation";
 import { day } from "./inbox-safety";
 import { live, pairing } from "./inbox-generated-authority";
 
@@ -111,19 +111,7 @@ async function invite(env: InboxEnv, user: string, handle: string) {
   ]);
   const row = reservation.results[0];
   if (!row?.sender) throw new HTTPError(409, "unavailable");
-  const lang = inboxLanguage(String(row.locale || "en"));
-  const login = env.BETTER_AUTH_URL + "/?lang=" + lang;
-  const body = [
-    mailText(lang, "emailIntro", { sender: "@" + row.sender }),
-    login + "#contact=" + encodeURIComponent(String(row.sender)),
-    mailText(lang, "emailStop", { url: env.BETTER_AUTH_URL + "/#stop=" + row.token + "&lang=" + lang }),
-  ].join("\n\n");
-  await env.EMAIL.send({
-    from: { email: env.EMAIL_FROM, name: "StartupBot" },
-    to: String(row.email),
-    subject: mailText(lang, "emailSubject"),
-    text: body,
-  });
+  await sendInvitation(env, row);
   return json({ ok: true });
 }
 

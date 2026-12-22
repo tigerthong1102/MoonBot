@@ -11,6 +11,7 @@ import { intlLocale, t, tFromServer } from "@/lib/i18n";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { sameItems, useStoreSelector } from "@/state/store-select";
+import { PersonalSkills } from "./PersonalSkills";
 import { Card, Switch } from "./SettingsPrimitives";
 import { isSkillName } from "../../shared/skill-md";
 import { Layer } from "./Layer";
@@ -93,6 +94,7 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
   const [renameError, setRenameError] = useState("");
   const [renameBusy, setRenameBusy] = useState(false);
   const [renameFocus, setRenameFocus] = useState<string | null>(null);
+  const [personal, setPersonal] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const renameButtons = useRef(new Map<string, HTMLButtonElement>());
   const busy = useRef(false);
@@ -345,6 +347,12 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
       <Card title={t("skills.library.title")} subtitle={t("skills.library.subtitle")}>
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
+            {typeof window !== "undefined" && window.ogb?.personalInbox?.personalSkills && (
+              <button type="button" className={personal ? "ui-button ui-button-primary" : "ui-button"}
+                aria-pressed={personal} onClick={() => setPersonal(!personal)}>
+                {t("rail.localPersonal")}
+              </button>
+            )}
             <Search size={15} className="shrink-0 text-ink-secondary" />
             <input
               ref={searchRef}
@@ -355,6 +363,11 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
+          {personal ? <PersonalSkills query={query} onImport={async text => {
+            const name = await importOne(text);
+            await refresh();
+            return name;
+          }} /> : <>
           {tags.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -498,6 +511,7 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
             </div>
           )}
           {error && <div role="alert" className="mt-2 text-[12px] text-danger">{error}</div>}
+          </>}
         </div>
       </Card>
 

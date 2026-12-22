@@ -1,8 +1,9 @@
+import { saveOnAndroid } from "./mobile-inbox-voice.js";
 import { botAddress } from "./inbox-share.js";
 import { language, t } from "./inbox-i18n.js";
 import { inboxSelect } from "./inbox-select.js";
 
-export function roomMenu({ el, node, button, icon, api, refresh, senders, chooseSender, current, leave, posts, older, copyText, status, fail }) {
+export function roomMenu({ el, node, button, icon, api, refresh, decrypt, senders, chooseSender, current, leave, posts, older, copyText, status, fail }) {
   const info = el("room-options"), more = info.querySelector("summary"), heading = el("title").parentElement;
   const menu = node("dialog", "");
   document.body.append(menu);
@@ -22,12 +23,14 @@ export function roomMenu({ el, node, button, icon, api, refresh, senders, choose
   }
   heading.tabIndex = 0;
   heading.setAttribute("role","button");
-  heading.onclick = () => {
+  heading.onclick = event => {
+    if (event.target.closest("#privacy")) return;
     if (!state) return;
     if (info.open) info.open = false;
     else showInfo();
   };
   heading.onkeydown = event => {
+    if (event.target.closest("#privacy")) return;
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); heading.click(); }
   };
   el("room-find").onclick = () => { info.open = false; el("find").click(); };
@@ -73,6 +76,7 @@ export function roomMenu({ el, node, button, icon, api, refresh, senders, choose
     let before = snapshot[0]?.seq;
     const load = button(t("personalInbox.older"),async () => {
       const page = await api("rooms/" + room + "?before=" + before);
+      if (current()===room) await decrypt(page.posts);
       if (!info.open || version!==browsing || room!==current()) return;
       extra = [...page.posts, ...extra];
       before = page.posts[0]?.seq;
@@ -168,7 +172,7 @@ export function roomMenu({ el, node, button, icon, api, refresh, senders, choose
     add("personalInbox.roomInfo","info",showInfo);
     if (manager) add("personalInbox.inviteGroup","add",() => go("invite-person","invite"));
     if (group && !el("invite-bot").hidden) add("personalInbox.inviteBot","skill",() => go("invite-bot","invite-bot-panel"));
-    if (group) add("personalInbox.bots","group",() => go("open-group-bots"));
+    if (group && !room.encrypted) add("personalInbox.bots","group",() => go("open-group-bots"));
     if (senders().length) add("personalInbox.sendAs","account",() => {
       const {wrapper,select}=inboxSelect();
       select.setAttribute("aria-label",t("personalInbox.sendAs"));
@@ -185,7 +189,27 @@ export function roomMenu({ el, node, button, icon, api, refresh, senders, choose
     download.download="Chat.txt";
     download.prepend(icon("down"));
     download.onclick=()=>setTimeout(close,0);
-    list.append(download);
+    if (!room.encrypted) list.append(download);
+    else add("personalInbox.exportHistory","down",async () => {
+      close();
+      const snapshot = [...posts()];
+      let more = !el("older").hidden;
+      while (active() && more && snapshot.length) {
+        const page = await api(endpoint+"?before="+snapshot[0].seq);
+        if (!active() || !page.posts.length) break;
+        await decrypt(page.posts);
+        snapshot.unshift(...page.posts);
+        more = page.more;
+      }
+      if (!active()) return;
+      const rows = snapshot.filter(p=>!p.expiresAt || p.expiresAt>Date.now()).map(p=>
+        JSON.stringify({time:new Date(p.created),sender:p.author,message:p.body,verified:!!p.verified})+"\n");
+      const url = URL.createObjectURL(new Blob(rows,{type:"text/plain"}));
+      download.href=url;
+      download.onclick=event=>saveOnAndroid(event,download.download,url);
+      download.click();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    });
     if (manager) add("personalInbox.autoDelete","timer",() => {
       const {wrapper,select}=inboxSelect();
       select.setAttribute("aria-label",t("personalInbox.autoDelete"));

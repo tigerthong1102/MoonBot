@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "သင့် AI အဖွဲ့ကို ဖွဲ့စည်းပါ",
     "native.accountChat.deviceLogin": "အကောင့်ဖွင့်ပါ သို့မဟုတ် အကောင့်ဝင်ပါ",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "ဒေတာ မရရှိနိုင်ပါ",
     "sidebar.tools": "ကိရိယာများ",
     "kenGoal.stop": "ရပ်ပါ",
-    "native.menu.settings": "ဆက်တင်များ…"
+    "native.menu.settings": "ဆက်တင်များ…",
+    "native.accountChat.passwordLabel": "စကားဝှက်",
+    "native.accountChat.factorLabel": "အတည်ပြုအက်ပ်မှ ကုဒ်",
+    "native.accountChat.credentials": "အီးမေးလ်နှင့် စကားဝှက်ကို စစ်ဆေးပါ။",
+    "native.accountChat.verification": "အကောင့်ဝင်ရန် ဝန်ဆောင်မှုကို လောလောဆယ် အသုံးပြု၍မရပါ။ နောက်မှ ထပ်စမ်းပါ။",
+    "native.accountChat.signInLimited": "အကောင့်ဝင်ရန် ကြိုးစားမှု များလွန်းပါသည်။ ခဏစောင့်ပြီးမှ ထပ်စမ်းပါ။",
+    "native.accountChat.deliveryUnconfirmed": "ကုဒ်ပို့ပြီးကြောင်း အတည်မပြုနိုင်ခဲ့ပါ။ နောက်ထပ်ကုဒ် မတောင်းမီ အီးမေးလ်ကို စစ်ပါ။",
+    "native.accountChat.allowAndSend": "ခွင့်ပြုပြီး ပို့မည်",
+    "native.accountChat.chatDisclosure": "ပြန်စာရဖို့ StartupBot က သင့်မက်ဆေ့ချ်တွေနဲ့ မကြာသေးခင်က စကားပြောမှတ်တမ်းကို ပြင်ပ AI ဝန်ဆောင်မှုပေးသူတွေဆီ ပို့ပါတယ်။ AI သုံးရင် ခရက်ဒစ် ကုန်နိုင်ပါတယ်။ “ကိုယ်ရေးအချက်အလက် လုံခြုံမှု” မှာ ဒီခွင့်ပြုချက်ကို ပြန်ရုပ်သိမ်းနိုင်ပါတယ်။",
+    "native.accountChat.notNow": "နောက်မှ"
   },
   "mobile": {
     "mobile_legacy_code": "အီးမေးလ်ကုဒ်ကို စကားဝှက်မရှိသော အကောင့်များအတွက်သာ သုံးနိုင်ပါသည်။",

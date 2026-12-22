@@ -2,6 +2,9 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const origin = process.argv.find(arg => arg.startsWith("--startupbot-inbox-origin="))?.slice("--startupbot-inbox-origin=".length);
 if (process.isMainFrame && origin && location.origin === origin) {
+  contextBridge.exposeInMainWorld("startupbotPrivateTwin", {
+    draft: input => navigator.userActivation.isActive ? ipcRenderer.invoke("personal-inbox:private-draft",input) : Promise.resolve(null),
+  });
   contextBridge.exposeInMainWorld("startupbotInboxSkills", {
     choose: input => navigator.userActivation.isActive ? ipcRenderer.invoke("personal-inbox:choose-skill", input) : Promise.resolve(null),
   });

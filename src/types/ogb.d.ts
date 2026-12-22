@@ -179,6 +179,7 @@ const __APP_VERSION__: string;
       };
       openPersonalInbox?: () => Promise<void>;
       personalInbox?: {
+        personalSkills?(): Promise<{ seq: number; body: string }[]>;
         routineQuestionChoices?(room?: string): Promise<{owner:string;rooms?:{id:string;title:string}[];members?:{id:string;email:string}[]}>;
         shareRoutineQuestion?(routine:string,owner:string,room:string,peer:string): Promise<boolean>;
         stopRoutineQuestion?(): Promise<void>;
@@ -192,7 +193,7 @@ const __APP_VERSION__: string;
         exactStatus?(): Promise<{available:boolean;pendingRecovery?:boolean;owner?:string;local?:boolean;remote?:{id:string;enabled:boolean;expires:number}|null}>;
         startTwinPairing?(): Promise<{ id:string; fingerprint:string; origin:string; expires:number; exactAvailable?:boolean; generatedAvailable?:boolean }>;
         confirmTwinPairing?(id: string, fingerprint: string): Promise<boolean>;
-        create(draft: { id: string; title: string; emails: string[]; mail?: boolean }): Promise<"contact_unavailable" | "ok" | "unauthorized" | "rate_limited" | "room_limit_or_conflict" | "invalid_request" | "unavailable">;
+        create(draft: { id: string; title: string; emails: string[]; mail?: boolean; recipientLanguage?: string }): Promise<"contact_unavailable" | "ok" | "unauthorized" | "rate_limited" | "room_limit_or_conflict" | "invalid_request" | "unavailable">;
         close(): Promise<void>;
         bounds(rect: { x: number; y: number; width: number; height: number; text?: string; column?: string; paper?: boolean } | null): Promise<void>;
         onVisibility(callback: (shown: boolean) => void): () => void;

@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "ನಿಮ್ಮ AI ತಂಡವನ್ನು ಕಟ್ಟಿಕೊಳ್ಳಿ",
     "native.accountChat.deviceLogin": "ಖಾತೆ ತೆರೆಯಿರಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ",
     "sidebar.tools": "ಪರಿಕರಗಳು",
     "kenGoal.stop": "ನಿಲ್ಲಿಸಿ",
-    "native.menu.settings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು…"
+    "native.menu.settings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು…",
+    "native.accountChat.passwordLabel": "ಪಾಸ್‌ವರ್ಡ್",
+    "native.accountChat.factorLabel": "ದೃಢೀಕರಣ ಆ್ಯಪ್ ಕೋಡ್",
+    "native.accountChat.credentials": "ನಿಮ್ಮ ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಪರಿಶೀಲಿಸಿ.",
+    "native.accountChat.verification": "ಸೈನ್ ಇನ್ ಸೇವೆ ಸದ್ಯ ಲಭ್ಯವಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "native.accountChat.signInLimited": "ಸೈನ್ ಇನ್ ಪ್ರಯತ್ನಗಳು ಮಿತಿ ಮೀರಿವೆ. ಕಾದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "native.accountChat.deliveryUnconfirmed": "ಕೋಡ್ ಕಳುಹಿಸಲಾಗಿದೆಯೇ ಎಂದು ದೃಢಪಡಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಇನ್ನೊಂದು ಕೋಡ್ ಕೇಳುವ ಮೊದಲು ನಿಮ್ಮ ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ.",
+    "native.accountChat.allowAndSend": "ಅನುಮತಿಸಿ ಮತ್ತು ಕಳುಹಿಸಿ",
+    "native.accountChat.chatDisclosure": "ಉತ್ತರ ಪಡೆಯಲು StartupBot ನಿಮ್ಮ ಸಂದೇಶಗಳು ಮತ್ತು ಇತ್ತೀಚಿನ ಚಾಟ್ ಇತಿಹಾಸವನ್ನು ತೃತೀಯ ಪಕ್ಷದ AI ಸೇವಾ ಪೂರೈಕೆದಾರರಿಗೆ ಕಳುಹಿಸುತ್ತದೆ. AI ಬಳಕೆಗೆ ಕ್ರೆಡಿಟ್‌ಗಳು ಖರ್ಚಾಗಬಹುದು. ‘ಗೌಪ್ಯತೆ’ಯಲ್ಲಿ ಈ ಅನುಮತಿಯನ್ನು ಹಿಂಪಡೆಯಬಹುದು.",
+    "native.accountChat.notNow": "ಈಗ ಬೇಡ"
   },
   "mobile": {
     "mobile_email": "ಇಮೇಲ್",

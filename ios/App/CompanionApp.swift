@@ -5,6 +5,8 @@ import UserNotifications
 
 @main
 struct CompanionApp: App {
+    @UIApplicationDelegateAdaptor(InboxDelivery.self) private var pushDelegate
+    @ObservedObject private var inboxDelivery = InboxDelivery.shared
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scenePhase
     @State private var liveActivities = LiveActivityCoordinator()
@@ -41,7 +43,16 @@ struct CompanionApp: App {
                     liveActivities.attach(to: session)
                     inboxRecovery.start()
                 }
-                .onOpenURL { session.receivePairingURL($0) }
+                .onOpenURL { url in
+                    if let destination = InboxDestination(link: url) { inboxDelivery.destination = destination }
+                    else { session.receivePairingURL(url) }
+                }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL, let route = InboxDestination(link: url) { inboxDelivery.destination = route }
+                }
+                .sheet(item: $inboxDelivery.destination) { destination in
+                    PersonalInboxView(origin: destination.url).id(destination.id)
+                }
                 .onChange(of: session.connection?.id, initial: true) { _, id in
                     ProductAnalytics.updateAccount(session.isMobileAccount ? id : nil)
                     ProductAnalytics.configure(UserDefaults.standard.bool(forKey: ProductAnalytics.preference))
@@ -49,6 +60,7 @@ struct CompanionApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:
+                        inboxDelivery.refresh()
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         LocalChatDrafts.sweep()
                         session.connect()

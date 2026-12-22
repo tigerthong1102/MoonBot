@@ -7,11 +7,12 @@ export function contactTarget(value) {
   return /^[a-z][a-z0-9_-]{2,29}$/i.test(text) ? "@" + text : text;
 }
 
-export function messageSearch({ api, button, node, icon, t, openContact, openPost, roomName, hidePreview }) {
+export function messageSearch({ api, button, node, icon, t, openContact, openGroup, openPost, roomName, hidePreview }) {
   let active;
   function clear() {
     active?.request?.abort();
     clearTimeout(active?.timer);
+    clearTimeout(active?.directory);
     clearTimeout(active?.expiry);
     active = undefined;
   }
@@ -40,8 +41,27 @@ export function messageSearch({ api, button, node, icon, t, openContact, openPos
       start.replaceChildren(icon("new"), caption);
       rows.push(start);
     }
-    if (!allowed.length || query.length > 128) return rows;
     const contact = rows[0];
+    if (openGroup && query.length >= 2 && query.length <= 80 && !query.includes("@")) {
+      const directory = node("section", "");
+      directory.hidden = true;
+      directory.className = "post-results";
+      rows.push(directory);
+      state.directory = setTimeout(async () => {
+        try {
+          const { groups } = await api("groups?search=" + encodeURIComponent(query));
+          if (state !== active || !groups?.length) return;
+          directory.append(node("strong", t("personalInbox.publicGroup")));
+          for (const group of groups) {
+            directory.append(button(group.title + " · " + group.members, () => {
+              if (active === state) return openGroup(group.token);
+            }));
+          }
+          directory.hidden = false;
+        } catch { /* Local matches remain available offline. */ }
+      }, 320);
+    }
+    if (!allowed.length || query.length > 128) return rows;
     const results = node("section", "");
     results.className = "post-results";
     const heading = node("strong", t("personalInbox.messages"));

@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "اپنی اے آئی ٹیم بنائیں",
     "native.accountChat.deviceLogin": "اکاؤنٹ بنائیں یا سائن ان کریں",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "ڈیٹا دستیاب نہیں ہے",
     "sidebar.tools": "ٹولز",
     "kenGoal.stop": "روکیں",
-    "native.menu.settings": "ترتیبات…"
+    "native.menu.settings": "ترتیبات…",
+    "native.accountChat.passwordLabel": "پاس ورڈ",
+    "native.accountChat.factorLabel": "تصدیقی ایپ کا کوڈ",
+    "native.accountChat.credentials": "اپنا ای میل اور پاس ورڈ چیک کریں۔",
+    "native.accountChat.verification": "سائن ان کی سروس دستیاب نہیں ہے۔ کچھ دیر بعد دوبارہ کوشش کریں۔",
+    "native.accountChat.signInLimited": "سائن ان کی بہت زیادہ کوششیں ہو چکی ہیں۔ دوبارہ کوشش کرنے سے پہلے کچھ دیر انتظار کریں۔",
+    "native.accountChat.deliveryUnconfirmed": "ہم تصدیق نہیں کر سکے کہ کوڈ بھیج دیا گیا ہے۔ دوسرا کوڈ منگوانے سے پہلے اپنی ای میل دیکھیں۔",
+    "native.accountChat.allowAndSend": "اجازت دیں اور بھیجیں",
+    "native.accountChat.chatDisclosure": "آپ کو جواب دینے کے لیے StartupBot آپ کے پیغامات اور چیٹ کی حالیہ سرگزشت اے آئی کی خدمات فراہم کرنے والے تیسرے فریقوں کو بھیجتا ہے۔ اے آئی کے استعمال پر کریڈٹس خرچ ہو سکتے ہیں۔ آپ «رازداری» میں یہ اجازت واپس لے سکتے ہیں۔",
+    "native.accountChat.notNow": "ابھی نہیں"
   },
   "mobile": {
     "mobile_email": "ای میل",

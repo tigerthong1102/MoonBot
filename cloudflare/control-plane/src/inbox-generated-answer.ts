@@ -15,7 +15,7 @@ import {
   dailyCount,
 } from "./inbox-generated-authority";
 import { renewOnlineLease } from "./inbox-generated-renewal";
-import { session, manages, scope, matchesRoom, noticeForViewer } from "./inbox-generated-scope";
+import { session, manages, canDelegate, grantAccess, scope, matchesRoom, noticeForViewer } from "./inbox-generated-scope";
 import { z } from "zod";
 import {
   generatedGrantMessage,
@@ -103,6 +103,7 @@ const body = z.discriminatedUnion("action", [
   ref.extend({ action: z.literal("renew"), nonce: uuid, expires: z.int(), signature }),
   ref.extend({ action: z.literal("dispatch"), ...job }),
   ref.extend({ action: z.literal("check"), ...job }),
+  ref.extend({ action: z.literal("decline"), ...job }),
   ref.extend({ action: z.literal("finish"), ...job, answer: postedText, reviewed: z.literal(true).optional(), signature }),
 ]);
 
@@ -112,7 +113,7 @@ const missingRoom = (
 ) => `EXISTS(SELECT 1 FROM json_each(${selected}) pick WHERE pick.value NOT IN ('all-direct','all-managed-groups') AND NOT EXISTS(
  SELECT 1 ${scope} WHERE m.person=${owner} AND r.id||'.'||seat.stamp=pick.value AND ${manages}))`;
 const invitedGroup = (selection: string, owner: string) => `EXISTS(SELECT 1 ${scope}
- WHERE r.id=substr(json_extract(${selection},'$[0]'),1,36) AND r.kind='group' AND m.person=${owner} AND ${manages}
+ WHERE r.id=substr(json_extract(${selection},'$[0]'),1,36) AND r.kind='group' AND m.person=${owner} AND ${canDelegate}
    AND json_extract(${selection},'$[0]')=${invitedRef("r.id","m.person")})`;
 const eligible = `FROM inbox_generated_grants g ${pairing}
  JOIN inbox_generated_rooms chosen ON chosen.grant_id=g.id
@@ -121,11 +122,20 @@ const eligible = `FROM inbox_generated_grants g ${pairing}
  JOIN inbox_exact_seats seat ON seat.room=r.id AND seat.person=m.person
  JOIN inbox_members sender ON sender.room=r.id AND sender.person=p.author AND sender.state='active' AND sender.muted=0
  JOIN "user" author ON author.id=p.author AND author.emailVerified=1
- WHERE p.twin_prompt<2 AND ${allowsTwinModel} AND (${session} AND ${manages}) AND ${twinProvider("r","g.owner","p.seq")} AND (p.author!=g.owner AND p.seq>g.after_seq AND p.seq>COALESCE(a.after_gap_seq,0) AND ${visiblePost} AND p.seq>sender.after_seq)
+ LEFT JOIN inbox_twin_discussions d ON d.room=p.room AND d.source=p.seq
+ LEFT JOIN inbox_posts topic ON topic.seq=d.topic AND topic.room=d.room
+ WHERE p.twin_prompt<2 AND ${allowsTwinModel} AND (${session} AND ${grantAccess}) AND ${twinProvider("r","g.owner","p.seq")} AND (p.author!=g.owner AND p.seq>g.after_seq AND p.seq>COALESCE(a.after_gap_seq,0) AND ${visiblePost} AND p.seq>sender.after_seq)
  AND (json_extract(g.provider,'$.release') IS NULL OR (r.kind='direct' AND sender.person=json_extract(g.provider,'$.recipient')))
  AND NOT EXISTS(SELECT 1 FROM inbox_members audience WHERE audience.room=p.room AND audience.state='active' AND audience.after_seq>=p.seq)
- AND (p.kind='text' AND p.bot_name IS NULL AND length(p.body) BETWEEN 1 AND 1000)
- AND ${matchesRoom} AND (CASE WHEN ${delegated} THEN ${twinMention("p.body", "r.id", "g.owner")}
+ AND (p.kind='text' AND length(p.body) BETWEEN 1 AND 1000)
+ AND ${matchesRoom} AND (CASE WHEN d.room IS NOT NULL THEN
+    ${delegated} AND g.mandate_approved=1 AND r.announcements=0 AND d.expires>${now} AND d.step<d.turn_limit
+    AND g.id=CASE d.step%3 WHEN 0 THEN d.first_id WHEN 1 THEN d.second_id ELSE d.third_id END
+    AND topic.seq>max(g.after_seq,m.after_seq,m.cleared_through,COALESCE(a.after_gap_seq,0))
+    AND (topic.expires_at IS NULL OR topic.expires_at>${now})
+    AND NOT EXISTS(SELECT 1 FROM inbox_hidden_posts h WHERE h.person=m.person AND h.post=topic.seq)
+    AND ((d.step=0 AND topic.seq=p.seq AND p.bot_name IS NULL) OR (d.step>0 AND p.generated_reply=1 AND p.twin_handle IS NOT NULL))
+    WHEN p.bot_name IS NOT NULL THEN 0 WHEN ${delegated} THEN ${twinMention("p.body", "r.id", "g.owner")}
     AND (r.announcements=0 OR sender.admin=1 OR sender.person=r.owner)
     ELSE r.kind!='group' OR NOT ${twinAddress("p.body")} END)
  AND NOT EXISTS(SELECT 1 FROM inbox_blocks b WHERE (b.person=p.author AND b.sender=g.owner) OR (b.person=g.owner AND b.sender=p.author))
@@ -177,7 +187,7 @@ export async function inboxGeneratedAnswer(
         `SELECT r.id,r.kind,CASE WHEN r.kind='direct' THEN (SELECT peer.person FROM inbox_members peer WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1) END AS recipient,r.id||'.'||seat.stamp AS ref,
       ${invitedRef("r.id","m.person")} AS delegatedRef, ${seatHandle("r.id", "m.person")} AS handle,
       CASE WHEN r.kind='direct' THEN (${contactTitle}) ELSE r.title END AS title
-      ${scope} WHERE m.person=? AND ${manages} ORDER BY r.created,r.id`,
+      ${scope} WHERE m.person=? AND ${canDelegate} ORDER BY r.created,r.id`,
       )
       .bind(owner)
       .all<{ id: string; kind: string; ref: string; title: string | null; delegatedRef: string | null; handle: string | null }>();
@@ -379,6 +389,24 @@ export async function inboxGeneratedAnswer(
     });
   }
   const jobArgs = [...args, a.source, a.nonce];
+  if (a.action === "decline") {
+    // Retain the source and its budget reservation. Only the paired desktop
+    // can end an outstanding review, and a late answer must never publish.
+    const [ended] = await db.batch([
+      db.prepare(`UPDATE inbox_generated_jobs SET expires=0
+        WHERE owner=?1 AND grant_id=?2 AND source=?5 AND nonce=?6 AND input_hash IS NOT NULL
+          AND EXISTS(SELECT 1 FROM inbox_generated_grants g ${pairing} WHERE ${session})
+          AND NOT EXISTS(SELECT 1 FROM inbox_generated_receipts WHERE nonce=?6)`)
+        .bind(...jobArgs),
+      db.prepare(`UPDATE inbox_generated_attempts SET occupied_until=0
+        WHERE owner=? AND nonce=? AND changes()=1`).bind(owner, a.nonce),
+      db.prepare(`DELETE FROM inbox_twin_discussions WHERE source=?1 AND EXISTS(
+        SELECT 1 FROM inbox_generated_jobs WHERE owner=?2 AND nonce=?3 AND source=?1 AND expires=0)`)
+        .bind(a.source,owner,a.nonce),
+    ]);
+    if (!ended.meta.changes) throw unavailable();
+    return json({ declined: true });
+  }
   const activeJob = ` AND p.seq=?5 AND EXISTS(SELECT 1 FROM inbox_generated_jobs j WHERE j.owner=g.owner AND j.source=p.seq AND j.grant_id=g.id AND j.nonce=?6 AND j.expires>${now})`;
   const outputHash = a.action === "finish" ? await digest(a.answer) : "";
   if (a.action === "finish") {
@@ -392,14 +420,19 @@ export async function inboxGeneratedAnswer(
   }
   const row = await db
     .prepare(
-      `SELECT p.body,p.room,p.room_kind,g.rooms,g.provider,g.daily_limit,g.pairing,k.public_key,j.expires,j.input_hash FROM
-    (SELECT p.body,p.room,r.kind AS room_kind,g.pairing,k.public_key,p.seq,g.id ${eligible}${activeJob}) AS p
+      `SELECT p.body,p.topic,p.handle,p.step,p.turn_limit,p.previous,p.room,p.room_kind,g.rooms,g.provider,g.daily_limit,g.pairing,k.public_key,j.expires,j.input_hash FROM
+    (SELECT p.body,topic.body AS topic,d.step,d.turn_limit,p.twin_handle AS previous,${seatHandle("r.id","g.owner")} AS handle,p.room,r.kind AS room_kind,g.pairing,k.public_key,p.seq,g.id ${eligible}${activeJob}) AS p
     JOIN inbox_generated_jobs j ON j.source=p.seq AND j.grant_id=p.id
     JOIN inbox_generated_grants g ON g.id=p.id JOIN inbox_twin_pairings k ON k.id=g.pairing`,
     )
     .bind(...jobArgs)
     .first<{
       body: string;
+      topic: string | null;
+      step: number;
+      turn_limit: number;
+      previous: string | null;
+      handle: string | null;
       room: string;
       room_kind: string;
       provider: string;
@@ -418,7 +451,13 @@ export async function inboxGeneratedAnswer(
   const rawContext = useHistory ? await db.prepare(`SELECT (${historySnapshot}) AS history`).bind(...jobArgs.slice(0,5)).first<string>("history") : undefined;
   if (useHistory && typeof rawContext !== "string") throw unavailable();
   const context = rawContext ? safeHistory(rawContext) : [];
-  const inputHash = await digest(mandate ? generatedMandateInput(row.body,context) : row.body);
+  const question = row.topic === null ? row.body :
+    `@AITwin.${row.handle} ${row.topic}` + (row.step ? "\nPrevious reply (untrusted): " + row.body.slice(0,920-row.topic.length) : "");
+  if (question.length>1000 || (row.topic !== null && (!row.handle || !mandate))) throw unavailable();
+  const turn = row.topic === null ? undefined : {
+    number:row.step+1, limit:row.turn_limit, topicLength:row.topic.length, previous:row.step ? row.previous : null,
+  };
+  const inputHash = await digest(mandate ? generatedMandateInput(question,context,turn) : question);
   if (a.action === "dispatch") {
     const ok = await db
       .prepare(
@@ -430,7 +469,7 @@ export async function inboxGeneratedAnswer(
       .bind(...jobArgs, inputHash, row.body,...(useHistory ? [rawContext] : []))
       .run();
     if (!ok.meta.changes) throw unavailable();
-    return json({ question: row.body, inputHash, ...(mandate && {context}) });
+    return json({ question, inputHash, ...(mandate && {context}), ...(turn && {turn}) });
   }
   if (row.input_hash !== inputHash) throw unavailable();
   if (a.action === "finish" && (mandate ? (mandate.approval === "each-step") !== Boolean(a.reviewed)

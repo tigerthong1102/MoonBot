@@ -29,7 +29,7 @@ export function groupTwin({ room, actor, node, button, api, refresh, active, sta
         const section = node("section", "");
         content.append(section);
         const mandate = twin.mandate;
-        section.append(node("p", (twin.handle ? "@Twin." + twin.handle + " · " : "") + t("personalInbox.groupTwinOwner", { owner: twin.email })));
+        section.append(node("p", (twin.handle ? "@AITwin." + twin.handle + " · " : "") + t("personalInbox.groupTwinOwner", { owner: twin.email })));
         const labels = groupMissionLabels(mandate, t);
         if (labels) {
           section.append(node("strong", mandate.name), node("p", mandate.instructions), node("p", labels.join(" · ")));
@@ -47,6 +47,27 @@ export function groupTwin({ room, actor, node, button, api, refresh, active, sta
         if (twin.canRemove && typeof twin.stamp === "string") {
           if (!labels) section.append(node("p", t("personalInbox.groupTwinSetup")));
           section.append(change("personalInbox.groupTwinRemove", "remove", { stamp: twin.stamp }));
+        }
+      }
+      const discussion = result.discussion;
+      if (discussion) {
+        const controls = node("section", "");
+        controls.dataset.discussion = "";
+        content.prepend(controls);
+        const changeDiscussion = async (action, fields = {}) => {
+          if (!active() || !panel.isConnected) return;
+          ++request;
+          await api(endpoint, { action, actor, ...fields });
+          if (active() && panel.isConnected && panel.open) await render();
+        };
+        if (discussion.active) {
+          controls.append(node("strong", t("personalInbox.botTopic") + " · " + discussion.step + "/" + discussion.turns),
+            button(t("personalInbox.botCancel"), () => changeDiscussion("stopDiscussion")));
+        } else {
+          const participants = discussion.participants;
+          controls.append(node("p", t("personalInbox.roundConsent")),
+            button(t(discussion.mine ? "personalInbox.roundWithdraw" : "personalInbox.roundReady") +
+              " · " + discussion.total + "/3", () => changeDiscussion("ready", { participants, enabled:!discussion.mine })));
         }
       }
       if (!twins.length) content.append(node("p", t("personalInbox.groupTwinEmpty")));
@@ -92,8 +113,8 @@ export function groupTwinInviteSuggestion({ draft, control, choices, group, api,
       if (choices) {
         const value = draft.value.trim().toLowerCase();
         const buttons = (result.twins ?? []).filter(twin =>
-          twin.owner !== target.account && twin.handle && ("@twin." + twin.handle).startsWith(value)).map(twin => {
-          const mention = "@Twin." + twin.handle;
+          twin.owner !== target.account && twin.handle && ("@aitwin." + twin.handle).startsWith(value.replace(/^@twin/, "@aitwin"))).map(twin => {
+          const mention = "@AITwin." + twin.handle;
           const select = document.createElement("button");
           select.textContent = mention;
           select.type = "button";

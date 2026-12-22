@@ -497,6 +497,10 @@
     <string name="twin_profile_revised">Jawaban yang direvisi</string>
     <string name="twin_profile_review">Simpan untuk ditinjau</string>
     <string name="phone_twin_sensitive">Hapus kredensial atau detail pembayaran sebelum menyimpan. Konten yang diblokir tidak disimpan.</string>
+    <string name="usage_account">Akun</string>
+    <string name="usage_billing">Penagihan</string>
+    <string name="usage_see_plans">Lihat paket AI</string>
+    <string name="usage_plans_account">Masuk dengan akun StartupBot yang sama di browser.</string>
     <string name="usage_title">Saldo dan penggunaan</string>
     <string name="usage_available">Tersedia untuk AI</string>
     <string name="usage_expiry">Tanggal kedaluwarsa kredit terdekat</string>

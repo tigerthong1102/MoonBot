@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "உங்கள் AI குழுவை உருவாக்குங்கள்",
     "native.accountChat.deviceLogin": "பதிவு செய்யவும் அல்லது உள்நுழையவும்",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "தரவு கிடைக்கவில்லை",
     "sidebar.tools": "கருவிகள்",
     "kenGoal.stop": "நிறுத்தவும்",
-    "native.menu.settings": "அமைப்புகள்…"
+    "native.menu.settings": "அமைப்புகள்…",
+    "native.accountChat.passwordLabel": "கடவுச்சொல்",
+    "native.accountChat.factorLabel": "அங்கீகாரச் செயலியின் குறியீடு",
+    "native.accountChat.credentials": "உங்கள் மின்னஞ்சலையும் கடவுச்சொல்லையும் சரிபார்க்கவும்.",
+    "native.accountChat.verification": "உள்நுழைவுச் சேவை தற்போது கிடைக்கவில்லை. பிறகு மீண்டும் முயலவும்.",
+    "native.accountChat.signInLimited": "உள்நுழைய அளவுக்கு அதிகமான முயற்சிகள் மேற்கொள்ளப்பட்டன. சிறிது நேரம் காத்திருந்து மீண்டும் முயலவும்.",
+    "native.accountChat.deliveryUnconfirmed": "குறியீடு அனுப்பப்பட்டதை உறுதிப்படுத்த முடியவில்லை. மற்றொரு குறியீட்டைக் கோருவதற்கு முன் உங்கள் மின்னஞ்சலைப் பார்க்கவும்.",
+    "native.accountChat.allowAndSend": "அனுமதித்து அனுப்பவும்",
+    "native.accountChat.chatDisclosure": "உங்களுக்குப் பதிலளிக்க, StartupBot உங்கள் செய்திகளையும் சமீபத்திய அரட்டை வரலாற்றையும் மூன்றாம் தரப்பு செயற்கை நுண்ணறிவு (AI) சேவை வழங்குநர்களுக்கு அனுப்புகிறது. AI பயன்பாட்டுக்குக் கிரெடிட்கள் செலவாகலாம். “தனியுரிமை” பகுதியில் இந்த அனுமதியைத் திரும்பப் பெறலாம்.",
+    "native.accountChat.notNow": "இப்போது வேண்டாம்"
   },
   "mobile": {
     "mobile_email": "மின்னஞ்சல்",

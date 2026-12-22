@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Creează-ți propria echipă de agenți AI",
     "native.accountChat.deviceLogin": "Creează un cont sau conectează-te",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Date indisponibile",
     "sidebar.tools": "Instrumente",
     "kenGoal.stop": "Oprește",
-    "native.menu.settings": "Setări…"
+    "native.menu.settings": "Setări…",
+    "native.accountChat.passwordLabel": "Parolă",
+    "native.accountChat.factorLabel": "Cod din aplicația de autentificare",
+    "native.accountChat.credentials": "Verifică adresa de e-mail și parola.",
+    "native.accountChat.verification": "Serviciul de conectare nu este disponibil. Încearcă din nou mai târziu.",
+    "native.accountChat.signInLimited": "Ai încercat să te conectezi de prea multe ori. Așteaptă puțin înainte de a încerca din nou.",
+    "native.accountChat.deliveryUnconfirmed": "Nu am putut confirma trimiterea codului. Verifică-ți e-mailul înainte de a cere un alt cod.",
+    "native.accountChat.allowAndSend": "Permite și trimite",
+    "native.accountChat.chatDisclosure": "Pentru a-ți răspunde, StartupBot trimite mesajele tale și istoricul recent al conversației către furnizori externi de servicii AI. Utilizarea AI poate consuma credite. Îți poți retrage acordul din „Confidențialitate”.",
+    "native.accountChat.notNow": "Nu acum"
   },
   "mobile": {
     "mobile_legacy_code": "Poți folosi un cod primit prin e-mail doar pentru conturi fără parolă.",

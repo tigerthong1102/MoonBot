@@ -16,7 +16,7 @@ export function messageGestures(target, tap, menu) {
   target.addEventListener("pointerdown", event => {
     cancel();
     suppressUntil = 0;
-    if (event.target.closest("button:not(.photo-open), a") || event.pointerType === "mouse" || !event.isPrimary || event.button !== 0) return;
+    if (event.target.closest("button:not(.photo-open):not(.use-skill), a") || event.pointerType === "mouse" || !event.isPrimary || event.button !== 0) return;
     press = { x: event.clientX, y: event.clientY, id: event.pointerId };
     timer = setTimeout(() => open(press.x, press.y), 450);
   });
@@ -34,8 +34,13 @@ export function messageGestures(target, tap, menu) {
     const rect = target.getBoundingClientRect();
     open(rect.left + rect.width / 2, rect.top + rect.height / 2);
   };
+  target.addEventListener("click", event => {
+    if (performance.now() < suppressUntil) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
   target.onclick = event => {
-    if (performance.now() < suppressUntil) { event.preventDefault(); return; }
     if (!event.target.closest("button:not(.photo-open), a, audio")) tap(event);
   };
 }
@@ -96,7 +101,9 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
       ? (item.img ? "native.context.saveImageAs" : "code.saveAsFile") : "attach.download";
     return action(key, "down", () => {
       close();
-      if (visible(item)) requestDownload(item.post.body, item.url).click();
+      if (!visible(item)) return;
+      if (item.post.kind === "skill") requestDownload("SKILL.md", item.url + "?skill=1").click();
+      else requestDownload(item.post.body, item.url).click();
     });
   }
   function view(item) {
@@ -108,7 +115,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
     if (item.target.classList.contains("unavailable")) {
       item.target.classList.remove("unavailable");
       item.target.replaceChildren(item.img);
-      item.img.src = item.url + "?preview=1";
+      item.img.src = item.post.privateURL || item.url + "?preview=1";
       return;
     }
     if (!item.target.matches(".photo-open") || !item.img?.naturalWidth || !open(item, "photo-viewer", item.post.body)) return;
@@ -168,14 +175,15 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
     toolbar.hidden = !toolbar.childElementCount;
   }
   function canForward() {
-    return destinations().some(dest => dest.id !== room()?.id && dest.state === "active");
+    return destinations().some(dest => dest.id !== room()?.id && dest.state === "active" && (!room()?.encrypted || dest.encrypted));
   }
   function forward(items) {
+    const privateOnly=room()?.encrypted;
     items.sort((a, b) => a.post.seq - b.post.seq);
     if (!open(items[0], "message-destinations", t("trace.action.forward"))) return;
     dialog.append(action("common.cancel", "close", close));
     for (const dest of destinations()) {
-      if (dest.id === items[0].room || dest.state !== "active") continue;
+      if (dest.id === items[0].room || dest.state !== "active" || (privateOnly && !dest.encrypted)) continue;
       dialog.append(button(roomName(dest), async () => {
         if (pending || !items.every(visible)) return;
         const controller = pending = new AbortController();
@@ -191,7 +199,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
             }
             if (item.post.kind !== "file") { lines.push(item.post.body); continue; }
             size += item.post.fileSize;
-            if (!Number.isFinite(size) || size > 50_000_000) throw Error("too_large");
+            if (!Number.isFinite(size) || size > 100_000_000) throw Error("too_large");
             const response = await fetch(item.url, { signal: controller.signal, redirect: "error" });
             if (!response.ok || !items.every(visible)) throw Error("unavailable");
             const blob = await response.blob();
@@ -206,7 +214,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
           close();
           await select(dest.id);
           if (account() !== items[0].owner || room()?.id !== dest.id) return;
-          if (room().state !== "active" || !canReply() || el("attach").disabled) return status(t("personalInbox.unavailable"), true);
+          if (room().state !== "active" || (privateOnly && !room().encrypted) || !canReply() || (files.length && el("attach").disabled)) return status(t("personalInbox.unavailable"), true);
           const draft = el("draft");
           if (lines.length) {
             const text = [draft.value, ...lines].filter(Boolean).join("\n");
@@ -270,6 +278,23 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
         replies.append(b);
       }
       dialog.append(replies);
+      if (item.post.verified && item.post.kind==="text" && window.startupbotPrivateTwin && item.post.body.length<=1000) {
+        const draft=button("Draft with my AI Twin",run(async()=>{
+          const input=el("draft"),before=input.value;
+          const result=await window.startupbotPrivateTwin.draft({
+            account:account(),room:item.room,title:roomName(room()),question:item.post.body,
+          }).catch(()=>({error:true}));
+          if (!visible(item) || !result) return;
+          if (!result.answer) return status("Choose a local AI Twin model on this computer and enable replies.",true);
+          if (!canReply() || before!==input.value || input.value.length+result.answer.length+1>input.maxLength)
+            return status(t("personalInbox.unavailable"),true);
+          input.value=(before ? before+"\n":"")+result.answer;
+          input.dispatchEvent(new Event("input",{bubbles:true}));
+          input.focus();
+        }));
+        draft.prepend(icon("skill"));
+        list.append(draft);
+      }
       list.append(action("chat.reply", "quote", run(() => item.reply(""))));
     }
     if (item.img?.naturalWidth && navigator.clipboard?.write && window.ClipboardItem) {
@@ -284,7 +309,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
         if (visible(item)) status(t(copied === "copied" ? "chat.copyMessageDone" : "chat.copyMessageFailed"));
       })));
     }
-    if (item.post.kind === "file") list.append(saveFile(item));
+    if (item.post.kind === "file" || item.post.kind === "skill") list.append(saveFile(item));
     list.append(action(pinned() === String(item.post.seq) ? "chat.unpin" : "sidebar.bot.pin", "pin", run(() => pin(item))));
     if (canForward()) list.append(action("trace.action.forward", "forward", run(() => forward([item]))));
     list.append(action("trace.action.select", "select", run(() => toggle(item))));
@@ -316,7 +341,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
       }
       target.setAttribute("aria-keyshortcuts", "Shift+F10");
       const item = { target, post, row, reply, canDeleteForEveryone, owner: account(), room: room()?.id,
-        img: target.querySelector("img"), url: "/api/rooms/" + room()?.id + "/files/" + post.seq };
+        img: target.querySelector("img"), url: post.privateURL || "/api/rooms/" + room()?.id + "/files/" + post.seq };
       messageGestures(target, () => view(item), (x, y) => menu(item, x, y));
       let start;
       if (target === bubble) {

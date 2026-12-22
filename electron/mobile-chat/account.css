@@ -112,6 +112,9 @@ input:not([type="checkbox"]),
     transform: none;
   }
 }
+#loginButton:enabled {
+  font-weight: 700;
+}
 button:disabled {
   opacity: 0.55;
   cursor: default;
@@ -187,7 +190,7 @@ article.user {
   padding: 0;
 }
 #compose:has(#consent:checked) #preferences .locked,
-#compose:has(#consent:not(:checked)) #preferences svg:not(.locked) {
+#compose:not(.direct):has(#consent:not(:checked)) #preferences svg:not(.locked) {
   display: none;
 }
 #compose :is(#send, #stopTurn) {
@@ -368,3 +371,18 @@ dialog summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
     overflow-y: auto;
   }
 }
+#methods:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 8px;
+}
+#methods button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--color-focus);
+  font-weight: 650;
+}
+
+#compose.direct #preferences svg.locked { display: none; }
+#sharePrompt { max-width: min(26rem, 94vw); }
+#sharePrompt button { min-height: 44px; white-space: normal; }
+#sharePrompt h2 { font-size: 1.1rem; }
+#methods button { white-space: normal; min-height: 44px; }

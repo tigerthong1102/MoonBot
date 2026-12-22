@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
     "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "A kò lè gba dátà náà",
     "sidebar.tools": "Àwọn irinṣẹ́",
     "kenGoal.stop": "Dá dúró",
-    "native.menu.settings": "Àwọn ètò…"
+    "native.menu.settings": "Àwọn ètò…",
+    "native.accountChat.passwordLabel": "Ọ̀rọ̀ aṣínà",
+    "native.accountChat.factorLabel": "Kóòdù àpù ìmúdájú",
+    "native.accountChat.credentials": "Ẹ ṣàyẹ̀wò àdírẹ́sì ímeèlì àti ọ̀rọ̀ aṣínà yín.",
+    "native.accountChat.verification": "Iṣẹ́ ìwọlé kò sí nílẹ̀ báyìí. Ẹ tún gbìyànjú nígbà tó bá yá.",
+    "native.accountChat.signInLimited": "Ẹ ti gbìyànjú láti wọlé lọ́pọ̀ ìgbà jù. Ẹ dúró díẹ̀ kí ẹ tó tún gbìyànjú.",
+    "native.accountChat.deliveryUnconfirmed": "A kò lè fìdí rẹ̀ múlẹ̀ pé a ti fi kóòdù náà ránṣẹ́. Ẹ ṣàyẹ̀wò ímeèlì yín kí ẹ tó béèrè fún kóòdù míì.",
+    "native.accountChat.allowAndSend": "Ẹ fàyè gbà á kí ẹ sì fi ìfiránṣẹ́ náà ránṣẹ́",
+    "native.accountChat.chatDisclosure": "Láti fún yín ní ìdáhùn, StartupBot máa ń fi àwọn ìfiránṣẹ́ yín àti àkọsílẹ̀ àwọn ìjíròrò yín láìpẹ́ yìí ránṣẹ́ sí àwọn olùpèsè iṣẹ́ AI láti òde. Lílo AI lè ná yín ní kírẹ́díìtì. Ẹ lè fagilé ìyọ̀nda yìí lábẹ́ “Àṣírí”.",
+    "native.accountChat.notNow": "Kì í ṣe báyìí"
   },
   "mobile": {
     "mobile_email": "Ímeèlì",

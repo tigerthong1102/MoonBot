@@ -103,7 +103,7 @@ Gradle releaseRuntimeClasspath inputs (coordinate, SHA-256, declared terms)
             raise ValueError('Missing Gradle evidence')
         notes += '\n'.join(sorted(rows)) + '\n'
         notes += """
-Google Play services and Firebase Analytics
+Google Play services, Firebase Analytics and Firebase Cloud Messaging
 https://developers.google.com/android/guides/opensource
 https://firebase.google.com/terms
 https://www.google.com/analytics/terms/

@@ -33,6 +33,25 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 @OptIn(ExperimentalCoroutinesApi::class)
 class PairingClientTest {
     @Test
+    fun draftPromptChangesIncludeAccountScope() = runBlocking {
+        val connection = requireNotNull(Connection.parse("https://mobile.example.invalid"))
+        val stub = PairingStub { request ->
+            when (request.url.encodedPath) {
+                "/api/mobile-history" -> StubAction.reply(200, """{"account":"owner","historyGeneration":3,"draftPrompts":true}""")
+                "/api/mobile-history/draft-prompts" -> StubAction.reply(200, """{"account":"owner","historyGeneration":3,"draftPrompts":false}""")
+                else -> StubAction.Failure()
+            }
+        }
+        val client = CompanionClient(connection, "testing", stub.client)
+        val scope = client.mobileHistoryScope()
+        assertEquals(true, scope.draftPrompts)
+        assertEquals(false, client.setDraftPrompts(scope, false).draftPrompts)
+        assertEquals("owner", stub.requests.last().stringBody("account"))
+        assertEquals("3", stub.requests.last().stringBody("historyGeneration"))
+        assertEquals("false", stub.requests.last().stringBody("draftPrompts"))
+    }
+
+    @Test
     fun mobileDeviceNeverPutsSecretsInTheBrowser() = runBlocking {
         val connection = requireNotNull(Connection.parse("https://mobile.example.invalid"))
         val secret = "b".repeat(64)
@@ -55,6 +74,9 @@ class PairingClientTest {
             val device = client.startMobileDevice(email)
             assertEquals("$issuer/account#code=12AB34CD56", device.browserURL())
             assertEquals(null, client.pollMobileDevice(device, email, false))
+            assertEquals("deny", stub.requests.last().stringBody("desktopDrafts"))
+            assertEquals(null, client.pollMobileDevice(device, email, true))
+            assertEquals("confirm", stub.requests.last().stringBody("desktopDrafts"))
             stub.requests.forEach { assertEquals("companion", it.stringBody("client")) }
         }
     }

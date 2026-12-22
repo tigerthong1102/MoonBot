@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +33,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+
+internal val loginFieldShape = RoundedCornerShape(CompanionSpacing.section)
 
 /** Keep the accessible label in the field's semantics, above the outline.
  * A floating label can rewrap on focus and move the submit button. */
@@ -61,6 +64,9 @@ internal fun SignInSecretField(
                 OutlinedTextFieldDefaults.DecorationBox(
                     value = value, innerTextField = field, enabled = enabled, singleLine = true,
                     visualTransformation = mask, interactionSource = interaction,
+                    container = { OutlinedTextFieldDefaults.Container(
+                        enabled = enabled, isError = false, interactionSource = interaction, shape = loginFieldShape,
+                    ) },
                 )
             }
         }

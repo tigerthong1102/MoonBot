@@ -673,3 +673,23 @@ async function deliverFcm(config: FcmConfig, payload: string, pushFetch: typeof 
   }
   return { kind: "credentials", status: 401, reason: "access token refused twice" };
 }
+
+// Inbox alerts never contain a paired computer ID, user text or an executable action.
+export async function deliverInboxAlert(config: PushConfig, row: Omit<DeviceRow, "purpose">,
+  room: string, body: string, pushFetch: typeof fetch, now: number) {
+  const alert = { title: "StartupBot", body };
+  const id = "inbox-" + room;
+  if (row.platform === "apns" && config.apns?.environments.has(row.environment)) {
+    return deliverApns({ kind: "apns", config: config.apns, pushType: "alert", priority: 10,
+      expiresInSeconds: 600, collapseId: id,
+      payload: { aps: { alert, sound: "default", "thread-id": id }, startupbotInboxRoom: room },
+    }, row.environment, row.token, pushFetch, now);
+  }
+  if (row.platform === "fcm" && config.fcm) {
+    return deliverFcm(config.fcm, JSON.stringify({ message: {
+      token: row.token, notification: alert, data: { startupbotInboxRoom: room },
+      android: { priority: "HIGH", ttl: "600s", notification: { tag: id } },
+    } }), pushFetch, now);
+  }
+  return { kind: "unavailable" as const };
+}

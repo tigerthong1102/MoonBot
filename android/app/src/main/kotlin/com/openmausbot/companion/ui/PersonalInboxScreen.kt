@@ -46,6 +46,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.openmausbot.companion.R
+import com.openmausbot.companion.InboxDelivery
 import com.openmausbot.companion.dictation.SpeechDictation
 import java.io.File
 import java.net.URI
@@ -110,7 +111,7 @@ internal fun ResumeInboxTransfers() {
     }
 }
 
-private data class InboxDownload(val url: String, val name: String)
+private data class InboxDownload(val url: String, val name: String, val privateSize: Int = 0)
 
 private fun saveInboxDownload(context: Context, origin: Uri, download: InboxDownload, destination: Uri): Boolean {
     val url = Uri.parse(download.url)
@@ -126,7 +127,7 @@ private fun saveInboxDownload(context: Context, origin: Uri, download: InboxDown
             connection.readTimeout = 30_000
             connection.setRequestProperty("Cookie", cookie)
             connection.setRequestProperty("Accept-Encoding", "identity")
-            if (connection.responseCode != 200 || connection.contentLengthLong > 50_000_000L) return false
+            if (connection.responseCode != 200 || connection.contentLengthLong > 100_000_000L) return false
             connection.inputStream.use { input ->
                 temporary.outputStream().use { file ->
                     val buffer = ByteArray(64 * 1024)
@@ -135,7 +136,7 @@ private fun saveInboxDownload(context: Context, origin: Uri, download: InboxDown
                         val count = input.read(buffer)
                         if (count < 0) break
                         written += count
-                        if (written > 50_000_000L) return false
+                        if (written > 100_000_000L) return false
                         file.write(buffer, 0, count)
                     }
                     if (written == 0L || (connection.contentLengthLong >= 0 && written != connection.contentLengthLong)) return false
@@ -189,7 +190,8 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
         val download = pendingDownload
         pendingDownload = null
         if (download != null && uri != null) scope.launch {
-            val saved = withContext(Dispatchers.IO) { saveInboxDownload(context, origin, download, uri) }
+            val saved = if (download.privateSize > 0) controller.savePrivate(context, download, uri)
+                else withContext(Dispatchers.IO) { saveInboxDownload(context, origin, download, uri) }
             if (!saved) Toast.makeText(context, R.string.ui_try_again, Toast.LENGTH_SHORT).show()
         }
     }
@@ -232,6 +234,8 @@ private class InboxWebView(
 ) {
     private var page: WebView? = null
     private var channel: WebMessagePort? = null
+    private var expected: Pair<String, Int>? = null
+    private var nextChunk: CompletableDeferred<String>? = null
     private var permission: PermissionRequest? = null
     private var picker: ValueCallback<Array<Uri>>? = null
     private var token: String? = null
@@ -262,10 +266,10 @@ private class InboxWebView(
                 channel = ports[0]
                 ports[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
                     override fun onMessage(port: WebMessagePort, message: WebMessage) {
-                        if (port == channel && trusted(view.url) && view.isShown) command(message.data)
+                        if (port == channel && trusted(view.url) && view.isShown) command(message.data, download)
                     }
                 })
-                view.postWebMessage(WebMessage("startupbot-mobile-voice", arrayOf(ports[1])), origin)
+                view.postWebMessage(WebMessage("startupbot-mobile-voice", arrayOf(ports[1])), origin.buildUpon().fragment(null).build())
             }
         }
         webChromeClient = object : WebChromeClient() {
@@ -305,11 +309,62 @@ private class InboxWebView(
         loadUrl((reading?.inbox(origin) ?: origin).buildUpon().path("/").appendQueryParameter("mobile", "android").appendQueryParameter("lang", language).build().toString())
     }
 
-    private fun command(raw: String?) {
+    // Pull only after Android's system picker has returned a destination.
+    suspend fun savePrivate(context: Context, transfer: InboxDownload, destination: Uri): Boolean {
+        val port = channel ?: return false
+        if (nextChunk != null) return false
+        return try {
+            withContext(Dispatchers.IO) {
+                val out = context.contentResolver.openOutputStream(destination, "wt") ?: return@withContext false
+                out.use { stream ->
+                    var offset = 0
+                    while (offset < transfer.privateSize) {
+                        val raw = withContext(Dispatchers.Main) {
+                            check(channel == port && trusted(page?.url))
+                            val waiter = CompletableDeferred<String>()
+                            nextChunk = waiter
+                            expected = transfer.url to offset
+                            port.postMessage(WebMessage(JSONObject().put("action", "readPrivate")
+                                .put("id", transfer.url).put("offset", offset).toString()))
+                            withTimeoutOrNull(10000) { waiter.await() } ?: error("read_timeout")
+                        }
+                        val bytes = android.util.Base64.decode(raw, android.util.Base64.NO_WRAP)
+                        check(bytes.size == minOf(196608, transfer.privateSize - offset))
+                        stream.write(bytes)
+                        offset += bytes.size
+                    }
+                }
+                true
+            }
+        } catch (_: Exception) {
+            false
+        } finally {
+            nextChunk = null
+            expected = null
+        }
+    }
+
+    private fun command(raw: String?, download: (InboxDownload) -> Unit) {
         val message = raw?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
+        if (message.optString("action") == "inboxReady") {
+            val user = message.optString("user")
+            if (user.matches(Regex("[A-Za-z0-9_-]{1,128}"))) page?.let { InboxDelivery.refresh(it.context, user) }
+            return
+        }
         val id = message.optString("id")
         if (id.length != 36 || runCatching { UUID.fromString(id) }.isFailure) return
         when (message.optString("action")) {
+            "savePrivate" -> {
+                val size = message.optInt("size")
+                val name = message.optString("name")
+                if (size in 1..1_000_000_000 && name.length in 1..220 && name.none { it == '/' || it == '\\' || it.isISOControl() }) {
+                    download(InboxDownload(id, name, size))
+                }
+            }
+            "slice" -> {
+                val data = message.optString("data")
+                if (expected == (id to message.optInt("offset", -1)) && data.length in 1..262144) nextChunk?.complete(data)
+            }
             "start" -> if (token == null && !dictation.isStarting.value && !dictation.isListening.value) {
                 token = id
                 started = false
@@ -360,6 +415,7 @@ private class InboxWebView(
         stopDictation()
         permission?.deny()
         permission = null
+        nextChunk?.cancel()
         channel?.close()
         channel = null
         receiveFiles(null)

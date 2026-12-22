@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Daataan hin argamu",
     "sidebar.tools": "Meeshaalee",
     "kenGoal.stop": "Dhaabaa",
-    "native.menu.settings": "Qindaaʼinoota…"
+    "native.menu.settings": "Qindaaʼinoota…",
+    "native.accountChat.passwordLabel": "Jecha icciitii",
+    "native.accountChat.factorLabel": "Koodii appii mirkaneessaa",
+    "native.accountChat.credentials": "Imeelii fi jecha icciitii keessan mirkaneessaa.",
+    "native.accountChat.verification": "Tajaajilli herrega seenuu hin argamu. Booda irra deebiʼaa yaalaa.",
+    "native.accountChat.signInLimited": "Herrega seenuuf hamma hayyamame caalaa yaaltaniittu. Xiqqoo eegaatii irra deebiʼaa yaalaa.",
+    "native.accountChat.deliveryUnconfirmed": "Koodiin ergamuu isaa mirkaneessuu hin dandeenye. Koodii biraa gaafachuu keessan dura imeelii keessan ilaalaa.",
+    "native.accountChat.allowAndSend": "Hayyamaatii ergaa",
+    "native.accountChat.chatDisclosure": "Deebii isiniif kennuuf StartupBot ergaawwan keessanii fi seenaa haasawa keessanii isa dhihoo gara dhaabbilee biroo tajaajila sammuu namtolchee (AI) kennaniitti erga. AI fayyadamuun kireeditii isin baasuu dandaʼa. Hayyama kana ‘Iccitii dhuunfaa’ keessatti kaasuu dandeessu.",
+    "native.accountChat.notNow": "Amma miti"
   },
   "mobile": {
     "mobile_email": "Imeelii",

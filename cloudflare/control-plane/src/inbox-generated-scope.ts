@@ -4,6 +4,8 @@ import { pairing, live, visibleAuthority, budget } from "./inbox-generated-autho
 export const session = `g.owner=?1 AND g.id=?2 AND k.origin=?3 AND k.desktop_session=?4 AND ${live}`;
 export const manages = `((r.kind='group' AND (r.owner=m.person OR m.admin=1)) OR
  (r.kind='direct' AND ${twinProvider("r","m.person")} AND (SELECT count(*) FROM inbox_members peers WHERE peers.room=r.id AND peers.state='active')=2))`;
+export const canDelegate = `(${manages} OR (r.kind='group' AND r.announcements=0 AND ${seatHandle("r.id","m.person")} IS NOT NULL))`;
+export const grantAccess = `(CASE WHEN ${delegated} THEN ${canDelegate} ELSE ${manages} END)`;
 export const scope = `FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id AND m.state='active' AND m.muted=0
  JOIN inbox_exact_seats seat ON seat.room=r.id AND seat.person=m.person`;
 export const wildcardRoom = `EXISTS(SELECT 1 FROM json_each(g.rooms) pick
@@ -15,7 +17,7 @@ export function noticeScope(room: string, viewer: string, origin: string) {
     JOIN inbox_members m ON m.room=r.id AND m.person=g.owner AND m.state='active' AND m.muted=0
     JOIN inbox_exact_seats seat ON seat.room=r.id AND seat.person=m.person
     JOIN inbox_members viewer ON viewer.room=r.id AND viewer.person=${viewer} AND viewer.state='active' AND viewer.muted=0
-    WHERE r.id=${room} AND viewer.person!=g.owner AND k.origin=${origin} AND ${live} AND ${manages} AND ${allowsTwinModel}
+    WHERE r.id=${room} AND viewer.person!=g.owner AND k.origin=${origin} AND ${live} AND ${grantAccess} AND ${allowsTwinModel}
     AND NOT EXISTS(SELECT 1 FROM inbox_blocks b WHERE (b.person=viewer.person AND b.sender=g.owner) OR (b.person=g.owner AND b.sender=viewer.person))
     AND (json_extract(g.provider,'$.release') IS NULL OR (r.kind='direct' AND viewer.person=json_extract(g.provider,'$.recipient')))
     AND g.after_seq IS NOT NULL AND (${budget}) AND ${matchesRoom}`;
@@ -31,7 +33,7 @@ export async function noticeForViewer(db: D1Database, room: string, viewer: stri
   const candidates = `SELECT g.id FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id AND m.state='active' AND m.muted=0
     JOIN inbox_exact_seats seat ON seat.person=m.person AND seat.room=r.id JOIN inbox_generated_grants g ON g.owner=m.person ${pairing}
     WHERE r.id=?1 AND ?4 IS NULL AND k.origin=?3 AND ${live} AND (json_extract(g.provider,'$.release') IS NULL OR (r.kind='direct' AND ?2=json_extract(g.provider,'$.recipient')))
-    AND g.after_seq IS NOT NULL AND (${budget}) AND ${manages} AND ${allowsTwinModel} AND (${wildcardRoom} OR ((a.id IS NOT NULL OR json_extract(g.provider,'$.release') IS NOT NULL) AND ${matchesRoom}))
+    AND g.after_seq IS NOT NULL AND (${budget}) AND ${grantAccess} AND ${allowsTwinModel} AND (${wildcardRoom} OR ((a.id IS NOT NULL OR json_extract(g.provider,'$.release') IS NOT NULL) AND ${matchesRoom}))
     LIMIT 2`;
   const authorizedViewer = `EXISTS(SELECT 1 FROM inbox_members v WHERE v.room=?1 AND v.person=?2 AND v.state='active' AND v.muted=0
     AND v.person!=g.owner AND NOT EXISTS(SELECT 1 FROM inbox_blocks b WHERE (b.person=v.person AND b.sender=g.owner) OR (b.person=g.owner AND b.sender=v.person)))`;

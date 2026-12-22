@@ -33,3 +33,17 @@ export function blockedPeopleSync({ current, open, read, render }) {
     shown = { account, signature };
   };
 }
+
+export async function readInboxProfile(read) {
+  for (let attempt = 0; ; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5500);
+    try {
+      return await read(controller.signal);
+    } catch (error) {
+      const transient = error.name === "TypeError" || controller.signal.aborted || [502, 503, 504].includes(error.status);
+      if (attempt || !transient) throw error;
+    } finally { clearTimeout(timer); }
+    await new Promise(resolve => setTimeout(resolve, 400));
+  }
+}

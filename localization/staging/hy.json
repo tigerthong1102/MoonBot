@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Ստեղծեք ձեր ԱԲ թիմը",
     "native.accountChat.deviceLogin": "Գրանցվել կամ մուտք գործել",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Տվյալները հասանելի չեն",
     "sidebar.tools": "Գործիքներ",
     "kenGoal.stop": "Կանգնեցնել",
-    "native.menu.settings": "Կարգավորումներ…"
+    "native.menu.settings": "Կարգավորումներ…",
+    "native.accountChat.passwordLabel": "Գաղտնաբառ",
+    "native.accountChat.factorLabel": "Նույնականացման հավելվածի կոդ",
+    "native.accountChat.credentials": "Ստուգեք էլ․ հասցեն և գաղտնաբառը։",
+    "native.accountChat.verification": "Մուտքի ծառայությունն անհասանելի է։ Փորձեք ավելի ուշ։",
+    "native.accountChat.signInLimited": "Մուտք գործելու փորձերը չափազանց շատ են։ Սպասեք, ապա կրկին փորձեք։",
+    "native.accountChat.deliveryUnconfirmed": "Չհաջողվեց հաստատել, որ կոդն ուղարկվել է։ Նոր կոդ խնդրելուց առաջ ստուգեք ձեր էլ․ փոստը։",
+    "native.accountChat.allowAndSend": "Թույլատրել և ուղարկել",
+    "native.accountChat.chatDisclosure": "Պատասխան ստանալու համար StartupBot-ը ձեր հաղորդագրություններն ու զրույցի վերջին հատվածն ուղարկում է AI ծառայություններ մատուցող երրորդ կողմերին։ AI-ի օգտագործումը կարող է կրեդիտներ արժենալ։ Թույլտվությունը կարող եք չեղարկել «Գաղտնիություն» բաժնում։",
+    "native.accountChat.notNow": "Ոչ հիմա"
   },
   "mobile": {
     "mobile_email": "Էլ․ հասցե",

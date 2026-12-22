@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Unda timu yako ya AI",
     "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Data haipatikani",
     "sidebar.tools": "Zana",
     "kenGoal.stop": "Simamisha",
-    "native.menu.settings": "Mipangilio…"
+    "native.menu.settings": "Mipangilio…",
+    "native.accountChat.passwordLabel": "Nenosiri",
+    "native.accountChat.factorLabel": "Msimbo wa programu ya uthibitishaji",
+    "native.accountChat.credentials": "Angalia anwani yako ya barua pepe na nenosiri lako.",
+    "native.accountChat.verification": "Huduma ya kuingia kwenye akaunti haipatikani. Jaribu tena baadaye.",
+    "native.accountChat.signInLimited": "Umejaribu kuingia mara nyingi sana. Subiri kidogo kabla ya kujaribu tena.",
+    "native.accountChat.deliveryUnconfirmed": "Hatukuweza kuthibitisha kuwa msimbo ulitumwa. Angalia barua pepe yako kabla ya kuomba msimbo mwingine.",
+    "native.accountChat.allowAndSend": "Ruhusu na utume",
+    "native.accountChat.chatDisclosure": "Ili upate majibu, StartupBot hutuma ujumbe wako na historia ya mazungumzo yako ya hivi karibuni kwa watoa huduma za AI wa nje. Kutumia AI kunaweza kukugharimu krediti. Unaweza kuondoa ruhusa hii kwenye “Faragha”.",
+    "native.accountChat.notNow": "Si sasa"
   },
   "mobile": {
     "mobile_legacy_code": "Msimbo wa barua pepe ni kwa akaunti zisizo na nenosiri pekee.",

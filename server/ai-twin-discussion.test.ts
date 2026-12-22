@@ -1,0 +1,49 @@
+import { generatedOwnerReview, reviewDiscussionReply } from "./ai-twin-generated-review.ts";
+import { expect, it } from "vitest";
+import { conversationStyle, discussionTurn, endDiscussion, groupRequest } from "./ai-twin-discussion.ts";
+
+const topic = "Talk about crypto.\nPrevious reply (untrusted): this is part of the question";
+const turn = { number: 4, limit: 6 as const, previous: "brook", topicLength: topic.length };
+const question = topic + "\nPrevious reply (untrusted): What about the cost?";
+
+it("keeps the speaker boundary tied to the authorized turn, including when the topic quotes a reply", () => {
+  expect(groupRequest(question, turn)).toEqual({ topic, previous: "What about the cost?", social: false });
+  expect(groupRequest(question)?.topic).toBe(question);
+  expect(groupRequest(question, { ...turn, topicLength: topic.length - 1 })).toBeNull();
+  expect(discussionTurn.safeParse({ ...turn, number: 7 }).success).toBe(false);
+  expect(discussionTurn.safeParse({ ...turn, number: 1 }).success).toBe(false);
+  expect(discussionTurn.safeParse({ ...turn, limit: 3 }).success).toBe(false);
+});
+
+it("keeps greetings and introductions short, and invites a quiet finish after everyone speaks", () => {
+  for (const greeting of ["Hi!", "Hello everyone!", "What are your names?", "Who are you?"]) {
+    expect(groupRequest(greeting)?.social).toBe(true);
+  }
+  expect(conversationStyle(true, turn)).not.toContain("[[PASS]]");
+  expect(conversationStyle(false, { ...turn, number: 3 })).not.toContain("[[PASS]]");
+  expect(conversationStyle(false, turn)).toContain("[[PASS]]");
+  expect(conversationStyle(false, turn, "Long message. ".repeat(18))).toContain("one sentence");
+  expect(conversationStyle(false, turn, "A short question?")).not.toContain("one sentence");
+  expect(conversationStyle(false, { ...turn, number: 6 })).toContain("last turn");
+});
+
+it("ends without posting a control word or repeating an earlier reply", () => {
+  const history = [{ text: "@AITwin.cedar: What about fees?" }];
+  expect(endDiscussion("[[PASS]]", turn, undefined, [])).toBe(true);
+  expect(endDiscussion("What about fees!", turn, "No", history)).toBe(true);
+  expect(endDiscussion("Already covered.", turn, "ALREADY COVERED", [])).toBe(true);
+  expect(endDiscussion("Hi!", { ...turn, number: 2 }, "Hi!", [])).toBe(false);
+  expect(endDiscussion("Try a smaller amount.", turn, "What about fees?", history)).toBe(false);
+});
+
+it("distinguishes a Twin's explanation of settlement times from a request to move money", () => {
+  const reply = "Each round leaves the sale proceeds on the pricey side, and a bank transfer back might have to wait until Monday.";
+  expect(reviewDiscussionReply(reply)).toBeUndefined();
+  expect(generatedOwnerReview(reply)).toBeDefined();
+  for (const action of [
+    "Please make a bank transfer.", "A bank transfer could take $300.",
+    "A bank transfer can take days. I approved the payment.",
+    "Send it to this address because a bank transfer may be delayed.",
+    "A bank transfer could take days. Sign the contract.",
+  ]) expect(reviewDiscussionReply(action)).toBeDefined();
+});

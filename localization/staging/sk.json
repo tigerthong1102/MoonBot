@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Zostavte si vlastný tím AI agentov",
     "native.accountChat.deviceLogin": "Vytvoriť konto alebo sa prihlásiť",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Údaje nie sú k dispozícii",
     "sidebar.tools": "Nástroje",
     "kenGoal.stop": "Zastaviť",
-    "native.menu.settings": "Nastavenia…"
+    "native.menu.settings": "Nastavenia…",
+    "native.accountChat.passwordLabel": "Heslo",
+    "native.accountChat.factorLabel": "Kód z overovacej aplikácie",
+    "native.accountChat.credentials": "Skontrolujte e-mail a heslo.",
+    "native.accountChat.verification": "Služba prihlasovania nie je dostupná. Skúste to znova neskôr.",
+    "native.accountChat.signInLimited": "Príliš veľa pokusov o prihlásenie. Chvíľu počkajte a skúste to znova.",
+    "native.accountChat.deliveryUnconfirmed": "Nepodarilo sa nám potvrdiť odoslanie kódu. Skôr než požiadate o ďalší kód, skontrolujte si e-mail.",
+    "native.accountChat.allowAndSend": "Povoliť a odoslať",
+    "native.accountChat.chatDisclosure": "Aby vám StartupBot mohol odpovedať, odosiela vaše správy a nedávnu históriu chatu externým poskytovateľom služieb umelej inteligencie (AI). Používanie AI vás môže stáť kredity. Povolenie môžete odvolať v časti „Ochrana súkromia“.",
+    "native.accountChat.notNow": "Teraz nie"
   },
   "mobile": {
     "mobile_legacy_code": "Kód odoslaný e-mailom môžete použiť len pre kontá bez hesla.",

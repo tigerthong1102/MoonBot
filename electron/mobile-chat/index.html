@@ -20,12 +20,20 @@
       <p id="intro" dir="auto"></p>
       <label id="emailLabel" for="email"></label><input id="email" dir="ltr" type="email" required maxlength="254" autocomplete="off" />
       <section id="verify" hidden>
+        <div id="methods" hidden>
+          <button id="methodChoice" class="ui-button" type="button"></button>
+          <button id="passwordChoice" class="ui-button" type="button"></button>
+        </div>
+        <label id="passwordLabel" for="password" hidden></label>
+        <input id="password" dir="ltr" type="password" autocomplete="current-password" maxlength="128" hidden disabled />
+        <label id="factorLabel" for="factor" hidden></label>
+        <input id="factor" dir="ltr" type="password" autocomplete="one-time-code" maxlength="128" hidden disabled />
         <div id="device" hidden>
           <p id="deviceMatch"></p><strong dir="ltr" id="deviceCode"></strong>
           <button class="ui-button" type="button" id="browserOpen"></button>
         </div>
         <label for="otp" id="codeLabel"></label>
-        <input id="otp" dir="ltr" type="password" autocomplete="one-time-code" maxlength="128" />
+        <input id="otp" inputmode="numeric" dir="ltr" type="password" autocomplete="one-time-code" maxlength="128" />
         <p id="saving"></p>
       </section>
       <button class="ui-button ui-button-primary" id="loginButton"></button><button class="ui-button" type="submit" id="legacyCode"></button><button class="ui-button" type="button" id="change" hidden></button>
@@ -57,6 +65,12 @@
         </div>
       </form>
     </main>
+    <dialog id="sharePrompt" aria-labelledby="sharingTitle" aria-describedby="chatDisclosure">
+      <h2 id="sharingTitle"></h2>
+      <p id="chatDisclosure"></p>
+      <button class="ui-button" type="button" id="notNow"></button>
+      <button class="ui-button ui-button-primary" type="button" id="allowAndSend"></button>
+    </dialog>
     <dialog id="tools" aria-labelledby="toolsHeading">
       <div class="report-top">
         <h2 id="toolsHeading" data-t="tools"></h2>

@@ -1,6 +1,11 @@
 import { t } from "./inbox-i18n.js";
 import { inboxSelect } from "./inbox-select.js";
 
+export function canUseSkill(post) {
+  if (post.sealed) return false;
+  return post.kind === "skill" || (post.kind === "file" && /^skill\.md$/i.test(post.body) && post.fileSize <= 65536);
+}
+
 export function skillTitle(body) {
   return (body.match(/^name:[ \t]*["']?([^\r\n"']+)/m)?.[1] ||
     body.match(/^#\s+(.+)$/m)?.[1] || body.trim().split("\n", 1)[0]).trim().slice(0, 100);
@@ -169,7 +174,7 @@ export function workSharing({ el, api, node, icon, context, enqueue, errorText, 
       if (isSkill && saved?.length) {
         const list = node("div", "");
         list.className = "share-saved";
-        choices.append(node("small", t("personalInbox.savedSkills")), list);
+        choices.append(node("small", t("personalInbox.savedSkills") + " · " + t("rail.localPersonal")), list);
         search.oninput = () => {
           query = search.value.trim();
           const matches = saved.filter(p => skillTitle(p.body).toLowerCase().includes(query.toLowerCase()));

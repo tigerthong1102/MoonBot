@@ -113,7 +113,7 @@ struct ProviderChoices: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, CompanionSpacing.small).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, minHeight: CompanionSpacing.primaryControl)
-                    .background(Color(red: 0.04, green: 0.36, blue: 0.78), in: RoundedRectangle(cornerRadius: CompanionSpacing.row))
+                    .background(Color(red: 0.04, green: 0.36, blue: 0.78), in: RoundedRectangle(cornerRadius: CompanionSpacing.section, style: .continuous))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

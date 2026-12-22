@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Yakha ithimba lakho le-AI",
     "native.accountChat.deviceLogin": "Bhalisa noma ungene ngemvume",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Idatha ayitholakali",
     "sidebar.tools": "Amathuluzi",
     "kenGoal.stop": "Misa",
-    "native.menu.settings": "Izilungiselelo…"
+    "native.menu.settings": "Izilungiselelo…",
+    "native.accountChat.passwordLabel": "Iphasiwedi",
+    "native.accountChat.factorLabel": "Ikhodi yohlelo lokuqinisekisa",
+    "native.accountChat.credentials": "Hlola i-imeyili nephasiwedi yakho.",
+    "native.accountChat.verification": "Isevisi yokungena ngemvume ayitholakali okwamanje. Zama futhi ngokuhamba kwesikhathi.",
+    "native.accountChat.signInLimited": "Uzame ukungena ngemvume izikhathi eziningi kakhulu. Linda kancane ngaphambi kokuzama futhi.",
+    "native.accountChat.deliveryUnconfirmed": "Asikwazanga ukuqinisekisa ukuthi ikhodi ithunyelwe. Hlola i-imeyili yakho ngaphambi kokucela enye ikhodi.",
+    "native.accountChat.allowAndSend": "Vumela bese uthumela",
+    "native.accountChat.chatDisclosure": "Ukuze uthole izimpendulo, i-StartupBot ithumela imilayezo yakho nomlando wakho wengxoxo wakamuva kubahlinzeki bangaphandle bezinsizakalo zobuhlakani bokwenziwa (i-AI). Ukusebenzisa i-AI kungase kudle amakhredithi akho. Ungayihoxisa le mvume ngaphansi kokuthi “Ubumfihlo”.",
+    "native.accountChat.notNow": "Hhayi manje"
   },
   "mobile": {
     "mobile_email": "I-imeyili",

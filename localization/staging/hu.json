@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Állítsa össze saját AI-csapatát",
     "native.accountChat.deviceLogin": "Regisztráció vagy bejelentkezés",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Az adatok nem érhetők el",
     "sidebar.tools": "Eszközök",
     "kenGoal.stop": "Leállítás",
-    "native.menu.settings": "Beállítások…"
+    "native.menu.settings": "Beállítások…",
+    "native.accountChat.passwordLabel": "Jelszó",
+    "native.accountChat.factorLabel": "Hitelesítő alkalmazás kódja",
+    "native.accountChat.credentials": "Ellenőrizze e-mail-címét és jelszavát.",
+    "native.accountChat.verification": "A bejelentkezési szolgáltatás nem érhető el. Próbálja újra később.",
+    "native.accountChat.signInLimited": "Túl sok bejelentkezési kísérlet történt. Várjon egy kicsit, majd próbálja újra.",
+    "native.accountChat.deliveryUnconfirmed": "Nem tudtuk megerősíteni a kód elküldését. Mielőtt új kódot kérne, ellenőrizze a levelezését.",
+    "native.accountChat.allowAndSend": "Engedélyezés és küldés",
+    "native.accountChat.chatDisclosure": "A válaszok elkészítéséhez a StartupBot elküldi az üzeneteit és a beszélgetés legutóbbi előzményeit külső AI-szolgáltatóknak. Az AI használata kreditekbe kerülhet. Az engedélyt az Adatvédelem menüpontban vonhatja vissza.",
+    "native.accountChat.notNow": "Most nem"
   },
   "mobile": {
     "mobile_legacy_code": "Az e-mailben kapott kód csak jelszó nélküli fiókokhoz használható.",

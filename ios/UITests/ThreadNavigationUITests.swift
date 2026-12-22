@@ -111,7 +111,6 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview()
         XCTAssertTrue(app.staticTexts["paired-computer-status"].exists)
         openGmail(in: app)
-        assertThread("Triage Gmail", in: app)
 
         app.buttons["thread-switcher"].tap()
         let iCloud = app.buttons["thread-preview-icloud"]
@@ -212,6 +211,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(privacy.isHittable)
         privacy.tap()
         let toggle = app.switches["privacy-ai-sharing"]
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         XCTAssertEqual(toggle.value as? String, "0")
         app.buttons["Done"].tap()
@@ -328,7 +328,6 @@ final class ThreadNavigationUITests: XCTestCase {
     func testSwitchingThreadsKeepsSeparateUnsentDrafts() {
         let app = launchPreview()
         openGmail(in: app)
-        assertThread("Triage Gmail", in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         enterDraft("Gmail draft only", into: input, in: app)
 
@@ -454,6 +453,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["thread.preview-routine"].exists)
         recordScreenshot("Expanded home threads with Email folder", in: app)
         gmail.tap()
+        assertThread("Triage Gmail", in: app)
     }
 
     @MainActor

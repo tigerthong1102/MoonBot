@@ -91,6 +91,24 @@ const renameButton = () => container.querySelector<HTMLButtonElement>('button[ar
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const input = () => document.querySelector<HTMLInputElement>("#skills-library-rename-input");
 
+it("switches between the shared library and personal Skills without changing assignments", async () => {
+  const personalSkills = vi.fn(async () => [{ seq: 42, body: "# Weekly plan\nPrepare next week." }]);
+  vi.stubGlobal("ogb", { personalInbox: { personalSkills } });
+  await renderSection();
+  const toggle = container.querySelector<HTMLButtonElement>("button[aria-pressed]")!;
+  expect(renameButton()).toBeTruthy();
+  expect(personalSkills).not.toHaveBeenCalled();
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  expect(container.querySelector("details summary")?.textContent).toBe("Weekly plan");
+  expect(renameButton()).toBeNull();
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  expect(renameButton()).toBeTruthy();
+  expect(container.textContent).not.toContain("Weekly plan");
+  expect(fixture.requests.every(request => request.method === "GET")).toBe(true);
+});
+
 async function openRename() {
   renameButton().focus();
   expect(document.activeElement).toBe(renameButton());

@@ -69,9 +69,18 @@ targets:
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        STARTUPBOT_INBOX_HOST: inbox.invalid
+      configs:
+        Debug:
+          STARTUPBOT_PUSH_ENV: development
+        Release:
+          STARTUPBOT_PUSH_ENV: production
     entitlements:
       path: App/StartupBot.entitlements
       properties:
+        aps-environment: $(STARTUPBOT_PUSH_ENV)
+        com.apple.developer.associated-domains:
+          - applinks:$(STARTUPBOT_INBOX_HOST)
         com.apple.security.application-groups:
           - group.ai.startupbot.shared
         keychain-access-groups:
@@ -90,6 +99,7 @@ targets:
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA: false
         NSFaceIDUsageDescription: Unlock the private AI Twin chat on this phone.
         StartupBotMobileOrigin: $(STARTUPBOT_MOBILE_ORIGIN)
+        StartupBotAIBillingOrigin: $(STARTUPBOT_AI_BILLING_ORIGIN)
         StartupBotInboxOrigin: $(STARTUPBOT_INBOX_ORIGIN)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

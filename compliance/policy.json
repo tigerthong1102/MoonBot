@@ -887,30 +887,6 @@
       "sha256": "b866bef5da9ab397d7604552e73a9f495251886499836f5148b19387829c083e",
       "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Only the SDK and six platform pins change. All seven tarballs match npm SHA-512 and GitHub SHA-256. npm publishing revision 7f9325382e3afa9c5f4b162f4be1f5eb623a191a. Native packages retain MIT AND MPL-2.0 and category B release holds in reviewed-inputs.tsv. No binaries committed."
     },
-    "third_party/cua-driver/macos-saved-steps.patch": {
-      "category": "C",
-      "sha256": "3cca54d0f74195eb4d055059b1f9519e0f2aca53b18cfc52ee6c1bbb40b9ba03",
-      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. StartupBot AX completeness and Saved Steps changes on MIT-licensed Rust sources. Retain MIT license and include this modification with the build.",
-      "action": "replace-notice"
-    },
-    "third_party/cua-driver/sdk/sources.md": {
-      "category": "A",
-      "sha256": "3f4c3741bab969b75012f57b628ad054a96cc939823285fedd6155b6e3f088ef",
-      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. SDK source availability record for macOS and Windows. Links the pinned build, publishing workflow, unchanged MPL resolver source and accompanying StartupBot patch.",
-      "action": "replace-notice"
-    },
-    "third_party/cua-driver/sdk/rust-credits.md": {
-      "category": "A",
-      "sha256": "86c61ad1c9e8067994e6df89e50497dd70b83e8a82fd6d43b2e197814f4bd6fc",
-      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Byte-identical libs/cua-driver/rust/THIRD_PARTY_NOTICES.md from the source revision. Retain Inter, Wayland, MPL, Node runtime and libffi notices.",
-      "action": "replace-notice"
-    },
-    "third_party/cua-driver/README.md": {
-      "category": "A",
-      "sha256": "8095b0784eefeb5086b4a552b30b89ad633ec6dbbdb97d5b453deec9b263e306",
-      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 provenance and redistribution obligations for the verified Sigstore release. No change to distribution clearance.",
-      "action": "replace-notice"
-    },
     "third_party/cua-driver/about.toml": {
       "category": "C",
       "sha256": "4059dd906b2ec9f5d520f78da3470079da6adc5e1617ae10223d2a0b9f257e0a",
@@ -920,18 +896,6 @@
       "category": "A",
       "sha256": "4d45244bb91e59b6946ba396c99c2cfd9a66dac4248c8d13c4722c6ce1be4587",
       "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 CycloneDX inventory from both locked cargo trees. 362 registry crates, 11 local crates, 3 Wayland definitions and Inter."
-    },
-    "third_party/cua-driver/THIRD_PARTY_LICENSES.html": {
-      "category": "A",
-      "sha256": "dd3008a5c43a80527acfd24eae1ae158c519834e264647950ecab38ac2a4f8e4",
-      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 credits generated from the pinned driver and cursor with cargo-about 0.8.4. Preserve MPL and LGPL source obligations, Inter OFL and both Zstandard BSD notices.",
-      "action": "replace-notice"
-    },
-    "third_party/cua-driver/THIRD_PARTY_NOTICES.md": {
-      "category": "A",
-      "sha256": "0bf2d53108fb493792a52dccb9748669cd4b3177e6127843ef35eb5ac54aa316",
-      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 credits generated from the pinned driver and cursor with cargo-about 0.8.4. Preserve MPL and LGPL source obligations, Inter OFL and both Zstandard BSD notices.",
-      "action": "replace-notice"
     },
     "docs/verification/assets/inbox-privacy/after-daylight-390.png": {
       "category": "A",
@@ -996,12 +960,12 @@
     "third_party/cua-driver/sdk/MPL-2.0.txt": "4b89d4518bd135ab4ee154a7bce722246b57a98c3d7efc1a09409898160c2bd1",
     "third_party/cua-driver/sdk/node-runtime-NOTICE.md": "6108c4abd38b0c7f1f1323b793a654123c3f049442f9232cbc9cc792107487c1",
     "third_party/cua-driver/sdk/resolve-lib.ts.txt": "c0c59953998f5b56fdf615ce3725c77669f276858c12c9c92549903be0f2e1cc",
-    "third_party/cua-driver/sdk/rust-credits.md": "5860ee54b73d3d84f8af8a3c3fc996739755297d91e259314416378548ee8f6d",
-    "third_party/cua-driver/sdk/sources.md": "37a16ead99826044c613924df3e70121a19575e47cbf078c3271ff714883643b",
-    "third_party/cua-driver/macos-saved-steps.patch": "44be231a2751edc738a50c192483aaeaa861db987e46fc8172e9d057a500fc2a",
-    "third_party/cua-driver/THIRD_PARTY_NOTICES.md": "a3acd6c6939dbc184569637a6288cd2eb0c61bda0428d2218abb3f17ddd1bcea",
-    "third_party/cua-driver/THIRD_PARTY_LICENSES.html": "de0d8678c56fe9506693e0715e44d8e38db422f5e272b230302be47af61a5f34",
-    "third_party/cua-driver/README.md": "2cfcb5625e63ad03863eaf806001cf32e5c51ed8136d23356c794a64f799e5f1",
+    "third_party/cua-driver/sdk/rust-credits.md": "86c61ad1c9e8067994e6df89e50497dd70b83e8a82fd6d43b2e197814f4bd6fc",
+    "third_party/cua-driver/sdk/sources.md": "3f4c3741bab969b75012f57b628ad054a96cc939823285fedd6155b6e3f088ef",
+    "third_party/cua-driver/macos-saved-steps.patch": "3cca54d0f74195eb4d055059b1f9519e0f2aca53b18cfc52ee6c1bbb40b9ba03",
+    "third_party/cua-driver/THIRD_PARTY_NOTICES.md": "0bf2d53108fb493792a52dccb9748669cd4b3177e6127843ef35eb5ac54aa316",
+    "third_party/cua-driver/THIRD_PARTY_LICENSES.html": "dd3008a5c43a80527acfd24eae1ae158c519834e264647950ecab38ac2a4f8e4",
+    "third_party/cua-driver/README.md": "8095b0784eefeb5086b4a552b30b89ad633ec6dbbdb97d5b453deec9b263e306",
     "third_party/cua-driver/LICENSE.md": "c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9",
     "third_party/onepassword-sdk/LICENSE": "73640cd487337718201bbec4ae0b9bcdac152192ddf263d927e27a98a30da6b1",
     "third_party/cloud-home/pnpm-NOTICE.txt": "9d37a05d10495bd49bd43f266b9960844e15baba7b1b74ebcf80635ac57866a5",

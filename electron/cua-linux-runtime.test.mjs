@@ -66,7 +66,7 @@ function fakeChild(pid = 4321) {
 function handshake(pid = 4321) {
   return {
     metadata: {
-      driver_version: "0.63.3",
+      driver_version: "0.84.0",
       contract_version: "0.9.0",
       tools_list_schema_version: "1",
       capability_version: "1",
@@ -86,10 +86,10 @@ function healthyWaylandHealth() {
       structuredContent: {
         schema_version: "1",
         platform: "linux",
-        driver_version: "0.63.3",
+        driver_version: "0.84.0",
         overall: "ok",
         checks: [
-          { name: "binary_version", status: "pass", message: "cua-driver 0.63.3" },
+          { name: "binary_version", status: "pass", message: "cua-driver 0.84.0" },
           { name: "platform_supported", status: "pass", message: "Ubuntu 24.04" },
           { name: "session_active", status: "pass", message: "MCP session is active." },
           { name: "ax_capability", status: "pass", message: "AT-SPI is reachable." },
@@ -133,9 +133,9 @@ function harness({
       path: binary,
       fileIdentity,
       source: "environment",
-      driverVersion: "0.63.3",
+      driverVersion: "0.84.0",
       manifestSchema: "1",
-      mcp: { command: binary, args: ["mcp"] },
+      mcp: { command: binary, args: ["mcp", "--legacy-mcp"] },
       doctor: { ok: true, probes: [], warnings: [] },
       session,
       ...(compositor ? { compositor } : {}),
@@ -373,7 +373,7 @@ describe.skipIf(process.platform === "win32")("Linux CUA opt-in and lifecycle", 
     expect(context.probe).toHaveBeenCalledWith(expect.stringMatching(/driver\.sock$/), {
       childPid: context.child.pid,
       session: "x11",
-      driverVersion: "0.63.3",
+      driverVersion: "0.84.0",
       compositor: undefined,
     });
     expect(context.runtime.getConnection()).toMatchObject({
@@ -387,7 +387,7 @@ describe.skipIf(process.platform === "win32")("Linux CUA opt-in and lifecycle", 
       generation: "01234567-89ab-cdef-0123-456789abcdef",
       driver: {
         path: context.binary,
-        version: "0.63.3",
+        version: "0.84.0",
         source: "environment",
         manifestSchema: "1",
         fileIdentity: validateDriverCandidate(context.binary).fileIdentity,
@@ -524,7 +524,7 @@ describe.skipIf(process.platform === "win32")("Linux CUA opt-in and lifecycle", 
     expect(context.probe).toHaveBeenCalledWith(expect.stringMatching(/driver\.sock$/), {
       childPid: context.child.pid,
       session: "wayland",
-      driverVersion: "0.63.3",
+      driverVersion: "0.84.0",
       compositor: "gnome-mutter",
     });
     expect(context.spawnProcess.mock.calls[0][2].env.CUA_DRIVER_RS_ENABLE_WAYLAND).toBe("1");
@@ -546,17 +546,17 @@ describe.skipIf(process.platform === "win32")("Linux CUA opt-in and lifecycle", 
     const context = harness({
       session: "wayland",
       compositor: "hyprland",
-      inspected: { source: "system-package", driverVersion: "0.63.5", packageVersion: "0.63.5-1" },
+      inspected: { source: "system-package", driverVersion: "0.84.5", packageVersion: "0.84.5-1" },
     });
     context.probe.mockImplementation(async () => {
       const ready = handshake(context.child.pid);
-      return { ...ready, metadata: { ...ready.metadata, driver_version: "0.63.5" } };
+      return { ...ready, metadata: { ...ready.metadata, driver_version: "0.84.5" } };
     });
     await context.runtime.enable();
     expect(context.probe).toHaveBeenCalledWith(expect.stringMatching(/driver\.sock$/), {
       childPid: context.child.pid,
       session: "wayland",
-      driverVersion: "0.63.5",
+      driverVersion: "0.84.5",
       compositor: "hyprland",
     });
     const spawnEnv = context.spawnProcess.mock.calls[0][2].env;
@@ -566,7 +566,7 @@ describe.skipIf(process.platform === "win32")("Linux CUA opt-in and lifecycle", 
       mode: "linux-wayland-hyprland-supervised",
       session: "wayland",
       compositor: "hyprland",
-      driver: { source: "system-package", version: "0.63.5" },
+      driver: { source: "system-package", version: "0.84.5" },
       mcp: { env: { CUA_DRIVER_RS_ENABLE_WAYLAND: "1" } },
     });
     expect(context.runtime.getStatus()).toMatchObject({ status: "ready", compositor: "hyprland", driverSource: "system-package" });
@@ -670,12 +670,12 @@ describe("Linux CUA handshake validation", () => {
   });
 
   it("checks a package-owned driver's daemon against the version that was inspected, not the bundled one", () => {
-    const newer = { ok: true, result: { ...handshake(99).metadata, driver_version: "0.63.5" } };
-    expect(validateDaemonMetadata(newer, { childPid: 99, driverVersion: "0.63.5" })).toEqual(newer.result);
+    const newer = { ok: true, result: { ...handshake(99).metadata, driver_version: "0.84.5" } };
+    expect(validateDaemonMetadata(newer, { childPid: 99, driverVersion: "0.84.5" })).toEqual(newer.result);
     expect(() => validateDaemonMetadata(newer, { childPid: 99 })).toThrow(/driver_version/);
     const health = healthyWaylandHealth();
-    health.result.structuredContent.driver_version = "0.63.5";
-    expect(validateWaylandHealthReport(health, { driverVersion: "0.63.5", compositor: "hyprland" }).overall).toBe("ok");
+    health.result.structuredContent.driver_version = "0.84.5";
+    expect(validateWaylandHealthReport(health, { driverVersion: "0.84.5", compositor: "hyprland" }).overall).toBe("ok");
     expect(() => validateWaylandHealthReport(health)).toThrow(/invalid Wayland health report/);
   });
 

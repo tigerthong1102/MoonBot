@@ -1,38 +1,25 @@
-// What Cua Driver 0.63.3 lists: on macOS its own `cua-driver list-tools` (63 tools), on Windows (63) and Linux (66) the
-// generated MCP reference of tag cua-driver-rs-v0.63.3 (scripts/docs-generators/cli-specs), which matches the macOS binary
-// tool for tool; and stdio MCP servers that list synthetic tools by name, for turns shaped like a real one.
+// Cua 0.84.0 exposes individual tools for embedded hosts and explicit sockets.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
-export const CUA_DRIVER_WINDOWS_TOOLS: readonly string[] = [
-  "bring_to_front", "browser_click", "browser_dialog", "browser_download", "browser_motion_policy", "browser_navigate",
-  "browser_pointer", "browser_prepare", "browser_select", "browser_set_input_files", "browser_type", "check_for_update",
-  "check_permissions", "click", "clipboard_read", "clipboard_write", "debug_window_info", "double_click", "drag",
-  "end_session", "get_accessibility_tree", "get_agent_cursor_state", "get_browser_state", "get_config",
-  "get_cursor_position", "get_desktop_state", "get_guide", "get_recording_state", "get_screen_size", "get_session",
-  "get_window_state", "health_report", "hotkey", "install_extension", "install_ffmpeg", "invoke_menu", "kill_app",
-  "launch_app", "list_apps", "list_sessions", "list_windows", "move_cursor", "page", "parse_visual_regions",
-  "press_key", "replay_trajectory", "right_click", "run_script", "run_steps", "scroll", "set_agent_cursor_badge",
-  "set_agent_cursor_enabled", "set_agent_cursor_motion", "set_agent_cursor_theme", "set_config", "set_value",
-  "set_window_frame", "start_recording", "start_session", "stop_recording", "type_text", "verify_state", "zoom",
-];
 
 export const CUA_DRIVER_MACOS_TOOLS: readonly string[] = [
   "agent_display", "bring_to_front", "browser_click", "browser_dialog", "browser_download", "browser_motion_policy",
   "browser_navigate", "browser_pointer", "browser_prepare", "browser_select", "browser_set_input_files", "browser_type",
   "check_for_update", "check_permissions", "click", "clipboard_read", "clipboard_write", "double_click", "drag",
-  "end_session", "get_accessibility_tree", "get_agent_cursor_state", "get_browser_state", "get_config",
+  "end_session", "get_agent_cursor_state", "get_browser_state", "get_config",
   "get_cursor_position", "get_desktop_state", "get_guide", "get_recording_state", "get_screen_size", "get_session",
-  "get_window_state", "health_report", "hotkey", "install_extension", "install_ffmpeg", "invoke_menu", "kill_app",
+  "get_window_state", "health_report", "hotkey", "install_extension", "invoke_menu", "kill_app",
   "launch_app", "list_apps", "list_sessions", "list_windows", "move_cursor", "page", "parse_visual_regions",
-  "press_key", "replay_trajectory", "right_click", "run_script", "run_steps", "scroll", "set_agent_cursor_badge",
+  "press_key", "right_click", "run_script", "run_steps", "scroll", "set_agent_cursor_badge",
   "set_agent_cursor_enabled", "set_agent_cursor_motion", "set_agent_cursor_theme", "set_config", "set_value",
   "set_window_frame", "start_recording", "start_session", "stop_recording", "type_text", "verify_state", "zoom",
 ];
 
+const COMMON_TOOLS = CUA_DRIVER_MACOS_TOOLS.filter((name) => name !== "agent_display");
+export const CUA_DRIVER_WINDOWS_TOOLS: readonly string[] = [...COMMON_TOOLS, "debug_window_info"].sort();
 export const CUA_DRIVER_LINUX_TOOLS: readonly string[] = [
-  ...CUA_DRIVER_MACOS_TOOLS.filter((name) => name !== "agent_display"), "mouse_button_down", "mouse_button_up", "mouse_drag",
+  ...COMMON_TOOLS, "mouse_button_down", "mouse_button_up", "mouse_drag",
   "parallel_mouse_drag",
 ].sort();
 

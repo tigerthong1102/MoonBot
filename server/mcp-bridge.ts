@@ -118,7 +118,13 @@ export interface BridgeOptions {
   /** The child is a console program (docker, podman, ssh): start it hidden, or Windows opens a terminal window for it. */
   consoleChild?: boolean;
   /** `describe`: what a tools/call would open, passed to the gate so the person can be asked in plain words. */
-  gate?: { url: string; token: string; describe?: (frame: unknown) => Record<string, string> };
+  gate?: {
+    url: string;
+    token: string;
+    describe?: (frame: unknown) => Record<string, string>;
+    refuse?: (frame: unknown) => string | undefined;
+  };
+  filterTools?: (tools: unknown[]) => unknown[];
   journal?: { url: string; token: string; platform?: NodeJS.Platform };
   rewriteResponse?: (line: string) => string;
   rewriteRequest?: (line: string) => string;
@@ -366,7 +372,8 @@ export function runMcpBridge(options: BridgeOptions): void {
   const reply = createReplyQueue(tap, (written) => front.fromServer(written));
   const answer = (line: string) => reply(line, line);
   const logList = (line: string) => process.stderr.write(`${options.label}: ${line}\n`);
-  const toolLists = createToolListNormalizer(toolSchemaProfileFromEnv(), logList, options.ownTools, (tools) => toolsForSessionShare(tools, process.env, logList));
+  const toolLists = createToolListNormalizer(toolSchemaProfileFromEnv(), logList, options.ownTools,
+    (tools) => toolsForSessionShare(tools, process.env, logList), options.filterTools);
   // Injected responses must never land inside one of the child's half-written frames.
   const rewrite = options.rewriteResponse ?? ((line: string) => line);
   const respond = (line: string) => reply(line, textOnlyErrorResultLine(rewrite(toolLists.rewriteResponse(line))));
@@ -487,7 +494,11 @@ export function runMcpBridge(options: BridgeOptions): void {
   const intercept = createMcpBridgeInterceptor({
     answer,
     forward,
-    ...(client ? { gate: { check: (frame: unknown) => client.state(true, options.gate?.describe?.(frame)) } } : {}),
+    ...(client ? { gate: { check: async (frame: unknown) => {
+      const blockedReason = options.gate?.refuse?.(frame);
+      if (blockedReason) return { held: true, helpOpen: false, blockedReason };
+      return client.state(true, options.gate?.describe?.(frame));
+    } } } : {}),
   });
   let pendingInput = Promise.resolve();
   function fromClient(line: string): void {

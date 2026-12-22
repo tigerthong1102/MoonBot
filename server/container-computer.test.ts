@@ -900,7 +900,7 @@ describe("containerComputerStatus", () => {
       desktop_error: null,
       ready: true,
       problem: null,
-      driver_version: "0.58.1",
+      driver_version: "0.84.0",
     });
     expect(status.viewer_url).toContain("#autoconnect=true&resize=scale&password=secret123");
   });
@@ -1066,12 +1066,14 @@ describe("Cua integration", () => {
     expect(connection.env).toEqual({ ELECTRON_RUN_AS_NODE: "1" });
   });
 
-  it("builds an exact, checksum-verified Cua Driver 0.58.1 image", () => {
+  it("builds an exact, checksum-verified Cua Driver 0.84.0 image", () => {
     const dockerfile = managedImageDockerfile();
     expect(BASE_IMAGE).toMatch(/@sha256:[a-f0-9]{64}$/);
     expect(dockerfile).toContain(`FROM ${BASE_IMAGE}`);
-    expect(dockerfile).toContain("cua_driver-0.58.1-py3-none-manylinux_2_31_x86_64.whl");
-    expect(dockerfile).toContain("cua_driver-0.58.1-py3-none-manylinux_2_31_aarch64.whl");
+    expect(dockerfile).toContain("https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.84.0/cua_driver-0.84.0-py3-none-manylinux_2_31_x86_64.whl");
+    expect(dockerfile).toContain("c9357c7d8037ca870019b0102a863dcc198039b45f0ffb4e48db5307c8a6e506");
+    expect(dockerfile).toContain("https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.84.0/cua_driver-0.84.0-py3-none-manylinux_2_31_aarch64.whl");
+    expect(dockerfile).toContain("2d2837a79f5abeeb1fe60c7adb794006089c665afc0c505649e4c9289a71daca");
     expect(dockerfile).not.toContain("/tmp/cua-driver.whl");
     expect(dockerfile).toContain("sha256sum -c -");
     expect(dockerfile).toContain(`install -D -m 0755 "$driver_bin" ${CUA_EXECUTABLE}`);

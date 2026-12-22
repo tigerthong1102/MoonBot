@@ -1,40 +1,42 @@
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/main.rs b/libs/cua-driver/rust/crates/cua-driver/src/main.rs
-index eb56b2e..72ef605 100644
+index 343fdb6..80535cc 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/main.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/main.rs
-@@ -492,6 +492,12 @@ mod mcp_runtime_selection_tests {
- 
- #[cfg(target_os = "macos")]
- fn main() {
+@@ -515,6 +515,13 @@ mod mcp_runtime_selection_tests {
+ // ── Entry point ───────────────────────────────────────────────────────────
+
+ fn main() -> std::process::ExitCode {
++    #[cfg(target_os = "macos")]
 +    if std::env::args_os().nth(1).as_deref()
 +        == Some(std::ffi::OsStr::new("--startupbot-ax-proof-version"))
 +    {
 +        println!("startupbot-ax-proof-v1");
-+        return;
++        return std::process::ExitCode::SUCCESS;
 +    }
      cua_driver_core::build_info::init(env!("CUA_DRIVER_GIT_SHA"));
-     cua_driver_sdk::configure_perception_client_resolver(
-         extension_manager::perception_client_resolver(),
+     // Helper launches of this executable do no other Driver work.
+     if let Some(code) = Platform::early_exit() {
 diff --git a/libs/cua-driver/rust/crates/platform-macos/src/ax/batch.rs b/libs/cua-driver/rust/crates/platform-macos/src/ax/batch.rs
-index 3ace930..d18911e 100644
+index 4051a93..e5265f0 100644
 --- a/libs/cua-driver/rust/crates/platform-macos/src/ax/batch.rs
 +++ b/libs/cua-driver/rust/crates/platform-macos/src/ax/batch.rs
-@@ -131,6 +131,11 @@ impl Drop for NodeAttributes {
+@@ -184,6 +184,12 @@ impl Drop for NodeAttributes {
      }
  }
- 
+
 +fn identity_attribute_error_ok(attr: NodeAttr, error: AXError, textedit_document: bool) -> bool {
-+    error == kAXErrorAttributeUnsupported || error == kAXErrorNoValue
++    error == kAXErrorAttributeUnsupported
++        || error == kAXErrorNoValue
 +        || (textedit_document && attr == NodeAttr::Description && error == kAXErrorFailure)
 +}
 +
  impl NodeAttributes {
      /// Read every [`NodeAttr`] of `element` in one round trip.
      ///
-@@ -159,6 +164,40 @@ impl NodeAttributes {
+@@ -254,6 +260,87 @@ impl NodeAttributes {
          }
      }
- 
+
 +    pub(crate) unsafe fn identity_read_complete(&self, textedit_document: bool) -> bool {
 +        let NodeAttributes::Batch(_) = *self else {
 +            return false;
@@ -69,11 +71,58 @@ index 3ace930..d18911e 100644
 +        true
 +    }
 +
++    /// Closed native menus must not be opened to establish completeness.
++    pub(crate) unsafe fn walk_children(
++        &self,
++        element: AXUIElementRef,
++        reads_children: bool,
++        read_incomplete: &mut bool,
++    ) -> (Vec<AXUIElementRef>, bool) {
++        if !reads_children {
++            *read_incomplete = true;
++            return (Vec::new(), false);
++        }
++        let NodeAttributes::Batch(values) = *self else {
++            *read_incomplete = true;
++            return self.children_of(element);
++        };
++        if NodeAttr::Children.index() >= CFArrayGetCount(values) {
++            let started = Instant::now();
++            return match copy_children_for_proof(element) {
++                Ok(children) => (children, false),
++                Err(error) => {
++                    *read_incomplete = true;
++                    (
++                        Vec::new(),
++                        super::responsiveness::waited_out_timeout(error, started.elapsed()),
++                    )
++                }
++            };
++        }
++        let children = self.children();
++        let complete = self.raw(NodeAttr::Children).is_some_and(|value| {
++            if CFGetTypeID(value) == CFArray::<CFTypeRef>::type_id() {
++                return CFArrayGetCount(value as CFArrayRef) as usize == children.len();
++            }
++            let mut error: AXError = 0;
++            CFGetTypeID(value) == AXValueGetTypeID()
++                && AXValueGetType(value as AXValueRef) == kAXValueAXErrorType
++                && AXValueGetValue(
++                    value as AXValueRef,
++                    kAXValueAXErrorType,
++                    (&mut error as *mut AXError).cast(),
++                )
++                && !is_failed_read(error)
++        });
++        *read_incomplete |= !complete;
++        (children, false)
++    }
++
      /// [`copy_string_attr`].
      pub(crate) unsafe fn string(&self, attr: NodeAttr) -> Option<String> {
-         match *self {
-@@ -477,3 +516,17 @@ mod tests {
-         assert_eq!(names.len(), NodeAttr::ALL.len());
+         match self {
+@@ -763,3 +850,69 @@ mod tests {
+         );
      }
  }
 +
@@ -83,15 +132,67 @@ index 3ace930..d18911e 100644
 +
 +    #[test]
 +    fn textedit_description_failure_is_the_only_additional_tolerated_error() {
-+        assert!(identity_attribute_error_ok(NodeAttr::Description, kAXErrorFailure, true));
-+        assert!(!identity_attribute_error_ok(NodeAttr::Description, kAXErrorFailure, false));
-+        assert!(!identity_attribute_error_ok(NodeAttr::Value, kAXErrorFailure, true));
-+        assert!(!identity_attribute_error_ok(NodeAttr::Description, AX_ERROR_CANNOT_COMPLETE, true));
-+        assert!(identity_attribute_error_ok(NodeAttr::Value, kAXErrorNoValue, false));
++        assert!(identity_attribute_error_ok(
++            NodeAttr::Description,
++            kAXErrorFailure,
++            true
++        ));
++        assert!(!identity_attribute_error_ok(
++            NodeAttr::Description,
++            kAXErrorFailure,
++            false
++        ));
++        assert!(!identity_attribute_error_ok(
++            NodeAttr::Value,
++            kAXErrorFailure,
++            true
++        ));
++        assert!(!identity_attribute_error_ok(
++            NodeAttr::Description,
++            AX_ERROR_CANNOT_COMPLETE,
++            true
++        ));
++        assert!(identity_attribute_error_ok(
++            NodeAttr::Value,
++            kAXErrorNoValue,
++            false
++        ));
++    }
++
++    #[test]
++    fn batched_children_must_all_be_readable_for_proof() {
++        let title = CFString::new("not an AX element");
++        let empty = CFArray::<CFTypeRef>::from_copyable(&[]);
++        let malformed = CFArray::from_copyable(&[title.as_CFTypeRef()]);
++        for (array, expected) in [(&empty, false), (&malformed, true)] {
++            let mut slots = [title.as_CFTypeRef(); NodeAttr::ALL.len()];
++            slots[NodeAttr::Children.index() as usize] = array.as_CFTypeRef();
++            let reply = CFArray::from_copyable(&slots);
++            let attrs = NodeAttributes::Batch(reply.as_concrete_TypeRef());
++            std::mem::forget(reply);
++            let mut incomplete = false;
++            let (children, _) =
++                unsafe { attrs.walk_children(std::ptr::null_mut(), true, &mut incomplete) };
++            assert!(children.is_empty());
++            assert_eq!(incomplete, expected);
++        }
++    }
++
++    #[test]
++    fn skipped_and_unanswered_children_never_prove_absence() {
++        let attrs = NodeAttributes::Unanswered(kAXErrorCannotComplete);
++        assert!(!unsafe { attrs.identity_read_complete(false) });
++        for reads in [true, false] {
++            let mut incomplete = false;
++            let (children, _) =
++                unsafe { attrs.walk_children(std::ptr::null_mut(), reads, &mut incomplete) };
++            assert!(children.is_empty());
++            assert!(incomplete);
++        }
 +    }
 +}
 diff --git a/libs/cua-driver/rust/crates/platform-macos/src/ax/bindings.rs b/libs/cua-driver/rust/crates/platform-macos/src/ax/bindings.rs
-index 3d20d48..c7199e6 100644
+index 5355ade..0becf73 100644
 --- a/libs/cua-driver/rust/crates/platform-macos/src/ax/bindings.rs
 +++ b/libs/cua-driver/rust/crates/platform-macos/src/ax/bindings.rs
 @@ -57,6 +57,7 @@ pub const kAXValueCGPointType: AXValueType = 1;
@@ -100,9 +201,9 @@ index 3d20d48..c7199e6 100644
  pub const kAXValueCFRangeType: AXValueType = 4;
 +pub const kAXValueAXErrorType: AXValueType = 5;
  pub const kAXValueIllegalType: AXValueType = 1_000;
- 
+
  // ── Link to AXUIElement functions ────────────────────────────────────────────
-@@ -173,6 +174,22 @@ use core_foundation::{array::CFArray, base::TCFType, string::CFString as CFStr};
+@@ -179,6 +180,22 @@ use core_foundation::{array::CFArray, base::TCFType, string::CFString as CFStr};
  /// # Safety
  ///
  /// `element` must be a valid, live `AXUIElementRef` for the duration of the call.
@@ -125,7 +226,7 @@ index 3d20d48..c7199e6 100644
  pub unsafe fn is_attribute_settable(element: AXUIElementRef, attr_name: &str) -> bool {
      let attr = CFStr::new(attr_name);
      let mut settable = 0_u8;
-@@ -394,6 +411,40 @@ pub unsafe fn copy_stringish_attr(
+@@ -400,6 +417,40 @@ pub unsafe fn copy_stringish_attr(
  /// # Safety
  ///
  /// `element` must be a valid, live `AXUIElementRef` for the duration of the call.
@@ -166,7 +267,7 @@ index 3d20d48..c7199e6 100644
  pub unsafe fn copy_action_names(element: AXUIElementRef) -> Vec<String> {
      let mut names: CFArrayRef = std::ptr::null_mut();
      let err = AXUIElementCopyActionNames(element, &mut names);
-@@ -731,6 +782,51 @@ fn is_inline_editor(
+@@ -757,6 +808,51 @@ fn is_inline_editor(
  /// # Safety
  ///
  /// `element` must be valid, and the caller must release every returned element.
@@ -219,66 +320,95 @@ index 3d20d48..c7199e6 100644
      copy_children_checked(element).unwrap_or_default()
  }
 diff --git a/libs/cua-driver/rust/crates/platform-macos/src/ax/tree.rs b/libs/cua-driver/rust/crates/platform-macos/src/ax/tree.rs
-index a4866e5..3ca6b01 100644
+index 897afe1..f7c8a56 100644
 --- a/libs/cua-driver/rust/crates/platform-macos/src/ax/tree.rs
 +++ b/libs/cua-driver/rust/crates/platform-macos/src/ax/tree.rs
-@@ -231,6 +231,9 @@ pub struct TreeWalkResult {
+@@ -245,6 +245,8 @@ pub struct TreeWalkResult {
      pub truncated: bool,
      /// True when nodes past `max_depth` were omitted, independently of budget `truncated`.
      pub depth_truncated: bool,
 +    pub read_incomplete: bool,
-+    pub window_nodes: Vec<AXNode>,
-+    pub window_complete: bool,
++    pub complete_window: Option<std::ops::Range<usize>>,
      /// Why and where the walk stopped (see [`cua_driver_core::walk_budget`]).
      pub walk: WalkOutcome,
      /// Whether the requested `window_id` actually resolved to an AX surface,
-@@ -351,6 +354,19 @@ pub fn walk_tree_budgeted(
+@@ -365,6 +367,28 @@ pub fn walk_tree_budgeted(
      walk_tree_with_web_content(pid, window_id, query, max_depth, budget, true)
  }
- 
+
 +// On macOS 26.7.3, TextEdit's document text view reports AXErrorFailure for
 +// AXDescription. Limit its stable fallback to the system executable and view.
 +fn is_system_textedit(pid: i32) -> bool {
 +    let mut path = [0u8; 4096];
 +    let len = unsafe { libc::proc_pidpath(pid, path.as_mut_ptr().cast(), path.len() as u32) };
-+    len > 0 && std::str::from_utf8(&path[..len as usize]).ok()
-+        .is_some_and(|path| path.trim_end_matches('\0') == "/System/Applications/TextEdit.app/Contents/MacOS/TextEdit")
++    len > 0
++        && std::str::from_utf8(&path[..len as usize])
++            .ok()
++            .is_some_and(|path| {
++                path.trim_end_matches('\0')
++                    == "/System/Applications/TextEdit.app/Contents/MacOS/TextEdit"
++            })
 +}
 +
-+fn is_textedit_document(system_textedit: bool, role: Option<&str>, identifier: Option<&str>) -> bool {
++fn is_textedit_document(
++    system_textedit: bool,
++    role: Option<&str>,
++    identifier: Option<&str>,
++) -> bool {
 +    system_textedit && role == Some("AXTextArea") && identifier == Some("First Text View")
 +}
 +
  fn walk_tree_with_web_content(
      pid: i32,
      window_id: Option<u32>,
-@@ -359,10 +375,15 @@ fn walk_tree_with_web_content(
-     mut budget: WalkBudget,
-     include_web_content: bool,
- ) -> TreeWalkResult {
-+    let system_textedit = is_system_textedit(pid);
-     let mut nodes: Vec<AXNode> = Vec::new();
+@@ -379,6 +403,10 @@ fn walk_tree_with_web_content(
      let mut lines: Vec<(usize, String)> = Vec::new(); // (depth, line)
      let mut index_counter = 0usize;
      let mut depth_truncated = false;
++    let system_textedit = is_system_textedit(pid);
 +    let mut read_incomplete = false;
-+    let mut window_nodes = Vec::new();
-+    let mut window_complete = false;
++    let mut complete_window = None;
 +    let mut window_roots = 0usize;
      let mut window_scope: Option<WindowScope> = None;
      let mut ax_enumeration: Option<AXEnumerationSummary> = None;
- 
-@@ -374,6 +395,9 @@ fn walk_tree_with_web_content(
+
+@@ -390,6 +418,8 @@ fn walk_tree_with_web_content(
                  nodes,
                  truncated: false,
                  depth_truncated: false,
 +                read_incomplete: true,
-+                window_nodes: Vec::new(),
-+                window_complete: false,
++                complete_window: None,
                  walk: budget.outcome(),
-                 // No application AX element at all, so a requested window
-                 // certainly did not resolve.
-@@ -458,6 +482,12 @@ fn walk_tree_with_web_content(
+                 window_scope: window_id.map(|_| WindowScope::AxUnresolved {
+                     ax_window_count: 0,
+@@ -418,6 +448,8 @@ fn walk_tree_with_web_content(
+                         nodes,
+                         truncated: false,
+                         depth_truncated: false,
++                        read_incomplete: true,
++                        complete_window: None,
+                         walk: budget.outcome(),
+                         window_scope: Some(scope),
+                         ax_enumeration: None,
+@@ -468,6 +500,8 @@ fn walk_tree_with_web_content(
+                         nodes,
+                         truncated: walk.truncated(),
+                         depth_truncated: false,
++                        read_incomplete: true,
++                        complete_window: None,
+                         walk,
+                         window_scope: None,
+                         ax_enumeration: None,
+@@ -511,6 +545,8 @@ fn walk_tree_with_web_content(
+                                 nodes,
+                                 truncated: walk.truncated(),
+                                 depth_truncated: false,
++                                read_incomplete: true,
++                                complete_window: None,
+                                 walk,
+                                 window_scope: Some(WindowScope::AxUnresolved {
+                                     ax_window_count: 0,
+@@ -555,6 +591,12 @@ fn walk_tree_with_web_content(
          let shares = SiblingShares::reserve(&mut budget, false, walk_these.len());
          for (position, child) in walk_these.into_iter().enumerate() {
              budget.release(shares.of(position));
@@ -291,7 +421,7 @@ index a4866e5..3ca6b01 100644
              walk_element(
                  child,
                  0,
-@@ -468,11 +498,26 @@ fn walk_tree_with_web_content(
+@@ -566,10 +608,30 @@ fn walk_tree_with_web_content(
                  &mut lines,
                  &mut index_counter,
                  &mut budget,
@@ -306,30 +436,33 @@ index a4866e5..3ca6b01 100644
 +            read_incomplete |= root_read_incomplete;
 +            if window_root {
 +                window_roots += 1;
-+                window_nodes = nodes[start..].to_vec();
-+                window_complete = !root_depth_truncated
++                if !root_depth_truncated
 +                    && !root_read_incomplete
 +                    && !budget.outcome().truncated()
-+                    && window_nodes.first().is_some_and(|node| {
-+                        node.role == "AXWindow" && node.element_index.is_some()
-+                    });
++                    && nodes
++                        .get(start)
++                        .is_some_and(|node| node.role == "AXWindow" && node.element_index.is_some())
++                {
++                    complete_window = Some(start..nodes.len());
++                }
 +            }
++        }
++        if window_roots != 1 {
++            complete_window = None;
++            read_incomplete = true;
          }
-+        window_complete &= window_roots == 1;
- 
+
          // Release all top-level elements (copy_children / copy_ax_windows both retain).
-         release_all(top_level);
-@@ -499,6 +544,9 @@ fn walk_tree_with_web_content(
+@@ -598,6 +660,8 @@ fn walk_tree_with_web_content(
          nodes,
          truncated: walk.truncated(),
          depth_truncated,
 +        read_incomplete,
-+        window_nodes,
-+        window_complete,
++        complete_window,
          walk,
          window_scope,
          ax_enumeration,
-@@ -704,8 +752,10 @@ unsafe fn walk_element(
+@@ -843,8 +907,10 @@ unsafe fn walk_element(
      counter: &mut usize,
      budget: &mut WalkBudget,
      depth_truncated: &mut bool,
@@ -340,56 +473,79 @@ index a4866e5..3ca6b01 100644
  ) {
      if walk_depth > max_depth {
          *depth_truncated = true;
-@@ -724,12 +774,19 @@ unsafe fn walk_element(
-     // One round trip for every attribute this node can need (see
-     // `super::batch`); the reads below only convert the reply.
-     let attrs = NodeAttributes::read(element);
+@@ -866,9 +932,10 @@ unsafe fn walk_element(
+             return;
+         }
+     }
 -    let role = attrs
 -        .string(NodeAttr::Role)
 -        .unwrap_or_else(|| "AXUnknown".into());
-+    let textedit_document = is_textedit_document(system_textedit,
-+        attrs.string(NodeAttr::Role).as_deref(), attrs.string(NodeAttr::Identifier).as_deref());
-+    if !attrs.identity_read_complete(textedit_document) {
-+        *read_incomplete = true;
-+    }
 +    let role = attrs.string(NodeAttr::Role).unwrap_or_else(|| {
 +        *read_incomplete = true;
 +        "AXUnknown".into()
 +    });
- 
+
+     // A Single fallback whose circuit breaker tripped means the app stopped
+     // answering individual attribute reads. Stop the walk for the same reason
+@@ -884,6 +951,7 @@ unsafe fn walk_element(
+     // so its children must always be read inside web content.
      let in_web_content = in_web_content || is_web_content_role(&role);
      if in_web_content && !include_web_content {
 +        *read_incomplete = true;
          return;
      }
- 
-@@ -746,8 +803,9 @@ unsafe fn walk_element(
+
+@@ -918,8 +986,13 @@ unsafe fn walk_element(
          .as_ref()
          .and_then(|copied| copied.string_value.clone());
      let value = value.filter(|v| !v.trim().is_empty());
 -    let description = attrs.string(NodeAttr::Description);
      let identifier = attrs.string(NodeAttr::Identifier);
-+    let description = attrs.string(NodeAttr::Description)
++    let textedit_document =
++        is_textedit_document(system_textedit, Some(&role), identifier.as_deref());
++    *read_incomplete |= !attrs.identity_read_complete(textedit_document);
++    let description = attrs
++        .string(NodeAttr::Description)
 +        .or_else(|| textedit_document.then(|| "First Text View".to_string()));
      let help = attrs
          .string(NodeAttr::Help)
          .filter(|h| !h.trim().is_empty());
-@@ -760,7 +818,13 @@ unsafe fn walk_element(
-         // Still recurse — children may be interesting. Layout containers
-         // collapse, so children inherit the parent's depth AND the same
-         // parent_index (no actionable node was emitted here).
--        let children = attrs.children();
-+        let children = match copy_children_for_proof(element) {
-+            Ok(children) => children,
-+            Err(_) => {
-+                *read_incomplete = true;
-+                Vec::new()
-+            }
-+        };
-         drop(attrs);
-         let shares = SiblingShares::reserve(budget, in_web_content, children.len());
-         for (position, child) in children.into_iter().enumerate() {
-@@ -776,8 +840,10 @@ unsafe fn walk_element(
+@@ -935,6 +1008,13 @@ unsafe fn walk_element(
+
+     // An otherwise-collapsible wrapper reads its action names first; keep
+     // them so a kept container does not read them twice.
++    let mut read_actions = || {
++        let actions = copy_action_names_checked(element).unwrap_or_else(|_| {
++            *read_incomplete = true;
++            Vec::new()
++        });
++        super::actions::split(actions)
++    };
+     let mut wrapper_actions = None;
+     if collapse_layout_container(
+         &role,
+@@ -942,17 +1022,14 @@ unsafe fn walk_element(
+         description.as_deref(),
+         value.is_some() || help.is_some(),
+         || {
+-            let actions = super::actions::split(copy_action_names(element));
++            let actions = read_actions();
+             let custom = !actions.custom.is_empty();
+             wrapper_actions = Some(actions);
+             custom
+         },
+     ) {
+-        let (children, children_timed_out) = if reads_children {
+-            attrs.children_of(element)
+-        } else {
+-            (Vec::new(), false)
+-        };
++        let (children, children_timed_out) =
++            attrs.walk_children(element, reads_children, read_incomplete);
+         if children_timed_out {
+             budget.stop_for_app_unresponsive();
+         }
+@@ -972,8 +1049,10 @@ unsafe fn walk_element(
                  counter,
                  budget,
                  depth_truncated,
@@ -400,26 +556,21 @@ index a4866e5..3ca6b01 100644
              );
              CFRelease(child as CFTypeRef);
          }
-@@ -785,10 +851,17 @@ unsafe fn walk_element(
+@@ -981,11 +1060,8 @@ unsafe fn walk_element(
      }
      let named = !title.as_deref().unwrap_or("").trim().is_empty()
          || !description.as_deref().unwrap_or("").trim().is_empty();
-+    let actions = match copy_action_names_checked(element) {
-+        Ok(actions) => actions,
-+        Err(_) => {
-+            *read_incomplete = true;
-+            Vec::new()
-+        }
-+    };
-     let advertised = layout_group_actions(
-         &role,
-         named,
--        super::actions::split(copy_action_names(element)),
-+        super::actions::split(actions),
-     );
- 
+-    let advertised = layout_group_actions(
+-        &role,
+-        named,
+-        wrapper_actions.unwrap_or_else(|| super::actions::split(copy_action_names(element))),
+-    );
++    let advertised =
++        layout_group_actions(&role, named, wrapper_actions.unwrap_or_else(read_actions));
+
      // Some native controls expose no AX action names but do expose a writable
-@@ -799,7 +872,13 @@ unsafe fn walk_element(
+     // AXValue. Finder's transient inline-rename field is the important case:
+@@ -995,7 +1071,13 @@ unsafe fn walk_element(
      // extra AX round trip.
      let value_settable = advertised.is_empty()
          && role_supports_value_addressing(&role)
@@ -434,22 +585,21 @@ index a4866e5..3ca6b01 100644
      // A disabled control is still indexed and published with `enabled: false`:
      // enablement is state the caller needs to read (a form's Save button, a
      // toolbar item in a window that is not key), not a reason to hide the row.
-@@ -835,7 +914,13 @@ unsafe fn walk_element(
+@@ -1039,11 +1121,8 @@ unsafe fn walk_element(
          } else {
              (depth + 1, walk_depth + 1)
          };
--        let children = attrs.children();
-+        let children = match copy_children_for_proof(element) {
-+            Ok(children) => children,
-+            Err(_) => {
-+                *read_incomplete = true;
-+                Vec::new()
-+            }
-+        };
-         drop(attrs);
-         let shares = SiblingShares::reserve(budget, in_web_content, children.len());
-         for (position, child) in children.into_iter().enumerate() {
-@@ -851,8 +936,10 @@ unsafe fn walk_element(
+-        let (children, children_timed_out) = if reads_children {
+-            attrs.children_of(element)
+-        } else {
+-            (Vec::new(), false)
+-        };
++        let (children, children_timed_out) =
++            attrs.walk_children(element, reads_children, read_incomplete);
+         if children_timed_out {
+             budget.stop_for_app_unresponsive();
+         }
+@@ -1063,8 +1142,10 @@ unsafe fn walk_element(
                  counter,
                  budget,
                  depth_truncated,
@@ -460,7 +610,7 @@ index a4866e5..3ca6b01 100644
              );
              CFRelease(child as CFTypeRef);
          }
-@@ -864,12 +951,16 @@ unsafe fn walk_element(
+@@ -1076,12 +1157,16 @@ unsafe fn walk_element(
      // Structured `elements` only contains actionable nodes. Keep all new AX
      // round-trips behind that same gate so display-only rows pay no cost.
      let control_state = read_control_state_if_actionable(is_actionable, || ControlState {
@@ -483,26 +633,21 @@ index a4866e5..3ca6b01 100644
          value_description: attrs
              .string(NodeAttr::ValueDescription)
              .map(|v| v.trim().to_owned())
-@@ -990,10 +1081,17 @@ unsafe fn walk_element(
+@@ -1197,11 +1282,8 @@ unsafe fn walk_element(
      lines.push((depth, line));
      nodes.push(node);
-     if collapse_here {
-+        *read_incomplete = true;
-         return;
+
+-    let (children, children_timed_out) = if reads_children {
+-        attrs.children_of(element)
+-    } else {
+-        (Vec::new(), false)
+-    };
++    let (children, children_timed_out) =
++        attrs.walk_children(element, reads_children, read_incomplete);
+     if children_timed_out {
+         budget.stop_for_app_unresponsive();
      }
- 
--    let children = attrs.children();
-+    let children = match copy_children_for_proof(element) {
-+        Ok(children) => children,
-+        Err(_) => {
-+            *read_incomplete = true;
-+            Vec::new()
-+        }
-+    };
-     drop(attrs);
-     let shares = SiblingShares::reserve(budget, in_web_content, children.len());
-     for (position, child) in children.into_iter().enumerate() {
-@@ -1009,8 +1107,10 @@ unsafe fn walk_element(
+@@ -1221,8 +1303,10 @@ unsafe fn walk_element(
              counter,
              budget,
              depth_truncated,
@@ -513,64 +658,77 @@ index a4866e5..3ca6b01 100644
          );
          CFRelease(child as CFTypeRef);
      }
-@@ -1300,6 +1400,14 @@ fn render_lines(lines: &[(usize, String)]) -> String {
- 
+@@ -1534,6 +1618,30 @@ fn render_lines(lines: &[(usize, String)]) -> String {
+
  #[cfg(test)]
  mod tests {
 +    #[test]
 +    fn system_textedit_document_exception_is_narrow() {
 +        use super::is_textedit_document;
-+        assert!(is_textedit_document(true, Some("AXTextArea"), Some("First Text View")));
-+        assert!(!is_textedit_document(false, Some("AXTextArea"), Some("First Text View")));
-+        assert!(!is_textedit_document(true, Some("AXSecureTextField"), Some("First Text View")));
-+        assert!(!is_textedit_document(true, Some("AXTextArea"), Some("Password")));
++        assert!(is_textedit_document(
++            true,
++            Some("AXTextArea"),
++            Some("First Text View")
++        ));
++        assert!(!is_textedit_document(
++            false,
++            Some("AXTextArea"),
++            Some("First Text View")
++        ));
++        assert!(!is_textedit_document(
++            true,
++            Some("AXSecureTextField"),
++            Some("First Text View")
++        ));
++        assert!(!is_textedit_document(
++            true,
++            Some("AXTextArea"),
++            Some("Password")
++        ));
 +    }
      use super::*;
      use std::cell::Cell;
- 
+
 diff --git a/libs/cua-driver/rust/crates/platform-macos/src/browser/consent_ui.rs b/libs/cua-driver/rust/crates/platform-macos/src/browser/consent_ui.rs
-index 5c3732c..29eb7c5 100644
+index c6ebf6a..b3d10b1 100644
 --- a/libs/cua-driver/rust/crates/platform-macos/src/browser/consent_ui.rs
 +++ b/libs/cua-driver/rust/crates/platform-macos/src/browser/consent_ui.rs
-@@ -693,6 +693,9 @@ mod tests {
+@@ -994,6 +994,8 @@ mod tests {
                      tree_markdown: String::new(),
                      truncated: false,
                      depth_truncated: false,
 +                    read_incomplete: false,
-+                    window_nodes: Vec::new(),
-+                    window_complete: false,
++                    complete_window: None,
                      walk: budget.outcome(),
                      window_scope: None,
                      ax_enumeration: None,
 diff --git a/libs/cua-driver/rust/crates/platform-macos/src/browser/setup_ui.rs b/libs/cua-driver/rust/crates/platform-macos/src/browser/setup_ui.rs
-index 124d2d5..2f54b60 100644
+index e459569..83df597 100644
 --- a/libs/cua-driver/rust/crates/platform-macos/src/browser/setup_ui.rs
 +++ b/libs/cua-driver/rust/crates/platform-macos/src/browser/setup_ui.rs
-@@ -2077,6 +2077,9 @@ mod tests {
+@@ -2715,6 +2715,8 @@ mod tests {
              nodes,
              truncated: false,
              depth_truncated: false,
 +            read_incomplete: false,
-+            window_nodes: Vec::new(),
-+            window_complete: false,
++            complete_window: None,
              walk: cua_driver_core::walk_budget::WalkBudget::nodes_only(0).outcome(),
              window_scope: Some(crate::ax::WindowScope::Matched),
              ax_enumeration: None,
-@@ -2411,6 +2414,9 @@ mod tests {
+@@ -3405,6 +3407,8 @@ mod tests {
              nodes: Vec::new(),
              truncated: true,
              depth_truncated: false,
 +            read_incomplete: false,
-+            window_nodes: Vec::new(),
-+            window_complete: false,
++            complete_window: None,
              walk: cua_driver_core::walk_budget::WalkOutcome::timed_out(
                  1000,
                  std::time::Duration::from_millis(1000),
 diff --git a/libs/cua-driver/rust/crates/platform-macos/src/tools/get_window_state.rs b/libs/cua-driver/rust/crates/platform-macos/src/tools/get_window_state.rs
-index f7599f5..f933c91 100644
+index 42baf66..6a5b3ed 100644
 --- a/libs/cua-driver/rust/crates/platform-macos/src/tools/get_window_state.rs
 +++ b/libs/cua-driver/rust/crates/platform-macos/src/tools/get_window_state.rs
-@@ -714,11 +714,15 @@ impl Tool for GetWindowStateTool {
+@@ -745,11 +745,19 @@ impl Tool for GetWindowStateTool {
              _ => elements_json,
          };
          let filtered_element_count = elements_json.len();
@@ -580,35 +738,38 @@ index f7599f5..f933c91 100644
 -        // absence must remain unknown rather than being claimed complete.
 -        let elements_complete = false;
 +        // A complete actionable projection requires a full, successful walk of the selected scope.
-+        let elements_complete = query.is_none()
++        let full_read = view.tree_format
++            != cua_driver_core::window_state_view::TreeFormat::Markdown
++            && query.is_none()
++            && args.get("since").is_none()
 +            && scope_matched
 +            && !observation_only
 +            && snapshot_id.is_some()
-+            && filtered_element_count == element_count
++            && filtered_element_count == element_count;
++        let elements_complete = full_read
 +            && tree_result.as_ref().is_some_and(|tree| {
 +                !tree.read_incomplete && !tree.truncated && !tree.depth_truncated
 +            });
- 
+
          let mut structured = serde_json::json!({
              "window_id": window_id,
-@@ -734,6 +738,16 @@ impl Tool for GetWindowStateTool {
+@@ -765,6 +773,15 @@ impl Tool for GetWindowStateTool {
                  Use `max_elements` / `max_depth` to bound the \
                  AX walk on apps with very large trees."
          });
-+        if query.is_none() && args.get("since").is_none() && scope_matched && !observation_only {
-+            if let (Some(sid), Some(tree)) = (snapshot_id, tree_result.as_ref()) {
-+                if tree.window_complete {
-+                    structured["window_elements_complete"] = serde_json::json!(true);
-+                    structured["window_elements"] = serde_json::json!(
-+                        build_elements_array_with_token(&tree.window_nodes, Some(sid))
-+                    );
-+                }
++        if let Some(tree) = tree_result.as_ref().filter(|_| full_read) {
++            if let Some(range) = tree.complete_window.clone() {
++                structured["window_elements_complete"] = serde_json::json!(true);
++                structured["window_elements"] = serde_json::json!(build_elements_array_with_token(
++                    &tree.nodes[range],
++                    snapshot_id
++                ));
 +            }
 +        }
          if query.is_some() {
              structured["filtered_element_count"] = serde_json::json!(filtered_element_count);
          }
-@@ -1314,7 +1328,13 @@ fn element_entry(node: &crate::ax::tree::AXNode, snapshot_id: Option<u32>) -> se
+@@ -1426,7 +1443,13 @@ fn element_entry(node: &crate::ax::tree::AXNode, snapshot_id: Option<u32>) -> se
          .value_state
          .clone()
          .or_else(|| node.value.clone())
@@ -623,10 +784,10 @@ index f7599f5..f933c91 100644
      {
          entry["value"] = serde_json::Value::String(value);
      }
-@@ -2274,6 +2294,22 @@ mod tests {
+@@ -2487,6 +2510,22 @@ mod tests {
          assert_eq!(entry["value"], "Search");
      }
- 
+
 +    #[test]
 +    fn empty_text_field_value_is_reported() {
 +        let mut nodes = vec![node(

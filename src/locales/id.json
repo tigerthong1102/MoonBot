@@ -6799,7 +6799,7 @@
   "computer.preview.cantConnect": "Tidak dapat terhubung ke layar.",
   "computer.preview.retry": "Coba muat pratinjau lagi",
   "computer.linux.title": "Kontrol lokal",
-  "computer.linux.meta": "Beta · Ubuntu 24.04 GNOME/{session} · Cua Driver 0.63.3",
+  "computer.linux.meta": "Beta · Ubuntu 24.04 GNOME/{session} · Cua Driver {version}",
   "computer.linux.metaOmarchy": "Eksperimental · Omarchy (Hyprland) · Wayland",
   "computer.linux.ready": "Siap",
   "computer.linux.waylandBadge": "Tidak tersedia di Wayland",

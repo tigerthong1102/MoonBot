@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 from audit import MODEL, PROFILES, HARD, source_delta
+from control_drafts import control_candidates, cua_strings
 from pilot import STAGING, android_drafts, check as check_staged, ios_identities, reviewed_draft, source as staged_source
 from resources import ROOT, DATA, DESKTOP, registry, read, digest, findings, foreign_scripts, sensitive, unique, catalogs, ios_units
 
@@ -161,6 +162,8 @@ def main():
     if staging:
         proof = read(DATA / "review-progress.json")
         english = staged_source()
+        if args.surface == "desktop":
+            control = cua_strings(source)
     totals = {"units": 0, "stagedMatches": 0, "sourceWords": 0, "reusedBatches": 0, "pendingBatches": 0, "executed": 0}
     for code in selected:
         if args.mode == "translate" and code == "en":
@@ -179,6 +182,12 @@ def main():
                 staged = staged_candidates(args.surface, proof, code, english, read(path), style, ios)
                 reused = staged.keys() - current.keys()
                 current = {**staged, **current}
+            if args.surface == "desktop" and any(k.startswith(args.namespace) for k in control):
+                messages = control_candidates(code, control, style)
+                if messages.keys() & english["desktop"].keys():
+                    raise ValueError("Overlapping staged desktop keys for " + code)
+                reused.update(messages.keys() - current.keys())
+                current = {**messages, **current}
         candidates = draft["response"] if draft else current
         units = []
         for key, text in source.items():

@@ -1,6 +1,11 @@
-import { createElement } from "react";
+import { readFileSync } from "node:fs";
+import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it, vi } from "vitest";
+import registry from "../../shared/localization/registry.json";
+import { CERTIFIED_LINUX_DRIVER } from "../../shared/cua-driver";
+import { loadLocale, setLocale, t } from "../lib/i18n";
+import { locales, type LocalePack } from "../locales";
 
 const fixture = vi.hoisted(() => ({
   localComputer: { available: false } as DesktopCapabilities["localComputer"],
@@ -16,6 +21,34 @@ vi.mock("./DesktopCapabilities", () => ({
 
 const { LinuxLocalControl } = await import("./LinuxLocalControl");
 afterAll(() => vi.unstubAllGlobals());
+
+it("renders the local control panel in each shipped and staged language", async () => {
+  for (const { id, shipping } of registry) {
+    try {
+      if (shipping) {
+        expect(await loadLocale(id)).toBe(id);
+      } else {
+        const draft = readFileSync(`localization/staging/cua/${id}.json`, "utf8");
+        locales[id] = JSON.parse(draft).desktop as LocalePack;
+        expect(setLocale(id)).toBe(id);
+      }
+      const text = t("computer.linux.meta", { session: "Wayland", version: "9.1.37" });
+      expect(text, id).toContain("9.1.37");
+      expect(text, id).toContain("Wayland");
+      expect(text, id).not.toMatch(/[{}]/);
+      fixture.localComputer = { available: false, status: "checking" } as DesktopCapabilities["localComputer"];
+      const markup = renderToStaticMarkup(createElement(LinuxLocalControl));
+      const title = locales[id]?.["computer.linux.title"];
+      expect(title, id).toBeTruthy();
+      expect(markup, id).toContain(renderToStaticMarkup(createElement(Fragment, null, title)));
+      expect(markup, id).toContain(CERTIFIED_LINUX_DRIVER);
+      expect(markup, id).not.toMatch(/\{(?:session|version)\}/);
+    } finally {
+      setLocale("en");
+      if (!shipping) delete locales[id];
+    }
+  }
+});
 
 describe("Linux local control on Omarchy", () => {
   it("says in one sentence how to turn Cua's Hyprland plugin on, links Cua's guide, and offers Try again", () => {
@@ -47,11 +80,11 @@ describe("Linux local control on Omarchy", () => {
       compositor: "hyprland",
       driverPath: "/usr/bin/cua-driver",
       driverSource: "system-package",
-      driverVersion: "0.63.3",
+      driverVersion: "0.84.0",
     } as DesktopCapabilities["localComputer"];
     const markup = renderToStaticMarkup(createElement(LinuxLocalControl));
     expect(markup).toContain("own seat inside Hyprland");
-    expect(markup).toContain("/usr/bin/cua-driver · 0.63.3");
+    expect(markup).toContain("/usr/bin/cua-driver · 0.84.0");
     expect(markup).not.toContain("GNOME may also ask");
   });
 

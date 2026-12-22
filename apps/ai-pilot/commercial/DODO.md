@@ -169,8 +169,10 @@ have different rates. Leave room for foreign exchange, support, chargebacks
 and infrastructure. The estimate never changes the customer quote.
 A new revision preserves past redemptions. An upgrade quote holds no slot
 until confirmation. Checkout reserves a slot when creating the order.
-Reservations survive retries. Only a verified failure or expiration releases
-a slot. An unresolved charge stays reserved while the worker reads it back.
+Reservations survive retries. A verified failure or expiration releases a slot.
+If the original plan renews while an upgrade is pending, the service returns
+the unused promotion slot in the same transaction that records the verified
+renewal. A timeout or an unconfirmed renewal keeps the slot reserved.
 
 The provider receives a unique single-use discount for the initial invoice,
 restricted to the product and to the customer when a provider customer ID

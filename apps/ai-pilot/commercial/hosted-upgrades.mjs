@@ -295,7 +295,7 @@ export function hostedUpgrades(s, adapter, operations) {
     if (!q) return;
     check(p.renewal && !p.planChange && q.grantId === prior?.id && prior.end === p.start &&
       c.product === sub.product && !pendingChange(c) && c.customer === ref(p.customer), "upgrade_pending");
-    complete(q, "rejected");
+    reject(q);
     s.audit("upgrade_superseded_by_renewal", c.orderId, { request: q.request, payment: ref(p.id) });
   }
   return { quote, pending, confirm, settle, status, poll, breakdown, historical, supersede };

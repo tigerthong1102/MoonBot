@@ -1643,6 +1643,32 @@ test("a verified original-plan renewal restores access after an upgrade timeout 
   assert.equal(f.charges.length, 1);
 });
 
+test("only a committed original-plan renewal returns a superseded promotion slot", async t => {
+  const f = await immediateUpgrade(t, { spent: 20000000, subtotal: 15750, tax: 1575 });
+  f.s.promotions.publish("admin", 1, [campaign({ maxUses: 1, end: f.original.period.end + 86400000 })]);
+  f.behavior.delayed = true;
+  f.behavior.timeout = true;
+  const q = await (await f.quote({ promo: "save10" })).json();
+  assert.equal((await f.confirm(q)).status, 200);
+  assert.deepEqual(await (await f.status()).json(), { pending: true });
+  assert.equal(f.s.promotions.available("other").upgrade, false);
+  t.mock.timers.setTime(f.original.period.end + 1000);
+  renewal(f, commercialPlans[2], "renewal");
+  f.s.db.exec("CREATE TRIGGER deny_renewal BEFORE INSERT ON grants BEGIN SELECT RAISE(ABORT,'unavailable'); END");
+  await f.webhook(f.success());
+  assert.equal(f.s.promotions.available("other").upgrade, false);
+  assert.equal(f.s.get("SELECT state FROM hosted_upgrades WHERE request=?", q.request).state, "pending");
+  f.s.db.exec("DROP TRIGGER deny_renewal");
+  await f.webhook(f.success());
+  await f.webhook(f.success());
+  assert.equal(f.s.get("SELECT state FROM hosted_upgrades WHERE request=?", q.request).state, "rejected");
+  assert.equal(f.s.active("buyer").plan, "pro");
+  assert.equal(f.s.promotions.available("other").upgrade, true);
+  assert.equal(f.s.promotions.available("buyer").upgrade, true);
+  assert.equal(f.s.get("SELECT count(*) n FROM ai_paid_upgrades").n, 0);
+  assert.equal(f.charges.length, 1);
+});
+
 test("a declined upgrade preserves the original paid period when renewal was stopped in the portal", async t => {
   const f = await immediateUpgrade(t);
   f.behavior.delayed = true;

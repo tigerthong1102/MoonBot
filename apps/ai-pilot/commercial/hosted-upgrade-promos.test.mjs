@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Ledger } from "../ledger.mjs";
-import { hostedBilling } from "./hosted-billing.mjs";
+import { billingStatusReads, hostedBilling } from "./hosted-billing.mjs";
 import { periods } from "./periods.mjs";
 import { upgradeContribution } from "./upgrade-pricing.mjs";
 
@@ -189,4 +189,47 @@ test("a pre-promotion quote survives migration and repeated initialization", asy
   assert.equal(await f.status(), false);
   assert.equal(f.s.get("SELECT count(*) n FROM ai_promo_uses").n, 0);
   assert.equal(f.s.active("buyer").credits, 160000000);
+});
+
+test("concurrent status reads share capacity across ledgers but never share results across ledgers", async () => {
+  const first = billingStatusReads(), second = billingStatusReads();
+  const gate = Promise.withResolvers();
+  const requests = Array.from({ length: 8 }, (_, i) => first(String(i), () => gate.promise));
+  const joined = first("0", () => assert.fail("duplicate read"));
+  await assert.rejects(second("0", () => assert.fail("over capacity")), /checkout_in_review/);
+  gate.resolve("first");
+  assert.equal(await joined, "first");
+  await Promise.all(requests);
+  assert.equal(await second("0", () => "second"), "second");
+});
+
+test("shared pending upgrade checks authorize each caller and clear failed and settled reads", async t => {
+  const f = fixture(t);
+  const q = await f.quote(campaign.code);
+  f.behavior.error = "timeout";
+  await f.confirm(q);
+  let reads = 0, approvals = 0;
+  const lookup = f.adapter.upgradePayment;
+  f.adapter.upgradePayment = async () => {
+    reads++;
+    throw new Error("provider_unavailable");
+  };
+  const status = () => f.billing.checkUpgrade("buyer", async () => { approvals++; });
+  const results = await Promise.allSettled([status(), status(), status()]);
+  assert.ok(results.every(r => r.status === "rejected" && r.reason.message === "provider_unavailable"));
+  assert.equal(approvals, 3);
+  assert.equal(reads, 1);
+  f.adapter.upgradePayment = async (...args) => {
+    reads++;
+    return lookup(...args);
+  };
+  f.paid();
+  const denied = f.billing.checkUpgrade("buyer", async () => { throw new Error("signed_out"); });
+  const [, a, b] = await Promise.all([assert.rejects(denied, /signed_out/), status(), status()]);
+  assert.deepEqual([a, b], [false, false]);
+  assert.equal(approvals, 5);
+  assert.equal(await status(), false);
+  assert.equal(reads, 2);
+  assert.equal(f.s.get("SELECT count(*) n FROM ai_paid_upgrades").n, 1);
+  assert.equal(f.charges.length, 1);
 });

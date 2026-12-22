@@ -5,6 +5,26 @@ import { digest } from "../ledger.mjs";
 import { readPaidSubscription } from "./bundle-grants.mjs";
 import { requireState as check } from "./periods.mjs";
 
+let activeStatusReads = 0;
+
+export function billingStatusReads() {
+  const inflight = new Map();
+  return async (key, load) => {
+    const current = inflight.get(key);
+    if (current) return current;
+    check(activeStatusReads < 8, "checkout_in_review");
+    activeStatusReads++;
+    const pending = Promise.resolve().then(load);
+    inflight.set(key, pending);
+    try {
+      return await pending;
+    } finally {
+      inflight.delete(key);
+      activeStatusReads--;
+    }
+  };
+}
+
 // A provider adapter owns wire formats and verification. Only normalized, read-back
 // facts reach the ledger. The redirect is never evidence of payment.
 export function hostedBilling(s, adapter) {
@@ -33,6 +53,7 @@ export function hostedBilling(s, adapter) {
     "wrong_merchant");
   });
   const marketing = hostedPromotions(s, adapter);
+  const readStatus = billingStatusReads();
   let listener;
   function watchPayments(next) {
     listener = next;
@@ -51,7 +72,7 @@ export function hostedBilling(s, adapter) {
     check(c?.state === "pending" && c.url && !c.subscription, "subscription_changed");
     const order = get("SELECT session FROM hosted_orders WHERE orderId=?", c.orderId);
     check(order?.session && c.session === ref(order.session), "checkout_in_review");
-    const status = await adapter.session(order.session);
+    const status = await readStatus("checkout:" + c.orderId + ":" + order.session, () => adapter.session(order.session));
     await authorize();
     if (status.paid) {
       const id = "readback:" + status.paid;
@@ -171,7 +192,7 @@ export function hostedBilling(s, adapter) {
   }
   const upgrades = hostedUpgrades(s, adapter, {
     tx, ref, busy, currentContract, terms, latest, matchesPeriod, pendingChange, pendingCancellation,
-    reconcile, applyState, notify: () => listener?.queued(),
+    reconcile, applyState, readStatus, notify: () => listener?.queued(),
   });
   function matchesPeriod(c, g, sub) {
     check(c.subscription === ref(sub.id) && c.customer === ref(sub.customer) && c.orderId === sub.order,

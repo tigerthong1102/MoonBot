@@ -19,7 +19,7 @@ function publicPromo(q, list) {
 
 export function hostedUpgrades(s, adapter, operations) {
   const { tx, ref, busy, currentContract, terms, latest, matchesPeriod, pendingChange, pendingCancellation,
-    reconcile, applyState, notify } = operations;
+    reconcile, applyState, readStatus, notify } = operations;
   const { run, get } = s;
   const bare = value => value.slice(adapter.provider.length + 1);
   s.db.exec(`
@@ -243,7 +243,11 @@ export function hostedUpgrades(s, adapter, operations) {
     });
   }
 
-  async function poll(key) {
+  function poll(key) {
+    return readStatus("upgrade:" + key, () => readUpgradeStatus(key));
+  }
+
+  async function readUpgradeStatus(key) {
     const q = read(key);
     if (q?.state !== "pending") return false;
     const g = get("SELECT * FROM grants WHERE id=?", q.grantId);

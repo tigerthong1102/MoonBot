@@ -2118,3 +2118,21 @@ test("upgrade code checks are limited before quoting and full-price previews sti
   assert.equal(f.discounts.length, 0);
   assert.equal((await f.quote()).status, 200);
 });
+
+test("shared checkout status reads still check each session independently", async t => {
+  const f = await setup(t);
+  assert.equal((await f.checkout()).status, 200);
+  let lookups = 0;
+  f.behavior.immediate = url => {
+    if (url.pathname === "/checkouts/" + session) lookups++;
+  };
+  const c = f.s.contract("buyer");
+  const check = auth => f.billing.checkPending(c, auth);
+  const valid = async () => {};
+  await Promise.all([check(valid), check(valid),
+    assert.rejects(check(async () => { throw new Error("signed_out"); }), /signed_out/)]);
+  assert.equal(lookups, 1);
+  await check(valid);
+  assert.equal(lookups, 2);
+  assert.equal(f.checkouts.length, 1);
+});

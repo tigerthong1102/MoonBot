@@ -134,8 +134,8 @@
     },
     "android/app/build.gradle.kts": {
       "category": "C",
-      "sha256": "acf280320fc6b6535883df4d4b2edb1fc1e0120999b60e28155cbd63b6e9e307",
-      "evidence": "ZXing Core 3.5.4 and both gallery asset paths retained. Firebase Analytics 23.2.0 from main, exact Google inputs and SDK credits verified by compliance/mobile.py. No ML Kit. Service terms are separate from code credits. See compliance/README.md."
+      "sha256": "bff5a3dff3b9f5c12c2cf92788881613823cd3a6e0da59348f2b83750db16db3",
+      "evidence": "PR #666. Retains Analytics and ZXing. Adds Firebase Cloud Messaging 26.0.3 for optional Android notifications and an Inbox origin resource. See the matching Gradle archive inventory and service terms in Android notices."
     },
     "third_party/android/zxing-NOTICE.txt": {
       "category": "A",
@@ -148,9 +148,10 @@
       "evidence": "Document the Android scanner change. Keep legacy disclosures and rights review in place."
     },
     "android/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt": {
-      "category": "A",
-      "sha256": "5d44e02ca8db0f175bbb89bf2fd310d3b6dfac76d82e236bd9403cf0a4ff0c9c",
-      "evidence": "Archived attribution text before QR dependency replacement. Only the current notice digest belongs in a new APK or AAB."
+      "category": "C",
+      "sha256": "d676e4fb4447d992f05688b8c38165f5eca0aa6e7ee3cf1ca00f83f32b35af6d",
+      "evidence": "PR #666. Gradle releaseRuntimeClasspath with Firebase Messaging 26.0.3. Exact Google archives and embedded credits checked by compliance/mobile.py against 150 external inputs. Service terms and release verification remain separate.",
+      "action": "replace-notice"
     },
     "server/testing/license-fixture-hooks.mjs": {
       "category": "A",
@@ -881,6 +882,42 @@
       "category": "A",
       "sha256": "17fc96d8a25e5cb41edf196e4770bed2d14b232f9058ab7f4aab1c50a25c3d5f",
       "evidence": "Animal names and local search aliases. Unicode CLDR data under Unicode-3.0, Wikidata labels under CC0, with editorial changes. Retain public/animals/UNICODE-LICENSE.txt. See BRANDING_AUDIT.md."
+    },
+    "compliance/mobile-sdks.json": {
+      "category": "C",
+      "sha256": "bb76a8688c57d2359504b47707b3847721ca4845bbb818ff447e07128e591dac",
+      "evidence": "PR #666. Gradle releaseRuntimeClasspath with Firebase Messaging 26.0.3. Exact Google archives and embedded credits checked by compliance/mobile.py against 150 external inputs. Service terms and release verification remain separate.",
+      "action": "replace-notice"
+    },
+    "cloudflare/control-plane/package.json": {
+      "category": "A",
+      "sha256": "a5e43b8e851525db2f7cc29ccd1ef126de4d2d907b876bbf5a73ee6a7f32f3dc",
+      "evidence": "PR #666. Adds the already locked jose 6.2.10 to the Worker. npm tarball SHA-256 6a081a81561122e7184ed7ec956d02441c0a568e2fb33209247c070dad12a136 matches the frozen integrity and installed files. MIT notice in Inbox browser build. Includes scanner socket tests."
+    },
+    "pnpm-lock.yaml": {
+      "category": "A",
+      "sha256": "3ec812289e44dbd8a9088405cba8b4d580916daf9bd5d84dfffe01f846046f14",
+      "evidence": "PR #666. Adds the already locked jose 6.2.10 to the Worker. npm tarball SHA-256 6a081a81561122e7184ed7ec956d02441c0a568e2fb33209247c070dad12a136 matches the frozen integrity and installed files. MIT notice in Inbox browser build. Includes scanner socket tests."
+    },
+    "docs/verification/assets/inbox-privacy/after-daylight-390.png": {
+      "category": "A",
+      "sha256": "a3dcf3dc7a0cf12ae915b8fda86f793d7b0464a263e05455c2c4fe0970d65bea",
+      "evidence": "PR #666. First-party after-daylight-390 screenshot of the invitation UI with an isolated QA account. Review image only, outside application assets."
+    },
+    "docs/verification/assets/inbox-privacy/after-midnight-390.png": {
+      "category": "A",
+      "sha256": "bc3e8b8927b9beef294ac6bb3de3ae69c56fb896ae9f7e864ec141b4be5d86cd",
+      "evidence": "PR #666. First-party after-midnight-390 screenshot of the invitation UI with an isolated QA account. Review image only, outside application assets."
+    },
+    "docs/verification/assets/inbox-privacy/before-daylight-390.png": {
+      "category": "A",
+      "sha256": "8fd1f0af36a1baba9ffbceb655662e372b90d84f4fa9f52852cd180d2d8573fd",
+      "evidence": "PR #666. First-party before-daylight-390 screenshot of the invitation UI with an isolated QA account. Review image only, outside application assets."
+    },
+    "docs/verification/assets/inbox-privacy/before-midnight-390.png": {
+      "category": "A",
+      "sha256": "4c1c187b2bb6b5fda0dc4918f283158ccbe156bf5e1c84f78d8f75417d56a1fa",
+      "evidence": "PR #666. First-party before-midnight-390 screenshot of the invitation UI with an isolated QA account. Review image only, outside application assets."
     }
   },
   "imports": {},
@@ -985,6 +1022,13 @@
         "category": "A",
         "sha256": "19470c44648a5b1ffa2d7b63de93ad8cfe704595020d9bacb8a38aa722dab889",
         "evidence": "ZXing Core 3.5.4 Apache-2.0, Maven Central JAR 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13. Retain existing AndroidX versions. Adds the shared animal gallery assets and animal dictionary directories only. See BRANDING_AUDIT.md."
+      }
+    },
+    "968452a53674678ecd4606142fbed10982e9538b": {
+      "cloudflare/control-plane/package.json": {
+        "category": "A",
+        "evidence": "PR #666. Intermediate first-party scanner test command before adding the existing jose version. No dependency change.",
+        "sha256": "e50ce85e9d16e8cb155ffb33b26ddb89f73689cea7685891f902231b131629ab"
       }
     }
   },

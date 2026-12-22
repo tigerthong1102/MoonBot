@@ -41,6 +41,7 @@ async function login(approve,owner="alice",faults={}) {
     const path=new URL(url).pathname;
     if (path.startsWith("/api/")) session=init.headers.authorization;
     if (faults.drop && path==="/api/events") return new Response(null,{status:503});
+    if (faults.quoteOffline && path.endsWith("/personal-quote")) throw Error("Offline");
     const reply=await fetch(f.url+url.slice(origin.length),init);
     if (url.includes("around=") && faults.wrongScope) {
       return Response.json({...await reply.json(),threadInstance:randomUUID()});
@@ -82,6 +83,25 @@ it("confines the binding and rejects client keys, foreign chats and malformed se
   for(const [user,thread,body] of [["bob",id,{storedKey:true}],["alice",randomUUID(),{storedKey:true}],
     ["alice",id,{storedKey:true,key:"other"}],["alice",id,{}]])
     expect(()=>profile.resolve(user,thread,body,true)).toThrow();
+});
+
+it("keeps personal drafts editable when a quote or local approval fails before dispatch",async()=>{
+  const {view,app}=await login();
+  f.settings.personalOpenAI=config(view.id);
+  f.settings.personalApprovalKeys=[pin];
+  app.dispose();
+  await f.reopen();
+  const approve=vi.fn().mockRejectedValueOnce(Error("private storage detail")).mockResolvedValue(false);
+  const faults={quoteOffline:true};
+  const client=await login(approve,"alice",faults);
+  expect(await client.send("Offline")).toEqual({error:"unavailable"});
+  expect(approve).not.toHaveBeenCalled();
+  faults.quoteOffline=false;
+  expect(await client.send("Locked")).toEqual({error:"phoneOnly"});
+  expect(await client.send("Edited")).toEqual({cancelled:true});
+  expect(client.wire.map(row=>row.body.prompt)).toEqual(["Locked","Edited"]);
+  expect(client.wire.every(row=>row.path.endsWith("personal-quote"))).toBe(true);
+  expect(client.wire[0].body.id).not.toBe(client.wire[1].body.id);
 });
 
 it("round trips two consented turns between sessions, with no wallet, key export or managed retry",async()=>{
@@ -128,6 +148,7 @@ it("round trips two consented turns between sessions, with no wallet, key export
   expect((await no.post(declined,{threadInstance:randomUUID()})).ok).toBe(false);
   expect(f.behavior.openAI).not.toHaveBeenCalled();
   expect(await a.send("First")).toEqual({error:"uncertain"});
+  expect(await a.send("Edited after dispatch")).toEqual({error:"uncertain"});
   faults.wrongScope=true;
   expect(await a.send("First")).toEqual({error:"uncertain"});
   faults.wrongScope=false;

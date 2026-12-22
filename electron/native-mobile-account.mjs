@@ -410,8 +410,8 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         // Match the gateway before assigning an idempotency key to a send.
         if (Buffer.byteLength(args.text, "utf8") > MAX_MESSAGE_BYTES) return { error: "tooLong" };
         const binding = view.binding;
-        const model = view.threads.find(item => item.id === view.threadId)?.model;
-        if (args.model !== undefined && args.model !== model) invalid();
+        const thread = view.threads.find(item => item.id === view.threadId);
+        if (args.model !== undefined && args.model !== thread?.model) invalid();
         if (binding.pending && binding.pending.model !== args.model) throw Error("uncertain");
         if (binding.pending && binding.pending.text !== args.text) throw Error("uncertain");
         const reconciling = binding.pending?.dispatched === true;
@@ -419,7 +419,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         sending = {id:binding.pending.sendId,handle:randomUUID()};
         view.stop = undefined;
         try {
-          if (view.threads.find(item => item.id === view.threadId)?.personal) {
+          if (thread?.personal) {
             const scopeKey = view.key;
             const sent = await submitPersonal(request,view,binding.pending,confirmPersonal,
               () => !lifetime.signal.aborted && view?.key === scopeKey);
@@ -434,6 +434,10 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
           binding.pending = undefined;
         } catch (error) {
           if (reconciling && !lifetime.signal.aborted) throw Error("uncertain");
+          if (thread?.personal && !binding.pending?.dispatched) {
+            binding.pending = undefined;
+            throw error;
+          }
           if (
             [
               "balance",
@@ -478,6 +482,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         "denied",
         "conflict",
         "uncertain",
+        "phoneOnly",
         "invalid",
         "removed",
       ];

@@ -116,16 +116,7 @@ final class LocalizationLayoutTests: XCTestCase {
             }
             let keyboard = app.keyboards.firstMatch
             let address = "layout@example.invalid"
-            app.typeText(address)
-            // A failed predicate can spend the input deadline taking an accessibility snapshot.
-            let inputDeadline = ContinuousClock.now.advanced(by: .seconds(15))
-            var typed = email.value as? String
-            while typed != address && ContinuousClock.now < inputDeadline {
-                try await Task.sleep(for: .milliseconds(200))
-                typed = email.value as? String
-            }
-            XCTAssertEqual(typed, address, tag)
-            XCTAssertLessThanOrEqual(ContinuousClock.now, inputDeadline, tag)
+            try await typeEmail(address, into: email, in: app, context: tag)
             let cancel = skip
             XCTAssertEqual(email.value as? String, address, tag)
             XCTAssertTrue(send.isEnabled, tag)
@@ -174,6 +165,21 @@ final class LocalizationLayoutTests: XCTestCase {
         }
     }
 
+    @MainActor
+    private func typeEmail(_ address: String, into email: XCUIElement, in app: XCUIApplication,
+                           context: String = "", file: StaticString = #filePath, line: UInt = #line) async throws {
+        app.typeText(address)
+        // Accessibility can report just a prefix while the keyboard is still delivering events.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(15))
+        var typed = email.value as? String
+        while typed != address && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+            typed = email.value as? String
+        }
+        XCTAssertEqual(typed, address, context, file: file, line: line)
+        XCTAssertLessThanOrEqual(ContinuousClock.now, deadline, context, file: file, line: line)
+    }
+
     // The keyboard resizes the scroll view. The field's accessibility snapshot
     // can be replaced in the process. Tap the field, then type through the app's
     // first responder and assert the destination before taking another action.
@@ -191,7 +197,7 @@ final class LocalizationLayoutTests: XCTestCase {
     }
 
     @MainActor
-    func testSwitchingSignInMethodsNeverSubmitsOrRestoresAPassword() {
+    func testSwitchingSignInMethodsNeverSubmitsOrRestoresAPassword() async throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = [
@@ -203,8 +209,7 @@ final class LocalizationLayoutTests: XCTestCase {
         let email = app.textFields["mobile-login-email"]
         XCTAssertTrue(email.waitForExistence(timeout: 12))
         guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
-        app.typeText("layout@example.invalid")
-        XCTAssertEqual(email.value as? String, "layout@example.invalid")
+        try await typeEmail("layout@example.invalid", into: email, in: app)
         let action = app.buttons["mobile-login-send"]
         action.tap()
         let code = app.buttons["login-use-email-code"]
@@ -234,7 +239,7 @@ final class LocalizationLayoutTests: XCTestCase {
     }
 
     @MainActor
-    func testExplicitSignInStaysAboveNumberPad() {
+    func testExplicitSignInStaysAboveNumberPad() async throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = [
@@ -246,8 +251,7 @@ final class LocalizationLayoutTests: XCTestCase {
         let email = app.textFields["mobile-login-email"]
         XCTAssertTrue(email.waitForExistence(timeout: 10))
         guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
-        app.typeText("layout@example.invalid")
-        XCTAssertEqual(email.value as? String, "layout@example.invalid")
+        try await typeEmail("layout@example.invalid", into: email, in: app)
         let signIn = app.buttons["mobile-login-send"]
         signIn.tap()
         let code = app.secureTextFields["mobile-login-code"]

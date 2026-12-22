@@ -388,7 +388,10 @@ describe("the Chrome launcher", () => {
   });
 
   it("changes nothing on OMB_BROWSER_LEGACY_SHELL=1", async () => {
-    const machine = mac({ env: { OMB_BROWSER_LEGACY_SHELL: "1", OMB_RESOURCES_PATH: "/Applications/StartupBot.app/Contents/Resources" } });
+    const machine = mac({ env: { OMB_BROWSER_LEGACY_SHELL: "1" } });
+    const resources = join(machine.root, "StartupBot.app", "Contents", "Resources");
+    mkdirSync(resources, { recursive: true });
+    Object.assign(machine.env, { OMB_RESOURCES_PATH: resources });
     const calibrate = vi.fn();
     const chrome = launcher(machine, { calibrate });
     expect(chrome.env()).toEqual({});
@@ -396,6 +399,8 @@ describe("the Chrome launcher", () => {
     await chrome.prepare();
     expect(calibrate).not.toHaveBeenCalled();
     expect(chrome.describe()).toBe("the bundled Chromium headless shell (OMB_BROWSER_LEGACY_SHELL=1)");
+    mkdirSync(join(resources, "browser-automation"));
+    expect(launcher(machine).describe()).toBe("the operator-installed browser (OMB_BROWSER_LEGACY_SHELL=1)");
     expect(readdirSync(machine.root)).not.toContain("data");
   });
 

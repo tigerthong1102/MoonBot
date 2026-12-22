@@ -39,7 +39,6 @@ function keyIntent(grant, ai, members, index) {
   return { scope, keyRef, credits };
 }
 
-// Creating a bundle authority is explicit. Imports by the individual AI service must never create bundle data.
 export function bundleGrants(ledger, adapter) {
   const { db } = ledger;
   const { provider, merchant, environment } = adapter;

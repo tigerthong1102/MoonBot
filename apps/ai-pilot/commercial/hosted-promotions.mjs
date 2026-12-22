@@ -34,8 +34,6 @@ export function hostedPromotions(s, adapter) {
     matches(order, offer, selection);
   }
 
-  // A customer-facing campaign code is never sent to the processor.
-  // Each order gets one provider deduction, restricted to the first invoice.
   async function issue(order, offer, customerId, product) {
     const deal = promotions.get(order);
     if (!deal) return;
@@ -61,8 +59,6 @@ export function hostedPromotions(s, adapter) {
     if (promotions.release(order)) clear(order);
   }
 
-  // Read back the exact coupon as well as the amount. Renewals must be full
-  // price even when the subscription began with a marketing campaign.
   function fullPricePayment(p) {
     const deal = !p.renewal && p.order && promotions.get(p.order);
     if (!deal) {

@@ -16,8 +16,6 @@ function body(q) {
   };
 }
 
-// Use a single-cycle deduction on a full new month. Native time-only
-// proration cannot take already consumed AI into account.
 export function dodoUpgradeApi(request, businessId) {
   return {
     async upgradeDiscount(q, customer) {

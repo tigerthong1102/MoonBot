@@ -198,8 +198,6 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
       const limit = 4 * 1024 * 1024;
       let reader;
       try {
-        // A transient gateway error need not send the buyer back through the
-        // dialog. Only retry this read, with one shared deadline for both attempts.
         const options = {
           method: "GET", redirect: "error", signal: AbortSignal.timeout(12000),
           headers: { Authorization: "Bearer " + apiKey, Accept: "application/pdf" },

@@ -1,14 +1,10 @@
 import { requireState as check } from "./periods.mjs";
 import { defaultAiBps, validAiBps } from "./catalog.mjs";
 
-// Cents in the catalog, micro-USD in the private ledger. Round once, in
-// favour of never transferring an unfunded cent into the new period.
 const ratio = (value, numerator, denominator) =>
   Number(BigInt(value) * BigInt(numerator) / BigInt(denominator));
 
 export function upgradePrice(g, from, to, now) {
-  // Paid value includes a prior transferred credit exactly once, excludes
-  // any marketing discount and never exceeds the pinned price.
   const discount = g.promoAmount ?? 0;
   const paid = from.amount - discount;
   check([g.start, g.end, now, g.spent, g.credits, from.amount, to.amount, discount].every(Number.isSafeInteger) &&
@@ -35,11 +31,7 @@ export function usageFractions(g, now, end) {
   };
 }
 
-// The previous payment already funded the unused allowance. Marketing
-// funds the AI share of a sponsored discount. Taxes are not revenue.
 // International subscription card fee on gross, pooled PayGo credit buys.
-// This is internal reporting only. A buyer's credit never depends on the
-// merchant's commission agreement or payment processing costs.
 export function upgradeContribution(amount, tax, commission, { aiBps = defaultAiBps, fundedDiscount = 0 } = {}) {
   check(validAiBps(aiBps) && [amount, tax, commission, fundedDiscount, (amount + tax) * 10000,
     (amount + fundedDiscount) * aiBps].every(Number.isSafeInteger) &&

@@ -40,8 +40,6 @@ export function configuredPeriods(ledger, config) {
   return periods(ledger, config.environment, { followWorkspace: true, commercial });
 }
 
-// Keep the account's quoted total and request identity intact across the
-// staging preflight. Status, Keep and cancellation must remain read-accessible.
 export function stagingPlanChanges(payments, verify) {
   return {
     async upgradeQuote(owner, plan, authorize, revision, promo) {

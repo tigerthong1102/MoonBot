@@ -237,7 +237,6 @@ for (const funded of [true, false]) {
     t.mock.timers.setTime(Date.now() + day);
     const pro = { ...upgrade, grantId: plus, plan: "pro", payment: "dodo:pay_pro", amount: 3200,
       start: Date.now(), end: Date.now() + 30 * day };
-    // Even when marketing funded AI, the previous $1 discount is not transferable.
     assert.throws(() => applyPaidUpgrade(s, { ...pro, amount: 3000 }), /upgrade_review/);
     const second = discount(pro);
     const id = applyPaidUpgrade(s, second);

@@ -1033,7 +1033,6 @@ async function refresh(checkedUpgrade) {
       checkoutTimer = setTimeout(async () => {
         if (request !== latestRefresh || !checkingCheckout) return;
         if (verify) {
-          // Read back a delayed webhook once. A browser return is never payment evidence.
           try {
             await api("checkout-status", { checkoutView: a.checkoutView });
           } catch (error) {

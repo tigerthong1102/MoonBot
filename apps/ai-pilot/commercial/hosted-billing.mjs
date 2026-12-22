@@ -109,15 +109,11 @@ export function hostedBilling(s, adapter) {
       check(!c.url && (!c.customer || c.customer.startsWith(provider + ":")), "wrong_merchant");
       const customerId = c.customer?.slice(provider.length + 1);
       const discountCode = await marketing.issue(c.orderId, offer, customerId, product);
-      // Mark the dispatch before network I/O. From here on, only provider
-      // readback can release the slot, even after a lost HTTP response.
       if (discountCode) check(run(`UPDATE hosted_events SET kind='promotion' WHERE id=?
         AND kind IN ('reservation','promotion') AND state='queued'
         AND EXISTS (SELECT 1 FROM orders WHERE id=? AND state='pending' AND created+?>?)`,
       "promotion:" + c.orderId, c.orderId, 25 * 3600000, Date.now()).changes, "checkout_in_review");
       const session = await adapter.start({ order: c.orderId, email, product, customerId, discountCode });
-      // Validate the caller against the pre-dispatch view. A logout or sale
-      // pause must not orphan a session that the processor already issued.
       try {
         await authorize();
         s.enabled("checkout", owner);
@@ -250,7 +246,6 @@ export function hostedBilling(s, adapter) {
           run(`INSERT INTO hosted_events(id,kind,resource,hash,state,nextAt)
             VALUES(?,'subscription',?,?,'queued',?)`, event, id, digest(event), Date.now() + 30000);
         }
-        // Consume this confirmation before sending. A retry requires a fresh account view.
         run("UPDATE ai_contracts SET updated=max(updated+1,?) WHERE orderId=?", Date.now(), c.orderId);
         s.audit("cancellation_requested", c.orderId, { grant: g.id, end: g.end });
         return currentContract(owner);
@@ -313,8 +308,6 @@ export function hostedBilling(s, adapter) {
       run("UPDATE ai_contracts SET nextPlan=?,updated=max(updated+1,?) WHERE orderId=?", change.plan, Date.now(), c.orderId);
       s.audit("plan_scheduled", c.orderId, { from: g.plan, to: change.plan, at: g.end });
     } else if (change && sub.state === "active") {
-      // A missing schedule on its own may be a stale read. Keep the intent and
-      // reserve until an explicit Keep is confirmed or the next payment settles.
       check(change.changeId && change.request && Date.now() < g.end, "checkout_in_review");
       clearChange(change);
       s.audit("plan_kept", c.orderId, { plan: g.plan });
@@ -376,7 +369,6 @@ export function hostedBilling(s, adapter) {
       tx(() => {
         validate();
         if (retry) {
-          // Only another explicit Keep can retry this exact cancellation.
           check(pendingChange(c)?.request === key, "subscription_changed");
           if (!before.scheduled) return syncChange(c, g, before);
           check(run("UPDATE hosted_events SET state='queued',attempts=0,nextAt=? WHERE id=?",
@@ -394,7 +386,6 @@ export function hostedBilling(s, adapter) {
             funding.requireCoverage("upgrade");
           }
         }
-        // Recover a lost response by reading the subscription. Never resend a mutation from a worker.
         run(`INSERT INTO hosted_events(id,kind,resource,hash,state,nextAt)
           VALUES(?,'subscription',?,?,'queued',?)`, event, id, digest(event), Date.now() + 30000);
       });
@@ -457,7 +448,6 @@ export function hostedBilling(s, adapter) {
           if (change.changeId) check(change.plan === c.nextPlan, "renewal_review");
           else {
             // The switch may have settled before the first successful GET.
-            // Recover only the exact recorded request inside this paid-grant transaction.
             check(change.request && c.nextPlan === null && run(
               "UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND nextPlan IS NULL AND retired=0",
               change.plan, c.orderId,
@@ -507,7 +497,6 @@ export function hostedBilling(s, adapter) {
       const g = latest(c);
       matchesPeriod(c, g, sub);
       applyState(c, sub);
-      // Commit a verified pause/resumption even while a cancellation is unresolved.
       const intent = pendingCancellation(c);
       if (intent) return "cancel:" + intent.request;
       if (sub.state === "active" && sub.renews) syncChange(c, g, sub);
@@ -531,7 +520,6 @@ export function hostedBilling(s, adapter) {
     }
   }
 
-  // Reclaim an abandoned checkout even if the customer never returns.
   // Elapsed time alone cannot release a reservation or prove non-payment.
   async function checkPromotion(order) {
     const row = get("SELECT owner FROM ai_contracts WHERE orderId=? AND retired=0 AND state='pending'", order);

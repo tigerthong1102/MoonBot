@@ -112,7 +112,6 @@ export function dodoBilling(s, config, api) {
   dodoCatalog(config);
   const billing = hostedBilling(s, {
     ...dodoReceipts(config, api),
-    // A legacy unpriced target may have a different amount under today's product map.
     canSchedule: plan => plan.version === "ai-v2" && (!!plan.price ||
       commercialPlans.some(p => p.id === plan.id && p.amount === plan.amount)),
     offer: (plan) => verifyDodoOffer(api, config, plan),

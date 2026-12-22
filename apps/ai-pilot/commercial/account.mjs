@@ -246,8 +246,6 @@ function createAccount(
     "staging_only",
   );
   const live = s.environment === "live";
-  // Live attribution requires an explicit Dodo opt-in and published operator
-  // terms. Recording a payout never sends money.
   const referrals = !live || (billing.provider === "dodo" && config.dodo?.referrals === true);
   const acceptingReferrals = () => referrals && (!live ||
     (s.referrals.policy().version > 1 && s.referrals.policy().eligiblePlans.length > 0));

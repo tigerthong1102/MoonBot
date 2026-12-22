@@ -115,8 +115,6 @@ export function hostedUpgrades(s, adapter, operations) {
         return publicQuote(previous, upgradePrice(g, from, target, previous.quotedAt));
       }
       const request = randomUUID();
-      // Network failures can still leave coupons at the provider. Account
-      // for the attempt before creating one, even when preview later fails.
       tx(() => {
         run("DELETE FROM hosted_quote_attempts WHERE at<=?", quotedAt - 60000);
         check(get("SELECT count(*) n FROM hosted_quote_attempts WHERE orderId=?", c.orderId).n < 10,
@@ -287,7 +285,6 @@ export function hostedUpgrades(s, adapter, operations) {
     };
   }
   // Dodo may retain old metadata on a later scheduled plan change.
-  // Only an already settled tag from this same order can be historical.
   function historical(p) {
     if (typeof p.upgrade !== "string" || p.discountId || p.discounts?.length) return false;
     const q = read(p.upgrade);
@@ -298,7 +295,6 @@ export function hostedUpgrades(s, adapter, operations) {
     if (!q) return;
     check(p.renewal && !p.planChange && q.grantId === prior?.id && prior.end === p.start &&
       c.product === sub.product && !pendingChange(c) && c.customer === ref(p.customer), "upgrade_pending");
-    // A later renewal alone does not prove the earlier charge failed. Keep its promo use reserved.
     complete(q, "rejected");
     s.audit("upgrade_superseded_by_renewal", c.orderId, { request: q.request, payment: ref(p.id) });
   }

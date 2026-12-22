@@ -1,5 +1,3 @@
-// Both inputs use cents. Referral accrual rounds down once per receipt.
-// The first rate that pays at least margin + 1 cent exceeds the budget.
 export function breakEvenCommission({ eligible, contribution, referral }) {
   const margin = contribution + referral;
   if (!Number.isSafeInteger(eligible) || eligible <= 0 || !Number.isSafeInteger(margin) || margin < 0)

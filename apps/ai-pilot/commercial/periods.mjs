@@ -295,8 +295,6 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
     });
   }
   function freezeInTransaction(payment, reason) {
-    // Stop only at an independently paid period. A campaign discount can reduce
-    // the charge without transferring value from the disputed receipt.
     run(
       `WITH RECURSIVE affected(id) AS (
          SELECT id FROM grants WHERE payment=?

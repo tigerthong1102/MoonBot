@@ -80,7 +80,6 @@ export interface SkillChatTarget {
 
 export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
 
-  const [personal, setPersonal] = useState(false);
   const [skills, setSkills] = useState<SkillsLibrarySkillUsageWire[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -95,6 +94,7 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
   const [renameError, setRenameError] = useState("");
   const [renameBusy, setRenameBusy] = useState(false);
   const [renameFocus, setRenameFocus] = useState<string | null>(null);
+  const [personal, setPersonal] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const renameButtons = useRef(new Map<string, HTMLButtonElement>());
   const busy = useRef(false);

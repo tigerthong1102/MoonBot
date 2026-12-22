@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Dhis kooxdaada AI",
     "native.accountChat.deviceLogin": "Isdiiwaangeli ama soo gal",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Xogta lama heli karo",
     "sidebar.tools": "Qalabka",
     "kenGoal.stop": "Jooji",
-    "native.menu.settings": "Dejinta…"
+    "native.menu.settings": "Dejinta…",
+    "native.accountChat.passwordLabel": "Erayga sirta ah",
+    "native.accountChat.factorLabel": "Koodhka abka xaqiijinta",
+    "native.accountChat.credentials": "Hubi iimaylkaaga iyo eraygaaga sirta ah.",
+    "native.accountChat.verification": "Adeegga soo gelidda lama heli karo. Mar kale isku day hadhow.",
+    "native.accountChat.signInLimited": "Waxaa la isku dayay in la soo galo marar aad u badan. Wax yar sug, ka dibna mar kale isku day.",
+    "native.accountChat.deliveryUnconfirmed": "Ma aannu xaqiijin karin in koodhka la diray. Eeg iimaylkaaga ka hor intaadan codsan koodh kale.",
+    "native.accountChat.allowAndSend": "Oggolow oo dir",
+    "native.accountChat.chatDisclosure": "Si aad jawaabo u hesho, StartupBot waxay farriimahaaga iyo taariikhda dhow ee wada sheekaysigaaga u dirtaa bixiyeyaasha adeegyada sirdoonka macmalka ah (AI) ee dhinac saddexaad. Adeegsiga AI wuxuu kaa qaadi karaa dhibcaha isticmaalka (credits). Oggolaanshahan waxaad kala noqon kartaa qaybta “Asturnaanta”.",
+    "native.accountChat.notNow": "Hadda maya"
   },
   "mobile": {
     "mobile_email": "Iimayl",

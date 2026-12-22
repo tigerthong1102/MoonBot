@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "ສ້າງທີມ AI ຂອງທ່ານ",
     "native.accountChat.deviceLogin": "ສະໝັກ ຫຼື ເຂົ້າສູ່ລະບົບ",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "ບໍ່ສາມາດເອົາຂໍ້ມູນໄດ້",
     "sidebar.tools": "ເຄື່ອງມື",
     "kenGoal.stop": "ຢຸດ",
-    "native.menu.settings": "ການຕັ້ງຄ່າ…"
+    "native.menu.settings": "ການຕັ້ງຄ່າ…",
+    "native.accountChat.passwordLabel": "ລະຫັດຜ່ານ",
+    "native.accountChat.factorLabel": "ລະຫັດຈາກແອັບຢືນຢັນ",
+    "native.accountChat.credentials": "ກວດສອບອີເມວ ແລະ ລະຫັດຜ່ານຂອງທ່ານ.",
+    "native.accountChat.verification": "ບໍລິການເຂົ້າສູ່ລະບົບໃຊ້ບໍ່ໄດ້ໃນຕອນນີ້. ລອງອີກຄັ້ງໃນພາຍຫຼັງ.",
+    "native.accountChat.signInLimited": "ພະຍາຍາມເຂົ້າສູ່ລະບົບຫຼາຍຄັ້ງເກີນໄປ. ລໍຖ້າຈັກໜ້ອຍແລ້ວລອງອີກຄັ້ງ.",
+    "native.accountChat.deliveryUnconfirmed": "ພວກເຮົາຢືນຢັນບໍ່ໄດ້ວ່າສົ່ງລະຫັດແລ້ວ. ກວດເບິ່ງອີເມວກ່ອນຂໍລະຫັດໃໝ່.",
+    "native.accountChat.allowAndSend": "ອະນຸຍາດ ແລະ ສົ່ງ",
+    "native.accountChat.chatDisclosure": "ເພື່ອໃຫ້ໄດ້ຄຳຕອບ StartupBot ຈະສົ່ງຂໍ້ຄວາມ ແລະ ປະຫວັດການສົນທະນາຫຼ້າສຸດຂອງທ່ານໃຫ້ຜູ້ໃຫ້ບໍລິການ AI ພາຍນອກ. ການໃຊ້ AI ອາດເສຍເຄຣດິດ. ທ່ານສາມາດຖອນການອະນຸຍາດນີ້ໄດ້ໃນ “ຄວາມເປັນສ່ວນຕົວ”.",
+    "native.accountChat.notNow": "ໄວ້ກ່ອນ"
   },
   "mobile": {
     "mobile_email": "ອີເມວ",

@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Өөрийн AI багаа бүрдүүлээрэй",
     "native.accountChat.deviceLogin": "Бүртгүүлэх эсвэл нэвтрэх",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Мэдээлэл авах боломжгүй",
     "sidebar.tools": "Хэрэгслүүд",
     "kenGoal.stop": "Зогсоох",
-    "native.menu.settings": "Тохиргоо…"
+    "native.menu.settings": "Тохиргоо…",
+    "native.accountChat.passwordLabel": "Нууц үг",
+    "native.accountChat.factorLabel": "Баталгаажуулагчийн код",
+    "native.accountChat.credentials": "Имэйл хаяг, нууц үгээ шалгана уу.",
+    "native.accountChat.verification": "Нэвтрэх үйлчилгээ одоогоор ажиллахгүй байна. Дараа дахин оролдоно уу.",
+    "native.accountChat.signInLimited": "Хэт олон удаа нэвтрэх гэж оролдлоо. Түр хүлээгээд дахин оролдоно уу.",
+    "native.accountChat.deliveryUnconfirmed": "Код илгээгдсэн эсэхийг баталгаажуулж чадсангүй. Дахин код хүсэхээсээ өмнө имэйлээ шалгана уу.",
+    "native.accountChat.allowAndSend": "Зөвшөөрч илгээх",
+    "native.accountChat.chatDisclosure": "Хариу авахын тулд StartupBot таны зурвасууд болон чатын түүхийн сүүлийн хэсгийг хиймэл оюун ухааны (AI) үйлчилгээ үзүүлдэг гуравдагч талуудад илгээнэ. AI ашиглахад кредит зарцуулагдаж болно. Та «Нууцлал» хэсэгт энэ зөвшөөрлийг цуцалж болно.",
+    "native.accountChat.notNow": "Одоо биш"
   },
   "mobile": {
     "mobile_email": "Имэйл хаяг",

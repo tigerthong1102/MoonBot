@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Kokoa oma tekoälytiimisi",
     "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Tietoja ei ole saatavilla",
     "sidebar.tools": "Työkalut",
     "kenGoal.stop": "Pysäytä",
-    "native.menu.settings": "Asetukset…"
+    "native.menu.settings": "Asetukset…",
+    "native.accountChat.passwordLabel": "Salasana",
+    "native.accountChat.factorLabel": "Todennussovelluksen koodi",
+    "native.accountChat.credentials": "Tarkista sähköpostiosoitteesi ja salasanasi.",
+    "native.accountChat.verification": "Kirjautumispalvelu ei ole käytettävissä. Yritä myöhemmin uudelleen.",
+    "native.accountChat.signInLimited": "Liian monta kirjautumisyritystä. Odota hetki ennen kuin yrität uudelleen.",
+    "native.accountChat.deliveryUnconfirmed": "Emme voineet vahvistaa, että koodi lähetettiin. Tarkista sähköpostisi ennen kuin pyydät uutta koodia.",
+    "native.accountChat.allowAndSend": "Salli ja lähetä",
+    "native.accountChat.chatDisclosure": "Vastausten tuottamiseksi StartupBot lähettää viestisi ja keskusteluhistoriasi viimeisimmän osan ulkopuolisille tekoälypalvelujen tarjoajille. Tekoälyn käyttö voi kuluttaa krediittejä. Voit perua luvan Tietosuoja-kohdassa.",
+    "native.accountChat.notNow": "Ei nyt"
   },
   "mobile": {
     "mobile_legacy_code": "Voit käyttää sähköpostitse saatua koodia vain, jos tililläsi ei ole salasanaa.",

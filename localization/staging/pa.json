@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "ਆਪਣੀ AI ਟੀਮ ਬਣਾਓ",
     "native.accountChat.deviceLogin": "ਖਾਤਾ ਬਣਾਓ ਜਾਂ ਸਾਈਨ ਇਨ ਕਰੋ",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "ਡਾਟਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ",
     "sidebar.tools": "ਟੂਲ",
     "kenGoal.stop": "ਰੋਕੋ",
-    "native.menu.settings": "ਸੈਟਿੰਗਾਂ…"
+    "native.menu.settings": "ਸੈਟਿੰਗਾਂ…",
+    "native.accountChat.passwordLabel": "ਪਾਸਵਰਡ",
+    "native.accountChat.factorLabel": "ਪ੍ਰਮਾਣੀਕਰਨ ਐਪ ਦਾ ਕੋਡ",
+    "native.accountChat.credentials": "ਆਪਣੀ ਈਮੇਲ ਅਤੇ ਪਾਸਵਰਡ ਦੀ ਜਾਂਚ ਕਰੋ।",
+    "native.accountChat.verification": "ਸਾਈਨ ਇਨ ਸੇਵਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "native.accountChat.signInLimited": "ਸਾਈਨ ਇਨ ਕਰਨ ਦੀਆਂ ਕੋਸ਼ਿਸ਼ਾਂ ਦੀ ਹੱਦ ਪਾਰ ਹੋ ਗਈ ਹੈ। ਥੋੜ੍ਹੀ ਉਡੀਕ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "native.accountChat.deliveryUnconfirmed": "ਕੋਡ ਭੇਜੇ ਜਾਣ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਹੋ ਸਕੀ। ਹੋਰ ਕੋਡ ਮੰਗਵਾਉਣ ਤੋਂ ਪਹਿਲਾਂ ਆਪਣੀ ਈਮੇਲ ਦੇਖੋ।",
+    "native.accountChat.allowAndSend": "ਇਜਾਜ਼ਤ ਦਿਓ ਅਤੇ ਭੇਜੋ",
+    "native.accountChat.chatDisclosure": "ਜਵਾਬ ਦੇਣ ਲਈ StartupBot ਤੁਹਾਡੇ ਸੁਨੇਹੇ ਅਤੇ ਚੈਟ ਦਾ ਹਾਲੀਆ ਇਤਿਹਾਸ ਤੀਜੀ ਧਿਰ ਦੇ AI ਸੇਵਾ ਪ੍ਰਦਾਤਾਵਾਂ ਨੂੰ ਭੇਜਦਾ ਹੈ। AI ਵਰਤਣ ਨਾਲ ਕ੍ਰੈਡਿਟ ਖ਼ਰਚ ਹੋ ਸਕਦੇ ਹਨ। ਤੁਸੀਂ ‘ਪਰਦੇਦਾਰੀ’ ਵਿੱਚ ਜਾ ਕੇ ਇਹ ਇਜਾਜ਼ਤ ਵਾਪਸ ਲੈ ਸਕਦੇ ਹੋ।",
+    "native.accountChat.notNow": "ਹੁਣੇ ਨਹੀਂ"
   },
   "mobile": {
     "mobile_email": "ਈਮੇਲ",

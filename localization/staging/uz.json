@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Oʻz AI jamoangizni tuzing",
     "native.accountChat.deviceLogin": "Roʻyxatdan oʻtish yoki kirish",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Maʼlumotlar mavjud emas",
     "sidebar.tools": "Vositalar",
     "kenGoal.stop": "Toʻxtatish",
-    "native.menu.settings": "Sozlamalar…"
+    "native.menu.settings": "Sozlamalar…",
+    "native.accountChat.passwordLabel": "Parol",
+    "native.accountChat.factorLabel": "Autentifikator kodi",
+    "native.accountChat.credentials": "Elektron pochta manzilingiz va parolingizni tekshiring.",
+    "native.accountChat.verification": "Kirish xizmati hozir ishlamayapti. Keyinroq qayta urinib koʻring.",
+    "native.accountChat.signInLimited": "Kirishga juda koʻp marta urinildi. Biroz kutib, qayta urinib koʻring.",
+    "native.accountChat.deliveryUnconfirmed": "Kod yuborilganini tasdiqlay olmadik. Boshqa kod soʻrashdan oldin elektron pochtangizni tekshiring.",
+    "native.accountChat.allowAndSend": "Ruxsat berish va yuborish",
+    "native.accountChat.chatDisclosure": "Sizga javob berish uchun StartupBot xabarlaringizni va suhbatlaringiz tarixining soʻnggi qismini uchinchi tomon sunʼiy intellekt (AI) xizmatlari provayderlariga yuboradi. AI ishlatganda kreditlar sarflanishi mumkin. Bu ruxsatni «Maxfiylik» boʻlimida bekor qilishingiz mumkin.",
+    "native.accountChat.notNow": "Hozir emas"
   },
   "mobile": {
     "mobile_email": "Elektron pochta",

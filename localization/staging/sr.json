@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Саставите свој тим агената вештачке интелигенције",
     "native.accountChat.deviceLogin": "Регистрација или пријава",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Подаци нису доступни",
     "sidebar.tools": "Алатке",
     "kenGoal.stop": "Заустави",
-    "native.menu.settings": "Подешавања…"
+    "native.menu.settings": "Подешавања…",
+    "native.accountChat.passwordLabel": "Лозинка",
+    "native.accountChat.factorLabel": "Код из апликације за потврду идентитета",
+    "native.accountChat.credentials": "Проверите имејл адресу и лозинку.",
+    "native.accountChat.verification": "Услуга пријаве није доступна. Покушајте поново касније.",
+    "native.accountChat.signInLimited": "Превише покушаја пријаве. Сачекајте мало па покушајте поново.",
+    "native.accountChat.deliveryUnconfirmed": "Нисмо могли да потврдимо да ли је код послат. Проверите имејл пре него што затражите нови код.",
+    "native.accountChat.allowAndSend": "Дозволи и пошаљи",
+    "native.accountChat.chatDisclosure": "Да бисте добили одговоре, StartupBot шаље ваше поруке и недавну историју ћаскања спољним пружаоцима услуга вештачке интелигенције. Коришћење вештачке интелигенције може трошити кредите. Дозволу можете повући у одељку „Приватност“.",
+    "native.accountChat.notNow": "Не сада"
   },
   "mobile": {
     "mobile_legacy_code": "Код послат имејлом можете да користите само за налоге без лозинке.",

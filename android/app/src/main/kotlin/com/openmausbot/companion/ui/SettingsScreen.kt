@@ -87,7 +87,11 @@ internal fun openLanguageSettings(context: Context) {
 }
 
 @Composable
-internal fun PrivacyDialog(close: () -> Unit) {
+internal fun PrivacyDialog(
+    fromComposer: Boolean = false,
+    allowAndSend: (() -> Unit)? = null,
+    close: () -> Unit,
+) {
     val context = LocalContext.current
     var analytics by remember { mutableStateOf(ProductAnalytics.choice(context)) }
     AlertDialog(
@@ -113,6 +117,7 @@ internal fun PrivacyDialog(close: () -> Unit) {
                     }
                     Footnote(stringResource(R.string.startupbot_chat_disclosure))
                 }
+                if (fromComposer) return@Column
                 connection?.takeIf { it.isMobileAccount }?.let { account ->
                     DraftPromptPreference(session, account.id)
                 }
@@ -134,7 +139,16 @@ internal fun PrivacyDialog(close: () -> Unit) {
                 Footnote(stringResource(R.string.google_analytics_details))
             }
         },
-        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) } },
+        dismissButton = {
+            if (allowAndSend != null) TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
+        },
+        confirmButton = {
+            if (allowAndSend != null) {
+                TextButton(onClick = allowAndSend) { Text(stringResource(R.string.startupbot_allow_and_send)) }
+            } else {
+                TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
+            }
+        },
     )
 }
 

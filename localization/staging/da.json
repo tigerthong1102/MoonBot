@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Sammensæt dit eget AI-team",
     "native.accountChat.deviceLogin": "Opret en konto eller log ind",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Data er ikke tilgængelige",
     "sidebar.tools": "Værktøjer",
     "kenGoal.stop": "Stop",
-    "native.menu.settings": "Indstillinger…"
+    "native.menu.settings": "Indstillinger…",
+    "native.accountChat.passwordLabel": "Adgangskode",
+    "native.accountChat.factorLabel": "Kode fra godkendelsesappen",
+    "native.accountChat.credentials": "Tjek din e-mail og adgangskode.",
+    "native.accountChat.verification": "Logintjenesten er ikke tilgængelig. Prøv igen senere.",
+    "native.accountChat.signInLimited": "For mange loginforsøg. Vent lidt, før du prøver igen.",
+    "native.accountChat.deliveryUnconfirmed": "Vi kunne ikke bekræfte, at koden blev sendt. Tjek din e-mail, før du beder om en ny kode.",
+    "native.accountChat.allowAndSend": "Tillad og send",
+    "native.accountChat.chatDisclosure": "For at få svar sender StartupBot dine beskeder og din seneste chathistorik til eksterne AI-udbydere. Det kan koste kreditter at bruge AI. Du kan trække tilladelsen tilbage under »Privatliv«.",
+    "native.accountChat.notNow": "Ikke nu"
   },
   "mobile": {
     "mobile_legacy_code": "Du kan kun bruge en kode sendt via e-mail, hvis din konto ikke har en adgangskode.",

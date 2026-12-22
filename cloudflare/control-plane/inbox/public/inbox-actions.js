@@ -56,7 +56,7 @@ async function copyPixels(img) {
   await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
 }
 
-export function messageActions({ copyText, el, icon, node, button, status, account, room, destinations, roomName, select, stageFiles, sendReferences, useSkill, deleteSelection }) {
+export function messageActions({ copyText, el, icon, node, button, status, account, room, destinations, roomName, select, sendReferences, useSkill, deleteSelection }) {
   let active, restore, pending;
   const selected = new Set();
   const dialog = document.createElement("dialog");
@@ -178,6 +178,38 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
   function canForward() {
     return destinations().some(dest => dest.id !== room()?.id && dest.state === "active" && (!room()?.encrypted || dest.encrypted));
   }
+  async function forwardBatch(items, dest, signal) {
+    const batch = [];
+    let bytes = 0;
+    for (const item of items) {
+      const {post, room, saved} = item;
+      const outgoing = {nonce:crypto.randomUUID(), body:post.body};
+      if (!dest.encrypted) {
+        if (post.sealed) throw Error("unavailable");
+        outgoing.reference = {afterSeq:dest.afterSeq, source:saved ? {saved:post.seq} : {room, seq:post.seq}};
+      } else if (post.sealed) {
+        if (!post.verified || (post.kind === "file" && !post.forwardPrivate)) throw Error("unavailable");
+        if (post.forwardPrivate) {
+          outgoing.forwardPrivate = post.forwardPrivate;
+          outgoing.source = post.seq;
+        }
+      } else if (post.kind === "skill" || (post.kind === "file" && post.body.endsWith(".plugin.json"))) {
+        throw Error("attachment_blocked");
+      } else if (post.kind === "file") {
+        // Messages sent before the room enabled encryption have no reusable encrypted parts.
+        bytes += post.fileSize;
+        if (!Number.isFinite(bytes) || bytes > 100_000_000) throw Error("too_large");
+        const response = await fetch(item.url, {signal, redirect:"error"});
+        if (!response.ok || !visible(item)) throw Error("unavailable");
+        const blob = await response.blob();
+        if (!blob.size || blob.size !== post.fileSize) throw Error("unavailable");
+        outgoing.file = new File([blob], post.body, {type:blob.type});
+        delete outgoing.body;
+      }
+      batch.push(outgoing);
+    }
+    return batch;
+  }
   function forward(items) {
     const saved = items[0].saved;
     const privateOnly = !saved && room()?.encrypted;
@@ -191,78 +223,38 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
       (!dest.announcements || dest.admin || dest.isOwner));
     if (!targets.length) dialog.append(node("p", t("personalInbox.unavailable")));
     for (const dest of targets) {
-      dialog.append(button(roomName(dest), async () => {
+      dialog.append(button(roomName(dest), () => {
         if (pending || !items.every(visible)) return;
-        if (!dest.encrypted || privateOnly) {
-          // Select first, confirm once. Never open or stage a cloud file, and
-          // keep the destination draft separate from the forwarded messages.
-          const send = action("personalInbox.send", "send", async () => {
-            if (!send.isConnected || !items.every(visible)) return;
+        const send = action("personalInbox.send", "send", async () => {
+          if (pending || !send.isConnected || !items.every(visible)) return;
+          const controller = pending = new AbortController();
+          send.disabled = true;
+          try {
+            const batch = await forwardBatch(items, dest, controller.signal);
+            if (pending !== controller) return;
             const latest = destinations().find(r => r.id === dest.id);
-            if (latest?.state !== "active" || latest.encrypted !== dest.encrypted || latest.afterSeq !== dest.afterSeq) {
-              close();
-              return status(t("personalInbox.unavailable"), true);
-            }
-            const batch = items.map(({post, room}) => ({
-              nonce: crypto.randomUUID(), body: post.body,
-              ...(privateOnly ? {forwardPrivate:post.forwardPrivate, source:post.forwardPrivate ? post.seq : undefined}
-                : {reference:{afterSeq:dest.afterSeq, source:saved ? {saved:post.seq} : {room, seq:post.seq}}}),
-            }));
-            if (privateOnly && items.some(item => !item.post.verified)) return;
+            if (!items.every(visible) || latest?.state !== "active" || latest.encrypted !== dest.encrypted ||
+                latest.afterSeq !== dest.afterSeq) throw Error("unavailable");
+            pending = null;
             close();
             clearSelection();
-            if (!privateOnly) sendReferences(dest, batch);
+            if (!dest.encrypted) sendReferences(dest, batch);
             await select(dest.id);
-            if (privateOnly && account() === items[0].owner && room()?.id === dest.id &&
-                room().afterSeq === dest.afterSeq && room().encrypted) sendReferences(dest, batch);
-          });
-          dialog.replaceChildren(node("strong", roomName(dest)), send,
-            action("trace.action.back", "back", () => forward(items)), action("common.cancel", "close", close));
-          send.focus();
-          return;
-        }
-        // Private destinations still require a new envelope on the device.
-        const controller = pending = new AbortController();
-        try {
-          const files = [], lines = [], work = new Map();
-          let size = 0;
-          for (const item of items) {
-            if (item.post.kind === "skill") {
-              const file = new File([item.post.body], "SKILL.md", { type:"text/markdown" });
-              work.set(file, "skill");
-              files.push(file);
-              continue;
-            }
-            if (item.post.kind !== "file") { lines.push(item.post.body); continue; }
-            size += item.post.fileSize;
-            if (!Number.isFinite(size) || size > 100_000_000) throw Error("too_large");
-            const response = await fetch(item.url, { signal: controller.signal, redirect: "error" });
-            if (!response.ok || !items.every(visible)) throw Error("unavailable");
-            const blob = await response.blob();
-            const ext = item.post.body.split(".").pop().toLowerCase();
-            const type = { jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp", gif:"image/gif" }[ext];
-            const file = new File([blob], item.post.body, { type: type || blob.type });
-            if (file.name.endsWith(".plugin.json")) work.set(file, "plugin");
-            files.push(file);
+            if (!dest.encrypted || account() !== items[0].owner) return;
+            if (room()?.id !== dest.id || room().state !== "active" || !room().encrypted ||
+                room().afterSeq !== dest.afterSeq || !canReply()) throw Error("unavailable");
+            sendReferences(dest, batch);
+          } catch (error) {
+            if (controller.signal.aborted || account() !== items[0].owner) return;
+            if (pending === controller) close();
+            const key = error.message === "too_large" ? "personalInbox.tooLarge"
+              : error.message === "attachment_blocked" ? "personalInbox.fileBlocked" : "personalInbox.unavailable";
+            status(t(key), true);
           }
-          if (pending !== controller || !items.every(visible)) return;
-          pending = null;
-          close();
-          await select(dest.id);
-          if (account() !== items[0].owner || room()?.id !== dest.id) return;
-          if (room().state !== "active" || (privateOnly && !room().encrypted) || !canReply() || (files.length && el("attach").disabled)) return status(t("personalInbox.unavailable"), true);
-          const draft = el("draft");
-          if (lines.length) {
-            const text = [draft.value, ...lines].filter(Boolean).join("\n");
-            if (text.length > draft.maxLength) return status(t("personalInbox.tooLarge"), true);
-            draft.value = text;
-            draft.dispatchEvent(new Event("input", { bubbles:true }));
-          }
-          if (files.length) stageFiles(files, work);
-          draft.focus({ preventScroll:true });
-        } catch (error) {
-          if (!controller.signal.aborted) { close(); status(t(error.message === "too_large" ? "personalInbox.tooLarge" : "personalInbox.unavailable"), true); }
-        } finally { if (pending === controller) pending = null; }
+        });
+        dialog.replaceChildren(node("strong", roomName(dest)), send,
+          action("trace.action.back", "back", () => forward(items)), action("common.cancel", "close", close));
+        send.focus();
       }));
     }
     dialog.showModal();

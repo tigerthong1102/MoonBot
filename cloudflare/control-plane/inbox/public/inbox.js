@@ -149,8 +149,19 @@ const mediaObserver=new IntersectionObserver(entries=>{
   }
 });
 const actionsMenu = messageActions({ copyText, el, icon, node, button, status, account: () => me?.id, room: () => rooms.find(r => r.id === current),
-  destinations: () => rooms, roomName, select, stageFiles,
-  sendReferences: (dest, items) => outbox.enqueue(dest.id, dest.afterSeq, dest.encrypted ? privacy.stage(dest, items) : items),
+  destinations: () => rooms, roomName, select,
+  sendReferences(dest, items) {
+    if (dest.encrypted) {
+      for (const {file} of items) {
+        if (!file) continue;
+        if (file.size > (privacy.maxBytes() ?? me.maxFileBytes)) throw Error("too_large");
+        if (me.attachmentExtensions && !me.attachmentExtensions.includes(file.name.split(".").at(-1).toLowerCase()))
+          throw Error("attachment_blocked");
+      }
+      items = transfers.stage(dest, privacy.stage(dest, items));
+    }
+    outbox.enqueue(dest.id, dest.afterSeq, items);
+  },
   async useSkill(room, seq) {
     const owner = me?.id;
     if (!owner || current !== room) return;

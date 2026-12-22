@@ -49,21 +49,21 @@ it("distinguishes tap, hold, scrolling, interrupted gestures and keyboard menus"
 const el = id => document.getElementById(id);
 const node = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
 
-function setup(kind, remove=false) {
+function setup(kind, remove=false, encrypted=false) {
   const deleteSelection = vi.fn(), sendReferences = vi.fn(), useSkill = vi.fn();
   document.body.innerHTML = '<div id="timeline"><ol id="posts"><li data-seq="1"><div class="bubble"></div></li></ol></div><form id="compose"><textarea id="draft" maxlength="8000"></textarea><button id="attach"></button></form>';
-  const reply = vi.fn(), select = vi.fn(), stageFiles = vi.fn();
-  const room = { id: "one", state: "active" };
+  const room = { id: "one", state: "active", encrypted };
+  const reply = vi.fn(), select = vi.fn(id => {room.id = id;}), status = vi.fn();
   const actions = messageActions({
     el, node, icon: () => node("i", ""), account: () => "test", room: () => room, roomName: r => r.id,
-    destinations: () => [room, { id: "two", state: "active" }], status: vi.fn(), select, stageFiles, sendReferences, useSkill, deleteSelection,
+    destinations: () => [room, { id: "two", state: "active", encrypted }], status, select, sendReferences, useSkill, deleteSelection,
     button: (text, fn) => Object.assign(node("button", text), { type: "button", onclick: fn }),
   });
   const row = el("posts").firstElementChild;
   actions.connect(row, { kind, body: "Example.pdf", fileSize: 20, seq: 1 }, reply, remove, kind === "skill");
   const open = () => row.firstElementChild.dispatchEvent(new MouseEvent("contextmenu", { clientX: 50, clientY: 25 }));
   const find = text => [...document.querySelectorAll("dialog button")].find(b => b.textContent === text);
-  return { actions, open, find, reply, select, stageFiles, sendReferences, useSkill, row, deleteSelection };
+  return { actions, open, find, reply, select, status, sendReferences, useSkill, row, deleteSelection };
 }
 
 it.each(["text", "file", "task", "skill"])("right-click actions for %s respect type and permissions", kind => {
@@ -99,19 +99,20 @@ it("allows selecting and copying a document excerpt while protecting action butt
 });
 
 it("does not forward or delete from a stale selection after membership changes", async () => {
-  const { open, find, actions, row, select, stageFiles, deleteSelection } = setup("file", true);
+  const { open, find, actions, row, select, sendReferences, deleteSelection } = setup("file", true, true);
   const pending = Promise.withResolvers();
   vi.stubGlobal("fetch", vi.fn(() => pending.promise));
   open();
   expect(find("common.delete")).toBeDefined();
   find("trace.action.forward").click();
-  const operation = find("two").onclick();
+  find("two").click();
+  const operation = find("personalInbox.send").onclick();
   row.remove();
   actions.refresh();
   pending.resolve(new Response("example"));
   await operation;
   expect(select).not.toHaveBeenCalled();
-  expect(stageFiles).not.toHaveBeenCalled();
+  expect(sendReferences).not.toHaveBeenCalled();
   expect(deleteSelection).not.toHaveBeenCalled();
 });
 
@@ -207,7 +208,7 @@ it("opens a matching skill so a search result is visible",()=>{
 });
 
 it.each(["file","skill","task","text"])("forwards %s without fetching, uploading, or changing a draft", async kind => {
-  const {open,find,stageFiles,sendReferences} = setup(kind);
+  const {open,find,sendReferences} = setup(kind);
   vi.stubGlobal("fetch",vi.fn());
   el("draft").value = "Unrelated draft";
   open();
@@ -220,7 +221,6 @@ it.each(["file","skill","task","text"])("forwards %s without fetching, uploading
   expect(dest.id).toBe("two");
   expect(item.reference).toEqual({source:{room:"one",seq:1},afterSeq:undefined});
   expect(fetch).not.toHaveBeenCalled();
-  expect(stageFiles).not.toHaveBeenCalled();
   expect(el("draft").value).toBe("Unrelated draft");
 });
 
@@ -232,4 +232,47 @@ it("keeps Use skill directly above the separate device download action", () => {
   expect(use.nextElementSibling).toBe(find("code.saveAsFile") ?? find("attach.download"));
   use.click();
   expect(useSkill).toHaveBeenCalledExactlyOnceWith("one", 1);
+});
+
+it.each(["text","file"])("encrypts pre-upgrade %s locally alongside verified attachments", async kind => {
+  const { actions, open, find, sendReferences, row } = setup(kind, false, true);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("a".repeat(20))));
+  const next = row.cloneNode(true);
+  next.dataset.seq = "2";
+  row.after(next);
+  const forwardPrivate = vi.fn();
+  actions.connect(next, { seq:2, body:"Private.png", kind:"file", sealed:"packet", verified:true, forwardPrivate });
+  open();
+  find("trace.action.select").click();
+  next.firstElementChild.click();
+  const toolbar = document.querySelector(".message-toolbar");
+  Array.from(toolbar.querySelectorAll("button")).find(b=>b.textContent==="trace.action.forward").click();
+  find("two").click();
+  await find("personalInbox.send").onclick();
+  expect(sendReferences).toHaveBeenCalledOnce();
+  const [dest, [old, current]] = sendReferences.mock.calls[0];
+  expect(dest).toMatchObject({id:"two",encrypted:true});
+  expect(old.reference).toBeUndefined();
+  expect(old.source).toBeUndefined();
+  if (kind==="file") {
+    expect(await old.file.text()).toBe("a".repeat(20));
+    expect(old.file.name).toBe("Example.pdf");
+    expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/rooms/one/files/1",expect.anything());
+  } else {
+    expect(old.body).toBe("Example.pdf");
+    expect(fetch).not.toHaveBeenCalled();
+  }
+  expect(current).toMatchObject({source:2,forwardPrivate});
+});
+
+it("reports a missing historical attachment instead of leaving Send unresponsive", async () => {
+  const {open,find,sendReferences,status} = setup("file",false,true);
+  vi.stubGlobal("fetch",vi.fn(async()=>new Response(null,{status:404})));
+  open();
+  find("trace.action.forward").click();
+  find("two").click();
+  await find("personalInbox.send").onclick();
+  expect(sendReferences).not.toHaveBeenCalled();
+  expect(status).toHaveBeenCalledWith("personalInbox.unavailable",true);
+  expect(document.querySelector("dialog").open).toBe(false);
 });

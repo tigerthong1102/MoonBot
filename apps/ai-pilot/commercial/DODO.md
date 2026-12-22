@@ -157,7 +157,7 @@ renewal status before taking further action.
 ## Configure a promotion
 
 Start with all campaigns disabled. In the operator account open **Promo codes**,
-set a unique code, a start and end in local time, eligible plans, new sales
+set a 3–11 character prefix, a start and end in local time, eligible plans, new sales
 and/or upgrades, total uses and a per-buyer cap. Set a percent or a fixed
 number of US cents. The final subtotal must be at least $1. Save a paused
 campaign first and check its estimated margin. Reopen to activate or pause.
@@ -173,6 +173,17 @@ Reservations survive retries. A verified failure or expiration releases a slot.
 If the original plan renews while an upgrade is pending, the service returns
 the unused promotion slot in the same transaction that records the verified
 renewal. A timeout or an unconfirmed renewal keeps the slot reserved.
+
+After saving, select the campaign and copy its full code. The server adds
+20 random hexadecimal characters to the prefix. Editing preserves that code.
+Older short codes are ineligible for new uses. Pause them and create a new
+campaign. Existing reservations and paid receipts keep their original terms.
+
+Code checks share a ten-minute counter across checkout, checkout quotes
+and upgrade quotes. Both accepted and failed attempts count. Each account
+gets 12 attempts and each socket peer gets 120. A reverse proxy shares the
+peer limit across its users. The service ignores client-supplied forwarding
+headers. Full-price purchases and account management stay available.
 
 The provider receives a unique single-use discount for the initial invoice,
 restricted to the product and to the customer when a provider customer ID

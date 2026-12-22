@@ -8,7 +8,7 @@ import { upgradeContribution } from "./upgrade-pricing.mjs";
 const now = Date.parse("2026-12-20T00:00:00Z");
 const day = 86400000;
 const campaign = {
-  code: "WINTER", active: true, actions: ["upgrade"], plans: ["max"], start: now, end: now + day,
+  code: "WINTER-E12CD7A48B95F032BDA0", active: true, actions: ["upgrade"], plans: ["max"], start: now, end: now + day,
   bps: 1000, maxUses: 1, perBuyer: 1, allowReferral: true, funded: false,
 };
 const authorize = async () => {};
@@ -70,9 +70,9 @@ function fixture(t, settings = {}) {
 
 for (const funded of [false, true]) test(`upgrade funded=${funded} discounts only the balance and pins the paid receipt`, async t => {
   const f = fixture(t, { funded });
-  const q = await f.quote(" winter ");
+  const q = await f.quote(" winter-e12cd7a48b95f032bda0 ");
   assert.deepEqual([q.list, q.credit, q.promoCode, q.promoAmount, q.amount, q.tax, q.total],
-    [20000, 5000, "WINTER", 1500, 13500, 1350, 14850]);
+    [20000, 5000, "WINTER-E12CD7A48B95F032BDA0", 1500, 13500, 1350, 14850]);
   assert.equal(q.allowancePercent, funded ? 100 : 92.5);
   assert.deepEqual(f.discounts, [6500]);
   assert.equal(f.s.promotions.get(q.request), undefined);
@@ -99,23 +99,23 @@ for (const funded of [false, true]) test(`upgrade funded=${funded} discounts onl
 
 test("cached quotes separate campaign identity, terms and full price even across authorization changes", async t => {
   const f = fixture(t);
-  const another = { ...campaign, code: "OTHER" };
+  const another = { ...campaign, code: "OTHER-E12CD7A48B95F032BDA1" };
   f.publish(campaign, another);
   const base = await f.quote();
-  const q = await f.quote("WINTER");
-  const other = await f.quote("OTHER");
+  const q = await f.quote(campaign.code);
+  const other = await f.quote("OTHER-E12CD7A48B95F032BDA1");
   assert.equal(new Set([base.request, q.request, other.request]).size, 3);
-  assert.deepEqual(await f.quote("winter"), q);
+  assert.deepEqual(await f.quote("winter-e12cd7a48b95f032bda0"), q);
   assert.deepEqual(await f.quote(), base);
   assert.equal("promoCode" in base, false);
   assert.deepEqual(f.discounts, [5000, 6500, 6500]);
   const funded = { ...campaign, funded: true };
   f.publish(funded, another);
   await assert.rejects(f.confirm(q), /upgrade_quote_changed/);
-  const fresh = await f.quote("WINTER");
+  const fresh = await f.quote(campaign.code);
   assert.notEqual(fresh.request, q.request);
   assert.equal(fresh.allowancePercent, 100);
-  await assert.rejects(f.quote("WINTER", () => f.publish({ ...funded, active: false }, another)), /promo_unavailable/);
+  await assert.rejects(f.quote(campaign.code, () => f.publish({ ...funded, active: false }, another)), /promo_unavailable/);
   await assert.rejects(f.confirm(fresh), /promo_unavailable/);
   await assert.rejects(f.confirm(other, () => f.publish({ ...another, allowReferral: false })), /upgrade_quote_changed/);
   assert.equal(f.charges.length, 0);
@@ -124,7 +124,7 @@ test("cached quotes separate campaign identity, terms and full price even across
 
 test("stale cross-session cap and funding failures never dispatch a charge or strand a reservation", async t => {
   const f = fixture(t, { bps: 777 });
-  const q = await f.quote("WINTER");
+  const q = await f.quote(campaign.code);
   assert.equal(q.promoAmount, 1165);
   assert.equal(q.allowancePercent, 94.17);
   f.behavior.unfunded = true;
@@ -132,7 +132,7 @@ test("stale cross-session cap and funding failures never dispatch a charge or st
   assert.equal(f.s.promotions.get(q.request), undefined);
   f.behavior.unfunded = false;
   await assert.rejects(f.confirm(q, () =>
-    f.s.promotions.reserve("other", "upgrade", "max", 15000, "WINTER", 1165, "more")), /promo_unavailable/);
+    f.s.promotions.reserve("other", "upgrade", "max", 15000, "WINTER-E12CD7A48B95F032BDA0", 1165, "more")), /promo_unavailable/);
   assert.equal(f.s.promotions.get(q.request), undefined);
   assert.equal(f.charges.length, 0);
   assert.equal(f.s.get("SELECT state FROM hosted_upgrades").state, "offered");
@@ -141,13 +141,13 @@ test("stale cross-session cap and funding failures never dispatch a charge or st
 test("a promo works after exhaustion and only confirmed rejections return its slot", async t => {
   const f = fixture(t);
   f.s.run("UPDATE grants SET spent=credits");
-  const q = await f.quote("WINTER");
+  const q = await f.quote(campaign.code);
   assert.deepEqual([q.credit, q.promoAmount, q.amount], [0, 2000, 18000]);
   assert.deepEqual(f.discounts, [2000]);
   f.behavior.error = "change_rejected";
   await assert.rejects(f.confirm(q), /change_rejected/);
   assert.equal(f.s.promotions.get(q.request), undefined);
-  const retry = await f.quote("WINTER");
+  const retry = await f.quote(campaign.code);
   f.behavior.error = "timeout";
   await f.confirm(retry);
   assert.equal(await f.status(), true);
@@ -162,7 +162,7 @@ test("a promo works after exhaustion and only confirmed rejections return its sl
 
 test("an uncertain charge keeps its slot and a failed grant rolls back redemption until payment can settle", async t => {
   const f = fixture(t);
-  const q = await f.quote("WINTER");
+  const q = await f.quote(campaign.code);
   f.behavior.error = "timeout";
   await f.confirm(q);
   f.paid();

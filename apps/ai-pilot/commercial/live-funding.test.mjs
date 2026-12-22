@@ -308,10 +308,10 @@ test("discounted upgrades reserve the full pinned renewal even after a budget ch
   const { s, funds, pending, grantId, subscription, revision } = await immediateUpgrade(t, aiBps);
   s.catalog.publish("admin", revision, s.catalog.read().plans, 9501);
   const start = Date.now(), end = start + 30 * 86400000;
-  s.promotions.publish("admin", 1, [{ code: "PLUS", active: true, start, end,
+  s.promotions.publish("admin", 1, [{ code: "PLUS-E12CD7A48B95F032BDA0", active: true, start, end,
     plans: ["plus"], actions: ["upgrade"], cents: 100, maxUses: 10, perBuyer: 1,
     allowReferral: false, funded: false }]);
-  s.promotions.reserve("buyer", "upgrade", "plus", 1033, "PLUS", 100, "request");
+  s.promotions.reserve("buyer", "upgrade", "plus", 1033, "PLUS-E12CD7A48B95F032BDA0", 100, "request");
   pending(933);
   assert.equal(funds.snapshot().paid, 1000 * aiBps);
   assert.equal(funds.snapshot().pending, 2000 * aiBps);

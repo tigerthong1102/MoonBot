@@ -59,13 +59,14 @@ export function renderPromotionAdmin({ root, policy, catalog = [], aiBps, commis
       }
       return input;
     };
-    const code = field(box, "code", t("Mã khuyến mãi", "Promo code"), "text", original?.code);
+    const code = field(box, "code", original ? t("Mã khuyến mãi", "Promo code") : t("Tiền tố mã", "Code prefix"), "text", original?.code);
     code.readOnly = Boolean(original);
     code.autocomplete = "off";
     code.spellcheck = false;
     node(box, "small", original
       ? t("Mã và số lượt đã dùng được giữ nguyên khi chỉnh sửa.", "Editing keeps the same code and redemption history.")
-      : t("Dùng 3–32 ký tự A–Z, 0–9, _ hoặc -. Bắt đầu bằng chữ hoặc số.", "Use 3–32 characters from A–Z, 0–9, _ or -. Start with a letter or digit."));
+      : t("Nhập 3–11 ký tự A–Z, 0–9, _ hoặc -. Sau khi lưu, sao chép mã đầy đủ có đuôi ngẫu nhiên từ danh sách chiến dịch.",
+        "Use 3–11 characters from A–Z, 0–9, _ or -. After saving, copy the full code with its random suffix from the campaign list."));
     const dates = node(box, "div", "");
     dates.className = "cards";
     function dateField(name, title) {
@@ -230,9 +231,9 @@ export function renderPromotionAdmin({ root, policy, catalog = [], aiBps, commis
     save.addEventListener("click", async () => {
       if (box.disabled || !root.contains(box)) return;
       const token = original?.code ?? code.value.trim().toUpperCase();
-      if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{2,31}$/.test(code.value.trim()))
+      if (!original && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{2,10}$/.test(code.value.trim()))
         return invalid(code, t("Kiểm tra lại định dạng mã.", "Check the code format."));
-      if (!original && campaigns.some(c => c.code === token))
+      if (!original && campaigns.some(c => c.code === token || c.code.slice(0, -21) === token))
         return invalid(code, t("Mã này đã tồn tại.", "This code already exists."));
       const since = start.read(), until = end.read();
       if (!Number.isFinite(since)) return invalid(start.input, t("Chọn thời điểm bắt đầu hợp lệ.", "Choose a valid start time."));

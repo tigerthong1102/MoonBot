@@ -1,4 +1,5 @@
-import { Fault } from "../ledger.mjs";
+import { randomBytes } from "node:crypto";
+import { Fault, digest } from "../ledger.mjs";
 import { commercialPlans } from "./catalog.mjs";
 
 const planIds = commercialPlans.map(p => p.id);
@@ -14,6 +15,8 @@ function check(ok, reason = "promo_unavailable") {
   if (!ok) throw new Fault(409, reason);
 }
 const valid = ok => check(ok, "invalid_promotions");
+
+const issued = code => /^[A-Z0-9][A-Z0-9_-]{2,10}-[0-9A-F]{20}$/.test(code);
 
 function normalize(input) {
   const text = typeof input === "string" && input.trim();
@@ -44,6 +47,9 @@ function validate(items) {
 export function promotions({ db, get, run, ledger, audit }) {
   const atomic = work => db.isTransaction ? work() : ledger.tx(work);
   atomic(() => db.exec(`
+    CREATE TABLE IF NOT EXISTS ai_promo_attempts(
+      bucket TEXT PRIMARY KEY NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS ai_promo_expiry ON ai_promo_attempts(expires);
     CREATE TABLE IF NOT EXISTS ai_promo_revisions(revision INTEGER PRIMARY KEY, campaigns TEXT NOT NULL);
     INSERT OR IGNORE INTO ai_promo_revisions VALUES(1,'[]');
     CREATE TABLE IF NOT EXISTS ai_promo_uses(
@@ -59,13 +65,42 @@ export function promotions({ db, get, run, ledger, audit }) {
 
   function read() {
     const row = get("SELECT * FROM ai_promo_revisions ORDER BY revision DESC LIMIT 1");
-    return { revision: row.revision, campaigns: JSON.parse(row.campaigns) };
+    const campaigns = JSON.parse(row.campaigns);
+    for (const c of campaigns) if (!issued(c.code)) c.active = false;
+    return { revision: row.revision, campaigns };
+  }
+
+  function attempt(owner, address) {
+    ledger.tx(() => {
+      const now = Date.now();
+      run("DELETE FROM ai_promo_attempts WHERE expires<=?", now);
+      const count = (key, limit) => {
+        const result = run(`INSERT INTO ai_promo_attempts VALUES(?,?,1)
+          ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1 WHERE attempts<?`,
+        digest(key), now + 600000, limit);
+        if (!result.changes) throw new Fault(429, "promo_limited");
+      };
+      count("buyer:" + owner, 12);
+      count("peer:" + (address || "unknown"), 120);
+    });
+  }
+
+  function publishFromAdmin(actor, expected, items) {
+    const existing = new Set(read().campaigns.map(c => c.code));
+    const campaigns = validate(items).map(c => {
+      if (existing.has(c.code)) return c;
+      valid(c.code.length <= 11);
+      return { ...c, code: c.code + "-" + randomBytes(10).toString("hex").toUpperCase() };
+    });
+    return publish(actor, expected, campaigns);
   }
 
   function publish(actor, expected, items) {
     const campaigns = validate(items);
     return atomic(() => {
       check(read().revision === expected, "stale_promotions");
+      const prior = new Set(read().campaigns.map(c => c.code));
+      valid(campaigns.every(c => issued(c.code) || (!c.active && prior.has(c.code))));
       const codes = new Set(campaigns.map(c => c.code));
       for (const { code } of db.prepare("SELECT DISTINCT code FROM ai_promo_uses WHERE released=0").all())
         valid(codes.has(code));
@@ -82,7 +117,7 @@ export function promotions({ db, get, run, ledger, audit }) {
     const attributed = get("SELECT 1 FROM opc_referrals WHERE buyer=? AND catalog='ai-v1'", owner);
     const now = Date.now();
     return c => {
-      if (!c.active || now < c.start || now >= c.end || (attributed && !c.allowReferral)) return false;
+      if (!c.active || !issued(c.code) || now < c.start || now >= c.end || (attributed && !c.allowReferral)) return false;
       const counts = get(`SELECT count(*) AS total, count(*) FILTER (WHERE owner=?) AS buyer
         FROM ai_promo_uses WHERE code=? AND released=0`, owner, c.code);
       return counts.total < c.maxUses && counts.buyer < c.perBuyer;
@@ -161,5 +196,5 @@ export function promotions({ db, get, run, ledger, audit }) {
     return row && !row.released ? discount(row) : undefined;
   }
 
-  return { read, publish, available, quote, reserve, redeem, release, get: lookup };
+  return { read, publish, publishFromAdmin, attempt, available, quote, reserve, redeem, release, get: lookup };
 }

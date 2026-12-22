@@ -214,12 +214,12 @@ test("a full-price upgrade breaks the dependency on an exhausted previous period
 });
 
 function promotion(s, funded) {
-  s.promotions.publish("admin", 1, [{ code: "SPRING", active: true, start, end: start + 5 * day,
+  s.promotions.publish("admin", 1, [{ code: "SPRING-E12CD7A48B95F032BDA0", active: true, start, end: start + 5 * day,
     plans: ["plus", "pro"], actions: ["upgrade"], cents: 100, maxUses: 10, perBuyer: 10,
     allowReferral: false, funded }]);
   return adjustment => {
     const { plan, amount, payment } = adjustment;
-    s.promotions.reserve(buyer, "upgrade", plan, amount, "SPRING", 100, payment);
+    s.promotions.reserve(buyer, "upgrade", plan, amount, "SPRING-E12CD7A48B95F032BDA0", 100, payment);
     s.promotions.redeem(payment, payment);
     return { ...adjustment, amount: amount - 100 };
   };

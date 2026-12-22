@@ -6,13 +6,13 @@ import { periods } from "./periods.mjs";
 import { renderPromotionAdmin } from "./promotion-admin.js";
 
 const campaign = {
-  code: "FALL-26", active: true,
+  code: "FALL-26-E12CD7A48B95F032BDA0", active: true,
   start: Date.parse("2026-11-01T06:30:55.217Z"), end: Date.parse("2026-12-17T13:44:59.999Z"),
   plans: ["plus", "max"], actions: ["checkout", "upgrade"], bps: 1234,
   maxUses: 1000, perBuyer: 2, allowReferral: true, funded: false,
 };
 const second = {
-  code: "TEAM_1", active: false, start: campaign.start, end: campaign.end,
+  code: "TEAM_1-E12CD7A48B95F032BDA1", active: false, start: campaign.start, end: campaign.end,
   plans: ["pro"], actions: ["upgrade"], cents: 125,
   maxUses: 50, perBuyer: 1, allowReferral: false, funded: true,
 };

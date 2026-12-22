@@ -9,12 +9,12 @@ import { periods } from "./periods.mjs";
 const start = Date.parse("2026-12-20T00:00:00Z");
 const day = 86400000;
 const campaign = {
-  code: "WINTER_10", active: true, start, end: start + day, plans: ["plus", "max"],
+  code: "WINTER_10-E12CD7A48B95F032BDA0", active: true, start, end: start + day, plans: ["plus", "max"],
   actions: ["checkout", "upgrade"], bps: 1000, maxUses: 2, perBuyer: 1, allowReferral: false, funded: false,
 };
 const none = { checkout: false, upgrade: false };
 const both = { checkout: true, upgrade: true };
-const original = ["buyer", "checkout", "plus", 2000, "winter_10"];
+const original = ["buyer", "checkout", "plus", 2000, campaign.code.toLowerCase()];
 const saved = { promoCode: campaign.code, promoAmount: 200, funded: false, allowReferral: false };
 const invalidPromo = work => assert.throws(work, { message: "promo_unavailable", status: 409 });
 
@@ -40,7 +40,7 @@ test("no default promotion, revisioned operator settings and no campaign codes i
   assert.deepEqual(p.quote("buyer", "checkout", "plus", 2000), fullPrice);
   assert.deepEqual(p.reserve("buyer", "checkout", "plus", 2000, "", 0, "order"), fullPrice);
   assert.equal(p.get("order"), undefined);
-  assert.equal(p.publish("admin", 1, [{ ...campaign, code: " winter_10 " }]), 2);
+  assert.equal(p.publish("admin", 1, [{ ...campaign, code: " " + original[4] + " " }]), 2);
   assert.deepEqual(p.read(), { revision: 2, campaigns: [campaign] });
   assert.deepEqual(p.available("buyer"), both);
   assert.throws(() => p.publish("admin", 1, []), /stale_promotions/);
@@ -62,7 +62,7 @@ test("invalid policy, duplicate normalized codes and provider fields never reach
   const { bps: _bps, ...base } = campaign;
   for (const row of [base, { ...base, cents: 0 }, { ...base, cents: 1.5 }, { ...base, cents: 100000000 }])
     assert.throws(() => p.publish("admin", 1, [row]), /invalid_promotions/);
-  for (const rows of [null, [null], [campaign, { ...campaign, code: " winter_10" }]])
+  for (const rows of [null, [null], [campaign, { ...campaign, code: " " + original[4] }]])
     assert.throws(() => p.publish("admin", 1, rows), /invalid_promotions/);
   assert.deepEqual(p.read(), { revision: 1, campaigns: [] });
 });
@@ -70,21 +70,23 @@ test("invalid policy, duplicate normalized codes and provider fields never reach
 test("discounts use the post-credit subtotal, floor fractional cents and preserve a one-dollar minimum", t => {
   const { p } = fixture(t);
   const { bps: _bps, ...base } = campaign;
+  const flat = "FLAT-50-E12CD7A48B95F032BDA2";
+  const small = "SMALL-E12CD7A48B95F032BDA1";
   p.publish("admin", 1, [
     { ...campaign, actions: ["upgrade"] },
-    { ...base, actions: ["checkout"], code: "FLAT-50", cents: 50, funded: true },
-    { ...campaign, code: "SMALL", bps: 1 },
+    { ...base, actions: ["checkout"], code: flat, cents: 50, funded: true },
+    { ...campaign, code: small, bps: 1 },
   ]);
-  const quote = (subtotal, code = "WINTER_10") => p.quote("buyer", "upgrade", "max", subtotal, code);
+  const quote = (subtotal, code = campaign.code) => p.quote("buyer", "upgrade", "max", subtotal, code);
   assert.deepEqual(quote(17509), { ...saved, promoAmount: 1750 });
-  assert.deepEqual(p.quote("buyer", "checkout", "plus", 150, "FLAT-50"),
-    { ...saved, promoCode: "FLAT-50", promoAmount: 50, funded: true });
-  invalidPromo(() => p.quote("buyer", "checkout", "plus", 149, "FLAT-50"));
+  assert.deepEqual(p.quote("buyer", "checkout", "plus", 150, flat),
+    { ...saved, promoCode: flat, promoAmount: 50, funded: true });
+  invalidPromo(() => p.quote("buyer", "checkout", "plus", 149, flat));
   invalidPromo(() => quote(110));
-  invalidPromo(() => quote(500, "SMALL"));
-  invalidPromo(() => quote(2000, "FLAT-50"));
+  invalidPromo(() => quote(500, small));
+  invalidPromo(() => quote(2000, flat));
   invalidPromo(() => p.quote(...original));
-  invalidPromo(() => p.quote("buyer", "upgrade", "pro", 5000, "WINTER_10"));
+  invalidPromo(() => p.quote("buyer", "upgrade", "pro", 5000, campaign.code));
   for (const n of [NaN, -1, 0, 1.5, "2000", 100000000]) invalidPromo(() => quote(n));
   for (const code of [[], {}, 12, false, "unknown", " "]) invalidPromo(() => quote(2000, code));
   t.mock.timers.setTime(start - 1);
@@ -118,7 +120,7 @@ test("concurrent stores share both caps across actions and restarts, including p
   const { p } = fixture(t, file);
   p.publish("admin", 1, [campaign]);
   const other = store(t, file).promotions;
-  const upgrade = owner => [owner, "upgrade", "max", 17500, "WINTER_10", 1750];
+  const upgrade = owner => [owner, "upgrade", "max", 17500, campaign.code, 1750];
   assert.deepEqual(p.reserve(...original, 200, "first"), saved);
   assert.deepEqual(other.reserve(...original, 200, "first"), saved);
   invalidPromo(() => other.reserve(...upgrade("buyer"), "second"));
@@ -213,4 +215,43 @@ for (const funded of [false, true]) test(`checkout funded=${funded} gives net co
   t.mock.timers.setTime(renewal.start);
   assert.equal(s.active("buyer").credits, 2000 * 8000);
   assert.equal(s.get("SELECT count(*) n FROM ai_promo_uses").n, 1);
+});
+
+test("the operator chooses a prefix, only an issued code works and edits preserve it", t => {
+  const { p } = fixture(t);
+  const row = { ...campaign, code: "LAUNCH" };
+  assert.throws(() => p.publish("admin", 1, [row]), /invalid_promotions/);
+  assert.throws(() => p.publishFromAdmin("admin", 1, [campaign]), /invalid_promotions/);
+  p.publishFromAdmin("admin", 1, [row]);
+  const [issued] = p.read().campaigns;
+  assert.match(issued.code, /^LAUNCH-[A-F0-9]{20}$/);
+  invalidPromo(() => p.quote("buyer", "checkout", "plus", 2000, "LAUNCH"));
+  p.publishFromAdmin("admin", 2, [{ ...issued, bps: 2000 }]);
+  assert.equal(p.quote("buyer", "checkout", "plus", 2000, issued.code).promoAmount, 400);
+});
+
+test("short codes in earlier campaigns are paused without deleting past redemptions", t => {
+  const { p, s } = fixture(t);
+  const legacy = { ...campaign, code: "EARLY" };
+  s.run("INSERT INTO ai_promo_revisions VALUES(2,?)", JSON.stringify([legacy]));
+  s.run("INSERT INTO ai_promo_uses VALUES('prior','buyer','checkout','plus',2000,'EARLY',2,200,0,0,'dodo:pay_old',0)");
+  assert.equal(p.read().campaigns[0].active, false);
+  assert.deepEqual(p.available("other"), none);
+  invalidPromo(() => p.quote("other", "checkout", "plus", 2000, legacy.code));
+  assert.throws(() => p.publishFromAdmin("admin", 2, [legacy]), /invalid_promotions/);
+  p.publishFromAdmin("admin", 2, [...p.read().campaigns, { ...campaign, code: "NEW" }]);
+  assert.equal(p.get("prior").promoCode, legacy.code);
+});
+
+test("peer and buyer counters expire and roll back together", t => {
+  const { s, p } = fixture(t);
+  const limited = fn => assert.throws(fn, { status: 429, message: "promo_limited" });
+  for (let i = 0; i < 120; i++) p.attempt("customer" + i, "192.0.2.1");
+  limited(() => p.attempt("buyer", "192.0.2.1"));
+  for (let i = 0; i < 12; i++) p.attempt("buyer", "192.0.2.2");
+  limited(() => s.promotions.attempt("buyer", "192.0.2.3"));
+  assert.equal(s.get("SELECT count(*) n FROM ai_promo_attempts").n, 123);
+  t.mock.timers.tick(600000);
+  p.attempt("buyer", "192.0.2.1");
+  assert.equal(s.get("SELECT count(*) n FROM ai_promo_attempts").n, 2);
 });

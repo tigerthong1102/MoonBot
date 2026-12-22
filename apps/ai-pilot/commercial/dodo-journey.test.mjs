@@ -1645,10 +1645,11 @@ test("a verified original-plan renewal restores access after an upgrade timeout 
 
 test("only a committed original-plan renewal returns a superseded promotion slot", async t => {
   const f = await immediateUpgrade(t, { spent: 20000000, subtotal: 15750, tax: 1575 });
-  f.s.promotions.publish("admin", 1, [campaign({ maxUses: 1, end: f.original.period.end + 86400000 })]);
+  f.s.promotions.publishFromAdmin("admin", 1, [campaign({ maxUses: 1, end: f.original.period.end + 86400000 })]);
   f.behavior.delayed = true;
   f.behavior.timeout = true;
-  const q = await (await f.quote({ promo: "save10" })).json();
+  const code = f.s.promotions.read().campaigns[0].code;
+  const q = await (await f.quote({ promo: code.toLowerCase() })).json();
   assert.equal((await f.confirm(q)).status, 200);
   assert.deepEqual(await (await f.status()).json(), { pending: true });
   assert.equal(f.s.promotions.available("other").upgrade, false);
@@ -1724,7 +1725,10 @@ async function discountedOrder(t, options) {
   const publish = (campaigns, subject = 1) => f.post("/admin", admin, { action: "promotions", subject, campaigns, confirm: "promotions:" + subject });
   const result = await publish([campaign(options)]);
   assert.equal(result.status, 200);
-  assert.equal((await result.json()).promotions.revision, 2);
+  const published = (await result.json()).promotions;
+  assert.equal(published.revision, 2);
+  const code = published.campaigns[0].code;
+  assert.match(code, /^SAVE10-[A-F0-9]{20}$/);
   const discounts = [];
   f.behavior.immediate = (url, init) => {
     if (url.pathname !== "/discounts") return;
@@ -1732,11 +1736,11 @@ async function discountedOrder(t, options) {
     discounts.push(body);
     return Response.json({ ...body, business_id: businessId, discount_id: "dis_private", code: "PRIVATE10" });
   };
-  const selection = { revision: 1, plan: "pro", amount: 5000, promo: "save10" };
+  const selection = { revision: 1, plan: "pro", amount: 5000, promo: code.toLowerCase() };
   const preview = () => f.post("/promotion-quote", f.buyer, selection);
   const order = (options = {}) => f.post("/checkout", f.buyer, { ...selection,
     promoAmount: 500, allowancePercent: 90, ...options });
-  return { ...f, publish, admin, order, preview, discounts };
+  return { ...f, publish, admin, order, preview, discounts, code };
 }
 
 test("Dodo checkout, grant, admin dashboard, commissions and receipt agree on the net subtotal", async t => {
@@ -1750,7 +1754,7 @@ test("Dodo checkout, grant, admin dashboard, commissions and receipt agree on th
   assert.deepEqual(before.marketing, { checkout: true, upgrade: true });
   assert.doesNotMatch(JSON.stringify(before), /SAVE10|funded|allowReferral/);
   assert.deepEqual(await (await f.preview()).json(), { list: 5000, promoAmount: 500, amount: 4500,
-    promoCode: "SAVE10", allowancePercent: 90 });
+    promoCode: f.code, allowancePercent: 90 });
   assert.equal((await f.order({ promoAmount: 501 })).status, 409);
   assert.equal((await f.order({ allowancePercent: 100 })).status, 409);
   assert.equal(f.discounts.length, 0);
@@ -1771,7 +1775,7 @@ test("Dodo checkout, grant, admin dashboard, commissions and receipt agree on th
   assert.equal(a.payments.length, 1);
   const receipt = a.payments[0];
   assert.deepEqual([receipt.amount, receipt.tax, receipt.breakdown],
-    [4500, 450, { list: 5000, credit: 0, promoCode: "SAVE10", promoAmount: 500 }]);
+    [4500, 450, { list: 5000, credit: 0, promoCode: f.code, promoAmount: 500 }]);
   assert.equal(s.current("buyer").credits, 36000000);
   assert.equal(s.get("SELECT amount FROM ai_commissions").amount, 450);
   const { totals } = await (await post("/admin", admin)).json();
@@ -1783,7 +1787,7 @@ test("Dodo checkout, grant, admin dashboard, commissions and receipt agree on th
 test("Dodo rejects an unapproved change of the first period allowance and never attaches the wrong discount", async t => {
   const f = await discountedOrder(t);
   assert.equal((await f.preview()).status, 200);
-  assert.equal((await f.publish([campaign({ funded: true })], 2)).status, 200);
+  assert.equal((await f.publish([campaign({ code: f.code, funded: true })], 2)).status, 200);
   assert.equal((await f.order()).status, 409);
   assert.equal(f.s.get("SELECT count(*) n FROM ai_promo_uses").n, 0);
   assert.equal((await f.order({ allowancePercent: 100 })).status, 200);
@@ -1799,8 +1803,9 @@ test("Dodo rejects an unapproved change of the first period allowance and never 
 
 test("Dodo upgrade deducts previous service first, applies one campaign and pays commission only on cash", async t => {
   const f = await immediateUpgrade(t, { spent: 20000000, subtotal: 15750, tax: 1575, referred: true });
-  f.s.promotions.publish("admin", 1, [campaign()]);
-  const q = await (await f.quote({ promo: "save10" })).json();
+  f.s.promotions.publishFromAdmin("admin", 1, [campaign()]);
+  const code = f.s.promotions.read().campaigns[0].code;
+  const q = await (await f.quote({ promo: code.toLowerCase() })).json();
   assert.deepEqual([q.list, q.credit, q.promoAmount, q.amount, q.tax, q.total, q.allowancePercent],
     [20000, 2500, 1750, 15750, 1575, 17325, 91.25]);
   assert.equal(f.discounts[0].body.amount, 4250);
@@ -1811,7 +1816,7 @@ test("Dodo upgrade deducts previous service first, applies one campaign and pays
   const paid = a.payments[0];
   assert.equal(paid.amount, 15750);
   assert.deepEqual([paid.breakdown.promoCode, paid.breakdown.credit, paid.breakdown.promoAmount],
-    ["SAVE10", 2500, 1750]);
+    [code, 2500, 1750]);
   assert.equal(f.s.current("buyer").credits, 146000000);
   assert.equal(f.s.get("SELECT amount FROM ai_commissions WHERE payment='dodo:pay_upgrade'").amount, 1575);
 });
@@ -2057,7 +2062,7 @@ test("a failed discount request releases its unused slot after expiry without re
   const buyer = await f.login(customer.email);
   await f.ai.funding();
   const { checkoutGeneration } = await f.profile(buyer);
-  const retry = await f.post("/checkout", buyer, { checkoutGeneration, revision: 1, plan: "pro", amount: 5000, promo: "save10",
+  const retry = await f.post("/checkout", buyer, { checkoutGeneration, revision: 1, plan: "pro", amount: 5000, promo: f.code,
     promoAmount: 500, allowancePercent: 90 });
   assert.equal(retry.status, 200, await retry.text());
   assert.ok(Date.parse(f.discounts[0].expires_at) > Date.now());
@@ -2081,7 +2086,7 @@ test("logout after the processor issued a session keeps readback available witho
   let checks = 0;
   await assert.rejects(f.billing.checkout("buyer", customer.email, "pro", async () => {
     if (++checks === 2) throw new Error("signed_out");
-  }, 1, { promo: "save10", promoAmount: 500, allowancePercent: 90 }), /signed_out/);
+  }, 1, { promo: f.code, promoAmount: 500, allowancePercent: 90 }), /signed_out/);
   const c = f.s.contract("buyer");
   assert.equal(c.session, "dodo:" + session);
   assert.equal(f.checkouts.length, 1);
@@ -2090,4 +2095,26 @@ test("logout after the processor issued a session keeps readback available witho
   await f.billing.drain();
   assert.equal(f.s.contract("buyer"), undefined);
   assert.equal(f.s.promotions.get(c.orderId), undefined);
+});
+
+test("promotion checks share an account limit across sessions, quotes and checkout", async t => {
+  const f = await discountedOrder(t);
+  const session = await f.login(customer.email);
+  const selection = { revision: 1, plan: "pro", amount: 5000, promo: "SAVE10" };
+  assert.equal((await f.preview()).status, 200);
+  const attempts = await Promise.all(Array.from({ length: 12 }, () => f.post("/promotion-quote", session, selection)));
+  assert.equal(attempts.filter(r => r.status === 409).length, 11);
+  assert.equal(attempts.filter(r => r.status === 429).length, 1);
+  assert.equal((await f.preview()).status, 429);
+  assert.equal((await f.order()).status, 429);
+  assert.equal(f.discounts.length, 0);
+  assert.equal((await f.checkout()).status, 200);
+});
+
+test("upgrade code checks are limited before quoting and full-price previews still work", async t => {
+  const f = await immediateUpgrade(t);
+  for (let i = 0; i < 12; i++) assert.equal((await f.quote({ promo: "invalid" })).status, 409);
+  assert.equal((await f.quote({ promo: "invalid" })).status, 429);
+  assert.equal(f.discounts.length, 0);
+  assert.equal((await f.quote()).status, 200);
 });

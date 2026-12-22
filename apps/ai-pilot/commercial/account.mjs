@@ -627,7 +627,7 @@ function createAccount(
           } else if (action === "catalog") {
             s.catalog.publish(owner, subject, body.plans, body.aiBps);
           } else if (action === "promotions" && billing.provider === "dodo") {
-            s.promotions.publish(owner, subject, body.campaigns);
+            s.promotions.publishFromAdmin(owner, subject, body.campaigns);
           } else if (action === "payosRates") {
             vn.publish(owner, subject, body.revision, body.prices);
           } else if (action === "notices") {
@@ -666,6 +666,9 @@ function createAccount(
       if (path === "/payos") return json(await vn.checkout(owner, body, authorize));
       if (["/checkout", "/promotion-quote", "/manage", "/upgrade-quote", "/upgrade-status"].includes(path))
         check(s.contract(owner)?.currency !== "VND", "checkout_in_review");
+      if (billing.provider === "dodo" && (path === "/promotion-quote" ||
+          (["/checkout", "/upgrade-quote"].includes(path) && body.promo != null && body.promo !== "")))
+        s.promotions.attempt(owner, req.socket.remoteAddress);
       if (path === "/referral") {
         check(Number.isSafeInteger(body.version), "stale_referral_policy");
         s.referrals.attribute(owner, body.code, body.version);

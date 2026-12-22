@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 const GATE = join(dirname(fileURLToPath(import.meta.url)), "mcp-gate.ts");
 
 const SERVER = `
-const { writeFileSync } = require("node:fs");
+const { renameSync, writeFileSync } = require("node:fs");
 if (process.env.SETUP_DELAY_MS) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.SETUP_DELAY_MS));
 process.stdin.resume();
 if (process.env.IGNORES_TERM === "1") process.on("SIGTERM", () => {});
@@ -18,7 +18,9 @@ if (process.env.FLUSH_FILE) process.once("SIGTERM", () => setTimeout(() => {
 }, Number(process.env.FLUSH_MS ?? 100)));
 if (process.env.WITH_CHILD === "1") require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 60000)"], { stdio: "ignore" });
 setInterval(() => {}, 60_000);
-writeFileSync(process.env.PID_FILE, String(process.pid));
+const pending = process.env.PID_FILE + ".tmp";
+writeFileSync(pending, String(process.pid));
+renameSync(pending, process.env.PID_FILE);
 `;
 
 const alive = (pid: number): boolean => {
@@ -57,7 +59,9 @@ describe.skipIf(process.platform === "win32")("mcp-gate and the processes it sta
       },
     }) as ChildProcessWithoutNullStreams;
     expect(await until(() => existsSync(pidFile), 20_000)).toBe(true);
-    serverPid = Number(readFileSync(pidFile, "utf8"));
+    const readyPid = Number(readFileSync(pidFile, "utf8"));
+    expect(Number.isSafeInteger(readyPid) && readyPid > 1).toBe(true);
+    serverPid = readyPid;
     expect(alive(serverPid)).toBe(true);
   };
   const exited = () => gate!.exitCode !== null || gate!.signalCode !== null;

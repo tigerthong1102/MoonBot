@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // Staging is per-arch; default to the host arch, the only one whose native SDK
 // can load in-process.
+const HOST_BUNDLE_ID = "ai.startupbot.desktop";
 const hostArch = process.arch === "arm64" ? "arm64" : "x64";
 const resources = process.env.OMB_CUA_RESOURCES ?? join(root, "dist-native", hostArch);
 process.env.OPENMAUSBOT_CUA_SDK_LIBRARY = join(resources, "cua-sdk/native/libcua_driver_sdk.dylib");
@@ -15,7 +16,7 @@ process.env.CUA_DRIVER_RS_UPDATE_CHECK = "false";
 const sdk = pathToFileURL(join(resources, "cua-sdk/cua-sdk.mjs")).href;
 const binary = join(resources, "cua-driver");
 const { EmbeddedCuaDriverHost } = await import(sdk);
-const host = new EmbeddedCuaDriverHost(binary, "com.openmausbot.app");
+const host = new EmbeddedCuaDriverHost(binary, HOST_BUNDLE_ID);
 let proxy;
 
 try {
@@ -25,7 +26,7 @@ try {
       ...process.env,
       ...Object.fromEntries(connection.mcp.environment.map(({ name, value }) => [name, value])),
       CUA_DRIVER_EMBEDDED: "1",
-      CUA_DRIVER_HOST_BUNDLE_ID: "com.openmausbot.app",
+      CUA_DRIVER_HOST_BUNDLE_ID: HOST_BUNDLE_ID,
       CUA_DRIVER_RS_TELEMETRY_ENABLED: "false",
       CUA_DRIVER_RS_UPDATE_CHECK: "false",
     },

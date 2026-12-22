@@ -153,6 +153,16 @@ describe("local computer proxy (isolated child and control endpoint)", () => {
       expect(slow.result).toMatchObject({ isError: true, content: [{ type: "text", text: reason }] });
       delayMs = 0;
       held = false;
+      for (const params of [
+        { name: "type_text", arguments: { locked_input: true, text: "hello" } },
+        { name: "type_text", arguments: { literal: true, text: "hello" } },
+        { name: "press_key", arguments: { locked_input: true, key: "return" } },
+        { name: "install_extension", arguments: { confirm: true } },
+        { name: "install_ffmpeg", arguments: {} },
+        { name: "replay_trajectory", arguments: {} },
+        { name: "run_steps", arguments: { steps: [] } },
+        { name: "run_script", arguments: { script: "" } },
+      ]) expect((await rpc("tools/call", params)).result.isError).toBe(true);
       const allowed = await rpc("tools/call", { name: "screenshot" });
       expect(allowed.result).toMatchObject({ calls: 1, marker: "preserved-driver-env", tokenPresent: false, argv: ["two words; not a shell"] });
       expect(allowed.result.path.split(delimiter)).toContain(dirname(process.execPath));
@@ -258,7 +268,10 @@ const inputSchema = {type:"object",required:[],additionalProperties:true,
 readline.createInterface({input: process.stdin}).on("line", (line) => {
   const message = JSON.parse(line);
   const result = message.method === "tools/list"
-    ? {tools:[{name:"browser_prepare",inputSchema},{name:"click",inputSchema:{type:"object",properties:{}}}]}
+    ? {tools:[{name:"browser_prepare",inputSchema},{name:"click",inputSchema:{type:"object",properties:{}}},
+      {name:"install_extension"},{name:"install_ffmpeg"},{name:"replay_trajectory"},
+      {name:"run_steps"},{name:"run_script"},{name:"type_text",inputSchema:{type:"object",properties:{text:{type:"string"},locked_input:{type:"boolean"},literal:{type:"boolean"}}}},
+      {name:"press_key",inputSchema:{type:"object",properties:{key:{type:"string"},locked_input:{type:"boolean"}}}}]}
     : {echo:{inputSchema}};
   process.stdout.write(JSON.stringify({jsonrpc:"2.0",id:message.id,result}) + "\\n");
 });
@@ -277,7 +290,10 @@ readline.createInterface({input: process.stdin}).on("line", (line) => {
       };
 
       const listed = await rpc("list-1", "tools/list");
-      const [prepare, click] = listed.result.tools;
+      expect(listed.result.tools.map((tool: { name: string }) => tool.name)).toEqual(["browser_prepare", "click", "type_text", "press_key"]);
+      const [prepare, click, typeText, pressKey] = listed.result.tools;
+      expect(typeText.inputSchema.properties).toEqual({ text: { type: "string" } });
+      expect(pressKey.inputSchema.properties).toEqual({ key: { type: "string" } });
       expect(prepare.inputSchema).toEqual({
         type: "object",
         additionalProperties: true,

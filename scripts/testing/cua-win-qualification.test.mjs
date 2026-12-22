@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { checkNavigationDelivery, checkWindowsContract, fixtureSnapshot, waitForInitialFixture } from "../cua-win-qualification.mjs";
+import { checkWindowsContract, matchesWindowsExecutable, windowsRelease } from "../cua-win-release.mjs";
+import { checkNavigationDelivery, fixtureSnapshot, waitForInitialFixture } from "../cua-win-qualification.mjs";
 
-const version = { driverVersion: "0.63.3", contractVersion: "0.9.0" };
+const version = { driverVersion: "0.84.0", contractVersion: "0.9.0" };
 const target = { pid: 10, window_id: 103 };
 const native = (name, properties = {}) => ({ name, inputSchema: { type: "object", properties } });
 const shape = { type: "integer" };
@@ -11,6 +12,20 @@ const tools = [
   native("get_window_state", { pid: shape, window_id: shape, include_screenshot: { type: "boolean" }, tree_format: { enum: ["markdown", "elements", "both"] } }),
   native("click", { pid: shape, window_id: shape, element_token: { type: "string" }, delivery_mode: { enum: ["background", "foreground"] } }),
 ];
+
+test("binds each Windows archive and cached CLI to its own architecture", () => {
+  const x64 = windowsRelease("x64");
+  const arm64 = windowsRelease("arm64");
+  assert.equal(x64.file, "cua-driver-rs-0.84.0-windows-x86_64-binary.zip");
+  assert.equal(arm64.file, "cua-driver-rs-0.84.0-windows-arm64-binary.zip");
+  assert.notEqual(x64.sha256, arm64.sha256);
+  assert.notEqual(x64.executableSha256, arm64.executableSha256);
+  assert.throws(() => windowsRelease("ia32"), /Unsupported/);
+  assert.equal(matchesWindowsExecutable(Buffer.from("cua-driver 0.84.0"), x64), false);
+  const fixture = { executableSha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" };
+  assert.equal(matchesWindowsExecutable(Buffer.from("abc"), fixture), true);
+  assert.equal(matchesWindowsExecutable(Buffer.from("abd"), fixture), false);
+});
 
 function sample() {
   return { content: [{ type: "text", text: "fixture snapshot" }], structuredContent: {

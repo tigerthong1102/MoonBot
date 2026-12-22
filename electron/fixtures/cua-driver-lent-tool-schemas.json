@@ -1,5 +1,5 @@
 {
-  "driver": "cua-driver 0.63.3 (macOS), `cua-driver describe <tool>` input_schema",
+  "driver": "cua-driver 0.84.0 (macOS), `cua-driver describe <tool>` input_schema",
   "tools": {
     "bring_to_front": {
       "properties": {
@@ -452,13 +452,6 @@
         }
       }
     },
-    "get_accessibility_tree": {
-      "properties": {
-        "session": {
-          "type": "string"
-        }
-      }
-    },
     "get_agent_cursor_state": {
       "properties": {
         "session": {
@@ -478,6 +471,14 @@
           "default": false,
           "type": "boolean"
         },
+        "include_snapshot": {
+          "default": true,
+          "type": "boolean"
+        },
+        "max_image_dimension": {
+          "minimum": 0,
+          "type": "integer"
+        },
         "pid": {
           "type": "integer"
         },
@@ -486,6 +487,21 @@
         },
         "scope_ref": {
           "type": "string"
+        },
+        "screenshot_clip": {
+          "type": "object"
+        },
+        "screenshot_format": {
+          "enum": [
+            "png",
+            "jpeg"
+          ],
+          "type": "string"
+        },
+        "screenshot_quality": {
+          "maximum": 95,
+          "minimum": 1,
+          "type": "integer"
         },
         "session": {
           "type": "string"
@@ -538,13 +554,6 @@
     },
     "get_window_state": {
       "properties": {
-        "capture_mode": {
-          "enum": [
-            "ax",
-            "vision"
-          ],
-          "type": "string"
-        },
         "display_only": {
           "type": "boolean"
         },
@@ -558,10 +567,6 @@
           "type": "boolean"
         },
         "max_depth": {
-          "minimum": 1,
-          "type": "integer"
-        },
-        "max_dimension": {
           "minimum": 1,
           "type": "integer"
         },
@@ -795,6 +800,9 @@
         },
         "key": {
           "type": "string"
+        },
+        "locked_input": {
+          "type": "boolean"
         },
         "modifiers": {
           "items": {
@@ -1080,14 +1088,6 @@
     },
     "start_session": {
       "properties": {
-        "capture_scope": {
-          "enum": [
-            "auto",
-            "window",
-            "desktop"
-          ],
-          "type": "string"
-        },
         "cursor_badge": {
           "type": "object"
         },
@@ -1119,6 +1119,12 @@
         "element_token": {
           "pattern": "^s[0-9a-f]{8}:[0-9]+$",
           "type": "string"
+        },
+        "literal": {
+          "type": "boolean"
+        },
+        "locked_input": {
+          "type": "boolean"
         },
         "pid": {
           "type": "integer"

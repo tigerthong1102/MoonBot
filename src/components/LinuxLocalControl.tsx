@@ -10,6 +10,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 
+import { CERTIFIED_LINUX_DRIVER } from "../../shared/cua-driver";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { pageOnRemoteServer } from "@/lib/local-computer";
@@ -61,8 +62,8 @@ export function LinuxLocalControl() {
 
   return (
     <section className="mt-4 rounded-xl bg-card p-4" aria-labelledby="linux-local-control-title">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <div id="linux-local-control-title" className="flex items-center gap-2 text-[15px] font-medium text-ink">
             <MonitorCog size={16} className={ready ? "text-success" : "text-ink-secondary"} />
             {t("computer.linux.title")}
@@ -70,12 +71,12 @@ export function LinuxLocalControl() {
           <div className="mt-1 text-[12px] leading-relaxed text-ink-secondary">
             {hyprland
               ? t("computer.linux.metaOmarchy")
-              : t("computer.linux.meta", { session: wayland ? "Wayland" : "Xorg" })}
+              : t("computer.linux.meta", { session: wayland ? "Wayland" : "Xorg", version: CERTIFIED_LINUX_DRIVER })}
           </div>
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-full px-2 py-1 text-[10px] font-medium",
+            "max-w-full rounded-full px-2 py-1 text-[10px] font-medium [overflow-wrap:anywhere]",
             ready
               ? "bg-success/10 text-success"
               : waylandSafetyBlocked
@@ -167,13 +168,13 @@ export function LinuxLocalControl() {
 
       {error && <div className="mt-2 text-[12px] text-danger">{typeof error === "string" ? error : t(error.key)}</div>}
 
-      {!waylandSafetyBlocked && <div className="mt-3 flex gap-2">
+      {!waylandSafetyBlocked && <div className="mt-3 flex flex-wrap gap-2 [overflow-wrap:anywhere]">
         {pluginRequired ? (
           <button
             type="button"
             disabled={busy}
             onClick={() => void run("enable")}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-raised py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+            className="flex grow basis-32 items-center justify-center gap-2 rounded-lg bg-raised py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
           >
             {pending === "enable" ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}
             {t("computer.linux.tryAgain")}
@@ -183,7 +184,7 @@ export function LinuxLocalControl() {
             type="button"
             disabled={busy}
             onClick={() => void run("enable")}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50"
+            className="flex grow basis-32 items-center justify-center gap-2 rounded-lg bg-accent py-2 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50"
           >
             {pending === "enable" ? <Loader2 size={14} className="animate-spin" /> : <Power size={14} />}
             {t("computer.linux.enable")}
@@ -195,7 +196,7 @@ export function LinuxLocalControl() {
                 type="button"
                 disabled={busy}
                 onClick={() => void run("retry")}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-raised py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+                className="flex grow basis-32 items-center justify-center gap-2 rounded-lg bg-raised py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
               >
                 {pending === "retry" ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}
                 {t("computer.linux.tryAgain")}
@@ -205,7 +206,7 @@ export function LinuxLocalControl() {
               type="button"
               disabled={pending !== null}
               onClick={() => void run("disable")}
-              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-raised py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+              className="flex grow basis-32 items-center justify-center gap-2 rounded-lg bg-raised py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
             >
               {pending === "disable" ? <Loader2 size={14} className="animate-spin" /> : <Power size={14} />}
               {t("computer.linux.disable")}

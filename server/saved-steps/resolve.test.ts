@@ -1,9 +1,9 @@
 // Modified for StartupBot.
 import { windowStateOptions } from "./resolve.ts";
 import { beforeEach, describe, expect, it } from "vitest";
-import { completeWindowState, windowState } from "../testing/saved-steps-fixtures.ts";
+import { completeWindowState, textEditJournal, windowState } from "../testing/saved-steps-fixtures.ts";
 import type { WireElement } from "./driver-wire.ts";
-import type { RecipeStep } from "./rules.ts";
+import { buildRecipe, type RecipeStep } from "./rules.ts";
 import { matchApp, matchElement, matchWindow, POLL_MS, resolveStep, resolveStepSoon, RETRY_MS, type CallOutcome, type ComputerCaller, type Patience } from "./resolve.ts";
 
 const TEXTEDIT = { bundleId: "com.apple.TextEdit", name: "TextEdit" };
@@ -57,6 +57,32 @@ describe("resolveStep", () => {
     expect(await resolveStep(CLICK_DOCUMENT, caller(), signal)).toEqual({ ok: true, args: { pid: 4242, window_id: 7, element_token: "s2-e2" } });
     expect(calls.at(-1)).toStrictEqual(["get_window_state", { pid: 4242, window_id: 7, include_screenshot: false, tree_format: "elements", ...(process.platform === "darwin" ? { full_output: true, timeout_ms: 10000 } : {}) }]);
     expect(calls).toStrictEqual(LOOKUPS);
+  });
+
+  it("replays a recorded index and revision with only the fresh 0.84.0 token of a proven window", async () => {
+    const journal = textEditJournal();
+    const learned = buildRecipe({ request: "Open TextEdit and type hello world", id: "r1", now: 1_000,
+      journal: { ...journal, calls: journal.calls.map((call) => call.tool === "set_value"
+        ? { ...call, arguments: { window_id: 7, element_index: 2, ui_tree_revision: 3, value: "hello world" } } : call) } });
+    if (!learned.ok) throw new Error(learned.reason);
+    const step = learned.recipe.steps[1]!;
+    expect(step.args).toEqual({ value: "hello world" });
+    const snapshot = (id: string) => {
+      const elements = ELEMENTS.map((row) => ({ ...row, element_token: `${id}:${row.element_index}`, ...(row.role === "AXTextArea" ? { value: "" } : {}) }));
+      return { ...state(), snapshot_id: id, tree_format: "elements", elements, elements_complete: false,
+        observations: [{ role: "AXStaticText", label: "Document", depth: 1 }] };
+    };
+    const unproven = snapshot("s0000002a");
+    expect(await resolveStep(step, caller(unproven), signal)).toMatchObject({ ok: false, error: "only part of Untitled could be read" });
+    for (const id of ["s0000002b", "s0000002c"]) {
+      const tree = snapshot(id);
+      const scoped = { ...tree, window_elements_complete: true, window_elements: tree.elements };
+      expect(await resolveStep(step, caller(scoped), signal)).toEqual({
+        ok: true, args: { pid: 4242, window_id: 7, element_token: `${id}:2`, value: "hello world" },
+      });
+      expect(await resolveStep(step, caller({ ...scoped, window_elements: unproven.elements }), signal))
+        .toMatchObject({ ok: false, error: "only part of Untitled could be read" });
+    }
   });
 
   it("refuses an element the snapshot gives no token, since the driver no longer acts on an index", async () => {

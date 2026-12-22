@@ -12,35 +12,10 @@ import { ComputerJournal } from "../server/saved-steps/journal.ts";
 import { runSteps } from "../server/saved-steps/replay.ts";
 import { RecipeStore } from "../server/saved-steps/store.ts";
 import { matchWindow } from "../server/saved-steps/resolve.ts";
+import { CONTRACT, PIN } from "./cua-win-release.mjs";
 import { buildRecipe } from "../server/saved-steps/rules.ts";
 
-const PIN = "0.63.3";
-const CONTRACT = "0.9.0";
 const TOKEN = /^s[0-9a-f]{8}:\d+$/u;
-const FIELDS = {
-  list_apps: [],
-  list_windows: ["pid", "on_screen_only"],
-  get_window_state: ["pid", "window_id", "include_screenshot", "tree_format"],
-  click: ["pid", "window_id", "element_token", "delivery_mode"],
-};
-
-export function checkWindowsContract(connection, tools) {
-  assert.equal(connection.driverVersion, PIN, "unexpected CUA binary version");
-  assert.equal(connection.contractVersion, CONTRACT, "unexpected CUA contract version");
-  assert.ok(Array.isArray(tools), "missing native tool list");
-  for (const [name, fields] of Object.entries(FIELDS)) {
-    const matches = tools.filter((tool) => tool?.name === name);
-    assert.equal(matches.length, 1, "missing or duplicate native MCP tool " + name);
-    const schema = matches[0].inputSchema;
-    assert.equal(schema?.type, "object", "wrong input schema for " + name);
-    for (const field of fields) assert.ok(schema.properties?.[field], "missing " + name + "." + field);
-  }
-  const click = tools.find((tool) => tool.name === "click").inputSchema.properties;
-  assert.ok(click.delivery_mode.enum?.includes("background"), "background delivery is unavailable");
-  const snapshot = tools.find((tool) => tool.name === "get_window_state").inputSchema.properties;
-  assert.ok(snapshot.tree_format.enum?.includes("elements"), "structured UIA view is unavailable");
-}
-
 function parseFixtureSnapshot(result, target, starting) {
   assert.ok(Array.isArray(result?.content) && result.content.every((item) => item?.type === "text") && !result.isError, "expected screenshot-free UIA result");
   const tree = result.structuredContent;

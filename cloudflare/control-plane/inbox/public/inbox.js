@@ -1621,7 +1621,14 @@ function renderPosts() {
       roomAvatar(avatar, meta.textContent, "direct", language);
       li.append(avatar);
     }
-    const identity = p.botName ? t("personalInbox.botOwner", { bot:p.botName, owner:p.author }) : p.author;
+    const attribution = p.generatedReply ? "personalInbox.generatedAttribution" : p.exactReply ? "personalInbox.exactAttribution" : null;
+    const identity = attribution ? t(attribution, { owner:p.author })
+      : p.botName ? t("personalInbox.botOwner", { bot:p.botName, owner:p.author }) : p.author;
+    if (attribution) {
+      const detail = node("span", " · " + identity);
+      detail.className = "sr";
+      meta.append(detail);
+    }
     meta.title = identity + " · " + date.toLocaleString(language);
     if (p.loadPrivate && !p.privateURL) {
       const open=button(p.body,()=>p.loadPrivate(percent => { progress.textContent = percent + "%"; }));

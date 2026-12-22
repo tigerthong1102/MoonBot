@@ -122,6 +122,8 @@ jobs:
           ' "$runtime")
           echo "Testing $device on $runtime"
           simulator=$(xcrun simctl create StartupBot-Vietnamese "$device" "$runtime")
+          xcrun simctl boot "$simulator"
+          xcrun simctl bootstatus "$simulator" -b
           archive="$RUNNER_TEMP/xcodegen.zip"
           curl --http1.1 --fail --location --silent --show-error --retry 3 --retry-all-errors --connect-timeout 20 --max-time 120 \
             https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip -o "$archive"
@@ -139,8 +141,6 @@ jobs:
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE'
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
           xcodebuild build-for-testing -jobs 2 "${settings[@]}"
-          xcrun simctl boot "$simulator"
-          xcrun simctl bootstatus "$simulator" -b
           xcodebuild test-without-building "${settings[@]}" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/StartupBot.xcresult"
       - name: Preserve failed simulator results
         if: failure() && !cancelled()

@@ -116,7 +116,7 @@ final class LocalizationLayoutTests: XCTestCase {
             }
             let keyboard = app.keyboards.firstMatch
             let address = "layout@example.invalid"
-            email.typeText(address)
+            app.typeText(address)
             // A failed predicate can spend the input deadline taking an accessibility snapshot.
             let inputDeadline = ContinuousClock.now.advanced(by: .seconds(15))
             var typed = email.value as? String
@@ -174,8 +174,10 @@ final class LocalizationLayoutTests: XCTestCase {
         }
     }
 
-    // Simulator input services may dismiss the first keyboard while the app
-    // settles. Reacquire the still-empty field once, never replay text or submit.
+    // The keyboard resizes the scroll view. The field's accessibility snapshot
+    // can be replaced in the process. Tap the field, then type through the app's
+    // first responder and assert the destination before taking another action.
+    // Only an empty field may be tapped again. Never retry typing or submitting.
     @MainActor
     private func focusEmptyField(_ field: XCUIElement, in app: XCUIApplication) -> Bool {
         guard field.wait(for: \.isHittable, toEqual: true, timeout: 5) else { return false }
@@ -190,6 +192,7 @@ final class LocalizationLayoutTests: XCTestCase {
 
     @MainActor
     func testSwitchingSignInMethodsNeverSubmitsOrRestoresAPassword() {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = [
             "-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-companion.prefs.language", "en",
@@ -200,7 +203,7 @@ final class LocalizationLayoutTests: XCTestCase {
         let email = app.textFields["mobile-login-email"]
         XCTAssertTrue(email.waitForExistence(timeout: 12))
         guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
-        email.typeText("layout@example.invalid")
+        app.typeText("layout@example.invalid")
         XCTAssertEqual(email.value as? String, "layout@example.invalid")
         let action = app.buttons["mobile-login-send"]
         action.tap()
@@ -219,8 +222,9 @@ final class LocalizationLayoutTests: XCTestCase {
         XCTAssertTrue(password.isSelected)
         XCTAssertFalse(action.isEnabled)
         guard focusEmptyField(field, in: app) else { return XCTFail("Password field is not ready") }
-        field.typeText("temporary")
-        XCTAssertTrue(action.isEnabled)
+        app.typeText("temporary")
+        XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertFalse((field.value as? String ?? "").isEmpty)
         code.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 5))
         password.tap()
@@ -242,7 +246,7 @@ final class LocalizationLayoutTests: XCTestCase {
         let email = app.textFields["mobile-login-email"]
         XCTAssertTrue(email.waitForExistence(timeout: 10))
         guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
-        email.typeText("layout@example.invalid")
+        app.typeText("layout@example.invalid")
         XCTAssertEqual(email.value as? String, "layout@example.invalid")
         let signIn = app.buttons["mobile-login-send"]
         signIn.tap()

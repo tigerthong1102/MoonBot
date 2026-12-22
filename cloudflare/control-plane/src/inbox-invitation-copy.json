@@ -1,0 +1,763 @@
+{
+  "en": {
+    "subject": "You’re invited to chat on StartupBot",
+    "intro": "{sender} invited you to chat on StartupBot",
+    "hint": "Sign in with this email address to see the invitation. You decide whether to reply.",
+    "action": "Join conversation",
+    "about": "StartupBot brings your chats, files and AI assistants together in one place.",
+    "stop": "Stop invitation emails",
+    "pitch": [
+      "Running a one-person company? Give Ken, your AI CEO, a goal like “Launch my first product.” Ask your AI team to research customers, draft a launch plan and prepare your first sales emails.",
+      "Bring the plan to the AI Council to challenge assumptions and spot risks before you commit. Share files in chat and let your AI Twin answer routine questions while you’re away, with your permission. You make the final call."
+    ]
+  },
+  "de": {
+    "subject": "Einladung zum Chat auf StartupBot",
+    "intro": "{sender} hat dich zu einem Chat auf StartupBot eingeladen",
+    "hint": "Melde dich mit dieser E-Mail-Adresse an, um die Einladung zu sehen. Du entscheidest, ob du antwortest.",
+    "action": "Am Gespräch teilnehmen",
+    "about": "StartupBot vereint deine Chats, Dateien und KI-Assistenten an einem Ort.",
+    "stop": "Keine Einladungen mehr per E-Mail",
+    "pitch": [
+      "Du gründest allein? Gib Ken, deinem KI-CEO, ein Ziel. Dein KI-Team kann den Markt analysieren und den Start deines Produkts planen. Lass den KI-Rat die Risiken prüfen und erlaube deinem AI Twin, Routinefragen zu beantworten."
+    ]
+  },
+  "es": {
+    "subject": "Invitación para chatear en StartupBot",
+    "intro": "{sender} te ha invitado a chatear en StartupBot",
+    "hint": "Inicia sesión con esta dirección de correo para ver la invitación. Tú decides si quieres responder.",
+    "action": "Unirse a la conversación",
+    "about": "StartupBot reúne tus chats, archivos y asistentes de IA en un solo lugar.",
+    "stop": "Dejar de recibir invitaciones por correo",
+    "pitch": [
+      "¿Emprendes por tu cuenta? Cuéntale tu objetivo a Ken, tu director ejecutivo de IA. Tu equipo puede estudiar el mercado y preparar el lanzamiento. Consulta al consejo de IA sobre los riesgos y autoriza a tu AI Twin a responder preguntas frecuentes."
+    ]
+  },
+  "fr": {
+    "subject": "Invitation à discuter sur StartupBot",
+    "intro": "{sender} vous invite à discuter sur StartupBot",
+    "hint": "Connectez-vous avec cette adresse e-mail pour voir l’invitation. Vous êtes libre de répondre ou non.",
+    "action": "Rejoindre la conversation",
+    "about": "StartupBot réunit vos discussions, vos fichiers et vos assistants IA au même endroit.",
+    "stop": "Ne plus recevoir d’invitations par e-mail",
+    "pitch": [
+      "Vous lancez votre entreprise en solo ? Fixez un objectif à Ken, votre PDG IA. Votre équipe peut étudier le marché et préparer le lancement. Demandez au conseil IA de repérer les risques et autorisez votre AI Twin à répondre aux questions courantes."
+    ]
+  },
+  "hi": {
+    "subject": "StartupBot पर चैट का निमंत्रण",
+    "intro": "{sender} ने आपको StartupBot पर चैट करने के लिए आमंत्रित किया है",
+    "hint": "निमंत्रण देखने के लिए इसी ईमेल पते से साइन इन करें। जवाब देना या न देना आपकी मर्ज़ी है।",
+    "action": "बातचीत में शामिल हों",
+    "about": "StartupBot आपकी चैट, फ़ाइलें और एआई सहायक एक ही जगह रखता है।",
+    "stop": "ईमेल पर निमंत्रण मिलना बंद करें",
+    "pitch": [
+      "अकेले स्टार्टअप चला रहे हैं? अपने एआई सीईओ Ken को लक्ष्य बताएं। आपकी एआई टीम बाज़ार का अध्ययन करके लॉन्च की योजना बना सकती है। एआई परिषद से जोखिमों की समीक्षा कराएं और चाहें तो AI Twin को आम सवालों के जवाब देने की अनुमति दें।"
+    ]
+  },
+  "ja": {
+    "subject": "StartupBot のチャットへの招待",
+    "intro": "{sender} さんから StartupBot のチャットに招待されました",
+    "hint": "このメールアドレスでログインすると、招待を確認できます。返信するかどうかは自由です。",
+    "action": "会話に参加する",
+    "about": "StartupBot ではチャット、ファイル、AI アシスタントを一か所にまとめて使えます。",
+    "stop": "招待メールの受信を停止",
+    "pitch": [
+      "一人で起業するなら、AI CEO の Ken に目標を伝えてみましょう。AI チームが市場調査や新製品の発売準備を手伝います。AI 評議会にリスクの検討を依頼したり、許可した範囲で AI Twin によくある質問への回答を任せたりできます。"
+    ]
+  },
+  "pt-br": {
+    "subject": "Convite para conversar no StartupBot",
+    "intro": "{sender} convidou você para conversar no StartupBot",
+    "hint": "Entre com este endereço de e-mail para ver o convite. Você decide se quer responder.",
+    "action": "Entrar na conversa",
+    "about": "O StartupBot reúne suas conversas, arquivos e assistentes de IA em um só lugar.",
+    "stop": "Parar de receber convites por e-mail",
+    "pitch": [
+      "Você toca uma startup sem sócios? Dê uma meta ao Ken, seu CEO de IA. Sua equipe pode pesquisar o mercado e planejar o lançamento. Peça ao conselho de IA que avalie os riscos e, se quiser, autorize seu AI Twin a responder às perguntas frequentes."
+    ]
+  },
+  "zh": {
+    "subject": "StartupBot 聊天邀请",
+    "intro": "{sender} 邀请你在 StartupBot 上聊天",
+    "hint": "使用此邮箱地址登录即可查看邀请。是否回复由你决定。",
+    "action": "加入对话",
+    "about": "使用 StartupBot，在一个地方管理聊天、文件和 AI 助手。",
+    "stop": "停止接收邀请邮件",
+    "pitch": [
+      "一个人创业，也可以拥有一支 AI 团队。把目标告诉你的 AI CEO Ken，让团队帮你调研市场、策划产品发布，再请 AI 顾问团从不同角度找出风险。经你授权，AI Twin 还能在你忙时回答常见问题。"
+    ]
+  },
+  "zh-tw": {
+    "subject": "StartupBot 聊天邀請",
+    "intro": "{sender} 邀請你在 StartupBot 上聊天",
+    "hint": "使用這個電子郵件地址登入即可查看邀請。是否回覆由你決定。",
+    "action": "加入對話",
+    "about": "使用 StartupBot，在同一個地方管理聊天、檔案和 AI 助理。",
+    "stop": "停止接收邀請信",
+    "pitch": [
+      "一個人創業，也能擁有自己的 AI 團隊。把目標告訴你的 AI 執行長 Ken，請團隊協助市場調查、規劃產品上市，再讓 AI 顧問團從不同角度檢視風險。經你授權，AI Twin 還能代答常見問題。"
+    ]
+  },
+  "uk": {
+    "subject": "Запрошення до чату в StartupBot",
+    "intro": "{sender} запрошує вас до чату в StartupBot",
+    "hint": "Увійдіть із цією електронною адресою, щоб переглянути запрошення. Вам вирішувати, чи відповідати.",
+    "action": "Приєднатися до розмови",
+    "about": "StartupBot об’єднує ваші чати, файли та ШІ-помічників в одному місці.",
+    "stop": "Не отримувати запрошення електронною поштою",
+    "pitch": [
+      "Запускаєте стартап самотужки? Поставте мету Кену, вашому ШІ-директору. Команда допоможе дослідити ринок і спланувати запуск. Рада ШІ оцінить ризики, а AI Twin з вашого дозволу відповідатиме на типові запитання."
+    ]
+  },
+  "vi": {
+    "subject": "Lời mời trò chuyện trên StartupBot",
+    "intro": "{sender} mời bạn trò chuyện trên StartupBot",
+    "hint": "Đăng nhập bằng địa chỉ email này để xem lời mời. Bạn có thể trả lời hoặc bỏ qua.",
+    "action": "Tham gia cuộc trò chuyện",
+    "about": "Với StartupBot, bạn có thể nhắn tin, chia sẻ tệp và làm việc cùng trợ lý AI ngay trong một ứng dụng.",
+    "stop": "Ngừng nhận email mời trò chuyện",
+    "pitch": [
+      "Một mình khởi nghiệp, bạn vẫn có thể điều hành cả một đội ngũ AI. Hãy giao cho Ken, CEO AI của bạn, mục tiêu ra mắt sản phẩm đầu tiên. Các trợ lý AI có thể nghiên cứu khách hàng, lập kế hoạch ra mắt và soạn email chào hàng.",
+      "Đưa kế hoạch ra Hội đồng AI để phản biện và tìm rủi ro trước khi quyết định. Bạn có thể chia sẻ tài liệu ngay trong cuộc trò chuyện và cho phép AI Twin trả lời những câu hỏi thường gặp khi bạn bận. Quyết định cuối cùng luôn thuộc về bạn."
+    ]
+  },
+  "tr": {
+    "subject": "StartupBot sohbet daveti",
+    "intro": "{sender} sizi StartupBot’ta sohbet etmeye davet etti",
+    "hint": "Daveti görmek için bu e-posta adresiyle giriş yapın. Yanıt verip vermemek size kalmış.",
+    "action": "Sohbete katıl",
+    "about": "StartupBot sohbetlerinizi, dosyalarınızı ve yapay zekâ asistanlarınızı tek bir yerde toplar.",
+    "stop": "Davet e-postalarını durdur",
+    "pitch": [
+      "Tek başınıza bir girişim mi kuruyorsunuz? Yapay zekâ CEO’nuz Ken’e hedefinizi söyleyin. Ekibiniz pazarı araştırıp lansmanı planlayabilir. Yapay zekâ kurulundan riskleri incelemesini isteyin. İzin verirseniz AI Twin sık sorulan soruları yanıtlayabilir."
+    ]
+  },
+  "pl": {
+    "subject": "Zaproszenie do rozmowy w StartupBot",
+    "intro": "{sender} zaprasza Cię do rozmowy w StartupBot",
+    "hint": "Zaloguj się za pomocą tego adresu e-mail, aby zobaczyć zaproszenie. Ty decydujesz, czy odpowiesz.",
+    "action": "Dołącz do rozmowy",
+    "about": "StartupBot łączy Twoje rozmowy, pliki i asystentów AI w jednym miejscu.",
+    "stop": "Zrezygnuj z zaproszeń e-mail",
+    "pitch": [
+      "Prowadzisz jednoosobową firmę? Wyznacz cel Kenowi, swojemu prezesowi AI. Zespół pomoże zbadać rynek i zaplanować premierę produktu. Poproś radę AI o ocenę ryzyka, a AI Twin za Twoją zgodą odpowie na typowe pytania."
+    ]
+  },
+  "ru": {
+    "subject": "Приглашение в чат StartupBot",
+    "intro": "{sender} приглашает вас в чат StartupBot",
+    "hint": "Войдите с этой электронной почтой, чтобы посмотреть приглашение. Отвечать или нет, решаете вы.",
+    "action": "Присоединиться к разговору",
+    "about": "StartupBot объединяет ваши чаты, файлы и ИИ-помощников в одном месте.",
+    "stop": "Не получать приглашения по почте",
+    "pitch": [
+      "Запускаете стартап в одиночку? Поставьте цель Кену, вашему ИИ-директору. Команда поможет изучить рынок и подготовить запуск. Совет ИИ оценит риски, а AI Twin с вашего разрешения ответит на частые вопросы."
+    ]
+  },
+  "it": {
+    "subject": "Invito a chattare su StartupBot",
+    "intro": "{sender} ti ha invitato a chattare su StartupBot",
+    "hint": "Accedi con questo indirizzo email per vedere l’invito. Decidi tu se rispondere.",
+    "action": "Partecipa alla conversazione",
+    "about": "StartupBot riunisce chat, file e assistenti IA in un unico posto.",
+    "stop": "Non ricevere più inviti via email",
+    "pitch": [
+      "Hai una startup tutta tua? Dai un obiettivo a Ken, il tuo CEO IA. Il team può studiare il mercato e pianificare il lancio. Chiedi al consiglio IA di valutare i rischi e autorizza il tuo AI Twin a rispondere alle domande frequenti."
+    ]
+  },
+  "ko": {
+    "subject": "StartupBot 채팅 초대",
+    "intro": "{sender} 님이 StartupBot 채팅에 초대했습니다",
+    "hint": "이 이메일 주소로 로그인하면 초대를 확인할 수 있습니다. 답장 여부는 직접 결정하세요.",
+    "action": "대화에 참여하기",
+    "about": "StartupBot에서 채팅, 파일, AI 도우미를 한곳에서 이용하세요.",
+    "stop": "초대 이메일 수신 거부",
+    "pitch": [
+      "혼자 창업하시나요? AI CEO Ken에게 목표를 알려 주세요. AI 팀이 시장 조사와 제품 출시 계획을 도와드립니다. AI 위원회에 위험 검토를 맡기고, 원할 때 AI Twin이 자주 묻는 질문에 답하도록 허용하세요."
+    ]
+  },
+  "id": {
+    "subject": "Undangan mengobrol di StartupBot",
+    "intro": "{sender} mengundang Anda untuk mengobrol di StartupBot",
+    "hint": "Masuk dengan alamat email ini untuk melihat undangan. Anda bebas memilih apakah ingin membalas.",
+    "action": "Gabung ke percakapan",
+    "about": "StartupBot menyatukan obrolan, file, dan asisten AI Anda di satu tempat.",
+    "stop": "Berhenti menerima email undangan",
+    "pitch": [
+      "Merintis usaha sendiri? Beri Ken, CEO AI Anda, sebuah target. Tim AI dapat meneliti pasar dan merencanakan peluncuran produk. Minta dewan AI menilai risiko dan izinkan AI Twin menjawab pertanyaan umum saat Anda sibuk."
+    ]
+  },
+  "th": {
+    "subject": "คำเชิญให้แชตบน StartupBot",
+    "intro": "{sender} เชิญคุณมาแชตบน StartupBot",
+    "hint": "ลงชื่อเข้าใช้ด้วยอีเมลนี้เพื่อดูคำเชิญ คุณเลือกได้ว่าจะตอบกลับหรือไม่",
+    "action": "เข้าร่วมการสนทนา",
+    "about": "StartupBot รวมแชต ไฟล์ และผู้ช่วย AI ของคุณไว้ในที่เดียว",
+    "stop": "หยุดรับอีเมลเชิญ",
+    "pitch": [
+      "เริ่มธุรกิจคนเดียวใช่ไหม บอกเป้าหมายกับ Ken ซีอีโอ AI ของคุณ ให้ทีมช่วยสำรวจตลาดและวางแผนเปิดตัวสินค้า ขอให้สภา AI ช่วยประเมินความเสี่ยง และอนุญาตให้ AI Twin ตอบคำถามที่พบบ่อยได้เมื่อคุณไม่ว่าง"
+    ]
+  },
+  "fa": {
+    "subject": "دعوت به گفتگو در StartupBot",
+    "intro": "{sender} شما را به گفتگو در StartupBot دعوت کرده است",
+    "hint": "برای دیدن دعوت‌نامه با همین نشانی ایمیل وارد شوید. پاسخ دادن به انتخاب شماست.",
+    "action": "پیوستن به گفتگو",
+    "about": "StartupBot گفتگوها، فایل‌ها و دستیارهای هوش مصنوعی شما را یک‌جا گرد می‌آورد.",
+    "stop": "لغو دریافت ایمیل‌های دعوت",
+    "pitch": [
+      "به‌تنهایی کسب‌وکارتان را راه می‌اندازید؟ هدفتان را به کن، مدیرعامل هوش مصنوعی خود، بگویید. تیم می‌تواند بازار را بررسی و برای عرضه محصول برنامه‌ریزی کند. از شورای هوش مصنوعی بخواهید ریسک‌ها را بسنجد. AI Twin هم با اجازه شما به پرسش‌های رایج پاسخ می‌دهد."
+    ]
+  },
+  "ar": {
+    "subject": "دعوة للدردشة على StartupBot",
+    "intro": "يدعوك {sender} للدردشة على StartupBot",
+    "hint": "سجّل الدخول باستخدام عنوان البريد الإلكتروني هذا لعرض الدعوة. لك حرية الرد أو تجاهلها.",
+    "action": "الانضمام إلى المحادثة",
+    "about": "يجمع StartupBot محادثاتك وملفاتك ومساعدي الذكاء الاصطناعي في مكان واحد.",
+    "stop": "إيقاف دعوات البريد الإلكتروني",
+    "pitch": [
+      "هل تؤسس شركتك بمفردك؟ حدّد هدفًا لكين، مديرك التنفيذي بالذكاء الاصطناعي. يمكن لفريقك دراسة السوق والتخطيط لإطلاق منتجك. اطلب من مجلس الذكاء الاصطناعي تقييم المخاطر، واسمح لتوأمك الرقمي بالإجابة عن الأسئلة الشائعة عندما تنشغل."
+    ]
+  },
+  "ms": {
+    "subject": "Jemputan untuk berbual di StartupBot",
+    "intro": "{sender} menjemput anda untuk berbual di StartupBot",
+    "hint": "Log masuk dengan alamat e-mel ini untuk melihat jemputan. Anda boleh memilih sama ada mahu membalas atau tidak.",
+    "action": "Sertai perbualan",
+    "about": "StartupBot menyatukan sembang, fail dan pembantu AI anda di satu tempat.",
+    "stop": "Berhenti menerima jemputan melalui e-mel",
+    "pitch": [
+      "Memulakan perniagaan sendiri? Tetapkan matlamat untuk Ken, CEO AI anda. Pasukan AI boleh mengkaji pasaran dan merancang pelancaran. Minta majlis AI menilai risiko dan benarkan AI Twin menjawab soalan lazim apabila anda sibuk."
+    ]
+  },
+  "fil": {
+    "subject": "Imbitasyon na makipag-chat sa StartupBot",
+    "intro": "Inimbitahan ka ni {sender} na makipag-chat sa StartupBot",
+    "hint": "Mag-sign in gamit ang email address na ito para makita ang imbitasyon. Ikaw ang magpapasya kung sasagot ka.",
+    "action": "Sumali sa pag-uusap",
+    "about": "Pinagsasama ng StartupBot ang iyong mga chat, file at AI assistant sa iisang lugar.",
+    "stop": "Itigil ang mga imbitasyon sa email",
+    "pitch": [
+      "Mag-isa ka bang nagtatayo ng negosyo? Sabihin ang layunin mo kay Ken, ang AI CEO mo. Matutulungan ka ng team na pag-aralan ang merkado at planuhin ang paglulunsad. Ipasuri sa konseho ng AI ang mga panganib at payagan ang AI Twin na sumagot sa karaniwang tanong."
+    ]
+  },
+  "bn": {
+    "subject": "StartupBot-এ চ্যাটের আমন্ত্রণ",
+    "intro": "{sender} আপনাকে StartupBot-এ চ্যাট করার আমন্ত্রণ জানিয়েছেন",
+    "hint": "আমন্ত্রণ দেখতে এই ইমেল ঠিকানা দিয়ে সাইন ইন করুন। উত্তর দেবেন কি না, তা আপনার সিদ্ধান্ত।",
+    "action": "কথোপকথনে যোগ দিন",
+    "about": "StartupBot আপনার চ্যাট, ফাইল এবং এআই সহকারীদের এক জায়গায় নিয়ে আসে।",
+    "stop": "ইমেলে আমন্ত্রণ পাওয়া বন্ধ করুন",
+    "pitch": [
+      "একা ব্যবসা শুরু করছেন? আপনার এআই সিইও Ken-কে লক্ষ্য জানান। এআই দল বাজার গবেষণা ও পণ্য বাজারে আনার পরিকল্পনায় সাহায্য করতে পারে। এআই পরিষদকে ঝুঁকি যাচাই করতে বলুন। আপনার অনুমতি পেলে AI Twin সাধারণ প্রশ্নের উত্তর দিতে পারে।"
+    ]
+  },
+  "ur": {
+    "subject": "StartupBot پر چیٹ کی دعوت",
+    "intro": "{sender} نے آپ کو StartupBot پر چیٹ کی دعوت دی ہے",
+    "hint": "دعوت دیکھنے کے لیے اس ای میل پتے سے سائن ان کریں۔ جواب دینا یا نہ دینا آپ کی مرضی ہے۔",
+    "action": "گفتگو میں شامل ہوں",
+    "about": "StartupBot آپ کی چیٹس، فائلیں اور اے آئی معاونین ایک جگہ جمع کرتا ہے۔",
+    "stop": "دعوتی ای میلز بند کریں",
+    "pitch": [
+      "اکیلے کاروبار شروع کر رہے ہیں؟ اپنے اے آئی سی ای او کین کو اپنا ہدف بتائیں۔ ٹیم مارکیٹ کا جائزہ لے کر پروڈکٹ متعارف کرانے کا منصوبہ بنا سکتی ہے۔ اے آئی کونسل سے خطرات کا جائزہ لیں۔ آپ کی اجازت سے AI Twin عام سوالات کے جواب دے سکتا ہے۔"
+    ]
+  },
+  "nl": {
+    "subject": "Uitnodiging om te chatten op StartupBot",
+    "intro": "{sender} nodigt je uit om te chatten op StartupBot",
+    "hint": "Log in met dit e-mailadres om de uitnodiging te bekijken. Je bepaalt zelf of je antwoordt.",
+    "action": "Deelnemen aan gesprek",
+    "about": "StartupBot brengt je chats, bestanden en AI-assistenten samen op één plek.",
+    "stop": "Geen uitnodigingen meer per e-mail",
+    "pitch": [
+      "Start je in je eentje een bedrijf? Geef Ken, je AI-CEO, een doel. Je team kan de markt onderzoeken en de lancering plannen. Laat de AI-raad de risico’s beoordelen en geef je AI Twin toestemming om veelgestelde vragen te beantwoorden."
+    ]
+  },
+  "he": {
+    "subject": "הזמנה לצ׳אט ב־StartupBot",
+    "intro": "קיבלת הזמנה מ־{sender} לצ׳אט ב־StartupBot",
+    "hint": "כדי לראות את ההזמנה יש להיכנס עם כתובת האימייל הזו. הבחירה אם להשיב היא שלך.",
+    "action": "הצטרפות לשיחה",
+    "about": "StartupBot מרכז את השיחות, הקבצים ועוזרי הבינה המלאכותית שלך במקום אחד.",
+    "stop": "הפסקת קבלת הזמנות באימייל",
+    "pitch": [
+      "מקימים עסק לבד? הגדירו יעד לקן, מנכ״ל ה-AI שלכם. הצוות יכול לחקור את השוק ולתכנן את ההשקה. בקשו ממועצת ה-AI לבחון את הסיכונים. באישורכם, AI Twin יוכל לענות על שאלות נפוצות."
+    ]
+  },
+  "ro": {
+    "subject": "Invitație la chat pe StartupBot",
+    "intro": "{sender} te invită să discutați pe StartupBot",
+    "hint": "Conectează-te cu această adresă de e-mail pentru a vedea invitația. Tu alegi dacă răspunzi.",
+    "action": "Alătură-te conversației",
+    "about": "StartupBot reunește conversațiile, fișierele și asistenții tăi AI într-un singur loc.",
+    "stop": "Nu mai primi invitații prin e-mail",
+    "pitch": [
+      "Îți lansezi propria afacere? Stabilește un obiectiv pentru Ken, directorul tău general AI. Echipa poate studia piața și planifica lansarea. Cere consiliului AI să evalueze riscurile și permite-i lui AI Twin să răspundă la întrebări frecvente."
+    ]
+  },
+  "cs": {
+    "subject": "Pozvánka k chatu na StartupBot",
+    "intro": "{sender} vás zve k chatu na StartupBot",
+    "hint": "Přihlaste se touto e-mailovou adresou a prohlédněte si pozvánku. Je na vás, zda odpovíte.",
+    "action": "Připojit se ke konverzaci",
+    "about": "StartupBot spojuje vaše chaty, soubory a asistenty AI na jednom místě.",
+    "stop": "Přestat dostávat pozvánky e-mailem",
+    "pitch": [
+      "Podnikáte sami? Zadejte cíl Kenovi, svému AI řediteli. Tým vám pomůže prozkoumat trh a naplánovat uvedení produktu. Požádejte radu AI o posouzení rizik a dovolte AI Twin odpovídat na časté dotazy."
+    ]
+  },
+  "sv": {
+    "subject": "Inbjudan att chatta på StartupBot",
+    "intro": "{sender} bjuder in dig till en chatt på StartupBot",
+    "hint": "Logga in med den här e-postadressen för att se inbjudan. Du väljer själv om du vill svara.",
+    "action": "Delta i samtalet",
+    "about": "StartupBot samlar dina chattar, filer och AI-assistenter på ett ställe.",
+    "stop": "Sluta få inbjudningar via e-post",
+    "pitch": [
+      "Driver du företaget själv? Ge Ken, din AI-vd, ett mål. Teamet kan undersöka marknaden och planera lanseringen. Låt AI-rådet granska riskerna och ge din AI Twin tillåtelse att svara på vanliga frågor."
+    ]
+  },
+  "km": {
+    "subject": "ការអញ្ជើញឱ្យជជែកលើ StartupBot",
+    "intro": "{sender} អញ្ជើញអ្នកឱ្យជជែកលើ StartupBot",
+    "hint": "ចូលដោយប្រើអាសយដ្ឋានអ៊ីមែលនេះ ដើម្បីមើលការអញ្ជើញ។ អ្នកអាចជ្រើសរើសថាតើត្រូវឆ្លើយតបឬអត់។",
+    "action": "ចូលរួមការសន្ទនា",
+    "about": "StartupBot ប្រមូលផ្តុំការជជែក ឯកសារ និងជំនួយការ AI របស់អ្នកនៅកន្លែងតែមួយ។",
+    "stop": "ឈប់ទទួលការអញ្ជើញតាមអ៊ីមែល",
+    "pitch": [
+      "ចាប់ផ្តើមអាជីវកម្មតែម្នាក់ឯងមែនទេ? ប្រាប់គោលដៅដល់ Ken នាយកប្រតិបត្តិ AI របស់អ្នក។ ក្រុមអាចជួយសិក្សាទីផ្សារ និងរៀបចំផែនការដាក់លក់ផលិតផល។ សុំឱ្យក្រុមប្រឹក្សា AI ពិនិត្យហានិភ័យ ហើយអនុញ្ញាតឱ្យ AI Twin ឆ្លើយសំណួរទូទៅ។"
+    ]
+  },
+  "lo": {
+    "subject": "ຄຳເຊີນໃຫ້ສົນທະນາໃນ StartupBot",
+    "intro": "{sender} ເຊີນທ່ານສົນທະນາໃນ StartupBot",
+    "hint": "ເຂົ້າລະບົບດ້ວຍອີເມວນີ້ເພື່ອເບິ່ງຄຳເຊີນ. ທ່ານເລືອກໄດ້ວ່າຈະຕອບກັບຫຼືບໍ່.",
+    "action": "ເຂົ້າຮ່ວມການສົນທະນາ",
+    "about": "StartupBot ຮວບຮວມການສົນທະນາ ໄຟລ໌ ແລະຜູ້ຊ່ວຍ AI ຂອງທ່ານໄວ້ບ່ອນດຽວ.",
+    "stop": "ຢຸດຮັບຄຳເຊີນທາງອີເມວ",
+    "pitch": [
+      "ເລີ່ມທຸລະກິດຄົນດຽວບໍ? ບອກເປົ້າໝາຍໃຫ້ Ken ຊີອີໂອ AI ຂອງທ່ານ. ທີມຊ່ວຍສຶກສາຕະຫຼາດ ແລະ ວາງແຜນເປີດຕົວສິນຄ້າໄດ້. ໃຫ້ສະພາ AI ປະເມີນຄວາມສ່ຽງ ແລະ ອະນຸຍາດໃຫ້ AI Twin ຕອບຄຳຖາມທົ່ວໄປ."
+    ]
+  },
+  "my": {
+    "subject": "StartupBot တွင် စကားပြောရန် ဖိတ်ကြားချက်",
+    "intro": "{sender} က သင့်ကို StartupBot တွင် စကားပြောရန် ဖိတ်ကြားထားသည်",
+    "hint": "ဖိတ်ကြားချက်ကို ကြည့်ရန် ဤအီးမေးလ်လိပ်စာဖြင့် ဝင်ရောက်ပါ။ စာပြန်မပြန် သင်ရွေးချယ်နိုင်သည်။",
+    "action": "စကားဝိုင်းတွင် ပါဝင်ရန်",
+    "about": "StartupBot သည် သင့်စကားဝိုင်းများ၊ ဖိုင်များနှင့် AI လက်ထောက်များကို တစ်နေရာတည်းတွင် စုစည်းပေးသည်။",
+    "stop": "ဖိတ်ကြားသည့် အီးမေးလ်များ လက်မခံတော့ပါ",
+    "pitch": [
+      "တစ်ယောက်တည်း လုပ်ငန်းစတင်နေလား။ သင့် AI CEO Ken ကို ရည်မှန်းချက် ပြောပြပါ။ အဖွဲ့က ဈေးကွက်လေ့လာပြီး ထုတ်ကုန်မိတ်ဆက်ဖို့ ကူညီစီစဉ်နိုင်ပါတယ်။ AI ကောင်စီကို အန္တရာယ်တွေ ဆန်းစစ်ခိုင်းပါ။ သင်ခွင့်ပြုရင် AI Twin က မေးလေ့ရှိတဲ့ မေးခွန်းတွေကို ဖြေပေးနိုင်ပါတယ်။"
+    ]
+  },
+  "ta": {
+    "subject": "StartupBot இல் உரையாட அழைப்பு",
+    "intro": "StartupBot இல் உரையாட {sender} உங்களை அழைத்துள்ளார்",
+    "hint": "அழைப்பைப் பார்க்க இந்த மின்னஞ்சல் முகவரியுடன் உள்நுழையுங்கள். பதிலளிப்பது உங்கள் விருப்பம்.",
+    "action": "உரையாடலில் சேரவும்",
+    "about": "StartupBot உங்கள் உரையாடல்கள், கோப்புகள் மற்றும் AI உதவியாளர்களை ஒரே இடத்தில் ஒருங்கிணைக்கிறது.",
+    "stop": "அழைப்பு மின்னஞ்சல்களை நிறுத்தவும்",
+    "pitch": [
+      "தனியாகத் தொழில் தொடங்குகிறீர்களா? உங்கள் AI தலைமை நிர்வாகி Ken-இடம் இலக்கைச் சொல்லுங்கள். சந்தையை ஆராயவும் தயாரிப்பு அறிமுகத்தைத் திட்டமிடவும் குழு உதவும். AI குழுமத்திடம் அபாயங்களை மதிப்பிடச் சொல்லுங்கள். உங்கள் அனுமதியுடன் AI Twin வழக்கமான கேள்விகளுக்குப் பதிலளிக்கும்."
+    ]
+  },
+  "te": {
+    "subject": "StartupBotలో చాట్ చేయడానికి ఆహ్వానం",
+    "intro": "{sender} మిమ్మల్ని StartupBotలో చాట్ చేయడానికి ఆహ్వానించారు",
+    "hint": "ఆహ్వానాన్ని చూడటానికి ఈ ఇమెయిల్ చిరునామాతో సైన్ ఇన్ చేయండి. ప్రత్యుత్తరం ఇవ్వాలా వద్దా అనేది మీ ఇష్టం.",
+    "action": "సంభాషణలో చేరండి",
+    "about": "StartupBot మీ చాట్‌లు, ఫైల్‌లు, AI సహాయకులను ఒకే చోట అందిస్తుంది.",
+    "stop": "ఆహ్వాన ఇమెయిల్‌లను ఆపండి",
+    "pitch": [
+      "ఒంటరిగా వ్యాపారం మొదలుపెడుతున్నారా? మీ AI సీఈఓ Kenకు లక్ష్యాన్ని చెప్పండి. మార్కెట్ పరిశోధనలో, ఉత్పత్తి విడుదల ప్రణాళికలో బృందం సహాయపడుతుంది. ప్రమాదాలను అంచనా వేయమని AI మండలిని అడగండి. మీ అనుమతితో AI Twin సాధారణ ప్రశ్నలకు జవాబిస్తుంది."
+    ]
+  },
+  "mr": {
+    "subject": "StartupBot वर चॅट करण्याचे आमंत्रण",
+    "intro": "{sender} यांनी तुम्हाला StartupBot वर चॅट करण्यासाठी आमंत्रित केले आहे",
+    "hint": "आमंत्रण पाहण्यासाठी या ईमेल पत्त्याने साइन इन करा. उत्तर द्यायचे की नाही हे तुम्ही ठरवा.",
+    "action": "संभाषणात सामील व्हा",
+    "about": "StartupBot तुमच्या चॅट, फाइल आणि एआय सहाय्यकांना एकाच ठिकाणी आणते.",
+    "stop": "आमंत्रणाचे ईमेल थांबवा",
+    "pitch": [
+      "एकट्याने व्यवसाय सुरू करत आहात? तुमचे ध्येय AI सीईओ Ken यांना सांगा. टीम बाजाराचा अभ्यास करून उत्पादन बाजारात आणण्याची योजना आखू शकते. AI परिषदेला जोखीम तपासायला सांगा. तुमच्या परवानगीने AI Twin नेहमीच्या प्रश्नांची उत्तरे देऊ शकते."
+    ]
+  },
+  "gu": {
+    "subject": "StartupBot પર ચૅટ માટે આમંત્રણ",
+    "intro": "{sender} એ તમને StartupBot પર ચૅટ કરવા આમંત્રિત કર્યા છે",
+    "hint": "આમંત્રણ જોવા માટે આ ઇમેઇલ સરનામાથી સાઇન ઇન કરો. જવાબ આપવો કે નહીં તે તમે નક્કી કરો.",
+    "action": "વાતચીતમાં જોડાઓ",
+    "about": "StartupBot તમારી ચૅટ, ફાઇલો અને AI સહાયકોને એક જ જગ્યાએ લાવે છે.",
+    "stop": "આમંત્રણના ઇમેઇલ બંધ કરો",
+    "pitch": [
+      "એકલા વ્યવસાય શરૂ કરો છો? તમારા AI સીઈઓ Kenને લક્ષ્ય જણાવો. ટીમ બજારનો અભ્યાસ કરીને પ્રોડક્ટ રજૂ કરવાની યોજના બનાવી શકે છે. AI પરિષદને જોખમો તપાસવા કહો. તમારી મંજૂરીથી AI Twin સામાન્ય પ્રશ્નોના જવાબ આપી શકે છે."
+    ]
+  },
+  "pa": {
+    "subject": "StartupBot ਉੱਤੇ ਚੈਟ ਕਰਨ ਦਾ ਸੱਦਾ",
+    "intro": "{sender} ਨੇ ਤੁਹਾਨੂੰ StartupBot ਉੱਤੇ ਚੈਟ ਕਰਨ ਦਾ ਸੱਦਾ ਦਿੱਤਾ ਹੈ",
+    "hint": "ਸੱਦਾ ਦੇਖਣ ਲਈ ਇਸ ਈਮੇਲ ਪਤੇ ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ। ਜਵਾਬ ਦੇਣਾ ਜਾਂ ਨਾ ਦੇਣਾ ਤੁਹਾਡੀ ਮਰਜ਼ੀ ਹੈ।",
+    "action": "ਗੱਲਬਾਤ ਵਿੱਚ ਸ਼ਾਮਲ ਹੋਵੋ",
+    "about": "StartupBot ਤੁਹਾਡੀਆਂ ਚੈਟਾਂ, ਫਾਈਲਾਂ ਅਤੇ AI ਸਹਾਇਕਾਂ ਨੂੰ ਇੱਕ ਥਾਂ ਲਿਆਉਂਦਾ ਹੈ।",
+    "stop": "ਸੱਦਾ ਈਮੇਲਾਂ ਬੰਦ ਕਰੋ",
+    "pitch": [
+      "ਇਕੱਲੇ ਕਾਰੋਬਾਰ ਸ਼ੁਰੂ ਕਰ ਰਹੇ ਹੋ? ਆਪਣੇ AI ਸੀਈਓ Ken ਨੂੰ ਟੀਚਾ ਦੱਸੋ। ਟੀਮ ਬਾਜ਼ਾਰ ਦਾ ਅਧਿਐਨ ਕਰ ਕੇ ਉਤਪਾਦ ਲਾਂਚ ਕਰਨ ਦੀ ਯੋਜਨਾ ਬਣਾ ਸਕਦੀ ਹੈ। AI ਕੌਂਸਲ ਨੂੰ ਜੋਖਮਾਂ ਦੀ ਜਾਂਚ ਕਰਨ ਲਈ ਕਹੋ। ਤੁਹਾਡੀ ਇਜਾਜ਼ਤ ਨਾਲ AI Twin ਆਮ ਸਵਾਲਾਂ ਦੇ ਜਵਾਬ ਦੇ ਸਕਦਾ ਹੈ।"
+    ]
+  },
+  "ne": {
+    "subject": "StartupBot मा कुराकानीको निम्तो",
+    "intro": "{sender} ले तपाईंलाई StartupBot मा कुराकानी गर्न निम्तो दिनुभएको छ",
+    "hint": "निम्तो हेर्न यो इमेल ठेगाना प्रयोग गरी साइन इन गर्नुहोस्। जवाफ दिने वा नदिने निर्णय तपाईंको हो।",
+    "action": "कुराकानीमा सामेल हुनुहोस्",
+    "about": "StartupBot ले तपाईंका च्याट, फाइल र एआई सहायकहरूलाई एकै ठाउँमा ल्याउँछ।",
+    "stop": "निम्तो इमेलहरू बन्द गर्नुहोस्",
+    "pitch": [
+      "एक्लै व्यवसाय सुरु गर्दै हुनुहुन्छ? आफ्नो AI सीईओ Ken लाई लक्ष्य बताउनुहोस्। टोलीले बजार अध्ययन र उत्पादन सार्वजनिक गर्ने योजनामा सघाउन सक्छ। AI परिषद्लाई जोखिम हेर्न लगाउनुहोस्। तपाईंको अनुमतिमा AI Twin ले सामान्य प्रश्नको उत्तर दिन सक्छ।"
+    ]
+  },
+  "si": {
+    "subject": "StartupBot හි කතාබස් කිරීමට ඇරයුමක්",
+    "intro": "{sender} ඔබට StartupBot හි කතාබස් කිරීමට ඇරයුම් කරයි",
+    "hint": "ඇරයුම බැලීමට මෙම ඊමේල් ලිපිනයෙන් පුරනය වන්න. පිළිතුරු දෙනවාද යන්න ඔබට තීරණය කළ හැකිය.",
+    "action": "සංවාදයට එක්වන්න",
+    "about": "StartupBot ඔබේ කතාබස්, ගොනු සහ AI සහායකයන් එකම තැනකට ගෙන එයි.",
+    "stop": "ඇරයුම් ඊමේල් ලැබීම නවත්වන්න",
+    "pitch": [
+      "තනිවම ව්‍යාපාරයක් අරඹනවාද? ඔබේ AI ප්‍රධාන විධායක Kenට ඉලක්කය කියන්න. වෙළෙඳපොළ අධ්‍යයනයට සහ නිෂ්පාදනය හඳුන්වා දීමට සැලසුම් කිරීමට කණ්ඩායමට හැකියි. අවදානම් විමසීමට AI මණ්ඩලයෙන් ඉල්ලන්න. ඔබේ අවසරයෙන් AI Twinට සුලබ ප්‍රශ්නවලට පිළිතුරු දිය හැකියි."
+    ]
+  },
+  "da": {
+    "subject": "Invitation til at chatte på StartupBot",
+    "intro": "{sender} har inviteret dig til at chatte på StartupBot",
+    "hint": "Log ind med denne mailadresse for at se invitationen. Du vælger selv, om du vil svare.",
+    "action": "Deltag i samtalen",
+    "about": "StartupBot samler dine chats, filer og AI-assistenter ét sted.",
+    "stop": "Stop invitationer via mail",
+    "pitch": [
+      "Driver du din virksomhed alene? Giv Ken, din AI-direktør, et mål. Teamet kan undersøge markedet og planlægge lanceringen. Bed AI-rådet vurdere risici, og giv din AI Twin lov til at besvare almindelige spørgsmål."
+    ]
+  },
+  "nb": {
+    "subject": "Invitasjon til å chatte på StartupBot",
+    "intro": "{sender} har invitert deg til å chatte på StartupBot",
+    "hint": "Logg inn med denne e-postadressen for å se invitasjonen. Du velger selv om du vil svare.",
+    "action": "Bli med i samtalen",
+    "about": "StartupBot samler samtalene, filene og KI-assistentene dine på ett sted.",
+    "stop": "Slutt å motta invitasjoner på e-post",
+    "pitch": [
+      "Driver du bedriften alene? Gi Ken, din AI-direktør, et mål. Teamet kan undersøke markedet og planlegge lanseringen. Be AI-rådet vurdere risikoen og gi AI Twin tillatelse til å svare på vanlige spørsmål."
+    ]
+  },
+  "fi": {
+    "subject": "Kutsu StartupBot-keskusteluun",
+    "intro": "{sender} kutsui sinut keskustelemaan StartupBotissa",
+    "hint": "Näet kutsun kirjautumalla sisään tällä sähköpostiosoitteella. Päätät itse, haluatko vastata.",
+    "action": "Liity keskusteluun",
+    "about": "StartupBot kokoaa keskustelusi, tiedostosi ja tekoälyavustajasi yhteen paikkaan.",
+    "stop": "Lopeta sähköpostikutsut",
+    "pitch": [
+      "Oletko yksinyrittäjä? Aseta tavoite tekoälyjohtajallesi Kenille. Tiimisi voi tutkia markkinoita ja suunnitella julkaisun. Pyydä tekoälyneuvostoa arvioimaan riskit ja anna AI Twinille lupa vastata yleisiin kysymyksiin."
+    ]
+  },
+  "el": {
+    "subject": "Πρόσκληση για συνομιλία στο StartupBot",
+    "intro": "Ο χρήστης {sender} σας προσκαλεί σε συνομιλία στο StartupBot",
+    "hint": "Συνδεθείτε με αυτή τη διεύθυνση email για να δείτε την πρόσκληση. Εσείς αποφασίζετε αν θα απαντήσετε.",
+    "action": "Συμμετοχή στη συνομιλία",
+    "about": "Το StartupBot συγκεντρώνει τις συνομιλίες, τα αρχεία και τους βοηθούς AI σας σε ένα μέρος.",
+    "stop": "Διακοπή προσκλήσεων μέσω email",
+    "pitch": [
+      "Ξεκινάτε επιχείρηση χωρίς ομάδα; Δώστε έναν στόχο στον Ken, τον διευθύνοντα σύμβουλο AI. Η ομάδα θα σας βοηθήσει να μελετήσετε την αγορά και να σχεδιάσετε την κυκλοφορία του προϊόντος. Ζητήστε από το συμβούλιο AI να αξιολογήσει τους κινδύνους και επιτρέψτε στο AI Twin να απαντά σε συχνές ερωτήσεις."
+    ]
+  },
+  "hu": {
+    "subject": "Meghívó beszélgetésre a StartupBoton",
+    "intro": "{sender} beszélgetésre hívott a StartupBoton",
+    "hint": "A meghívó megtekintéséhez jelentkezz be ezzel az e-mail-címmel. Te döntöd el, hogy válaszolsz-e.",
+    "action": "Csatlakozás a beszélgetéshez",
+    "about": "A StartupBot egy helyen egyesíti a beszélgetéseidet, fájljaidat és MI-asszisztenseidet.",
+    "stop": "E-mailes meghívók leállítása",
+    "pitch": [
+      "Egyedül indítasz vállalkozást? Adj célt Kennek, az AI-vezérigazgatódnak. A csapat segít felmérni a piacot és megtervezni a bevezetést. Kérd meg az AI-tanácsot a kockázatok értékelésére, és engedélyezd, hogy az AI Twin válaszoljon a gyakori kérdésekre."
+    ]
+  },
+  "bg": {
+    "subject": "Покана за чат в StartupBot",
+    "intro": "{sender} ви кани на чат в StartupBot",
+    "hint": "Влезте с този имейл адрес, за да видите поканата. Вие решавате дали да отговорите.",
+    "action": "Включете се в разговора",
+    "about": "StartupBot събира вашите чатове, файлове и асистенти с изкуствен интелект на едно място.",
+    "stop": "Спиране на поканите по имейл",
+    "pitch": [
+      "Започвате бизнес сами? Задайте цел на Кен, вашия AI директор. Екипът може да проучи пазара и да планира пускането на продукта. Помолете AI съвета да оцени рисковете и разрешете на AI Twin да отговаря на чести въпроси."
+    ]
+  },
+  "hr": {
+    "subject": "Poziv na razgovor na StartupBotu",
+    "intro": "{sender} vas poziva na razgovor na StartupBotu",
+    "hint": "Prijavite se ovom e-adresom kako biste vidjeli poziv. Sami odlučujete hoćete li odgovoriti.",
+    "action": "Pridružite se razgovoru",
+    "about": "StartupBot okuplja vaše razgovore, datoteke i AI asistente na jednom mjestu.",
+    "stop": "Prestanite primati pozive e-poštom",
+    "pitch": [
+      "Samostalno pokrećete tvrtku? Zadajte cilj Kenu, svom AI direktoru. Tim može istražiti tržište i planirati predstavljanje proizvoda. Zatražite procjenu rizika od AI vijeća i dopustite da AI Twin odgovara na česta pitanja."
+    ]
+  },
+  "sr": {
+    "subject": "Позив за ћаскање на StartupBot-у",
+    "intro": "{sender} вас позива на ћаскање на StartupBot-у",
+    "hint": "Пријавите се овом имејл адресом да бисте видели позив. Сами одлучујете да ли ћете одговорити.",
+    "action": "Придружите се разговору",
+    "about": "StartupBot обједињује ваша ћаскања, датотеке и AI асистенте на једном месту.",
+    "stop": "Искључите позиве имејлом",
+    "pitch": [
+      "Сами покрећете фирму? Задајте циљ Кену, свом AI директору. Тим може да истражи тржиште и испланира представљање производа. Затражите процену ризика од AI савета и дозволите да AI Twin одговара на честа питања."
+    ]
+  },
+  "sk": {
+    "subject": "Pozvánka na čet v službe StartupBot",
+    "intro": "{sender} vás pozýva na čet v službe StartupBot",
+    "hint": "Prihláste sa touto e-mailovou adresou a pozrite si pozvánku. Je na vás, či odpoviete.",
+    "action": "Pripojiť sa ku konverzácii",
+    "about": "StartupBot spája vaše čety, súbory a asistentov AI na jednom mieste.",
+    "stop": "Prestať dostávať pozvánky e-mailom",
+    "pitch": [
+      "Podnikáte sami? Zadajte cieľ Kenovi, svojmu AI riaditeľovi. Tím vám pomôže preskúmať trh a naplánovať uvedenie produktu. Požiadajte radu AI o posúdenie rizík a povoľte AI Twin odpovedať na časté otázky."
+    ]
+  },
+  "sl": {
+    "subject": "Povabilo na klepet v aplikaciji StartupBot",
+    "intro": "{sender} vas vabi na klepet v aplikaciji StartupBot",
+    "hint": "Za ogled povabila se prijavite s tem e-poštnim naslovom. Sami se odločite, ali boste odgovorili.",
+    "action": "Pridružite se pogovoru",
+    "about": "StartupBot združuje vaše klepete, datoteke in pomočnike z umetno inteligenco na enem mestu.",
+    "stop": "Prenehaj prejemati povabila po e-pošti",
+    "pitch": [
+      "Sami ustanavljate podjetje? Določite cilj Kenu, svojemu direktorju AI. Ekipa lahko razišče trg in načrtuje predstavitev izdelka. Svet AI prosite za oceno tveganj in dovolite, da AI Twin odgovarja na pogosta vprašanja."
+    ]
+  },
+  "sw": {
+    "subject": "Mwaliko wa kuzungumza kwenye StartupBot",
+    "intro": "{sender} amekualika kuzungumza kwenye StartupBot",
+    "hint": "Ingia kwa anwani hii ya barua pepe ili kuona mwaliko. Utaamua mwenyewe kama utajibu.",
+    "action": "Jiunge na mazungumzo",
+    "about": "StartupBot inakusanya mazungumzo, faili na wasaidizi wako wa AI mahali pamoja.",
+    "stop": "Acha kupokea mialiko kwa barua pepe",
+    "pitch": [
+      "Unaanzisha biashara peke yako? Mpe Ken, mkurugenzi mkuu wako wa AI, lengo. Timu inaweza kutafiti soko na kupanga uzinduzi. Liombe baraza la AI litathmini hatari na uruhusu AI Twin kujibu maswali ya kawaida."
+    ]
+  },
+  "ha": {
+    "subject": "Gayyatar tattaunawa a StartupBot",
+    "intro": "{sender} ya gayyace ku don tattaunawa a StartupBot",
+    "hint": "Ku shiga da wannan adireshin imel don ganin gayyatar. Ku ne za ku zaɓi ko za ku amsa.",
+    "action": "Shiga tattaunawar",
+    "about": "StartupBot yana haɗa hirarrakinku da fayilolinku da mataimakan AI a wuri guda.",
+    "stop": "Daina karɓar gayyata ta imel",
+    "pitch": [
+      "Kana kafa kamfani kai kaɗai? Ba Ken, babban jami’in AI, manufa. Tawagarka za ta iya nazarin kasuwa da tsara ƙaddamar da samfur. Ka nemi majalisar AI ta tantance haɗari, ka kuma ba AI Twin izinin amsa tambayoyin da aka saba yi."
+    ]
+  },
+  "yo": {
+    "subject": "Ìpè sí ìjíròrò lórí StartupBot",
+    "intro": "{sender} pè ọ sí ìjíròrò lórí StartupBot",
+    "hint": "Wọlé pẹ̀lú àdírẹ́sì ímeèlì yìí láti rí ìpè náà. Ọwọ́ rẹ ni ó wà láti dáhùn tàbí láti má dáhùn.",
+    "action": "Darapọ̀ mọ́ ìjíròrò",
+    "about": "StartupBot kó àwọn ìjíròrò, fáìlì àti olùrànlọ́wọ́ AI rẹ jọ sí ibi kan.",
+    "stop": "Dá gbígba ìpè lórí ímeèlì dúró",
+    "pitch": [
+      "Ṣé ìwọ nìkan ló ń dá ilé iṣẹ́ sílẹ̀? Sọ àfojúsùn rẹ fún Ken, olùdarí àgbà AI rẹ. Ẹgbẹ́ rẹ lè ṣe ìwádìí ọjà, kí wọ́n sì ṣètò ìfilọ́lẹ̀. Ní kí ìgbìmọ̀ AI ṣàyẹ̀wò ewu, kí o sì fún AI Twin láṣẹ láti dáhùn àwọn ìbéèrè tó wọ́pọ̀."
+    ]
+  },
+  "ig": {
+    "subject": "Òkù mkparịta ụka na StartupBot",
+    "intro": "{sender} kpọrọ gị ka unu kparịta ụka na StartupBot",
+    "hint": "Jiri adreesị ozi ịntanetị a banye ka ị hụ òkù ahụ. Ọ dị gị n’aka ikpebi ma ị ga-aza.",
+    "action": "Soro na mkparịta ụka",
+    "about": "StartupBot na-achịkọta mkparịta ụka, faịlụ na ndị enyemaka AI gị n’otu ebe.",
+    "stop": "Kwụsị ịnata òkù site n’ozi ịntanetị",
+    "pitch": [
+      "Ị na-amalite ụlọ ọrụ naanị gị? Gwa Ken, onye isi AI gị, ebumnuche gị. Ndị otu gị nwere ike nyochaa ahịa ma hazie mmalite ngwaahịa. Rịọ kansụl AI ka ha tụlee ihe ize ndụ ma nye AI Twin ikike ịza ajụjụ ndị a na-ajụkarị."
+    ]
+  },
+  "am": {
+    "subject": "በStartupBot ላይ የውይይት ግብዣ",
+    "intro": "{sender} በStartupBot ላይ እንዲወያዩ ጋብዞዎታል",
+    "hint": "ግብዣውን ለማየት በዚህ የኢሜይል አድራሻ ይግቡ። መልስ መስጠት አለመስጠት የእርስዎ ምርጫ ነው።",
+    "action": "ውይይቱን ይቀላቀሉ",
+    "about": "StartupBot ውይይቶችዎን፣ ፋይሎችዎን እና የAI ረዳቶችዎን በአንድ ቦታ ያሰባስባል።",
+    "stop": "የግብዣ ኢሜይሎችን ያቁሙ",
+    "pitch": [
+      "ንግድዎን ብቻዎን እየጀመሩ ነው? ለAI ዋና ሥራ አስፈጻሚዎ ለኬን ግብዎን ይንገሩ። ቡድኑ ገበያውን በማጥናት የምርት ማስተዋወቂያ ዕቅድ ሊያዘጋጅ ይችላል። የAI ምክር ቤቱን ስጋቶችን እንዲገመግም ይጠይቁ። AI Twin በእርስዎ ፈቃድ የተለመዱ ጥያቄዎችን ሊመልስ ይችላል።"
+    ]
+  },
+  "zu": {
+    "subject": "Isimemo sokuxoxa ku-StartupBot",
+    "intro": "U-{sender} ukumemele ukuba nixoxe ku-StartupBot",
+    "hint": "Ngena ngaleli kheli le-imeyili ukuze ubone isimemo. Nguwe onqumayo ukuthi uyaphendula yini.",
+    "action": "Joyina ingxoxo",
+    "about": "I-StartupBot ihlanganisa izingxoxo zakho, amafayela nabasizi be-AI endaweni eyodwa.",
+    "stop": "Yeka ukuthola izimemo nge-imeyili",
+    "pitch": [
+      "Uqala ibhizinisi uwedwa? Nikeza uKen, isikhulu sakho esiphezulu se-AI, umgomo. Ithimba lingacwaninga imakethe futhi lihlele ukwethulwa komkhiqizo. Cela umkhandlu we-AI uhlole ubungozi bese uvumela i-AI Twin iphendule imibuzo evamile."
+    ]
+  },
+  "af": {
+    "subject": "Uitnodiging om op StartupBot te gesels",
+    "intro": "{sender} nooi jou om op StartupBot te gesels",
+    "hint": "Meld met hierdie e-posadres aan om die uitnodiging te sien. Jy besluit self of jy wil antwoord.",
+    "action": "Sluit by die gesprek aan",
+    "about": "StartupBot bring jou gesprekke, lêers en KI-assistente op een plek bymekaar.",
+    "stop": "Hou op om uitnodigings per e-pos te ontvang",
+    "pitch": [
+      "Begin jy op jou eie ’n onderneming? Gee Ken, jou KI-hoof, ’n doelwit. Die span kan die mark ondersoek en die bekendstelling beplan. Vra die KI-raad om die risiko’s te beoordeel en gee AI Twin toestemming om algemene vrae te beantwoord."
+    ]
+  },
+  "so": {
+    "subject": "Casuumad wada sheekaysi oo StartupBot ah",
+    "intro": "{sender} ayaa kugu casuumay inaad ku wada sheekaysataan StartupBot",
+    "hint": "Ku gal cinwaankan iimaylka si aad u aragto casuumadda. Adiga ayaa dooranaya inaad jawaabto iyo in kale.",
+    "action": "Ku biir wada sheekaysiga",
+    "about": "StartupBot wuxuu hal meel isugu keenaa sheekooyinkaaga, faylashaada iyo kaaliyeyaashaada AI.",
+    "stop": "Jooji casuumadaha iimaylka",
+    "pitch": [
+      "Ma keligaa ayaad ganacsi bilaabaysaa? U sheeg Ken, agaasimahaaga guud ee AI, yoolkaaga. Kooxdu waxay baari kartaa suuqa oo qorshayn kartaa daahfurka. Golaha AI weydii inuu qiimeeyo khataraha, AI Twin-na u oggolow inuu ka jawaabo su’aalaha caadiga ah."
+    ]
+  },
+  "rw": {
+    "subject": "Ubutumire bwo kuganira kuri StartupBot",
+    "intro": "{sender} yagutumiye kuganira kuri StartupBot",
+    "hint": "Injira ukoresheje iyi aderesi ya imeli kugira ngo urebe ubutumire. Ni wowe uhitamo niba usubiza.",
+    "action": "Injira mu kiganiro",
+    "about": "StartupBot ihuriza ibiganiro byawe, dosiye zawe n’abafasha ba AI ahantu hamwe.",
+    "stop": "Hagarika ubutumire bwo kuri imeli",
+    "pitch": [
+      "Utangiza ubucuruzi wenyine? Bwira Ken, umuyobozi mukuru wawe wa AI, intego yawe. Itsinda rishobora gukora ubushakashatsi ku isoko no gutegura imurika ry’igicuruzwa. Saba inama ya AI gusuzuma ingaruka kandi wemere AI Twin gusubiza ibibazo bikunze kubazwa."
+    ]
+  },
+  "om": {
+    "subject": "Afeerraa marii StartupBot irratti",
+    "intro": "{sender} StartupBot irratti akka waliin haasoftan si afeereera",
+    "hint": "Afeerraa ilaaluuf teessoo imeelii kanaan seeni. Deebii kennuu fi dhiisuun filannoo keeti.",
+    "action": "Mariitti makami",
+    "about": "StartupBot marii, faayilootaa fi gargaartota AI kee bakka tokkotti walitti qaba.",
+    "stop": "Afeerraa imeeliidhaan dhufu dhaabi",
+    "pitch": [
+      "Daldala kophaa kee jalqabdaa? Kaayyoo kee Ken, hojii gaggeessaa olaanaa AI keetti himi. Gareen kee gabaa qoratee eebba oomishaa karoorfachuu danda’a. Manni maree AI balaa akka madaalu gaafadhu. AI Twin hayyama keetiin gaaffilee baramoo deebisuu danda’a."
+    ]
+  },
+  "kk": {
+    "subject": "StartupBot-та сөйлесуге шақыру",
+    "intro": "{sender} сізді StartupBot-та сөйлесуге шақырды",
+    "hint": "Шақыруды көру үшін осы электрондық пошта мекенжайымен кіріңіз. Жауап беру не бермеуді өзіңіз шешесіз.",
+    "action": "Әңгімеге қосылу",
+    "about": "StartupBot чаттарыңызды, файлдарыңызды және ЖИ көмекшілеріңізді бір жерге жинайды.",
+    "stop": "Пошта арқылы шақыру алуды тоқтату",
+    "pitch": [
+      "Кәсіпті жалғыз бастайсыз ба? ЖИ бас директорыңыз Кенге мақсат қойыңыз. Топ нарықты зерттеп, өнімді іске қосуды жоспарлауға көмектеседі. ЖИ кеңесінен тәуекелдерді бағалауды сұраңыз. Рұқсат етсеңіз, AI Twin жиі қойылатын сұрақтарға жауап береді."
+    ]
+  },
+  "uz": {
+    "subject": "StartupBot’da suhbatga taklif",
+    "intro": "{sender} sizni StartupBot’da suhbatga taklif qildi",
+    "hint": "Taklifni ko‘rish uchun shu elektron pochta manzili bilan kiring. Javob berish yoki bermaslikni o‘zingiz hal qilasiz.",
+    "action": "Suhbatga qo‘shilish",
+    "about": "StartupBot suhbatlaringiz, fayllaringiz va sun’iy intellekt yordamchilaringizni bir joyga jamlaydi.",
+    "stop": "Pochta orqali taklif olishni to‘xtatish",
+    "pitch": [
+      "Biznesni yolg‘iz boshlayapsizmi? AI direktoringiz Kenga maqsadingizni ayting. Jamoa bozorni o‘rganib, mahsulot taqdimotini rejalashtirishi mumkin. AI kengashidan xavflarni baholashni so‘rang. Ruxsatingiz bilan AI Twin odatiy savollarga javob beradi."
+    ]
+  },
+  "az": {
+    "subject": "StartupBot-da söhbətə dəvət",
+    "intro": "{sender} sizi StartupBot-da söhbətə dəvət edib",
+    "hint": "Dəvəti görmək üçün bu e-poçt ünvanı ilə daxil olun. Cavab verib-verməməyə özünüz qərar verirsiniz.",
+    "action": "Söhbətə qoşulun",
+    "about": "StartupBot söhbətlərinizi, fayllarınızı və süni intellekt köməkçilərinizi bir yerə toplayır.",
+    "stop": "E-poçtla dəvətləri dayandırın",
+    "pitch": [
+      "Biznesə tək başlayırsınız? Süni intellekt üzrə baş direktorunuz Kenə məqsədinizi deyin. Komanda bazarı araşdırıb məhsulun təqdimatını planlaşdıra bilər. AI şurasından riskləri qiymətləndirməyi istəyin. İcazənizlə AI Twin tez-tez verilən sualları cavablandıra bilər."
+    ]
+  },
+  "ka": {
+    "subject": "მოწვევა StartupBot-ში სასაუბროდ",
+    "intro": "{sender} გიწვევთ StartupBot-ში სასაუბროდ",
+    "hint": "მოწვევის სანახავად შედით ამ ელფოსტის მისამართით. თავად წყვეტთ, უპასუხებთ თუ არა.",
+    "action": "საუბარში ჩართვა",
+    "about": "StartupBot თქვენს საუბრებს, ფაილებსა და AI ასისტენტებს ერთ სივრცეში აერთიანებს.",
+    "stop": "ელფოსტით მოწვევების შეწყვეტა",
+    "pitch": [
+      "მარტო იწყებთ ბიზნესს? თქვენს AI დირექტორს, კენს, გააცანით მიზანი. გუნდი ბაზრის კვლევასა და პროდუქტის წარდგენის დაგეგმვაში დაგეხმარებათ. სთხოვეთ AI საბჭოს რისკების შეფასება. თქვენი ნებართვით AI Twin ხშირ კითხვებს უპასუხებს."
+    ]
+  },
+  "hy": {
+    "subject": "StartupBot-ում զրուցելու հրավեր",
+    "intro": "{sender} հրավիրում է ձեզ զրուցելու StartupBot-ում",
+    "hint": "Հրավերը տեսնելու համար մուտք գործեք այս էլփոստի հասցեով։ Դուք եք որոշում՝ պատասխանել, թե ոչ։",
+    "action": "Միանալ զրույցին",
+    "about": "StartupBot-ը մեկ տեղում միավորում է ձեր զրույցները, ֆայլերն ու ԱԲ օգնականներին։",
+    "stop": "Դադարեցնել էլփոստով հրավերների ստացումը",
+    "pitch": [
+      "Միայնա՞կ եք բիզնես սկսում։ Ներկայացրեք ձեր նպատակը Քենին՝ ձեր AI տնօրենին։ Թիմը կօգնի ուսումնասիրել շուկան և ծրագրել արտադրանքի թողարկումը։ Խնդրեք AI խորհրդին գնահատել ռիսկերը։ Ձեր թույլտվությամբ AI Twin-ը կպատասխանի հաճախակի հարցերին։"
+    ]
+  },
+  "mn": {
+    "subject": "StartupBot дээр чатлах урилга",
+    "intro": "{sender} таныг StartupBot дээр чатлахыг урьсан байна",
+    "hint": "Урилгыг үзэхийн тулд энэ имэйл хаягаар нэвтэрнэ үү. Хариулах эсэхээ та өөрөө шийднэ.",
+    "action": "Ярианд нэгдэх",
+    "about": "StartupBot таны чат, файл болон хиймэл оюуны туслахуудыг нэг дор нэгтгэдэг.",
+    "stop": "Имэйлээр урилга авахыг зогсоох",
+    "pitch": [
+      "Ганцаараа бизнес эхлүүлж байна уу? AI гүйцэтгэх захирал Кенд зорилгоо хэлээрэй. Баг тань зах зээлийг судалж, бүтээгдэхүүнээ танилцуулахад тусална. AI зөвлөлөөр эрсдэлээ үнэлүүлээрэй. Таны зөвшөөрлөөр AI Twin түгээмэл асуултад хариулж чадна."
+    ]
+  },
+  "kn": {
+    "subject": "StartupBot ನಲ್ಲಿ ಚಾಟ್ ಮಾಡಲು ಆಹ್ವಾನ",
+    "intro": "{sender} ನಿಮ್ಮನ್ನು StartupBot ನಲ್ಲಿ ಚಾಟ್ ಮಾಡಲು ಆಹ್ವಾನಿಸಿದ್ದಾರೆ",
+    "hint": "ಆಹ್ವಾನವನ್ನು ನೋಡಲು ಈ ಇಮೇಲ್ ವಿಳಾಸದಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಿ. ಉತ್ತರಿಸಬೇಕೇ ಎಂಬುದು ನಿಮ್ಮ ಆಯ್ಕೆ.",
+    "action": "ಸಂಭಾಷಣೆಗೆ ಸೇರಿ",
+    "about": "StartupBot ನಿಮ್ಮ ಚಾಟ್‌ಗಳು, ಫೈಲ್‌ಗಳು ಮತ್ತು AI ಸಹಾಯಕರನ್ನು ಒಂದೇ ಕಡೆ ಒದಗಿಸುತ್ತದೆ.",
+    "stop": "ಆಹ್ವಾನ ಇಮೇಲ್‌ಗಳನ್ನು ನಿಲ್ಲಿಸಿ",
+    "pitch": [
+      "ಒಬ್ಬರೇ ಉದ್ಯಮ ಆರಂಭಿಸುತ್ತಿದ್ದೀರಾ? ನಿಮ್ಮ AI ಸಿಇಒ Kenಗೆ ಗುರಿ ತಿಳಿಸಿ. ಮಾರುಕಟ್ಟೆ ಅಧ್ಯಯನ ಮತ್ತು ಉತ್ಪನ್ನ ಬಿಡುಗಡೆ ಯೋಜನೆಗೆ ತಂಡ ನೆರವಾಗುತ್ತದೆ. ಅಪಾಯಗಳನ್ನು ಪರಿಶೀಲಿಸಲು AI ಮಂಡಳಿಯನ್ನು ಕೇಳಿ. ನಿಮ್ಮ ಅನುಮತಿಯೊಂದಿಗೆ AI Twin ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಬಹುದು."
+    ]
+  },
+  "ml": {
+    "subject": "StartupBot-ൽ ചാറ്റ് ചെയ്യാനുള്ള ക്ഷണം",
+    "intro": "{sender} നിങ്ങളെ StartupBot-ൽ ചാറ്റ് ചെയ്യാൻ ക്ഷണിച്ചു",
+    "hint": "ക്ഷണം കാണാൻ ഈ ഇമെയിൽ വിലാസം ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക. മറുപടി നൽകണോ എന്ന് നിങ്ങൾക്ക് തീരുമാനിക്കാം.",
+    "action": "സംഭാഷണത്തിൽ ചേരുക",
+    "about": "StartupBot നിങ്ങളുടെ ചാറ്റുകൾ, ഫയലുകൾ, AI സഹായികൾ എന്നിവ ഒരിടത്ത് എത്തിക്കുന്നു.",
+    "stop": "ക്ഷണ ഇമെയിലുകൾ നിർത്തുക",
+    "pitch": [
+      "ഒറ്റയ്ക്ക് സംരംഭം തുടങ്ങുകയാണോ? നിങ്ങളുടെ AI സിഇഒ കെനോട് ലക്ഷ്യം പറയൂ. വിപണി പഠിക്കാനും ഉൽപ്പന്നം പുറത്തിറക്കാൻ പദ്ധതിയിടാനും സംഘം സഹായിക്കും. അപകടസാധ്യതകൾ പരിശോധിക്കാൻ AI കൗൺസിലിനോട് ആവശ്യപ്പെടൂ. നിങ്ങളുടെ അനുമതിയോടെ AI Twin പതിവ് ചോദ്യങ്ങൾക്ക് മറുപടി നൽകാം."
+    ]
+  },
+  "ca": {
+    "subject": "Invitació per xatejar a StartupBot",
+    "intro": "{sender} et convida a xatejar a StartupBot",
+    "hint": "Inicia la sessió amb aquesta adreça electrònica per veure la invitació. Tu decideixes si vols respondre.",
+    "action": "Uneix-te a la conversa",
+    "about": "StartupBot aplega els teus xats, fitxers i assistents d’IA en un sol lloc.",
+    "stop": "Deixa de rebre invitacions per correu",
+    "pitch": [
+      "Emprens pel teu compte? Dona un objectiu a en Ken, el teu director general d’IA. L’equip pot estudiar el mercat i preparar el llançament. Demana al consell d’IA que avaluï els riscos i autoritza el teu AI Twin a respondre les preguntes freqüents."
+    ]
+  },
+  "ps": {
+    "subject": "په StartupBot کې د خبرو بلنه",
+    "intro": "{sender} تاسو ته په StartupBot کې د خبرو بلنه درکړې ده",
+    "hint": "د بلنې لیدلو لپاره په همدې برېښنالیک پتې ننوځئ. ځواب ورکول یا نه ورکول ستاسو خوښه ده.",
+    "action": "په خبرو کې ګډون وکړئ",
+    "about": "StartupBot ستاسو خبرې، فایلونه او د مصنوعي ځیرکتیا مرستیالان په یوه ځای کې راټولوي.",
+    "stop": "د بلنې برېښنالیکونه بند کړئ",
+    "pitch": [
+      "یوازې کاروبار پیلوئ؟ خپل هدف د مصنوعي ځیرکتیا اجرائیوي مشر کېن ته ووایئ. ډله بازار څېړلی او د محصول د وړاندې کولو پلان جوړولی شي. د مصنوعي ځیرکتیا له شورا وغواړئ چې خطرونه وارزوي. ستاسو په اجازه AI Twin عامو پوښتنو ته ځواب ورکولی شي."
+    ]
+  }
+}

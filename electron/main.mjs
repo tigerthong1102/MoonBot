@@ -145,6 +145,7 @@ const { createDesktopWorkspaceManager } = require("./desktop-workspace.cjs");
 const { createTrustedApprovalModeCoordinator } = require("./approval-trusted-mode.cjs");
 const { DESKTOP_MUTATION_HEADER, desktopServerHeaders } = require("./desktop-server-auth.cjs");
 const { MIN_BOUNDS, normalizeUnreadCount, resolveWindowState } = require("./window-state.cjs");
+import { desktopInboxLinks } from "./inbox-link.mjs";
 import { createPersonalInbox } from "./personal-inbox-view.mjs";
 import { configureStartupBotIdentity, internalDeepLink, packagedSmokeHome, startupPorts, queueIncomingChatLink, startupBotDataDir, unavailableStartupBotCloud } from "./startupbot-identity.mjs";
 configureStartupBotIdentity(app);
@@ -245,20 +246,16 @@ function revealForLink() {
   openWindowForLink?.();
 }
 
-function queuePackageInstall(rawLink) {
-  const packageUrl = packageUrlFromDeepLink(rawLink);
-  if (!packageUrl) return false;
-  pendingPackageInstallUrl = packageUrl;
-  revealForLink();
-  deliverPackageInstall();
-  return true;
-}
-
+const queuePackageInstall = rawLink => queueIncomingChatLink(rawLink, {
+  parse: packageUrlFromDeepLink, store: link => { pendingPackageInstallUrl = link; }, reveal: revealForLink, deliver: deliverPackageInstall,
+});
 const queueChatLink = rawLink => queueIncomingChatLink(rawLink, { parse: chatLinkFrom, store: link => { pendingChatLink = link; }, reveal: revealForLink, deliver: deliverChatLink });
+
+const inboxLinks = desktopInboxLinks(process.argv, revealForLink, () => mainWindow, () => inbox);
 
 app.on("open-url", (event, url) => {
   url = internalDeepLink(url);
-  if (!teamLinks.fromUrl(url) && !queueOrganizationEntry(url) && !cloudEntry.fromUrl(url) && !queuePackageInstall(url) && !appLaunches.fromUrl(url) && !queueChatLink(url)) return;
+  if (!teamLinks.fromUrl(url) && !queueOrganizationEntry(url) && !cloudEntry.fromUrl(url) && !queuePackageInstall(url) && !appLaunches.fromUrl(url) && !queueChatLink(url) && !inboxLinks.receive(url)) return;
   event.preventDefault();
 });
 
@@ -269,6 +266,7 @@ app.on("second-instance", (_event, commandLine) => {
     return;
   }
   if (cloudEntry.fromArgs(commandLine)) return; if (teamLinks.fromArgs(commandLine)) return; if (appLaunches.fromArgs(commandLine)) return; if (commandLine.includes(HIDDEN_ARG)) return; // a second login entry stays out of sight
+  if (commandLine.some(inboxLinks.receive)) return;
   const packageUrl = packageUrlFromCommandLine(commandLine);
   if (packageUrl) pendingPackageInstallUrl = packageUrl;
   const chatLink = chatLinkFromCommandLine(commandLine);
@@ -2018,7 +2016,7 @@ function createWindow({ deferNavigation = false } = {}) {
   // Not did-finish-load: Electron still reports the main frame as loading then.
   win.webContents.on("did-stop-loading", () => {
     deliverPackageInstall(win);
-    deliverChatLink(win); desktopNotifications.arrived(); placesTogether.arrived(); togetherBackground.settled(); newBotThere.arrived();
+    deliverChatLink(win); inboxLinks.deliver(); desktopNotifications.arrived(); placesTogether.arrived(); togetherBackground.settled(); newBotThere.arrived();
   });
   win.webContents.on("did-finish-load", () => void serverLending.offer(win));
 

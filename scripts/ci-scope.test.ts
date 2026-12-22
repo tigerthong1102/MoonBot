@@ -291,6 +291,7 @@ describe("CI outputs", () => {
       "electron/updater.test.mjs",
       "scripts/after-pack.test.mjs",
       "scripts/generate-locale.test.mjs",
+      "scripts/inbox-startup.test.mjs",
       "scripts/vietnamese-locales.test.mjs",
       "scripts/testing/opc-business.test.mjs",
       "scripts/startupbot-runtime-branding.test.ts",

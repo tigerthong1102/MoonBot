@@ -1,3 +1,4 @@
+import { saveOnAndroid } from "./mobile-inbox-voice.js";
 import { t } from "./inbox-i18n.js";
 
 const panel = document.getElementById("safety-confirm");
@@ -40,7 +41,10 @@ export function requestDownload(name, path) {
   return button;
 }
 
-download.onclick = () => panel.close("download");
+download.onclick = event => {
+  saveOnAndroid(event, download.download, download.href);
+  panel.close("download");
+};
 panel.addEventListener("close", () => {
   download.removeAttribute("href");
   download.removeAttribute("download");
@@ -51,6 +55,10 @@ export function renderRequest(actions, room, {node, button, icon, act, report, h
   const direct = room.kind === "direct";
   const preview = room.firstText ? node("blockquote", room.firstText)
     : node("p", t("personalInbox.inviteFrom", { email: room.inviter }));
+  if (room.joinAs && room.ownHandle) {
+    const twin = "@AITwin." + room.ownHandle;
+    preview.append(node("strong", " · " + (room.joinAs === "both" ? "@" + room.ownHandle + " + " : "") + twin));
+  }
   const accept = act(direct ? t("personalInbox.acceptChat") : t("personalInbox.join"), "accept", t("personalInbox.joined"));
   const decline = act(t("personalInbox.decline"), "leave", t("personalInbox.declined"));
   const block = act(t("personalInbox.blockInviter"), "block", t("personalInbox.inviterBlocked"));

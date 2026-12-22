@@ -1,4 +1,5 @@
 import Combine
+import Network
 import SwiftUI
 import UIKit
 import WebKit
@@ -63,25 +64,44 @@ struct PersonalInboxView: View {
 
     let origin: URL
     @State private var attempt = 0
+    @State private var canRetryAutomatically = true
 
     var body: some View {
-        InboxAttempt(origin: origin) { attempt += 1 }.id(attempt)
+        InboxAttempt(origin: origin, canRetryAutomatically: canRetryAutomatically) { automatic in
+            canRetryAutomatically = !automatic
+            attempt += 1
+        }.id(attempt)
     }
 }
 
 private struct InboxAttempt: View {
     let origin: URL
-    let retry: () -> Void
+    let canRetryAutomatically: Bool
+    let retry: (Bool) -> Void
     @State private var ready = false
     @State private var failed = false
 
     var body: some View {
-        if failed {
+        if failed && !ready && canRetryAutomatically {
+            ProgressView().accessibilityLabel("Messages").task {
+                try? await Task.sleep(for: .milliseconds(800))
+                if !Task.isCancelled { retry(true) }
+            }
+        } else if failed {
             ContentUnavailableView {
                 Label("Couldn't load", systemImage: "bubble.left.and.bubble.right")
             } actions: {
-                Button("Retry", action: retry).buttonStyle(.borderedProminent).controlSize(.large)
+                Button("Retry") { retry(false) }.buttonStyle(.borderedProminent).controlSize(.large)
                     .accessibilityIdentifier("retry-personal-inbox")
+            }
+            .task {
+                guard !ready else { return }
+                var offline = false
+                for await path in NWPathMonitor() {
+                    guard !Task.isCancelled else { return }
+                    if path.status == .satisfied && offline { retry(false); return }
+                    offline = path.status != .satisfied
+                }
             }
         } else {
             InboxWebPage(origin: origin) { loaded in
@@ -113,6 +133,7 @@ struct InboxWebPage: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
+        configuration.userContentController.add(context.coordinator, name: "startupbotInboxPush")
         configuration.userContentController.add(context.coordinator, name: "startupbotVoice")
         configuration.userContentController.add(context.coordinator, name: "startupbotVoiceCaption")
         let view = WKWebView(frame: .zero, configuration: configuration)
@@ -143,6 +164,7 @@ struct InboxWebPage: UIViewRepresentable {
         coordinator.check?.cancel()
         view.navigationDelegate = nil
         coordinator.stop()
+        view.configuration.userContentController.removeScriptMessageHandler(forName: "startupbotInboxPush")
         view.configuration.userContentController.removeScriptMessageHandler(forName: "startupbotVoice")
         view.configuration.userContentController.removeScriptMessageHandler(forName: "startupbotVoiceCaption")
         view.stopLoading()
@@ -174,7 +196,20 @@ struct InboxWebPage: UIViewRepresentable {
                 && url?.user == nil && url?.password == nil
         }
 
+        private func trustedDownload(_ url: URL?) -> Bool {
+            if trusted(url) { return true }
+            guard let url, url.scheme == "blob",
+                  let source = URL(string: String(url.absoluteString.dropFirst(5))),
+                  trusted(source), source.query == nil, source.fragment == nil else { return false }
+            return UUID(uuidString: String(source.path.dropFirst())) != nil
+        }
+
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "startupbotInboxPush", message.frameInfo.isMainFrame,
+               trusted(message.frameInfo.request.url), trusted(view?.url), let user = message.body as? String {
+                InboxDelivery.shared.refresh(account: user)
+                return
+            }
             guard message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url), trusted(view?.url), view?.window != nil,
                   let command = message.body as? [String: String], let id = command["id"], UUID(uuidString: id) != nil else { return }
             switch command["action"] {
@@ -212,9 +247,12 @@ struct InboxWebPage: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            guard action.targetFrame?.isMainFrame == true, trusted(action.request.url) else { decisionHandler(.cancel); return }
-            if action.shouldPerformDownload { decisionHandler(.download); return }
-            decisionHandler(.allow)
+            guard action.targetFrame?.isMainFrame == true else { decisionHandler(.cancel); return }
+            if action.shouldPerformDownload && action.sourceFrame.isMainFrame && trusted(action.sourceFrame.request.url) {
+                decisionHandler(trustedDownload(action.request.url) ? .download : .cancel)
+                return
+            }
+            decisionHandler(trusted(action.request.url) ? .allow : .cancel)
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -240,7 +278,7 @@ struct InboxWebPage: UIViewRepresentable {
                 guard let webView else { return }
                 let script = """
                 (() => {
-                  const panels = ['inbox', 'signin', 'twin-username-setup'].map(id => document.getElementById(id)).filter(Boolean);
+                  const panels = ['inbox', 'signin', 'twin-username-setup', 'startup-retry'].map(id => document.getElementById(id)).filter(Boolean);
                   if (!panels.length) return 'missing';
                   return panels.some(panel => !panel.hidden) ? 'ready' : 'loading';
                 })()
@@ -261,7 +299,7 @@ struct InboxWebPage: UIViewRepresentable {
 
         func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
                       suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
-            guard trusted(response.url) else { completionHandler(nil); return }
+            guard trustedDownload(response.url) else { completionHandler(nil); return }
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)) != nil else {
                 completionHandler(nil)

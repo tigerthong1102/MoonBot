@@ -46,12 +46,13 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
   for (const m of detail.members) {
     const isOwner = m.id === detail.group.owner;
     const role = isOwner ? t("personalInbox.owner") : m.admin ? t("personalInbox.admin") : t("personalInbox.member");
-    const li = participant(m.username ?? m.email, role, m.muted);
+    const name = m.twinOnly ? "@AITwin." + m.twinHandle : m.username ?? m.email;
+    const li = participant(name, role, m.muted, m.twinOnly);
     li.dataset.search = m.email;
     if (manager && m.id !== me.id && !isOwner && (owner || !m.admin)) {
-      const menu = participantMenu(m.username ?? m.email, "user:" + m.id);
+      const menu = participantMenu(name, "user:" + m.id);
       const fields = { person: m.id };
-      if (owner) {
+      if (owner && !m.twinOnly) {
         menu.append(
           actionButton(m.admin ? t("personalInbox.demote") : t("personalInbox.promote"), m.admin ? "demote" : "promote", fields),
         );
@@ -70,9 +71,9 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
       li.append(menu);
     }
     list.append(li);
-    if (m.twinInvited) {
+    if (m.twinInvited && !m.twinOnly) {
       const owner = m.username ?? m.email;
-      const label = m.twinHandle ? "@Twin." + m.twinHandle + " · " + t("personalInbox.groupTwinTitle")
+      const label = m.twinHandle ? "@AITwin." + m.twinHandle + " · " + t("personalInbox.groupTwinTitle")
         : t("personalInbox.groupTwinOwner", { owner });
       list.append(node("li", label));
     }
@@ -118,6 +119,7 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
     };
     menu.append(rename);
     for (const [key, label, on] of [
+      ...(owner ? [["visibility", t("personalInbox.publicGroup"), detail.group.isPublic]] : []),
       ["approval", t("personalInbox.requireApproval"), detail.group.approval],
       ["announcements", t("personalInbox.announcementMode"), detail.group.announcements],
     ]) {
@@ -127,14 +129,14 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
       control.append(on ? t("personalInbox.onSuffix") : t("personalInbox.offSuffix"));
       menu.append(control);
     }
-    menu.append(
+    if (!detail.group.isPublic) menu.append(
       actionButton(
         detail.group.link ? t("personalInbox.rotate") : t("personalInbox.newLink"),
         "newLink",
         {},
       ),
     );
-    if (detail.group.link)
+    if (detail.group.link && !detail.group.isPublic)
       menu.append(
         actionButton(t("personalInbox.revoke"), "revokeLink", {}),
       );

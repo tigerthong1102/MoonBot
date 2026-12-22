@@ -1,11 +1,20 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { shareContent } from "../shared/inbox-share.ts";
-import { skillTitle, workRequest } from "../cloudflare/control-plane/inbox/public/inbox-share.js";
+import { canUseSkill, skillTitle, workRequest } from "../cloudflare/control-plane/inbox/public/inbox-share.js";
 
 vi.mock("../cloudflare/control-plane/inbox/public/inbox-i18n.js", () => ({ t:key => key }));
 
 describe("sharing in direct chats and groups", () => {
+  it("offers personal library actions only for Skills the server can read", () => {
+    const file = { kind: "file", body: "SKILL.md", fileSize: 65536 };
+    expect(canUseSkill({ kind: "skill" })).toBe(true);
+    expect(canUseSkill(file)).toBe(true);
+    expect(canUseSkill({ ...file, fileSize: 65537 })).toBe(false);
+    expect(canUseSkill({ ...file, sealed: "packet" })).toBe(false);
+    expect(canUseSkill({ ...file, sealed: "packet", privateURL: "blob:local" })).toBe(false);
+  });
+
   it("recognizes direct requests and bot requests without treating quoted messages as commands", () => {
     expect(workRequest("/skill weekly-plan")).toEqual({kind:"skill", query:"weekly-plan"});
     expect(workRequest("@Research bot /plugin dashboard")).toEqual({bot:"Research bot",kind:"plugin",query:"dashboard"});

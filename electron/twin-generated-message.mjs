@@ -1,8 +1,10 @@
 export const generatedReviewWindowMs = 5 * 60_000;
 export const generatedRoomLimit = 8;
 
-export function generatedMandateInput(question, context) {
-  return JSON.stringify([question, context.map(entry => [entry.seq, entry.text])]);
+export function generatedMandateInput(question, context, turn) {
+  const fields = [question, context.map(entry => [entry.seq, entry.text])];
+  if (turn) fields.push([turn.number, turn.limit, turn.topicLength, turn.previous]);
+  return JSON.stringify(fields);
 }
 
 function mandateFields(mandate) {

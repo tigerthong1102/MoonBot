@@ -69,6 +69,7 @@ function parse(raw) {
   // Security: with usage data off, its id is not kept, whatever the file says.
   const analyticsOn = record.analytics !== false && (record.analytics !== true || record.ga4 === true);
   return { seen, ...(typeof record.analytics === "boolean" ? analyticsOn ? { analytics: true, ga4: true } : { analytics: false } : {}),
+    ...(record.analytics === true && analyticsOn && record.aiMetrics === true ? { aiMetrics: true } : {}),
     ...(record.analytics === true && analyticsOn && typeof record.analyticsVersion === "string" &&
       /^\d+\.\d+\.\d+$/.test(record.analyticsVersion) ? { analyticsVersion: record.analyticsVersion } : {}),
     ...(analyticsOn && typeof record.analyticsId === "string" && INSTALL_ID.test(record.analyticsId) ? { analyticsId: record.analyticsId } : {}),
@@ -121,6 +122,14 @@ export function createDesktopPrefs({ read, write }) {
     },
     /** null until a choice is saved. */
     analytics: () => current().analytics ?? null,
+    aiMetrics: () => current().analytics === true && current().aiMetrics === true,
+    setAiMetrics(enabled) {
+      const { aiMetrics: _previous, ...rest } = current();
+      const next = enabled === true && rest.analytics === true ? { ...rest, aiMetrics: true } : rest;
+      if (!enabled) record = next;
+      write(next);
+      record = next;
+    },
     analyticsVersion: () => current().analyticsVersion ?? null,
     setAnalyticsVersion(version) {
       if (current().analytics === true && current().analyticsVersion !== version) save({ ...current(), analyticsVersion: version });
@@ -128,7 +137,7 @@ export function createDesktopPrefs({ read, write }) {
     /** Security: turning the switch off deletes the analytics id; turning it on again starts a new id. The daily
      * check-in keeps its own id and day: it has a switch of its own. */
     setAnalytics(enabled) {
-      const { analyticsId: _id, analyticsVersion: _version, ...rest } = current();
+      const { analyticsId: _id, analyticsVersion: _version, aiMetrics: _metrics, ...rest } = current();
       save(enabled === true ? { ...current(), analytics: true, ga4: true } : { ...rest, analytics: false, ga4: undefined });
     },
     /**
@@ -271,6 +280,14 @@ export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page,
   ipcMain.on("desktop-analytics:event", (event, name, milliseconds) => {
     if (page(event) === "local" && typeof name === "string" && !silenced()) void sendAnalytics(name, milliseconds);
   });
+  ipcMain.on("desktop-analytics:ai-read", event => {
+    event.returnValue = page(event) === "local" && !silenced() && store().aiMetrics();
+  });
+  ipcMain.handle("desktop-analytics:ai-set", from("desktop-analytics:ai-set", ["local"], (_, enabled) => {
+    if (enabled !== true) void sendAnalytics("stop");
+    try { store().setAiMetrics(enabled === true && !silenced()); } finally { analyticsChosen(); }
+    return store().aiMetrics();
+  }));
   ipcMain.on("desktop-analytics:id", event => {
     try { event.returnValue = page(event) === "local" && !silenced() ? store().analyticsId() : null; } catch { event.returnValue = null; }
   });

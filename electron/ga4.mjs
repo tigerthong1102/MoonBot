@@ -6,7 +6,7 @@ import { readLastRunVersion } from "./startup-cache-eviction.mjs";
 
 const configured = new WeakSet();
 const streams = { production: "G-Z99Z5F09KX", testing: "G-68HNFBDDV7" };
-const events = new Set(["message_sent", "bot_created", "connector_connect", "call_started", "group_call_started",
+const events = new Set(["ai_turn", "message_sent", "bot_created", "connector_connect", "call_started", "group_call_started",
   "mcp_connected", "computer_started", "computer_sharing_enabled", "automation_started",
   "room_created", "onboarding_completed", "mcp_apps_changed", "automations_opened", "computer_use_opened", "ai_twin_opened"]);
 export function analyticsSilenced({ packaged, env, home }) {
@@ -61,7 +61,10 @@ export function createDesktopGa({ app, session, WebContentsView, prefs, readConf
     lastUser = null;
     if (!contents.isDestroyed()) contents.close();
   }
-  async function send(name, engagement = 0) {
+  async function send(name, engagement = 0, metrics) {
+    // Only the private utility port supplies a third argument. Never accept a renderer payload.
+    const detail = name === "ai_turn";
+    if (detail && (!metrics || !started || !prefs.aiMetrics?.())) return;
     if (name === "stop") return stop();
     if (name !== "app_opened" && name !== "desktop_engagement" && !events.has(name)) return;
     if (name === "desktop_engagement" && (!Number.isInteger(engagement) || engagement <= 0 || engagement > 60000)) return;
@@ -98,7 +101,7 @@ export function createDesktopGa({ app, session, WebContentsView, prefs, readConf
       }
       const current = generation;
       await loading;
-      if (current !== generation || !allowed() || !view) return;
+      if (current !== generation || !allowed() || !view || (detail && !prefs.aiMetrics?.())) return;
       const user_id = accountKey(account(), env.STARTUPBOT_ACCOUNT_CHAT_ORIGIN || env.STARTUPBOT_MOBILE_ORIGIN);
       const names = started ? [] : ["app_opened"];
       if (!started && previous === null) names.push("app_first_open");
@@ -106,7 +109,7 @@ export function createDesktopGa({ app, session, WebContentsView, prefs, readConf
       const opening = !started;
       started = true;
       if (name !== "app_opened") names.push(name);
-      const params = name === "desktop_engagement"
+      const params = detail ? metrics : name === "desktop_engagement"
         ? {engagement_time_msec: engagement} : {};
       const fields = dimensions(environment, process.platform, version);
       const identify = user_id === lastUser ? "" : `gtag("set",{user_id:${JSON.stringify(user_id)}});`;
@@ -116,6 +119,12 @@ export function createDesktopGa({ app, session, WebContentsView, prefs, readConf
       if (opening && current === generation && allowed()) prefs.setAnalyticsVersion?.(version);
     } catch (error) { if (testing) console.error(error.message); stop(); } finally { pending--; }
   }
+  send.syncAiMetrics = proc => {
+    try {
+      const enabled = prefs.aiMetrics?.() === true && !analyticsSilenced({ packaged: app.isPackaged, env, home: app.getPath("home") });
+      proc?.postMessage({ type: "startupbot:ai-consent", enabled });
+    } catch {}
+  };
   app.on("before-quit", stop);
   return send;
 }

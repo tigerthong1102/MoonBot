@@ -8828,6 +8828,8 @@
   "settings.notificationStatus.testBody": "봇이 작업을 마치거나 도움이 필요할 때 이런 알림이 표시됩니다.",
   "helperIntro.chip.notify": "알림 켜기",
   "server.reports.off": "@devs 피드백이 꺼져 있어서 StartupBot 팀에 아무것도 보내지 않았어요. 리포트를 보내려면 [설정 → 개인 정보]({link})에서 StartupBot 개선에 참여하기를 켜세요.",
+  "settings.privacy.aiMetrics.title": "AI 사용 통계 공유",
+  "settings.privacy.aiMetrics.subtitle": "공개 모델명, 엔진, 작업 유형과 상태, 소요 시간, 토큰 수, 도구 호출 횟수, 과금 방식과 보고된 비용 또는 예상 비용을 Google Analytics에 전송합니다. 작업 내용은 전송하지 않습니다.",
   "settings.privacy.usageData.title": "StartupBot 개선에 참여하기",
   "settings.privacy.usageData.subtitle": "Google Analytics에 기능 사용 정보와 임의 설치 ID를 보내며 로그인 시 가명 처리된 계정 ID도 보냅니다. 메시지, 파일, 키는 보내지 않습니다. 이 설정을 끄면 @devs 피드백도 꺼지고 웹사이트 아이콘을 불러오지 않아요.",
   "settings.privacy.link": "각각 보내는 내용",

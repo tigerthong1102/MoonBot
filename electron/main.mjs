@@ -317,7 +317,7 @@ const serverSupervisor = createServerSupervisor({
   restart: () => startServerOn(SERVER_PORT),
   stop: stopUtilityServer, keepTrying: () => alwaysOnHome.on(),
   onReady(proc) {
-    serverProc = proc;
+    serverProc = proc; sendAnalytics.syncAiMetrics(proc);
     syncDesktopMutationToken(proc); // The child has now registered its private IPC receiver.
     serverReady = true;
     serverStartConflictOnly = false;
@@ -507,8 +507,7 @@ function slog(line) {
       logStream = fs.createWriteStream(path.join(LOG_DIR, "server.log"), { flags: "a" });
     }
     logStream.write(`[${new Date().toISOString()}] ${line}\n`);
-  } catch {
-  }
+  } catch {}
 }
 
 const readLocalConfig = () => jsonFile(path.join(desktopDataDir(), "config.json")).read(), sendAnalytics = createDesktopGa({ app, session, WebContentsView, prefs: nativeText.prefs, readConfig: readLocalConfig, account: () => companionAccountCleanupPending(secureCredentials) ? null : storedAccount(secureCredentials)?.userId ?? cloudAccount?.state()?.account?.id });
@@ -1119,6 +1118,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
   proc.on("message", (message) => {
     if (!serverSupervisor.isCurrent(proc)) return;
     try {
+      if (message?.type === "startupbot:ai-turn") return void sendAnalytics("ai_turn", 0, message.metrics);
       if (receiveTwinReview(proc, message, mainWindow, win => serverSupervisor.isCurrent(proc) && win === mainWindow && senderIsLocal({ sender: win.webContents }), nativeT,
         (win, options) => showInboxReview(win, options, inbox.skin(win)))) return;
       if (browserPanes.receive(proc, message) || trustedApprovalMode.receive(proc, message)) return;
@@ -2914,7 +2914,7 @@ app.whenReady().then(async () => { launchRecord.mark("ready");
   registerUpdaterIpc({ pageAllowed: updaterPageAllowed, serverPage: event => activePageOrigin(event), confirmRestart: async (version, server) => Boolean(mainWindow && !mainWindow.isDestroyed()) && (await dialog.showMessageBox(mainWindow, { type: "question", message: nativeT("native.update.forServer", { version, server }), detail: nativeT("native.update.forServerDetail"), buttons: [nativeT("native.update.restartNow"), nativeT("native.update.notNow")], defaultId: 0, cancelId: 1, noLink: true })).response === 0 });
   desktopPrefs = nativeText.prefs;
   updatesConsent = registerDesktopPrefs({ ipcMain, cloudAccount: () => cloudAccount, prefs: desktopPrefs, localConfig: jsonFile(path.join(desktopDataDir(), "config.json")).read, cloudOffered: () => cloudAccountRestored().then(cloudOffersReady),
-    frame: { made: () => windowFrameMade, restarts: process.platform === "win32", changed: () => void broadcastDesktopCapabilities() }, silenced: () => analyticsSilenced({ packaged: app.isPackaged, env: process.env, home: app.getPath("home") }), analyticsChosen: () => { if (!nativeText.prefs.analytics()) void sendAnalytics("stop"); }, sendAnalytics,
+    frame: { made: () => windowFrameMade, restarts: process.platform === "win32", changed: () => void broadcastDesktopCapabilities() }, silenced: () => analyticsSilenced({ packaged: app.isPackaged, env: process.env, home: app.getPath("home") }), analyticsChosen: () => { sendAnalytics.syncAiMetrics(serverProc); if (!nativeText.prefs.analytics()) void sendAnalytics("stop"); }, sendAnalytics,
     languageChanged: (language, sender) => {
       for (const win of appWindows()) if (!win.isDestroyed() && win.webContents !== sender) win.webContents.send("desktop-language:changed", language);
       chromeRail.send("desktop-language:changed", language);

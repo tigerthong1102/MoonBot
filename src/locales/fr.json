@@ -5043,6 +5043,8 @@
   "settings.notificationStatus.testBody": "Vous en verrez une comme celle-ci quand un bot termine ou a besoin de vous.",
   "helperIntro.chip.notify": "Activer les notifications",
   "server.reports.off": "Les retours @devs sont désactivés, donc rien n'a été envoyé à l'équipe StartupBot. Pour envoyer des rapports, activez Aider à améliorer StartupBot dans [Paramètres → Confidentialité]({link}).",
+  "settings.privacy.aiMetrics.title": "Partager les statistiques d’utilisation de l’IA",
+  "settings.privacy.aiMetrics.subtitle": "Google Analytics reçoit le nom public du modèle, le moteur, le type de tâche, son statut, sa durée, le nombre de jetons et d’appels aux outils, le mode de facturation et le coût indiqué ou estimé. Le contenu reste privé.",
   "settings.privacy.usageData.title": "Aider à améliorer StartupBot",
   "settings.privacy.usageData.subtitle": "Google Analytics reçoit les fonctions utilisées, un identifiant aléatoire d’installation et, après connexion, un identifiant de compte pseudonyme. Aucun message, fichier ou clé. Désactiver ceci désactive aussi les retours @devs et ne charge aucune icône de site.",
   "settings.privacy.link": "Ce que chacun envoie",

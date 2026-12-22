@@ -144,3 +144,33 @@ test("one first launch per profile and one update per version even after cache e
   assert.match(calls.join(""),/app_updated/);
   assert.doesNotMatch(calls.join(""),/app_first_open/);
 });
+
+test("only an opted-in private server event reaches the AI report", async () => {
+  const calls = [];
+  let enabled = false;
+  class View {
+    webContents = {isDestroyed:()=>false, setWindowOpenHandler(){}, on(){}, loadURL:async()=>{}, executeJavaScript:async js=>calls.push(js)};
+  }
+  const send = createDesktopGa({
+    app:{getPath:()=>"/nonexistent-ga4-test",getVersion:()=>"1.0.3",isPackaged:true,on(){}},
+    session:{fromPartition:()=>({setPermissionRequestHandler(){},setPermissionCheckHandler(){},protocol:{handle(){}}})},
+    WebContentsView:View, prefs:{analytics:()=>true, analyticsId:()=>id, aiMetrics:()=>enabled},
+    readConfig:()=>({}),account:()=>null,env:{}
+  });
+  await send("app_opened");
+  await send("ai_turn", 0, {ai_model:"gpt-5.4"});
+  enabled = true;
+  const consent = [];
+  const port = { postMessage: value => consent.push(value) };
+  send.syncAiMetrics(port);
+  await send("ai_turn", {prompt:"private"});
+  const inFlight = send("ai_turn", 0, {ai_model:"gpt-5.4"});
+  enabled = false;
+  send.syncAiMetrics(port);
+  assert.deepEqual(consent, [true,false].map(enabled => ({type:"startupbot:ai-consent",enabled})));
+  await inFlight;
+  assert.doesNotMatch(calls.join(""),/ai_turn|private/);
+  enabled = true;
+  await send("ai_turn", 0, {ai_model:"gpt-5.4"});
+  assert.match(calls.join(""),/"ai_model":"gpt-5.4"/);
+});

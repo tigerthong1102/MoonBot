@@ -1,6 +1,11 @@
 import { t } from "./inbox-i18n.js";
 import { inboxSelect } from "./inbox-select.js";
 
+export function canUseSkill(post) {
+  if (post.sealed) return false;
+  return post.kind === "skill" || (post.kind === "file" && /^skill\.md$/i.test(post.body) && post.fileSize <= 65536);
+}
+
 export function skillTitle(body) {
   return (body.match(/^name:[ \t]*["']?([^\r\n"']+)/m)?.[1] ||
     body.match(/^#\s+(.+)$/m)?.[1] || body.trim().split("\n", 1)[0]).trim().slice(0, 100);

@@ -3,7 +3,7 @@ import { invitationLanguages } from "./inbox-messages.js";
 import { installTwinDirect } from "./twin-direct.js";
 import { messageSearch, contactTarget } from "./inbox-search.js";
 import { roomMenu } from "./inbox-room-menu.js";
-import { botAddress, workSharing, workRequest, skillTitle } from "./inbox-share.js";
+import { botAddress, canUseSkill, workSharing, workRequest, skillTitle } from "./inbox-share.js";
 import { localizeCodeField } from "./catalog-i18n.js";
 import { postPayload, transferStore } from "./inbox-transfers.js";
 import { createOutbox } from "./inbox-outbox.js";
@@ -1640,7 +1640,7 @@ function renderPosts() {
         joinToken = token; return showGroupInvitation();
       }));
     }
-    const skill = p.kind === "skill" || (p.kind === "file" && /^skill\.md$/i.test(p.body) && p.fileSize <= 65536);
+    const skill = canUseSkill(p);
     if (skill || p.kind === "task") {
       const save = button(t(skill ? "personalInbox.saveSkill" : "personalInbox.acceptTask"), async () => {
         const owner = me?.id;

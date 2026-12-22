@@ -80,3 +80,67 @@ test("only fixed events reach the sandbox and opt-out closes it", async () => {
   assert.ok(closed);
   assert.doesNotMatch(calls.join(""),/bot_created/);
 });
+
+test("local owner and automation exclusions survive packaged launches without disclosing an identity", async t => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const home = mkdtempSync(join(tmpdir(), "analytics-owner-"));
+  t.after(() => rmSync(home, {recursive:true,force:true}));
+  for (const key of ["CODEX_THREAD_ID","CODEX_CI","STARTUPBOT_ANALYTICS_EXCLUDE","PLAYWRIGHT_TEST_BASE_URL"]) {
+    assert.equal(analyticsSilenced({packaged:true,env:{[key]:"1"},home}),true);
+  }
+  assert.equal(analyticsSilenced({packaged:true,env:{},home}),false);
+  writeFileSync(join(home, ".startupbot-exclude-analytics"), "");
+  let reads = 0;
+  const send = createDesktopGa({app:{getPath:()=>home,getVersion:()=>"1.0.3",isPackaged:true,on(){}},
+    prefs:{analytics(){ reads++; return true; }},env:{}});
+  assert.equal(analyticsSilenced({packaged:true,env:{},home}),true);
+  await send("app_opened");
+  assert.equal(reads, 0);
+});
+
+test("one first launch per profile and one update per version even after cache eviction", async t => {
+  const {createDesktopPrefs} = await import("./desktop-prefs.mjs");
+  const {mkdtempSync,rmSync,writeFileSync,unlinkSync} = await import("node:fs");
+  const {tmpdir} = await import("node:os");
+  const {join} = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(),"ga4-version-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  let record;
+  const store = () => createDesktopPrefs({read:()=>record,write:value=>{record=value;}});
+  const calls = [];
+  class View {
+    webContents = {isDestroyed:()=>false, setWindowOpenHandler(){}, on(){},loadURL:async()=>{},executeJavaScript:async js=>calls.push(js)};
+  }
+  const launch = async version => {
+    const prefs = store();
+    const send = createDesktopGa({
+      app:{getPath:()=>dir,getVersion:()=>version,isPackaged:true,on(){}},
+      session:{fromPartition:()=>({setPermissionRequestHandler(){},setPermissionCheckHandler(){},protocol:{handle(){}}})},
+      WebContentsView:View, prefs, readConfig:()=>({}),account:()=>null,env:{}
+    });
+    for (const ms of [-1,0,0.5,60001,Infinity,"1000"]) await send("desktop_engagement",ms);
+    await send("app_opened");
+    await send("app_opened");
+  };
+  store().setAnalytics(true);
+  for (const version of ["1.0.3","1.0.3","1.0.4","1.0.4"]) await launch(version);
+  const all = calls.join("");
+  assert.equal(all.match(/app_first_open/g)?.length,1);
+  assert.equal(all.match(/app_updated/g)?.length,1);
+  assert.equal(all.match(/app_opened/g)?.length,4);
+  assert.doesNotMatch(all,/desktop_engagement/);
+  assert.equal(store().analyticsVersion(),"1.0.4");
+  store().setAnalytics(false);
+  assert.equal(store().analyticsVersion(),null);
+  assert.equal(store().analyticsId(),null);
+  const legacy = join(dir,"last-run-version.json");
+  writeFileSync(legacy,JSON.stringify({version:"1.0.2"}));
+  calls.length=0;
+  store().setAnalytics(true);
+  await launch("1.0.3");
+  unlinkSync(legacy);
+  assert.match(calls.join(""),/app_updated/);
+  assert.doesNotMatch(calls.join(""),/app_first_open/);
+});

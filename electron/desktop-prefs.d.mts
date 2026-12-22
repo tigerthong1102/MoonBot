@@ -42,6 +42,8 @@ export interface DesktopPrefs {
   setAnalytics(enabled: boolean): void;
   /** Random, made on first use; null with analytics off, and none is made then. */
   analyticsId(): string | null;
+  analyticsVersion(): string | null;
+  setAnalyticsVersion(version: string): void;
   activeDay(): string | null;
   setActiveDay(day: string): void;
   language(): string | null;

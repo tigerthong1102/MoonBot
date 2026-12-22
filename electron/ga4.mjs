@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { desktopPrivacy } from "./desktop-privacy.mjs";
 import { readLastRunVersion } from "./startup-cache-eviction.mjs";
@@ -7,7 +9,12 @@ const streams = { production: "G-Z99Z5F09KX", testing: "G-68HNFBDDV7" };
 const events = new Set(["message_sent", "bot_created", "connector_connect", "call_started", "group_call_started",
   "mcp_connected", "computer_started", "computer_sharing_enabled", "automation_started",
   "room_created", "onboarding_completed", "mcp_apps_changed", "automations_opened", "computer_use_opened", "ai_twin_opened"]);
-export const analyticsSilenced = ({ packaged, env }) => (!packaged && env.STARTUPBOT_GA4_QA !== "1") || (packaged && env.STARTUPBOT_GA4_QA === "1") || env.OMB_SMOKE_TEST === "1" || Boolean(env.CI);
+export function analyticsSilenced({ packaged, env, home }) {
+  if (env.CI || env.OMB_SMOKE_TEST === "1" || env.STARTUPBOT_ANALYTICS_EXCLUDE === "1") return true;
+  if (!packaged) return env.STARTUPBOT_GA4_QA !== "1";
+  return env.STARTUPBOT_GA4_QA === "1" || Boolean(env.CODEX_THREAD_ID || env.CODEX_CI || env.PLAYWRIGHT_TEST_BASE_URL)
+    || Boolean(home && existsSync(join(home, ".startupbot-exclude-analytics")));
+}
 
 export function accountKey(id, origin) {
   if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{16,100}$/.test(id)) return null;
@@ -40,11 +47,11 @@ gtag("set",${JSON.stringify(config)});gtag("js",new Date());gtag("config","${id}
 export function createDesktopGa({ app, session, WebContentsView, prefs, readConfig, account, env = process.env }) {
   const testing = !app.isPackaged && env.STARTUPBOT_GA4_QA === "1";
   const environment = testing ? "testing" : "production";
-  const previous = readLastRunVersion(app.getPath("userData"));
+  const previous = prefs.analyticsVersion?.() ?? readLastRunVersion(app.getPath("userData"));
   const version = app.getVersion();
   let view, loading, lastUser = null, started = false, generation = 0, pending = 0;
   function allowed() {
-    return !analyticsSilenced({packaged: app.isPackaged, env}) && prefs.analytics() === true && desktopPrivacy(readConfig, env).usageData;
+    return !analyticsSilenced({packaged: app.isPackaged, env, home: app.getPath("home")}) && prefs.analytics() === true && desktopPrivacy(readConfig, env).usageData;
   }
   function stop() {
     generation++;
@@ -57,6 +64,7 @@ export function createDesktopGa({ app, session, WebContentsView, prefs, readConf
   async function send(name, engagement = 0) {
     if (name === "stop") return stop();
     if (name !== "app_opened" && name !== "desktop_engagement" && !events.has(name)) return;
+    if (name === "desktop_engagement" && (!Number.isInteger(engagement) || engagement <= 0 || engagement > 60000)) return;
     if (pending >= 32) return;
     pending++;
     try {
@@ -95,15 +103,17 @@ export function createDesktopGa({ app, session, WebContentsView, prefs, readConf
       const names = started ? [] : ["app_opened"];
       if (!started && previous === null) names.push("app_first_open");
       if (!started && previous && previous !== version) names.push("app_updated");
+      const opening = !started;
       started = true;
       if (name !== "app_opened") names.push(name);
-      const params = name === "desktop_engagement" && Number.isInteger(engagement) && engagement > 0 && engagement <= 60000
+      const params = name === "desktop_engagement"
         ? {engagement_time_msec: engagement} : {};
       const fields = dimensions(environment, process.platform, version);
       const identify = user_id === lastUser ? "" : `gtag("set",{user_id:${JSON.stringify(user_id)}});`;
       lastUser = user_id;
       await view.webContents.executeJavaScript(identify +
         names.map(event => `gtag("event","${event}",${JSON.stringify({...fields, ...(event === name ? params : {})})});`).join(""));
+      if (opening && current === generation && allowed()) prefs.setAnalyticsVersion?.(version);
     } catch (error) { if (testing) console.error(error.message); stop(); } finally { pending--; }
   }
   app.on("before-quit", stop);

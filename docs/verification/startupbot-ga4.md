@@ -51,3 +51,11 @@ Kiểm tra Realtime hoặc DebugView trên property QA. Thử từ chối, bật
 - [Google tag](https://developers.google.com/analytics/devguides/collection/ga4/reference/config)
 - [Kiểm soát thu thập trên Firebase](https://firebase.google.com/docs/analytics/configure-data-collection)
 - [DebugView](https://firebase.google.com/docs/analytics/debugview)
+
+## Kiểm tra từ bản 1.0.3 trở đi
+
+- Desktop dùng chung mã đo cho macOS, Windows và Linux. Tạo tệp trống `~/.startupbot-exclude-analytics` (Windows dùng thư mục hồ sơ người dùng) và khởi động lại để loại trừ máy nội bộ khỏi luồng production. Tệp này nằm ngoài bộ cài. Khi chạy bản đóng gói từ công cụ tự động, đặt `STARTUPBOT_ANALYTICS_EXCLUDE=1` trước khi mở. Không dựa vào việc tiến trình mở qua Finder sẽ kế thừa biến môi trường. Không đưa tên, email, mã máy hay dấu loại trừ vào gói phân phối.
+- iOS dùng bộ đếm gốc của Firebase. Bản thử, TestFlight, thiếu biên nhận hợp lệ và XCTest không được gửi vào production. Khi kiểm tra từ App Store, tắt Help improve StartupBot trên thiết bị nội bộ trước khi sử dụng. Kiểm tra lại lựa chọn sau khi cài lại hoặc đổi thiết bị. Tắt analytics không xóa dữ liệu lịch sử.
+- Với từng phiên bản, thử cài sạch, mở lần hai và nâng cấp giữ hồ sơ trong môi trường cô lập. Desktop chỉ gửi app_first_open ở lần mở đầu đủ điều kiện, app_updated khi phiên bản thay đổi. Kiểm tra bản nâng cấp từ 1.0.2 bằng last-run-version.json. Không dùng số lần tải, số lần nâng cấp hay tổng các ngày để tính người dùng duy nhất. iOS dùng first_open và app_update tự động.
+- Chọn đúng stream Desktop hoặc iOS trong GA4 và tách theo hệ điều hành. Đọc Active users của cả kỳ, tổng User engagement tính bằng giây chia 60 ra phút. Không cộng thời gian từ các dòng khác vào tổng. Kiểm tra cửa sổ hoạt động, mất tiêu điểm, quay lại, nền và tắt chia sẻ. Chạy thử với dự án QA riêng và kiểm tra DebugView. Không bắn sự kiện giả vào production.
+- Báo cáo là phần đo được từ thiết bị đồng ý. Một người có thể có nhiều thiết bị. Cài lại, xóa hồ sơ, mất mạng, thoát đột ngột, thiết bị ngủ hoặc đổi lựa chọn chia sẻ có thể ảnh hưởng số đo. Không truy ngược dữ liệu trước khi có quyền chia sẻ.

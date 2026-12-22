@@ -69,6 +69,8 @@ function parse(raw) {
   // Security: with usage data off, its id is not kept, whatever the file says.
   const analyticsOn = record.analytics !== false && (record.analytics !== true || record.ga4 === true);
   return { seen, ...(typeof record.analytics === "boolean" ? analyticsOn ? { analytics: true, ga4: true } : { analytics: false } : {}),
+    ...(record.analytics === true && analyticsOn && typeof record.analyticsVersion === "string" &&
+      /^\d+\.\d+\.\d+$/.test(record.analyticsVersion) ? { analyticsVersion: record.analyticsVersion } : {}),
     ...(analyticsOn && typeof record.analyticsId === "string" && INSTALL_ID.test(record.analyticsId) ? { analyticsId: record.analyticsId } : {}),
     ...(typeof record.checkinId === "string" && INSTALL_ID.test(record.checkinId) ? { checkinId: record.checkinId } : {}),
     ...(typeof record.activeDay === "string" && LOCAL_DAY.test(record.activeDay) ? { activeDay: record.activeDay } : {}),
@@ -119,10 +121,14 @@ export function createDesktopPrefs({ read, write }) {
     },
     /** null until a choice is saved. */
     analytics: () => current().analytics ?? null,
+    analyticsVersion: () => current().analyticsVersion ?? null,
+    setAnalyticsVersion(version) {
+      if (current().analytics === true && current().analyticsVersion !== version) save({ ...current(), analyticsVersion: version });
+    },
     /** Security: turning the switch off deletes the analytics id; turning it on again starts a new id. The daily
      * check-in keeps its own id and day: it has a switch of its own. */
     setAnalytics(enabled) {
-      const { analyticsId: _id, ...rest } = current();
+      const { analyticsId: _id, analyticsVersion: _version, ...rest } = current();
       save(enabled === true ? { ...current(), analytics: true, ga4: true } : { ...rest, analytics: false, ga4: undefined });
     },
     /**

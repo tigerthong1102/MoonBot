@@ -1,3 +1,4 @@
+import { privacyControls } from "./inbox-privacy.js";
 import { invitationLanguages } from "./inbox-messages.js";
 import { installTwinDirect } from "./twin-direct.js";
 import { messageSearch, contactTarget } from "./inbox-search.js";
@@ -97,7 +98,7 @@ const twinInvite = groupTwinInviteSuggestion({
   draft: el("draft"), control: el("mention-invite-group-twin"), choices: el("group-twin-choices"), api, refresh, status, fail, t,
   group: () => {
     const r = rooms.find(room => room.id === current);
-    if (viewingSaved || !me?.generatedAnswer || r?.state !== "active" || r.kind !== "group" ||
+    if (viewingSaved || r?.encrypted || !me?.generatedAnswer || r?.state !== "active" || r.kind !== "group" ||
       r.muted || (r.announcements && !(r.isOwner || r.admin))) return undefined;
     return { id: r.id, account: me.id };
   },
@@ -129,6 +130,23 @@ const tools = conversationTools({ el, t, status, getLanguage: () => language,
     }
   }, fail,
 });
+const privacy = privacyControls({el,icon,node,api,refresh,fail,
+  active: (owner,id)=>me?.id===owner && current===id && !viewingSaved,
+  paint(post) {
+    const target=posts.find(p=>p.seq===post.seq && p.sealed===post.sealed);
+    if (!target) return;
+    target.privateURL=post.privateURL;
+    const atBottom=el("jump-latest").hidden;
+    renderPosts();
+    if (atBottom) tools.bottom();
+  },
+});
+const mediaObserver=new IntersectionObserver(entries=>{
+  for (const entry of entries) if (entry.isIntersecting) {
+    mediaObserver.unobserve(entry.target);
+    if (entry.target.isConnected) void posts.find(p=>String(p.seq)===entry.target.dataset.media)?.loadPrivate?.();
+  }
+});
 const actionsMenu = messageActions({ copyText, el, icon, node, button, status, account: () => me?.id, room: () => rooms.find(r => r.id === current),
   destinations: () => rooms, roomName, select, stageFiles,
   async deleteSelection(id, seqs, everyone) {
@@ -136,7 +154,7 @@ const actionsMenu = messageActions({ copyText, el, icon, node, button, status, a
     if (current === id) { readingOlder = false; await refresh(); }
   },
 });
-const roomActions = roomMenu({el,node,button,icon,api,refresh,senders:()=>availableSenders,
+const roomActions = roomMenu({el,node,button,icon,api,refresh, decrypt:page=>privacy.decrypt(page),senders:()=>availableSenders,
   chooseSender(id) {
     senderBot=availableSenders.find(bot=>bot.id===id);
     renderAttachments();
@@ -153,6 +171,7 @@ const sharing = workSharing({ el, api, node, icon, errorText, desktop:desktopBot
   loadShareContent: () => import("./inbox-share-content.js"),
   context: () => ({ me, room: rooms.find(room => room.id === current) }),
   enqueue(room, item) {
+    if (room.encrypted || privacy.locked()) throw Error("encrypted_room");
     readingOlder = false;
     outbox.enqueue(room.id, room.afterSeq, transfers.stage(room, [item]));
   },
@@ -165,7 +184,8 @@ const transfers = transferStore({
 });
 const outbox = createOutbox({
   visible: room => room === current && !viewingSaved,
-  deliver: (room, item, signal) => transfers.send(item, signal, () => item.file
+  deliver: (room, item, signal) => item.secure ? transfers.send(item,signal,()=>privacy.send(room,item,signal))
+    : rooms.some(r=>r.id===room && r.encrypted) ? Promise.reject(Error("encrypted_room")) : transfers.send(item, signal, () => item.file
     ? uploadFile(room, item, me, signal, signedOut)
     : api("rooms/" + room + "/posts", postPayload(item), signal)),
   changed(room, scroll) {
@@ -185,6 +205,9 @@ const outbox = createOutbox({
 
 function errorText(error) {
   const errors = {
+    devices_changed: "Devices changed. Check the security code before sending again.",
+    cannot_encrypt: "Remove cloud bots and finish pending uploads before turning on encryption.",
+    encrypted_room: "This chat requires end-to-end encryption.",
     voice_unavailable: t("personalInbox.microphoneUnavailable"),
     voice_failed: t("personalInbox.recordingFailed"),
     dictation_unavailable: t("composer.dictation.unavailable"),
@@ -323,6 +346,8 @@ function retainRooms(next, dispose) {
 }
 
 function clearRoom() {
+  privacy.reset();
+  mediaObserver.disconnect();
   el("twin-attention").hidden=true;
   senderBot = undefined;
   availableSenders = [];
@@ -769,7 +794,7 @@ async function refreshRoom(poll) {
   const params = new URLSearchParams();
   if (current && !viewingSaved) {
     params.set("open", current);
-    if (poll && !confirmed.size && !readingOlder && lastDetailAt && performance.now() - lastDetailAt < 5000)
+    if (poll && !confirmed.size && !readingOlder && lastDetailAt && performance.now() - lastDetailAt < (privacy.locked() ? 60000 : 5000))
       { params.set("latest", String(posts.at(-1)?.seq ?? 0)); params.set("revision",String(rooms.find(r=>r.id===current)?.revision)); }
   }
   const result = await api("rooms" + (params.size ? "?" + params : ""), undefined, poll ? AbortSignal.timeout?.(15000) : undefined);
@@ -793,9 +818,9 @@ async function refreshRoom(poll) {
     return;
   }
   preferences.select(r.state === "active" ? r : null);
-  if (me.generatedAnswer && r.state === "active") void generatedNotice.refresh();
+  if (!r.encrypted && me.generatedAnswer && r.state === "active") void generatedNotice.refresh();
   else generatedNotice.reset();
-  if (r.state === "active" && result.unchanged) { if (r.twinState !== previousRoom?.twinState) await refresh(); return; }
+  if (r.state === "active" && result.unchanged) { if (r.encrypted!==previousRoom?.encrypted || r.twinState !== previousRoom?.twinState) await refresh(); return; }
   if (r.state === "active" && result.detail === null) {
     clearRoom();
     return;
@@ -843,6 +868,8 @@ async function refreshRoom(poll) {
     throw err;
   }
   if (version !== revision) return;
+  const gated=await privacy.load(r,me.id,detail,()=>version===revision && current===r.id);
+  if (version!==revision) return;
   lastDetailAt = performance.now();
   el("conversation").hidden = false;
   const field = el("invite-link-field");
@@ -853,7 +880,7 @@ async function refreshRoom(poll) {
   const group = r.kind === "group";
   const manager = group && (r.isOwner || r.admin);
   const limited = twinDirect.paused(r) || group && (r.muted || (r.announcements && !manager));
-  const canInviteBot = group && !limited;
+  const canInviteBot = !r.encrypted && group && !limited;
   const peer = !group && detail.members.length === 2 && detail.members.find(member => member.email !== me.email && !member.email.startsWith("@"));
   el("invite").hidden = !manager || el("invite-person").getAttribute("aria-expanded") !== "true";
   el("invite-person").hidden = !manager;
@@ -884,7 +911,7 @@ async function refreshRoom(poll) {
       el("members").replaceChildren(ui.list); el("manage").append(ui.controls);
       const bots = groupBots({room:r,me,node,button,api,refresh,status,manager,writable:!limited});
       bots.dataset.bots = ""; el("manage").append(bots); bots.open = !!botPanelOpen;
-      if (me.generatedAnswer) {
+      if (me.generatedAnswer && !r.encrypted) {
         const account = me.id;
         const twin = groupTwin({ room: r, actor: account, node, button, api, refresh, status, fail, t,
           active: () => current === r.id && me?.id === account });
@@ -917,13 +944,15 @@ async function refreshRoom(poll) {
     if (senderBot || attachments.length) renderAttachments();
   }
   const waiting = r.kind === "direct" && detail.members.length !== 2;
-  const first = waiting && r.introduction === "open";
+  const first = waiting && !r.encrypted && r.introduction === "open";
   el("compose").classList.toggle("first-message", first);
   el("draft").maxLength = first ? 500 : 8000;
-  el("compose").hidden = !!((waiting && !first) || limited);
+  el("compose").hidden = !!(gated || (waiting && !first) || limited);
+  if (gated) { voice.discard(); expressions.close(); }
   if (waiting || limited) voice.discard();
   if (limited || waiting) expressions.close();
   restoreDraft(r);
+  if (r.encrypted) { senderBot=undefined; el("compose").elements.kind.value="text"; }
   updateComposer();
   el("post-limited").hidden = !limited;
   if (limited && r.twinState) twinDirect.notice(el("post-limited"),r.twinState,r.isOwner ? r.title : null);
@@ -964,7 +993,7 @@ async function refreshRoom(poll) {
     const previous = posts.at(-1)?.seq;
     const history = el("history");
     const latestVisible = history.scrollHeight - history.scrollTop - history.clientHeight < 70;
-    const changed = questionClosed || oldRevision !== r.revision || !el("posts").childElementCount || previous !== detail.posts.at(-1)?.seq ||
+    const changed = detail.posts.some((p,i)=>p.verified!==posts[i]?.verified) || questionClosed || oldRevision !== r.revision || !el("posts").childElementCount || previous !== detail.posts.at(-1)?.seq ||
       posts[0]?.seq !== detail.posts[0]?.seq || posts.length !== detail.posts.length;
     retainSentPhotos(r.id, detail.posts);
     if (outbox.entries(r.id).length) {
@@ -972,6 +1001,7 @@ async function refreshRoom(poll) {
       updateRoomSnippet(r.id);
     }
     posts = detail.posts;
+    privacy.retain(posts);
     el("older").hidden = !detail.more;
     if (changed || !posts.length || el("posts").lang !== language) renderPosts();
     renderOutbox(false);
@@ -1013,6 +1043,7 @@ function createLabels() {
 function showMailOption(form) {
   const group = form.elements.kind?.value === "group";
   const direct = form.elements.kind?.value === "direct";
+  if (form.id==="create-room") el("private-choice").hidden=!(group || direct) || (direct && /^@aitwin\./i.test(form.elements.target.value.trim()));
   const target = group ? form.elements.invitees : form.elements.target ?? form.elements.email;
   const email = /[^@\s]+@[^@\s]+\.[^@\s]+/.test(target.value);
   form.querySelector(".invitation-language").hidden = !email || form.elements.kind?.value === "twin";
@@ -1175,7 +1206,8 @@ el("create-room").onsubmit = run(async event => {
   const invitees = emailList(form.elements.invitees.value);
   const invite = kind === "direct" && event.submitter === el("invite-chat");
   const guest = (invite || (kind === "group" && invitees.length)) ? { locale: form.elements.locale.value } : undefined;
-  const key = JSON.stringify([kind, target, guest, invitees]);
+  const encrypted=form.elements.encrypted.checked;
+  const key = JSON.stringify([kind, target, guest, invitees, encrypted]);
   if (pendingCreate?.key !== key) pendingCreate = { key, id: crypto.randomUUID() };
   const address = twinDirect.address(kind,contactTarget(target));
   if (kind!=="group" && twinDirect.missions.matches(address)) return twinDirect.missions.open(address);
@@ -1186,7 +1218,7 @@ el("create-room").onsubmit = run(async event => {
   submit.disabled = el("invite-chat").disabled = true;
   let id;
   try {
-    const result = await api("rooms", { ...input, id: pendingCreate.id });
+    const result = await api("rooms", { ...input, ...(input.kind!=="twin" && {encrypted}), id: pendingCreate.id });
     if (me !== owner || pendingCreate?.key !== key) return;
     if (result.unavailable) return twinDirect.notice(el("twin-unavailable"),result.unavailable,address);
     id = result.id;
@@ -1201,6 +1233,7 @@ el("create-room").onsubmit = run(async event => {
   el("filter").value = "";
   inboxSearch.clear();
   await select(id);
+  if (encrypted && input.kind!=="twin" && id===current && !privacy.locked() && !el("privacy").hidden) el("privacy").click();
 });
 el("cancel-invite").onclick = run(async () => {
   const field = el("invite").elements.email;
@@ -1277,6 +1310,13 @@ async function sendDraft() {
   if (!room || room.state !== "active" || el("compose").hidden || el("conversation").hidden) return;
   const post = pendingPost;
   status("");
+  if (room.encrypted || privacy.locked()) {
+    const items=privacy.stage(room,[...attachments,...(post?[post]:[])]);
+    attachments=[];
+    resetDraft();
+    outbox.enqueue(room.id, room.afterSeq, transfers.stage(room,items));
+    return;
+  }
   if ((post?.generatedNotice && !attachments.length) || el("compose").classList.contains("first-message")) {
     const batch = {};
     activeBatch = batch;
@@ -1316,6 +1356,10 @@ el("compose").onsubmit = run(async () => {
     kind = form.elements.kind.value,
     body = form.elements.body.value.trim();
   if (activeBatch || voice.active || (!body && !attachments.length) || (form.classList.contains("first-message") && !body)) return;
+  if (privacy.locked() || rooms.some(r=>r.id===current && r.encrypted)) {
+    pendingPost=body?{nonce:crypto.randomUUID(),kind:"text",body}:null;
+    return sendDraft();
+  }
   if (twinDirect.missions.matches(body)) return twinDirect.missions.open(body,()=>{
     if(form.elements.body.value.trim()===body) {form.elements.body.value="";form.elements.body.dispatchEvent(new Event("input"));}
   });
@@ -1336,6 +1380,7 @@ el("compose").onsubmit = run(async () => {
 });
 
 async function shareMarkdown(item) {
+  if (privacy.locked()) throw Error("encrypted_room");
   const room = current, bot = senderBot?.id;
   const limit = el("draft").maxLength;
   if (item.file.size > 4 * limit + 3) throw Error("skill_file_length");
@@ -1386,7 +1431,7 @@ function thumbnail(src) {
   return image;
 }
 function attachmentCard(post) {
-  const url = "/api/rooms/" + current + "/files/" + post.seq;
+  const url = post.privateURL || "/api/rooms/" + current + "/files/" + post.seq;
   const link = node("div", "");
   const sticker = stickerName(post.body) && post.fileSize > 0 && post.fileSize <= 131072;
   link.className = "file-card";
@@ -1396,7 +1441,7 @@ function attachmentCard(post) {
   link.append(row);
   if (!canPreview(post.body)) {
     fileIcon(row.firstChild, post.body, post.fileSize, url);
-    revealFile(link, post, url);
+    if (!post.sealed) revealFile(link, post, url);
     return link;
   }
   const card = node("div", "");
@@ -1404,7 +1449,7 @@ function attachmentCard(post) {
   if (!sticker) card.dataset.filename = post.body;
   const local = post.author === me.email && (sticker
     ? expressions.localPreview(post.body) : sentPhotos.get(post.clientNonce));
-  const image = thumbnail(local || url + (sticker ? "?sticker=1" : "?preview=1"));
+  const image = thumbnail(post.privateURL || local || url + (sticker ? "?sticker=1" : "?preview=1"));
   image.alt = sticker ? t("personalInbox.stickers") : post.body;
   image.decoding = "async";
   image.draggable = false;
@@ -1444,7 +1489,7 @@ function voicePlayer(src) {
 
 function voiceMessage(post) {
   const src = "/api/rooms/" + current + "/files/" + post.seq;
-  const audio = voicePlayers.get(post.seq) ?? voicePlayer(src + "?play=1");
+  const audio = voicePlayers.get(post.seq) ?? voicePlayer(post.privateURL || src + "?play=1");
   audio.setAttribute("aria-label", t("personalInbox.voiceMessage"));
   voicePlayers.set(post.seq, audio);
   const card = node("div", "");
@@ -1507,6 +1552,12 @@ function renderPosts() {
     const mine = li.classList.contains("mine");
     const label = node("time", clock.format(date));
     label.dateTime = date.toISOString();
+    if (p.verified) {
+      const lock=icon("lock");
+      lock.classList.add("verified");
+      label.prepend(lock);
+      label.title=t("privacy.active");
+    }
     if (mine) {
       const check = node("span", t("fileComments.sent"));
       check.className = "sr";
@@ -1522,7 +1573,14 @@ function renderPosts() {
       li.append(avatar);
     }
     meta.title = p.author + " · " + date.toLocaleString(language);
-    if (p.kind === "file") {
+    if (p.loadPrivate && !p.privateURL) {
+      const open=button(p.body,()=>p.loadPrivate());
+      open.className="ui-button";
+      open.prepend(icon("file"));
+      open.dataset.media=String(p.seq);
+      if (canPreview(p.body) || isVoiceMessage(p.body)) mediaObserver.observe(open);
+      bubble.append(open);
+    } else if (p.kind === "file") {
       bubble.append(isVoiceMessage(p.body) && p.fileSize <= me.voiceFileBytes ? voiceMessage(p) : attachmentCard(p));
     }
     else {
@@ -1543,7 +1601,7 @@ function renderPosts() {
         details.append(title, text);
         bubble.append(details);
       } else bubble.append(text);
-      const request = p.kind === "text" && !p.botName && !p.generatedReply && !p.exactReply && workRequest(p.body);
+      const request = !room?.encrypted && p.kind === "text" && !p.botName && !p.generatedReply && !p.exactReply && workRequest(p.body);
       if (request) {
         const reply = button(t(request.kind === "skill" ? "personalInbox.shareAsSkill" : "personalInbox.sharePlugin"),
           () => sharing.open(request.kind, request));
@@ -1590,7 +1648,7 @@ function renderPosts() {
     bubble.title = meta.title;
     li.append(meta, bubble, label);
     const quoted = p.kind === "file" && stickerName(p.body) ? { body:t("personalInbox.stickers") } : p;
-    actionsMenu.connect(li, p, emoji => tools.reply(quoted, emoji), !!removable);
+    if (!p.loadPrivate || p.privateURL) actionsMenu.connect(li, p, emoji => tools.reply(quoted, emoji), !!removable);
     previous = p;
     items.push(li);
   }
@@ -1684,7 +1742,7 @@ function updateComposer() {
   el("submit-post").classList.toggle("busy", busy);
   tools.resizeDraft();
   el("draft").readOnly = busy;
-  el("attach").disabled = el("compose").classList.contains("first-message") || busy || voice.active || el("compose").elements.kind.value !== "text";
+  el("attach").disabled = (privacy.locked() && !privacy.files()) || el("compose").classList.contains("first-message") || busy || voice.active || el("compose").elements.kind.value !== "text";
   for (const kind of ["image", "skill", "plugin"]) el("attach-" + kind).disabled = el("attach").disabled;
   el("emoji-toggle").disabled = busy || voice.active;
   expressions.update();
@@ -1719,7 +1777,7 @@ function renderAttachments() {
       player.setAttribute("aria-label", t("personalInbox.voiceMessage"));
       chip.append(player, remove);
     } else chip.append(item.preview ? thumbnail(item.preview) : fileIcon(icon("file"), item.file.name, item.file.size, item.file), fileDetails(stickerName(item.file.name) ? t("personalInbox.stickers") : item.file.name, item.file.size), remove);
-    if (!item.share && isMarkdown(item.file.name)) {
+    if (!privacy.locked() && !item.share && isMarkdown(item.file.name)) {
       const share = button(t("personalInbox.shareAsSkill"), () => shareMarkdown(item));
       share.classList.add("share-markdown");
       share.disabled = Boolean(activeBatch);
@@ -1759,6 +1817,9 @@ function stageFiles(files, work = new Map()) {
   status("");
   for (const file of files) {
     const kind = work.get(file);
+    if (privacy.locked() && (kind || !privacy.files())) {
+      fail(Error("attachment_blocked")); continue;
+    }
     if (!kind && me.attachmentExtensions && !me.attachmentExtensions.includes(file.name.split(".").at(-1).toLowerCase())) {
       fail(Error("attachment_blocked"));
       continue;
@@ -1768,7 +1829,7 @@ function stageFiles(files, work = new Map()) {
       continue;
     }
     const nonce = crypto.randomUUID();
-    try { window.startupbotInboxFiles?.track(file, nonce); } catch {}
+    if (!privacy.locked()) try { window.startupbotInboxFiles?.track(file, nonce); } catch {}
     const share = kind && {kind, afterSeq:rooms.find(r => r.id === current).afterSeq};
     attachments.push({file, nonce, preview:filePreview(file), share});
   }
@@ -1805,6 +1866,7 @@ async function loadOlder() {
   const id = current,
     first = posts[0].seq;
   const page = await api("rooms/" + id + "?before=" + first);
+  if (current===id) await privacy.decrypt(page.posts);
   if (current !== id || posts[0]?.seq !== first) return;
   const history = el("history");
   const height = history.scrollHeight, top = history.scrollTop;

@@ -4,9 +4,13 @@ This worker serves the inbox in all 19 StartupBot app languages at its HTTPS ori
 
 The open inbox uses session-authenticated WebSocket change notifications. The app retrieves content using its regular membership-checked API and polls when the connection is unavailable.
 
+## Private and cloud chats
+
+See [Private conversations](PRIVACY.md) for device verification, key loss, local AI Twin drafts, file safety and optional R2 storage. The server-side messaging and file-processing features below describe cloud chats unless stated otherwise.
+
 ## Invitation delivery and notifications
 
-Apply Inbox migrations 0038 and 0039 before publishing this Worker with its assets. The address picker defaults to English and supports the 69 registered invitation languages. For a verified account its saved Inbox language takes precedence. Group invites use that preference per recipient. Trusted members who join immediately skip the pending invitation email. Delivery is limited to one attempt per address per day across guests, members and Twin invitations. Do not replay an ambiguous provider result.
+Apply Inbox migrations through 0040 before publishing this Worker with its assets. The address picker defaults to English and supports the 69 registered invitation languages. For a verified account its saved Inbox language takes precedence. Group invites use that preference per recipient. Trusted members who join immediately skip the pending invitation email. Delivery is limited to one attempt per address per day across guests, members and Twin invitations. Do not replay an ambiguous provider result.
 
 Only the verified sender handle and server-controlled links appear in the template. The email contains a CID logo and an iOS App Store QR code. The conversation URL carries a room ID. Opening it still requires signing in with an invited account and accepting any pending request. The browser offers **Open StartupBot** when installed. Twin requests without an existing room open the exact sender search.
 

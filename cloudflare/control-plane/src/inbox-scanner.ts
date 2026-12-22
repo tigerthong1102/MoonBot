@@ -1,6 +1,5 @@
-import { Buffer } from "node:buffer";
+import { policy } from "./inbox-attachment-policy";
 import { HTTPError } from "./http";
-import { checkAttachmentBytes } from "./inbox-safety";
 
 export type ScanConfig = {
   INBOX_SCAN_MODE?: string;
@@ -22,43 +21,6 @@ function scanner(config: ScanConfig) {
 
 export function requiresScan(config: ScanConfig, checked: number) {
   return scanner(config) ? checked < Date.now() - 86_400_000 : checked === 0;
-}
-
-// This is an early content policy, independent of the optional antivirus.
-// Keep overlap between chunks so an object name can span two upload parts.
-function policy(name: string) {
-  const extension = name.normalize("NFKC").split(".").pop()?.toLowerCase();
-  const requiredPart = new Map([
-    ["docx", "word/document.xml"], ["pptx", "ppt/presentation.xml"], ["xlsx", "xl/workbook.xml"],
-  ]).get(extension ?? "");
-  let previous = Buffer.alloc(0);
-  let format: "pdf" | "office" | "other" | undefined;
-  let contentTypes = false, document = false;
-  return {
-    push(bytes: Uint8Array) {
-      const part = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      if (!format) {
-        checkAttachmentBytes(bytes);
-        const zip = part.subarray(0, 4).equals(Buffer.from([80, 75, 3, 4]));
-        if (zip && !requiredPart) throw blocked();
-        format = zip ? "office" : extension === "pdf" || part.subarray(0, 1024).includes("%PDF-") ? "pdf" : "other";
-      }
-      if (format === "other") return;
-      const data = previous.length ? Buffer.concat([previous, part]) : part;
-      if (format === "office") {
-        if (/vbaProject\.bin|\/activeX\/|\/embeddings\/oleObject/i.test(data.toString("latin1"))) throw blocked();
-        contentTypes ||= data.includes("[Content_Types].xml");
-        document ||= Boolean(requiredPart && data.includes(requiredPart));
-      } else if (data.includes(47)) {
-        const text = data.toString("latin1").replace(/#([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
-        if (/\/(?:JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|SubmitForm|ImportData)\b/i.test(text)) throw blocked();
-      }
-      previous = Buffer.from(data.subarray(-96));
-    },
-    finish() {
-      if (format === "office" && !(contentTypes && document)) throw blocked();
-    },
-  };
 }
 
 export async function inspectAttachment(

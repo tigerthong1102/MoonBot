@@ -1,3 +1,4 @@
+import { deliverPrivate } from "./inbox-privacy.js";
 import { postPayload, refreshTransferMarker, transferStore } from "./inbox-transfers.js";
 import { uploadFile } from "./inbox-upload.js";
 
@@ -23,6 +24,12 @@ async function resume() {
       if (signal.aborted) return;
       try {
         await transfers.send(item, signal, async () => {
+          if (item.secure) return deliverPrivate(async(path,body)=>{
+            const res=await fetch("/api/"+path,{headers:{...headers,"content-type":"application/json"},signal,
+              ...(body && {method:"POST",body:JSON.stringify(body)})});
+            if (!res.ok) throw Error("upload_unavailable");
+            return res.json();
+          },room,item,signal);
           if (item.file) return uploadFile(room, item, me, signal, () => controller.abort());
           const result = await fetch("/api/rooms/" + room + "/posts", {
             method:"POST", signal, headers:{ ...headers, "content-type":"application/json" },

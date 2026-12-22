@@ -159,6 +159,7 @@ export function fileActions(item, icon) {
     };
     controls.append(control);
   }
+  if (item.post.privateURL) return controls;
   if (desktop?.mac || ios) add("chat.preview.share", "share");
   if (desktop?.mac && /\.(?:pdf|png|jpe?g|gif|webp)$/i.test(item.post.body)) add("personalInbox.openWithPreview", "preview");
   return controls;

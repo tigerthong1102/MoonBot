@@ -36,29 +36,7 @@ export function spamReport(db: D1Database, user: string, room: string) {
         OR inbox_spam_reports.created < ?3 - ${7 * day})`).bind(user,room,Date.now());
 }
 
-export const attachmentExtensions = [
-  "png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "avif",
-  "mp3", "wav", "m4a", "webm", "mp4", "mov",
-  "pdf", "docx", "xlsx", "pptx", "txt", "csv", "md", "markdown",
-];
-
-export function checkAttachmentName(name: string) {
-  const parts = name.normalize("NFKC").toLowerCase().split(".");
-  if (parts.length < 2 || !attachmentExtensions.includes(parts.at(-1)!) ||
-      /[\p{Cf}]/u.test(name) || parts.slice(1,-1).some(part =>
-        /^(?:exe|msi|bat|cmd|ps1|vbs|js|scr|lnk|apk|dmg|pkg|app|sh|html?|svg|zip|rar|7z|docm|xlsm|pptm)$/.test(part.trim())))
-    throw new HTTPError(415, "attachment_blocked");
-}
-
-// Reject recognizable executable or active content even when the filename is permitted.
-// Prefix filtering cannot certify a document as virus-free.
-export function checkAttachmentBytes(bytes: Uint8Array) {
-  const prefix = new TextDecoder().decode(bytes.subarray(0, 512)).trimStart();
-  const magic = Array.from(bytes.subarray(0, 4), b => b.toString(16).padStart(2, "0")).join("");
-  if (/^(?:4d5a|7f454c46|feedfa(?:ce|cf)|(?:ce|cf)faedfe|cafebabe|d0cf11e0|52617221|377abcaf)/.test(magic) ||
-      /^(?:#!|<!doctype\s+html|<(?:html|script|svg|iframe|hta:application)\b)/i.test(prefix))
-    throw new HTTPError(415, "attachment_blocked");
-}
+export { attachmentExtensions, checkAttachmentName, checkAttachmentBytes } from "./inbox-attachment-policy";
 
 const firstMessageLink = /(?:[a-z][a-z0-9+.-]*:\/\/|www\.|(?:^|[^\p{L}\p{N}_])(?:[\p{L}\p{N}-]+\.)+[a-z]{2,}(?:\b|\/))/iu;
 

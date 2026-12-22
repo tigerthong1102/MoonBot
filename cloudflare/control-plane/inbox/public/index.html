@@ -77,6 +77,7 @@
               /></label>
               <label id="group-recipients" hidden><span data-i18n="personalInbox.groupRecipients">Invite by email</span><input dir="auto" name="invitees" maxlength="2050" /></label>
               <label class="invitation-language" hidden><span data-i18n="personalInbox.recipientLanguage">Recipient’s language</span><inbox-select name="locale"></inbox-select></label>
+              <label id="private-choice"><input type="checkbox" name="encrypted" checked><span data-i18n="privacy.choice">End-to-end encryption</span></label>
               <div role="status" id="twin-unavailable" hidden></div>
               <button type="submit" class="ui-button" data-i18n="personalInbox.openChat">Open conversation</button>
               <button type="submit" class="ui-button" id="invite-chat" data-i18n="personalInbox.sendInvitation" hidden>Send invitation</button>
@@ -143,7 +144,7 @@
           <div id="empty-room"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-chat"></use></svg><h2 data-i18n="personalInbox.chooseRoom">Choose a conversation</h2></div>
           <div class="room-heading" hidden>
             <span id="room-avatar" class="avatar" aria-hidden="true"></span>
-            <div><h2 dir="auto" id="title"></h2><small id="room-meta"></small></div>
+            <div><h2 dir="auto" id="title"></h2><small id="room-meta"></small><button id="privacy" type="button" hidden></button></div>
           </div>
           <button class="ui-button" type="button" id="twin-attention" hidden></button>
           <div id="actions"></div>
@@ -205,6 +206,7 @@
               <button type="button" id="jump-latest" class="ui-icon-button round" data-i18n-aria-label="chat.jumpToLatestAria" data-i18n-title="chat.jumpToLatestAria" hidden><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-latest"></use></svg></button>
             </div>
 
+            <button type="button" class="ui-button" id="verify-chat" hidden></button>
             <p id="post-limited" hidden></p>
             <form id="compose">
               <div id="group-twin-choices"></div>
@@ -363,6 +365,12 @@
       <p role="status" id="preferences-status"></p>
       <p data-i18n="personalInbox.localSettings">Only on this device. Individual conversations can use their own settings.</p>
       <button type="button" class="ui-button" id="preferences-twin" data-i18n="personalInbox.twinInbox">AI Twin inbox</button>
+    </dialog>
+    <dialog id="privacy-review" aria-labelledby="privacy-title">
+      <h2 id="privacy-title"></h2>
+      <div id="privacy-copy"></div>
+      <footer><button id="privacy-close" type="button" class="ui-button" data-i18n="common.close">Close</button>
+        <button id="privacy-confirm" type="button" class="ui-button"></button></footer>
     </dialog>
   </body>
 </html>

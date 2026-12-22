@@ -18,7 +18,7 @@ export async function searchHistory(db: D1Database, user: string, query: string,
   // SQLite lower() handles ASCII only. Keep non-ASCII candidates and bound the work for sparse matches.
   const statement = db.prepare(`SELECT p.room,p.seq,p.created,p.expires_at AS expiresAt,p.body
     FROM inbox_members m JOIN inbox_posts p ON p.room=m.room
-    WHERE m.person=?1 AND m.state='active' AND p.created>=?2 AND p.seq<?3 AND ${visiblePost}
+    WHERE p.sealed IS NULL AND m.person=?1 AND m.state='active' AND p.created>=?2 AND p.seq<?3 AND ${visiblePost}
       AND (instr(lower(p.body),?4)>0 OR length(CAST(p.body AS BLOB))!=length(p.body))
     ORDER BY p.seq DESC LIMIT ?5`);
   for (let page = 0; page < 4; page++) {
@@ -77,7 +77,7 @@ export async function exportHistory(db:D1Database,room:string,user:string,retent
         CASE WHEN r.contact_peer IS NOT NULL AND p.author!=m.person THEN '@'||h.handle ELSE u.email END AS sender
         FROM inbox_members m JOIN inbox_posts p ON p.room=m.room JOIN inbox_rooms r ON r.id=m.room
         JOIN "user" u ON u.id=p.author LEFT JOIN inbox_twin_handles h ON h.owner=p.author
-        WHERE m.person=? AND m.room=? AND m.state='active' AND ${visiblePost} AND p.created>=? AND p.seq>? AND p.seq<=?
+        WHERE p.sealed IS NULL AND m.person=? AND m.room=? AND m.state='active' AND ${visiblePost} AND p.created>=? AND p.seq>? AND p.seq<=?
         ORDER BY p.seq LIMIT 40`).bind(user,room,since,last,newest.last)
         .all<{seq:number;created:number;body:string;bot_name:string|null;sender:string}>();
       for (const p of results) {

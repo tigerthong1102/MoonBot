@@ -1,5 +1,6 @@
 import { resumeInboxTransfers } from "./inbox-transfer-recovery.mjs";
 import { sharedAccount, sharedIssuer } from "./shared-account.mjs";
+import { registerPrivateTwin } from "./inbox-private-twin.mjs";
 import { showInboxReview } from "./twin-inbox-review-window.mjs";
 import { confirmInboxPages } from "./twin-inbox-review.mjs";
 import { generatedStatus, recoverGenerated } from "./twin-online-generated.mjs";
@@ -91,7 +92,7 @@ export async function signOutPersonalAccount(origin) {
   if (!response.ok) throw new Error("StartupBot sign-out failed");
 }
 
-export async function showPersonalInbox(window, origin, language, requestSignIn, { localWorkspace, room, localRequest, safeStorage, translate }) {
+export async function showPersonalInbox(window, origin, language, requestSignIn, { localWorkspace, room, localRequest, safeStorage, translate, inboxProof, localRuntime }) {
   if (!window || window.isDestroyed() || !origin) return;
   const existing = panels.get(window)?.view;
   if (existing) {
@@ -109,6 +110,17 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   const page = view.webContents;
   const workspace = window.webContents;
   registerInboxFiles(page, origin, window);
+  if (localWorkspace() && inboxProof && localRuntime) registerPrivateTwin({
+    page,origin,localRequest,inboxProof,localRuntime,translate,
+    active:()=>panels.get(window)?.view===view && !page.isDestroyed() && localWorkspace(),
+    account:async()=>{
+      const response=await page.session.fetch(origin+"/api/me",{
+        credentials:"include",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000),
+      });
+      return response.ok ? (await response.json()).id : null;
+    },
+    show:options=>showInboxReview(window,options,skins.get(window)),
+  });
   if (localWorkspace()) {
     view.setBackgroundColor("#00000000");
     page.on("did-finish-load", () => {
@@ -263,7 +275,7 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
     await waitForWorkspace(win);
     return showPersonalInbox(win, base, locale(), () => requestSignIn(win, true), {
       safeStorage, translate,
-      localWorkspace: () => !win.isDestroyed() && isLocal(win), room, localRequest,
+      localWorkspace: () => !win.isDestroyed() && isLocal(win), room, localRequest, inboxProof, localRuntime,
     });
   }
   function install(ipcMain, localOnly, requireMainWindowSender) {
@@ -619,7 +631,7 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
       const response = await session.fromPartition(partition).fetch(base + "/api/rooms", {
         method: "POST", credentials: "include", redirect: "error", signal: AbortSignal.timeout(20000),
         headers: { Origin: base, "Content-Type": "application/json", "x-inbox-language": locale(), "x-inbox-language-source": "app" },
-        body: JSON.stringify(input),
+        body: JSON.stringify({...input,encrypted:true}),
       });
       if (response.status === 401) return "unauthorized";
       if (response.status === 429) return "rate_limited";

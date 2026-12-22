@@ -176,6 +176,14 @@ struct InboxWebPage: UIViewRepresentable {
                 && url?.user == nil && url?.password == nil
         }
 
+        private func trustedDownload(_ url: URL?) -> Bool {
+            if trusted(url) { return true }
+            guard let url, url.scheme == "blob",
+                  let source = URL(string: String(url.absoluteString.dropFirst(5))),
+                  trusted(source), source.query == nil, source.fragment == nil else { return false }
+            return UUID(uuidString: String(source.path.dropFirst())) != nil
+        }
+
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             if message.name == "startupbotInboxPush", message.frameInfo.isMainFrame,
                trusted(message.frameInfo.request.url), trusted(view?.url), let user = message.body as? String {
@@ -219,9 +227,12 @@ struct InboxWebPage: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            guard action.targetFrame?.isMainFrame == true, trusted(action.request.url) else { decisionHandler(.cancel); return }
-            if action.shouldPerformDownload { decisionHandler(.download); return }
-            decisionHandler(.allow)
+            guard action.targetFrame?.isMainFrame == true else { decisionHandler(.cancel); return }
+            if action.shouldPerformDownload && action.sourceFrame.isMainFrame && trusted(action.sourceFrame.request.url) {
+                decisionHandler(trustedDownload(action.request.url) ? .download : .cancel)
+                return
+            }
+            decisionHandler(trusted(action.request.url) ? .allow : .cancel)
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -268,7 +279,7 @@ struct InboxWebPage: UIViewRepresentable {
 
         func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
                       suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
-            guard trusted(response.url) else { completionHandler(nil); return }
+            guard trustedDownload(response.url) else { completionHandler(nil); return }
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)) != nil else {
                 completionHandler(nil)

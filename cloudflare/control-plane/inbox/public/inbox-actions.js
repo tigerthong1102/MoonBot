@@ -108,7 +108,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
     if (item.target.classList.contains("unavailable")) {
       item.target.classList.remove("unavailable");
       item.target.replaceChildren(item.img);
-      item.img.src = item.url + "?preview=1";
+      item.img.src = item.post.privateURL || item.url + "?preview=1";
       return;
     }
     if (!item.target.matches(".photo-open") || !item.img?.naturalWidth || !open(item, "photo-viewer", item.post.body)) return;
@@ -168,14 +168,15 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
     toolbar.hidden = !toolbar.childElementCount;
   }
   function canForward() {
-    return destinations().some(dest => dest.id !== room()?.id && dest.state === "active");
+    return destinations().some(dest => dest.id !== room()?.id && dest.state === "active" && (!room()?.encrypted || dest.encrypted));
   }
   function forward(items) {
+    const privateOnly=room()?.encrypted;
     items.sort((a, b) => a.post.seq - b.post.seq);
     if (!open(items[0], "message-destinations", t("trace.action.forward"))) return;
     dialog.append(action("common.cancel", "close", close));
     for (const dest of destinations()) {
-      if (dest.id === items[0].room || dest.state !== "active") continue;
+      if (dest.id === items[0].room || dest.state !== "active" || (privateOnly && !dest.encrypted)) continue;
       dialog.append(button(roomName(dest), async () => {
         if (pending || !items.every(visible)) return;
         const controller = pending = new AbortController();
@@ -206,7 +207,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
           close();
           await select(dest.id);
           if (account() !== items[0].owner || room()?.id !== dest.id) return;
-          if (room().state !== "active" || !canReply() || el("attach").disabled) return status(t("personalInbox.unavailable"), true);
+          if (room().state !== "active" || (privateOnly && !room().encrypted) || !canReply() || (files.length && el("attach").disabled)) return status(t("personalInbox.unavailable"), true);
           const draft = el("draft");
           if (lines.length) {
             const text = [draft.value, ...lines].filter(Boolean).join("\n");
@@ -270,6 +271,23 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
         replies.append(b);
       }
       dialog.append(replies);
+      if (item.post.verified && item.post.kind==="text" && window.startupbotPrivateTwin && item.post.body.length<=1000) {
+        const draft=button("Draft with my AI Twin",run(async()=>{
+          const input=el("draft"),before=input.value;
+          const result=await window.startupbotPrivateTwin.draft({
+            account:account(),room:item.room,title:roomName(room()),question:item.post.body,
+          }).catch(()=>({error:true}));
+          if (!visible(item) || !result) return;
+          if (!result.answer) return status("Choose a local AI Twin model on this computer and enable replies.",true);
+          if (!canReply() || before!==input.value || input.value.length+result.answer.length+1>input.maxLength)
+            return status(t("personalInbox.unavailable"),true);
+          input.value=(before ? before+"\n":"")+result.answer;
+          input.dispatchEvent(new Event("input",{bubbles:true}));
+          input.focus();
+        }));
+        draft.prepend(icon("skill"));
+        list.append(draft);
+      }
       list.append(action("chat.reply", "quote", run(() => item.reply(""))));
     }
     if (item.img?.naturalWidth && navigator.clipboard?.write && window.ClipboardItem) {
@@ -316,7 +334,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
       }
       target.setAttribute("aria-keyshortcuts", "Shift+F10");
       const item = { target, post, row, reply, canDeleteForEveryone, owner: account(), room: room()?.id,
-        img: target.querySelector("img"), url: "/api/rooms/" + room()?.id + "/files/" + post.seq };
+        img: target.querySelector("img"), url: post.privateURL || "/api/rooms/" + room()?.id + "/files/" + post.seq };
       messageGestures(target, () => view(item), (x, y) => menu(item, x, y));
       let start;
       if (target === bubble) {

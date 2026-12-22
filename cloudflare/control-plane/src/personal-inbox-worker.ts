@@ -1,3 +1,5 @@
+import { sweepParts } from "./inbox-secure-media";
+import { secureInbox, securePath, secureBytes } from "./inbox-secure";
 import type { ScanConfig } from "./inbox-scanner";
 import { maxShareRequest, shareWork } from "./inbox-share";
 import { attachmentExtensions } from "./inbox-safety";
@@ -21,6 +23,7 @@ import { limitedOTPResponse } from "./otp-rate-limit";
 import { inboxRetention, inboxRoutes, limitInboxAction, maxPostBytes } from "./personal-inbox";
 
 export type InboxEnv = Pick<Env, "DB" | "EMAIL" | "BETTER_AUTH_SECRET"> & ScanConfig & {
+  INBOX_MEDIA?: R2Bucket;
   INBOX_APPLE_TEAM?: string;
   INBOX_ANDROID_CERT_SHA256?: string;
   INBOX_EXACT_ANSWER?: string;
@@ -78,7 +81,8 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   if (file?.[3] && request.method !== "POST") return errorResponse(405, "method_not_allowed");
   const share = /^\/api\/rooms\/([a-f0-9-]{36})\/shares$/.exec(url.pathname);
   const post = /^\/api\/rooms\/[a-f0-9-]{36}\/posts$/.test(url.pathname);
-  const req = file ? request : await withBoundedRequestBody(request, share ? maxShareRequest : post ? maxPostBytes : undefined);
+  const secure=securePath.exec(url.pathname);
+  const req = file ? request : await withBoundedRequestBody(request, secure ? secure[2]==="part" ? 701000 : secureBytes : share ? maxShareRequest : post ? maxPostBytes : undefined);
   if (req.method === "POST" && url.pathname === "/api/join/preview") return previewGroup(req,env.DB);
   if (req.method === "POST" && url.pathname === "/api/stop-invitations")
     return suppressGuestMail(req, env.DB);
@@ -159,6 +163,12 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   }
   const username = await twinUsername(env.DB, session.user.id);
   if (username.usernameRequired && url.pathname !== "/api/me") return errorResponse(409, "username_required");
+  if (secure) return secureInbox(req,env,session.user.id,session.session.id,secure[1],secure[2],inboxRetention,()=>{
+    if (env.SIGNALS || pushConfig(env)) ctx.waitUntil(notifyRoom(env,secure[1]));
+  });
+  const write=req.method==="POST" && /^\/api\/rooms\/([0-9a-f-]{36})\/(?:files|posts|shares|twin|bots|routine-questions)(?:\/|$)/.exec(url.pathname);
+  if (write && await env.DB.prepare("SELECT 1 FROM inbox_rooms WHERE id=? AND encrypted=1").bind(write[1]).first())
+    throw new HTTPError(409,"encrypted_room");
   if (url.pathname === "/api/push-device") return registerInboxPush(req,env,session.session.id,session.user.id);
   if (url.pathname === "/api/twin-generated") {
     const manageOnly = env.INBOX_GENERATED_ANSWER !== "1";
@@ -262,7 +272,7 @@ export default {
       "content-security-policy",
       new URL(request.url).pathname === "/file-compressor.js"
         ? "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
-        : "default-src 'none'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        : "default-src 'none'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; script-src 'self'; connect-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     );
     if (new URL(request.url).pathname.startsWith("/brotli-3.0.1/") && response.ok)
       headers.set("cache-control", "public, max-age=31536000, immutable");
@@ -270,7 +280,7 @@ export default {
   },
   async scheduled(_event, env) {
     const { results } = await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type IN ('table','index')
-      AND name IN ('inbox_twin_pairings','inbox_exact_grants','inbox_generated_grants','inbox_generated_leases','inbox_contact_pair','inbox_spam_reports','inbox_short_lived','inbox_twin_missions')`).all<{ name: string }>();
+      AND name IN ('inbox_twin_pairings','inbox_exact_grants','inbox_generated_grants','inbox_generated_leases','inbox_contact_pair','inbox_spam_reports','inbox_short_lived','inbox_twin_missions','inbox_sealed_parts')`).all<{ name: string }>();
     const tables = new Set(results.map(({ name }) => name));
     const onlineSchema = tables.has("inbox_generated_leases");
     const now = Date.now();
@@ -280,6 +290,7 @@ export default {
       env.DB.prepare("DELETE FROM inbox_generated_limits WHERE enforce_until<=?").bind(now),
       env.DB.prepare("DELETE FROM inbox_generated_attempts WHERE reserved_at<=?").bind(now-86400000),
     ] : [];
+    if (tables.has("inbox_sealed_parts")) cleanup.push(env.DB.prepare("DELETE FROM inbox_sealed_parts WHERE post IS NULL AND created<?").bind(now-86400000));
     if (tables.has("inbox_spam_reports")) {
       cleanup.push(env.DB.prepare("DELETE FROM inbox_spam_reports WHERE created<?").bind(now - inboxRetention));
     }
@@ -311,5 +322,6 @@ export default {
       ] : []),
       env.DB.prepare("DELETE FROM inbox_guest_invites WHERE created<?").bind(Date.now() - 7 * 86400_000),
     ]);
+    if (tables.has("inbox_sealed_parts")) await sweepParts(env);
   },
 } satisfies ExportedHandler<InboxEnv>;

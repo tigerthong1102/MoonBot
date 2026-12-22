@@ -4,7 +4,7 @@ import { HTTPError, json } from "./http";
 
 export const contact = z.strictObject({
   kind: z.literal("contact"),
-  invite: z.literal(true).optional(),
+  invite: z.literal(true).optional(), encrypted:z.boolean().optional(),
   id: z.uuid(),
   target: z.union([z.email().max(254), z.string().regex(/^@[a-z][a-z0-9_-]{2,29}$/i)]).transform(s => s.toLowerCase()),
 });
@@ -24,8 +24,8 @@ export async function openContact(db: D1Database, actor: string, input: z.infer<
   const known = await db.prepare(existing).bind(actor,target).first<string>("id");
   if (!known || input.invite) await beforeCreate();
   const [, , room] = await db.batch<{id:string}>([
-    db.prepare(`INSERT OR IGNORE INTO inbox_rooms(id,kind,title,owner,contact_peer,created)
-      SELECT ?4,'direct','@'||h.handle,?1,?2,?5 FROM inbox_twin_handles h JOIN "user" u ON u.id=h.owner
+    db.prepare(`INSERT OR IGNORE INTO inbox_rooms(id,kind,title,owner,contact_peer,created,encrypted,contact_requested)
+      SELECT ?4,'direct','@'||h.handle,?1,?2,?5,?6,?6 FROM inbox_twin_handles h JOIN "user" u ON u.id=h.owner
       WHERE h.owner=?2 AND u.emailVerified=1 AND ${match}
       AND NOT EXISTS (${existing})
       AND NOT EXISTS (SELECT 1 FROM inbox_rooms prior WHERE prior.kind='direct' AND prior.contact_peer IS NULL
@@ -34,7 +34,7 @@ export async function openContact(db: D1Database, actor: string, input: z.infer<
       AND NOT EXISTS (SELECT 1 FROM inbox_blocks WHERE (person=?1 AND sender=?2) OR (person=?2 AND sender=?1))
       AND (SELECT count(*) FROM inbox_rooms WHERE owner=?1)<100
       AND (SELECT count(*) FROM inbox_members WHERE person=?2 AND state='pending')<50`)
-      .bind(actor,target,address,input.id,Date.now()),
+      .bind(actor,target,address,input.id,Date.now(),Number(!!input.encrypted)),
     db.prepare(`UPDATE inbox_rooms SET contact_requested=1
       WHERE owner=?2 AND twin_dm=0 AND contact_peer=?1 AND intro_nonce IS NULL AND contact_requested=0
       AND EXISTS (SELECT 1 FROM inbox_members WHERE person=?1 AND room=inbox_rooms.id AND state='pending')`)

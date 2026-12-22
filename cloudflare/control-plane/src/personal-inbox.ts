@@ -28,9 +28,9 @@ const email = z
 const create = z.discriminatedUnion("kind", [
   twinContact,
   contact,
-  z.object({ kind: z.literal("direct"), id: z.uuid(), email, guest: guestOptions.optional(), instant: z.boolean().default(false) }),
+  z.object({ kind: z.literal("direct"), id: z.uuid(), encrypted:z.boolean().optional(), email, guest: guestOptions.optional(), instant: z.boolean().default(false) }),
   z.object({
-    kind: z.literal("group"), id: z.uuid(), title: z.string().trim().min(1).max(80),
+    kind: z.literal("group"), id: z.uuid(), encrypted:z.boolean().optional(), title: z.string().trim().min(1).max(80),
     invitees: z.array(email).max(8).default([]), accountsOnly: z.boolean().optional(), guest: guestOptions.optional(),
   }),
 ]);
@@ -139,7 +139,8 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
       ...member, ...(username && {username}), ...(twinHandle && {twinHandle}), ...(twinInvited && {twinInvited}),
     })),
     posts: posts.results.slice(0, pageSize).reverse().map(p => ({
-      seq: p.seq, kind: p.shownKind, fileSize: p.fileSize, body: p.body, created: p.created,
+      seq: p.seq, kind: p.shownKind, fileSize: p.fileSize, body: p.sealed ? "" : p.body,
+      ...(p.sealed && {sealed:p.sealed,authorId:p.author,nonce:p.nonce}), created: p.created,
       ...(p.author === user && z.uuid().safeParse(p.nonce).success && {clientNonce:p.nonce}),
       ...(p.replyTo && {replyTo:p.replyTo}),
       ...(p.questionId && {routineQuestion: {id:p.questionId,owner:p.questionOwner,choices:JSON.parse(String(p.questionChoices)),expires:p.questionExpires,picked:p.questionPicked}}),
@@ -288,12 +289,12 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     if (req.method === "GET") {
       const rooms = await db
         .prepare(
-          `SELECT r.id,r.kind,r.title,${missionSummary} AS mission,
+          `SELECT r.id,r.kind,r.title,r.encrypted,${missionSummary} AS mission,
         CASE WHEN r.twin_dm=1 THEN CASE WHEN coalesce(t.enabled,0)=0 THEN 'off' WHEN NOT ${twinCanReceive} THEN 'budget' ELSE t.mode END END AS twinState,m.state,m.after_seq AS afterSeq,CASE WHEN m.state='active' THEN r.revision ELSE 0 END AS revision,m.admin,m.muted,m.silenced,r.announcements,r.owner=?1 AS isOwner,
         CASE WHEN m.state='active' THEN r.history_revision + m.private_revision + m.cleared_through ELSE 0 END AS historyRevision,
         ${requestBanner} AS requestBanner,
         ${env.INBOX_GENERATED_ANSWER === "1" ? "(SELECT stamp FROM inbox_group_twins seat WHERE seat.room=r.id AND seat.owner=m.person AND m.state='active') AS routineSeat," : ""}
-        last.seq AS lastSeq,last.author=m.person AS lastMine,substr(last.body,1,100) AS snippet,last.created AS lastAt,
+        last.seq AS lastSeq,last.author=m.person AS lastMine,CASE WHEN last.sealed IS NULL THEN substr(last.body,1,100) END AS snippet,last.created AS lastAt,
         CASE WHEN r.contact_peer IS NOT NULL THEN '@'||h.handle ELSE u.email END AS inviter,
         CASE WHEN r.contact_peer IS NOT NULL AND EXISTS(SELECT 1 FROM inbox_members waiting WHERE waiting.room=r.id AND waiting.person=r.contact_peer AND waiting.state='pending')
           THEN CASE WHEN r.intro_nonce IS NULL THEN 'open' ELSE 'sent' END END AS introduction,
@@ -315,6 +316,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         intro:!!room.firstText, silent:!!room.silenced,
       })) });
       for (const room of rooms.results) {
+        if (!room.encrypted) delete room.encrypted;
         if (room.twinState === null) delete room.twinState;
         if (room.mission) room.mission=JSON.parse(String(room.mission));
         else delete room.mission;
@@ -358,10 +360,10 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
       }
       await beforeOutreach();
     }
-    const insertRoom = db.prepare(`INSERT INTO inbox_rooms(id,kind,title,owner,created,membership_history_complete)
-        SELECT ?3,?4,?2,?1,?5,?4='group' WHERE (SELECT count(*) FROM inbox_rooms WHERE owner=?1)<100
+    const insertRoom = db.prepare(`INSERT INTO inbox_rooms(id,kind,title,owner,created,membership_history_complete,encrypted)
+        SELECT ?3,?4,?2,?1,?5,?4='group',?6 WHERE (SELECT count(*) FROM inbox_rooms WHERE owner=?1)<100
         AND (?4!='direct' OR NOT EXISTS (${direct})) ON CONFLICT DO NOTHING`)
-      .bind(user, title, input.id, input.kind, Date.now());
+      .bind(user, title, input.id, input.kind, Date.now(),Number(!!input.encrypted));
     const findRoom = input.kind === "direct"
       ? db.prepare(direct).bind(user, title)
       : db.prepare("SELECT id FROM inbox_rooms WHERE id=? AND owner=? AND kind='group' AND title=?")

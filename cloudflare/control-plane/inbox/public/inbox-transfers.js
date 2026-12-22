@@ -114,12 +114,21 @@ export function transferStore({ account, warn }) {
     const owner = account();
     const created = lastTime = Math.max(Date.now(), lastTime + 1);
     const batch = items[0].nonce;
-    const records = items.map(({file, nonce, body, share, sender, generatedNotice}, index) => ({
+    const records = items.map(({file, nonce, body, share, sender, generatedNotice, secure}, index) => ({
       owner, nonce, batch, created, index, sender, room:room.id, afterSeq:room.afterSeq,
-      ...(file ? { share, name:file.name, bytes:file.slice(0, file.size, file.type) } : { body, generatedNotice }),
+      ...(secure ? {secure} : file ? { share, name:file.name, bytes:file.slice(0, file.size, file.type) } : { body, generatedNotice }),
     }));
     markPending(true);
-    const saved = persistBatch(records).then(() => true, () => {
+    const store = async () => {
+      // A private batch, including its caption, must be durable before the first byte leaves.
+      for (const record of records) if (record.secure) {
+        const envelope=await record.secure.envelope;
+        if (!envelope || envelope.error) throw Error("upload_unavailable");
+        record.secure={owner,code:record.secure.code,envelope};
+      }
+      await persistBatch(records);
+    };
+    const saved = store().then(() => true, () => {
       if (owner === account()) warn();
       return false;
     });
@@ -171,7 +180,7 @@ export function transferStore({ account, warn }) {
         const items = [];
         for (const record of records) {
           const { nonce, bytes, name, body } = record;
-          const item = bytes ? { nonce, share:record.share, file:new File([bytes], name, {type:record.mime ?? bytes.type}) } :
+          const item = record.secure ? {nonce,secure:record.secure,body:"🔒"} : bytes ? { nonce, share:record.share, file:new File([bytes], name, {type:record.mime ?? bytes.type}) } :
             { nonce, kind:"text", body, generatedNotice:record.generatedNotice };
           if (record.sender) item.sender = record.sender;
           if (bytes) item.manifest = await transact("readonly", (_, manifests) => manifests.get([owner,nonce]));
@@ -179,7 +188,7 @@ export function transferStore({ account, warn }) {
         }
         if (owner !== account() || restored !== owner) return;
         const target = rooms().find(r => r.id === room && r.state === "active" && r.afterSeq === afterSeq);
-        if (!target || target.introduction || target.muted || (target.announcements && !target.isOwner && !target.admin)) {
+        if (!target || items.some(item=>!!item.secure!==!!target.encrypted) || target.introduction || target.muted || (target.announcements && !target.isOwner && !target.admin)) {
           await erase(items.map(item => item.transfer.key));
           continue;
         }

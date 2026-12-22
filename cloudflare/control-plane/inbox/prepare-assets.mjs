@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-  BellOff, Bell, LogOut, Timer, Sparkles, Puzzle, Share, Pin, Forward, CircleCheck, Trash2, AudioLines, Mic, Paperclip, ArrowUp, ArrowDown, ArrowLeft, Smile, Image, Copy, Check, Reply, ChevronDown, ChevronUp,
+  LockKeyhole, BellOff, Bell, LogOut, Timer, Sparkles, Puzzle, Share, Pin, Forward, CircleCheck, Trash2, AudioLines, Mic, Paperclip, ArrowUp, ArrowDown, ArrowLeft, Smile, Image, Copy, Check, Reply, ChevronDown, ChevronUp,
   Settings, UserRound, RotateCcw, Bookmark, Plus, Clock, CircleAlert, LoaderCircle, FileText, Download, Users, Search, SquarePen, Ellipsis, X, MessageCircle, Info,
 } from "lucide-react";
 import { createServer } from "vite";
@@ -42,6 +42,7 @@ const mail = {};
 const invitationLanguages = Object.fromEntries(JSON.parse(await readFile(new URL("../../../shared/localization/registry.json", import.meta.url), "utf8"))
   .map(({ id, native }) => [id, native]));
 const mailKeys = ["emailSubject", "emailIntro", "emailOpen", "emailStop", "otpSubject", "otpBody"];
+const privacy=JSON.parse(await readFile(new URL("./privacy.json",import.meta.url),"utf8"));
 const languageNames = JSON.parse(await readFile(new URL("../../../shared/app-language-names.json", import.meta.url), "utf8"));
 for (const locale of Object.keys(languageNames)) {
   const path = new URL("../../../src/locales/" + locale + ".json", import.meta.url);
@@ -56,6 +57,10 @@ for (const locale of Object.keys(languageNames)) {
   }));
   messages[locale] = Object.fromEntries(Object.entries(catalog).filter(([key]) =>
     (key.startsWith("personalInbox.") && !mailKeys.includes(key.slice("personalInbox.".length))) || key.startsWith("composer.dictation.") || sharedKeys.has(key)));
+  for (const key of Object.keys(privacy.en)) {
+    if (!privacy[locale]?.[key]?.trim()) throw new Error("Missing privacy label "+locale+" "+key);
+    messages[locale][key]=privacy[locale][key];
+  }
 
 }
 const logo = await readFile(new URL("../../../public/startupbot-icon-180.png", import.meta.url));
@@ -110,7 +115,7 @@ await writeFile(new URL("./public/inbox-messages.js", import.meta.url), [
 ].map(([name, value]) => "export const " + name + " = " + JSON.stringify(value) + ";").join("\n") + "\n");
 
 
-const icons = { mute: BellOff, unmute: Bell, leave: LogOut, timer: Timer, skill: Sparkles, plugin: Puzzle, share: Share, pin: Pin, forward: Forward, select: CircleCheck, trash: Trash2, clip: Paperclip, send: ArrowUp, latest: ArrowDown, back: ArrowLeft, smile: Smile, image: Image, copy: Copy, sent: Check,
+const icons = { lock: LockKeyhole, mute: BellOff, unmute: Bell, leave: LogOut, timer: Timer, skill: Sparkles, plugin: Puzzle, share: Share, pin: Pin, forward: Forward, select: CircleCheck, trash: Trash2, clip: Paperclip, send: ArrowUp, latest: ArrowDown, back: ArrowLeft, smile: Smile, image: Image, copy: Copy, sent: Check,
   quote: Reply, previous: ChevronUp, next: ChevronDown, settings: Settings, account: UserRound, reset: RotateCcw, bookmark: Bookmark,
   add: Plus, wait: Clock, error: CircleAlert, sending: LoaderCircle, file: FileText, down: Download, group: Users, search: Search, new: SquarePen, more: Ellipsis, close: X, chat: MessageCircle, info: Info, mic: Mic, "audio-lines": AudioLines };
 const symbols = Object.entries(icons).map(([name, Icon]) => {
@@ -121,3 +126,9 @@ await writeFile(new URL("./public/inbox-icons.svg", import.meta.url), '<svg xmln
 
 const styles = await readFile(new URL("../../../src/styles.css", import.meta.url), "utf8");
 await writeFile(new URL("./public/inbox-skins.css", import.meta.url), inboxSkinCSS(styles));
+
+await build({
+  entryPoints:[fileURLToPath(new URL("./private.ts",import.meta.url))],
+  outfile:fileURLToPath(new URL("./public/inbox-private-crypto.js",import.meta.url)),
+  platform:"browser", target:"es2022", format:"esm", bundle:true, minify:true,
+});

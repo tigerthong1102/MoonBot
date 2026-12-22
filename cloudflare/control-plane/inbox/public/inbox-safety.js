@@ -1,3 +1,4 @@
+import { saveOnAndroid } from "./mobile-inbox-voice.js";
 import { t } from "./inbox-i18n.js";
 
 const panel = document.getElementById("safety-confirm");
@@ -40,7 +41,10 @@ export function requestDownload(name, path) {
   return button;
 }
 
-download.onclick = () => panel.close("download");
+download.onclick = event => {
+  saveOnAndroid(event, download.download, download.href);
+  panel.close("download");
+};
 panel.addEventListener("close", () => {
   download.removeAttribute("href");
   download.removeAttribute("download");

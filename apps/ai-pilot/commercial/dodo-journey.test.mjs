@@ -123,13 +123,13 @@ function provider(plan) {
   return { api, http: settings.fetchImpl, failures, checkoutStatus, payment, subscription, checkouts, delivery, priceOverride, changes, behavior };
 }
 
-async function setup(t, plan = commercialPlans[0], followWorkspace = false) {
+async function setup(t, plan = commercialPlans[0], followWorkspace = false, promotionProxy) {
   const s = periods(new Ledger(":memory:"), "sandbox", { commercial: true, followWorkspace });
   const { ai, keys, calls, config } = inferenceFixture(s, undefined, followWorkspace);
   s.funding = ai.fundingGuard;
   await ai.funding();
   const settings = {
-    ...config, origin: "https://billing.example.org", admin: "admin",
+    ...config, origin: "https://billing.example.org", admin: "admin", promotionProxy,
     billingProvider: "dodo", dodo: { businessId, products },
   };
   const dodo = provider(plan);
@@ -150,10 +150,10 @@ async function setup(t, plan = commercialPlans[0], followWorkspace = false) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const url = "http://127.0.0.1:" + server.address().port;
-  const post = (path, { cookie = "", view } = {}, data = {}) =>
+  const post = (path, { cookie = "", view } = {}, data = {}, headers = {}) =>
     fetch(url + path, {
       method: "POST",
-      headers: { "Content-Type": "application/json", origin: settings.origin, cookie },
+      headers: { "Content-Type": "application/json", origin: settings.origin, cookie, ...headers },
       body: JSON.stringify({ view, ...data }),
     });
   async function profile(user) {
@@ -2095,6 +2095,22 @@ test("logout after the processor issued a session keeps readback available witho
   await f.billing.drain();
   assert.equal(f.s.contract("buyer"), undefined);
   assert.equal(f.s.promotions.get(c.orderId), undefined);
+});
+
+test("a configured loopback proxy gives different customer addresses independent promotion limits", async t => {
+  const f = await setup(t, commercialPlans[2], false, "127.0.0.1");
+  f.s.promotions.publishFromAdmin("admin", 1, [campaign()]);
+  const promo = f.s.promotions.read().campaigns[0].code;
+  const quote = headers => f.post("/promotion-quote", f.buyer, { plan: "pro", revision: 1, amount: 5000, promo }, headers);
+  for (let i = 0; i < 120; i++) f.s.promotions.attempt("prior" + i, "[::ffff:c000:201]");
+  assert.equal((await quote({ "X-Real-IP": "192.0.2.1" })).status, 429);
+  assert.equal((await quote({ "X-Real-IP": "::ffff:192.0.2.1" })).status, 429);
+  assert.equal((await quote({ "X-Real-IP": "::ffff:c000:201" })).status, 429);
+  assert.equal((await quote({ "X-Real-IP": "192.0.2.2" })).status, 200);
+  assert.equal((await quote({ "X-Real-IP": "2001:db8::2" })).status, 200);
+  assert.equal((await quote({ "X-Forwarded-For": "192.0.2.2" })).status, 503);
+  assert.equal((await quote({ "X-Real-IP": "192.0.2.1, 192.0.2.2" })).status, 503);
+  assert.equal((await quote({ "X-Real-IP": "192.0.2.300" })).status, 503);
 });
 
 test("promotion checks share an account limit across sessions, quotes and checkout", async t => {

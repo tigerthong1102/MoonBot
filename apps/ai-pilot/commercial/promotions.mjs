@@ -16,6 +16,19 @@ function check(ok, reason = "promo_unavailable") {
 }
 const valid = ok => check(ok, "invalid_promotions");
 
+export function promotionPeer(req, proxy) {
+  const peer = req.socket.remoteAddress;
+  if (!proxy) return peer;
+  if (peer !== proxy) throw new Fault(403, "promo_proxy");
+  const address = req.headers["x-real-ip"];
+  if (typeof address !== "string" || !/^[a-fA-F0-9:.]{2,45}$/.test(address))
+    throw new Fault(503, "promo_proxy");
+  const ipv6 = address.includes(":") ? address : "::ffff:" + address;
+  const canonical = URL.parse("http://[" + ipv6 + "]/")?.hostname;
+  if (!canonical) throw new Fault(503, "promo_proxy");
+  return canonical;
+}
+
 const issued = code => /^[A-Z0-9][A-Z0-9_-]{2,10}-[0-9A-F]{20}$/.test(code);
 
 function normalize(input) {

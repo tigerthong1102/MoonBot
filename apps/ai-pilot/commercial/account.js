@@ -44,6 +44,7 @@ const errors = {
   rate_limit: t("Đã đạt giới hạn lượt gọi trong một phút. Hãy chờ trước khi tiếp tục.", "You have reached the request limit. Wait a minute and try again."),
   invalid_draft: t("Nội dung quá dài hoặc chưa hợp lệ. Rút ngắn yêu cầu hoặc bắt đầu việc mới.", "Shorten the request or start a new task."),
   promo_limited: t("Bạn đã thử mã nhiều lần. Hãy chờ 10 phút hoặc tiếp tục không dùng mã.", "Too many code attempts. Wait 10 minutes or continue without a code."),
+  promo_proxy: t("Chưa kiểm tra được mã. Vui lòng thử lại sau.", "We couldn’t check your code. Try again later."),
   promo_unavailable: t("Mã ưu đãi đã thay đổi hoặc hết hiệu lực. Hãy kiểm tra lại.", "This promotion changed or expired. Review your code."),
   invalid_promotions: t("Hãy kiểm tra mã, thời gian và giới hạn của từng chiến dịch.", "Check each campaign’s code, dates and limits."),
   stale_promotions: t("Chiến dịch đã thay đổi. Hãy tải lại trước khi lưu.", "Campaigns changed. Refresh before saving."),

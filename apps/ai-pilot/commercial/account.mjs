@@ -1,5 +1,6 @@
 import { acceptTerms, acceptedTerms, managedTermsRevision, requireTerms } from "./managed-terms.mjs";
 import { planChoices } from "./plan-picker.js";
+import { promotionPeer } from "./promotions.mjs";
 import { prepareLiveAccount } from "./live-account.mjs";
 import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
@@ -246,6 +247,7 @@ function createAccount(
     "staging_only",
   );
   const live = s.environment === "live";
+  check(config.promotionProxy === undefined || config.promotionProxy === "127.0.0.1", "promo_proxy");
   const referrals = !live || (billing.provider === "dodo" && config.dodo?.referrals === true);
   const acceptingReferrals = () => referrals && (!live ||
     (s.referrals.policy().version > 1 && s.referrals.policy().eligiblePlans.length > 0));
@@ -668,7 +670,7 @@ function createAccount(
         check(s.contract(owner)?.currency !== "VND", "checkout_in_review");
       if (billing.provider === "dodo" && (path === "/promotion-quote" ||
           (["/checkout", "/upgrade-quote"].includes(path) && body.promo != null && body.promo !== "")))
-        s.promotions.attempt(owner, req.socket.remoteAddress);
+        s.promotions.attempt(owner, promotionPeer(req, config.promotionProxy));
       if (path === "/referral") {
         check(Number.isSafeInteger(body.version), "stale_referral_policy");
         s.referrals.attribute(owner, body.code, body.version);

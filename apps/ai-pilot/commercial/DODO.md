@@ -181,9 +181,17 @@ campaign. Existing reservations and paid receipts keep their original terms.
 
 Code checks share a ten-minute counter across checkout, checkout quotes
 and upgrade quotes. Both accepted and failed attempts count. Each account
-gets 12 attempts and each socket peer gets 120. A reverse proxy shares the
-peer limit across its users. The service ignores client-supplied forwarding
-headers. Full-price purchases and account management stay available.
+gets 12 attempts and each client address gets 120. Full-price purchases
+and account management stay available.
+
+For the local HTTPS proxy, set `promotionProxy` to `"127.0.0.1"` in the
+account configuration before enabling campaigns. Restrict access to the
+backend port to that proxy. Overwrite any incoming `X-Real-IP` with the
+verified client address at the proxy, for example with nginx
+`proxy_set_header X-Real-IP $remote_addr` on a directly connected edge.
+Verify that two clients have separate limits. A missing or ambiguous address
+prevents code checks. Without this setting, only the socket peer is used
+and all clients behind the same proxy would share one limit.
 
 The provider receives a unique single-use discount for the initial invoice,
 restricted to the product and to the customer when a provider customer ID

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { Ledger } from "../ledger.mjs";
 import { periods } from "./periods.mjs";
+import { promotionPeer } from "./promotions.mjs";
 
 const start = Date.parse("2026-12-20T00:00:00Z");
 const day = 86400000;
@@ -241,6 +242,12 @@ test("short codes in earlier campaigns are paused without deleting past redempti
   assert.throws(() => p.publishFromAdmin("admin", 2, [legacy]), /invalid_promotions/);
   p.publishFromAdmin("admin", 2, [...p.read().campaigns, { ...campaign, code: "NEW" }]);
   assert.equal(p.get("prior").promoCode, legacy.code);
+});
+
+test("promotion addresses require a configured proxy and its exact socket peer", () => {
+  const req = { socket: { remoteAddress: "192.0.2.4" }, headers: { "x-real-ip": "192.0.2.3" } };
+  assert.equal(promotionPeer(req), "192.0.2.4");
+  assert.throws(() => promotionPeer(req, "127.0.0.1"), { status: 403 });
 });
 
 test("peer and buyer counters expire and roll back together", t => {

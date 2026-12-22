@@ -1683,7 +1683,7 @@ private fun Composer(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = stringResource(if (needsSharing) R.string.startupbot_privacy_title else R.string.ui_send),
+                            contentDescription = stringResource(if (needsSharing && !mobileBusy) R.string.startupbot_privacy_title else R.string.ui_send),
                             tint = if (canSend) BubbleColor.mineText else secondaryTint,
                             modifier = Modifier.size(16.dp),
                         )

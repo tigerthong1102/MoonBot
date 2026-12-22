@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "तुमची AI टीम तयार करा",
     "native.accountChat.deviceLogin": "नोंदणी करा किंवा साइन इन करा",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "माहिती उपलब्ध नाही",
     "sidebar.tools": "साधने",
     "kenGoal.stop": "थांबवा",
-    "native.menu.settings": "सेटिंग्ज…"
+    "native.menu.settings": "सेटिंग्ज…",
+    "native.accountChat.passwordLabel": "पासवर्ड",
+    "native.accountChat.factorLabel": "प्रमाणक अॅपमधील कोड",
+    "native.accountChat.credentials": "तुमचा ईमेल आणि पासवर्ड तपासा.",
+    "native.accountChat.verification": "साइन इन सेवा सध्या उपलब्ध नाही. नंतर पुन्हा प्रयत्न करा.",
+    "native.accountChat.signInLimited": "साइन इन करण्याचे खूप प्रयत्न झाले आहेत. थोडा वेळ थांबून पुन्हा प्रयत्न करा.",
+    "native.accountChat.deliveryUnconfirmed": "कोड पाठवल्याची खात्री करता आली नाही. दुसरा कोड मागवण्यापूर्वी तुमचा ईमेल तपासा.",
+    "native.accountChat.allowAndSend": "परवानगी द्या आणि पाठवा",
+    "native.accountChat.chatDisclosure": "उत्तर मिळवण्यासाठी StartupBot तुमचे संदेश आणि चॅटचा अलीकडील इतिहास कृत्रिम बुद्धिमत्ता (AI) सेवा पुरवणाऱ्या तृतीय पक्षांना पाठवते. AI वापरल्यास क्रेडिट्स खर्च होऊ शकतात. तुम्ही ‘गोपनीयता’ विभागात ही परवानगी मागे घेऊ शकता.",
+    "native.accountChat.notNow": "आत्ता नको"
   },
   "mobile": {
     "mobile_email": "ईमेल",

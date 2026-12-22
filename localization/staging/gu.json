@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "તમારી AI ટીમ બનાવો",
     "native.accountChat.deviceLogin": "નોંધણી કરો અથવા સાઇન ઇન કરો",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "ડેટા ઉપલબ્ધ નથી",
     "sidebar.tools": "સાધનો",
     "kenGoal.stop": "રોકો",
-    "native.menu.settings": "સેટિંગ્સ…"
+    "native.menu.settings": "સેટિંગ્સ…",
+    "native.accountChat.passwordLabel": "પાસવર્ડ",
+    "native.accountChat.factorLabel": "પ્રમાણક ઍપનો કોડ",
+    "native.accountChat.credentials": "તમારો ઈમેલ અને પાસવર્ડ તપાસો.",
+    "native.accountChat.verification": "સાઇન ઇન કરવાની સેવા ઉપલબ્ધ નથી. થોડી વાર પછી ફરી પ્રયાસ કરો.",
+    "native.accountChat.signInLimited": "સાઇન ઇન કરવાના ઘણા બધા પ્રયાસ થયા છે. ફરી પ્રયાસ કરતાં પહેલાં થોડી રાહ જુઓ.",
+    "native.accountChat.deliveryUnconfirmed": "કોડ મોકલાયો છે કે નહીં તેની ખાતરી થઈ શકી નથી. બીજો કોડ મગાવતાં પહેલાં તમારો ઇમેઇલ તપાસો.",
+    "native.accountChat.allowAndSend": "પરવાનગી આપો અને મોકલો",
+    "native.accountChat.chatDisclosure": "જવાબ મેળવવા માટે StartupBot તમારા સંદેશા અને તમારી ચૅટનો તાજેતરનો ઇતિહાસ તૃતીય પક્ષના AI સેવા પ્રદાતાઓને મોકલે છે. AI વાપરવાથી ક્રેડિટ ખર્ચાઈ શકે છે. તમે ‘ગોપનીયતા’માં પરવાનગી પાછી ખેંચી શકો છો.",
+    "native.accountChat.notNow": "હમણાં નહીં"
   },
   "mobile": {
     "mobile_email": "ઇમેઇલ",

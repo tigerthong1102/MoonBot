@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Buuin ang iyong AI team",
     "native.accountChat.deviceLogin": "Mag-sign up o mag-sign in",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Hindi available ang data",
     "sidebar.tools": "Mga tool",
     "kenGoal.stop": "Ihinto",
-    "native.menu.settings": "Mga setting…"
+    "native.menu.settings": "Mga setting…",
+    "native.accountChat.passwordLabel": "Password",
+    "native.accountChat.factorLabel": "Code mula sa authenticator app",
+    "native.accountChat.credentials": "Tingnan kung tama ang email at password mo.",
+    "native.accountChat.verification": "Hindi available ang serbisyo sa pag-sign in. Subukan ulit mamaya.",
+    "native.accountChat.signInLimited": "Napakaraming pagtatangkang mag-sign in. Maghintay muna bago subukan ulit.",
+    "native.accountChat.deliveryUnconfirmed": "Hindi namin makumpirma kung naipadala ang code. Tingnan ang email mo bago humiling ng isa pang code.",
+    "native.accountChat.allowAndSend": "Payagan at ipadala",
+    "native.accountChat.chatDisclosure": "Para makasagot, ipinapadala ng StartupBot ang mga mensahe mo at ang pinakahuling bahagi ng chat mo sa mga third-party na provider ng AI. Maaaring mabawasan ang credits mo kapag gumamit ka ng AI. Puwede mong bawiin ang pahintulot sa Privacy.",
+    "native.accountChat.notNow": "Huwag muna"
   },
   "mobile": {
     "mobile_legacy_code": "Para lang sa mga account na walang password ang code sa email.",

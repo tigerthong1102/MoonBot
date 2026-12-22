@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Ku kafa tawagarku ta AI",
     "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Ba a samun bayanai",
     "sidebar.tools": "Kayan aiki",
     "kenGoal.stop": "A dakatar",
-    "native.menu.settings": "Saituna…"
+    "native.menu.settings": "Saituna…",
+    "native.accountChat.passwordLabel": "Kalmar sirri",
+    "native.accountChat.factorLabel": "Lambar manhajar tabbatarwa",
+    "native.accountChat.credentials": "Ku duba adireshin imel da kalmar sirrinku.",
+    "native.accountChat.verification": "Ba a samun sabis na shiga a yanzu. Ku sake gwadawa daga baya.",
+    "native.accountChat.signInLimited": "An wuce iyakar ƙoƙarin shiga. Ku ɗan jira kafin ku sake gwadawa.",
+    "native.accountChat.deliveryUnconfirmed": "Ba mu iya tabbatar da cewa an aika da lambar ba. Ku duba imel ɗinku kafin ku nemi wata lamba.",
+    "native.accountChat.allowAndSend": "A ba da izini kuma a aika",
+    "native.accountChat.chatDisclosure": "Domin samun amsa, StartupBot yana aika saƙonninku da tarihin hirarku na baya-bayan nan ga masu samar da ayyukan AI na ɓangare na uku. Amfani da AI na iya cin kiredit. Kuna iya janye izinin a sashen Sirri.",
+    "native.accountChat.notNow": "Ba yanzu ba"
   },
   "mobile": {
     "mobile_email": "Imel",

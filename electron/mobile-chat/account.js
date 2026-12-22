@@ -470,12 +470,14 @@ call("info").then(({ inApp, language, host, settingsLabel, toolLabels, labels: c
   }
   $("reportHeading").textContent = t("reportTitle");
   $("refreshReport").textContent = t("refresh");
-  $("preferences").title = settingsLabel;
-  $("preferences").setAttribute("aria-label", settingsLabel);
+  const preferenceLabel = inApp && tools.privacy ? tools.privacy : settingsLabel;
+  $("preferences").title = preferenceLabel;
+  $("preferences").setAttribute("aria-label", preferenceLabel);
   $("prompt").placeholder = t("prompt");
   $("host").textContent = host;
   $("loginButton").textContent = t("deviceLogin");
   if (inApp) {
+    $("sharingTitle").textContent = preferenceLabel;
     $("compose").classList.add("direct");
     $("terms").textContent = t("chatDisclosure");
     $("sharing").before($("saving"));

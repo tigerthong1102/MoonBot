@@ -107,7 +107,6 @@ function accountText(language) {
       allowAndSend: t("native.accountChat.allowAndSend"),
       chatDisclosure: t("native.accountChat.chatDisclosure"),
       notNow: t("native.accountChat.notNow"),
-      sharingTitle: t("native.accountChat.sharingTitle"),
       deviceLogin: t("native.accountChat.deviceLogin"),
       deviceMatch: t("native.accountChat.deviceMatch"),
       devicePending: t("native.accountChat.devicePending"),

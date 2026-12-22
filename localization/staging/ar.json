@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "أنشئ فريق الذكاء الاصطناعي الخاص بك",
     "native.accountChat.deviceLogin": "إنشاء حساب أو تسجيل الدخول",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "البيانات غير متاحة",
     "sidebar.tools": "الأدوات",
     "kenGoal.stop": "إيقاف",
-    "native.menu.settings": "الإعدادات…"
+    "native.menu.settings": "الإعدادات…",
+    "native.accountChat.passwordLabel": "كلمة المرور",
+    "native.accountChat.factorLabel": "رمز تطبيق المصادقة",
+    "native.accountChat.credentials": "تحقق من عنوان بريدك الإلكتروني وكلمة المرور.",
+    "native.accountChat.verification": "خدمة تسجيل الدخول غير متاحة. أعِد المحاولة لاحقًا.",
+    "native.accountChat.signInLimited": "محاولات تسجيل الدخول كثيرة جدًا. انتظر قليلًا قبل إعادة المحاولة.",
+    "native.accountChat.deliveryUnconfirmed": "تعذّر علينا تأكيد إرسال الرمز. تحقّق من بريدك الإلكتروني قبل طلب رمز آخر.",
+    "native.accountChat.allowAndSend": "السماح والإرسال",
+    "native.accountChat.chatDisclosure": "للحصول على ردود، يرسل StartupBot رسائلك وسجل محادثاتك الأخير إلى جهات خارجية تقدّم خدمات الذكاء الاصطناعي. قد يستهلك استخدام الذكاء الاصطناعي وحدات ائتمان. يمكنك سحب هذا الإذن من «الخصوصية».",
+    "native.accountChat.notNow": "ليس الآن"
   },
   "mobile": {
     "mobile_legacy_code": "الرمز عبر البريد الإلكتروني متاح فقط للحسابات التي ليس لها كلمة مرور.",

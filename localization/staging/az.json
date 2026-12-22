@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Öz AI komandanızı yaradın",
     "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Məlumat əlçatan deyil",
     "sidebar.tools": "Alətlər",
     "kenGoal.stop": "Dayandır",
-    "native.menu.settings": "Parametrlər…"
+    "native.menu.settings": "Parametrlər…",
+    "native.accountChat.passwordLabel": "Parol",
+    "native.accountChat.factorLabel": "Autentifikator kodu",
+    "native.accountChat.credentials": "E-poçt ünvanınızı və parolunuzu yoxlayın.",
+    "native.accountChat.verification": "Giriş xidməti əlçatan deyil. Daha sonra yenidən cəhd edin.",
+    "native.accountChat.signInLimited": "Həddindən çox giriş cəhdi olub. Bir qədər gözləyib yenidən cəhd edin.",
+    "native.accountChat.deliveryUnconfirmed": "Kodun göndərildiyini təsdiqləyə bilmədik. Başqa kod istəməzdən əvvəl e-poçtunuzu yoxlayın.",
+    "native.accountChat.allowAndSend": "İcazə ver və göndər",
+    "native.accountChat.chatDisclosure": "Cavab almaq üçün StartupBot mesajlarınızı və söhbət tarixçənizin son hissəsini üçüncü tərəf süni intellekt (AI) xidməti təminatçılarına göndərir. AI-dan istifadə etdikdə balansınızdan kredit tutula bilər. Bu icazəni «Məxfilik» bölməsində ləğv edə bilərsiniz.",
+    "native.accountChat.notNow": "İndi yox"
   },
   "mobile": {
     "mobile_email": "E-poçt",

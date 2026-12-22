@@ -1698,7 +1698,7 @@ struct ChatView: View {
                         .accessibilityLabel(dictation.isListening ? "Stop dictation" : "Start dictation")
 
                         if !showsSharingAction {
-                            let needsSharing = session.isMobileAccount && !session.allowsAI
+                            let needsSharing = session.isMobileAccount && !current.busy && !session.allowsAI
                             let sendLabel: LocalizedStringKey = session.isMobileAccount && current.busy
                                 ? "Wait for this turn to finish"
                                 : willQueue ? "Queue this message for when the turn finishes"

@@ -20,7 +20,7 @@ it("signs in locally, syncs automatically and grants sharing only for the confir
   let changed, model = "first", history = [];
   const request = vi.fn(async (op,args) => {
     if (op === "info") return {inApp:true,labels:{deviceLogin:"Continue",sign:"Sign in",chatDisclosure:"Share with AI"},
-      host:"localhost",language:"en",settingsLabel:"Settings",styles:"",toolLabels:{},maxMessageBytes:8192};
+      host:"localhost",language:"en",settingsLabel:"Settings",styles:"",toolLabels:{privacy:"Privacy"},maxMessageBytes:8192};
     if (op === "beginLogin") return {step:args.method};
     if (op === "login") return args.factor ? {ok:true} : {step:"factor"};
     if (op === "read") {
@@ -59,10 +59,13 @@ it("signs in locally, syncs automatically and grants sharing only for the confir
   history = [{id:"1",role:"user",text:"From another device"}];
   changed("refresh");
   await wait(()=>expect(el("transcript").textContent).toBe(history[0].text));
+  expect(el("preferences").getAttribute("aria-label")).toBe("Privacy");
+  expect(el("preferences").title).toBe("Privacy");
   input("prompt","My draft");
   expect(el("send").disabled).toBe(false);
   el("send").click();
   expect(el("sharePrompt").open).toBe(true);
+  expect(el("sharingTitle").textContent).toBe("Privacy");
   el("notNow").click();
   expect(el("prompt").value).toBe("My draft");
   expect(el("consent").checked).toBe(false);
@@ -82,6 +85,17 @@ it("signs in locally, syncs automatically and grants sharing only for the confir
   expect(el("consent").checked).toBe(false);
   await select("a");
   expect(el("consent").checked).toBe(true);
+  el("preferences").click();
+  expect(el("sharing").hidden).toBe(false);
+  el("consent").click();
+  expect(el("consent").checked).toBe(false);
+  await select("b");
+  await select("a");
+  expect(el("consent").checked).toBe(false);
+  el("preferences").click();
+  el("consent").click();
+  expect(el("consent").checked).toBe(true);
+  expect(sent).toHaveLength(1);
   model = "another";
   el("refresh").click();
   await wait(()=>expect(el("consent").checked).toBe(false));

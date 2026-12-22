@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Crea el teu equip d’IA",
     "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Dades no disponibles",
     "sidebar.tools": "Eines",
     "kenGoal.stop": "Atura",
-    "native.menu.settings": "Configuració…"
+    "native.menu.settings": "Configuració…",
+    "native.accountChat.passwordLabel": "Contrasenya",
+    "native.accountChat.factorLabel": "Codi de l’aplicació d’autenticació",
+    "native.accountChat.credentials": "Comprova el correu electrònic i la contrasenya.",
+    "native.accountChat.verification": "El servei d’inici de sessió no està disponible. Torna-ho a provar més tard.",
+    "native.accountChat.signInLimited": "Has provat d’iniciar la sessió massa vegades. Espera una mica abans de tornar-ho a provar.",
+    "native.accountChat.deliveryUnconfirmed": "No hem pogut confirmar que s’hagi enviat el codi. Consulta el correu electrònic abans de demanar un altre codi.",
+    "native.accountChat.allowAndSend": "Permet i envia",
+    "native.accountChat.chatDisclosure": "Per obtenir respostes, StartupBot envia els teus missatges i l’historial recent del xat a proveïdors externs d’IA. Fer servir la IA pot consumir crèdits. Pots retirar aquest permís a «Privadesa».",
+    "native.accountChat.notNow": "Ara no"
   },
   "mobile": {
     "mobile_legacy_code": "Només pots fer servir un codi enviat per correu electrònic si el compte no té contrasenya.",

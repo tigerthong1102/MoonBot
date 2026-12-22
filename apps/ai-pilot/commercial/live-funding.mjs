@@ -2,33 +2,47 @@ import { heldExposure } from "./cost-risk.mjs";
 import { Fault } from "../ledger.mjs";
 import { settled, usdMicros, fundingHistory, fundingDebit, providerAmounts } from "./funding.mjs";
 
-function renewalReserve(s) {
+function subscriptionReserves(s) {
+  const hosted = s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hosted_plan_changes'");
+  const upgrades = s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hosted_upgrades'");
+  // A network timeout can leave a change scheduled before its read-back is available.
+  const target = hosted ? "coalesce(c.nextPlan,h.plan)" : "c.nextPlan";
+  const pending = upgrades ? "u.plan" : "NULL";
   const groups = s.all(
-    `SELECT c.revision,c.nextPlan,g.credits,count(*) n FROM ai_contracts c
+    `SELECT c.revision,${target} AS nextPlan,${pending} AS upgradePlan,
+       g.credits, CASE WHEN m.funded=0 OR a.carryUsed>0 THEN p.plan END AS discountedPlan,
+       count(*) n FROM ai_contracts c
      JOIN orders o ON o.id=c.orderId JOIN grants g ON g.orderId=c.orderId
+     JOIN ai_periods p ON p.grantId=g.id
+     LEFT JOIN ai_paid_upgrades a ON a.grantId=g.id
+     LEFT JOIN ai_promo_uses m ON m.payment=g.payment
+     ${hosted ? "LEFT JOIN hosted_plan_changes h ON h.orderId=c.orderId AND h.grantId=g.id" : ""}
+     ${upgrades ? "LEFT JOIN hosted_upgrades u ON u.orderId=c.orderId AND u.grantId=g.id AND u.state='pending'" : ""}
      WHERE c.retired=0 AND c.subscription IS NOT NULL AND o.currency='USD'
-       AND c.state<>'canceled'
-       AND NOT (c.state='active' AND c.renew IS 0 AND c.scheduledAction IS 'cancel')
+       AND (${pending} IS NOT NULL OR (c.state<>'canceled'
+         AND NOT (c.state='active' AND c.renew IS 0 AND c.scheduledAction IS 'cancel')))
        AND g.start=(SELECT max(start) FROM grants WHERE orderId=c.orderId AND end IS NOT NULL)
-     GROUP BY c.revision,c.nextPlan,g.credits`,
+     GROUP BY c.revision,${target},${pending},g.credits,discountedPlan`,
   );
   const catalogs = new Map();
-  let total = 0;
-  for (const { revision, nextPlan, credits, n } of groups) {
-    let allowance = credits;
-    if (nextPlan) {
-      if (!catalogs.has(revision)) catalogs.set(revision, s.catalog.read(revision).plans);
-      const next = catalogs.get(revision).find((p) => p.id === nextPlan);
-      if (!next) throw new Fault(503, "funding_unknown");
-      allowance = Math.max(credits, next.allowance);
-    }
-    total += allowance * n;
+  function allowanceFor(revision, plan) {
+    if (plan === null) return 0;
+    if (!catalogs.has(revision)) catalogs.set(revision, s.catalog.read(revision).plans);
+    const target = catalogs.get(revision).find(p => p.id === plan);
+    if (!target) throw new Fault(503, "funding_unknown");
+    return target.allowance;
   }
-  return total;
+  let pendingUpgrades = 0, renewals = 0;
+  for (const { revision, nextPlan, upgradePlan, discountedPlan, credits, n } of groups) {
+    const upgrade = allowanceFor(revision, upgradePlan);
+    pendingUpgrades += upgrade * n;
+    renewals += Math.max(credits, allowanceFor(revision, discountedPlan), allowanceFor(revision, nextPlan), upgrade) * n;
+  }
+  return { pendingUpgrades, renewals };
 }
 
 function commitments(s, now) {
-  const { pending, recurring } = s.get(
+  const { pending: orders, recurring } = s.get(
     `SELECT coalesce(sum(o.credits),0) pending,
        coalesce(sum(CASE WHEN o.currency='USD' THEN o.credits ELSE 0 END),0) recurring
      FROM ai_contracts c JOIN orders o ON o.id=c.orderId
@@ -40,8 +54,10 @@ function commitments(s, now) {
     now,
   ).n;
   const held = heldExposure(s);
+  const reserves = subscriptionReserves(s);
+  const pending = orders + reserves.pendingUpgrades;
   const committed = pending + paid + held;
-  const renewals = recurring + renewalReserve(s);
+  const renewals = recurring + reserves.renewals;
   if (![pending, paid, held, committed, renewals, committed + renewals].every(valid)) throw new Fault(503, "funding_unknown");
   return { pending, paid, held, committed, renewals };
 }

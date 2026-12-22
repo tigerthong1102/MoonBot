@@ -79,7 +79,7 @@ export function installAccountTools({ el, t, call, run, read, view, locale, expi
     }
   };
   el("conversationTools").ontoggle = async () => {
-    if (!dialog.open || !el("conversationTools").open || el("chooseModel").hidden) return;
+    if (!dialog.open || !el("conversationTools").open || el("chooseModel").hidden || current().personal) return;
     const version = generation;
     try {
       const { models } = await call("task",{ ...scope(), action: "models" });

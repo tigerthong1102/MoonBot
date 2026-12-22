@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Bou jou KI-span",
     "native.accountChat.deviceLogin": "Registreer of meld aan",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Data nie beskikbaar nie",
     "sidebar.tools": "Nutsgoed",
     "kenGoal.stop": "Stop",
-    "native.menu.settings": "Instellings…"
+    "native.menu.settings": "Instellings…",
+    "native.accountChat.passwordLabel": "Wagwoord",
+    "native.accountChat.factorLabel": "Kode uit jou stawingsprogram",
+    "native.accountChat.credentials": "Gaan jou e-posadres en wagwoord na.",
+    "native.accountChat.verification": "Die aanmelddiens is nie beskikbaar nie. Probeer later weer.",
+    "native.accountChat.signInLimited": "Jy het te veel keer probeer aanmeld. Wag ’n rukkie en probeer weer.",
+    "native.accountChat.deliveryUnconfirmed": "Ons kon nie bevestig dat die kode gestuur is nie. Gaan jou e-pos na voordat jy nog ’n kode aanvra.",
+    "native.accountChat.allowAndSend": "Laat toe en stuur",
+    "native.accountChat.chatDisclosure": "Om antwoorde te kry, stuur StartupBot jou boodskappe en onlangse gesprekgeskiedenis aan eksterne KI-diensverskaffers. Die gebruik van KI kan krediete kos. Jy kan hierdie toestemming onder “Privaatheid” terugtrek.",
+    "native.accountChat.notNow": "Nie nou nie"
   },
   "mobile": {
     "mobile_email": "E-pos",

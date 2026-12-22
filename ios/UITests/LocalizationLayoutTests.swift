@@ -110,20 +110,13 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(initialSendFrame.maxX, screen.maxX, tag)
             XCTAssertTrue(skip.isHittable, tag)
             snapshot(app, "\(tag)-email")
-            guard email.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+            guard focusEmptyField(email, in: app) else {
                 XCTFail("Email field is not ready for input (\(tag))")
                 continue
             }
-            email.tap()
             let keyboard = app.keyboards.firstMatch
-            // The simulator can dismiss the keyboard and drop focus during its first presentation.
-            // Reacquire the empty field once, before typing. Hardware keyboards may have no visible keys.
-            if !keyboard.exists, !email.hasFocus, !keyboard.waitForExistence(timeout: 2),
-               !email.hasFocus, email.isHittable {
-                email.tap()
-            }
             let address = "layout@example.invalid"
-            email.typeText(address)
+            app.typeText(address)
             // A failed predicate can spend the input deadline taking an accessibility snapshot.
             let inputDeadline = ContinuousClock.now.advanced(by: .seconds(15))
             var typed = email.value as? String
@@ -181,8 +174,25 @@ final class LocalizationLayoutTests: XCTestCase {
         }
     }
 
+    // The keyboard resizes the scroll view. The field's accessibility snapshot
+    // can be replaced in the process. Tap the field, then type through the app's
+    // first responder and assert the destination before taking another action.
+    // Only an empty field may be tapped again. Never retry typing or submitting.
+    @MainActor
+    private func focusEmptyField(_ field: XCUIElement, in app: XCUIApplication) -> Bool {
+        guard field.wait(for: \.isHittable, toEqual: true, timeout: 5) else { return false }
+        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        if !keyboard.exists, !field.hasFocus, !keyboard.waitForExistence(timeout: 2),
+           !field.hasFocus, field.isHittable {
+            field.tap()
+        }
+        return field.isHittable
+    }
+
     @MainActor
     func testSwitchingSignInMethodsNeverSubmitsOrRestoresAPassword() {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = [
             "-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-companion.prefs.language", "en",
@@ -192,8 +202,9 @@ final class LocalizationLayoutTests: XCTestCase {
         defer { app.terminate() }
         let email = app.textFields["mobile-login-email"]
         XCTAssertTrue(email.waitForExistence(timeout: 12))
-        email.tap()
-        email.typeText("layout@example.invalid")
+        guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
+        app.typeText("layout@example.invalid")
+        XCTAssertEqual(email.value as? String, "layout@example.invalid")
         let action = app.buttons["mobile-login-send"]
         action.tap()
         let code = app.buttons["login-use-email-code"]
@@ -210,9 +221,10 @@ final class LocalizationLayoutTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(password.isSelected)
         XCTAssertFalse(action.isEnabled)
-        field.tap()
-        field.typeText("temporary")
-        XCTAssertTrue(action.isEnabled)
+        guard focusEmptyField(field, in: app) else { return XCTFail("Password field is not ready") }
+        app.typeText("temporary")
+        XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertFalse((field.value as? String ?? "").isEmpty)
         code.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 5))
         password.tap()
@@ -233,22 +245,39 @@ final class LocalizationLayoutTests: XCTestCase {
         defer { app.terminate() }
         let email = app.textFields["mobile-login-email"]
         XCTAssertTrue(email.waitForExistence(timeout: 10))
-        email.tap()
-        email.typeText("layout@example.invalid")
+        guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
+        app.typeText("layout@example.invalid")
+        XCTAssertEqual(email.value as? String, "layout@example.invalid")
         let signIn = app.buttons["mobile-login-send"]
         signIn.tap()
         let code = app.secureTextFields["mobile-login-code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["account-history-notice"].exists)
+        XCTAssertFalse(app.switches["Send desktop tasks as drafts to my receiving computer"].exists)
         code.tap()
         let keyboard = app.keyboards.firstMatch
         let hasKeypad = keyboard.keys["1"].wait(for: \.isHittable, toEqual: true, timeout: 3)
+        XCTAssertFalse(signIn.isEnabled)
         if hasKeypad {
-            for digit in "12345678" { keyboard.keys[String(digit)].tap() }
+            for digit in "1234567" { keyboard.keys[String(digit)].tap() }
             XCTAssertTrue(keyboard.frame.intersects(app.frame))
         } else {
             // CI simulators can have a connected hardware keyboard.
-            code.typeText("12345678")
+            code.typeText("1234567")
         }
+        XCTAssertFalse(signIn.isEnabled)
+        snapshot(app, "en-code-incomplete")
+        if hasKeypad { keyboard.keys["8"].tap() } else { code.typeText("8") }
+        XCTAssertTrue(signIn.isEnabled && signIn.isHittable)
+        if hasKeypad { XCTAssertLessThanOrEqual(signIn.frame.maxY, keyboard.frame.minY - 4) }
+        let completeButton = signIn.frame
+        let gap = completeButton.minY - code.frame.maxY
+        XCTAssertLessThanOrEqual(gap, 90, "Keep only the terms between the code and the sign-in action")
+        XCTAssertGreaterThanOrEqual(gap, 0)
+        snapshot(app, "en-code-actions")
+        code.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertFalse(signIn.isEnabled)
+        code.typeText("8")
         XCTAssertFalse(app.buttons["mobile-login-without-ai"].exists)
         XCTAssertFalse(app.buttons["Allow AI and sign in"].exists)
         XCTAssertFalse(app.staticTexts["mobile-login-disclosure"].exists)
@@ -260,7 +289,6 @@ final class LocalizationLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(signIn.frame.height, 55)
         XCTAssertLessThanOrEqual(signIn.frame.maxY, (hasKeypad ? keyboard.frame.minY : app.frame.maxY) - 4)
         XCTAssertLessThanOrEqual(code.frame.maxY, signIn.frame.minY)
-        snapshot(app, "en-code-actions")
         app.buttons["welcome-skip"].tap()
         XCTAssertTrue(app.buttons["welcome-skip"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.textFields["mobile-login-email"].waitForExistence(timeout: 5))

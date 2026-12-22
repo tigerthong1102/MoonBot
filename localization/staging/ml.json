@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "നിങ്ങളുടെ AI ടീം രൂപീകരിക്കുക",
     "native.accountChat.deviceLogin": "അക്കൗണ്ട് തുടങ്ങുക അല്ലെങ്കിൽ സൈൻ ഇൻ ചെയ്യുക",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "വിവരങ്ങൾ ലഭ്യമല്ല",
     "sidebar.tools": "ഉപകരണങ്ങൾ",
     "kenGoal.stop": "നിർത്തുക",
-    "native.menu.settings": "ക്രമീകരണങ്ങൾ…"
+    "native.menu.settings": "ക്രമീകരണങ്ങൾ…",
+    "native.accountChat.passwordLabel": "പാസ്‌വേഡ്",
+    "native.accountChat.factorLabel": "ഓതന്റിക്കേറ്റർ ആപ്പിലെ കോഡ്",
+    "native.accountChat.credentials": "ഇമെയിലും പാസ്‌വേഡും പരിശോധിക്കുക.",
+    "native.accountChat.verification": "സൈൻ ഇൻ സേവനം ഇപ്പോൾ ലഭ്യമല്ല. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.",
+    "native.accountChat.signInLimited": "സൈൻ ഇൻ ശ്രമങ്ങൾ പരിധി കവിഞ്ഞു. കാത്തിരുന്ന ശേഷം വീണ്ടും ശ്രമിക്കുക.",
+    "native.accountChat.deliveryUnconfirmed": "കോഡ് അയച്ചിട്ടുണ്ടോ എന്ന് സ്ഥിരീകരിക്കാനായില്ല. മറ്റൊരു കോഡ് ആവശ്യപ്പെടുന്നതിന് മുമ്പ് ഇമെയിൽ പരിശോധിക്കുക.",
+    "native.accountChat.allowAndSend": "അനുവദിച്ച് അയയ്ക്കുക",
+    "native.accountChat.chatDisclosure": "മറുപടി ലഭിക്കാൻ StartupBot നിങ്ങളുടെ സന്ദേശങ്ങളും സമീപകാല ചാറ്റ് ചരിത്രവും മൂന്നാം കക്ഷി AI സേവനദാതാക്കൾക്ക് അയയ്ക്കുന്നു. AI ഉപയോഗിക്കുമ്പോൾ ക്രെഡിറ്റുകൾ ചെലവായേക്കാം. ‘സ്വകാര്യത’ എന്ന വിഭാഗത്തിൽ ഈ അനുമതി പിൻവലിക്കാം.",
+    "native.accountChat.notNow": "ഇപ്പോൾ വേണ്ട"
   },
   "mobile": {
     "mobile_email": "ഇമെയിൽ",

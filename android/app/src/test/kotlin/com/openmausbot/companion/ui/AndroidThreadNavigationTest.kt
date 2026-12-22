@@ -917,6 +917,7 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithContentDescription("Send").assertDoesNotExist()
         val settings = compose.onNodeWithContentDescription("Privacy")
         settings.performClick()
+        compose.onNodeWithText("Allow and send").assertIsEnabled()
         val allow = compose.onNodeWithText("Allow sharing with AI providers and tools")
         allow.assertExists()
         compose.onNodeWithText("Done").performClick()

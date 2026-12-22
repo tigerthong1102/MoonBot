@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Shyiraho itsinda ryawe rya AI",
     "native.accountChat.deviceLogin": "Iyandikishe cyangwa winjire",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Amakuru ntabonetse",
     "sidebar.tools": "Ibikoresho",
     "kenGoal.stop": "Hagarika",
-    "native.menu.settings": "Igenamiterere…"
+    "native.menu.settings": "Igenamiterere…",
+    "native.accountChat.passwordLabel": "Ijambobanga",
+    "native.accountChat.factorLabel": "Kode ya porogaramu yo kwemeza umwirondoro",
+    "native.accountChat.credentials": "Reba niba imeli n’ijambobanga byawe ari byo.",
+    "native.accountChat.verification": "Serivisi yo kwinjira ntiboneka. Ongera ugerageze nyuma.",
+    "native.accountChat.signInLimited": "Wagerageje kwinjira inshuro nyinshi cyane. Tegereza gato mbere yo kongera kugerageza.",
+    "native.accountChat.deliveryUnconfirmed": "Ntitwashoboye kwemeza ko kode yoherejwe. Reba muri imeyili yawe mbere yo gusaba indi kode.",
+    "native.accountChat.allowAndSend": "Emera kandi wohereze",
+    "native.accountChat.chatDisclosure": "Kugira ngo igusubize, StartupBot yoherereza ibindi bigo bitanga serivisi z’ubwenge buhangano (AI) ubutumwa bwawe n’amateka y’ibiganiro byawe bya vuba. Gukoresha AI bishobora kugutwara amakredi. Ushobora gukuraho uru ruhushya mu gice cy’«Ubuzima bwite».",
+    "native.accountChat.notNow": "Si ubu"
   },
   "mobile": {
     "mobile_email": "Imeyili",

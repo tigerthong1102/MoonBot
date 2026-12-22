@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Uppgifter saknas",
     "sidebar.tools": "Verktyg",
     "kenGoal.stop": "Stoppa",
-    "native.menu.settings": "Inställningar…"
+    "native.menu.settings": "Inställningar…",
+    "native.accountChat.passwordLabel": "Lösenord",
+    "native.accountChat.factorLabel": "Kod från autentiseringsappen",
+    "native.accountChat.credentials": "Kontrollera din e-postadress och ditt lösenord.",
+    "native.accountChat.verification": "Inloggningstjänsten är inte tillgänglig. Försök igen senare.",
+    "native.accountChat.signInLimited": "För många inloggningsförsök. Vänta en stund och försök igen.",
+    "native.accountChat.deliveryUnconfirmed": "Vi kunde inte bekräfta att koden skickades. Kontrollera din e-post innan du begär en ny kod.",
+    "native.accountChat.allowAndSend": "Tillåt och skicka",
+    "native.accountChat.chatDisclosure": "För att ge dig svar skickar StartupBot dina meddelanden och din senaste chatthistorik till externa AI-leverantörer. Det kan kosta krediter att använda AI. Du kan återkalla ditt samtycke under ”Integritet”.",
+    "native.accountChat.notNow": "Inte nu"
   },
   "mobile": {
     "mobile_legacy_code": "En kod som skickas via e-post kan bara användas för konton utan lösenord.",

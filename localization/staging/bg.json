@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Създайте свой екип от ИИ агенти",
     "native.accountChat.deviceLogin": "Регистрация или вход",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Данните не са достъпни",
     "sidebar.tools": "Инструменти",
     "kenGoal.stop": "Спиране",
-    "native.menu.settings": "Настройки…"
+    "native.menu.settings": "Настройки…",
+    "native.accountChat.passwordLabel": "Парола",
+    "native.accountChat.factorLabel": "Код от приложението за удостоверяване",
+    "native.accountChat.credentials": "Проверете имейла и паролата си.",
+    "native.accountChat.verification": "Услугата за вход не е достъпна. Опитайте отново по-късно.",
+    "native.accountChat.signInLimited": "Твърде много опити за вход. Изчакайте малко и опитайте отново.",
+    "native.accountChat.deliveryUnconfirmed": "Не успяхме да потвърдим дали кодът е изпратен. Проверете имейла си, преди да заявите нов код.",
+    "native.accountChat.allowAndSend": "Разрешаване и изпращане",
+    "native.accountChat.chatDisclosure": "За да получите отговор, StartupBot изпраща на външни доставчици на услуги с изкуствен интелект (ИИ) съобщенията ви и скорошната история на чата. Използването на ИИ може да ви струва кредити. Можете да оттеглите разрешението в „Поверителност“.",
+    "native.accountChat.notNow": "Не сега"
   },
   "mobile": {
     "mobile_legacy_code": "Код, изпратен по имейл, може да се използва само за профили без парола.",

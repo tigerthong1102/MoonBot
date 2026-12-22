@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.ActivityDetail
+import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Session
 import kotlinx.coroutines.delay
@@ -86,7 +87,11 @@ internal fun openLanguageSettings(context: Context) {
 }
 
 @Composable
-internal fun PrivacyDialog(close: () -> Unit) {
+internal fun PrivacyDialog(
+    fromComposer: Boolean = false,
+    allowAndSend: (() -> Unit)? = null,
+    close: () -> Unit,
+) {
     val context = LocalContext.current
     var analytics by remember { mutableStateOf(ProductAnalytics.choice(context)) }
     AlertDialog(
@@ -94,7 +99,9 @@ internal fun PrivacyDialog(close: () -> Unit) {
         title = { Text(stringResource(R.string.startupbot_privacy_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(CompanionSpacing.row)) {
-                val sharing = LocalCompanion.current.session.mobileSharing
+                val session = LocalCompanion.current.session
+                val connection by session.connection.collectAsState()
+                val sharing = session.mobileSharing
                 val permission by sharing.choice.collectAsState()
                 permission?.let { choice ->
                     Row(
@@ -109,6 +116,10 @@ internal fun PrivacyDialog(close: () -> Unit) {
                         androidx.compose.material3.Switch(checked = choice.allowed, onCheckedChange = null)
                     }
                     Footnote(stringResource(R.string.startupbot_chat_disclosure))
+                }
+                if (fromComposer) return@Column
+                connection?.takeIf { it.isMobileAccount }?.let { account ->
+                    DraftPromptPreference(session, account.id)
                 }
                 Row(
                     Modifier.fillMaxWidth().toggleable(
@@ -128,7 +139,16 @@ internal fun PrivacyDialog(close: () -> Unit) {
                 Footnote(stringResource(R.string.google_analytics_details))
             }
         },
-        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) } },
+        dismissButton = {
+            if (allowAndSend != null) TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
+        },
+        confirmButton = {
+            if (allowAndSend != null) {
+                TextButton(onClick = allowAndSend) { Text(stringResource(R.string.startupbot_allow_and_send)) }
+            } else {
+                TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
+            }
+        },
     )
 }
 
@@ -144,7 +164,6 @@ fun SettingsScreen(
     val environment = LocalCompanion.current
     val session = environment.session
     val connection by session.connection.collectAsState()
-    val isStandalone = connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     val connections by session.connections.collectAsState()
     val mobileAccount = connection?.isMobileAccount == true
     val status by session.status.collectAsState()
@@ -201,6 +220,16 @@ fun SettingsScreen(
                 .padding(horizontal = CompanionSpacing.section, vertical = CompanionSpacing.row),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            connection?.takeIf { it.isMobileAccount }?.let { account ->
+                key(account.id) {
+                    SettingsSection(stringResource(R.string.usage_account)) {
+                        if (status != Session.Status.Unauthorized) AiPlansButton()
+                        AccountUsageButton(session, account.id)
+                        MobileSecurityButton(account)
+                    }
+                }
+            }
+
             SettingsSection(null) {
                 val context = LocalContext.current
                 SettingsButton(stringResource(R.string.ui_language)) {
@@ -296,12 +325,12 @@ fun SettingsScreen(
                     text = if (alwaysOnEnabled) stringResource(R.string.ui_turn_off) else stringResource(R.string.ui_turn_on),
                     onClick = environment.onToggleAlwaysOn,
                 )
-                if (isStandalone) {
+                if (mobileAccount) {
                     Footnote(stringResource(R.string.today_open_receipts))
                     Footnote(stringResource(R.string.mobile_routines_notifications_unavailable))
                 }
                 Footnote(
-                    if (isStandalone) {
+                    if (mobileAccount) {
                         stringResource(R.string.mobile_routines_background_limits)
                     } else if (alwaysOnEnabled) {
                         stringResource(R.string.settings_background_on)
@@ -323,15 +352,11 @@ fun SettingsScreen(
                 SettingsButton(stringResource(R.string.ui_quick_replies)) { editingQuickReplies = true }
                 Footnote(activityDetail.caption)
                 MobileChatButton()
-                if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
-                    connection?.id?.let { id ->
-                        key(id) {
-                            connection?.let { MobileSecurityButton(it) }
-                            AccountUsageButton(session, id)
-                            NativeTodayButton(session, id)
-                            ManagedAiScheduleButton(session, id)
-                            EraseMobileHistoryButton(session)
-                        }
+                connection?.takeIf { it.isMobileAccount }?.let { account ->
+                    key(account.id) {
+                        NativeTodayButton(session, account.id)
+                        ManagedAiScheduleButton(session, account.id)
+                        EraseMobileHistoryButton(session)
                     }
                 }
             }
@@ -702,6 +727,38 @@ internal fun shortenedAddress(address: String): String {
     return address.take(leading) + "…" + address.takeLast(6)
 }
 
+
+@Composable
+private fun DraftPromptPreference(session: Session, id: String) {
+    val epoch by session.clientEpoch.collectAsState()
+    val coroutine = rememberCoroutineScope()
+    var setting by remember(id, epoch) { mutableStateOf<CompanionClient.MobileHistoryScope?>(null) }
+    var busy by remember(id, epoch) { mutableStateOf(false) }
+    var failed by remember(id, epoch) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(id, epoch) {
+        setting = session.mobileAccountRequest(id) { it.mobileHistoryScope() }
+    }
+    val scope = setting ?: return
+    val enabled = scope.draftPrompts ?: return
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET).toggleable(enabled, enabled = !busy, role = Role.Switch) { value ->
+            if (session.clientEpoch.value != epoch || busy) return@toggleable
+            busy = true
+            coroutine.launch {
+                if (session.clientEpoch.value != epoch) return@launch
+                val saved = session.mobileAccountRequest(id) { it.setDraftPrompts(scope, value) }
+                failed = saved?.account != scope.account || saved.draftPrompts != value
+                if (!failed) setting = saved
+                busy = false
+            }
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.mobile_allow_drafts), modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(checked = enabled, onCheckedChange = null, enabled = !busy)
+    }
+    if (failed) Text(stringResource(R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
+}
 
 @Composable
 private fun EraseMobileHistoryButton(session: Session) {

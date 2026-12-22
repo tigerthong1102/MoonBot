@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Жасанды интеллект командаңызды құрыңыз",
     "native.accountChat.deviceLogin": "Тіркелу немесе кіру",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Деректер қолжетімсіз",
     "sidebar.tools": "Құралдар",
     "kenGoal.stop": "Тоқтату",
-    "native.menu.settings": "Параметрлер…"
+    "native.menu.settings": "Параметрлер…",
+    "native.accountChat.passwordLabel": "Құпиясөз",
+    "native.accountChat.factorLabel": "Аутентификатор коды",
+    "native.accountChat.credentials": "Электрондық пошта мекенжайы мен құпиясөзді тексеріңіз.",
+    "native.accountChat.verification": "Кіру қызметі қолжетімсіз. Кейінірек қайталап көріңіз.",
+    "native.accountChat.signInLimited": "Кіруге тым көп әрекет жасалды. Біраз күтіп, қайталап көріңіз.",
+    "native.accountChat.deliveryUnconfirmed": "Кодтың жіберілгенін растай алмадық. Басқа код сұрамас бұрын электрондық поштаңызды тексеріңіз.",
+    "native.accountChat.allowAndSend": "Рұқсат беру және жіберу",
+    "native.accountChat.chatDisclosure": "Жауап алу үшін StartupBot хабарламаларыңыз бен чат тарихының соңғы бөлігін ЖИ қызметін ұсынатын үшінші тараптарға жібереді. ЖИ пайдаланғанда кредиттер шегерілуі мүмкін. Бұл рұқсатты «Құпиялық» бөлімінде қайтарып ала аласыз.",
+    "native.accountChat.notNow": "Әзірге жоқ"
   },
   "mobile": {
     "mobile_email": "Электрондық пошта",

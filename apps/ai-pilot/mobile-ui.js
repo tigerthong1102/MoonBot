@@ -106,6 +106,7 @@ function signedOut() {
   el("deviceList").replaceChildren();
   el("threads").replaceChildren();
   el("login").reset();
+  updateLoginButton();
   el("compose").reset();
 }
 async function api(path, body, signal) {
@@ -348,9 +349,16 @@ async function loadHistory(replace = false) {
   before = next;
   el("older").hidden = !before;
 }
+function updateLoginButton() {
+  const otp = el("otp");
+  el("loginButton").disabled = busy || (otp.required && !otp.validity.valid);
+}
+el("otp").addEventListener("input", updateLoginButton);
+el("otp").addEventListener("compositionend", updateLoginButton);
 function lock(value) {
   busy = value;
-  for (const id of ["threads","new","older","rename","remove","send","logout","logoutAll","loginButton","legacyCode","changeEmail","connectProvider","disconnectProvider"]) el(id).disabled = value;
+  for (const id of ["threads","new","older","rename","remove","send","logout","logoutAll","legacyCode","changeEmail","connectProvider","disconnectProvider"]) el(id).disabled = value;
+  updateLoginButton();
 }
 async function action(work) {
   if (busy) return;

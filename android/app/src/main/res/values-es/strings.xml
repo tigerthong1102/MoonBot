@@ -497,6 +497,10 @@
     <string name="twin_profile_revised">Respuesta revisada</string>
     <string name="twin_profile_review">Guardar para revisión</string>
     <string name="phone_twin_sensitive">Quita las credenciales o los datos de pago antes de guardar. No se guardó el contenido bloqueado.</string>
+    <string name="usage_account">Cuenta</string>
+    <string name="usage_billing">Facturación</string>
+    <string name="usage_see_plans">Ver planes de IA</string>
+    <string name="usage_plans_account">Inicia sesión en el navegador con la misma cuenta de StartupBot.</string>
     <string name="usage_title">Saldo y uso</string>
     <string name="usage_available">Disponible para la IA</string>
     <string name="usage_expiry">Próxima caducidad de crédito</string>

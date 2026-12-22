@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "మీ AI బృందాన్ని ఏర్పరచుకోండి",
     "native.accountChat.deviceLogin": "నమోదు చేసుకోండి లేదా సైన్ ఇన్ చేయండి",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "డేటా అందుబాటులో లేదు",
     "sidebar.tools": "సాధనాలు",
     "kenGoal.stop": "ఆపండి",
-    "native.menu.settings": "సెట్టింగ్‌లు…"
+    "native.menu.settings": "సెట్టింగ్‌లు…",
+    "native.accountChat.passwordLabel": "పాస్‌వర్డ్",
+    "native.accountChat.factorLabel": "ప్రామాణీకరణ యాప్ కోడ్",
+    "native.accountChat.credentials": "మీ ఇమెయిల్, పాస్‌వర్డ్‌ను తనిఖీ చేయండి.",
+    "native.accountChat.verification": "సైన్ ఇన్ సేవ ప్రస్తుతం అందుబాటులో లేదు. తర్వాత మళ్లీ ప్రయత్నించండి.",
+    "native.accountChat.signInLimited": "సైన్ ఇన్ ప్రయత్నాలు పరిమితిని మించాయి. కాసేపు ఆగి మళ్లీ ప్రయత్నించండి.",
+    "native.accountChat.deliveryUnconfirmed": "కోడ్ పంపినట్లు నిర్ధారించలేకపోయాం. మరో కోడ్ కోరే ముందు మీ ఈమెయిల్ చూడండి.",
+    "native.accountChat.allowAndSend": "అనుమతించి పంపండి",
+    "native.accountChat.chatDisclosure": "మీకు సమాధానాలు ఇవ్వడానికి StartupBot మీ సందేశాలను, ఇటీవలి చాట్ చరిత్రను మూడవ పక్ష AI సేవా ప్రదాతలకు పంపుతుంది. AI వినియోగానికి క్రెడిట్‌లు ఖర్చు కావచ్చు. “గోప్యత” విభాగంలో మీరు ఈ అనుమతిని వెనక్కి తీసుకోవచ్చు.",
+    "native.accountChat.notNow": "ఇప్పుడు వద్దు"
   },
   "mobile": {
     "mobile_email": "ఈమెయిల్",

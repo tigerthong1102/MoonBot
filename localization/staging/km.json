@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "បង្កើតក្រុម AI របស់អ្នក",
     "native.accountChat.deviceLogin": "បង្កើតគណនី ឬចូលគណនី",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "មិនអាចទទួលបានទិន្នន័យ",
     "sidebar.tools": "ឧបករណ៍",
     "kenGoal.stop": "បញ្ឈប់",
-    "native.menu.settings": "ការកំណត់…"
+    "native.menu.settings": "ការកំណត់…",
+    "native.accountChat.passwordLabel": "ពាក្យសម្ងាត់",
+    "native.accountChat.factorLabel": "លេខកូដពីកម្មវិធីផ្ទៀងផ្ទាត់",
+    "native.accountChat.credentials": "ពិនិត្យអ៊ីមែល និងពាក្យសម្ងាត់របស់អ្នក។",
+    "native.accountChat.verification": "សេវាចូលគណនីមិនអាចប្រើបានទេ។ សូមសាកល្បងម្ដងទៀតនៅពេលក្រោយ។",
+    "native.accountChat.signInLimited": "មានការព្យាយាមចូលគណនីច្រើនដងពេក។ សូមរង់ចាំបន្តិច មុននឹងសាកល្បងម្ដងទៀត។",
+    "native.accountChat.deliveryUnconfirmed": "យើងមិនអាចបញ្ជាក់ថាលេខកូដត្រូវបានផ្ញើរួចទេ។ សូមពិនិត្យអ៊ីមែលរបស់អ្នក មុននឹងស្នើសុំលេខកូដថ្មី។",
+    "native.accountChat.allowAndSend": "អនុញ្ញាត និងផ្ញើ",
+    "native.accountChat.chatDisclosure": "ដើម្បីទទួលបានចម្លើយ StartupBot ផ្ញើសាររបស់អ្នក និងប្រវត្តិជជែកថ្មីៗទៅកាន់អ្នកផ្តល់សេវា AI ភាគីទីបី។ ការប្រើ AI អាចតម្រូវឱ្យចំណាយក្រេឌីត។ អ្នកអាចដកការអនុញ្ញាតនេះវិញបាននៅក្នុង «ឯកជនភាព»។",
+    "native.accountChat.notNow": "ចាំពេលក្រោយ"
   },
   "mobile": {
     "mobile_legacy_code": "លេខកូដតាមអ៊ីមែលសម្រាប់តែគណនីដែលគ្មានពាក្យសម្ងាត់ប៉ុណ្ណោះ។",

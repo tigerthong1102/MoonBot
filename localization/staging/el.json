@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Δημιουργήστε τη δική σας ομάδα AI",
     "native.accountChat.deviceLogin": "Εγγραφή ή σύνδεση",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Δεν υπάρχουν διαθέσιμα δεδομένα",
     "sidebar.tools": "Εργαλεία",
     "kenGoal.stop": "Διακοπή",
-    "native.menu.settings": "Ρυθμίσεις…"
+    "native.menu.settings": "Ρυθμίσεις…",
+    "native.accountChat.passwordLabel": "Κωδικός πρόσβασης",
+    "native.accountChat.factorLabel": "Κωδικός εφαρμογής ελέγχου ταυτότητας",
+    "native.accountChat.credentials": "Ελέγξτε το email και τον κωδικό πρόσβασής σας.",
+    "native.accountChat.verification": "Η υπηρεσία σύνδεσης δεν είναι διαθέσιμη. Δοκιμάστε ξανά αργότερα.",
+    "native.accountChat.signInLimited": "Έγιναν πάρα πολλές προσπάθειες σύνδεσης. Περιμένετε λίγο πριν δοκιμάσετε ξανά.",
+    "native.accountChat.deliveryUnconfirmed": "Δεν μπορέσαμε να επιβεβαιώσουμε ότι στάλθηκε ο κωδικός. Ελέγξτε το email σας πριν ζητήσετε νέο κωδικό.",
+    "native.accountChat.allowAndSend": "Έγκριση και αποστολή",
+    "native.accountChat.chatDisclosure": "Για να λάβετε απαντήσεις, το StartupBot στέλνει τα μηνύματά σας και το πρόσφατο ιστορικό συνομιλιών σας σε τρίτους παρόχους τεχνητής νοημοσύνης (AI). Η χρήση AI μπορεί να σας κοστίσει πιστωτικές μονάδες. Μπορείτε να ανακαλέσετε την άδεια στην ενότητα «Απόρρητο».",
+    "native.accountChat.notNow": "Όχι τώρα"
   },
   "mobile": {
     "mobile_legacy_code": "Μπορείτε να χρησιμοποιήσετε κωδικό που λάβατε μέσω email μόνο αν ο λογαριασμός σας δεν έχει κωδικό πρόσβασης.",

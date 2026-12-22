@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Okupite svoj tim AI agenata",
     "native.accountChat.deviceLogin": "Registracija ili prijava",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Podaci nisu dostupni",
     "sidebar.tools": "Alati",
     "kenGoal.stop": "Zaustavi",
-    "native.menu.settings": "Postavke…"
+    "native.menu.settings": "Postavke…",
+    "native.accountChat.passwordLabel": "Lozinka",
+    "native.accountChat.factorLabel": "Kôd iz aplikacije za autentifikaciju",
+    "native.accountChat.credentials": "Provjerite adresu e-pošte i lozinku.",
+    "native.accountChat.verification": "Usluga prijave nije dostupna. Pokušajte ponovno poslije.",
+    "native.accountChat.signInLimited": "Previše pokušaja prijave. Pričekajte malo pa pokušajte ponovno.",
+    "native.accountChat.deliveryUnconfirmed": "Nismo mogli potvrditi je li kod poslan. Provjerite e-poštu prije nego što zatražite novi kod.",
+    "native.accountChat.allowAndSend": "Dopusti i pošalji",
+    "native.accountChat.chatDisclosure": "Za pripremu odgovora StartupBot šalje vaše poruke i nedavnu povijest razgovora vanjskim pružateljima usluga umjetne inteligencije. Upotreba AI-ja može trošiti kredite. Dopuštenje možete povući u odjeljku „Privatnost“.",
+    "native.accountChat.notNow": "Ne sada"
   },
   "mobile": {
     "mobile_legacy_code": "Kod poslan e-poštom možete upotrijebiti samo za korisničke račune bez lozinke.",

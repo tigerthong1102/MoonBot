@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "د مصنوعي ځیرکتیا خپله ډله جوړه کړئ",
     "native.accountChat.deviceLogin": "کارن حساب جوړ کړئ یا ننوځئ",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "معلومات نشته",
     "sidebar.tools": "وسیلې",
     "kenGoal.stop": "ودروئ",
-    "native.menu.settings": "امستنې…"
+    "native.menu.settings": "امستنې…",
+    "native.accountChat.passwordLabel": "پټنوم",
+    "native.accountChat.factorLabel": "د تایید اپلېکېشن کوډ",
+    "native.accountChat.credentials": "خپل برېښنالیک او پټنوم وګورئ.",
+    "native.accountChat.verification": "د ننوتلو خدمت اوس د لاسرسي وړ نه دی. وروسته بیا هڅه وکړئ.",
+    "native.accountChat.signInLimited": "د ننوتلو ډېرې هڅې شوې دي. تر بلې هڅې مخکې لږ انتظار وکړئ.",
+    "native.accountChat.deliveryUnconfirmed": "د کوډ لېږل تایید نه شول. د بل کوډ له غوښتلو مخکې خپل برېښنالیک وګورئ.",
+    "native.accountChat.allowAndSend": "اجازه ورکړئ او ولېږئ",
+    "native.accountChat.chatDisclosure": "د ځواب درکولو لپاره ⁦StartupBot⁩ ستاسو پیغامونه او د خبرو اترو وروستۍ تاریخچه د درېیمو خواوو د مصنوعي ځیرکتیا (⁦AI⁩) د خدمتونو وړاندې کوونکو ته لېږي. د ⁦AI⁩ په کارولو سره ښايي کریډیټونه مصرف شي. تاسو په «محرمیت» کې دا اجازه بېرته اخیستلی شئ.",
+    "native.accountChat.notNow": "اوس نه"
   },
   "mobile": {
     "mobile_email": "برېښنالیک",

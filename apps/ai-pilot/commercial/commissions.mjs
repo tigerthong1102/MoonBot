@@ -15,10 +15,11 @@ function requireValid(ok, code = "commission_review") {
   if (!ok) throw new Fault(409, code);
 }
 function validate(input) {
-  const { periods, renewals, holdDays, minimumCents, methods, fraudReview, eligiblePlans } = input ?? {};
+  const { periods, renewals, holdDays, minimumCents, methods, fraudReview, eligiblePlans, basisPoints = 1000 } = input ?? {};
   const allowed = (items, choices) =>
     Array.isArray(items) && items.length === new Set(items).size && items.every((v) => choices.includes(v));
   requireValid(
+    Number.isSafeInteger(basisPoints) && basisPoints >= 1 && basisPoints <= 10000 &&
     Number.isSafeInteger(periods) &&
       periods >= 1 &&
       periods <= 120 &&
@@ -38,13 +39,19 @@ function validate(input) {
       ),
     "invalid_referral_policy",
   );
-  return { periods, renewals, holdDays, minimumCents, methods, fraudReview, eligiblePlans };
+  return { periods, renewals, holdDays, minimumCents, methods, fraudReview, eligiblePlans, basisPoints };
+}
+
+export function commissionAmount(eligible, basisPoints) {
+  requireValid(Number.isSafeInteger(eligible) && eligible >= 0 &&
+    Number.isSafeInteger(basisPoints) && basisPoints > 0 && basisPoints <= 10000);
+  return Number(BigInt(eligible) * BigInt(basisPoints) / 10000n);
 }
 
 export function commissions({ ledger, get, run, audit }) {
   const { db } = ledger;
-  const opc = (version) =>
-    opcReferrals(ledger, { opcSandboxCatalogVersion: "ai-v1", opcReferralPolicy: { version, basisPoints: 1000 } });
+  const opc = (version, basisPoints = 1000) =>
+    opcReferrals(ledger, { opcSandboxCatalogVersion: "ai-v1", opcReferralPolicy: { version, basisPoints } });
   const { code } = opc(1);
   ledger.tx(() => {
     db.exec(`
@@ -73,7 +80,7 @@ export function commissions({ ledger, get, run, audit }) {
     return ledger.tx(() => {
       requireValid(policy().version === expected, "stale_referral_policy");
       const next = expected + 1;
-      run("INSERT INTO opc_referral_policies VALUES(?,1000)", next);
+      run("INSERT INTO opc_referral_policies VALUES(?,?)", next, terms.basisPoints);
       run("INSERT INTO ai_referral_terms VALUES(?,?)", next, JSON.stringify(terms));
       audit("referral_policy", actor, { version: next, ...terms });
       return next;
@@ -82,7 +89,7 @@ export function commissions({ ledger, get, run, audit }) {
   function attribute(buyer, referralCode, expected = policy().version) {
     const current = policy();
     requireValid(current.version === expected, "stale_referral_policy");
-    opc(current.version).attribute(buyer, referralCode);
+    opc(current.version, current.basisPoints).attribute(buyer, referralCode);
   }
   function accrue(buyer, payment, plan) {
     requireValid(db.isTransaction);
@@ -92,12 +99,13 @@ export function commissions({ ledger, get, run, audit }) {
       buyer,
     );
     if (!row) return;
-    requireValid(row.owner !== buyer && row.basisPoints === 1000);
     const terms = policy(row.policy);
+    requireValid(row.owner !== buyer && row.basisPoints === terms.basisPoints);
     const ordinal = get("SELECT count(*) AS n FROM grants WHERE owner=?", buyer).n;
     if (!terms.eligiblePlans.includes(plan.id) || ordinal > terms.periods || (!terms.renewals && ordinal !== 1))
       return;
-    const amount = Math.floor(plan.amount / 10);
+    const amount = commissionAmount(plan.amount, terms.basisPoints);
+    if (!amount) return;
     run(
       "INSERT INTO ai_commissions VALUES(?,?,?,?,?,'pending',?,NULL)",
       payment,

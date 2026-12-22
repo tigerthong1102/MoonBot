@@ -497,6 +497,10 @@
     <string name="twin_profile_revised">پاسخ ویرایش‌شده</string>
     <string name="twin_profile_review">ذخیره برای بازبینی</string>
     <string name="phone_twin_sensitive">پیش از ذخیره، اطلاعات احراز هویت یا پرداخت را حذف کنید. محتوای مسدودشده ذخیره نشد.</string>
+    <string name="usage_account">حساب کاربری</string>
+    <string name="usage_billing">صورت‌حساب</string>
+    <string name="usage_see_plans">مشاهدهٔ طرح‌های هوش مصنوعی</string>
+    <string name="usage_plans_account">در مرورگر با همان حساب StartupBot وارد شوید.</string>
     <string name="usage_title">موجودی و مصرف</string>
     <string name="usage_available">در دسترس برای هوش مصنوعی</string>
     <string name="usage_expiry">نزدیک‌ترین تاریخ انقضای اعتبار</string>

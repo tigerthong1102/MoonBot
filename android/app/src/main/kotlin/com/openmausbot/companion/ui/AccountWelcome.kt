@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -37,13 +37,14 @@ internal fun AccountWelcome(
     val requests: MobileCodeRequestModel = viewModel()
     MobileEmailLogin(connection, null, { CompanionClient(connection, null).startMobileDevice(it) },
         requests, attempt, { _, body, confirm, _ ->
-            LoginViewport(Modifier.fillMaxSize(), confirm = confirm) {
+            val colors = MaterialTheme.colorScheme
+            val wash = Brush.verticalGradient(
+                0f to colors.primary.copy(alpha = 0.075f), 0.5f to Color.Transparent,
+            )
+            LoginViewport(Modifier.fillMaxSize().background(colors.surface).background(wash), confirm = confirm) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = CompanionSpacing.small),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val shape = RoundedCornerShape(CompanionSpacing.section)
                     Column(Modifier.widthIn(max = 460.dp).fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface, shape)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
                         .padding(vertical = CompanionSpacing.row),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(CompanionSpacing.small)) {
@@ -66,7 +67,8 @@ internal fun AccountWelcome(
                                 fontWeight = FontWeight.SemiBold)
                             Text(stringResource(R.string.ui_onboardingcopy_welcome_subtitle),
                                 textAlign = TextAlign.Center, fontSize = CompanionType.content,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = CompanionSpacing.small))
                             body()
                         }
                     }
@@ -142,7 +144,7 @@ internal fun ProviderChoices(connect: () -> Unit, signIn: () -> Unit) {
             Text(stringResource(R.string.ui_login_see_more), style = MaterialTheme.typography.bodySmall)
         }
         Button(onClick = connect, modifier = Modifier.fillMaxWidth().heightIn(min = CompanionSpacing.primaryControl),
-            shape = RoundedCornerShape(CompanionSpacing.row),
+            shape = RoundedCornerShape(CompanionSpacing.section),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A5CC7), contentColor = Color.White)) {
             Icon(painterResource(R.drawable.account_laptop), null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))

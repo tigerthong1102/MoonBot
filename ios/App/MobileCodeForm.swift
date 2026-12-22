@@ -38,8 +38,21 @@ struct MobileCodeForm {
     private(set) var acceptsCode = false
     private(set) var handoffAvailable = false
 
+    // Localized number pads may enter non-ASCII decimal digits. Never drop invalid characters.
+    var emailCode: String {
+        let scalars = code.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars
+        guard scalars.count == 8 else { return "" }
+        var digits = ""
+        for scalar in scalars {
+            guard scalar.properties.numericType == .decimal, let digit = scalar.properties.numericValue else { return "" }
+            digits += String(Int(digit))
+        }
+        return digits
+    }
+
     func canSubmit(hasDeviceApproval: Bool) -> Bool {
-        !acceptsCode || hasDeviceApproval || !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard acceptsCode && !hasDeviceApproval else { return true }
+        return !emailCode.isEmpty
     }
 
     mutating func receivedCodeResponse(desktopHandoff: Bool) {

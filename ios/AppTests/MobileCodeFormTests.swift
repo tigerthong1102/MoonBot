@@ -3,6 +3,24 @@ import CompanionCore
 @testable import StartupBot
 
 final class MobileCodeFormTests: XCTestCase {
+    func testEmailCodeReadinessTracksEditsAndPastedValues() {
+        var form = MobileCodeForm()
+        form.receivedCodeResponse(desktopHandoff: false)
+        for value in ["0", "0123456", "012345678", "0123456a", "0123456²", "0123 4567"] {
+            form.code = value
+            XCTAssertFalse(form.canSubmit(hasDeviceApproval: false))
+        }
+        for value in ["  01234567\n", "０１２３４５６７", "٠١٢٣٤٥٦٧"] {
+            form.code = value
+            XCTAssertEqual(form.emailCode, "01234567")
+            XCTAssertTrue(form.canSubmit(hasDeviceApproval: false))
+        }
+        form.code = "0123456"
+        XCTAssertFalse(form.canSubmit(hasDeviceApproval: false))
+        form.code += "7"
+        XCTAssertTrue(form.canSubmit(hasDeviceApproval: false))
+    }
+
     func testAccountChatNeedsACodeOrApprovalWithoutOptingIntoDesktopTasks() {
         var form = MobileCodeForm()
         XCTAssertTrue(form.canSubmit(hasDeviceApproval: false))

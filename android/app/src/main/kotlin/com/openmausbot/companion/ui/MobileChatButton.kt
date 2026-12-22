@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -292,6 +293,7 @@ internal fun MobileEmailLogin(
                     if (onConnect != null) Text(stringResource(R.string.ui_login_signup_email), style = MaterialTheme.typography.bodyMedium)
                     OutlinedTextField(email, { email = it; error = null }, enabled = !busy, singleLine = true,
                         modifier = Modifier.fillMaxWidth().focusRequester(emailFocus), textStyle = inputStyle,
+                        shape = loginFieldShape,
                         label = { Text(stringResource(if (onConnect == null) R.string.mobile_email else R.string.ui_login_your_email)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                     Button(modifier = Modifier.fillMaxWidth().heightIn(min = CompanionSpacing.primaryControl), enabled = !busy && email.isNotBlank(), onClick = {
@@ -372,7 +374,11 @@ internal fun MobileEmailLogin(
                         SignInSecretField(value, {
                             if (account.needsFactor) account.factor = it
                             else if (passwordMode) account.password = it
-                            else code = it
+                            else code = buildString {
+                                for (character in it) {
+                                    append(character.digitToIntOrNull()?.digitToChar() ?: character)
+                                }
+                            }
                             error = null
                         }, enabled = !busy, label = stringResource(label),
                             options = KeyboardOptions(keyboardType =
@@ -394,7 +400,7 @@ internal fun MobileEmailLogin(
                 passwordMode && (account.password.length !in 1..128 || account.answer.isEmpty()) -> false
                 account.needsFactor -> account.factor.isNotBlank()
                 passwordMode -> true
-                else -> code.isNotBlank()
+                else -> code.trim().let { it.length == 8 && it.all { digit -> digit in '0'..'9' } }
             }
             val enabled = !busy && canSubmit
             // Only Privacy can enable account AI sharing. Sign-in never grants it.
@@ -464,7 +470,11 @@ internal fun MobileEmailLogin(
                 accountTerms()
                 Button(modifier = Modifier.fillMaxWidth().heightIn(min = CompanionSpacing.primaryControl),
                     enabled = enabled, onClick = { submit() }) {
-                    Text(stringResource(R.string.mobile_sign_in), textAlign = TextAlign.Center)
+                    Text(
+                        stringResource(R.string.mobile_sign_in),
+                        fontWeight = if (enabled) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             } else if (grant != null) {
                 Button(modifier = actionSize, enabled = enabled, onClick = { submit() }) {

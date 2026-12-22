@@ -242,13 +242,23 @@ final class LocalizationLayoutTests: XCTestCase {
         code.tap()
         let keyboard = app.keyboards.firstMatch
         let hasKeypad = keyboard.keys["1"].wait(for: \.isHittable, toEqual: true, timeout: 3)
+        XCTAssertFalse(signIn.isEnabled)
         if hasKeypad {
-            for digit in "12345678" { keyboard.keys[String(digit)].tap() }
+            for digit in "1234567" { keyboard.keys[String(digit)].tap() }
             XCTAssertTrue(keyboard.frame.intersects(app.frame))
         } else {
             // CI simulators can have a connected hardware keyboard.
-            code.typeText("12345678")
+            code.typeText("1234567")
         }
+        XCTAssertFalse(signIn.isEnabled)
+        snapshot(app, "en-code-incomplete")
+        if hasKeypad { keyboard.keys["8"].tap() } else { code.typeText("8") }
+        XCTAssertTrue(signIn.isEnabled && signIn.isHittable)
+        if hasKeypad { XCTAssertLessThanOrEqual(signIn.frame.maxY, keyboard.frame.minY - 4) }
+        snapshot(app, "en-code-actions")
+        code.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertFalse(signIn.isEnabled)
+        code.typeText("8")
         XCTAssertFalse(app.buttons["mobile-login-without-ai"].exists)
         XCTAssertFalse(app.buttons["Allow AI and sign in"].exists)
         XCTAssertFalse(app.staticTexts["mobile-login-disclosure"].exists)
@@ -260,7 +270,6 @@ final class LocalizationLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(signIn.frame.height, 55)
         XCTAssertLessThanOrEqual(signIn.frame.maxY, (hasKeypad ? keyboard.frame.minY : app.frame.maxY) - 4)
         XCTAssertLessThanOrEqual(code.frame.maxY, signIn.frame.minY)
-        snapshot(app, "en-code-actions")
         app.buttons["welcome-skip"].tap()
         XCTAssertTrue(app.buttons["welcome-skip"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.textFields["mobile-login-email"].waitForExistence(timeout: 5))

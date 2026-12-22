@@ -59,6 +59,19 @@ struct MobileChatButton: View {
     }
 }
 
+private struct LoginFieldSurface: ViewModifier {
+    let focused: Bool
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: CompanionSpacing.section, style: .continuous)
+        content
+            .padding(.horizontal, CompanionSpacing.row)
+            .frame(minHeight: CompanionSpacing.primaryControl)
+            .background(Color(uiColor: .secondarySystemBackground), in: shape)
+            .overlay(shape.strokeBorder(focused ? Color.accentColor : .primary.opacity(0.1), lineWidth: focused ? 2 : 1))
+    }
+}
+
 private struct LoginField: View {
     let label: Text
     @Binding var value: String
@@ -79,9 +92,7 @@ private struct LoginField: View {
                 .focused($editing)
                 .textFieldStyle(.plain)
                 .font(CompanionType.content)
-                .padding(.horizontal, CompanionSpacing.row)
-                .frame(minHeight: CompanionSpacing.primaryControl)
-                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: CompanionSpacing.small))
+                .modifier(LoginFieldSurface(focused: editing))
                 .environment(\.layoutDirection, .leftToRight)
         }
         .contentShape(Rectangle())
@@ -93,7 +104,11 @@ private struct AccountActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.72 : enabled ? 1 : 0.8)
+        configuration.label
+            .fontWeight(enabled ? .bold : .medium)
+            .foregroundStyle(Color(uiColor: enabled ? .systemBackground : .secondaryLabel))
+            .background(Color(uiColor: enabled ? .label : .systemGray5), in: Capsule())
+            .opacity(enabled && configuration.isPressed ? 0.72 : 1)
     }
 }
 
@@ -225,7 +240,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                     VStack(spacing: 0) { methods }
                 }
                 .frame(maxWidth: .infinity)
-                .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: CompanionSpacing.row))
+                .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: CompanionSpacing.section, style: .continuous))
                 .onChange(of: passwordMode) { _, _ in
                     password = ""
                     device = nil
@@ -233,7 +248,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 }
             }
         } else {
-            Text("Sign up with email").font(CompanionType.content)
+            Text("Sign up with email").font(CompanionType.content.weight(.medium))
             TextField("Your email", text: $email)
                 .font(CompanionType.content)
                 .accessibilityLabel(Text("Email", tableName: "StartupBotMobile"))
@@ -245,8 +260,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 .submitLabel(.continue)
                 .onSubmit { proceed() }
                 .onChange(of: email) { _, _ in error = nil }
-                .padding(.horizontal, CompanionSpacing.row).frame(minHeight: CompanionSpacing.primaryControl)
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(addressFocused ? Color.accentColor : .primary.opacity(0.19)))
+                .modifier(LoginFieldSurface(focused: addressFocused))
                 .contentShape(Rectangle())
                 .onTapGesture { addressFocused = true }
         }
@@ -306,8 +320,6 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 .padding(.horizontal, CompanionSpacing.small)
                 .padding(.vertical, CompanionSpacing.tight)
                 .frame(maxWidth: .infinity, minHeight: CompanionSpacing.primaryControl)
-                .foregroundStyle(Color(uiColor: .systemBackground))
-                .background(Color.primary, in: Capsule())
             }
             .buttonStyle(AccountActionStyle())
             .accessibilityIdentifier("mobile-login-send")
@@ -325,6 +337,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                     Text("Build Your AI Team").font(CompanionType.content).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                    .padding(.bottom, CompanionSpacing.small)
             }
             addressField
             if verifying { verification }
@@ -340,14 +353,13 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
             }
             if !choosing, let onConnect {
                 ProviderChoices(onConnect: onConnect) { addressFocused = true }
+                    .padding(.top, CompanionSpacing.small)
             }
         }
         .font(CompanionType.content)
         .disabled(submitting)
         .padding(.horizontal, CompanionSpacing.row)
         .padding(.bottom, CompanionSpacing.row).padding(.top, verifying && onClose != nil ? CompanionSpacing.primaryControl : CompanionSpacing.row)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: CompanionSpacing.section))
-        .overlay(RoundedRectangle(cornerRadius: CompanionSpacing.section).strokeBorder(.primary.opacity(0.12)))
         .overlay(alignment: .topLeading) {
             header().padding(4)
         }
@@ -400,6 +412,11 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 .frame(maxWidth: 480).frame(maxWidth: .infinity)
                 .frame(minHeight: !choosing && onConnect != nil ? max(0, viewport.size.height - 24) : 0)
             }
+            .background {
+                LinearGradient(colors: [.accentColor.opacity(0.075), .clear], startPoint: .top, endPoint: .center)
+                    .background(Color(uiColor: .systemBackground))
+                    .ignoresSafeArea(.container)
+            }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if pinned {
@@ -413,7 +430,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                     .padding(.horizontal, CompanionSpacing.section)
                     .padding(.vertical, CompanionSpacing.small)
                     .frame(maxWidth: .infinity)
-                    .background(.regularMaterial)
+                    .background(Color(uiColor: .systemBackground))
                 } else {
                     Color.clear.frame(height: 24).allowsHitTesting(false)
                 }
@@ -483,7 +500,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 }
                 if confirmation == nil {
                     let next = try await login.confirm(email: address, device: device,
-                        otp: form.code.trimmingCharacters(in: .whitespacesAndNewlines),
+                        otp: form.emailCode,
                         password: password, factor: factor, check: passwordMode ? answer : nil)
                     if next == .authenticator {
                         needsFactor = true
@@ -507,7 +524,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                     throw NativeAccountLogin.Failure.unavailable
                 }
             } else {
-                try await session.signInToMobile(connection, email: address, code: form.code,
+                try await session.signInToMobile(connection, email: address, code: form.emailCode,
                     allowDrafts: form.allowDrafts, aiSharing: false)
             }
             reset()

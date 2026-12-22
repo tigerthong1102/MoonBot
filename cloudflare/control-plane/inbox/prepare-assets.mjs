@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
+const workspace = createRequire(new URL("../../../package.json", import.meta.url));
 const pkg = dirname(require.resolve("brotli-wasm"));
 const out = fileURLToPath(new URL("./public/brotli-3.0.1/", import.meta.url));
 await mkdir(out, { recursive: true });
@@ -130,6 +131,6 @@ await writeFile(new URL("./public/inbox-skins.css", import.meta.url), inboxSkinC
 await build({
   entryPoints:[fileURLToPath(new URL("./private.ts",import.meta.url))],
   outfile:fileURLToPath(new URL("./public/inbox-private-crypto.js",import.meta.url)),
-  banner: { js: "/*! jose\n" + await readFile(join(dirname(require.resolve("jose/package.json")), "LICENSE.md"), "utf8") + "*/" },
+  banner: { js: "/*! jose\n" + await readFile(join(dirname(workspace.resolve("jose/package.json")), "LICENSE.md"), "utf8") + "*/" },
   platform:"browser", target:"es2022", format:"esm", bundle:true, minify:true,
 });

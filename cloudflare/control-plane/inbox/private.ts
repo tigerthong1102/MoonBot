@@ -8,7 +8,7 @@ import {
   decodeProtectedHeader,
   flattenedDecrypt,
   importJWK,
-} from "jose";
+} from "../../../shared/inbox-jose";
 import {
   authenticate,
   check,

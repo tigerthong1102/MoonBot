@@ -377,9 +377,6 @@ importers:
       better-call:
         specifier: 1.4.0
         version: 1.4.0(zod@4.6.7)
-      jose:
-        specifier: 6.2.10
-        version: 6.2.10
       zod:
         specifier: 4.6.7
         version: 4.6.7

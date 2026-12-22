@@ -1,6 +1,6 @@
 import { objectFileBytes, objectPartBytes } from "./inbox-envelope";
 import { Buffer } from "node:buffer";
-import { base64url } from "jose";
+import { base64url } from "../../../shared/inbox-jose";
 import { HTTPError } from "./http";
 import type { InboxEnv } from "./personal-inbox-worker";
 

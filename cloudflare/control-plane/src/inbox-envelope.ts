@@ -1,4 +1,4 @@
-import { base64url, compactVerify, decodeProtectedHeader, importJWK } from "jose";
+import { base64url, compactVerify, decodeProtectedHeader, importJWK } from "../../../shared/inbox-jose";
 
 export const wrap = "ECDH-ES+A256KW";
 export const enc = "A256GCM";

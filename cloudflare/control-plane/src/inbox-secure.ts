@@ -1,6 +1,6 @@
 import { binaryLimit, binaryPart, readPart, reservePart, unpackPart } from "./inbox-secure-media";
 import { z } from "zod";
-import { importJWK } from "jose";
+import { importJWK } from "../../../shared/inbox-jose";
 import { authenticate, fingerprint, objectFileBytes, objectParts, privateParts, wrap, type Device } from "./inbox-envelope";
 import { dbNow, sessionExpiry } from "./inbox-generated-authority";
 import { canPost } from "./inbox-files";

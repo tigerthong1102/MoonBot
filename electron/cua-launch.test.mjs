@@ -104,11 +104,26 @@ afterEach(async () => {
 
 // Darwin 24 is macOS 15: an older Mac stops at the gate before any of these launches.
 describe.skipIf(process.platform !== "darwin" || Number(os.release().split(".")[0]) < 24)("async standalone CUA launch (isolated commands)", () => {
-  it("keeps the event loop responsive and publishes the existing descriptor shape", async () => {
+  const standalone = (driver) => {
+    const socket = join(fixture.home, "Library/Caches/cua-driver/cua-driver.sock");
+    return { mode: "standalone", socketPath: socket, mcpCommand: driver, mcpArgs: ["mcp", "--socket", socket] };
+  };
+
+  it("keeps individual Saved Steps tools when using an existing daemon from source", async () => {
+    vi.stubEnv("OPENMAUSBOT_CUA_EMBEDDED", "0");
+    fixture.socketReady = true;
+    const driver = join(fixture.home, "driver path", "cua-driver");
+    vi.stubEnv("CUA_DRIVER_PATH", driver);
+    await expect(cua.startCua()).resolves.toMatchObject(standalone(driver));
+    expect(fixture.calls).toHaveLength(0);
+    expect(fixture.hosts).toHaveLength(0);
+  });
+
+  it("keeps the event loop responsive and binds the fallback driver to the verified socket", async () => {
     let ticks = 0;
     const timer = setInterval(() => ticks++, 10);
     try {
-      await expect(cua.startCua()).resolves.toMatchObject({ mode: "standalone", mcpArgs: ["mcp"] });
+      await expect(cua.startCua()).resolves.toMatchObject(standalone("/Applications/CuaDriver.app/Contents/MacOS/cua-driver"));
       expect(ticks).toBeGreaterThan(2);
       expect(fixture.calls[0]).toMatchObject({ command: "/usr/bin/open", args: ["-a", "CuaDriver"], options: { timeout: 8_000, killSignal: "SIGKILL" } });
     } finally { clearInterval(timer); }

@@ -4,6 +4,7 @@ import { HTTPError, json } from "./http";
 
 export const contact = z.strictObject({
   kind: z.literal("contact"),
+  invite: z.literal(true).optional(),
   id: z.uuid(),
   target: z.union([z.email().max(254), z.string().regex(/^@[a-z][a-z0-9_-]{2,29}$/i)]).transform(s => s.toLowerCase()),
 });
@@ -12,7 +13,7 @@ const existing = `SELECT r.id FROM inbox_rooms r JOIN inbox_members me ON me.roo
   JOIN inbox_members peer ON peer.room=r.id AND peer.person=?2
   WHERE r.kind='direct' AND r.twin_dm=0 ORDER BY (me.state='active' AND peer.state='active') DESC,r.created,r.id LIMIT 1`;
 
-export async function openContact(db: D1Database, actor: string, input: z.infer<typeof contact>, beforeCreate: () => Promise<void>) {
+export async function openContact(db: D1Database, actor: string, input: z.infer<typeof contact>, beforeCreate: () => Promise<void>, notify?: (room: string) => Promise<void>) {
   const byName = input.target.startsWith("@");
   const match = byName ? "h.handle=?3" : "u.email=?3";
   const address = byName ? input.target.slice(1) : input.target;
@@ -21,7 +22,7 @@ export async function openContact(db: D1Database, actor: string, input: z.infer<
   if (!target || target === actor) throw new HTTPError(404,"contact_unavailable");
 
   const known = await db.prepare(existing).bind(actor,target).first<string>("id");
-  if (!known) await beforeCreate();
+  if (!known || input.invite) await beforeCreate();
   const [, , room] = await db.batch<{id:string}>([
     db.prepare(`INSERT OR IGNORE INTO inbox_rooms(id,kind,title,owner,contact_peer,created)
       SELECT ?4,'direct','@'||h.handle,?1,?2,?5 FROM inbox_twin_handles h JOIN "user" u ON u.id=h.owner
@@ -42,6 +43,7 @@ export async function openContact(db: D1Database, actor: string, input: z.infer<
   ]);
   const id = room.results[0]?.id;
   if (!id) throw new HTTPError(404,"contact_unavailable");
+  if (input.invite && notify) await notify(id);
   return json({id});
 }
 

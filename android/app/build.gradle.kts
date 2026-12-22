@@ -1,4 +1,5 @@
 // Modified for StartupBot; original copyright and license retained.
+import java.net.URI
 import java.util.Properties
 import groovy.json.JsonSlurper
 
@@ -74,8 +75,10 @@ android {
         versionName = appVersionName
         resValue("string", "startupbot_mobile_origin", providers.gradleProperty("startupbotMobileOrigin")
             .orElse(providers.environmentVariable("STARTUPBOT_MOBILE_ORIGIN")).orElse("").get())
-        resValue("string", "startupbot_inbox_origin", providers.gradleProperty("startupbotInboxOrigin")
-            .orElse(providers.environmentVariable("STARTUPBOT_INBOX_ORIGIN")).orElse("").get())
+        val inboxOrigin = providers.gradleProperty("startupbotInboxOrigin")
+            .orElse(providers.environmentVariable("STARTUPBOT_INBOX_ORIGIN")).orElse("").get()
+        resValue("string", "startupbot_inbox_origin", inboxOrigin)
+        manifestPlaceholders["inboxHost"] = runCatching { URI(inboxOrigin).host }.getOrNull() ?: "inbox.invalid"
     }
 
     splits {
@@ -187,6 +190,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
     implementation("com.google.firebase:firebase-analytics:23.2.0")
     implementation(project(":core"))
     implementation("io.legere:pdfiumandroid:2.0.3")

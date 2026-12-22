@@ -15,7 +15,8 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { configuredInboxOrigin } from "./startupbot-identity.mjs";
 import { jsonFile } from "./desktop-prefs.mjs";
-import { app, dialog, session, shell, systemPreferences, WebContentsView } from "electron";
+import { watchMessageAlerts } from "./inbox-notifications.mjs";
+import { app, dialog, Notification, session, shell, systemPreferences, WebContentsView } from "electron";
 import { fileURLToPath } from "node:url";
 import { registerInboxFiles } from "./personal-inbox-files.mjs";
 import { installInboxVoice, registerInboxVoice } from "./personal-inbox-voice.mjs";
@@ -215,7 +216,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   }
 }
 
-export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, inboxProof, localRuntime, translate, safeStorage }) {
+export function createPersonalInbox({ window, locale, isLocal, showLocal, previousChoice, localRequest, inboxProof, localRuntime, translate, safeStorage }) {
   const metadata = createRequire(import.meta.url)("../package.json");
   const issuer = sharedIssuer(metadata.startupbotAccountOrigin || (!app.isPackaged && process.env.STARTUPBOT_PILOT_ACCOUNT_ORIGIN));
   const shared = issuer && sharedAccount(issuer, () => session.fromPartition("persist:startupbot-account-" + encodeURIComponent(issuer)));
@@ -225,6 +226,17 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       jsonFile(path.join(app.getPath("userData"), "inbox-service.json")).read);
   }
   function watchIdentities(win) {
+    if (origin() && Notification.isSupported()) watchMessageAlerts({
+      win, origin: origin(), session: session.fromPartition(partition), isLocal,
+      panelVisible: () => !!panels.get(win)?.view,
+      open: id => { win.show(); win.focus(); void open(false, id).catch(() => {}); },
+      show(invite, click) {
+        const notification = new Notification({ title: "StartupBot", body: translate(invite ? "personalInbox.invitation" : "chat.newMessagesAria") });
+        notification.on("click", click);
+        notification.show();
+        return notification;
+      },
+    });
     void resumeInboxTransfers(win, origin(), partition).catch(() => {});
     watchInboxIdentities({ win, origin, isLocal, inboxSession: () => session.fromPartition(partition), localRequest, locale, safeStorage, startBots: personalInboxBots });
   }
@@ -598,12 +610,12 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       const handle = !draft.title && draft.emails.length === 1 && typeof draft.emails[0] === "string" &&
         /^@[a-z][a-z0-9_-]{2,29}$/i.test(draft.emails[0]);
       const emails = handle ? [draft.emails[0].toLowerCase()] : [...new Set(draft.emails.map(cleanEmail))];
-      if (emails.some(email => !email) || (!draft.title && emails.length !== 1) || (handle && draft.mail)) return "invalid_request";
-      const guest = draft.mail === true ? { locale: languageKey(), note: "" } : undefined;
+      if (emails.some(email => !email) || (!draft.title && emails.length !== 1)) return "invalid_request";
+      const guest = draft.mail === true && !handle ? { locale: draft.recipientLanguage ?? "en" } : undefined;
       const input = draft.title
         ? { kind: "group", id: draft.id, title: draft.title, invitees: emails, guest, accountsOnly: !guest }
-        : guest ? { kind: "direct", id: draft.id, email: emails[0], instant: true, guest }
-        : { kind: "contact", id: draft.id, target: emails[0] };
+        : guest ? { kind: "direct", id: draft.id, email: emails[0], guest }
+        : { kind: "contact", id: draft.id, target: emails[0], ...(handle && draft.mail === true && { invite: true }) };
       const response = await session.fromPartition(partition).fetch(base + "/api/rooms", {
         method: "POST", credentials: "include", redirect: "error", signal: AbortSignal.timeout(20000),
         headers: { Origin: base, "Content-Type": "application/json", "x-inbox-language": locale(), "x-inbox-language-source": "app" },

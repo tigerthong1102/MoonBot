@@ -8,6 +8,7 @@ import { inboxExactAnswer } from "./inbox-exact-answer";
 import { inboxTwinPairing } from "./inbox-twin-pairing";
 import { inboxLanguage, supportedInboxLanguage } from "./inbox-language";
 import { previewGroup } from "./inbox-group";
+import { pushConfig, registerInboxPush } from "./inbox-push";
 import { InboxSignals, notifyRoom } from "./inbox-signals";
 export { InboxSignals };
 import { inboxFile, inboxFilePart, maxFileBytes, maxBatchParts, maxRawBatchParts, partBytes, voiceFileBytes } from "./inbox-files";
@@ -20,6 +21,8 @@ import { limitedOTPResponse } from "./otp-rate-limit";
 import { inboxRetention, inboxRoutes, limitInboxAction, maxPostBytes } from "./personal-inbox";
 
 export type InboxEnv = Pick<Env, "DB" | "EMAIL" | "BETTER_AUTH_SECRET"> & ScanConfig & {
+  INBOX_APPLE_TEAM?: string;
+  INBOX_ANDROID_CERT_SHA256?: string;
   INBOX_EXACT_ANSWER?: string;
   INBOX_GENERATED_ANSWER?: string;
   SIGNALS?: DurableObjectNamespace<InboxSignals>;
@@ -38,6 +41,23 @@ const authPaths = new Set([
 
 async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   const url = new URL(request.url);
+  if (url.origin === env.BETTER_AUTH_URL && request.method === "GET") {
+    // A verified Universal/App Link opens the installed client. Browsers keep the
+    // same login and membership checks. The URL is never a bearer credential.
+    const room = /^\/conversation\/([0-9a-f-]{36})$/.exec(url.pathname)?.[1];
+    if (room && z.uuid().safeParse(room).success) {
+      const lang = inboxLanguage(url.searchParams.get("lang"));
+      return new Response(null, { status: 302, headers: {
+        location: "/?lang=" + lang + "&fromMail=1#room=" + room, "cache-control":"no-store", "referrer-policy":"no-referrer",
+      } });
+    }
+    if (url.pathname === "/.well-known/apple-app-site-association" && /^[A-Z0-9]{10}$/.test(env.INBOX_APPLE_TEAM ?? ""))
+      return json({applinks:{apps:[],details:[{appID:env.INBOX_APPLE_TEAM + ".ai.startupbot.ios",paths:["/conversation/*"]}]}});
+    if (url.pathname === "/.well-known/assetlinks.json" && /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(env.INBOX_ANDROID_CERT_SHA256 ?? ""))
+      return json([{relation:["delegate_permission/common.handle_all_urls"],target:{
+        namespace:"android_app",package_name:"ai.startupbot.android",sha256_cert_fingerprints:[env.INBOX_ANDROID_CERT_SHA256!],
+      }}]);
+  }
   if (url.pathname === "/" && url.searchParams.get("resumeUploads") === "1") {
     return new Response('<!doctype html><meta charset="utf-8"><script type="module" src="/inbox-resume.js"></script>',
       { headers: { "content-type": "text/html; charset=utf-8" } });
@@ -139,6 +159,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   }
   const username = await twinUsername(env.DB, session.user.id);
   if (username.usernameRequired && url.pathname !== "/api/me") return errorResponse(409, "username_required");
+  if (url.pathname === "/api/push-device") return registerInboxPush(req,env,session.session.id,session.user.id);
   if (url.pathname === "/api/twin-generated") {
     const manageOnly = env.INBOX_GENERATED_ANSWER !== "1";
     if (manageOnly) {
@@ -146,13 +167,13 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
       if (!available) return errorResponse(404, "not_found");
     }
     return inboxGeneratedAnswer(req, env.DB, { id:session.session.id, owner:session.user.id, expires:session.session.expiresAt.getTime() }, room => {
-      if (env.SIGNALS) ctx.waitUntil(notifyRoom(env,room));
+      if (env.SIGNALS || pushConfig(env)) ctx.waitUntil(notifyRoom(env,room));
     }, manageOnly);
   }
   if (url.pathname === "/api/twin-exact") {
     if (env.INBOX_EXACT_ANSWER !== "1") return errorResponse(404, "not_found");
     return inboxExactAnswer(req, env.DB, { id: session.session.id, owner: session.user.id }, room => {
-      if (env.SIGNALS) ctx.waitUntil(notifyRoom(env,room));
+      if (env.SIGNALS || pushConfig(env)) ctx.waitUntil(notifyRoom(env,room));
     });
   }
   if (url.pathname === "/api/twin-pairing") return inboxTwinPairing(req, env.DB, { id: session.session.id, owner: session.user.id, expires: session.session.expiresAt.getTime() });
@@ -176,7 +197,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     const result = action && action !== "gzip"
       ? await inboxFilePart(req, env.DB, session.user.id, file[1], file[2], action, env)
       : await inboxFile(req, env.DB, session.user.id, file[1], file[2], inboxRetention, Boolean(action), env);
-    if (env.SIGNALS && req.method === "POST" && result.ok && (!action || action === "gzip" || action === "complete" || result.headers.get("x-inbox-published") === "1"))
+    if ((env.SIGNALS || pushConfig(env)) && req.method === "POST" && result.ok && (!action || action === "gzip" || action === "complete" || result.headers.get("x-inbox-published") === "1"))
       ctx.waitUntil(notifyRoom(env, file[1]).catch(() => console.error("inbox file notification failed")));
     return result;
   }
@@ -186,7 +207,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     const generated = env.INBOX_GENERATED_ANSWER === "1";
     const manageOnly = !generated && await canManageOnline(env.DB, session.user.id);
     return json({ id: session.user.id, email: session.user.email, ...username, ...(env.INBOX_EXACT_ANSWER==="1" && {exactAnswer:true}),
-      ...(generated && {generatedAnswer:true}), ...(manageOnly && {generatedManageOnly:true}), locale, maxFileBytes, attachmentExtensions, signals: Boolean(env.SIGNALS), fileGzip: true, fileBrotli: true, filePartBytes: partBytes, fileBatchParts: maxBatchParts, fileRawBatchParts: maxRawBatchParts, fileAutoPublish: true, voiceFileBytes });
+      ...(generated && {generatedAnswer:true}), ...(manageOnly && {generatedManageOnly:true}), locale, maxFileBytes, attachmentExtensions, signals: Boolean(env.SIGNALS), ...(pushConfig(env) && {push:true}), fileGzip: true, fileBrotli: true, filePartBytes: partBytes, fileBatchParts: maxBatchParts, fileRawBatchParts: maxRawBatchParts, fileAutoPublish: true, voiceFileBytes });
   }
   const twinRoom = /^\/api\/rooms\/([0-9a-f-]{36})\/twin$/.exec(url.pathname);
   if (twinRoom && env.INBOX_GENERATED_ANSWER !== "1") return errorResponse(404, "not_found");
@@ -197,15 +218,15 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     if (req.method !== "POST") return errorResponse(405, "method_not_allowed");
     await limitInboxAction(env.DB, session.user.id, "inbox_post", 60, 60_000);
     const response = await shareWork(req, env.DB, share[1], session.user.id, env);
-    if (env.SIGNALS && response.ok) ctx.waitUntil(notifyRoom(env, share[1]).catch(() => console.error("inbox notification failed")));
+    if ((env.SIGNALS || pushConfig(env)) && response.ok) ctx.waitUntil(notifyRoom(env, share[1]).catch(() => console.error("inbox notification failed")));
     return response;
   }
   const result = twinRoom ? await roomTwin(req, env.DB, twinRoom[1], session.user.id) :
     await inboxRoutes(req, env, session.user.id, ctx, session.user.email.toLowerCase());
   const silent = result.headers.get("x-inbox-internal-silent") === "1";
   result.headers.delete("x-inbox-internal-silent");
-  if (!silent && env.SIGNALS && result.ok && req.method === "POST") {
-    if (/^\/api\/rooms\/[a-f0-9-]{36}\/(block|report|leave|hide-banner)$/.test(url.pathname) || url.pathname === "/api/blocks") {
+  if (!silent && (env.SIGNALS || pushConfig(env)) && result.ok && req.method === "POST") {
+    if (env.SIGNALS && (/^\/api\/rooms\/[a-f0-9-]{36}\/(block|report|leave|hide-banner)$/.test(url.pathname) || url.pathname === "/api/blocks")) {
       ctx.waitUntil(env.SIGNALS.getByName(session.user.id).notify()
         .catch(() => console.error("inbox account notification failed")));
     }

@@ -113,6 +113,7 @@ struct InboxWebPage: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
+        configuration.userContentController.add(context.coordinator, name: "startupbotInboxPush")
         configuration.userContentController.add(context.coordinator, name: "startupbotVoice")
         configuration.userContentController.add(context.coordinator, name: "startupbotVoiceCaption")
         let view = WKWebView(frame: .zero, configuration: configuration)
@@ -143,6 +144,7 @@ struct InboxWebPage: UIViewRepresentable {
         coordinator.check?.cancel()
         view.navigationDelegate = nil
         coordinator.stop()
+        view.configuration.userContentController.removeScriptMessageHandler(forName: "startupbotInboxPush")
         view.configuration.userContentController.removeScriptMessageHandler(forName: "startupbotVoice")
         view.configuration.userContentController.removeScriptMessageHandler(forName: "startupbotVoiceCaption")
         view.stopLoading()
@@ -175,6 +177,11 @@ struct InboxWebPage: UIViewRepresentable {
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "startupbotInboxPush", message.frameInfo.isMainFrame,
+               trusted(message.frameInfo.request.url), trusted(view?.url), let user = message.body as? String {
+                InboxDelivery.shared.refresh(account: user)
+                return
+            }
             guard message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url), trusted(view?.url), view?.window != nil,
                   let command = message.body as? [String: String], let id = command["id"], UUID(uuidString: id) != nil else { return }
             switch command["action"] {

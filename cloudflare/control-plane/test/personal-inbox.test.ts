@@ -49,7 +49,7 @@ it("auto-adds verified invitees, sends a guest invitation, and remembers group d
   expect((await call("rooms", a.cookie, group, { EMAIL, ...trustedRoster })).status).toBe(200);
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ to: external });
-  expect(sent[0]!.text).toContain("#room=" + id);
+  expect(sent[0]!.text).toContain("/conversation/" + id);
   expect(await (await call("rooms", b.cookie)).json()).toMatchObject({ rooms: [{ id, state: "active", admin: 0 }] });
   const old = { nonce: uuid(), kind: "text", body: "Posted before the new member" };
   expect((await call(room + "/posts", b.cookie, old)).status).toBe(200);
@@ -258,14 +258,14 @@ it("delivers one localized first contact, admits its verified recipient, and hon
     kind: "direct",
     id: room,
     email,
-    guest: { locale: "fr", note: "On en parle demain ?" },
+    guest: { locale: "fr" },
   };
   expect((await call("rooms", a.cookie, options, mail)).status).toBe(200);
   await call("rooms", a.cookie, options, mail);
   expect(messages).toHaveLength(1);
   expect(messages[0]).toMatchObject({ to: email, subject: "Invitation à discuter sur StartupBot" });
-  expect(messages[0].text).toContain(options.guest.note);
-  expect(messages[0].text).toContain("/?lang=fr#room=" + room);
+  expect(messages[0].text).toContain("Rejoindre la conversation");
+  expect(messages[0].text).toContain("/conversation/" + room + "?lang=fr");
   const token = messages[0].text.match(/#stop=([a-f0-9-]{36})/)![1];
   const b = await login(email);
   expect((await call("language", b.cookie, {locale:"ja"})).status).toBe(200);

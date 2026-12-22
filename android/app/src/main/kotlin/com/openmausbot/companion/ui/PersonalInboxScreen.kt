@@ -46,6 +46,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.openmausbot.companion.R
+import com.openmausbot.companion.InboxDelivery
 import com.openmausbot.companion.dictation.SpeechDictation
 import java.io.File
 import java.net.URI
@@ -265,7 +266,7 @@ private class InboxWebView(
                         if (port == channel && trusted(view.url) && view.isShown) command(message.data)
                     }
                 })
-                view.postWebMessage(WebMessage("startupbot-mobile-voice", arrayOf(ports[1])), origin)
+                view.postWebMessage(WebMessage("startupbot-mobile-voice", arrayOf(ports[1])), origin.buildUpon().fragment(null).build())
             }
         }
         webChromeClient = object : WebChromeClient() {
@@ -307,6 +308,11 @@ private class InboxWebView(
 
     private fun command(raw: String?) {
         val message = raw?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
+        if (message.optString("action") == "inboxReady") {
+            val user = message.optString("user")
+            if (user.matches(Regex("[A-Za-z0-9_-]{1,128}"))) page?.let { InboxDelivery.refresh(it.context, user) }
+            return
+        }
         val id = message.optString("id")
         if (id.length != 36 || runCatching { UUID.fromString(id) }.isFailure) return
         when (message.optString("action")) {

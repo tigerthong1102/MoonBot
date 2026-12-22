@@ -201,8 +201,6 @@ summary::-webkit-details-marker { display: none; }
 
 .named-twin-author { color: var(--color-ink); font-weight: 600; }
 
-label.contact-mail { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
-.contact-mail input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent-text); }
 #actions blockquote { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 8px 12px; border-inline-start: 2px solid var(--color-hairline); max-height: 25dvh; overflow: auto; }
 #compose.first-message :is(#attach, .kind, #record-voice, #dictate-voice) { display: none; }
 
@@ -221,3 +219,13 @@ label.contact-mail { display: flex; align-items: center; gap: 8px; min-height: 4
 .request-options { display: inline-block; vertical-align: middle; }
 .request-options[open] { display: block; }
 .request-options summary { border-radius: 50%; list-style: none; }
+#message-alert {
+  position: fixed; z-index: 12; inset-block-start: max(12px, env(safe-area-inset-top));
+  inset-inline: 0; margin-inline: auto; max-width: min(92vw, 32rem); width: fit-content;
+  background: var(--color-panel); color: var(--color-ink); border: 1px solid var(--color-hairline);
+  box-shadow: 0 4px 20px #0002; border-radius: 24px; min-height: 44px; padding: 10px 18px;
+  display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
+}
+#message-alert[hidden] { display: none; }
+#message-alert-setting:not([hidden]) { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+#message-alert-toggle { width: 18px; height: 18px; flex: none; }

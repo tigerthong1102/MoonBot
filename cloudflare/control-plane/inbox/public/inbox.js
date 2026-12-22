@@ -1,3 +1,4 @@
+import { invitationLanguages } from "./inbox-messages.js";
 import { installTwinDirect } from "./twin-direct.js";
 import { messageSearch, contactTarget } from "./inbox-search.js";
 import { roomMenu } from "./inbox-room-menu.js";
@@ -24,6 +25,8 @@ import { discardOldPreviews, fileIcon, revealFile } from "./inbox-documents.js";
 import { messageActions } from "./inbox-actions.js";
 import { messagePreferences } from "./inbox-preferences.js";
 import { isVoiceMessage, voiceComposer } from "./inbox-voice.js";
+import { registerMobileInbox } from "./mobile-inbox-voice.js";
+import { messageAlerts } from "./inbox-alerts.js";
 installInboxSelects();
 let questionTimer;
 const drafts = new Map();
@@ -65,6 +68,12 @@ const node = (tag, text) => {
 };
 const entry = new URLSearchParams(location.hash.slice(1));
 let joinToken = entry.get("join"), invitedRoom = entry.get("room"), moderators = new Set();
+if (new URLSearchParams(location.search).get("fromMail") === "1" && /^[a-f0-9-]{36}$/.test(invitedRoom ?? "")) {
+  const nativeLink = el("open-messages-app");
+  nativeLink.href = "startupbot://messages/" + invitedRoom;
+  nativeLink.hidden = false;
+}
+const alerts = messageAlerts({ el, t, name: roomName, open: id => select(id).catch(fail) });
 const notices = inboxStatus(el("status"));
 const status = notices.show;
 let pickedLanguage = false;
@@ -228,7 +237,7 @@ async function api(path, data, signal) {
 function run(action) {
   return (event) => {
     event?.preventDefault();
-    Promise.resolve().then(action).catch(fail);
+    Promise.resolve().then(() => action(event)).catch(fail);
   };
 }
 function button(text, action) {
@@ -387,6 +396,8 @@ function signedOut() {
   resetGenerated();
   el("twin-generated").hidden=true;
   el("twin-exact").hidden=true;
+  registerMobileInbox(null);
+  alerts.identify(null);
   me = null;
   void preferences.identify(null);
   rooms = [];
@@ -556,6 +567,11 @@ async function start(profile) {
   if (accountOnly) {
     location.assign("/desktop/back");
     return;
+  }
+  alerts.identify(me.id);
+  if (me.push) {
+    window.webkit?.messageHandlers?.startupbotInboxPush?.postMessage(me.id);
+    registerMobileInbox(me.id);
   }
   placeAccount(true);
   el("inbox").hidden = false;
@@ -761,6 +777,7 @@ async function refreshRoom(poll) {
   notices.restored();
   const previousRoom = rooms.find((room) => room.id === current);
   rooms = result.rooms;
+  alerts.update(rooms, viewingSaved ? null : current);
   retainRooms(rooms);
   void transfers.restore(() => rooms, outbox, filePreview);
   renderRooms();
@@ -967,6 +984,7 @@ async function refreshRoom(poll) {
   if (waiting && r.introduction === "sent") el("room-meta").textContent = t("personalInbox.pending");
 }
 async function select(id) {
+  alerts.selected(id);
   if (current !== id || viewingSaved) {
     saveDraft();
     clearRoom();
@@ -993,20 +1011,23 @@ function createLabels() {
   form.elements.target.maxLength = group ? 80 : 254;
 }
 function showMailOption(form) {
-  const field = form.elements.mail;
-  const contact = form.elements.kind?.value === "group" ? form.elements.invitees : form.elements.target ?? form.elements.email;
-  const available = form.elements.kind?.value !== "twin" && /[^@\s]+@[^@\s]+\.[^@\s]+/.test(contact.value);
-  field.closest("label").hidden = !available;
-  if (!available) field.checked = false;
-  form.querySelector(".mail-options").hidden = !field.checked;
+  const group = form.elements.kind?.value === "group";
+  const direct = form.elements.kind?.value === "direct";
+  const target = group ? form.elements.invitees : form.elements.target ?? form.elements.email;
+  const email = /[^@\s]+@[^@\s]+\.[^@\s]+/.test(target.value);
+  form.querySelector(".invitation-language").hidden = !email || form.elements.kind?.value === "twin";
+  if (form.id === "create-room") {
+    const handle = /^@[a-z][a-z0-9_-]{2,29}$/i.test(contactTarget(target.value));
+    el("invite-chat").hidden = !direct || !(email || handle);
+  }
 }
 for (const form of [el("create-room"), el("invite")]) {
   form.addEventListener("input", event => {
+    if (["email","invitees"].includes(event.target.name) || (event.target.name === "target" && form.elements.kind?.value === "direct"))
+      form.elements.locale.value = "en";
     if (form.id === "create-room") { pendingCreate = null; twinDirect.clear(); }
-    if (["email", "target", "invitees", "kind"].includes(event.target.name)) {
-      form.elements.mail.checked = false;
-      if (el("status").textContent === t("personalInbox.contactMissing")) status("");
-    }
+    if (["email", "target", "invitees", "kind"].includes(event.target.name) &&
+        el("status").textContent === t("personalInbox.contactMissing")) status("");
     showMailOption(form);
   });
   form.addEventListener("reset", () => queueMicrotask(() => showMailOption(form)));
@@ -1137,7 +1158,7 @@ el("create-group-from-direct").onclick = () => {
 };
 function resetMailChoice() {
   const form = el("create-room");
-  form.elements.mail.checked = false;
+  form.elements.locale.value = "en";
   pendingCreate = null;
   createLabels();
 }
@@ -1145,22 +1166,24 @@ el("new-room").addEventListener("toggle", () => {
   if (!el("new-room").open) resetMailChoice();
 });
 el("create-room").elements.kind.onchange = resetMailChoice;
-el("create-room").onsubmit = run(async () => {
+el("create-room").onsubmit = run(async event => {
   const form = el("create-room"),
     kind = form.elements.kind.value,
     target = form.elements.target.value.trim();
   const submit = form.querySelector('[type="submit"]'), owner = me;
   if (submit.disabled) return;
-  const guest = form.elements.mail.checked ? { locale: form.elements.locale.value, note: form.elements.note.value.trim() } : undefined;
   const invitees = emailList(form.elements.invitees.value);
+  const invite = kind === "direct" && event.submitter === el("invite-chat");
+  const guest = (invite || (kind === "group" && invitees.length)) ? { locale: form.elements.locale.value } : undefined;
   const key = JSON.stringify([kind, target, guest, invitees]);
   if (pendingCreate?.key !== key) pendingCreate = { key, id: crypto.randomUUID() };
   const address = twinDirect.address(kind,contactTarget(target));
   if (kind!=="group" && twinDirect.missions.matches(address)) return twinDirect.missions.open(address);
   const input = kind === "group" ? { kind, title: target, invitees, guest, accountsOnly: !guest }
     : kind === "twin" || address.startsWith("@AITwin.") ? { kind:"twin",target:address }
-    : guest ? { kind, email: address, guest, instant: true } : { kind: "contact", target: address };
-  submit.disabled = true;
+    : guest && !address.startsWith("@") ? { kind, email: address, guest }
+    : { kind: "contact", target: address, ...(invite && { invite: true }) };
+  submit.disabled = el("invite-chat").disabled = true;
   let id;
   try {
     const result = await api("rooms", { ...input, id: pendingCreate.id });
@@ -1170,7 +1193,7 @@ el("create-room").onsubmit = run(async () => {
   } catch (error) {
     if (me === owner && pendingCreate?.key === key) throw error;
     return;
-  } finally { submit.disabled = false; }
+  } finally { submit.disabled = el("invite-chat").disabled = false; }
   if (me !== owner || pendingCreate?.key !== key) return;
   pendingCreate = null;
   form.reset();
@@ -1193,8 +1216,7 @@ el("invite").onsubmit = run(async () => {
     await api("rooms/" + room + "/invite", {
       email: inviteEmail(form.elements.email.value),
       instant: true,
-      accountsOnly: !form.elements.mail.checked,
-      guest: form.elements.mail.checked ? { locale: form.elements.locale.value, note: form.elements.note.value.trim() } : undefined,
+      guest: { locale: form.elements.locale.value },
     });
   } finally {
     submit.disabled = false;
@@ -1873,7 +1895,7 @@ function disconnectSignals() {
   socket?.close();
 }
 function connectSignals() {
-  if (!me?.signals || me.usernameRequired || document.hidden || signalSocket) return;
+  if (!me?.signals || me.usernameRequired || (document.hidden && !alerts.enabled()) || signalSocket) return;
   const url = new URL("/api/events", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(url);
@@ -1908,7 +1930,7 @@ async function pollUsernameSetup() {
   } finally { checkingUsername = false; }
 }
 async function pollRooms(immediate = false) {
-  if (refreshes || checkingUsername || !me || (viewingSaved && !el("blocked").open) || document.hidden) return;
+  if (refreshes || checkingUsername || !me || (viewingSaved && !el("blocked").open) || (document.hidden && !alerts.enabled())) return;
   const now = Date.now();
   const interval = signalSocket?.readyState === WebSocket.OPEN ? 15000 : current && now - lastActivity < 60_000 ? 2500 : 5000;
   if (!immediate && !pendingSignal && now - lastPollAt < interval) return;
@@ -1933,7 +1955,7 @@ window.addEventListener("online", () => {
   void pollRooms(true).then(() => outbox.resume());
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) disconnectSignals();
+  if (document.hidden && !alerts.enabled()) disconnectSignals();
   else {
     connectSignals();
     lastActivity = Date.now();
@@ -1948,9 +1970,6 @@ function chooseLanguage(tag) {
   preferences.localize();
   expressions.close();
   el("mail-lang").value = language;
-  for (const selector of document.querySelectorAll('select[name="locale"]')) {
-    for (const option of selector.options) option.defaultSelected = option.value === language;
-  }
   createLabels();
   composeLabels();
   if (!el("verify").hidden) {
@@ -1963,8 +1982,9 @@ function chooseLanguage(tag) {
     document.querySelector("header strong").textContent = document.title;
   }
 }
-for (const field of document.querySelectorAll('#mail-lang, select[name="locale"]')) {
-  for (const [tag, label] of Object.entries(languageNames)) field.add(new Option(label, tag));
+for (const [tag, label] of Object.entries(languageNames)) el("mail-lang").add(new Option(label, tag));
+for (const field of document.querySelectorAll('select[name="locale"]')) {
+  for (const [tag, label] of Object.entries(invitationLanguages)) field.add(new Option(label, tag, tag === "en", tag === "en"));
 }
 chooseLanguage(language);
 el("mail-lang").closest("label").hidden = !el("desktop-back").hidden;

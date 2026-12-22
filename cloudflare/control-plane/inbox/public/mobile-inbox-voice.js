@@ -9,6 +9,12 @@ async function captionSamples(file) {
   return btoa(data);
 }
 
+let readyUser, mobilePort;
+export function registerMobileInbox(user) {
+  readyUser = user;
+  if (user) mobilePort?.postMessage(JSON.stringify({action:"inboxReady",user}));
+}
+
 export function connectMobileVoice(receive, available) {
   const platform = new URLSearchParams(location.search).get("mobile");
   function bind(send) {
@@ -40,6 +46,8 @@ export function connectMobileVoice(receive, available) {
     port.onmessage = response => {
       try { receive(JSON.parse(response.data)); } catch {}
     };
+    mobilePort = port;
+    registerMobileInbox(readyUser);
     available(bind(message => port.postMessage(JSON.stringify(message))));
   });
   return null;

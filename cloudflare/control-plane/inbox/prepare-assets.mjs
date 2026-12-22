@@ -22,7 +22,7 @@ for (const name of ["brotli_wasm.js", "brotli_wasm_bg.wasm"]) {
 await copyFile(join(pkg, "LICENSE"), join(out, "LICENSE"));
 
 const sharedKeys = new Set([
-  "room.panel.members", "inbox.action.more", "call.live.mute", "call.live.unmute", "connectedWorkspaces.create",
+  "room.panel.members", "inbox.action.more", "notifications.title", "chat.newMessagesAria", "native.tray.open", "call.live.mute", "call.live.unmute", "connectedWorkspaces.create",
   "publishedApps.card.preview", "skills.library.title", "apps.localPanels.invalid", "apps.localPanels.title", "browser.page.chooseFile",
   "activity.tool.team.askBot", "sidebar.search", "trace.action.back", "skills.library.noMatches",
   "model.effort.default", "engines.reset", "settings.profile.avatar.choose", "settings.profile.avatar.saveError",
@@ -39,11 +39,16 @@ const sharedKeys = new Set([
 ]);
 const messages = {};
 const mail = {};
+const invitationLanguages = Object.fromEntries(JSON.parse(await readFile(new URL("../../../shared/localization/registry.json", import.meta.url), "utf8"))
+  .map(({ id, native }) => [id, native]));
 const mailKeys = ["emailSubject", "emailIntro", "emailOpen", "emailStop", "otpSubject", "otpBody"];
 const languageNames = JSON.parse(await readFile(new URL("../../../shared/app-language-names.json", import.meta.url), "utf8"));
 for (const locale of Object.keys(languageNames)) {
   const path = new URL("../../../src/locales/" + locale + ".json", import.meta.url);
   const catalog = JSON.parse(await readFile(path, "utf8"));
+  const alerts = { de: "Neue Nachrichten", fr: "Nouveaux messages", hi: "नए संदेश", uk: "Нові повідомлення", fa: "پیام‌های جدید" };
+  catalog["chat.newMessagesAria"] ??= alerts[locale] ?? catalog["personalInbox.messages"];
+  catalog["native.tray.open"] ??= "StartupBot";
   mail[locale] = Object.fromEntries(mailKeys.map(key => {
     const value = catalog["personalInbox." + key];
     if (!value?.trim()) throw new Error("Missing inbox email text for " + locale + ": " + key);
@@ -53,6 +58,16 @@ for (const locale of Object.keys(languageNames)) {
     (key.startsWith("personalInbox.") && !mailKeys.includes(key.slice("personalInbox.".length))) || key.startsWith("composer.dictation.") || sharedKeys.has(key)));
 
 }
+const logo = await readFile(new URL("../../../public/startupbot-icon-180.png", import.meta.url));
+const logoPath = new URL("../src/inbox-logo.json", import.meta.url);
+const logoContents = JSON.stringify({png: logo.toString("base64")}) + "\n";
+if (await readFile(logoPath, "utf8").catch(() => "") !== logoContents) await writeFile(logoPath, logoContents);
+const pushLabels = Object.fromEntries(Object.entries(messages).map(([locale, catalog]) => [locale, {
+  invite: catalog["personalInbox.invitation"], newMessages: catalog["chat.newMessagesAria"],
+}]));
+const labelPath = new URL("../src/inbox-push-labels.json", import.meta.url);
+const labelContents = JSON.stringify(pushLabels, null, 2) + "\n";
+if (await readFile(labelPath, "utf8").catch(() => "") !== labelContents) await writeFile(labelPath, labelContents);
 const mailPath = new URL("../src/inbox-mail-text.json", import.meta.url);
 const mailContents = JSON.stringify(mail, null, 2) + "\n";
 if (await readFile(mailPath, "utf8").catch(() => "") !== mailContents) await writeFile(mailPath, mailContents);
@@ -91,7 +106,7 @@ try {
 await writeFile(new URL("./public/inbox-select-template.js", import.meta.url),
   "export const selectMarkup = " + JSON.stringify(selectMarkup) + ";\n");
 await writeFile(new URL("./public/inbox-messages.js", import.meta.url), [
-  ["messages", messages], ["languageNames", languageNames],
+  ["messages", messages], ["languageNames", languageNames], ["invitationLanguages", invitationLanguages],
 ].map(([name, value]) => "export const " + name + " = " + JSON.stringify(value) + ";").join("\n") + "\n");
 
 

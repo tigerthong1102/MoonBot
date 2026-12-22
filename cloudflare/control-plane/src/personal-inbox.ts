@@ -16,7 +16,8 @@ import { redactSecretsInText } from "../../../shared/redact";
 import { HTTPError, json, readBoundedJSON } from "./http";
 
 import type { InboxEnv } from "./personal-inbox-worker";
-import { guestOptions, recordGuestInvite, deliverGuestMail } from "./inbox-guest";
+import { guestOptions, inviteAddress } from "./inbox-guest";
+import { inviteMember } from "./inbox-invitation";
 
 type Row = Record<string, string | number>;
 
@@ -79,14 +80,9 @@ function inviteGroupMember(db: D1Database, room: string, owner: string, address:
 
 async function inviteToGroup(env: InboxEnv, ctx: ExecutionContext, user: string, room: string, addresses: string[], instant: (email: string) => boolean, guest?: z.infer<typeof guestOptions>) {
   if (!addresses.length) return;
-  if (guest && redactSecretsInText(guest.note) !== guest.note) throw new HTTPError(400, "contains_secret");
   await env.DB.batch(addresses.map(address => inviteGroupMember(env.DB, room, user, address, instant(address))));
   if (guest) {
-    for (const address of addresses) {
-      if (await recordGuestInvite(env, user, room, address, guest)) {
-        ctx.waitUntil(deliverGuestMail(env, room, address).catch(() => console.error("inbox invite delivery failed")));
-      }
-    }
+    for (const address of addresses) await inviteAddress(env, ctx, user, room, address, guest.locale);
   }
 }
 
@@ -297,7 +293,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         CASE WHEN m.state='active' THEN r.history_revision + m.private_revision + m.cleared_through ELSE 0 END AS historyRevision,
         ${requestBanner} AS requestBanner,
         ${env.INBOX_GENERATED_ANSWER === "1" ? "(SELECT stamp FROM inbox_group_twins seat WHERE seat.room=r.id AND seat.owner=m.person AND m.state='active') AS routineSeat," : ""}
-        last.seq AS lastSeq,substr(last.body,1,100) AS snippet,last.created AS lastAt,
+        last.seq AS lastSeq,last.author=m.person AS lastMine,substr(last.body,1,100) AS snippet,last.created AS lastAt,
         CASE WHEN r.contact_peer IS NOT NULL THEN '@'||h.handle ELSE u.email END AS inviter,
         CASE WHEN r.contact_peer IS NOT NULL AND EXISTS(SELECT 1 FROM inbox_members waiting WHERE waiting.room=r.id AND waiting.person=r.contact_peer AND waiting.state='pending')
           THEN CASE WHEN r.intro_nonce IS NULL THEN 'open' ELSE 'sent' END END AS introduction,
@@ -314,6 +310,10 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         )
         .bind(user, Date.now() - inboxRetention, Date.now())
         .all<Row>();
+      if (url.searchParams.get("alerts") === "1") return json({ alerts: rooms.results.map(room => ({
+        id:room.id, seq:room.lastSeq, mine:!!room.lastMine, pending:room.state==="pending",
+        intro:!!room.firstText, silent:!!room.silenced,
+      })) });
       for (const room of rooms.results) {
         if (room.twinState === null) delete room.twinState;
         if (room.mission) room.mission=JSON.parse(String(room.mission));
@@ -330,17 +330,15 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     }
     if (req.method !== "POST") throw new HTTPError(405, "method_not_allowed");
     const input = await body(req, create);
-    if ("guest" in input && input.guest && unsafeIntroduction(input.guest.note)) throw new HTTPError(400, "intro_restricted");
     await limit(db, user, "inbox_create", 20, 86400_000);
     if (input.kind === "twin") return openTwin(db,user,input,beforeOutreach);
-    if (input.kind === "contact") return openContact(db,user,input,beforeOutreach);
+    if (input.kind === "contact") return openContact(db, user, input, beforeOutreach,
+      room => inviteMember(env, ctx, room, user, input.target));
     if (input.kind === "group" && input.invitees.length) await beforeOutreach(new Set(input.invitees).size);
     if (input.kind === "group" && input.accountsOnly) {
       if (input.guest) throw new HTTPError(400,"invalid_request");
       await requireAccounts(db,input.invitees);
     }
-    if (input.guest && redactSecretsInText(input.guest.note) !== input.guest.note)
-      throw new HTTPError(400, "contains_secret");
     if (
       input.kind === "direct" &&
       (await db.prepare('SELECT 1 FROM "user" WHERE id=? AND email=?').bind(user, input.email).first())
@@ -385,12 +383,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
       await inviteToGroup(env, ctx, user, id, [...new Set(input.invitees)], trusted, input.guest);
     }
     if (input.kind === "direct" && input.guest) {
-      if (await recordGuestInvite(env, user, id, input.email, input.guest))
-        ctx.waitUntil(
-          deliverGuestMail(env, id, input.email).catch(() =>
-            console.error("inbox invite delivery failed"),
-          ),
-        );
+      await inviteAddress(env, ctx, user, id, input.email, input.guest.locale);
     }
     return json({ id });
   }
@@ -423,7 +416,6 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
   }
   if (action === "invite") {
     const input = await body(req, invite);
-    if (input.guest && unsafeIntroduction(input.guest.note)) throw new HTTPError(400, "intro_restricted");
     await limit(db, user, "inbox_invite", 40, 86400_000);
     if (
       !(await db

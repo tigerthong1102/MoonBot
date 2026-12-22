@@ -95,7 +95,9 @@ internal fun PrivacyDialog(close: () -> Unit) {
         title = { Text(stringResource(R.string.startupbot_privacy_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(CompanionSpacing.row)) {
-                val sharing = LocalCompanion.current.session.mobileSharing
+                val session = LocalCompanion.current.session
+                val connection by session.connection.collectAsState()
+                val sharing = session.mobileSharing
                 val permission by sharing.choice.collectAsState()
                 permission?.let { choice ->
                     Row(
@@ -110,6 +112,9 @@ internal fun PrivacyDialog(close: () -> Unit) {
                         androidx.compose.material3.Switch(checked = choice.allowed, onCheckedChange = null)
                     }
                     Footnote(stringResource(R.string.startupbot_chat_disclosure))
+                }
+                connection?.takeIf { it.isMobileAccount }?.let { account ->
+                    DraftPromptPreference(session, account.id)
                 }
                 Row(
                     Modifier.fillMaxWidth().toggleable(
@@ -331,7 +336,6 @@ fun SettingsScreen(
                             AccountUsageButton(session, id)
                             NativeTodayButton(session, id)
                             ManagedAiScheduleButton(session, id)
-                            DraftPromptPreference(session, id)
                             EraseMobileHistoryButton(session)
                         }
                     }
@@ -719,8 +723,10 @@ private fun DraftPromptPreference(session: Session, id: String) {
     val enabled = scope.draftPrompts ?: return
     Row(
         Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET).toggleable(enabled, enabled = !busy, role = Role.Switch) { value ->
+            if (session.clientEpoch.value != epoch || busy) return@toggleable
             busy = true
             coroutine.launch {
+                if (session.clientEpoch.value != epoch) return@launch
                 val saved = session.mobileAccountRequest(id) { it.setDraftPrompts(scope, value) }
                 failed = saved?.account != scope.account || saved.draftPrompts != value
                 if (!failed) setting = saved

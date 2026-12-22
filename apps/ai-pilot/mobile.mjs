@@ -197,7 +197,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   }
   const historyGeneration = owner => db.prepare("SELECT generation FROM mobile_history_generations WHERE owner=?").get(owner)?.generation ?? 0;
   const models = mobileModels(db,() => catalog(settings.catalog));
-  const personalBinding = accountOpenAI(settings.personalOpenAI);
+  const personalBinding = accountOpenAI(settings.personalOpenAI,settings.personalApprovalKeys);
   const native = nativeChat(ledger, lists, origin.origin, historyGeneration, models,personalBinding);
   const releaseWriter = db.prepare("DELETE FROM mobile_history_writers WHERE id=?");
   function beginHandoff(owner, thread, companion, authorize) {

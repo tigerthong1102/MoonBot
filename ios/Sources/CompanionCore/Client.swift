@@ -1915,6 +1915,9 @@ public struct CompanionClient: Sendable {
         let quote = try await send(makeRequest("POST", path + "quote", body: body), as: PersonalQuote.self)
         guard quote.matches(model), await authorize(), quote.matches(model) else { throw CancellationError() }
         try Task.checkCancellation()
+        body["approval"] = try PersonalApproval.proof(quote.confirmation)
+        guard await authorize(), quote.matches(model) else { throw CancellationError() }
+        try Task.checkCancellation()
         body["confirmation"] = quote.confirmation
         let receipt = try await send(makeRequest("POST", path + "messages", body: body), as: PersonalReceipt.self)
         guard receipt.ok, receipt.threadId == thread, receipt.id == id.lowercased(),

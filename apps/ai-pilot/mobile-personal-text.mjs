@@ -13,9 +13,9 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
   if (send) allowed.push("confirmation","key");
   if (Object.keys(body).some(k=>!allowed.includes(k)) || payer!=="personal" ||
       typeof id!=="string" || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(id) ||
-      (send && (typeof key!=="string" || !/^[A-Za-z0-9_-]{1,512}$/.test(key))) ||
+      (send && !profile.hosted && (typeof key!=="string" || !/^[A-Za-z0-9_-]{1,512}$/.test(key))) ||
       typeof prompt!=="string" || !prompt.trim() || Buffer.byteLength(prompt)>8192) throw new Fault(400,"invalid_request");
-  const current={owner,thread,id,provider,payer,model,keyHash:send ? digest(key) : profile.keyHash,sessionProof:usageSession(session)};
+  const current={owner,thread,id,provider,payer,model,keyHash:send && !profile.hosted ? digest(key) : profile.keyHash,sessionProof:usageSession(session)};
   if (profile.owner!==owner || profile.keyHash!==current.keyHash ||
       typeof project!=="string" || !/^proj_[A-Za-z0-9_-]{1,100}$/.test(project) ||
       !Number.isSafeInteger(contextTokens) || contextTokens<1 || Number(policy.maxInput)!==contextTokens)
@@ -42,13 +42,16 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
       context,billing:"requires-reconciliation"};
   }
   if (confirmation!==expected) throw new Fault(409,"confirmation_changed");
+  // The expected digest also binds the session and unique turn ID. Admission
+  // consumes that ID atomically before any outbound provider request.
+  const credential=profile.hosted ? profile.approvedKey(expected) : key;
   const controller=new AbortController(), instance=randomUUID();
   let active,answer="";
   const finish=db.prepare(`UPDATE mobile_turns SET state=CASE WHEN state='stopping' THEN 'stopped' ELSE ? END,
     answer=CASE WHEN state='stopping' THEN '' ELSE ? END WHERE owner=? AND id=? AND state IN ('running','stopping')
     AND EXISTS(SELECT 1 FROM mobile_native_turn_instances WHERE owner=? AND id=? AND instance=?) RETURNING state`);
   try {
-    const result=await dispatchOpenAI({ledger,policy,current,messages,fingerprint,key,project,http,signal:controller.signal,
+    const result=await dispatchOpenAI({ledger,policy,current,messages,fingerprint,key:credential,project,http,signal:controller.signal,
       admit() {
         eligible();
         db.prepare("INSERT OR IGNORE INTO mobile_byok_threads(owner,thread,keyHash,provider) VALUES (?,?,?,?)").run(owner,thread,current.keyHash,provider);

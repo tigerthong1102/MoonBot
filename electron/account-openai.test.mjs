@@ -1,4 +1,4 @@
-import {randomUUID} from "node:crypto";
+import {generateKeyPairSync, randomUUID, sign} from "node:crypto";
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import {startMobileFixture} from "../scripts/testing/mobile-chat-fixture.mjs";
 import {digest} from "../apps/ai-pilot/ledger.mjs";
@@ -14,6 +14,14 @@ const origin="https://mobile.example.test";
 const key="sk-proj-"+randomUUID();
 const config=thread=>JSON.stringify({accountHash:digest("startupbot-owner-v1:alice"),thread,key,
   project:"proj_fixture",keyHash:digest(key)});
+const device=generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+const point=device.publicKey.export({format:"jwk"});
+const pin=Buffer.concat([Buffer.from([4]), Buffer.from(point.x,"base64url"), Buffer.from(point.y,"base64url")]).toString("base64");
+function proof(confirmation,privateKey=device.privateKey,offset=0) {
+  const time=String(Math.floor(Date.now()/1000)+offset);
+  const data=Buffer.from("startupbot-personal-v1:"+time+":"+confirmation);
+  return {time,signature:sign("sha256",data,privateKey).toString("base64")};
+}
 const apps=[];
 let f;
 beforeEach(async()=>{
@@ -48,7 +56,8 @@ async function login(approve,owner="alice",faults={}) {
     }
     return reply;
   };
-  const app=nativeAccount(origin,()=>{},request,undefined,f.settings.accountOrigin,undefined,approve);
+  const app=nativeAccount(origin,()=>{},request,undefined,f.settings.accountOrigin,undefined,
+    approve && (async (confirmation,text)=>await approve(text) && proof(confirmation)));
   apps.push(app);
   await app.run("code",{email:owner+"@example.test"});
   expect(await app.run("login",{otp:"12345678",save:true})).toEqual({ok:true});
@@ -66,6 +75,8 @@ it("confines the binding and rejects client keys, foreign chats and malformed se
   const configString=config(id);
   const profile=accountOpenAI(configString);
   expect(()=>accountOpenAI(configString.slice(0,-3))).toThrow(/^Invalid personal provider binding$/);
+  expect(()=>profile.resolve("alice",id,{storedKey:true},false)).toThrow();
+  expect(()=>accountOpenAI(configString,["invalid"])).toThrow();
   expect(profile.selection("bob",id)).toBeUndefined();
   expect(profile.selection("alice",randomUUID())).toBeUndefined();
   for(const [user,thread,body] of [["bob",id,{storedKey:true}],["alice",randomUUID(),{storedKey:true}],
@@ -77,6 +88,7 @@ it("round trips two consented turns between sessions, with no wallet, key export
   const {view}=await login();
   expect(view.id).toBeTruthy();
   f.settings.personalOpenAI=config(view.id);
+  f.settings.personalApprovalKeys=[pin];
   apps.splice(0).forEach(app=>app.dispose());
   await f.reopen();
   const no=await login(async()=>false);
@@ -102,6 +114,14 @@ it("round trips two consented turns between sessions, with no wallet, key export
   const b=await login(async()=>true);
   const declined=no.wire[0];
   const forged={...declined,path:declined.path.replace("quote","messages")};
+  const {confirmation}=declined.reply;
+  const other=generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+  for (const approval of [undefined, true, {signature:"invalid"}, proof(confirmation,other.privateKey),
+    proof(confirmation,device.privateKey,-91),proof(confirmation,device.privateKey,60),proof("different")]) {
+    expect((await no.post(forged,{confirmation,approval})).status).toBe(403);
+  }
+  expect((await a.post(forged,{confirmation,approval:proof(confirmation)})).status).toBe(409);
+  expect(f.ledger.db.prepare("SELECT COUNT(*) AS n FROM mobile_byok_usage").get().n).toBe(0);
   expect((await a.post(forged,{confirmation:declined.reply.confirmation})).status).toBe(409);
   expect((await no.post(declined,{model:"different"})).ok).toBe(false);
   expect((await no.post(declined,{key:"custom"})).ok).toBe(false);

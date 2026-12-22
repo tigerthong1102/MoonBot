@@ -42,10 +42,12 @@ export async function submitPersonal(request, view, pending, approve, current) {
     payer: "personal", model, storedKey: true };
   const quote = await request(path + "quote", body);
   checkPersonalQuote(quote);
-  if (!current() || await approve() !== true || !current()) return false;
+  if (!current()) return false;
+  const approval = await approve(quote.confirmation, pending.text);
+  if (!approval || !current()) return false;
   checkPersonalQuote(quote);
   pending.dispatched = true;
-  const result = await request(path + "messages", { ...body, confirmation: quote.confirmation }, 105000);
+  const result = await request(path + "messages", { ...body, confirmation: quote.confirmation, approval }, 105000);
   if (!current() || result?.ok !== true || result.id !== body.id || result.threadId !== body.threadId ||
       result.provider !== body.provider || result.payer !== body.payer || result.model !== model) throw Error("uncertain");
   return true;

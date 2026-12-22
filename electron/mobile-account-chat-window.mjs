@@ -5,7 +5,8 @@ import nativeText from "./native-text.cjs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { nativeAccount, accountOrigin, MAX_MESSAGE_BYTES } from "./native-mobile-account.mjs";
-import { BrowserWindow, dialog, session, shell } from "electron";
+import { app, BrowserWindow, dialog, safeStorage, session, shell } from "electron";
+import { signPersonalApproval } from "./personal-approval.mjs";
 import { companionAccountCleanupPending, storedAccount } from "./companion-account-documents.mjs";
 
 const cookieName = "__Host-startupbot-mobile";
@@ -253,14 +254,15 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
         buttons:[labels.cancel,labels.eraseHistory], defaultId:0, cancelId:0, noLink:true,
       });
       return response === 1 && !window.isDestroyed() && current === entry;
-    }, async () => {
+    }, async (confirmation, text) => {
       if (window.isDestroyed() || current !== entry) return false;
       const {response} = await dialog.showMessageBox(window, {
         type:"question", message:"Use your OpenAI key?",
-        detail:"GPT-4o mini will receive this message and up to four recent exchanges. OpenAI bills your key, up to $0.020122 per send. StartupBot credits stay unchanged. Standard rate through Jan 11, 2027 UTC. Usage may remain pending.",
+        detail:"GPT-4o mini will receive this message and up to four recent exchanges. OpenAI bills your key, up to $0.020122 per send. StartupBot credits stay unchanged. Standard rate through Jan 11, 2027 UTC. Usage may remain pending.\n\n" + (text.length > 180 ? text.slice(0, 180) + "…" : text),
         buttons:[accountText(language).toolLabels.cancel,"Send with OpenAI"], defaultId:0, cancelId:0, noLink:true,
       });
-      return response === 1 && !window.isDestroyed() && current === entry;
+      if (response !== 1 || window.isDestroyed() || current !== entry) return false;
+      return signPersonalApproval(app.getPath("userData"), safeStorage, confirmation);
     });
     window.once("closed", client.dispose);
     // A reload must not leave a signed-in main process behind a new login form.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Check, ChevronRight, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 

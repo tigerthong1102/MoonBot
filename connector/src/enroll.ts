@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Trades the one-time code for this server's place in the team: a key made here, whose public half the Admin keeps, and
 // the Admin's own keys, which the connector pins. Once, over HTTPS.
 import { errorText } from "./log.ts";

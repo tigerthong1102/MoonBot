@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+/* Modified for StartupBot. */ import { createHash } from "node:crypto";
 import { outputTokenBudget } from "./openai-chat-protocol.ts";
 import { completionUsage, reportedCount, usageFrom, type CompletionJson, type Usage } from "./openai-chat-usage.ts";
 import { prepareVerifiedOpenAITransport } from "./verified-openai-transport.ts";
@@ -130,7 +130,7 @@ const asError = (value: unknown): Error =>
 
 const MAX_ANNOUNCEMENT_NUDGES = 3;
 
-type CompletionRequestOptions = Pick<TextGenerationOptions, "beforeRequest" | "requireIsolatedText" | "outputTokenLimit" | "onUsage" | "maxOutputTokens"> & { logicalRequestId?: string; headerContext?: RuntimeHeaderContext };
+type CompletionRequestOptions = Pick<TextGenerationOptions, "timeoutMs" | "beforeRequest" | "requireIsolatedText" | "outputTokenLimit" | "onUsage" | "maxOutputTokens"> & { logicalRequestId?: string; headerContext?: RuntimeHeaderContext };
 const LOCAL_CORRECTIVE_ROUNDS = 2;
 
 export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>): ProviderInstance {
@@ -204,6 +204,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     if (!model || options.models().otherModels?.some(row => row.id === model))
       throw new ChatProtocolError("No compatible model selected. Choose a chat model from this connection.");
     const { onUsage, maxOutputTokens, headerContext } = request;
+    const idleMs = request.timeoutMs ?? options.timeoutMs;
     const release = options.localModel ? await localServerTurn(options.apiUrl, signal, options.localConcurrency) : undefined;
     const timeoutController = new AbortController();
     let idleTimer: NodeJS.Timeout | null = null;
@@ -211,7 +212,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       if (idleTimer) clearTimeout(idleTimer);
       idleTimer = setTimeout(() => {
         timeoutController.abort(new DOMException("Streaming idle timeout elapsed", "AbortError"));
-      }, options.timeoutMs);
+      }, idleMs);
     };
 
     resetIdleTimer();
@@ -235,7 +236,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         };
       const payload = JSON.stringify({ ...basePayload, ...outputTokenBudget(request.outputTokenLimit, route, endpoint?.hostname) });
       const hasImages = messages.some(message => Array.isArray(message.content) && message.content.some(part => part.type === "image_url"));
-      const send = options.timeoutMs > FETCH_LIMIT_MS ? fetchPastLimit : fetch;
+      const send = idleMs > FETCH_LIMIT_MS ? fetchPastLimit : fetch;
       const customHeaders = options.customHeaders ? resolveCustomHeaders(options.customHeaders, headerContext ?? { threadId, providerInstanceId: input.instanceId }) : undefined;
       request.beforeRequest?.();
       const response = await send(`${options.apiUrl}/${route === "responses" ? "responses" : "chat/completions"}`, {
@@ -972,7 +973,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         return () => listeners.delete(listener);
       },
     },
-    generateText: async (prompt, { signal, onUsage, model: named, checkModel, maxOutputTokens, finalTextOnly, threadId, fallback, comparison, beforeRequest, requireIsolatedText, visibleTextOnly, outputTokenLimit } = {}) => {
+    generateText: async (prompt, { signal, timeoutMs, onUsage, model: named, checkModel, maxOutputTokens, finalTextOnly, threadId, fallback, comparison, beforeRequest, requireIsolatedText, visibleTextOnly, outputTokenLimit } = {}) => {
       const model = named ?? options.generateModel?.() ?? fallback?.model ?? options.models().default;
       signal?.throwIfAborted();
       checkModel?.(model);
@@ -981,7 +982,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       try {
         const route = (requireIsolatedText || finalTextOnly) && routes.routeFor(model, true) === "responses" ? "responses" : "chat";
         const { text, reasoning, toolCalls, responseOutput } = await completeOn(route,
-          [{ role: "user", content: prompt }], model, false, signal, undefined, [], comparison?.variant, threadId, { onUsage, maxOutputTokens, headerContext, beforeRequest, requireIsolatedText, outputTokenLimit });
+          [{ role: "user", content: prompt }], model, false, signal, undefined, [], comparison?.variant, threadId, { timeoutMs, onUsage, maxOutputTokens, headerContext, beforeRequest, requireIsolatedText, outputTokenLimit });
         if (toolCalls.length) throw new ChatProtocolError("provider returned tool calls to a text-only helper");
         const answer = finalTextOnly && responseOutput ? finalResponseText(responseOutput) : finalTextOnly || visibleTextOnly || text.trim() ? text : reasoning;
         return maskCustomSecrets(answer, headerSecrets);

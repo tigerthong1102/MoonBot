@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // `serve --domain`: a pinned Caddy, run as a child, gets and renews the Let's Encrypt certificate and forwards with the real
 // Host and forwarded headers; the loopback bind never changes. The operator owns DNS and reachable ports 80 and 443.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";

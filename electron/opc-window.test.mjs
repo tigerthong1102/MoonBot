@@ -122,3 +122,23 @@ it("loads registered profile language packs without reading paths from the rende
   expect(Object.keys(await request("../de"))).toEqual(["en","vi"]);
   state.windows[0].destroy();
 });
+
+it("opens fixed local tool surfaces without forwarding the private task",async()=>{
+  const send=vi.fn(),focus=vi.fn(),show=vi.fn();
+  const toolsWindow=vi.fn(()=>({webContents:{send,isLoadingMainFrame:()=>false},isMinimized:()=>false,show,focus}));
+  const open=localCompanyWindow({language:()=>"en",toolsWindow,unavailable:vi.fn()});
+  await open();
+  const sender=state.windows[0].webContents,senderFrame=sender.mainFrame;
+  const request={action:"investmentTools",section:"mcp",goal:"never forward this"};
+  state.request({sender,senderFrame:{...senderFrame}},request);
+  state.request({sender,senderFrame},{...request,section:"other"});
+  expect(toolsWindow).not.toHaveBeenCalled();
+  for(const section of ["mcp","plugins","skills"]) {
+    expect(state.request({sender,senderFrame},{...request,section})).toEqual({opened:true});
+  }
+  expect(send.mock.calls).toEqual(["ken-mcp","ken-plugins","skills"].map(id=>["app:open-settings",id]));
+  toolsWindow.mockReturnValueOnce(null);
+  expect(state.request({sender,senderFrame},request)).toEqual({opened:false});
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(state.run).not.toHaveBeenCalled();
+});

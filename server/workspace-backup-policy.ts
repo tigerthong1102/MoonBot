@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { lstatSync, readdirSync, readlinkSync, realpathSync, type Stats } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseStoredConfig } from "./config.ts";
@@ -103,10 +104,14 @@ export const threadRowsFile = (path: string): boolean => {
   return /^(?:registry\.db(?:-wal|-shm|-journal)?|registry\.generation|registry-history\.json|registry-stop\.json|bots\.before-rows\.json|groups\.before-rows\.json|registry-backups)$/i.test(top) || setAsideRegistryCopy(top);
 };
 
+// The registry writer can rename this file between directory listing and lstat.
+const registryHistoryWrite = /^registry-history\.json\.[1-9]\d*\.[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.tmp$/i;
+
 /** A copy the server sets aside of a registry file it would not use (an unaccepted file, a damaged database), and what
  * a recovery choice replaced (`….aside-<time>`: the database with its log and shared memory, the generation file, a
  * registry file; registry-aside.ts), by name prefix. */
-export const setAsideRegistryCopy = (name: string): boolean => /^(?:bots\.json\.unaccepted-|groups\.json\.unaccepted-|registry\.db\.damaged-|(?:bots\.json|groups\.json|registry\.db|registry\.generation)\.aside-|(?:bots\.json|groups\.json|registry\.db)\.placing-)/i.test(name);
+export const setAsideRegistryCopy = (name: string): boolean => registryHistoryWrite.test(name) ||
+  /^(?:bots\.json\.unaccepted-|groups\.json\.unaccepted-|registry\.db\.damaged-|(?:bots\.json|groups\.json|registry\.db|registry\.generation)\.aside-|(?:bots\.json|groups\.json|registry\.db)\.placing-)/i.test(name);
 
 export function excludedWorkspaceAuthPath(path: string): boolean {
   if (inSecretFolder(path) || /(?:^|\/)\.startupbot-qualification(?:\/|$)/i.test(path)) return true;

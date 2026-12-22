@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The person's own message in their one-to-one chat goes first. Sent while the bot works, it is steered into the running
 // turn or waits in the queue, and the engine reads a steered message only once the tool call it is in returns: a command
 // that polls CI can keep it unread for ten minutes. So once a tool call has run PERSON_FIRST_MS while the person's message

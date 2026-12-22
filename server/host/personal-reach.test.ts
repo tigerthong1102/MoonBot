@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import type { BotAccessLevel } from "../../shared/bot-access.ts";

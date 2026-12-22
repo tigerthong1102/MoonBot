@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The v2 stream's routes, ported from pingdotgg/t3code@00cdceb1 apps/server/src/preview/ServerBrowserStream.test.ts
 // (MIT License, Copyright (c) 2026 T3 Tools Inc.): frames and acknowledgements over a real WebSocket, input only from a
 // view that may operate, the file picker's upload, a download, and the host-setup close.

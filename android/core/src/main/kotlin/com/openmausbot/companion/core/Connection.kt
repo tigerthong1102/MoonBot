@@ -30,7 +30,10 @@ data class Connection(
     val allowedLocalRouteURLs: Set<String>? = null,
     val serverEnvironmentId: String? = null,
     val serverScopes: List<String>? = null,
+    val localPairingId: String? = null,
 ) {
+    fun forNewPairing() = copy(localPairingId = UUID.randomUUID().toString())
+
     val isMobileAccount: Boolean get() = serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     val pairedWithServer: Boolean get() = serverEnvironmentId != null
 

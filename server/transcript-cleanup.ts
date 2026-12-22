@@ -29,6 +29,6 @@ export function resetTranscriptState(task: TaskRecord) {
   task.rewound = true;
   task.unread = false;
   task.updatedAt = task.createdAt;
-  for (const key of ["lastReadMessageId", "pinnedMessageId", "lastInstanceId", "handedMessages", "appliedCompactionId",
+  for (const key of ["kenLesson", "lastReadMessageId", "pinnedMessageId", "lastInstanceId", "handedMessages", "appliedCompactionId",
     "contextFloor", "lastContextModel", "lastThreadOrderAt"] as const) delete task[key];
 }

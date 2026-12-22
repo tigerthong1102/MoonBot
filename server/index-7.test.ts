@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Part 7 of the server's HTTP API suite; the fixture (one server per file) is server/testing/index-fixture.ts.
 import { spawn } from "node:child_process";
 import { request as httpRequest } from "node:http";

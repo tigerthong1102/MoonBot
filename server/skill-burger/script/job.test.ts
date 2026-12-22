@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // vm.job: a long command on the cloud computer, started once in the background, checked on outside the program (so
 // waiting on it costs the run no active time), and answered into the program as it ends. Nothing wakes the bot when a job
 // ends, so while one runs the bot is handed a check-back, and the saved run is what keeps the job's place.

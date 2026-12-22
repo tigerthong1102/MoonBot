@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A send shows at once as an optimistic user message; the server's copy, which carries the same sendId, replaces it.
 import { ApiError } from "./api";
 import type { Message } from "./store";

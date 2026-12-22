@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Exit codes: 0 done, 1 failed or stopped, 3 needs you, 4 timed out, 130 Ctrl-C (the work keeps running).
 import { messageFileTargets } from "../message-file.ts";
 import { cliCommand } from "../cli-invocation.ts";

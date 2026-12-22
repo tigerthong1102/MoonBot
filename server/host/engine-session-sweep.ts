@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A session.started event establishes app ownership. Unknown sessions, live cursors and handed-off sessions remain.
 // Active turns preclude removal. Stay within the engine folder, reject symlink traversal and verify device and inode
 // before moving entries to same-volume trash. Credentials, settings and project memory are outside the sweep.

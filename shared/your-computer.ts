@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** What a bot's first call on the person's computer names, cleaned for a sentence they read. */
 export interface YourComputerCall {
   /** The app's everyday name: "Chrome", "Safari", "Keynote". */

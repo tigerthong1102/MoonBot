@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Antigravity's ACP server replaces the harness view_file with a text-only reader, so a bot that opens an mp4,
 // png or mp3 from its tools gets raw bytes and the model sees nothing. A `resource_link` prompt block is read
 // by the server itself (agy_acp_server types.from_file) and reaches the model as real video, image, audio or

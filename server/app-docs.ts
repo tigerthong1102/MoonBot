@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Content-addressed app documents under DATA_DIR/app-docs/: html/<sha256>.html, data/<sha256>.json, file/<sha256>.bin
 // (a folder page's other files), and doc/<sha256>.json, the manifest an AppPayload.doc names. A file written in the last ten minutes is never
 // swept, so a document stored a moment before its row is appended cannot be lost to a sweep in between.

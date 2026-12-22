@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A cloud computer whose disk fills completely breaks in ways nobody can repair from inside it: its provider says
 // snapshots fail, it can no longer be stopped or restarted, and ssh can stop working. No provider metrics are relied
 // on here, so the disk is measured from inside with `df`, and space is freed in two tiers.

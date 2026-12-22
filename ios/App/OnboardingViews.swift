@@ -2,17 +2,18 @@
 import SwiftUI
 
 private struct OnboardingActions<Content: View>: View {
+    var compact = false
     @State private var contentHeight: CGFloat?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         let measuredHeight = contentHeight
         ScrollView {
-            VStack(spacing: 10, content: content)
+            VStack(spacing: compact ? 8 : 10, content: content)
                 .multilineTextAlignment(.center)
                 .lineLimit(nil)
                 .padding(.horizontal, 24)
-                .padding(.vertical, 12)
+                .padding(.vertical, compact ? 6 : 12)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
@@ -26,34 +27,36 @@ private struct OnboardingActions<Content: View>: View {
 }
 
 private struct PhoneStartActions: View {
-    @State private var showingInbox = false
-    let computerTitle: LocalizedStringKey
     let onConnect: () -> Void
-
     var body: some View {
-        let connect = Button(action: onConnect) {
-            Text(computerTitle)
+        Button(action: onConnect) {
+            Text("Connect computer").bold()
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
-        }.controlSize(.large)
-        if MobileChatButton.connection != nil {
-            MobileChatButton(prominent: true)
-            connect.buttonStyle(.bordered)
-        } else {
-            connect.buttonStyle(.borderedProminent)
-        }
+        }.controlSize(.large).buttonStyle(.borderedProminent)
+        InboxAction()
+    }
+}
+
+private struct InboxAction: View {
+    @State private var showingInbox = false
+    var body: some View {
         if let origin = PersonalInboxView.origin {
             Button { showingInbox = true } label: {
-                Label("Messages", systemImage: "bubble.left.and.bubble.right")
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
+                ViewThatFits(in: .horizontal) {
+                    Label("Messages", image: "MessagesCrest")
+                        .fixedSize()
+                    Text("Messages")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity)
             }
             .controlSize(.large)
             .buttonStyle(.bordered)
             .accessibilityIdentifier("open-personal-inbox")
             .sheet(isPresented: $showingInbox) {
                 NavigationStack {
-                    PersonalInboxView(origin: origin)
+                    PersonalInboxView(origin: origin).background { ChatPaperView() }
                         .navigationTitle("Messages")
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
@@ -67,22 +70,15 @@ private struct PhoneStartActions: View {
     }
 }
 
-private struct AccountChatIntro: View {
-    var body: some View {
-        Text("Sign in with your email to chat here. You can connect a computer later.", tableName: "StartupBotMobile")
-            .foregroundStyle(Color.primary.opacity(0.78))
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
 struct CompanionWelcomeView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
     let onConnect: () -> Void
     let onSkip: () -> Void
 
-    private var languageMenu: some View {
+    private var languageMenu: some View { languageMenu(iconOnly: false) }
+
+    private func languageMenu(iconOnly: Bool) -> some View {
         Menu {
             Picker("Language", selection: $language) {
                 ForEach(AppLanguage.allCases) { option in
@@ -90,10 +86,22 @@ struct CompanionWelcomeView: View {
                 }
             }
         } label: {
-            Label(AppLanguage.resolved(language).label, systemImage: "globe")
-                .font(.subheadline)
-                .fixedSize(horizontal: false, vertical: true)
+            let name = AppLanguage.resolved(language).label
+            if iconOnly {
+                Image(systemName: "globe")
+                    .font(CompanionType.title)
+                    .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("Language")
+                    .accessibilityValue(Text(name))
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    Label(name, systemImage: "globe").fixedSize()
+                    Text(name).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(CompanionType.content)
                 .frame(minHeight: 44)
+            }
         }
         .accessibilityIdentifier("welcome-language")
     }
@@ -109,18 +117,38 @@ struct CompanionWelcomeView: View {
     }
 
     var body: some View {
+        if let connection = MobileChatButton.connection {
+            MobileEmailLogin(connection: connection, onConnect: onConnect, onClose: onSkip, header: {
+                languageMenu(iconOnly: true)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.primary)
+            })
+            .background(Color(uiColor: .systemGroupedBackground))
+        } else {
+            pairingWelcome
+        }
+    }
+
+    private var pairingWelcome: some View {
+        GeometryReader { viewport in
+            // Reserve space for wrapped introductions above the fixed actions on short screens.
+            welcome(avatarSize: min(120, max(56, viewport.size.height * 0.14)))
+        }
+    }
+
+    private func welcome(avatarSize: CGFloat) -> some View {
         let compactHeader = typeSize >= .xxLarge
-        ScrollView {
+        return ScrollView {
             VStack(spacing: compactHeader ? 10 : 20) {
                 if typeSize.isAccessibilitySize {
                     languageMenu
                     Text(verbatim: "StartupBot")
-                        .font(.title.bold())
+                        .font(CompanionType.title)
                         .multilineTextAlignment(.center)
                 } else if compactHeader {
                     HStack(spacing: 12) {
                         Text(verbatim: "StartupBot")
-                            .font(.title2.bold())
+                            .font(CompanionType.title)
                             .multilineTextAlignment(.center)
                         Spacer(minLength: 0)
                         languageMenu
@@ -128,50 +156,42 @@ struct CompanionWelcomeView: View {
                     .frame(maxWidth: 420)
                 } else {
                     languageMenu
-                    welcomeAvatar(size: 120)
+                    welcomeAvatar(size: avatarSize)
                 }
 
                 VStack(spacing: compactHeader ? 8 : 12) {
                     if !compactHeader {
                         Text(verbatim: "StartupBot")
-                            .font(.largeTitle.bold())
+                            .font(CompanionType.title)
                             .multilineTextAlignment(.center)
                     }
                     Text("Build Your AI Team")
-                        .font(.title2.weight(.semibold))
+                        .font(CompanionType.title)
                         .multilineTextAlignment(.center)
-                    if MobileChatButton.connection != nil {
-                        AccountChatIntro()
-                            .font(compactHeader && PersonalInboxView.origin != nil ? .body : .title3)
-                            .accessibilityIdentifier("welcome-account-intro")
-                    } else {
-                        Text("Open chats, approve actions, and send new work from this device.")
-                            .font(.title3)
-                            .foregroundStyle(Color.primary.opacity(0.78))
-                            .multilineTextAlignment(.center)
-                    }
+                    Text("Open chats, approve actions, and send new work from this device.")
+                        .font(CompanionType.content)
+                        .foregroundStyle(Color.primary.opacity(0.78))
+                        .multilineTextAlignment(.center)
                 }
 
-                if MobileChatButton.connection == nil {
-                    VStack(spacing: 18) {
-                        WelcomeBenefit(
-                            icon: "bubble.left.and.bubble.right.fill",
-                            title: "Your chats, in your pocket",
-                            detail: "Pick up the same conversations from your computer."
-                        )
-                        WelcomeBenefit(
-                            icon: "checkmark.circle.fill",
-                            title: "Respond when a bot needs you",
-                            detail: "Review approvals without going back to your desk."
-                        )
-                        WelcomeBenefit(
-                            icon: "lock.shield.fill",
-                            title: "Private by design",
-                            detail: "You choose which trusted computer this device connects to."
-                        )
-                    }
-                    .padding(.top, 4)
+                VStack(spacing: 18) {
+                    WelcomeBenefit(
+                        icon: "bubble.left.and.bubble.right.fill",
+                        title: "Your chats, in your pocket",
+                        detail: "Pick up the same conversations from your computer."
+                    )
+                    WelcomeBenefit(
+                        icon: "checkmark.circle.fill",
+                        title: "Respond when a bot needs you",
+                        detail: "Review approvals without going back to your desk."
+                    )
+                    WelcomeBenefit(
+                        icon: "lock.shield.fill",
+                        title: "Private by design",
+                        detail: "You choose which trusted computer this device connects to."
+                    )
                 }
+                .padding(.top, 4)
 
                 Spacer(minLength: 10)
             }
@@ -188,8 +208,8 @@ struct CompanionWelcomeView: View {
             .ignoresSafeArea()
         }
         .safeAreaInset(edge: .bottom) {
-            OnboardingActions {
-                PhoneStartActions(computerTitle: "Connect my computer", onConnect: onConnect)
+            OnboardingActions(compact: compactHeader && !typeSize.isAccessibilitySize) {
+                PhoneStartActions(onConnect: onConnect)
                 Button(action: onSkip) {
                     Text("Not now")
                         .fixedSize(horizontal: false, vertical: true)
@@ -212,15 +232,15 @@ private struct WelcomeBenefit: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: icon)
-                .font(.title3)
+                .font(CompanionType.content)
                 .foregroundStyle(MausPalette.color("blue"))
                 .frame(minWidth: 30, minHeight: 30)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.headline)
+                    .font(CompanionType.title)
                 Text(detail)
-                    .font(.subheadline)
+                    .font(CompanionType.content)
                     .foregroundStyle(Color.primary.opacity(0.78))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -232,54 +252,60 @@ private struct WelcomeBenefit: View {
 struct UnpairedHomeView: View {
     let onConnect: () -> Void
 
+    private var twinLink: some View {
+        NavigationLink { PhoneTwinChatView() } label: { Text("On-device AI Twin", tableName: "PhoneTwin") }
+    }
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
-                    Spacer(minLength: 72)
+            Group {
+                if let connection = MobileChatButton.connection {
+                    MobileEmailLogin(connection: connection, onConnect: onConnect, footer: { twinLink })
+                } else {
+                    ScrollView {
+                        VStack(spacing: 24) {
+                            Spacer(minLength: 72)
+                            ZStack {
+                                Circle()
+                                    .fill(MausPalette.color("blue").opacity(0.12))
+                                    .frame(width: 112, height: 112)
+                                Image(systemName: "laptopcomputer.and.iphone")
+                                    .font(.system(size: 42, weight: .medium))
+                                    .foregroundStyle(MausPalette.color("blue"))
+                            }
+                            .accessibilityHidden(true)
+                            VStack(spacing: 8) {
+                                Text("Connect when you're ready")
+                                    .font(CompanionType.title)
+                                    .multilineTextAlignment(.center)
+                                Text("Pair this device with StartupBot to see your chats and respond to your bots.")
+                                    .foregroundStyle(Color.primary.opacity(0.78))
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
 
-                    ZStack {
-                        Circle()
-                            .fill(MausPalette.color("blue").opacity(0.12))
-                            .frame(width: 112, height: 112)
-                        Image(systemName: MobileChatButton.connection == nil ? "laptopcomputer.and.iphone" : "bubble.left.and.bubble.right.fill")
-                            .font(.system(size: 42, weight: .medium))
-                            .foregroundStyle(MausPalette.color("blue"))
-                    }
-                    .accessibilityHidden(true)
-
-                    if MobileChatButton.connection != nil {
-                        AccountChatIntro().font(.title3)
-                    } else {
-                        VStack(spacing: 8) {
-                            Text("Connect when you're ready")
-                                .font(.title2.bold())
-                                .multilineTextAlignment(.center)
-                            Text("Pair this device with StartupBot to see your chats and respond to your bots.")
+                            Text("On your computer, open StartupBot → Settings → Phone.")
+                                .font(CompanionType.detail)
                                 .foregroundStyle(Color.primary.opacity(0.78))
                                 .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
+                            twinLink
+                            Spacer(minLength: 30)
                         }
-
-                        Text("On your computer, open StartupBot → Settings → Phone.")
-                            .font(.footnote)
-                            .foregroundStyle(Color.primary.opacity(0.78))
-                            .multilineTextAlignment(.center)
+                        .padding(24)
+                        .frame(maxWidth: 560)
+                        .frame(maxWidth: .infinity)
                     }
-
-                    NavigationLink { PhoneTwinChatView() } label: { Text("On-device AI Twin", tableName: "PhoneTwin") }
-                    Spacer(minLength: 30)
                 }
-                .padding(24)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .bottom) {
-                OnboardingActions {
-                    PhoneStartActions(computerTitle: "Connect computer", onConnect: onConnect)
+                if MobileChatButton.connection == nil {
+                    OnboardingActions {
+                        PhoneStartActions(onConnect: onConnect)
+                    }
                 }
             }
-            .navigationTitle("StartupBot")
+            .navigationTitle(MobileChatButton.connection == nil ? "StartupBot" : "")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
@@ -316,10 +342,10 @@ struct NotificationOnboardingView: View {
 
                 VStack(spacing: 10) {
                     Text("Stay in the loop")
-                        .font(.largeTitle.bold())
+                        .font(CompanionType.title)
                         .multilineTextAlignment(.center)
                     Text("Get alerts while StartupBot is open or was recently in the background. Alerts stop after iOS fully suspends or closes the app.")
-                        .font(.title3)
+                        .font(CompanionType.content)
                         .foregroundStyle(Color.primary.opacity(0.78))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -330,7 +356,7 @@ struct NotificationOnboardingView: View {
                     Label("Approvals that are waiting for you", systemImage: "checkmark.circle")
                     Label("Finished work and important updates", systemImage: "sparkles")
                 }
-                .font(.headline)
+                .font(CompanionType.title)
                 .padding(.top, 18)
 
                 Spacer(minLength: 24)

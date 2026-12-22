@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // No sudo, no shell, no terminal: the package name comes from the driver's own install descriptor, never a request, and
 // npm runs with a fixed argument list as this process's user into an app-owned prefix.
 import { mkdirSync, readFileSync } from "node:fs";

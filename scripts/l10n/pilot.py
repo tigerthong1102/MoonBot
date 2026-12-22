@@ -33,6 +33,15 @@ DESKTOP_KEYS = (
     "native.accountChat.removed", "native.accountChat.offline",
     "native.accountChat.confirm", "native.accountChat.opening",
     "native.accountChat.empty", "native.menu.accountChat",
+    "native.accountChat.reportTokens", "native.accountChat.reportInput",
+    "native.accountChat.reportOutput", "native.accountChat.reportModels",
+    "native.accountChat.reportPeriod", "native.accountChat.reportLifetime",
+    "native.accountChat.reportToday", "native.accountChat.closeReport",
+    "native.accountChat.reportTitle", "native.accountChat.reportAvailable",
+    "native.accountChat.reportExpires", "native.accountChat.reportSettled",
+    "native.accountChat.reportPending", "native.accountChat.reportOwn",
+    "native.accountChat.reportPrior", "native.accountChat.reportMissing",
+    "sidebar.tools", "kenGoal.stop", "native.menu.settings",
 )
 IOS_ONLY = {
     "ios_account_intro": "App/StartupBotMobile/Sign in with your email to chat here. You can connect a computer later.",
@@ -49,7 +58,6 @@ CONNECT_KEYS = (
     "ui_respond_when_a_bot_needs_you",
     "ui_review_approvals_without_going_back_to_your_desk",
     "ui_private_by_design",
-    "ui_onboardingcopy_welcome_connect",
     "ui_not_now",
     "ui_onboardingcopy_unpaired_home_connect",
     "ui_settings",
@@ -99,11 +107,17 @@ CONNECT_KEYS = (
     "ui_close",
     "ui_more",
 )
+# This share_ label belongs to a consent dialog on both platforms.
+ANALYTICS_KEYS = ("share_google_analytics", "google_analytics_details")
 MOBILE_KEYS = (
+    "mobile_native_factor", "mobile_native_credentials",
+    "mobile_native_password", "mobile_native_retry",
+    *ANALYTICS_KEYS,
     "mobile_email", "mobile_change_email", "mobile_invalid_email", "mobile_send_code",
     "mobile_legacy_code", "mobile_code_help", "ui_onboardingcopy_welcome_subtitle", "mobile_device_login",
     "mobile_device_open", "mobile_device_match", "mobile_device_expired", "mobile_device_pending",
     "mobile_account_security", "mobile_sign_in", "mobile_save_history", "mobile_otp",
+    "mobile_computer_options", "mobile_copy_link", "mobile_computer_needed",
     "mobile_standalone_chat", "mobile_browser_unavailable",
     "mobile_code_uncertain", "mobile_sign_in_again",
     "mobile_allow_drafts", "mobile_sign_out",
@@ -134,7 +148,7 @@ def source():
     if added:
         raise ValueError(f"New mobile messages require staged translations {added}")
     selected = {k: mobile["main/" + k] for k in MOBILE_KEYS}
-    selected.update({k[5:]: v for k, v in mobile.items() if k.startswith("main/share_")})
+    selected.update({k[5:]: v for k, v in mobile.items() if k.startswith("main/share_") and k[5:] not in ANALYTICS_KEYS})
     apple = ios_units()["en"]
     selected.update({key: apple[identity] for key, identity in IOS_ONLY.items()})
     return {"desktop": {k: desktop[k] for k in DESKTOP_KEYS}, "mobile": selected}
@@ -162,6 +176,9 @@ def check(data, english):
                 raise ValueError(f"{k} {errors}")
     mobile, desktop = data["mobile"], data["desktop"]
     check_instruction_limit(mobile["share_instruction_limit"])
+    # The switch names StartupBot. Its visible description identifies the recipient.
+    if "Google Analytics" not in mobile["google_analytics_details"]:
+        raise ValueError("The analytics consent description must name Google Analytics")
     if desktop["native.menu.accountChat"] not in desktop["native.accountChat.expired"]:
         raise ValueError("Session recovery references the wrong menu")
     if mobile["mobile_device_pending"] != desktop["native.accountChat.devicePending"]:
@@ -179,6 +196,7 @@ def check(data, english):
 
 def ios_identities(english, ios):
     shared = {
+        **{key: "App/Localizable/" + english[key] for key in ANALYTICS_KEYS},
         "mobile_code_uncertain": "App/StartupBotMobile/We could not confirm that the code was sent. Check your email, or request another code.",
         "mobile_allow_drafts": "App/StartupBotMobile/Send desktop tasks to my receiving computer",
         "mobile_erase_history_confirm": "App/StartupBotMobile/Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.",
@@ -188,6 +206,7 @@ def ios_identities(english, ios):
         "mobile_import_text_limit": "App/Localizable/The file and draft together must fit within 8 KiB.",
     }
     android_only = {
+        "mobile_native_retry",
         "pairing_camera_denied", "pairing_camera_failed",
         "ui_you_choose_which_trusted_computer_this_phone_connects_to",
         "mobile_browser_unavailable", "mobile_sign_out", "mobile_logout_confirmation",
@@ -197,7 +216,7 @@ def ios_identities(english, ios):
     }
     result = {}
     for key, original in english.items():
-        if key in android_only or key.startswith("share_"):
+        if key in android_only or (key.startswith("share_") and key not in ANALYTICS_KEYS):
             continue
         table = "Localizable" if key in CONNECT_KEYS else "StartupBotMobile"
         message = IOS_ONLY.get(key) or shared.get(key, f"App/{table}/{original}")

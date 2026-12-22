@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { isDeepStrictEqual } from "node:util";
 import { userError, type UserError } from "../user-errors.ts";
 import { withMcpSignIn, type McpOAuthManager } from "../mcp-oauth.ts";

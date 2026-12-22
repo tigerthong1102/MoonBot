@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A box with room to spare and a cap of two idle engines: Claude's per-thread processes and Codex's kept app-servers count
 // together, the least recently used close first, and a thread with a turn running is never closed.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";

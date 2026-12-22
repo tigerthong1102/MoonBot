@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A saved app in a window of its own: the app's page of the server the asking window shows (/local-app?id=…), with the
 // main window's preload and the same guards, and its size remembered per app. Closing it leaves the app running.
 import fs from "node:fs";

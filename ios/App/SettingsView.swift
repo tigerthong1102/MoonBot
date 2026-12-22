@@ -9,9 +9,8 @@ struct SettingsView: View {
     @State private var eraseHistory: (() async -> Void)?
     @State private var showingEraseConfirmation = false
     @State private var erasing = false
-    @State private var enablingNotifications = false
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
-    @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.oncePerBot.rawValue
+    @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.defaultValue.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
     private let onConnect: (() -> Void)?
 
@@ -21,20 +20,11 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            if session.connection != nil {
-                Section {
-                    Toggle(isOn: Binding(get: { session.allowsAI }, set: { session.allowAI($0, for: session.clientRevision) })) {
-                        Text("sharing", tableName: "ProductPrivacy")
-                    }
-                } footer: {
-                    Text("disclosure", tableName: "ProductPrivacy")
-                }
-            }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
-                    PersonalInboxView(origin: origin).navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
+                    PersonalInboxView(origin: origin).background { ChatPaperView() }.navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
                 } label: {
-                    Label("Messages", systemImage: "bubble.left.and.bubble.right")
+                    Label("Messages", image: "MessagesCrest")
                 }
             }
             if session.isMobileAccount, let connection = session.connection {
@@ -78,9 +68,8 @@ struct SettingsView: View {
             }
             }
 
-            MobileChatButton(title: session.isMobileAccount ? "Sign in to another account" : "Chat without a computer")
+            MobileChatButton(title: session.isMobileAccount ? "Sign in to another account" : "Sign up or sign in")
             if session.isMobileAccount, let id = session.connection?.id {
-                if let drafts = session.localDrafts { LocalDraftPreference(store: drafts, revision: session.clientRevision).id(session.clientRevision) }
                 Section {
                     if let gateway = MobileChatButton.connection, gateway.activeEndpoint?.url == session.connection?.activeEndpoint?.url {
                         MobileSecurityButton(connection: gateway)
@@ -119,33 +108,11 @@ struct SettingsView: View {
                     } message: {
                         Text("Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.", tableName: "StartupBotMobile")
                     }
-                }
-            }
-            Section {
-                if notificationsAreEnabled {
-                    notificationRow
-                        .accessibilityHint(notificationAccessibilityHint)
-                } else {
-                    Button {
-                        enablingNotifications = true
-                        Task {
-                            await session.enableNotifications()
-                            enablingNotifications = false
-                        }
-                    } label: {
-                        notificationRow
-                    }
-                    .disabled(enablingNotifications)
-                    .accessibilityHint(notificationAccessibilityHint)
-                }
-            } footer: {
-                if session.isMobileAccount {
+                } footer: {
+                    Text("Chats are automatically saved to your account. This is required.", tableName: "StartupBotMobile")
                     Text("View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.", tableName: "StartupBotMobile")
-                } else {
-                    Text("Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet.")
                 }
             }
-
             Section {
                 Picker(selection: $activityDetail) {
                     ForEach(ActivityDetail.allCases, id: \.rawValue) { level in
@@ -192,6 +159,8 @@ struct SettingsView: View {
                 Text(LocalizedStringKey(ActivityDetail(rawValue: activityDetail)?.caption ?? ""))
             }
 
+            ReadingSettings()
+
             Section {
                 Picker(selection: $language) {
                     ForEach(AppLanguage.allCases) { option in
@@ -208,12 +177,25 @@ struct SettingsView: View {
                 Text("Changes the language inside StartupBot. Buttons drawn by iOS itself follow the phone's language, which you can set for this app in iOS Settings.")
             }
 
+            Section {
+                NavigationLink {
+                    PrivacySettingsView()
+                } label: {
+                    Label { ProductPrivacyCopy.title } icon: {
+                        SettingsIcon(symbol: "hand.raised.fill", color: .blue)
+                    }
+                }
+                .accessibilityIdentifier("settings-privacy")
+            }
+
             if session.connection != nil {
                 Section("Workspace") {
-                    NavigationLink {
-                        AiTwinView().id(session.connection?.id)
-                    } label: {
-                        Label("AI Twin", systemImage: "sparkles")
+                    if !session.isMobileAccount {
+                        NavigationLink {
+                            AiTwinView().id(session.connection?.id)
+                        } label: {
+                            Label("AI Twin", systemImage: "sparkles")
+                        }
                     }
 
                     NavigationLink {
@@ -227,7 +209,7 @@ struct SettingsView: View {
                         }
                     }
 
-                    if session.canAdminister {
+                    if !session.isMobileAccount && session.canAdminister {
                         NavigationLink {
                             ConnectedAppsView()
                         } label: {
@@ -243,36 +225,6 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await session.refreshNotificationAuthorization() }
-    }
-
-    private var notificationsAreEnabled: Bool {
-        switch session.notificationAuthorization {
-        case .authorized, .provisional, .ephemeral: return true
-        default: return false
-        }
-    }
-
-    private var notificationAccessibilityHint: LocalizedStringKey {
-        if notificationsAreEnabled { return "Notifications are enabled" }
-        if session.notificationAuthorization == .denied { return "Opens device Settings" }
-        return "Asks for permission to send notifications"
-    }
-
-    private var notificationRow: some View {
-        HStack(spacing: 12) {
-            SettingsIcon(symbol: "bell.fill", color: .red)
-            Text("Notifications")
-                .foregroundStyle(.primary)
-            Spacer()
-            if enablingNotifications {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Text(LocalizedStringKey(session.notificationStatusText))
-                    .foregroundStyle(.secondary)
-            }
-        }
     }
 
     private var statusText: Text { session.status.settingsText }
@@ -290,7 +242,7 @@ private struct ComputerSettingsRow: View {
     var symbol = "laptopcomputer"
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: CompanionSpacing.row) {
             ZStack {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(MausPalette.color("blue").opacity(0.14))
@@ -303,15 +255,16 @@ private struct ComputerSettingsRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 name
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 5) {
                     Circle()
                         .fill(connected ? Color.green : Color.secondary)
                         .frame(width: 7, height: 7)
                     status
-                        .font(.footnote)
+                        .font(CompanionType.detail)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -326,7 +279,7 @@ private struct SettingsIcon: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 15, weight: .semibold))
+            .font(CompanionType.content.weight(.semibold))
             .foregroundStyle(.white)
             .frame(width: 28, height: 28)
             .background(color, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -374,19 +327,19 @@ struct ConnectedComputersView: View {
                             Haptics.selection()
                             session.switchComputer(to: computer.id)
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: CompanionSpacing.row) {
                                 ProfileAvatar(name: computer.name, size: 38)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(computer.name)
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)
                                     Text("Tap to switch")
-                                        .font(.footnote)
+                                        .font(CompanionType.detail)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Text("Use")
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(CompanionType.content.weight(.semibold))
                                     .foregroundStyle(MausPalette.color("blue"))
                             }
                             .contentShape(Rectangle())
@@ -465,17 +418,17 @@ struct ConnectionSecurityView: View {
         Form {
             if let connection = session.connection {
                 Section {
-                    HStack(spacing: 14) {
+                    HStack(spacing: CompanionSpacing.row) {
                         ProfileAvatar(name: connection.name, size: 46)
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: CompanionSpacing.tight) {
                             Text(connection.name)
-                                .font(.headline)
+                                .font(CompanionType.title)
                             Label {
                                 session.status.settingsText
                             } icon: {
                                 Image(systemName: session.status == .live ? "checkmark.circle.fill" : "circle.dotted")
                             }
-                                .font(.subheadline)
+                                .font(CompanionType.content)
                                 .foregroundStyle(session.status == .live ? Color.green : Color.secondary)
                         }
                     }
@@ -496,7 +449,7 @@ struct ConnectionSecurityView: View {
                                         .truncationMode(.middle)
                                 }
                             }
-                            .font(.footnote.monospaced())
+                            .font(CompanionType.detail.monospaced())
                             .foregroundStyle(.secondary)
 
                             HStack(spacing: 16) {
@@ -512,7 +465,7 @@ struct ConnectionSecurityView: View {
                                     }
                                 }
                             }
-                            .font(.subheadline.weight(.medium))
+                            .font(CompanionType.content.weight(.medium))
                         }
                         .padding(.top, 10)
                     }
@@ -527,7 +480,7 @@ struct ConnectionSecurityView: View {
 
                 Section("Troubleshooting") {
                     (session.isMobileAccount ? session.status.settingsText : troubleshootingText)
-                        .font(.subheadline)
+                        .font(CompanionType.content)
                         .foregroundStyle(.secondary)
 
                     Button {
@@ -622,6 +575,114 @@ private extension Session.Status {
         case .unauthorized: return Text("Needs pairing")
         case .offline: return Text("Offline")
         }
+    }
+}
+
+// Keep readable consent text when a locale has no ProductPrivacy table.
+enum ProductPrivacyCopy {
+    static var title: Text {
+        Text(LocalizedStringResource(
+            "privacy", defaultValue: "Privacy", table: "ProductPrivacy"
+        ))
+    }
+    static var sharing: Text {
+        Text(LocalizedStringResource(
+            "sharing", defaultValue: "Allow sharing with AI providers and tools", table: "ProductPrivacy"
+        ))
+    }
+    static var disclosure: Text {
+        Text(LocalizedStringResource(
+            "disclosure", defaultValue: "Your messages, attachments, and relevant context may go through the paired computer or mobile service to the configured third-party AI providers and tools for processing. AI can make mistakes. Allow this sharing for this connection until you disconnect or turn off sharing in Settings?", table: "ProductPrivacy"
+        ))
+    }
+    static var chatDisclosure: Text {
+        Text(LocalizedStringResource(
+            "chat_disclosure", defaultValue: "For replies, StartupBot sends your messages and recent chat history to third-party AI providers. AI usage may cost credits. Change this in Privacy.", table: "ProductPrivacy"
+        ))
+    }
+    static var sendDisclosure: Text {
+        Text(LocalizedStringResource(
+            "sendDisclosure", defaultValue: "Share messages, files and context with your AI providers and tools for this connection?", table: "ProductPrivacy"
+        ))
+    }
+    static var allowAndSend: Text {
+        Text(LocalizedStringResource(
+            "allowAndSend", defaultValue: "Allow and send", table: "ProductPrivacy"
+        ))
+    }
+    static var decline: Text {
+        Text(LocalizedStringResource(
+            "decline", defaultValue: "Not now", table: "ProductPrivacy"
+        ))
+    }
+    static var inactive: Text {
+        Text(LocalizedStringResource(
+            "inactive", defaultValue: "Analytics is off in this build. Your preference is saved.", table: "ProductPrivacy"
+        ))
+    }
+}
+
+struct PrivacySettingsView: View {
+    @Environment(\.locale) private var locale
+    @EnvironmentObject private var session: Session
+    @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
+
+    var body: some View {
+        Form {
+            if session.isMobileAccount, let id = session.connection?.id {
+                NavigationLink {
+                    PersonalUpdatesView(connectionID: id)
+                } label: {
+                    Label(UpdatesTitle.localized(locale), systemImage: "slider.horizontal.3")
+                }
+            }
+
+            if session.connection != nil {
+                let revision = session.clientRevision
+                Section {
+                    Toggle(isOn: Binding(get: { session.allowsAI }, set: { session.allowAI($0, for: revision) })) {
+                        ProductPrivacyCopy.sharing
+                    }
+                    .accessibilityIdentifier("privacy-ai-sharing")
+                } footer: {
+                    (session.isMobileAccount ? ProductPrivacyCopy.chatDisclosure : ProductPrivacyCopy.disclosure)
+                }
+            }
+            if let drafts = session.localDrafts {
+                LocalDraftPreference(store: drafts, revision: session.clientRevision)
+                    .id(session.clientRevision)
+            }
+            Section {
+                let consent = Binding(
+                    get: { shareAnalytics },
+                    set: { enabled in
+                        shareAnalytics = enabled
+                        ProductAnalytics.configure(enabled)
+                    }
+                )
+                let label = Text("Help improve StartupBot")
+                HStack(spacing: CompanionSpacing.row) {
+                    Button { consent.wrappedValue.toggle() } label: {
+                        label.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHidden(true)
+                    Toggle(isOn: consent) { label }
+                        .labelsHidden()
+                        .accessibilityLabel(label)
+                        .accessibilityIdentifier("privacy-analytics")
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    if !ProductAnalytics.isAvailable {
+                        ProductPrivacyCopy.inactive
+                    }
+                    Text("Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
+                }
+            }
+        }
+        .navigationTitle(ProductPrivacyCopy.title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

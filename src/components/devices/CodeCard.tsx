@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, type ReactNode } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";

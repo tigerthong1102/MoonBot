@@ -53,6 +53,7 @@ struct MobileTextImportSheet: View {
                 }
             }
             .navigationTitle("Import text")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .sheet(isPresented: $showingOriginal) {
                 if let image { OriginalPDFPage(image: image) }

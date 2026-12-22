@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Google answers 403 ACCESS_TOKEN_SCOPE_INSUFFICIENT when a grant lacks a scope (gmail.settings.basic for a filter), and
 // Composio's default auth config never asks for it, so reconnecting cannot help: the fix is the person's own auth config.
 // Only failed calls count: Composio's successful answers quote the same wording (COMPOSIO_SEARCH_TOOLS known_pitfalls).

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The full web app over the desktop's encrypted connection. A paired device that also holds a session of the web server
 // (`omb_sess_…`, issued by the server's own pairing) reaches every route that session may use, not only the phone app's.
 // The server decides what the session may do; the companion only carries the request, as a remote one.

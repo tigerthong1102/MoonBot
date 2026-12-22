@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A VPS computer's proxy process, kept on the host: a boxed engine cannot reach the VPS itself (its network namespace
 // has no routes and the egress gate is public-only), so the engine gets the cloud computer's mount instead — the
 // harness MCP proxy it starts dials the harness gate, and POST /api/internal/computer/mcp serves this proxy's tools

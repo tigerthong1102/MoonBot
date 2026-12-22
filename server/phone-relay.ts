@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // `serve --relay`: phones reach this server through MausBot Relay, end-to-end encrypted as they reach the desktop app.
 // The server dials out to the relay, the phone dials the relay, and the relay splices sealed bytes it cannot open. Every
 // encrypted stream lands in the server's own request handler as a remote request, so a phone signs in with its own session.

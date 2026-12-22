@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 const { spawn } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");

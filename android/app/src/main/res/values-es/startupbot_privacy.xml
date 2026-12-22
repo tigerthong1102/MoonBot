@@ -1,0 +1,12 @@
+<resources>
+    <string name="startupbot_privacy_title">Privacidad</string>
+    <string name="startupbot_privacy_delete">Privacidad y eliminación de la cuenta</string>
+    <string name="startupbot_privacy_edition">es</string>
+    <string name="startupbot_privacy_inactive">Los análisis están desactivados en esta versión. Tu preferencia se guarda.</string>
+    <string name="startupbot_account_terms">Al continuar, aceptas los términos de StartupBot.</string>
+    <string name="startupbot_sign_in_with_ai">Permitir la IA e iniciar sesión</string>
+    <string name="startupbot_sign_in_without_ai">Iniciar sesión sin IA</string>
+    <string name="startupbot_chat_disclosure">Para responder, StartupBot envía tus mensajes y el historial reciente a proveedores de IA externos. El uso de IA puede consumir créditos. Puedes cambiarlo en Privacidad.</string>
+    <string name="startupbot_sharing">Permitir compartir datos con proveedores de IA y herramientas</string>
+    <string name="startupbot_allow_and_send">Permitir y enviar</string>
+</resources>

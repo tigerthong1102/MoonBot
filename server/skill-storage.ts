@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Learned-skill files on disk: SKILL.md plus at most MAX_SKILL_REFERENCES references/<topic>.md files,
 // published as one immutable reviewed revision and never read through a symlink.
 import { createHash, randomUUID } from "node:crypto";

@@ -6,6 +6,7 @@ final class StructuredQuestionUITests: XCTestCase {
         let app = XCUIApplication()
         app.terminate()
         app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO",
             "-store-preview", "-structured-question-preview",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-companion.prefs.islandIntro", "never",

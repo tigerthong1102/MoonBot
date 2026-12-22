@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Google's engine supports Google account sign-in. An unavailable engine does not by itself imply a paid key is required.
 import { keyOnlyEngine } from "../../shared/engine-sign-in.ts";
 import { placePath } from "../app-settings/places.ts";

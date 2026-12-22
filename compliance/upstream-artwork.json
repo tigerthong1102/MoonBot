@@ -1,0 +1,357 @@
+{
+  "05c487b993f98cf1be23c96eec8134097f5a51d0": {
+    "path": "public/app-icon.svg",
+    "sha256": "68f86c710a922b7d96d3f634cf90ea0ddfced5fe1811d58ba8253307f81b4a05",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "0bab01d8a0a612b00e2a4e365460416fc7130af4": {
+    "path": "packages/phone-protocol/src/cursor-face-data.ts",
+    "sha256": "bbc7a945028a1646c93078914bbad89bf93bdb6a1d0b46e629d3db1b4c4f2ac0",
+    "source": "571c8cf2bbdb72f4e283d05080562d521ce77cb2"
+  },
+  "12fecf22dc193cc2497755a20fc50307b6e55164": {
+    "path": "build/icon.svg",
+    "sha256": "c6fb7de650dbd01ce4ac5082d09e77fcd752dae480f50a80eca17a163baa5588",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "1dbbc108a161cb26d8ddcfe0503a0a76b936f51f": {
+    "path": "src/assets/whats-new/server-dark.webp",
+    "sha256": "036786030ce0f8c2cac989055cecea039d4e5b9b8029eee73496238df693aca8",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "200007bbfcfb9c52711d2479d106a9f5fae17315": {
+    "path": "android/PlayStore/assets/feature-graphic-1024x500.png",
+    "sha256": "14bdb29219573b858e15d3074262de080bf67910e0a3fbcac2bb7b83ad8d3f87",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "21d615ea415614dc0bdc937666139e73a788e236": {
+    "path": "android/PlayStore/assets/screenshots/02-chat.png",
+    "sha256": "7302f605871944bae208267af432b0b6fe54ad851b1211eace5897128054bf99",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "25735bf30fec98c59e555b2d280887702d2e45c9": {
+    "path": "build/icon.icns",
+    "sha256": "3f1913515f53f28302a4f6c7f0c836cf833c348577cf78b0e2b75ace5a9cda24",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "2802d405c905cae6beaaae69e2e6a7318c6274db": {
+    "path": "android/app/src/main/res/drawable/ic_launcher_foreground.xml",
+    "sha256": "dfcc7947ca728fa7a3ae662e8f0c4e2f71d64a17a90ea5edb3ec9747a4a1389c",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "2a4a4c44851922dfe4268d3273a6c5264e04123a": {
+    "path": "packages/phone-protocol/src/mascot-bodies.ts",
+    "sha256": "8b095a8a6a8ba78e0b6d09911be053f713050f17fe65d4b4924425d54ef8c1e7",
+    "shapeSha256": {
+      "cursor": "b1d7e6a3bc652119d0ff3aed6369cd535a60cd308d6b5c01426d01eeb4b70806"
+    },
+    "source": "571c8cf2bbdb72f4e283d05080562d521ce77cb2"
+  },
+  "2df2d996b390686a3dc4277a17027bf962bd5128": {
+    "path": "scripts/mascot-bodies/builders.ts",
+    "sha256": "f5ee22ca314245673483261b8df3e86e53677acc42a0c920f6cdc46af6cd11f5",
+    "source": "571c8cf2bbdb72f4e283d05080562d521ce77cb2"
+  },
+  "2f433c5cfe2734a931e440ecd52cc7a127acafba": {
+    "path": "src/assets/mausbot-steel/cursor-40.webp",
+    "sha256": "f0fd466e72442e6944a8e6a4a2fa171b6a6971b2b098e449cce66e4f0c9bae9e",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "309d5a91a2236c10b3988c7bed889de54c3afb4e": {
+    "path": "src/assets/whats-new/team-departments-light.webp",
+    "sha256": "8be5def036b6ec618889a5a1915be59c40941e444cd360559e618d150ff60ae8",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "340614f5a1af08211b5d483a6ed79cceec8b1341": {
+    "path": "android/PlayStore/assets/screenshots/04-pairing.png",
+    "sha256": "5e31ccef05bb21dd0f985c28e646112de9f8f66bb9bf5346de3296a2a49599d4",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "341200cfb54c095946362b68cbd4cd62ba4d4603": {
+    "path": "src/assets/adplug/logo.png",
+    "sha256": "bab8f44569b6ecf8e6805d8a0afa437db626c2d8fc2e9d7dca0381109e0f7883",
+    "source": "7272536473671d58babe5bc4b557d2dd73ef65c4"
+  },
+  "3957726361590c8eed36e6efe23e9478a7f56631": {
+    "path": "scripts/mascot-bodies/halloween.ts",
+    "sha256": "0ac1903ec378f3b2a7ed257fa639e762f037e1e2ec3f1cc60f9fce7b37e49f35",
+    "source": "571c8cf2bbdb72f4e283d05080562d521ce77cb2"
+  },
+  "39746fa0d07596f05b63a26f98b562d19fe4534a": {
+    "path": "src/assets/mausbot-steel/cursor-256.webp",
+    "sha256": "e8928e9b28c5a2a044c521ecf81a155046535b0695d3618b3f35d1903fc9e8d6",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "3c1473af518abb37404f1a7d04c227e8f7fdfb84": {
+    "path": "src/assets/bubblav/logo.png",
+    "sha256": "c8da432c1efa1d9a1628bbd34c3b5f352a4ca2261a970525659eeb99f6334c9f",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "3d47b24a3c5eae31c403899faf2440f4c8ee935f": {
+    "path": "android/PlayStore/assets/screenshots/01-threads.png",
+    "sha256": "1d3e4cf1fdc6931151ce64823a1f2948a2482b5522af4b485a9cc57d1dc0e000",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "3ef8822bcc1fa1e23e7a26ab9b9506a963b3d3c0": {
+    "path": "src/assets/mausbot-steel/cursor-128.webp",
+    "sha256": "95c76a1fa1d75a294fbadef80a8dfb87464aa0e8c39e63a3895fbfdbd4ed8b21",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "40c8dc9c66784298152038da8df800396b0c017c": {
+    "path": "src/assets/mausbot-steel/cursor-88.webp",
+    "sha256": "d1860c671ea76245e5ff992dbff12d7bb0d1fce583202b9768e7ad66e48e2685",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "483588ecac98bfdf235315538c4adea31e82243c": {
+    "path": "public/apple-touch-icon.png",
+    "sha256": "80f1235141ce2bc2ec1ce43b6ee085158cc6401d3ca195d6f6a8d1a533f70017",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "49184bb0044270071a2bc717f07a0faa06d68fe9": {
+    "path": "build/icon.iconset/icon_512x512@2x.png",
+    "sha256": "d54ae288db73ba9aeb8b33fc7a4d5844187c6c5be27f4fdf552eae88d601e60e",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "4a25aec65a48850c0bca351b01ffbcf742561ea4": {
+    "path": "android/PlayStore/assets/app-icon-source.svg",
+    "sha256": "6aa7cf9e19283d6a8072e0d62d1d6db680ecf57b3c7eddcb42e89b9ca0d084d2",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "4bbd5ab89280c82b060bbd72d50585477aaa7b57": {
+    "path": "packages/phone-protocol/src/carved-bodies.ts",
+    "sha256": "8c6b3d8f57fd32f49bf73b089607434986b55ef17daf511eed4f549ec366b6db",
+    "shapeSha256": {
+      "anaar": "87cd185c3fca0721f57af1c7ab0ced8f29aac908ba4f3316abe790dbc16c3eeb",
+      "bat": "e937ca2fa4091bb0337cdb9d51bcbdeecdbb39a6d75518286c555bbce4f2943e",
+      "bomb": "7ed36d2c01eea0e9a7d6b3f2a0419de5076e1e36958d4c82345bef14537611df",
+      "cat": "0fbaf5f61c06ef90b32f0780e34a88e520b7ca207a861731a4874343c5f01a7e",
+      "chakli": "501071b4260d7cc9e8ebfb27d643e1f767f8707552c535bf3788e6eaa76e7b5a",
+      "chakri": "2a3d0c3e4829fc82283981b7c9ba4028f4117376aae0ef975633577fd26ab73e",
+      "ghost": "d0c9e562bd5c1780771b601982328cc969d383443b674547c914103075f920f3",
+      "jalebi": "d343f81469c6d778ef58b4a5a3e2eb06c254d89bdb357a5cd94fbd41c301e225",
+      "karanji": "c33e7ccbb19b87d106fb86add7bfe3491b00380b7bbf45940996533a2a1e02c3",
+      "katli": "2a41d4930a031da6355ae139e33739f9d064ef00db9851354528009b4c3b371b",
+      "laddu": "eff4f8dc302cedb4c9a6c14dcf15b1d957eb2b97a59442e015e8408564fe7523",
+      "monster": "f38c83c874e07b6adf88577ee22ed181a7042232da604ce7583cf5d54c93c944",
+      "mummy": "8fc804dadb9523a8b56889dd8b36fbf4af1b78a097073102f62da25597f3f72d",
+      "pumpkin": "191ebbe32aed07cccd47139ed0f6be3939ea32c85410f1c451f36f2d8a9d5340",
+      "rocket": "18aa588b28d77735b0cfae649a6835652441ef65934c44b940816890112cd383",
+      "skull": "29a48d6719f3c9cd5b280aefd49d8e01751ca3352a0987681ed8632a22f036d0",
+      "sparkler": "ce2a9993e2af03c8222d590b42c57bbc1cc5cd517b294c8f65c7c28639977621",
+      "spider": "122901fbca0cd91badcbc41e72dca176885fb905c9016a91c519b6afa03ca3de",
+      "vampire": "6f84fdc158e07ccce22412af19e38f83d1bc7694e0c9671bcfeae85cbf09346e",
+      "witch": "a869b933b3f619c925122cf908d136664a5a5f31a07319a3f15314d4d07f2a68"
+    },
+    "source": "571c8cf2bbdb72f4e283d05080562d521ce77cb2"
+  },
+  "4c5003fb85af6a1f4317d05b8d12712d627dc951": {
+    "path": "src/assets/whats-new/team-dark.mp4",
+    "sha256": "0121575ee75d90c890a43e96e57895224c2b91dd1bbe4b125aeb658831496dc3",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "6016857790be1f311698384b8d573d2ac67c83a7": {
+    "path": "ios/build/OpenMausCompanion.xcarchive/Products/Applications/OpenMausCompanion.app/AppIcon76x76@2x~ipad.png",
+    "sha256": "20c17a30f0198c9f680c470538a3a200e85ba12fe4a7aeff995d72b8d3fea39d",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "7102b7905f04717c153c6ccd9562d6fe34e9fff5": {
+    "path": "android/app/src/main/res/drawable/ic_launcher_monochrome.xml",
+    "sha256": "1e3fefda638b6218844928fd59d60028a6feb2a0df64dc404f8fb496bdf9345e",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "712488b3668a9cf19fc32f839f24160dc8020ab8": {
+    "path": "src/assets/whats-new/team-dark.webp",
+    "sha256": "8d778b7d0c09dbedbeb10aba2d8fdb49dfd24b5b7c6854a48cdd48129febb034",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "728e4db9647a025f9f13b98b363b63d0a6206cbd": {
+    "path": "src/assets/whats-new/server-light.webp",
+    "sha256": "e940167904e3937b50a53faf15ff520b25ec1e61807cb3abce28da9b151cb9a3",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "73cb79532f63d0a9e79a6cc836b9b7772a0f48bc": {
+    "path": "ios/build/OpenMausCompanion.xcarchive/Products/Applications/OpenMausCompanion.app/AppIcon60x60@2x.png",
+    "sha256": "31fcbe9dcaf3759287c06d4b354118c1af714971dc32a8f7c8cbce6268032a1a",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "7a33503b2003fa66a422c28ae807f8701c9d946f": {
+    "path": "build/icon.iconset/icon_16x16.png",
+    "sha256": "89db81fc3f1fbe06c23592be3965f6253325ebe5de5517fa97ac7ee0e10a548b",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "7b6c7eb9cbff05e1dd92ebfdd93761ab23477d64": {
+    "path": "src/assets/whats-new/team-departments-dark.webp",
+    "sha256": "a39b122486fce58dcd298b8edd7d02a67440eedeaea1144b9b4448ad68c3cbaa",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "8282ecee9226c89602c0339ca78032e70d6f802e": {
+    "path": "public/app-icon-192.png",
+    "sha256": "4b38c3081429dcc790f279a6fcf74ff5a8c683c986f3dbe3c5fc274ffbcb4b0c",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "89ad3c5a35a7302bce70dc27213b5eb29c7f7823": {
+    "path": "ios/AppStore/screenshots/iPhone-6.9-roster.png",
+    "sha256": "f80a6d927351884bc50c8c5e12017d8d41e430fb14d0da15be092a42244752f1",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "90c6c833fd16bf8523ee1f1e31595c1f2b2f609c": {
+    "path": "src/assets/mausbot-steel/cursor-56.webp",
+    "sha256": "529f530dbd2b4e119ddbd6abf191319529b6dfe2e534a69360ae4faf47f6e72c",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "987838873855622e23b3cf6189a528c10752d8df": {
+    "path": "ios/AppStore/screenshots/iPhone-6.9/01-island-approval.png",
+    "sha256": "74b3e21488858fae91dad53a62a343018f68edf1ccd24a75cbc7c13b41c02c08",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "9d53a676bb9e6f782eba64e7c228cbd83d60975e": {
+    "path": "build/icon.iconset/icon_128x128@2x.png",
+    "sha256": "beaa602eced3ce390e258240562c4d802b484a84688cb44dd052fb78d362d686",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "9f7f04ccf8cd5a8115c23273afe0a7df7cbc8394": {
+    "path": "android/PlayStore/assets/screenshots/03-call.png",
+    "sha256": "4d3857540e111d8eafc9e1e2656e60c081ede091f1e5834a63badcb7a79a80e5",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "a08550862c1c7b228be78e4930b4929bae912166": {
+    "path": "src/assets/whats-new/team-light.mp4",
+    "sha256": "844489d451c3e8da8af730674593dfca4569d2ea53aacf90abfe160dbe119a45",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "a0a1fb4aca229832d13d9eba90f349faa0dcadc8": {
+    "path": "src/assets/whats-new/server-light.mp4",
+    "sha256": "d46c378c949916d41cfb9cd39c9402cc6d86cedeab08ee67f77e743f4c4ea062",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "a548560d3e1a2c74489322f5f10140145c532491": {
+    "path": "ios/AppStore/screenshots/iPhone-6.9/05-chat-light.png",
+    "sha256": "29cb081d51f8e817ed8939247ff5702846f7f7e42b2cfd62b70b739388309473",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "a6c4e2101132fa65e7b8048b5047f41c2617b82e": {
+    "path": "build/icon.iconset/icon_128x128.png",
+    "sha256": "94879eaad9052b9b52346a1c4fb3ecd65cbb9a8729d0f519d5419a519e69d3b1",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "a8a8082b21984b34ee6102b8d47dacd8647f6993": {
+    "path": "src/assets/whats-new/server-dark.mp4",
+    "sha256": "c5700026a351977bdcd3702b003752056c73e6e05c0f8dbe26baf47fea119f86",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "a92ca032fd85c216211e58975202d219cf1fbf7e": {
+    "path": "build/icon-1024.png",
+    "sha256": "3534d2140f51a8c6cf7c950eb1fb16b61c5b2313c08eaea74838b7fa02956c70",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "ac239bb9f742cad684013f4a63089b6fd4031578": {
+    "path": "ios/AppStore/screenshots/iPhone-6.9/03-plus-sheet.png",
+    "sha256": "58566f928b8b1a95183e62a537ec0ebd2ea6a9ae377bd7812557503f9e999f18",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "ae5c737f7ad021c4327035e4f953b6dcdce61275": {
+    "path": "src/assets/whats-new/team-own-apps-light.webp",
+    "sha256": "f723a51c056428eed00c43d9b15a756e2df4a04a5d0a361998688ead430bedf2",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "aebb3906f47810b6ceccf9c1317ce3bd95d0e00b": {
+    "path": "src/assets/whats-new/modelgo-dark.mp4",
+    "sha256": "df295ef7a4ae315a6b6ee4ba468bfd940adb93cda554650892078f878fdea1ba",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "aec4c6c3857112dc5a5e5f74361770c24a3fd252": {
+    "path": "android/PlayStore/assets/screenshots/05-updates.png",
+    "sha256": "30dc6eed86d69f148fc2df56c00cf19ff2b4820793ab740c4c04b4578b020f62",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "b52bb17a60821ebfd225801b6938dcc3377b1d33": {
+    "path": "src/assets/whats-new/team-office-network-dark.webp",
+    "sha256": "d52f0d5a63fb98f17710c531f8f75cc69d59f8d9c9994667a58e5bc3c2b750a8",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "b52db33ed377f06a0bf5c5b96e3f45278026d03b": {
+    "path": "src/assets/whats-new/team-office-network-light.webp",
+    "sha256": "5bf2ca8091856708c783bf1b3baa5fb6c2fbabd2aaf984b50748a26806018e22",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "bba22c43e85132d1eb0151c05030e53721ea31d4": {
+    "path": "src/assets/whats-new/modelgo-dark.webp",
+    "sha256": "487e22df0d324a2c418ef6ea7a2ec0349992ea2539923ceeaad41cb2511245f0",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "c04fb95de76d921c761687a0ce7bfcbaf2c1256b": {
+    "path": "android/PlayStore/assets/play-icon-512.png",
+    "sha256": "23c0c5ef0846d4c9f187e67bb6c8d6ba3c2cd25ab9f842a664796de5f23746d8",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "c30d431fead35d381fe64483a9da972e9b2e5704": {
+    "path": "ios/AppStore/screenshots/iPhone-6.9/02-chat-approval.png",
+    "sha256": "b8921cfcb40f7e5b24578644a5f4562d096ee3ed4934e419747986c8dab71ed7",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "c865cf811cc852a1e1b330ccd4d09be2072154d5": {
+    "path": "ios/AppStore/screenshots/iPhone-6.9/04-island-approval-light.png",
+    "sha256": "80290b84b5b683dff6390662b23b75777329125882e7e168403f3da1b2e2302b",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "cbdda6b2d6843d30d8cb89a2916c16e6fd820149": {
+    "path": "build/icon.iconset/icon_32x32@2x.png",
+    "sha256": "ed682b8f315655208c88d5ae7704d021b8665348749394f6bd77a511caca2a19",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "ccd46d6ebf732f198325a0e808f1b64f1e99c53f": {
+    "path": "build/icon.iconset/icon_256x256@2x.png",
+    "sha256": "d7a8e1082b1ca766b80d446082bd2a8765641e3d6579015127b39867477ab088",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "d1de9ad2dd2d229f5f194cd6cc2319d0c099e79d": {
+    "path": "src/assets/whats-new/team-light.webp",
+    "sha256": "5e9eb00d71ddb93e455fc37a7a199d9a0d1abcc5493beaae7de40c30a0a66dfa",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "e0b8bb4eed91534ed536adb9876397fee2e9dfec": {
+    "path": "build/icon.ico",
+    "sha256": "2089fb34ed375801b7840c4bf8b149bee53bdeb57bc978c1f124c5588e731bc8",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "e0bb959d2bef382ed70b06e3e5007dcfa4cc4704": {
+    "path": "build/icon.iconset/icon_16x16@2x.png",
+    "sha256": "9209b09d3b1e3270ba494a7b0933aa2ed35d6847831ae786c8fb1e9b27a1e165",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "e101217807d173b4ebf4b26ebb4920fb1f8a6dbe": {
+    "path": "scripts/mascot-bodies/diwali.ts",
+    "sha256": "97fa1265a76626613b9e354f917b9411296f6870354b598e31cd0b0cfb9be7a5",
+    "source": "571c8cf2bbdb72f4e283d05080562d521ce77cb2"
+  },
+  "e10a23cd42399d0d553a8a1aee49103de28cd360": {
+    "path": "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+    "sha256": "cd5bfd3f5b05280461d671e92a63a001754957f4698b082be1f266151c73846e",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "e15cdb9ede1bd95e664484218e3238721eb9d909": {
+    "path": "src/assets/whats-new/modelgo-light.mp4",
+    "sha256": "3824f7c245b6da7e29f8e3359406f623757286ae07b29da39553a4f94390eca1",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "e2335aa604d4d6e08254b99fa9fbe8afdcc3291c": {
+    "path": "src/assets/mausbot-steel/cursor-192.webp",
+    "sha256": "d32c48f4785d6cfd0bfdc9a9f2b1efa8b1e6475828ecc3f3b67244fa3aeb8f42",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "e2424291d419a786e8e9e742935083a0b72db490": {
+    "path": "src/assets/whats-new/team-own-apps-dark.webp",
+    "sha256": "2d60a8fe5b00d488767e6d07f727e2613ad11900e37e649bf4079a5e88235857",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "e4dddd2c29c11e8e008583e0dd9ff79983d88532": {
+    "path": "src/assets/whats-new/modelgo-light.webp",
+    "sha256": "e9e13a339ce970dfd00474af931744bb6868c49d93586c99a51ce2c08e831e1d",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "edd66c343f85c29f9b236065976ad8a38314a6d6": {
+    "path": "ios/App/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+    "sha256": "822c21e57d25db06baa8abe9aa11c151c93449f32861468094b350f23b99046d",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  }
+}

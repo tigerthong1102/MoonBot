@@ -64,7 +64,7 @@ final class SpeechDictation: ObservableObject {
 
 
     private func actuallyStart(generation gen: Int) async {
-        let speech = await requestSpeechAuthorization()
+        let speech = await Self.requestSpeechAuthorization()
         guard gen == generation, !Task.isCancelled else {
             return
         }
@@ -98,7 +98,7 @@ final class SpeechDictation: ObservableObject {
         }
     }
 
-    private func requestSpeechAuthorization() async -> SFSpeechRecognizerAuthorizationStatus {
+    static func requestSpeechAuthorization() async -> SFSpeechRecognizerAuthorizationStatus {
         await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { status in
                 continuation.resume(returning: status)

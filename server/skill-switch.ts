@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash } from "node:crypto";
 
 import { redactSecretsInText } from "./redact.ts";

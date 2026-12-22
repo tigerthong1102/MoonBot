@@ -33,7 +33,14 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - name: Install frozen test dependencies in the Windows user profile
+        shell: powershell
+        # The hosted checkout inherits shared-drive permissions that the SDK loader rejects.
+        run: |
+          $store = Join-Path ([Environment]::GetFolderPath('UserProfile')) ([IO.Path]::GetRandomFileName())
+          pnpm install --frozen-lockfile --virtual-store-dir $store
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/testing/check-source-claude-sdk.mjs $store
       - run: pnpm build:cua:win
       - name: Verify actual chat recording and replay
         shell: pwsh

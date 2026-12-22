@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SkillsLibrarySkillWire } from "../../shared/wire";

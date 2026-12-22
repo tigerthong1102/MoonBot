@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Bots the person paused: one bot, every bot in a department, or every bot there is takes no new work until it is
 // resumed. <data>/paused-bots.json keeps which bots and departments are paused and whether all are; a bot is paused when
 // it is named, its department is, or all are. Every way work starts asks here, beside the Starter plan's own pause (starter-caps.ts): a person's

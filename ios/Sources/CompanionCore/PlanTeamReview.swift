@@ -24,6 +24,7 @@ public struct PlanTeamReview: Sendable {
         var incomplete, canCorrect: Bool?
     }
 
+    static let maxTeamSteps = 11
     public static let budget: Int64 = 50_000
     let account: String
     private(set) var task = UUID().uuidString.lowercased()
@@ -46,7 +47,7 @@ public struct PlanTeamReview: Sendable {
     public init(account: String, plan: CompanionClient.PlanUsage, model: String, brief: String, adaptive: Bool = false, saveProgress: Bool = false) {
         self.saveProgress = adaptive && saveProgress
         self.adaptive = adaptive
-        total = adaptive ? 7 : Role.manualOrder.count
+        total = adaptive ? Self.maxTeamSteps : Role.manualOrder.count
         self.account = account
         self.plan = plan
         self.model = model
@@ -76,7 +77,7 @@ public struct PlanTeamReview: Sendable {
     }
 
     public func approveRemaining(account owner: String, using current: CompanionClient.PlanUsage) -> Approval? {
-        guard adaptive, owner == account, steps > 0, steps + 1 < total, total <= 7,
+        guard adaptive, owner == account, steps > 0, steps + 1 < total, total <= Self.maxTeamSteps,
               continuation != nil, canAdvance(using: current) else { return nil }
         return Approval(task: task, owner: owner, period: current.period, steps: steps,
                         total: total, models: Set(current.models), cost: cost)
@@ -96,6 +97,7 @@ public struct PlanTeamReview: Sendable {
                 else { throw URLError(.badURL) }
                 body["correction"] = correction
             }
+            if adaptive && steps == 0 { body["maxTeamSteps"] = Self.maxTeamSteps }
             if saveProgress && steps == 0 { body["saveProgress"] = true }
             if !adaptive { body["model"] = model }
             body["step"] = steps
@@ -124,7 +126,7 @@ public struct PlanTeamReview: Sendable {
                     next.continuation = nil
                     return next
                 }
-                guard let count = result.total, count == 1 || (4...7).contains(count),
+                guard let count = result.total, count == 1 || (4...Self.maxTeamSteps).contains(count),
                       answers.isEmpty || count == total, result.stopped == false, result.incomplete != true,
                       done == (result.steps == count) else { throw invalid }
                 next.total = count
@@ -159,7 +161,7 @@ extension PlanTeamReview {
         public internal(set) var preview: String?
         public var id: String { task }
         var valid: Bool {
-            kind == "kenTeam" && budget == 200_000 && UUID(uuidString: task) != nil && (0...7).contains(steps)
+            kind == "kenTeam" && budget == 200_000 && UUID(uuidString: task) != nil && (0...PlanTeamReview.maxTeamSteps).contains(steps)
                 && expires > 0 && (0...budget).contains(cost)
         }
     }
@@ -190,7 +192,7 @@ extension PlanTeamReview {
               let cost = a.cost, (saved.cost...saved.budget).contains(cost),
               let pending = a.pending, (0...(saved.budget - cost)).contains(pending),
               let stopped = a.stopped, let done = a.done, a.steps == log.count, log.count >= saved.steps,
-              first.total == 1 || (4...7).contains(first.total), log.count <= first.total,
+              first.total == 1 || (4...Self.maxTeamSteps).contains(first.total), log.count <= first.total,
               done == (stopped || log.count == first.total),
               done ? a.continuation == nil : a.continuation?.isEmpty == false else { throw invalid }
         var job = Self(account: owner, plan: a.commercial, model: "", brief: brief, adaptive: true, saveProgress: true)

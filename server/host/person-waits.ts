@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A conversation's turn ended with a card still open: it rests on the person, on every surface, until the card settles.
 // The state follows the card rows, so every way a card opens or closes (saved, declined, replaced, stopped, answered in
 // the chat, a restart, another branch) reads the same. A card a person isn't looking at reaches them by notification,

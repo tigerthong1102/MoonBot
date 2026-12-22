@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Older clients display the activity text when they do not recognize the checkBack wire field.
 import type { CheckBackLine } from "../../shared/check-back.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -76,7 +77,7 @@ fun TaskSheet(
             is Chat.BotChat -> state.bots.firstOrNull { it.id == chat.id }?.let {
                 Chat.BotChat(it.forTask(chat.threadId) ?: it)
             }
-            is Chat.RoomChat -> state.rooms.firstOrNull { it.id == chat.id }?.let(Chat::RoomChat)
+            is Chat.RoomChat -> state.rooms.firstOrNull { it.id == chat.id }?.forTask(chat.threadId)?.let(Chat::RoomChat)
         }
     }
     if (current == null) {
@@ -141,6 +142,14 @@ fun TaskSheet(
     }
 
     val now = rememberSnoozeNow(groups.flatMap { it.tasks })
+    val room = (current as? Chat.RoomChat)?.room?.takeUnless { it.dm == true }
+    val activeTask = room?.tasks?.find { it.threadId == room.threadId && it.archivedAt == null }
+    var showingStatus by remember(room?.id, activeTask?.threadId) { mutableStateOf(false) }
+
+    if (showingStatus && room != null && activeTask != null) {
+        KenTaskStatus(room, activeTask) { showingStatus = false }
+        return
+    }
 
     BasicAlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
@@ -199,13 +208,13 @@ fun TaskSheet(
                 ) {
                     ChatAvatar(chat = current, size = 48.dp, state = MausState.IDLE, animated = false)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(current.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(TaskRules.subtitle(current), fontSize = 14.sp, color = secondaryTint)
+                        Text(current.name, fontSize = CompanionType.content, fontWeight = FontWeight.SemiBold)
+                        Text(TaskRules.subtitle(current), fontSize = CompanionType.content, color = secondaryTint)
                     }
                 }
                 Text(
                     text = TaskRules.CONTEXT_FOOTER,
-                    fontSize = 13.sp,
+                    fontSize = CompanionType.detail,
                     color = secondaryTint,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
                 )
@@ -262,7 +271,7 @@ fun TaskSheet(
                         item(key = "archived") {
                             Text(
                                 stringResource(R.string.ui_archived),
-                                fontSize = 13.sp,
+                                fontSize = CompanionType.detail,
                                 fontWeight = FontWeight.SemiBold,
                                 color = secondaryTint,
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -307,6 +316,12 @@ fun TaskSheet(
                         .padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.End,
                 ) {
+                    if (activeTask != null) {
+                        TextButton(onClick = { showingStatus = true }, enabled = !saving) {
+                            Text(stringResource(R.string.ui_ken_status_title))
+                        }
+                        Spacer(Modifier.weight(1f))
+                    }
                     TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.ui_done)) }
                 }
             }

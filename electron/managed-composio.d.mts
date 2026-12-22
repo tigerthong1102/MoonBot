@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export interface ManagedComposioCredentials {
   composioBrokerToken?: string;
   composioInstallationId?: string;

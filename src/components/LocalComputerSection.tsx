@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { waitForLocalVmReady } from "@/lib/local-vm-readiness";
@@ -941,10 +942,8 @@ export function LocalComputerSection({ privateOnly = false }: { privateOnly?: bo
 
   const post = async (action: Exclude<Action, "recreate">, signal: AbortSignal) => {
     const response = await serverFetch(`/api/local-computer/${action}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: "{}",
-      signal,
+      method: "POST", headers: { "content-type": "application/json" },
+      body: "{}", signal,
     });
     const body = await response.json().catch(() => ({}));
     const errorKeys: Record<Exclude<Action, "recreate">, LocaleKey> = {
@@ -955,6 +954,7 @@ export function LocalComputerSection({ privateOnly = false }: { privateOnly?: bo
       remove: "vm.deleteError",
     };
     if (!response.ok) throw new Error(body.error ?? t(errorKeys[action]));
+    if (action === "run" || action === "start") track("computer_started");
     signal.throwIfAborted();
     const next = withoutViewerUrl<Status>(body);
     setStatus(next);

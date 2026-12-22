@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // MCP's legacy HTTP+SSE transport may reject POST with 405 while serving an event stream on GET.
 // A transient failure does not establish incompatibility. Probe through the same egress policy as the bot,
 // and never forward credentials to redirect targets.

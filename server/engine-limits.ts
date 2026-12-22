@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a bot may read about the usage limits of the AI accounts it can run on: percent used, reset time and when that was
 // checked, per account. Rows are built field by field from the plan-usage report, so no token, account id, sign-in folder
 // or address can reach a model. Security: an account kept in another person's engine home is never listed to a turn.

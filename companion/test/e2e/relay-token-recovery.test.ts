@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RelayClient } from "../../src/e2e/relay-client.ts";

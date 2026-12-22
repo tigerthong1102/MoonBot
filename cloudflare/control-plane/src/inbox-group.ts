@@ -1,3 +1,4 @@
+import { deletePosts } from "./inbox-history";
 import { z } from "zod";
 import { HTTPError, json, readBoundedJSON } from "./http";
 
@@ -29,6 +30,11 @@ const command = z.discriminatedUnion("action", [
     ]),
     person,
   }),
+  z.object({ action:z.literal("deleteSelection"), seqs:z.array(z.number().int().positive()).min(1).max(200), everyone:z.boolean() }),
+  z.object({ action:z.literal("silence"), enabled:z.boolean() }),
+  z.object({ action:z.literal("clearHistory"), through:z.number().int().positive() }),
+  z.object({ action:z.literal("retention"), days:z.union([z.literal(1),z.literal(7),z.literal(30)]) }),
+  z.object({ action:z.literal("transferLeave"), person }),
   z.object({ action: z.literal("deletePost"), seq: z.number().int().positive() }),
   z.object({ action: z.literal("cancelInvite"), email: z.email().max(254) }),
   z.object({ action: z.literal("rename"), title: z.string().trim().min(1).max(80) }),
@@ -109,19 +115,23 @@ export async function moderate(req: Request, db: D1Database, room: string, user:
     if (!allowed.results.length) throw new HTTPError(404, "unavailable");
     return json({ ok: true });
   }
-  if (cmd.action === "deletePost")
-    return changed(
-      await db
-        .prepare(
-          `DELETE FROM inbox_posts WHERE room=?1 AND seq=?3 AND EXISTS
-      (SELECT 1 FROM inbox_members m JOIN inbox_rooms r ON r.id=m.room WHERE m.room=?1 AND m.person=?2
-      AND r.kind='group' AND m.state='active' AND inbox_posts.seq>m.after_seq
-      AND (inbox_posts.author=?2 OR r.owner=?2 OR (m.admin=1 AND inbox_posts.author!=r.owner
-      AND NOT EXISTS(SELECT 1 FROM inbox_members p WHERE p.room=r.id AND p.person=inbox_posts.author AND p.admin=1))))`,
-        )
-        .bind(...args, cmd.seq)
-        .run(),
-    );
+  if (cmd.action === "deletePost") return deletePosts(db,room,user,[cmd.seq],true);
+  if (cmd.action === "deleteSelection") return deletePosts(db,room,user,cmd.seqs,cmd.everyone);
+  if (cmd.action === "silence") return changed(await db.prepare(`UPDATE inbox_members SET silenced=?3
+    WHERE room=?1 AND person=?2 AND state='active'`).bind(room,user,Number(cmd.enabled)).run());
+  if (cmd.action === "clearHistory") return changed(await db.prepare(`UPDATE inbox_members SET cleared_through=?3
+    WHERE room=?1 AND person=?2 AND state='active' AND cleared_through<?3 AND after_seq<?3
+    AND EXISTS(SELECT 1 FROM inbox_posts WHERE room=?1 AND seq=?3)`).bind(room,user,cmd.through).run());
+  if (cmd.action === "retention") return changed(await db.prepare(`UPDATE inbox_rooms SET ttl_days=?3,revision=revision+1
+    WHERE id=?1 AND ${manager}`).bind(room,user,cmd.days).run());
+  if (cmd.action === "transferLeave") {
+    const [transfer] = await db.batch([
+      db.prepare(`UPDATE inbox_rooms SET owner=?3,revision=revision+1 WHERE id=?1 AND owner=?2 AND kind='group'
+        AND ?2!=?3 AND EXISTS(SELECT 1 FROM inbox_members WHERE room=?1 AND person=?3 AND state='active')`).bind(room,user,cmd.person),
+      db.prepare("DELETE FROM inbox_members WHERE room=?1 AND person=?2 AND changes()=1").bind(room,user),
+    ]);
+    return changed(transfer);
+  }
   if (cmd.action === "rename")
     return changed(
       await db

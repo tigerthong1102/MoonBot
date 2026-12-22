@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { AttachmentPreviewDialog } from "./AttachmentPreviewDialog";
 import { Clapperboard, Download, Image as ImageIcon, ImageOff, Pencil, VideoOff } from "lucide-react";
 import { use, useContext, useEffect, useMemo, useState } from "react";

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">E-postayla kaydol</string>
+    <string name="ui_login_your_email">E-posta adresiniz</string>
+    <string name="ui_login_connect_with">Veya bir hizmete bağlanın</string>
+    <string name="ui_login_see_more">Daha fazla göster</string>
+</resources>

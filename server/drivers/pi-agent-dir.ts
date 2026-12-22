@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // MausBot's Pi turns run in a Pi agent folder of its own (PI_CODING_AGENT_DIR, pi-coding-agent 1.6.0), so a bot's turn
 // never loads what the person set up for their own Pi in ~/.pi/agent: their AGENTS.md or CLAUDE.md, SYSTEM.md and
 // APPEND_SYSTEM.md, skills, prompts, themes, extensions and packages, MCP servers (mcp.json) and project trust. Only what

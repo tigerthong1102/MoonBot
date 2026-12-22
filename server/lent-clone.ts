@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A lent folder that is a GitHub repository starts its copy here as a clone (docs/files.md, "Git repositories"): My
 // Cloud fetches what GitHub has, with its own git sign-in for a private repository (whatever git on My Cloud already
 // uses; a public one needs none), at the computer's commit. The desktop's next Files pass then sends only what differs on

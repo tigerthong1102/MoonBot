@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real Cloud home server with synthetic engines: a routine a Full access bot makes in the owner's own conversation
 // runs at Full access, whatever else the bot posted there, on Claude and on Codex. On a Cloud only its owner has used, so
 // does what a webhook's run made; what a bot asks to change in a conversation a guest left behind waits for the owner.

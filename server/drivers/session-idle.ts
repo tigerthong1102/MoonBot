@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The one idle policy for what the server keeps loaded between turns. Each kept thing has a scope, named as such here and
 // at each call site:
 //   per-chat  a conversation's engine session (Claude's stream, an ACP session in a process of its own), kept for that

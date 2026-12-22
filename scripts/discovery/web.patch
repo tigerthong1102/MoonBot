@@ -1,0 +1,57 @@
+--- a/cloudflare/browser-app/auth.mjs
++++ b/cloudflare/browser-app/auth.mjs
+@@ -1 +1,2 @@
++import {proxyDiscovery} from "./discovery-proxy.mjs";
+ import {connectProvider,flowCookie,startOpenRouter} from "./openrouter.mjs";
+@@ -146,2 +147,5 @@
+   if (user?.id !== auth.userId) return ended();
++  if (post && path === "/api/web/discovery") {
++    return proxyDiscovery(account,auth,await readBody(request,2048),json);
++  }
+   const owner = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode((auth.temporary ? "startupbot-web-temporary/" : "startupbot-web-v1/") + user.id))), b => b.toString(16).padStart(2,"0")).join("");
+--- a/src/components/settings/SettingsWindow.tsx
++++ b/src/components/settings/SettingsWindow.tsx
+@@ -1 +1,2 @@
++import {logSubject} from "@/lib/discovery";
+ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+@@ -70,2 +71,8 @@
+   const page = pageById(target.page);
++  useEffect(()=>{
++    const topic=target.page==="usage"?"cost":target.page==="skills"?"skills":target.page==="ai"?"models":target.page==="bots"?"agents":null;
++    if(!topic || narrow && !narrowPage)return;
++    const timer=window.setTimeout(()=>logSubject(topic),2500);
++    return ()=>window.clearTimeout(timer);
++  },[target.page,narrow,narrowPage]);
+   const dialogRef = useRef<HTMLDivElement>(null);
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -65,2 +65,3 @@
++import { ArticleAlerts } from "@/components/ArticleAlerts";
+ import { RailFootRelay } from "@/components/RailFoot";
+ import { NewLocalFromMenu } from "@/components/PlaceAddSheet";
+@@ -515,2 +516,3 @@
+       <RailFootRelay />
++      <ArticleAlerts />
+       <NewLocalFromMenu />
+--- a/src/components/Sidebar.tsx
++++ b/src/components/Sidebar.tsx
+@@ -1 +1,2 @@
++import { BrowserWhatsNew } from "./BrowserWhatsNew";
+ /* Modified for StartupBot. */ import { DesktopMenuEntry } from "./BrowserDesktopButton";
+@@ -1237,3 +1238,3 @@
+         {phone ? (
+-          <div className="shrink-0" style={windowNoDragStyle}><SidebarProfileMenu iconOnly circle /></div>
++          <div className="flex shrink-0 items-center" style={windowNoDragStyle}><BrowserWhatsNew mobile/><SidebarProfileMenu iconOnly circle /></div>
+         ) : lights ? (
+--- a/src/components/BrowserDownloads.tsx
++++ b/src/components/BrowserDownloads.tsx
+@@ -113,3 +113,3 @@
+   if (os === "iOS" || os === "Android") {
+-    return <div className="flex min-w-0 shrink-0 justify-center px-2"><MobileLinks os={os}/></div>;
++    return <div className="flex min-w-0 shrink-0 justify-center px-2"><MobileLinks os={os}/>{!compact && <div className="hidden md:flex"><BrowserWhatsNew/></div>}</div>;
+   }
+@@ -118,3 +118,3 @@
+     <DownloadAction compact={compact}/>
+-    <div className="hidden md:flex"><BrowserWhatsNew/></div>
++    {!compact && <div className="hidden md:flex"><BrowserWhatsNew/></div>}
+   </div>;

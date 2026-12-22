@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 import { cliCommand } from "../cli-invocation.ts";
 

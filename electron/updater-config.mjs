@@ -13,7 +13,7 @@ export function desktopUpdatePolicy(app, platform = process.platform, arch = pro
     if (startupbotUpdate?.target !== `${platform}-${arch}`) return null;
     const publisher = startupbotUpdate.publisher;
     if (platform === "win32" && (typeof publisher !== "string" || !/(?:^|,\s*)CN=[^,]+/i.test(publisher))) return null;
-    return { feed: source.updateFeed(arch), publisher: platform === "win32" ? publisher : null };
+    return { feed: source.updateFeed(arch, platform), publisher: platform === "win32" ? publisher : null };
   } catch {
     return null;
   }

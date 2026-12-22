@@ -22,7 +22,7 @@ import {
   createControlPlaneClient,
 } from "../../electron/control-plane-client.mjs";
 
-export const issuer = "https://accounts.openmausbot.com";
+import { pilotAccountOrigin } from "./pilot-account-origin.mjs";
 const hashed = (value) => createHash("sha256").update(value).digest("hex");
 const reply = (value, status = 200, headers = {}) =>
   Response.json(value, {
@@ -71,7 +71,13 @@ export class PilotHandoff extends DurableObject {
       hashed(email.trim().toLowerCase()) === this.env.INVITED_EMAIL_HASH
     );
   }
+  get issuer() {
+    const origin = pilotAccountOrigin(this.env.STARTUPBOT_PILOT_ACCOUNT_ORIGIN);
+    if (!origin) throw new HTTPError(503, "account_unavailable");
+    return origin;
+  }
   async identity(token) {
+    const issuer = this.issuer;
     if (!token || token.length > 8192 || token.startsWith("omb_install_"))
       throw new HTTPError(401, "unauthorized");
     const res = await this.callIssuer(issuer + "/api/auth/get-session", {
@@ -157,12 +163,14 @@ export class PilotHandoff extends DurableObject {
     )?.[1];
     const db = this.env.DB;
     if (!isHandoff(p)) throw new HTTPError(404, "not_found");
-    if (method === "GET" && p === "/healthz")
+    if (method === "GET" && p === "/healthz") {
+      if (!pilotAccountOrigin(this.env.STARTUPBOT_PILOT_ACCOUNT_ORIGIN)) throw new HTTPError(503, "account_unavailable");
       return reply({
         ok: true,
         service: "openmausbot-control-plane",
         desktopHandoff: true,
       });
+    }
     if (method === "POST" && (p === otpPath || p === loginPath)) {
       const b = await readBoundedJSON(req);
       if (!this.invited(b.email)) throw new HTTPError(403, "not_invited");
@@ -174,7 +182,7 @@ export class PilotHandoff extends DurableObject {
         throw new HTTPError(429, "rate_limited");
       this.ctx.storage.kv.put(key, state);
       const client = createControlPlaneClient({
-        baseURL: issuer,
+        baseURL: this.issuer,
         fetchImpl: (url, init) => this.callIssuer(url, init),
       });
       if (p === otpPath) {
@@ -225,6 +233,7 @@ export class PilotHandoff extends DurableObject {
     if (p === "/v1/me" && method === "GET")
       return reply({ user: session.user });
     if (p === "/api/auth/sign-out" && method === "POST") {
+      const issuer = this.issuer;
       const r = await this.callIssuer(issuer + p, {
         method,
         headers: {

@@ -24,6 +24,15 @@ export function languageCandidates(input: string | undefined): string[] {
   return result;
 }
 
+export function chineseScript(language: string | undefined) {
+  if (!language || !/^zh(?:[-_]|$)/i.test(language.trim())) return undefined;
+  for (const tag of languageCandidates(language)) {
+    const match = shippedLanguages.find(row => row.id === tag || row.tag.toLowerCase() === tag || row.aliases.includes(tag));
+    if (match) return match;
+  }
+  return undefined;
+}
+
 export function directionOf(tag: string): "rtl" | "ltr" {
   const base = tag.toLowerCase().split(/[-_]/)[0];
   return registry.some(row => (row.id === base || row.aliases.includes(base)) && row.dir === "rtl") ? "rtl" : "ltr";

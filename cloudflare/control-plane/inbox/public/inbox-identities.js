@@ -1,4 +1,5 @@
 export function inboxAuthorLabel(post, viewer, group, t) {
+  if (post.directTwin) return "@AITwin." + post.directTwin;
   if (post.generatedReply) {
     return post.twinHandle ? "@Twin." + post.twinHandle
       : t("personalInbox.generatedAttribution", { owner: post.author });

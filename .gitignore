@@ -57,3 +57,7 @@ ios/.swiftpm/
 ios/*.xcodeproj/
 ios/build/
 mobile-artifacts/
+
+# Firebase client configuration supplied by release builds
+google-services.json
+GoogleService-Info.plist

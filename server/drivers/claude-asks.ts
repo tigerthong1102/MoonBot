@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The person's side of a Claude turn: tool approvals through the SDK's `canUseTool`, the native AskUserQuestion, and
 // OpenMausBot's own `ask_user` question tool, served in-process as the SDK MCP server `ogb`. Each ask becomes a card;
 // the card's answer settles the SDK's callback.

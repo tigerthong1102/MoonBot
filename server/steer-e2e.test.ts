@@ -1,10 +1,10 @@
-// POSIX-gated like the other CLI e2es: the fakes are shebang scripts.
+/* Modified for StartupBot. */ // POSIX-gated like the other CLI e2es: the fakes are shebang scripts.
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { splitLaunchNote } from "./testing/launch-note.ts";
 import { withoutTurnClock } from "./testing/turn-clock-text.ts";
@@ -367,8 +367,12 @@ posixOnly("mid-turn steering e2e", () => {
       "bot:hello from fake claude",
       "bot:reply to: and also this",
     ]);
-    const events = readFileSync(join(home, ".startupbot", "events", `${created.threadId}.ndjson`), "utf8")
-      .trim().split("\n").map((line) => JSON.parse(line));
+    const eventLog = join(home, ".startupbot", "events", `${created.threadId}.ndjson`);
+    const events = await vi.waitFor(() => {
+      const rows = readFileSync(eventLog, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+      expect(rows.some((e) => e.type === "turn.completed")).toBe(true);
+      return rows;
+    }, { timeout: 5_000 });
     const completed = events.filter((e) => e.type === "turn.completed");
     expect(completed).toHaveLength(1);
     const answered = events.findIndex((e) => e.type === "item.completed" && e.itemType === "assistant_text" && e.text === "reply to: and also this");
@@ -700,6 +704,30 @@ posixOnly("mid-turn steering e2e", () => {
     const bot = await getBot(created.id);
     expect(JSON.stringify(bot.messages)).not.toContain("SIGTERM");
     expect(stderr).not.toContain("signal SIGTERM");
+  }, 40_000);
+
+  it("keeps a private lesson and pending replies out of a busy tool-enabled turn", async () => {
+    rmSync(steerFinishGate, { force: true });
+    const created = (await api("POST", "/api/bots")).body.bot;
+    const base = `/api/bots/${created.id}`;
+    await api("PATCH", base, { modelSelection: { instanceId: "claudeSteer", model: "claude-fake" } });
+    await api("POST", base + "/messages", { text: "first" });
+    await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.kind === "activity"), "the tool chip");
+    const pending: string[] = [];
+    try {
+      for (const text of ["/learn --teach Warehouse | Packing", "/learn --step Inspect sealed cartons", "Weigh them first"]) {
+        const sent = await api("POST", base + "/messages", { text, followUp: "steer" });
+        expect(sent.body).toMatchObject({ queued: true, queueId: expect.any(String) });
+        pending.push(sent.body.queueId);
+        const forced = await api("POST", base + "/queue/" + sent.body.queueId + "/steer", { threadId: created.threadId });
+        expect(forced.body).toMatchObject({ queued: true });
+      }
+      expect(JSON.stringify((await getBot(created.id)).messages)).not.toMatch(/Packing|sealed cartons|Weigh them/);
+    } finally {
+      for (const id of pending) await api("DELETE", base + "/queue/" + id, { threadId: created.threadId });
+      writeFileSync(steerFinishGate, "finish");
+    }
+    await waitFor(async () => (await getBot(created.id)).busy === false, "ordinary turn to settle");
   }, 40_000);
 
   it("the queue steer endpoint pulls a codex queue into the running turn once the engine can steer", async () => {

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The engines' usage limits and the automations that wait for them to reset. All four need admin scope
 // (request-auth's default):
 //   GET  /api/limit-resets              each engine's limit: how full, when it resets, whether it refuses work

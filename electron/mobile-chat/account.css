@@ -25,12 +25,12 @@ header,
 nav,
 #compose div {
   display: flex;
-  gap: 12px;
+  gap: 13px;
   align-items: center;
 }
 header {
   flex-wrap: wrap;
-  padding: 12px 20px;
+  padding: 13px 21px;
   border-bottom: 1px solid var(--color-hairline);
 }
 #host {
@@ -45,7 +45,7 @@ label,
 p,
 #older,
 #status {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--color-ink-secondary);
 }
 #status:not(:empty) {
@@ -55,8 +55,8 @@ p,
 }
 #login {
   margin: auto;
-  width: min(410px, 100%);
-  padding: 24px;
+  width: min(425px, 100%);
+  padding: 21px;
   overflow-wrap: anywhere;
   scrollbar-gutter: stable both-edges;
   overflow: auto;
@@ -66,13 +66,13 @@ p,
   text-align: match-parent;
 }
 h1 {
-  font-size: 24px;
+  font-size: 17px;
   font-weight: 600;
   margin: 0;
 }
 label {
   display: block;
-  margin: 12px 0 6px;
+  margin: 13px 0 5px;
 }
 label:has(input[type="checkbox"]) {
   display: flex;
@@ -97,6 +97,7 @@ select {
 }
 input:not([type="checkbox"]),
 #login button {
+  min-height: 55px;
   width: 100%;
 }
 .ui-button {
@@ -119,10 +120,13 @@ button:disabled {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+#login label, #login button {
+  font-size: 15px;
+}
 #login button {
   white-space: normal;
   height: auto;
-  margin-top: 16px;
+  margin-top: 13px;
 }
 main {
   flex: 1;
@@ -131,7 +135,7 @@ main {
 }
 nav,
 #compose {
-  padding: 12px 20px;
+  padding: 13px 21px;
 }
 select,
 textarea {
@@ -144,7 +148,7 @@ textarea {
 #history {
   flex: 1;
   overflow: auto;
-  padding: 12px 20px;
+  padding: 13px 21px;
   overflow-anchor: none;
 }
 #older {
@@ -156,7 +160,7 @@ textarea {
   flex-direction: column;
 }
 article {
-  margin: 0 0 20px;
+  margin: 0 0 21px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -167,13 +171,27 @@ article.user {
   width: fit-content;
   align-self: flex-end;
   border-radius: var(--radius-4xl);
-  padding: 10px 16px;
+  padding: 8px 13px;
 }
 #compose {
   border-top: 1px solid var(--color-hairline);
 }
 #compose label {
+  min-height: 44px;
   margin: 0 0 10px;
+}
+#preferences {
+  flex: 0 0 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0;
+}
+#compose:has(#consent:checked) #preferences .locked,
+#compose:has(#consent:not(:checked)) #preferences svg:not(.locked) {
+  display: none;
+}
+#compose :is(#send, #stopTurn) {
+  min-width: 44px;
 }
 #send {
   align-self: stretch;
@@ -187,7 +205,7 @@ article.user {
     padding: 8px 12px;
   }
   #host {
-    font-size: 12px;
+    font-size: 13px;
   }
   #threads {
     grid-column: 1 / -1;
@@ -212,6 +230,76 @@ article.user {
     gap: 8px;
   }
 }
+@media (max-width: 375px) {
+  #compose div:has(#stopTurn:not([hidden])) {
+    display: grid;
+    grid-template-columns: 44px repeat(2, minmax(0, 1fr));
+  }
+  #compose textarea {
+    grid-column: span 2;
+    min-width: 0;
+  }
+  #stopTurn {
+    grid-column: 2;
+  }
+}
+
+dialog {
+  color: var(--color-ink);
+  background: var(--color-app);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  width: min(34rem, 94vw);
+  max-height: 86dvh;
+  overflow-wrap: anywhere;
+  padding: 0 1.25rem 1rem;
+}
+dialog::backdrop { background: var(--color-scrim); }
+.report-top {
+  background: var(--color-app);
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-hairline);
+  padding: 12px 0;
+}
+.report-top h2 { font-size: 17px; flex: 1; margin: 0; }
+#report .ui-button {
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  height: auto;
+  white-space: normal;
+}
+@media (max-width: 33rem) {
+  #reportHeading {
+    flex-basis: 100%;
+  }
+  #report .ui-button {
+    flex: 1 1 auto;
+  }
+}
+dialog summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
+#report h3, #report h4 { font-size: 1rem; margin-block: 1rem .5rem; }
+#report section + section { border-top: 1px solid var(--color-hairline); margin-top: 1rem; }
+.usage-figure{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;padding:.25rem 0;font-variant-numeric:tabular-nums}
+.usage-figure bdi{font-weight:600}
+
+#tools form, .tool-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-block: .75rem; }
+#tools form label { flex: 0 0 100%; margin: 0; }
+#tools form :is(select, input, textarea) { flex: 1 1 12rem; min-width: 0; max-width: 100%; }
+#tools details + details { border-top: 1px solid var(--color-hairline); }
+#tools li { margin-block: .6rem; }
+#tools ul { padding-inline-start: 1rem; }
+#tools .ui-button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; height: auto; min-height: 44px; }
+#manualCopy { width: 100%; }
+#toolStatus:empty { display: none; }
+#tools .report-top { z-index: 1; }
+#toolsTitle { min-width: 44px; }
+@media (max-width: 530px) { #toolsTitle { grid-column: 1 / -1; } }
+
 @media (max-width: 530px) and (max-height: 640px) {
   header,
   nav {
@@ -231,6 +319,49 @@ article.user {
   }
   #history {
     padding-block: 4px;
+    min-height: 60px;
+  }
+  main {
+    overflow-y: auto;
+  }
+}
+
+@media (min-width: 531px) and (max-height: 640px) {
+  header {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #host {
+    grid-column: span 2;
+    justify-self: end;
+  }
+  header,
+  nav,
+  #compose,
+  #status:not(:empty),
+  #history {
+    padding: 4px 12px;
+  }
+  header,
+  nav,
+  #compose div {
+    gap: 4px 8px;
+  }
+  header .ui-button,
+  nav .ui-button,
+  #compose .ui-button {
+    white-space: normal;
+    height: auto;
+    min-width: 44px;
+    padding: 4px 8px;
+  }
+  #status:not(:empty) {
+    line-height: 1.4;
+  }
+  #compose textarea {
+    height: 44px;
+  }
+  #history {
     min-height: 60px;
   }
   main {

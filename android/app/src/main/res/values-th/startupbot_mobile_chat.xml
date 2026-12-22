@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_computer_options">คุณใช้คอมพิวเตอร์ที่เชื่อมต่อไว้ รวมถึงพีซีบนคลาวด์ หรือดาวน์โหลด StartupBot Desktop ได้</string>
+    <string name="mobile_copy_link">คัดลอกลิงก์</string>
+    <string name="mobile_computer_needed">งานนี้ต้องใช้คอมพิวเตอร์</string>
+    <string name="mobile_native_factor">รหัสจากแอปยืนยันตัวตน</string>
+    <string name="mobile_native_credentials">ตรวจสอบอีเมลและรหัสผ่าน</string>
+    <string name="mobile_native_password">รหัสผ่าน</string>
+    <string name="mobile_native_retry">ลองอีกครั้ง</string>
+</resources>

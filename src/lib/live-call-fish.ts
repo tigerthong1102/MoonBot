@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Fish Audio or Gemini Live call: the provider's session holds the microphone and the agent's audio; the harness hears
 // the call only through what this relays to POST /api/live/relay, and the bot's replies come back the same way.
 import type { AgentSessionCallbacks } from "@fishaudio/agent-client";

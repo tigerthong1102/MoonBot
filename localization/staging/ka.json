@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "შექმენით თქვენი AI გუნდი",
     "native.accountChat.deviceLogin": "რეგისტრაცია ან შესვლა",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "დროებით დაბლოკილი თანხა",
     "native.accountChat.reportOwn": "დღეს საკუთარი API გასაღებით გამოყენება (UTC)",
     "native.accountChat.reportPrior": "OpenRouter-ში წინა დღეებიდან (UTC) ჯერ კიდევ დაბლოკილი თანხა",
-    "native.accountChat.reportMissing": "მონაცემები მიუწვდომელია"
+    "native.accountChat.reportMissing": "მონაცემები მიუწვდომელია",
+    "sidebar.tools": "ხელსაწყოები",
+    "kenGoal.stop": "შეჩერება",
+    "native.menu.settings": "პარამეტრები…"
   },
   "mobile": {
     "mobile_email": "ელფოსტა",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "კამერა ვერ ჩაირთო. სცადეთ QR კოდის დასკანერება ტელეფონის კამერის აპით ან ხელით შეიყვანეთ მისამართი და კოდი.",
     "ui_messages": "შეტყობინებები",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "თქვენ ირჩევთ, რომელ სანდო კომპიუტერს დაუკავშირდეს ეს ტელეფონი.",
-    "ios_trusted_computer": "თქვენ ირჩევთ, რომელ სანდო კომპიუტერს დაუკავშირდეს ეს მოწყობილობა."
+    "ios_trusted_computer": "თქვენ ირჩევთ, რომელ სანდო კომპიუტერს დაუკავშირდეს ეს მოწყობილობა.",
+    "ios_account_intro": "აქ სასაუბროდ ელფოსტით შედით ანგარიშში. კომპიუტერთან დაკავშირება მოგვიანებით შეგიძლიათ.",
+    "ios_account_other": "სხვა ანგარიშში შესვლა",
+    "ios_account_sign_in": "თქვენს ანგარიშში შესვლა"
   }
 }

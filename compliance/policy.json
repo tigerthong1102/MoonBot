@@ -134,8 +134,8 @@
     },
     "android/app/build.gradle.kts": {
       "category": "C",
-      "sha256": "bff5a3dff3b9f5c12c2cf92788881613823cd3a6e0da59348f2b83750db16db3",
-      "evidence": "PR #666. Retains Analytics and ZXing. Adds Firebase Cloud Messaging 26.0.3 for optional Android notifications and an Inbox origin resource. See the matching Gradle archive inventory and service terms in Android notices."
+      "sha256": "b0c865dccf377e602c626e0df0c552eb6399975b7d4b91f9ff0d16d9f2e2e10c",
+      "evidence": "PR #666 merged locally with the Direct APK build from #662. Keeps both HostTestBuilder and URI imports, billing and Inbox origins, Analytics and ZXing. Adds Firebase Cloud Messaging 26.0.3. All 150 external release runtime inputs match the mobile SDK inventory. See Android notices for credits. Service terms remain separate."
     },
     "third_party/android/zxing-NOTICE.txt": {
       "category": "A",
@@ -1029,6 +1029,13 @@
         "category": "A",
         "evidence": "PR #666. Intermediate first-party scanner test command before adding the existing jose version. No dependency change.",
         "sha256": "e50ce85e9d16e8cb155ffb33b26ddb89f73689cea7685891f902231b131629ab"
+      }
+    },
+    "561b7bb3e7ba39e66d073890c15033abd37bdc13": {
+      "android/app/build.gradle.kts": {
+        "category": "C",
+        "sha256": "bff5a3dff3b9f5c12c2cf92788881613823cd3a6e0da59348f2b83750db16db3",
+        "evidence": "PR #666. Retains Analytics and ZXing. Adds Firebase Cloud Messaging 26.0.3 for optional Android notifications and an Inbox origin resource. See the matching Gradle archive inventory and service terms in Android notices."
       }
     }
   },

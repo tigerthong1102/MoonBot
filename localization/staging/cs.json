@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "Sestavte si vlastní tým agentů AI",
     "native.accountChat.deviceLogin": "Vytvořit účet nebo se přihlásit",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "Dočasně blokovaná částka",
     "native.accountChat.reportOwn": "Dnešní využití s vlastním klíčem API (UTC)",
     "native.accountChat.reportPrior": "Částky z doby před dneškem (UTC), které OpenRouter stále blokuje",
-    "native.accountChat.reportMissing": "Údaje nejsou k dispozici"
+    "native.accountChat.reportMissing": "Údaje nejsou k dispozici",
+    "sidebar.tools": "Nástroje",
+    "kenGoal.stop": "Zastavit",
+    "native.menu.settings": "Nastavení…"
   },
   "mobile": {
     "mobile_legacy_code": "Kód zaslaný e-mailem lze použít jen u účtů bez hesla.",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "Fotoaparát se nepodařilo spustit. Zkuste QR kód naskenovat aplikací Fotoaparát v telefonu nebo zadejte adresu a kód ručně.",
     "ui_messages": "Zprávy",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Je na vás, ke kterému důvěryhodnému počítači připojíte tento telefon.",
-    "ios_trusted_computer": "Je na vás, ke kterému důvěryhodnému počítači připojíte toto zařízení."
+    "ios_trusted_computer": "Je na vás, ke kterému důvěryhodnému počítači připojíte toto zařízení.",
+    "ios_account_intro": "Chcete-li tu chatovat, přihlaste se e-mailovou adresou. K počítači se můžete připojit později.",
+    "ios_account_other": "Přihlásit se k jinému účtu",
+    "ios_account_sign_in": "Přihlásit se ke svému účtu"
   }
 }

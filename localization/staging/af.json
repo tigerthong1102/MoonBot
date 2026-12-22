@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "Bou jou KI-span",
     "native.accountChat.deviceLogin": "Registreer of meld aan",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "Bedrag tydelik teruggehou",
     "native.accountChat.reportOwn": "Vandag se gebruik met jou eie API-sleutel (UTC)",
     "native.accountChat.reportPrior": "Bedrae wat OpenRouter sedert voor vandag (UTC) steeds terughou",
-    "native.accountChat.reportMissing": "Data nie beskikbaar nie"
+    "native.accountChat.reportMissing": "Data nie beskikbaar nie",
+    "sidebar.tools": "Nutsgoed",
+    "kenGoal.stop": "Stop",
+    "native.menu.settings": "Instellings…"
   },
   "mobile": {
     "mobile_email": "E-pos",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "Die kamera kon nie hier aangeskakel word nie. Probeer om die QR-kode met jou foon se kameratoepassing te skandeer of tik self die adres en kode in.",
     "ui_messages": "Boodskappe",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Jy kies self aan watter vertroude rekenaar hierdie foon koppel.",
-    "ios_trusted_computer": "Jy kies self aan watter vertroude rekenaar hierdie toestel koppel."
+    "ios_trusted_computer": "Jy kies self aan watter vertroude rekenaar hierdie toestel koppel.",
+    "ios_account_intro": "Meld met jou e-posadres aan om hier te gesels. Jy kan later aan ’n rekenaar koppel.",
+    "ios_account_other": "Meld by ’n ander gebruikersrekening aan",
+    "ios_account_sign_in": "Meld by jou gebruikersrekening aan"
   }
 }

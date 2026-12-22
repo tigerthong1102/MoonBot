@@ -1,3 +1,4 @@
+import { commissionAmount } from "./commissions.mjs";
 import { digest } from "../ledger.mjs";
 import { requireState as check } from "./periods.mjs";
 
@@ -155,9 +156,10 @@ export function adjustments(s) {
         const item = s.get("SELECT * FROM ai_payout_items WHERE payment=?", t.id);
         const paid = !!c.payout || !!item;
         const eligible = retained;
-        const commission = Math.floor(eligible / 10);
+        const { basisPoints } = s.referrals.policy(c.policy);
+        const commission = commissionAmount(eligible, basisPoints);
         const state = paid
-          ? held || commission !== (item?.amount ?? plan.amount / 10)
+          ? held || commission !== (item?.amount ?? commissionAmount(plan.amount, basisPoints))
             ? "recover"
             : "paid"
           : held || commission === 0

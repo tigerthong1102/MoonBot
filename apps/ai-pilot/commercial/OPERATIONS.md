@@ -24,8 +24,8 @@ Với lịch mới, chọn model trước khi xem báo giá. Mỗi lần chạy 
 | Plus | 20 | 16 | 0,16 |
 | Pro | 50 | 40 | 0,40 |
 | Super | 100 | 80 | 0,80 |
-| Ultra | 200 | 160 | 1,60 |
-| Max | 500 | 400 | 4,00 |
+| Max | 200 | 160 | 1,60 |
+| Ultra | 500 | 400 | 4,00 |
 
 Bảng trên dùng cho vận hành nội bộ. Trong **Danh mục gói**, nhập giá USD và mã giá tháng mới đã tạo trên đúng sản phẩm Paddle. Xem ngân sách, chi phí dự tính và phần còn lại trước khi xác nhận. Máy chủ kiểm tra giá và tính ngân sách bằng số cent nhân với 8.000, ra phần triệu USD. Nếu giảm giá xuống dưới giới hạn ngày hoặc tuần đã đặt riêng, điều chỉnh các giới hạn đó trước. Mỗi lần xuất bản tạo phiên bản mới, chỉ áp dụng cho hợp đồng mới. Muốn quay lại mức cũ, tạo mã giá mới với số tiền cũ. Không sửa trực tiếp các phiên bản đã xuất bản.
 
@@ -33,13 +33,15 @@ Bảng trên dùng cho vận hành nội bộ. Trong **Danh mục gói**, nhập
 
 **Nâng cấp**. Dùng đủ sáu mục như mẫu bên dưới. Nếu đã có giá hay hợp đồng cũ, giữ nguyên product và price gốc cho plus, super, ultra và thêm commercialPrice chứa mã giá mới vào từng mục đó. Máy chủ giữ nguyên điều khoản, giá riêng, lần gia hạn và đơn chờ theo phiên bản đã chốt. Sổ mới có thể dùng trực tiếp price mới. Khi chỉ có ba mục cũ, máy chủ duy trì danh mục ba gói. Sau khi chuyển sang sáu gói, luôn giữ đủ sáu mục. Kiểm tra lại trạng thái mở bán, mô hình và chính sách giới thiệu, nhất là ba gói nhỏ có thể lỗ khi trả 10% hoa hồng.
 
+Nếu sổ đã dùng sáu gói với Max 500 USD và Ultra 200 USD, giữ nguyên mã giá gốc trong cấu hình Paddle. Dùng chức năng đổi giá để công bố mã giá mới trên đúng sản phẩm trước khi chuyển phiên bản. Máy chủ giữ giá riêng đã công bố và trạng thái mở bán theo mã gói. Khi khởi động, máy chủ tạo một phiên bản danh mục mới cho các đơn mới. Các lần gia hạn vẫn dùng điều khoản đã chốt. Với Dodo, làm theo [hướng dẫn chuyển giá](DODO.md#pricing-changes-and-migration).
+
 Trước khi nâng cấp hãy sao lưu và kiểm tra khôi phục trên bản sao. Nếu phải quay lui sau khi đã có đơn theo chính sách mới, dừng bán và cấp khóa, giữ máy chủ tương thích với phiên bản mới để xử lý giao dịch và đối soát. Không mở sổ mới bằng phiên bản chỉ hiểu danh mục cũ.
 
 Trong Quản trị thuê bao, chọn **Xem tất cả tài khoản trong kỳ**. Dùng **Xem thêm** để xem tiếp hoặc tìm chính xác theo tài khoản, hóa đơn, giao dịch, đơn hàng, thuê bao hoặc tên khóa OpenRouter. Mỗi thẻ có tiền đã dùng, tạm giữ, trần OpenRouter và tên để đối chiếu. **Đối soát OpenRouter** đọc trực tiếp trần, mức dùng và trạng thái từ nhà cung cấp. Mức dùng có thể cập nhật chậm và khác sổ do làm tròn từng lượt. Không tự giảm khoản đã ghi sổ. Hạn mức cá nhân và các cửa sổ thời gian có thể dừng yêu cầu sớm hơn trần khóa.
 
 Khi trần sai, thiếu xác nhận tạo khóa hoặc có khoản chưa rõ, tạm dừng tài khoản liên quan và đối soát. Không xóa bản ghi để tạo lại khóa. Với khóa ở trạng thái đang tạo, chỉ dùng phục hồi khi có đúng một tên khớp trong workspace. Khóa chưa xác nhận sẽ được tắt. Kiểm tra cấp quyền mô hình, thời hạn, nguồn vốn và số liệu trước khi tiếp tục phục vụ.
 
-Môi trường thử không chạy nền để tạo khóa ngoài ý muốn. Có thể hạ riêng từng trần bằng cấu hình `"sandboxKeyLimits":{"starter":80000,"plus":160000,"pro":200000,"super":200000,"ultra":200000,"max":200000}`, tính bằng phần triệu USD. Cấu hình này chỉ áp dụng khi tạo khóa thử mới, không đổi danh mục hay giá thuê bao. Mỗi giá trị phải là số nguyên từ 1 đến 200000. Cung cấp đủ các mã gói đang có trong danh mục. Dịch vụ thử giữ trần 0,20 USD mỗi khóa và 0,60 USD tổng cộng. Bốn trần thử lớn hơn trong bảng chỉ dùng trong bài kiểm tra nhà cung cấp tách riêng. Không dùng trường này trên Live.
+Môi trường thử không chạy nền để tạo khóa ngoài ý muốn. Có thể hạ riêng từng trần bằng cấu hình `"sandboxKeyLimits":{"starter":80000,"plus":160000,"pro":200000,"super":200000,"max":200000,"ultra":200000}`, tính bằng phần triệu USD. Cấu hình này chỉ áp dụng khi tạo khóa thử mới, không đổi danh mục hay giá thuê bao. Mỗi giá trị phải là số nguyên từ 1 đến 200000. Cung cấp đủ các mã gói đang có trong danh mục. Dịch vụ thử giữ trần 0,20 USD mỗi khóa và 0,60 USD tổng cộng. Bốn trần thử lớn hơn trong bảng chỉ dùng trong bài kiểm tra nhà cung cấp tách riêng. Không dùng trường này trên Live.
 
 ## Chuẩn bị
 
@@ -78,8 +80,8 @@ node sandbox-catalog.mjs
   "plus":{"product":"pro_...","price":"pri_..."},
   "pro":{"product":"pro_...","price":"pri_..."},
   "super":{"product":"pro_...","price":"pri_..."},
-  "ultra":{"product":"pro_...","price":"pri_..."},
-  "max":{"product":"pro_...","price":"pri_..."}
+  "max":{"product":"pro_...","price":"pri_..."},
+  "ultra":{"product":"pro_...","price":"pri_..."}
 }
 ```
 

@@ -90,6 +90,7 @@ targets:
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA: false
         NSFaceIDUsageDescription: Unlock the private AI Twin chat on this phone.
         StartupBotMobileOrigin: $(STARTUPBOT_MOBILE_ORIGIN)
+        StartupBotAIBillingOrigin: $(STARTUPBOT_AI_BILLING_ORIGIN)
         StartupBotInboxOrigin: $(STARTUPBOT_INBOX_ORIGIN)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

@@ -1,4 +1,6 @@
 import { acceptTerms, acceptedTerms, managedTermsRevision, requireTerms } from "./managed-terms.mjs";
+import { planChoices } from "./plan-picker.js";
+import { promotionPeer } from "./promotions.mjs";
 import { prepareLiveAccount } from "./live-account.mjs";
 import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
@@ -32,9 +34,11 @@ function visiblePlan(s, p) {
   const selected = enabledModels(s, p.models);
   return { ...p, models: selected, available: p.available && selected.length > 0 };
 }
-function subscriptionView(c, g) {
+function subscriptionView(c, g, provider) {
   if (c?.currency !== "USD" || !c.subscription || !c.renew || c.state !== "active") return;
-  return digest(JSON.stringify([c.orderId, c.revision, c.nextPlan, c.nextAt, g?.id]));
+  const values = [c.orderId, c.revision, c.nextPlan, c.nextAt, g?.id];
+  if (provider === "dodo") values.push(c.subscription, c.customer, c.updated, g?.plan);
+  return digest(JSON.stringify(values));
 }
 function historicalPlans(s) {
   const terms = new Map();
@@ -43,7 +47,11 @@ function historicalPlans(s) {
     return terms.get(revision).find((p) => p.id === plan);
   };
 }
-function account(s, owner, billing) {
+function invoiceView(view, payment) {
+  return digest(JSON.stringify(["invoice", view, payment]));
+}
+
+function account(s, owner, billing, view) {
   const historical = historicalPlans(s);
   const g = s.current(owner);
   const windows=g && windowsFor(s,g);
@@ -54,8 +62,11 @@ function account(s, owner, billing) {
   const restart = s.restartable(c);
   const pinned = restart ? latest : s.catalog.read(c?.revision);
   const limit = s.environment === "live" && (!c || restart) ? billing.newOrderLimit() : Infinity;
-  const visible = pinned.plans.map((p) =>
-    visiblePlan(s, { ...p, available: latest.plans.some((row) => row.id === p.id && row.available) && p.allowance <= limit }));
+  const visible = pinned.plans.map((p) => {
+    const compatible = !c?.subscription || restart || p.id === g?.plan || (billing.canSchedule?.(p) ?? true);
+    return visiblePlan(s, { ...p, available: compatible &&
+      latest.plans.some((row) => row.id === p.id && row.available) && p.allowance <= limit });
+  });
   const choices = g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, s.availableModels?.() ?? models);
   const routines = !!s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_schedule_runs'");
   const routineJoin = routines ? "LEFT JOIN ai_schedule_runs z ON z.owner=r.owner AND z.id=r.id" : "";
@@ -78,7 +89,10 @@ function account(s, owner, billing) {
     renew: c?.renew,
     scheduledAction: c?.scheduledAction,
     nextAt: c?.nextAt,
-    subscriptionView: subscriptionView(c, g),
+    subscriptionView: subscriptionView(c, g, billing.provider),
+    planChangePending: c?.subscription ? billing.changePending?.(c) : undefined,
+    upgradePending: c?.subscription ? billing.upgradePending?.(c) : undefined,
+    cancellationPending: c?.subscription ? billing.cancellationPending?.(c) : undefined,
     nextPlan: c?.renew ? c.nextPlan : null,
     subscribed: !!c?.subscription,
     checkoutView: confirming ? undefined : checkoutView(c),
@@ -122,16 +136,23 @@ function account(s, owner, billing) {
     ),
     payments: s
       .all(
-        `SELECT o.currency,o.amount,k.revision,p.plan,g.start,g.end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal,r.tax AS retainedTax
+        `SELECT g.payment AS paymentRef,u.grantId AS upgradeId,o.currency,o.amount,coalesce(u.amount,m.subtotal-m.amount) AS upgradeAmount,m.code promoCode,m.amount promoAmount,k.revision,p.plan,g.start,coalesce(n.previousEnd,g.end) AS end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal,r.tax AS retainedTax
        FROM grants g JOIN orders o ON o.id=g.orderId JOIN ai_contracts k ON k.orderId=g.orderId
        JOIN ai_periods p ON g.id=p.grantId LEFT JOIN ai_retained r ON r.payment=g.payment
+       LEFT JOIN ai_paid_upgrades u ON u.grantId=g.id LEFT JOIN ai_paid_upgrades n ON n.previousGrantId=g.id
+       LEFT JOIN ai_promo_uses m ON m.payment=g.payment
        WHERE g.owner=? ORDER BY g.start DESC`,
         owner,
       )
       .map((row) => {
-        if (row.currency !== "USD") return row;
+        const { paymentRef, upgradeId, upgradeAmount, promoCode, promoAmount, ...receipt } = row;
+        if (row.currency !== "USD") return receipt;
+        if (billing.provider === "dodo" && billing.invoice && paymentRef?.startsWith("dodo:pay_"))
+          receipt.invoiceView = invoiceView(view, paymentRef);
         const { name, amount } = historical(row);
-        return { ...row, name, amount };
+        return { ...receipt, name, amount: upgradeAmount ?? amount, ...(upgradeId
+          ? { upgrade: true, breakdown: billing.upgradeBreakdown?.(upgradeId) }
+          : promoCode ? { breakdown: { list: amount, credit: 0, promoAmount, promoCode } } : {}) };
       }),
     ...s.referrals.statement(owner),
     attributed: !!s.get("SELECT 1 FROM opc_referrals WHERE buyer=?", owner),
@@ -140,14 +161,15 @@ function account(s, owner, billing) {
 const retryablePayment = "state='review' AND kind IN ('transaction.paid','transaction.completed','transaction.updated')";
 function dashboard(s, admin) {
   const rows = s.all(
-    `SELECT k.revision,p.plan,p.fee,p.frozen,c.amount,c.state,r.subtotal FROM ai_periods p JOIN grants g ON g.id=p.grantId JOIN ai_contracts k ON k.orderId=g.orderId JOIN orders o ON o.id=g.orderId AND o.currency='USD' LEFT JOIN ai_commissions c ON c.payment=g.payment LEFT JOIN ai_retained r ON r.payment=g.payment`,
+    `SELECT k.revision,p.plan,p.fee,p.frozen,c.amount,c.state,r.subtotal,coalesce(u.amount,m.subtotal-m.amount) AS upgradeAmount
+    FROM ai_periods p JOIN grants g ON g.id=p.grantId LEFT JOIN ai_promo_uses m ON m.payment=g.payment LEFT JOIN ai_paid_upgrades u ON u.grantId=g.id JOIN ai_contracts k ON k.orderId=g.orderId JOIN orders o ON o.id=g.orderId AND o.currency='USD' LEFT JOIN ai_commissions c ON c.payment=g.payment LEFT JOIN ai_retained r ON r.payment=g.payment`,
   );
   const total = s.get("SELECT coalesce(sum(cost),0) AS amount FROM requests WHERE state='settled'").amount;
   const holds = s.all(
     `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,x.observed,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id LEFT JOIN ai_cost_excess x ON x.owner=r.owner AND x.request=r.id WHERE r.state='held'`,
   );
   const historical = historicalPlans(s);
-  const amount = (row) => historical(row).amount;
+  const amount = (row) => row.upgradeAmount ?? historical(row).amount;
   const gross = rows.reduce((n, r) => n + amount(r), 0);
   const processing = rows.some((r) => r.fee === null) ? null : rows.reduce((n, r) => n + r.fee, 0);
   const referral = rows.reduce((n, r) => n + (r.amount ?? 0), 0);
@@ -192,6 +214,21 @@ export async function liveAccountServer(s, raw, env, ai, { client, http } = {}) 
   return { server: createAccount(s, config, payments, ai, client), payments, owners: config.owners };
 }
 
+export function invoiceDownloads() {
+  const active = new Set();
+  return async (owner, send) => {
+    if (active.has(owner) || active.size >= 4) throw new Fault(429, "invoice_busy");
+    active.add(owner);
+    try {
+      await send();
+    } finally {
+      active.delete(owner);
+    }
+  };
+}
+
+const downloadInvoice = invoiceDownloads();
+
 export function accountServer(s, config, billing, ai, client) {
   check(s.environment === "sandbox", "staging_only");
   return createAccount(s, config, billing, ai, client);
@@ -210,6 +247,10 @@ function createAccount(
     "staging_only",
   );
   const live = s.environment === "live";
+  check(config.promotionProxy === undefined || config.promotionProxy === "127.0.0.1", "promo_proxy");
+  const referrals = !live || (billing.provider === "dodo" && config.dodo?.referrals === true);
+  const acceptingReferrals = () => referrals && (!live ||
+    (s.referrals.policy().version > 1 && s.referrals.policy().eligiblePlans.length > 0));
   const vn = live ? null : payosBilling(s, { ...billing.payos, origin: config.origin });
   const sessions = mobileSessions(s.db);
   const approvalCookie = "__Host-startupbot-billing-approval=";
@@ -220,6 +261,9 @@ function createAccount(
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/plan-picker.js", "plan-picker.js"],
+    ["/billing-settings.js", "billing-settings.js"],
+    ["/promotion-admin.js", "promotion-admin.js"],
     ["/dodo-checkout-ui.js", "dodo-checkout-ui.js"],
     ["/managed-terms-ui.js", "managed-terms-ui.js"],
     ["/billing-login.js", "billing-login.js"],
@@ -316,7 +360,7 @@ function createAccount(
         }
         let data = readFileSync(new URL(file, import.meta.url), "utf8");
         if (billing.provider === "dodo" && file === "index.html")
-          data = data.replaceAll("Paddle", live ? "Dodo Payments" : "Dodo Payments (Test)");
+          data = data.replace("<body>", '<body data-merchant="dodo">').replaceAll("Paddle", live ? "Dodo Payments" : "Dodo Payments (Test)");
         res.setHeader(
           "Content-Type",
           { html: "text/html", js: "text/javascript", css: "text/css" }[file.split(".")[1]] +
@@ -350,7 +394,7 @@ function createAccount(
           ...p, available: open && p.available && p.allowance <= limit,
         }));
         const publicCheckout = live && open && plans.some((p) => p.available);
-        return json({ revision: catalog.revision, publicCheckout, plans });
+        return json({ revision: catalog.revision, publicCheckout, plans: billing.provider === "dodo" ? planChoices(plans) : plans });
       }
       if (req.method === "GET" && path === "/health") return json({ ok: true, environment: s.environment });
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
@@ -454,6 +498,29 @@ function createAccount(
         const prior = s.contract(owner);
         if (!prior || s.restartable(prior)) await billing.refreshOffers();
       }
+      if (path === "/invoice" && billing.provider === "dodo" && billing.invoice) {
+        await downloadInvoice(owner, async () => {
+          await authorize();
+          const row = s.all("SELECT payment FROM grants WHERE owner=?", owner)
+            .find(r => r.payment?.startsWith("dodo:pay_") && invoiceView(view, r.payment) === body.invoiceView);
+          if (!row) throw new Fault(404, "invoice_unavailable");
+          if (res.destroyed) return;
+          const pdf = await billing.invoice(owner, row.payment);
+          if (res.destroyed) return;
+          await authorize();
+          if (res.destroyed) return;
+          res.setTimeout(30000, () => res.destroy());
+          res.writeHead(200, {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": 'attachment; filename="StartupBot-invoice.pdf"',
+          });
+          await new Promise(resolve => {
+            res.once("close", resolve);
+            res.end(pdf, resolve);
+          });
+        });
+        return;
+      }
       const user = await authorize();
       if (path === "/account") {
         const contract = s.contract(owner);
@@ -462,20 +529,23 @@ function createAccount(
           environment: s.environment,
           accepting: accepting() && (!live || !!managed || config.owners.canCheckout(owner)),
           payos: vn?.view(owner),
-          ...account(s, owner, billing),
+          ...account(s, owner, billing, view),
+          marketing: billing.provider === "dodo" ? s.promotions.available(owner) : undefined,
+          billingBusiness: billing.provider === "dodo" && contract?.subscription?.startsWith("dodo:") &&
+            /^bus_[A-Za-z0-9_-]{1,124}$/.test(config.dodo?.businessId) ? config.dodo.businessId : undefined,
           view,
           email: user.email,
           admin: owner === config.admin,
           modelTerms: live && owner !== config.admin ? { revision: managedTermsRevision, accepted: acceptedTerms(s, owner) } : undefined,
           scheduling: !!ai.recurring && owner !== config.admin,
 
-          code: live ? undefined : s.referrals.code(owner),
+          code: acceptingReferrals() && (!live || owner !== config.admin) ? s.referrals.code(owner) : undefined,
         });
       }
       if (path === "/admin") {
         if (owner !== config.admin) throw new Fault(403, "admin_only");
         if (body.action === "commissionQueue") {
-          if (live) throw new Fault(403, "not_available");
+          if (!referrals) throw new Fault(403, "not_available");
           return json(s.referrals.queue(body));
         }
         if (body.action === "lookup") return json(lookupAccounts(s, body));
@@ -492,7 +562,7 @@ function createAccount(
         if (body.action) {
           check(body.confirm === body.action + ":" + body.subject, "confirmation");
           const { subject, action } = body;
-          if (live && ["payosRates", "policy", "approve", "paid"].includes(action))
+          if ((live && action === "payosRates") || (!referrals && ["policy", "approve", "paid"].includes(action)))
             throw new Fault(403, "not_available");
           if (["pause", "resume"].includes(action)) {
             check(
@@ -557,7 +627,9 @@ function createAccount(
           } else if (action === "rate") {
             await billing.reprice(owner, subject, body.rate, authorize);
           } else if (action === "catalog") {
-            s.catalog.publish(owner, subject, body.plans);
+            s.catalog.publish(owner, subject, body.plans, body.aiBps);
+          } else if (action === "promotions" && billing.provider === "dodo") {
+            s.promotions.publishFromAdmin(owner, subject, body.campaigns);
           } else if (action === "payosRates") {
             vn.publish(owner, subject, body.revision, body.prices);
           } else if (action === "notices") {
@@ -574,9 +646,10 @@ function createAccount(
         const data = dashboard(s, owner);
         if (billing.provider === "dodo") {
           data.billingProvider = billing.provider;
-          data.events = s.all("SELECT id,kind,state,attempts,state='review' retryable FROM hosted_events WHERE state<>'processed' ORDER BY rowid LIMIT 100");
+          data.promotions = s.promotions.read();
+          data.events = s.all("SELECT id,kind,state,attempts,state='review' retryable FROM hosted_events WHERE state<>'processed' AND (kind<>'promotion' OR state='review') ORDER BY rowid LIMIT 100");
         }
-        if (live) return json({ ...data, policy: undefined, environment: "live" });
+        if (live) return json({ ...data, policy: referrals ? data.policy : undefined, environment: "live" });
         const payosSummary = vn.summary();
         if (payosSummary.some((row) => row.status === "paid")) data.totals.estimate = null;
         return json({ ...data, payosRates: vn.rates(), payosSummary });
@@ -587,13 +660,17 @@ function createAccount(
         return json({ accepted: true, revision: managedTermsRevision });
       }
       // Leave history, cancellation, exports, sign-out and stopping jobs available.
-      if (path === "/checkout" || (path === "/manage" && body.action === "change") ||
+      if (path === "/checkout" || (path === "/manage" && ["change", "upgrade"].includes(body.action)) ||
           path === "/draft" || (path === "/work" && body.operation === "step") ||
           (path === "/routine" && body.operation === "enable")) requireTerms(s, owner);
-      if (live && (path === "/payos" || path === "/referral")) throw new Fault(403, "not_available");
+      if (live && (path === "/payos" || (path === "/referral" &&
+          (!acceptingReferrals() || !config.owners.canCheckout(owner))))) throw new Fault(403, "not_available");
       if (path === "/payos") return json(await vn.checkout(owner, body, authorize));
-      if (path === "/checkout" || path === "/manage")
+      if (["/checkout", "/promotion-quote", "/manage", "/upgrade-quote", "/upgrade-status"].includes(path))
         check(s.contract(owner)?.currency !== "VND", "checkout_in_review");
+      if (billing.provider === "dodo" && (path === "/promotion-quote" ||
+          (["/checkout", "/upgrade-quote"].includes(path) && body.promo != null && body.promo !== "")))
+        s.promotions.attempt(owner, promotionPeer(req, config.promotionProxy));
       if (path === "/referral") {
         check(Number.isSafeInteger(body.version), "stale_referral_policy");
         s.referrals.attribute(owner, body.code, body.version);
@@ -645,6 +722,9 @@ function createAccount(
         return json({ pending: true });
       } else if (path === "/cancel-checkout") {
         await billing.cancelCheckout(owner, body.checkoutView, authorize);
+      } else if (path === "/promotion-quote" && billing.provider === "dodo") {
+        check(body.checkoutGeneration === checkoutGeneration(s, owner), "subscription_changed");
+        return json(billing.checkoutQuote(owner, body));
       } else if (path === "/checkout") {
         const verifySelection = () => {
           check(body.checkoutGeneration === checkoutGeneration(s, owner), "subscription_changed");
@@ -659,14 +739,22 @@ function createAccount(
           verifySelection();
           return current;
         };
-        return json({ url: await billing.checkout(owner, user.email, body.plan, confirm, body.revision) });
-      } else if (path === "/manage") {
+        const promotion = body.promo !== undefined || body.promoAmount !== undefined
+          ? { promo: body.promo, promoAmount: body.promoAmount, allowancePercent: body.allowancePercent } : undefined;
+        check(!promotion || billing.provider === "dodo", "promo_unavailable");
+        return json({ url: await billing.checkout(owner, user.email, body.plan, confirm, body.revision, promotion) });
+      } else if (path === "/manage" || (billing.provider === "dodo" &&
+          ["/upgrade-quote", "/upgrade-status", "/cancellation-status"].includes(path))) {
+        const status = path.endsWith("-status");
+        const quote = path === "/upgrade-quote";
         const verifySelection = () => {
-          if (body.action === "portal") return;
+          if (path === "/manage" && body.action === "portal") return;
           const c = s.contract(owner);
-          const stamp = subscriptionView(c, s.current(owner));
+          const stamp = subscriptionView(c, s.current(owner), billing.provider);
           check(stamp && body.subscriptionView === stamp, "subscription_changed");
-          if (body.action === "change") {
+          if (status) return;
+          if (quote || body.action === "upgrade" || body.action === "change" || body.action === "keep" ||
+              (billing.provider === "dodo" && body.action === "cancel")) {
             const plan = s.catalog.read(c.revision).plans.find((p) => p.id === body.plan);
             check(plan && plan.amount === body.amount, "subscription_changed");
           }
@@ -676,7 +764,10 @@ function createAccount(
           await authorize();
           verifySelection();
         };
-        return json({ url: await billing.manage(owner, body.action, body.plan, confirm, body.revision) });
+        if (quote) return json(await billing.upgradeQuote(owner, body.plan, confirm, body.revision, body.promo));
+        if (path === "/upgrade-status") return json({ pending: await billing.checkUpgrade(owner, confirm) });
+        if (status) return json({ pending: await billing.checkCancellation(owner, confirm) });
+        return json({ url: await billing.manage(owner, body.action, body.plan, confirm, body.revision, { quote: body.quote, total: body.total }) });
       } else throw new Fault(404, "not_found");
       return json({ ok: true });
     } catch (error) {

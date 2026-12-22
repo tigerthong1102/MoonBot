@@ -124,6 +124,18 @@ test("checkout pins one USD item and the original email on Dodo's test host", as
     billing_currency: "USD",
     metadata: order.metadata,
     return_url: order.returnUrl,
+    customization: {
+      show_order_details: true,
+      theme: "light",
+      theme_config: {
+        radius: "12px",
+        light: {
+          bg_primary: "#ffffff", bg_secondary: "#f9f9f9", border_primary: "#e5e5e5",
+          button_primary: "#0d0d0d", button_primary_hover: "#292929", button_text_primary: "#ffffff",
+          input_focus_border: "#0d0d0d", text_primary: "#0d0d0d",
+        },
+      },
+    },
     feature_flags: {
       allow_customer_editing_email: false,
       allow_currency_selection: false,
@@ -283,5 +295,112 @@ test("authenticated malformed payloads and events for another business cannot pa
     const mac = createHmac("sha256", "sample local webhook fixture").update("msg_example.1798761600." + payload);
     const signed = { ...headers, "webhook-signature": "v1," + mac.digest("base64") };
     assert.throws(() => api.verify(payload, signed, now), { message: "invalid_dodo_webhook", status: 400 });
+  }
+});
+
+test("Dodo schedule and keep use only subscription endpoints, no immediate payment and no checkout", async () => {
+  const { api, calls } = fixture({ payment_id: null }, new Response(null, { status: 204 }));
+  await api.schedulePlan("sub_A", "pdt_B", "change_1");
+  await api.keepPlan("sub_A", "keep_1");
+  const path = "https://test.dodopayments.com/subscriptions/sub_A/change-plan";
+  assert.deepEqual(calls.map(c => [c.method, c.url, c.headers["Idempotency-Key"]]), [
+    ["POST", path, "change_1"], ["DELETE", path + "/scheduled", "keep_1"],
+  ]);
+  assert.deepEqual(JSON.parse(calls[0].body), {
+    product_id: "pdt_B", quantity: 1, proration_billing_mode: "full_immediately",
+    effective_at: "next_billing_date", on_payment_failure: "prevent_change",
+  });
+  assert.equal(calls[1].body, undefined);
+  await assert.rejects(api.keepPlan("sub_A/../B", "key"), /invalid_dodo_request/);
+  await assert.rejects(api.schedulePlan("sub_A", "pay_B", "key"), /invalid_dodo_request/);
+  await assert.rejects(api.schedulePlan("sub_A", "pdt_B", "bad key"), /invalid_dodo_request/);
+  assert.equal(calls.length, 2);
+});
+
+test("Dodo rejects immediate payment evidence and never repeats a change request on transport errors", async () => {
+  const { api, calls } = fixture({ payment_id: "pay_unexpected" }, new Response(null, { status: 422 }),
+    new Response(null, { status: 409 }), new Error());
+  const schedule = () => api.schedulePlan("sub_A", "pdt_B", "key");
+  await assert.rejects(schedule(), /payment_review/);
+  await assert.rejects(schedule(), /change_rejected/);
+  await assert.rejects(schedule(), /dodo_unavailable/);
+  await assert.rejects(schedule(), /dodo_unavailable/);
+  assert.equal(calls.length, 4);
+});
+
+test("Dodo sends only a period-end cancellation flag for the exact subscription and never retries PATCH", async () => {
+  const { api, calls } = fixture(subscription, new Error(config.apiKey), new Response(null, { status: 409 }),
+    new Response(null, { status: 422 }), { ...subscription, subscription_id: "sub_B" },
+    { ...subscription, business_id: "bus_wrong" });
+  const cancel = () => api.cancelAtPeriodEnd("sub_A", "cancel_1");
+  for (const args of [["sub_A/../B", "id"], ["pay_A", "id"], ["sub_A", "bad key"], ["sub_A"]])
+    await assert.rejects(api.cancelAtPeriodEnd(...args), /invalid_dodo_request/);
+  assert.equal(calls.length, 0);
+  await cancel();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, "PATCH");
+  assert.equal(calls[0].url, "https://test.dodopayments.com/subscriptions/sub_A");
+  assert.equal(calls[0].headers["Idempotency-Key"], "cancel_1");
+  assert.equal(calls[0].redirect, "error");
+  assert.deepEqual(JSON.parse(calls[0].body), { cancel_at_next_billing_date: true });
+  for (const message of ["dodo_unavailable", "dodo_unavailable", "change_rejected", "dodo_response", "dodo_response"])
+    await assert.rejects(cancel(), { message });
+  assert.equal(calls.length, 6);
+});
+
+test("Dodo invoice transport pins its endpoint, bounds decoded bytes and rejects incomplete files", async () => {
+  const pdf = "%PDF-1.7\nfixture\n%%EOF\n";
+  const type = { "Content-Type": "application/pdf" };
+  let reply, calls = 0;
+  const api = createDodoApi({ ...config, async fetchImpl(url, options) {
+    calls++;
+    assert.equal(url, "https://test.dodopayments.com/invoices/payments/pay_A");
+    assert.equal(options.redirect, "error");
+    assert.equal(options.headers.Authorization, "Bearer " + config.apiKey);
+    assert.equal(options.headers.Accept, "application/pdf");
+    assert.ok(options.signal instanceof AbortSignal);
+    return reply;
+  } });
+  await assert.rejects(api.invoice("../pay_A"), /invalid_dodo_request/);
+  assert.equal(calls, 0);
+  for (reply of [
+    new Response(pdf, { headers: type, status: 206 }),
+    new Response(pdf), new Response("<html>login</html>", { headers: type }),
+    new Response(pdf.slice(0, 11), { headers: type }),
+    new Response(pdf, { headers: { ...type, "Content-Length": "5000000" } }),
+    new Response("%PDF-" + " ".repeat(4194304) + "%%EOF", { headers: type }),
+  ]) await assert.rejects(api.invoice("pay_A"), /invoice_unavailable/);
+  reply = new Response(pdf, { headers: type });
+  assert.equal((await api.invoice("pay_A")).toString(), pdf);
+});
+
+test("invoice downloads retry one transient gateway error without extending the deadline", async () => {
+  for (const status of [502, 503, 504, 403, 429, 200]) {
+    const calls = [];
+    const pdf = "%PDF-1.7\nreceipt\n%%EOF";
+    const api = createDodoApi({ ...config, async fetchImpl(url, options) {
+      calls.push({ url, ...options });
+      return calls.length === 1 ? new Response("unavailable", { status })
+        : new Response(pdf, { headers: { "Content-Type": "application/pdf" } });
+    } });
+    if (status < 500) {
+      await assert.rejects(api.invoice("pay_A"), /invoice_unavailable/);
+      assert.equal(calls.length, 1);
+    } else {
+      assert.equal((await api.invoice("pay_A")).toString(), pdf);
+      assert.equal(calls.length, 2);
+      assert.equal(calls[0].method, "GET");
+      assert.equal(calls[0].url, calls[1].url);
+      assert.equal(calls[0].signal, calls[1].signal);
+    }
+  }
+  for (const headers of [{}, { "Retry-After": "30" }]) {
+    let calls = 0;
+    const api = createDodoApi({ ...config, async fetchImpl() {
+      calls++;
+      return new Response(null, { status: 503, headers });
+    } });
+    await assert.rejects(api.invoice("pay_A"), /invoice_unavailable/);
+    assert.equal(calls, headers["Retry-After"] ? 1 : 2);
   }
 });

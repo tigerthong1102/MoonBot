@@ -15,6 +15,16 @@ it("requires the dedicated Workers journey alongside nested commercial fixtures"
   expect(workflow.jobs["control-plane"].steps).toContainEqual(expect.objectContaining({ run: "node --test " + file }));
 });
 
+it("runs the Inbox scanner socket tests in the control-plane job", () => {
+  const file = "inbox/scanner/server.test.mjs";
+  const path = "cloudflare/control-plane/" + file;
+  const manifest = JSON.parse(readFileSync(new URL("../cloudflare/control-plane/package.json", import.meta.url), "utf8"));
+  const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  expect(inventory([path], new Set())[path]).toBe("control-plane");
+  expect(manifest.scripts.test).toContain("node --test " + file);
+  expect(workflow.jobs["control-plane"].steps).toContainEqual(expect.objectContaining({ run: "pnpm control-plane:test" }));
+});
+
 it("runs the standalone phone preview test during preflight", () => {
   const file = "cloudflare/phone-preview/tunnel.test.mjs";
   const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));

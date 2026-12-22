@@ -14,6 +14,7 @@ const special = {
   "cloudflare/startupbot-accounts/**/*.test.ts": "account-page",
   "cloudflare/composio-broker/src/**/*.test.ts": "broker",
   "cloudflare/control-plane/test/**/*.test.ts": "control-plane",
+  "cloudflare/control-plane/inbox/scanner/server.test.mjs": "control-plane",
   "relay/test/*.test.ts": "relay",
   "electron/*.node-test.mjs": "electron",
   "startupbot-site/*.test.mjs": "website",

@@ -5,8 +5,6 @@ import { afterEach, expect, it, vi } from "vitest";
 vi.mock("../cloudflare/control-plane/inbox/public/inbox-i18n.js", () => ({
   language: "en", languageNames: { en: "English" }, setLanguage: vi.fn(), t: key => key,
 }));
-vi.mock("../cloudflare/control-plane/inbox/public/inbox-copy-text.js", () => ({ copyText: vi.fn() }));
-vi.mock("../cloudflare/control-plane/inbox/public/inbox-share-content.js", () => ({}));
 
 afterEach(() => {
   vi.useRealTimers();

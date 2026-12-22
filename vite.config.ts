@@ -134,6 +134,14 @@ export default defineConfig(({ command, mode }) => ({
     __STARTUPBOT_TEST_RELAY__: JSON.stringify(command === "serve" && mode === "test" && process.env.VITEST === "true"),
   },
   test: {
+    // Vitest runs from a clean checkout before the Inbox browser bundles are generated.
+    alias: {
+      "./inbox-private-crypto.js": page("cloudflare/control-plane/inbox/private.ts"),
+      "./inbox-copy-text.js": page("src/lib/clipboard-write.ts"),
+      "./pdfjs/pdf.js": page("node_modules/pdfjs-dist/legacy/build/pdf.min.mjs"),
+      "./inbox-share-content.js": page("shared/inbox-share.ts"),
+      "./inbox-messages.js": page("scripts/testing/inbox-invitation-languages.mjs"),
+    },
     environment: "node",
     // Node 25+ defines localStorage before happy-dom. Without this flag the getter
     // shadows the DOM storage, so UI tests see an empty or missing store.

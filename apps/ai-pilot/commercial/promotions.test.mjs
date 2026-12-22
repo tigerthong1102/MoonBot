@@ -19,17 +19,25 @@ const original = ["buyer", "checkout", "plus", 2000, campaign.code.toLowerCase()
 const saved = { promoCode: campaign.code, promoAmount: 200, funded: false, allowReferral: false };
 const invalidPromo = work => assert.throws(work, { message: "promo_unavailable", status: 409 });
 
-function store(t, file = ":memory:") {
-  const s = periods(new Ledger(file), "sandbox", { commercial: true });
-  t.after(() => s.db.close());
-  return s;
-}
-
-function fixture(t, file) {
+function fixture(t, { persistent = false } = {}) {
   t.mock.timers.enable({ apis: ["Date"], now: start });
-  const s = store(t, file);
+  const dir = persistent ? mkdtempSync(join(tmpdir(), "ai-promos-")) : null;
+  const stores = [];
+  const close = () => {
+    for (const db of stores) if (db.isOpen) db.close();
+  };
+  t.after(() => {
+    close();
+    if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const open = () => {
+    const ledger = new Ledger(dir ? join(dir, "ledger.db") : ":memory:");
+    stores.push(ledger.db);
+    return periods(ledger, "sandbox", { commercial: true });
+  };
+  const s = open();
   for (const owner of ["admin", "buyer", "other", "third", "affiliate"]) s.ledger.issue(owner);
-  return { s, p: s.promotions };
+  return { s, p: s.promotions, open, close };
 }
 
 test("no default promotion, revisioned operator settings and no campaign codes in buyer availability", t => {
@@ -115,12 +123,9 @@ test("fresh policy and referral attribution are rechecked at reservation, even a
 });
 
 test("concurrent stores share both caps across actions and restarts, including pending and released requests", t => {
-  const dir = mkdtempSync(join(tmpdir(), "ai-promos-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const file = join(dir, "ledger.db");
-  const { p } = fixture(t, file);
+  const { p, open, close } = fixture(t, { persistent: true });
   p.publish("admin", 1, [campaign]);
-  const other = store(t, file).promotions;
+  const other = open().promotions;
   const upgrade = owner => [owner, "upgrade", "max", 17500, campaign.code, 1750];
   assert.deepEqual(p.reserve(...original, 200, "first"), saved);
   assert.deepEqual(other.reserve(...original, 200, "first"), saved);
@@ -138,7 +143,8 @@ test("concurrent stores share both caps across actions and restarts, including p
   assert.deepEqual(other.available("third"), both);
   p.reserve(...upgrade("third"), "third");
   p.redeem("third", "dodo:pay_third");
-  const reopened = store(t, file).promotions;
+  close();
+  const reopened = open().promotions;
   assert.equal(reopened.get("second").promoAmount, 1750);
   assert.equal(reopened.get("third").promoAmount, 1750);
   assert.deepEqual(reopened.available("buyer"), none);

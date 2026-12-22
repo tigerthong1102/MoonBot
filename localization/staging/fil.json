@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "Buuin ang iyong AI team",
     "native.accountChat.deviceLogin": "Mag-sign up o mag-sign in",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "Halagang pansamantalang naka-hold",
     "native.accountChat.reportOwn": "Paggamit ng sarili mong API key ngayong araw (UTC)",
     "native.accountChat.reportPrior": "Mga halagang naka-hold pa rin sa OpenRouter mula bago magsimula ang araw na ito (UTC)",
-    "native.accountChat.reportMissing": "Hindi available ang data"
+    "native.accountChat.reportMissing": "Hindi available ang data",
+    "sidebar.tools": "Mga tool",
+    "kenGoal.stop": "Ihinto",
+    "native.menu.settings": "Mga setting…"
   },
   "mobile": {
     "mobile_legacy_code": "Para lang sa mga account na walang password ang code sa email.",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "Hindi mabuksan dito ang camera. Subukang i-scan ang QR code gamit ang Camera app ng telepono mo o i-type ang address at code.",
     "ui_messages": "Mga mensahe",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ikaw ang pipili ng computer na pinagkakatiwalaan mo para ikonekta ang teleponong ito.",
-    "ios_trusted_computer": "Ikaw ang pipili ng computer na pinagkakatiwalaan mo para ikonekta ang device na ito."
+    "ios_trusted_computer": "Ikaw ang pipili ng computer na pinagkakatiwalaan mo para ikonekta ang device na ito.",
+    "ios_account_intro": "Mag-sign in gamit ang email mo para makipag-chat dito. Puwede kang kumonekta sa computer sa ibang oras.",
+    "ios_account_other": "Mag-sign in sa ibang account",
+    "ios_account_sign_in": "Mag-sign in sa account mo"
   }
 }

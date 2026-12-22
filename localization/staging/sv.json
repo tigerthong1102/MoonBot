@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "Tillfälligt reserverat belopp",
     "native.accountChat.reportOwn": "Användning med din egen API-nyckel i dag (UTC)",
     "native.accountChat.reportPrior": "Kvarstående reservationer hos OpenRouter från före dagens början (UTC)",
-    "native.accountChat.reportMissing": "Uppgifter saknas"
+    "native.accountChat.reportMissing": "Uppgifter saknas",
+    "sidebar.tools": "Verktyg",
+    "kenGoal.stop": "Stoppa",
+    "native.menu.settings": "Inställningar…"
   },
   "mobile": {
     "mobile_legacy_code": "En kod som skickas via e-post kan bara användas för konton utan lösenord.",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "Det gick inte att starta kameran här. Prova att skanna QR-koden med mobilens kameraapp eller ange adressen och koden manuellt.",
     "ui_messages": "Meddelanden",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Du väljer själv vilken betrodd dator den här mobilen ska anslutas till.",
-    "ios_trusted_computer": "Du väljer själv vilken betrodd dator den här enheten ska anslutas till."
+    "ios_trusted_computer": "Du väljer själv vilken betrodd dator den här enheten ska anslutas till.",
+    "ios_account_intro": "Logga in med din e-postadress för att chatta här. Du kan ansluta till en dator senare.",
+    "ios_account_other": "Logga in på ett annat konto",
+    "ios_account_sign_in": "Logga in på ditt konto"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "Maallaqa yeroo muraasaaf qabame",
     "native.accountChat.reportOwn": "Itti fayyadama harʼaa furtuu API mataa keessaniin (UTC)",
     "native.accountChat.reportPrior": "Maallaqa OpenRouter harʼa dura (UTC) qabee hanga ammaatti hin gadhiifne",
-    "native.accountChat.reportMissing": "Daataan hin argamu"
+    "native.accountChat.reportMissing": "Daataan hin argamu",
+    "sidebar.tools": "Meeshaalee",
+    "kenGoal.stop": "Dhaabaa",
+    "native.menu.settings": "Qindaaʼinoota…"
   },
   "mobile": {
     "mobile_email": "Imeelii",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "Kaameraa asitti banuun hin dandaʼamne. Appii kaameraa bilbila keessaniin koodii QR dubbisuuf yaalaa yookaan teessoo fi koodii harkaan galchaa.",
     "ui_messages": "Ergaawwan",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Bilbila kana walqunnamsiisuuf kompiitara itti amantan ofuma keessanii filattu.",
-    "ios_trusted_computer": "Meeshaa kana walqunnamsiisuuf kompiitara itti amantan ofuma keessanii filattu."
+    "ios_trusted_computer": "Meeshaa kana walqunnamsiisuuf kompiitara itti amantan ofuma keessanii filattu.",
+    "ios_account_intro": "Asitti haasaʼuuf imeelii keessaniin herrega keessan seenaa. Booda kompiitara waliin walqunnamuu dandeessu.",
+    "ios_account_other": "Herrega biraa seenaa",
+    "ios_account_sign_in": "Herrega keessan seenaa"
   }
 }

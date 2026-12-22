@@ -1181,6 +1181,7 @@ final class Session: ObservableObject {
         prepareScopedSend: (() -> Bool)? = nil,
         scopeRefused: (() -> Void)? = nil,
         scopeUnavailable: (() -> Void)? = nil,
+        personalApproved: Bool = false,
         sendUnadmitted: (() -> Void)? = nil
     ) async -> Bool {
         let revision = clientRevision
@@ -1291,6 +1292,7 @@ final class Session: ObservableObject {
                 guard revision == clientRevision, (localDrafts?.enabled == true) == (draftScope != nil) else { return false }
             }
             let sendID: String
+            let reconcilePersonal = personalApproved && mobileSendIDs.isRetry(draftKey, scope: draftScope, revision: revision)
             if mobileSend {
                 guard revision == clientRevision else { return false }
                 switch mobileSendIDs.admission(text: message, message: draftKey, scope: draftScope, revision: revision) {
@@ -1313,7 +1315,18 @@ final class Session: ObservableObject {
             let queueRevision = chat.isBot ? state.botQueueRevision : nil
             guard allowsAI, clientRevision == revision else { return false }
             if mobileSend { refreshBufferedAccount(using: client, revision: revision, delay: 1) }
-            let receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope, requireAcknowledgement: mobileSend)
+            let receipt: SendReceipt
+            if personalApproved {
+                guard isMobileAccount, case let .bot(bot) = chat, chat.personalOpenAI, attachments.isEmpty else { return false }
+                receipt = try await client.sendPersonalText(message, bot: bot.id, thread: bot.threadId, id: sendID,
+                    scope: draftScope, retry: reconcilePersonal, authorize: { [weak self] in
+                        guard let self else { return false }
+                        return self.allowsAI && self.clientRevision == revision && self.isCurrent(client, generation: generation)
+                    })
+            } else {
+                guard !chat.personalOpenAI else { return false }
+                receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope, requireAcknowledgement: mobileSend)
+            }
             try requireCurrent(client, generation: generation)
             if mobileSend, chat.isBot, attachments.isEmpty, let consent = questionConsent,
                consent.revision == clientRevision, consent.profile.revision == hintRevision, consent.profile.settings.questions == true,

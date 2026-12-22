@@ -112,6 +112,9 @@ input:not([type="checkbox"]),
     transform: none;
   }
 }
+#loginButton:enabled {
+  font-weight: 700;
+}
 button:disabled {
   opacity: 0.55;
   cursor: default;

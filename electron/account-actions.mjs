@@ -19,7 +19,7 @@ export async function accountTask(request, view, args) {
     return {id: target.id};
   }
   if (action === "models") {
-    if (view.phoneOnly) return {models:[]};
+    if (view.phoneOnly || current.personal) return {models:[]};
     const {instances} = await request("/api/instances");
     const engine = instances.find(item => item.instanceId === "startupbot-text");
     return {models: (engine?.models?.options ?? []).map(row => row.id).filter(model => title(model,256))};
@@ -51,7 +51,7 @@ export async function accountTask(request, view, args) {
     requireValue(title(args.title,100));
     patch = {title:args.title.trim()};
   } else if (action === "model") {
-    requireValue(!view.phoneOnly && !current.busy && !view.binding.pending && title(args.model,256));
+    requireValue(!view.phoneOnly && !current.personal && !current.busy && !view.binding.pending && title(args.model,256));
     patch = {modelSelection:{instanceId:"startupbot-text",model:args.model},requireAvailableModel:true};
   } else if (action === "pin") {
     requireValue(typeof args.pinned === "boolean");

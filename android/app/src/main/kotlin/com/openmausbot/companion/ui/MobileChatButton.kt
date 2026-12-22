@@ -1,6 +1,7 @@
 package com.openmausbot.companion.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,18 +21,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.Checkbox
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -172,19 +169,6 @@ internal typealias LoginDialogHost = @Composable (
 ) -> Unit
 
 @Composable
-private fun LoginConsent(checked: Boolean, label: String, change: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = change),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Checkbox(checked = checked, onCheckedChange = null)
-        Text(label, modifier = Modifier.weight(1f))
-    }
-}
-
-@Composable
 internal fun MobileEmailLogin(
     connection: Connection,
     requestCode: (suspend (String) -> Boolean)?,
@@ -193,6 +177,7 @@ internal fun MobileEmailLogin(
     attemptId: String,
     dialog: LoginDialogHost,
     onConnect: (() -> Unit)? = null,
+    welcomeFooter: (@Composable () -> Unit)? = null,
     close: () -> Unit,
 ) {
     val session = LocalCompanion.current.session
@@ -202,7 +187,6 @@ internal fun MobileEmailLogin(
     var email by rememberSaveable { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var handoffAvailable by rememberSaveable { mutableStateOf(false) }
-    var allowDrafts by remember { mutableStateOf(false) }
     val browser = LocalUriHandler.current
     var choosing by rememberSaveable { mutableStateOf(false) }
     var sent by rememberSaveable { mutableStateOf(false) }
@@ -241,7 +225,6 @@ internal fun MobileEmailLogin(
                 if (sent && (result.reason == MobileAuthFailure.BROWSER_REQUIRED || result.reason == MobileAuthFailure.CODE_DENIED)) {
                     sent = false
                     code = ""
-                    allowDrafts = false
                     handoffAvailable = false
                     recoveryEmails = MobileCodeRecovery.forget(recoveryEmails, email)
                     if (result.reason == MobileAuthFailure.BROWSER_REQUIRED) {
@@ -292,6 +275,7 @@ internal fun MobileEmailLogin(
                     if (onConnect != null) Text(stringResource(R.string.ui_login_signup_email), style = MaterialTheme.typography.bodyMedium)
                     OutlinedTextField(email, { email = it; error = null }, enabled = !busy, singleLine = true,
                         modifier = Modifier.fillMaxWidth().focusRequester(emailFocus), textStyle = inputStyle,
+                        shape = loginFieldShape,
                         label = { Text(stringResource(if (onConnect == null) R.string.mobile_email else R.string.ui_login_your_email)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                     Button(modifier = Modifier.fillMaxWidth().heightIn(min = CompanionSpacing.primaryControl), enabled = !busy && email.isNotBlank(), onClick = {
@@ -307,13 +291,15 @@ internal fun MobileEmailLogin(
                     }
                     if (onConnect != null) ProviderChoices(onConnect) { emailFocus.requestFocus() }
                     accountTerms()
+                    if (welcomeFooter != null) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) { welcomeFooter() }
+                    }
                 } else {
                     Text(email.trim())
                     if (!sent && device == null) {
                         fun start(password: Boolean) {
                             if (busy || codeRequest.state(attemptId) == MobileCodeRequestState.Pending) return
                             passwordMode = password
-                            allowDrafts = false
                             error = null
                             when {
                                 password -> codeRequest.startDevice(attemptId, email.trim(), requestDevice)
@@ -336,7 +322,6 @@ internal fun MobileEmailLogin(
                         sent = false
                         code = ""
                         error = null
-                        allowDrafts = false
                     }) { Text(stringResource(R.string.mobile_change_email), textAlign = TextAlign.Center) }
                 }
                 val existingHandoff = MobileCodeRecovery.handoff(recoveryEmails, email)
@@ -344,7 +329,6 @@ internal fun MobileEmailLogin(
                     TextButton(modifier = actionSize, enabled = !busy, onClick = {
                         sent = true
                         handoffAvailable = existingHandoff
-                        allowDrafts = false
                         error = null
                     }) {
                         Text(stringResource(R.string.mobile_use_existing_code), textAlign = TextAlign.Center)
@@ -372,15 +356,15 @@ internal fun MobileEmailLogin(
                         SignInSecretField(value, {
                             if (account.needsFactor) account.factor = it
                             else if (passwordMode) account.password = it
-                            else code = it
+                            else code = buildString {
+                                for (character in it) {
+                                    append(character.digitToIntOrNull()?.digitToChar() ?: character)
+                                }
+                            }
                             error = null
                         }, enabled = !busy, label = stringResource(label),
                             options = KeyboardOptions(keyboardType =
                                 if (!account.needsFactor && !passwordMode) KeyboardType.NumberPassword else KeyboardType.Password))
-                    }
-                    Text(stringResource(R.string.mobile_save_history), modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall)
-                    if (device?.desktopHandoff ?: handoffAvailable) {
-                        LoginConsent(allowDrafts, stringResource(R.string.mobile_allow_drafts)) { allowDrafts = it }
                     }
                 }
                 error?.let { Text(it) }
@@ -394,7 +378,7 @@ internal fun MobileEmailLogin(
                 passwordMode && (account.password.length !in 1..128 || account.answer.isEmpty()) -> false
                 account.needsFactor -> account.factor.isNotBlank()
                 passwordMode -> true
-                else -> code.isNotBlank()
+                else -> code.trim().let { it.length == 8 && it.all { digit -> digit in '0'..'9' } }
             }
             val enabled = !busy && canSubmit
             // Only Privacy can enable account AI sharing. Sign-in never grants it.
@@ -405,7 +389,7 @@ internal fun MobileEmailLogin(
                 scope.launch {
                     try {
                         if (grant == null) {
-                            session.signInToMobile(connection, email.trim(), code.trim(), allowDrafts, aiSharing = false)
+                            session.signInToMobile(connection, email.trim(), code.trim(), handoffAvailable, aiSharing = false)
                             close()
                         } else {
                             val login = NativeAccountLogin()
@@ -437,7 +421,7 @@ internal fun MobileEmailLogin(
                             // A transient poll error leaves this step active for the next Sign in.
                             val outcome = account.confirmation ?: return@launch
                             val signedIn = outcome.exchange {
-                                session.finishMobileDevice(connection, email.trim(), grant, allowDrafts, aiSharing = false)
+                                session.finishMobileDevice(connection, email.trim(), grant, grant.desktopHandoff, aiSharing = false)
                             }
                             if (!signedIn) {
                                 account.confirmation = null
@@ -464,7 +448,11 @@ internal fun MobileEmailLogin(
                 accountTerms()
                 Button(modifier = Modifier.fillMaxWidth().heightIn(min = CompanionSpacing.primaryControl),
                     enabled = enabled, onClick = { submit() }) {
-                    Text(stringResource(R.string.mobile_sign_in), textAlign = TextAlign.Center)
+                    Text(
+                        stringResource(R.string.mobile_sign_in),
+                        fontWeight = if (enabled) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             } else if (grant != null) {
                 Button(modifier = actionSize, enabled = enabled, onClick = { submit() }) {

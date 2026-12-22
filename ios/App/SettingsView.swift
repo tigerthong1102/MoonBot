@@ -627,6 +627,23 @@ struct PrivacySettingsView: View {
     @EnvironmentObject private var session: Session
     @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
 
+    @State private var draftScope: CompanionClient.MobileHistoryScope?
+    @State private var draftRevision: UUID?
+    @State private var updatingDrafts = false
+    @State private var draftUpdateFailed = false
+
+    private func updateDrafts(_ enabled: Bool, scope: CompanionClient.MobileHistoryScope) {
+        guard !updatingDrafts, let revision = draftRevision, revision == session.clientRevision else { return }
+        updatingDrafts = true
+        Task {
+            let result = try? await session.reviewClient(revision).setDraftPrompts(enabled, scope: scope)
+            guard revision == session.clientRevision else { return }
+            updatingDrafts = false
+            draftUpdateFailed = result?.account != scope.account || result?.draftPrompts != enabled
+            if !draftUpdateFailed { draftScope = result }
+        }
+    }
+
     var body: some View {
         Form {
             if session.isMobileAccount, let id = session.connection?.id {
@@ -634,6 +651,16 @@ struct PrivacySettingsView: View {
                     PersonalUpdatesView(connectionID: id)
                 } label: {
                     Label(UpdatesTitle.localized(locale), systemImage: "slider.horizontal.3")
+                }
+                Section {
+                    if draftRevision == session.clientRevision, let scope = draftScope, let enabled = scope.draftPrompts {
+                        Toggle(isOn: Binding(get: { enabled }, set: { updateDrafts($0, scope: scope) })) {
+                            Text("Send desktop tasks to my receiving computer", tableName: "StartupBotMobile")
+                        }.disabled(updatingDrafts)
+                    }
+                    if draftUpdateFailed {
+                        Text("Something went wrong").foregroundStyle(.red)
+                    }
                 }
             }
 
@@ -680,6 +707,17 @@ struct PrivacySettingsView: View {
                     Text("Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
                 }
             }
+        }
+        .task(id: session.clientRevision) {
+            guard session.isMobileAccount else { return }
+            let revision = session.clientRevision
+            draftRevision = nil
+            updatingDrafts = false
+            draftUpdateFailed = false
+            let scope = try? await session.reviewClient(revision).mobileHistoryScope()
+            guard !Task.isCancelled, session.clientRevision == revision else { return }
+            draftScope = scope
+            draftRevision = revision
         }
         .navigationTitle(ProductPrivacyCopy.title)
         .navigationBarTitleDisplayMode(.inline)

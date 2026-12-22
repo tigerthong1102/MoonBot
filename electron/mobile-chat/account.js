@@ -37,6 +37,10 @@ function expire() {
   $("reportTitle").hidden = $("accountSecurity").hidden = $("logout").hidden = true;
   status("expired");
 }
+function needsEmailCode() {
+  return $("otp").required && !/^[0-9]{8}$/.test($("otp").value.trim());
+}
+
 function controls() {
   if (ended) return;
   for (const id of ["loginButton", "legacyCode", "browserOpen", "accountSecurity", "logout", "change", "threads", "refresh", "older", "otp"])
@@ -44,7 +48,7 @@ function controls() {
   $("refreshReport").disabled = $("reportTitle").disabled = busy || !signed;
   $("email").readOnly = busy || !$("verify").hidden;
   $("loginButton").hidden = !offersBrowser && $("verify").hidden;
-  $("loginButton").disabled = busy || ($("otp").required && !$("otp").value.trim());
+  $("loginButton").disabled = busy || needsEmailCode();
   $("toolsTitle").disabled = $("create").disabled = busy || !view;
   const active = view?.threads.find(row => row.id === view.id);
   $("stopTurn").hidden = flight ? !flight.turnId : !active?.busy || !active.turnId;
@@ -206,6 +210,7 @@ $("report").oncancel = closeUsage;
 $("accountSecurity").onclick = () => run(async () => { await call("security"); status(); });
 $("login").onsubmit = (event) => {
   event.preventDefault();
+  if (needsEmailCode()) return;
   run(async () => {
     if ($("verify").hidden) {
       let legacy = !offersBrowser || event.submitter === $("legacyCode");
@@ -311,7 +316,12 @@ $("compose").onsubmit = (event) => {
     flight = {scope:{viewId:view.viewId,threadId:view.id},stopping:false};
     monitor(flight);
     try {
-      await call("send", { viewId: view.viewId, threadId: view.id, model: view.threads.find(row => row.id === view.id)?.model || undefined, text, consent: $("consent").checked });
+      const result = await call("send", { viewId: view.viewId, threadId: view.id, model: view.threads.find(row => row.id === view.id)?.model || undefined, text, consent: $("consent").checked });
+      if (result?.cancelled) {
+        if (view) receipts.delete(view.viewId);
+        status();
+        return;
+      }
     } catch (error) {
       if (error.message !== "uncertain" && view) receipts.delete(view.viewId);
       sendError = error.message;

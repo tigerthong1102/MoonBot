@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.ActivityDetail
+import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Session
 import kotlinx.coroutines.delay
@@ -94,7 +95,9 @@ internal fun PrivacyDialog(close: () -> Unit) {
         title = { Text(stringResource(R.string.startupbot_privacy_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(CompanionSpacing.row)) {
-                val sharing = LocalCompanion.current.session.mobileSharing
+                val session = LocalCompanion.current.session
+                val connection by session.connection.collectAsState()
+                val sharing = session.mobileSharing
                 val permission by sharing.choice.collectAsState()
                 permission?.let { choice ->
                     Row(
@@ -109,6 +112,9 @@ internal fun PrivacyDialog(close: () -> Unit) {
                         androidx.compose.material3.Switch(checked = choice.allowed, onCheckedChange = null)
                     }
                     Footnote(stringResource(R.string.startupbot_chat_disclosure))
+                }
+                connection?.takeIf { it.isMobileAccount }?.let { account ->
+                    DraftPromptPreference(session, account.id)
                 }
                 Row(
                     Modifier.fillMaxWidth().toggleable(
@@ -702,6 +708,38 @@ internal fun shortenedAddress(address: String): String {
     return address.take(leading) + "…" + address.takeLast(6)
 }
 
+
+@Composable
+private fun DraftPromptPreference(session: Session, id: String) {
+    val epoch by session.clientEpoch.collectAsState()
+    val coroutine = rememberCoroutineScope()
+    var setting by remember(id, epoch) { mutableStateOf<CompanionClient.MobileHistoryScope?>(null) }
+    var busy by remember(id, epoch) { mutableStateOf(false) }
+    var failed by remember(id, epoch) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(id, epoch) {
+        setting = session.mobileAccountRequest(id) { it.mobileHistoryScope() }
+    }
+    val scope = setting ?: return
+    val enabled = scope.draftPrompts ?: return
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET).toggleable(enabled, enabled = !busy, role = Role.Switch) { value ->
+            if (session.clientEpoch.value != epoch || busy) return@toggleable
+            busy = true
+            coroutine.launch {
+                if (session.clientEpoch.value != epoch) return@launch
+                val saved = session.mobileAccountRequest(id) { it.setDraftPrompts(scope, value) }
+                failed = saved?.account != scope.account || saved.draftPrompts != value
+                if (!failed) setting = saved
+                busy = false
+            }
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.mobile_allow_drafts), modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(checked = enabled, onCheckedChange = null, enabled = !busy)
+    }
+    if (failed) Text(stringResource(R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
+}
 
 @Composable
 private fun EraseMobileHistoryButton(session: Session) {

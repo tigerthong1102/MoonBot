@@ -99,8 +99,7 @@ async function openLoaded(messages: Message[] = [ask, answer]) {
   fixture.load.mockResolvedValue({ messages, activeLeafId: messages.at(-1)?.id ?? null });
   render(sent());
   flushSync(() => chip().click());
-  await settle();
-  flushSync(() => {});
+  await vi.waitFor(() => expect(rows()).toHaveLength(messages.length));
 }
 
 describe("a teammate's hand-off line", () => {

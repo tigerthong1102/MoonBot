@@ -20,6 +20,15 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            if session.isMobileAccount, let connection = session.connection {
+                StandaloneAccountSection(connectionID: connection.id, revision: session.clientRevision) {
+                    NavigationLink { ConnectionSecurityView() } label: {
+                        ComputerSettingsRow(name: Text(verbatim: connection.name), status: statusText,
+                                            connected: session.status == .live, symbol: "iphone")
+                    }
+                }
+                .id(session.clientRevision)
+            }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
                     PersonalInboxView(origin: origin).background { ChatPaperView() }.navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
@@ -27,15 +36,7 @@ struct SettingsView: View {
                     Label("Messages", image: "MessagesCrest")
                 }
             }
-            if session.isMobileAccount, let connection = session.connection {
-                Section {
-                    NavigationLink { ConnectionSecurityView() } label: {
-                        ComputerSettingsRow(name: Text(verbatim: connection.name), status: statusText,
-                                            connected: session.status == .live, symbol: "iphone")
-                    }
-                } header: {
-                    Text("Standalone account", tableName: "StartupBotMobile")
-                }
+            if session.isMobileAccount {
                 Section {
                     NavigationLink { ConnectedComputersView() } label: {
                         Label("Computers", systemImage: "laptopcomputer")

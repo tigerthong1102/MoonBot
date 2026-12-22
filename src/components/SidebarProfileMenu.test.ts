@@ -336,6 +336,22 @@ describe("profileMenuItems", () => {
     expect(build({ phone: null, plan: null }).map((item) => item.key)).toEqual(["account", "settings", "support"]);
   });
 
+  it("keeps Compare plans under the profile even when Cloud billing lives on the rail", () => {
+    const onComparePlans = vi.fn();
+    for (const simple of [undefined, { tools: [] }]) {
+      for (const sidebarShortcuts of [true, false]) {
+        const items = build({ onComparePlans, simple, sidebarShortcuts });
+        expect(items.slice(0, 3).map((row) => row.key)).toEqual(["account", "compare-plans", "phone-devices"]);
+        expect(items[1]!.label).toBe("Compare plans");
+        expect(items.some(row => row.key === "plan")).toBe(!sidebarShortcuts);
+        expect(onComparePlans).not.toHaveBeenCalled();
+        items[1]!.onSelect();
+        expect(onComparePlans).toHaveBeenCalledOnce();
+        onComparePlans.mockClear();
+      }
+    }
+  });
+
   it("offers the AI Twin shortcut next to Your account when the current desktop supports it", () => {
     const onSelect = vi.fn();
     const twin = { key: "ai-twin", label: "AI Twin", subtitle: "Save answers in your own words", onSelect };

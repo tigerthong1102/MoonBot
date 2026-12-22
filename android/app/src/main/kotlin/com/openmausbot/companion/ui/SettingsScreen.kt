@@ -164,7 +164,6 @@ fun SettingsScreen(
     val environment = LocalCompanion.current
     val session = environment.session
     val connection by session.connection.collectAsState()
-    val isStandalone = connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     val connections by session.connections.collectAsState()
     val mobileAccount = connection?.isMobileAccount == true
     val status by session.status.collectAsState()
@@ -221,6 +220,16 @@ fun SettingsScreen(
                 .padding(horizontal = CompanionSpacing.section, vertical = CompanionSpacing.row),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            connection?.takeIf { it.isMobileAccount }?.let { account ->
+                key(account.id) {
+                    SettingsSection(stringResource(R.string.usage_account)) {
+                        if (status != Session.Status.Unauthorized) AiPlansButton()
+                        AccountUsageButton(session, account.id)
+                        MobileSecurityButton(account)
+                    }
+                }
+            }
+
             SettingsSection(null) {
                 val context = LocalContext.current
                 SettingsButton(stringResource(R.string.ui_language)) {
@@ -316,12 +325,12 @@ fun SettingsScreen(
                     text = if (alwaysOnEnabled) stringResource(R.string.ui_turn_off) else stringResource(R.string.ui_turn_on),
                     onClick = environment.onToggleAlwaysOn,
                 )
-                if (isStandalone) {
+                if (mobileAccount) {
                     Footnote(stringResource(R.string.today_open_receipts))
                     Footnote(stringResource(R.string.mobile_routines_notifications_unavailable))
                 }
                 Footnote(
-                    if (isStandalone) {
+                    if (mobileAccount) {
                         stringResource(R.string.mobile_routines_background_limits)
                     } else if (alwaysOnEnabled) {
                         stringResource(R.string.settings_background_on)
@@ -343,15 +352,11 @@ fun SettingsScreen(
                 SettingsButton(stringResource(R.string.ui_quick_replies)) { editingQuickReplies = true }
                 Footnote(activityDetail.caption)
                 MobileChatButton()
-                if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
-                    connection?.id?.let { id ->
-                        key(id) {
-                            connection?.let { MobileSecurityButton(it) }
-                            AccountUsageButton(session, id)
-                            NativeTodayButton(session, id)
-                            ManagedAiScheduleButton(session, id)
-                            EraseMobileHistoryButton(session)
-                        }
+                connection?.takeIf { it.isMobileAccount }?.let { account ->
+                    key(account.id) {
+                        NativeTodayButton(session, account.id)
+                        ManagedAiScheduleButton(session, account.id)
+                        EraseMobileHistoryButton(session)
                     }
                 }
             }

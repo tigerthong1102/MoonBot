@@ -497,6 +497,10 @@
     <string name="twin_profile_revised">Изменённый ответ</string>
     <string name="twin_profile_review">Сохранить для проверки</string>
     <string name="phone_twin_sensitive">Перед сохранением удалите данные для входа или оплаты. Заблокированное содержимое не сохранено.</string>
+    <string name="usage_account">Аккаунт</string>
+    <string name="usage_billing">Оплата</string>
+    <string name="usage_see_plans">Посмотреть тарифы ИИ</string>
+    <string name="usage_plans_account">Войдите в браузере в тот же аккаунт StartupBot.</string>
     <string name="usage_title">Баланс и использование ИИ</string>
     <string name="usage_available">Доступно для ИИ</string>
     <string name="usage_expiry">Ближайшая дата истечения срока действия средств</string>

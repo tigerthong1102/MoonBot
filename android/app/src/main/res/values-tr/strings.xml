@@ -497,6 +497,10 @@
     <string name="twin_profile_revised">Düzenlenmiş yanıt</string>
     <string name="twin_profile_review">İnceleme için kaydet</string>
     <string name="phone_twin_sensitive">Kaydetmeden önce oturum açma veya ödeme bilgilerini kaldırın. Engellenen içerik kaydedilmedi.</string>
+    <string name="usage_account">Hesap</string>
+    <string name="usage_billing">Faturalandırma</string>
+    <string name="usage_see_plans">Yapay zekâ planlarını görüntüle</string>
+    <string name="usage_plans_account">Tarayıcınızda aynı StartupBot hesabıyla oturum açın.</string>
     <string name="usage_title">Bakiye ve kullanım</string>
     <string name="usage_available">Yapay zekâ için kullanılabilir</string>
     <string name="usage_expiry">En erken sona erecek kredinin bitiş tarihi</string>

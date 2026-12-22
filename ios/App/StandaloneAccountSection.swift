@@ -1,0 +1,193 @@
+import CompanionCore
+import StoreKit
+import SwiftUI
+
+struct AIPlanLink {
+    enum Section: String {
+        case plans, billing
+    }
+
+    private let origin: String
+
+    init?(_ setting: String?) {
+        let pattern = #"\Ahttps://(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.startupbot\.ai\z"#
+        guard let setting, setting.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        origin = setting
+    }
+
+    static func matchesGateway(_ connection: Connection, origin: String?) -> Bool {
+        guard let origin else { return false }
+        return connection.activeEndpoint?.url == origin && connection.serverEnvironmentId == "startupbot-mobile:" + origin
+    }
+
+    func destination(locale: Locale, section: Section = .plans, storefront: () async -> String? = { await Storefront.current?.countryCode }) async -> URL? {
+        guard await storefront() == "USA", !Task.isCancelled else { return nil }
+        let language = locale.language.languageCode?.identifier == "vi" ? "vi" : "en"
+        return URL(string: origin + "/?lang=" + language + "#" + section.rawValue)
+    }
+}
+
+struct StandaloneAccountSection<Profile: View>: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let connectionID: String
+    let revision: UUID
+    @ViewBuilder let profile: Profile
+    @State private var eligible = false
+    @State private var plan: PlanStatus = .loading
+    @State private var opening: Task<Void, Never>?
+    @State private var failed = false
+
+    private enum PlanStatus {
+        case loading, available(String?), unavailable
+    }
+
+    private var link: AIPlanLink? {
+        AIPlanLink(Bundle.main.object(forInfoDictionaryKey: "StartupBotAIBillingOrigin") as? String)
+    }
+
+    private var current: Bool {
+        guard phase == .active, session.status == .live, session.clientRevision == revision,
+              let connection = session.connection, connection.id == connectionID else { return false }
+        return AIPlanLink.matchesGateway(connection, origin: MobileChatButton.connection?.activeEndpoint?.url)
+    }
+
+    var body: some View {
+        Section {
+            profile
+                .task(id: current) {
+                    eligible = false
+                    guard current, let link else { return }
+                    await updateEligibility(link)
+                    for await _ in Storefront.updates {
+                        guard !Task.isCancelled else { return }
+                        await updateEligibility(link)
+                    }
+                }
+            if current && eligible {
+                planRow
+                    .task { await refreshPlan() }
+                    .onDisappear {
+                        opening?.cancel()
+                        opening = nil
+                        failed = false
+                        plan = .loading
+                    }
+                Button { open(.billing) } label: {
+                    HStack {
+                        Text("Billing", tableName: "StartupBotMobile")
+                        Spacer()
+                        Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("account-ai-billing")
+                .disabled(opening != nil)
+            }
+        } header: {
+            Text("Standalone account", tableName: "StartupBotMobile")
+        }
+    }
+
+    private var planRow: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            VStack(alignment: .leading, spacing: 4) {
+                Group {
+                    if case let .available(name?) = plan {
+                        Text(verbatim: name)
+                    } else {
+                        Text(verbatim: "StartupBot AI")
+                    }
+                }
+                .font(.body.weight(.medium))
+                .accessibilityIdentifier("account-ai-plan-name")
+                if case .unavailable = plan {
+                    Text("Data unavailable", tableName: "StartupBotMobile")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Text("Use the same account in your browser.", tableName: "StartupBotMobile")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                if failed {
+                    Text("Try again.").font(.footnote)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button(action: { open(.plans) }) {
+                Text("See AI plans", tableName: "StartupBotMobile")
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Color(uiColor: .systemBackground))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.primary, in: Capsule())
+                    .frame(minHeight: 46)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("account-ai-plans")
+            .disabled(opening != nil)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func refreshPlan() async {
+        plan = .loading
+        do {
+            let name = try await activePlan()
+            guard current, !Task.isCancelled else { return }
+            plan = .available(name)
+        } catch {
+            guard current, !Task.isCancelled else { return }
+            plan = .unavailable
+        }
+    }
+
+    private func activePlan() async throws -> String? {
+        #if DEBUG && AI_PLAN_FIXTURE && targetEnvironment(simulator)
+        guard let preview = AIPlanPreview.current else { throw CancellationError() }
+        return try await preview.activePlan()
+        #else
+        let usage = try await session.accountUsage(connectionID: connectionID, revision: revision)
+        guard let commercial = usage.commercial, commercial.active else { return nil }
+        return commercial.name
+        #endif
+    }
+
+    private func destination(_ link: AIPlanLink, section: AIPlanLink.Section = .plans, onTap: Bool) async -> URL? {
+        #if DEBUG && AI_PLAN_FIXTURE && targetEnvironment(simulator)
+        return await AIPlanPreview.current?.destination(link, locale: locale, section: section, onTap: onTap)
+        #else
+        return await link.destination(locale: locale, section: section)
+        #endif
+    }
+
+    private func updateEligibility(_ link: AIPlanLink) async {
+        let allowed = await destination(link, onTap: false) != nil
+        guard !Task.isCancelled else { return }
+        eligible = allowed
+    }
+
+    private func open(_ section: AIPlanLink.Section) {
+        guard opening == nil, current, eligible, let link else { return }
+        failed = false
+        opening = Task {
+            defer { if !Task.isCancelled { opening = nil } }
+            let url = await destination(link, section: section, onTap: true)
+            guard !Task.isCancelled, current, eligible else { return }
+            guard let url else { eligible = false; return }
+            let opened = await UIApplication.shared.open(url)
+            if !Task.isCancelled { failed = !opened }
+        }
+    }
+}

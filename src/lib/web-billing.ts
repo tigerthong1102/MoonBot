@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { relayLink, serverFetch } from "./relay-server";
 import { readSessionState, type SessionState } from "./session";
 
 export const webApp = "https://app.startupbot.ai";
@@ -31,20 +32,20 @@ export function openBillingTab(url: URL, session: string) {
 }
 
 export async function activeWebPlan(id: string, signal: AbortSignal) {
-  if (!id || signal.aborted) return;
-  const response = await fetch("/api/account-usage", {
+  if (!id || signal.aborted || relayLink()) return;
+  const response = await serverFetch("/api/account-usage", {
     headers: { "x-startupbot-session": id },
     signal, credentials: "same-origin", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer",
   });
   if (!response.ok || signal.aborted || !response.headers.get("content-type")?.startsWith("application/json")) return;
   const result = await response.json();
   const plan = result?.commercial;
-  if (signal.aborted || result?.sessionId !== id || typeof result.account !== "string" ||
+  if (signal.aborted || relayLink() || result?.sessionId !== id || typeof result.account !== "string" ||
       !result.account || plan?.active !== true ||
       !Number.isSafeInteger(plan.end) || plan.end <= Date.now() || typeof plan.name !== "string" ||
       !plan.name.trim() || plan.name.length > 100) return;
   const current = await readSessionState(undefined, true);
-  if (!signal.aborted && current.kind === "session" && current.id === id && current.expiresAt > Date.now() &&
+  if (!signal.aborted && !relayLink() && current.kind === "session" && current.id === id && current.expiresAt > Date.now() &&
       current.scopes.includes("admin") && !current.team && !current.cloudGuest && plan.end > Date.now())
     return { name: plan.name as string, end: Math.min(plan.end, current.expiresAt) };
 }

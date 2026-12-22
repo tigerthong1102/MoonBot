@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { activeWebPlan } from "./web-billing";
+import { setRelayLink } from "./relay-server";
 import { readSessionState } from "./session";
 
 vi.mock("./session", () => ({ readSessionState: vi.fn() }));
@@ -7,8 +8,24 @@ const user = { kind: "session" as const, label: "Me", scopes: ["admin"], expires
 const plan = { name: "StartupBot Max", active: true, end: Date.now() + 60000 };
 
 afterEach(() => {
+  setRelayLink(null);
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+});
+
+it("never forwards a hosted account identifier to a paired computer or uses its plan", async () => {
+  const relay = { fetch: vi.fn(), close: vi.fn() };
+  const load = vi.fn(async () => {
+    setRelayLink(relay);
+    return Response.json({ account: "buyer", sessionId: user.id, commercial: plan });
+  });
+  vi.stubGlobal("fetch", load);
+  const { signal } = new AbortController();
+  expect(await activeWebPlan(user.id, signal)).toBeUndefined();
+  expect(await activeWebPlan(user.id, signal)).toBeUndefined();
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(relay.fetch).not.toHaveBeenCalled();
+  expect(readSessionState).not.toHaveBeenCalled();
 });
 
 it("shows a current entitlement only after a same-session server read", async () => {

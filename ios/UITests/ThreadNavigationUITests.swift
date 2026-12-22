@@ -212,6 +212,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(privacy.isHittable)
         privacy.tap()
         let toggle = app.switches["privacy-ai-sharing"]
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         XCTAssertEqual(toggle.value as? String, "0")
         app.buttons["Done"].tap()

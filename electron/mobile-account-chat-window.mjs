@@ -1,3 +1,5 @@
+import { accountIssuer, accountGateway } from "./account-sign-in.mjs";
+import { humanCheck } from "./account-human-check.mjs";
 import { readFileSync } from "node:fs";
 import { inboxSkinCSS } from "../cloudflare/control-plane/inbox/skin-css.mjs";
 import { DEFAULT_SKIN, isKnownSkin, skinChrome } from "./skin-overlay.cjs";
@@ -96,6 +98,16 @@ function accountText(language) {
       reportPrior: t("native.accountChat.reportPrior"),
       reportMissing: t("native.accountChat.reportMissing"),
       accountSecurity: t("native.accountChat.accountSecurity"),
+      passwordLabel: t("native.accountChat.passwordLabel"),
+      factorLabel: t("native.accountChat.factorLabel"),
+      credentials: t("native.accountChat.credentials"),
+      verification: t("native.accountChat.verification"),
+      signInLimited: t("native.accountChat.signInLimited"),
+      deliveryUnconfirmed: t("native.accountChat.deliveryUnconfirmed"),
+      allowAndSend: t("native.accountChat.allowAndSend"),
+      chatDisclosure: t("native.accountChat.chatDisclosure"),
+      notNow: t("native.accountChat.notNow"),
+      sharingTitle: t("native.accountChat.sharingTitle"),
       deviceLogin: t("native.accountChat.deviceLogin"),
       deviceMatch: t("native.accountChat.deviceMatch"),
       devicePending: t("native.accountChat.devicePending"),
@@ -263,7 +275,9 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
       });
       if (response !== 1 || window.isDestroyed() || current !== entry) return false;
       return signPersonalApproval(app.getPath("userData"), safeStorage, confirmation);
-    });
+    }, issuer === accountIssuer || (issuer === undefined && configured === accountGateway)
+      ? {language, check: signal => humanCheck(window, signal, accountText(language).labels.sign)}
+      : undefined);
     window.once("closed", client.dispose);
     // A reload must not leave a signed-in main process behind a new login form.
     contents.once("did-finish-load", () => contents.once("did-start-navigation", () => {
@@ -276,7 +290,7 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
       if (op === "info") {
         try {
           const styles = inboxSkinCSS(readFileSync(new URL("../src/styles.css", import.meta.url), "utf8"));
-          return { ...accountText(language), host: url.host, skin, styles };
+          return { ...accountText(language), host: url.host, skin, styles, inApp: client.inApp };
         } catch {
           current = undefined;
           stop(entry);

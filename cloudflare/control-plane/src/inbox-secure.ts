@@ -1,19 +1,19 @@
-import { readPart, reservePart } from "./inbox-secure-media";
+import { binaryLimit, binaryPart, readPart, reservePart, unpackPart } from "./inbox-secure-media";
 import { z } from "zod";
 import { importJWK } from "jose";
-import { authenticate, fingerprint, wrap, type Device } from "./inbox-envelope";
+import { authenticate, fingerprint, objectFileBytes, objectParts, privateParts, wrap, type Device } from "./inbox-envelope";
 import { dbNow, sessionExpiry } from "./inbox-generated-authority";
 import { canPost } from "./inbox-files";
 import { visiblePost } from "./inbox-history";
 import { day, limit } from "./inbox-safety";
-import { HTTPError, json, readBoundedJSON } from "./http";
+import { HTTPError, json, readBoundedBody, readBoundedJSON } from "./http";
 import type { InboxEnv } from "./personal-inbox-worker";
 
 const coordinate = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const point = z.strictObject({ kty: z.literal("EC"), crv: z.literal("P-256"), x: coordinate, y: coordinate });
 const register = z.strictObject({ encryption: point, signing: point });
 const message = z.strictObject({ nonce: z.uuid(), packet: z.string().max(180000) });
-const index = z.int().min(0).max(95);
+const index = z.int().min(0).max(privateParts - 1);
 const part = z.strictObject({ nonce: z.uuid(), index, packet: z.string().min(50).max(700000) });
 export const securePath = /^\/api\/rooms\/([0-9a-f-]{36})\/secure(?:\/(keys|enable|part|progress))?$/;
 export const secureBytes = 181000;
@@ -61,19 +61,22 @@ export async function secureInbox(
     const state = await db
       .prepare(
         `SELECT
-      (SELECT count(*) FROM inbox_sealed_parts WHERE room=?1 AND author=?2 AND nonce=?3) AS uploaded,
+      (SELECT json_group_array(part) FROM inbox_sealed_parts WHERE room=?1 AND author=?2 AND nonce=?3) AS received,
       EXISTS(SELECT 1 FROM inbox_posts WHERE room=?1 AND author=?2 AND nonce=?3 AND sealed IS NOT NULL) AS sent
       WHERE EXISTS(${active}) AND EXISTS(${canPost})`,
       )
       .bind(room, user, nonce.data)
-      .first<{ uploaded: number; sent: number }>();
+      .first<{ received: string; sent: number }>();
     if (!state) throw unavailable();
-    return json(state);
+    const received: number[] = JSON.parse(state.received);
+    const uploaded = received.length;
+    return json({ sent: state.sent, uploaded, ...(received.some(i => i >= uploaded) && { received }) });
   }
   if (action === "part" && req.method === "GET") {
     if (!allowFiles(env)) throw new HTTPError(415, "attachment_blocked");
     const q = new URL(req.url).searchParams;
-    const i = index.safeParse(Number(q.get("index")));
+    const binary = q.get("format") === "binary";
+    const i = (binary ? z.int().min(0).max(objectParts - 1) : index).safeParse(Number(q.get("index")));
     const seq = z
       .int()
       .positive()
@@ -91,7 +94,11 @@ export async function secureInbox(
     if (!record) throw unavailable();
     const packet = await readPart(env, record);
     if (record.object_id && (await statement.first("object_id")) !== record.object_id) throw unavailable();
-    return json({ packet });
+    if (binary) return new Response(packet, { headers: {
+      "Content-Type": "application/octet-stream", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+    } });
+    if (packet.byteLength > 524288 + 554) throw invalid();
+    return json({ packet: unpackPart(packet) });
   }
   if (req.method !== "POST") throw new HTTPError(405, "method_not_allowed");
   if (action === "enable") {
@@ -142,14 +149,26 @@ export async function secureInbox(
       if (!result.meta.changes) throw changed();
       notify();
     }
-    return json({ ...(await roster(db, room, user)), files: allowFiles(env) });
+    return json({ ...(await roster(db, room, user)), files: allowFiles(env), ...(env.INBOX_MEDIA && { objectFileBytes }) });
   }
   if (action === "part") {
     if (!allowFiles(env)) throw new HTTPError(415, "attachment_blocked");
     await limit(db, user, "inbox_sealed_upload", 300, 60000);
-    const input = part.safeParse(await readBoundedJSON(req, 701000));
-    if (!input.success) throw invalid();
-    const { nonce, index: i, packet } = input.data;
+    let nonce: string, i: number, packet: string | Uint8Array<ArrayBuffer>;
+    if (req.headers.get("content-type") === "application/octet-stream") {
+      if (!env.INBOX_MEDIA) throw unavailable();
+      const q = new URL(req.url).searchParams;
+      const key = z.uuid().safeParse(q.get("nonce"));
+      const position = z.int().min(0).max(objectParts - 1).safeParse(Number(q.get("index") ?? -1));
+      if (!key.success || !position.success) throw invalid();
+      nonce = key.data;
+      i = position.data;
+      packet = binaryPart(await readBoundedBody(req, binaryLimit), i);
+    } else {
+      const input = part.safeParse(await readBoundedJSON(req, 701000));
+      if (!input.success) throw invalid();
+      ({ nonce, index: i, packet } = input.data);
+    }
     if (!(await db.prepare(`SELECT 1 WHERE EXISTS(${canPost}) AND EXISTS(${active})`).bind(room, user).first()))
       throw unavailable();
     await limit(db, user, "inbox_sealed_day", 480, day);

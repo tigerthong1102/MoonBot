@@ -222,7 +222,7 @@ function errorText(error) {
     invalid_plugin: t("apps.localPanels.invalid"),
     share_too_large: t("personalInbox.maxSize", { size: "64 KB" }),
     skill_file_length: t("personalInbox.skillLength"),
-    request_too_large: me ? t("personalInbox.maxSize", { size: fileSize(me.maxFileBytes) }) : t("personalInbox.tooLarge"),
+    request_too_large: me ? t("personalInbox.maxSize", { size: fileSize(privacy.maxBytes() ?? me.maxFileBytes) }) : t("personalInbox.tooLarge"),
     outreach_paused: t("personalInbox.outreachPaused"),
     rate_limited: t("personalInbox.rateLimit"),
     twin_handle_unavailable: t("personalInbox.groupTwinHandleUnavailable"),
@@ -248,10 +248,11 @@ async function api(path, data, signal) {
       ? { signal, headers: sender }
       : {
           method: "POST", signal,
-          headers: { ...sender, "Content-Type": "application/json", "x-inbox-language": language, "x-inbox-language-source": pickedLanguage || !el("desktop-back").hidden ? "app" : "default", ...(joinToken && path.startsWith("auth/") ? {"x-inbox-invite":joinToken} : {}) },
-          body: JSON.stringify(data),
+          headers: { ...sender, "Content-Type": data instanceof Blob ? data.type : "application/json", "x-inbox-language": language, "x-inbox-language-source": pickedLanguage || !el("desktop-back").hidden ? "app" : "default", ...(joinToken && path.startsWith("auth/") ? {"x-inbox-invite":joinToken} : {}) },
+          body: data instanceof Blob ? data : JSON.stringify(data),
         },
   );
+  if (res.ok && path.includes("/secure/part?") && path.endsWith("&format=binary")) return res.arrayBuffer();
   const result = await res.json();
   if (!signal?.aborted && res.status === 401 && result.error === "unauthorized") signedOut();
   if (!res.ok) throw Error(result.error);
@@ -587,17 +588,15 @@ async function start(profile) {
   el("account").textContent = me.email;
   renderTwinUsername();
   if (me.attachmentExtensions) el("files").accept = me.attachmentExtensions.map(ext => "." + ext).join(",");
-  el("attach").title = t("personalInbox.attachLimit", { size: fileSize(me.maxFileBytes) });
+  el("attach").title = t("personalInbox.attachLimit", { size: fileSize(privacy.maxBytes() ?? me.maxFileBytes) });
   el("signin").hidden = true;
   if (accountOnly) {
     location.assign("/desktop/back");
     return;
   }
   alerts.identify(me.id);
-  if (me.push) {
-    window.webkit?.messageHandlers?.startupbotInboxPush?.postMessage(me.id);
-    registerMobileInbox(me.id);
-  }
+  registerMobileInbox(me.id, !!me.push);
+  if (me.push) window.webkit?.messageHandlers?.startupbotInboxPush?.postMessage(me.id);
   placeAccount(true);
   el("inbox").hidden = false;
   el("logout").hidden = false;
@@ -869,6 +868,7 @@ async function refreshRoom(poll) {
   }
   if (version !== revision) return;
   const gated=await privacy.load(r,me.id,detail,()=>version===revision && current===r.id);
+  el("attach").title = t("personalInbox.attachLimit", { size: fileSize(privacy.maxBytes() ?? me.maxFileBytes) });
   if (version!==revision) return;
   lastDetailAt = performance.now();
   el("conversation").hidden = false;
@@ -1411,6 +1411,7 @@ async function shareMarkdown(item) {
 }
 const canPreview = (name) => /\.(?:png|jpe?g|gif|webp)$/i.test(name);
 function fileSize(bytes) {
+  if (bytes >= 1_000_000_000) return new Intl.NumberFormat(language, {maximumFractionDigits: 2}).format(bytes / 1_000_000_000) + " GB";
   if (bytes >= 1_000_000) return new Intl.NumberFormat(language, {maximumFractionDigits: 2}).format(bytes / 1_000_000) + " MB";
   if (bytes < 1000) return bytes + " B";
   return new Intl.NumberFormat(language, {maximumFractionDigits: 1}).format(bytes / 1000) + " KB";
@@ -1552,12 +1553,6 @@ function renderPosts() {
     const mine = li.classList.contains("mine");
     const label = node("time", clock.format(date));
     label.dateTime = date.toISOString();
-    if (p.verified) {
-      const lock=icon("lock");
-      lock.classList.add("verified");
-      label.prepend(lock);
-      label.title=t("privacy.active");
-    }
     if (mine) {
       const check = node("span", t("fileComments.sent"));
       check.className = "sr";
@@ -1574,11 +1569,13 @@ function renderPosts() {
     }
     meta.title = p.author + " · " + date.toLocaleString(language);
     if (p.loadPrivate && !p.privateURL) {
-      const open=button(p.body,()=>p.loadPrivate());
+      const open=button(p.body,()=>p.loadPrivate(percent => { progress.textContent = percent + "%"; }));
+      const progress=node("small",fileSize(p.fileSize));
+      open.append(progress);
       open.className="ui-button";
       open.prepend(icon("file"));
       open.dataset.media=String(p.seq);
-      if (canPreview(p.body) || isVoiceMessage(p.body)) mediaObserver.observe(open);
+      if (p.fileSize <= 20_000_000 && (canPreview(p.body) || isVoiceMessage(p.body))) mediaObserver.observe(open);
       bubble.append(open);
     } else if (p.kind === "file") {
       bubble.append(isVoiceMessage(p.body) && p.fileSize <= me.voiceFileBytes ? voiceMessage(p) : attachmentCard(p));
@@ -1824,7 +1821,7 @@ function stageFiles(files, work = new Map()) {
       fail(Error("attachment_blocked"));
       continue;
     }
-    if (!file.size || file.size > me.maxFileBytes) {
+    if (!file.size || file.size > (privacy.maxBytes() ?? me.maxFileBytes)) {
       fail(Error(file.size ? "request_too_large" : "empty_file"));
       continue;
     }

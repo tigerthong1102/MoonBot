@@ -70,7 +70,7 @@ test("checks credentials, request identity and length before opening the socket"
   const { state, send } = await fixture(t);
   assert.equal(await send({ authorization: "Bearer " + randomUUID() }), 401);
   assert.equal(await send({ "x-scan-id": "missing" }), 400);
-  assert.equal(await send({ "x-scan-size": "50000001" }), 400);
+  assert.equal(await send({ "x-scan-size": "100000001" }), 400);
   assert.equal(await send({ "content-encoding": "gzip" }), 400);
   assert.equal(state.requests, 0);
 });

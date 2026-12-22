@@ -77,12 +77,12 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   if (request.method !== "GET" && request.method !== "POST") return errorResponse(405, "method_not_allowed");
   if (request.method === "POST" && request.headers.get("origin") !== url.origin)
     return errorResponse(403, "forbidden");
-  const file = /^\/api\/rooms\/([a-f0-9-]{36})\/files\/([0-9a-f-]{1,36})(?:\/(gzip|start|complete|[0-9]{1,2}))?$/.exec(url.pathname);
+  const file = /^\/api\/rooms\/([a-f0-9-]{36})\/files\/([0-9a-f-]{1,36})(?:\/(gzip|start|complete|[0-9]{1,3}))?$/.exec(url.pathname);
   if (file?.[3] && request.method !== "POST") return errorResponse(405, "method_not_allowed");
   const share = /^\/api\/rooms\/([a-f0-9-]{36})\/shares$/.exec(url.pathname);
   const post = /^\/api\/rooms\/[a-f0-9-]{36}\/posts$/.test(url.pathname);
   const secure=securePath.exec(url.pathname);
-  const req = file ? request : await withBoundedRequestBody(request, secure ? secure[2]==="part" ? 701000 : secureBytes : share ? maxShareRequest : post ? maxPostBytes : undefined);
+  const req = file || secure?.[2] === "part" ? request : await withBoundedRequestBody(request, secure ? secureBytes : share ? maxShareRequest : post ? maxPostBytes : undefined);
   if (req.method === "POST" && url.pathname === "/api/join/preview") return previewGroup(req,env.DB);
   if (req.method === "POST" && url.pathname === "/api/stop-invitations")
     return suppressGuestMail(req, env.DB);

@@ -130,5 +130,6 @@ await writeFile(new URL("./public/inbox-skins.css", import.meta.url), inboxSkinC
 await build({
   entryPoints:[fileURLToPath(new URL("./private.ts",import.meta.url))],
   outfile:fileURLToPath(new URL("./public/inbox-private-crypto.js",import.meta.url)),
+  banner: { js: "/*! jose\n" + await readFile(join(dirname(require.resolve("jose/package.json")), "LICENSE.md"), "utf8") + "*/" },
   platform:"browser", target:"es2022", format:"esm", bundle:true, minify:true,
 });

@@ -1,3 +1,4 @@
+import { objectFileBytes, objectPartBytes } from "./inbox-envelope";
 import { Buffer } from "node:buffer";
 import { base64url } from "jose";
 import { HTTPError } from "./http";
@@ -35,10 +36,22 @@ export function unpackPart(data: ArrayBuffer) {
   );
 }
 const name = (id: string) => "messages/v1/" + id;
-export async function reservePart(env: InboxEnv, packet: string) {
-  const data = packPart(packet);
+export const binaryLimit = objectPartBytes + 554;
+
+export function binaryPart(data: Uint8Array<ArrayBuffer>, index: number) {
+  const boundary = data.indexOf(46);
+  const end = boundary + 42;
+  const max = Math.min(objectPartBytes, objectFileBytes - index * objectPartBytes);
+  if (boundary < 1 || boundary > 512 || data.length <= end || data.length > end + max ||
+      !/^[\w-]+\.\.[\w-]{16}\.[\w-]{22}\.$/.test(new TextDecoder().decode(data.subarray(0, end))))
+    throw new HTTPError(400, "invalid_request");
+  return data;
+}
+
+export async function reservePart(env: InboxEnv, packet: string | Uint8Array<ArrayBuffer>) {
+  const data = typeof packet === "string" ? packPart(packet) : packet;
   const digest = base64url.encode(new Uint8Array(await crypto.subtle.digest("SHA-256", data)));
-  const id = env.INBOX_MEDIA && data.length >= 65536 ? crypto.randomUUID() : null;
+  const id = env.INBOX_MEDIA && (typeof packet !== "string" || data.length >= 65536) ? crypto.randomUUID() : null;
   if (id && env.INBOX_MEDIA) {
     await env.DB.prepare("INSERT INTO inbox_sealed_cleanup VALUES(?,?)")
       .bind(id, Date.now() + 7200000)
@@ -51,7 +64,7 @@ export async function readPart(env: InboxEnv, record: { packet: ArrayBuffer | nu
   const bytes =
     record.packet ?? (record.object_id && (await (await env.INBOX_MEDIA?.get(name(record.object_id)))?.arrayBuffer()));
   if (!bytes) throw new HTTPError(503, "upload_unavailable");
-  return unpackPart(bytes);
+  return bytes;
 }
 export async function sweepParts(env: InboxEnv) {
   if (!env.INBOX_MEDIA) return;

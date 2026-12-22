@@ -44,7 +44,7 @@ async function presentFile(session, url, action, win, current) {
     await pipeline(response.body, async function* bounded(source) {
       for await (const chunk of source) {
         size += chunk.byteLength;
-        if (size > 50_000_000) throw Error("size");
+        if (size > 100_000_000) throw Error("size");
         yield chunk;
       }
     }, createWriteStream(path, { flags: "wx", mode: 0o600 }));

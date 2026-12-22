@@ -127,7 +127,7 @@ private fun saveInboxDownload(context: Context, origin: Uri, download: InboxDown
             connection.readTimeout = 30_000
             connection.setRequestProperty("Cookie", cookie)
             connection.setRequestProperty("Accept-Encoding", "identity")
-            if (connection.responseCode != 200 || connection.contentLengthLong > 50_000_000L) return false
+            if (connection.responseCode != 200 || connection.contentLengthLong > 100_000_000L) return false
             connection.inputStream.use { input ->
                 temporary.outputStream().use { file ->
                     val buffer = ByteArray(64 * 1024)
@@ -136,7 +136,7 @@ private fun saveInboxDownload(context: Context, origin: Uri, download: InboxDown
                         val count = input.read(buffer)
                         if (count < 0) break
                         written += count
-                        if (written > 50_000_000L) return false
+                        if (written > 100_000_000L) return false
                         file.write(buffer, 0, count)
                     }
                     if (written == 0L || (connection.contentLengthLong >= 0 && written != connection.contentLengthLong)) return false
@@ -357,7 +357,7 @@ private class InboxWebView(
             "savePrivate" -> {
                 val size = message.optInt("size")
                 val name = message.optString("name")
-                if (size in 1..50000000 && name.length in 1..220 && name.none { it == '/' || it == '\\' || it.isISOControl() }) {
+                if (size in 1..1_000_000_000 && name.length in 1..220 && name.none { it == '/' || it == '\\' || it.isISOControl() }) {
                     download(InboxDownload(id, name, size))
                 }
             }

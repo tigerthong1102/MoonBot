@@ -9,21 +9,43 @@ const pending = new Map();
 
 export async function deliverPrivate(api, room, item, signal) {
   const { owner, code } = item.secure;
-  if (localStorage.getItem(pinned(owner, room)) !== code) throw Error("devices_changed");
   const nonce = item.nonce;
-  const sealed = await item.secure.envelope;
-  if (!sealed || sealed.error) throw Error(sealed?.error || "upload_unavailable");
-  let start = 0;
+  let start = 0, received;
   if (item.restored || item.attempted) {
     const result = await api(path(room) + "/progress?nonce=" + nonce, undefined, signal);
     if (result.sent) return;
     start = result.uploaded;
+    if (result.received) received = new Set(result.received);
   }
+  const sealed = await item.secure.envelope;
+  if (!sealed || sealed.error) throw Error(sealed?.error || "upload_unavailable");
+  const requireVerified = () => {
+    if (localStorage.getItem(pinned(owner, room)) !== code) throw Error("devices_changed");
+  };
+  requireVerified();
   item.attempted = true;
-  for (let index = start; index < sealed.parts.length; index++) {
-    await api(path(room) + "/part", { nonce, index, packet: sealed.parts[index] }, signal);
-    item.progress?.(Math.floor((99 * (index + 1)) / sealed.parts.length));
+  const binary = sealed.parts[0]?.type === "application/octet-stream";
+  const width = binary ? 3 : 1;
+  let completed = start;
+  for (let offset = received ? 0 : start; offset < sealed.parts.length; offset += width) {
+    const batch = sealed.parts.slice(offset, offset + width);
+    const results = await Promise.allSettled(batch.map(async (part, n) => {
+      const index = offset + n;
+      if (received?.has(index)) return;
+      if (binary) {
+        requireVerified();
+        await api(path(room) + "/part?nonce=" + nonce + "&index=" + index, part, signal);
+      } else {
+        const packet = typeof part === "string" ? part : await part.text();
+        requireVerified();
+        await api(path(room) + "/part", { nonce, index, packet }, signal);
+      }
+      item.progress?.(Math.floor(99 * ++completed / sealed.parts.length));
+    }));
+    const error = results.find(r => r.status === "rejected");
+    if (error) throw error.reason;
   }
+  requireVerified();
   return api(path(room), { nonce, packet: sealed.packet }, signal);
 }
 
@@ -151,7 +173,7 @@ export function privacyControls({ el, icon, node, api, refresh, fail, active, pa
         const { device, check, verifyRoster, fingerprint } = await cryptography();
         s.local = await device(owner);
         if (!valid()) return;
-        const { keys, missing, files } = await api(path(id) + "/keys", s.local.public);
+        const { keys, missing, files, objectFileBytes } = await api(path(id) + "/keys", s.local.public);
         s.kid = await fingerprint(owner, s.local.public.encryption, s.local.public.signing);
         check(
           keys.some((k) => k.kid === s.kid) &&
@@ -161,6 +183,7 @@ export function privacyControls({ el, icon, node, api, refresh, fail, active, pa
         s.keys = keys;
         s.missing = missing;
         s.files = files;
+        if (files && objectFileBytes) s.maxBytes = objectFileBytes;
         if (!missing.length && !s.waiting) {
           s.code = await verifyRoster(id, keys);
           s.ready = pin === s.code && !!localStorage.getItem(trusted(owner, id, pin));
@@ -200,19 +223,33 @@ export function privacyControls({ el, icon, node, api, refresh, fail, active, pa
           p.kind = "file";
           p.body = attachment.name;
           p.fileSize = attachment.size;
-          p.loadPrivate = async () => {
+          p.loadPrivate = async progress => {
             if (pending.has(p.seq) || !active(s.owner, s.id)) return;
             const done = {};
             pending.set(p.seq, done);
             try {
               const bytes = [],
                 inspect = validateAttachment(attachment.name);
-              for (let i = 0; i < parts; i++) {
-                if (!active(s.owner, s.id) || cache.get(p.seq) !== p) return;
-                const { packet } = await api(path(s.id) + "/part?post=" + p.seq + "&index=" + i);
-                const data = await openPart(packet, target, i, attachment.key);
-                inspect.push(data);
-                bytes.push(data);
+              const binary = attachment.size > 100_000_000;
+              const width = binary ? 3 : 1;
+              const valid = () => active(s.owner, s.id) && cache.get(p.seq) === p;
+              for (let i = 0; i < parts; i += width) {
+                if (!valid()) return;
+                const batch = await Promise.all(Array.from({ length: Math.min(width, parts - i) }, async (_, n) => {
+                  const index = i + n;
+                  const url = path(s.id) + "/part?post=" + p.seq + "&index=" + index;
+                  const packet = binary ? await api(url + "&format=binary") : (await api(url)).packet;
+                  if (!valid()) throw Error("unavailable");
+                  const data = await openPart(packet, target, index, attachment.key);
+                  const partBytes = binary ? 4194304 : 524288;
+                  check(data.length === Math.min(partBytes, attachment.size - index * partBytes));
+                  return data;
+                }));
+                for (const data of batch) {
+                  inspect.push(data);
+                  bytes.push(new Blob([data]));
+                }
+                progress?.(Math.floor(100 * bytes.length / parts));
               }
               inspect.finish();
               const extension = p.body.split(".").pop().toLowerCase();
@@ -260,7 +297,8 @@ export function privacyControls({ el, icon, node, api, refresh, fail, active, pa
     return items.map((item) => {
       const target = { room: s.id, author: s.owner, nonce: item.nonce };
       const envelope = cryptography()
-        .then(({ seal }) => seal(s.local, s.keys, target, item.body || "", item.file))
+        // Keep large encrypted batches outside the IndexedDB structured clone size limit.
+        .then(({ seal }) => seal(s.local, s.keys, target, item.body || "", item.file, part => new Blob([part])))
         .catch((error) => ({ error: error.message }));
       return { ...item, secure: { owner: s.owner, code: s.code, envelope } };
     });
@@ -269,5 +307,5 @@ export function privacyControls({ el, icon, node, api, refresh, fail, active, pa
     if (item.saved) await item.saved;
     return deliverPrivate(api, room, item, signal);
   }
-  return { load, decrypt, reset, retain, send, stage, files: () => !!state?.files, locked: () => !!state?.locked };
+  return { load, decrypt, reset, retain, send, stage, maxBytes: () => state?.maxBytes, files: () => !!state?.files, locked: () => !!state?.locked };
 }

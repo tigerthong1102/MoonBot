@@ -9,13 +9,13 @@ import { z } from "zod";
 import { parseAudioRange } from "../../../shared/audio-range";
 import { HTTPError, json, readBoundedBody, readBoundedJSON } from "./http";
 
-export const maxFileBytes = 50_000_000;
+export const maxFileBytes = 100_000_000;
 const singleRequestBytes = 20_000_000;
 export const voiceFileBytes = 1_500_000;
 export const maxBatchParts = 8;
 export const maxRawBatchParts = 4;
-const dailyBytes = 60_000_000;
-const retainedBytes = 180_000_000;
+const dailyBytes = 200_000_000;
+const retainedBytes = 300_000_000;
 // Base64 keeps each D1 binding below the row limit without expanding a binary binding to a JSON array.
 export const partBytes = 750_000;
 export const canPost = `SELECT 1 FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id
@@ -71,9 +71,9 @@ function playVoice(request: Request, headers: Headers, type: string, bytes: Uint
   return new Response(bytes.subarray(range.start, range.end + 1), { headers, status: 206 });
 }
 
-const downloadPage = 3;
-// A 50 MB cache miss needs both passes within D1's 50-query free-tier limit.
-const inspectionPage = 5;
+// A 100 MB cache miss reads 134 parts twice within D1's 50-query free-tier limit.
+const downloadPage = 8;
+const inspectionPage = 8;
 
 function decodePart(data: string) {
   if (!data.startsWith("gz:")) return Buffer.from(data, "base64");

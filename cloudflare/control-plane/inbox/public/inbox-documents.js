@@ -178,7 +178,7 @@ export async function showDocument({ dialog, item, exit, save, signal, icon }) {
   dialog.showModal();
   try {
     const kind = documentKind(item.post.body);
-    const bytes = await read(item.url, signal, kind === "text" ? 512_000 : 50_000_000);
+    const bytes = await read(item.url, signal, kind === "text" ? 512_000 : 100_000_000);
     signal.throwIfAborted();
     if (kind === "text") {
       const pre = document.createElement("pre");

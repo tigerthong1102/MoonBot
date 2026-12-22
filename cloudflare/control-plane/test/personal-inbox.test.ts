@@ -408,7 +408,7 @@ it("stores one attachment on retry, enforces size and withdraws download access 
   for (let i = 0; i < 2; i++)
     await env.INBOX_DB.prepare(
       "INSERT INTO inbox_uploads(id,room,author,nonce,name,digest,size,created) VALUES(?,?,?,?,?,?,?,?)",
-    ).bind(uuid(), id, a.id, uuid(), "pending", "fixture", 20_000_000, Date.now()).run();
+    ).bind(uuid(), id, a.id, uuid(), "pending", "fixture", 80_000_000, Date.now()).run();
   expect((await upload(a.cookie, png, room + "/files/" + uuid())).status).toBe(409);
   expect((await upload(a.cookie, bytes)).status).toBe(200);
   await env.INBOX_DB.prepare("INSERT INTO inbox_upload_allowance(person,reset_at) VALUES(?,?)").bind(a.id, Date.now()).run();
@@ -578,7 +578,7 @@ it("resumes verified parallel file parts and publishes once after checking membe
   expect(copy.slice(749999)).toEqual(new Uint8Array([65,1,2,3]));
   const second = room + "/files/" + uuid();
   await begin(second);
-  expect((await post(second + "/start", b.cookie, JSON.stringify({ size: 50_000_001, hashes: Array(67).fill(hashes[0]) }), "application/json")).status).toBe(400);
+  expect((await post(second + "/start", b.cookie, JSON.stringify({ size: 100_000_001, hashes: Array(134).fill(hashes[0]) }), "application/json")).status).toBe(400);
   const joined = new Uint8Array(750003);
   joined.set(parts[0]); joined.set(parts[1], 750000);
   joined[750002] = 4;

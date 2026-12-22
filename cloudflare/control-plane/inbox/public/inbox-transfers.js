@@ -83,6 +83,13 @@ async function persistBatch(records) {
     // Preserve atomic batches and MIME types, keeping the normal large-file path zero-copy.
     if (!["UnknownError","DataCloneError"].includes(error.name)) throw error;
     for (const record of records) {
+      const parts = record.secure?.envelope.parts;
+      if (parts) {
+        for (let i = 0; i < parts.length; i++) {
+          if (parts[i]?.type === "application/octet-stream") throw error;
+          if (typeof parts[i] !== "string") parts[i] = await parts[i].text();
+        }
+      }
       if (!record.bytes) continue;
       record.mime = record.bytes.type;
       record.bytes = await record.bytes.arrayBuffer();
@@ -180,7 +187,7 @@ export function transferStore({ account, warn }) {
         const items = [];
         for (const record of records) {
           const { nonce, bytes, name, body } = record;
-          const item = record.secure ? {nonce,secure:record.secure,body:"🔒"} : bytes ? { nonce, share:record.share, file:new File([bytes], name, {type:record.mime ?? bytes.type}) } :
+          const item = record.secure ? {nonce,secure:record.secure,body:"…"} : bytes ? { nonce, share:record.share, file:new File([bytes], name, {type:record.mime ?? bytes.type}) } :
             { nonce, kind:"text", body, generatedNotice:record.generatedNotice };
           if (record.sender) item.sender = record.sender;
           if (bytes) item.manifest = await transact("readonly", (_, manifests) => manifests.get([owner,nonce]));

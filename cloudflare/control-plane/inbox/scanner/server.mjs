@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { createConnection } from "node:net";
 import { pathToFileURL } from "node:url";
 
-const maxSize = 50_000_000;
+const maxSize = 100_000_000;
 const maxAge = 72 * 60 * 60 * 1000;
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 

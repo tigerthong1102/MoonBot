@@ -235,7 +235,7 @@ summary::-webkit-details-marker { display: none; }
 #private-choice input { width:16px; height:16px; accent-color:var(--color-accent-text); }
 #privacy { font:inherit; font-size:12px; background:transparent; color:var(--color-ink-secondary); padding:2px 5px; margin-inline-start:3px; border:0; border-radius:6px; }
 #privacy:hover { background:var(--tint); }
-#privacy .icon, .message time .icon.verified { width:13px; height:13px; flex:none; }
+#privacy .icon { width:13px; height:13px; flex:none; }
 #privacy-review { color:var(--color-ink); background:var(--color-panel); border:1px solid var(--color-hairline); border-radius:20px; width:min(430px,calc(100% - 28px)); max-height:85dvh; padding:20px; overflow-wrap:anywhere; }
 #privacy-review::backdrop { background:rgb(0 0 0 / .34); }
 #privacy-review h2 { font-size:18px; }

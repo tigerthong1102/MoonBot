@@ -892,7 +892,7 @@
     "THIRD_PARTY_NOTICES": "938d18db319e1e92506c50a4fa96622bde830de326c1a2b089cd1cb097838a74",
     "public/novnc-NOTICE.txt": "d9d212fa1610e05dced8ccc248c91a4567a3e4c1a8f87b947b0ffbec79d1336a",
     "ios/App/ZIPFoundation-LICENSE.txt": "a1b3078a6d85d20b533ac9861f409f06f5f06b7b13ffd1b63d2734eb489ced83",
-    "android/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt": "7b39ba5ebc8e1ba1562e4f9a292c6be2ef2c995235f6292f4c67e1497ee4dc1e",
+    "android/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt": "d676e4fb4447d992f05688b8c38165f5eca0aa6e7ee3cf1ca00f83f32b35af6d",
     "ios/App/Licenses/THIRD_PARTY_NOTICES.txt": "bec272f73e2308fa407dfada40a03f4feffecaa9a9397d6234fce365475dc8f5",
     "ios/App/Licenses/OpenMausBot-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "ios/App/Licenses/OpenMausBot-NOTICE.txt": "b25708725a7b0e42fde060431026d61b4403d7ff7c8b61bbf4c86fc6e91b34d1",
@@ -932,7 +932,7 @@
     "Dockerfile": "b0658f0eeb9aef36ac8d9fbcdf3b1a1b03efdbd3906a673a47944e082f9472ee",
     "public/animals/UNICODE-LICENSE.txt": "65eb33419e22a297550a811b5b535f5e532f9a7e0114b516c0ea18afd53c3804",
     "third_party/ios/swift-package-credits.txt": "1d68a05566c185e9a2e9d21dab72b50b07027db83fe5fed488e8b4eb913cdc92",
-    "compliance/mobile-sdks.json": "8f1d4ef07529db6e414d5b31b94a5d6b1af9c2da037351114d73b0e824c3e3c0",
+    "compliance/mobile-sdks.json": "bb76a8688c57d2359504b47707b3847721ca4845bbb818ff447e07128e591dac",
     "ios/Package.resolved": "236943bef7e289e0ceb605db57bdc0623a4501d38083555b3fc4c6d008c941f8"
   },
   "projectAuthors": [

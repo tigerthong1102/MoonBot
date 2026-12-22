@@ -9,16 +9,16 @@ async function captionSamples(file) {
   return btoa(data);
 }
 
-let readyUser, mobilePort;
+let readyUser, mobilePort, pushEnabled;
 const downloads=new Map();
 export function saveOnAndroid(event,name,url) {
   if (!url.startsWith("blob:") || !mobilePort || !readyUser) return;
   event.preventDefault();
   const user=readyUser, id=crypto.randomUUID(), port=mobilePort;
   void fetch(url).then(res=>res.blob()).then(blob=>{
-    if (user!==readyUser || mobilePort!==port || !blob.size || blob.size>50000000) return;
+    if (user!==readyUser || mobilePort!==port || !blob.size || blob.size>1_000_000_000) return;
     downloads.set(id,blob);
-    setTimeout(()=>downloads.delete(id),300000);
+    setTimeout(()=>downloads.delete(id),1800000);
     port.postMessage(JSON.stringify({action:"savePrivate",id,name,size:blob.size}));
   }).catch(()=>downloads.delete(id));
 }
@@ -32,10 +32,11 @@ async function sendSlice(port,{id,offset}) {
   port.postMessage(JSON.stringify({action:"slice",id,offset,data:btoa(raw)}));
   if (offset+bytes.length===blob.size) downloads.delete(id);
 }
-export function registerMobileInbox(user) {
+export function registerMobileInbox(user, push = false) {
   if (user!==readyUser) downloads.clear();
   readyUser = user;
-  if (user) mobilePort?.postMessage(JSON.stringify({action:"inboxReady",user}));
+  pushEnabled = push;
+  if (user && pushEnabled) mobilePort?.postMessage(JSON.stringify({action:"inboxReady",user}));
 }
 
 export function connectMobileVoice(receive, available) {
@@ -74,7 +75,7 @@ export function connectMobileVoice(receive, available) {
       } catch {}
     };
     mobilePort = port;
-    registerMobileInbox(readyUser);
+    registerMobileInbox(readyUser, pushEnabled);
     available(bind(message => port.postMessage(JSON.stringify(message))));
   });
   return null;

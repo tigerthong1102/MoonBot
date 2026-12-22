@@ -25,8 +25,8 @@ async function resume() {
       try {
         await transfers.send(item, signal, async () => {
           if (item.secure) return deliverPrivate(async(path,body)=>{
-            const res=await fetch("/api/"+path,{headers:{...headers,"content-type":"application/json"},signal,
-              ...(body && {method:"POST",body:JSON.stringify(body)})});
+            const res=await fetch("/api/"+path,{headers:{...headers,"content-type":body instanceof Blob ? body.type : "application/json"},signal,
+              ...(body && {method:"POST",body:body instanceof Blob ? body : JSON.stringify(body)})});
             if (!res.ok) throw Error("upload_unavailable");
             return res.json();
           },room,item,signal);

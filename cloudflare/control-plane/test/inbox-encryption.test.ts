@@ -1,8 +1,10 @@
 import { env } from "cloudflare:workers";
-import { sweepParts } from "../src/inbox-secure-media";
+import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import worker from "../src/personal-inbox-worker";
+import { packPart, sweepParts } from "../src/inbox-secure-media";
 import { expect, test } from "vitest";
-import { call, login, testEnv, uuid } from "./fixtures/inbox-account";
-import { generateDevice, openPart, seal, unseal } from "../inbox/private";
+import { call, login, origin, testEnv, uuid } from "./fixtures/inbox-account";
+import { generateDevice, openPart, seal, unseal, validFile } from "../inbox/private";
 import type { Device } from "../src/inbox-envelope";
 
 declare global {
@@ -166,4 +168,42 @@ test("three verified group members share one encrypted payload and must reverify
   await register(b.cookie, await generateDevice());
   expect((await call(route + "/secure", c.cookie, { nonce: follow.nonce, packet: stale.packet })).status).toBe(409);
   expect(await testEnv.DB.prepare("SELECT count(*) AS n FROM inbox_posts WHERE room=?").bind(room).first("n")).toBe(1);
+});
+
+test("large transfers use binary object storage and reconcile holes before publishing", async () => {
+  const { a, b, room, route, alice, bob, register } = await setup();
+  await register(a.cookie, alice);
+  const { keys } = await register(b.cookie, bob);
+  const media = { INBOX_MEDIA: env.TEST_INBOX_MEDIA };
+  const settings = await call(route + "/secure/keys", a.cookie, alice.public, media);
+  expect(await settings.json()).toMatchObject({ objectFileBytes: 1_000_000_000 });
+  expect(validFile("report.txt", 1_000_000_000)).toBe(true);
+  expect(validFile("report.txt", 1_000_000_001)).toBe(false);
+  const target = { room, author: a.id, nonce: uuid() };
+  const file = new File([new Uint8Array(530000).fill(45)], "report.txt");
+  const { parts, packet } = await seal(alice, keys, target, "binary", file);
+  const upload = async (index: number, bucket = true) => {
+    const ctx = createExecutionContext();
+    const body = packPart(String(parts[index]));
+    const req = new Request(origin + "/api/" + route + "/secure/part?nonce=" + target.nonce + "&index=" + index, {
+      method: "POST", body, headers: { origin, cookie: a.cookie, "content-type": "application/octet-stream" },
+    });
+    const response = await worker.fetch(req, { ...testEnv, ...(bucket && media) }, ctx);
+    await waitOnExecutionContext(ctx);
+    return response.status;
+  };
+  expect(await upload(1, false)).toBe(404);
+  expect(await upload(1)).toBe(200);
+  const progress = await call(route + "/secure/progress?nonce=" + target.nonce, a.cookie);
+  expect(await progress.json()).toEqual({ sent: 0, uploaded: 1, received: [1] });
+  expect(await upload(0)).toBe(200);
+  expect((await call(route + "/secure", a.cookie, { nonce: target.nonce, packet }, media)).status).toBe(200);
+  const seq = await testEnv.DB.prepare("SELECT seq FROM inbox_posts WHERE room=?").bind(room).first("seq");
+  const read = route + "/secure/part?post=" + seq + "&index=1&format=binary";
+  const downloaded = await call(read, b.cookie, undefined, media);
+  expect(downloaded.headers.get("content-type")).toBe("application/octet-stream");
+  const { attachment } = await unseal(bob, b.id, keys, target, packet);
+  const data = await openPart(await downloaded.arrayBuffer(), target, 1, attachment.key);
+  expect(data.length).toBe(530000 - 524288);
+  expect(data.every(byte => byte === 45)).toBe(true);
 });

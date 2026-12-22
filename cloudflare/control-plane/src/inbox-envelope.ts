@@ -6,6 +6,12 @@ export const encode = (value: unknown) => new TextEncoder().encode(JSON.stringif
 export const parse = (bytes: Uint8Array) => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 export type Point = { kty: "EC"; crv: "P-256"; x: string; y: string };
 export type Device = { owner: string; kid: string; encryption: Point; signing: Point };
+export const privateFileBytes = 100_000_000;
+export const privatePartBytes = 524288;
+export const objectFileBytes = 1_000_000_000;
+export const objectPartBytes = 4 * 1024 * 1024;
+export const objectParts = Math.ceil(objectFileBytes / objectPartBytes);
+export const privateParts = Math.ceil(privateFileBytes / privatePartBytes);
 export type Delivery = { room: string; author: string; nonce: string };
 export async function digest(value: unknown) {
   return base64url.encode(new Uint8Array(await crypto.subtle.digest("SHA-256", encode(value))));
@@ -59,6 +65,6 @@ export async function authenticate(packet: string, target: Delivery, keys: Devic
       }),
   );
   const parts = Number(header.parts);
-  check(parts === header.parts && Number.isInteger(parts) && parts >= 0 && parts <= 96);
+  check(parts === header.parts && Number.isInteger(parts) && parts >= 0 && parts <= Math.max(privateParts, objectParts));
   return { jwe, parts, sender: sender.kid };
 }

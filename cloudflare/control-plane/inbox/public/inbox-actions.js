@@ -192,7 +192,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
             }
             if (item.post.kind !== "file") { lines.push(item.post.body); continue; }
             size += item.post.fileSize;
-            if (!Number.isFinite(size) || size > 50_000_000) throw Error("too_large");
+            if (!Number.isFinite(size) || size > 100_000_000) throw Error("too_large");
             const response = await fetch(item.url, { signal: controller.signal, redirect: "error" });
             if (!response.ok || !items.every(visible)) throw Error("unavailable");
             const blob = await response.blob();

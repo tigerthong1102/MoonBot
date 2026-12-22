@@ -118,7 +118,7 @@ it("clears obsolete amounts while editing and refuses invalid terms before confi
 
 it("renders all ai-v2 tiers, derives exact 80 percent allowances and builds referral choices from the catalog", async () => {
   const amounts = [1000, 2000, 5000, 10000, 20000, 50000];
-  const ids = ["starter", "plus", "pro", "super", "ultra", "max"];
+  const ids = ["starter", "plus", "pro", "super", "max", "ultra"];
   const catalog = ids.map((id, index) => ({
     id, name: "StartupBot " + id[0].toUpperCase() + id.slice(1), version: "ai-v2", aiBps: 8000,
     currency: "USD", interval: "month", amount: amounts[index], allowance: amounts[index] * 8000,

@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Sestavite svojo ekipo agentov umetne inteligence",
     "native.accountChat.deviceLogin": "Registracija ali prijava",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Začasno rezervirani znesek",
     "native.accountChat.reportOwn": "Današnja poraba z lastnim ključem API (UTC)",
     "native.accountChat.reportPrior": "Zneski iz prejšnjih dni (UTC), ki jih OpenRouter še vedno rezervira",
-    "native.accountChat.reportMissing": "Podatki niso na voljo"
+    "native.accountChat.reportMissing": "Podatki niso na voljo",
+    "sidebar.tools": "Orodja",
+    "kenGoal.stop": "Ustavi",
+    "native.menu.settings": "Nastavitve…",
+    "native.accountChat.passwordLabel": "Geslo",
+    "native.accountChat.factorLabel": "Koda iz aplikacije za preverjanje pristnosti",
+    "native.accountChat.credentials": "Preverite e-poštni naslov in geslo.",
+    "native.accountChat.verification": "Storitev za prijavo ni na voljo. Poskusite znova pozneje.",
+    "native.accountChat.signInLimited": "Preveč poskusov prijave. Malo počakajte in poskusite znova.",
+    "native.accountChat.deliveryUnconfirmed": "Nismo mogli potrditi, da je bila koda poslana. Preden zahtevate drugo kodo, preverite e-pošto.",
+    "native.accountChat.allowAndSend": "Dovoli in pošlji",
+    "native.accountChat.chatDisclosure": "Za pripravo odgovorov StartupBot pošlje vaša sporočila in nedavno zgodovino klepeta zunanjim ponudnikom storitev umetne inteligence. Pri uporabi umetne inteligence se lahko porabijo krediti. Dovoljenje lahko prekličete v razdelku »Zasebnost«.",
+    "native.accountChat.notNow": "Ne zdaj"
   },
   "mobile": {
     "mobile_legacy_code": "Kodo, poslano po e-pošti, lahko uporabite samo za račune brez gesla.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Kamere ni bilo mogoče zagnati. Poskusite optično prebrati kodo QR z aplikacijo Kamera v telefonu ali ročno vnesite naslov in kodo.",
     "ui_messages": "Sporočila",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Sami izberete, s katerim zaupanja vrednim računalnikom povežete ta telefon.",
-    "ios_trusted_computer": "Sami izberete, s katerim zaupanja vrednim računalnikom povežete to napravo."
+    "ios_trusted_computer": "Sami izberete, s katerim zaupanja vrednim računalnikom povežete to napravo.",
+    "ios_account_intro": "Za klepet tukaj se prijavite z e-poštnim naslovom. Z računalnikom se lahko povežete pozneje.",
+    "ios_account_other": "Prijava v drug račun",
+    "ios_account_sign_in": "Prijava v svoj račun"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Өөрийн AI багаа бүрдүүлээрэй",
     "native.accountChat.deviceLogin": "Бүртгүүлэх эсвэл нэвтрэх",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Түр түгжсэн дүн",
     "native.accountChat.reportOwn": "Өнөөдөр өөрийн API түлхүүрээр хийсэн хэрэглээ (UTC)",
     "native.accountChat.reportPrior": "Өмнөх өдрүүдээс (UTC) хойш OpenRouter дээр түгжээтэй хэвээр байгаа дүн",
-    "native.accountChat.reportMissing": "Мэдээлэл авах боломжгүй"
+    "native.accountChat.reportMissing": "Мэдээлэл авах боломжгүй",
+    "sidebar.tools": "Хэрэгслүүд",
+    "kenGoal.stop": "Зогсоох",
+    "native.menu.settings": "Тохиргоо…",
+    "native.accountChat.passwordLabel": "Нууц үг",
+    "native.accountChat.factorLabel": "Баталгаажуулагчийн код",
+    "native.accountChat.credentials": "Имэйл хаяг, нууц үгээ шалгана уу.",
+    "native.accountChat.verification": "Нэвтрэх үйлчилгээ одоогоор ажиллахгүй байна. Дараа дахин оролдоно уу.",
+    "native.accountChat.signInLimited": "Хэт олон удаа нэвтрэх гэж оролдлоо. Түр хүлээгээд дахин оролдоно уу.",
+    "native.accountChat.deliveryUnconfirmed": "Код илгээгдсэн эсэхийг баталгаажуулж чадсангүй. Дахин код хүсэхээсээ өмнө имэйлээ шалгана уу.",
+    "native.accountChat.allowAndSend": "Зөвшөөрч илгээх",
+    "native.accountChat.chatDisclosure": "Хариу авахын тулд StartupBot таны зурвасууд болон чатын түүхийн сүүлийн хэсгийг хиймэл оюун ухааны (AI) үйлчилгээ үзүүлдэг гуравдагч талуудад илгээнэ. AI ашиглахад кредит зарцуулагдаж болно. Та «Нууцлал» хэсэгт энэ зөвшөөрлийг цуцалж болно.",
+    "native.accountChat.notNow": "Одоо биш"
   },
   "mobile": {
     "mobile_email": "Имэйл хаяг",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Камерыг асааж чадсангүй. Утасныхаа камерын аппыг ашиглан QR кодыг уншуулж үзнэ үү. Эсвэл хаяг болон кодыг гараар оруулна уу.",
     "ui_messages": "Зурвасууд",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Энэ утсыг аль найдвартай компьютерт холбохоо Та өөрөө сонгоно.",
-    "ios_trusted_computer": "Энэ төхөөрөмжийг аль найдвартай компьютерт холбохоо Та өөрөө сонгоно."
+    "ios_trusted_computer": "Энэ төхөөрөмжийг аль найдвартай компьютерт холбохоо Та өөрөө сонгоно.",
+    "ios_account_intro": "Энд чатлахын тулд имэйл хаягаараа нэвтэрнэ үү. Та дараа нь компьютерт холбогдож болно.",
+    "ios_account_other": "Өөр бүртгэлээр нэвтрэх",
+    "ios_account_sign_in": "Өөрийн бүртгэлээр нэвтрэх"
   }
 }

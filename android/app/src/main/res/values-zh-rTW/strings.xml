@@ -497,6 +497,10 @@
     <string name="twin_profile_revised">修訂答案</string>
     <string name="twin_profile_review">儲存以供審核</string>
     <string name="phone_twin_sensitive">儲存前請移除登入憑證或付款資訊。已封鎖的內容並未儲存。</string>
+    <string name="usage_account">帳號</string>
+    <string name="usage_billing">帳單</string>
+    <string name="usage_see_plans">查看 AI 方案</string>
+    <string name="usage_plans_account">請在瀏覽器中登入同一個 StartupBot 帳號。</string>
     <string name="usage_title">餘額與用量</string>
     <string name="usage_available">AI 可用餘額</string>
     <string name="usage_expiry">下次額度到期時間</string>

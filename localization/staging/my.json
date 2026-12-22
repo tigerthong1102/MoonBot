@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "သင့် AI အဖွဲ့ကို ဖွဲ့စည်းပါ",
     "native.accountChat.deviceLogin": "အကောင့်ဖွင့်ပါ သို့မဟုတ် အကောင့်ဝင်ပါ",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "ယာယီထိန်းထားသည့်ငွေ",
     "native.accountChat.reportOwn": "ကိုယ်ပိုင် API ကီးဖြင့် ယနေ့သုံးစွဲမှု (UTC)",
     "native.accountChat.reportPrior": "ယနေ့ (UTC) မတိုင်မီကတည်းက OpenRouter အတွက် ထိန်းထားဆဲငွေ",
-    "native.accountChat.reportMissing": "ဒေတာ မရရှိနိုင်ပါ"
+    "native.accountChat.reportMissing": "ဒေတာ မရရှိနိုင်ပါ",
+    "sidebar.tools": "ကိရိယာများ",
+    "kenGoal.stop": "ရပ်ပါ",
+    "native.menu.settings": "ဆက်တင်များ…",
+    "native.accountChat.passwordLabel": "စကားဝှက်",
+    "native.accountChat.factorLabel": "အတည်ပြုအက်ပ်မှ ကုဒ်",
+    "native.accountChat.credentials": "အီးမေးလ်နှင့် စကားဝှက်ကို စစ်ဆေးပါ။",
+    "native.accountChat.verification": "အကောင့်ဝင်ရန် ဝန်ဆောင်မှုကို လောလောဆယ် အသုံးပြု၍မရပါ။ နောက်မှ ထပ်စမ်းပါ။",
+    "native.accountChat.signInLimited": "အကောင့်ဝင်ရန် ကြိုးစားမှု များလွန်းပါသည်။ ခဏစောင့်ပြီးမှ ထပ်စမ်းပါ။",
+    "native.accountChat.deliveryUnconfirmed": "ကုဒ်ပို့ပြီးကြောင်း အတည်မပြုနိုင်ခဲ့ပါ။ နောက်ထပ်ကုဒ် မတောင်းမီ အီးမေးလ်ကို စစ်ပါ။",
+    "native.accountChat.allowAndSend": "ခွင့်ပြုပြီး ပို့မည်",
+    "native.accountChat.chatDisclosure": "ပြန်စာရဖို့ StartupBot က သင့်မက်ဆေ့ချ်တွေနဲ့ မကြာသေးခင်က စကားပြောမှတ်တမ်းကို ပြင်ပ AI ဝန်ဆောင်မှုပေးသူတွေဆီ ပို့ပါတယ်။ AI သုံးရင် ခရက်ဒစ် ကုန်နိုင်ပါတယ်။ “ကိုယ်ရေးအချက်အလက် လုံခြုံမှု” မှာ ဒီခွင့်ပြုချက်ကို ပြန်ရုပ်သိမ်းနိုင်ပါတယ်။",
+    "native.accountChat.notNow": "နောက်မှ"
   },
   "mobile": {
     "mobile_legacy_code": "အီးမေးလ်ကုဒ်ကို စကားဝှက်မရှိသော အကောင့်များအတွက်သာ သုံးနိုင်ပါသည်။",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "ဤနေရာတွင် ကင်မရာဖွင့်၍ မရပါ။ ဖုန်း၏ ကင်မရာအက်ပ်ဖြင့် QR ကုဒ်ကို စကင်ဖတ်ကြည့်ပါ သို့မဟုတ် လိပ်စာနှင့် ကုဒ်ကို ကိုယ်တိုင်ထည့်ပါ။",
     "ui_messages": "စာများ",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "ဒီဖုန်းနဲ့ ချိတ်ဆက်ဖို့ ယုံကြည်ရတဲ့ ကွန်ပျူတာကို သင်ကိုယ်တိုင် ရွေးချယ်ပါတယ်။",
-    "ios_trusted_computer": "ဒီစက်နဲ့ ချိတ်ဆက်ဖို့ ယုံကြည်ရတဲ့ ကွန်ပျူတာကို သင်ကိုယ်တိုင် ရွေးချယ်ပါတယ်။"
+    "ios_trusted_computer": "ဒီစက်နဲ့ ချိတ်ဆက်ဖို့ ယုံကြည်ရတဲ့ ကွန်ပျူတာကို သင်ကိုယ်တိုင် ရွေးချယ်ပါတယ်။",
+    "ios_account_intro": "ဒီမှာ စကားပြောဖို့ သင့်အီးမေးလ်နဲ့ အကောင့်ဝင်ပါ။ ကွန်ပျူတာနဲ့ နောက်မှ ချိတ်ဆက်နိုင်ပါတယ်။",
+    "ios_account_other": "အခြားအကောင့်နဲ့ ဝင်ပါ",
+    "ios_account_sign_in": "သင့်အကောင့်နဲ့ ဝင်ပါ"
   }
 }

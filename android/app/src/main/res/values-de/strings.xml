@@ -497,6 +497,10 @@
     <string name="twin_profile_revised">Überarbeitete Antwort</string>
     <string name="twin_profile_review">Zur Prüfung speichern</string>
     <string name="phone_twin_sensitive">Entferne vor dem Speichern Anmeldedaten oder Zahlungsinformationen. Der blockierte Inhalt wurde nicht gespeichert.</string>
+    <string name="usage_account">Konto</string>
+    <string name="usage_billing">Abrechnung</string>
+    <string name="usage_see_plans">KI-Tarife ansehen</string>
+    <string name="usage_plans_account">Melde dich im Browser mit demselben StartupBot-Konto an.</string>
     <string name="usage_title">Guthaben und Nutzung</string>
     <string name="usage_available">Für KI verfügbar</string>
     <string name="usage_expiry">Nächstes Guthaben verfällt am</string>

@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Stel je eigen AI-team samen",
     "native.accountChat.deviceLogin": "Account aanmaken of inloggen",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Tijdelijk gereserveerd bedrag",
     "native.accountChat.reportOwn": "Verbruik met je eigen API-sleutel vandaag (UTC)",
     "native.accountChat.reportPrior": "Nog openstaande OpenRouter-reserveringen van vóór vandaag (UTC)",
-    "native.accountChat.reportMissing": "Gegevens niet beschikbaar"
+    "native.accountChat.reportMissing": "Gegevens niet beschikbaar",
+    "sidebar.tools": "Hulpmiddelen",
+    "kenGoal.stop": "Stoppen",
+    "native.menu.settings": "Instellingen…",
+    "native.accountChat.passwordLabel": "Wachtwoord",
+    "native.accountChat.factorLabel": "Code uit de verificatie-app",
+    "native.accountChat.credentials": "Controleer je e-mailadres en wachtwoord.",
+    "native.accountChat.verification": "De inlogservice is niet beschikbaar. Probeer het later opnieuw.",
+    "native.accountChat.signInLimited": "Je hebt te vaak geprobeerd in te loggen. Wacht even en probeer het opnieuw.",
+    "native.accountChat.deliveryUnconfirmed": "We konden niet bevestigen dat de code is verstuurd. Controleer je e-mail voordat je een nieuwe code aanvraagt.",
+    "native.accountChat.allowAndSend": "Toestaan en versturen",
+    "native.accountChat.chatDisclosure": "Om je antwoord te geven, stuurt StartupBot je berichten en je recente chatgeschiedenis naar externe AI-aanbieders. Het gebruik van AI kan credits kosten. Je kunt je toestemming intrekken via ‘Privacy’.",
+    "native.accountChat.notNow": "Niet nu"
   },
   "mobile": {
     "mobile_legacy_code": "Je kunt alleen een code per e-mail gebruiken als je account geen wachtwoord heeft.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "De camera kon hier niet worden gestart. Probeer de QR-code te scannen met de camera-app van je telefoon of voer het adres en de code handmatig in.",
     "ui_messages": "Berichten",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Je kiest zelf met welke vertrouwde computer je deze telefoon verbindt.",
-    "ios_trusted_computer": "Je kiest zelf met welke vertrouwde computer je dit apparaat verbindt."
+    "ios_trusted_computer": "Je kiest zelf met welke vertrouwde computer je dit apparaat verbindt.",
+    "ios_account_intro": "Log in met je e-mailadres om hier te chatten. Je kunt later verbinding maken met een computer.",
+    "ios_account_other": "Inloggen met een ander account",
+    "ios_account_sign_in": "Inloggen met je account"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Maallaqa yeroo muraasaaf qabame",
     "native.accountChat.reportOwn": "Itti fayyadama harʼaa furtuu API mataa keessaniin (UTC)",
     "native.accountChat.reportPrior": "Maallaqa OpenRouter harʼa dura (UTC) qabee hanga ammaatti hin gadhiifne",
-    "native.accountChat.reportMissing": "Daataan hin argamu"
+    "native.accountChat.reportMissing": "Daataan hin argamu",
+    "sidebar.tools": "Meeshaalee",
+    "kenGoal.stop": "Dhaabaa",
+    "native.menu.settings": "Qindaaʼinoota…",
+    "native.accountChat.passwordLabel": "Jecha icciitii",
+    "native.accountChat.factorLabel": "Koodii appii mirkaneessaa",
+    "native.accountChat.credentials": "Imeelii fi jecha icciitii keessan mirkaneessaa.",
+    "native.accountChat.verification": "Tajaajilli herrega seenuu hin argamu. Booda irra deebiʼaa yaalaa.",
+    "native.accountChat.signInLimited": "Herrega seenuuf hamma hayyamame caalaa yaaltaniittu. Xiqqoo eegaatii irra deebiʼaa yaalaa.",
+    "native.accountChat.deliveryUnconfirmed": "Koodiin ergamuu isaa mirkaneessuu hin dandeenye. Koodii biraa gaafachuu keessan dura imeelii keessan ilaalaa.",
+    "native.accountChat.allowAndSend": "Hayyamaatii ergaa",
+    "native.accountChat.chatDisclosure": "Deebii isiniif kennuuf StartupBot ergaawwan keessanii fi seenaa haasawa keessanii isa dhihoo gara dhaabbilee biroo tajaajila sammuu namtolchee (AI) kennaniitti erga. AI fayyadamuun kireeditii isin baasuu dandaʼa. Hayyama kana ‘Iccitii dhuunfaa’ keessatti kaasuu dandeessu.",
+    "native.accountChat.notNow": "Amma miti"
   },
   "mobile": {
     "mobile_email": "Imeelii",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Kaameraa asitti banuun hin dandaʼamne. Appii kaameraa bilbila keessaniin koodii QR dubbisuuf yaalaa yookaan teessoo fi koodii harkaan galchaa.",
     "ui_messages": "Ergaawwan",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Bilbila kana walqunnamsiisuuf kompiitara itti amantan ofuma keessanii filattu.",
-    "ios_trusted_computer": "Meeshaa kana walqunnamsiisuuf kompiitara itti amantan ofuma keessanii filattu."
+    "ios_trusted_computer": "Meeshaa kana walqunnamsiisuuf kompiitara itti amantan ofuma keessanii filattu.",
+    "ios_account_intro": "Asitti haasaʼuuf imeelii keessaniin herrega keessan seenaa. Booda kompiitara waliin walqunnamuu dandeessu.",
+    "ios_account_other": "Herrega biraa seenaa",
+    "ios_account_sign_in": "Herrega keessan seenaa"
   }
 }

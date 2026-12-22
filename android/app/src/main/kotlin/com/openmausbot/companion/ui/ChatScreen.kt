@@ -51,7 +51,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
@@ -665,9 +664,9 @@ private fun LoadedChat(
     }
 
     val sharing by session.mobileSharing.choice.collectAsState()
-    var showPrivacy by remember(chat.threadId, connection?.id) { mutableStateOf(false) }
+    var showPrivacy by remember(chat.threadId, connection?.id, draft, attachments.toList()) { mutableStateOf(false) }
     val needsSharing = !desktopControls && (sharing?.connectionId != connection?.id || sharing?.allowed != true)
-    fun submit(explicitText: String? = null) {
+    fun submit(explicitText: String? = null, allowAndSend: Boolean = false) {
         // Cancels an in-flight permission prompt before it can open the
         // microphone after the message has already been sent.
         dictation.stop()
@@ -681,7 +680,17 @@ private fun LoadedChat(
         if (preparingAttachments || sendingMessage || (!desktopControls && chat.busy)) return
         if (!desktopControls) {
             val choice = session.mobileSharing.choice.value ?: return
-            if (choice.connectionId != connection?.id || choice !== sharing || !choice.allowed) return
+            if (choice.connectionId != connection?.id || choice !== sharing) return
+            if (!choice.allowed) {
+                if (!allowAndSend) {
+                    if (explicitText == null) {
+                        focusManager.clearFocus()
+                        showPrivacy = true
+                    }
+                    return
+                }
+                if (!session.mobileSharing.set(choice, true)) return
+            }
         }
         val outgoing = attachments.toList()
         val draftAtSend = draft
@@ -707,7 +716,17 @@ private fun LoadedChat(
         }
     }
 
-    if (showPrivacy && !desktopControls) PrivacyDialog { showPrivacy = false }
+    if (showPrivacy && !desktopControls) {
+        PrivacyDialog(
+            fromComposer = true,
+            allowAndSend = if (needsSharing && !chat.busy) ({
+                if (showPrivacy) {
+                    showPrivacy = false
+                    submit(allowAndSend = true)
+                }
+            }) else null,
+        ) { showPrivacy = false }
+    }
 
     fun selectCommand(command: SlashCommand) {
         CompanionHaptics.forCommand(command.effect)?.let { haptics.play(it) }
@@ -971,12 +990,8 @@ private fun LoadedChat(
                     focusManager.clearFocus()
                     dictation.toggle(capturing = draft)
                 },
+                needsSharing = needsSharing,
                 onSend = { submit() },
-                onPrivacy = if (needsSharing) ({
-                    dictation.stop()
-                    focusManager.clearFocus()
-                    showPrivacy = true
-                }) else null,
                 onToggleHud = {
                     dictation.stop()
                     haptics.play(HapticCue.SELECT)
@@ -1389,8 +1404,8 @@ private fun Composer(
     onTogglePlus: () -> Unit,
     onDraftChange: (String) -> Unit,
     onToggleDictation: () -> Unit,
+    needsSharing: Boolean,
     onSend: () -> Unit,
-    onPrivacy: (() -> Unit)?,
     onToggleHud: () -> Unit,
     onCloseHud: () -> Unit,
     onSelectCommand: (SlashCommand) -> Unit,
@@ -1412,7 +1427,7 @@ private fun Composer(
     onRemoveAttachment: (PendingMessageAttachment) -> Unit,
     onDismissError: () -> Unit,
 ) {
-    val canSend = onPrivacy == null && !mobileBusy && AttachmentImportRules.canSend(draft, attachments.size, preparing, sending) &&
+    val canSend = !mobileBusy && AttachmentImportRules.canSend(draft, attachments.size, preparing, sending) &&
         (council == null || council == RoomCouncilMode.OFF || (draft.isNotBlank() && attachments.isEmpty()))
     val inFlight = preparing || sending
     val turn = animateFloatAsState(
@@ -1656,15 +1671,7 @@ private fun Composer(
                     }
                 }
 
-                if (onPrivacy != null && !mobileBusy) {
-                    TouchTarget(onClick = onPrivacy, enabled = true) {
-                        Icon(
-                            imageVector = Icons.Filled.Lock,
-                            contentDescription = stringResource(R.string.startupbot_privacy_title),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                } else TouchTarget(onClick = onSend, enabled = canSend) {
+                TouchTarget(onClick = onSend, enabled = canSend) {
                     Box(
                         modifier = Modifier
                             .size(32.dp)
@@ -1676,7 +1683,7 @@ private fun Composer(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = stringResource(R.string.ui_send),
+                            contentDescription = stringResource(if (needsSharing && !mobileBusy) R.string.startupbot_privacy_title else R.string.ui_send),
                             tint = if (canSend) BubbleColor.mineText else secondaryTint,
                             modifier = Modifier.size(16.dp),
                         )

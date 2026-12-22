@@ -497,6 +497,10 @@
     <string name="twin_profile_revised">คำตอบที่แก้ไขแล้ว</string>
     <string name="twin_profile_review">บันทึกเพื่อตรวจสอบ</string>
     <string name="phone_twin_sensitive">นำข้อมูลยืนยันตัวตนหรือข้อมูลการชำระเงินออกก่อนบันทึก ระบบไม่ได้บันทึกเนื้อหาที่ถูกบล็อก</string>
+    <string name="usage_account">บัญชี</string>
+    <string name="usage_billing">การเรียกเก็บเงิน</string>
+    <string name="usage_see_plans">ดูแพ็กเกจ AI</string>
+    <string name="usage_plans_account">ลงชื่อเข้าใช้ในเบราว์เซอร์ด้วยบัญชี StartupBot เดียวกัน</string>
     <string name="usage_title">ยอดคงเหลือและการใช้งาน</string>
     <string name="usage_available">ยอดที่ใช้กับ AI ได้</string>
     <string name="usage_expiry">วันหมดอายุของเครดิตที่ใกล้ที่สุด</string>

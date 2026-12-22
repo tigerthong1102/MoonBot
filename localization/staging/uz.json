@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Oʻz AI jamoangizni tuzing",
     "native.accountChat.deviceLogin": "Roʻyxatdan oʻtish yoki kirish",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Vaqtincha band qilingan mablagʻ",
     "native.accountChat.reportOwn": "Bugun oʻz API kalitingiz bilan foydalanish (UTC)",
     "native.accountChat.reportPrior": "OpenRouter tizimida avvalgi kunlardan (UTC) beri band turgan mablagʻ",
-    "native.accountChat.reportMissing": "Maʼlumotlar mavjud emas"
+    "native.accountChat.reportMissing": "Maʼlumotlar mavjud emas",
+    "sidebar.tools": "Vositalar",
+    "kenGoal.stop": "Toʻxtatish",
+    "native.menu.settings": "Sozlamalar…",
+    "native.accountChat.passwordLabel": "Parol",
+    "native.accountChat.factorLabel": "Autentifikator kodi",
+    "native.accountChat.credentials": "Elektron pochta manzilingiz va parolingizni tekshiring.",
+    "native.accountChat.verification": "Kirish xizmati hozir ishlamayapti. Keyinroq qayta urinib koʻring.",
+    "native.accountChat.signInLimited": "Kirishga juda koʻp marta urinildi. Biroz kutib, qayta urinib koʻring.",
+    "native.accountChat.deliveryUnconfirmed": "Kod yuborilganini tasdiqlay olmadik. Boshqa kod soʻrashdan oldin elektron pochtangizni tekshiring.",
+    "native.accountChat.allowAndSend": "Ruxsat berish va yuborish",
+    "native.accountChat.chatDisclosure": "Sizga javob berish uchun StartupBot xabarlaringizni va suhbatlaringiz tarixining soʻnggi qismini uchinchi tomon sunʼiy intellekt (AI) xizmatlari provayderlariga yuboradi. AI ishlatganda kreditlar sarflanishi mumkin. Bu ruxsatni «Maxfiylik» boʻlimida bekor qilishingiz mumkin.",
+    "native.accountChat.notNow": "Hozir emas"
   },
   "mobile": {
     "mobile_email": "Elektron pochta",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Bu yerda kamerani ishga tushirib boʻlmadi. QR kodini telefoningizdagi Kamera ilovasi bilan skanerlashga urinib koʻring yoki manzil va kodni qoʻlda kiriting.",
     "ui_messages": "Xabarlar",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Bu telefonni qaysi ishonchli kompyuterga ulashni oʻzingiz tanlaysiz.",
-    "ios_trusted_computer": "Bu qurilmani qaysi ishonchli kompyuterga ulashni oʻzingiz tanlaysiz."
+    "ios_trusted_computer": "Bu qurilmani qaysi ishonchli kompyuterga ulashni oʻzingiz tanlaysiz.",
+    "ios_account_intro": "Bu yerda suhbatlashish uchun elektron pochtangiz orqali kiring. Keyinroq kompyuterga ulanishingiz mumkin.",
+    "ios_account_other": "Boshqa akkauntga kirish",
+    "ios_account_sign_in": "Akkauntingizga kirish"
   }
 }

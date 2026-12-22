@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "તમારી AI ટીમ બનાવો",
     "native.accountChat.deviceLogin": "નોંધણી કરો અથવા સાઇન ઇન કરો",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "કામચલાઉ ધોરણે રોકી રાખેલી રકમ",
     "native.accountChat.reportOwn": "તમારી પોતાની API કીથી આજનો વપરાશ (UTC)",
     "native.accountChat.reportPrior": "આજનો દિવસ (UTC) શરૂ થયા પહેલાંથી OpenRouter માટે હજી પણ રોકી રાખેલી રકમ",
-    "native.accountChat.reportMissing": "ડેટા ઉપલબ્ધ નથી"
+    "native.accountChat.reportMissing": "ડેટા ઉપલબ્ધ નથી",
+    "sidebar.tools": "સાધનો",
+    "kenGoal.stop": "રોકો",
+    "native.menu.settings": "સેટિંગ્સ…",
+    "native.accountChat.passwordLabel": "પાસવર્ડ",
+    "native.accountChat.factorLabel": "પ્રમાણક ઍપનો કોડ",
+    "native.accountChat.credentials": "તમારો ઈમેલ અને પાસવર્ડ તપાસો.",
+    "native.accountChat.verification": "સાઇન ઇન કરવાની સેવા ઉપલબ્ધ નથી. થોડી વાર પછી ફરી પ્રયાસ કરો.",
+    "native.accountChat.signInLimited": "સાઇન ઇન કરવાના ઘણા બધા પ્રયાસ થયા છે. ફરી પ્રયાસ કરતાં પહેલાં થોડી રાહ જુઓ.",
+    "native.accountChat.deliveryUnconfirmed": "કોડ મોકલાયો છે કે નહીં તેની ખાતરી થઈ શકી નથી. બીજો કોડ મગાવતાં પહેલાં તમારો ઇમેઇલ તપાસો.",
+    "native.accountChat.allowAndSend": "પરવાનગી આપો અને મોકલો",
+    "native.accountChat.chatDisclosure": "જવાબ મેળવવા માટે StartupBot તમારા સંદેશા અને તમારી ચૅટનો તાજેતરનો ઇતિહાસ તૃતીય પક્ષના AI સેવા પ્રદાતાઓને મોકલે છે. AI વાપરવાથી ક્રેડિટ ખર્ચાઈ શકે છે. તમે ‘ગોપનીયતા’માં પરવાનગી પાછી ખેંચી શકો છો.",
+    "native.accountChat.notNow": "હમણાં નહીં"
   },
   "mobile": {
     "mobile_email": "ઇમેઇલ",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "અહીં કૅમેરા ચાલુ થઈ શક્યો નથી. ફોનની કૅમેરા ઍપથી QR કોડ સ્કૅન કરી જુઓ અથવા સરનામું અને કોડ જાતે દાખલ કરો.",
     "ui_messages": "મેસેજ",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "આ ફોન કયા વિશ્વસનીય કમ્પ્યુટર સાથે કનેક્ટ કરવો તે તમે નક્કી કરો છો.",
-    "ios_trusted_computer": "આ ડિવાઇસ કયા વિશ્વસનીય કમ્પ્યુટર સાથે કનેક્ટ કરવું તે તમે નક્કી કરો છો."
+    "ios_trusted_computer": "આ ડિવાઇસ કયા વિશ્વસનીય કમ્પ્યુટર સાથે કનેક્ટ કરવું તે તમે નક્કી કરો છો.",
+    "ios_account_intro": "અહીં ચૅટ કરવા માટે તમારા ઇમેઇલથી સાઇન ઇન કરો. તમે પછીથી કમ્પ્યુટર સાથે કનેક્ટ થઈ શકો છો.",
+    "ios_account_other": "બીજા એકાઉન્ટમાં સાઇન ઇન કરો",
+    "ios_account_sign_in": "તમારા એકાઉન્ટમાં સાઇન ઇન કરો"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "ສ້າງທີມ AI ຂອງທ່ານ",
     "native.accountChat.deviceLogin": "ສະໝັກ ຫຼື ເຂົ້າສູ່ລະບົບ",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "ຍອດເງິນທີ່ກັນໄວ້ຊົ່ວຄາວ",
     "native.accountChat.reportOwn": "ການໃຊ້ງານດ້ວຍຄີ API ຂອງທ່ານເອງມື້ນີ້ (UTC)",
     "native.accountChat.reportPrior": "ຍອດເງິນສຳລັບ OpenRouter ທີ່ຍັງກັນໄວ້ຕັ້ງແຕ່ກ່ອນມື້ນີ້ (UTC)",
-    "native.accountChat.reportMissing": "ບໍ່ສາມາດເອົາຂໍ້ມູນໄດ້"
+    "native.accountChat.reportMissing": "ບໍ່ສາມາດເອົາຂໍ້ມູນໄດ້",
+    "sidebar.tools": "ເຄື່ອງມື",
+    "kenGoal.stop": "ຢຸດ",
+    "native.menu.settings": "ການຕັ້ງຄ່າ…",
+    "native.accountChat.passwordLabel": "ລະຫັດຜ່ານ",
+    "native.accountChat.factorLabel": "ລະຫັດຈາກແອັບຢືນຢັນ",
+    "native.accountChat.credentials": "ກວດສອບອີເມວ ແລະ ລະຫັດຜ່ານຂອງທ່ານ.",
+    "native.accountChat.verification": "ບໍລິການເຂົ້າສູ່ລະບົບໃຊ້ບໍ່ໄດ້ໃນຕອນນີ້. ລອງອີກຄັ້ງໃນພາຍຫຼັງ.",
+    "native.accountChat.signInLimited": "ພະຍາຍາມເຂົ້າສູ່ລະບົບຫຼາຍຄັ້ງເກີນໄປ. ລໍຖ້າຈັກໜ້ອຍແລ້ວລອງອີກຄັ້ງ.",
+    "native.accountChat.deliveryUnconfirmed": "ພວກເຮົາຢືນຢັນບໍ່ໄດ້ວ່າສົ່ງລະຫັດແລ້ວ. ກວດເບິ່ງອີເມວກ່ອນຂໍລະຫັດໃໝ່.",
+    "native.accountChat.allowAndSend": "ອະນຸຍາດ ແລະ ສົ່ງ",
+    "native.accountChat.chatDisclosure": "ເພື່ອໃຫ້ໄດ້ຄຳຕອບ StartupBot ຈະສົ່ງຂໍ້ຄວາມ ແລະ ປະຫວັດການສົນທະນາຫຼ້າສຸດຂອງທ່ານໃຫ້ຜູ້ໃຫ້ບໍລິການ AI ພາຍນອກ. ການໃຊ້ AI ອາດເສຍເຄຣດິດ. ທ່ານສາມາດຖອນການອະນຸຍາດນີ້ໄດ້ໃນ “ຄວາມເປັນສ່ວນຕົວ”.",
+    "native.accountChat.notNow": "ໄວ້ກ່ອນ"
   },
   "mobile": {
     "mobile_email": "ອີເມວ",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "ເປີດກ້ອງຢູ່ນີ້ບໍ່ໄດ້. ລອງໃຊ້ແອັບກ້ອງໃນໂທລະສັບສະແກນລະຫັດ QR ຫຼືປ້ອນທີ່ຢູ່ ແລະ ລະຫັດດ້ວຍຕົນເອງ.",
     "ui_messages": "ຂໍ້ຄວາມ",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "ທ່ານເລືອກເອງວ່າ ຈະເຊື່ອມຕໍ່ໂທລະສັບເຄື່ອງນີ້ກັບຄອມພິວເຕີທີ່ທ່ານໄວ້ໃຈເຄື່ອງໃດ.",
-    "ios_trusted_computer": "ທ່ານເລືອກເອງວ່າ ຈະເຊື່ອມຕໍ່ອຸປະກອນນີ້ກັບຄອມພິວເຕີທີ່ທ່ານໄວ້ໃຈເຄື່ອງໃດ."
+    "ios_trusted_computer": "ທ່ານເລືອກເອງວ່າ ຈະເຊື່ອມຕໍ່ອຸປະກອນນີ້ກັບຄອມພິວເຕີທີ່ທ່ານໄວ້ໃຈເຄື່ອງໃດ.",
+    "ios_account_intro": "ເຂົ້າສູ່ລະບົບດ້ວຍອີເມວຂອງທ່ານ ເພື່ອສົນທະນາຢູ່ນີ້. ທ່ານເຊື່ອມຕໍ່ກັບຄອມພິວເຕີໄດ້ໃນພາຍຫຼັງ.",
+    "ios_account_other": "ເຂົ້າສູ່ລະບົບດ້ວຍບັນຊີອື່ນ",
+    "ios_account_sign_in": "ເຂົ້າສູ່ລະບົບດ້ວຍບັນຊີຂອງທ່ານ"
   }
 }

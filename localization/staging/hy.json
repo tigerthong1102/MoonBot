@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Ստեղծեք ձեր ԱԲ թիմը",
     "native.accountChat.deviceLogin": "Գրանցվել կամ մուտք գործել",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Ժամանակավորապես սառեցված գումար",
     "native.accountChat.reportOwn": "Այսօր ձեր սեփական API բանալիով օգտագործումը (UTC)",
     "native.accountChat.reportPrior": "OpenRouter-ում նախորդ օրերից (UTC) դեռևս սառեցված գումարը",
-    "native.accountChat.reportMissing": "Տվյալները հասանելի չեն"
+    "native.accountChat.reportMissing": "Տվյալները հասանելի չեն",
+    "sidebar.tools": "Գործիքներ",
+    "kenGoal.stop": "Կանգնեցնել",
+    "native.menu.settings": "Կարգավորումներ…",
+    "native.accountChat.passwordLabel": "Գաղտնաբառ",
+    "native.accountChat.factorLabel": "Նույնականացման հավելվածի կոդ",
+    "native.accountChat.credentials": "Ստուգեք էլ․ հասցեն և գաղտնաբառը։",
+    "native.accountChat.verification": "Մուտքի ծառայությունն անհասանելի է։ Փորձեք ավելի ուշ։",
+    "native.accountChat.signInLimited": "Մուտք գործելու փորձերը չափազանց շատ են։ Սպասեք, ապա կրկին փորձեք։",
+    "native.accountChat.deliveryUnconfirmed": "Չհաջողվեց հաստատել, որ կոդն ուղարկվել է։ Նոր կոդ խնդրելուց առաջ ստուգեք ձեր էլ․ փոստը։",
+    "native.accountChat.allowAndSend": "Թույլատրել և ուղարկել",
+    "native.accountChat.chatDisclosure": "Պատասխան ստանալու համար StartupBot-ը ձեր հաղորդագրություններն ու զրույցի վերջին հատվածն ուղարկում է AI ծառայություններ մատուցող երրորդ կողմերին։ AI-ի օգտագործումը կարող է կրեդիտներ արժենալ։ Թույլտվությունը կարող եք չեղարկել «Գաղտնիություն» բաժնում։",
+    "native.accountChat.notNow": "Ոչ հիմա"
   },
   "mobile": {
     "mobile_email": "Էլ․ հասցե",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Չհաջողվեց միացնել տեսախցիկը։ Փորձեք սկանավորել QR կոդը հեռախոսի «Տեսախցիկ» հավելվածով կամ ձեռքով մուտքագրեք հասցեն ու կոդը։",
     "ui_messages": "Հաղորդագրություններ",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Դուք եք ընտրում, թե որ վստահելի համակարգչին միանա այս հեռախոսը։",
-    "ios_trusted_computer": "Դուք եք ընտրում, թե որ վստահելի համակարգչին միանա այս սարքը։"
+    "ios_trusted_computer": "Դուք եք ընտրում, թե որ վստահելի համակարգչին միանա այս սարքը։",
+    "ios_account_intro": "Այստեղ զրուցելու համար մուտք գործեք ձեր էլ․ հասցեով։ Համակարգչին կարող եք միանալ ավելի ուշ։",
+    "ios_account_other": "Մուտք գործել այլ օգտահաշիվ",
+    "ios_account_sign_in": "Մուտք գործել ձեր օգտահաշիվ"
   }
 }

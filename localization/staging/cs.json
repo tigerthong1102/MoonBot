@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Sestavte si vlastní tým agentů AI",
     "native.accountChat.deviceLogin": "Vytvořit účet nebo se přihlásit",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Dočasně blokovaná částka",
     "native.accountChat.reportOwn": "Dnešní využití s vlastním klíčem API (UTC)",
     "native.accountChat.reportPrior": "Částky z doby před dneškem (UTC), které OpenRouter stále blokuje",
-    "native.accountChat.reportMissing": "Údaje nejsou k dispozici"
+    "native.accountChat.reportMissing": "Údaje nejsou k dispozici",
+    "sidebar.tools": "Nástroje",
+    "kenGoal.stop": "Zastavit",
+    "native.menu.settings": "Nastavení…",
+    "native.accountChat.passwordLabel": "Heslo",
+    "native.accountChat.factorLabel": "Kód z ověřovací aplikace",
+    "native.accountChat.credentials": "Zkontrolujte e-mail a heslo.",
+    "native.accountChat.verification": "Přihlašovací služba není dostupná. Zkuste to později.",
+    "native.accountChat.signInLimited": "Příliš mnoho pokusů o přihlášení. Chvíli počkejte a zkuste to znovu.",
+    "native.accountChat.deliveryUnconfirmed": "Nepodařilo se nám potvrdit odeslání kódu. Než požádáte o další kód, zkontrolujte si e-mail.",
+    "native.accountChat.allowAndSend": "Povolit a odeslat",
+    "native.accountChat.chatDisclosure": "Pro získání odpovědí odesílá StartupBot vaše zprávy a nedávnou historii chatu externím poskytovatelům AI. Používání AI vás může stát kredity. Toto oprávnění můžete odebrat v části „Soukromí“.",
+    "native.accountChat.notNow": "Teď ne"
   },
   "mobile": {
     "mobile_legacy_code": "Kód zaslaný e-mailem lze použít jen u účtů bez hesla.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Fotoaparát se nepodařilo spustit. Zkuste QR kód naskenovat aplikací Fotoaparát v telefonu nebo zadejte adresu a kód ručně.",
     "ui_messages": "Zprávy",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Je na vás, ke kterému důvěryhodnému počítači připojíte tento telefon.",
-    "ios_trusted_computer": "Je na vás, ke kterému důvěryhodnému počítači připojíte toto zařízení."
+    "ios_trusted_computer": "Je na vás, ke kterému důvěryhodnému počítači připojíte toto zařízení.",
+    "ios_account_intro": "Chcete-li tu chatovat, přihlaste se e-mailovou adresou. K počítači se můžete připojit později.",
+    "ios_account_other": "Přihlásit se k jinému účtu",
+    "ios_account_sign_in": "Přihlásit se ke svému účtu"
   }
 }

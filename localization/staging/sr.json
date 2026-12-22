@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Саставите свој тим агената вештачке интелигенције",
     "native.accountChat.deviceLogin": "Регистрација или пријава",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Привремено резервисан износ",
     "native.accountChat.reportOwn": "Данашња потрошња са сопственим API кључем (UTC)",
     "native.accountChat.reportPrior": "Износи из претходних дана (UTC) које OpenRouter још држи резервисаним",
-    "native.accountChat.reportMissing": "Подаци нису доступни"
+    "native.accountChat.reportMissing": "Подаци нису доступни",
+    "sidebar.tools": "Алатке",
+    "kenGoal.stop": "Заустави",
+    "native.menu.settings": "Подешавања…",
+    "native.accountChat.passwordLabel": "Лозинка",
+    "native.accountChat.factorLabel": "Код из апликације за потврду идентитета",
+    "native.accountChat.credentials": "Проверите имејл адресу и лозинку.",
+    "native.accountChat.verification": "Услуга пријаве није доступна. Покушајте поново касније.",
+    "native.accountChat.signInLimited": "Превише покушаја пријаве. Сачекајте мало па покушајте поново.",
+    "native.accountChat.deliveryUnconfirmed": "Нисмо могли да потврдимо да ли је код послат. Проверите имејл пре него што затражите нови код.",
+    "native.accountChat.allowAndSend": "Дозволи и пошаљи",
+    "native.accountChat.chatDisclosure": "Да бисте добили одговоре, StartupBot шаље ваше поруке и недавну историју ћаскања спољним пружаоцима услуга вештачке интелигенције. Коришћење вештачке интелигенције може трошити кредите. Дозволу можете повући у одељку „Приватност“.",
+    "native.accountChat.notNow": "Не сада"
   },
   "mobile": {
     "mobile_legacy_code": "Код послат имејлом можете да користите само за налоге без лозинке.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Камера није могла да се покрене. Покушајте да скенирате QR код апликацијом Камера на телефону или ручно унесите адресу и код.",
     "ui_messages": "Поруке",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ви бирате с којим поузданим рачунаром ћете повезати овај телефон.",
-    "ios_trusted_computer": "Ви бирате с којим поузданим рачунаром ћете повезати овај уређај."
+    "ios_trusted_computer": "Ви бирате с којим поузданим рачунаром ћете повезати овај уређај.",
+    "ios_account_intro": "Пријавите се имејл адресом да бисте овде разговарали. Касније можете да се повежете са рачунаром.",
+    "ios_account_other": "Пријава на други налог",
+    "ios_account_sign_in": "Пријава на свој налог"
   }
 }

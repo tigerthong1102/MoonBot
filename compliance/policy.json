@@ -134,8 +134,8 @@
     },
     "android/app/build.gradle.kts": {
       "category": "C",
-      "sha256": "acf280320fc6b6535883df4d4b2edb1fc1e0120999b60e28155cbd63b6e9e307",
-      "evidence": "ZXing Core 3.5.4 and both gallery asset paths retained. Firebase Analytics 23.2.0 from main, exact Google inputs and SDK credits verified by compliance/mobile.py. No ML Kit. Service terms are separate from code credits. See compliance/README.md."
+      "sha256": "b0c865dccf377e602c626e0df0c552eb6399975b7d4b91f9ff0d16d9f2e2e10c",
+      "evidence": "PR #666 merged locally with the Direct APK build from #662. Keeps both HostTestBuilder and URI imports, billing and Inbox origins, Analytics and ZXing. Adds Firebase Cloud Messaging 26.0.3. All 150 external release runtime inputs match the mobile SDK inventory. See Android notices for credits. Service terms remain separate."
     },
     "third_party/android/zxing-NOTICE.txt": {
       "category": "A",
@@ -146,11 +146,6 @@
       "category": "A",
       "sha256": "5387acf1ce5a5abf04c1a8343d8d85c59f805b2e9829c291c5b80566f28965fc",
       "evidence": "Document the Android scanner change. Keep legacy disclosures and rights review in place."
-    },
-    "android/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt": {
-      "category": "A",
-      "sha256": "5d44e02ca8db0f175bbb89bf2fd310d3b6dfac76d82e236bd9403cf0a4ff0c9c",
-      "evidence": "Archived attribution text before QR dependency replacement. Only the current notice digest belongs in a new APK or AAB."
     },
     "server/testing/license-fixture-hooks.mjs": {
       "category": "A",
@@ -881,6 +876,87 @@
       "category": "A",
       "sha256": "17fc96d8a25e5cb41edf196e4770bed2d14b232f9058ab7f4aab1c50a25c3d5f",
       "evidence": "Animal names and local search aliases. Unicode CLDR data under Unicode-3.0, Wikidata labels under CC0, with editorial changes. Retain public/animals/UNICODE-LICENSE.txt. See BRANDING_AUDIT.md."
+    },
+    "package.json": {
+      "category": "C",
+      "sha256": "067b04138a90e2160a2f3e7a8b67842cb371ca7de47473d63fd4f5084617ad1a",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. First-party manifest. Only the exact MIT @trycua/cua-driver version changes from 0.63.3. No new scripts or dependency names."
+    },
+    "pnpm-lock.yaml": {
+      "category": "C",
+      "sha256": "b866bef5da9ab397d7604552e73a9f495251886499836f5148b19387829c083e",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Only the SDK and six platform pins change. All seven tarballs match npm SHA-512 and GitHub SHA-256. npm publishing revision 7f9325382e3afa9c5f4b162f4be1f5eb623a191a. Native packages retain MIT AND MPL-2.0 and category B release holds in reviewed-inputs.tsv. No binaries committed."
+    },
+    "third_party/cua-driver/macos-saved-steps.patch": {
+      "category": "C",
+      "sha256": "3cca54d0f74195eb4d055059b1f9519e0f2aca53b18cfc52ee6c1bbb40b9ba03",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. StartupBot AX completeness and Saved Steps changes on MIT-licensed Rust sources. Retain MIT license and include this modification with the build.",
+      "action": "replace-notice"
+    },
+    "third_party/cua-driver/sdk/sources.md": {
+      "category": "A",
+      "sha256": "3f4c3741bab969b75012f57b628ad054a96cc939823285fedd6155b6e3f088ef",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. SDK source availability record for macOS and Windows. Links the pinned build, publishing workflow, unchanged MPL resolver source and accompanying StartupBot patch.",
+      "action": "replace-notice"
+    },
+    "third_party/cua-driver/sdk/rust-credits.md": {
+      "category": "A",
+      "sha256": "86c61ad1c9e8067994e6df89e50497dd70b83e8a82fd6d43b2e197814f4bd6fc",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Byte-identical libs/cua-driver/rust/THIRD_PARTY_NOTICES.md from the source revision. Retain Inter, Wayland, MPL, Node runtime and libffi notices.",
+      "action": "replace-notice"
+    },
+    "third_party/cua-driver/README.md": {
+      "category": "A",
+      "sha256": "8095b0784eefeb5086b4a552b30b89ad633ec6dbbdb97d5b453deec9b263e306",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 provenance and redistribution obligations for the verified Sigstore release. No change to distribution clearance.",
+      "action": "replace-notice"
+    },
+    "third_party/cua-driver/about.toml": {
+      "category": "C",
+      "sha256": "4059dd906b2ec9f5d520f78da3470079da6adc5e1617ae10223d2a0b9f257e0a",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Generation settings only. Preserves separate BSD notices for zstd-sys bindings and bundled Zstandard. No runtime or build dependency changes."
+    },
+    "third_party/cua-driver/SBOM.cdx.json": {
+      "category": "A",
+      "sha256": "4d45244bb91e59b6946ba396c99c2cfd9a66dac4248c8d13c4722c6ce1be4587",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 CycloneDX inventory from both locked cargo trees. 362 registry crates, 11 local crates, 3 Wayland definitions and Inter."
+    },
+    "third_party/cua-driver/THIRD_PARTY_LICENSES.html": {
+      "category": "A",
+      "sha256": "dd3008a5c43a80527acfd24eae1ae158c519834e264647950ecab38ac2a4f8e4",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 credits generated from the pinned driver and cursor with cargo-about 0.8.4. Preserve MPL and LGPL source obligations, Inter OFL and both Zstandard BSD notices.",
+      "action": "replace-notice"
+    },
+    "third_party/cua-driver/THIRD_PARTY_NOTICES.md": {
+      "category": "A",
+      "sha256": "0bf2d53108fb493792a52dccb9748669cd4b3177e6127843ef35eb5ac54aa316",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 credits generated from the pinned driver and cursor with cargo-about 0.8.4. Preserve MPL and LGPL source obligations, Inter OFL and both Zstandard BSD notices.",
+      "action": "replace-notice"
+    },
+    "docs/verification/assets/inbox-privacy/after-daylight-390.png": {
+      "category": "A",
+      "sha256": "a3dcf3dc7a0cf12ae915b8fda86f793d7b0464a263e05455c2c4fe0970d65bea",
+      "evidence": "PR #666. First-party after-daylight-390 screenshot of the invitation UI with an isolated QA account. Review image only, outside application assets."
+    },
+    "docs/verification/assets/inbox-privacy/after-midnight-390.png": {
+      "category": "A",
+      "sha256": "bc3e8b8927b9beef294ac6bb3de3ae69c56fb896ae9f7e864ec141b4be5d86cd",
+      "evidence": "PR #666. First-party after-midnight-390 screenshot of the invitation UI with an isolated QA account. Review image only, outside application assets."
+    },
+    "docs/verification/assets/inbox-privacy/before-daylight-390.png": {
+      "category": "A",
+      "sha256": "8fd1f0af36a1baba9ffbceb655662e372b90d84f4fa9f52852cd180d2d8573fd",
+      "evidence": "PR #666. First-party before-daylight-390 screenshot of the invitation UI with an isolated QA account. Review image only, outside application assets."
+    },
+    "docs/verification/assets/inbox-privacy/before-midnight-390.png": {
+      "category": "A",
+      "sha256": "4c1c187b2bb6b5fda0dc4918f283158ccbe156bf5e1c84f78d8f75417d56a1fa",
+      "evidence": "PR #666. First-party before-midnight-390 screenshot of the invitation UI with an isolated QA account. Review image only, outside application assets."
+    },
+    "cloudflare/control-plane/package.json": {
+      "category": "A",
+      "evidence": "PR #666. Only adds the first-party scanner test command. Browser and Worker share the root jose 6.2.10 dependency. Its MIT notice remains in the browser build.",
+      "sha256": "e50ce85e9d16e8cb155ffb33b26ddb89f73689cea7685891f902231b131629ab"
     }
   },
   "imports": {},
@@ -985,6 +1061,25 @@
         "category": "A",
         "sha256": "19470c44648a5b1ffa2d7b63de93ad8cfe704595020d9bacb8a38aa722dab889",
         "evidence": "ZXing Core 3.5.4 Apache-2.0, Maven Central JAR 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13. Retain existing AndroidX versions. Adds the shared animal gallery assets and animal dictionary directories only. See BRANDING_AUDIT.md."
+      }
+    },
+    "e0048d8cf34db4e866091ec9f98463bc9e60cded": {
+      "pnpm-lock.yaml": {
+        "category": "A",
+        "sha256": "3ec812289e44dbd8a9088405cba8b4d580916daf9bd5d84dfffe01f846046f14",
+        "evidence": "PR #666. Adds the already locked jose 6.2.10 to the Worker. npm tarball SHA-256 6a081a81561122e7184ed7ec956d02441c0a568e2fb33209247c070dad12a136 matches the frozen integrity and installed files. MIT notice in Inbox browser build. Includes scanner socket tests."
+      },
+      "cloudflare/control-plane/package.json": {
+        "category": "A",
+        "sha256": "a5e43b8e851525db2f7cc29ccd1ef126de4d2d907b876bbf5a73ee6a7f32f3dc",
+        "evidence": "PR #666. Adds the already locked jose 6.2.10 to the Worker. npm tarball SHA-256 6a081a81561122e7184ed7ec956d02441c0a568e2fb33209247c070dad12a136 matches the frozen integrity and installed files. MIT notice in Inbox browser build. Includes scanner socket tests."
+      }
+    },
+    "561b7bb3e7ba39e66d073890c15033abd37bdc13": {
+      "android/app/build.gradle.kts": {
+        "category": "C",
+        "sha256": "bff5a3dff3b9f5c12c2cf92788881613823cd3a6e0da59348f2b83750db16db3",
+        "evidence": "PR #666. Retains Analytics and ZXing. Adds Firebase Cloud Messaging 26.0.3 for optional Android notifications and an Inbox origin resource. See the matching Gradle archive inventory and service terms in Android notices."
       }
     }
   },

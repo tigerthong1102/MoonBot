@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Creează-ți propria echipă de agenți AI",
     "native.accountChat.deviceLogin": "Creează un cont sau conectează-te",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Sumă blocată temporar",
     "native.accountChat.reportOwn": "Utilizare cu propria cheie API azi (UTC)",
     "native.accountChat.reportPrior": "Sume încă blocate de OpenRouter de dinainte de azi (UTC)",
-    "native.accountChat.reportMissing": "Date indisponibile"
+    "native.accountChat.reportMissing": "Date indisponibile",
+    "sidebar.tools": "Instrumente",
+    "kenGoal.stop": "Oprește",
+    "native.menu.settings": "Setări…",
+    "native.accountChat.passwordLabel": "Parolă",
+    "native.accountChat.factorLabel": "Cod din aplicația de autentificare",
+    "native.accountChat.credentials": "Verifică adresa de e-mail și parola.",
+    "native.accountChat.verification": "Serviciul de conectare nu este disponibil. Încearcă din nou mai târziu.",
+    "native.accountChat.signInLimited": "Ai încercat să te conectezi de prea multe ori. Așteaptă puțin înainte de a încerca din nou.",
+    "native.accountChat.deliveryUnconfirmed": "Nu am putut confirma trimiterea codului. Verifică-ți e-mailul înainte de a cere un alt cod.",
+    "native.accountChat.allowAndSend": "Permite și trimite",
+    "native.accountChat.chatDisclosure": "Pentru a-ți răspunde, StartupBot trimite mesajele tale și istoricul recent al conversației către furnizori externi de servicii AI. Utilizarea AI poate consuma credite. Îți poți retrage acordul din „Confidențialitate”.",
+    "native.accountChat.notNow": "Nu acum"
   },
   "mobile": {
     "mobile_legacy_code": "Poți folosi un cod primit prin e-mail doar pentru conturi fără parolă.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Camera nu a putut fi pornită aici. Încearcă să scanezi codul QR cu aplicația Cameră de pe telefon sau introdu manual adresa și codul.",
     "ui_messages": "Mesaje",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Tu alegi la ce computer de încredere conectezi acest telefon.",
-    "ios_trusted_computer": "Tu alegi la ce computer de încredere conectezi acest dispozitiv."
+    "ios_trusted_computer": "Tu alegi la ce computer de încredere conectezi acest dispozitiv.",
+    "ios_account_intro": "Conectează-te cu adresa de e-mail ca să discuți aici. Poți conecta un computer mai târziu.",
+    "ios_account_other": "Conectează-te la alt cont",
+    "ios_account_sign_in": "Conectează-te la contul tău"
   }
 }

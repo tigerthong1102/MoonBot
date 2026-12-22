@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Δημιουργήστε τη δική σας ομάδα AI",
     "native.accountChat.deviceLogin": "Εγγραφή ή σύνδεση",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Προσωρινά δεσμευμένο ποσό",
     "native.accountChat.reportOwn": "Χρήση με δικό σας κλειδί API σήμερα (UTC)",
     "native.accountChat.reportPrior": "Ποσά προηγούμενων ημερών (UTC) που παραμένουν δεσμευμένα από το OpenRouter",
-    "native.accountChat.reportMissing": "Δεν υπάρχουν διαθέσιμα δεδομένα"
+    "native.accountChat.reportMissing": "Δεν υπάρχουν διαθέσιμα δεδομένα",
+    "sidebar.tools": "Εργαλεία",
+    "kenGoal.stop": "Διακοπή",
+    "native.menu.settings": "Ρυθμίσεις…",
+    "native.accountChat.passwordLabel": "Κωδικός πρόσβασης",
+    "native.accountChat.factorLabel": "Κωδικός εφαρμογής ελέγχου ταυτότητας",
+    "native.accountChat.credentials": "Ελέγξτε το email και τον κωδικό πρόσβασής σας.",
+    "native.accountChat.verification": "Η υπηρεσία σύνδεσης δεν είναι διαθέσιμη. Δοκιμάστε ξανά αργότερα.",
+    "native.accountChat.signInLimited": "Έγιναν πάρα πολλές προσπάθειες σύνδεσης. Περιμένετε λίγο πριν δοκιμάσετε ξανά.",
+    "native.accountChat.deliveryUnconfirmed": "Δεν μπορέσαμε να επιβεβαιώσουμε ότι στάλθηκε ο κωδικός. Ελέγξτε το email σας πριν ζητήσετε νέο κωδικό.",
+    "native.accountChat.allowAndSend": "Έγκριση και αποστολή",
+    "native.accountChat.chatDisclosure": "Για να λάβετε απαντήσεις, το StartupBot στέλνει τα μηνύματά σας και το πρόσφατο ιστορικό συνομιλιών σας σε τρίτους παρόχους τεχνητής νοημοσύνης (AI). Η χρήση AI μπορεί να σας κοστίσει πιστωτικές μονάδες. Μπορείτε να ανακαλέσετε την άδεια στην ενότητα «Απόρρητο».",
+    "native.accountChat.notNow": "Όχι τώρα"
   },
   "mobile": {
     "mobile_legacy_code": "Μπορείτε να χρησιμοποιήσετε κωδικό που λάβατε μέσω email μόνο αν ο λογαριασμός σας δεν έχει κωδικό πρόσβασης.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Δεν ήταν δυνατή η εκκίνηση της κάμερας. Δοκιμάστε να σαρώσετε τον κωδικό QR με την εφαρμογή κάμερας του τηλεφώνου ή πληκτρολογήστε τη διεύθυνση και τον κωδικό.",
     "ui_messages": "Μηνύματα",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Εσείς επιλέγετε σε ποιον αξιόπιστο υπολογιστή θα συνδεθεί αυτό το τηλέφωνο.",
-    "ios_trusted_computer": "Εσείς επιλέγετε σε ποιον αξιόπιστο υπολογιστή θα συνδεθεί αυτή η συσκευή."
+    "ios_trusted_computer": "Εσείς επιλέγετε σε ποιον αξιόπιστο υπολογιστή θα συνδεθεί αυτή η συσκευή.",
+    "ios_account_intro": "Συνδεθείτε με το email σας για να συνομιλήσετε εδώ. Μπορείτε να συνδέσετε έναν υπολογιστή αργότερα.",
+    "ios_account_other": "Σύνδεση σε άλλον λογαριασμό",
+    "ios_account_sign_in": "Σύνδεση στον λογαριασμό σας"
   }
 }

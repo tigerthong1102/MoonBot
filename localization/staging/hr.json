@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Okupite svoj tim AI agenata",
     "native.accountChat.deviceLogin": "Registracija ili prijava",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Privremeno rezerviran iznos",
     "native.accountChat.reportOwn": "Današnja potrošnja s vlastitim API ključem (UTC)",
     "native.accountChat.reportPrior": "Iznosi iz prethodnih dana (UTC) koje OpenRouter još drži rezerviranima",
-    "native.accountChat.reportMissing": "Podaci nisu dostupni"
+    "native.accountChat.reportMissing": "Podaci nisu dostupni",
+    "sidebar.tools": "Alati",
+    "kenGoal.stop": "Zaustavi",
+    "native.menu.settings": "Postavke…",
+    "native.accountChat.passwordLabel": "Lozinka",
+    "native.accountChat.factorLabel": "Kôd iz aplikacije za autentifikaciju",
+    "native.accountChat.credentials": "Provjerite adresu e-pošte i lozinku.",
+    "native.accountChat.verification": "Usluga prijave nije dostupna. Pokušajte ponovno poslije.",
+    "native.accountChat.signInLimited": "Previše pokušaja prijave. Pričekajte malo pa pokušajte ponovno.",
+    "native.accountChat.deliveryUnconfirmed": "Nismo mogli potvrditi je li kod poslan. Provjerite e-poštu prije nego što zatražite novi kod.",
+    "native.accountChat.allowAndSend": "Dopusti i pošalji",
+    "native.accountChat.chatDisclosure": "Za pripremu odgovora StartupBot šalje vaše poruke i nedavnu povijest razgovora vanjskim pružateljima usluga umjetne inteligencije. Upotreba AI-ja može trošiti kredite. Dopuštenje možete povući u odjeljku „Privatnost“.",
+    "native.accountChat.notNow": "Ne sada"
   },
   "mobile": {
     "mobile_legacy_code": "Kod poslan e-poštom možete upotrijebiti samo za korisničke račune bez lozinke.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Kamera se nije mogla pokrenuti. Pokušajte skenirati QR kod aplikacijom Kamera na telefonu ili ručno unesite adresu i kod.",
     "ui_messages": "Poruke",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Vi birate s kojim ćete pouzdanim računalom povezati ovaj telefon.",
-    "ios_trusted_computer": "Vi birate s kojim ćete pouzdanim računalom povezati ovaj uređaj."
+    "ios_trusted_computer": "Vi birate s kojim ćete pouzdanim računalom povezati ovaj uređaj.",
+    "ios_account_intro": "Prijavite se adresom e-pošte kako biste ovdje razgovarali. Kasnije se možete povezati s računalom.",
+    "ios_account_other": "Prijava na drugi račun",
+    "ios_account_sign_in": "Prijava na svoj račun"
   }
 }

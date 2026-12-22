@@ -1,10 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { dodoUpgradeApi } from "./dodo-upgrades.mjs";
 import { Fault } from "../ledger.mjs";
 
 const record = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const matches = (v, pattern) => typeof v === "string" && pattern.test(v);
 const identifier = (v) => matches(v, /^[A-Za-z0-9_-]{1,128}$/);
 const productIdPattern = /^pdt_[A-Za-z0-9_-]{1,124}$/;
+const subscriptionIdPattern = /^sub_[A-Za-z0-9_-]{1,124}$/;
 const sessionIdPattern = /^cks_[A-Za-z0-9_-]{1,124}$/;
 const paymentIdPattern = /^pay_[A-Za-z0-9_-]{1,124}$/;
 const paymentStatuses = new Set([
@@ -79,21 +81,27 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
   const hosted = live ? "https://checkout.dodopayments.com/session/" : "https://test.checkout.dodopayments.com/session/";
   const key = signingKey(webhookSecret);
 
-  async function request(path, body, idempotencyKey) {
+  async function request(path, body, idempotencyKey, method = body ? "POST" : "GET") {
     let data;
     try {
       const headers = { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" };
       if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
       const response = await fetchImpl(base + path, {
-        method: body ? "POST" : "GET",
+        method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(12000),
         redirect: "error",
       });
+      // Dodo may return 409 while a keyed POST or PATCH is still running or its outcome is unknown.
+      if (idempotencyKey && path.startsWith("/subscriptions/") &&
+          ([400, 401, 403, 404, 422].includes(response.status) || (method === "DELETE" && response.status === 409)))
+        throw new Fault(409, "change_rejected");
       if (!response.ok) throw new Error();
+      if (response.status === 204 && (method === "DELETE" || path.endsWith("/customers"))) return;
       data = await response.json();
-    } catch {
+    } catch (error) {
+      if (error instanceof Fault && error.message === "change_rejected") throw error;
       throw new Fault(503, "dodo_unavailable");
     }
     if (!record(data)) throw new Fault(503, "dodo_response");
@@ -120,7 +128,9 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
 
   return Object.freeze({
     environment,
+    businessId,
     webhook,
+    ...dodoUpgradeApi(request, businessId),
     async verifyWebhook({ id, url, events } = {}) {
       input(returnAddress(url) && Array.isArray(events) && events.length > 0);
       const required = [...events];
@@ -134,9 +144,10 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
         throw new Fault(503, "dodo_webhook_config");
       return true;
     },
-    async checkout({ productId, metadata, email, customerId, returnUrl, idempotencyKey } = {}) {
+    async checkout({ productId, metadata, email, customerId, returnUrl, idempotencyKey, discountCode } = {}) {
       input(matches(productId, productIdPattern) && validMetadata(metadata) &&
         (customerId === undefined ? matches(email, /^[^\s@]+@[^\s@]+$/) : matches(customerId, /^cus_[A-Za-z0-9_-]{1,124}$/)) &&
+        (discountCode === undefined || matches(discountCode, /^[A-Za-z0-9_-]{1,128}$/)) &&
         returnAddress(returnUrl) &&
         (idempotencyKey === undefined || matches(idempotencyKey, /^[!-~]{1,255}$/)));
       // Hosted sessions use Dodo's 24h default. confirm:true would shorten validity to 15 minutes.
@@ -145,6 +156,19 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
         customer: customerId === undefined ? { email } : { customer_id: customerId },
         metadata,
         billing_currency: "USD",
+        ...(discountCode ? { discount_codes: [discountCode] } : {}),
+        customization: {
+          show_order_details: true,
+          theme: "light",
+          theme_config: {
+            radius: "12px",
+            light: {
+              bg_primary: "#ffffff", bg_secondary: "#f9f9f9", border_primary: "#e5e5e5",
+              button_primary: "#0d0d0d", button_primary_hover: "#292929", button_text_primary: "#ffffff",
+              input_focus_border: "#0d0d0d", text_primary: "#0d0d0d",
+            },
+          },
+        },
         feature_flags: {
           allow_currency_selection: false,
           allow_customer_editing_email: false,
@@ -169,7 +193,63 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
     },
     product: (id) => retrieve("product", id, productIdPattern),
     payment: (id) => retrieve("payment", id, paymentIdPattern),
-    subscription: (id) => retrieve("subscription", id, /^sub_[A-Za-z0-9_-]{1,124}$/),
+    async invoice(id) {
+      input(matches(id, paymentIdPattern));
+      const limit = 4 * 1024 * 1024;
+      let reader;
+      try {
+        const options = {
+          method: "GET", redirect: "error", signal: AbortSignal.timeout(12000),
+          headers: { Authorization: "Bearer " + apiKey, Accept: "application/pdf" },
+        };
+        const download = () => fetchImpl(base + "/invoices/payments/" + id, options);
+        let response = await download();
+        if ([502, 503, 504].includes(response.status) && !response.headers.has("retry-after")) {
+          await response.body?.cancel().catch(() => {});
+          response = await download();
+        }
+        reader = response.body.getReader();
+        if (response.status !== 200 || response.headers.get("content-type")?.split(";")[0].trim() !== "application/pdf" ||
+            Number(response.headers.get("content-length")) > limit) throw new Error();
+        const chunks = [];
+        let size = 0;
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          size += value.length;
+          if (size > limit) throw new Error();
+          chunks.push(value);
+        }
+        const pdf = Buffer.concat(chunks, size);
+        if (pdf.toString("latin1", 0, 5) !== "%PDF-" ||
+            !pdf.toString("latin1", Math.max(0, size - 1024)).trimEnd().endsWith("%%EOF")) throw new Error();
+        return pdf;
+      } catch {
+        await reader?.cancel().catch(() => {});
+        throw new Fault(503, "invoice_unavailable");
+      }
+    },
+    subscription: (id) => retrieve("subscription", id, subscriptionIdPattern),
+    async schedulePlan(id, product, key) {
+      input(matches(id, subscriptionIdPattern) && matches(product, productIdPattern) && identifier(key));
+      // Dodo requires full_immediately with next_billing_date. The latter defers both the switch and charge.
+      const result = await request("/subscriptions/" + id + "/change-plan", {
+        product_id: product, quantity: 1, effective_at: "next_billing_date",
+        proration_billing_mode: "full_immediately", on_payment_failure: "prevent_change",
+      }, key);
+      if (result.payment_id || result.invoice_id || result.payment_link || result.refund_id || result.client_secret)
+        throw new Fault(409, "payment_review");
+    },
+    async keepPlan(id, key) {
+      input(matches(id, subscriptionIdPattern) && identifier(key));
+      await request("/subscriptions/" + id + "/change-plan/scheduled", undefined, key, "DELETE");
+    },
+    async cancelAtPeriodEnd(id, key) {
+      input(matches(id, subscriptionIdPattern) && identifier(key));
+      const result = await request("/subscriptions/" + id, { cancel_at_next_billing_date: true }, key, "PATCH");
+      if (result.subscription_id !== id || ("business_id" in result && result.business_id !== businessId))
+        throw new Fault(503, "dodo_response");
+    },
     verify(rawBody, headers, nowMs = Date.now()) {
       verifyDelivery(key, rawBody, headers, nowMs);
       let event;

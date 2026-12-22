@@ -216,9 +216,18 @@ async function smoke() {
         await check("Code requested", () => js(
           "!document.querySelector('#verify').hidden && !document.querySelector('#otp').hidden && document.querySelector('#loginButton').disabled",
         ));
-        await js(
-          "document.querySelector('#otp').value='12345678';document.querySelector('#otp').dispatchEvent(new Event('input'));document.querySelector('#loginButton').click()",
-        );
+        await check("Sign in reacts to complete email codes and deletion", () => js(`
+          (() => {
+            const code = document.querySelector('#otp'), submit = document.querySelector('#loginButton');
+            return ['1234567', '1234567x', '123456789', '01234567', '0123456', '12345678'].every(value => {
+              code.value = value;
+              code.dispatchEvent(new Event('input'));
+              const complete = value === '01234567' || value === '12345678';
+              return submit.disabled === !complete && (!complete || getComputedStyle(submit).fontWeight === '700');
+            });
+          })()
+        `));
+        await js("document.querySelector('#loginButton').click()");
       }
     }
     const visible = () => js("document.visibilityState === 'visible'");

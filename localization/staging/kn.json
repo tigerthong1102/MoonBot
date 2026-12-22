@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "ನಿಮ್ಮ AI ತಂಡವನ್ನು ಕಟ್ಟಿಕೊಳ್ಳಿ",
     "native.accountChat.deviceLogin": "ಖಾತೆ ತೆರೆಯಿರಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "ತಾತ್ಕಾಲಿಕವಾಗಿ ತಡೆಹಿಡಿದ ಮೊತ್ತ",
     "native.accountChat.reportOwn": "ಇಂದು ನಿಮ್ಮ ಸ್ವಂತ API ಕೀ ಮೂಲಕ ಬಳಕೆ (UTC)",
     "native.accountChat.reportPrior": "ಹಿಂದಿನ ದಿನಗಳಿಂದ (UTC) OpenRouter ಇನ್ನೂ ತಡೆಹಿಡಿದಿರುವ ಮೊತ್ತ",
-    "native.accountChat.reportMissing": "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
+    "native.accountChat.reportMissing": "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ",
+    "sidebar.tools": "ಪರಿಕರಗಳು",
+    "kenGoal.stop": "ನಿಲ್ಲಿಸಿ",
+    "native.menu.settings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು…",
+    "native.accountChat.passwordLabel": "ಪಾಸ್‌ವರ್ಡ್",
+    "native.accountChat.factorLabel": "ದೃಢೀಕರಣ ಆ್ಯಪ್ ಕೋಡ್",
+    "native.accountChat.credentials": "ನಿಮ್ಮ ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಪರಿಶೀಲಿಸಿ.",
+    "native.accountChat.verification": "ಸೈನ್ ಇನ್ ಸೇವೆ ಸದ್ಯ ಲಭ್ಯವಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "native.accountChat.signInLimited": "ಸೈನ್ ಇನ್ ಪ್ರಯತ್ನಗಳು ಮಿತಿ ಮೀರಿವೆ. ಕಾದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "native.accountChat.deliveryUnconfirmed": "ಕೋಡ್ ಕಳುಹಿಸಲಾಗಿದೆಯೇ ಎಂದು ದೃಢಪಡಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಇನ್ನೊಂದು ಕೋಡ್ ಕೇಳುವ ಮೊದಲು ನಿಮ್ಮ ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ.",
+    "native.accountChat.allowAndSend": "ಅನುಮತಿಸಿ ಮತ್ತು ಕಳುಹಿಸಿ",
+    "native.accountChat.chatDisclosure": "ಉತ್ತರ ಪಡೆಯಲು StartupBot ನಿಮ್ಮ ಸಂದೇಶಗಳು ಮತ್ತು ಇತ್ತೀಚಿನ ಚಾಟ್ ಇತಿಹಾಸವನ್ನು ತೃತೀಯ ಪಕ್ಷದ AI ಸೇವಾ ಪೂರೈಕೆದಾರರಿಗೆ ಕಳುಹಿಸುತ್ತದೆ. AI ಬಳಕೆಗೆ ಕ್ರೆಡಿಟ್‌ಗಳು ಖರ್ಚಾಗಬಹುದು. ‘ಗೌಪ್ಯತೆ’ಯಲ್ಲಿ ಈ ಅನುಮತಿಯನ್ನು ಹಿಂಪಡೆಯಬಹುದು.",
+    "native.accountChat.notNow": "ಈಗ ಬೇಡ"
   },
   "mobile": {
     "mobile_email": "ಇಮೇಲ್",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "ಇಲ್ಲಿ ಕ್ಯಾಮೆರಾ ತೆರೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಫೋನ್‌ನ ಕ್ಯಾಮೆರಾ ಆ್ಯಪ್ ಮೂಲಕ QR ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ನೋಡಿ ಅಥವಾ ವಿಳಾಸ ಮತ್ತು ಕೋಡ್ ಅನ್ನು ನೀವೇ ನಮೂದಿಸಿ.",
     "ui_messages": "ಸಂದೇಶಗಳು",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "ಈ ಫೋನನ್ನು ಯಾವ ವಿಶ್ವಾಸಾರ್ಹ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಬೇಕೆಂದು ನೀವೇ ನಿರ್ಧರಿಸುತ್ತೀರಿ.",
-    "ios_trusted_computer": "ಈ ಸಾಧನವನ್ನು ಯಾವ ವಿಶ್ವಾಸಾರ್ಹ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಬೇಕೆಂದು ನೀವೇ ನಿರ್ಧರಿಸುತ್ತೀರಿ."
+    "ios_trusted_computer": "ಈ ಸಾಧನವನ್ನು ಯಾವ ವಿಶ್ವಾಸಾರ್ಹ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಬೇಕೆಂದು ನೀವೇ ನಿರ್ಧರಿಸುತ್ತೀರಿ.",
+    "ios_account_intro": "ಇಲ್ಲಿ ಚಾಟ್ ಮಾಡಲು ನಿಮ್ಮ ಇಮೇಲ್ ಬಳಸಿ ಸೈನ್ ಇನ್ ಮಾಡಿ. ನಂತರ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಬಹುದು.",
+    "ios_account_other": "ಬೇರೆ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    "ios_account_sign_in": "ನಿಮ್ಮ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ"
   }
 }

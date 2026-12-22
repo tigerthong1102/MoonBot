@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Tillfälligt reserverat belopp",
     "native.accountChat.reportOwn": "Användning med din egen API-nyckel i dag (UTC)",
     "native.accountChat.reportPrior": "Kvarstående reservationer hos OpenRouter från före dagens början (UTC)",
-    "native.accountChat.reportMissing": "Uppgifter saknas"
+    "native.accountChat.reportMissing": "Uppgifter saknas",
+    "sidebar.tools": "Verktyg",
+    "kenGoal.stop": "Stoppa",
+    "native.menu.settings": "Inställningar…",
+    "native.accountChat.passwordLabel": "Lösenord",
+    "native.accountChat.factorLabel": "Kod från autentiseringsappen",
+    "native.accountChat.credentials": "Kontrollera din e-postadress och ditt lösenord.",
+    "native.accountChat.verification": "Inloggningstjänsten är inte tillgänglig. Försök igen senare.",
+    "native.accountChat.signInLimited": "För många inloggningsförsök. Vänta en stund och försök igen.",
+    "native.accountChat.deliveryUnconfirmed": "Vi kunde inte bekräfta att koden skickades. Kontrollera din e-post innan du begär en ny kod.",
+    "native.accountChat.allowAndSend": "Tillåt och skicka",
+    "native.accountChat.chatDisclosure": "För att ge dig svar skickar StartupBot dina meddelanden och din senaste chatthistorik till externa AI-leverantörer. Det kan kosta krediter att använda AI. Du kan återkalla ditt samtycke under ”Integritet”.",
+    "native.accountChat.notNow": "Inte nu"
   },
   "mobile": {
     "mobile_legacy_code": "En kod som skickas via e-post kan bara användas för konton utan lösenord.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Det gick inte att starta kameran här. Prova att skanna QR-koden med mobilens kameraapp eller ange adressen och koden manuellt.",
     "ui_messages": "Meddelanden",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Du väljer själv vilken betrodd dator den här mobilen ska anslutas till.",
-    "ios_trusted_computer": "Du väljer själv vilken betrodd dator den här enheten ska anslutas till."
+    "ios_trusted_computer": "Du väljer själv vilken betrodd dator den här enheten ska anslutas till.",
+    "ios_account_intro": "Logga in med din e-postadress för att chatta här. Du kan ansluta till en dator senare.",
+    "ios_account_other": "Logga in på ett annat konto",
+    "ios_account_sign_in": "Logga in på ditt konto"
   }
 }

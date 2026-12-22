@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "בנו את צוות ה־AI שלכם",
     "native.accountChat.deviceLogin": "יצירת חשבון או כניסה לחשבון",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "סכום שמור זמנית",
     "native.accountChat.reportOwn": "השימוש היום במפתח ה־API שלכם (UTC)",
     "native.accountChat.reportPrior": "סכומים שעדיין שמורים ב־OpenRouter מלפני תחילת היום (UTC)",
-    "native.accountChat.reportMissing": "הנתונים אינם זמינים"
+    "native.accountChat.reportMissing": "הנתונים אינם זמינים",
+    "sidebar.tools": "כלים",
+    "kenGoal.stop": "עצירה",
+    "native.menu.settings": "הגדרות…",
+    "native.accountChat.passwordLabel": "סיסמה",
+    "native.accountChat.factorLabel": "קוד מאפליקציית האימות",
+    "native.accountChat.credentials": "יש לבדוק את כתובת האימייל והסיסמה.",
+    "native.accountChat.verification": "שירות הכניסה לחשבון לא זמין. נסו שוב מאוחר יותר.",
+    "native.accountChat.signInLimited": "בוצעו יותר מדי ניסיונות כניסה לחשבון. המתינו מעט ונסו שוב.",
+    "native.accountChat.deliveryUnconfirmed": "לא הצלחנו לוודא שהקוד נשלח. בדקו את הדוא״ל לפני שתבקשו קוד נוסף.",
+    "native.accountChat.allowAndSend": "אישור ושליחה",
+    "native.accountChat.chatDisclosure": "כדי לקבל תשובות, ⁦StartupBot⁩ שולחת את ההודעות שלכם ואת החלק האחרון של היסטוריית הצ׳אט לספקים חיצוניים של שירותי בינה מלאכותית (⁦AI⁩). השימוש ב־⁦AI⁩ עשוי לעלות בקרדיטים. אפשר לבטל את ההרשאה בקטע ״פרטיות״.",
+    "native.accountChat.notNow": "לא עכשיו"
   },
   "mobile": {
     "mobile_legacy_code": "אפשר להשתמש בקוד שנשלח בדוא״ל רק בחשבונות ללא סיסמה.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "לא ניתן היה להפעיל את המצלמה כאן. נסו לסרוק את קוד ה־QR באפליקציית המצלמה בטלפון או הזינו את הכתובת ואת הקוד ידנית.",
     "ui_messages": "הודעות",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "אתם בוחרים לאיזה מחשב מהימן לחבר את הטלפון הזה.",
-    "ios_trusted_computer": "אתם בוחרים לאיזה מחשב מהימן לחבר את המכשיר הזה."
+    "ios_trusted_computer": "אתם בוחרים לאיזה מחשב מהימן לחבר את המכשיר הזה.",
+    "ios_account_intro": "כדי לשוחח כאן, היכנסו עם כתובת הדוא״ל שלכם. אפשר להתחבר למחשב בהמשך.",
+    "ios_account_other": "כניסה לחשבון אחר",
+    "ios_account_sign_in": "כניסה לחשבון שלכם"
   }
 }

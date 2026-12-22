@@ -28,7 +28,7 @@ export function lookupAccounts(s, { field, value, cursor }) {
 
   const rows = s.all(
     `SELECT c.owner,c.orderId,c.subscription,c.retired,c.state,c.revision,c.renew,c.scheduledAction,
-      o.currency,o.amount,o.created,COALESCE(p.plan,o.sku) plan,
+      o.currency,CASE WHEN o.currency='USD' THEN coalesce(u.amount,m.subtotal-m.amount) ELSE o.amount END amount,o.created,COALESCE(p.plan,o.sku) plan,
       g.start,g.end,g.payment,g.credits,g.spent,p.tax,p.fee,p.invoice,p.frozen,
       k.state provisioning,k.hash,k.name providerName,k.cap providerLimit,r.resolution,r.subtotal,r.tax retainedTax,
       EXISTS(SELECT 1 FROM opc_referrals WHERE buyer=c.owner) attributed,
@@ -39,6 +39,8 @@ export function lookupAccounts(s, { field, value, cursor }) {
      FROM ai_contracts c JOIN orders o ON o.id=c.orderId AND o.owner=c.owner
      LEFT JOIN grants g ON g.orderId=c.orderId AND g.owner=c.owner
      LEFT JOIN ai_periods p ON p.grantId=g.id
+     LEFT JOIN ai_paid_upgrades u ON u.grantId=g.id
+     LEFT JOIN ai_promo_uses m ON m.payment=g.payment
      LEFT JOIN ai_keys k ON k.grantId=g.id
      LEFT JOIN ai_retained r ON r.payment=g.payment
      WHERE ${current ? "c.retired=0 AND g.start<=? AND g.end>?" : column + "=?"}
@@ -56,7 +58,7 @@ export function lookupAccounts(s, { field, value, cursor }) {
     if (!revisions.has(row.revision)) revisions.set(row.revision, s.catalog.read(row.revision).plans);
     const plan = revisions.get(row.revision).find((p) => p.id === row.plan);
     row.name = plan?.name ?? row.plan;
-    if (row.currency === "USD") row.amount = plan?.amount ?? null;
+    if (row.currency === "USD") row.amount ??= plan?.amount ?? null;
     row.current = !row.retired && row.start != null && row.start <= now && now < row.end;
     if (row.current && plan?.weekReset === "period") {
       const grant = s.current(row.owner, now);

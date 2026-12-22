@@ -32,8 +32,10 @@ struct ChatView: View {
     @State private var draftRetry = 0
     @State private var verifiedDraft: DraftRequest?
     @State private var permissionRequest: SendApproval?
+    @State private var personalApproval: SendApproval?
     @State private var deferredSharing = false
-    @State private var showingPrivacy = false
+    @State private var accountRequest: SendApproval?
+    @State private var confirmedRequest: SendApproval?
     @State private var draftScope: CompanionClient.DraftScope?
     @State private var draftUnavailable = false
     @State private var excludedDraft: String?
@@ -460,7 +462,8 @@ struct ChatView: View {
             cancelThreadOpen()
         }
         .onChange(of: session.clientRevision) { _, _ in
-            showingPrivacy = false
+            accountRequest = nil
+            confirmedRequest = nil
             deferredSharing = false
             permissionRequest = nil
             textImport = nil
@@ -482,7 +485,7 @@ struct ChatView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { dictation.stop() }
-            if phase == .background { permissionRequest = nil; textImport = nil }
+            if phase == .background { accountRequest = nil; confirmedRequest = nil; permissionRequest = nil; personalApproval = nil; textImport = nil }
         }
         .onChange(of: showingComputer) { _, shown in
             if shown { dictation.stop() }
@@ -516,15 +519,21 @@ struct ChatView: View {
 
     var body: some View {
         conversation
-        .sheet(isPresented: $showingPrivacy) {
-            NavigationStack {
-                PrivacySettingsView()
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showingPrivacy = false }
-                        }
-                    }
+        .alert(Text(verbatim: "Use your OpenAI key?"), isPresented: Binding(
+            get: { personalApproval != nil }, set: { if !$0 { personalApproval = nil } }
+        ), presenting: personalApproval) { pending in
+            Button("Cancel", role: .cancel) { personalApproval = nil }
+            Button(String("Send with OpenAI")) {
+                guard pending.context == sendContext, pending.context.request.active,
+                      current.personalOpenAI, session.isMobileAccount, session.allowsAI else { return }
+                personalApproval = nil
+                submit(pending.explicitText, commandQuery: pending.commandQuery, personalApproved: true)
             }
+        } message: { _ in
+            Text(verbatim: PersonalQuote.notice)
+        }
+        .sheet(item: $accountRequest, onDismiss: finishAccountRequest) { pending in
+            accountSharingSheet(pending)
         }
         .sheet(isPresented: $showingTasks) {
             if current.supportsTasks {
@@ -962,7 +971,7 @@ struct ChatView: View {
         }
     }
 
-    struct SendApproval {
+    struct SendApproval: Identifiable {
         struct Context: Equatable {
             let request: DraftRequest
             let scope: CompanionClient.DraftScope?
@@ -989,7 +998,7 @@ struct ChatView: View {
               draft: Data(draft.utf8), attachments: attachments, council: supportsCouncil ? council : .off)
     }
 
-    private func submit(_ explicitText: String? = nil, commandQuery: String? = nil, approving revision: UUID? = nil) {
+    private func submit(_ explicitText: String? = nil, commandQuery: String? = nil, approving revision: UUID? = nil, personalApproved: Bool = false) {
         // This also cancels an in-flight permission prompt before it can
         // open the microphone after the message has already been sent.
         dictation.stop()
@@ -1018,8 +1027,12 @@ struct ChatView: View {
                 return
             }
         }
-        // Account chat never grants sharing or replays a draft from a permission change.
-        if session.isMobileAccount && !session.allowsAI { return }
+        if session.isMobileAccount && !session.allowsAI {
+            guard revision == nil, !personalApproved, request.active else { return }
+            composerFocused = false
+            accountRequest = SendApproval(context: sendContext, explicitText: explicitText, commandQuery: commandQuery)
+            return
+        }
         if let revision {
             guard !session.isMobileAccount, revision == request.revision else { return }
             session.allowAI(true, for: revision)
@@ -1029,6 +1042,12 @@ struct ChatView: View {
             permissionRequest = SendApproval(context: sendContext, explicitText: explicitText, commandQuery: commandQuery)
             return
         }
+        if session.isMobileAccount && chatAtSend.personalOpenAI && !personalApproved {
+            guard outgoingAttachments.isEmpty else { attachmentError = "This chat supports text only."; return }
+            personalApproval = SendApproval(context: sendContext, explicitText: explicitText, commandQuery: commandQuery)
+            return
+        }
+        guard !personalApproved || (session.isMobileAccount && chatAtSend.personalOpenAI) else { return }
         sendingMessage = true
         attachmentError = nil
         showCommandHUD = false
@@ -1055,6 +1074,7 @@ struct ChatView: View {
                     verifiedDraft = nil
                     draftUnavailable = true
                 },
+                personalApproved: personalApproved,
                 sendUnadmitted: {
                     guard let submittedDraft, let excludedSubmission, let scope, let store = request.store,
                           session.clientRevision == request.revision, session.localDrafts == store else { return }
@@ -1362,6 +1382,50 @@ struct ChatView: View {
             .font(CompanionType.detail)
     }
 
+    // Only the explicit action below can authorize this exact draft. Toggling
+    // Privacy, swiping away the sheet or changing accounts never sends it.
+    private func accountSharingSheet(_ pending: SendApproval) -> some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle(isOn: Binding(get: { session.allowsAI }, set: { allowed in
+                        session.allowAI(allowed, for: pending.context.request.revision)
+                    })) { ProductPrivacyCopy.sharing }
+                    .accessibilityIdentifier("privacy-ai-sharing")
+                } footer: { ProductPrivacyCopy.chatDisclosure }
+                if pending.context == sendContext, canSend || pending.explicitText != nil, !session.allowsAI {
+                    Button {
+                        guard accountRequest?.id == pending.id, pending.context == sendContext,
+                              pending.context.request.active, !session.allowsAI else { return }
+                        confirmedRequest = pending
+                        accountRequest = nil
+                    } label: {
+                        ProductPrivacyCopy.allowAndSend.frame(maxWidth: .infinity, minHeight: 32)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
+            .navigationTitle(ProductPrivacyCopy.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { accountRequest = nil }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func finishAccountRequest() {
+        guard let id = confirmedRequest?.id,
+              let accepted = SendApproval.take(&confirmedRequest, id: id, context: sendContext),
+              scenePhase == .active, session.isMobileAccount, !session.allowsAI,
+              !selectedThreadWasRemoved, !current.busy else { return }
+        session.allowAI(true, for: accepted.context.request.revision)
+        guard session.allowsAI else { return }
+        submit(accepted.explicitText, commandQuery: accepted.commandQuery)
+    }
+
     private var showsSharingAction: Bool {
         !session.isMobileAccount && !session.allowsAI && !deferredSharing && (canSend || permissionRequest != nil)
     }
@@ -1633,22 +1697,12 @@ struct ChatView: View {
                         .padding(.bottom, 6)
                         .accessibilityLabel(dictation.isListening ? "Stop dictation" : "Start dictation")
 
-                        if session.isMobileAccount && !session.allowsAI && !current.busy {
-                            Button {
-                                dictation.stop()
-                                composerFocused = false
-                                showingPrivacy = true
-                            } label: {
-                                Image(systemName: "lock.shield")
-                                    .font(CompanionType.title)
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(ProductPrivacyCopy.title)
-                            .accessibilityHint(ProductPrivacyCopy.sharing)
-                            .accessibilityIdentifier("composer-privacy")
-                        } else if !showsSharingAction {
+                        if !showsSharingAction {
+                            let needsSharing = session.isMobileAccount && !current.busy && !session.allowsAI
+                            let sendLabel: LocalizedStringKey = session.isMobileAccount && current.busy
+                                ? "Wait for this turn to finish"
+                                : willQueue ? "Queue this message for when the turn finishes"
+                                : current.busy ? "Send into the running turn" : "Send message"
                             Button { submit() } label: {
                                 Image(systemName: "arrow.up")
                                     .font(CompanionType.content.weight(.bold))
@@ -1663,12 +1717,8 @@ struct ChatView: View {
                             .buttonStyle(.plain)
                             .disabled(!canSend)
                             .animation(.easeOut(duration: 0.15), value: canSend)
-                            .accessibilityLabel(
-                                session.isMobileAccount && current.busy
-                                    ? "Wait for this turn to finish"
-                                    : willQueue ? "Queue this message for when the turn finishes"
-                                    : current.busy ? "Send into the running turn" : "Send message"
-                            )
+                            .accessibilityIdentifier(needsSharing ? "composer-privacy" : "composer-send")
+                            .accessibilityLabel(needsSharing ? ProductPrivacyCopy.sharing : Text(sendLabel))
                         }
                     }
                     .frame(minHeight: 44)

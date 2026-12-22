@@ -297,3 +297,51 @@ it("reopens an expired source and recovers a lost receipt without repeating disc
   expect(offers).toBe(1);
   expect(f.generations).toEqual([]);
 });
+
+it("defaults to confirmation only, persists dismissal by account and blocks pending draft choices", async () => {
+  async function signIn(name, desktopDrafts = "confirm") {
+    const email = name + "@example.test";
+    await f.call("/code",null,{email});
+    const auth = await f.call("/login",null,{client:"companion",email,otp:"12345678",desktopDrafts});
+    expect(auth.status).toBe(200);
+    const {token} = await auth.json();
+    return (path,body) => fetch(f.url + "/api/" + path, {
+      method:body ? "POST" : "GET", body:body && JSON.stringify(body),
+      headers:{authorization:"Bearer " + token,"x-startupbot-transfer-source":"1","content-type":"application/json"},
+    });
+  }
+  const alice = await signIn("alice");
+  const prefs = "mobile-history/draft-prompts";
+  const read = async api => (await api("mobile-history")).json();
+  const scope = await read(alice);
+  expect(scope).toMatchObject({account:"alice",draftPrompts:true});
+  const {bots:[bot]} = await (await alice("bots")).json();
+  const sendPath = "bots/" + bot.id + "/messages";
+  const messages = "threads/" + bot.threadId + "/messages";
+  const nextCard = async () => (await (await alice(messages)).json()).messages.at(-1).card;
+  expect((await alice(sendPath,{threadId:bot.threadId,sendId:source,text:"Open Excel on my computer"})).status).toBe(200);
+  const card = await nextCard();
+  expect(card.options).toEqual(["Transfer draft to a computer","Cancel"]);
+  expect(offers).toBe(0);
+  const off = {...scope,draftPrompts:false};
+  expect((await alice(prefs,{...off,account:"bob"})).status).toBe(409);
+  expect((await alice(prefs,{...off,historyGeneration:-1})).status).toBe(409);
+  expect((await alice(prefs,{...off,draftPrompts:"false"})).status).toBe(400);
+  expect((await alice(prefs,off)).status).toBe(200);
+  expect(await nextCard()).toBeUndefined();
+  expect((await alice("threads/"+bot.threadId+"/respond",{
+    requestId:card.requestId,message:card.options[0],behavior:"answer",
+  })).status).toBe(409);
+  expect(offers).toBe(0);
+  const other = await signIn("alice");
+  expect((await read(other)).draftPrompts).toBe(false);
+  expect((await read(await signIn("bob"))).draftPrompts).toBe(true);
+  expect((await other(prefs,scope)).status).toBe(200);
+  expect((await read(alice)).draftPrompts).toBe(true);
+  expect((await read(await signIn("alice","deny"))).draftPrompts).toBe(false);
+  f.settings.mobileAccountChat = false;
+  expect(await read(alice)).not.toHaveProperty("draftPrompts");
+  expect((await alice(prefs,scope)).status).toBe(403);
+  expect((await alice(sendPath,{threadId:bot.threadId,sendId:randomUUID(),text:"Open Excel on my computer"})).status).toBe(409);
+  expect(offers).toBe(0);
+});

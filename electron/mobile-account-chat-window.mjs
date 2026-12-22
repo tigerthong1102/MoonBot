@@ -1,3 +1,5 @@
+import { accountIssuer, accountGateway } from "./account-sign-in.mjs";
+import { humanCheck } from "./account-human-check.mjs";
 import { readFileSync } from "node:fs";
 import { inboxSkinCSS } from "../cloudflare/control-plane/inbox/skin-css.mjs";
 import { DEFAULT_SKIN, isKnownSkin, skinChrome } from "./skin-overlay.cjs";
@@ -5,7 +7,8 @@ import nativeText from "./native-text.cjs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { nativeAccount, accountOrigin, MAX_MESSAGE_BYTES } from "./native-mobile-account.mjs";
-import { BrowserWindow, dialog, session, shell } from "electron";
+import { app, BrowserWindow, dialog, safeStorage, session, shell } from "electron";
+import { signPersonalApproval } from "./personal-approval.mjs";
 import { companionAccountCleanupPending, storedAccount } from "./companion-account-documents.mjs";
 
 const cookieName = "__Host-startupbot-mobile";
@@ -95,6 +98,15 @@ function accountText(language) {
       reportPrior: t("native.accountChat.reportPrior"),
       reportMissing: t("native.accountChat.reportMissing"),
       accountSecurity: t("native.accountChat.accountSecurity"),
+      passwordLabel: t("native.accountChat.passwordLabel"),
+      factorLabel: t("native.accountChat.factorLabel"),
+      credentials: t("native.accountChat.credentials"),
+      verification: t("native.accountChat.verification"),
+      signInLimited: t("native.accountChat.signInLimited"),
+      deliveryUnconfirmed: t("native.accountChat.deliveryUnconfirmed"),
+      allowAndSend: t("native.accountChat.allowAndSend"),
+      chatDisclosure: t("native.accountChat.chatDisclosure"),
+      notNow: t("native.accountChat.notNow"),
       deviceLogin: t("native.accountChat.deviceLogin"),
       deviceMatch: t("native.accountChat.deviceMatch"),
       devicePending: t("native.accountChat.devicePending"),
@@ -253,7 +265,18 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
         buttons:[labels.cancel,labels.eraseHistory], defaultId:0, cancelId:0, noLink:true,
       });
       return response === 1 && !window.isDestroyed() && current === entry;
-    });
+    }, async (confirmation, text) => {
+      if (window.isDestroyed() || current !== entry) return false;
+      const {response} = await dialog.showMessageBox(window, {
+        type:"question", message:"Use your OpenAI key?",
+        detail:"GPT-4o mini will receive this message and up to four recent exchanges. OpenAI bills your key, up to $0.020122 per send. StartupBot credits stay unchanged. Standard rate through Jan 11, 2027 UTC. Usage may remain pending.\n\n" + (text.length > 180 ? text.slice(0, 180) + "…" : text),
+        buttons:[accountText(language).toolLabels.cancel,"Send with OpenAI"], defaultId:0, cancelId:0, noLink:true,
+      });
+      if (response !== 1 || window.isDestroyed() || current !== entry) return false;
+      return signPersonalApproval(app.getPath("userData"), safeStorage, confirmation);
+    }, issuer === accountIssuer || (issuer === undefined && configured === accountGateway)
+      ? {language, check: signal => humanCheck(window, signal, accountText(language).labels.sign)}
+      : undefined);
     window.once("closed", client.dispose);
     // A reload must not leave a signed-in main process behind a new login form.
     contents.once("did-finish-load", () => contents.once("did-start-navigation", () => {
@@ -266,7 +289,7 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
       if (op === "info") {
         try {
           const styles = inboxSkinCSS(readFileSync(new URL("../src/styles.css", import.meta.url), "utf8"));
-          return { ...accountText(language), host: url.host, skin, styles };
+          return { ...accountText(language), host: url.host, skin, styles, inApp: client.inApp };
         } catch {
           current = undefined;
           stop(entry);

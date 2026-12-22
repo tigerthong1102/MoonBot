@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
     "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "ለጊዜው የተያዘ ገንዘብ",
     "native.accountChat.reportOwn": "ዛሬ በራስዎ የAPI ቁልፍ የተጠቀሙት (UTC)",
     "native.accountChat.reportPrior": "ከዛሬ በፊት (UTC) ጀምሮ በOpenRouter ተይዞ ያለ ገንዘብ",
-    "native.accountChat.reportMissing": "ውሂብ አይገኝም"
+    "native.accountChat.reportMissing": "ውሂብ አይገኝም",
+    "sidebar.tools": "መሣሪያዎች",
+    "kenGoal.stop": "ያቁሙ",
+    "native.menu.settings": "ቅንብሮች…",
+    "native.accountChat.passwordLabel": "የይለፍ ቃል",
+    "native.accountChat.factorLabel": "የማረጋገጫ መተግበሪያ ኮድ",
+    "native.accountChat.credentials": "ኢሜይልዎን እና የይለፍ ቃልዎን ያረጋግጡ።",
+    "native.accountChat.verification": "የመግቢያ አገልግሎቱ አሁን አይገኝም። ቆይተው እንደገና ይሞክሩ።",
+    "native.accountChat.signInLimited": "ለመግባት ከመጠን በላይ ሞክረዋል። እንደገና ከመሞከርዎ በፊት ትንሽ ይጠብቁ።",
+    "native.accountChat.deliveryUnconfirmed": "ኮዱ መላኩን ማረጋገጥ አልቻልንም። ሌላ ኮድ ከመጠየቅዎ በፊት ኢሜይልዎን ይመልከቱ።",
+    "native.accountChat.allowAndSend": "ይፍቀዱና ይላኩ",
+    "native.accountChat.chatDisclosure": "መልስ ለማግኘት StartupBot መልዕክቶችዎንና የቅርብ ጊዜ የውይይት ታሪክዎን ለሦስተኛ ወገን የሰው ሰራሽ ብልህነት (AI) አገልግሎት አቅራቢዎች ይልካል። AI ሲጠቀሙ ክሬዲት ሊቀነስብዎ ይችላል። ይህን ፈቃድ በ«ግላዊነት» ውስጥ መሻር ይችላሉ።",
+    "native.accountChat.notNow": "አሁን አይደለም"
   },
   "mobile": {
     "mobile_email": "ኢሜይል",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "ካሜራውን እዚህ ማስነሳት አልተቻለም። በስልክዎ የካሜራ መተግበሪያ የQR ኮዱን ለመቃኘት ይሞክሩ ወይም አድራሻውንና ኮዱን በእጅ ያስገቡ።",
     "ui_messages": "መልዕክቶች",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "ይህን ስልክ ለማገናኘት የሚያምኑትን ኮምፒውተር ራስዎ ይመርጣሉ።",
-    "ios_trusted_computer": "ይህን መሣሪያ ለማገናኘት የሚያምኑትን ኮምፒውተር ራስዎ ይመርጣሉ።"
+    "ios_trusted_computer": "ይህን መሣሪያ ለማገናኘት የሚያምኑትን ኮምፒውተር ራስዎ ይመርጣሉ።",
+    "ios_account_intro": "እዚህ ለመወያየት በኢሜይል አድራሻዎ ይግቡ። በኋላ ከኮምፒውተር ጋር መገናኘት ይችላሉ።",
+    "ios_account_other": "ወደ ሌላ መለያ ይግቡ",
+    "ios_account_sign_in": "ወደ መለያዎ ይግቡ"
   }
 }

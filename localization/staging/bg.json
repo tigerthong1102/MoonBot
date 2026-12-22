@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Създайте свой екип от ИИ агенти",
     "native.accountChat.deviceLogin": "Регистрация или вход",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Временно блокирана сума",
     "native.accountChat.reportOwn": "Потребление със собствен API ключ днес (UTC)",
     "native.accountChat.reportPrior": "Суми от предишни дни (UTC), все още блокирани от OpenRouter",
-    "native.accountChat.reportMissing": "Данните не са достъпни"
+    "native.accountChat.reportMissing": "Данните не са достъпни",
+    "sidebar.tools": "Инструменти",
+    "kenGoal.stop": "Спиране",
+    "native.menu.settings": "Настройки…",
+    "native.accountChat.passwordLabel": "Парола",
+    "native.accountChat.factorLabel": "Код от приложението за удостоверяване",
+    "native.accountChat.credentials": "Проверете имейла и паролата си.",
+    "native.accountChat.verification": "Услугата за вход не е достъпна. Опитайте отново по-късно.",
+    "native.accountChat.signInLimited": "Твърде много опити за вход. Изчакайте малко и опитайте отново.",
+    "native.accountChat.deliveryUnconfirmed": "Не успяхме да потвърдим дали кодът е изпратен. Проверете имейла си, преди да заявите нов код.",
+    "native.accountChat.allowAndSend": "Разрешаване и изпращане",
+    "native.accountChat.chatDisclosure": "За да получите отговор, StartupBot изпраща на външни доставчици на услуги с изкуствен интелект (ИИ) съобщенията ви и скорошната история на чата. Използването на ИИ може да ви струва кредити. Можете да оттеглите разрешението в „Поверителност“.",
+    "native.accountChat.notNow": "Не сега"
   },
   "mobile": {
     "mobile_legacy_code": "Код, изпратен по имейл, може да се използва само за профили без парола.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Камерата не се стартира. Опитайте да сканирате QR кода с приложението „Камера“ на телефона или въведете адреса и кода ръчно.",
     "ui_messages": "Съобщения",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Вие избирате доверен компютър, с който да свържете този телефон.",
-    "ios_trusted_computer": "Вие избирате доверен компютър, с който да свържете това устройство."
+    "ios_trusted_computer": "Вие избирате доверен компютър, с който да свържете това устройство.",
+    "ios_account_intro": "Влезте с имейл адреса си, за да разговаряте тук. По-късно можете да се свържете с компютър.",
+    "ios_account_other": "Вход в друг профил",
+    "ios_account_sign_in": "Вход в профила ви"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "आफ्नो AI टोली बनाउनुहोस्",
     "native.accountChat.deviceLogin": "दर्ता गर्नुहोस् वा साइन इन गर्नुहोस्",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "अस्थायी रूपमा रोक्का गरिएको रकम",
     "native.accountChat.reportOwn": "तपाईंको आफ्नै API कुञ्जीबाट आजको प्रयोग (UTC)",
     "native.accountChat.reportPrior": "आज (UTC) सुरु हुनुअघिदेखि OpenRouter का लागि अझै रोक्का रहेको रकम",
-    "native.accountChat.reportMissing": "डेटा उपलब्ध छैन"
+    "native.accountChat.reportMissing": "डेटा उपलब्ध छैन",
+    "sidebar.tools": "उपकरणहरू",
+    "kenGoal.stop": "रोक्नुहोस्",
+    "native.menu.settings": "सेटिङहरू…",
+    "native.accountChat.passwordLabel": "पासवर्ड",
+    "native.accountChat.factorLabel": "प्रमाणीकरण एपको कोड",
+    "native.accountChat.credentials": "आफ्नो इमेल र पासवर्ड जाँच्नुहोस्।",
+    "native.accountChat.verification": "साइन इन सेवा उपलब्ध छैन। पछि फेरि प्रयास गर्नुहोस्।",
+    "native.accountChat.signInLimited": "साइन इन गर्ने प्रयासको सीमा नाघ्यो। केही बेर पर्खेर फेरि प्रयास गर्नुहोस्।",
+    "native.accountChat.deliveryUnconfirmed": "कोड पठाइएको हो कि होइन भनेर पुष्टि गर्न सकेनौँ। अर्को कोड माग्नुअघि आफ्नो इमेल हेर्नुहोस्।",
+    "native.accountChat.allowAndSend": "अनुमति दिनुहोस् र पठाउनुहोस्",
+    "native.accountChat.chatDisclosure": "जवाफ दिन StartupBot ले तपाईंका सन्देशहरू र च्याटको हालैको इतिहास कृत्रिम बुद्धिमत्ता (AI) सम्बन्धी सेवा दिने तेस्रो पक्षहरूलाई पठाउँछ। AI प्रयोग गर्दा क्रेडिट खर्च हुन सक्छ। तपाईं ‘गोपनीयता’ मा गएर यो अनुमति फिर्ता लिन सक्नुहुन्छ।",
+    "native.accountChat.notNow": "अहिले होइन"
   },
   "mobile": {
     "mobile_email": "इमेल",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "यहाँ क्यामेरा खोल्न सकिएन। फोनको क्यामेरा एपबाट QR कोड स्क्यान गरेर हेर्नुहोस् वा ठेगाना र कोड आफैँ हाल्नुहोस्।",
     "ui_messages": "सन्देशहरू",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "यो फोन कुन विश्वसनीय कम्प्युटरसँग जोड्ने, तपाईं आफैँ छान्नुहुन्छ।",
-    "ios_trusted_computer": "यो डिभाइस कुन विश्वसनीय कम्प्युटरसँग जोड्ने, तपाईं आफैँ छान्नुहुन्छ।"
+    "ios_trusted_computer": "यो डिभाइस कुन विश्वसनीय कम्प्युटरसँग जोड्ने, तपाईं आफैँ छान्नुहुन्छ।",
+    "ios_account_intro": "यहाँ च्याट गर्न आफ्नो इमेल प्रयोग गरी साइन इन गर्नुहोस्। पछि कम्प्युटरसँग जोडिन सक्नुहुन्छ।",
+    "ios_account_other": "अर्को खातामा साइन इन गर्नुहोस्",
+    "ios_account_sign_in": "आफ्नो खातामा साइन इन गर्नुहोस्"
   }
 }

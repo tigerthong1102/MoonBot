@@ -17,6 +17,11 @@ DESKTOP_KEYS = (
     "cloudBuy.signIn.invalidEmail", "onboarding.meet.sendCode", "native.accountChat.terms",
     "native.accountChat.change", "native.accountChat.sign", "native.accountChat.emailLabel",
     "native.accountChat.heading", "native.accountChat.intro",
+    "native.accountChat.passwordLabel", "native.accountChat.factorLabel",
+    "native.accountChat.credentials", "native.accountChat.verification",
+    "native.accountChat.signInLimited", "native.accountChat.deliveryUnconfirmed",
+    "native.accountChat.allowAndSend", "native.accountChat.chatDisclosure",
+    "native.accountChat.notNow",
     "native.accountChat.loginButton", "native.accountChat.phoneOnly",
     "native.accountChat.historyFull", "native.accountChat.create",
     "native.accountChat.budget", "native.accountChat.quota",
@@ -41,8 +46,13 @@ DESKTOP_KEYS = (
     "native.accountChat.reportExpires", "native.accountChat.reportSettled",
     "native.accountChat.reportPending", "native.accountChat.reportOwn",
     "native.accountChat.reportPrior", "native.accountChat.reportMissing",
+    "sidebar.tools", "kenGoal.stop", "native.menu.settings",
 )
 IOS_ONLY = {
+    "ios_account_intro": "App/StartupBotMobile/Sign in with your email to chat here. You can connect a computer later.",
+    "ios_account_other": "App/StartupBotMobile/Sign in to another account",
+    "ios_account_sign_in": "App/StartupBotMobile/Sign in to your account",
+
     "ios_trusted_computer": "App/Localizable/You choose which trusted computer this device connects to.",
 }
 CONNECT_KEYS = (

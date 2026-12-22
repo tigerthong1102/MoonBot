@@ -2,6 +2,8 @@
 import { openUserSignIn } from "@/lib/user-sign-in";
 import { aiTwinAvailable } from "@/lib/ai-twin";
 import { t } from "@/lib/i18n";
+import { planBrowser } from "@/lib/plan-browser";
+import { useWebPlan } from "@/lib/web-billing";
 import { allPlacesEnabled, placesWorkTogetherEnabled } from "@/lib/feature-flags";
 import { productName } from "@/lib/brand";
 import { api } from "@/state/store";
@@ -23,13 +25,6 @@ import { useSettingsShell } from "../settings-shell";
 import { SpentRow } from "../plan-parts";
 import { profileLabel } from "@/lib/profile-name";
 
-function aiBillingOrigin() {
-  const origin = import.meta.env.VITE_STARTUPBOT_AI_BILLING_ORIGIN;
-  if (typeof origin !== "string" || import.meta.env.VITE_STARTUPBOT_AI_PILOT === "sandbox") return;
-  // Only a build-pinned first-party origin may receive a customer. Never use a workspace or session URL.
-  if (/^https:\/\/(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.startupbot\.ai$/.test(origin)) return origin;
-}
-
 export function AccountPage() {
   const { ctx, place, go } = useSettingsShell();
   const linkRequest = useStoreSelector((state) => state.appSettingsCloudLink), dispatch = useStoreDispatch();
@@ -44,7 +39,11 @@ export function AccountPage() {
   // shares it (S2). The same `home` decides This app's rows, so the two never disagree.
   const elsewhere = ctx.desktop && !ctx.client && !ctx.here && !ctx.home && !bridge;
   const email = summary.email ?? (summary.plan ? profile?.email ?? null : null);
-  const billing = !ctx.client && !ctx.team && !ctx.cloud && (!ctx.desktop || ctx.here) && aiBillingOrigin();
+  const [billingError, setBillingError] = useState<string | null>(null);
+  const billing = planBrowser(config, ctx.admin, setBillingError,
+    session?.kind === "session" && !session.cloudGuest && !session.team ? session.id : undefined);
+  const webPlan = useWebPlan(billing?.hosted === true, session);
+  const browserTitle = billing && `${t("native.accountChat.browserOpen")} · ${billing.url.hostname}`;
   const sheet = window.ogb?.accountSheet;
   // Main refuses the sheet on a page that isn't the person's own (a self-hosted VPS), and the click would do nothing.
   const sheetOffered = useSheetOffered(elsewhere);
@@ -58,9 +57,27 @@ export function AccountPage() {
       </SettingsRows>
     </SettingsGroup>
     {billing && (
-      <SettingsGroup block="ai-billing" label={t("settings.group.ai")}><SettingsRows>
-        <SettingRow title={t("settings.page.plan")} subtitle={<bdi dir="ltr">{new URL(billing).hostname}</bdi>}>
-          <a className="ui-button" href={billing} target="_blank" rel="noopener noreferrer">{t("pro.seePlans")}</a>
+      <SettingsGroup block="ai-billing"><SettingsRows>
+        <SettingRow title={t("settings.page.plan")} subtitle={<bdi dir="ltr">{webPlan ?? billing.url.hostname}</bdi>}
+          message={billingError && <span role="alert" className="text-danger">{billingError}</span>}>
+          <div className="flex max-w-full flex-wrap justify-end gap-2">
+            <a className="ui-button ui-button-pill" data-billing-browser=""
+              href={billing.billingUrl.href} target="_blank" rel="noopener noreferrer"
+              title={browserTitle}
+              onClick={ctx.desktop || billing.hosted ? event => {
+                event.preventDefault();
+                setBillingError(null);
+                billing.openBilling();
+              } : undefined}>{t("settings.plan.browserTitle")}</a>
+            <a className="ui-button ui-button-pill ui-button-primary" data-plan-browser=""
+              href={billing.url.href} target="_blank" rel="noopener noreferrer"
+              title={browserTitle}
+              onClick={ctx.desktop || billing.hosted ? event => {
+                event.preventDefault();
+                setBillingError(null);
+                billing.open();
+              } : undefined}>{t("pro.seePlans")}</a>
+          </div>
         </SettingRow>
       </SettingsRows></SettingsGroup>
     )}

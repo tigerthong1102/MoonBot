@@ -22,6 +22,8 @@ export function mobileSessions(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS mobile_sessions(handle TEXT PRIMARY KEY,owner TEXT NOT NULL,sealed BLOB NOT NULL,expires INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS mobile_session_expiry ON mobile_sessions(expires);
     CREATE TABLE IF NOT EXISTS mobile_native_draft_grants(session TEXT PRIMARY KEY REFERENCES mobile_sessions(handle) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS mobile_native_draft_prompts(session TEXT PRIMARY KEY REFERENCES mobile_sessions(handle) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS mobile_native_draft_optouts(owner TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS mobile_pending_logout(session TEXT PRIMARY KEY REFERENCES mobile_sessions(handle) ON DELETE CASCADE)`);
   // The issuer must return the live bearer again. The in-memory receipt alone
   // cannot recover a handle, change client type, or renew a revoked session.
@@ -43,7 +45,9 @@ export function mobileSessions(db) {
       const sealed = seal(secret, owner, bearer);
       db.prepare("DELETE FROM mobile_sessions WHERE expires<=?").run(now);
       db.prepare("INSERT INTO mobile_sessions VALUES (?,?,?,?)").run(hash, owner, sealed, expires);
-      if (native && allowDrafts) db.prepare("INSERT INTO mobile_native_draft_grants VALUES (?)").run(hash);
+      // Permission to offer a choice is never a direct desktop grant, even after a server mode change.
+      if (native && allowDrafts === "confirm") db.prepare("INSERT INTO mobile_native_draft_prompts VALUES (?)").run(hash);
+      if (native && allowDrafts === true) db.prepare("INSERT INTO mobile_native_draft_grants VALUES (?)").run(hash);
       if (receipt) deliveries.set(receipt, { salt, hash, expires, allowDrafts });
     }
     if (native) return "sb_mobile_" + handle;

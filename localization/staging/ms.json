@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Bina pasukan AI anda",
     "native.accountChat.deviceLogin": "Daftar atau log masuk",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Amaun yang ditahan sementara",
     "native.accountChat.reportOwn": "Penggunaan dengan kunci API anda sendiri hari ini (UTC)",
     "native.accountChat.reportPrior": "Amaun yang masih ditahan oleh OpenRouter sejak sebelum hari ini (UTC)",
-    "native.accountChat.reportMissing": "Data tidak tersedia"
+    "native.accountChat.reportMissing": "Data tidak tersedia",
+    "sidebar.tools": "Alat",
+    "kenGoal.stop": "Hentikan",
+    "native.menu.settings": "Tetapan…",
+    "native.accountChat.passwordLabel": "Kata laluan",
+    "native.accountChat.factorLabel": "Kod aplikasi pengesah",
+    "native.accountChat.credentials": "Semak e-mel dan kata laluan anda.",
+    "native.accountChat.verification": "Perkhidmatan log masuk tidak tersedia. Cuba lagi kemudian.",
+    "native.accountChat.signInLimited": "Terlalu banyak percubaan log masuk. Tunggu sebentar sebelum mencuba lagi.",
+    "native.accountChat.deliveryUnconfirmed": "Kami tidak dapat mengesahkan sama ada kod telah dihantar. Semak e-mel anda sebelum meminta kod lain.",
+    "native.accountChat.allowAndSend": "Benarkan dan hantar",
+    "native.accountChat.chatDisclosure": "Untuk mendapatkan balasan, StartupBot menghantar mesej dan sejarah sembang terkini anda kepada penyedia AI pihak ketiga. Kredit mungkin ditolak apabila anda menggunakan AI. Anda boleh menarik balik kebenaran ini dalam Privasi.",
+    "native.accountChat.notNow": "Bukan sekarang"
   },
   "mobile": {
     "mobile_legacy_code": "Kod melalui e-mel hanya untuk akaun tanpa kata laluan.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Kamera tidak dapat dibuka di sini. Cuba imbas kod QR dengan aplikasi Kamera pada telefon anda atau masukkan alamat dan kod secara manual.",
     "ui_messages": "Mesej",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Anda memilih komputer yang anda percayai untuk menyambungkan telefon ini.",
-    "ios_trusted_computer": "Anda memilih komputer yang anda percayai untuk menyambungkan peranti ini."
+    "ios_trusted_computer": "Anda memilih komputer yang anda percayai untuk menyambungkan peranti ini.",
+    "ios_account_intro": "Log masuk dengan e-mel anda untuk berbual di sini. Anda boleh menyambung ke komputer kemudian.",
+    "ios_account_other": "Log masuk ke akaun lain",
+    "ios_account_sign_in": "Log masuk ke akaun anda"
   }
 }

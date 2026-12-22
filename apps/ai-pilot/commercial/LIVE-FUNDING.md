@@ -11,7 +11,7 @@
 | Dự phòng gia hạn | Một kỳ tiếp theo cho từng thuê bao đang chờ hoặc còn gia hạn. Dùng hạn mức lớn hơn giữa kỳ đã mua và gói dự kiến theo phiên bản hợp đồng. Khoản mua một lần không có dự phòng gia hạn. |
 | Vốn cho đơn mới | Phần còn lại sau khi trừ cam kết và dự phòng gia hạn. Nếu thiếu, màn hình hiển thị khoản cần bù. |
 
-Khi sổ còn trống, vốn khả dụng cho một đơn Starter, Plus, Pro, Super, Ultra hoặc Max theo danh mục sáu gói lần lượt là 16, 32, 80, 160, 320 hoặc 800 USD. Một đơn mỗi gói cần tổng cộng 1.408 USD. Đây là tiền trả trước cho AI, trước khi tính quỹ dự phòng riêng. Khách chỉ trả một tháng theo giá niêm yết. Kỳ tiếp theo chỉ được cấp khi xác nhận thanh toán.
+Khi sổ còn trống, vốn khả dụng cho một đơn Starter, Plus, Pro, Super, Max hoặc Ultra theo danh mục sáu gói lần lượt là 16, 32, 80, 160, 320 hoặc 800 USD. Một đơn mỗi gói cần tổng cộng 1.408 USD. Đây là tiền trả trước cho AI, trước khi tính quỹ dự phòng riêng. Khách chỉ trả một tháng theo giá niêm yết. Kỳ tiếp theo chỉ được cấp khi xác nhận thanh toán.
 
 Khi chỉ thiếu dự phòng kỳ tới, dừng nhận thêm đơn và nâng hạn mức. Khách vẫn có thể sử dụng kỳ đã trả, mở lại liên kết của đơn đã được giữ vốn, hạ gói hoặc hủy gia hạn. Hạ gói giữ mức dự phòng cũ tới khi thanh toán kỳ mới. Nếu thiếu cả vốn cho nghĩa vụ hiện tại hoặc số liệu đã quá 30 giây, dừng cấp khóa và gọi AI trả phí. Vẫn tiếp nhận thanh toán đã phát sinh và đối soát chi phí.
 

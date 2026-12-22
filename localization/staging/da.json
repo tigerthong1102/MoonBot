@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Sammensæt dit eget AI-team",
     "native.accountChat.deviceLogin": "Opret en konto eller log ind",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Midlertidigt reserveret",
     "native.accountChat.reportOwn": "Forbrug med egen API-nøgle i dag (UTC)",
     "native.accountChat.reportPrior": "Beløb fra tidligere dage (UTC), som OpenRouter stadig har reserveret",
-    "native.accountChat.reportMissing": "Data er ikke tilgængelige"
+    "native.accountChat.reportMissing": "Data er ikke tilgængelige",
+    "sidebar.tools": "Værktøjer",
+    "kenGoal.stop": "Stop",
+    "native.menu.settings": "Indstillinger…",
+    "native.accountChat.passwordLabel": "Adgangskode",
+    "native.accountChat.factorLabel": "Kode fra godkendelsesappen",
+    "native.accountChat.credentials": "Tjek din e-mail og adgangskode.",
+    "native.accountChat.verification": "Logintjenesten er ikke tilgængelig. Prøv igen senere.",
+    "native.accountChat.signInLimited": "For mange loginforsøg. Vent lidt, før du prøver igen.",
+    "native.accountChat.deliveryUnconfirmed": "Vi kunne ikke bekræfte, at koden blev sendt. Tjek din e-mail, før du beder om en ny kode.",
+    "native.accountChat.allowAndSend": "Tillad og send",
+    "native.accountChat.chatDisclosure": "For at få svar sender StartupBot dine beskeder og din seneste chathistorik til eksterne AI-udbydere. Det kan koste kreditter at bruge AI. Du kan trække tilladelsen tilbage under »Privatliv«.",
+    "native.accountChat.notNow": "Ikke nu"
   },
   "mobile": {
     "mobile_legacy_code": "Du kan kun bruge en kode sendt via e-mail, hvis din konto ikke har en adgangskode.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Kameraet kunne ikke starte her. Prøv at scanne QR-koden med kameraappen på din telefon, eller indtast adressen og koden manuelt.",
     "ui_messages": "Beskeder",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Du vælger selv, hvilken betroet computer denne telefon skal forbindes til.",
-    "ios_trusted_computer": "Du vælger selv, hvilken betroet computer denne enhed skal forbindes til."
+    "ios_trusted_computer": "Du vælger selv, hvilken betroet computer denne enhed skal forbindes til.",
+    "ios_account_intro": "Log ind med din e-mailadresse for at chatte her. Du kan oprette forbindelse til en computer senere.",
+    "ios_account_other": "Log ind på en anden konto",
+    "ios_account_sign_in": "Log ind på din konto"
   }
 }

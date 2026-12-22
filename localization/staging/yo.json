@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
     "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Owó tí a dá dúró fún ìgbà díẹ̀",
     "native.accountChat.reportOwn": "Lílo kọ́kọ́rọ́ API ti yín fúnra yín lónìí (UTC)",
     "native.accountChat.reportPrior": "Owó tí OpenRouter ṣì dá dúró láti ṣáájú òní (UTC)",
-    "native.accountChat.reportMissing": "A kò lè gba dátà náà"
+    "native.accountChat.reportMissing": "A kò lè gba dátà náà",
+    "sidebar.tools": "Àwọn irinṣẹ́",
+    "kenGoal.stop": "Dá dúró",
+    "native.menu.settings": "Àwọn ètò…",
+    "native.accountChat.passwordLabel": "Ọ̀rọ̀ aṣínà",
+    "native.accountChat.factorLabel": "Kóòdù àpù ìmúdájú",
+    "native.accountChat.credentials": "Ẹ ṣàyẹ̀wò àdírẹ́sì ímeèlì àti ọ̀rọ̀ aṣínà yín.",
+    "native.accountChat.verification": "Iṣẹ́ ìwọlé kò sí nílẹ̀ báyìí. Ẹ tún gbìyànjú nígbà tó bá yá.",
+    "native.accountChat.signInLimited": "Ẹ ti gbìyànjú láti wọlé lọ́pọ̀ ìgbà jù. Ẹ dúró díẹ̀ kí ẹ tó tún gbìyànjú.",
+    "native.accountChat.deliveryUnconfirmed": "A kò lè fìdí rẹ̀ múlẹ̀ pé a ti fi kóòdù náà ránṣẹ́. Ẹ ṣàyẹ̀wò ímeèlì yín kí ẹ tó béèrè fún kóòdù míì.",
+    "native.accountChat.allowAndSend": "Ẹ fàyè gbà á kí ẹ sì fi ìfiránṣẹ́ náà ránṣẹ́",
+    "native.accountChat.chatDisclosure": "Láti fún yín ní ìdáhùn, StartupBot máa ń fi àwọn ìfiránṣẹ́ yín àti àkọsílẹ̀ àwọn ìjíròrò yín láìpẹ́ yìí ránṣẹ́ sí àwọn olùpèsè iṣẹ́ AI láti òde. Lílo AI lè ná yín ní kírẹ́díìtì. Ẹ lè fagilé ìyọ̀nda yìí lábẹ́ “Àṣírí”.",
+    "native.accountChat.notNow": "Kì í ṣe báyìí"
   },
   "mobile": {
     "mobile_email": "Ímeèlì",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Kámẹ́rà kò ṣí níbí. Ẹ gbìyànjú láti ka kóòdù QR pẹ̀lú àpù kámẹ́rà orí fóònù yín tàbí kí ẹ tẹ àdírẹ́sì àti kóòdù náà sí i fúnra yín.",
     "ui_messages": "Àwọn ìfiránṣẹ́",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ẹ̀yin ni ẹ máa yan kọ̀ǹpútà tí ẹ fọkàn tán láti so fóònù yìí mọ́.",
-    "ios_trusted_computer": "Ẹ̀yin ni ẹ máa yan kọ̀ǹpútà tí ẹ fọkàn tán láti so ẹ̀rọ yìí mọ́."
+    "ios_trusted_computer": "Ẹ̀yin ni ẹ máa yan kọ̀ǹpútà tí ẹ fọkàn tán láti so ẹ̀rọ yìí mọ́.",
+    "ios_account_intro": "Ẹ fi ímeèlì yín wọlé láti ṣe ìjíròrò níbí. Ẹ lè so ẹ̀rọ yìí mọ́ kọ̀ǹpútà nígbà tó bá yá.",
+    "ios_account_other": "Wọlé sí àkọọ́lẹ̀ mìíràn",
+    "ios_account_sign_in": "Wọlé sí àkọọ́lẹ̀ yín"
   }
 }

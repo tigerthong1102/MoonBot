@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Kokoa oma tekoälytiimisi",
     "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Väliaikainen katevaraus",
     "native.accountChat.reportOwn": "Käyttö omalla API-avaimella tänään (UTC)",
     "native.accountChat.reportPrior": "OpenRouter – aiemmilta päiviltä (UTC) yhä voimassa olevat katevaraukset",
-    "native.accountChat.reportMissing": "Tietoja ei ole saatavilla"
+    "native.accountChat.reportMissing": "Tietoja ei ole saatavilla",
+    "sidebar.tools": "Työkalut",
+    "kenGoal.stop": "Pysäytä",
+    "native.menu.settings": "Asetukset…",
+    "native.accountChat.passwordLabel": "Salasana",
+    "native.accountChat.factorLabel": "Todennussovelluksen koodi",
+    "native.accountChat.credentials": "Tarkista sähköpostiosoitteesi ja salasanasi.",
+    "native.accountChat.verification": "Kirjautumispalvelu ei ole käytettävissä. Yritä myöhemmin uudelleen.",
+    "native.accountChat.signInLimited": "Liian monta kirjautumisyritystä. Odota hetki ennen kuin yrität uudelleen.",
+    "native.accountChat.deliveryUnconfirmed": "Emme voineet vahvistaa, että koodi lähetettiin. Tarkista sähköpostisi ennen kuin pyydät uutta koodia.",
+    "native.accountChat.allowAndSend": "Salli ja lähetä",
+    "native.accountChat.chatDisclosure": "Vastausten tuottamiseksi StartupBot lähettää viestisi ja keskusteluhistoriasi viimeisimmän osan ulkopuolisille tekoälypalvelujen tarjoajille. Tekoälyn käyttö voi kuluttaa krediittejä. Voit perua luvan Tietosuoja-kohdassa.",
+    "native.accountChat.notNow": "Ei nyt"
   },
   "mobile": {
     "mobile_legacy_code": "Voit käyttää sähköpostitse saatua koodia vain, jos tililläsi ei ole salasanaa.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Kameraa ei voitu käynnistää. Kokeile skannata QR-koodi puhelimen kamerasovelluksella tai syötä osoite ja koodi käsin.",
     "ui_messages": "Viestit",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Valitset itse, mihin luotettavaan tietokoneeseen tämä puhelin yhdistetään.",
-    "ios_trusted_computer": "Valitset itse, mihin luotettavaan tietokoneeseen tämä laite yhdistetään."
+    "ios_trusted_computer": "Valitset itse, mihin luotettavaan tietokoneeseen tämä laite yhdistetään.",
+    "ios_account_intro": "Kirjaudu sähköpostiosoitteellasi, niin voit keskustella täällä. Voit yhdistää tietokoneeseen myöhemmin.",
+    "ios_account_other": "Kirjaudu toiselle tilille",
+    "ios_account_sign_in": "Kirjaudu tilillesi"
   }
 }

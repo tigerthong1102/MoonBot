@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Öz AI komandanızı yaradın",
     "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Müvəqqəti bloklanmış məbləğ",
     "native.accountChat.reportOwn": "Bu gün öz API açarınızla istifadə (UTC)",
     "native.accountChat.reportPrior": "OpenRouter üzrə əvvəlki günlərdən (UTC) bəri blokda qalan məbləğ",
-    "native.accountChat.reportMissing": "Məlumat əlçatan deyil"
+    "native.accountChat.reportMissing": "Məlumat əlçatan deyil",
+    "sidebar.tools": "Alətlər",
+    "kenGoal.stop": "Dayandır",
+    "native.menu.settings": "Parametrlər…",
+    "native.accountChat.passwordLabel": "Parol",
+    "native.accountChat.factorLabel": "Autentifikator kodu",
+    "native.accountChat.credentials": "E-poçt ünvanınızı və parolunuzu yoxlayın.",
+    "native.accountChat.verification": "Giriş xidməti əlçatan deyil. Daha sonra yenidən cəhd edin.",
+    "native.accountChat.signInLimited": "Həddindən çox giriş cəhdi olub. Bir qədər gözləyib yenidən cəhd edin.",
+    "native.accountChat.deliveryUnconfirmed": "Kodun göndərildiyini təsdiqləyə bilmədik. Başqa kod istəməzdən əvvəl e-poçtunuzu yoxlayın.",
+    "native.accountChat.allowAndSend": "İcazə ver və göndər",
+    "native.accountChat.chatDisclosure": "Cavab almaq üçün StartupBot mesajlarınızı və söhbət tarixçənizin son hissəsini üçüncü tərəf süni intellekt (AI) xidməti təminatçılarına göndərir. AI-dan istifadə etdikdə balansınızdan kredit tutula bilər. Bu icazəni «Məxfilik» bölməsində ləğv edə bilərsiniz.",
+    "native.accountChat.notNow": "İndi yox"
   },
   "mobile": {
     "mobile_email": "E-poçt",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Kameranı işə salmaq mümkün olmadı. QR kodunu telefonun Kamera tətbiqi ilə skan etməyə çalışın və ya ünvanı və kodu əl ilə daxil edin.",
     "ui_messages": "Mesajlar",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Bu telefonu qoşmaq üçün etibar etdiyiniz kompüteri özünüz seçirsiniz.",
-    "ios_trusted_computer": "Bu cihazı qoşmaq üçün etibar etdiyiniz kompüteri özünüz seçirsiniz."
+    "ios_trusted_computer": "Bu cihazı qoşmaq üçün etibar etdiyiniz kompüteri özünüz seçirsiniz.",
+    "ios_account_intro": "Burada söhbət etmək üçün e-poçt ünvanınızla daxil olun. Daha sonra kompüterə qoşula bilərsiniz.",
+    "ios_account_other": "Başqa hesaba daxil ol",
+    "ios_account_sign_in": "Hesabına daxil ol"
   }
 }

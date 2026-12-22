@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Unda timu yako ya AI",
     "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Fedha zilizoshikiliwa kwa muda",
     "native.accountChat.reportOwn": "Matumizi ya leo kwa ufunguo wako binafsi wa API (UTC)",
     "native.accountChat.reportPrior": "Fedha ambazo OpenRouter bado imeshikilia tangu kabla ya leo (UTC)",
-    "native.accountChat.reportMissing": "Data haipatikani"
+    "native.accountChat.reportMissing": "Data haipatikani",
+    "sidebar.tools": "Zana",
+    "kenGoal.stop": "Simamisha",
+    "native.menu.settings": "Mipangilio…",
+    "native.accountChat.passwordLabel": "Nenosiri",
+    "native.accountChat.factorLabel": "Msimbo wa programu ya uthibitishaji",
+    "native.accountChat.credentials": "Angalia anwani yako ya barua pepe na nenosiri lako.",
+    "native.accountChat.verification": "Huduma ya kuingia kwenye akaunti haipatikani. Jaribu tena baadaye.",
+    "native.accountChat.signInLimited": "Umejaribu kuingia mara nyingi sana. Subiri kidogo kabla ya kujaribu tena.",
+    "native.accountChat.deliveryUnconfirmed": "Hatukuweza kuthibitisha kuwa msimbo ulitumwa. Angalia barua pepe yako kabla ya kuomba msimbo mwingine.",
+    "native.accountChat.allowAndSend": "Ruhusu na utume",
+    "native.accountChat.chatDisclosure": "Ili upate majibu, StartupBot hutuma ujumbe wako na historia ya mazungumzo yako ya hivi karibuni kwa watoa huduma za AI wa nje. Kutumia AI kunaweza kukugharimu krediti. Unaweza kuondoa ruhusa hii kwenye “Faragha”.",
+    "native.accountChat.notNow": "Si sasa"
   },
   "mobile": {
     "mobile_legacy_code": "Msimbo wa barua pepe ni kwa akaunti zisizo na nenosiri pekee.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Kamera haikuweza kufunguka hapa. Jaribu kuchanganua msimbo wa QR kwa programu ya kamera ya simu yako au uandike anwani na msimbo mwenyewe.",
     "ui_messages": "Ujumbe",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Unachagua mwenyewe kompyuta unayoiamini ambayo simu hii itaunganishwa nayo.",
-    "ios_trusted_computer": "Unachagua mwenyewe kompyuta unayoiamini ambayo kifaa hiki kitaunganishwa nayo."
+    "ios_trusted_computer": "Unachagua mwenyewe kompyuta unayoiamini ambayo kifaa hiki kitaunganishwa nayo.",
+    "ios_account_intro": "Ingia kwa barua pepe yako ili uzungumze hapa. Unaweza kuunganisha kifaa hiki na kompyuta baadaye.",
+    "ios_account_other": "Ingia kwenye akaunti nyingine",
+    "ios_account_sign_in": "Ingia kwenye akaunti yako"
   }
 }

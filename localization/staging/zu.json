@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Yakha ithimba lakho le-AI",
     "native.accountChat.deviceLogin": "Bhalisa noma ungene ngemvume",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Imali ebanjwe okwesikhashana",
     "native.accountChat.reportOwn": "Ukusetshenziswa kokhiye wakho we-API namuhla (UTC)",
     "native.accountChat.reportPrior": "Imali esabanjwe yi-OpenRouter kusukela ngaphambi kwanamuhla (UTC)",
-    "native.accountChat.reportMissing": "Idatha ayitholakali"
+    "native.accountChat.reportMissing": "Idatha ayitholakali",
+    "sidebar.tools": "Amathuluzi",
+    "kenGoal.stop": "Misa",
+    "native.menu.settings": "Izilungiselelo…",
+    "native.accountChat.passwordLabel": "Iphasiwedi",
+    "native.accountChat.factorLabel": "Ikhodi yohlelo lokuqinisekisa",
+    "native.accountChat.credentials": "Hlola i-imeyili nephasiwedi yakho.",
+    "native.accountChat.verification": "Isevisi yokungena ngemvume ayitholakali okwamanje. Zama futhi ngokuhamba kwesikhathi.",
+    "native.accountChat.signInLimited": "Uzame ukungena ngemvume izikhathi eziningi kakhulu. Linda kancane ngaphambi kokuzama futhi.",
+    "native.accountChat.deliveryUnconfirmed": "Asikwazanga ukuqinisekisa ukuthi ikhodi ithunyelwe. Hlola i-imeyili yakho ngaphambi kokucela enye ikhodi.",
+    "native.accountChat.allowAndSend": "Vumela bese uthumela",
+    "native.accountChat.chatDisclosure": "Ukuze uthole izimpendulo, i-StartupBot ithumela imilayezo yakho nomlando wakho wengxoxo wakamuva kubahlinzeki bangaphandle bezinsizakalo zobuhlakani bokwenziwa (i-AI). Ukusebenzisa i-AI kungase kudle amakhredithi akho. Ungayihoxisa le mvume ngaphansi kokuthi “Ubumfihlo”.",
+    "native.accountChat.notNow": "Hhayi manje"
   },
   "mobile": {
     "mobile_email": "I-imeyili",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Ikhamera ayivulekanga lapha. Zama ukuskena ikhodi ye-QR ngohlelo lwekhamera lwefoni yakho noma uzifakele ikheli nekhodi.",
     "ui_messages": "Imilayezo",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Nguwe okhetha ikhompuyutha oyethembayo ozoxhuma kuyo le foni.",
-    "ios_trusted_computer": "Nguwe okhetha ikhompuyutha oyethembayo ozoxhuma kuyo le divayisi."
+    "ios_trusted_computer": "Nguwe okhetha ikhompuyutha oyethembayo ozoxhuma kuyo le divayisi.",
+    "ios_account_intro": "Ngena ngemvume nge-imeyili yakho ukuze uxoxe lapha. Ungaxhuma kukhompuyutha kamuva.",
+    "ios_account_other": "Ngena ngemvume kwenye i-akhawunti",
+    "ios_account_sign_in": "Ngena ngemvume ku-akhawunti yakho"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "ਆਪਣੀ AI ਟੀਮ ਬਣਾਓ",
     "native.accountChat.deviceLogin": "ਖਾਤਾ ਬਣਾਓ ਜਾਂ ਸਾਈਨ ਇਨ ਕਰੋ",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "ਆਰਜ਼ੀ ਤੌਰ ’ਤੇ ਰੋਕੀ ਹੋਈ ਰਕਮ",
     "native.accountChat.reportOwn": "ਤੁਹਾਡੀ ਆਪਣੀ API ਕੁੰਜੀ ਨਾਲ ਅੱਜ ਦੀ ਵਰਤੋਂ (UTC)",
     "native.accountChat.reportPrior": "OpenRouter ਦੇ ਬਜਟ ਵਿੱਚ ਪਿਛਲੇ ਦਿਨਾਂ (UTC) ਤੋਂ ਹਾਲੇ ਵੀ ਰੋਕੀ ਹੋਈ ਰਕਮ",
-    "native.accountChat.reportMissing": "ਡਾਟਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ"
+    "native.accountChat.reportMissing": "ਡਾਟਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ",
+    "sidebar.tools": "ਟੂਲ",
+    "kenGoal.stop": "ਰੋਕੋ",
+    "native.menu.settings": "ਸੈਟਿੰਗਾਂ…",
+    "native.accountChat.passwordLabel": "ਪਾਸਵਰਡ",
+    "native.accountChat.factorLabel": "ਪ੍ਰਮਾਣੀਕਰਨ ਐਪ ਦਾ ਕੋਡ",
+    "native.accountChat.credentials": "ਆਪਣੀ ਈਮੇਲ ਅਤੇ ਪਾਸਵਰਡ ਦੀ ਜਾਂਚ ਕਰੋ।",
+    "native.accountChat.verification": "ਸਾਈਨ ਇਨ ਸੇਵਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "native.accountChat.signInLimited": "ਸਾਈਨ ਇਨ ਕਰਨ ਦੀਆਂ ਕੋਸ਼ਿਸ਼ਾਂ ਦੀ ਹੱਦ ਪਾਰ ਹੋ ਗਈ ਹੈ। ਥੋੜ੍ਹੀ ਉਡੀਕ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "native.accountChat.deliveryUnconfirmed": "ਕੋਡ ਭੇਜੇ ਜਾਣ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਹੋ ਸਕੀ। ਹੋਰ ਕੋਡ ਮੰਗਵਾਉਣ ਤੋਂ ਪਹਿਲਾਂ ਆਪਣੀ ਈਮੇਲ ਦੇਖੋ।",
+    "native.accountChat.allowAndSend": "ਇਜਾਜ਼ਤ ਦਿਓ ਅਤੇ ਭੇਜੋ",
+    "native.accountChat.chatDisclosure": "ਜਵਾਬ ਦੇਣ ਲਈ StartupBot ਤੁਹਾਡੇ ਸੁਨੇਹੇ ਅਤੇ ਚੈਟ ਦਾ ਹਾਲੀਆ ਇਤਿਹਾਸ ਤੀਜੀ ਧਿਰ ਦੇ AI ਸੇਵਾ ਪ੍ਰਦਾਤਾਵਾਂ ਨੂੰ ਭੇਜਦਾ ਹੈ। AI ਵਰਤਣ ਨਾਲ ਕ੍ਰੈਡਿਟ ਖ਼ਰਚ ਹੋ ਸਕਦੇ ਹਨ। ਤੁਸੀਂ ‘ਪਰਦੇਦਾਰੀ’ ਵਿੱਚ ਜਾ ਕੇ ਇਹ ਇਜਾਜ਼ਤ ਵਾਪਸ ਲੈ ਸਕਦੇ ਹੋ।",
+    "native.accountChat.notNow": "ਹੁਣੇ ਨਹੀਂ"
   },
   "mobile": {
     "mobile_email": "ਈਮੇਲ",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "ਇੱਥੇ ਕੈਮਰਾ ਚਾਲੂ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਫ਼ੋਨ ਦੀ ਕੈਮਰਾ ਐਪ ਨਾਲ QR ਕੋਡ ਸਕੈਨ ਕਰਕੇ ਦੇਖੋ ਜਾਂ ਪਤਾ ਅਤੇ ਕੋਡ ਆਪ ਦਾਖਲ ਕਰੋ।",
     "ui_messages": "ਸੁਨੇਹੇ",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "ਇਸ ਫ਼ੋਨ ਨੂੰ ਕਿਹੜੇ ਭਰੋਸੇਯੋਗ ਕੰਪਿਊਟਰ ਨਾਲ ਕਨੈਕਟ ਕਰਨਾ ਹੈ, ਇਹ ਤੁਸੀਂ ਤੈਅ ਕਰਦੇ ਹੋ।",
-    "ios_trusted_computer": "ਇਸ ਡੀਵਾਈਸ ਨੂੰ ਕਿਹੜੇ ਭਰੋਸੇਯੋਗ ਕੰਪਿਊਟਰ ਨਾਲ ਕਨੈਕਟ ਕਰਨਾ ਹੈ, ਇਹ ਤੁਸੀਂ ਤੈਅ ਕਰਦੇ ਹੋ।"
+    "ios_trusted_computer": "ਇਸ ਡੀਵਾਈਸ ਨੂੰ ਕਿਹੜੇ ਭਰੋਸੇਯੋਗ ਕੰਪਿਊਟਰ ਨਾਲ ਕਨੈਕਟ ਕਰਨਾ ਹੈ, ਇਹ ਤੁਸੀਂ ਤੈਅ ਕਰਦੇ ਹੋ।",
+    "ios_account_intro": "ਇੱਥੇ ਚੈਟ ਕਰਨ ਲਈ ਆਪਣੀ ਈਮੇਲ ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ। ਤੁਸੀਂ ਬਾਅਦ ਵਿੱਚ ਕੰਪਿਊਟਰ ਨਾਲ ਕਨੈਕਟ ਕਰ ਸਕਦੇ ਹੋ।",
+    "ios_account_other": "ਕਿਸੇ ਹੋਰ ਖਾਤੇ ਵਿੱਚ ਸਾਈਨ ਇਨ ਕਰੋ",
+    "ios_account_sign_in": "ਆਪਣੇ ਖਾਤੇ ਵਿੱਚ ਸਾਈਨ ਇਨ ਕਰੋ"
   }
 }

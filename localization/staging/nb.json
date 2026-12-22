@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Sett sammen ditt eget KI-team",
     "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Midlertidig reservert",
     "native.accountChat.reportOwn": "Forbruk med egen API-nøkkel i dag (UTC)",
     "native.accountChat.reportPrior": "Beløp fra tidligere dager (UTC) som OpenRouter fortsatt har reservert",
-    "native.accountChat.reportMissing": "Data er ikke tilgjengelige"
+    "native.accountChat.reportMissing": "Data er ikke tilgjengelige",
+    "sidebar.tools": "Verktøy",
+    "kenGoal.stop": "Stopp",
+    "native.menu.settings": "Innstillinger…",
+    "native.accountChat.passwordLabel": "Passord",
+    "native.accountChat.factorLabel": "Kode fra autentiseringsappen",
+    "native.accountChat.credentials": "Sjekk e-postadressen og passordet ditt.",
+    "native.accountChat.verification": "Innloggingstjenesten er ikke tilgjengelig. Prøv igjen senere.",
+    "native.accountChat.signInLimited": "For mange innloggingsforsøk. Vent litt før du prøver igjen.",
+    "native.accountChat.deliveryUnconfirmed": "Vi kunne ikke bekrefte at koden ble sendt. Sjekk e-posten din før du ber om en ny kode.",
+    "native.accountChat.allowAndSend": "Tillat og send",
+    "native.accountChat.chatDisclosure": "For å få svar sender StartupBot meldingene dine og den siste delen av chatteloggen til eksterne KI-leverandører. Det kan koste kreditter å bruke KI. Du kan trekke tilbake tillatelsen under «Personvern».",
+    "native.accountChat.notNow": "Ikke nå"
   },
   "mobile": {
     "mobile_legacy_code": "Du kan bare bruke en kode sendt på e-post hvis kontoen din ikke har passord.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Kunne ikke starte kameraet her. Prøv å skanne QR-koden med kameraappen på telefonen, eller skriv inn adressen og koden manuelt.",
     "ui_messages": "Meldinger",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Du velger selv hvilken datamaskin du stoler på og vil koble denne telefonen til.",
-    "ios_trusted_computer": "Du velger selv hvilken datamaskin du stoler på og vil koble denne enheten til."
+    "ios_trusted_computer": "Du velger selv hvilken datamaskin du stoler på og vil koble denne enheten til.",
+    "ios_account_intro": "Logg inn med e-postadressen din for å chatte her. Du kan koble til en datamaskin senere.",
+    "ios_account_other": "Logg inn på en annen konto",
+    "ios_account_sign_in": "Logg inn på kontoen din"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Buuin ang iyong AI team",
     "native.accountChat.deviceLogin": "Mag-sign up o mag-sign in",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Halagang pansamantalang naka-hold",
     "native.accountChat.reportOwn": "Paggamit ng sarili mong API key ngayong araw (UTC)",
     "native.accountChat.reportPrior": "Mga halagang naka-hold pa rin sa OpenRouter mula bago magsimula ang araw na ito (UTC)",
-    "native.accountChat.reportMissing": "Hindi available ang data"
+    "native.accountChat.reportMissing": "Hindi available ang data",
+    "sidebar.tools": "Mga tool",
+    "kenGoal.stop": "Ihinto",
+    "native.menu.settings": "Mga setting…",
+    "native.accountChat.passwordLabel": "Password",
+    "native.accountChat.factorLabel": "Code mula sa authenticator app",
+    "native.accountChat.credentials": "Tingnan kung tama ang email at password mo.",
+    "native.accountChat.verification": "Hindi available ang serbisyo sa pag-sign in. Subukan ulit mamaya.",
+    "native.accountChat.signInLimited": "Napakaraming pagtatangkang mag-sign in. Maghintay muna bago subukan ulit.",
+    "native.accountChat.deliveryUnconfirmed": "Hindi namin makumpirma kung naipadala ang code. Tingnan ang email mo bago humiling ng isa pang code.",
+    "native.accountChat.allowAndSend": "Payagan at ipadala",
+    "native.accountChat.chatDisclosure": "Para makasagot, ipinapadala ng StartupBot ang mga mensahe mo at ang pinakahuling bahagi ng chat mo sa mga third-party na provider ng AI. Maaaring mabawasan ang credits mo kapag gumamit ka ng AI. Puwede mong bawiin ang pahintulot sa Privacy.",
+    "native.accountChat.notNow": "Huwag muna"
   },
   "mobile": {
     "mobile_legacy_code": "Para lang sa mga account na walang password ang code sa email.",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Hindi mabuksan dito ang camera. Subukang i-scan ang QR code gamit ang Camera app ng telepono mo o i-type ang address at code.",
     "ui_messages": "Mga mensahe",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ikaw ang pipili ng computer na pinagkakatiwalaan mo para ikonekta ang teleponong ito.",
-    "ios_trusted_computer": "Ikaw ang pipili ng computer na pinagkakatiwalaan mo para ikonekta ang device na ito."
+    "ios_trusted_computer": "Ikaw ang pipili ng computer na pinagkakatiwalaan mo para ikonekta ang device na ito.",
+    "ios_account_intro": "Mag-sign in gamit ang email mo para makipag-chat dito. Puwede kang kumonekta sa computer sa ibang oras.",
+    "ios_account_other": "Mag-sign in sa ibang account",
+    "ios_account_sign_in": "Mag-sign in sa account mo"
   }
 }

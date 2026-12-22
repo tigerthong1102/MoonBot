@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "د مصنوعي ځیرکتیا خپله ډله جوړه کړئ",
     "native.accountChat.deviceLogin": "کارن حساب جوړ کړئ یا ننوځئ",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "په لنډمهاله توګه بندې شوې پیسې",
     "native.accountChat.reportOwn": "نن ستاسو د خپلې API کیلي له لارې کارونه (UTC)",
     "native.accountChat.reportPrior": "هغه پیسې چې OpenRouter له تېرو ورځو (UTC) راهیسې لا هم بندې ساتلې دي",
-    "native.accountChat.reportMissing": "معلومات نشته"
+    "native.accountChat.reportMissing": "معلومات نشته",
+    "sidebar.tools": "وسیلې",
+    "kenGoal.stop": "ودروئ",
+    "native.menu.settings": "امستنې…",
+    "native.accountChat.passwordLabel": "پټنوم",
+    "native.accountChat.factorLabel": "د تایید اپلېکېشن کوډ",
+    "native.accountChat.credentials": "خپل برېښنالیک او پټنوم وګورئ.",
+    "native.accountChat.verification": "د ننوتلو خدمت اوس د لاسرسي وړ نه دی. وروسته بیا هڅه وکړئ.",
+    "native.accountChat.signInLimited": "د ننوتلو ډېرې هڅې شوې دي. تر بلې هڅې مخکې لږ انتظار وکړئ.",
+    "native.accountChat.deliveryUnconfirmed": "د کوډ لېږل تایید نه شول. د بل کوډ له غوښتلو مخکې خپل برېښنالیک وګورئ.",
+    "native.accountChat.allowAndSend": "اجازه ورکړئ او ولېږئ",
+    "native.accountChat.chatDisclosure": "د ځواب درکولو لپاره ⁦StartupBot⁩ ستاسو پیغامونه او د خبرو اترو وروستۍ تاریخچه د درېیمو خواوو د مصنوعي ځیرکتیا (⁦AI⁩) د خدمتونو وړاندې کوونکو ته لېږي. د ⁦AI⁩ په کارولو سره ښايي کریډیټونه مصرف شي. تاسو په «محرمیت» کې دا اجازه بېرته اخیستلی شئ.",
+    "native.accountChat.notNow": "اوس نه"
   },
   "mobile": {
     "mobile_email": "برېښنالیک",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "دلته کامره چالانه نه شوه. د خپل ټیلیفون د کامرې په اپلېکېشن کې د QR کوډ د سکین کولو هڅه وکړئ یا پته او کوډ په خپله ولیکئ.",
     "ui_messages": "پیغامونه",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "تاسو پخپله ټاکئ چې دا ټیلیفون له کوم باوري کمپیوټر سره ونښلوئ.",
-    "ios_trusted_computer": "تاسو پخپله ټاکئ چې دا وسیله له کوم باوري کمپیوټر سره ونښلوئ."
+    "ios_trusted_computer": "تاسو پخپله ټاکئ چې دا وسیله له کوم باوري کمپیوټر سره ونښلوئ.",
+    "ios_account_intro": "دلته د خبرو اترو لپاره په خپل برېښنالیک ننوځئ. وروسته له کمپیوټر سره نښلېدای شئ.",
+    "ios_account_other": "بل کارن حساب ته ننوځئ",
+    "ios_account_sign_in": "خپل کارن حساب ته ننوځئ"
   }
 }

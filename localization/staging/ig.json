@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Hibe otu AI gị",
     "native.accountChat.deviceLogin": "Mepee akaụntụ ma ọ bụ banye",
@@ -68,7 +68,19 @@
     "native.accountChat.reportPending": "Ego e jidere nwa oge",
     "native.accountChat.reportOwn": "Ojiji igodo API nke gị taa (UTC)",
     "native.accountChat.reportPrior": "Ego OpenRouter jidere tupu taa (UTC) nke ọ ka ji",
-    "native.accountChat.reportMissing": "Enweghị ike inweta data"
+    "native.accountChat.reportMissing": "Enweghị ike inweta data",
+    "sidebar.tools": "Ngwa ọrụ",
+    "kenGoal.stop": "Kwụsị",
+    "native.menu.settings": "Ntọala…",
+    "native.accountChat.passwordLabel": "Okwuntughe",
+    "native.accountChat.factorLabel": "Koodu si na ngwa nkwenye njirimara",
+    "native.accountChat.credentials": "Lelee adreesị email na okwuntughe gị.",
+    "native.accountChat.verification": "Ọrụ nbanye adịghị ugbu a. Nwaa ọzọ ma e mechaa.",
+    "native.accountChat.signInLimited": "A nwara ịbanye ugboro karịrị akarị. Chere ntakịrị tupu ị nwaa ọzọ.",
+    "native.accountChat.deliveryUnconfirmed": "Anyị enweghị ike ịchọpụta ma e zipụrụ koodu ahụ. Lelee email gị tupu ị rịọ koodu ọzọ.",
+    "native.accountChat.allowAndSend": "Nye ikike ma ziga ozi a",
+    "native.accountChat.chatDisclosure": "Iji nweta azịza, StartupBot na-ezigara ndị ọzọ na-enye ọrụ AI ozi gị na akụkụ ikpeazụ nke mkparịta ụka gị. Iji AI nwere ike iri ụfọdụ kredit gị. Ị nwere ike ịkagbu ikike a na ngalaba Nzuzo.",
+    "native.accountChat.notNow": "Ọ bụghị ugbu a"
   },
   "mobile": {
     "mobile_email": "Adreesị email",
@@ -214,6 +226,9 @@
     "pairing_camera_failed": "Enweghị ike imepe igwefoto ebe a. Gbalịa iji ngwa igwefoto dị na ekwentị gị gụọ koodu QR ma ọ bụ jiri aka gị tinye adreesị na koodu ahụ.",
     "ui_messages": "Ozi",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ọ bụ gị na-ahọrọ kọmputa ị tụkwasịrị obi iji jikọọ ekwentị a na ya.",
-    "ios_trusted_computer": "Ọ bụ gị na-ahọrọ kọmputa ị tụkwasịrị obi iji jikọọ ngwaọrụ a na ya."
+    "ios_trusted_computer": "Ọ bụ gị na-ahọrọ kọmputa ị tụkwasịrị obi iji jikọọ ngwaọrụ a na ya.",
+    "ios_account_intro": "Jiri adreesị email gị banye ka ị kparịta ụka ebe a. Ị nwere ike ijikọ ngwaọrụ a na kọmputa ma e mechaa.",
+    "ios_account_other": "Banye n’akaụntụ ọzọ",
+    "ios_account_sign_in": "Banye n’akaụntụ gị"
   }
 }

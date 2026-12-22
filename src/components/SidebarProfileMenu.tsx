@@ -60,6 +60,7 @@ import { includedUsePercent, meterPercent, resetLine } from "@/lib/usage-meter";
 import type { CloudPlanSnapshot } from "../../electron/cloud-account.mjs";
 import { activeLocale, t } from "@/lib/i18n";
 import { profileInitials, profileLabel } from "@/lib/profile-name";
+import { planBrowser } from "@/lib/plan-browser";
 import { useCloudPhoneDestination } from "./devices/cloud-phone-destination";
 import { createTeamAction } from "@/lib/teams-whats-new";
 import { WHATS_NEW_SOURCES } from "@/lib/whats-new";
@@ -465,6 +466,7 @@ export function profileMenuItems({
   twin = null,
   invite = null,
   plan = null,
+  onComparePlans,
   switchPlace = null,
   accounts = [],
   simple,
@@ -491,6 +493,7 @@ export function profileMenuItems({
   /** a team's Invite people, for its Owner and Admins: under the header */
   invite?: (() => void) | null;
   plan?: SidebarMenuItem | null;
+  onComparePlans?: () => void;
   /** only when the rail is hidden and there is another place to go to */
   switchPlace?: SidebarMenuItem | null;
   /** who is signed in on this device, and Sign out: the last rows */
@@ -520,6 +523,11 @@ export function profileMenuItems({
   } : null;
   const help = helpMenuItems({ update: raised ? null : update, onShortcuts, onAbout, onHelp, onFeedback, onWhatsNew });
   const account: SidebarMenuItem = { key: "account", label: header.name, subtitle: header.line, icon: header.avatar, large: true, chevron: true, onSelect: header.onOpen };
+  const compare: SidebarMenuItem | null = onComparePlans ? {
+    key: "compare-plans", label: t("pro.seePlans"), icon: <CreditCard size={16} aria-hidden="true" />,
+    trailing: <ArrowUpRight size={12} aria-hidden="true" className="text-ink-tertiary" />,
+    onSelect: onComparePlans,
+  } : null;
   const inviting: SidebarMenuItem | null = invite ? { key: "invite", label: t("sidebar.invitePeople"), icon: <UserPlus size={16} />,
     trailing: <ArrowUpRight size={12} aria-hidden="true" className="text-ink-tertiary" />, onSelect: invite } : null;
   const settings: SidebarMenuItem = { key: "settings", label: t("sidebar.menu.settings"), icon: <SettingsIcon size={16} />, trailing: settingsKeyHint(), onSelect: onSettings };
@@ -536,8 +544,8 @@ export function profileMenuItems({
       : accounts.filter((item) => item.key === "accounts-sign-out"))];
   // Plan & billing follows Settings (Simple's own places sit between them); both modes end with Help, then Sign out.
   const groups = simple
-    ? [move, present(raised), present(account, inviting), present(twin, phone, connectPhone, settings), simple.tools, present(plan, switchPlace), present(news, support), out]
-    : [move, present(raised), present(account, inviting), present(twin, phone, connectPhone, settings, plan), present(switchPlace, news, support), out];
+    ? [move, present(raised), present(account, compare, inviting), present(twin, phone, connectPhone, settings), simple.tools, present(plan, switchPlace), present(news, support), out]
+    : [move, present(raised), present(account, compare, inviting), present(twin, phone, connectPhone, settings, plan), present(switchPlace, news, support), out];
   return groups.filter((group) => group.length > 0)
     .flatMap((group, at) => group.map((item, index) => (at > 0 && index === 0 ? { ...item, separatorBefore: true } : item)));
 }
@@ -661,6 +669,8 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const help = useHelpActions(() => triggerRef.current?.closest("button")?.focus());
   const config = useStoreSelector(state => state.config);
   const plan = usePlanEntry(session);
+  const billing = planBrowser(config, isOwnerOrAdmin(session), message => dispatch({ type: "error", message }),
+    session?.kind === "session" && !session.cloudGuest && !session.team ? session.id : undefined);
 
   const profile = profileForSession(configProfile, session);
   const name = profileLabel(profile);
@@ -700,6 +710,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
       : null,
     invite: invite ? () => void openExternalLink(invite) : null,
     plan: plan ? { key: "plan", label: t("settings.page.plan"), ...(plan.line ? { subtitle: plan.line } : {}), icon: <CreditCard size={16} />, onSelect: plan.open } : null,
+    onComparePlans: billing?.open,
     switchPlace: !besideRail && desktop && !remote && window.ogb?.workspaces && account?.place.switchable
       ? { key: "switch-place", label: t("sidebar.menu.switchPlace"), icon: <ArrowLeftRight size={16} />, chevron: true, onSelect: account.place.openMenu } : null,
     accounts: window.ogb?.personalAccount ? [] : accountMenuItems(accounts),

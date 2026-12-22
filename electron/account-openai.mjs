@@ -43,7 +43,12 @@ export async function submitPersonal(request, view, pending, approve, current) {
   const quote = await request(path + "quote", body);
   checkPersonalQuote(quote);
   if (!current()) return false;
-  const approval = await approve(quote.confirmation, pending.text);
+  let approval;
+  try {
+    approval = await approve(quote.confirmation, pending.text);
+  } catch {
+    throw Error("phoneOnly");
+  }
   if (!approval || !current()) return false;
   checkPersonalQuote(quote);
   pending.dispatched = true;

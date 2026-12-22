@@ -5,11 +5,12 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content" />
     <title data-i18n="personalInbox.pageTitle">Messages · StartupBot</title>
     <link rel="stylesheet" href="/inbox-skins.css" />
-    <link rel="stylesheet" href="/inbox.css?v=8" />
+    <link rel="stylesheet" href="/inbox.css?v=9" />
     <link rel="stylesheet" href="/messages.css?v=3" />
     <link rel="stylesheet" href="/inbox-preferences.css" />
     <link rel="stylesheet" href="/inbox-share.css" />
-    <script type="module" src="/inbox.js?v=24"></script>
+    <link rel="modulepreload" href="/inbox-messages.js" />
+    <script type="module" src="/inbox.js?v=25"></script>
   </head>
   <body>
     <header>
@@ -17,7 +18,8 @@
       ><span id="account"></span><label id="language-control"><span class="sr" data-i18n="personalInbox.language">Language</span><inbox-select id="mail-lang"></inbox-select></label><button class="ui-button" id="logout" hidden data-i18n="personalInbox.logout">Sign out</button>
     </header>
     <main>
-      <h1 class="sr" data-i18n="personalInbox.messages">Messages</h1>
+      <h1 id="messages-title" class="sr" data-i18n="personalInbox.messages">Messages</h1>
+      <progress id="startup-progress" class="inbox-progress" aria-labelledby="messages-title"></progress>
       <p role="status" id="status"></p>
       <div aria-live="polite"><button type="button" id="message-alert" hidden></button></div>
       <button type="button" class="ui-button" id="startup-retry" data-i18n="chat.retry" hidden>Retry</button>
@@ -50,6 +52,8 @@
           <label><span data-i18n="personalInbox.humanUsername">Username</span><input name="username" dir="ltr" required
             pattern="[A-Za-z][A-Za-z0-9_\-]{2,29}" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
           <p data-i18n="personalInbox.groupTwinHandleTerms"></p>
+          <label><span data-i18n="settings.profile.name">Your name</span><input name="displayName" dir="auto" maxlength="60" pattern="[^@]*" autocomplete="off"></label>
+          <label><span data-i18n="personalInbox.groupTwinTitle">AI Twin</span><input name="twinName" dir="auto" maxlength="60" pattern="[^@]*" autocomplete="off"></label>
           <button class="ui-button" type="button" id="username-cancel" data-i18n="common.cancel" hidden>Cancel</button>
           <p id="twin-username-error" role="status" hidden></p>
           <button class="ui-button" type="submit" data-i18n="personalInbox.twinUsernameSave">Save username</button>

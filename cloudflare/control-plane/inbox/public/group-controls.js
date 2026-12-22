@@ -46,9 +46,11 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
   for (const m of detail.members) {
     const isOwner = m.id === detail.group.owner;
     const role = isOwner ? t("personalInbox.owner") : m.admin ? t("personalInbox.admin") : t("personalInbox.member");
-    const name = m.twinOnly ? "@AITwin." + m.twinHandle : m.username ?? m.email;
+    const name = m.twinOnly ? m.twinName || "@AITwin." + m.twinHandle
+      : m.displayName || (m.username ? "@" + m.username : m.email);
     const li = participant(name, role, m.muted, m.twinOnly);
-    li.dataset.search = m.email;
+    li.dataset.search = [name,m.username,m.email].join(" ");
+    li.title = m.username ? "@" + m.username : m.email;
     if (manager && m.id !== me.id && !isOwner && (owner || !m.admin)) {
       const menu = participantMenu(name, "user:" + m.id);
       const fields = { person: m.id };
@@ -72,8 +74,8 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
     }
     list.append(li);
     if (m.twinInvited && !m.twinOnly) {
-      const owner = m.username ?? m.email;
-      const label = m.twinHandle ? "@AITwin." + m.twinHandle + " · " + t("personalInbox.groupTwinTitle")
+      const owner = m.displayName || m.username || m.email;
+      const label = m.twinHandle ? (m.twinName || "@AITwin." + m.twinHandle) + " · " + t("personalInbox.groupTwinTitle")
         : t("personalInbox.groupTwinOwner", { owner });
       list.append(node("li", label));
     }

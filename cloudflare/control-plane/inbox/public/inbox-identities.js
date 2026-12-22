@@ -1,12 +1,12 @@
 export function inboxAuthorLabel(post, viewer, group, t) {
-  if (post.directTwin) return "@AITwin." + post.directTwin;
-  if (post.generatedReply) {
-    return post.twinHandle ? "@AITwin." + post.twinHandle
-      : t("personalInbox.generatedAttribution", { owner: post.author });
-  }
-  if (post.exactReply) return t("personalInbox.exactAttribution", { owner: post.author });
-  if (post.botName) return t("personalInbox.botOwner", { bot: post.botName, owner: post.author });
-  if (post.author.startsWith("@")) return post.author;
-  if (group) return post.authorUsername ?? post.author;
-  return post.author === viewer ? t("personalInbox.you") : post.author.split("@")[0];
+  const handle = post.authorUsername || post.chatHandle || (post.author?.startsWith("@") && post.author.slice(1));
+  if (post.botId && post.botName?.trim()) return post.botName.trim();
+  const twin = post.directTwin || ((post.generatedReply || post.exactReply || post.botName === "AI Twin") &&
+    (post.twinHandle || handle));
+  if (twin) return post.twinName || "@AITwin." + twin;
+  if (post.generatedReply || post.exactReply) return post.twinName || t("personalInbox.groupTwinTitle");
+  if (post.botName?.trim()) return post.botName.trim();
+  if (post.displayName) return post.displayName;
+  if (handle) return "@" + handle;
+  return !group && post.author === viewer ? t("personalInbox.you") : post.author?.split("@")[0] ?? "";
 }

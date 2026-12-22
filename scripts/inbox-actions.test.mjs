@@ -50,20 +50,20 @@ const el = id => document.getElementById(id);
 const node = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
 
 function setup(kind, remove=false) {
-  const deleteSelection = vi.fn();
+  const deleteSelection = vi.fn(), sendReferences = vi.fn(), useSkill = vi.fn();
   document.body.innerHTML = '<div id="timeline"><ol id="posts"><li data-seq="1"><div class="bubble"></div></li></ol></div><form id="compose"><textarea id="draft" maxlength="8000"></textarea><button id="attach"></button></form>';
   const reply = vi.fn(), select = vi.fn(), stageFiles = vi.fn();
   const room = { id: "one", state: "active" };
   const actions = messageActions({
     el, node, icon: () => node("i", ""), account: () => "test", room: () => room, roomName: r => r.id,
-    destinations: () => [room, { id: "two", state: "active" }], status: vi.fn(), select, stageFiles, deleteSelection,
+    destinations: () => [room, { id: "two", state: "active" }], status: vi.fn(), select, stageFiles, sendReferences, useSkill, deleteSelection,
     button: (text, fn) => Object.assign(node("button", text), { type: "button", onclick: fn }),
   });
   const row = el("posts").firstElementChild;
-  actions.connect(row, { kind, body: "Example.pdf", fileSize: 20, seq: 1 }, reply, remove);
+  actions.connect(row, { kind, body: "Example.pdf", fileSize: 20, seq: 1 }, reply, remove, kind === "skill");
   const open = () => row.firstElementChild.dispatchEvent(new MouseEvent("contextmenu", { clientX: 50, clientY: 25 }));
   const find = text => [...document.querySelectorAll("dialog button")].find(b => b.textContent === text);
-  return { actions, open, find, reply, select, stageFiles, row, deleteSelection };
+  return { actions, open, find, reply, select, stageFiles, sendReferences, useSkill, row, deleteSelection };
 }
 
 it.each(["text", "file", "task", "skill"])("right-click actions for %s respect type and permissions", kind => {
@@ -204,4 +204,32 @@ it("opens a matching skill so a search result is visible",()=>{
   el("find-text").value="Friday";
   el("find-text").dispatchEvent(new Event("input"));
   expect(document.querySelector("details").open).toBe(true);
+});
+
+it.each(["file","skill","task","text"])("forwards %s without fetching, uploading, or changing a draft", async kind => {
+  const {open,find,stageFiles,sendReferences} = setup(kind);
+  vi.stubGlobal("fetch",vi.fn());
+  el("draft").value = "Unrelated draft";
+  open();
+  find("trace.action.forward").click();
+  await find("two").onclick();
+  expect(sendReferences).not.toHaveBeenCalled();
+  await find("personalInbox.send").onclick();
+  expect(sendReferences).toHaveBeenCalledOnce();
+  const [dest, [item]] = sendReferences.mock.calls[0];
+  expect(dest.id).toBe("two");
+  expect(item.reference).toEqual({source:{room:"one",seq:1},afterSeq:undefined});
+  expect(fetch).not.toHaveBeenCalled();
+  expect(stageFiles).not.toHaveBeenCalled();
+  expect(el("draft").value).toBe("Unrelated draft");
+});
+
+it("keeps Use skill directly above the separate device download action", () => {
+  const {open, find, useSkill, row} = setup("skill");
+  expect(row.querySelector("button")).toBeNull();
+  open();
+  const use = find("personalInbox.saveSkill");
+  expect(use.nextElementSibling).toBe(find("code.saveAsFile") ?? find("attach.download"));
+  use.click();
+  expect(useSkill).toHaveBeenCalledExactlyOnceWith("one", 1);
 });

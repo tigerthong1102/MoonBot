@@ -86,15 +86,24 @@ export async function verifyRoster(room: string, keys: Device[]) {
   );
   return code(room, keys);
 }
+type ExistingAttachment = { name: string; size: number; key: string; delivery: Delivery };
 export async function seal<T = never>(
   local: Local, keys: Device[], target: Delivery, body: string, file?: File, snapshot?: (packet: string) => T,
+  existing?: ExistingAttachment,
 ) {
   const mark = await verifyRoster(target.room, keys);
   const { encryption, signing } = local.public;
   const kid = await fingerprint(target.author, encryption, signing);
-  check(keys.some((k) => k.kid === kid) && typeof body === "string" && body.length <= 8000 && (body || file));
+  check(keys.some((k) => k.kid === kid) && typeof body === "string" && body.length <= 8000 && (body || file || existing));
   const parts: (string | T | Blob)[] = [];
   let attachment;
+  let count = 0;
+  if (existing) {
+    const { name, size, key, delivery } = existing;
+    check(!file && validFile(name, size) && base64url.decode(key).length === 32);
+    attachment = { name, size, key, delivery: { room:delivery.room, author:delivery.author, nonce:delivery.nonce } };
+    count = Math.ceil(size / (size > privateFileBytes ? objectPartBytes : chunk));
+  }
   if (file) {
     check(validFile(file.name, file.size));
     const inspect = validateAttachment(file.name);
@@ -120,7 +129,7 @@ export async function seal<T = never>(
     message.addRecipient(publicKey).setUnprotectedHeader({ alg: wrap, kid: keys[i].kid }),
   );
   const packet = await new CompactSign(encode(await message.encrypt()))
-    .setProtectedHeader({ alg: "ES256", typ: "startupbot+jwe", ...target, code: mark, kid, parts: parts.length })
+    .setProtectedHeader({ alg: "ES256", typ: "startupbot+jwe", ...target, code: mark, kid, parts: count || parts.length })
     .sign(local.sign);
   return { packet, parts };
 }
@@ -146,6 +155,10 @@ export async function unseal(local: Local, owner: string, verified: Device[], ta
   const { body, attachment } = parse(plaintext);
   check(typeof body === "string" && body.length <= 8000 && !!parts === !!attachment);
   if (parts) checkAttachmentName(attachment.name);
+  if (attachment?.delivery !== undefined) {
+    const { room, author, nonce } = attachment.delivery;
+    check([room, author, nonce].every(value => typeof value === "string" && value.length > 0 && value.length <= 128));
+  }
   if (parts) check(validFile(attachment.name, attachment.size) && Math.ceil(attachment.size / (attachment.size > privateFileBytes ? objectPartBytes : chunk)) === parts);
   return { body, attachment, parts };
 }

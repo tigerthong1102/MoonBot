@@ -30,7 +30,7 @@ const sharedKeys = new Set([
   "settings.chatTextSize.title", "settings.chatTextSize.small", "settings.chatTextSize.medium", "settings.chatTextSize.large",
   "settings.chatWidth.title", "settings.chatWidth.standard", "settings.chatWidth.wide", "settings.chatWidth.full",
   "settings.customThemes.canvas", "settings.chatTextSize.line", "mascotColor.blue", "mascotColor.green", "mascotColor.purple", "mascotColor.pink",
-  "chat.preview.share", "native.context.saveImageAs", "code.saveAsFile", "attach.showInFolder", "attach.showInFinder", "attach.previewAria",
+  "settings.profile.name", "browser.panel.reconnecting", "chat.preview.share", "native.context.saveImageAs", "code.saveAsFile", "attach.showInFolder", "attach.showInFinder", "attach.previewAria",
   "pdf.zoomIn", "pdf.fitWidth", "inbox.action.previous", "inbox.action.next", "settings.customThemes.loading", "remoteDesktop.previewUnavailable",
   "sidebar.section.expand", "sidebar.section.collapse", "common.copy", "attach.copyImage", "attach.download", "chat.reply", "sidebar.bot.pin", "sidebar.section.pinned", "chat.unpin", "trace.action.select", "trace.action.forward", "common.delete",
   "common.saved", "rail.localPersonal", "common.save", "common.cancel", "common.close", "attach.image", "chat.retry", "chat.copyMessage", "chat.copyMessageDone", "chat.copyMessageFailed",
@@ -50,6 +50,19 @@ for (const locale of Object.keys(languageNames)) {
   const catalog = JSON.parse(await readFile(path, "utf8"));
   const alerts = { de: "Neue Nachrichten", fr: "Nouveaux messages", hi: "नए संदेश", uk: "Нові повідомлення", fa: "پیام‌های جدید" };
   catalog["chat.newMessagesAria"] ??= alerts[locale] ?? catalog["personalInbox.messages"];
+  const reconnect = { de:"Verbindung wird wiederhergestellt…", es:"Reconectando…", fr:"Reconnexion…",
+    hi:"फिर से कनेक्ट हो रहा है…", uk:"Відновлення з’єднання…", tr:"Yeniden bağlanıyor…", fa:"در حال اتصال مجدد…" };
+  catalog["browser.panel.reconnecting"] ??= reconnect[locale];
+  const saveAs = {
+    de: "Als Datei speichern", es: "Guardar como archivo", fr: "Enregistrer comme fichier",
+    hi: "फ़ाइल के रूप में सहेजें", uk: "Зберегти як файл", tr: "Dosya olarak kaydet",
+    pl: "Zapisz jako plik", ru: "Сохранить как файл",
+  };
+  catalog["code.saveAsFile"] ??= saveAs[locale];
+  if (locale === "fa") {
+    catalog["chat.preview.share"] ??= "اشتراک‌گذاری";
+    catalog["settings.profile.name"] ??= "نام شما";
+  }
   catalog["native.tray.open"] ??= "StartupBot";
   mail[locale] = Object.fromEntries(mailKeys.map(key => {
     const value = catalog["personalInbox." + key];

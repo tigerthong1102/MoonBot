@@ -43,7 +43,7 @@ const eligible = `
   WHERE p.twin_prompt<2 AND ${twinProvider("room","g.owner","p.seq")} AND g.owner=?1 AND g.id=?2 AND k.origin=?3 AND k.desktop_session=?4 AND k.inbox_session IS NOT NULL
     AND g.after_seq IS NOT NULL AND p.seq>g.after_seq AND ${visibleTo("mine")} AND p.author!=g.owner
     AND k.expires>${dbNow} AND g.expires>${dbNow} AND g.signatures<20
-    AND NOT EXISTS(SELECT 1 FROM inbox_files f WHERE f.post=p.seq)
+    AND p.file_source IS NULL AND NOT EXISTS(SELECT 1 FROM inbox_files f WHERE f.post=p.seq)
     AND NOT EXISTS(SELECT 1 FROM inbox_uploads u WHERE u.post=p.seq)
     AND EXISTS(SELECT 1 FROM json_each(g.rooms) WHERE value='*' OR value=(p.room||'.'||seat.stamp))
     AND NOT EXISTS(SELECT 1 FROM inbox_blocks b WHERE (b.person=p.author AND b.sender=g.owner) OR (b.person=g.owner AND b.sender=p.author))

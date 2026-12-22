@@ -16,7 +16,7 @@ export function messageGestures(target, tap, menu) {
   target.addEventListener("pointerdown", event => {
     cancel();
     suppressUntil = 0;
-    if (event.target.closest("button:not(.photo-open):not(.use-skill), a") || event.pointerType === "mouse" || !event.isPrimary || event.button !== 0) return;
+    if (event.target.closest("button:not(.photo-open):not([data-media]), a") || event.pointerType === "mouse" || !event.isPrimary || event.button !== 0) return;
     press = { x: event.clientX, y: event.clientY, id: event.pointerId };
     timer = setTimeout(() => open(press.x, press.y), 450);
   });
@@ -56,7 +56,7 @@ async function copyPixels(img) {
   await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
 }
 
-export function messageActions({ copyText, el, icon, node, button, status, account, room, destinations, roomName, select, stageFiles, deleteSelection }) {
+export function messageActions({ copyText, el, icon, node, button, status, account, room, destinations, roomName, select, stageFiles, sendReferences, useSkill, deleteSelection }) {
   let active, restore, pending;
   const selected = new Set();
   const dialog = document.createElement("dialog");
@@ -65,7 +65,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
   toolbar.className = "message-toolbar";
   toolbar.hidden = true;
   el("timeline").before(toolbar);
-  const visible = item => item.row.isConnected && item.room === room()?.id && item.owner === account();
+  const visible = item => item.row.isConnected && (item.saved || item.room === room()?.id) && item.owner === account();
   const canReply = () => !el("compose").hidden && !el("draft").readOnly;
   const close = () => {
     pending?.abort();
@@ -108,6 +108,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
   }
   function view(item) {
     if (selected.size) return toggle(item);
+    if (item.post.loadPrivate && !item.post.privateURL) return;
     if (item.post.kind === "file" && documentKind(item.post.body) && open(item, "document-viewer", item.post.body)) {
       pending = new AbortController();
       return showDocument({ dialog, item, icon, exit: action("common.close", "close", close), save: saveFile(item), signal: pending.signal });
@@ -178,14 +179,49 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
     return destinations().some(dest => dest.id !== room()?.id && dest.state === "active" && (!room()?.encrypted || dest.encrypted));
   }
   function forward(items) {
-    const privateOnly=room()?.encrypted;
+    const saved = items[0].saved;
+    const privateOnly = !saved && room()?.encrypted;
+    const title = t(saved ? "chat.preview.share" : "trace.action.forward");
     items.sort((a, b) => a.post.seq - b.post.seq);
-    if (!open(items[0], "message-destinations", t("trace.action.forward"))) return;
+    if (!open(items[0], "message-destinations", title)) return;
+    dialog.append(node("strong", title));
     dialog.append(action("common.cancel", "close", close));
-    for (const dest of destinations()) {
-      if (dest.id === items[0].room || dest.state !== "active" || (privateOnly && !dest.encrypted)) continue;
+    const targets = destinations().filter(dest => dest.id !== items[0].room && dest.state === "active" &&
+      (!privateOnly || dest.encrypted) && (!saved || !dest.encrypted) && dest.joinAs !== "twin" && !dest.muted &&
+      (!dest.announcements || dest.admin || dest.isOwner));
+    if (!targets.length) dialog.append(node("p", t("personalInbox.unavailable")));
+    for (const dest of targets) {
       dialog.append(button(roomName(dest), async () => {
         if (pending || !items.every(visible)) return;
+        if (!dest.encrypted || privateOnly) {
+          // Select first, confirm once. Never open or stage a cloud file, and
+          // keep the destination draft separate from the forwarded messages.
+          const send = action("personalInbox.send", "send", async () => {
+            if (!send.isConnected || !items.every(visible)) return;
+            const latest = destinations().find(r => r.id === dest.id);
+            if (latest?.state !== "active" || latest.encrypted !== dest.encrypted || latest.afterSeq !== dest.afterSeq) {
+              close();
+              return status(t("personalInbox.unavailable"), true);
+            }
+            const batch = items.map(({post, room}) => ({
+              nonce: crypto.randomUUID(), body: post.body,
+              ...(privateOnly ? {forwardPrivate:post.forwardPrivate, source:post.forwardPrivate ? post.seq : undefined}
+                : {reference:{afterSeq:dest.afterSeq, source:saved ? {saved:post.seq} : {room, seq:post.seq}}}),
+            }));
+            if (privateOnly && items.some(item => !item.post.verified)) return;
+            close();
+            clearSelection();
+            if (!privateOnly) sendReferences(dest, batch);
+            await select(dest.id);
+            if (privateOnly && account() === items[0].owner && room()?.id === dest.id &&
+                room().afterSeq === dest.afterSeq && room().encrypted) sendReferences(dest, batch);
+          });
+          dialog.replaceChildren(node("strong", roomName(dest)), send,
+            action("trace.action.back", "back", () => forward(items)), action("common.cancel", "close", close));
+          send.focus();
+          return;
+        }
+        // Private destinations still require a new envelope on the device.
         const controller = pending = new AbortController();
         try {
           const files = [], lines = [], work = new Map();
@@ -309,9 +345,10 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
         if (visible(item)) status(t(copied === "copied" ? "chat.copyMessageDone" : "chat.copyMessageFailed"));
       })));
     }
-    if (item.post.kind === "file" || item.post.kind === "skill") list.append(saveFile(item));
+    if (item.skill) list.append(action("personalInbox.saveSkill", "bookmark", run(() => useSkill(item.room, item.post.seq))));
+    if ((item.post.kind === "file" && (!item.post.loadPrivate || item.post.privateURL)) || item.post.kind === "skill") list.append(saveFile(item));
     list.append(action(pinned() === String(item.post.seq) ? "chat.unpin" : "sidebar.bot.pin", "pin", run(() => pin(item))));
-    if (canForward()) list.append(action("trace.action.forward", "forward", run(() => forward([item]))));
+    if (canForward() && (!item.post.sealed || item.post.verified)) list.append(action("trace.action.forward", "forward", run(() => forward([item]))));
     list.append(action("trace.action.select", "select", run(() => toggle(item))));
     if (deleteSelection) {
       const remove = action("common.delete", "trash", run(() => confirmDelete([item])));
@@ -325,11 +362,11 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
     dialog.style.top = Math.max(8, Math.min(y - 40, innerHeight - rect.height - 8)) + "px";
   }
   return {
-    connect(row, post, reply, canDeleteForEveryone) {
+    connect(row, post, reply, canDeleteForEveryone, skill) {
       const bubble = row.querySelector(".bubble");
       const target = bubble.querySelector(".photo-open") ?? bubble;
       if (target === bubble) bubble.tabIndex = 0;
-      if (post.kind === "file" && documentKind(post.body)) {
+      if (post.kind === "file" && (!post.loadPrivate || post.privateURL) && documentKind(post.body)) {
         bubble.classList.add("document-open");
         bubble.setAttribute("aria-label", t("attach.previewAria", { name: post.body }));
         bubble.setAttribute("aria-haspopup", "dialog");
@@ -340,7 +377,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
         });
       }
       target.setAttribute("aria-keyshortcuts", "Shift+F10");
-      const item = { target, post, row, reply, canDeleteForEveryone, owner: account(), room: room()?.id,
+      const item = { target, post, row, reply, canDeleteForEveryone, skill, owner: account(), room: room()?.id,
         img: target.querySelector("img"), url: post.privateURL || "/api/rooms/" + room()?.id + "/files/" + post.seq };
       messageGestures(target, () => view(item), (x, y) => menu(item, x, y));
       let start;
@@ -354,6 +391,9 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
           start = null;
         }, { passive:true });
       }
+    },
+    shareSaved(post, row) {
+      forward([{saved:true, post, row, owner:account()}]);
     },
     refresh,
     reset() { pending?.abort(); pending = null; close(); clearSelection(); toolbar.hidden = true; toolbar.replaceChildren(); },

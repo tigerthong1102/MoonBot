@@ -76,7 +76,7 @@ export const historySnapshot = `SELECT json_group_array(json_object('seq',seq,'t
    AND p.seq>(SELECT COALESCE(MAX(max(after_seq,cleared_through)),0) FROM inbox_members WHERE room=p.room AND state='active')
    AND NOT EXISTS(SELECT 1 FROM inbox_blocks b JOIN inbox_members m ON m.room=p.room AND m.state='active'
      WHERE (b.person=p.author AND b.sender=m.person) OR (b.sender=p.author AND b.person=m.person))
-   AND NOT EXISTS(SELECT 1 FROM inbox_files f WHERE f.post=p.seq)
+   AND p.file_source IS NULL AND NOT EXISTS(SELECT 1 FROM inbox_files f WHERE f.post=p.seq)
    AND NOT EXISTS(SELECT 1 FROM inbox_uploads u WHERE u.post=p.seq)
    ORDER BY p.seq DESC LIMIT 12
   )

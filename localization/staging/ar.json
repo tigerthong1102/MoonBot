@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "أنشئ فريق الذكاء الاصطناعي الخاص بك",
     "native.accountChat.deviceLogin": "إنشاء حساب أو تسجيل الدخول",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "مبلغ محجوز مؤقتًا",
     "native.accountChat.reportOwn": "استخدام مفتاح API الخاص بك اليوم (UTC)",
     "native.accountChat.reportPrior": "مبالغ لا تزال محجوزة لدى OpenRouter منذ ما قبل اليوم (UTC)",
-    "native.accountChat.reportMissing": "البيانات غير متاحة"
+    "native.accountChat.reportMissing": "البيانات غير متاحة",
+    "sidebar.tools": "الأدوات",
+    "kenGoal.stop": "إيقاف",
+    "native.menu.settings": "الإعدادات…"
   },
   "mobile": {
     "mobile_legacy_code": "الرمز عبر البريد الإلكتروني متاح فقط للحسابات التي ليس لها كلمة مرور.",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "تعذّر تشغيل الكاميرا هنا. جرّب مسح رمز QR باستخدام تطبيق الكاميرا على هاتفك أو أدخل العنوان والرمز يدويًا.",
     "ui_messages": "الرسائل",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "تختار بنفسك الكمبيوتر الموثوق الذي يتصل به هذا الهاتف.",
-    "ios_trusted_computer": "تختار بنفسك الكمبيوتر الموثوق الذي يتصل به هذا الجهاز."
+    "ios_trusted_computer": "تختار بنفسك الكمبيوتر الموثوق الذي يتصل به هذا الجهاز.",
+    "ios_account_intro": "سجّل الدخول ببريدك الإلكتروني للمحادثة هنا. يمكنك الاتصال بكمبيوتر لاحقًا.",
+    "ios_account_other": "تسجيل الدخول إلى حساب آخر",
+    "ios_account_sign_in": "تسجيل الدخول إلى حسابك"
   }
 }

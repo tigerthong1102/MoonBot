@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "اپنی اے آئی ٹیم بنائیں",
     "native.accountChat.deviceLogin": "اکاؤنٹ بنائیں یا سائن ان کریں",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "عارضی طور پر روکی گئی رقم",
     "native.accountChat.reportOwn": "آج آپ کی اپنی API کلید سے استعمال (UTC)",
     "native.accountChat.reportPrior": "آج سے پہلے کی وہ رقم جو OpenRouter پر اب بھی روکی ہوئی ہے (UTC)",
-    "native.accountChat.reportMissing": "ڈیٹا دستیاب نہیں ہے"
+    "native.accountChat.reportMissing": "ڈیٹا دستیاب نہیں ہے",
+    "sidebar.tools": "ٹولز",
+    "kenGoal.stop": "روکیں",
+    "native.menu.settings": "ترتیبات…"
   },
   "mobile": {
     "mobile_email": "ای میل",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "یہاں کیمرہ نہیں کھل سکا۔ فون کی کیمرہ ایپ سے QR کوڈ اسکین کر کے دیکھیں یا پتہ اور کوڈ خود درج کریں۔",
     "ui_messages": "پیغامات",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "آپ خود طے کرتے ہیں کہ اس فون کو کس قابلِ بھروسا کمپیوٹر سے کنیکٹ کرنا ہے۔",
-    "ios_trusted_computer": "آپ خود طے کرتے ہیں کہ اس ڈیوائس کو کس قابلِ بھروسا کمپیوٹر سے کنیکٹ کرنا ہے۔"
+    "ios_trusted_computer": "آپ خود طے کرتے ہیں کہ اس ڈیوائس کو کس قابلِ بھروسا کمپیوٹر سے کنیکٹ کرنا ہے۔",
+    "ios_account_intro": "یہاں چیٹ کرنے کے لیے اپنی ای میل سے سائن ان کریں۔ آپ بعد میں کمپیوٹر سے کنیکٹ ہو سکتے ہیں۔",
+    "ios_account_other": "کسی اور اکاؤنٹ میں سائن ان کریں",
+    "ios_account_sign_in": "اپنے اکاؤنٹ میں سائن ان کریں"
   }
 }

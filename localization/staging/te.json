@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "మీ AI బృందాన్ని ఏర్పరచుకోండి",
     "native.accountChat.deviceLogin": "నమోదు చేసుకోండి లేదా సైన్ ఇన్ చేయండి",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "తాత్కాలికంగా నిలిపి ఉంచిన మొత్తం",
     "native.accountChat.reportOwn": "మీ సొంత API కీతో ఈ రోజు వినియోగం (UTC)",
     "native.accountChat.reportPrior": "ఈ రోజు (UTC) మొదలవడానికి ముందే OpenRouter కోసం నిలిపి ఇంకా విడుదల చేయని మొత్తం",
-    "native.accountChat.reportMissing": "డేటా అందుబాటులో లేదు"
+    "native.accountChat.reportMissing": "డేటా అందుబాటులో లేదు",
+    "sidebar.tools": "సాధనాలు",
+    "kenGoal.stop": "ఆపండి",
+    "native.menu.settings": "సెట్టింగ్‌లు…"
   },
   "mobile": {
     "mobile_email": "ఈమెయిల్",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "ఇక్కడ కెమెరా తెరవడం సాధ్యం కాలేదు. ఫోన్‌లోని కెమెరా యాప్‌తో QR కోడ్‌ను స్కాన్ చేసి చూడండి లేదా చిరునామా, కోడ్‌ను మీరే నమోదు చేయండి.",
     "ui_messages": "మెసేజ్‌లు",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "ఈ ఫోన్‌ను ఏ నమ్మకమైన కంప్యూటర్‌కు కనెక్ట్ చేయాలో మీరే నిర్ణయిస్తారు.",
-    "ios_trusted_computer": "ఈ పరికరాన్ని ఏ నమ్మకమైన కంప్యూటర్‌కు కనెక్ట్ చేయాలో మీరే నిర్ణయిస్తారు."
+    "ios_trusted_computer": "ఈ పరికరాన్ని ఏ నమ్మకమైన కంప్యూటర్‌కు కనెక్ట్ చేయాలో మీరే నిర్ణయిస్తారు.",
+    "ios_account_intro": "ఇక్కడ చాట్ చేయడానికి మీ ఈమెయిల్‌తో సైన్ ఇన్ చేయండి. తర్వాత కంప్యూటర్‌కు కనెక్ట్ కావచ్చు.",
+    "ios_account_other": "మరో ఖాతాలో సైన్ ఇన్ చేయండి",
+    "ios_account_sign_in": "మీ ఖాతాలో సైన్ ఇన్ చేయండి"
   }
 }

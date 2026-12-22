@@ -297,6 +297,7 @@ dialog summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
 #manualCopy { width: 100%; }
 #toolStatus:empty { display: none; }
 #tools .report-top { z-index: 1; }
+#toolsTitle { min-width: 44px; }
 @media (max-width: 530px) { #toolsTitle { grid-column: 1 / -1; } }
 
 @media (max-width: 530px) and (max-height: 640px) {
@@ -318,6 +319,49 @@ dialog summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
   }
   #history {
     padding-block: 4px;
+    min-height: 60px;
+  }
+  main {
+    overflow-y: auto;
+  }
+}
+
+@media (min-width: 531px) and (max-height: 640px) {
+  header {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #host {
+    grid-column: span 2;
+    justify-self: end;
+  }
+  header,
+  nav,
+  #compose,
+  #status:not(:empty),
+  #history {
+    padding: 4px 12px;
+  }
+  header,
+  nav,
+  #compose div {
+    gap: 4px 8px;
+  }
+  header .ui-button,
+  nav .ui-button,
+  #compose .ui-button {
+    white-space: normal;
+    height: auto;
+    min-width: 44px;
+    padding: 4px 8px;
+  }
+  #status:not(:empty) {
+    line-height: 1.4;
+  }
+  #compose textarea {
+    height: 44px;
+  }
+  #history {
     min-height: 60px;
   }
   main {

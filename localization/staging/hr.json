@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "Okupite svoj tim AI agenata",
     "native.accountChat.deviceLogin": "Registracija ili prijava",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "Privremeno rezerviran iznos",
     "native.accountChat.reportOwn": "Današnja potrošnja s vlastitim API ključem (UTC)",
     "native.accountChat.reportPrior": "Iznosi iz prethodnih dana (UTC) koje OpenRouter još drži rezerviranima",
-    "native.accountChat.reportMissing": "Podaci nisu dostupni"
+    "native.accountChat.reportMissing": "Podaci nisu dostupni",
+    "sidebar.tools": "Alati",
+    "kenGoal.stop": "Zaustavi",
+    "native.menu.settings": "Postavke…"
   },
   "mobile": {
     "mobile_legacy_code": "Kod poslan e-poštom možete upotrijebiti samo za korisničke račune bez lozinke.",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "Kamera se nije mogla pokrenuti. Pokušajte skenirati QR kod aplikacijom Kamera na telefonu ili ručno unesite adresu i kod.",
     "ui_messages": "Poruke",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Vi birate s kojim ćete pouzdanim računalom povezati ovaj telefon.",
-    "ios_trusted_computer": "Vi birate s kojim ćete pouzdanim računalom povezati ovaj uređaj."
+    "ios_trusted_computer": "Vi birate s kojim ćete pouzdanim računalom povezati ovaj uređaj.",
+    "ios_account_intro": "Prijavite se adresom e-pošte kako biste ovdje razgovarali. Kasnije se možete povezati s računalom.",
+    "ios_account_other": "Prijava na drugi račun",
+    "ios_account_sign_in": "Prijava na svoj račun"
   }
 }

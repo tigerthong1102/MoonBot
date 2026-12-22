@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "আপনার এআই দল গড়ুন",
     "native.accountChat.deviceLogin": "অ্যাকাউন্ট খুলুন বা সাইন ইন করুন",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "সাময়িকভাবে আটকে রাখা অর্থ",
     "native.accountChat.reportOwn": "আজ আপনার নিজস্ব API কী দিয়ে ব্যবহার (UTC)",
     "native.accountChat.reportPrior": "আজকের আগ থেকে OpenRouter-এ এখনও আটকে থাকা অর্থ (UTC)",
-    "native.accountChat.reportMissing": "তথ্য পাওয়া যাচ্ছে না"
+    "native.accountChat.reportMissing": "তথ্য পাওয়া যাচ্ছে না",
+    "sidebar.tools": "টুল",
+    "kenGoal.stop": "থামান",
+    "native.menu.settings": "সেটিংস…"
   },
   "mobile": {
     "mobile_legacy_code": "শুধু যেসব অ্যাকাউন্টে পাসওয়ার্ড নেই সেগুলোর জন্য ইমেল কোড ব্যবহার করা যাবে।",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "এখানে ক্যামেরা চালু করা যায়নি। ফোনের ক্যামেরা অ্যাপ দিয়ে QR কোড স্ক্যান করে দেখুন অথবা ঠিকানা ও কোড নিজে লিখুন।",
     "ui_messages": "মেসেজ",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "এই ফোনটি কোন বিশ্বস্ত কম্পিউটারের সঙ্গে যুক্ত হবে, তা আপনিই ঠিক করেন।",
-    "ios_trusted_computer": "এই ডিভাইসটি কোন বিশ্বস্ত কম্পিউটারের সঙ্গে যুক্ত হবে, তা আপনিই ঠিক করেন।"
+    "ios_trusted_computer": "এই ডিভাইসটি কোন বিশ্বস্ত কম্পিউটারের সঙ্গে যুক্ত হবে, তা আপনিই ঠিক করেন।",
+    "ios_account_intro": "এখানে চ্যাট করতে আপনার ইমেল দিয়ে সাইন ইন করুন। পরে কম্পিউটারের সঙ্গে যুক্ত হতে পারবেন।",
+    "ios_account_other": "অন্য অ্যাকাউন্টে সাইন ইন করুন",
+    "ios_account_sign_in": "আপনার অ্যাকাউন্টে সাইন ইন করুন"
   }
 }

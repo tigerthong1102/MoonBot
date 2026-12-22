@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "Crea el teu equip d’IA",
     "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "Import retingut temporalment",
     "native.accountChat.reportOwn": "Consum d’avui amb la teva clau d’API (UTC)",
     "native.accountChat.reportPrior": "Retencions d’OpenRouter de dies anteriors (UTC) encara pendents",
-    "native.accountChat.reportMissing": "Dades no disponibles"
+    "native.accountChat.reportMissing": "Dades no disponibles",
+    "sidebar.tools": "Eines",
+    "kenGoal.stop": "Atura",
+    "native.menu.settings": "Configuració…"
   },
   "mobile": {
     "mobile_legacy_code": "Només pots fer servir un codi enviat per correu electrònic si el compte no té contrasenya.",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "No s’ha pogut activar la càmera. Prova d’escanejar el codi QR amb l’app Càmera del mòbil o introdueix l’adreça i el codi a mà.",
     "ui_messages": "Missatges",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Tu tries a quin ordinador de confiança es connecta aquest mòbil.",
-    "ios_trusted_computer": "Tu tries a quin ordinador de confiança es connecta aquest dispositiu."
+    "ios_trusted_computer": "Tu tries a quin ordinador de confiança es connecta aquest dispositiu.",
+    "ios_account_intro": "Inicia la sessió amb la teva adreça electrònica per xatejar aquí. Pots connectar-te a un ordinador més tard.",
+    "ios_account_other": "Inicia la sessió amb un altre compte",
+    "ios_account_sign_in": "Inicia la sessió amb el teu compte"
   }
 }

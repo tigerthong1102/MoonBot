@@ -1,5 +1,5 @@
 {
-  "source": "ebd5fa7d9f2b5adc6b884b5b7fb839cdf0591cfd1a18a8ac82b5c25364dad0a4",
+  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
   "desktop": {
     "brand.slogan": "Oʻz AI jamoangizni tuzing",
     "native.accountChat.deviceLogin": "Roʻyxatdan oʻtish yoki kirish",
@@ -68,7 +68,10 @@
     "native.accountChat.reportPending": "Vaqtincha band qilingan mablagʻ",
     "native.accountChat.reportOwn": "Bugun oʻz API kalitingiz bilan foydalanish (UTC)",
     "native.accountChat.reportPrior": "OpenRouter tizimida avvalgi kunlardan (UTC) beri band turgan mablagʻ",
-    "native.accountChat.reportMissing": "Maʼlumotlar mavjud emas"
+    "native.accountChat.reportMissing": "Maʼlumotlar mavjud emas",
+    "sidebar.tools": "Vositalar",
+    "kenGoal.stop": "Toʻxtatish",
+    "native.menu.settings": "Sozlamalar…"
   },
   "mobile": {
     "mobile_email": "Elektron pochta",
@@ -214,6 +217,9 @@
     "pairing_camera_failed": "Bu yerda kamerani ishga tushirib boʻlmadi. QR kodini telefoningizdagi Kamera ilovasi bilan skanerlashga urinib koʻring yoki manzil va kodni qoʻlda kiriting.",
     "ui_messages": "Xabarlar",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Bu telefonni qaysi ishonchli kompyuterga ulashni oʻzingiz tanlaysiz.",
-    "ios_trusted_computer": "Bu qurilmani qaysi ishonchli kompyuterga ulashni oʻzingiz tanlaysiz."
+    "ios_trusted_computer": "Bu qurilmani qaysi ishonchli kompyuterga ulashni oʻzingiz tanlaysiz.",
+    "ios_account_intro": "Bu yerda suhbatlashish uchun elektron pochtangiz orqali kiring. Keyinroq kompyuterga ulanishingiz mumkin.",
+    "ios_account_other": "Boshqa akkauntga kirish",
+    "ios_account_sign_in": "Akkauntingizga kirish"
   }
 }

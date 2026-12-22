@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Bina pasukan AI anda",
     "native.accountChat.deviceLogin": "Daftar atau log masuk",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Data tidak tersedia",
     "sidebar.tools": "Alat",
     "kenGoal.stop": "Hentikan",
-    "native.menu.settings": "Tetapan…"
+    "native.menu.settings": "Tetapan…",
+    "native.accountChat.passwordLabel": "Kata laluan",
+    "native.accountChat.factorLabel": "Kod aplikasi pengesah",
+    "native.accountChat.credentials": "Semak e-mel dan kata laluan anda.",
+    "native.accountChat.verification": "Perkhidmatan log masuk tidak tersedia. Cuba lagi kemudian.",
+    "native.accountChat.signInLimited": "Terlalu banyak percubaan log masuk. Tunggu sebentar sebelum mencuba lagi.",
+    "native.accountChat.deliveryUnconfirmed": "Kami tidak dapat mengesahkan sama ada kod telah dihantar. Semak e-mel anda sebelum meminta kod lain.",
+    "native.accountChat.allowAndSend": "Benarkan dan hantar",
+    "native.accountChat.chatDisclosure": "Untuk mendapatkan balasan, StartupBot menghantar mesej dan sejarah sembang terkini anda kepada penyedia AI pihak ketiga. Kredit mungkin ditolak apabila anda menggunakan AI. Anda boleh menarik balik kebenaran ini dalam Privasi.",
+    "native.accountChat.notNow": "Bukan sekarang"
   },
   "mobile": {
     "mobile_legacy_code": "Kod melalui e-mel hanya untuk akaun tanpa kata laluan.",

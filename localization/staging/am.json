@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
     "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "ውሂብ አይገኝም",
     "sidebar.tools": "መሣሪያዎች",
     "kenGoal.stop": "ያቁሙ",
-    "native.menu.settings": "ቅንብሮች…"
+    "native.menu.settings": "ቅንብሮች…",
+    "native.accountChat.passwordLabel": "የይለፍ ቃል",
+    "native.accountChat.factorLabel": "የማረጋገጫ መተግበሪያ ኮድ",
+    "native.accountChat.credentials": "ኢሜይልዎን እና የይለፍ ቃልዎን ያረጋግጡ።",
+    "native.accountChat.verification": "የመግቢያ አገልግሎቱ አሁን አይገኝም። ቆይተው እንደገና ይሞክሩ።",
+    "native.accountChat.signInLimited": "ለመግባት ከመጠን በላይ ሞክረዋል። እንደገና ከመሞከርዎ በፊት ትንሽ ይጠብቁ።",
+    "native.accountChat.deliveryUnconfirmed": "ኮዱ መላኩን ማረጋገጥ አልቻልንም። ሌላ ኮድ ከመጠየቅዎ በፊት ኢሜይልዎን ይመልከቱ።",
+    "native.accountChat.allowAndSend": "ይፍቀዱና ይላኩ",
+    "native.accountChat.chatDisclosure": "መልስ ለማግኘት StartupBot መልዕክቶችዎንና የቅርብ ጊዜ የውይይት ታሪክዎን ለሦስተኛ ወገን የሰው ሰራሽ ብልህነት (AI) አገልግሎት አቅራቢዎች ይልካል። AI ሲጠቀሙ ክሬዲት ሊቀነስብዎ ይችላል። ይህን ፈቃድ በ«ግላዊነት» ውስጥ መሻር ይችላሉ።",
+    "native.accountChat.notNow": "አሁን አይደለም"
   },
   "mobile": {
     "mobile_email": "ኢሜይል",

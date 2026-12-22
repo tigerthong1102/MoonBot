@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "ඔබේ AI කණ්ඩායම ගොඩනඟන්න",
     "native.accountChat.deviceLogin": "ලියාපදිංචි වන්න හෝ ඇතුළු වන්න",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "දත්ත ලබාගත නොහැක",
     "sidebar.tools": "මෙවලම්",
     "kenGoal.stop": "නවත්වන්න",
-    "native.menu.settings": "සැකසීම්…"
+    "native.menu.settings": "සැකසීම්…",
+    "native.accountChat.passwordLabel": "මුරපදය",
+    "native.accountChat.factorLabel": "සත්‍යාපන යෙදුමේ කේතය",
+    "native.accountChat.credentials": "ඔබේ ඊමේල් ලිපිනය සහ මුරපදය පරීක්ෂා කරන්න.",
+    "native.accountChat.verification": "ගිණුමට ඇතුළු වීමේ සේවාව ලබා ගත නොහැක. පසුව නැවත උත්සාහ කරන්න.",
+    "native.accountChat.signInLimited": "ගිණුමට ඇතුළු වීමේ උත්සාහ සීමාව ඉක්මවා ඇත. මඳක් රැඳී සිට නැවත උත්සාහ කරන්න.",
+    "native.accountChat.deliveryUnconfirmed": "කේතය යැවූ බව තහවුරු කරගත නොහැකි විය. තවත් කේතයක් ඉල්ලීමට පෙර ඔබේ ඊමේල් පරීක්ෂා කරන්න.",
+    "native.accountChat.allowAndSend": "අවසර දී යවන්න",
+    "native.accountChat.chatDisclosure": "ඔබට පිළිතුරු දීමට StartupBot ඔබේ පණිවිඩ සහ මෑත කාලීන කතාබස් ඉතිහාසය තෙවන පාර්ශ්ව AI සේවා සපයන්නන් වෙත යවයි. AI භාවිතයේදී ක්‍රෙඩිට් වැය විය හැක. ‘පෞද්ගලිකත්වය’ යටතේ ඔබට මේ අවසරය ඉවත් කළ හැක.",
+    "native.accountChat.notNow": "දැන් එපා"
   },
   "mobile": {
     "mobile_email": "ඊමේල් ලිපිනය",

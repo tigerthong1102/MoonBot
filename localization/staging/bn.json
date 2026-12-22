@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "আপনার এআই দল গড়ুন",
     "native.accountChat.deviceLogin": "অ্যাকাউন্ট খুলুন বা সাইন ইন করুন",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "তথ্য পাওয়া যাচ্ছে না",
     "sidebar.tools": "টুল",
     "kenGoal.stop": "থামান",
-    "native.menu.settings": "সেটিংস…"
+    "native.menu.settings": "সেটিংস…",
+    "native.accountChat.passwordLabel": "পাসওয়ার্ড",
+    "native.accountChat.factorLabel": "অথেন্টিকেটর অ্যাপের কোড",
+    "native.accountChat.credentials": "ইমেল ও পাসওয়ার্ড যাচাই করুন।",
+    "native.accountChat.verification": "সাইন ইন করার সেবা এখন পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।",
+    "native.accountChat.signInLimited": "অনেকবার সাইন ইন করার চেষ্টা করা হয়েছে। আবার চেষ্টা করার আগে কিছুক্ষণ অপেক্ষা করুন।",
+    "native.accountChat.deliveryUnconfirmed": "কোডটি পাঠানো হয়েছে কি না, আমরা নিশ্চিত করতে পারিনি। আরেকটি কোড চাওয়ার আগে আপনার ইমেল দেখুন।",
+    "native.accountChat.allowAndSend": "অনুমতি দিয়ে পাঠান",
+    "native.accountChat.chatDisclosure": "উত্তর পেতে StartupBot আপনার বার্তা ও সাম্প্রতিক চ্যাটের ইতিহাস তৃতীয় পক্ষের কৃত্রিম বুদ্ধিমত্তা (এআই) সেবাদাতাদের কাছে পাঠায়। এআই ব্যবহারে ক্রেডিট খরচ হতে পারে। আপনি ‘গোপনীয়তা’ থেকে এই অনুমতি প্রত্যাহার করতে পারেন।",
+    "native.accountChat.notNow": "এখন নয়"
   },
   "mobile": {
     "mobile_legacy_code": "শুধু যেসব অ্যাকাউন্টে পাসওয়ার্ড নেই সেগুলোর জন্য ইমেল কোড ব্যবহার করা যাবে।",

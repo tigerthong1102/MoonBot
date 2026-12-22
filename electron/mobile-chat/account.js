@@ -1,3 +1,4 @@
+import { accountSignIn } from "./sign-in.js";
 import { showAccountUsage } from "../../apps/ai-pilot/usage-view.js";
 import { installAccountTools } from "./tools.js";
 let closeTools, tools;
@@ -17,9 +18,16 @@ const status = (key) => {
 };
 const drafts = new Map();
 const receipts = new Map();
+// A view is bound to this session, account, history generation and thread instance.
+const permissions = new Map();
+const audience = data => {
+  const thread = data?.threads.find(row => row.id === data.id);
+  return thread && JSON.stringify([thread.model, thread.provider, thread.instance, thread.payer]);
+};
+let requested;
 let sendError, flight, eraseUnconfirmed = false;
 let preferencesOpen = false;
-let offersBrowser = true;
+let offersBrowser = true, direct;
 function expire() {
   if (ended) return;
   ended = true;
@@ -28,6 +36,9 @@ function expire() {
   signed = false;
   view = undefined;
   clearTimeout(timer);
+  permissions.clear();
+  requested = undefined;
+  $("sharePrompt").close();
   drafts.clear();
   receipts.clear();
   closeUsage();
@@ -49,15 +60,18 @@ function controls() {
   $("email").readOnly = busy || !$("verify").hidden;
   $("loginButton").hidden = !offersBrowser && $("verify").hidden;
   $("loginButton").disabled = busy || needsEmailCode();
+  if (!signed) direct?.controls(busy);
   $("toolsTitle").disabled = $("create").disabled = busy || !view;
   const active = view?.threads.find(row => row.id === view.id);
   $("stopTurn").hidden = flight ? !flight.turnId : !active?.busy || !active.turnId;
   $("stopTurn").disabled = flight ? flight.stopping : busy;
-  $("send").disabled = busy || active?.busy === true || !view || view.phoneOnly || !$("prompt").value.trim() || !$("consent").checked;
+  $("allowAndSend").disabled = busy || active?.busy === true || !view || view.phoneOnly;
+  $("send").disabled = busy || active?.busy === true || !view || view.phoneOnly || !$("prompt").value.trim() || (!direct && !$("consent").checked);
   $("prompt").disabled = !view || view.phoneOnly;
   $("consent").disabled = !view || view.phoneOnly;
   $("preferences").disabled = !view || view.phoneOnly;
   $("sharing").hidden = !view || view.phoneOnly || !preferencesOpen;
+  if (direct) $("saving").hidden = $("sharing").hidden;
   $("preferences").setAttribute("aria-expanded", String(!$("sharing").hidden));
 }
 function queue() {
@@ -79,7 +93,10 @@ async function run(work, silent = false) {
   } catch (err) {
     if (ended) return;
     if (err.message === "expired") return expire();
-    if (err.message === "deviceExpired") resetLogin();
+    if (err.message === "deviceExpired") {
+      if (direct) direct.reset();
+      else resetLogin();
+    }
     if (err.message === "removed") {
       closeUsage();
       clearConversation();
@@ -99,6 +116,9 @@ async function call(op, args) {
 function clearConversation() {
   closeTools?.();
   sendError = undefined;
+  permissions.clear();
+  requested = undefined;
+  $("sharePrompt").close();
   drafts.clear();
   receipts.clear();
   view = undefined;
@@ -124,21 +144,23 @@ async function read(threadId, before) {
     return;
   }
   const validViews = new Set(data.validViews);
+  for (const id of permissions.keys()) if (!validViews.has(id)) permissions.delete(id);
   for (const id of drafts.keys()) if (!validViews.has(id)) drafts.delete(id);
   for (const id of receipts.keys()) if (!validViews.has(id)) receipts.delete(id);
   const changed = data.viewId !== view?.viewId;
   const scroller = $("history");
   const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 64;
   const oldHeight = scroller.scrollHeight;
-  if (!changed && view?.threads.find(r => r.id === data.id)?.model !== data.threads.find(r => r.id === data.id)?.model) {
-    $("consent").checked = false;
+  if (changed || audience(view) !== audience(data)) {
+    requested = undefined;
+    $("sharePrompt").close();
+    if (permissions.get(data.viewId) !== audience(data)) permissions.delete(data.viewId);
+    $("consent").checked = permissions.has(data.viewId);
     preferencesOpen = false;
   }
   if (changed) {
     sendError = undefined;
     $("prompt").value = drafts.get(data.viewId) || "";
-    $("consent").checked = false;
-    preferencesOpen = false;
   }
   if (!changed && view) {
     const first = view.messages.findIndex((m) => m.id === data.messages[0]?.id);
@@ -235,15 +257,18 @@ $("login").onsubmit = (event) => {
     } else {
       await call("login", { otp: $("otp").value.trim(), save: true });
       $("otp").value = $("email").value = "";
-      signed = true;
-      $("login").hidden = true;
-      main.hidden = $("reportTitle").hidden = $("logout").hidden = false;
-      $("accountSecurity").hidden = !offersBrowser;
-      await read();
-      if (!view && !ended) await loadUsage();
+      await signedIn();
     }
   });
 };
+async function signedIn() {
+  signed = true;
+  $("login").hidden = true;
+  main.hidden = $("reportTitle").hidden = $("logout").hidden = false;
+  $("accountSecurity").hidden = !offersBrowser;
+  await read();
+  if (!view && !ended) await loadUsage();
+}
 $("change").onclick = resetLogin;
 function resetLogin() {
   $("deviceCode").textContent = "";
@@ -309,6 +334,12 @@ $("compose").onsubmit = (event) => {
     sendError = "tooLong";
     return status(sendError);
   }
+  if (direct && !$("consent").checked) {
+    requested = {id:view.viewId, model:audience(view), text};
+    $("sharePrompt").showModal();
+    $("notNow").focus();
+    return;
+  }
   run(async () => {
     status("sending");
     sendError = undefined;
@@ -371,7 +402,26 @@ $("preferences").onclick = () => {
   controls();
   if (preferencesOpen) $("consent").focus();
 };
+$("sharePrompt").oncancel = () => { requested = undefined; };
+$("notNow").onclick = () => {
+  requested = undefined;
+  $("sharePrompt").close();
+};
+$("allowAndSend").onclick = () => {
+  const approval = requested;
+  requested = undefined;
+  $("sharePrompt").close();
+  if (!approval || !view || ended || busy || approval.id !== view.viewId || view.phoneOnly ||
+      approval.model !== audience(view) || approval.text !== $("prompt").value) return;
+  $("consent").checked = true;
+  $("consent").onchange();
+  $("compose").requestSubmit();
+};
 $("consent").onchange = () => {
+  if (direct && view) {
+    if ($("consent").checked) permissions.set(view.viewId, audience(view));
+    else permissions.delete(view.viewId);
+  }
   preferencesOpen = !$("consent").checked;
   controls();
   if (!preferencesOpen) $("prompt").focus();
@@ -392,7 +442,7 @@ window.account.listen((event) => {
 });
 document.addEventListener("visibilitychange", queue);
 window.addEventListener("focus", queue);
-call("info").then(({ language, host, settingsLabel, toolLabels, labels: catalog, skin, styles, maxMessageBytes: limit }) => {
+call("info").then(({ inApp, language, host, settingsLabel, toolLabels, labels: catalog, skin, styles, maxMessageBytes: limit }) => {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(styles);
   document.adoptedStyleSheets = [sheet];
@@ -420,14 +470,23 @@ call("info").then(({ language, host, settingsLabel, toolLabels, labels: catalog,
   }
   $("reportHeading").textContent = t("reportTitle");
   $("refreshReport").textContent = t("refresh");
-  $("preferences").title = settingsLabel;
-  $("preferences").setAttribute("aria-label", settingsLabel);
+  const preferenceLabel = inApp && tools.privacy ? tools.privacy : settingsLabel;
+  $("preferences").title = preferenceLabel;
+  $("preferences").setAttribute("aria-label", preferenceLabel);
   $("prompt").placeholder = t("prompt");
   $("host").textContent = host;
   $("loginButton").textContent = t("deviceLogin");
+  if (inApp) {
+    $("sharingTitle").textContent = preferenceLabel;
+    $("compose").classList.add("direct");
+    $("terms").textContent = t("chatDisclosure");
+    $("sharing").before($("saving"));
+    direct = accountSignIn({el:$,call,run,translate:t,status,signedIn});
+  }
   $("login").hidden = false;
   controls();
   $("email").focus();
+  if (inApp) return;
   void call("browserAvailable").then(({ available }) => {
     if (ended || available !== false) return;
     offersBrowser = false;

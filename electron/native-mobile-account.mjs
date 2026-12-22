@@ -1,3 +1,4 @@
+import { accountIssuer, inAppSignIn } from "./account-sign-in.mjs";
 import { matchesPersonalTurn, submitPersonal } from "./account-openai.mjs";
 import { accountTask, accountPlanner } from "./account-actions.mjs";
 import { validDeviceGrant } from "./control-plane-client.mjs";
@@ -19,7 +20,7 @@ export function accountOrigin(value) {
 }
 
 // Credentials, the thread scope and idempotency keys never enter the renderer.
-export function nativeAccount(origin, changed, http = fetch, openBrowser, trustedIssuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev", confirmHistoryErase, confirmPersonal) {
+export function nativeAccount(origin, changed, http = fetch, openBrowser, trustedIssuer = accountIssuer, confirmHistoryErase, confirmPersonal, verification) {
   if (!accountOrigin(origin)) invalid();
   const lifetime = new AbortController();
   let token,
@@ -33,8 +34,11 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     retry,
     failures = 0;
   const drafts = new Map();
+  const direct = verification && trustedIssuer === accountIssuer
+    ? inAppSignIn({http, ...verification, signal:lifetime.signal}) : undefined;
   function dispose() {
     lifetime.abort();
+    direct?.clear();
     stream?.abort();
     clearTimeout(retry);
     drafts.clear();
@@ -188,6 +192,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
             pinned: t.pinned === true,
             archived: t.archivedAt != null,
             model: t.modelSelection?.model || "",
+            provider: t.provider, instance: t.modelSelection?.instanceId, payer: t.payer,
           })),
         );
     if (!threadId && !threads.length) {
@@ -262,12 +267,24 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     if (busy && !independent) return { error: "busy" };
     if (!independent) busy = true;
     try {
+      if (direct && !token && ["device", "browser", "code"].includes(op)) invalid();
       if (op === "security" && token) {
         const { issuer } = await request("/mobile/device/issuer", { client: "companion" });
         if (!accountOrigin(issuer) || issuer !== trustedIssuer) invalid();
         await openBrowser(issuer + "/account");
       } else if (op === "browser" && device && !token) {
         await openBrowser(device.issuer + "/account#code=" + device.code);
+      } else if (direct && op === "cancelLogin" && !token) {
+        direct.clear();
+        email = device = undefined;
+      } else if (direct && op === "beginLogin" && !token) {
+        email = device = undefined;
+        return await direct.start(args.email,args.method,async address => {
+          if (typeof address !== "string" || address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) invalid();
+          const grant = await request("/mobile/device/start",{client:"companion",email:address});
+          if (!validDeviceGrant(grant) || grant.issuer !== accountIssuer) invalid();
+          return grant;
+        });
       } else if ((op === "code" || op === "device") && !token) {
         if (
           typeof args.email !== "string" ||
@@ -285,7 +302,14 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         }
         await request("/mobile/code", { client: "companion", email: args.email });
         email = args.email;
-      } else if (op === "login" && email && !token) {
+      } else if (op === "login" && (direct || email) && !token) {
+        if (direct) {
+          if (args.save !== true) invalid();
+          const result = await direct.confirm(args);
+          if (!result) return {step:"factor"};
+          email = result.email;
+          device = result;
+        }
         if (args.save !== true || (!device && (typeof args.otp !== "string" || !/^[^\s]{6,128}$/.test(args.otp)))) invalid();
         const answer = await request(device ? "/mobile/device/poll" : "/mobile/login", {
           client: "companion",
@@ -293,12 +317,16 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
           ...(device ? { code: device.code, secret: device.secret } : { otp: args.otp }),
           desktopDrafts: "deny",
         });
-        if (device && answer.pending === true) return { error: "devicePending" };
+        if (device && answer.pending === true) {
+          if (direct) return {step:"pending"};
+          return { error: "devicePending" };
+        }
         if (
           answer.environment?.environmentId !== "startupbot-mobile:" + origin ||
           !/^sb_mobile_(?:(?:owned|review)1_)?[\w-]{43}$/.test(answer.token)
         )
           invalid();
+        direct?.clear();
         token = answer.token;
         email = device = undefined;
         void listen();
@@ -432,7 +460,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       } else invalid();
       return { ok: true };
     } catch (err) {
+      if (err.message === "deviceExpired") direct?.clear();
       const safe = [
+        "verification", "credentials", "signInLimited",
         "reminders_changed",
         "reminders_full",
         "deviceExpired",
@@ -458,5 +488,5 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       if (!independent) busy = false;
     }
   }
-  return { run, dispose };
+  return { run, dispose, inApp: Boolean(direct) };
 }

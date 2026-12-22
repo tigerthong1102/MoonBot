@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Sestavte si vlastní tým agentů AI",
     "native.accountChat.deviceLogin": "Vytvořit účet nebo se přihlásit",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Údaje nejsou k dispozici",
     "sidebar.tools": "Nástroje",
     "kenGoal.stop": "Zastavit",
-    "native.menu.settings": "Nastavení…"
+    "native.menu.settings": "Nastavení…",
+    "native.accountChat.passwordLabel": "Heslo",
+    "native.accountChat.factorLabel": "Kód z ověřovací aplikace",
+    "native.accountChat.credentials": "Zkontrolujte e-mail a heslo.",
+    "native.accountChat.verification": "Přihlašovací služba není dostupná. Zkuste to později.",
+    "native.accountChat.signInLimited": "Příliš mnoho pokusů o přihlášení. Chvíli počkejte a zkuste to znovu.",
+    "native.accountChat.deliveryUnconfirmed": "Nepodařilo se nám potvrdit odeslání kódu. Než požádáte o další kód, zkontrolujte si e-mail.",
+    "native.accountChat.allowAndSend": "Povolit a odeslat",
+    "native.accountChat.chatDisclosure": "Pro získání odpovědí odesílá StartupBot vaše zprávy a nedávnou historii chatu externím poskytovatelům AI. Používání AI vás může stát kredity. Toto oprávnění můžete odebrat v části „Soukromí“.",
+    "native.accountChat.notNow": "Teď ne"
   },
   "mobile": {
     "mobile_legacy_code": "Kód zaslaný e-mailem lze použít jen u účtů bez hesla.",

@@ -1,5 +1,5 @@
 {
-  "source": "362247a1ad4b1e2dfa587cd5313e992a6b00564a98892014e961badcd4674bfc",
+  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
   "desktop": {
     "brand.slogan": "Hibe otu AI gị",
     "native.accountChat.deviceLogin": "Mepee akaụntụ ma ọ bụ banye",
@@ -71,7 +71,16 @@
     "native.accountChat.reportMissing": "Enweghị ike inweta data",
     "sidebar.tools": "Ngwa ọrụ",
     "kenGoal.stop": "Kwụsị",
-    "native.menu.settings": "Ntọala…"
+    "native.menu.settings": "Ntọala…",
+    "native.accountChat.passwordLabel": "Okwuntughe",
+    "native.accountChat.factorLabel": "Koodu si na ngwa nkwenye njirimara",
+    "native.accountChat.credentials": "Lelee adreesị email na okwuntughe gị.",
+    "native.accountChat.verification": "Ọrụ nbanye adịghị ugbu a. Nwaa ọzọ ma e mechaa.",
+    "native.accountChat.signInLimited": "A nwara ịbanye ugboro karịrị akarị. Chere ntakịrị tupu ị nwaa ọzọ.",
+    "native.accountChat.deliveryUnconfirmed": "Anyị enweghị ike ịchọpụta ma e zipụrụ koodu ahụ. Lelee email gị tupu ị rịọ koodu ọzọ.",
+    "native.accountChat.allowAndSend": "Nye ikike ma ziga ozi a",
+    "native.accountChat.chatDisclosure": "Iji nweta azịza, StartupBot na-ezigara ndị ọzọ na-enye ọrụ AI ozi gị na akụkụ ikpeazụ nke mkparịta ụka gị. Iji AI nwere ike iri ụfọdụ kredit gị. Ị nwere ike ịkagbu ikike a na ngalaba Nzuzo.",
+    "native.accountChat.notNow": "Ọ bụghị ugbu a"
   },
   "mobile": {
     "mobile_email": "Adreesị email",

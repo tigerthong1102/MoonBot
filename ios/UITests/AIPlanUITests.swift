@@ -76,7 +76,6 @@ final class AIPlanUITests: XCTestCase {
     }
 
     func testBillingOpensInSafariAndDoesNotChangeThePlan() throws {
-        // Visit the signed-out settings first to check that a cold launch has no purchase links.
         let signedOut = openSettings("signedOut", port: 1, language: "vi")
         XCTAssertFalse(signedOut.buttons["account-ai-billing"].exists)
         XCTAssertFalse(signedOut.buttons["account-ai-plans"].exists)

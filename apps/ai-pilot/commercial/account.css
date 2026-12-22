@@ -647,7 +647,6 @@ body[data-merchant="dodo"] :is(#planHub, .billing-settings) h1[tabindex="-1"]:fo
   max-width: 100%;
   margin: 0;
 }
-/* Keep both price rows within a laptop viewport. Shared terms follow the grid. */
 body[data-merchant="dodo"] main {
   padding-block: 10px 22px;
 }

@@ -28,7 +28,6 @@ export function changeOption(a, p) {
   return p.amount > present.amount ? "upgrade" : "downgrade";
 }
 
-// Presentation order is independent of pricing order and historical contract revisions.
 export function displayPlans(plans) {
   const order = ["super", "max", "ultra", "starter", "plus", "pro"];
   const rank = p => order.includes(p.id) ? order.indexOf(p.id) : order.length;

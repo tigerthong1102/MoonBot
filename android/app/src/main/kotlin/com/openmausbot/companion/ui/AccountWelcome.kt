@@ -72,10 +72,9 @@ internal fun AccountWelcome(
                             body()
                         }
                     }
-                    footer()
                 }
             }
-        }, onConnect = onConnect) { requests.reset(attempt) }
+        }, onConnect = onConnect, welcomeFooter = footer) { requests.reset(attempt) }
 }
 
 private data class Provider(val name: String, val mark: Int? = null, val color: Color = Color.Unspecified)

@@ -81,6 +81,20 @@ class LocalizationLayoutTest {
         }
     }
 
+    @Test fun signInHugsShortCodeFormsEvenOnTallScreens() {
+        compose.setContent {
+            com.openmausbot.companion.ui.LoginViewport(
+                Modifier.size(320.dp, 540.dp),
+                confirm = { Text("Terms"); TextButton(onClick = {}) { Text("Sign in") } },
+            ) { Text("Email code") }
+        }
+        val field = compose.onNodeWithText("Email code").getUnclippedBoundsInRoot()
+        val terms = compose.onNodeWithText("Terms").getUnclippedBoundsInRoot()
+        val submit = compose.onNodeWithText("Sign in").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(terms.top >= field.bottom && terms.top - field.bottom <= 13.dp)
+        assertTrue(submit.top >= terms.bottom && submit.top - terms.bottom <= 13.dp)
+    }
+
     @Test fun scannerActionsStayReachableAtLargeTypeAcrossLanguages() = scannerLayout(320, listOf(520, 280))
 
     @Test @Config(qualifiers = "w540dp-h320dp-land")

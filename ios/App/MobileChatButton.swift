@@ -391,26 +391,25 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     // The scroll view owns the keyboard inset in both welcome and account-switching flows.
     // Leave the entire form scrollable if a short window cannot fit controls and a field.
     @ScaledMetric(relativeTo: .body) private var minimumViewport: CGFloat = 224
+    @State private var formHeight: CGFloat?
 
     private var page: some View {
         GeometryReader { viewport in
             let pinned = verifying && !checking && viewport.size.height >= minimumViewport
-            let page = ScrollView {
-                VStack(spacing: CompanionSpacing.small) {
-                    content(pinned: pinned)
-                    footer()
+            // Hug a short form. Only let the fields scroll away from the action when space runs out.
+            let page = VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: CompanionSpacing.small) {
+                        content(pinned: pinned)
+                        if !verifying { footer() }
+                    }
+                    .padding(.horizontal, onConnect == nil ? CompanionSpacing.row : CompanionSpacing.small)
+                    .frame(maxWidth: 480).frame(maxWidth: .infinity)
+                    .frame(minHeight: !choosing && onConnect != nil ? max(0, viewport.size.height - 24) : 0)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { formHeight = $0 }
                 }
-                .padding(.horizontal, onConnect == nil ? CompanionSpacing.row : CompanionSpacing.small)
-                .frame(maxWidth: 480).frame(maxWidth: .infinity)
-                .frame(minHeight: !choosing && onConnect != nil ? max(0, viewport.size.height - 24) : 0)
-            }
-            .background {
-                LinearGradient(colors: [.accentColor.opacity(0.075), .clear], startPoint: .top, endPoint: .center)
-                    .background(Color(uiColor: .systemBackground))
-                    .ignoresSafeArea(.container)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+                .frame(maxHeight: pinned ? formHeight : nil)
+                .scrollDismissesKeyboard(.interactively)
                 if pinned {
                     VStack(spacing: CompanionSpacing.tight) {
                         terms
@@ -420,12 +419,17 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                     .disabled(submitting)
                     .frame(maxWidth: 420)
                     .padding(.horizontal, CompanionSpacing.section)
-                    .padding(.vertical, CompanionSpacing.small)
-                    .frame(maxWidth: .infinity)
-                    .background(Color(uiColor: .systemBackground))
+                    .padding(.bottom, CompanionSpacing.small)
+                    .layoutPriority(1)
                 } else {
                     Color.clear.frame(height: 24).allowsHitTesting(false)
                 }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background {
+                LinearGradient(colors: [.accentColor.opacity(0.075), .clear], startPoint: .top, endPoint: .center)
+                    .background(Color(uiColor: .systemBackground))
+                    .ignoresSafeArea(.container)
             }
             // The welcome panel has its own top controls, with no overlaid toolbar.
             if #available(iOS 26.0, *), onConnect != nil {

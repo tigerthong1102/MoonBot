@@ -257,6 +257,10 @@ final class LocalizationLayoutTests: XCTestCase {
         if hasKeypad { keyboard.keys["8"].tap() } else { code.typeText("8") }
         XCTAssertTrue(signIn.isEnabled && signIn.isHittable)
         if hasKeypad { XCTAssertLessThanOrEqual(signIn.frame.maxY, keyboard.frame.minY - 4) }
+        let completeButton = signIn.frame
+        let gap = completeButton.minY - code.frame.maxY
+        XCTAssertLessThanOrEqual(gap, 90, "Keep only the terms between the code and the sign-in action")
+        XCTAssertGreaterThanOrEqual(gap, 0)
         snapshot(app, "en-code-actions")
         code.typeText(XCUIKeyboardKey.delete.rawValue)
         XCTAssertFalse(signIn.isEnabled)

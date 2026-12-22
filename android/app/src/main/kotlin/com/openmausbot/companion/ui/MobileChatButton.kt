@@ -1,6 +1,7 @@
 package com.openmausbot.companion.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -176,6 +177,7 @@ internal fun MobileEmailLogin(
     attemptId: String,
     dialog: LoginDialogHost,
     onConnect: (() -> Unit)? = null,
+    welcomeFooter: (@Composable () -> Unit)? = null,
     close: () -> Unit,
 ) {
     val session = LocalCompanion.current.session
@@ -289,6 +291,9 @@ internal fun MobileEmailLogin(
                     }
                     if (onConnect != null) ProviderChoices(onConnect) { emailFocus.requestFocus() }
                     accountTerms()
+                    if (welcomeFooter != null) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) { welcomeFooter() }
+                    }
                 } else {
                     Text(email.trim())
                     if (!sent && device == null) {

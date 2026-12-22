@@ -42,7 +42,6 @@ const STANDALONE_SOCKET = path.join(
   "Library/Caches/cua-driver/cua-driver.sock",
 );
 const HOST_BUNDLE_ID = "ai.startupbot.desktop";
-// cua-driver 0.63 reads both as booleans ("0" and "false" both turn them off); "false" everywhere, as Linux needs.
 const CUA_ENV = { CUA_DRIVER_RS_TELEMETRY_ENABLED: "false", CUA_DRIVER_RS_UPDATE_CHECK: "false" };
 const execFileAsync = promisify(execFile);
 process.env.CUA_DRIVER_RS_TELEMETRY_ENABLED ??= "false";
@@ -291,7 +290,6 @@ async function startEmbedded(binary, signal) {
     // The SDK's default socket has the start's random id in it; a fixed one stays valid for a bridge that outlives a restart.
     socketPath: embeddedSocketPath(),
     approveCapabilityManifest: false,
-    approveSessionPolicy: false,
     dangerouslyBypassApprovals: false,
     environment: Object.entries(CUA_ENV).map(([name, value]) => ({ name, value })),
     inheritStderr: true,

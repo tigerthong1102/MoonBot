@@ -140,6 +140,31 @@ describe.skipIf(process.platform !== "darwin" || Number(os.release().split(".")[
     expect(fixture.children[0].signalCode).toBe("SIGKILL");
   }, 12_000);
 
+  it("retains standard approval checks and the host identity for the embedded proxy", async () => {
+    fixture.embeddedDelays = [1];
+    const connection = await cua.startCua();
+    const options = fixture.hostOptions[0];
+    expect(options).toMatchObject({
+      binaryPath: "/fixture/cua-driver",
+      hostBundleId: "ai.startupbot.desktop",
+      approveCapabilityManifest: false,
+      dangerouslyBypassApprovals: false,
+    });
+    expect(options.permissionMode).toBeUndefined();
+    expect(options).not.toHaveProperty("approveSessionPolicy");
+    expect(connection).toMatchObject({
+      mode: "embedded",
+      mcpCommand: options.binaryPath,
+      mcpArgs: ["mcp", "--embedded", "--socket", connection.socketPath],
+      mcpEnv: {
+        CUA_DRIVER_HOST_BUNDLE_ID: options.hostBundleId,
+        CUA_DRIVER_EMBEDDED: "1",
+        CUA_DRIVER_RS_TELEMETRY_ENABLED: "false",
+        CUA_DRIVER_RS_UPDATE_CHECK: "false",
+      },
+    });
+  });
+
   it("does not let an aborted embedded start publish over or stop its replacement", async () => {
     fixture.embeddedDelays = [150, 10];
     const first = cua.startCua();

@@ -28,17 +28,17 @@ if (
   );
 }
 
-const SOURCE_COMMIT = "4d37ba81f116c42285254bfcd6c8bc0c784ec8e2";
+const SOURCE_COMMIT = "726aaefa9ac39c8f6323d3f0aad142f61cc09a5e";
 const SOURCE_ROOT = `https://github.com/trycua/cua/tree/${SOURCE_COMMIT}/libs/cua-driver/rust`;
-const RELEASE_VERSION = "0.63.3";
+const RELEASE_VERSION = "0.84.0";
 const ARCHIVE_SHA256 =
-  "b971e8a2ed66f731337e5a315b7c15e657a1aeb1bf9fadf31384c43f652b5d78";
+  "bff496daa38840a077e5a08ee7e9e6649838386df5ec9ef17f732b71178b5376";
 const DRIVER_SHA256 =
-  "093ebb94fd15b6c0a1b2b39794279d3531a1d4cd20a2864e142455193329b3e7";
+  "2152d54fe9c9a470513c7bcf0927ad9bd749ccca1748dec15511e53e8ff0860a";
 const CURSOR_THEME_SHA256 =
-  "d537a56473730abf25161d851e50ea2bfd816da74738b90ce6525605ddb9fcbf";
+  "a548869a90f9f88341e44ee709d168613f2e0fcd762106a7d57b8318757168fb";
 const CARGO_LOCK_SHA256 =
-  "e08b5e11ca901174a50b1f02fe3c8df2ad44d7bb89f399b28e9ce72008e68973";
+  "4b5b94670fdc7fead1cff84ec644a80b370237801ef2b39ffc0dd9b4fb84dc9d";
 const INTER_LICENSE_SHA256 =
   "ecfea75d8a36217d19528567070745a516072ffe907c9fffecbab92eb3b6fc59";
 const INTER_FONT_SHA256 =
@@ -48,13 +48,13 @@ const INTER_COMMIT = "66647c0bbbe41a850d79d9c76fb13add3378940f";
 const REGISTRY_SOURCE_PREFIX =
   "registry+https://github.com/rust-lang/crates.io-index";
 
-const EXPECTED_DRIVER_REGISTRY_COUNT = 383;
-const EXPECTED_CURSOR_THEME_REGISTRY_COUNT = 239;
-const EXPECTED_REGISTRY_UNION_COUNT = 388;
+const EXPECTED_DRIVER_REGISTRY_COUNT = 357;
+const EXPECTED_CURSOR_THEME_REGISTRY_COUNT = 215;
+const EXPECTED_REGISTRY_UNION_COUNT = 362;
 // cua-agent-setup, cua-home and cua-telemetry live in the separate libs/cua
 // workspace and carry that workspace's version; every other Cua package is
 // versioned with the driver.
-const CUA_WORKSPACE_VERSION = "0.31.1";
+const CUA_WORKSPACE_VERSION = "0.33.2";
 const CUA_WORKSPACE_PACKAGES = Object.freeze(["cua-agent-setup", "cua-home", "cua-telemetry"]);
 const EXPECTED_DRIVER_LOCAL = Object.freeze([
   `cua-agent-setup@${CUA_WORKSPACE_VERSION}`,
@@ -90,6 +90,11 @@ const EXPECTED_MPL_COMPONENTS = Object.freeze([
 // among them. The LGPL text is that crate's own
 // plasma-wayland-protocols/COPYING.LIB.
 const CLARIFIED_LICENSES = Object.freeze({
+  "zstd-sys@2.0.16+zstd.1.5.7": Object.freeze({
+    declared: "MIT OR Apache-2.0",
+    expression: "(MIT OR Apache-2.0) AND BSD-3-Clause",
+    repository: "https://github.com/gyscos/zstd-rs",
+  }),
   "wayland-protocols-plasma@0.3.12": Object.freeze({
     declared: "MIT",
     expression: "MIT AND LGPL-2.1-or-later",
@@ -133,6 +138,25 @@ const TRYCUA_COMPONENTS = Object.freeze(
     ),
 );
 const TRYCUA_COUNT_WORD = "eleven";
+const UPSTREAM_NOTICES_SHA256 =
+  "86c61ad1c9e8067994e6df89e50497dd70b83e8a82fd6d43b2e197814f4bd6fc";
+const WAYLAND_PROTOCOLS = [
+  {
+    file: "protocol/keystate.xml",
+    license: "LGPL-2.1-or-later",
+    digest: "fb04b88e5306f1c3b5294948d5237d6115487ade13572b6c06c9a63f02622f2d",
+  },
+  {
+    file: "protocol/virtual-keyboard-unstable-v1.xml",
+    license: "MIT",
+    digest: "a78529dcf5a9f0d6c8af00e4ea310d7ce98746f596a03d617188685118b05917",
+  },
+  {
+    file: "protocols/hyprland-toplevel-export-v1.xml",
+    license: "BSD-3-Clause",
+    digest: "2b8e16da22df333494b616a2c83394dcc9aac04405da535126d68106786441ad",
+  },
+];
 
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
@@ -346,6 +370,23 @@ function trycuaComponent({ name, version, url }) {
   };
 }
 
+async function waylandComponent({ file, license, digest }) {
+  const relative = `crates/platform-linux/${file}`;
+  const bytes = await readFile(path.join(path.dirname(cargoLockPath), relative));
+  if (sha256(bytes) !== digest) throw new Error(`Wayland protocol differs: ${file}`);
+  const name = path.basename(file);
+  return {
+    type: "file",
+    "bom-ref": `pkg:generic/wayland/${name}@${SOURCE_COMMIT}`,
+    group: "wayland",
+    name,
+    version: SOURCE_COMMIT,
+    hashes: [{ alg: "SHA-256", content: digest }],
+    licenses: [{ license: { id: license } }],
+    externalReferences: [{ type: "vcs", url: `${SOURCE_ROOT}/${relative}` }],
+  };
+}
+
 function interComponent() {
   return {
     type: "file",
@@ -534,7 +575,7 @@ function renderLicenseHtml(records, registryPackages) {
 </head>
 <body>
   <h1>Cua Driver ${RELEASE_VERSION} third-party licenses</h1>
-  <p>This report covers all ${EXPECTED_REGISTRY_UNION_COUNT} crates.io packages in the root-scoped release build graphs for <code>cua-driver</code> and <code>cua-cursor-theme</code>, plus the embedded Inter font. Cua's ${TRYCUA_COUNT_WORD} workspace packages are covered by the accompanying MIT <code>LICENSE.md</code>.</p>
+  <p>This report covers all ${EXPECTED_REGISTRY_UNION_COUNT} crates.io packages in the root-scoped release build graphs for <code>cua-driver</code> and <code>cua-cursor-theme</code>, plus the embedded Inter font. Cua's ${TRYCUA_COUNT_WORD} workspace packages are covered by the accompanying MIT <code>LICENSE.md</code>. See <code>THIRD_PARTY_NOTICES.md</code> for the Wayland protocol definitions and upstream credits.</p>
   <p>Source commit: <a href="https://github.com/trycua/cua/commit/${SOURCE_COMMIT}"><code>${SOURCE_COMMIT}</code></a>. Cargo.lock SHA-256: <code>${CARGO_LOCK_SHA256}</code>.</p>
   <h2>License overview</h2>
   <ul>${overviewHtml}</ul>
@@ -559,6 +600,12 @@ if (sha256(cargoLockBytes) !== CARGO_LOCK_SHA256) {
     `Cargo.lock does not match the reviewed Cua ${RELEASE_VERSION} source commit`,
   );
 }
+
+const upstreamNotices = await readFile(path.join(path.dirname(cargoLockPath), "THIRD_PARTY_NOTICES.md"));
+if (sha256(upstreamNotices) !== UPSTREAM_NOTICES_SHA256) {
+  throw new Error("Cua Rust workspace attribution differs from the reviewed upstream source");
+}
+const waylandComponents = await Promise.all(WAYLAND_PROTOCOLS.map(waylandComponent));
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -632,6 +679,7 @@ const registryComponents = [...registryPackages.values()].map((pkg) =>
 const components = [
   ...registryComponents,
   ...TRYCUA_COMPONENTS.map(trycuaComponent),
+  ...waylandComponents,
   interComponent(),
 ].sort(
   (left, right) =>
@@ -646,10 +694,10 @@ if (componentReferences.size !== components.length)
   throw new Error("SBOM contains duplicate bom-ref values");
 if (
   components.length !==
-  EXPECTED_REGISTRY_UNION_COUNT + TRYCUA_COMPONENTS.length + 1
+  EXPECTED_REGISTRY_UNION_COUNT + TRYCUA_COMPONENTS.length + WAYLAND_PROTOCOLS.length + 1
 ) {
   throw new Error(
-    `SBOM component count is not the reviewed ${EXPECTED_REGISTRY_UNION_COUNT} + ${TRYCUA_COMPONENTS.length} + 1 inventory`,
+    `SBOM component count is not the reviewed ${EXPECTED_REGISTRY_UNION_COUNT} + ${TRYCUA_COMPONENTS.length} + ${WAYLAND_PROTOCOLS.length} + 1 inventory`,
   );
 }
 
@@ -753,7 +801,7 @@ Modified for StartupBot. This Linux package includes two executables from the of
 - Cua's ${TRYCUA_COUNT_WORD} workspace components remain under the accompanying MIT \`LICENSE.md\`.
 - The embedded Inter ${INTER_VERSION} font remains under the accompanying SIL OFL 1.1 \`Inter-OFL-1.1.txt\`.
 - Full license texts and attribution for all ${EXPECTED_REGISTRY_UNION_COUNT} crates.io packages and Inter are in \`THIRD_PARTY_LICENSES.html\`.
-- The machine-readable inventory contains ${EXPECTED_REGISTRY_UNION_COUNT} registry packages, ${TRYCUA_COMPONENTS.length} Cua packages, and Inter in \`SBOM.cdx.json\`.
+- The machine-readable inventory contains ${EXPECTED_REGISTRY_UNION_COUNT} registry packages, ${TRYCUA_COMPONENTS.length} Cua packages, three Wayland protocols and Inter in \`SBOM.cdx.json\`.
 
 ## MPL-2.0 source availability
 
@@ -766,6 +814,12 @@ The complete MPL-2.0 text and package copyright notices appear in \`THIRD_PARTY_
 ## LGPL-2.1-or-later protocol definitions
 
 ${lgplRows.join("\n")}
+
+The separate KDE keystate protocol also uses LGPL-2.1-or-later. The source table below links to its exact XML. The LGPL-2.1 text in \`THIRD_PARTY_LICENSES.html\` also applies to this file.
+
+## Zstandard
+
+The \`zstd-sys\` Rust wrapper offers MIT or Apache-2.0. The generated bindings and the bundled Zstandard C library use their respective BSD-3-Clause terms, reproduced in \`THIRD_PARTY_LICENSES.html\`.
 
 ## Scope and method
 
@@ -783,12 +837,23 @@ ${trycuaRows.join("\n")}
 |---|---:|---|---|
 ${registryRows.join("\n")}
 
+### Wayland protocol definitions
+
+| Source | License | Source SHA-256 |
+|---|---|---|
+${waylandComponents.map((component) => `| [${component.name}](${component.externalReferences[0].url}) | ${component.licenses[0].license.id} | \`${component.hashes[0].content}\` |`).join("\n")}
+
 ### Embedded non-Cargo asset
 
 | Component | Version | License | Embedded file SHA-256 | Source |
 |---|---:|---|---|---|
 | Inter | ${INTER_VERSION} | OFL-1.1 | \`${INTER_FONT_SHA256}\` | [Inter commit ${INTER_COMMIT.slice(0, 9)}](https://github.com/rsms/inter/commit/${INTER_COMMIT}) |
-`;
+
+## Upstream attribution
+
+The following [Cua Rust workspace notices](${SOURCE_ROOT}/THIRD_PARTY_NOTICES.md) are reproduced verbatim across all upstream targets. The packaged Linux executables are listed at the top of this document.
+
+${upstreamNotices.toString("utf8")}`;
 
 await mkdir(outputDirectory, { recursive: true });
 await Promise.all([
@@ -801,5 +866,5 @@ await Promise.all([
 ]);
 console.log(
   `Generated CUA compliance records: ${registryPackages.size} registry + ` +
-    `${TRYCUA_COMPONENTS.length} Cua + 1 Inter component; ${EXPECTED_MPL_COMPONENTS.length} MPL components.`,
+    `${TRYCUA_COMPONENTS.length} Cua + ${WAYLAND_PROTOCOLS.length} Wayland protocols + 1 Inter component; ${EXPECTED_MPL_COMPONENTS.length} MPL components.`,
 );

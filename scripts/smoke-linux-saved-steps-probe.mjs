@@ -279,7 +279,7 @@ try {
   assertToolResult(
     await rpc("tools/call", {
       name: "start_session",
-      arguments: { session, capture_scope: "window" },
+      arguments: { session },
     }),
     "start_session",
   );
@@ -359,14 +359,17 @@ try {
     scope: "window",
     delivery_mode: "foreground",
   };
-  // Cua Driver 0.41 takes window x,y only from that window's own screenshot in this session: read it first.
-  assertToolResult(
+  // Window coordinates require a matching action capture in the same Cua session.
+  const state = assertToolResult(
     await rpc("tools/call", {
       name: "get_window_state",
-      arguments: { session, pid: target.pid, window_id: target.window_id },
+      arguments: { session, pid: target.pid, window_id: target.window_id, include_screenshot: true },
     }),
     "get_window_state",
   );
+  if (!state?.content?.some((item) => item.type === "image" && item.data?.length)) {
+    throw new Error("Cua did not return a screenshot of the X11 test window");
+  }
   assertToolResult(
     await rpc("tools/call", { name: "click", arguments: target }),
     "click",

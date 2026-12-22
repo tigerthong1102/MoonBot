@@ -232,7 +232,7 @@ None is a product release decision.
 
 The desktop checker verifies Electron 43.8.13 notices against all six official
 x64 and arm64 archives. Windows has a separate Chromium text. On macOS and
-Windows the Cua 0.63.3 SDK, its MPL runtime and the modified library resolver
+Windows the Cua 0.84.0 SDK, its MPL runtime and the modified library resolver
 need the accompanying source records. The Linux CLI uses its separate
 staged notices. The installed desktop workflow builds and inspects disposable
 installers and uploads only evidence. The Docker workflow inventories all

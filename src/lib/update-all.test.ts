@@ -102,7 +102,7 @@ describe("a row's state", () => {
     expect(failureText({ why: "up-to-date" })).toBe("Up to date");
     expect(failureText({ why: "download" }, undefined, "No network")).toBe("No network");
     expect(failureText({ why: "download" })).toBe("This app couldn't get its update. Try again.");
-    expect(failureText({ why: "chats" })).toBe("Not restarted: a chat was still answering there, or it could not say");
+    expect(failureText({ why: "chats" })).toBe("StartupBot couldn’t confirm that chats were idle, or the update took too long");
     expect(failureText({ why: "engines" })).toBe("Not restarted: its AI apps did not finish updating");
   });
 

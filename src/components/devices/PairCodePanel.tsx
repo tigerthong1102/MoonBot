@@ -24,8 +24,11 @@ export function CommandRow({ label, command }: { label: string; command: string 
     <div className="flex flex-col gap-1">
       {label && <span className="text-[12px] leading-4 text-ink-secondary">{label}</span>}
       <div className="flex min-w-0 items-start gap-2 rounded-lg bg-ink/[0.05] py-1 ps-3 pe-1">
-        <code data-server-command="" className="min-w-0 flex-1 select-text py-1.5 font-mono text-[12px] leading-4 text-ink [overflow-wrap:anywhere]">{command}</code>
-        <button type="button" onClick={copy} aria-label={state === "failed" ? t("common.copyFailed") : t("devicesPage.addFlow.copyCommand")} title={t("devicesPage.addFlow.copyCommand")} className="ui-icon-button shrink-0">
+        <code dir="ltr" data-server-command="" className="min-w-0 flex-1 select-text py-1.5 font-mono text-[12px] leading-4 text-ink [overflow-wrap:anywhere]">
+          {command.split(/(\s+)/).map((part, index) => /^--[\w-]+$/.test(part)
+            ? <span key={index} className="whitespace-nowrap">{part}</span> : part)}
+        </code>
+        <button type="button" onClick={copy} aria-label={state === "failed" ? t("common.copyFailed") : t("devicesPage.addFlow.copyCommand")} title={t("devicesPage.addFlow.copyCommand")} className="ui-icon-button shrink-0 max-sm:min-h-11 max-sm:min-w-11">
           {state === "copied" ? <Check size={14} aria-hidden="true" className="text-success" /> : <Copy size={14} aria-hidden="true" />}
         </button>
       </div>
@@ -38,6 +41,10 @@ const hostName = (link: string): string | null => {
   try { return new URL(link).hostname.split(".")[0] || null; } catch { return null; }
 };
 
+function ComputerCodeWarning() {
+  return <p data-computer-code-access="" className="text-[13px] font-medium leading-[18px] text-ink">{t("devicesPage.addFlow.computerCodeAccess")}</p>;
+}
+
 /** The address and code to type on the other computer, folded under the link. */
 function TypeInstead({ address, code, expiresAt }: { address: string; code: string; expiresAt: number }) {
   const [open, setOpen] = useState(false);
@@ -45,15 +52,16 @@ function TypeInstead({ address, code, expiresAt }: { address: string; code: stri
   return (
     <div data-pair-type-instead={open ? "open" : "closed"} className="flex flex-col items-start gap-2">
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
-        className="settings-quiet -ms-1.5 inline-flex cursor-pointer items-center gap-1">
+        className="settings-quiet -ms-1.5 inline-flex max-w-full cursor-pointer whitespace-normal text-start max-sm:min-h-11 max-sm:min-w-11 items-center gap-1">
         {t("devicesPage.addFlow.typeInstead")}
         <ChevronRight size={12} aria-hidden="true" className={cn("shrink-0 transition-transform duration-150 motion-reduce:transition-none rtl:-scale-x-100", open && "rotate-90")} />
       </button>
       <div id={id} hidden={!open} className="w-full rounded-lg bg-ink/[0.03] px-3 py-2.5">
-        <span className="flex flex-wrap gap-x-6 gap-y-2">
+        <ComputerCodeWarning />
+        <span className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="text-[12px] leading-4 text-ink-tertiary">{t("connect.address")}</span>
-            <span data-pairing-address="" className="select-text break-all font-mono text-[13px] leading-6 text-ink">{address}</span>
+            <span dir="ltr" data-pairing-address="" className="select-text break-all font-mono text-[13px] leading-6 text-ink">{address}</span>
           </span>
           <TypedCode label={t("connect.code")} code={code} expiresAt={expiresAt} />
         </span>
@@ -180,14 +188,14 @@ export function PairCodePanel({ kind, address, onConnected, cloudHome = false, a
   if (offer.expiresAt <= now && !connected) {
     return <div className="flex flex-col items-start gap-3">
       <p className="text-[13px] leading-[18px] text-ink-secondary">{t("remote.serverPairing.expired")}</p>
-      <button type="button" className="ui-button" onClick={() => void create(scope)}>{t("remote.serverPairing.create")}</button>
+      <button type="button" className="ui-button max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11" onClick={() => void create(scope)}>{t("remote.serverPairing.create")}</button>
     </div>;
   }
   if (kind === "phone") {
     const secretNote = phoneSecretNote(offer);
     const refusedHost = phoneRefusedHost(offer.url);
     const notes = <>
-      {link && <button type="button" onClick={copy} data-copy-link="" className="ui-button ui-button-sm w-fit">
+      {link && <button type="button" onClick={copy} data-copy-link="" className="ui-button ui-button-sm w-fit max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11">
         {t(copied === "copied" ? "remote.serverPairing.copied" : copied === "failed" ? "common.copyFailed" : "remote.serverPairing.copyLink")}
       </button>}
       {chooseScope && <Select variant="ghost" value={scope} aria-label={t("remote.serverPairing.title")} data-pair-scope=""
@@ -212,9 +220,9 @@ export function PairCodePanel({ kind, address, onConnected, cloudHome = false, a
   }
   return (
     <div className="flex flex-col gap-3" data-pair-panel={kind}>
-      <p className="text-[13px] leading-[18px] text-ink-secondary">{t("devicesPage.addFlow.computerPasteOther", { app: productName() })}</p>
+      <p className="text-[13px] leading-[18px] text-ink-secondary">{t(link ? "devicesPage.addFlow.computerPasteOther" : "devicesPage.addFlow.computerEnterCode", { app: productName() })}</p>
       {link && <>
-        <button type="button" onClick={copy} data-copy-link="" data-pair-link={link.link} className="ui-button ui-button-primary w-fit">
+        <button type="button" onClick={copy} data-copy-link="" data-pair-link={link.link} className="ui-button ui-button-primary w-fit max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11">
           {t(copied === "copied" ? "remote.serverPairing.copied" : copied === "failed" ? "common.copyFailed" : "remote.serverPairing.copyLink")}
         </button>
         <p data-pair-send-link="" className="text-[13px] leading-[18px] text-ink-secondary">
@@ -222,7 +230,10 @@ export function PairCodePanel({ kind, address, onConnected, cloudHome = false, a
         </p>
         <TypeInstead address={link.address} code={offer.code} expiresAt={offer.expiresAt} />
       </>}
-      {!link && <TypedCode label={t("connect.code")} code={offer.code} expiresAt={offer.expiresAt} />}
+      {!link && <>
+        <ComputerCodeWarning />
+        <TypedCode label={t("connect.code")} code={offer.code} expiresAt={offer.expiresAt} />
+      </>}
       <Waiting connected={connected} />
     </div>
   );

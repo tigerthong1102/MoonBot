@@ -234,7 +234,7 @@ describe("Update all on the Devices page", () => {
     await act(async () => pushView!(current));
     await settle();
     const row = $("[data-device-row='place:vps'] [data-update-all-state]")!;
-    expect(row.textContent).toContain("can't hold new chats while it restarts");
+    expect(row.textContent).toContain("StartupBot hasn’t restarted yet. A new reply could start during the restart and get interrupted. Choose Update anyway only when no one is using this machine.");
     expect(row.textContent).not.toContain("Failed");
     expect(row.querySelector(".text-danger")).toBeNull();
     const choice = row.querySelector<HTMLElement>("[data-update-all-retry]")!;

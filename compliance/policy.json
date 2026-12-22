@@ -881,6 +881,62 @@
       "category": "A",
       "sha256": "17fc96d8a25e5cb41edf196e4770bed2d14b232f9058ab7f4aab1c50a25c3d5f",
       "evidence": "Animal names and local search aliases. Unicode CLDR data under Unicode-3.0, Wikidata labels under CC0, with editorial changes. Retain public/animals/UNICODE-LICENSE.txt. See BRANDING_AUDIT.md."
+    },
+    "package.json": {
+      "category": "C",
+      "sha256": "067b04138a90e2160a2f3e7a8b67842cb371ca7de47473d63fd4f5084617ad1a",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. First-party manifest. Only the exact MIT @trycua/cua-driver version changes from 0.63.3. No new scripts or dependency names."
+    },
+    "pnpm-lock.yaml": {
+      "category": "C",
+      "sha256": "b866bef5da9ab397d7604552e73a9f495251886499836f5148b19387829c083e",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Only the SDK and six platform pins change. All seven tarballs match npm SHA-512 and GitHub SHA-256. npm publishing revision 7f9325382e3afa9c5f4b162f4be1f5eb623a191a. Native packages retain MIT AND MPL-2.0 and category B release holds in reviewed-inputs.tsv. No binaries committed."
+    },
+    "third_party/cua-driver/macos-saved-steps.patch": {
+      "category": "C",
+      "sha256": "3cca54d0f74195eb4d055059b1f9519e0f2aca53b18cfc52ee6c1bbb40b9ba03",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. StartupBot AX completeness and Saved Steps changes on MIT-licensed Rust sources. Retain MIT license and include this modification with the build.",
+      "action": "replace-notice"
+    },
+    "third_party/cua-driver/sdk/sources.md": {
+      "category": "A",
+      "sha256": "3f4c3741bab969b75012f57b628ad054a96cc939823285fedd6155b6e3f088ef",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. SDK source availability record for macOS and Windows. Links the pinned build, publishing workflow, unchanged MPL resolver source and accompanying StartupBot patch.",
+      "action": "replace-notice"
+    },
+    "third_party/cua-driver/sdk/rust-credits.md": {
+      "category": "A",
+      "sha256": "86c61ad1c9e8067994e6df89e50497dd70b83e8a82fd6d43b2e197814f4bd6fc",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Byte-identical libs/cua-driver/rust/THIRD_PARTY_NOTICES.md from the source revision. Retain Inter, Wayland, MPL, Node runtime and libffi notices.",
+      "action": "replace-notice"
+    },
+    "third_party/cua-driver/README.md": {
+      "category": "A",
+      "sha256": "8095b0784eefeb5086b4a552b30b89ad633ec6dbbdb97d5b453deec9b263e306",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 provenance and redistribution obligations for the verified Sigstore release. No change to distribution clearance.",
+      "action": "replace-notice"
+    },
+    "third_party/cua-driver/about.toml": {
+      "category": "C",
+      "sha256": "4059dd906b2ec9f5d520f78da3470079da6adc5e1617ae10223d2a0b9f257e0a",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Generation settings only. Preserves separate BSD notices for zstd-sys bindings and bundled Zstandard. No runtime or build dependency changes."
+    },
+    "third_party/cua-driver/SBOM.cdx.json": {
+      "category": "A",
+      "sha256": "4d45244bb91e59b6946ba396c99c2cfd9a66dac4248c8d13c4722c6ce1be4587",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 CycloneDX inventory from both locked cargo trees. 362 registry crates, 11 local crates, 3 Wayland definitions and Inter."
+    },
+    "third_party/cua-driver/THIRD_PARTY_LICENSES.html": {
+      "category": "A",
+      "sha256": "dd3008a5c43a80527acfd24eae1ae158c519834e264647950ecab38ac2a4f8e4",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 credits generated from the pinned driver and cursor with cargo-about 0.8.4. Preserve MPL and LGPL source obligations, Inter OFL and both Zstandard BSD notices.",
+      "action": "replace-notice"
+    },
+    "third_party/cua-driver/THIRD_PARTY_NOTICES.md": {
+      "category": "A",
+      "sha256": "0bf2d53108fb493792a52dccb9748669cd4b3177e6127843ef35eb5ac54aa316",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 credits generated from the pinned driver and cursor with cargo-about 0.8.4. Preserve MPL and LGPL source obligations, Inter OFL and both Zstandard BSD notices.",
+      "action": "replace-notice"
     }
   },
   "imports": {},

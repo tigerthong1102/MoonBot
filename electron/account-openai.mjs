@@ -9,9 +9,34 @@ export function checkPersonalQuote(quote, now = Date.now()) {
     throw Error("conflict");
 }
 
+export function matchesPersonalTurn(message, pending) {
+  return message?.id === pending.sendId && message.role === "user" && message.kind === "text" &&
+    message.provider === "openai-direct" && message.payer === "personal" &&
+    message.model === model && message.text === pending.text;
+}
+
+async function delivered(request, scope, pending) {
+  let page;
+  try {
+    page = await request("/api/threads/" + scope.threadId + "/messages?around=" + pending.sendId + "&limit=1");
+  } catch (error) {
+    if (error.message === "removed") return false;
+    throw error;
+  }
+  if (page?.account !== scope.account || page.threadInstance !== scope.threadInstance ||
+      page.historyGeneration !== scope.historyGeneration || page.messages?.length !== 1 ||
+      !matchesPersonalTurn(page.messages[0], pending)) throw Error("uncertain");
+  return true;
+}
+
 // The credential, pricing decision and quote stay outside the renderer.
 export async function submitPersonal(request, view, pending, approve, current) {
   if (!approve || pending.model !== model) throw Error("conflict");
+  if (pending.dispatched) {
+    const found = await delivered(request, view.scope, pending);
+    if (!current()) throw Error("uncertain");
+    if (found) return true;
+  }
   const path = "/api/bots/" + view.bot + "/personal-";
   const body = { ...view.scope, id: pending.sendId, prompt: pending.text, provider: "openai-direct",
     payer: "personal", model, storedKey: true };
@@ -19,6 +44,7 @@ export async function submitPersonal(request, view, pending, approve, current) {
   checkPersonalQuote(quote);
   if (!current() || await approve() !== true || !current()) return false;
   checkPersonalQuote(quote);
+  pending.dispatched = true;
   const result = await request(path + "messages", { ...body, confirmation: quote.confirmation }, 105000);
   if (!current() || result?.ok !== true || result.id !== body.id || result.threadId !== body.threadId ||
       result.provider !== body.provider || result.payer !== body.payer || result.model !== model) throw Error("uncertain");

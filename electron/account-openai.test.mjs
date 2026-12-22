@@ -26,19 +26,25 @@ afterEach(async()=>{
   vi.useRealTimers();
 });
 
-async function login(approve,owner="alice") {
+async function login(approve,owner="alice",faults={}) {
   const wire=[];
   let session;
   const request=async(url,init)=>{
     const path=new URL(url).pathname;
     if (path.startsWith("/api/")) session=init.headers.authorization;
+    if (faults.drop && path==="/api/events") return new Response(null,{status:503});
     const reply=await fetch(f.url+url.slice(origin.length),init);
+    if (url.includes("around=") && faults.wrongScope) {
+      return Response.json({...await reply.json(),threadInstance:randomUUID()});
+    }
+    if (url.includes("around=") && faults.conflict) return new Response(null,{status:409});
     if(path.includes("personal-")) {
       const response=await reply.clone().text();
       expect(response).not.toContain("proj_fixture");
       expect(response).not.toContain(key);
       expect(init.body).not.toContain(key);
       wire.push({path,body:JSON.parse(init.body),reply:JSON.parse(response)});
+      if(faults.drop && path.endsWith("personal-messages")) throw Error("Lost response");
     }
     return reply;
   };
@@ -90,7 +96,9 @@ it("round trips two consented turns between sessions, with no wallet, key export
       chunk({choices:[],usage:{prompt_tokens:2,completion_tokens:3,total_tokens:5}})+"data: [DONE]\n\n",
       {headers:{"content-type":"text/event-stream"}});
   });
-  const a=await login(async()=>true);
+  const faults={drop:true};
+  const approve=vi.fn(async()=>true);
+  const a=await login(approve,"alice",faults);
   const b=await login(async()=>true);
   const declined=no.wire[0];
   const forged={...declined,path:declined.path.replace("quote","messages")};
@@ -99,7 +107,17 @@ it("round trips two consented turns between sessions, with no wallet, key export
   expect((await no.post(declined,{key:"custom"})).ok).toBe(false);
   expect((await no.post(declined,{threadInstance:randomUUID()})).ok).toBe(false);
   expect(f.behavior.openAI).not.toHaveBeenCalled();
+  expect(await a.send("First")).toEqual({error:"uncertain"});
+  faults.wrongScope=true;
+  expect(await a.send("First")).toEqual({error:"uncertain"});
+  faults.wrongScope=false;
+  faults.conflict=true;
+  expect(await a.send("First")).toEqual({error:"uncertain"});
+  faults.conflict=false;
   expect(await a.send("First")).toEqual({ok:true});
+  expect(a.wire).toHaveLength(2);
+  expect(approve).toHaveBeenCalledTimes(1);
+  expect(f.behavior.openAI).toHaveBeenCalledTimes(1);
   expect((await a.post(a.wire[1])).status).toBe(409);
   vi.setSystemTime(Date.UTC(2026,11,22,0,0,1));
   expect(await b.send("Second")).toEqual({ok:true});

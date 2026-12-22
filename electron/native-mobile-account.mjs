@@ -1,4 +1,4 @@
-import { submitPersonal } from "./account-openai.mjs";
+import { matchesPersonalTurn, submitPersonal } from "./account-openai.mjs";
 import { accountTask, accountPlanner } from "./account-actions.mjs";
 import { validDeviceGrant } from "./control-plane-client.mjs";
 import { randomUUID } from "node:crypto";
@@ -224,7 +224,8 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     let delivered = false;
     if (
       binding.pending &&
-      messages.some((m) => m.role === "user" && m.id === binding.pending.sendId && m.text === binding.pending.text)
+      messages.some((m) => current.personal ? matchesPersonalTurn(m,binding.pending)
+        : m.role === "user" && m.id === binding.pending.sendId && m.text === binding.pending.text)
     ) {
       binding.pending = undefined;
       delivered = true;
@@ -385,6 +386,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         if (args.model !== undefined && args.model !== model) invalid();
         if (binding.pending && binding.pending.model !== args.model) throw Error("uncertain");
         if (binding.pending && binding.pending.text !== args.text) throw Error("uncertain");
+        const reconciling = binding.pending?.dispatched === true;
         binding.pending ??= { sendId: randomUUID(), text: args.text, ...(args.model ? {model:args.model} : {}) };
         sending = {id:binding.pending.sendId,handle:randomUUID()};
         view.stop = undefined;
@@ -394,6 +396,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
             const sent = await submitPersonal(request,view,binding.pending,confirmPersonal,
               () => !lifetime.signal.aborted && view?.key === scopeKey);
             if (!sent) {
+              if (reconciling) throw Error("uncertain");
               binding.pending = undefined;
               return { cancelled:true };
             }
@@ -402,6 +405,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
           }
           binding.pending = undefined;
         } catch (error) {
+          if (reconciling && !lifetime.signal.aborted) throw Error("uncertain");
           if (
             [
               "balance",

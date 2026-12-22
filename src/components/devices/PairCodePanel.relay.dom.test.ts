@@ -48,8 +48,23 @@ it("shows the relay invite as a QR when a relay-only server has no public addres
 
 it("keeps the typed code when a server has neither a public address nor a relay", async () => {
   const panel = await showPhoneCode({ url: null, inviteUrl: null });
+  expect(panel.querySelector("[data-computer-code-access]")).toBeNull();
   expect(panel.querySelector("[data-pair-qr]")).toBeNull();
   expect(panel.querySelector("[data-pairing-code]")?.textContent).toBe("ABCD-EFGH-IJKL");
+});
+
+it("explains full access and manual entry before a computer code without a link", async () => {
+  offer = { id: "p1", code: "ABCD-EFGH-IJKL", expiresAt: Date.now() + 600_000, url: null, hint: null };
+  act(() => root.render(createElement(PairCodePanel, { kind: "computer", address: null, onConnected: () => {} })));
+  await settle();
+  expect(host.querySelector("[data-copy-link]")).toBeNull();
+  const words = host.textContent!;
+  expect(words).toContain("Enter the address you use to connect here, then enter the pairing code.");
+  expect(words).not.toContain("paste this link");
+  const warning = host.querySelector("[data-computer-code-access]")!;
+  const code = host.querySelector("[data-pairing-code]")!;
+  expect(warning.textContent).toContain("This code grants full access.");
+  expect(warning.compareDocumentPosition(code) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it("keeps the server's own link in the QR when it has a public address", async () => {

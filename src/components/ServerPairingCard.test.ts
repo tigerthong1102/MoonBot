@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { loadLocale, setLocale } from "../lib/i18n";
 import { codeUntil, lastSeen } from "../lib/pairing-time";
 import { canPairDevices, pairingBlockedReason, phoneRefusedHost, phoneSecretNote, sameWifiOnlyLink, ServerPairingCard, shownDevices } from "./ServerPairingCard";
 
@@ -23,6 +24,19 @@ describe("pairing devices from a hosted server's settings", () => {
     expect(lastSeen(0, 5 * 3_600_000)).toBe("5 h ago");
     expect(lastSeen(0, 1_410 * 60_000)).toBe("1 d ago");
     expect(lastSeen(0, 3 * 86_400_000)).toBe("3 d ago");
+  });
+
+  it.each(["de", "fa", "pl", "vi", "zh"])("inflects last seen times in %s", async (tag) => {
+    try {
+      expect(await loadLocale(tag)).toBe(tag);
+      const relative = new Intl.RelativeTimeFormat(tag, { style: "short", numeric: "always" });
+      expect(lastSeen(0, 60_000)).toBe(relative.format(-1, "minute"));
+      expect(lastSeen(0, 2 * 3_600_000)).toBe(relative.format(-2, "hour"));
+      expect(lastSeen(0, 1_410 * 60_000)).toBe(relative.format(-1, "day"));
+      expect(lastSeen(0, 3 * 86_400_000)).toBe(relative.format(-3, "day"));
+    } finally {
+      setLocale("en");
+    }
   });
 
   it("renders nothing until it knows who is asking", () => {

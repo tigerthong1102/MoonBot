@@ -277,6 +277,7 @@ export function AddDevicePanel(props: AddDeviceProps) {
               : <div className="flex flex-col gap-4">
                 {canConnectServer && (
                   <Segmented<ComputerDirection>
+                    wrap
                     label={t("devicesPage.addFlow.computerModeLabel")}
                     attr="data-add-computer-mode"
                     value={computerDir}

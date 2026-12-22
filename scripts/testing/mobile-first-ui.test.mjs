@@ -38,6 +38,24 @@ it("shows translated account actions on the phone", () => {
   }
 });
 
+it("enables email sign-in only for a complete code and resets on change email", async () => {
+  vi.stubGlobal("fetch", vi.fn(async path => path.endsWith("/code")
+    ? Response.json({}) : Response.json({error:{code:"signed_out"}}, {status:401})));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(() => expect(el("login").hidden).toBe(false));
+  el("email").value = "alice@example.test";
+  el("login").requestSubmit(el("legacyCode"));
+  await vi.waitFor(() => expect(el("otp").required).toBe(true));
+  expect(el("loginButton").disabled).toBe(true);
+  for (const [value, ready] of [["1234567",false], ["12345678",true], ["1234567x",false], ["٠١٢٣٤٥٦٧",true], ["",false]]) {
+    el("otp").value = value;
+    el("otp").dispatchEvent(new Event("input"));
+    expect(el("loginButton").disabled).toBe(!ready);
+  }
+  el("changeEmail").click();
+  expect(el("loginButton").disabled).toBe(false);
+});
+
 it("keeps the polling secret out of browser links and requires device approval", async () => {
   const issuer = "https://account.example.test", secret = "a".repeat(64), code = "12AB34CD56";
   const email = "alice@example.test";

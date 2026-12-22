@@ -1,3 +1,4 @@
+import { matchesPersonalTurn, submitPersonal } from "./account-openai.mjs";
 import { accountTask, accountPlanner } from "./account-actions.mjs";
 import { validDeviceGrant } from "./control-plane-client.mjs";
 import { randomUUID } from "node:crypto";
@@ -18,7 +19,7 @@ export function accountOrigin(value) {
 }
 
 // Credentials, the thread scope and idempotency keys never enter the renderer.
-export function nativeAccount(origin, changed, http = fetch, openBrowser, trustedIssuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev", confirmHistoryErase) {
+export function nativeAccount(origin, changed, http = fetch, openBrowser, trustedIssuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev", confirmHistoryErase, confirmPersonal) {
   if (!accountOrigin(origin)) invalid();
   const lifetime = new AbortController();
   let token,
@@ -179,7 +180,8 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
             id: t.threadId,
             bot: bot.id,
             selected: t.threadId === bot.threadId,
-            phoneOnly: t.provider === "openai-direct",
+            personal: t.provider === "openai-direct" && t.payer === "personal" && t.modelSelection?.instanceId === "openai-personal",
+            phoneOnly: t.provider === "openai-direct" && (t.modelSelection?.instanceId !== "openai-personal" || t.payer !== "personal"),
             title: t.title || bot.name,
             busy: t.busy === true,
             turnId: t.mobileTurnId,
@@ -205,7 +207,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     if (!uuid.test(threadInstance) || !Number.isSafeInteger(historyGeneration) || historyGeneration < 0) invalid();
     bindOwner(account);
     const scope = { account, threadInstance, historyGeneration, threadId: current.id };
-    const key = JSON.stringify(scope);
+    const key = JSON.stringify([scope,current.personal]);
     if (before && view?.key !== key) throw Error("removed");
     if (!before) {
       const active = new Set(threads.map(row => row.id));
@@ -222,7 +224,8 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     let delivered = false;
     if (
       binding.pending &&
-      messages.some((m) => m.role === "user" && m.id === binding.pending.sendId && m.text === binding.pending.text)
+      messages.some((m) => current.personal ? matchesPersonalTurn(m,binding.pending)
+        : m.role === "user" && m.id === binding.pending.sendId && m.text === binding.pending.text)
     ) {
       binding.pending = undefined;
       delivered = true;
@@ -383,13 +386,26 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         if (args.model !== undefined && args.model !== model) invalid();
         if (binding.pending && binding.pending.model !== args.model) throw Error("uncertain");
         if (binding.pending && binding.pending.text !== args.text) throw Error("uncertain");
+        const reconciling = binding.pending?.dispatched === true;
         binding.pending ??= { sendId: randomUUID(), text: args.text, ...(args.model ? {model:args.model} : {}) };
         sending = {id:binding.pending.sendId,handle:randomUUID()};
         view.stop = undefined;
         try {
-          await request("/api/bots/" + view.bot + "/scoped-messages", { ...view.scope, ...binding.pending }, 90000);
+          if (view.threads.find(item => item.id === view.threadId)?.personal) {
+            const scopeKey = view.key;
+            const sent = await submitPersonal(request,view,binding.pending,confirmPersonal,
+              () => !lifetime.signal.aborted && view?.key === scopeKey);
+            if (!sent) {
+              if (reconciling) throw Error("uncertain");
+              binding.pending = undefined;
+              return { cancelled:true };
+            }
+          } else {
+            await request("/api/bots/" + view.bot + "/scoped-messages", { ...view.scope, ...binding.pending }, 90000);
+          }
           binding.pending = undefined;
         } catch (error) {
+          if (reconciling && !lifetime.signal.aborted) throw Error("uncertain");
           if (
             [
               "balance",

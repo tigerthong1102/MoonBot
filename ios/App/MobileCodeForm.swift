@@ -34,7 +34,6 @@ struct MobileCodeForm {
     }
 
     var code = ""
-    var allowDrafts = false
     private(set) var acceptsCode = false
     private(set) var handoffAvailable = false
 

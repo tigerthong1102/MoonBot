@@ -100,6 +100,26 @@ final class ServerPairingTests: XCTestCase {
         }
     }
 
+    func testMobileDraftPreferenceIncludesTheActiveAccountScope() async throws {
+        let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: "testing", session: session)
+        ServerRequestStub.reset { request in
+            XCTAssertEqual(request.url?.path, "/api/mobile-history")
+            return (200, Data(#"{"account":"owner","historyGeneration":3,"draftPrompts":true}"#.utf8))
+        }
+        let scope = try await client.mobileHistoryScope()
+        XCTAssertEqual(scope.draftPrompts, true)
+        ServerRequestStub.reset { request in
+            XCTAssertEqual(request.url?.path, "/api/mobile-history/draft-prompts")
+            let body = ServerRequestStub.body(of: request)
+            XCTAssertEqual(body?["account"] as? String, "owner")
+            XCTAssertEqual(body?["historyGeneration"] as? Int, 3)
+            XCTAssertEqual(body?["draftPrompts"] as? Bool, false)
+            return (200, Data(#"{"account":"owner","historyGeneration":3,"draftPrompts":false}"#.utf8))
+        }
+        let updated = try await client.setDraftPrompts(false, scope: scope)
+        XCTAssertEqual(updated.draftPrompts, false)
+    }
+
     func testDeviceLoginUsesOnlyThePublicCodeInTheBrowser() async throws {
         let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
         let email = "user@example.invalid"
@@ -134,6 +154,11 @@ final class ServerPairingTests: XCTestCase {
             }
             let result = try await client.pollMobileDevice(device, email: email, allowDrafts: false)
             XCTAssertNil(result)
+            ServerRequestStub.reset { request in
+                XCTAssertEqual(ServerRequestStub.body(of: request)?["desktopDrafts"] as? String, "confirm")
+                return (202, Data("{}".utf8))
+            }
+            _ = try await client.pollMobileDevice(device, email: email, allowDrafts: true)
             for (status, terminal) in [(401, true), (410, true), (429, false), (503, false)] {
                 ServerRequestStub.reset { _ in (status, Data("{}".utf8)) }
                 do {

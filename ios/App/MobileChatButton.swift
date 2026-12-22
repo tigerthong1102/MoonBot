@@ -281,14 +281,6 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 .accessibilityIdentifier("mobile-login-code")
                 .keyboardType(.numberPad).textContentType(.oneTimeCode)
         }
-        Text("Chats are automatically saved to your account. This is required.", tableName: "StartupBotMobile")
-            .font(CompanionType.detail).foregroundStyle(.secondary)
-            .accessibilityIdentifier("account-history-notice")
-        if form.handoffAvailable || device?.desktopHandoff == true {
-            Toggle(isOn: $form.allowDrafts) {
-                Text("Send desktop tasks to my receiving computer", tableName: "StartupBotMobile")
-            }
-        }
     }
 
     @ViewBuilder private var actions: some View {
@@ -517,7 +509,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 guard let outcome = confirmation else { return }
                 let signedIn = try await outcome.exchange {
                     try await session.finishMobileDevice(connection, email: address, device: device,
-                        allowDrafts: form.allowDrafts, aiSharing: false)
+                        allowDrafts: device.desktopHandoff, aiSharing: false)
                 }
                 if !signedIn {
                     confirmation = nil
@@ -525,7 +517,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 }
             } else {
                 try await session.signInToMobile(connection, email: address, code: form.emailCode,
-                    allowDrafts: form.allowDrafts, aiSharing: false)
+                    allowDrafts: form.handoffAvailable, aiSharing: false)
             }
             reset()
             if onConnect == nil { dismiss() }

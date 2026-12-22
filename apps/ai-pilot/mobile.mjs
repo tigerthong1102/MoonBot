@@ -305,6 +305,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       res.writeHead(200, { "content-type": type + "; charset=utf-8" });
       return res.end(source);
     }
+    const draftSetting = path === "/api/mobile-history/draft-prompts";
     const preflight=path==="/api/account-deletion/preflight";
     const deletionRoute=/^\/(?:mobile|api)\/account-deletion\/(start|confirm|receipt)$/.exec(path);
     const aiRoutineRoute=/^\/(?:mobile|api)\/ai-routines\/(list|quote|enable|revoke|receipt)$/.exec(path);
@@ -314,7 +315,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
     const commercialWork = path==="/api/commercial-work" || path==="/mobile/commercial-work";
     const commercialDraft = commercialWork || path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
-    const hasBody = method === "PATCH" || (method === "POST" && (commercialDraft || path === "/api/discovery" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (draftSetting || commercialDraft || path === "/api/discovery" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = (hasBody || personalApp) ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
@@ -377,7 +378,9 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (!login) return json(202, { pending: true });
         const { accountToken, user, receipt } = login;
         if (body.client === "companion") {
-          const token = issueSession(res, user.id, accountToken, true, settings.mobileDesktopHandoff && body.desktopDrafts === "allow", receipt);
+          const drafts = settings.mobileDesktopHandoff === true && (body.desktopDrafts === "confirm"
+            ? settings.mobileAccountChat === true && "confirm" : body.desktopDrafts === "allow");
+          const token = issueSession(res, user.id, accountToken, true, drafts, receipt);
           return json(200, { token, connectionId:"mobile-" + digest(JSON.stringify([origin.origin,user.id])), environment: native.environment });
         }
         issueSession(res, user.id, accountToken, false, false, receipt);
@@ -658,7 +661,25 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       return json(200,nativeReminderEdit ? {account:owner,canEdit,...result} : result);
     }
     if (path === "/api/routines" || path.startsWith("/api/routines/")) throw new Fault(501,"ai_routines_unavailable");
-    if (method === "GET" && path === "/api/mobile-history") return json(200,{account:owner,historyGeneration:historyGeneration(owner)});
+    if ((method === "GET" && path === "/api/mobile-history") || (method === "POST" && draftSetting)) {
+      const available = settings.mobileAccountChat === true && settings.mobileDesktopHandoff === true &&
+        !catalog(settings.catalog).disabledMobileSkills?.includes("desktop");
+      return json(200,admitHistory(() => {
+        if (draftSetting) {
+          if (!available) throw new Fault(403,"desktop_required");
+          if (body.account !== owner || body.historyGeneration !== initialGeneration) throw new Fault(409,"account_changed");
+          if (typeof body.draftPrompts !== "boolean") throw new Fault(400,"invalid_request");
+          if (body.draftPrompts) {
+            db.prepare("DELETE FROM mobile_native_draft_optouts WHERE owner=?").run(owner);
+            db.prepare("INSERT OR IGNORE INTO mobile_native_draft_prompts VALUES (?)").run(session.hash);
+          } else {
+            db.prepare("INSERT OR IGNORE INTO mobile_native_draft_optouts VALUES (?)").run(owner);
+          }
+        }
+        return {account:owner,historyGeneration:initialGeneration,
+          ...(available ? {draftPrompts:native.allowsDrafts(session.hash,true)} : {})};
+      }));
+    }
     if (method === "POST" && (path === "/mobile/history/erase" || path === "/api/mobile-history/erase")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
       if (body.confirm !== "erase-standalone-history" || !Number.isSafeInteger(body.historyGeneration) || body.historyGeneration < 0)
@@ -702,6 +723,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         const user = await accounts.me(current.token, {requireVerifiedEmail:true});
         return user.id === owner && sessions.read(req,true).hash === session.hash && initialGeneration === historyGeneration(owner);
       };
+      if (session.transferSource && !native.allowsDrafts(session.hash,true)) session.transferSource = false;
       const transferMessages = () => session.transferSource && settings.mobileAccountChat && settings.mobileDesktopHandoff &&
         !catalog(settings.catalog).disabledMobileSkills?.includes("desktop")
         ? mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages : null;
@@ -730,7 +752,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       const messages = mobileCatalog(body.language || preferredMobileLanguage(req.headers["accept-language"])).messages;
       const authorize = () => {
         if (!companion && (body.historyGeneration ?? 0) !== initialGeneration) throw new Fault(409,"history_changed");
-        if (!settings.mobileAccountChat || !settings.mobileDesktopHandoff || (companion && !native.allowsDrafts(session.hash))) throw new Fault(403,"desktop_required");
+        if (!settings.mobileAccountChat || !settings.mobileDesktopHandoff || (companion && !native.allowsDrafts(session.hash,true))) throw new Fault(403,"desktop_required");
         if (catalog(settings.catalog).disabledMobileSkills?.includes("desktop")) throw new Fault(409,"skill_paused");
         if (sessions.read(req,companion).hash !== session.hash) throw new Fault(401,"signed_out");
       };
@@ -864,7 +886,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
             models.record.run(owner,body.id,policy.model,models.signature(policy));
           }
           db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(now,owner,thread);
-          if (companion && session.transferSource && settings.mobileDesktopHandoff && native.allowsDrafts(session.hash)) {
+          if (companion && session.transferSource && settings.mobileDesktopHandoff && native.allowsDrafts(session.hash,true)) {
             native.offerTransfer(session,body,mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages);
           }
           return notice;

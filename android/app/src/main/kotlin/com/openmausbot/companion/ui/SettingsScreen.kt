@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.ActivityDetail
+import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Session
 import kotlinx.coroutines.delay
@@ -330,6 +331,7 @@ fun SettingsScreen(
                             AccountUsageButton(session, id)
                             NativeTodayButton(session, id)
                             ManagedAiScheduleButton(session, id)
+                            DraftPromptPreference(session, id)
                             EraseMobileHistoryButton(session)
                         }
                     }
@@ -702,6 +704,36 @@ internal fun shortenedAddress(address: String): String {
     return address.take(leading) + "…" + address.takeLast(6)
 }
 
+
+@Composable
+private fun DraftPromptPreference(session: Session, id: String) {
+    val epoch by session.clientEpoch.collectAsState()
+    val coroutine = rememberCoroutineScope()
+    var setting by remember(id, epoch) { mutableStateOf<CompanionClient.MobileHistoryScope?>(null) }
+    var busy by remember(id, epoch) { mutableStateOf(false) }
+    var failed by remember(id, epoch) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(id, epoch) {
+        setting = session.mobileAccountRequest(id) { it.mobileHistoryScope() }
+    }
+    val scope = setting ?: return
+    val enabled = scope.draftPrompts ?: return
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET).toggleable(enabled, enabled = !busy, role = Role.Switch) { value ->
+            busy = true
+            coroutine.launch {
+                val saved = session.mobileAccountRequest(id) { it.setDraftPrompts(scope, value) }
+                failed = saved?.account != scope.account || saved.draftPrompts != value
+                if (!failed) setting = saved
+                busy = false
+            }
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.mobile_allow_drafts), modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(checked = enabled, onCheckedChange = null, enabled = !busy)
+    }
+    if (failed) Text(stringResource(R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
+}
 
 @Composable
 private fun EraseMobileHistoryButton(session: Session) {

@@ -20,17 +20,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.Checkbox
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -173,19 +168,6 @@ internal typealias LoginDialogHost = @Composable (
 ) -> Unit
 
 @Composable
-private fun LoginConsent(checked: Boolean, label: String, change: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = change),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Checkbox(checked = checked, onCheckedChange = null)
-        Text(label, modifier = Modifier.weight(1f))
-    }
-}
-
-@Composable
 internal fun MobileEmailLogin(
     connection: Connection,
     requestCode: (suspend (String) -> Boolean)?,
@@ -203,7 +185,6 @@ internal fun MobileEmailLogin(
     var email by rememberSaveable { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var handoffAvailable by rememberSaveable { mutableStateOf(false) }
-    var allowDrafts by remember { mutableStateOf(false) }
     val browser = LocalUriHandler.current
     var choosing by rememberSaveable { mutableStateOf(false) }
     var sent by rememberSaveable { mutableStateOf(false) }
@@ -242,7 +223,6 @@ internal fun MobileEmailLogin(
                 if (sent && (result.reason == MobileAuthFailure.BROWSER_REQUIRED || result.reason == MobileAuthFailure.CODE_DENIED)) {
                     sent = false
                     code = ""
-                    allowDrafts = false
                     handoffAvailable = false
                     recoveryEmails = MobileCodeRecovery.forget(recoveryEmails, email)
                     if (result.reason == MobileAuthFailure.BROWSER_REQUIRED) {
@@ -315,7 +295,6 @@ internal fun MobileEmailLogin(
                         fun start(password: Boolean) {
                             if (busy || codeRequest.state(attemptId) == MobileCodeRequestState.Pending) return
                             passwordMode = password
-                            allowDrafts = false
                             error = null
                             when {
                                 password -> codeRequest.startDevice(attemptId, email.trim(), requestDevice)
@@ -338,7 +317,6 @@ internal fun MobileEmailLogin(
                         sent = false
                         code = ""
                         error = null
-                        allowDrafts = false
                     }) { Text(stringResource(R.string.mobile_change_email), textAlign = TextAlign.Center) }
                 }
                 val existingHandoff = MobileCodeRecovery.handoff(recoveryEmails, email)
@@ -346,7 +324,6 @@ internal fun MobileEmailLogin(
                     TextButton(modifier = actionSize, enabled = !busy, onClick = {
                         sent = true
                         handoffAvailable = existingHandoff
-                        allowDrafts = false
                         error = null
                     }) {
                         Text(stringResource(R.string.mobile_use_existing_code), textAlign = TextAlign.Center)
@@ -384,10 +361,6 @@ internal fun MobileEmailLogin(
                             options = KeyboardOptions(keyboardType =
                                 if (!account.needsFactor && !passwordMode) KeyboardType.NumberPassword else KeyboardType.Password))
                     }
-                    Text(stringResource(R.string.mobile_save_history), modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall)
-                    if (device?.desktopHandoff ?: handoffAvailable) {
-                        LoginConsent(allowDrafts, stringResource(R.string.mobile_allow_drafts)) { allowDrafts = it }
-                    }
                 }
                 error?.let { Text(it) }
             }
@@ -411,7 +384,7 @@ internal fun MobileEmailLogin(
                 scope.launch {
                     try {
                         if (grant == null) {
-                            session.signInToMobile(connection, email.trim(), code.trim(), allowDrafts, aiSharing = false)
+                            session.signInToMobile(connection, email.trim(), code.trim(), handoffAvailable, aiSharing = false)
                             close()
                         } else {
                             val login = NativeAccountLogin()
@@ -443,7 +416,7 @@ internal fun MobileEmailLogin(
                             // A transient poll error leaves this step active for the next Sign in.
                             val outcome = account.confirmation ?: return@launch
                             val signedIn = outcome.exchange {
-                                session.finishMobileDevice(connection, email.trim(), grant, allowDrafts, aiSharing = false)
+                                session.finishMobileDevice(connection, email.trim(), grant, grant.desktopHandoff, aiSharing = false)
                             }
                             if (!signedIn) {
                                 account.confirmation = null

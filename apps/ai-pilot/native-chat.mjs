@@ -344,7 +344,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed","stopping","stopped"].includes(previous.state)) {
         if (body.model !== undefined && models.turn.get(owner,body.sendId)?.model !== body.model)
           throw new Fault(409,"request_conflict");
-        if (previous.state === "computer_needed" && allowsDrafts(session.hash)) {
+        if (previous.state === "computer_needed" && allowsDrafts(session.hash,true)) {
           const messages = transferMessages();
           if (messages) reopenTransfer(session,{thread:thread.id,id:body.sendId,prompt:previous.prompt},messages);
         }
@@ -355,8 +355,11 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     }
     throw new Fault(404, "not_found");
   }
-  function allowsDrafts(session) {
-    return Boolean(db.prepare("SELECT 1 FROM mobile_native_draft_grants WHERE session=?").get(session));
+  function allowsDrafts(session, manual = false) {
+    return Boolean(db.prepare(`SELECT 1 FROM mobile_sessions s WHERE s.handle=?
+      AND NOT EXISTS (SELECT 1 FROM mobile_native_draft_optouts WHERE owner=s.owner)
+      AND (EXISTS (SELECT 1 FROM mobile_native_draft_grants WHERE session=s.handle)
+        OR (?=1 AND EXISTS (SELECT 1 FROM mobile_native_draft_prompts WHERE session=s.handle)))`).get(session,manual ? 1 : 0));
   }
   function choose(session, body, devices, title) {
     writeChoice(session,body,devices.map(d => ({id:d.id,label:d.name+" · "+d.code})),title,"desktopChoose");

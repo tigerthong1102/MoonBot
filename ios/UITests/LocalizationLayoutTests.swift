@@ -239,6 +239,8 @@ final class LocalizationLayoutTests: XCTestCase {
         signIn.tap()
         let code = app.secureTextFields["mobile-login-code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["account-history-notice"].exists)
+        XCTAssertFalse(app.switches["Send desktop tasks as drafts to my receiving computer"].exists)
         code.tap()
         let keyboard = app.keyboards.firstMatch
         let hasKeypad = keyboard.keys["1"].wait(for: \.isHittable, toEqual: true, timeout: 3)

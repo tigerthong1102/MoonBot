@@ -829,7 +829,7 @@ class CompanionClient(
     suspend fun mobileReminders(): ReminderList = send(makeRequest("GET", "/api/reminders"))
 
     @Serializable
-    data class MobileHistoryScope(val account: String, val historyGeneration: Long)
+    data class MobileHistoryScope(val account: String, val historyGeneration: Long, val draftPrompts: Boolean? = null)
 
     suspend fun editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String, updating: Boolean = false): ReminderList {
         require(!updating || (scope.canEdit && title != null && scope.reminders.any { it.id == id }))
@@ -1070,6 +1070,13 @@ class CompanionClient(
 
     suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))
 
+    suspend fun setDraftPrompts(scope: MobileHistoryScope, enabled: Boolean): MobileHistoryScope =
+        send(makeRequest("POST", "/api/mobile-history/draft-prompts", body = buildJsonObject {
+            put("account", scope.account)
+            put("historyGeneration", scope.historyGeneration)
+            put("draftPrompts", enabled)
+        }))
+
     suspend fun eraseMobileHistory(scope: MobileHistoryScope, language: String) {
         sendUnit(makeRequest("POST", "/api/mobile-history/erase", body = buildJsonObject {
             put("account", scope.account)
@@ -1117,7 +1124,7 @@ class CompanionClient(
     suspend fun pollMobileDevice(device: MobileDevice, email: String, allowDrafts: Boolean): MobileLogin? {
         device.browserURL()
         val request = mobileRequest("/mobile/device/poll", jsonBody("client" to "companion", "email" to email,
-            "code" to device.code, "secret" to device.secret, "desktopDrafts" to if (allowDrafts) "allow" else "deny"))
+            "code" to device.code, "secret" to device.secret, "desktopDrafts" to if (allowDrafts) "confirm" else "deny"))
         val raw = perform(request, mobileLoginClient())
         if (raw.code == 202) return null
         if (raw.code != 200) throw MobileAuthStep.VERIFY_CODE.error(raw.code)
@@ -1134,7 +1141,7 @@ class CompanionClient(
 
     suspend fun mobileLogin(email: String, code: String, allowDrafts: Boolean): MobileLogin = send(
         mobileRequest("/mobile/login", jsonBody("client" to "companion", "email" to email, "otp" to code,
-            "desktopDrafts" to if (allowDrafts) "allow" else "deny")),
+            "desktopDrafts" to if (allowDrafts) "confirm" else "deny")),
         mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
     )
 

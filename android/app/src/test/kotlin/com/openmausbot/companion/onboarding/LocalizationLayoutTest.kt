@@ -27,6 +27,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
@@ -474,35 +475,25 @@ class LocalizationLayoutTest {
         compose.onNodeWithText(localized.getString(R.string.startupbot_sign_in_without_ai)).assertDoesNotExist()
         (listOf(
             R.string.mobile_otp,
-            R.string.mobile_save_history,
-            R.string.mobile_allow_drafts,
             R.string.mobile_change_email,
             terms,
         ) + signIn).forEach(::assertCompleteText)
         action(terms).assertHasClickAction()
         compose.onNodeWithText(localized.getString(R.string.startupbot_sign_in_with_ai)).assertDoesNotExist()
         compose.onNodeWithText(localized.getString(R.string.startupbot_chat_disclosure)).assertDoesNotExist()
-        for (id in listOf(R.string.mobile_save_history, R.string.mobile_allow_drafts) + signIn) {
-            val bounds = action(id).getUnclippedBoundsInRoot()
-            assertEquals(24f, bounds.left.value, 1f, tag)
-            assertEquals(296f, bounds.right.value, 1f, tag)
-            if (id == R.string.mobile_save_history) {
-                action(id).assertHasNoClickAction()
-            } else {
-                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag $bounds")
-            }
+        for (id in listOf(R.string.mobile_save_history, R.string.mobile_allow_drafts)) {
+            compose.onNodeWithText(localized.getString(id)).assertDoesNotExist()
         }
         action(signIn).assertHasClickAction().assertIsNotEnabled()
         val beforeInput = action(signIn).getUnclippedBoundsInRoot()
+        assertEquals(24f, beforeInput.left.value, 1f, tag)
+        assertEquals(296f, beforeInput.right.value, 1f, tag)
         action(R.string.mobile_otp).performTextInput("12345678")
         assertTrue(beforeInput.bottom - beforeInput.top >= 55.dp, tag)
         assertEquals(beforeInput, action(signIn).getUnclippedBoundsInRoot(), tag)
-        action(R.string.mobile_allow_drafts).assertIsOff()
         action(signIn).assertIsEnabled()
-        action(R.string.mobile_allow_drafts).performClick().assertIsOn()
-        action(signIn).assertIsEnabled()
-        action(R.string.mobile_allow_drafts).performClick().assertIsOff()
-        action(signIn).assertIsEnabled()
+        action(R.string.mobile_otp).performTextClearance()
+        action(signIn).assertIsNotEnabled()
         action(android.R.string.cancel).performClick()
         assertEquals(1, requests, tag)
     }

@@ -739,7 +739,7 @@ public struct CompanionClient: Sendable {
         _ = try device.browserURL()
         let request = try mobileRequest("/mobile/device/poll", body: [
             "client": "companion", "email": email, "code": device.code, "secret": device.secret,
-            "desktopDrafts": allowDrafts ? "allow" : "deny"
+            "desktopDrafts": allowDrafts ? "confirm" : "deny"
         ])
         let (data, response) = try await perform(request)
         guard let status = (response as? HTTPURLResponse)?.statusCode else { throw APIError.badURL }
@@ -757,7 +757,7 @@ public struct CompanionClient: Sendable {
     }
 
     public func mobileLogin(email: String, code: String, allowDrafts: Bool) async throws -> MobileLogin {
-        let request = try mobileRequest("/mobile/login", body: ["client":"companion", "email":email, "otp":code, "desktopDrafts":allowDrafts ? "allow" : "deny"])
+        let request = try mobileRequest("/mobile/login", body: ["client":"companion", "email":email, "otp":code, "desktopDrafts":allowDrafts ? "confirm" : "deny"])
         return try await send(request, as: MobileLogin.self, mobileAuth: .verifyCode)
     }
 
@@ -878,6 +878,7 @@ public struct CompanionClient: Sendable {
     }
 
     public struct MobileHistoryScope: Decodable, Sendable {
+        public let draftPrompts: Bool?
         public let account: String
         public let historyGeneration: Int
     }
@@ -1125,6 +1126,12 @@ public struct CompanionClient: Sendable {
 
     public func mobileHistoryScope() async throws -> MobileHistoryScope {
         try await send(makeRequest("GET", "/api/mobile-history"), as: MobileHistoryScope.self)
+    }
+
+    public func setDraftPrompts(_ enabled: Bool, scope: MobileHistoryScope) async throws -> MobileHistoryScope {
+        let body: [String: Any] = ["account": scope.account, "historyGeneration": scope.historyGeneration, "draftPrompts": enabled]
+        let request = try makeRequest("POST", "/api/mobile-history/draft-prompts", body: body)
+        return try await send(request, as: MobileHistoryScope.self)
     }
 
     public func eraseMobileHistory(_ scope: MobileHistoryScope, language: String) async throws {

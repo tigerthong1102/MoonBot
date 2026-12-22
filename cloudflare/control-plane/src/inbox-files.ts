@@ -1,4 +1,5 @@
-import { inspectAttachment, requiresScan, type ScanConfig } from "./inbox-scanner";
+import { inspectAttachment, inspectSkill, requiresScan, type ScanConfig } from "./inbox-scanner";
+import { memberAccess, type AgentSeat } from "./inbox-member-access";
 import { twinCanReceive } from "./inbox-twin-direct";
 import { visiblePost } from "./inbox-history";
 import { pluginFile } from "../../../shared/inbox-share";
@@ -19,7 +20,7 @@ const retainedBytes = 300_000_000;
 // Base64 keeps each D1 binding below the row limit without expanding a binary binding to a JSON array.
 export const partBytes = 750_000;
 export const canPost = `SELECT 1 FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id
-  WHERE r.id=?1 AND m.person=?2 AND m.state='active' AND ${twinCanReceive} AND
+  WHERE r.id=?1 AND m.person=?2 AND m.state='active' AND m.join_as!='twin' AND ${twinCanReceive} AND
   ( (r.kind='group' AND m.muted=0 AND (r.announcements=0 OR r.owner=m.person OR m.admin=1)) OR
    (r.kind='direct' AND (SELECT count(*) FROM inbox_members WHERE room=r.id AND state='active')=2))`;
 
@@ -75,7 +76,7 @@ function playVoice(request: Request, headers: Headers, type: string, bytes: Uint
 const downloadPage = 8;
 const inspectionPage = 8;
 
-function decodePart(data: string) {
+export function decodePart(data: string) {
   if (!data.startsWith("gz:")) return Buffer.from(data, "base64");
   return gunzipSync(Buffer.from(data.slice(3), "base64"), { maxOutputLength: partBytes });
 }
@@ -84,9 +85,9 @@ type ReadAccess = { sql: string; params: (string | number)[] };
 
 async function readParts(db: D1Database, upload: string, start: number, count: number, access?: ReadAccess) {
   const { results } = await db.prepare(
-    `SELECT part,data FROM inbox_upload_parts WHERE upload=? AND part>=?
-     ${access ? "AND EXISTS (" + access.sql + ")" : ""} ORDER BY part LIMIT ?`,
-  ).bind(upload, start, ...(access?.params ?? []), count).all<{ part: number; data: string }>();
+    `SELECT part,data FROM inbox_upload_parts WHERE
+     ${access ? "EXISTS (" + access.sql + ") AND " : ""}upload=? AND part>=? ORDER BY part LIMIT ?`,
+  ).bind(...(access?.params ?? []), upload, start, count).all<{ part: number; data: string }>();
   if (access && !results.length) throw new HTTPError(404, "unavailable");
   if (results.length !== count || results.some((r, i) => r.part !== start + i))
     throw new HTTPError(500, "incomplete_file");
@@ -358,15 +359,33 @@ export async function inboxFile(
   retention: number,
   compressed: boolean,
   config: ScanConfig,
+  agent?: AgentSeat,
 ) {
   if (req.method === "GET" && /^[1-9]\d{0,15}$/.test(key)) {
-    const access = `JOIN inbox_posts p ON p.seq=f.post JOIN inbox_members m ON m.room=f.room AND m.person=? AND m.state='active'
-      WHERE f.room=? AND f.post=? AND ${visiblePost} AND f.created>=?`;
-    const params = [user, room, Number(key), Date.now() - retention];
+    const { seat, params } = memberAccess(user, room, Number(key), retention, agent);
+    const access = `JOIN inbox_posts p ON p.seq=f.post AND p.room=f.room JOIN inbox_members m ON m.room=f.room AND m.person=?1 AND m.state='active'
+      WHERE f.room=?2 AND f.post=?3 AND ${visiblePost} AND f.created>=?4 ${seat}`;
+    if (agent || new URL(req.url).searchParams.get("skill") === "1") {
+      const skill = await db.prepare(
+        `SELECT p.body FROM inbox_posts p JOIN inbox_members m ON m.room=p.room AND m.person=?1 AND m.state='active'
+         WHERE p.room=?2 AND p.seq=?3 AND p.kind='skill' AND ${visiblePost} AND p.created>=?4 ${seat}`,
+      ).bind(...params).first<string>("body");
+      if (skill !== null) {
+        await inspectSkill(config, skill);
+        if (!(await db.prepare(`SELECT 1 FROM inbox_posts p JOIN inbox_members m ON m.room=p.room AND m.person=?1 AND m.state='active'
+          WHERE p.room=?2 AND p.seq=?3 AND p.kind='skill' AND ${visiblePost} AND p.created>=?4 ${seat}`).bind(...params).first()))
+          throw new HTTPError(404, "unavailable");
+        return new Response(skill, { headers: {
+          "content-type": "text/markdown; charset=utf-8",
+          "content-disposition": 'attachment; filename="SKILL.md"',
+        } });
+      }
+      if (!agent) throw new HTTPError(404, "unavailable");
+    }
     const row = await db.prepare(
       `SELECT f.id,f.size,f.name,f.scanned_at AS scanned,f.quarantined,NULL AS bytes FROM inbox_uploads f ${access}
        UNION ALL SELECT NULL,length(f.bytes),f.name,f.scanned_at,f.quarantined,f.bytes FROM inbox_files f ${access}`,
-    ).bind(...params, ...params).first<{id: string | null; size: number; name: string; scanned: number; quarantined: number; bytes: number[]}>();
+    ).bind(...params).first<{id: string | null; size: number; name: string; scanned: number; quarantined: number; bytes: number[]}>();
     if (!row) throw new HTTPError(404, "unavailable");
     if (row.quarantined) throw new HTTPError(415, "attachment_blocked");
     if (!pluginFile.test(row.name)) checkAttachmentName(row.name);
@@ -377,7 +396,7 @@ export async function inboxFile(
     if (isVoice && row.size > voiceFileBytes) throw new HTTPError(415, "unavailable");
     const upload = row.id;
     const count = Math.ceil(row.size / partBytes);
-    const guard = { sql: `SELECT 1 FROM ${upload ? "inbox_uploads" : "inbox_files"} f ${access} AND f.quarantined=0`, params };
+    const guard = { sql: `SELECT 1 FROM ${upload ? "inbox_uploads" : "inbox_files"} f ${access} AND f.quarantined=0${upload ? " AND f.id=inbox_upload_parts.upload" : ""}`, params };
     if (requiresScan(config, row.scanned)) {
       const source = upload ? storedBytes(db, upload, count, guard) : new Uint8Array(row.bytes);
       const object = upload ?? Number(key);

@@ -200,7 +200,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
       });
       if (page.isDestroyed() || new URL(page.getURL()).origin !== origin) throw Error("Inbox unavailable");
       return page.mainFrame.executeJavaScript(`new Promise(resolve => {
-        const panels = document.querySelectorAll("#inbox, #signin, #twin-username-setup");
+        const panels = document.querySelectorAll("#inbox, #signin, #twin-username-setup, #startup-retry");
         if (!panels.length) return resolve(false);
         const check = () => {
           if (Array.from(panels).some(panel => !panel.hidden)) {
@@ -593,6 +593,19 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
       }
     });
     handle("personal-inbox:twin-pair-confirm", (_event, id, fingerprint) => pairing?.confirm(id, fingerprint) ?? false);
+    handle("personal-inbox:personal-skills", async event => {
+      const win = window(), base = origin();
+      const current = () => win && !win.isDestroyed() && win.webContents === event.sender &&
+        window() === win && isLocal(win) && origin() === base;
+      if (!base || !current()) throw Error("unavailable");
+      const inbox = accountRequest(base, current);
+      const { id } = await inbox("me");
+      if (!id) throw Error("unavailable");
+      const { saved, owner } = await inbox("saved?kind=skill");
+      if (!current() || owner !== id || !Array.isArray(saved)) throw Error("unavailable");
+      return saved.filter(item => item.kind === "skill" && Number.isSafeInteger(item.seq) && typeof item.body === "string")
+        .map(({ seq, body }) => ({ seq, body }));
+    });
     handle("personal-inbox:open", () => open());
     handle("personal-inbox:close", () => panels.get(window())?.close());
     handle("personal-inbox:bounds", (event, bounds) => {

@@ -38,6 +38,7 @@ pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; 
 .sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #status { margin: 0; }
+#startup-retry { margin: 16px auto; min-height: 44px; }
 #status:not(:empty) { padding: 7px 20px; background: var(--tint); }
 #signin, #stop-mail, #twin-username-setup { width: min(440px, 94%); padding: 24px; }
 #signin, #stop-mail, #twin-username-setup { margin: 5vh auto; overflow: auto; }

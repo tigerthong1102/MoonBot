@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import { Buffer } from "node:buffer";
+import { bindInboxAgentAction } from "../../../shared/inbox-agent-action";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { env } from "cloudflare:workers";
 import {
@@ -144,9 +145,25 @@ it("delivers private group invitations, enforces join history and revocation, an
   await call(room + "/posts", a.cookie, { kind: "skill", nonce: uuid(), body: skillBody });
   const skillView = await (await call(room, b.cookie)).json<{ posts: { seq: number; body: string }[] }>();
   const skillSeq = skillView.posts.find(p => p.body === skillBody)!.seq;
+  const directDownload = room + "/files/" + skillSeq + "?skill=1";
+  for (const member of [a,b,c]) {
+    const file = await call(directDownload, member.cookie);
+    expect(file.status).toBe(200);
+    expect(file.headers.get("content-disposition")).toContain('filename="SKILL.md"');
+    expect(await file.text()).toBe(skillBody);
+  }
+  expect((await call(directDownload)).status).toBe(401);
+  expect((await call(room + "/files/" + seq + "?skill=1", b.cookie)).status).toBe(404);
+  expect(await (await call("saved?kind=skill", b.cookie)).json()).toEqual({ owner:b.id, saved:[] });
   const skillPath = "saved/" + skillSeq + "/download";
   expect((await call("saved", b.cookie, { action: "save", seq: skillSeq })).status).toBe(200);
+  expect((await call("saved", b.cookie, { action: "save", seq: skillSeq })).status).toBe(200);
+  expect(await (await call("saved?kind=skill", b.cookie)).json()).toMatchObject({
+    owner:b.id, saved:[{ kind:"skill", seq:skillSeq, body:skillBody }],
+  });
+  expect(await (await call("saved?kind=skill", c.cookie)).json()).toEqual({ owner:c.id, saved:[] });
   await call(room + "/remove", a.cookie, { person: b.id });
+  expect((await call(directDownload, b.cookie)).status).toBe(404);
   expect(await (await call(openRoom + "&latest=" + seq, b.cookie)).json()).toMatchObject({ rooms: [], detail: null });
   expect((await call(room, b.cookie)).status).toBe(404);
   expect((await call(room + "/posts", b.cookie, payload)).status).toBe(404);
@@ -643,6 +660,7 @@ async function managedGroup() {
     group:{link:string; owner:string}; posts:{seq:number}[]; requests:{id:string}[]; bans:{id:string}[];
   }>();
   await call("rooms",owner.cookie,{id,kind:"group",title:"Team"});
+  await mod(owner,"approval",{enabled:true});
   await call(room+"/invite",owner.cookie,{email:admin.email});
   await call(room+"/accept",admin.cookie,{});
   return { owner, admin, member, id, room, mod, target, write, join, detail };
@@ -729,6 +747,7 @@ it("lets a new address verify through a group link without granting membership u
   const owner = await login("owner@example.test");
   const id = uuid(), room = "rooms/" + id;
   await call("rooms", owner.cookie, { id, kind: "group", title: "Guest group" });
+  await call(room + "/moderate", owner.cookie, { action:"approval",enabled:true });
   const link = await call(room + "/moderate", owner.cookie, { action: "ensureLink" });
   const { token } = await link.json<{ token: string }>();
   const guest = await login("link-guest@example.test", token, false);
@@ -1593,6 +1612,35 @@ it.each(["deleteSelection", "clearHistory"])("stops a claimed automated reply af
   expect(await f.claim()).toBeNull();
 });
 
+it("releases only a declined desktop review while preserving the attempt and preventing replay", async () => {
+  const f = await generatedFixture();
+  expect((await f.approve()).ok).toBe(true);
+  for (const question of ["First question?", "Second question?"]) expect((await f.post(question)).ok).toBe(true);
+  const first = (await f.claim())!;
+  const decline = { action: "decline", source: first.source, nonce: first.nonce };
+  expect((await f.api(f.desktop.cookie, decline)).status).toBe(409);
+  const { inputHash } = await (await f.dispatch(first)).json<{ inputHash: string }>();
+  const stale = await f.finish(first, inputHash, "First answer.");
+  expect((await f.api(f.reviewer.cookie, decline)).status).toBe(409);
+  expect((await f.api(f.peer.cookie, decline)).status).toBe(409);
+  expect((await f.api(f.desktop.cookie, { ...decline, nonce: uuid() })).status).toBe(409);
+  expect(await f.claim()).toBeNull();
+  expect((await f.api(f.desktop.cookie, decline)).ok).toBe(true);
+  expect((await f.api(f.desktop.cookie, stale)).status).toBe(409);
+  expect((await f.dispatch(first, "check")).status).toBe(409);
+  const second = (await f.claim())!;
+  expect(second.source).toBeGreaterThan(first.source);
+  expect((await f.api(f.desktop.cookie, decline)).ok).toBe(true);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM inbox_generated_attempts WHERE owner=?")
+    .bind(f.desktop.id).first("n")).toBe(2);
+  expect(await f.db.prepare("SELECT occupied_until FROM inbox_generated_attempts WHERE nonce=?")
+    .bind(second.nonce).first("occupied_until")).toBeGreaterThan(Date.now());
+  const next = await (await f.dispatch(second)).json<{ inputHash: string }>();
+  expect((await f.api(f.desktop.cookie, await f.finish(second, next.inputHash, "Second answer."))).ok).toBe(true);
+  expect((await f.api(f.desktop.cookie, { action: "decline", source: second.source, nonce: second.nonce })).status).toBe(409);
+  expect(await f.claim()).toBeNull();
+});
+
 it.each([["", 60_000], ["?ownerReview=1", 300_000]] as const)("bounds the claim lifetime for review capability %s", async (query, limit) => {
   const f = await generatedFixture();
   expect((await f.approve()).ok).toBe(true);
@@ -2426,8 +2474,8 @@ it("routes each qualified mention to its own signed Twin and rejects cross-Twin 
   const firstNotice = await (await f.api(b.cookie,undefined,"?notice="+f.room+"&delegatedGroup=1")).json<{notice:{id:string}}>();
   await f.post("@Twin Queued before the second invitation",firstNotice.notice.id);
   const invite = (handle: string) => call(endpoint + "/twin", b.cookie, { action: "invite", actor: b.id, handle }, f.enabled);
-  expect((await invite("second")).status).toBe(409);
-  expect((await call(endpoint + "/moderate", a.cookie, { action: "promote", person: b.id })).status).toBe(200);
+  expect((await invite("second")).status).toBe(200);
+  expect((await call(endpoint + "/moderate", b.cookie, { action: "promote", person: b.id })).status).toBe(404);
   expect((await invite("TIGERTHONG")).status).toBe(409);
   expect((await invite("Second")).status).toBe(200);
   expect(await f.db.prepare("SELECT generated_notice FROM inbox_posts WHERE room=? AND body=?").bind(f.room,"@Twin Queued before the second invitation").first("generated_notice")).toBeNull();
@@ -2934,6 +2982,25 @@ it("shares only owner-approved skills and static plugins as a group bot with rea
     expect(download.headers.get("content-disposition")).toContain(name);
     expect(new TextDecoder().decode(await download.arrayBuffer())).toBe(data);
   }
+  for (const post of [posts[2], posts[3]]) {
+    const ctx = createExecutionContext();
+    const response = await worker.fetch(new Request(origin + "/api/saved", {
+      method: "POST", headers: { origin, cookie:member.cookie, "content-type":"application/json", "x-inbox-sender":member.id },
+      body: JSON.stringify({ action:"use", room:id, seq:post.seq }),
+    }), testEnv, ctx);
+    await waitOnExecutionContext(ctx);
+    expect(response.status).toBe(post === posts[3] ? 200 : 404);
+  }
+  expect(await (await call("saved/" + posts[3].seq + "/download", member.cookie)).text()).toBe(large);
+  for (const [post, content] of [[posts[2], plugin.body], [posts[3], large]] as const) {
+    const ctx = createExecutionContext();
+    const response = await worker.fetch(new Request(origin + "/api/saved", {
+      method: "POST", headers: { origin, cookie:owner.cookie, "content-type":"application/json", "x-inbox-sender":owner.id },
+      body: JSON.stringify({ action:"download", room:id, seq:post.seq, agent:{ kind:"bot", id:bot } }),
+    }), testEnv, ctx);
+    await waitOnExecutionContext(ctx);
+    expect(new TextDecoder().decode(await response.arrayBuffer())).toBe(content);
+  }
   expect((await call(room + "/bots", owner.cookie, { action: "remove", bot })).ok).toBe(true);
   expect((await share(owner, { ...skill, nonce: uuid() })).ok).toBe(false);
   expect((await share(owner, { ...plugin, nonce: uuid() })).ok).toBe(false);
@@ -3331,4 +3398,236 @@ it("estimates a fare once from owner-supplied rates and escalates a booking with
   const unsafe="Taxi fare for 8 km. Book the ride with your card.";
   expect(await ask(unsafe)).toBe(unsafe);
   expect(await env.INBOX_DB.prepare("SELECT phase FROM inbox_twin_missions WHERE room=?").bind(id).first("phase")).toBe("review");
+});
+
+it("scopes explicit skill actions to a visible post and an active bot or Twin of the signed-in member", async () => {
+  const owner = await login("owner@example.test"), member = await login("member@example.test");
+  const room = uuid(), base = "rooms/" + room, bot = uuid();
+  await call("rooms", owner.cookie, { id:room, kind:"group", title:"Review" });
+  await call(base + "/invite", owner.cookie, { email:member.email });
+  await call(base + "/accept", member.cookie, {});
+  const enabled = { INBOX_GENERATED_ANSWER:"1" };
+  const botSeat = { kind:"bot", id:bot };
+  const moderate = (action:string) => call(base + "/bots", owner.cookie, { action, bot });
+  expect((await call(base + "/bots", member.cookie, { action:"invite", owner:member.id, bot, name:"Planner" })).ok).toBe(true);
+  expect((await call(base + "/twin", owner.cookie, { action:"invite", actor:owner.id }, enabled)).ok).toBe(true);
+  const { twin } = await (await call(base + "/twin", owner.cookie, undefined, enabled)).json<{twin:{stamp:string}}>();
+  const twinSeat = { kind:"twin", stamp:twin.stamp };
+  const body = "# Weekly review\nList open issues.";
+  await call(base + "/posts", owner.cookie, { nonce:uuid(), kind:"skill", body });
+  const { posts } = await (await call(base, member.cookie)).json<{posts:{seq:number;body:string}[]}>();
+  const seq = posts.find(p => p.body === body)!.seq;
+  const act = async (who:typeof owner, agent:object | undefined, action="download", overrides={}, scan={}) => {
+    if (!agent && action === "download") return call(base + "/files/" + seq + "?skill=1", who.cookie);
+    const ctx = createExecutionContext();
+    const res = await worker.fetch(new Request(origin + "/api/saved", {
+      method:"POST", headers:{ origin, cookie:who.cookie, "content-type":"application/json", "x-inbox-sender":who.id },
+      body:JSON.stringify({ room, seq, agent, action, ...overrides }),
+    }), { ...testEnv, ...enabled, ...scan }, ctx);
+    await waitOnExecutionContext(ctx);
+    return res;
+  };
+  for (const action of ["download","use"]) {
+    expect((await act(member,botSeat,action,{}, { INBOX_SCAN_MODE:"required" })).status).toBe(503);
+  }
+  expect((await act(owner, botSeat)).status).toBe(404);
+  expect((await act(member, twinSeat)).status).toBe(404);
+  expect((await act(member, botSeat, "use", { room:uuid() })).status).toBe(404);
+  expect((await act(member, botSeat, "delete")).status).toBe(400);
+  expect((await call("saved", member.cookie, { action:"use", room, seq, agent:botSeat })).status).toBe(403);
+  const invoke = async (path: string, init: RequestInit) => {
+    const ctx = createExecutionContext();
+    const headers = new Headers(init.headers);
+    headers.set("origin", origin);
+    headers.set("cookie", member.cookie);
+    const response = await worker.fetch(new Request(origin + path, { ...init, headers }), testEnv, ctx);
+    await waitOnExecutionContext(ctx);
+    return response;
+  };
+  const scope = { owner:member.id, agent:{ kind:"bot" as const, id:bot }, room, seq, action:"use" as const };
+  const denied = bindInboxAgentAction(scope, async () => false, invoke);
+  await expect(denied()).rejects.toThrow("approval_required");
+  expect(await (await call("saved", member.cookie)).json()).toEqual({ saved:[] });
+  const allowed = bindInboxAgentAction(scope, async request => request.agent.kind === "bot" && request.agent.id === bot, invoke);
+  scope.agent.id = uuid();
+  const first = allowed();
+  await expect(allowed()).rejects.toThrow("approval_used");
+  expect(await first).toEqual({ ok:true });
+  expect((await moderate("mute")).ok).toBe(true);
+  for (const [who, agent] of [[member, undefined], [member, botSeat], [owner, twinSeat]] as const) {
+    expect(await (await act(who, agent)).text()).toBe(body);
+    expect((await act(who, agent, "use")).ok).toBe(true);
+    expect(await (await call("saved?kind=skill", who.cookie)).json()).toMatchObject({ owner:who.id, saved:[{ seq, body }] });
+  }
+  const file=uuid(), db=env.INBOX_DB;
+  const part="gz:"+gzipSync(Buffer.alloc(750_000, 65)).toString("base64");
+  await db.prepare(`INSERT INTO inbox_posts(room,author,nonce,kind,body,created)
+    VALUES(?,?,?,'text','notes.txt',?)`).bind(room,owner.id,file,Date.now()).run();
+  const fileSeq=await db.prepare("SELECT seq FROM inbox_posts WHERE nonce=?").bind(file).first<number>("seq");
+  await db.batch([
+    db.prepare(`INSERT INTO inbox_uploads(id,room,author,nonce,name,digest,size,created,ready,post)
+      VALUES(?,?,?,?,'notes.txt','fixture',6750000,?,1,?)`).bind(file,room,owner.id,file,Date.now(),fileSeq),
+    ...Array.from({length:9},(_,i)=>db.prepare("INSERT INTO inbox_upload_parts(upload,part,data) VALUES(?,?,?)").bind(file,i,part)),
+  ]);
+  const reading=await act(member,botSeat,"download",{seq:fileSeq});
+  expect(reading.status).toBe(200);
+  expect((await moderate("remove")).ok).toBe(true);
+  await expect(reading.arrayBuffer()).rejects.toThrow();
+  expect((await act(member,botSeat,"download",{seq:fileSeq})).status).toBe(404);
+  expect((await act(member, botSeat)).status).toBe(404);
+  expect((await act(member, botSeat, "use")).status).toBe(404);
+  expect((await call(base + "/bots", member.cookie, { action:"add", bot })).ok).toBe(true);
+  expect((await moderate("ban")).ok).toBe(true);
+  expect((await act(member, botSeat)).status).toBe(404);
+  expect((await act(member, botSeat, "use")).status).toBe(404);
+  expect((await call(base + "/bots", member.cookie, { action:"add", bot })).ok).toBe(false);
+  expect(await (await act(member, undefined)).text()).toBe(body);
+  expect((await call(base + "/twin", owner.cookie, { action:"remove", actor:owner.id, stamp:twin.stamp }, enabled)).ok).toBe(true);
+  expect((await act(owner, twinSeat)).status).toBe(404);
+  expect((await call(base + "/twin", owner.cookie, { action:"invite", actor:owner.id }, enabled)).ok).toBe(true);
+  expect((await act(owner, twinSeat, "use")).status).toBe(404);
+  expect((await call(base + "/leave", member.cookie, {})).ok).toBe(true);
+  expect((await act(member, undefined)).status).toBe(404);
+});
+
+it("keeps group history private, admits link holders by default, and invalidates links on visibility changes", async () => {
+  const a = await login("owner@example.test"), b = await login("member@example.test");
+  const id = uuid(), room = "rooms/"+id;
+  const permissions = (who:typeof a,action:string,fields={}) => call(room+"/moderate",who.cookie,{action,...fields});
+  const find = async () => (await call("groups?search=FIRST",b.cookie)).json<{groups:{title:string;members:number;token:string}[]}>();
+  const join = (token:string) => call("join",b.cookie,{token});
+  await call("rooms",a.cookie,{id,kind:"group",title:"First meeting"});
+  await call(room+"/posts",a.cookie,{kind:"text",body:"Private note",nonce:uuid()});
+  expect(await find()).toEqual({groups:[]});
+  const old = await (await permissions(a,"ensureLink")).json<{token:string}>();
+  expect((await permissions(b,"visibility",{enabled:true})).status).toBe(404);
+  expect((await permissions(a,"visibility",{enabled:true})).ok).toBe(true);
+  expect((await join(old.token)).status).toBe(404);
+  const {groups} = await find();
+  const token = groups[0]!.token;
+  expect(groups).toEqual([{title:"First meeting",members:1,token}]);
+  expect((await call(room,b.cookie)).status).toBe(404);
+  await permissions(a,"approval",{enabled:true});
+  expect(await (await join(token)).json()).toEqual({id,state:"requested"});
+  expect(await (await call(room,a.cookie)).json()).toMatchObject({requests:[{id:b.id}]});
+  expect((await permissions(a,"approve",{person:b.id})).ok).toBe(true);
+  await permissions(a,"approval",{enabled:false});
+  const publicView = await (await call(room,b.cookie)).json();
+  expect(publicView).toMatchObject({posts:[]});
+  expect(JSON.stringify(publicView)).not.toContain(a.email);
+  expect((await permissions(a,"ban",{person:b.id})).ok).toBe(true);
+  expect((await join(token)).status).toBe(404);
+  expect(await find()).toEqual({groups:[]});
+  await permissions(a,"unban",{person:b.id});
+  await permissions(a,"visibility",{enabled:false});
+  expect((await join(token)).status).toBe(404);
+  const link = await (await permissions(a,"ensureLink")).json<{token:string}>();
+  await call(room+"/invite",a.cookie,{email:b.email});
+  expect(await (await join(link.token)).json()).toEqual({id,state:"active"});
+});
+
+it.each(["twin","both"])("admits %s via a named invitation without promotion and revokes the right seat",async mode=>{
+  const owner=await login("owner@example.test"), member=await login("member@example.test",undefined,"tigerthong");
+  const id=uuid(), base="rooms/"+id, flags={INBOX_GENERATED_ANSWER:"1"};
+  const address=mode==="both"?"@TigerThong":"@AITwin.TigerThong";
+  const create=await call("rooms",owner.cookie,{id,kind:"group",title:"Invites",accountsOnly:true,invitees:[address]},flags);
+  expect(create.ok).toBe(true);
+  expect(await (await call("rooms",member.cookie)).json()).toMatchObject({rooms:[{state:"pending",joinAs:mode}]});
+  expect((await call(base,member.cookie)).status).toBe(404);
+  expect((await call(base+"/accept",member.cookie,{})).ok).toBe(true);
+  const {twin}=await (await call(base+"/twin",owner.cookie,undefined,flags)).json<{twin:{handle:string;stamp:string}}>();
+  expect(twin.handle).toBe("tigerthong");
+  expect((await call(base+"/moderate",member.cookie,{action:"newLink"})).status).toBe(404);
+  expect((await call(base+"/posts",member.cookie,{nonce:uuid(),kind:"text",body:"Hello"})).ok).toBe(mode==="both");
+  expect((await call(base+"/twin",owner.cookie,{action:"remove",actor:owner.id,stamp:twin.stamp},flags)).ok).toBe(true);
+  expect((await call(base,member.cookie)).ok).toBe(mode==="both");
+  expect((await call(base+"/twin",member.cookie,{action:"invite",actor:member.id,handle:"tigerthong"},flags)).ok).toBe(false);
+});
+
+it("lets three consenting Twins answer an ordinary human post, caps the chain and cancels on removal", async () => {
+  const f = await generatedFixture(true,false,undefined,undefined,false,true,
+    {name:"Group",instructions:"Answer as yourself.",approval:"automatic",context:"recent"},"amber","brook");
+  expect((await f.approve("generated-group-mandate-v7")).ok).toBe(true);
+  const third = await login("third@example.test",undefined,"cedar"), base="rooms/"+f.room;
+  const members = [f.desktop,f.peer,third], ids=[f.id];
+  const twin = (p:typeof third, action:string, extra={}) =>
+    call(base+"/twin",p.cookie,{action,actor:p.id,...extra},f.enabled);
+  const say = (body:string) => call(base+"/posts",f.desktop.cookie,{body,nonce:uuid(),kind:"text"},f.enabled);
+  await call(base+"/invite",f.desktop.cookie,{email:third.email});
+  await call(base+"/accept",third.cookie,{});
+  for (const p of [f.peer,third]) {
+    expect((await twin(p,"invite",{handle:p.username})).ok).toBe(true);
+    const ref = await f.db.prepare("SELECT room||'.'||stamp AS ref FROM inbox_group_twins WHERE room=? AND owner=?")
+      .bind(f.room,p.id).first<string>("ref");
+    const grant=uuid(), pairing=uuid();
+    ids.push(grant);
+    const desktop=await f.db.prepare("SELECT id FROM session WHERE userId=? LIMIT 1").bind(p.id).first<string>("id");
+    const reviewer=uuid();
+    await f.db.batch([
+      f.db.prepare(`INSERT INTO session(id,userId,token,expiresAt,createdAt,updatedAt)
+        SELECT ?,userId,?,expiresAt,createdAt,updatedAt FROM session WHERE id=?`).bind(reviewer,uuid(),desktop),
+      f.db.prepare(`INSERT INTO inbox_twin_pairings(id,origin,owner,desktop_session,review_session,inbox_session,public_key,fingerprint,twin,revision,expires,signed)
+        SELECT ?1,origin,?2,?3,?4,?4,public_key,fingerprint,?5,revision,expires,1 FROM inbox_twin_pairings WHERE id=?6`)
+        .bind(pairing,p.id,desktop,reviewer,uuid(),f.pairing),
+      f.db.prepare(`INSERT INTO inbox_generated_grants(id,owner,pairing,provider,rooms,expires,mandate_approved)
+        SELECT ?,?,?,provider,?,expires,1 FROM inbox_generated_grants WHERE id=?`).bind(grant,p.id,pairing,JSON.stringify([ref]),f.id),
+      f.db.prepare("UPDATE inbox_generated_grants SET after_seq=0 WHERE id=?").bind(grant),
+    ]);
+  }
+  const current = () => f.db.prepare("SELECT * FROM inbox_twin_discussions WHERE room=?").bind(f.room)
+    .first<{step:number;source:number;turn_limit:number;first_id:string;second_id:string;third_id:string}>();
+  for (const p of members) {
+    await say("Hi!");
+    expect(await current()).toBeNull();
+    expect((await twin(p,"ready",{enabled:true,participants:ids})).ok).toBe(true);
+  }
+  await say("@AITwin.brook Hello");
+  expect(await current()).toBeNull();
+  await say("Hi!");
+  for (let i=0;i<3;i++) {
+    const row=(await current())!;
+    expect(row).toMatchObject({step:i,turn_limit:3});
+    if (i===2) {
+      const { historySnapshot } = await import("../src/inbox-group-mandate");
+      const history = async () => JSON.parse((await f.db.prepare("SELECT ("+historySnapshot+") AS history")
+        .bind(f.desktop.id,f.id,null,null,row.source).first<string>("history"))!);
+      const speaker = members[ids.findIndex(value => value === row.first_id)]!;
+      expect(await history()).toEqual([]);
+      expect((await twin(speaker,"history",{grant:f.id,enabled:true})).ok).toBe(true);
+      expect(await history()).toEqual([{seq:expect.any(Number),text:"@AITwin."+speaker.username+": Hello!"}]);
+      expect((await twin(speaker,"history",{grant:f.id,enabled:false})).ok).toBe(true);
+      expect(await history()).toEqual([]);
+    }
+    const id=[row.first_id,row.second_id,row.third_id][i]!;
+    await f.db.prepare(`INSERT INTO inbox_generated_receipts(owner,source,grant_id,nonce,answer,signature,output_hash,mandate_approved)
+      SELECT owner,?,id,?,'Hello!','fixture','fixture',1 FROM inbox_generated_grants WHERE id=?`).bind(row.source,uuid(),id).run();
+  }
+  expect(await current()).toBeNull();
+  await say("Let’s talk crypto.");
+  expect(await current()).toMatchObject({turn_limit:6});
+  expect((await twin(third,"stopDiscussion")).ok).toBe(true);
+  expect(await current()).toBeNull();
+  for (const p of members) await twin(p,"ready",{enabled:true,participants:ids});
+  await say("Hello");
+  expect(await current()).toMatchObject({step:0});
+  await call(base+"/moderate",f.desktop.cookie,{action:"ban",person:third.id});
+  expect(await current()).toBeNull();
+  expect(await f.claim()).toBeNull();
+  expect((await twin(third,"ready",{enabled:true,participants:ids})).ok).toBe(false);
+});
+
+it("keeps encrypted groups human-only when inviting by handle and rejects cloud Twin invitations",async()=>{
+  const owner=await login("owner@example.test"), member=await login("member@example.test",undefined,"guest-chat");
+  const id=uuid(), flags={INBOX_GENERATED_ANSWER:"1"}, twin="@AITwin.guest-chat";
+  const group={id,kind:"group",title:"Encrypted group",encrypted:true,accountsOnly:true};
+  expect((await call("rooms",owner.cookie,{...group,invitees:[twin]},flags)).status).toBe(409);
+  expect((await call("rooms",owner.cookie,{...group,invitees:["@guest-chat"]},flags)).ok).toBe(true);
+  const room="rooms/"+id;
+  expect((await call(room+"/invite",owner.cookie,{email:twin},flags)).status).toBe(409);
+  expect((await call(room+"/accept",member.cookie,{})).ok).toBe(true);
+  const detail=await (await call(room,owner.cookie)).json<{members:{id:string;email:string;twinInvited?:boolean}[]}>();
+  const guest=detail.members.find(v=>v.id===member.id);
+  expect(guest?.email).toBe("@guest-chat");
+  expect(guest?.twinInvited).toBeFalsy();
+  expect((await call(room+"/posts",member.cookie,{nonce:uuid(),kind:"text",body:"Hello"})).ok).toBe(false);
 });

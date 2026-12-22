@@ -76,6 +76,9 @@ export async function pendingBotTurns(db: D1Database, user: string) {
     .all<BotRow>();
   return json({ jobs: rows.results });
 }
+const botOwner = `CASE WHEN u.id!=?2 AND (SELECT handles_only FROM inbox_rooms WHERE id=?1)=1
+  THEN '@'||(SELECT handle FROM inbox_twin_handles WHERE owner=u.id) ELSE u.email END`;
+
 export async function roomBots(
   req: Request,
   db: D1Database,
@@ -96,7 +99,7 @@ export async function roomBots(
     const [members, rounds, bans] = await db.batch<BotRow>([
       db
         .prepare(
-          `SELECT b.id,b.name,b.username,u.email AS owner,
+          `SELECT b.id,b.name,b.username,${botOwner} AS owner,
           EXISTS(SELECT 1 FROM inbox_bot_restrictions s WHERE s.room=?1 AND s.bot=b.id) AS muted FROM inbox_room_bots rb JOIN inbox_bots b ON b.id=rb.bot
         JOIN "user" u ON u.id=b.owner WHERE rb.room=?1 AND ${active} ORDER BY b.name,b.id`,
         )
@@ -109,7 +112,7 @@ export async function roomBots(
            WHERE q.room=?1 AND m.person=?2 AND m.state='active' AND q.expires>?3`,
         )
         .bind(room, user, Date.now()),
-      db.prepare(`SELECT b.id,b.name,u.email AS owner FROM inbox_bot_restrictions s JOIN inbox_bots b ON b.id=s.bot
+      db.prepare(`SELECT b.id,b.name,${botOwner} AS owner FROM inbox_bot_restrictions s JOIN inbox_bots b ON b.id=s.bot
         JOIN "user" u ON u.id=b.owner WHERE s.room=?1 AND s.banned=1 AND EXISTS(${groupManager})`).bind(room,user),
     ]);
     return json({ ...(bans.results.length && {banned:bans.results}),

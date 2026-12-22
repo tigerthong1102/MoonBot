@@ -169,7 +169,7 @@ export function workSharing({ el, api, node, icon, context, enqueue, errorText, 
       if (isSkill && saved?.length) {
         const list = node("div", "");
         list.className = "share-saved";
-        choices.append(node("small", t("personalInbox.savedSkills")), list);
+        choices.append(node("small", t("personalInbox.savedSkills") + " · " + t("rail.localPersonal")), list);
         search.oninput = () => {
           query = search.value.trim();
           const matches = saved.filter(p => skillTitle(p.body).toLowerCase().includes(query.toLowerCase()));

@@ -245,6 +245,7 @@ const bridge = {
     },
     openPersonalInbox: () => ipcRenderer.invoke("personal-inbox:open"),
     personalInbox: {
+      personalSkills: () => ipcRenderer.invoke("personal-inbox:personal-skills"),
       routineQuestionChoices: room => ipcRenderer.invoke("personal-inbox:routine-question-choices",room),
       shareRoutineQuestion: (routine,owner,room,peer) => ipcRenderer.invoke("personal-inbox:routine-question-share",routine,owner,room,peer),
       stopRoutineQuestion: () => ipcRenderer.invoke("personal-inbox:routine-question-stop"),

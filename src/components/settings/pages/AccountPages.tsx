@@ -85,9 +85,6 @@ export function AccountPage() {
         {(summary.usernameRequired || summary.username) && <SettingsLinkRow title={t("personalInbox.twinUsernameChoose")} onClick={() => {
           void window.ogb?.openPersonalInbox?.().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
         }} />}
-        {summary.username && <SettingRow title={t("settings.aiTwin.title")}>
-          <span className="select-all" dir="ltr">@Twin.{summary.username}</span>
-        </SettingRow>}
         {summary.username && <SettingRow title="AI Council · AI Twin">
           <div className="grid gap-1 break-all" dir="ltr">
             <span className="select-all">@AICouncil.{summary.username}</span>

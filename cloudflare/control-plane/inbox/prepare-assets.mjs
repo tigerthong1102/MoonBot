@@ -32,7 +32,7 @@ const sharedKeys = new Set([
   "chat.preview.share", "native.context.saveImageAs", "code.saveAsFile", "attach.showInFolder", "attach.showInFinder", "attach.previewAria",
   "pdf.zoomIn", "pdf.fitWidth", "inbox.action.previous", "inbox.action.next", "settings.customThemes.loading", "remoteDesktop.previewUnavailable",
   "sidebar.section.expand", "sidebar.section.collapse", "common.copy", "attach.copyImage", "attach.download", "chat.reply", "sidebar.bot.pin", "sidebar.section.pinned", "chat.unpin", "trace.action.select", "trace.action.forward", "common.delete",
-  "common.save", "common.cancel", "common.close", "attach.image", "chat.retry", "chat.copyMessage", "chat.copyMessageDone", "chat.copyMessageFailed",
+  "common.saved", "rail.localPersonal", "common.save", "common.cancel", "common.close", "attach.image", "chat.retry", "chat.copyMessage", "chat.copyMessageDone", "chat.copyMessageFailed",
   "chat.jumpToLatestAria", "chat.day.today", "chat.day.yesterday", "chat.draftBlock.title", "chat.find",
   "chat.find.failed", "chat.find.unavailable", "chat.find.searching", "chat.find.placeholder", "chat.find.position", "chat.find.noResults", "chat.find.previous", "chat.find.next", "chat.find.close",
   "fileComments.sent", "people.remove", "composer.failed.dismissAria",

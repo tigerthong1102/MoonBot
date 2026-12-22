@@ -1,4 +1,5 @@
 import Combine
+import Network
 import SwiftUI
 import UIKit
 import WebKit
@@ -63,25 +64,44 @@ struct PersonalInboxView: View {
 
     let origin: URL
     @State private var attempt = 0
+    @State private var canRetryAutomatically = true
 
     var body: some View {
-        InboxAttempt(origin: origin) { attempt += 1 }.id(attempt)
+        InboxAttempt(origin: origin, canRetryAutomatically: canRetryAutomatically) { automatic in
+            canRetryAutomatically = !automatic
+            attempt += 1
+        }.id(attempt)
     }
 }
 
 private struct InboxAttempt: View {
     let origin: URL
-    let retry: () -> Void
+    let canRetryAutomatically: Bool
+    let retry: (Bool) -> Void
     @State private var ready = false
     @State private var failed = false
 
     var body: some View {
-        if failed {
+        if failed && !ready && canRetryAutomatically {
+            ProgressView().accessibilityLabel("Messages").task {
+                try? await Task.sleep(for: .milliseconds(800))
+                if !Task.isCancelled { retry(true) }
+            }
+        } else if failed {
             ContentUnavailableView {
                 Label("Couldn't load", systemImage: "bubble.left.and.bubble.right")
             } actions: {
-                Button("Retry", action: retry).buttonStyle(.borderedProminent).controlSize(.large)
+                Button("Retry") { retry(false) }.buttonStyle(.borderedProminent).controlSize(.large)
                     .accessibilityIdentifier("retry-personal-inbox")
+            }
+            .task {
+                guard !ready else { return }
+                var offline = false
+                for await path in NWPathMonitor() {
+                    guard !Task.isCancelled else { return }
+                    if path.status == .satisfied && offline { retry(false); return }
+                    offline = path.status != .satisfied
+                }
             }
         } else {
             InboxWebPage(origin: origin) { loaded in
@@ -258,7 +278,7 @@ struct InboxWebPage: UIViewRepresentable {
                 guard let webView else { return }
                 let script = """
                 (() => {
-                  const panels = ['inbox', 'signin', 'twin-username-setup'].map(id => document.getElementById(id)).filter(Boolean);
+                  const panels = ['inbox', 'signin', 'twin-username-setup', 'startup-retry'].map(id => document.getElementById(id)).filter(Boolean);
                   if (!panels.length) return 'missing';
                   return panels.some(panel => !panel.hidden) ? 'ready' : 'loading';
                 })()

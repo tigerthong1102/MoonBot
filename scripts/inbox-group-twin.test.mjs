@@ -213,15 +213,15 @@ it("lists matching Twin handles to a regular group member and inserts the select
   const input = (text) => { draft.value = text; draft.dispatchEvent(new Event("input")); };
   input("@");
   await flush();
-  expect([...choices.children].map(node => node.textContent)).toEqual(["@Twin.tigerthong", "@Twin.second"]);
+  expect([...choices.children].map(node => node.textContent)).toEqual(["@AITwin.tigerthong", "@AITwin.second"]);
   expect(control.hidden).toBe(true);
   input("@Twin.se");
   await flush();
   expect(choices.children).toHaveLength(1);
   expect(suggest.focusSuggestion()).toBe(true);
-  expect(document.activeElement.textContent).toBe("@Twin.second");
+  expect(document.activeElement.textContent).toBe("@AITwin.second");
   document.activeElement.click();
-  expect(draft.value).toBe("@Twin.second ");
+  expect(draft.value).toBe("@AITwin.second ");
   expect(choices.children).toHaveLength(0);
 });
 

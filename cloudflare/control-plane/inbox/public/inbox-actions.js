@@ -16,7 +16,7 @@ export function messageGestures(target, tap, menu) {
   target.addEventListener("pointerdown", event => {
     cancel();
     suppressUntil = 0;
-    if (event.target.closest("button:not(.photo-open), a") || event.pointerType === "mouse" || !event.isPrimary || event.button !== 0) return;
+    if (event.target.closest("button:not(.photo-open):not(.use-skill), a") || event.pointerType === "mouse" || !event.isPrimary || event.button !== 0) return;
     press = { x: event.clientX, y: event.clientY, id: event.pointerId };
     timer = setTimeout(() => open(press.x, press.y), 450);
   });
@@ -34,8 +34,13 @@ export function messageGestures(target, tap, menu) {
     const rect = target.getBoundingClientRect();
     open(rect.left + rect.width / 2, rect.top + rect.height / 2);
   };
+  target.addEventListener("click", event => {
+    if (performance.now() < suppressUntil) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
   target.onclick = event => {
-    if (performance.now() < suppressUntil) { event.preventDefault(); return; }
     if (!event.target.closest("button:not(.photo-open), a, audio")) tap(event);
   };
 }
@@ -96,7 +101,9 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
       ? (item.img ? "native.context.saveImageAs" : "code.saveAsFile") : "attach.download";
     return action(key, "down", () => {
       close();
-      if (visible(item)) requestDownload(item.post.body, item.url).click();
+      if (!visible(item)) return;
+      if (item.post.kind === "skill") requestDownload("SKILL.md", item.url + "?skill=1").click();
+      else requestDownload(item.post.body, item.url).click();
     });
   }
   function view(item) {
@@ -302,7 +309,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
         if (visible(item)) status(t(copied === "copied" ? "chat.copyMessageDone" : "chat.copyMessageFailed"));
       })));
     }
-    if (item.post.kind === "file") list.append(saveFile(item));
+    if (item.post.kind === "file" || item.post.kind === "skill") list.append(saveFile(item));
     list.append(action(pinned() === String(item.post.seq) ? "chat.unpin" : "sidebar.bot.pin", "pin", run(() => pin(item))));
     if (canForward()) list.append(action("trace.action.forward", "forward", run(() => forward([item]))));
     list.append(action("trace.action.select", "select", run(() => toggle(item))));

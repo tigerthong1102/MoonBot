@@ -20,6 +20,7 @@
       <h1 class="sr" data-i18n="personalInbox.messages">Messages</h1>
       <p role="status" id="status"></p>
       <div aria-live="polite"><button type="button" id="message-alert" hidden></button></div>
+      <button type="button" class="ui-button" id="startup-retry" data-i18n="chat.retry" hidden>Retry</button>
       <section id="stop-mail" hidden>
         <button class="ui-button" id="stop-button"></button>
         <p id="stop-result" role="status"></p>
@@ -75,7 +76,7 @@
               <label
                 ><span id="target-label" data-i18n="personalInbox.contactTarget">Email or @username</span><input dir="auto" name="target" autocapitalize="off" autocomplete="off" spellcheck="false" required
               /></label>
-              <label id="group-recipients" hidden><span data-i18n="personalInbox.groupRecipients">Invite by email</span><input dir="auto" name="invitees" maxlength="2050" /></label>
+              <label id="group-recipients" hidden><span data-i18n="personalInbox.groupRecipients">Invite by email, @username or @AITwin.username</span><input dir="auto" name="invitees" placeholder="@username, @AITwin.username" maxlength="2050" /></label>
               <label class="invitation-language" hidden><span data-i18n="personalInbox.recipientLanguage">Recipient’s language</span><inbox-select name="locale"></inbox-select></label>
               <label id="private-choice"><input type="checkbox" name="encrypted" checked><span data-i18n="privacy.choice">End-to-end encryption</span></label>
               <div role="status" id="twin-unavailable" hidden></div>
@@ -136,7 +137,7 @@
         </aside>
         <section id="saved" hidden>
           <button class="ui-button list-back" type="button" data-i18n="personalInbox.backRooms">← Conversations</button>
-          <h2 data-i18n="personalInbox.saved">Your skills and tasks</h2>
+          <h2><span data-i18n="skills.library.title">Skills library</span> · <span data-i18n="rail.localPersonal">Personal</span></h2>
           <div id="saved-list"></div>
         </section>
         <section id="room">
@@ -175,7 +176,7 @@
               </form>
               <form id="invite" hidden>
                 <h3 data-i18n="personalInbox.inviteGroup">Invite to group</h3>
-                <label><span data-i18n="personalInbox.inviteEmail">Email address to invite</span><input dir="ltr" name="email" inputmode="email" autocomplete="off" autocapitalize="off" maxlength="255" placeholder="@email@example.com" pattern="\s*@?[^@\s]+@[^@\s]+\.[^@\s]+\s*" required /></label>
+                <label><span data-i18n="personalInbox.inviteEmail">Email, @username or @AITwin.username</span><input dir="ltr" name="email" inputmode="text" autocomplete="off" autocapitalize="off" maxlength="255" placeholder="@username, @AITwin.username" required /></label>
                 <label class="invitation-language" hidden><span data-i18n="personalInbox.recipientLanguage">Recipient’s language</span><inbox-select name="locale"></inbox-select></label>
                 <button class="ui-button" type="button" id="cancel-invite" data-i18n="personalInbox.withdraw">Withdraw invitation to this email</button>
                 <button class="ui-button" type="submit" data-i18n="personalInbox.sendInvitation">Send invitation</button>

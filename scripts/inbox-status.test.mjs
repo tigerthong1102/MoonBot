@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { blockedPeopleSync, inboxStatus } from "../cloudflare/control-plane/inbox/public/inbox-status.js";
+import { blockedPeopleSync, inboxStatus, readInboxProfile } from "../cloudflare/control-plane/inbox/public/inbox-status.js";
 
 afterEach(() => vi.useRealTimers());
 
@@ -55,4 +55,35 @@ it("refreshes an open blocked list across devices without replacing identical ro
   open = false;
   await closing;
   expect(render).toHaveBeenCalledTimes(2);
+});
+
+it.each([new TypeError("offline"), { status: 502 }, { status: 503 }, { status: 504 }])(
+  "recovers from one transient profile failure %j",
+  async error => {
+    vi.useFakeTimers();
+    const read = vi.fn().mockRejectedValueOnce(error).mockResolvedValueOnce({ id: "member" });
+    const pending = readInboxProfile(read);
+    await vi.advanceTimersByTimeAsync(400);
+    await expect(pending).resolves.toEqual({ id: "member" });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  },
+);
+
+it.each([401, 403, 429])("does not retry a profile response with status %i", async status => {
+  const read = vi.fn().mockRejectedValue({ status });
+  await expect(readInboxProfile(read)).rejects.toEqual({ status });
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
+it("aborts stalled profile reads before the native readiness timeout and stops after one retry", async () => {
+  vi.useFakeTimers();
+  const read = vi.fn(signal => new Promise((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  }));
+  const result = expect(readInboxProfile(read)).rejects.toMatchObject({ name: "AbortError" });
+  await vi.advanceTimersByTimeAsync(12000);
+  await result;
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(vi.getTimerCount()).toBe(0);
 });

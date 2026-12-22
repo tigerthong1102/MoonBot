@@ -57,7 +57,14 @@ export const contactTitle = `SELECT CASE WHEN r.contact_peer IS NULL THEN u.emai
   WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1`;
 
 export async function requireAccounts(db:D1Database, addresses:string[]) {
-  const unique = [...new Set(addresses)];
+  const handles = [...new Set(addresses.filter(s => s.startsWith("@")).map(s => s.replace(/^@(?:aitwin\.)?/,"")))];
+  if (handles.length) {
+    const count = await db.prepare(`SELECT count(*) AS total FROM inbox_twin_handles h
+      JOIN "user" u ON u.id=h.owner AND u.emailVerified=1 WHERE handle IN (${handles.map(() => "?").join(",")})`)
+      .bind(...handles).first<number>("total");
+    if (count !== handles.length) throw new HTTPError(404,"contact_unavailable");
+  }
+  const unique = [...new Set(addresses.filter(s => !s.startsWith("@")))];
   if (!unique.length) return;
   const count = await db.prepare(`SELECT count(*) AS total FROM "user" WHERE emailVerified=1 AND email IN (
     ${unique.map(() => "?").join(",")})`).bind(...unique).first<number>("total");

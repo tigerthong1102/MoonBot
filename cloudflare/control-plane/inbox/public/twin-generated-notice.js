@@ -2,7 +2,7 @@ import { groupMissionLabels } from "./group-mission.js";
 
 export function prepareInboxPost(previous, { room, kind, body, generatedNotice }) {
   if (!body) return null;
-  if (kind === "text") body = body.replace(/^@aitwin\.(?=[a-z][a-z0-9_-]{2,29} )/i, "@Twin.");
+  if (kind === "text") body = body.replace(/^@(?:ai)?twin\.(?=[a-z][a-z0-9_-]{2,29} )/i, "@AITwin.");
   if (previous?.room === room && previous.kind === kind && previous.body === body) {
     return { ...previous, generatedNotice: previous.generatedNotice === generatedNotice ? generatedNotice : undefined };
   }

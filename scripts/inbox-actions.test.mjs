@@ -69,7 +69,7 @@ function setup(kind, remove=false) {
 it.each(["text", "file", "task", "skill"])("right-click actions for %s respect type and permissions", kind => {
   const { open, find, reply } = setup(kind);
   open();
-  expect(Boolean(find("code.saveAsFile") ?? find("attach.download"))).toBe(kind === "file");
+  expect(Boolean(find("code.saveAsFile") ?? find("attach.download"))).toBe(kind === "file" || kind === "skill");
   expect(find("common.delete")).toBeDefined();
   find("chat.reply").click();
   expect(reply).toHaveBeenCalledWith("");

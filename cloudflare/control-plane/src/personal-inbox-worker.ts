@@ -9,7 +9,7 @@ import { inboxGeneratedAnswer } from "./inbox-generated-answer";
 import { inboxExactAnswer } from "./inbox-exact-answer";
 import { inboxTwinPairing } from "./inbox-twin-pairing";
 import { inboxLanguage, supportedInboxLanguage } from "./inbox-language";
-import { previewGroup } from "./inbox-group";
+import { linkCondition, previewGroup } from "./inbox-group";
 import { pushConfig, registerInboxPush } from "./inbox-push";
 import { InboxSignals, notifyRoom } from "./inbox-signals";
 export { InboxSignals };
@@ -107,7 +107,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
       if (!input.success) return errorResponse(400, "invalid_request");
       const inviteKey = req.headers.get("x-inbox-invite");
       const validLink = inviteKey && z.uuid().safeParse(inviteKey).success && await env.DB.prepare(
-        "SELECT 1 FROM inbox_rooms WHERE invite_key=? AND invite_until>? AND kind='group'").bind(inviteKey,Date.now()).first();
+        `SELECT 1 FROM inbox_rooms WHERE ${linkCondition}`).bind(inviteKey,Date.now()).first();
       if (!validLink && !(await allowPilotLogin(env, input.data.email.toLowerCase())))
         return url.pathname.endsWith("send-verification-otp")
           ? json({ ok: true })

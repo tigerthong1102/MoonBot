@@ -110,6 +110,7 @@ export async function secureInbox(
       AND EXISTS(SELECT 1 FROM inbox_members WHERE room=?1 AND person=?2 AND state='active')
       AND NOT EXISTS(SELECT 1 FROM inbox_room_bots WHERE room=?1)
       AND NOT EXISTS(SELECT 1 FROM inbox_group_twins WHERE room=?1)
+      AND NOT EXISTS(SELECT 1 FROM inbox_members WHERE room=?1 AND state='pending' AND join_as!='person')
       AND NOT EXISTS(SELECT 1 FROM inbox_twin_missions WHERE room=?1)
       AND NOT EXISTS(SELECT 1 FROM inbox_uploads WHERE room=?1 AND post IS NULL)`,
       )

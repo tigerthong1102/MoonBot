@@ -114,11 +114,11 @@ it("delivers private group invitations, enforces join history and revocation, an
   await call(room + "/posts", a.cookie, text);
   expect((await call(room + "/posts", b.cookie, text)).status).toBe(404);
   const memberRooms = async () => (await call("rooms", b.cookie)).json();
-  expect(await memberRooms()).toMatchObject({ rooms: [{ id, snippet: null }] });
+  expect(await memberRooms()).toMatchObject({ rooms: [{ id, snippet: null, snippetKind: null }] });
   const openRoom = "rooms?open=" + id;
   expect(await (await call(openRoom, b.cookie)).json()).toMatchObject({ detail: null });
   await call(room + "/accept", b.cookie, {});
-  expect(await memberRooms()).toMatchObject({ rooms: [{ id, snippet: null }] });
+  expect(await memberRooms()).toMatchObject({ rooms: [{ id, snippet: null, snippetKind: null }] });
   expect(await (await call(openRoom, b.cookie)).json()).toMatchObject({ detail: { posts: [] } });
   await call(room + "/accept", c.cookie, {});
   const payload = { kind: "task", nonce: uuid(), body: "Đối chiếu tháng 10" };
@@ -200,6 +200,9 @@ it("protects a direct chat against invite substitution, spam after blocking and 
   expect((await call(room + "/posts", a.cookie, message)).status).toBe(404);
   await call(room + "/accept", b.cookie, {});
   expect((await call(room + "/posts", a.cookie, message)).status).toBe(200);
+  expect(await (await call("rooms", b.cookie)).json()).toMatchObject({
+    rooms: [{ id, snippetKind: "skill", snippet: message.body }],
+  });
   expect(
     (await call(room + "/posts", a.cookie, { ...message, nonce: uuid(), body: "sk-proj-" + "a".repeat(32) }))
       .status,

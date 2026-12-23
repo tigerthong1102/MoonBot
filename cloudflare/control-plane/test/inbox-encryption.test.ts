@@ -61,6 +61,9 @@ test("only verified device keys can open the sealed message, the service stores 
   ).json<{ posts: { seq: number; body: string; sealed: string }[] }>();
   expect(posts).toHaveLength(1);
   expect(posts[0].body).toBe("");
+  expect(await (await call("rooms", b.cookie)).json()).toMatchObject({
+    rooms: [{ id: room, snippet: null, snippetKind: null }],
+  });
   const row = await testEnv.DB.prepare("SELECT * FROM inbox_posts WHERE room=?").bind(room).first();
   expect(JSON.stringify(row)).not.toContain(text);
   expect(JSON.stringify(row)).not.toContain(file.name);

@@ -24,7 +24,7 @@
     "newMessages": "新しいメッセージ"
   },
   "pt-br": {
-    "invite": "Convite para chat",
+    "invite": "Convite para conversar",
     "newMessages": "Novas mensagens"
   },
   "zh": {
@@ -57,7 +57,7 @@
   },
   "it": {
     "invite": "Invito alla chat",
-    "newMessages": "Messaggi nuovi"
+    "newMessages": "Nuovi messaggi"
   },
   "ko": {
     "invite": "채팅 초대",

@@ -74,6 +74,26 @@ struct PersonalInboxView: View {
     }
 }
 
+private struct InboxOpening: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Messages").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                .padding(.bottom, 68)
+            ForEach([142, 182, 114], id: \.self) { width in
+                HStack(spacing: 13) {
+                    Circle().frame(width: 42, height: 42)
+                    Capsule().frame(maxWidth: CGFloat(width), maxHeight: 10)
+                }
+                .foregroundStyle(.primary.opacity(0.05))
+                .frame(height: 70)
+                .accessibilityHidden(true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
 private struct InboxAttempt: View {
     let origin: URL
     let canRetryAutomatically: Bool
@@ -83,7 +103,7 @@ private struct InboxAttempt: View {
 
     var body: some View {
         if failed && !ready && canRetryAutomatically {
-            ProgressView().accessibilityLabel("Messages").task {
+            InboxOpening().task {
                 try? await Task.sleep(for: .milliseconds(800))
                 if !Task.isCancelled { retry(true) }
             }
@@ -110,7 +130,7 @@ private struct InboxAttempt: View {
             .opacity(ready ? 1 : 0)
             .allowsHitTesting(ready)
             .accessibilityHidden(!ready)
-            .overlay { if !ready { ProgressView().accessibilityLabel("Messages") } }
+            .overlay { if !ready { InboxOpening() } }
             .task(id: ready) {
                 guard !ready else { return }
                 try? await Task.sleep(for: .seconds(18))
@@ -161,7 +181,7 @@ struct InboxWebPage: UIViewRepresentable {
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
         coordinator.view = nil
-        coordinator.check?.cancel()
+        coordinator.readinessCheck = nil
         view.navigationDelegate = nil
         coordinator.stop()
         view.configuration.userContentController.removeScriptMessageHandler(forName: "startupbotInboxPush")
@@ -182,7 +202,7 @@ struct InboxWebPage: UIViewRepresentable {
         private var last = ""
         private var downloads: [ObjectIdentifier: URL] = [:]
 
-        var check: Task<Void, Never>?
+        var readinessCheck: UUID?
         let completion: (Bool) -> Void
 
         init(origin: URL, completion: @escaping (Bool) -> Void) {
@@ -256,7 +276,7 @@ struct InboxWebPage: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-            check?.cancel()
+            readinessCheck = nil
             stop()
         }
 
@@ -273,23 +293,29 @@ struct InboxWebPage: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             guard trusted(webView.url) else { completion(false); return }
             // A successful HTTP response may still have an empty body or a missing script.
-            check?.cancel()
-            check = Task { @MainActor [weak self, weak webView] in
-                guard let webView else { return }
-                let script = """
-                (() => {
-                  const panels = ['inbox', 'signin', 'twin-username-setup', 'startup-retry'].map(id => document.getElementById(id)).filter(Boolean);
-                  if (!panels.length) return 'missing';
-                  return panels.some(panel => !panel.hidden) ? 'ready' : 'loading';
-                })()
-                """
-                for _ in 0..<72 {
-                    let state = try? await webView.evaluateJavaScript(script) as? String
-                    guard !Task.isCancelled, self?.view === webView else { return }
-                    if state != "loading" { self?.completion(state == "ready"); return }
-                    do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+            let id = UUID()
+            readinessCheck = id
+            let script = """
+            const panels = ['inbox', 'signin', 'twin-username-setup', 'startup-retry']
+              .map(id => document.getElementById(id)).filter(Boolean);
+            if (!panels.length) return false;
+            if (panels.some(panel => !panel.hidden)) return true;
+            return new Promise(resolve => {
+              const observer = new MutationObserver(() => {
+                if (panels.some(panel => !panel.hidden)) {
+                  clearTimeout(timeout);
+                  observer.disconnect();
+                  resolve(true);
                 }
-                self?.completion(false)
+              });
+              const timeout = setTimeout(() => { observer.disconnect(); resolve(false); }, 18000);
+              for (const panel of panels) observer.observe(panel, { attributeFilter: ['hidden'] });
+            });
+            """
+            webView.callAsyncJavaScript(script, in: nil, in: .page) { [weak self, weak webView] result in
+                guard let self, let webView, self.view === webView, self.readinessCheck == id else { return }
+                self.readinessCheck = nil
+                self.completion((try? result.get() as? Bool) == true)
             }
         }
 

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { desktopPrivacy } from "./desktop-privacy.mjs";
+import { desktopPrivacy, offTheGridForced, usageDataForced } from "./desktop-privacy.mjs";
 import { readLastRunVersion } from "./startup-cache-eviction.mjs";
 
 const configured = new WeakSet();
@@ -121,7 +121,8 @@ export function createDesktopGa({ app, session, WebContentsView, prefs, readConf
   }
   send.syncAiMetrics = proc => {
     try {
-      const enabled = prefs.aiMetrics?.() === true && !analyticsSilenced({ packaged: app.isPackaged, env, home: app.getPath("home") });
+      const enabled = !offTheGridForced(env) && !usageDataForced(env) && prefs.aiMetrics?.() === true
+        && !analyticsSilenced({ packaged: app.isPackaged, env, home: app.getPath("home") });
       proc?.postMessage({ type: "startupbot:ai-consent", enabled });
     } catch {}
   };

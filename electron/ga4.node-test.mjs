@@ -174,3 +174,15 @@ test("only an opted-in private server event reaches the AI report", async () => 
   await send("ai_turn", 0, {ai_model:"gpt-5.4"});
   assert.match(calls.join(""),/"ai_model":"gpt-5.4"/);
 });
+
+test("forced privacy settings keep AI reporting off in the utility process", () => {
+  for (const env of [{DO_NOT_TRACK:"1"}, {OMB_TELEMETRY:"off"}, {OMB_OFF_THE_GRID:"true"}]) {
+    const send = createDesktopGa({
+      app:{getPath:()=>"/nonexistent-ga4-test", getVersion:()=>"1.0.3", isPackaged:true, on(){}},
+      prefs:{analytics:()=>true, aiMetrics:()=>true}, readConfig:()=>({}), env,
+    });
+    const messages = [];
+    send.syncAiMetrics({postMessage: message => messages.push(message)});
+    assert.deepEqual(messages, [{type:"startupbot:ai-consent", enabled:false}]);
+  }
+});

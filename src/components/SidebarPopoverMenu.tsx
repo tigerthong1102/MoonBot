@@ -1,3 +1,4 @@
+import { DesktopMenuEntry, BrowserToolButton } from "./BrowserDesktopButton";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight } from "lucide-react";
@@ -10,6 +11,8 @@ import { submenuIntent, type Point, type SubmenuIntent } from "@/lib/submenu-int
 import { MENU_HEADING, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 
 export interface SidebarMenuItem {
+  desktopOnly?: boolean;
+  desktopHint?: boolean;
   key: string;
   label: string;
   subtitle?: string;
@@ -123,7 +126,8 @@ function MenuRows({
         <div key={item.key} className={cn("flex flex-col", !dense || item.separatorBefore || item.heading ? "gap-1" : undefined, dense && item.separatorBefore && "pt-1")}>
           {item.separatorBefore && <div role="separator" className={MENU_ITEM_SEPARATOR} />}
           {item.heading && <div className={MENU_HEADING}>{item.heading}</div>}
-          <button
+          {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && item.desktopOnly ? <DesktopMenuEntry item={item}/> :
+          <BrowserToolButton hint={item.desktopHint ? item.label : undefined}
             type="button"
             role={item.checked === undefined ? "menuitem" : "menuitemradio"}
             aria-checked={item.checked}
@@ -174,7 +178,7 @@ function MenuRows({
               />
             )}
             {(item.submenu || item.chevron) && <ChevronRight size={14} aria-hidden className="-me-0.5 shrink-0 text-ink-secondary rtl:-scale-x-100" />}
-          </button>
+          </BrowserToolButton>}
         </div>
       ))}
     </>

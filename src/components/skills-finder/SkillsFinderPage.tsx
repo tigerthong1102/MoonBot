@@ -81,7 +81,7 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
     [bots, sections],
   );
 
-  const initialLoc: FinderLocation = initialBotId ? { kind: "bot", botId: initialBotId } : { kind: "all-bots" };
+  const initialLoc: FinderLocation = initialBotId ? { kind: "bot", botId: initialBotId } : import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? { kind: "root" } : { kind: "all-bots" };
   const [history, setHistory] = useState<FinderLocation[]>([initialLoc]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const location = history[historyIndex] ?? { kind: "all-bots" };
@@ -210,7 +210,9 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
   }, [location, snapshot, departments, visibleBots, query]);
 
   const visibleSkills = useMemo(() => {
-    const raw = skillsForLocation(location, snapshot, visibleBots);
+    const raw = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && location.kind === "root"
+      ? snapshot.skills
+      : skillsForLocation(location, snapshot, visibleBots);
     return filterAndSortSkills(raw, query, sortKey, sortDir, formatScope);
   }, [location, snapshot, visibleBots, query, sortKey, sortDir, formatScope]);
 
@@ -702,7 +704,7 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
 
   return (
     <ToolPage label={t("skillsFinder.title")}>
-      <div className="flex min-h-0 flex-1 flex-col antialiased" style={{ fontFamily: FINDER_FONT }}>
+      <div data-web-finder={import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" || undefined} className="flex min-h-0 flex-1 flex-col antialiased" style={{ fontFamily: FINDER_FONT }}>
         <FinderToolbar
           canBack={historyIndex > 0}
           canForward={historyIndex < history.length - 1}

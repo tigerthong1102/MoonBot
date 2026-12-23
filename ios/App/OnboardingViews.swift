@@ -252,15 +252,11 @@ private struct WelcomeBenefit: View {
 struct UnpairedHomeView: View {
     let onConnect: () -> Void
 
-    private var twinLink: some View {
-        NavigationLink { PhoneTwinChatView() } label: { Text("On-device AI Twin", tableName: "PhoneTwin") }
-    }
-
     var body: some View {
         NavigationStack {
             Group {
                 if let connection = MobileChatButton.connection {
-                    MobileEmailLogin(connection: connection, onConnect: onConnect, footer: { twinLink })
+                    MobileEmailLogin(connection: connection, onConnect: onConnect)
                 } else {
                     ScrollView {
                         VStack(spacing: 24) {
@@ -288,7 +284,6 @@ struct UnpairedHomeView: View {
                                 .font(CompanionType.detail)
                                 .foregroundStyle(Color.primary.opacity(0.78))
                                 .multilineTextAlignment(.center)
-                            twinLink
                             Spacer(minLength: 30)
                         }
                         .padding(24)

@@ -1,3 +1,4 @@
+import { BrowserToolButton } from "./BrowserDesktopButton";
 import { AppWindow, FolderOpen, FolderTree, Globe, Puzzle, Rocket, Sparkles, UsersRound, Zap } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 
@@ -37,7 +38,7 @@ function NavRow({
   onClick: () => void;
 }) {
   return (
-    <button
+    <BrowserToolButton hint={["automations","published-apps"].includes(id)?label:undefined}
       type="button"
       data-tour={tourId}
       data-sidebar-nav={id}
@@ -60,7 +61,7 @@ function NavRow({
           className={cn("size-2 shrink-0 rounded-full bg-danger", iconsOnly && (rail ? "absolute right-1 top-1" : "absolute right-2 top-2"))}
         />
       )}
-    </button>
+    </BrowserToolButton>
   );
 }
 
@@ -69,7 +70,7 @@ export function SidebarAppsButton() {
   const dispatch = useStoreDispatch();
   const label = t("sidebar.nav.apps");
   return (
-    <button
+    <BrowserToolButton hint={undefined}
       type="button"
       data-tour="nav-apps"
       data-sidebar-nav="apps"
@@ -83,7 +84,7 @@ export function SidebarAppsButton() {
       )}
     >
       <Puzzle size={16} />
-    </button>
+    </BrowserToolButton>
   );
 }
 
@@ -211,7 +212,10 @@ export function SidebarFooterNav({
           iconsOnly={iconsOnly || toolbar}
           active={activeView === "web-panel" && webPanelId === panel.id}
           icon={(active) => (panel.page ? <AppWindow size={iconSize} className={tone(active)} /> : <Globe size={iconSize} className={tone(active)} />)}
-          onClick={() => dispatch({ type: "showWebPanel", id: panel.id })}
+          onClick={() => {
+            if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && panel.url) window.open(panel.url,"_blank","noopener,noreferrer");
+            else dispatch({ type: "showWebPanel", id: panel.id });
+          }}
         />
       ))}
     </>

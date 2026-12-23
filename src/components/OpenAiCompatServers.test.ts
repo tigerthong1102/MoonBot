@@ -74,7 +74,7 @@ describe("other OpenAI-compatible servers", () => {
 
 describe("adding another OpenAI-compatible server", () => {
   const KEY = "sk-ZZtestSECRET0123456789";
-  type Props = { children?: ReactNode; servers?: unknown; type?: string; onChange?: (event: { target: { value?: string; checked?: boolean } }) => void; onClick?: () => void; "aria-label"?: string };
+  type Props = { children?: ReactNode; servers?: unknown; type?: string; value?: string; onChange?: (event: { target: { value?: string; checked?: boolean } }) => void; onClick?: () => void; "aria-label"?: string };
   const nodes = (tree: ReactNode): Array<ReactElement<Props>> =>
     Children.toArray(tree).flatMap((child) => isValidElement<Props>(child) ? [child, ...nodes(child.props.children)] : []);
   const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
@@ -127,6 +127,22 @@ describe("adding another OpenAI-compatible server", () => {
     box().props.onChange!({ target: { checked: true } });
     await add();
     expect(JSON.parse(String(fixture.api.mock.calls.at(-1)![1].body))).toMatchObject({ local: true });
+  });
+
+  it("connects Qwen directly and clears a key entered for a different preset", async () => {
+    fixture.values = [];
+    fixture.api.mockReset();
+    fixture.api.mockResolvedValueOnce({ instances: [] });
+    const button = (text: string) => form().find((node) => node.type === "button" && JSON.stringify(node.props.children ?? "").includes(text))!;
+    const key = () => form().find((node) => node.props["aria-label"] === "API key")!;
+    button("Fill in Google Gemini").props.onClick!();
+    key().props.onChange!({ target: { value: "gemini-fixture" } });
+    button("Qwen · Alibaba Cloud").props.onClick!();
+    expect(key().props.value).toBe("");
+    key().props.onChange!({ target: { value: "qwen-fixture" } });
+    button("Add server").props.onClick!();
+    await flush();
+    expect(JSON.parse(fixture.api.mock.calls[0][1].body)).toEqual({ displayName: "Qwen", url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", key: "qwen-fixture" });
   });
 
   it("fills in Google Gemini, so only the AI Studio key is left to paste", async () => {

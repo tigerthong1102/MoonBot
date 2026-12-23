@@ -1,0 +1,79 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {sqlite} from "./sqlite.mjs";
+
+function fixture(t) {
+  const db=sqlite();
+  t.after(()=>db.close());
+  const selection={instanceId:"openai",model:"gpt-5.4-mini"};
+  const send=(path,method="GET",data={},generate)=>db.start("alice",()=>{},selection).handle(
+    new URL("/api/"+path,"https://app.startupbot.ai"),method,data,generate);
+  const twin=async (data,generate)=>{
+    const response=await send("web/twin",data?"POST":"GET",data,generate);
+    return {status:response.status,...await response.json()};
+  };
+  const create=()=>twin({version:"initial",action:"profile",name:"Writer",style:"Use short paragraphs"});
+  return {send,twin,create,db};
+}
+test("Twin retains private lessons, guards revisions, and deletes without reviving stale tabs",async t=>{
+  const {twin,create,db,send}=fixture(t);
+  const first=await create();
+  assert.equal(first.status,200);
+  assert.equal((await create()).status,409);
+  const lesson={action:"lesson",version:first.version,question:"Which days?",answer:"Private answer"};
+  assert.equal((await twin({...lesson,answer:"OTP: 123456"})).status,422);
+  const next=await twin(lesson);
+  assert.deepEqual(await twin(),next);
+  assert.equal((await twin({...lesson,version:next.version,question:"WHICH   days?"})).status,422);
+  assert.doesNotMatch(JSON.stringify(db.read()),/Private answer|short paragraphs/);
+  assert.throws(()=>db.start("bob"),/Invalid workspace/);
+  const bot=(await (await send("bots")).json()).bots[0];
+  assert.doesNotMatch(await (await send("bots/"+bot.id+"/system-prompt")).text(),/Private answer|short paragraphs/);
+  const changed=await twin({...lesson,id:next.twin.lessons[0].id,answer:"Monday",version:next.version});
+  assert.equal(changed.twin.lessons.length,1);
+  assert.equal(changed.twin.lessons[0].answer,"Monday");
+  const removed=await twin({action:"forget",id:changed.twin.lessons[0].id,version:changed.version});
+  assert.equal(removed.twin.lessons.length,0);
+  assert.equal((await twin({action:"delete",version:removed.version})).twin,null);
+  assert.equal((await create()).status,409);
+  assert.equal((await twin()).twin,null);
+});
+test("Only explicit draft uses the named model and style. A pause invalidates pending drafts",async t=>{
+  const {create,twin}=fixture(t);
+  const {version}=await create();
+  const saved=await twin({action:"lesson",version,question:"Free?",answer:"Private answer"});
+  const draft={action:"preview",version:saved.version,provider:"openai",model:"gpt-5.4-mini",sample:"Test"};
+  let calls=0;
+  const generate=async (i,m,s)=>{
+    calls++;
+    assert.match(i,/short paragraphs/);
+    assert.doesNotMatch(i,/Private answer/);
+    assert.deepEqual(m,[{role:"user",text:"Test"}]);
+    assert.equal(s.model,draft.model);
+    return "Sample only";
+  };
+  assert.equal((await twin({...draft,model:"other"},generate)).status,409);
+  assert.equal((await twin({...draft,sample:"Password: test123"},generate)).status,422);
+  assert.equal((await twin(draft,generate)).draft,"Sample only");
+  const pending=await twin(draft,async()=>{
+    await twin({action:"pause",version:saved.version,paused:true});
+    return "Discard me";
+  });
+  assert.equal(pending.status,409);
+  assert.equal((await twin({...draft,version:(await twin()).version},generate)).status,409);
+  assert.equal(calls,1);
+});
+test("Spending keeps priced zero, unknown and measured replies distinct",async t=>{
+  const {send}=fixture(t);
+  const bot=(await (await send("bots")).json()).bots[0];
+  for(const [index,nanos] of [0,45000,undefined].entries()){
+    const r=await send("bots/"+bot.id+"/messages","POST",{text:"Hello",sendId:"test"+index},
+      async(i,h,s,report)=>{report({input:10,output:4,nanos});return "Reply";});
+    assert.ok(r.ok);
+  }
+  const row=(await (await send("web/usage?bot="+bot.id)).json()).rows[0];
+  assert.equal(row.priced,2);
+  assert.equal(row.messages,3);
+  assert.equal(row.nanos,45000);
+  assert.equal(row.input,30);
+});

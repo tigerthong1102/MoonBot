@@ -344,15 +344,17 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testSwitchingThreadsKeepsSeparateUnsentDrafts() {
+    func testSwitchingThreadsKeepsSeparateUnsentDrafts() async throws {
         let app = launchPreview()
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         enterDraft("Gmail draft only", into: input, in: app)
+        try await waitForDraft("Gmail draft only", in: input)
 
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
         XCTAssertNotEqual(input.value as? String, "Gmail draft only")
         enterDraft("iCloud draft only", into: input, in: app)
+        try await waitForDraft("iCloud draft only", in: input)
 
         selectThread("preview-gmail", title: "Triage Gmail", in: app)
         XCTAssertEqual(input.value as? String, "Gmail draft only")
@@ -417,7 +419,9 @@ final class ThreadNavigationUITests: XCTestCase {
             XCTFail("Tapping the composer did not open the software keyboard", file: file, line: line)
             return
         }
-        input.typeText(draft)
+        // Keyboard presentation can replace the SwiftUI field's accessibility snapshot.
+        // Type once through the first responder, then verify the complete draft in the composer.
+        app.typeText(draft)
     }
 
     @MainActor

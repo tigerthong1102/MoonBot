@@ -42,18 +42,19 @@ export function PinnedPanelsSettings() {
   return (
     <SettingsGroup label={t("webPanels.settings.title")} block="pinned-panels" description={t("webPanels.settings.short")}
       actions={<button type="button" className="ui-button" disabled={full} onClick={() => setAdding(true)}>{t("webPanels.settings.addPage")}</button>}
-      footnote={full ? t("webPanels.settings.full", { max: MAX_WEB_PANELS }) : t("webPanels.settings.help")}>
+      footnote={full ? t("webPanels.settings.full", { max: MAX_WEB_PANELS }) : import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? (document.documentElement.lang.startsWith("vi")?"Trang mở trong thẻ mới. Bot không xem được nội dung.":"Pages open in a new tab. Bots cannot see them.") : t("webPanels.settings.help")}>
       <SettingsRows>
         {panels.length === 0 && <SettingsEmptyRow>{t("webPanels.settings.empty")}</SettingsEmptyRow>}
         {panels.map((panel) => (
           <SettingRow key={panel.id} title={panel.name} subtitle={<span className="block truncate" title={panel.url}>{panel.url ?? t("webPanels.settings.chatPage")}</span>}>
+            <div className="flex flex-wrap items-center gap-2">{import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && panel.url ? <a className="underline" href={panel.url} target="_blank" rel="noopener noreferrer" aria-label={panel.name}>↗</a> : null}
             <button type="button" className="settings-quiet cursor-pointer" aria-label={`${t("rename.aria")} ${panel.name}`}
               onClick={() => { setName(panel.name); setRenaming(panel.id); }}>
               {t("rename.aria")}
             </button>
             <button type="button" data-danger="" className="settings-quiet cursor-pointer" onClick={() => setWebPanels(panels.filter((entry) => entry.id !== panel.id))}>
               {t("webPanels.settings.remove")}
-            </button>
+            </button></div>
           </SettingRow>
         ))}
       </SettingsRows>

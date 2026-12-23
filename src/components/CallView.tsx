@@ -119,7 +119,7 @@ export function CallTargetButton({
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
   const media = useLiveMedia();
   const liveThreadId = liveCapable ? threadId : undefined;
-  const canLive = liveThreadId !== undefined;
+  const canLive = liveThreadId !== undefined && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1";
   // Check Live first: startCall also marks the target as on a call.
   const liveRunning = isLiveCallRunning(media.phase);
   const onLiveCall = canLive && liveRunning && media.botId === targetId;
@@ -290,7 +290,7 @@ export function CallTargetButton({
     <div ref={rootRef} data-call-root={placement} className="relative flex items-center gap-0.5">
       <button
         ref={buttonRef}
-        disabled={liveElsewhere || (onLiveCall && media.phase === "ending")}
+        disabled={import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" || liveElsewhere || (onLiveCall && media.phase === "ending")}
         onClick={() => {
           if (onLiveCall) {
             void hangUpLiveCall();

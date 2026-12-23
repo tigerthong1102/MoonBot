@@ -35,7 +35,7 @@ export function usePublishChoices(): (bot: Pick<Bot, "id" | "name" | "yourAccess
   const team = useTeamTemplatesOwner();
   const repo = useRepoPublishOffered();
   return (bot) => {
-    if (bot.yourAccess === "view") return [];
+    if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" || bot.yourAccess === "view") return [];
     const desktop = Boolean(window.ogb?.pickFolder) && window.ogb?.remoteClient?.active !== true;
     const choices: Array<Omit<PublishChoice, "onSelect">> = [
       { key: "community", label: t("template.publishToCommunity"), icon: <Globe size={16} /> },

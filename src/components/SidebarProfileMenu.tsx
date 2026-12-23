@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import { useEffect, useRef, useState } from "react";
+import { BrowserLanguageDialog } from "./BrowserLanguage";
 import {
   ArrowUpRight,
   Archive,
@@ -11,6 +12,7 @@ import {
   FolderOpen,
   Info,
   HelpCircle,
+  Globe,
   Keyboard,
   Laptop,
   LifeBuoy,
@@ -69,6 +71,7 @@ import { useTeamPeople } from "@/state/team-people";
 import { useTeamInviteLink } from "./InvitePeople";
 import { FEEDBACK_URL, HELP_CENTER_URL, RELEASES_URL, appVersion, openExternalLink } from "@/lib/app-links";
 import { pageIsThisComputer } from "@/lib/companion-bridge";
+import { Coins } from "lucide-react";
 import { aiTwinAvailable } from "@/lib/ai-twin";
 import { cloudPlanLabel } from "@/lib/cloud-plan";
 import { shortcutLabel } from "./ShortcutHint";
@@ -319,11 +322,11 @@ export function toolMenuItems({ activeView, automationsNeedYou, onAutomations, o
   archived?: ArchivedBots;
 }): SidebarMenuItem[] {
   return [
-    { key: "automations", label: t("sidebar.nav.automations"), icon: <Zap size={16} />, active: activeView === "routines", attention: automationsNeedYou, onSelect: onAutomations },
+    { key: "automations", desktopHint: true, label: t("sidebar.nav.automations"), icon: <Zap size={16} />, active: activeView === "routines", attention: automationsNeedYou, onSelect: onAutomations },
     ...(onTeamMap ? [{ key: "team-map", label: t("sidebar.nav.teamMap"), icon: <UsersRound size={16} />, active: activeView === "team-map", onSelect: onTeamMap }] : []),
     ...(onCreateTeam ? [{ key: "create-team", label: t("sidebar.menu.createTeam"), icon: <UserPlus size={16} />, onSelect: onCreateTeam }] : []),
     ...(onFiles ? [{ key: "files", label: t("sidebar.nav.files"), icon: <FolderOpen size={16} />, active: activeView === "files", onSelect: onFiles }] : []),
-    ...(onPublishedApps ? [{ key: "published-apps", label: t("sidebar.nav.publishedApps"), icon: <Rocket size={16} />, active: activeView === "published-apps", onSelect: onPublishedApps }] : []),
+    ...(onPublishedApps ? [{ key: "published-apps", desktopHint: true, label: t("sidebar.nav.publishedApps"), icon: <Rocket size={16} />, active: activeView === "published-apps", onSelect: onPublishedApps }] : []),
     ...(onSkillBurgers ? [{ key: "skill-burgers", label: t("skillBurger.list.title"), icon: <Hamburger size={16} />, active: activeView === "skill-burgers", onSelect: onSkillBurgers }] : []),
     ...(onTeamFiles ? [{ key: "team-files", label: t("sidebar.nav.teamFiles"), icon: <FolderTree size={16} />, active: activeView === "team-files", onSelect: onTeamFiles }] : []),
     ...(archived?.count ? [{ key: "archived", label: t("sidebar.archived.title"), icon: <Archive size={16} />, value: String(archived.count), onSelect: archived.open }] : []),
@@ -705,7 +708,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
       avatar: <InitialsAvatar initials={profileInitials(profile)} avatarUrl={profile?.avatarUrl} size={32} fontSize={13} className="bg-ink/[0.08]" />,
       onOpen: () => openSettings("account"),
     },
-    twin: aiTwinAvailable(config, session)
+    twin: import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" || aiTwinAvailable(config, session)
       ? { key: "ai-twin", label: t("settings.aiTwin.title"), subtitle: t("settings.aiTwin.menuHint"), icon: <Sparkles size={16} />, onSelect: () => openSettings("aiTwin") }
       : null,
     invite: invite ? () => void openExternalLink(invite) : null,
@@ -743,6 +746,18 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
       ? { place: t("rail.thisComputer"), open: () => void openComputer("account").catch(() => {}) } : null,
     sidebarShortcuts,
   });
+  const [languageOpen, setLanguageOpen] = useState(false);
+  if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
+    const at = items.findIndex(item => item.key === "settings");
+    items.splice(at < 0 ? 1 : at, 0, {
+      key: "browser-spending", label: t("settings.page.spending"), icon: <Coins size={16} />,
+      onSelect: () => openSettings("usage"),
+    });
+    items.splice(at < 0 ? 1 : at, 0, {
+      key: "browser-language", label: t("settings.language.aria"), icon: <Globe size={16} />,
+      onSelect: () => setLanguageOpen(true),
+    });
+  }
   // The rail's Announcements button wears its own dot.
   const newsDot = news.unread && !sidebarShortcuts;
   const noteworthy = update && updateNoteworthy(update.phase, update.pending) && !updateHasButton(update.phase);
@@ -818,6 +833,8 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
           </span>
         )}
       />
+      {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && languageOpen &&
+        <BrowserLanguageDialog close={() => setLanguageOpen(false)} />}
       {help.dialog}
       {signingOut && <SignOutConfirm browser={signingOut === "browser"} here={signingOut === "browser" ? place.name : t("rail.thisComputer")}
         cloud={signingOut === "desktop" && summary.plan ? t("cloudSetup.myCloud") : null} onClose={() => setSigningOut(null)}

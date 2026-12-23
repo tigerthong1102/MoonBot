@@ -36,9 +36,9 @@ function write(next: Preferences): void {
 export function localSystemVoicesAvailable(): boolean {
   return (
     typeof window !== "undefined" &&
-    window.ogb?.remoteClient?.active === true &&
-    window.ogb?.platform === "darwin" &&
-    typeof window.speechSynthesis !== "undefined" &&
+    (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1"
+      ? typeof window.speechSynthesis?.speak === "function" && typeof window.speechSynthesis.getVoices === "function"
+      : window.ogb?.remoteClient?.active === true && window.ogb.platform === "darwin" && !!window.speechSynthesis) &&
     typeof window.SpeechSynthesisUtterance !== "undefined"
   );
 }
@@ -94,4 +94,13 @@ export function resolveLocalSystemVoice(voiceId: string): SpeechSynthesisVoice |
       .getVoices()
       .find((voice) => voice.voiceURI === voiceId || voice.name === voiceId) ?? null
   );
+}
+
+export function browserVoiceRate(botId?: string) {
+  try {
+    const rate = Number(localStorage.getItem("startupbot.speak.rate." + (botId || "*"))
+      ?? localStorage.getItem("startupbot.speak.rate.*"));
+    if (rate >= 0.5 && rate <= 2) return rate;
+  } catch { /* storage disabled */ }
+  return 1;
 }

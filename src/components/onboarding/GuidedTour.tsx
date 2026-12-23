@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readAdvancedMode, useAdvancedMode } from "@/lib/interface-mode";
 import { ANCHOR_EFFECTS, currentStep, stepNumber, TOUR_STEPS, withTourFinished, type TourEffect, type TourStep } from "@/lib/guided-tour";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import type { MausState } from "@/lib/mascot";
 import { hintSeenPatch } from "@/lib/onboarding";
 import { sendKeyLabel, useSendKey } from "@/lib/send-key";
@@ -41,7 +41,42 @@ function press(anchor: string): boolean {
   return true;
 }
 
+// Reuse the desktop spotlight, but only highlight browser controls. A replay
+// is local to this tab and must never mutate a computer's onboarding history.
+function BrowserTour() {
+  const open = useStoreSelector(s => s.tourOpen);
+  return open ? <BrowserWalkthrough /> : null;
+}
+
+function BrowserWalkthrough() {
+  const dispatch = useStoreDispatch();
+  const [index, setIndex] = useState(0);
+  const send = sendKeyLabel(useSendKey());
+  const vi = activeLocale() === "vi";
+  const finish = useCallback(() => dispatch({ type: "toggleTour", open: false }), [dispatch]);
+  const steps = [
+    { anchor: "composer", text: vi ? `Nhập câu hỏi cho bot rồi nhấn ${send} hoặc bấm nút gửi.` : t("onboarding.tour.composer", { key: send }) },
+    { anchor: visible("tabs-bot") ? "tabs-bot" : "bot-pill", text: vi ? "Bấm tên bot để xem các cuộc trò chuyện và chỉnh hướng dẫn riêng cho bot." : "Select the bot’s name to see its conversations and edit its instructions." },
+    { anchor: "model", text: t("onboarding.tour.model") },
+    { anchor: "composer", text: vi ? "Mở dấu cộng để gửi ảnh hoặc nhập bằng giọng nói. Bạn có thể sửa lời vừa đọc trước khi gửi." : "Open the plus menu to add a photo or dictate a message. You can edit the transcript before you send it." },
+  ];
+  const step = steps[index];
+  const end = index === steps.length - 1;
+  return <Spotlight
+    key={index}
+    anchor={step.anchor} placement={step.anchor === "composer" || (step.anchor === "model" && (visible("model")?.getBoundingClientRect().y ?? 0) > window.innerHeight / 2) ? "above" : "below"}
+    progress={t("onboarding.tour.progress", { current: index + 1, total: steps.length })}
+    primary={{ label: end ? t("onboarding.tour.finish") : t("onboarding.tour.next"), onClick: end ? finish : () => setIndex(index + 1) }}
+    secondary={end ? undefined : { label: t("onboarding.tour.skip"), onClick: finish }}
+    onDone={finish}
+  >{step.text}</Spotlight>;
+}
+
 export function GuidedTour() {
+  return import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? <BrowserTour /> : <DesktopTour />;
+}
+
+function DesktopTour() {
   const state = useStoreSelector((s) => ({
     config: s.config,
     tourOpen: s.tourOpen,

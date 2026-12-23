@@ -148,7 +148,7 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
 
   return (
     <div data-thread-tabs={bot.id} data-panel-beside={panelBeside ? "" : undefined} className="flex h-full min-w-0 flex-1 items-end max-md:hidden">
-      <button type="button" data-thread-tabs-bot aria-label={t("chat.openProfileAria", { name: bot.name })} title={t("chat.openBotPanel")} aria-expanded={panelOpen}
+      <button type="button" data-thread-tabs-bot data-tour={import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? "tabs-bot" : undefined} aria-label={t("chat.openProfileAria", { name: bot.name })} title={t("chat.openBotPanel")} aria-expanded={panelOpen}
         onClick={() => dispatch({ type: "toggleSettings", open: !panelOpen })}
         className="mb-0.5 flex h-8 max-w-40 shrink-0 items-center gap-1.5 rounded-full ps-1.5 pe-2.5 text-[13px] font-medium leading-[18px] text-ink outline-none transition-colors duration-[120ms] hover:bg-ink/[0.06] active:bg-ink/[0.08] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
         <BotAvatar bot={bot} size={20} />

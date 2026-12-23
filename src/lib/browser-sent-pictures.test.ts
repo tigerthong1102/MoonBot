@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
-import { rememberPictures, scopePictures, sentPictures } from "./browser-sent-pictures";
+import { generatedPhotoPrompt, rememberPictures, scopePictures, sentPictures } from "./browser-sent-pictures";
 
 const jpeg = "data:image/jpeg;base64,/9j/QUJD";
 afterEach(() => {
@@ -40,4 +40,14 @@ it("keeps the preview available in memory if storage is full", () => {
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw Error("quota"); });
   rememberPictures("thread", "send", jpeg);
   expect(sentPictures("thread", "send")).toEqual([jpeg]);
+});
+
+it("distinguishes automatically generated descriptions from real captions after reload", () => {
+  scopePictures("one");
+  rememberPictures("chat","auto",jpeg,true);
+  rememberPictures("chat","typed",jpeg);
+  scopePictures("one");
+  expect(generatedPhotoPrompt(sentPictures("chat","auto"))).toBe(true);
+  expect(generatedPhotoPrompt(sentPictures("chat","typed"))).toBe(false);
+  expect(generatedPhotoPrompt(sentPictures("other","auto"))).toBe(false);
 });

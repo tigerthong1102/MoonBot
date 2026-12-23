@@ -591,7 +591,7 @@ export type Action =
   | { type: "createGroup"; memberIds: string[]; name?: string; section?: string; setup?: { bulletin: string; defaultResponder: GroupDefaultResponder } }
   | {
       type: "sendGroup";
-      webImage?: string | string[];
+      webImage?: string | string[]; webPhotoOnly?: boolean;
       groupId: string;
       text: string;
       sendId?: string;
@@ -626,7 +626,7 @@ export type Action =
   | { type: "select"; id: string; keepPanel?: boolean }
   | {
       type: "send";
-      webImage?: string | string[];
+      webImage?: string | string[]; webPhotoOnly?: boolean;
       workBotUploadReceipts?: string[];
       botId: string;
       text: string;
@@ -2158,7 +2158,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if ((action.type === "send" || action.type === "sendGroup" || action.type === "editMessage") && !action.sendId) action = { ...action, sendId: randomUuid() };
       if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && (action.type === "send" || action.type === "sendGroup")
           && action.webImage && action.sendId && action.threadId) {
-        rememberPictures(action.threadId, action.sendId, action.webImage);
+        rememberPictures(action.threadId, action.sendId, action.webImage, action.webPhotoOnly);
       }
       const botBeforeUpdate =
         action.type === "updateBot" || action.type === "setModel"
@@ -2546,8 +2546,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             .catch(showError);
           break;
         case "sendGroup": {
-          const threadId =
-            action.threadId ?? stateRef.current.groups.find((group) => group.id === action.groupId)?.threadId;
+          const groupAtSend = stateRef.current.groups.find((group) => group.id === action.groupId);
+          const threadId = action.threadId ?? groupAtSend?.threadId;
           const sendId = action.sendId ?? randomUuid();
           const arrived = () => {
             const panel = stateRef.current.forkPanel;
@@ -2559,7 +2559,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             .then(() => sendReconciled(async () => api(`/api/groups/${action.groupId}/messages`, {
               method: "POST",
               body: JSON.stringify({
-                ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && { webImage: action.webImage, webMembers: Object.fromEntries(executionBotsBeforeAction.map(b=>[b.id,(action.webImage && b.imageModelSelection)||b.modelSelection])) }),
+                ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && { webImage: action.webImage,
+                  webRoom: groupAtSend && [groupAtSend.memberIds,groupAtSend.defaultResponder,groupAtSend.turnsPerMember??1], webMembers: Object.fromEntries(executionBotsBeforeAction.map(b=>[b.id,(action.webImage && b.imageModelSelection)||b.modelSelection])) }),
                 text: await roomAdvisorText(action.text),
                 replyToId: action.replyToId,
                 threadId,

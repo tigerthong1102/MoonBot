@@ -598,3 +598,72 @@ test("Room sharing checks the current skill revision, session and library switch
   await run("config","PATCH",{features:{skillsLibrary:false}});
   assert.equal((await run(path,"POST",{...updated,action:"remove"})).status,403);
 });
+
+test("Room responder choices, desktop passes and exactly one user turn per send", async t=>{
+  const {run,calls}=fixture(t);
+  const [ken]=(await run("bots")).bots;
+  const nova=(await run("bots","POST",{name:"Nova",modelSelection})).bot;
+  const memberIds=[ken.id,nova.id], everyone={kind:"everyone"};
+  const {group}=await run("groups","POST",{memberIds,setup:{defaultResponder:everyone,bulletin:"Discuss marketing"}});
+  const path="groups/"+group.id;
+  const patch=data=>run(path,"PATCH",data);
+  const read=async()=> (await run(path)).group;
+  const send=data=>run(path+"/messages","POST",data);
+  const webMembers={[ken.id]:ken.modelSelection,[nova.id]:nova.modelSelection};
+  const msg={text:"Our plan",sendId:"multi",webMembers,webRoom:[memberIds,everyone,2]};
+  assert.equal((await patch({turnsPerMember:6})).status,422);
+  assert.equal((await patch({defaultResponder:{kind:"member",botId:"not-here"}})).status,422);
+  assert.equal((await patch({turnsPerMember:2})).status,200);
+  assert.equal((await send({...msg,webRoom:undefined})).status,409);
+  assert.equal((await send({...msg,webMembers:{[ken.id]:ken.modelSelection}})).status,409);
+  assert.equal((await send({...msg,text:"/my-skill"})).status,422);
+  assert.equal(calls.length,0);
+  assert.equal((await send(msg)).status,200);
+  assert.equal((await send(msg)).status,200);
+  assert.equal(calls.length,4);
+  const history=(await read()).messages;
+  assert.deepEqual(history.map(m=>m.from?.name),[undefined,"Ken","Nova","Ken","Nova"]);
+  assert.ok(history.slice(1).every((m,i)=>m.parentId===history[i].id));
+  assert.ok(calls.every(c=>c.i.includes("Discuss marketing") && c.history.at(-1).role==="user"));
+  assert.match(calls[1].history.at(-2).text,/Ken/);
+  assert.ok(calls.slice(2).every(c=>c.i.includes("final turn")));
+  assert.equal((await patch({turnsPerMember:1,defaultResponder:{kind:"mentions"}})).status,200);
+  assert.equal((await send({...msg,sendId:"stale"})).status,409);
+  assert.equal((await send({text:"No reply",sendId:"listen"})).status,200);
+  assert.equal((await read()).messages.at(-1).role,"user");
+  assert.equal(calls.length,4);
+  assert.equal((await send({text:'@Nova Hi <pasted-text name="x">@everyone</pasted-text>',sendId:"picked",webMembers})).status,200);
+  assert.equal(calls.length,5);
+  assert.equal(calls[4].selected.model,nano);
+  assert.equal((await patch({defaultResponder:{kind:"auto",fallbackBotId:nova.id}})).status,200);
+  assert.equal((await send({text:"Hi",sendId:"auto",webMembers})).status,200);
+  assert.equal(calls[5].selected.model,nano);
+  assert.equal((await patch({memberIds:[ken.id]})).status,200);
+  assert.deepEqual((await read()).defaultResponder,{kind:"auto"});
+});
+
+test("Stop a group after its first answer without losing the photo marker or repeating charges", async t=>{
+  const {run,start}=fixture(t);
+  const [ken]=(await run("bots")).bots;
+  const nova=(await run("bots","POST",{name:"Nova",modelSelection})).bot;
+  const memberIds=[ken.id,nova.id],defaultResponder={kind:"everyone"};
+  const {group}=await run("groups","POST",{memberIds,setup:{defaultResponder}});
+  const path="groups/"+group.id;
+  const w=start();
+  const msg={text:"Check",sendId:"abort",webImage:"data:image/jpeg;base64,/9j/4AAQ"+"A".repeat(48),
+    webMembers:{[ken.id]:ken.modelSelection,[nova.id]:nova.modelSelection},webRoom:[memberIds,defaultResponder,1]};
+  let calls=0;
+  const response=await w.handle(new URL("/api/"+path+"/messages","https://app.startupbot.ai"),"POST",msg,async()=>{
+    if (++calls===1) return "First answer";
+    await run(path+"/interrupt","POST",{threadId:group.threadId},w);
+    return null;
+  });
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).stopped,true);
+  assert.equal(calls,2);
+  const {messages}=(await run(path)).group;
+  assert.equal(messages.length,2);
+  assert.equal(messages[0].webPhoto,true);
+  assert.ok(!JSON.stringify(messages).includes("base64"));
+  assert.equal(messages[1].text,"First answer");
+});

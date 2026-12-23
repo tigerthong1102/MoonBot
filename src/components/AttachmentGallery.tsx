@@ -633,6 +633,27 @@ export function AttachmentGallery({ images = [], localImages, files = [], origin
     />
   );
 
+  if (localImages?.length && !images.length && !files.length) {
+    const single = previews.length === 1;
+    return (
+      <section data-sent-photos="" aria-label={label} className={cn(
+        "ms-auto grid max-w-full gap-1.5 text-start whitespace-normal",
+        single ? "w-[min(22rem,65vw)] justify-items-end" : "w-[min(23rem,68vw)] grid-cols-2",
+      )}>
+        {previews.slice(0,4).map((image,index) => (
+          <div key={index} className={cn("relative min-w-0",previews.length===3 && index===0 && "col-span-2",single && "flex w-full justify-end")}>
+            <AttachmentThumbnail image={image} eager={eager} fullButton whole={single}
+              sentPhoto={single ? "single" : previews.length===3 && index===0 ? "wide" : "tile"} className="rounded-2xl border-0 bg-transparent"
+              onPreview={() => setDialogQueue({images:previews,initialIndex:index})}/>
+            {index === 3 && previews.length > 4 && (
+              <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-2xl bg-black/45 text-2xl font-semibold text-white">+{previews.length - 4}</span>
+            )}
+          </div>
+        ))}
+        {dialog}
+      </section>
+    );
+  }
   if (beneath) {
     const thumbs = shown.filter((item) => item.kind === "image");
     const videos = shown.filter((item) => item.kind === "video");

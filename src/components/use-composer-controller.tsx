@@ -686,6 +686,7 @@ export function useComposerController({
       dispatch({type:"togglePlugins",open:true,surface:"apps",search:"@"+tagged[0]});
       return;
     }
+    const webPhotoOnly = Boolean(web && pendingImage && !effectiveText.trim() && !freshPrompt && !resolved.length && !hasScans);
     const question = !web || effectiveText.trim() || freshPrompt ? freshPrompt || effectiveText : hasScans ? ocrPrompt : pendingImage
       ? (Array.isArray(pendingImage)?t("chat.file.describeAll"):t("chat.file.describe"))
       : resolved.length ? (t("chat.file.summary")) : effectiveText;
@@ -719,7 +720,7 @@ export function useComposerController({
       const points = effectiveChannelMode === "goal" ? null : takePointedChips(threadId, { files: false }); if (fromCiteCard) keepReadingPlaceFor(sentDraft.sendId);
       (onSendGroup ?? dispatch)({
         type: "sendGroup",
-        ...(pendingImage?{webImage:pendingImage}:{}),
+        ...(pendingImage?{webImage:pendingImage,webPhotoOnly}:{}),
         groupId: group.id,
         text: body,
         sendId: sentDraft.sendId,
@@ -740,7 +741,7 @@ export function useComposerController({
       }; if (fromCiteCard) keepReadingPlaceFor(sending.sendId);
       if (web) browserSendId.current=sending.sendId;
       dispatch({
-        ...(pendingImage?{webImage:pendingImage}:{}),
+        ...(pendingImage?{webImage:pendingImage,webPhotoOnly}:{}),
         type: "send", botId: bot.id, text: body, workBotUploadReceipts: sentDraft.workBotUploadReceipts, sendId: sending.sendId, replyToId: sentThread === threadId ? replyTo?.id : undefined, threadId: sentThread, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
         ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...(web && (pendingImage || resolved.length) ? {} : appsField(body, sendChoices, bots)),
         onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => recordSlashSkillUse(effectiveText, sentDraft.sendId)),

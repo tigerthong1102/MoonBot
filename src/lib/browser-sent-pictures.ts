@@ -3,6 +3,9 @@
 const prefix = "startupbot.web.sent-pictures.";
 const budget = 3_000_000;
 const live = new Map<string, string[]>();
+// Only suppress a generated prompt. Identical text typed by a person is a caption.
+const implicit = new WeakSet<string[]>();
+export const generatedPhotoPrompt = (pictures?: string[]) => !!pictures && implicit.has(pictures);
 let scope: string | undefined;
 
 function valid(value: unknown): value is string[] {
@@ -25,11 +28,12 @@ function pictureKey(thread: string, sendId: string) {
   return scope + JSON.stringify([thread, sendId]);
 }
 
-export function rememberPictures(thread: string, sendId: string, input: string | string[]) {
-  const pictures = Array.isArray(input) ? input : [input];
+export function rememberPictures(thread: string, sendId: string, input: string | string[], auto = false) {
+  const pictures = Array.isArray(input) ? [...input] : [input];
   if (!scope || !valid(pictures)) return;
   const key = pictureKey(thread, sendId);
   live.delete(key);
+  if (auto) implicit.add(pictures);
   live.set(key, pictures);
   let bytes = 0;
   for (const [id, batch] of Array.from(live).reverse()) {
@@ -38,7 +42,7 @@ export function rememberPictures(thread: string, sendId: string, input: string |
   }
   try {
     sessionStorage.removeItem(key);
-    const encoded = JSON.stringify(pictures);
+    const encoded = JSON.stringify(auto ? { pictures, auto } : pictures);
     if (encoded.length > budget) return;
     let used = encoded.length;
     for (const id of Object.keys(sessionStorage).filter(id => id.startsWith(prefix)).reverse()) {
@@ -58,5 +62,9 @@ export function sentPictures(thread: string, sendId?: string): string[] | undefi
   try {
     const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
     if (valid(value)) return value;
+    if (value?.auto === true && valid(value.pictures)) {
+      implicit.add(value.pictures);
+      return value.pictures;
+    }
   } catch { /* Corrupt or unavailable cache. */ }
 }

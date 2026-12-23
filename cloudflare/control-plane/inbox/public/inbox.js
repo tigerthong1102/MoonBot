@@ -10,7 +10,7 @@ import { postPayload, transferStore } from "./inbox-transfers.js";
 import { createOutbox } from "./inbox-outbox.js";
 import { isMarkdown, uploadFile } from "./inbox-upload.js";
 import { expressionPicker, stickerName } from "./inbox-expressions.js";
-import { conversationTools, formatDay, roomAvatar, roomTime, updateRows } from "./inbox-tools.js";
+import { conversationTools, deviceCalendar, formatDay, roomAvatar, roomTime, updateRows } from "./inbox-tools.js";
 import { blockedPeopleSync, inboxStatus, readInboxProfile } from "./inbox-status.js";
 import { appendGroupAttribution, groupAccountTags, groupAttribution, inboxAuthorLabel } from "./inbox-identities.js";
 import { renderRequest, confirmReport, dismissSafety, requestDownload } from "./inbox-safety.js";
@@ -659,7 +659,7 @@ async function start(profile) {
   registerMobileInbox(me.id, !!me.push);
   if (me.push) window.webkit?.messageHandlers?.startupbotInboxPush?.postMessage(me.id);
   placeAccount(true);
-  el("startup-progress").hidden = true;
+  el("startup-shell").hidden = true;
   if (!roomsLoaded) renderRooms();
   el("inbox").hidden = false;
   el("logout").hidden = false;
@@ -825,13 +825,14 @@ function renderRooms() {
   }
   const visible = matchingRooms(rooms,query,scope,roomName);
   const existing = new Map(Array.from(list.children, row => [row.dataset.room, row]));
+  const localCalendar = deviceCalendar();
   const rows = visible.map((r) => {
     const name = roomName(r);
     const title = r.state === "pending" ? t("personalInbox.invitationLabel", { name }) : name;
     const selected = String(r.id === current && !viewingSaved);
     const snippet = roomSnippet(r);
     if (query.startsWith("@") && r.chatHandle) snippet.textContent = r.chatHandle;
-    const time = r.lastAt && roomTime(new Date(r.lastAt), language);
+    const time = r.lastAt && roomTime(new Date(r.lastAt), language, localCalendar);
     const seenKey = [me.id,r.id,r.afterSeq].join("/");
     const unread = r.lastSeq > lastSeen.get(seenKey);
     const view = JSON.stringify([language, title, r.kind, selected, time, r.silenced, unread, snippet.textContent, snippet.className]);
@@ -868,10 +869,7 @@ function renderRooms() {
   if (focusedRoom) (list.querySelector('button[data-room="' + CSS.escape(focusedRoom) + '"]') ?? el("filter")).focus({preventScroll:true});
   list.setAttribute("aria-busy", String(!roomsLoaded));
   if (!roomsLoaded && !list.childElementCount) {
-    const progress = node("progress", "");
-    progress.className = "inbox-progress";
-    progress.setAttribute("aria-label", t("personalInbox.conversations"));
-    list.append(progress);
+    list.append(el("startup-shell").querySelector(".room-outlines").cloneNode(true));
   } else if (!list.childElementCount) list.append(node("p", query ? t("personalInbox.noMatches") : t("personalInbox.noRooms")));
 }
 el("filter").oninput = () => {
@@ -927,12 +925,7 @@ async function refreshRoom(poll) {
     clearRoom();
     return;
   }
-  el("empty-room").hidden = true;
-  document.querySelector(".room-heading").hidden = false;
-  roomAvatar(el("room-avatar"), roomName(r), r.kind, language);
-  el("title").textContent = roomName(r);
-  el("title").title = roomName(r);
-  el("room-meta").textContent = r.twinState ? twinDirect.label(r) : r.state === "pending" ? t("personalInbox.invitation") : r.kind === "group" ? t("personalInbox.group") : t("personalInbox.direct");
+  showRoomHeading(r, false);
   const actions = el("actions");
   const act = (text, route, message) =>
     button(text, async () => {
@@ -1117,12 +1110,27 @@ async function refreshRoom(poll) {
     el("posts").replaceChildren(node("li", t(first ? "personalInbox.firstMessage" : "personalInbox.waitingDirect")));
   if (waiting && r.introduction === "sent") el("room-meta").textContent = t("personalInbox.pending");
 }
+function showRoomHeading(r, opening) {
+  const heading = document.querySelector(".room-heading");
+  heading.inert = opening;
+  heading.setAttribute("aria-busy", String(opening));
+  if (opening) el("privacy").hidden = true;
+  el("empty-room").hidden = true;
+  heading.hidden = false;
+  roomAvatar(el("room-avatar"), roomName(r), r.kind, language);
+  el("title").textContent = roomName(r);
+  el("title").title = roomName(r);
+  el("room-meta").textContent = r.twinState ? twinDirect.label(r) : r.state === "pending" ? t("personalInbox.invitation") : r.kind === "group" ? t("personalInbox.group") : t("personalInbox.direct");
+}
+
 async function select(id) {
   dismissSearchInvitation();
   alerts.selected(id);
   if (current !== id || viewingSaved) {
     saveDraft();
     clearRoom();
+    const room = rooms.find(r => r.id === id);
+    if (room) showRoomHeading(room, true);
   }
   current = id;
   lastActivity = Date.now();
@@ -1619,6 +1627,7 @@ function renderPosts() {
   const items = [];
   const existing = new Map(Array.from(list.children, row => [row.dataset.seq, row]));
   const clock = new Intl.DateTimeFormat(language, { hour:"2-digit", minute:"2-digit" });
+  const zone = clock.resolvedOptions().timeZone;
   let lastDay, previous;
   const room = rooms.find(r => r.id === current);
   for (const p of posts) {
@@ -1636,7 +1645,7 @@ function renderPosts() {
     const account = room?.kind === "group" ? groupAttribution(p, accountTags, t) : undefined;
     const cached = existing.get(String(p.seq));
     const view = !p.routineQuestion
-      ? JSON.stringify([current, language, me.email, room?.kind, removable, grouped, account, p]) : null;
+      ? JSON.stringify([current, language, zone, me.email, room?.kind, removable, grouped, account, p]) : null;
     if (view && rowViews.get(cached) === view) {
       items.push(cached);
       previous = p;
@@ -2151,6 +2160,20 @@ async function pollRooms(immediate = false) {
     else if (owner === me && revision === expectedRevision) backgroundReadFailed(error);
   }
 }
+let displayedCalendar = deviceCalendar();
+function refreshLocalTimes() {
+  if (!me || !roomsLoaded || document.hidden) return;
+  const calendar = deviceCalendar();
+  if (calendar === displayedCalendar) return;
+  displayedCalendar = calendar;
+  renderRooms();
+  for (const time of el("rooms").querySelectorAll("[data-match] time[datetime]"))
+    time.textContent = roomTime(new Date(time.dateTime), language, calendar);
+  if (current && el("posts").querySelector("li[data-seq]")) renderPosts();
+}
+window.addEventListener("focus", refreshLocalTimes);
+document.addEventListener("visibilitychange", refreshLocalTimes);
+setInterval(refreshLocalTimes, 30000);
 setInterval(pollRooms, 500);
 window.addEventListener("offline", () => {
   disconnectSignals();
@@ -2224,7 +2247,7 @@ const stopParams = new URLSearchParams(location.hash.slice(1));
 if (stopParams.has("stop")) {
   const token = stopParams.get("stop");
   history.replaceState(null, "", location.pathname);
-  el("startup-progress").hidden = true;
+  el("startup-shell").hidden = true;
   el("stop-mail").hidden = false;
   el("stop-button").textContent = t("personalInbox.stopMail");
   el("stop-button").onclick = run(async () => {
@@ -2241,7 +2264,7 @@ async function openInbox() {
   retry.disabled = true;
   if (!retry.hidden) {
     status("");
-    el("startup-progress").hidden = false;
+    el("startup-shell").hidden = false;
     retry.hidden = true;
   }
   try {
@@ -2258,7 +2281,7 @@ async function openInbox() {
       else backgroundReadFailed(error);
     }
   } finally {
-    el("startup-progress").hidden = true;
+    el("startup-shell").hidden = true;
     retry.disabled = false;
   }
 }

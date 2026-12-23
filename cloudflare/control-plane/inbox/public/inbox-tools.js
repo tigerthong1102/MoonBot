@@ -11,8 +11,19 @@ export function formatDay(date, language, t) {
   return date.toLocaleDateString(language, { day: "numeric", month: "long", year: "numeric" });
 }
 
+// Intl formatters retain the device zone from the time they were created.
+export function deviceCalendar() {
+  const now = new Date();
+  return [new Intl.DateTimeFormat().resolvedOptions().timeZone, now.getTimezoneOffset(), now.toDateString()].join("/");
+}
+
 const formats = new Map();
-export function roomTime(date, language) {
+let calendar;
+export function roomTime(date, language, localCalendar = deviceCalendar()) {
+  if (calendar !== localCalendar) {
+    formats.clear();
+    calendar = localCalendar;
+  }
   const today = sameDate(date, new Date());
   const key = language + (today ? "-time" : "-date");
   if (!formats.has(key)) {

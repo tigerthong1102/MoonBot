@@ -198,8 +198,13 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview()
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        enterDraft("Unsent manual command draft", into: input, in: app)
-        try await waitForDraft("Unsent manual command draft", in: input)
+        let draft = "Unsent manual command draft"
+        // On iOS 26.2, XCTest can drop the rest of a typing event as the inline disclosure appears.
+        let first = String(draft.prefix(1))
+        enterDraft(first, into: input, in: app)
+        try await waitForDraft(first, in: input)
+        app.typeText(String(draft.dropFirst()))
+        try await waitForDraft(draft, in: input)
         app.buttons["Slash commands"].tap()
         let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
@@ -207,7 +212,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let done = app.buttons["Done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
-        XCTAssertEqual(input.value as? String, "Unsent manual command draft")
+        XCTAssertEqual(input.value as? String, draft)
     }
 
     @MainActor

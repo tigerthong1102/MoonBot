@@ -421,7 +421,7 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
                     {groups && manage && skill.enabled && <button type="button" className="ui-button ui-button-sm shrink-0"
                       aria-label={`${t("chat.preview.share")} · ${skill.name}`} title={t("chat.preview.share")}
                       disabled={Boolean(working || importing)} onClick={() => setSharing(skill)}><Share2 size={15} /></button>}
-                    <button
+                    {(import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" || !catalogEntry(skill)) && <button
                       ref={(node) => {
                         if (node) renameButtons.current.set(skill.name, node);
                         else renameButtons.current.delete(skill.name);
@@ -437,7 +437,7 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
                     >
                       <Pencil size={14} aria-hidden="true" />
                       {t("skills.library.rename")}
-                    </button>
+                    </button>}
                     {chat ? <button type="button" disabled={Boolean(working) || !offersSkillCommand(skill.name)}
                       onClick={() => void useInChat(skill)} className="shrink-0 rounded-lg bg-control px-3 py-2 text-[13px] text-ink">
                       {t("skills.library.useInChat")}

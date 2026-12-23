@@ -23,6 +23,12 @@ export function websocketEvents(url: string): LiveEventSourceLike {
       socket.close();
     },
   };
+  if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
+    const timer = window.setInterval(() => {
+      if (socket.readyState === WebSocket.OPEN) socket.send("ping");
+    }, 25000);
+    socket.addEventListener("close", () => window.clearInterval(timer), { once: true });
+  }
   socket.onerror = () => adapter.onerror?.();
   socket.onclose = () => adapter.onerror?.();
   socket.onmessage = (event) => {

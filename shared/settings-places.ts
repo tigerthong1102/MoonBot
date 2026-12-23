@@ -74,6 +74,7 @@ export const SETTINGS_PLACES = [
   {"id":"desktop-kinds","path":"Settings → Desktops & browser → Desktops","words":["private desktop","sandbox","docker","podman","container","vps","own server","cloud desktops","desktop","vm"],"advanced":true},
   {"id":"saved-steps","path":"Settings → Desktops & browser → Repeat computer tasks without AI","words":["repeat","saved steps","without ai"],"advanced":true},
   {"id":"vault","path":"Settings → Vault","words":["password","passwords","login","logins","secrets","1password","2fa","totp"]},
+  {"id":"ai-twin","path":"Settings → Your account → AI Twin","words":["ai twin","twin","private lessons"]},
   {"id":"spending","path":"Settings → Spending","words":["spending","cost","costs","tokens","money","usage"]},
   {"id":"mausbot-mcp","path":"Settings → Import & export → MCP → StartupBot MCP","words":["mcp","mausbot mcp","claude code","agent","connector","agents","codex","cursor","chatgpt","grok bot","mcp link","mcp server","hand off","tasks from"],"note":"The link comes from the desktop app, on this computer's own page. On any other page the row says to open This computer's Settings there."},
   {"id":"grok-move","path":"Settings → Import & export → Bring things in → Move from Grok Bot","words":["grok","grok bot","move from","import","bring","another app"]},

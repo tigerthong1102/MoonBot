@@ -21,6 +21,19 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 const workers = Number(process.env.OMB_VITEST_WORKERS) || 1;
 const page = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
+function hostedTabTitle(): Plugin {
+  let hosted = false;
+  return {
+    name: "startupbot-hosted-tab-title",
+    configResolved({ env }) { hosted = env.VITE_STARTUPBOT_BROWSER_APP === "1"; },
+    transformIndexHtml(html, { filename }) {
+      if (hosted && filename === page("./index.html")) {
+        return html.replace("<title>StartupBot</title>", "<title>Build Your AI Team</title>");
+      }
+    },
+  };
+}
+
 /** The window's rail of places loads /rail: rail.html, its own small page, in development as from the server. */
 function railPage(): Plugin {
   const rewrite: Connect.NextHandleFunction = (req, _res, next) => {
@@ -100,7 +113,7 @@ const include = [
 ];
 
 export default defineConfig(({ command, mode }) => ({
-  plugins: [react(), tailwindcss(), railPage(), optionalAnalytics(), engineRendererGuard, lazySkillDocuments, rendererNotices],
+  plugins: [react(), tailwindcss(), railPage(), hostedTabTitle(), optionalAnalytics(), engineRendererGuard, lazySkillDocuments, rendererNotices],
   build: {
     rollupOptions: {
       input: { index: page("./index.html"), rail: page("./rail.html") },

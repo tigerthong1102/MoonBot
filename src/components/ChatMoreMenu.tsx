@@ -97,6 +97,7 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
     } satisfies SidebarMenuItem]),
     {
       key: "computer",
+      desktopOnly: import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1",
       label: t("chat.computer"),
       icon: <Monitor size={16} />,
       active: state.computerOpen,

@@ -1,0 +1,25 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { bindBrowserSession, enterGuestMode, fetchApprovedBrowserSession, serverFetch } from "./relay-server";
+import { readSessionState } from "./session";
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+it("isolates guest reads, checks the approved email session and keeps model previews anonymous", async () => {
+  const session = { kind: "session", id: "new-session", via: "cookie", label: "StartupBot", scopes: ["client"], expiresAt: Date.now() + 60000, environmentId: "test" };
+  const request = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(session));
+  vi.stubGlobal("location", { origin: "https://app.example" });
+  vi.stubGlobal("fetch", request);
+  enterGuestMode();
+  expect((await serverFetch("/api/auth/session")).status).toBe(401);
+  expect((await serverFetch("/api/config")).status).toBe(428);
+  expect(request).not.toHaveBeenCalled();
+  expect(await readSessionState(fetchApprovedBrowserSession, true)).toMatchObject({ kind: "session", id: session.id });
+  expect(request).toHaveBeenCalledWith("/api/auth/session", { credentials: "same-origin", cache: "no-store", redirect: "error" });
+  expect((await serverFetch("/api/auth/session")).status).toBe(401);
+  bindBrowserSession(session.id);
+  await serverFetch("/api/web/provider");
+  expect(new Headers(request.mock.calls.at(-1)?.[1]?.headers).get("x-startupbot-session")).toBe(session.id);
+  await serverFetch("/api/web/featured-model", { credentials: "omit" });
+  expect(request).toHaveBeenLastCalledWith("/api/web/featured-model", { credentials: "omit" });
+  expect((await serverFetch("/api/config")).status).toBe(428);
+});

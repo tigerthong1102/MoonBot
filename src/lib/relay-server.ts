@@ -52,10 +52,55 @@ function ownApiPath(path: string): string | null {
   return url.origin === origin && API.test(url.pathname) ? url.pathname + url.search : null;
 }
 
+let guest = false;
+export function enterGuestMode() { guest = true; }
+let browserSession: string | undefined;
+let readingBrowserSession: Promise<Response> | undefined;
+export function bindBrowserSession(id: string) { browserSession = id; }
+
 /** `fetch` for a path on this page's own server. Over the relay, `keepalive` does not apply: the link lives in this page
  * and ends with it. */
 export async function serverFetch(input: string | Request | URL, init?: RequestInit): Promise<Response> {
+  return routeRequest(input, init, false);
+}
+
+// The device poll just succeeded. Probe only this cookie on this origin, without
+// exposing an account to background guest reads while approval is pending.
+export function fetchApprovedBrowserSession(): Promise<Response> {
+  return routeRequest("/api/auth/session", { credentials: "same-origin", cache: "no-store", redirect: "error" }, true);
+}
+
+async function routeRequest(input: string | Request | URL, init: RequestInit | undefined, approved: boolean): Promise<Response> {
   const current = link;
+  // Public preview uses no account cookies or session header, even on /connect.
+  if (!current && input === "/api/web/featured-model" && init?.credentials === "omit" && (init.method ?? "GET") === "GET") {
+    return fetch(input, init);
+  }
+  const location = (globalThis as {location?: {origin:string;replace(path:string):void}}).location;
+  if (location && guest) {
+    const url = new URL(input instanceof Request ? input.url : String(input), location.origin);
+    if (url.origin === location.origin && url.pathname === "/api/auth/session" && !browserSession && !approved) {
+      return Response.json({ error: "Signed out" }, { status: 401 });
+    }
+    if (url.origin === location.origin && url.pathname.startsWith("/api/") &&
+        !["/api/web/whats-new", "/api/web/openrouter/start", "/api/web/temporary", "/api/web/start", "/api/web/poll", "/api/web/provider", "/api/auth/session", "/api/auth/logout", "/api/brand"].includes(url.pathname)) {
+      return Response.json({ error: "Sign in to continue" }, { status: 428 });
+    }
+  }
+  if (location && browserSession) {
+    const url = new URL(input instanceof Request ? input.url : String(input), location.origin);
+    if (url.origin === location.origin && url.pathname.startsWith("/api/")) {
+      const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+      headers.set("x-startupbot-session", browserSession);
+      if (url.pathname === "/api/auth/session" && !init?.signal && !init?.cache) {
+        readingBrowserSession ??= fetch(input, { ...init, headers }).finally(() => { readingBrowserSession = undefined; });
+        return (await readingBrowserSession).clone();
+      }
+      const response = await fetch(input, { ...init, headers });
+      if (response.status === 401 && response.headers.has("x-session-ended")) location.replace("/");
+      return response;
+    }
+  }
   const original = typeof Request !== "undefined" && input instanceof Request ? input : null;
   const own = current ? ownApiPath(original?.url ?? String(input)) : null;
   // Called as the caller called it: with no options when it gave none.

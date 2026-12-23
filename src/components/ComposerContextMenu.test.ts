@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contextReading, contextRows, roomContextReadings } from "@/lib/context-usage";
+import { loadLocale } from "@/lib/i18n";
 import { ADVANCED_MODE_KEY } from "@/lib/interface-mode";
 import { BotEditorStore, type Bot, type Group, type Message, type TaskUsage, type useStore } from "@/state/store";
 import type { ContextBreakdown } from "../../shared/context-breakdown";
@@ -71,6 +72,34 @@ afterEach(() => {
 });
 
 describe("the composer's context button", () => {
+  it("explains API charges in the browser language and lets the user decline", async () => {
+    const confirm = vi.fn(() => false);
+    try {
+      vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP", "1");
+      vi.stubGlobal("confirm", confirm);
+      await loadLocale("vi");
+      const modelSelection = { instanceId: "openai", model: "gpt-6.3-astra" };
+      const reply = { ...line("m2", "bot"), modelSelection, webUsage: { input: 100 } };
+      const bot = chat({ tokens: 100, window: 200_000 }, {
+        modelSelection, messages: [line("m1", "user"), reply],
+      });
+      await render({ bot });
+      await press(trigger());
+      expect(words()).toContain("Yêu cầu gần nhất");
+      expect(words()).toContain("60 tin nhắn");
+      expect(words()).toContain("ít nhất 3 tin nhắn");
+      await render({ bot: { ...bot, messages: [...bot.messages!, line("m3", "user"), line("m4", "bot"),
+        line("m5", "user"), line("m6", "bot")] } as Bot });
+      await press(panel()!.querySelector<HTMLButtonElement>("[data-context-compact]")!);
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining("gpt-6.3-astra"));
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining("trừ vào số dư API"));
+      expect(posted()).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+      await loadLocale("en");
+    }
+  });
+
   it("names how full the chat is and opens a panel with the share used and both actions", async () => {
     breakdown = counted;
     await render({ bot: chat({ tokens: 136_000, window: 200_000 }) });

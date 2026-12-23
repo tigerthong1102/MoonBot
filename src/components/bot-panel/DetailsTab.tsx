@@ -1,3 +1,4 @@
+import { DesktopRow } from "../BrowserDesktopRows";
 import { Sparkles } from "lucide-react";
 
 import { t } from "@/lib/i18n";
@@ -46,8 +47,13 @@ export function DetailsTab({ bot, derived, onOpen }: {
   return (
     <div data-panel-tabpanel="details" className={panelTabStackCls}>
       <BotConversations bot={bot} onOpen={onOpen} />
-      <RoutinesCard bot={bot} routines={derived.botRoutines} onOpen={onOpen} />
-      <ComputerCard bot={bot} />
+      {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? <div className="divide-y divide-hairline rounded-xl border border-hairline">
+        <DesktopRow anchor="routines" name={t("botSettings.simple.routines")}/>
+        <DesktopRow anchor="computer" name={t("computer.screenOf",{name:bot.name})}/>
+      </div> : <>
+        <RoutinesCard bot={bot} routines={derived.botRoutines} onOpen={onOpen} />
+        <ComputerCard bot={bot} />
+      </>}
       <TryAsking bot={bot} />
     </div>
   );

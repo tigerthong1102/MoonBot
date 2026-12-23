@@ -1,6 +1,6 @@
 // Audio comes from the harness, which holds the voice keys: the renderer never sees them or calls a voice provider.
 
-import { localSystemVoiceActive, remoteSystemVoice, resolveLocalSystemVoice } from "@/lib/local-voice";
+import { browserVoiceRate, localSystemVoiceActive, remoteSystemVoice, resolveLocalSystemVoice } from "@/lib/local-voice";
 import { recordBlockTiming, recordPrepared, recordSpeakEnter } from "../voice-latency-probe";
 import { t, tFromServer } from "@/lib/i18n";
 import { serverErrorText } from "@/lib/server-error";
@@ -335,9 +335,11 @@ export class Speaker {
 
     const synth = window.speechSynthesis;
     const utterance = new window.SpeechSynthesisUtterance(value);
-    utterance.rate = opts.playbackRate ?? 1;
-    const selected = resolveLocalSystemVoice(remoteSystemVoice(opts.botId));
-    if (selected) utterance.voice = selected;
+    const browser = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
+    if (browser) utterance.lang = document.documentElement.lang || navigator.language;
+    utterance.rate = browser ? browserVoiceRate(opts.botId) : opts.playbackRate ?? 1;
+    const selected = resolveLocalSystemVoice(remoteSystemVoice(opts.botId) || (browser ? remoteSystemVoice("*") : ""));
+    if (selected) { utterance.voice = selected; utterance.lang = selected.lang; }
     this.localUtterance = utterance;
 
     return new Promise((resolve) => {
@@ -367,12 +369,12 @@ export class Speaker {
       utterance.onend = () => finish(true);
       utterance.onerror = (event) => {
         const interrupted = event.error === "canceled" || event.error === "interrupted";
-        finish(false, interrupted ? undefined : t("voice.error.macPlay"));
+        finish(false, interrupted ? undefined : t(browser ? "settings.features.error" : "voice.error.macPlay"));
       };
       try {
         synth.speak(utterance);
       } catch {
-        finish(false, t("voice.error.macStart"));
+        finish(false, t(browser ? "settings.features.error" : "voice.error.macStart"));
       }
     });
   }

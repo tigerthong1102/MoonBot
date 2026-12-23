@@ -1,5 +1,6 @@
+import { DesktopMenuEntry } from "./BrowserDesktopButton";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { AudioLines, Check, GraduationCap, ListChecks, Paperclip, Phone, Plus, Target, X } from "lucide-react";
+import { Globe, ScanLine, Image, Video, AudioLines, Check, GraduationCap, ListChecks, Paperclip, Phone, Plus, Target, X } from "lucide-react";
 import { approvalModeFor } from "../../shared/approval-mode";
 import {
   approvalModeOptions,
@@ -17,7 +18,7 @@ import { useOnCall } from "@/lib/call";
 import { isLiveCallRunning, useLiveMedia } from "@/lib/live-call-media";
 import { useStoreSelector } from "@/state/store-select";
 import { cn } from "@/lib/cn";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { liveLineHeldElsewhere } from "./LiveCallBar";
 import { useMenuMotion } from "./MenuMotion";
@@ -137,10 +138,13 @@ export function ApprovalChip({ choice, quiet = false }: { choice: ApprovalChoice
  * Advanced mode's also hold the thread's approval level, the call mode and where the bot works.
  * With attaching the only choice, the + opens the file picker.
  */
-export function ComposerPlusMenu({ onAttach, goal, teach, approval, callBotId, extraItems = [], circle = false, quiet = false }: {
+export function ComposerPlusMenu({ onAttach, onMedia, onVoice, webFind, goal, teach, approval, callBotId, extraItems = [], circle = false, quiet = false }: {
   onAttach: () => void;
+  onVoice?: (mode:import("@/lib/browser-voice").VoiceMode)=>void;
+  onMedia?: (type:"image"|"video"|"screen")=>void;
   /** Starts a /learn draft in the field, where the composer offers /learn. */
   teach?: () => void;
+  webFind?: () => void;
   /** Entries a phone composer moves here from its hidden buttons, such as where the bot works. */
   extraItems?: SidebarMenuItem[];
   /** The phone dock: a round button of its own beside the field, not a small chip inside it. */
@@ -167,6 +171,22 @@ export function ComposerPlusMenu({ onAttach, goal, teach, approval, callBotId, e
   const simple = !useAdvancedMode();
   const items: SidebarMenuItem[] = [
     { key: "attach", label: t("composer.attachFiles"), icon: <Paperclip size={16} />, onSelect: onAttach },
+    ...(onMedia ? [
+      ...(window.isSecureContext && typeof navigator.mediaDevices?.getDisplayMedia==="function" ?
+        [{key:"screen",label:activeLocale()==="vi"?"Chụp ảnh màn hình":"Take a screenshot",icon:<ScanLine size={16}/>,onSelect:()=>onMedia("screen")}] : []),
+      { key:"image",label:activeLocale()==="vi"?"Tạo ảnh":"Create image",icon:<Image size={16}/>,onSelect:()=>onMedia("image") },
+      { key:"video",label:activeLocale()==="vi"?"Tạo video":"Create video",icon:<Video size={16}/>,onSelect:()=>onMedia("video") },
+    ] : []),
+    ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && onMedia ? [
+      ...(!goal ? [{key:"goal",label:t("composer.goal.soloAria"),icon:<Target size={16}/>}]:[]),
+      ...(!teach ? [{key:"teach",label:t("composer.teachTask"),icon:<GraduationCap size={16}/>}]:[]),
+    ].map(item=>({...item,desktopOnly:true,onSelect:()=>{}})) : []),
+    ...(webFind ? [{key:"web-find",label:document.documentElement.lang.startsWith("vi")?"Tìm trên web":"Search the web",
+      icon:<Globe size={16}/>,onSelect:webFind}] : []),
+    ...(onVoice ? [
+      {key:"dictation",label:t("composer.dictation.start"),icon:<AudioLines size={16}/>,onSelect:()=>onVoice("dictation")},
+      ...CALL_MODES.map(entry=>({key:"call:"+entry.id,label:t(entry.label),icon:<Phone size={16}/>,onSelect:()=>onVoice(entry.id)})),
+    ] : []),
     ...(goal ? [{
       key: "goal",
       label: t(goal.solo ? "composer.goal.soloAria" : "composer.goal.aria"),
@@ -178,7 +198,7 @@ export function ComposerPlusMenu({ onAttach, goal, teach, approval, callBotId, e
     ...(teach ? [{ key: "teach", label: t("composer.teachTask"), icon: <GraduationCap size={16} />, onSelect: teach } satisfies SidebarMenuItem] : []),
     ...extraItems,
     ...(approval ? [approvalItem(approval.name, approval.choice, simple)] : []),
-    ...(callBotId === undefined ? [] : CALL_MODES.map((entry, index): SidebarMenuItem => {
+    ...(onVoice || callBotId === undefined ? [] : CALL_MODES.map((entry, index): SidebarMenuItem => {
       const unavailable = entry.id === "turns" ? turnsHelp : null;
       return {
         key: `call:${entry.id}`,
@@ -304,11 +324,12 @@ function ComposerMenu({ items, renderTrigger }: { items: SidebarMenuItem[]; rend
           data-composer-menu
           {...motion.exitProps}
           className={cn(
-            "popover-surface absolute bottom-full start-0 z-40 mb-2 w-max min-w-[200px] max-w-[280px] origin-bottom-left rtl:origin-bottom-right rounded-[12px] border-[0.5px] border-ink/10 bg-menu p-1",
+            "popover-surface absolute bottom-full start-0 z-40 mb-2 w-max min-w-[200px] max-w-[min(280px,88vw)] max-h-[min(60dvh,26rem)] overflow-y-auto origin-bottom-left rtl:origin-bottom-right rounded-[12px] border-[0.5px] border-ink/10 bg-menu p-1",
             motion.className,
           )}
         >
-          {items.map((item) => (
+          {items.map((item) => import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && item.desktopOnly
+            ? <DesktopMenuEntry item={item} key={item.key}/> : (
             <button
               key={item.key}
               type="button"

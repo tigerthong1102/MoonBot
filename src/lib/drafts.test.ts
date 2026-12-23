@@ -181,6 +181,18 @@ describe("channel draft delivery mode", () => {
     expect(restoredSendId(draftId)).toBe(sent.sendId);
   });
 
+  it("keeps a failed photo in memory for retry alongside a newer draft", () => {
+    const draftId = "photo:retry";
+    const revision = draftRevision(draftId);
+    markDraftEdited(draftId);
+    const webImage = "data:image/jpeg;base64,ZmFrZQ==";
+    expect(recoverFailedComposerSend({
+      draftId, revision, webImage, text: "Describe", requestText: "Describe",
+      sendId: "photo-send", threadId: "retry", attachments: [],
+    })).toBe("outbox");
+    expect(failedComposerSends(draftId)[0]).toMatchObject({webImage,sendId:"photo-send"});
+  });
+
   it("keeps a newer chat draft when an older goal send fails", () => {
     const store = memoryStorage();
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store });

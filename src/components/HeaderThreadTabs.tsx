@@ -1,3 +1,4 @@
+import { WebCeo } from "./WebCeo";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { Pin, Plus, X } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -152,7 +153,7 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
         onClick={() => dispatch({ type: "toggleSettings", open: !panelOpen })}
         className="mb-0.5 flex h-8 max-w-40 shrink-0 items-center gap-1.5 rounded-full ps-1.5 pe-2.5 text-[13px] font-medium leading-[18px] text-ink outline-none transition-colors duration-[120ms] hover:bg-ink/[0.06] active:bg-ink/[0.08] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
         <BotAvatar bot={bot} size={20} />
-        <span dir="auto" className="min-w-0 truncate">{bot.name}</span>
+        <span dir="auto" className="min-w-0 truncate">{bot.name}</span><WebCeo bot={bot} />
       </button>
       <div ref={scroller} role="tablist" aria-label={t("task.namedList", { name: bot.name })} onKeyDown={onKey} onScroll={measure} onWheel={scrollSideways}
         style={{ maskImage: fade, WebkitMaskImage: fade }}

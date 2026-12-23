@@ -1,12 +1,13 @@
 // Modified for StartupBot.
 import { whenQuestionAccepted } from "@/lib/update-events";
-import { captureWebFrame, webPictureForChat } from "@/lib/browser-picture";
+import { captureWebFrame } from "@/lib/browser-picture";
 import type { VoiceMode } from "@/lib/browser-voice";
 import { speaker as webSpeaker } from "@/lib/tts";
 import { useComposerDraftActions } from "@/lib/use-composer-draft-actions";
 import { useComposerSourceCheck } from "@/lib/use-composer-source-check";
 import { directMessageSent, roomMessageSent } from "@/lib/product-events";
-import { useWebFollowUp, inProgress, nextOnReply } from "@/lib/browser-turns";
+import { api as browserApi } from "@/state/api";
+import { stopBrowserTurn, useWebFollowUp, inProgress, nextOnReply } from "@/lib/browser-turns";
 import { useComposerDictation } from "@/lib/use-composer-dictation";
 import { useComposerLayout } from "@/lib/composer-layout";
 import { isPlaceId, placedWords } from "@/lib/place-chat";
@@ -29,7 +30,7 @@ import { useAdvancedMode } from "@/lib/interface-mode";
 import { sendKeyLabel, useSendKey } from "@/lib/send-key";
 import { useFollowUpDefault } from "@/lib/follow-up";
 import { resolveFollowUp, type FollowUp } from "../../shared/follow-up";
-import { draftRevision, appendDraftAttachments, changeDraftAttachmentPending, isDraftAttachmentPending, forgetFailedComposerSend, markDraftEdited, prependComposerDraft, recoverFailedComposerSend, rememberFailedComposerSend, restoredSendId, restoredSendIdFor, restoredRequestText, restoredSendData, useComposerDraft, useComposerChannelMode, useDraftAttachmentPending, useSendOnRequest, keepReadingPlaceFor, useFailedComposerSends, type FailedComposerSend } from "@/lib/drafts";
+import { draftRevision, appendDraftAttachments, changeDraftAttachmentPending, isDraftAttachmentPending, forgetFailedComposerSend, markDraftEdited, prependComposerDraft, recoverFailedComposerSend, rememberFailedComposerSend, retryPhotos, restoredSendId, restoredSendIdFor, restoredRequestText, restoredSendData, useComposerDraft, useComposerChannelMode, useDraftAttachmentPending, useSendOnRequest, keepReadingPlaceFor, useFailedComposerSends, type FailedComposerSend } from "@/lib/drafts";
 import { inMentionSections, teammateChoices, unmatchedMention, type MentionChoice } from "./MentionMenu";
 import { useMentionApps } from "./use-mention-apps";
 import { appsField } from "@/lib/app-mentions";
@@ -138,8 +139,18 @@ export function useComposerController({
   }, [guest, group, bot, draftText, setText]);
   const editText = useCallback((value: string) => editDraft(commandPrefix + value), [commandPrefix, editDraft]);
   const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
-  const [picture,showPicture]=useState<{draft:string;src:string}>();
-  const pendingImage=web && picture?.draft===draftId?picture.src:undefined;
+  const [picture,showPicture]=useState<{draft:string;images:string[];sizes:number[];owners:string[]}>();
+  const current=web && picture?.draft===draftId?picture:undefined;
+  const keepPhoto=(_:unknown,i:number)=>!current?.owners[i] || attachments.some(a=>a.id===current.owners[i]);
+  const batch=current?.images.some(keepPhoto) ? {
+    images:current.images.filter(keepPhoto),sizes:current.sizes.filter(keepPhoto),owners:current.owners.filter(keepPhoto),
+  } : undefined;
+  const hasScans=!!batch?.owners.some(Boolean);
+  const ocrPrompt=t("chat.file.prompt");
+  const pendingImage=batch?.images.length===1?batch.images[0]:batch?.images;
+  const [reading,showReading]=useState("");
+  const readController=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{readController.current?.abort();},[draftId]);
   const imageOwner=useRef(draftId);
   imageOwner.current=draftId;
   useEffect(()=>{if(picture && picture.draft!==draftId)showPicture(undefined);},[draftId,picture]);
@@ -148,9 +159,10 @@ export function useComposerController({
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  const removePicture = () => {
+  const removePicture = (index:number) => {
+    if(!batch || readController.current)return;
     markDraftEdited(draftId);
-    showPicture(undefined);
+    showPicture(batch.images.length>1?{draft:draftId,images:batch.images.filter((_,i)=>i!==index),owners:batch.owners.filter((_,i)=>i!==index),sizes:batch.sizes.filter((_,i)=>i!==index)}:undefined);
     setAttachmentNotice("");
   };
   const restoreDraft = useCallback(
@@ -159,7 +171,10 @@ export function useComposerController({
       const inactivePicture = !!sent.webImage && (!mounted.current || sent.draftId !== imageOwner.current || sent.threadId.startsWith("new-chat-"));
       const outcome = recoverFailedComposerSend(sent, keepBeside || inactivePicture);
       if (outcome === "restored") {
-        if (sent.webImage) showPicture({draft:sent.draftId,src:sent.webImage});
+        if (sent.webImage) {
+          const images=Array.isArray(sent.webImage)?sent.webImage:[sent.webImage];
+          showPicture({draft:sent.draftId,images,owners:sent.webPhotoOwners??images.map(()=>""),sizes:sent.webPhotoSizes??images.map(x=>x.length)});
+        }
         restoreMentionPicks(sent.draftId, sent.mentions); if (sent.reply) onRestoreReply?.(sent.reply, sent.threadId);
       }
       return outcome;
@@ -417,6 +432,12 @@ export function useComposerController({
   const quickSteer = canSteerQueued && (group ? roomSteers : canSteer && !queuedImagesNeedStop);
   const [steering, setSteering] = useState(false);
   const interruptTurn = () => {
+    if (web) {
+      void stopBrowserTurn(threadId,(threadId,sendId)=>browserApi("/api/web/interrupt",{
+        method:"POST",body:JSON.stringify({threadId,sendId}),
+      })).catch(()=>dispatch({type:"error",message:t("chat.file.stop")}));
+      return;
+    }
     if (group) dispatch({ type: "interruptGroup", groupId: group.id, threadId });
     else if (bot) dispatch({ type: "interrupt", botId: bot.id, threadId });
   };
@@ -484,45 +505,54 @@ export function useComposerController({
   const { choice: approvalChoice, dialogs: approvalDialogs } = useThreadApproval(modeBot);
   const portable = Boolean(!group && bot?.defaultBot && !state.config?.team);
   const uploadImage = useCallback((file: File) => (placed ? Promise.resolve(null) : uploadDraftImage(draftId, file, portable)), [draftId, placed, portable]);
+  const readWebFiles=async (source:File[]|typeof captureWebFrame):Promise<Attachment[]>=>{
+    if(guest){guest.requireAccount();return [];}
+    if(isDraftAttachmentPending(draftId) || readController.current)return [];
+    const ctl=new AbortController();
+    readController.current=ctl;
+    changeDraftAttachmentPending(draftId,true);
+    setAttachmentNotice("");
+    showReading(t("chat.file.reading"));
+    try{
+      let files:File[];
+      if (typeof source==="function") {
+        try { files=[await source()]; }
+        catch(error) {
+          if (!ctl.signal.aborted && !["NotAllowedError","AbortError"].includes((error as Error)?.name))
+            setAttachmentNotice(t("chat.file.captureFailed"));
+          return [];
+        }
+        if (ctl.signal.aborted || imageOwner.current!==draftId) return [];
+      } else files=source;
+      const {intake,intakeError}=await import("@/lib/browser-chat-intake");
+      try{
+        const result=await intake(files,batch,attachments,(name,i,n,recognizing)=>{
+          if(!ctl.signal.aborted)showReading((recognizing?"OCR · ":"")+name+(n?" · "+i+"/"+n:""));
+        },ctl.signal);
+        if(ctl.signal.aborted || imageOwner.current!==draftId)return [];
+        markDraftEdited(draftId);
+        showPicture(result.photos?{draft:draftId,...result.photos}:undefined);
+        if(result.attachments.length)addAttachments(result.attachments);
+        return result.attachments;
+      }catch(error){
+        if(!ctl.signal.aborted)setAttachmentNotice(intakeError(error));
+        return [];
+      }
+    }catch{
+      if(!ctl.signal.aborted)setAttachmentNotice(t("chat.file.unavailable"));
+      return [];
+    }finally{
+      if(readController.current===ctl){readController.current=null;showReading("");}
+      changeDraftAttachmentPending(draftId,false);
+    }
+  };
   const pickFiles = async (picked: FileList | readonly File[] | null, keep?: (attachment: Attachment) => boolean): Promise<Attachment[]> => {
     if (!picked?.length) return []; if (placed) { filesThere(); return []; }
+    if(web)return readWebFiles(Array.from(picked));
     const escapesBefore = escapeBlurs.current;
     changeDraftAttachmentPending(draftId, true);
     let added: Attachment[] = [];
     try {
-      if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
-        const files=Array.from(picked);
-        if (guest) {guest.requireAccount();return [];}
-        if (files.some(f=>f.type.startsWith("image/"))) {
-          const vi=document.documentElement.lang.startsWith("vi");
-          if (files.length!==1 || pendingImage) {setAttachmentNotice(vi?"Mỗi lần chọn một ảnh.":"Select one picture at a time.");return [];}
-          try {
-            const src=await webPictureForChat(files[0]);
-            if (imageOwner.current===draftId) {markDraftEdited(draftId);showPicture({draft:draftId,src});setAttachmentNotice("");}
-          } catch {
-            if (imageOwner.current===draftId) setAttachmentNotice(vi?"Chọn ảnh JPEG, PNG hoặc WebP tối đa 12 MB.":"Choose a JPEG, PNG or WebP image up to 12 MB.");
-          }
-          return [];
-        }
-        const total=files.reduce((sum,file)=>sum+file.size,0)+attachments.reduce((sum,file)=>sum+(file.kind==="paste"?file.size:0),0);
-        if (total>48000 || files.some(file=>!file.type.startsWith("text/") && !/\.(txt|json|md|csv|tsv|log|xml|yaml|yml)$/i.test(file.name))) {
-          setAttachmentNotice(document.documentElement.lang.startsWith("vi") ? "Bản web nhận tệp văn bản, tối đa 48 KB mỗi tin." : "Attach text files totaling up to 48 KB per message on the web.");
-          return [];
-        }
-        try {
-          added=await Promise.all(files.map(async file=>{
-            const content=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
-            if (content.includes("\0")) throw Error();
-            return pasteAttachment(file.name+"\n"+content);
-          }));
-          addAttachments(added);
-          setAttachmentNotice("");
-          return added;
-        } catch {
-          setAttachmentNotice(document.documentElement.lang.startsWith("vi") ? "Hãy chọn tệp văn bản UTF-8." : "Choose a UTF-8 text file.");
-          return [];
-        }
-      }
       const { attachments: taken, notice } = await intakeFilesWithNotice(Array.from(picked), {
         allowImages: engineSupportsImages, getPath: pathForFile, localPath: localPathForFile, uploadImage,
         portable,
@@ -536,7 +566,7 @@ export function useComposerController({
   };
 
   usePickPictureIntake(draftId, threadId, pickFiles);
-  const hasContent = Boolean(effectiveText.trim()) || attachments.length > 0;
+  const hasContent = Boolean(pendingImage || effectiveText.trim()) || attachments.length > 0;
   const commentsQueued = useFileComments(threadId).some((comment) => comment.status === "queued") && !group && effectiveChannelMode !== "goal";
   const sendable = hasContent || commentsQueued;
   const suggestion = useSuggestedReply({ localSendId:web ? browserSendId.current : undefined, botId: group ? undefined : bot?.id, threadId, messages: !group && bot ? visibleMessages(bot) : [], working: busy || Boolean(bot?.waitingForTeammates), held: locked || blocking || pendingCount > 0 || Boolean(replyTo) || recording, draft: text, attached: !!pendingImage || attachments.length > 0, inputRef, fill: (value) => { editText(value); setCaret(value.length); } });
@@ -566,7 +596,7 @@ export function useComposerController({
     }
     forgetFailedComposerSend(draftId, failed.id);
     const retry = {
-      ...(failed.webImage ? { webImage:failed.webImage } : {}),
+      ...retryPhotos(failed),
       dataContext: failed.dataContext,
       workBotUploadReceipts: failed.workBotUploadReceipts,
       sendId: failed.sendId,
@@ -581,7 +611,7 @@ export function useComposerController({
     if (group) {
       (onSendGroup ?? dispatch)({ type: "sendGroup", groupId: group.id, mode: failedMode, ...(failed.followUp ? { followUp: failed.followUp } : {}), ...retry });
     } else if (bot) {
-      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...(failed.pointed ? { pointed: failed.pointed } : {}), ...appsField(failed.requestText, appChoices, bots), ...retry, onAccepted: () => recordSlashSkillUse(failed.text, failed.sendId) });
+      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...(failed.pointed ? { pointed: failed.pointed } : {}), ...(failed.webAppRoute ?? appsField(failed.requestText, appChoices, bots)), ...retry, onAccepted: () => recordSlashSkillUse(failed.text, failed.sendId) });
     }
   };
   const canWait = web && !!threadId && !locked && !guest && !recording && !pendingImage && !attachments.length &&
@@ -589,7 +619,7 @@ export function useComposerController({
     !attachmentPending && !calling && !placed && effectiveChannelMode==="chat" && Boolean(text.trim());
   const nextText = useWebFollowUp(web ? threadId : "", ()=>canWait ? JSON.stringify([draftId,text,
     group ? group.memberIds : bot?.modelSelection,bot?.webBackupModel]) : "",()=>{void send();});
-  const viFollow=web && document.documentElement.lang.startsWith("vi");
+  const viFollow=web && activeLocale()==="vi";
   const webModel=bot?.tasks?.find(t=>t.threadId===threadId)?.modelSelection ?? bot?.modelSelection;
   const canSearch=web && !group && !guest && !locked && webModel?.instanceId==="openai" && !attachments.length;
   const searchCommand=/^\/search(?:\s|$)/i.test(text.trimStart());
@@ -613,8 +643,11 @@ export function useComposerController({
       if(nextText.eligible && nextOnReply() && !fromCiteCard) nextText.arm();
       return;
     }
-    if (pendingImage && (!text.trim() || busy || commandPrefix || threadCommand || fork.command || side.command || effectiveChannelMode==="goal" || placed)) {
-      setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Hãy gửi ảnh kèm câu hỏi trong cuộc trò chuyện thông thường khi bot rảnh.":"Send the photo with a question in a regular chat when the bot is ready.");return;
+    if (web && attachments.some(a=>a.kind==="paste" && a.webScanCount && a.webScanCount!==batch?.owners.filter(id=>id===a.id).length)) {
+      setAttachmentNotice(t("chat.file.reattach"));return;
+    }
+    if (pendingImage && (busy || commandPrefix || threadCommand || fork.command || side.command || effectiveChannelMode==="goal" || placed)) {
+      setAttachmentNotice(t("chat.file.photoBusy"));return;
     }
     if (threadCommand && !freshPrompt) { setDismissedSlashAt(slash?.start ?? 0); runThreadCommand(); return; }
     if (fork.command || side.command) {
@@ -638,29 +671,38 @@ export function useComposerController({
     const sourceReferences = sentAttachments.flatMap(a => a.kind === "paste" && a.resource ? [a.resource] : []);
     const resolved = sourceReferences.length ? await sources.prepare(sentAttachments, sourceReferences) : sentAttachments;
     if (!resolved) return;
+    const fileTurn = web && Boolean(pendingImage || resolved.length);
     let sendChoices=appChoices;
-    if(web && bot && !group && !guest && /(?:^|\s)@|^(?:ken[, ]+)?(?:please |hãy )?(?:đọc|tìm|xem|kiểm tra|liệt kê|tóm tắt|phân tích|read|check|list|find|show|summari[zs]e|analy[sz]e)\s/iu.test(effectiveText.trim())){
+    if(web && !fileTurn && bot && !group && !guest && /(?:^|\s)@|^(?:ken[, ]+)?(?:please |hãy )?(?:đọc|tìm|xem|kiểm tra|liệt kê|tóm tắt|phân tích|read|check|list|find|show|summari[zs]e|analy[sz]e)\s/iu.test(effectiveText.trim())){
       const [{botAppsFrom,loadAppCards},{preloadConnectedApps},{appMentionChoices}]=await Promise.all([
         import("./bot-settings/useBotApps"),import("@/lib/connected-apps"),import("@/lib/app-mentions")]);
       const [inventory,cards]=await Promise.all([preloadConnectedApps(),loadAppCards()]);
       const {apps}=botAppsFrom(bot,inventory,cards);
       sendChoices=appMentionChoices(apps,{composioMcp:true},[...bots,...teammates.people]);
     }
-    const tagged=appsField(effectiveText,sendChoices,bots).apps;
+    const tagged = fileTurn ? undefined : appsField(effectiveText, sendChoices, bots).apps;
     if(web && bot && !group && !guest && tagged?.length &&
       /(?:^|\s)(send|delete|create|update|post|edit|share|gửi|xóa|xoá|tạo|sửa|đăng|chia sẻ)(?:\s|$)/iu.test(effectiveText) &&
       !/(?:^|\s)(read|list|find|show|summarize|đọc|liệt kê|tìm|xem|tóm tắt)(?:\s|$)/iu.test(effectiveText)){
       dispatch({type:"togglePlugins",open:true,surface:"apps",search:"@"+tagged[0]});
       return;
     }
-    const composed = composeMessage(serializeThreadRefs(freshPrompt || effectiveText, threads, currentBotId), resolved);
+    const webPhotoOnly = Boolean(web && pendingImage && !effectiveText.trim() && !freshPrompt && !resolved.length && !hasScans);
+    const webPhotos = pendingImage ? { webImage: pendingImage, webPhotoOnly, webPhotoHistory: batch?.owners.map(owner => !owner) } : {};
+    const question = !web || effectiveText.trim() || freshPrompt ? freshPrompt || effectiveText : hasScans ? ocrPrompt : pendingImage
+      ? (Array.isArray(pendingImage)?t("chat.file.describeAll"):t("chat.file.describe"))
+      : resolved.length ? (t("chat.file.summary")) : effectiveText;
+    const composed = composeMessage(serializeThreadRefs(question, threads, currentBotId), resolved);
+    if (web && (resolved.length ? new TextEncoder().encode(composed).length>524288 : composed.length>60000)) {
+      setAttachmentNotice(t("chat.file.tooLong"));return;
+    }
     if (!composed && !commentsQueued) return;
     stopDictation();
     const body = restoredRequestText(draftId) ?? composed;
     const dataContext = restoredSendId(draftId) ? restoredSendData(draftId) : dataContextFor(body, store.state().computerOpen ? store.state().dataView : null, !group && bot ? { botId: bot.id, threadId: sentThread } : undefined);
     const sentDraft: ComposerDraftSnapshot = {
       draftId: sentDraftId,
-      ...(pendingImage ? { webImage: pendingImage } : {}),
+      ...(pendingImage ? { ...webPhotos, webPhotoSizes:batch?.sizes, webPhotoOwners:batch?.owners } : {}),
       revision: draftRevision(sentDraftId),
       sendId: restoredSendId(sentDraftId) ?? randomUuid(),
       text: freshPrompt || draftText,
@@ -680,7 +722,7 @@ export function useComposerController({
       const points = effectiveChannelMode === "goal" ? null : takePointedChips(threadId, { files: false }); if (fromCiteCard) keepReadingPlaceFor(sentDraft.sendId);
       (onSendGroup ?? dispatch)({
         type: "sendGroup",
-        ...(pendingImage?{webImage:pendingImage}:{}),
+        ...webPhotos,
         groupId: group.id,
         text: body,
         sendId: sentDraft.sendId,
@@ -695,15 +737,16 @@ export function useComposerController({
       if (freshPrompt && startedThread) dispatch({ type: "newTask", botId: bot.id });
       const points = effectiveChannelMode === "goal" ? null : takeAllPointed(sentThread, attachments); const page = effectiveChannelMode === "goal" ? undefined : openPageFor(sentThread);
       const pointed = points?.pointed;
+      const appRoute = fileTurn ? {} : appsField(body, sendChoices, bots);
       const sending: ComposerDraftSnapshot = {
-        ...sentDraft, ...(points ? { pointed: points.pointed, commentIds: points.commentIds } : {}),
+        ...sentDraft, ...(web ? { webAppRoute: appRoute } : {}), ...(points ? { pointed: points.pointed, commentIds: points.commentIds } : {}),
         sendId: restoredSendId(sentDraftId) === undefined ? sentDraft.sendId : restoredSendIdFor(sentDraftId, points?.commentIds ?? []) ?? randomUuid(),
       }; if (fromCiteCard) keepReadingPlaceFor(sending.sendId);
       if (web) browserSendId.current=sending.sendId;
       dispatch({
-        ...(pendingImage?{webImage:pendingImage}:{}),
+        ...webPhotos,
         type: "send", botId: bot.id, text: body, workBotUploadReceipts: sentDraft.workBotUploadReceipts, sendId: sending.sendId, replyToId: sentThread === threadId ? replyTo?.id : undefined, threadId: sentThread, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
-        ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...appsField(body, sendChoices, bots),
+        ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...appRoute,
         onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => recordSlashSkillUse(effectiveText, sentDraft.sendId)),
         onError: () => { if (restoreDraft(sending, points ? !points.fits() : false) === "restored") points?.restore(); },
       });
@@ -805,24 +848,21 @@ export function useComposerController({
   const onMedia=import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? (kind:"image"|"video"|"screen")=>{
     if (guest) return guest.requireAccount();
     if (kind!=="screen") return chooseMedia(kind);
-    if (locked || attachmentPending || pendingImage) {
-      setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Hãy hoàn tất tệp hiện tại trước khi chụp.":"Finish the current attachment before taking a screenshot.");
+    if (locked || attachmentPending || (batch?.images.length??0)>=10) {
+      setAttachmentNotice(t("chat.file.captureBusy"));
       return;
     }
-    const request=captureWebFrame();
-    changeDraftAttachmentPending(draftId,true);
-    void request.then(file=>{
-      if (imageOwner.current===draftId) return pickFiles([file]);
-    }).catch(error=>{
-      if (!["NotAllowedError","AbortError"].includes(error?.name) && imageOwner.current===draftId)
-        setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Chưa chụp được. Bạn có thể dán ảnh vào ô chat.":"Could not capture this screen. You can paste an image here instead.");
-    }).finally(()=>changeDraftAttachmentPending(draftId,false));
+    void readWebFiles(captureWebFrame);
   } : undefined;
   const goal = import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
 
   return {
     simpleDock, canSearch, searchCommand, text, viFollow, editText,
     web, canLearn, webLesson, draftId, group, bot,
+    reading, cancelReading:()=>readController.current?.abort(), photoOwners:batch?.owners, extractText:()=>{
+      if(!text.includes(ocrPrompt)) editText(text.trim()?ocrPrompt+"\n"+text:ocrPrompt);
+      inputRef.current?.focus();
+    },
     showLesson, nextText, guest, locked, mediaKind, chooseMedia,
     threadId, state, remoteClient, attachments, busy, blocking,
     replyTo, attachmentPending, channelMode, voice, setVoice, setCaret,

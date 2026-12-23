@@ -1,3 +1,4 @@
+import { WebCeo } from "./WebCeo";
 import providers from "../../shared/browser-providers.json";
 import { DEFAULT_BOT_NAME } from "../../shared/default-bot";
 import { BrowserDownloads } from "./BrowserDownloads";
@@ -12,7 +13,6 @@ import { readSessionState } from "@/lib/session";
 import { BrowserAccount, watchSession } from "./BrowserAccount";
 
 const initialModel = providers.find(p => p.id === "openai")!.featuredModel!;
-const avatar = "/animals/animal-dog-2.png";
 const circle = "grid size-9 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-ink/10";
 function AccountDialog({ children, dismiss }: { children: ReactNode; dismiss(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -31,7 +31,9 @@ function AccountDialog({ children, dismiss }: { children: ReactNode; dismiss(): 
   </dialog>;
 }
 export function GuestChat({ account, offline = false }: { account?: {id: string; email?: string}; offline?: boolean }) {
-  usePageLanguage(useLanguageChoice() ?? "");
+  const language = useLanguageChoice();
+  usePageLanguage(language ?? "");
+  const avatar = "/api/web/guest-mascot?lang=" + encodeURIComponent(language || navigator.language);
   const [model, setModel] = useState(initialModel);
   useEffect(() => {
     const wide = window.matchMedia("(min-width: 1024px)");
@@ -119,7 +121,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
           {action(t("sidebar.newOrShare"),<Plus size={16}/>)}
         </div>
         <button type="button" className="mx-3 mt-2 flex items-center gap-2 rounded-xl bg-ink/[0.065] p-1.5 text-sm font-medium" onClick={requireAccount}>
-          <img alt="" width={42} height={42} src={avatar}/>{DEFAULT_BOT_NAME}
+          <img alt="" width={42} height={42} src={avatar}/><span>{DEFAULT_BOT_NAME}</span><WebCeo />
         </button>
         <div className="mt-auto"><BrowserDownloads /></div>
         <div className="flex min-h-[68px] items-center justify-between gap-2 px-4 pb-[env(safe-area-inset-bottom)]">
@@ -135,7 +137,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
           <div className="absolute start-14 md:start-4"><BrowserLanguage compact /></div>
           <button type="button" aria-label={t("chat.openProfileAria",{name:DEFAULT_BOT_NAME})} onClick={requireAccount}
             className="absolute start-1/2 flex h-10 -translate-x-1/2 items-center gap-2 rounded-full border border-hairline bg-card ps-1.5 pe-3 text-sm font-medium shadow-sm rtl:translate-x-1/2">
-            <img alt="" width={28} height={28} src={avatar}/>{DEFAULT_BOT_NAME}
+            <img alt="" width={28} height={28} src={avatar}/><span>{DEFAULT_BOT_NAME}</span><WebCeo />
           </button>
           <div className="hidden lg:flex">{modelButton}</div>
           {action(t("task.newShort"),<Plus size={16}/>)}

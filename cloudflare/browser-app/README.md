@@ -103,3 +103,11 @@ confirming. Confirmation lasts five minutes and is consumed before execution.
 A timeout can mean an operation already ran. Check the provider first.
 Results stay in the panel unless copied. Local MCP processes, native sign-in
 helpers and desktop background triggers are separate from this workflow.
+
+## Web conversation parity checks
+
+- Visit as a guest on phone and desktop. Ken has the CEO role. Guest artwork comes from the desktop starter collection. A network address is used transiently for the preview only. It is never a workspace key. Sign in from another network and verify the saved bot ID, title, custom avatar and mascot survive.
+- Sign into the same account from two independent browser profiles with separate session IDs. Send a photo in each direction, a mixed photo and PDF batch, and a room photo. Reload, open a thumbnail and fork a conversation. Only explicitly selected photos belong in the gallery. An API-only temporary workspace has no cross-device identity. Old sends without a stored image stay local.
+- Verify the shared attachment storage control in Data. Protect recent uploads, clear old attachments on confirmation, and verify another user cannot retrieve a picture. A fork shares the original picture until the last reference goes away. Text export and the portable text snapshot do not transfer the images.
+- In a private conversation and a group, reply to an earlier line, pin, react, reload and jump back. Fork a thread and verify the reference points within the fork. Reactions on the web are visible feedback only and never approve an action or spend provider credit.
+- On a wide display, open a group in the shared desktop room feed. Start two threads, reply to one, then reload and pin a photo reply. The room's main thread and the second thread must not change. With the first panel open, send another line from a second signed-in device and verify both replies and the photo stay in that panel. On narrow displays check the compact group composer. Hosted personal workspaces do not offer team ownership assignment.

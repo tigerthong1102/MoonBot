@@ -13,7 +13,7 @@ import { isContextName, isOllama, pickedName, serveWithWindow } from "./ollama-c
 import { isOllamaServer, OLLAMA_PLACEHOLDER_KEY, ollamaOrigin, ollamaUnavailable, onOllamaPort, probeOllama, thinkingEffort, type OllamaModel, type OllamaStatus } from "./ollama.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 import { decodeCustomHeaders, type OpenAICompatCustomHeadersConfig } from "./openai-compat-headers.ts";
-import { decodeReasoningEfforts, reasoningBody, reasoningCatalog, reasoningChoices, rememberReasoning, waitForCatalog, type ReasoningChoices } from "./compat-reasoning.ts";
+import { API_EFFORTS, OPENAI_REASONING, decodeReasoningEfforts, reasoningBody, reasoningCatalog, reasoningChoices, rememberReasoning, waitForCatalog, type ReasoningChoices } from "./compat-reasoning.ts";
 import {
   freeDefault, freeFallbackCatalog, freeLabel, freeToolModels, freeToolsFirst, isOpenRouterOrigin, openRouterFreeTier,
   supportsRouterChat, textOnlyModels, withOpenRouterTurns, type OpenRouterModelRow,
@@ -58,11 +58,8 @@ const OLLAMA_FIRST_LIST_MS = 2_000;
  * template without the option ignores it. https://huggingface.co/Qwen/Qwen3.6-35B-A3B#preserve-thinking */
 const KEEP_EARLIER_THINKING = { preserve_thinking: true };
 
+const EFFORT_CHOICES = API_EFFORTS.map((id) => ({ id, label: titleCaseModelId(id, /[-_ ]+/) }));
 const withEffort = (effort: string | undefined) => effort ? { reasoning_effort: effort } : {};
-const EFFORT_CHOICES = ["low", "medium", "high"].map((id) => ({ id, label: titleCaseModelId(id, /[-_ ]+/) }));
-/** OpenAI's reasoning models, gpt-5 onward. o1-mini, o1-preview and the chat aliases refuse `reasoning_effort`. */
-const OPENAI_REASONING = /^(?:o1(?!-mini|-preview)|o[3-9]|gpt-(?:[5-9]|[1-9]\d)(?![\d.]*-chat))/i;
-
 const localFacts = ({ bytes, parameters, quantization, tools, vision }: OllamaModel) => ({
   ...(bytes ? { bytes } : {}), ...(parameters ? { parameters } : {}), ...(quantization ? { quantization } : {}),
   ...(tools !== undefined ? { tools } : {}), ...(vision !== undefined ? { vision } : {}),

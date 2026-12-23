@@ -57,6 +57,7 @@ test("temporary sessions cannot act as email users or resume by API key",async t
     const who=await (await request("/api/auth/session",cookie)).json();
     assert.equal(id,who.id);
     assert.deepEqual(who.scopes,["client"]);
+    assert.equal(who.personalBotControls,true);
     assert(!who.email);
     assert(who.expiresAt>Date.now()+179*86400000);
     owners.add(who.environmentId);
@@ -114,5 +115,24 @@ test("a rejected key, quota error or redirect never starts chat or tries another
       assert.deepEqual(await checkConnection({provider:p.id,key}),{error:status===429?429:422});
       assert.equal(mock.mock.callCount(),before+1);
     }
+  }
+});
+
+test("each browser vision payload sends its question once followed by all images in order",async t=>{
+  for(const id of ["openai","anthropic","gemini"]) {
+    const model=catalog.find(p=>p.id===id).model;
+    const key="sk-"+randomBytes(24).toString("hex");
+    const images=["data:image/jpeg;base64,/9j/aaaa","data:image/jpeg;base64,/9j/bbbb"];
+    let content;
+    const stub=t.mock.method(globalThis,"fetch",async (_,init)=>{
+      const data=JSON.parse(init.body);
+      content=(data.input??data.messages).at(-1).content;
+      return Response.json({status:"completed",output:[],content:[],choices:[]});
+    });
+    await answer({id,model,key},"",[{role:"user",text:"compare",webImage:images}]);
+    stub.mock.restore();
+    assert.equal(content.length,3);
+    assert.equal(content[0].text,"compare");
+    assert.deepEqual(content.slice(1).map(p=>p.source?"data:image/jpeg;base64,"+p.source.data:p.image_url.url??p.image_url),images);
   }
 });

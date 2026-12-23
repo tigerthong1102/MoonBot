@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {sqlite} from "./sqlite.mjs";
 import {answer} from "./providers.mjs";
-import {efforts} from "./routes.mjs";
+import {catalogEfforts,efforts} from "./routes.mjs";
 const basic={instanceId:"openai",model:"gpt-5.4-mini"};
 const secondary={instanceId:"openai",model:"gpt-5.4-nano"};
 const alt={instanceId:"anthropic",model:"claude-haiku-4-5"};
@@ -151,4 +151,80 @@ test("profile imports inherit compatible effort without requesting an explicit m
   assert.equal(res.status,200);
   assert.deepEqual((await res.json()).bot.modelSelection,{...basic,effort:"high"});
   assert.equal((await call("bots",{name:"Other",modelSelection:secondary})).status,422);
+});
+
+test("chat maps the desktop choice to the provider wire format without inventing levels",async t=>{
+  const old=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=old;});
+  const requests=[];
+  globalThis.fetch=async(_,init)=>{
+    requests.push(JSON.parse(init.body));
+    return new Response(null,{status:403});
+  };
+  for (const [id,model,effort,expected] of [
+    ["gemini","gemini-3-flash-preview","medium",{reasoning_effort:"medium"}],
+    ["deepseek","deepseek-v4-pro","max",{reasoning_effort:"max"}],
+    ["groq","openai/gpt-oss-120b","low",{reasoning_effort:"low"}],
+    ["anthropic","claude-sonnet-4-6","high",{output_config:{effort:"high"}}],
+    ["openrouter","openai/gpt-5","low",{reasoning:{effort:"low"}}],
+    ["openai","gpt-6.3-astra","xhigh",{reasoning:{effort:"xhigh"}}],
+    ["openai","gpt-6.3-astra",undefined,{}]
+  ]) {
+    await answer({id,model,key:id==="openrouter"?"sk-or-fixture":"fixture",effort},"",[]);
+    assert.equal(requests.length,1);
+    assert.deepEqual(Object.fromEntries(Object.entries(requests.pop()).filter(([key])=>
+      ["reasoning","output_config","reasoning_effort"].includes(key))),expected);
+  }
+  for(const [id,model,effort] of [
+    ["deepseek","deepseek-flash","medium"],["anthropic","claude-haiku-4-5","high"],
+    ["openai","gpt-4o","medium"],["gemini","gemini-3-flash-preview","max"]
+  ]) await answer({id,model,key:"fixture",effort},"",[]);
+  assert.equal(requests.length,0);
+});
+
+test("OpenRouter uses each credential's advertised model choices, including explicit opt-out",async t=>{
+  const {availableCatalog,provider}=await import("./providers.mjs");
+  const {webInstance}=await import("./desktop.mjs");
+  const old=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=old;});
+  const model="openai/gpt-5",id="openrouter";
+  globalThis.fetch=async(_,init)=>Response.json({data:[{
+    id:model,supported_parameters:["reasoning"],reasoning_efforts:["medium","high"],
+    supports_reasoning_effort:init.headers.authorization.endsWith("first")
+  }]});
+  for(const [account,expected] of [["first",["medium","high"]],["second",[]],["first",["medium","high"]]]) {
+    const {ids,supported}=await availableCatalog({id,model,key:"sk-or-fixture-"+account});
+    const option=webInstance(provider(id),model,ids,true,supported).models.options[0];
+    assert.deepEqual(option.effortLevels,expected);
+    const db=sqlite();t.after(()=>db.close());
+    const levels=catalogEfforts(id,model,supported);
+    const ws=db.start("router",()=>{},{instanceId:id,model},{[id]:ids},undefined,false,undefined,levels);
+    const call=(path,data,method="POST")=>ws.handle(new URL("https://app.startupbot.ai/api/"+path),method,data);
+    for (const level of ["low","high"]) {
+      assert.equal((await call("config",{newBots:{effort:level}},"PATCH")).status,200);
+      for (const profile of [{name:"Nova"},{webImportProfile:true,name:"Cedar "+level,title:"Editor",description:"Demo",soul:"Write"}]){
+        const created=await call("bots",profile);
+        assert.equal(created.status,200);
+        assert.equal((await created.json()).bot.modelSelection.effort,expected.includes(level)?level:undefined);
+      }
+    }
+  }
+});
+test("the bot's app switches persist, fail closed and only permit explicit reads",async t=>{
+  const {bot,patch,send}=await fixture(t);
+  const gmail={apps:["gmail"]};
+  const generate=async(...args)=>{assert.deepEqual(args[6],gmail.apps);return "read ok"};
+  for(const apps of [{}, {googledrive:"read"}]){
+    assert.equal((await patch({connectorScopes:{apps}})).status,200);
+    assert.deepEqual((await bot()).connectorScopes,{apps});
+    assert.equal((await send(gmail,generate)).status,422);
+  }
+  for (const connectorScopes of [null,{}, {apps:{gmail:"write"}},{apps:{constructor:"read"}},
+    {apps:{gmail:"read"},accounts:{}},{apps:{"GMAIL":"read"}}]){
+    assert.equal((await patch({connectorScopes})).status,422);
+    assert.deepEqual((await bot()).connectorScopes,{apps:{googledrive:"read"}});
+  }
+  assert.equal((await patch({connectorScopes:{apps:{gmail:"read"}}})).status,200);
+  assert.equal((await send(gmail,generate)).status,200);
+  assert.equal((await send({apps:["gmail","googledrive"]},generate)).status,422);
 });

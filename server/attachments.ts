@@ -14,6 +14,7 @@ import {
 import { link, open, readFile, stat, unlink } from "node:fs/promises";
 import type { ReadStream } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
+import { ATTACHMENT_CLEAR_MIN_AGE_MS, DEFAULT_ATTACHMENTS_MAX_BYTES } from "../shared/attachment-retention.ts";
 import { FILE_MAX_BYTES, PREVIEW_MAX_BYTES } from "../shared/upload-limits.ts";
 import { placePath } from "./app-settings/places.ts";
 import { DATA_DIR, ATTACHMENTS_DIR } from "./config.ts";
@@ -26,7 +27,7 @@ export { ATTACHMENTS_DIR };
 
 export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 
-export const DEFAULT_ATTACHMENTS_MAX_BYTES = 512 * 1024 * 1024;
+export { ATTACHMENT_CLEAR_MIN_AGE_MS, DEFAULT_ATTACHMENTS_MAX_BYTES };
 /** A person's own Cloud is the only home of everything their computers held, on a volume a move grows to fit. */
 export const CLOUD_HOME_ATTACHMENTS_MAX_BYTES = 8 * 1024 * 1024 * 1024;
 
@@ -262,9 +263,6 @@ let clearOffered = true;
 export function offerAttachmentClear(offered: boolean): void {
   clearOffered = offered;
 }
-
-/** A file this new may still be on its way into a message or a turn, so a clear leaves it. */
-export const ATTACHMENT_CLEAR_MIN_AGE_MS = 10 * 60 * 1000;
 
 /** The person's Clear in Settings: every stored file older than a few minutes goes, except the ones `kept` holds
  * (pictures, routine files). A message that showed a removed file shows it missing. */

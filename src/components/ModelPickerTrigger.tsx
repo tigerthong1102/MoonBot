@@ -1,6 +1,9 @@
 import type { ComponentProps, ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
+import { effortLabel } from "./effort-label";
+import { offeredEffortLevels } from "../../shared/wire";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { modelName, variantSuffix } from "@/lib/simple-model-menu";
 import type { InstanceInfo, ModelSelection } from "@/state/store";
@@ -52,6 +55,11 @@ export function SimpleModelTrigger({ active, selection, attention, contained, si
           <span data-model-pill-words={header ? "" : undefined} className={cn("min-w-0 truncate", !contained && "max-w-[160px]")}>{modelName(active, selection.model)}</span>
           {selection.variant !== undefined && <span data-model-pill-words={header ? "" : undefined} className="shrink-0 whitespace-pre">{variantSuffix(active, selection.model, selection.variant)}</span>}
           <span data-model-pill-tail={header ? "" : undefined} className={header ? "flex shrink-0 items-center" : "contents"}>
+            {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && header && offeredEffortLevels(active, selection.model).length > 0 && (
+              <span data-model-effort className="ms-1 max-w-24 truncate text-ink-secondary">
+                · {selection.effort ? effortLabel(selection.effort) : t("model.simple.auto")}
+              </span>
+            )}
             {badge}
             <UsageBars engine={selection.instanceId} className="ms-1.5" />
             <ChevronDown size={12} strokeWidth={2} aria-hidden="true" className="ms-1 shrink-0 text-ink-tertiary group-hover:text-ink-secondary" />

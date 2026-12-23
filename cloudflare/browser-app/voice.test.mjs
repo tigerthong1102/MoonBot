@@ -76,3 +76,36 @@ test("suggestions require opt-in, correct model, latest reply, shared history an
   assert.deepEqual(await Promise.all([suggest(next),suggest(next)]),[{text:"Can you elaborate?"},{text:null}]);
   assert.equal(count,1);
 });
+
+test("web batches validate every picture, keep order and exclude image bytes from future turns",async t=>{
+  const db=sqlite();t.after(()=>db.close());
+  const w=db.start("photos");
+  const call=(path,method,data,fn)=>w.handle(new URL("https://app.startupbot.ai/api/"+path),method,data,fn);
+  const [bot]=(await (await call("bots","GET",{})).json()).bots;
+  const path="bots/"+bot.id+"/messages";
+  const pictures=Array.from({length:10},(_,i)=>"data:image/jpeg;base64,/9j/"+String(i).repeat(80));
+  let n=0;
+  const inputs=[];
+  const send=(webImage,text="describe")=>call(path,"POST",{text,sendId:"turn"+(++n),webImage},
+    async (_,input)=>{inputs.push(input);return "OK";});
+  for(const bad of [[],[...pictures,pictures[0]],[pictures[0],null],[pictures[0],"https://example.com/not-a-photo"]])
+    assert.equal((await send(bad)).status,422);
+  assert.equal(inputs.length,0);
+  assert.equal((await send(pictures)).status,200);
+  assert.deepEqual(inputs[0].at(-1).webImage,pictures);
+  const long='Read\n<pasted-text index="1">\n'+"£".repeat(180000)+"tail-158\n</pasted-text>";
+  assert.equal((await send(undefined,long)).status,200);
+  assert.equal(inputs[1].at(-1).text,long);
+  const retry=text=>call(path,"POST",{text,sendId:"turn"+n},async()=>{throw Error("unexpected resubmit");});
+  const replay=await retry(long);
+  assert.equal(replay.status,200);
+  assert(!JSON.stringify(await replay.json()).includes("tail-158"));
+  assert.equal((await retry(long.replace("158","159"))).status,409);
+  assert.equal((await retry(db.read().tables.messages.map(row=>JSON.parse(row.data)).find(m=>m.sendId==="turn"+n).text)).status,409);
+  assert.equal((await send(undefined,long.repeat(2))).status,413);
+  assert.equal((await send(undefined,"continue")).status,200);
+  for(const marker of [pictures[0],pictures[9],"tail-158"]){
+    assert(!JSON.stringify(inputs[2]).includes(marker));
+    assert(!JSON.stringify(db.read()).includes(marker));
+  }
+});

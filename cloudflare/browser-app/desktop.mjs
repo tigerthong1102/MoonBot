@@ -1,4 +1,4 @@
-import {efforts,imageInput} from "./routes.mjs";
+import {catalogEfforts,imageInput} from "./routes.mjs";
 import {provider} from "./providers.mjs";
 import { json } from "./auth.mjs";
 const providers = ["xai","mistral","minimax","cerebras","groq","greenference","modelgo","meta","deepseek","treg","postiz","openrouter","box","anthropic"];
@@ -41,7 +41,7 @@ export function desktop(path, owner, user, selection, preferences, models) {
         aboutMe:preferences?.webSettings?.aboutMe||"",avatarUrl:preferences?.webSettings?.avatarUrl||null},managedPolicy:null,language:"",computerName:"StartupBot Web",everyBotRules:"",
       rooms:{turnTimeoutMinutes:5},mcp:{callTimeoutMinutes:10},automaticRecovery:{enabled:false},threadTitles:{model:null,instances:[choice.id]},
       cacheKeepWarm:{enabled:false},teammateSkills:"apply",newBots:preferences?.newBotEffort ? {effort:preferences.newBotEffort} : {},threads:{maxConcurrentPerBot:1},localVm:{mode:"shared",maxInstances:0},
-      features:{showToolCalls:preferences?.showToolCalls===true,promotions:preferences?.promotions===true,skillsLibrary:preferences?.skillsLibrary!==false,skillAuthoring:false,browser:false,sharedComputers:false,threadTabs:preferences?.threadTabs!==false,skillBurger:false,savedSteps:false,suggestedReplies:preferences?.suggestedReplies===true,roomFeed:false},
+      features:{showToolCalls:preferences?.showToolCalls===true,promotions:preferences?.promotions===true,skillsLibrary:preferences?.skillsLibrary!==false,skillAuthoring:false,browser:false,sharedComputers:false,threadTabs:preferences?.threadTabs!==false,skillBurger:false,savedSteps:false,suggestedReplies:preferences?.suggestedReplies===true,roomFeed:true},
       onboarding:{completedAt:"2026-12-20T00:00:00Z",version:1,reelSeen:true,hintsSeen:[]},
       browserEngine:{kind:"unavailable",installable:false,myChrome:false},browserProfiles:[],signIn:{admins:[],members:[]},
       membership:{authority:"local",pairingCodes:false},workspaceBanner:null,...preferences
@@ -50,11 +50,11 @@ export function desktop(path, owner, user, selection, preferences, models) {
   }
 }
 
-export function webInstance(choice,model,models,connected=true) {
+export function webInstance(choice,model,models,connected=true,supported=new Map()) {
   return {
       instanceId:choice.id,driverKind:"openai-compat",displayName:choice.service,access:"api",
       snapshot:connected ? {state:"available",authenticated:true,billing:"metered",account:{method:"api-key"}} : {state:"unavailable",reason:"Connect your API key"},
-      models:{default:models?.includes(model) ? model : models?.[0] || model,options:(models || [model]).map(id=>({id,label:id,effortLevels:efforts(choice.id,id),webImageInput:imageInput(choice.id,id)}))},capabilities:{backgroundText:true,composioMcp:true},
+      models:{default:models?.includes(model) ? model : models?.[0] || model,options:(models || [model]).map(id=>({id,label:id,effortLevels:catalogEfforts(choice.id,id,supported),webImageInput:imageInput(choice.id,id)}))},capabilities:{backgroundText:true,composioMcp:true},
       install:{docsUrl:choice.keys,settings:"connections",platform:"web"},
       cliCandidates:[],...(choice.id==="openai" && {icon:{kind:"preset",preset:"openai"}})
     };

@@ -1,3 +1,4 @@
+import { useWebPanelSync } from "./use-web-panel-sync";
 import { groupDisplayName } from "@/lib/group-name";
 import { ArrowLeft, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef } from "react";
@@ -44,6 +45,7 @@ export function ForkPanel({ full = false }: { full?: boolean }) {
       roomShown: Boolean(panelGroup && state.activeView === "chat" && state.selectedId === panelGroup.id),
     };
   }, sameFields);
+  useWebPanelSync(panel, group?.tasks ?? bot?.tasks, dispatch);
   const asideRef = useRef<HTMLElement>(null);
   const focusedLoad = useRef<string | undefined>(undefined);
   const beside = useRoomFeedHere();

@@ -451,6 +451,7 @@ export function AttachmentThumbnail({
   explainRefusal = false,
   whole = false,
   fullButton = false,
+  sentPhoto,
 }: {
   image: PreviewImage;
   /** A click or Enter on the picture (`full` false), or the full-view button (`full` true); gets what was clicked, so a
@@ -463,6 +464,7 @@ export function AttachmentThumbnail({
   whole?: boolean;
   /** The corner button opens the picture filling the window. */
   fullButton?: boolean;
+  sentPhoto?: "single" | "tile" | "wide";
 }) {
   // Callers key this by src: resetting in an effect races a cached image's onLoad, which can fire before the effect
   // runs.
@@ -475,7 +477,9 @@ export function AttachmentThumbnail({
 
   return (
     <span
-      style={sized}
+      style={sentPhoto === "single" && ratio && size
+        ? { ...sized, width: `min(100%, ${size.width}px, ${ratio * 44}dvh)` }
+        : sentPhoto === "wide" ? { aspectRatio: "2" } : sentPhoto === "tile" ? { aspectRatio: "1" } : sized}
       className={cn("group/image relative block aspect-[4/3] min-w-0 overflow-hidden rounded-xl border border-hairline/40 bg-inset", className)}
     >
       {state === "loading" && <ImageLoading name={image.name} className="absolute inset-0 bg-raised/65" />}
@@ -548,7 +552,8 @@ export function AttachmentThumbnail({
               if (explainRefusal) void messageImageOutsideWorkspace(image.src).then(setOutsideWorkspace);
             }}
             className={cn(
-              "block size-full object-cover transition duration-200 group-hover/image:scale-[1.015]",
+              "block size-full object-cover",
+              !sentPhoto && "transition duration-200 group-hover/image:scale-[1.015]",
               state === "ready" ? "opacity-100" : "opacity-0",
             )}
           />

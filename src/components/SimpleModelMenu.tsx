@@ -160,14 +160,15 @@ function GroupBody({ group, props }: { group: MenuGroup; props: SimpleModelMenuP
   }
 }
 
-/** Thinking folds to one row that names the level; the steps open under it, so most people only ever read "Auto". */
+const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
 function Thinking({ thinking, labelId }: { thinking: SimpleThinking; labelId: string }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(web);
   if ("variants" in thinking) return <div data-simple-thinking>{thinking.variants}</div>;
   const levels = thinking;
   const auto = levels.current === undefined;
   const pill = (pressed: boolean) => cn(
     "h-8 min-w-0 truncate rounded-full px-1.5 text-[13px] leading-4 transition-colors",
+    web && "h-auto min-h-9 whitespace-normal break-words rounded-lg py-1",
     pressed ? "bg-ink/[0.1] font-medium text-ink" : "text-ink-secondary hover:text-ink",
   );
   return (
@@ -182,8 +183,8 @@ function Thinking({ thinking, labelId }: { thinking: SimpleThinking; labelId: st
           : <ChevronDown size={16} className={MENU_TRAILING} aria-hidden="true" />}
       </button>
       <div id={`${labelId}-steps`} hidden={!open}>
-        <div data-simple-effort role="group" aria-labelledby={labelId} className="m-1 grid rounded-full bg-ink/[0.05] p-[3px]"
-          style={{ gridTemplateColumns: `repeat(${levels.levels.length + 1}, auto)` }}>
+        <div data-simple-effort role="group" aria-labelledby={labelId} className={cn("m-1 grid", web ? "gap-0.5 rounded-xl" : "rounded-full", "bg-ink/[0.05] p-[3px]")}
+          style={{ gridTemplateColumns: web ? "repeat(auto-fit,minmax(min(84px,100%),1fr))" : `repeat(${levels.levels.length + 1}, auto)` }}>
           <button type="button" data-effort-pill data-effort-auto aria-pressed={auto} tabIndex={auto ? 0 : -1}
             title={t("model.simple.thinkingDefault")} onClick={levels.onReset} className={pill(auto)}>
             {t("model.simple.auto")}
@@ -318,7 +319,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
       </div>
 
       {(props.thinking || props.onResetVariant || props.onManage) && (
-        <div data-simple-effort-band className="flex shrink-0 flex-col gap-0.5 p-1.5 pt-0">
+        <div data-simple-effort-band className={cn("flex shrink-0 flex-col gap-0.5 p-1.5 pt-0", web && "max-h-[65%] overflow-y-auto overscroll-contain")}>
           <div role="separator" className={MENU_SEPARATOR} />
           {props.thinking && (
             <>

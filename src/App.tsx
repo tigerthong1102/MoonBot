@@ -202,7 +202,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     dispatch(phonePairingSettingsAction());
   }, [dispatch]);
   useConnectLink(dispatch, Boolean(config?.team));
-  useExternalChatLinks({ hydrated, read: store.state }, dispatch);
+  const linksReady = hydrated && (import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" || config != null);
+  useExternalChatLinks({ hydrated: linksReady, read: store.state }, dispatch);
   useDesktopNotificationOpens({ hydrated, read: store.state }, dispatch);
   useNewBotFromOtherPlace(hydrated === true, useCallback(() => dispatch({ type: "newBot" }), [dispatch]));
   usePresence({ hydrated, language: config?.language, read: store.state }, dispatch);

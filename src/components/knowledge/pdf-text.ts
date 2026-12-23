@@ -16,8 +16,7 @@ export async function pdfText(bytes: ArrayBuffer) {
     if (pdf.numPages > 500) throw new Error("page limit");
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
-      const content = await page.getTextContent();
-      const text = content.items.map(item => "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "").join("").trim();
+      const text = await pdfPageText(page);
       length += text.length;
       if (length > 4 * 1024 * 1024) throw new Error("text limit");
       pages.push(text);
@@ -26,4 +25,9 @@ export async function pdfText(bytes: ArrayBuffer) {
     const missing = pages.flatMap((text, i) => text ? [] : [i + 1]);
     return { text: pages.join("\f"), coverage: { pages: pages.length, missing } };
   } finally { await task.destroy(); }
+}
+
+export async function pdfPageText(page: import("pdfjs-dist").PDFPageProxy) {
+  const content = await page.getTextContent();
+  return content.items.map(item => "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "").join("").trim();
 }

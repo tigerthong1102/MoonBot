@@ -472,7 +472,7 @@ export function useThreadRowMenu({ task, displayTitle, ownerId, folders, main = 
   const [webLink, setWebLink] = useState<string | null>(null);
   useEffect(() => {
     setWebLink(null);
-    if (!menu) return;
+    if (!menu || import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") return;
     let active = true;
     void api<{ publicUrl?: string | null }>("/api/settings/custom-domain", { background: true }).then((domain) => {
       if (active) setWebLink(domain.publicUrl ? threadWebRefUrl({ botId: ownerId, threadId: task.threadId }, domain.publicUrl) : null);
@@ -487,7 +487,9 @@ export function useThreadRowMenu({ task, displayTitle, ownerId, folders, main = 
   const menuRef = useRef<HTMLDivElement>(null);
   const copyLink = () => {
     setMenu(null);
-    void copyText(threadRefUrl({ botId: ownerId, threadId: task.threadId }));
+    const address = { botId: ownerId, threadId: task.threadId };
+    const hosted = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && threadWebRefUrl(address, window.location.origin);
+    void copyText(hosted || threadRefUrl(address));
   };
   const regenerateTitle = () => {
     if (!onRegenerateTitle || regenerating) return;
@@ -521,7 +523,7 @@ export function useThreadRowMenu({ task, displayTitle, ownerId, folders, main = 
     {menuMotion.shown && menuMotion.value && createPortal(<div ref={menuRef} data-thread-overlay role="group" aria-label={t("task.actions", { title: displayTitle })} style={menuMotion.value}
       className={cn("fixed z-50 max-h-[calc(100vh-16px)] w-[220px] overflow-y-auto", MENU_SHEET, menuMotion.className)} {...menuMotion.exitProps}
       onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setMenu(null); actionRef.current?.focus(); } }}>
-      {advanced && <button type="button" onClick={copyLink} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover"><Link2 size={16} />{t("task.copyLink")}</button>}
+      {(advanced || import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") && <button type="button" onClick={copyLink} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover"><Link2 size={16} />{t("task.copyLink")}</button>}
       {advanced && webLink && <button type="button" onClick={() => { setMenu(null); void copyText(webLink); }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover"><Link2 size={16} />{t("task.copyLink")} (HTTP{webLink.startsWith("https:") ? "S" : ""})</button>}
       {!task.sharedChat && <button type="button" onClick={onStartRename} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover"><Pencil size={16} />{t("task.renameAria")}</button>}
       {onMemory && <button type="button" data-thread-memory="" onClick={() => { setMenu(null); onSelect?.(task); onMemory(task); }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover"><Brain size={16} />{t("memory.title")}</button>}

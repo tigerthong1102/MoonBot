@@ -48,6 +48,7 @@ function errorText(error: unknown, fallback: string): string {
 
 export function AppsPage({ bot, derived }: PageContext) {
   const dispatch = useStoreDispatch();
+  const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
   const apps = useBotApps(bot);
   const { servers: allServers, error: mcpError } = useMcpServers();
   const { patch, canUseConnectedApps } = derived;
@@ -56,7 +57,11 @@ export function AppsPage({ bot, derived }: PageContext) {
 
   const toggle = (app: BotApp) => {
     const next = appSwitchPatch(bot, apps.connectedSlugs, app.slug, app.scope === null);
-    if (Object.keys(next).length > 0) patch(next);
+    if (web && next.connectorScopes) {
+      // Browser chat can only invoke read tools, even after a grant.
+      const grants = Object.keys(next.connectorScopes.apps).map(slug => [slug, "read" as const]);
+      patch({ connectorScopes: { apps: Object.fromEntries(grants) } });
+    } else if (!web && Object.keys(next).length > 0) patch(next);
   };
   const toggleServer = (name: string) => {
     if (bot.busy || mcpError) return;
@@ -117,7 +122,11 @@ export function AppsPage({ bot, derived }: PageContext) {
         <LinkRow
           data-panel-link="add-app"
           icon={Plus}
-          onClick={() => connectAppFromBot(dispatch, bot.id)}
+          onClick={() => {
+            if (!web) return connectAppFromBot(dispatch, bot.id);
+            dispatch({ type: "toggleSettings", open: false });
+            dispatch({ type: "togglePlugins", open: true, surface: "apps" });
+          }}
         >
           {t("botPanel.apps.connectAnother")}
         </LinkRow>

@@ -181,7 +181,8 @@ export async function authorize(request, env, dispatch) {
   if (path === "/api/auth/session" && !write) {
     const renew = auth.exp - Date.now() < (browserSeconds-renewAfter)*1000;
     const expiresAt = renew ? Date.now()+browserSeconds*1000 : auth.exp;
-    const response = json({kind:"session",via:"cookie",id:auth.id,email:user.email,
+    const response = json({kind:"session",via:"cookie",id:auth.id,email:user.email,webConnected:!!connection,
+      ...(auth.temporary && {personalBotControls:true}),
       label:auth.temporary?"Temporary workspace":"StartupBot",scopes:auth.temporary?["client"]:["client","admin"],
       expiresAt,environmentId:owner});
     if (!renew) return response;

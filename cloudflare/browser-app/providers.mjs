@@ -1,5 +1,6 @@
 import {cite,searchPayload} from "./web-search.mjs";
 import {prioritized} from "./model-priority.mjs";
+import {advertisedReasoning, reasoningBody, API_EFFORTS} from "../../server/drivers/compat-reasoning.ts";
 import {efforts} from "./routes.mjs";
 import catalog from "../../shared/browser-providers.json" with {type:"json"};
 
@@ -15,14 +16,14 @@ const origins = {
   groq:"https://api.groq.com/openai/v1", openrouter:"https://openrouter.ai/api/v1"
 };
 export function provider(id) { return catalog.find(p => p.id === id); }
-function connection(p,key) {
+function connection(p,key,signal) {
   const host = p.id;
   if (key.startsWith("sk-or-") !== (host === "openrouter")) throw Error("Provider mismatch");
   const base = origins[host];
   if (!base) throw Error("Unsupported provider");
   const auth = host === "anthropic" ? {"x-api-key":key,"anthropic-version":"2023-06-01"} : {authorization:"Bearer "+key};
   return (path,payload) => fetch(base+path, {
-    redirect:"manual",signal:AbortSignal.timeout(payload?115000:15000),
+    redirect:"manual",signal:signal ? AbortSignal.any([signal,AbortSignal.timeout(115000)]) : AbortSignal.timeout(payload?115000:15000),
     method:payload?"POST":"GET",headers:{...auth,"content-type":"application/json"},
     ...(payload ? {body:JSON.stringify(payload)} : {})
   });
@@ -78,23 +79,30 @@ export async function checkConnection(data) {
   }
   return {id:p.id,model,key};
 }
-export async function answer({id,model,key,effort},instructions,messages,report=()=>{},onRejected,search=false,receipt) {
+export async function answer({id,model,key,effort},instructions,messages,report=()=>{},onRejected,search=false,receipt,signal) {
   const p=provider(id);
   if (!p || !key || (search && id!=="openai")) return null;
   if (["qwen","minimax","glm"].includes(id) && !textFamilies[id].test(model)) return null;
-  const call=connection(p,key);
-  if (effort!==undefined && !efforts(id,model).includes(effort)) return null;
+  const call=connection(p,key,signal);
+  const levels = effort === undefined ? [] : efforts(id,model);
+  if (effort!==undefined && !levels.includes(effort)) return null;
+  const thinking = effort === undefined ? {} : id==="anthropic"
+    ? {output_config:{effort}}
+    : reasoningBody({wire:id==="openai" || id==="openrouter" ? "nested":"flat",
+      choices:levels.map(id=>({id,label:id}))},effort);
   const input=messages.map(m=>{
     const role=m.role==="bot"?"assistant":"user";
     if (!m.webImage || role!=="user") return {role,content:m.text};
-    if (id==="openai") return {role,content:[{type:"input_text",text:m.text},{type:"input_image",image_url:m.webImage}]};
-    const image=id==="anthropic" ? {type:"image",source:{type:"base64",media_type:"image/jpeg",data:m.webImage.split(",")[1]}}
-      : {type:"image_url",image_url:{url:m.webImage}};
-    return {role,content:[{type:"text",text:m.text},image]};
+    const pictures=Array.isArray(m.webImage)?m.webImage:[m.webImage];
+    if (id==="openai") return {role,content:[{type:"input_text",text:m.text},...pictures.map(image_url=>({type:"input_image",image_url}))]};
+    const images=pictures.map(url=>id==="anthropic"
+      ? {type:"image",source:{type:"base64",media_type:"image/jpeg",data:url.split(",")[1]}}
+      : {type:"image_url",image_url:{url}});
+    return {role,content:[{type:"text",text:m.text},...images]};
   });
-  const res=id==="openai" ? await call("/responses",{model,store:false,instructions,input,...(search && searchPayload()),...(effort && {reasoning:{effort}})}) :
-    id==="anthropic" ? await call("/messages",{model,system:instructions,messages:input,max_tokens:8192}) :
-    await call("/chat/completions",{model,messages:[{role:"system",content:instructions},...input]});
+  const res=id==="openai" ? await call("/responses",{model,store:false,instructions,input,...(search && searchPayload()),...thinking}) :
+    id==="anthropic" ? await call("/messages",{model,system:instructions,messages:input,max_tokens:8192,...thinking}) :
+    await call("/chat/completions",{model,messages:[{role:"system",content:instructions},...input],...thinking});
   if (!res.ok) {
     await res.body?.cancel();
     if ([400,401,402,403,404,413,415,422,429].includes(res.status)) onRejected?.(res.status);
@@ -150,24 +158,43 @@ export function chatModels(p, payload) {
 }
 
 const recent = new Map();
-export async function availableModels(info, fresh=false) {
+export async function availableCatalog(info, fresh=false) {
   const p = provider(info.id);
   const key = info.key;
   const slot = p.id+":"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key)))).join(".");
   const old=recent.get(slot);
-  if (!fresh && old?.until>Date.now()) return old.ids;
+  if (!fresh && old?.until>Date.now()) return old;
   try {
     const res=await connection(p,key)(listPath(p.id));
     if (res.ok) {
-      const ids=chatModels(p,await res.json());
+      const payload=await res.json();
+      const ids=chatModels(p,payload);
       if (ids.length) {
         if (recent.size>=128) recent.delete(recent.keys().next().value);
-        recent.set(slot,{ids,until:Date.now()+120000});
-        return ids;
+        const supported = new Map();
+        const allowed = new Set(ids);
+        for (const row of payload.data) {
+          if (!allowed.has(row?.id)) continue;
+          const caps = advertisedReasoning(row);
+          if (p.id==="openrouter") {
+            const nested = row.supported_parameters?.includes?.("reasoning");
+            const choices = nested && caps ? caps.choices.map(c=>c.id) : [];
+            supported.set(row.id, API_EFFORTS.filter(level=>choices.includes(level)));
+          } else if (caps && !caps.inferred) {
+            supported.set(row.id,efforts(p.id,row.id).filter(level=>caps.choices.some(c=>c.id===level)));
+          }
+        }
+        const result={ids,supported,until:Date.now()+120000};
+        recent.set(slot,result);
+        return result;
       }
     } else await res.body?.cancel();
   } catch { /* Restricted projects may only permit sending to the verified default. */ }
-  return [info.model];
+  return {ids:[info.model],supported:new Map()};
+}
+
+export async function availableModels(info, fresh=false) {
+  return (await availableCatalog(info,fresh)).ids;
 }
 
 // Explicit refresh only. Return numbers and units, never provider metadata,

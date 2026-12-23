@@ -598,3 +598,199 @@ test("Room sharing checks the current skill revision, session and library switch
   await run("config","PATCH",{features:{skillsLibrary:false}});
   assert.equal((await run(path,"POST",{...updated,action:"remove"})).status,403);
 });
+
+test("Room responder choices, desktop passes and exactly one user turn per send", async t=>{
+  const {run,calls}=fixture(t);
+  const [ken]=(await run("bots")).bots;
+  const nova=(await run("bots","POST",{name:"Nova",modelSelection})).bot;
+  const memberIds=[ken.id,nova.id], everyone={kind:"everyone"};
+  const {group}=await run("groups","POST",{memberIds,setup:{defaultResponder:everyone,bulletin:"Discuss marketing"}});
+  const path="groups/"+group.id;
+  const patch=data=>run(path,"PATCH",data);
+  const read=async()=> (await run(path)).group;
+  const send=data=>run(path+"/messages","POST",data);
+  const webMembers={[ken.id]:ken.modelSelection,[nova.id]:nova.modelSelection};
+  const msg={text:"Our plan",sendId:"multi",webMembers,webRoom:[memberIds,everyone,2]};
+  assert.equal((await patch({turnsPerMember:6})).status,422);
+  assert.equal((await patch({defaultResponder:{kind:"member",botId:"not-here"}})).status,422);
+  assert.equal((await patch({turnsPerMember:2})).status,200);
+  assert.equal((await send({...msg,webRoom:undefined})).status,409);
+  assert.equal((await send({...msg,webMembers:{[ken.id]:ken.modelSelection}})).status,409);
+  assert.equal((await send({...msg,text:"/my-skill"})).status,422);
+  assert.equal(calls.length,0);
+  assert.equal((await send(msg)).status,200);
+  assert.equal((await send(msg)).status,200);
+  assert.equal(calls.length,4);
+  const history=(await read()).messages;
+  assert.deepEqual(history.map(m=>m.from?.name),[undefined,"Ken","Nova","Ken","Nova"]);
+  assert.ok(history.slice(1).every((m,i)=>m.parentId===history[i].id));
+  assert.ok(calls.every(c=>c.i.includes("Discuss marketing") && c.history.at(-1).role==="user"));
+  assert.match(calls[1].history.at(-2).text,/Ken/);
+  assert.ok(calls.slice(2).every(c=>c.i.includes("final turn")));
+  assert.equal((await patch({turnsPerMember:1,defaultResponder:{kind:"mentions"}})).status,200);
+  assert.equal((await send({...msg,sendId:"stale"})).status,409);
+  assert.equal((await send({text:"No reply",sendId:"listen"})).status,200);
+  assert.equal((await read()).messages.at(-1).role,"user");
+  assert.equal(calls.length,4);
+  assert.equal((await send({text:'@Nova Hi <pasted-text name="x">@everyone</pasted-text>',sendId:"picked",webMembers})).status,200);
+  assert.equal(calls.length,5);
+  assert.equal(calls[4].selected.model,nano);
+  assert.equal((await patch({defaultResponder:{kind:"auto",fallbackBotId:nova.id}})).status,200);
+  assert.equal((await send({text:"Hi",sendId:"auto",webMembers})).status,200);
+  assert.equal(calls[5].selected.model,nano);
+  assert.equal((await patch({memberIds:[ken.id]})).status,200);
+  assert.deepEqual((await read()).defaultResponder,{kind:"auto"});
+});
+
+test("Stop a group after its first answer without losing the photo marker or repeating charges", async t=>{
+  const {run,start}=fixture(t);
+  const [ken]=(await run("bots")).bots;
+  const nova=(await run("bots","POST",{name:"Nova",modelSelection})).bot;
+  const memberIds=[ken.id,nova.id],defaultResponder={kind:"everyone"};
+  const {group}=await run("groups","POST",{memberIds,setup:{defaultResponder}});
+  const path="groups/"+group.id;
+  const w=start();
+  const msg={text:"Check",sendId:"abort",webImage:"data:image/jpeg;base64,/9j/4AAQ"+"A".repeat(48),
+    webMembers:{[ken.id]:ken.modelSelection,[nova.id]:nova.modelSelection},webRoom:[memberIds,defaultResponder,1]};
+  let calls=0;
+  const response=await w.handle(new URL("/api/"+path+"/messages","https://app.startupbot.ai"),"POST",msg,async()=>{
+    if (++calls===1) return "First answer";
+    await run(path+"/interrupt","POST",{threadId:group.threadId},w);
+    return null;
+  });
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).stopped,true);
+  assert.equal(calls,2);
+  const {messages}=(await run(path)).group;
+  assert.equal(messages.length,2);
+  assert.equal(messages[0].webPhoto,true);
+  assert.ok(!JSON.stringify(messages).includes("base64"));
+  assert.equal(messages[1].text,"First answer");
+});
+
+test("Replies in private chats and group chats survive a reload and forks, and pins follow the selected room",async t=>{
+  const {run,calls}=fixture(t);
+  const [ken]=(await run("bots")).bots;
+  const {group}=await run("groups","POST",{memberIds:[ken.id]});
+  let outside;
+  for(const [kind,who] of [["bots",ken],["groups",group]]) {
+    const path=kind+"/"+who.id, load=async()=>(await run(path))[kind==="bots"?"bot":"group"];
+    const send=(sendId,text,replyToId)=>run(path+"/messages","POST",{sendId:kind+sendId,text,replyToId});
+    if(outside) {
+      const before=calls.length;
+      assert.equal((await send("invalid","unrelated",outside)).status,404);
+      assert.equal((await run(path,"PATCH",{pinnedMessageId:outside})).status,404);
+      assert.equal(calls.length,before);
+    }
+    const {message}=await send("1","Which color?");
+    const quoted=(await load()).messages.at(-1);
+    assert.equal((await send("2","Explain",quoted.id)).status,200);
+    assert.match(calls.at(-1).history.at(-1).text,/A reply/);
+    assert.equal((await load()).messages.at(-2).replyToId,quoted.id);
+    assert.equal((await send("2","Explain",message.id)).status,409);
+    const task=path+"/tasks/"+who.threadId;
+    const pinAt=kind==="bots"?task:path;
+    assert.equal((await run(pinAt,"PATCH",{pinnedMessageId:quoted.id})).status,200);
+    assert.equal((await load()).pinnedMessageId,quoted.id);
+    await run(pinAt,"PATCH",{pinnedMessageId:""});
+    assert.equal((await load()).pinnedMessageId,undefined);
+    const result=await run(task+"/forks","POST",{latest:true});
+    assert.equal(result.status,200);
+    const copy=await run("threads/"+result.task.threadId+"/messages");
+    const rows=copy.messages;
+    assert.notEqual(rows[1].id,quoted.id);
+    assert.equal(rows[2].replyToId,rows[1].id);
+    if(kind==="groups") {
+      const side=path+"/tasks/"+result.task.threadId;
+      assert.equal((await run(task,"PATCH",{pinnedMessageId:quoted.id})).status,200);
+      assert.equal((await run(side,"PATCH",{pinnedMessageId:quoted.id})).status,404);
+      assert.equal((await run(side,"PATCH",{pinnedMessageId:rows[1].id})).status,200);
+      const both=await load();
+      assert.equal(both.threadId,who.threadId);
+      assert.equal(both.pinnedMessageId,quoted.id);
+      assert.equal(both.tasks.find(t=>t.threadId===result.task.threadId).pinnedMessageId,rows[1].id);
+      assert.equal((await run(side,"PATCH",{pinnedMessageId:""})).status,200);
+      assert.equal((await load()).pinnedMessageId,quoted.id);
+      assert.equal((await load()).tasks.find(t=>t.threadId===result.task.threadId).pinnedMessageId,undefined);
+    }
+    outside=quoted.id;
+  }
+});
+
+test("Quote cannot add a different branch or disabled history to an AI turn",async t=>{
+  const {run,calls}=fixture(t);
+  const [ken]=(await run("bots")).bots;
+  const path="bots/"+ken.id+"/messages";
+  const first=await run(path,"POST",{sendId:"first",text:"Private note"});
+  await run("config","PATCH",{webSettings:{includeHistory:false}});
+  await run(path,"POST",{sendId:"second",replyToId:first.message.id,text:"Reply"});
+  assert.deepEqual(calls.at(-1).history.map(m=>m.text),["Reply"]);
+  const replacement=await run(path+"/"+first.message.id+"/edit","POST",{sendId:"edit",text:"New start"});
+  assert.equal(replacement.status,200);
+  assert.equal((await run(path,"POST",{sendId:"wrong",text:"More",replyToId:first.message.id})).status,404);
+});
+
+test("Web reactions persist, reject forged identity, tolerate stale removal and start no paid turns",async t=>{
+  const {run,calls}=fixture(t);
+  const [ken]=(await run("bots")).bots;
+  const {group}=await run("groups","POST",{memberIds:[ken.id]});
+  for (const [kind,who] of [["groups",group],["bots",ken]]) {
+    const path=kind+"/"+who.id;
+    const {message}=await run(path+"/messages","POST",{text:"React to this",sendId:kind});
+    const count=calls.length;
+    const route="threads/"+who.threadId+"/messages/"+message.id+"/reactions";
+    const submit=(emoji,on)=>run(route,"POST",{emoji,on,by:"not-me"});
+    assert.equal((await submit("unknown",true)).status,400);
+    assert.equal((await submit("👍",true)).delivery,"none");
+    const changed=await submit("❤️",true);
+    assert.equal(changed.message.reactions[0].by,"user");
+    assert.equal((await submit("👍",false)).message.reactions[0].emoji,"❤️");
+    assert.equal((await run(path))[kind==="bots"?"bot":"group"].messages[0].reactions.length,1);
+    assert.equal((await submit("❤️",false)).message.reactions,undefined);
+    assert.equal((await run(route.replace(who.threadId,who===ken?group.threadId:ken.threadId),"POST",{emoji:"👍"})).status,404);
+    assert.equal(calls.length,count);
+  }
+});
+
+test("The room feed opens a side task without moving another device, and only lists its own threads",async t=>{
+  const {run}=fixture(t);
+  const {bots:[ken]}=await run("bots");
+  const create=async()=> (await run("groups","POST",{memberIds:[ken.id]})).group;
+  const g=await create(), other=await create();
+  const path="groups/"+g.id, summaries=path+"/threads/summary";
+  const made=await run(path+"/tasks","POST",{activate:false});
+  const threadId=made.task.threadId, taskPath=path+"/tasks/"+threadId;
+  assert.notEqual(threadId,g.threadId);
+  assert.equal(made.group.threadId,g.threadId);
+  const write=(sendId,text)=>run(path+"/messages","POST",{threadId,sendId,text});
+  assert.equal((await write("first","🐾".repeat(401))).status,200);
+  assert.equal((await write("second","Next")).status,200);
+  const {threads}=await run(summaries);
+  assert.equal(threads.find(t=>t.threadId===g.threadId).first,null);
+  const card=threads.find(t=>t.threadId===threadId);
+  assert.equal(card.first.text,"🐾".repeat(400));
+  assert.equal(card.first.clipped,true);
+  assert.equal(card.replies,3);
+  assert.deepEqual(card.latest.map(r=>r.text),["Next","A reply"]);
+  assert.deepEqual(card.repliers,[{botId:ken.id},{person:{}}]);
+  assert.deepEqual((await run("groups/"+other.id+"/threads/summary")).threads.map(t=>t.threadId),[other.threadId]);
+  assert.equal((await run("groups/"+other.id+"/tasks/"+threadId,"PATCH",{closed:true})).status,404);
+  assert.equal((await run(taskPath,"PATCH",{closed:"yes"})).status,422);
+  const close=await run(taskPath,"PATCH",{closed:true,title:"Launch"});
+  const target=result=>result.group.tasks.find(t=>t.threadId===threadId);
+  assert.equal(target(close).titleMode,"manual");
+  assert.equal(target(close).closedBy.id,"owner");
+  assert.equal(target(await run(taskPath,"PATCH",{closed:false})).closedAt,undefined);
+  await run(taskPath,"PATCH",{closed:true});
+  await run(path+"/tasks/"+g.threadId,"PATCH",{closed:true});
+  assert.equal((await write("third","Back to this question")).status,200);
+  const resumed=await run(path);
+  assert.equal(target(resumed).closedAt,undefined);
+  assert.equal(target(resumed).closedBy,undefined);
+  assert.equal(target(resumed).title,"Launch");
+  assert.ok(resumed.group.tasks.find(t=>t.threadId===g.threadId).closedAt);
+  await run(taskPath,"PATCH",{archivedAt:123});
+  assert.equal((await run(summaries)).threads.length,1);
+  assert.equal((await run(summaries+"?archived=1")).threads.length,2);
+  assert.equal((await run(path)).group.threadId,g.threadId);
+});

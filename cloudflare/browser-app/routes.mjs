@@ -1,11 +1,28 @@
+import { API_EFFORTS, OPENAI_REASONING } from "../../server/drivers/compat-reasoning.ts";
+
+export function catalogEfforts(id,model,supported) {
+  return supported?.get(model) ?? (id==="openrouter" ? [] : efforts(id,model));
+}
+
 // Advertise only effort values understood by the concrete model and transport.
 export function efforts(id,model) {
+  if (typeof model!=="string") return [];
+  if (id==="openrouter") return API_EFFORTS;
+  if (id==="gemini" && /^gemini-(?:2\.5-(?:pro|flash-lite)|3-flash|3\.1-flash-lite)(?:-preview(?:-\d{2}-\d{2})?)?$/.test(model)) return API_EFFORTS;
+  if (id==="groq" && /^openai\/gpt-oss-(?:20|120)b$/.test(model)) return API_EFFORTS;
+  if (id==="deepseek" && ["deepseek-flash","deepseek-v4-pro"].includes(model)) return ["low","high","max"];
+  if (id==="anthropic") {
+    if (/^claude-opus-4-5(?:-\d{8})?$/.test(model)) return API_EFFORTS;
+    if (/^claude-(?:opus|sonnet)-4-6(?:-\d{8})?$/.test(model)) return [...API_EFFORTS,"max"];
+    if (/^claude-(?:opus|sonnet)-(?:4-[789]|5(?:-\d)?)(?:-\d{8})?$/.test(model)) return [...API_EFFORTS,"xhigh","max"];
+  }
   if (id!=="openai") return [];
   const family=model?.replace?.(/-\d{4}-\d\d-\d\d$/,"");
   if (/^gpt-(5\.4(-mini|-nano)?|5\.5)$/.test(family)) return ["none","low","medium","high","xhigh"];
   if (family==="gpt-6-luna") return ["none","low","medium","high","xhigh","max"];
   if (family==="gpt-6.3-astra") return ["low","medium","high","xhigh","max"];
-  return [];
+  if (/^gpt-5(?:\.[0-9]+)?-pro$/.test(family)) return ["high"];
+  return OPENAI_REASONING.test(family) ? API_EFFORTS : [];
 }
 
 // Model families where the web transport can submit a picture. Individual

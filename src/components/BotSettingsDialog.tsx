@@ -1,5 +1,5 @@
 import { Switch } from "./SettingsPrimitives";
-import { MemoryPage } from "./bot-panel/pages";
+import { AppsPage, MemoryPage } from "./bot-panel/pages";
 import { BrowserBotSkills, BrowserUsage } from "./BrowserSettings";
 import { DesktopRow } from "./BrowserDesktopRows";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
@@ -71,7 +71,7 @@ export function BotSettingsDialog({ bot, overlay = false }: {
     .filter((entry) => entry.id !== "visibility" || (!window.ogb && ownerOrAdmin === true && !teamName))
     .filter((entry) => entry.id !== "vault" || showsVault || web);
   // Connected apps load only once the person searches; their names find the Access section.
-  const searchApps = useBotApps(bot, !web && q !== "");
+  const searchApps = useBotApps(bot, q !== "");
   const appNames = searchApps.apps.flatMap((app) => [app.label, app.slug]);
   const visibleSections = sections.filter((entry) => sectionMatches(entry, q, appNames));
 
@@ -119,6 +119,7 @@ export function BotSettingsDialog({ bot, overlay = false }: {
   const renderSectionBody = (id: (typeof BOT_SECTIONS)[number]["id"]) => {
     if(web){
       switch(id){
+        case "access":return <AppsPage bot={bot} derived={derived}/>;
         case "skills":return <BrowserBotSkills key={bot.id} botId={bot.id}/>;
         case "usage":return <BrowserUsage key={bot.id} botId={bot.id}/>;
         case "memory":return <>
@@ -275,7 +276,7 @@ export function BotSettingsDialog({ bot, overlay = false }: {
             const label = sectionLabel(entry);
             const matched = sectionMatches(entry, q, appNames);
             if (!matched && id !== "memory") return null;
-            if(web && ["routines","access","permissions","slack","vault","visibility"].includes(id)){
+            if(web && ["routines","permissions","slack","vault","visibility"].includes(id)){
               const options=entry.headingKeys?.map(key=>t(key))??[];
               return <div key={id} data-bot-settings-section={id} className="border-b border-hairline/30">
                 <DesktopRow name={label} anchor={id}/>

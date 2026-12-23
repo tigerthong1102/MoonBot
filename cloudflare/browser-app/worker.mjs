@@ -1,3 +1,4 @@
+import {guestArtwork} from "./ken.mjs";
 import {catalogEfforts} from "./routes.mjs";
 import { connectorRoute, readApps } from "./connections.mjs";
 import { exchangeBinding } from "./browser-session.mjs";
@@ -64,7 +65,7 @@ export class Workspace extends DurableObject {
         try { socket.send(hello(cursor,false)); } catch {}
       }
     },selection,allowed,catalog,Boolean(expiry),this.runningTurns,
-      JSON.parse(req.headers.get("x-new-bot-efforts") || "null"));
+      JSON.parse(req.headers.get("x-new-bot-efforts") || "null"),req.headers.get("x-language"));
     if (url.pathname === "/api/events" && req.headers.get("upgrade") === "websocket") {
       if (this.ctx.getWebSockets().length >= 16) return fail(429,"Too many open windows");
       const [client,server] = Object.values(new WebSocketPair());
@@ -138,6 +139,13 @@ export class Workspace extends DurableObject {
 }
 async function route(request,env) {
   const url = new URL(request.url), path = url.pathname;
+  if (path === "/api/web/guest-mascot" && request.method==="GET") {
+    const asset=await guestArtwork(request.headers.get("cf-connecting-ip"),url.searchParams.get("lang")?.slice(0,24),env.WEB_SECRET);
+    const response=await env.ASSETS.fetch(new Request(new URL(asset,url.origin)));
+    return new Response(response.body,{status:response.status,headers:{
+      "content-type":"image/png","cache-control":"private, no-store","x-content-type-options":"nosniff","cross-origin-resource-policy":"same-origin",
+    }});
+  }
   if (path === "/api/web/featured-model" && request.method==="GET")
     return Response.json({model:await featuredModel()});
   if (path === "/api/web/whats-new" && request.method === "GET") return whatsNew(request, env);
@@ -160,7 +168,7 @@ async function route(request,env) {
         }));
         return Response.json({instances,claudeSignIn:false},{headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
       }
-      const headers = new Headers({"x-owner":owner,"x-profile":encodeURIComponent(JSON.stringify({name:user.name,email:user.email}))});
+      const headers = new Headers({"x-language":(request.headers.get("accept-language")??"").split(/[,;]/,1)[0].slice(0,24),"x-owner":owner,"x-profile":encodeURIComponent(JSON.stringify({name:user.name,email:user.email}))});
       const changesBot = (request.method==="PATCH" || request.method==="POST") && /^\/api\/bots(?:\/[^/]+(?:\/tasks(?:\/[^/]+)?)?)?$/.test(path);
       let body=request.body;
       if (changesBot) {

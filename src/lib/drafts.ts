@@ -23,8 +23,15 @@ const attachmentPendingCounts = new Map<string, number>();
 const attachmentPendingListeners = new Map<string, Set<() => void>>();
 const sendRequests = new Set<string>();
 const sendRequestListeners = new Map<string, Set<() => void>>();
+/** Preserve the original photo/scan distinction even after switching threads. */
+export function retryPhotos({webImage, webPhotoOnly, webPhotoHistory}: Pick<FailedComposerSend, "webImage" | "webPhotoOnly" | "webPhotoHistory">) {
+  return webImage ? {webImage, webPhotoOnly, webPhotoHistory} : {};
+}
+
 export interface FailedComposerSend {
   webImage?: string | string[];
+  webPhotoOnly?: boolean;
+  webPhotoHistory?: boolean[];
   webPhotoSizes?: number[];
   webPhotoOwners?: string[];
   sourceReferences?: SourceLineReference[];
@@ -584,7 +591,7 @@ export function recoverFailedComposerSend(sent: ComposerSendSnapshot, keepBeside
   sent = landedSend(sent);
   if (keepBeside || draftRevision(sent.draftId) !== sent.revision) {
     rememberFailedComposerSend(sent.draftId, {
-      ...(sent.webImage ? { webImage: sent.webImage, webPhotoSizes:sent.webPhotoSizes, webPhotoOwners:sent.webPhotoOwners } : {}),
+      ...(sent.webImage ? { ...retryPhotos(sent), webPhotoSizes:sent.webPhotoSizes, webPhotoOwners:sent.webPhotoOwners } : {}),
       sourceReferences: sent.sourceReferences,
       dataContext: sent.dataContext,
       workBotUploadReceipts: sent.workBotUploadReceipts,

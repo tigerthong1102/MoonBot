@@ -667,3 +667,74 @@ test("Stop a group after its first answer without losing the photo marker or rep
   assert.ok(!JSON.stringify(messages).includes("base64"));
   assert.equal(messages[1].text,"First answer");
 });
+
+test("Replies in private chats and group chats survive a reload and forks, and pins follow the selected room",async t=>{
+  const {run,calls}=fixture(t);
+  const [ken]=(await run("bots")).bots;
+  const {group}=await run("groups","POST",{memberIds:[ken.id]});
+  let outside;
+  for(const [kind,who] of [["bots",ken],["groups",group]]) {
+    const path=kind+"/"+who.id, load=async()=>(await run(path))[kind==="bots"?"bot":"group"];
+    const send=(sendId,text,replyToId)=>run(path+"/messages","POST",{sendId:kind+sendId,text,replyToId});
+    if(outside) {
+      const before=calls.length;
+      assert.equal((await send("invalid","unrelated",outside)).status,404);
+      assert.equal((await run(path,"PATCH",{pinnedMessageId:outside})).status,404);
+      assert.equal(calls.length,before);
+    }
+    const {message}=await send("1","Which color?");
+    const quoted=(await load()).messages.at(-1);
+    assert.equal((await send("2","Explain",quoted.id)).status,200);
+    assert.match(calls.at(-1).history.at(-1).text,/A reply/);
+    assert.equal((await load()).messages.at(-2).replyToId,quoted.id);
+    assert.equal((await send("2","Explain",message.id)).status,409);
+    const task=path+"/tasks/"+who.threadId;
+    const pinAt=kind==="bots"?task:path;
+    assert.equal((await run(pinAt,"PATCH",{pinnedMessageId:quoted.id})).status,200);
+    assert.equal((await load()).pinnedMessageId,quoted.id);
+    await run(pinAt,"PATCH",{pinnedMessageId:""});
+    assert.equal((await load()).pinnedMessageId,undefined);
+    const result=await run(task+"/forks","POST",{latest:true});
+    assert.equal(result.status,200);
+    const copy=await run("threads/"+result.task.threadId+"/messages");
+    const rows=copy.messages;
+    assert.notEqual(rows[1].id,quoted.id);
+    assert.equal(rows[2].replyToId,rows[1].id);
+    outside=quoted.id;
+  }
+});
+
+test("Quote cannot add a different branch or disabled history to an AI turn",async t=>{
+  const {run,calls}=fixture(t);
+  const [ken]=(await run("bots")).bots;
+  const path="bots/"+ken.id+"/messages";
+  const first=await run(path,"POST",{sendId:"first",text:"Private note"});
+  await run("config","PATCH",{webSettings:{includeHistory:false}});
+  await run(path,"POST",{sendId:"second",replyToId:first.message.id,text:"Reply"});
+  assert.deepEqual(calls.at(-1).history.map(m=>m.text),["Reply"]);
+  const replacement=await run(path+"/"+first.message.id+"/edit","POST",{sendId:"edit",text:"New start"});
+  assert.equal(replacement.status,200);
+  assert.equal((await run(path,"POST",{sendId:"wrong",text:"More",replyToId:first.message.id})).status,404);
+});
+
+test("Web reactions persist, reject forged identity, tolerate stale removal and start no paid turns",async t=>{
+  const {run,calls}=fixture(t);
+  const [ken]=(await run("bots")).bots;
+  const {group}=await run("groups","POST",{memberIds:[ken.id]});
+  for (const [kind,who] of [["groups",group],["bots",ken]]) {
+    const path=kind+"/"+who.id;
+    const {message}=await run(path+"/messages","POST",{text:"React to this",sendId:kind});
+    const count=calls.length;
+    const route="threads/"+who.threadId+"/messages/"+message.id+"/reactions";
+    const submit=(emoji,on)=>run(route,"POST",{emoji,on,by:"not-me"});
+    assert.equal((await submit("unknown",true)).status,400);
+    assert.equal((await submit("👍",true)).delivery,"none");
+    const changed=await submit("❤️",true);
+    assert.equal(changed.message.reactions[0].by,"user");
+    assert.equal((await submit("👍",false)).message.reactions[0].emoji,"❤️");
+    assert.equal((await run(path))[kind==="bots"?"bot":"group"].messages[0].reactions.length,1);
+    assert.equal((await submit("❤️",false)).message.reactions,undefined);
+    assert.equal((await run(route.replace(who.threadId,who===ken?group.threadId:ken.threadId),"POST",{emoji:"👍"})).status,404);
+    assert.equal(calls.length,count);
+  }
+});

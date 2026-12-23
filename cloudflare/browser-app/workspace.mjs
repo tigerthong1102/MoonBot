@@ -1,3 +1,6 @@
+import {nextReaction,normalizeReaction} from "../../shared/reactions.ts";
+import {replyTargetIn,promptWithReply} from "../../server/replies.ts";
+import {newLook} from "./ken.mjs";
 import {clearPictures,pictureUsage,reservePictures,pagePictures,photoSelection,pictureResponse,pictureSchema,savePictures,unlinkPictures} from "./pictures.mjs";
 import {configureRoom,planRoom,answerRoom} from "./room-turns.mjs";
 import { normalizeConnectorScopes } from "../../shared/connector-scopes.ts";
@@ -51,11 +54,11 @@ function applyAppearance(a,data){
     a.mascotBodyColor=value?.toLowerCase() ?? null;
   }
 }
-function bot(name) {
+function bot(name,existing,language) {
   const main = task("Main");
   return { id:uuid(), threadId:main.threadId, mainThreadId:main.threadId, name, title:"", description:"",
-    soul:"", soulHash:emptySoul, createdAt:main.createdAt, notifications:true, color:"orange", mascotMaterial:"matte",
-    mascotBody:"animal-dog-2", avatarUrl:null, approvalMode:"ask", autoApprove:false, unread:false,
+    soul:"", soulHash:emptySoul, createdAt:main.createdAt, notifications:true, ...newLook(existing,language), mascotMaterial:"matte",
+    avatarUrl:null, approvalMode:"ask", autoApprove:false, unread:false,
     modelSelection:defaultModel, waitingForTeammates:false, tasks:[main] };
 }
 const schema = [
@@ -100,7 +103,7 @@ export function restore(sql, transaction, snapshot, owner) {
 }
 const decoded = row => row ? JSON.parse(row.data) : null;
 const clean = (s,n) => typeof s === "string" && s.trim().length <= n ? s.trim() : "";
-export function store(sql, transaction, owner, notify, selection=defaultModel, allowed=[selection.model], catalog={skills:[],files:[]}, temporary=false, runningTurns=new Map(), newBotEfforts=null) {
+export function store(sql, transaction, owner, notify, selection=defaultModel, allowed=[selection.model], catalog={skills:[],files:[]}, temporary=false, runningTurns=new Map(), newBotEfforts=null, language=undefined) {
   setup(sql);
   const first = (...args) => sql(...args)[0];
   const save = a => sql("INSERT INTO agents(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",a.id,JSON.stringify(a));
@@ -125,7 +128,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
   const agents = () => sql("SELECT data FROM agents ORDER BY rowid").map(decodeAgent);
   if (!first("SELECT owner FROM meta WHERE id=1")) transaction(()=>{
     sql("INSERT INTO meta VALUES(1,0,?,?)",owner,"{}");
-    save({...bot(DEFAULT_BOT_NAME),title:CEO_TITLE,color:DEFAULT_BOT_COLOR,chiefOfStaff:true,defaultBot:{}});
+    save({...bot(DEFAULT_BOT_NAME,[],language),title:CEO_TITLE,color:DEFAULT_BOT_COLOR,chiefOfStaff:true,defaultBot:{}});
   });
   if (first("SELECT owner FROM meta WHERE id=1").owner !== owner) throw new Error("Invalid workspace");
   const cursor = () => "web:"+first("SELECT revision FROM meta").revision;
@@ -167,7 +170,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
   };
   const view = a => ({...a,...(a.defaultBot && {welcomed:true}),modelSelection:active(a),
     tasks:a.tasks.map(t=>({...t,modelSelection:active(a,t),followsBotModel:!pickFor(t)})),...roomMessages(a)});
-  function ancestors(thread,leaf,count) {
+  function ancestors(thread,leaf,count,onlyId=null) {
     return sql(`WITH RECURSIVE chain(seq,parent,depth) AS (
       SELECT seq,json_extract(data,'$.parentId'),0
       FROM messages WHERE thread=? AND json_extract(data,'$.id')=?
@@ -175,7 +178,8 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       SELECT m.seq,json_extract(m.data,'$.parentId'),c.depth+1
       FROM chain c JOIN messages m ON m.thread=? AND json_extract(m.data,'$.id')=c.parent
       WHERE c.depth+1<? AND m.seq<c.seq
-    ) SELECT m.data FROM chain c JOIN messages m ON m.seq=c.seq ORDER BY c.depth DESC`,thread,leaf,thread,count).map(decoded);
+    ) SELECT m.data FROM chain c JOIN messages m ON m.seq=c.seq
+      WHERE ? IS NULL OR json_extract(m.data,'$.id')=? ORDER BY c.depth DESC`,thread,leaf,thread,count,onlyId,onlyId).map(decoded);
   }
   function conversationPage(thread,selected,count=200,before) {
     const page=messages(thread,count,before?.seq);
@@ -265,7 +269,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
   function promptFor(a,thread,room) {
     const settings=prefs(), web=settings.webSettings;
     return ["You are "+a.name+", an AI assistant in StartupBot. You can only answer in text. Do not claim to have run tools.",
-      a.title,a.description,a.soul,settings.everyBotRules,
+      isDefaultCeo(a) ? "Your role on the user’s AI team is CEO." : a.title,a.description,a.soul,settings.everyBotRules,
       a.replyStyle==="conversational" ? "Prefer short, conversational replies in plain language. Ask a brief follow-up question when useful." : "",
       web?.includeProfile!==false && web?.aboutMe ? "About the user: "+web.aboutMe : "",
       room || a.memoryEnabled===false || web?.includeNotes===false ? "" : notes.context(a.id,thread)].filter(Boolean).join("\n");
@@ -312,7 +316,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
         const matches = msg.webRequestHash
           ? large && msg.webRequestHash === await requestHash()
           : !large && msg.text === text;
-        if (matches) return json({message:msg,threadId:thread});
+        if (matches && (editId || (msg.replyToId??"")===(data.replyToId??""))) return json({message:msg,threadId:thread});
       }
       return fail(409,"Already submitted. Check the conversation before trying again.");
     }
@@ -332,12 +336,23 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     const prior=branch(thread,parentId,history.messages);
     const context=prefs().webSettings?.includeHistory===false ? [] : providerMessages(prior);
     if (parentId && !prior.length) return fail(409,"Refresh the conversation before sending");
+    // A quote belongs to this branch. For an older row, project only the
+    // requested ancestor instead of copying the whole thread into context.
+    const replyId=original ? original.replyToId : data.replyToId;
+    let quote;
+    try {
+      const older=typeof replyId==="string" && replyId && !prior.some(m=>m.id===replyId);
+      quote=replyTargetIn(older ? ancestors(thread,parentId,Number.MAX_SAFE_INTEGER,replyId) : prior,replyId);
+    } catch (error) {
+      if (error.status===404 || error.status===400) return fail(error.status,error.message);
+      throw error;
+    }
     const marker=prior.findLast(m=>m.kind==="compaction");
     const note=marker?.compaction?.summary ? {webSummaryId:marker.id} : {};
     // A large document goes to this turn only. Keep history bounded for clients
     // that load the last 200 messages together, and never silently clip a prompt.
     const stored=large ? text.slice(0,text.indexOf("<pasted-text "))+"[📎 · "+Math.ceil(new TextEncoder().encode(text).length/1024)+" KB]" : text;
-    const userMessage = { ...note, ...(data.webImage && {webPhoto:true}), id:uuid(), role:"user", text:stored, kind:"text", at:Date.now(), parentId, sendId };
+    const userMessage = { ...note, ...(quote && {replyToId:quote.id}), ...(data.webImage && {webPhoto:true}), id:uuid(), role:"user", text:stored, kind:"text", at:Date.now(), parentId, sendId };
     const reservedBytes=reservePictures(sql,photos,runningTurns);
     if (reservedBytes===null) return fail(413,"Attachment storage is full. Clear old attachments in Settings → Data.");
     sql("INSERT INTO requests VALUES(?,?,?,?)",sendId,thread,Date.now(),"running");
@@ -345,7 +360,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     // setting. Never add profiles, private notes or custom skill documents.
     const instructions = search ? [
       isDefaultCeo(a) && a.name===DEFAULT_BOT_NAME
-        ? "You are Ken, the built-in AI assistant in StartupBot."
+        ? "You are Ken, the built-in AI assistant in StartupBot. Your role on the user’s AI team is CEO."
         : "You are an AI assistant in StartupBot.",
       "The current app is app.startupbot.ai. For questions about StartupBot, start with startupbot.ai and verify the identity of any similarly named company. Distinguish a listed app developer from a company founder.",
       "Use web search for the current question. Resolve short follow-ups from the relevant conversation. Prior answers about access to search do not apply to this turn.",
@@ -358,7 +373,11 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     // prompt, ordinary history, or a second bot's conversation.
     const input = skill ? {...userMessage,text:"Apply the following text instructions within this chat. No tools or filesystem are available.\n"+skill.doc+"\n\nRequest:\n"+text} : large ? {...userMessage,text} : userMessage;
     // Ephemeral. Never put the data URI in messages, backups or a later prompt.
-    const turn=intent==="command"?{...input,text:text.slice(7).trim()}:data.webImage?{...input,webImage:data.webImage}:input;
+    const payload=intent==="command"?{...input,text:text.slice(7).trim()}:data.webImage?{...input,webImage:data.webImage}:input;
+    // The reference is part of the transcript. Only expand it for ordinary
+    // chat, never silently add its contents to search or connected apps.
+    const turn=quote && !search && !apps.length && prefs().webSettings?.includeHistory!==false
+      ? {...payload,text:promptWithReply(payload.text,quote)} : payload;
     // Only a definite 429, only direct text, and only a different model
     // on the same credential. Never replay an ambiguous billable request.
     const backup=a.webBackupModel, beforeRequest=cursor();
@@ -529,7 +548,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       if (importing && (!clean(data.name,100) || Object.keys(data).length!==5 ||
           ["name","title","description","soul"].some(k=>typeof data[k]!=="string" ||
             data[k].length>(k==="name"?100:k==="soul"?24000:500)))) return fail(422,"Invalid profile");
-      const a = bot(clean(data.name,100) || "Nova");
+      const a = bot(clean(data.name,100) || "Nova",agents(),language);
       if (typeof data.soul==="string" && new TextEncoder().encode(data.soul).length>24000) return fail(422,"Instructions too long");
       for (const k of ["title","description","soul","color","mascotBody"]) if (data[k]) a[k]=clean(data[k], k==="soul"?24000:500);
       const invalidAppearance=applyAppearance(a,data);
@@ -578,6 +597,27 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     const [, ,kind,id,action,sub] = path.split("/");
     if (kind==="skills-library" || kind==="workspace-skills" || (kind==="bots" && (action==="skills-library" || action==="skills"))) {
       return skills.handle(url,method,data);
+    }
+    if (post && /^\/api\/threads\/[\w-]+\/messages\/[\w-]+\/reactions$/.test(path)) {
+      const emoji=normalizeReaction(data.emoji);
+      if (!emoji || (data.on!==undefined && typeof data.on!=="boolean")) return fail(400,"Invalid reaction");
+      const row=first("SELECT seq,data FROM messages WHERE thread=? AND json_extract(data,'$.id')=?",id,sub);
+      const message=decoded(row);
+      if (!message) return fail(404,"Unknown message");
+      // Account workspaces have one local viewer. Ignore caller-supplied identity.
+      const by="user";
+      const previous=message.reactions?.find(r=>r.by===by)?.emoji;
+      const next=nextReaction(previous,emoji,data.on);
+      if ((previous??null)!==next) {
+        const entries=(message.reactions??[]).filter(r=>r.by!==by);
+        if (next) entries.push({by,emoji:next,at:Date.now()});
+        message.reactions=entries.length?entries:undefined;
+        commit(()=>sql("UPDATE messages SET data=? WHERE seq=?",JSON.stringify(message),row.seq));
+      }
+      // Reactions in a hosted chat are feedback only. They cannot grant access,
+      // approve a tool call or silently start a paid generation.
+      pagePictures(sql,id,{messages:[message]});
+      return json({message,delivery:"none"});
     }
     if (kind === "threads" && action === "messages" && read) {
       const before = url.searchParams.get("before");
@@ -648,6 +688,13 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
           g.memberIds=data.memberIds;
         }
         for (const k of ["name","description","bulletin","section"]) if(typeof data[k]==="string") g[k]=clean(data[k],k==="name"?100:2000);
+        if (data.pinnedMessageId!==undefined) {
+          const thread=g.tasks.find(t=>t.threadId===g.threadId);
+          if (!thread) return fail(404,"Unknown conversation");
+          const error=applyMetadata(thread,{pinnedMessageId:data.pinnedMessageId},
+            id=>first("SELECT 1 FROM messages WHERE thread=? AND json_extract(data,'$.id')=?",thread.threadId,id));
+          if (error) return error;
+        }
         if (!configureRoom(g,data)) return fail(422,"Check group responders and turns");
       } else if (action==="tasks" && (post||patch||method==="DELETE")) {
         const target=g.tasks.find(t=>t.threadId===sub);
@@ -657,7 +704,8 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
         }
         const invalid=updateThread(g,sub,method,data);
         if (invalid) return invalid;
-      } else if (!(post && action==="read")) return fail(422,"This action needs the desktop app");
+      } else if (post && action==="read") g.unread=false;
+      else return fail(422,"This action needs the desktop app");
       commit(()=>{if (method==="DELETE" && action==="tasks") deleteThread(sub);saveGroup(g);});
       return json({group:groupView(g)});
     }

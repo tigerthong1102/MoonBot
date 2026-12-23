@@ -1,3 +1,4 @@
+import { retryPhotos } from "./drafts";
 // Modified for StartupBot.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement, type EffectCallback } from "react";
@@ -187,10 +188,13 @@ describe("channel draft delivery mode", () => {
     markDraftEdited(draftId);
     const webImage = "data:image/jpeg;base64,ZmFrZQ==";
     expect(recoverFailedComposerSend({
-      draftId, revision, webImage, text: "Describe", requestText: "Describe",
+      draftId, revision, webImage, webPhotoOnly: true, webPhotoHistory: [true], text: "Describe", requestText: "Describe",
       sendId: "photo-send", threadId: "retry", attachments: [],
     })).toBe("outbox");
-    expect(failedComposerSends(draftId)[0]).toMatchObject({webImage,sendId:"photo-send"});
+    const failed = failedComposerSends(draftId)[0]!;
+    expect(failed.sendId).toBe("photo-send");
+    expect(retryPhotos(failed)).toEqual({webImage, webPhotoOnly:true, webPhotoHistory:[true]});
+    expect(retryPhotos({...failed, webImage:[webImage,webImage], webPhotoHistory:[false,true]}).webPhotoHistory).toEqual([false,true]);
   });
 
   it("keeps a newer chat draft when an older goal send fails", () => {

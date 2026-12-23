@@ -26,8 +26,11 @@ excluded upstream blobs remain denied. Do not assume a path establishes origin.
    versions. Store new object IDs and regenerate fingerprints without adding
    restricted text to this repo. The import entry keyed by full SHA requires
    the plan digest printed by the guard, evidence and the expected filtered
-   vendor commit. Review dependency archives, not a package name. For a
-   reviewed input, bind its repository path in reviews to category A or C,
+   vendor commit. Review dependency archives, not a package name.
+   Scope source-only approvals to the reviews map inside the exact import.
+   They apply only to that plan and its intermediate vendor commit. Keep
+   product approvals in the top-level reviews map. For each reviewed
+   input, bind its repository path in the appropriate map to category A or C,
    a SHA-256 over its exact bytes and an evidence reference. Deletions use
    action reviewed-deletion. For an existing pinned notice, approve the next
    SHA-256 in reviews with action replace-notice first. In a subsequent PR

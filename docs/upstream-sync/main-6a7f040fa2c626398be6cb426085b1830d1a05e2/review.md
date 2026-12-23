@@ -25,11 +25,11 @@ The prior vendor tree equals the previous original minus its 1,014 exclusions.
 
 The trusted watch returned 183 findings before this proposal, including multiple
 findings on the same files. The proposed reviews bind 26 exact input versions.
-The main branch has no approved import at this stage. The three prior product
-reviews for package.json, pnpm-lock.yaml and electron-builder.yml remain recorded
-at the frozen destination commit. Reconcile and review final product versions
-separately. Keep any superseded vendor reviews at that exact intermediate
-commit as required by the [policy](../../../compliance/README.md).
+The main branch has no approved import at this stage. The current StartupBot product reviews remain authoritative.
+Only the pinned source plan and its exact intermediate vendor commit may use
+the 26 source reviews. Review reconciled product files separately under the
+[policy](../../../compliance/README.md), including any notice replacements.
+The product tip cannot use the vendor approvals.
 
 ## Rights and source boundaries
 

@@ -120,8 +120,8 @@
     },
     "electron-builder.yml": {
       "category": "A",
-      "sha256": "5c3c40738844e030f24a3c8d7b62a12deff743dfa50422d49525f9ade1dfc1d5",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer and widget packaging instructions. Preserve StartupBot identifiers, signing and Cua 0.84.0."
+      "sha256": "2611f32b588e2a8cf31aab3d90f8b3d9bd84109d36c9d90fde4680110463eab4",
+      "evidence": "Against main 6fec968d41 the only addition is the third-party notice. The three account scripts from PR 614 are local UI modules with no external imports."
     },
     "third_party/android/libyuv-LICENSE.txt": {
       "category": "A",
@@ -890,13 +890,13 @@
     },
     "package.json": {
       "category": "C",
-      "sha256": "08ece6d5a86fb880d12ab9651b71da3905c15c54a75ce5624a712ca66a2b33f1",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Manifest only. Retain local package identity and protected dependencies. No approval for SDK or codec distribution."
+      "sha256": "067b04138a90e2160a2f3e7a8b67842cb371ca7de47473d63fd4f5084617ad1a",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. First-party manifest. Only the exact MIT @trycua/cua-driver version changes from 0.63.3. No new scripts or dependency names."
     },
     "pnpm-lock.yaml": {
       "category": "C",
-      "sha256": "4687cb4eddf5772528f9c62c689c4ea269832a85b7847dacfd4da4c26f4128b8",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Resolution metadata only. Enforce a separate review for the product lock and the LGPL codec before installation or shipping."
+      "sha256": "b866bef5da9ab397d7604552e73a9f495251886499836f5148b19387829c083e",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Only the SDK and six platform pins change. All seven tarballs match npm SHA-512 and GitHub SHA-256. npm publishing revision 7f9325382e3afa9c5f4b162f4be1f5eb623a191a. Native packages retain MIT AND MPL-2.0 and category B release holds in reviewed-inputs.tsv. No binaries committed."
     },
     "third_party/cua-driver/about.toml": {
       "category": "C",
@@ -932,123 +932,6 @@
       "category": "A",
       "evidence": "PR #666. Only adds the first-party scanner test command. Browser and Worker share the root jose 6.2.10 dependency. Its MIT notice remains in the browser build.",
       "sha256": "e50ce85e9d16e8cb155ffb33b26ddb89f73689cea7685891f902231b131629ab"
-    },
-    "CLA.md": {
-      "category": "A",
-      "sha256": "fb23c4811eb9863eb0a66250a3778c8c9bd0fa1f75a2e6ac5fce88232fa8a788",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Enterprise contributor agreement ownership and contact change. No Enterprise implementation.",
-      "action": "replace-notice"
-    },
-    "NOTICE": {
-      "category": "A",
-      "sha256": "40f4242fc4ff0bdf4c8f45a14e7dd46e10f3ae6e9671e751ac8f8aca7d51f830",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Preserve Supamaus attribution and Pointer notices alongside earlier StartupBot credits.",
-      "action": "replace-notice"
-    },
-    "connector/test/licence-write.test.ts": {
-      "category": "A",
-      "sha256": "544c1dcb8358950808df9dade142b7c86f5ade15b965b4400acb75e1635dc549",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache connector CLI test using its license environment helper."
-    },
-    "native/pointer/Package.resolved": {
-      "category": "C",
-      "sha256": "c76a7d7103d58d24bf4180ed2a7dff6c48b4cd18cf02ce1b4952ad7f4d4ca79c",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Three Swift revisions matched archive receipts. No model weights or Swift archives included."
-    },
-    "native/pointer/Package.swift": {
-      "category": "C",
-      "sha256": "b44f2974b34e274857c70689463ca6f2ed7dff6ada444e07143f2219e5b10f08",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer source build description and exact Swift dependencies. See archive receipts."
-    },
-    "packages/mausbot-sdk/LICENSE": {
-      "category": "A",
-      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Byte-identical to the pinned root Apache-2.0 license."
-    },
-    "packages/mausbot-sdk/package.json": {
-      "category": "A",
-      "sha256": "e6416f1b3812d83334f2ddaa77cc0963a2f76283be6795f66d061c230cd673d9",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache-2.0 SDK metadata only. No publication or use of the upstream npm namespace."
-    },
-    "server/license-refresh.test.ts": {
-      "category": "A",
-      "sha256": "171281ffabad792df877ae9fa5c17666f5ee51c796709960c8d085552998f6d1",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
-    },
-    "server/license-tenants.test.ts": {
-      "category": "A",
-      "sha256": "fb090fa8d76b918cba8e65fa51d2edf503ab710bd9dc77e8cbe795166d8968ed",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
-    },
-    "server/license-tenants.ts": {
-      "category": "A",
-      "sha256": "83e36f60c3b196163a48812b8e839039181b50be4280f8a297afe9ce441dae82",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
-    },
-    "server/memory-store.test.ts": {
-      "category": "A",
-      "sha256": "a0430eac61d76dbb6868ca24f28810725077d4569dfa1c87caa66f7ae623d9bd",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Text test contains one literal NUL within a rejected memory path."
-    },
-    "server/routes/license.test.ts": {
-      "category": "A",
-      "sha256": "12ae280ec0961c7852e49bf3f215b880a52f9c77de3ff93e2e30b8688b37a9c5",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
-    },
-    "server/routes/license.ts": {
-      "category": "A",
-      "sha256": "a3021339e26c6e6d8f3f6307904bab22df1984d9677985edf70b2232346b2782",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
-    },
-    "server/testing/telegram-tone.ogg": {
-      "category": "C",
-      "sha256": "f15dba363e9a18bf372b2da3fafbf4deb29d04b6993887f5f6f364afa97d6072",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Synthetic mono Opus recording documented in docs/verification/telegram.md. Confine to fixtures."
-    },
-    "src/components/notice-dialogs.test.ts": {
-      "category": "A",
-      "sha256": "c8c7468f4bf623b7a55f2791fee716b85e64a74cb72d973d616948292d29964e",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Dialog selector and queue logic or tests. No legal notice replacement."
-    },
-    "src/components/notice-dialogs.ts": {
-      "category": "A",
-      "sha256": "df8af932a6d79f4488eb09ec20ee91b542f507da0c2a296db53f9695f29fb2c9",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Dialog selector and queue logic or tests. No legal notice replacement."
-    },
-    "third_party/app-icons/README.md": {
-      "category": "C",
-      "sha256": "cfc0e7966293fe59b175cb6e4ea3deb9a7b2843bf8109c0a83e29b7578f8d11d",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | App icon provenance. Preserve StartupBot privacy settings and fallback behavior."
-    },
-    "third_party/browser/README.md": {
-      "category": "C",
-      "sha256": "1494f93d82f48f5c220f76b7fc4a2cb8a28a0850ad1e349df479f60f5b44c3ba",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Browser provenance and separate Windows build candidate. No executable supplied."
-    },
-    "third_party/browser/agent-browser-windows-stdio.patch": {
-      "category": "C",
-      "sha256": "6851d5c6bd196aaadbf9da640fa5614b6eb776d16ec51807507a749bbb1eb529",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache agent-browser patch text only. Test published TCP port readiness before selecting a binary."
-    },
-    "third_party/fluidaudio/LICENSE": {
-      "category": "C",
-      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer attribution text. Retain in source and packaged notices with the linked component."
-    },
-    "third_party/fluidaudio/fastcluster-LICENSE.md": {
-      "category": "C",
-      "sha256": "67594dbe4a7477719c8160373e7767c2c319ef966a6042f76846a18af02cde0a",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer attribution text. Retain in source and packaged notices with the linked component."
-    },
-    "third_party/whisperkit/LICENSE": {
-      "category": "C",
-      "sha256": "b8673adf319f1d6905c5c38cf69513f8857930fb3445566fa9839c6948bb85c4",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer attribution text. Retain in source and packaged notices with the linked component."
-    },
-    "third_party/whisperkit/NOTICES": {
-      "category": "C",
-      "sha256": "8af554e910833382a04c73b2d9eaef669e031335c867de14b5cf631bd2239913",
-      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer attribution text. Retain in source and packaged notices with the linked component."
     }
   },
   "imports": {
@@ -1056,7 +939,139 @@
       "plan": "4b6f52d28b6db3bf8580b460f7ac013ae3e7bbc1fe72f491adf6dad4c1fe6fb9",
       "vendor": "1f10c8b3376ca22041fab8aa0fb8d8c2511b5a7b",
       "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md",
-      "branch": "main"
+      "branch": "main",
+      "reviews": {
+        "CLA.md": {
+          "category": "A",
+          "sha256": "fb23c4811eb9863eb0a66250a3778c8c9bd0fa1f75a2e6ac5fce88232fa8a788",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Enterprise contributor agreement ownership and contact change. No Enterprise implementation."
+        },
+        "NOTICE": {
+          "category": "A",
+          "sha256": "40f4242fc4ff0bdf4c8f45a14e7dd46e10f3ae6e9671e751ac8f8aca7d51f830",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Preserve Supamaus attribution and Pointer notices alongside earlier StartupBot credits."
+        },
+        "connector/test/licence-write.test.ts": {
+          "category": "A",
+          "sha256": "544c1dcb8358950808df9dade142b7c86f5ade15b965b4400acb75e1635dc549",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache connector CLI test using its license environment helper."
+        },
+        "electron-builder.yml": {
+          "category": "A",
+          "sha256": "5c3c40738844e030f24a3c8d7b62a12deff743dfa50422d49525f9ade1dfc1d5",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer and widget packaging instructions. Preserve StartupBot identifiers, signing and Cua 0.84.0."
+        },
+        "native/pointer/Package.resolved": {
+          "category": "C",
+          "sha256": "c76a7d7103d58d24bf4180ed2a7dff6c48b4cd18cf02ce1b4952ad7f4d4ca79c",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Three Swift revisions matched archive receipts. No model weights or Swift archives included."
+        },
+        "native/pointer/Package.swift": {
+          "category": "C",
+          "sha256": "b44f2974b34e274857c70689463ca6f2ed7dff6ada444e07143f2219e5b10f08",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer source build description and exact Swift dependencies. See archive receipts."
+        },
+        "package.json": {
+          "category": "C",
+          "sha256": "08ece6d5a86fb880d12ab9651b71da3905c15c54a75ce5624a712ca66a2b33f1",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Manifest only. Retain local package identity and protected dependencies. No approval for SDK or codec distribution."
+        },
+        "packages/mausbot-sdk/LICENSE": {
+          "category": "A",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Byte-identical to the pinned root Apache-2.0 license."
+        },
+        "packages/mausbot-sdk/package.json": {
+          "category": "A",
+          "sha256": "e6416f1b3812d83334f2ddaa77cc0963a2f76283be6795f66d061c230cd673d9",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache-2.0 SDK metadata only. No publication or use of the upstream npm namespace."
+        },
+        "pnpm-lock.yaml": {
+          "category": "C",
+          "sha256": "4687cb4eddf5772528f9c62c689c4ea269832a85b7847dacfd4da4c26f4128b8",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Resolution metadata only. Enforce a separate review for the product lock and the LGPL codec before installation or shipping."
+        },
+        "server/license-refresh.test.ts": {
+          "category": "A",
+          "sha256": "171281ffabad792df877ae9fa5c17666f5ee51c796709960c8d085552998f6d1",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
+        },
+        "server/license-tenants.test.ts": {
+          "category": "A",
+          "sha256": "fb090fa8d76b918cba8e65fa51d2edf503ab710bd9dc77e8cbe795166d8968ed",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
+        },
+        "server/license-tenants.ts": {
+          "category": "A",
+          "sha256": "83e36f60c3b196163a48812b8e839039181b50be4280f8a297afe9ce441dae82",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
+        },
+        "server/memory-store.test.ts": {
+          "category": "A",
+          "sha256": "a0430eac61d76dbb6868ca24f28810725077d4569dfa1c87caa66f7ae623d9bd",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Text test contains one literal NUL within a rejected memory path."
+        },
+        "server/routes/license.test.ts": {
+          "category": "A",
+          "sha256": "12ae280ec0961c7852e49bf3f215b880a52f9c77de3ff93e2e30b8688b37a9c5",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
+        },
+        "server/routes/license.ts": {
+          "category": "A",
+          "sha256": "a3021339e26c6e6d8f3f6307904bab22df1984d9677985edf70b2232346b2782",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
+        },
+        "server/testing/telegram-tone.ogg": {
+          "category": "C",
+          "sha256": "f15dba363e9a18bf372b2da3fafbf4deb29d04b6993887f5f6f364afa97d6072",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Synthetic mono Opus recording documented in docs/verification/telegram.md. Confine to fixtures."
+        },
+        "src/components/notice-dialogs.test.ts": {
+          "category": "A",
+          "sha256": "c8c7468f4bf623b7a55f2791fee716b85e64a74cb72d973d616948292d29964e",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Dialog selector and queue logic or tests. No legal notice replacement."
+        },
+        "src/components/notice-dialogs.ts": {
+          "category": "A",
+          "sha256": "df8af932a6d79f4488eb09ec20ee91b542f507da0c2a296db53f9695f29fb2c9",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Dialog selector and queue logic or tests. No legal notice replacement."
+        },
+        "third_party/app-icons/README.md": {
+          "category": "C",
+          "sha256": "cfc0e7966293fe59b175cb6e4ea3deb9a7b2843bf8109c0a83e29b7578f8d11d",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | App icon provenance. Preserve StartupBot privacy settings and fallback behavior."
+        },
+        "third_party/browser/README.md": {
+          "category": "C",
+          "sha256": "1494f93d82f48f5c220f76b7fc4a2cb8a28a0850ad1e349df479f60f5b44c3ba",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Browser provenance and separate Windows build candidate. No executable supplied."
+        },
+        "third_party/browser/agent-browser-windows-stdio.patch": {
+          "category": "C",
+          "sha256": "6851d5c6bd196aaadbf9da640fa5614b6eb776d16ec51807507a749bbb1eb529",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache agent-browser patch text only. Test published TCP port readiness before selecting a binary."
+        },
+        "third_party/fluidaudio/LICENSE": {
+          "category": "C",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer attribution text. Retain in source and packaged notices with the linked component."
+        },
+        "third_party/fluidaudio/fastcluster-LICENSE.md": {
+          "category": "C",
+          "sha256": "67594dbe4a7477719c8160373e7767c2c319ef966a6042f76846a18af02cde0a",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer attribution text. Retain in source and packaged notices with the linked component."
+        },
+        "third_party/whisperkit/LICENSE": {
+          "category": "C",
+          "sha256": "b8673adf319f1d6905c5c38cf69513f8857930fb3445566fa9839c6948bb85c4",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer attribution text. Retain in source and packaged notices with the linked component."
+        },
+        "third_party/whisperkit/NOTICES": {
+          "category": "C",
+          "sha256": "8af554e910833382a04c73b2d9eaef669e031335c867de14b5cf631bd2239913",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer attribution text. Retain in source and packaged notices with the linked component."
+        }
+      }
     }
   },
   "releaseProducts": {},
@@ -1179,23 +1194,6 @@
         "category": "C",
         "sha256": "bff5a3dff3b9f5c12c2cf92788881613823cd3a6e0da59348f2b83750db16db3",
         "evidence": "PR #666. Retains Analytics and ZXing. Adds Firebase Cloud Messaging 26.0.3 for optional Android notifications and an Inbox origin resource. See the matching Gradle archive inventory and service terms in Android notices."
-      }
-    },
-    "9485554902b7f4e6149c166b19ec32764e3978d7": {
-      "electron-builder.yml": {
-        "category": "A",
-        "sha256": "2611f32b588e2a8cf31aab3d90f8b3d9bd84109d36c9d90fde4680110463eab4",
-        "evidence": "Against main 6fec968d41 the only addition is the third-party notice. The three account scripts from PR 614 are local UI modules with no external imports."
-      },
-      "package.json": {
-        "category": "C",
-        "sha256": "067b04138a90e2160a2f3e7a8b67842cb371ca7de47473d63fd4f5084617ad1a",
-        "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. First-party manifest. Only the exact MIT @trycua/cua-driver version changes from 0.63.3. No new scripts or dependency names."
-      },
-      "pnpm-lock.yaml": {
-        "category": "C",
-        "sha256": "b866bef5da9ab397d7604552e73a9f495251886499836f5148b19387829c083e",
-        "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Only the SDK and six platform pins change. All seven tarballs match npm SHA-512 and GitHub SHA-256. npm publishing revision 7f9325382e3afa9c5f4b162f4be1f5eb623a191a. Native packages retain MIT AND MPL-2.0 and category B release holds in reviewed-inputs.tsv. No binaries committed."
       }
     }
   },

@@ -90,7 +90,7 @@ class Guard:
         self.shapes = {h for meta in marks.values() for h in meta.get('shapeSha256', {}).values()}
         self.fingerprints = {h for values in json.loads(fp).values() for h in values}
 
-    def violations(self, path, oid, data, changed, mode='100644', *, historical_commit=None):
+    def violations(self, path, oid, data, changed, mode='100644', *, historical_commit=None, source_reviews=None):
         if denied_path(path, self.policy) or oid in self.forbidden:
             yield 'excluded path or blob'
         # Bundlers inline SVG paths in renamed chunks. Scan the geometry independently of its wrapper.
@@ -107,9 +107,10 @@ class Guard:
             yield 'restricted import'
         if changed and (SENSITIVE.search(path) or b'\0' in data[:8192] or RESTRICTED.search(data)):
             # The earlier legal document pin remains authoritative until a separate review.
-            review = self.policy['reviews'].get(path, {})
+            reviews = self.policy['reviews'] if source_reviews is None else source_reviews
+            review = reviews.get(path, {})
             # An older reviewed input may occur in a PR's history. Never accept it at the tip or on import.
-            if historical_commit and review.get('sha256') != sha(data):
+            if historical_commit and source_reviews is None and review.get('sha256') != sha(data):
                 review = self.policy.get('historicalReviews', {}).get(historical_commit, {}).get(path, {})
             if self.policy['notices'].get(path) != sha(data) and not (review.get('sha256') == sha(data) and review.get('evidence')
                     and review.get('category') in self.policy['allowedAfterReview']):
@@ -123,7 +124,8 @@ class Guard:
                         yield 'possible restricted derivative'
                         break
 
-    def scan(self, repo, entries, previous, pre=False, *, historical_commit=None):
+    def scan(self, repo, entries, previous, pre=False, *, historical_commit=None, source_reviews=None):
+        require(pre or source_reviews is None, 'Import reviews cannot authorize a product tree')
         findings = []
         by_oid = {}
         for path, (mode, oid) in entries.items():
@@ -134,7 +136,8 @@ class Guard:
         for oid, data in blobs(repo, by_oid):
             for path in by_oid[oid]:
                 changed = previous.get(path) != entries[path]
-                for issue in self.violations(path, oid, data, changed, entries[path][0], historical_commit=historical_commit):
+                for issue in self.violations(path, oid, data, changed, entries[path][0],
+                                             historical_commit=historical_commit, source_reviews=source_reviews):
                     findings.append(path + ': ' + issue)
         if not pre:
             for path, digest in self.policy['notices'].items():
@@ -166,7 +169,12 @@ class Guard:
                     self.fingerprints.update(windows(git(repo, 'cat-file', 'blob', oid), 8))
         changes = git(repo, 'diff', '-l20000', '-M', '-C', '--find-copies-harder', '--name-status',
                       p['previousOriginal'], pin)
-        issues = self.scan(repo, kept, {k:v for k,v in previous.items() if k in kept or k not in original}, True)
+        digest = sha(json.dumps(plan, sort_keys=True).encode())
+        review = p['imports'].get(pin, {})
+        approved = pin == p['audited'] and review.get('plan') == digest and review.get('evidence')
+        source_reviews = review.get('reviews') if approved else None
+        issues = self.scan(repo, kept, {k:v for k,v in previous.items() if k in kept or k not in original},
+                           True, source_reviews=source_reviews)
         if pin != p['audited']:
             issues.append('Unaudited upstream SHA ' + pin)
         for path, oid in p['upstreamDocuments'].items():
@@ -175,8 +183,6 @@ class Guard:
         for path in ['LICENSE','NOTICE','LICENSING.md']:
             if path not in kept:
                 issues.append('Missing upstream document: ' + path)
-        digest = sha(json.dumps(plan, sort_keys=True).encode())
-        review = p['imports'].get(pin, {})
         if review.get('plan') != digest or not review.get('evidence'):
             issues.append('No reviewed import for ' + pin + ', plan ' + digest)
         print(json.dumps({'pin':pin,'changed':len(changes.splitlines()),'diffSha256':sha(changes),
@@ -217,7 +223,11 @@ class Guard:
                 if action != 'D' and current.get(path) != (mode,oid):
                     extra[path] = (mode,oid)
             if extra:
-                issues.extend(commit + ' ' + issue for issue in self.scan(repo, extra, {}, True, historical_commit=commit))
+                # Only the reviewed intermediate vendor commit may carry source-only inputs.
+                bound = next((r for r in self.policy['imports'].values()
+                              if r.get('vendor') == commit and r.get('plan') and r.get('evidence')), {})
+                issues.extend(commit + ' ' + issue for issue in self.scan(
+                    repo, extra, {}, True, historical_commit=commit, source_reviews=bound.get('reviews')))
         return issues
 
 

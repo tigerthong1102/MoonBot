@@ -3,41 +3,33 @@ import argparse
 import json
 from pathlib import Path
 
-from resources import DESKTOP, ROOT, digest, findings, ios_units, read, registry
+from resources import DESKTOP, ROOT, digest, findings, foreign_scripts, ios_units, read, registry
 
 STAGING = ROOT / "localization/messages"
 NAVIGATION = {
     "ThreadShortcuts": ("Home", "Recent chats", "Shortcuts"),
     "Localizable": ("Messages", "Bots", "Search"),
 }
-INBOX = """
-taxiTitle taxiNote taxiBase taxiDistance taxiCurrency taxiInvalid twinModel twinApproved
-twinExactOnly myTwin taskPermission taskFree taskAsk taskOff taskGoal taskExample taskReview
-taskRecipient taskFirst taskFollow taskFare taskRules taskBlocked taskSend taskPrivate taskWaiting
-taskReviewNeeded taskDone taskStop taskEscalated taskReply taskUnavailable taskToday taskWhen
-taskTransport taskTicket taskIncomplete taskSettings twinInbox twinEnabled twinMode twinSaved
-twinDesktop twinApproval twinPairFirst twinLimit twinUsed twinFallback twinQuestion twinAnswer
-twinAdd twinSaveError twinChat twinPairedChat twinSpent twinUnset twinOff twinMail twinSent
-twinMailFailed openWithPreview caption twinVoiceHint useDraft messages newConversation search send requestWork
-plugin sendAs sharePlugin savedSkills deleteOne deleteMany deleteBoth deleteAll deleteMine
-clearMine exportHistory autoDelete media links createBot voiceMessage recordVoice stopRecording
-discardVoice recordingVoice startingVoice dictatingVoice microphoneUnavailable recordingFailed
-pageTitle settingsTitle direct group contactTarget openChat saved chooseRoom roomSettings
-memberCount inviteGroup messageOptions attach attachLimit messagePlaceholder emoji notSent
-sending you sendingFile staged stickers
-""".split()
-SHARED = """
-native.menu.personalInbox sidebar.search chat.reply common.cancel common.delete attach.download
-attach.copyImage common.copy common.save trace.action.forward common.close
-settings.chatTextSize.title settings.chatWidth.title
-chat.find chat.retry chat.day.today chat.day.yesterday chat.jumpToLatestAria
-""".split()
+INBOX = ROOT / "cloudflare/control-plane/inbox"
 
 
 def source_keys():
     en = read(DESKTOP / "en.json")
-    return [*("personalInbox." + key for key in INBOX), *SHARED,
-            *(k for k in en if k.startswith("composer.dictation."))]
+    keys = read(INBOX / "catalog-keys.json")
+    excluded = {"personalInbox." + key for key in keys["mail"]}
+    local = {key for key in en if key.startswith(("personalInbox.", "composer.dictation."))}
+    return sorted((local - excluded) | set(keys["shared"]) | {"native.menu.personalInbox"})
+
+
+def label_errors(surface, script, original, translated):
+    errors = findings(surface, original, translated)
+    if not isinstance(translated, str):
+        return errors
+    errors.extend(sorted(foreign_scripts(script, original, translated)))
+    for token in ("@", "@username", "@alex", "@Twin", "@AITwin.username", "@AITwin.{handle}"):
+        if original.count(token) != translated.count(token):
+            errors.append(token)
+    return errors
 
 
 def validate():
@@ -46,6 +38,7 @@ def validate():
     if {p.stem for p in STAGING.glob("*.json")} != staged:
         raise ValueError("Messages staging must cover every unshipped language exactly once")
     keys = source_keys()
+    privacy = read(INBOX / "privacy.json")
     ios = ios_units()
     packs = {}
     for code in ["en", *(k for k in rows if k != "en")]:
@@ -58,7 +51,7 @@ def validate():
             catalog = read(DESKTOP / (code + ".json"))
             mobile = ios[rows[code]["ios"]]
             packs[code] = {
-                "desktop": {k: catalog[k] for k in keys},
+                "desktop": {**{k: catalog[k] for k in keys}, **privacy[code]},
                 "ios": {k: mobile["App/" + table + "/" + k] for table, names in NAVIGATION.items() for k in names},
             }
         if code == "en":
@@ -68,10 +61,7 @@ def validate():
             if translations.keys() != english.keys():
                 raise ValueError(f"Wrong Messages keys for {code} {surface}")
             for key, original in english.items():
-                errors = findings(surface, original, translations[key])
-                for token in ("@username", "@alex"):
-                    if token in original and token not in translations[key]:
-                        errors.append(token)
+                errors = label_errors(surface, rows[code]["script"], original, translations[key])
                 if errors:
                     raise ValueError(f"{code} {surface}/{key} {errors}")
     return packs
@@ -84,11 +74,17 @@ def export(destination, packs):
         raise ValueError("Choose an empty Messages preview directory")
     public = ROOT / "cloudflare/control-plane/inbox/public"
     js = (public / "inbox-messages.js").read_text(encoding="utf-8")
+    # Do not combine fresh drafts with stale shipping labels from an older build.
+    shipped = json.loads(js.splitlines()[0].removeprefix("export const messages = ").removesuffix(";"))
     tables = {name: {} for name in NAVIGATION}
     for code, pack in packs.items():
         row = rows[code]
-        if not row["shipping"]:
-            js += f"messages[{json.dumps(code)}] = {json.dumps(pack['desktop'], ensure_ascii=False)};\n"
+        web = {k: v for k, v in pack["desktop"].items() if k != "native.menu.personalInbox"}
+        if row["shipping"]:
+            if shipped.get(code) != web:
+                raise ValueError(f"Rebuild Messages assets before previewing {code}")
+        else:
+            js += f"messages[{json.dumps(code)}] = {json.dumps(web, ensure_ascii=False)};\n"
             js += f"languageNames[{json.dumps(code)}] = {json.dumps(row['native'], ensure_ascii=False)};\n"
         for table, names in NAVIGATION.items():
             for key in names:

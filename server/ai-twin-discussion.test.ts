@@ -47,3 +47,19 @@ it("distinguishes a Twin's explanation of settlement times from a request to mov
     "A bank transfer could take days. Sign the contract.",
   ]) expect(reviewDiscussionReply(action)).toBeDefined();
 });
+
+it("lets three speakers develop a topic without an endless question chain", () => {
+  const opener = conversationStyle(false, { ...turn, number:1, previous:null });
+  expect(opener).toContain("market dynamic");
+  const second = { ...turn, number:2 };
+  expect(conversationStyle(false, second, "A detail worth testing.")).toContain("complication");
+  for (const question of ["Really?", "为什么？", "لماذا؟"]) {
+    expect(conversationStyle(false, second, question)).toContain("No question back");
+    expect(conversationStyle(false, second, question)).not.toContain("ask the others");
+  }
+  expect(conversationStyle(false, { ...turn, number:3, limit:3 })).toContain("last turn");
+  expect(conversationStyle(false, { ...turn, number:3, limit:6 })).toContain("exception");
+  expect(conversationStyle(false, { ...turn, number:5 })).toContain("observable clue");
+  expect(conversationStyle(false, { ...turn, number:6 })).toContain("callback");
+  expect(conversationStyle(true, turn)).not.toContain("market");
+});

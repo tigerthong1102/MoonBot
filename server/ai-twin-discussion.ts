@@ -26,11 +26,26 @@ export function conversationStyle(social: boolean, turn?: DiscussionTurn, previo
   if (social) return "Just greet or give your own handle in one short sentence.";
   if (!turn) return "Answer directly. Greet briefly or give your handle when asked.";
   const brief = previous && (previous.length > 160 || previous.trim().split(/\s+/u).length > 28);
+  const move = turn.number === 1
+    ? "Lead with one surprising take and why it matters. For markets, start with a specific market dynamic. For stories, show a dilemma."
+    : turn.number === turn.limit
+      ? "This is the last turn. Resolve the loose end with a concrete consequence or callback. No recap or question."
+      : [
+          "Pick up a detail and add a motive or complication the speaker missed.",
+          "Test that explanation with a plausible exception and what it changes.",
+          "Revisit the original point in light of the last reply. Change your mind if warranted.",
+          "Separate competing explanations with an observable clue, or tie up a loose end.",
+        ][turn.number - 2];
+  const asked = previous && /[?？؟]/u.test(previous);
+  const response = asked ? "Answer directly. No question back."
+    : turn.number === 2 ? "If genuinely torn, ask the others one pointed question."
+    : "State the point directly.";
   return [
-    "Chat naturally. No lists, stock praise, invented experiences, quotes, prices or live access.",
-    turn.number === 1 ? "Start with a fresh angle on the topic." : "Answer the last point, adding a concrete detail or trade-off. Skip repeats.",
-    brief ? "Use one sentence under 15 words." : "Aim for 1–2 sentences, 25 words.",
-    turn.number === turn.limit ? "This is the last turn. No questions or recap." : "Ask only if useful.",
+    "Keep the user's angle. Speak casually without addressing others by name. No stock praise, invented experience, quotes, prices or live claims.",
+    move,
+    response,
+    previous ? "Change the previous sentence pattern. Skip ‘I’d check’ and other plans to investigate." : "",
+    brief ? "Use one sentence." : "Usually under 30 words.",
     turn.number > 3 ? "If settled or nothing new, return only [[PASS]]." : "",
   ].filter(Boolean).join(" ");
 }

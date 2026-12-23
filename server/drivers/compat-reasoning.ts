@@ -1,5 +1,9 @@
 import { isModelVariant, type ModelCatalog, type ModelVariantOption } from "../contracts.ts";
 
+export const API_EFFORTS = ["low", "medium", "high"] as const;
+/** OpenAI's reasoning models, gpt-5 onward. o1-mini, o1-preview and the chat aliases refuse `reasoning_effort`. */
+export const OPENAI_REASONING = /^(?:o1(?!-mini|-preview)|o[3-9]|gpt-(?:[5-9]|[1-9]\d)(?![\d.]*-chat))/i;
+
 export type ReasoningWire = "flat" | "nested";
 export interface ReasoningChoices {
   choices: ModelVariantOption[];

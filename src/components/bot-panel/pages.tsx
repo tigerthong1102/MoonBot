@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { BrowserBotSkills } from "../BrowserSettings";
 import { FolderOpen, Plus, Server, Users } from "lucide-react";
 
 import { appSwitchPatch } from "@/lib/bot-app-access";
@@ -47,6 +48,7 @@ function errorText(error: unknown, fallback: string): string {
 
 export function AppsPage({ bot, derived }: PageContext) {
   const dispatch = useStoreDispatch();
+  const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
   const apps = useBotApps(bot);
   const { servers: allServers, error: mcpError } = useMcpServers();
   const { patch, canUseConnectedApps } = derived;
@@ -55,7 +57,11 @@ export function AppsPage({ bot, derived }: PageContext) {
 
   const toggle = (app: BotApp) => {
     const next = appSwitchPatch(bot, apps.connectedSlugs, app.slug, app.scope === null);
-    if (Object.keys(next).length > 0) patch(next);
+    if (web && next.connectorScopes) {
+      // Browser chat can only invoke read tools, even after a grant.
+      const grants = Object.keys(next.connectorScopes.apps).map(slug => [slug, "read" as const]);
+      patch({ connectorScopes: { apps: Object.fromEntries(grants) } });
+    } else if (!web && Object.keys(next).length > 0) patch(next);
   };
   const toggleServer = (name: string) => {
     if (bot.busy || mcpError) return;
@@ -116,7 +122,11 @@ export function AppsPage({ bot, derived }: PageContext) {
         <LinkRow
           data-panel-link="add-app"
           icon={Plus}
-          onClick={() => connectAppFromBot(dispatch, bot.id)}
+          onClick={() => {
+            if (!web) return connectAppFromBot(dispatch, bot.id);
+            dispatch({ type: "toggleSettings", open: false });
+            dispatch({ type: "togglePlugins", open: true, surface: "apps" });
+          }}
         >
           {t("botPanel.apps.connectAnother")}
         </LinkRow>
@@ -132,7 +142,7 @@ export function MemoryPage({ bot }: PageContext) {
   const memory = useMemoryDoc(bot);
   const memoryOn = bot.memoryEnabled !== false;
   const teamSaved = useTeamMemoryEntries(bot.id, memory.mine && memoryOn && !bot.defaultBot?.person, memory.docs);
-  if (!memoryOn) return <Card><NoteRow>{t("botPanel.library.memoryOff", { name: bot.name })}</NoteRow></Card>;
+  if (!memoryOn && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1") return <Card><NoteRow>{t("botPanel.library.memoryOff", { name: bot.name })}</NoteRow></Card>;
   if (memory.error) return <Card><NoteRow tone="warn">{t("botPanel.library.memoryError")}</NoteRow></Card>;
   const index = memory.docs?.find((doc) => doc.path === MEMORY_INDEX);
   if (!index) return <Card><NoteRow>{t("common.checking")}</NoteRow></Card>;
@@ -394,7 +404,7 @@ export function PageBody({ page, popup = null, onPopup, addingRoutine, onAddingR
     case "memory":
       return <MemoryPage {...context} />;
     case "skills":
-      return <SkillsPage {...context} />;
+      return import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? <BrowserBotSkills key={context.bot.id} botId={context.bot.id}/> : <SkillsPage {...context} />;
     case "folder":
       return <FolderPage {...context} />;
 

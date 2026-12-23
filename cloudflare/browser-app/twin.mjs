@@ -1,0 +1,64 @@
+import {
+  AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_NAME_MAX, AI_TWIN_QUESTION_MAX, AI_TWIN_STYLE_MAX,
+} from "../../shared/ai-twin.ts";
+import {sensitiveTwinLesson} from "../../shared/ai-twin-sensitive.ts";
+import {json, fail} from "./auth.mjs";
+
+const field=(s,n)=>typeof s==="string" && s.length<=n ? s.trim() : "";
+const normalize=s=>s.normalize("NFC").toLowerCase().replace(/\s+/gu," ");
+const conflict=()=>fail(409,"twin_changed");
+
+// Owner-scoped storage. Keep private lessons out of ordinary chat prompts,
+// config, workspace exports and the provider request for a style-only draft.
+export async function webTwin({sql,transaction,selection,temporary},method,data,generate) {
+  sql("CREATE TABLE IF NOT EXISTS web_twin (id INTEGER PRIMARY KEY, version TEXT NOT NULL, profile TEXT)");
+  const read=()=>sql("SELECT version,profile FROM web_twin WHERE id=1")[0]??{version:"initial",profile:null};
+  const {version,profile}=read();
+  const twin=profile?JSON.parse(profile):null;
+  const view=(version,twin)=>json({version,twin,selection,temporary});
+  if(method==="GET")return view(version,twin);
+  if(method!=="POST")return fail(405,"Invalid method");
+  if(data.version!==version)return conflict();
+  const save=next=>{
+    const revision=crypto.randomUUID();
+    transaction(()=>sql("INSERT OR REPLACE INTO web_twin VALUES(1,?,?)",revision,next?JSON.stringify(next):null));
+    return view(revision,next);
+  };
+  if(data.action==="profile"){
+    const name=field(data.name,AI_TWIN_NAME_MAX),style=field(data.style,AI_TWIN_STYLE_MAX);
+    if(!name||typeof data.style!=="string"||data.style.length>AI_TWIN_STYLE_MAX)return fail(400,"Invalid profile");
+    if(sensitiveTwinLesson({question:name,answer:style}))return fail(422,"sensitive");
+    return save({...twin,name,style,paused:twin?.paused??false,lessons:twin?.lessons??[]});
+  }
+  if(!twin)return conflict();
+  if(data.action==="delete")return save(null);
+  if(data.action==="pause" && typeof data.paused==="boolean")return save({...twin,paused:data.paused});
+  if(data.action==="forget"){
+    if(!twin.lessons.some(x=>x.id===data.id))return conflict();
+    return save({...twin,lessons:twin.lessons.filter(x=>x.id!==data.id)});
+  }
+  if(twin.paused)return conflict();
+  if(data.action==="lesson"){
+    const question=field(data.question,AI_TWIN_LESSON_QUESTION_MAX),answer=field(data.answer,AI_TWIN_LESSON_ANSWER_MAX);
+    if(!/[\p{L}\p{N}]/u.test(question)||!answer)return fail(400,"Invalid lesson");
+    if(sensitiveTwinLesson({question,answer}))return fail(422,"sensitive");
+    if(data.id!==undefined&&!twin.lessons.some(x=>x.id===data.id))return conflict();
+    if(twin.lessons.some(x=>x.id!==data.id&&normalize(x.question)===normalize(question)))return fail(422,"duplicate");
+    if(!data.id&&twin.lessons.length>=80)return fail(422,"full");
+    const lesson={id:data.id??crypto.randomUUID(),question,answer};
+    return save({...twin,lessons:[lesson,...twin.lessons.filter(x=>x.id!==data.id)]});
+  }
+  if(data.action==="preview"){
+    const sample=field(data.sample,AI_TWIN_QUESTION_MAX);
+    if(!sample)return fail(400,"Invalid sample");
+    if(sensitiveTwinLesson({question:sample,answer:twin.style}))return fail(422,"sensitive");
+    if(data.provider!==selection.instanceId||data.model!==selection.model)return conflict();
+    const prompt="Draft a reply in the language of the question, using the writing preferences below. Return only the draft. Do not claim to have taken actions.\n"+twin.style;
+    let draft;
+    try {draft=await generate(prompt,[{role:"user",text:sample}],selection,()=>{});}
+    catch {return fail(502,"preview");}
+    if(read().version!==version)return conflict();
+    return draft?json({draft}):fail(502,"preview");
+  }
+  return fail(400,"Unknown action");
+}

@@ -111,7 +111,7 @@ export function KeyRow({
   const [shown, setShown] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [ownKey, setOwnKey] = useState(false);
-  const [busy, setBusy] = useState<"saving" | "checking" | "removing" | null>(null);
+  const [busy, setBusy] = useState<"saving" | "checking" | "removing" | "oauth" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<string | null>(null);
@@ -239,6 +239,40 @@ export function KeyRow({
     } catch (cause) {
       if (mine === generation.current) setProblem(errorText(cause));
       keySaved(target.analytics, via, keySaveFailure(cause));
+    } finally {
+      busyRef.current = false;
+      setBusy(null);
+    }
+  };
+
+  const routerLogin = entry.id === "openrouter" && !pointer && typeof window !== "undefined" && window.ogb?.remoteClient?.active !== true
+    ? window.ogb?.openRouterLogin : undefined;
+  useEffect(() => {
+    if (busy !== "oauth" || !routerLogin) return;
+    return () => { void routerLogin.cancel().catch(() => {}); };
+  }, [busy, routerLogin]);
+  const connectRouter = async () => {
+    if (!routerLogin || busyRef.current) return;
+    busyRef.current = true;
+    const mine = ++generation.current;
+    setBusy("oauth");
+    setProblem(null);
+    setNotice(null);
+    setVerdict(null);
+    try {
+      const config = await routerLogin.connect();
+      if (mine !== generation.current) return;
+      dispatch({ type: "configStatus", config });
+      const connected = target.saved(config).configured;
+      if (!connected) { setProblem(t("keys.row.notKept")); return; }
+      setDraft("");
+      setReplacing(false);
+      setOwnKey(false);
+      setWorks(true);
+      onSaved?.(true);
+      await refreshInstances({ reportErrors: false });
+    } catch {
+      if (mine === generation.current) setProblem(t("settings.account.connectionFailed"));
     } finally {
       busyRef.current = false;
       setBusy(null);
@@ -442,6 +476,14 @@ export function KeyRow({
       {bare ? status && <KeyStatusChip status={status} /> : <RowHeading entry={row} status={status} titleId={titleId} />}
       <div className={cn("flex flex-col gap-2", !bare && KEY_CONTENT)}>
         {boatSignIn && <BoatSignIn status={boatSignIn} fieldShown={fieldShown && !replacing} onConnected={() => onSaved?.(true)} />}
+        {routerLogin && fieldShown && !draft && <div className="flex flex-wrap items-center gap-2">
+          {busy === "oauth" ? <>
+            <span role="status" className="text-[13px] text-ink-secondary">{t("mcp.auth.waiting")}</span>
+            <button type="button" className="ui-button" onClick={() => { generation.current++; void routerLogin.cancel().catch(() => {}); }}>{t("common.cancel")}</button>
+          </> : <button type="button" className="ui-button" disabled={!!busy} onClick={connectRouter}>
+            {t("onboarding.meet.connectNamed", { name: "OpenRouter" })} <ExternalLink size={14} aria-hidden="true" />
+          </button>}
+        </div>}
         {fieldShown ? field : saved.configured ? masked : (
           <div>
             <button type="button" data-key-own className="ui-button" onClick={() => { setOwnKey(true); focusAfter.current = "input"; }}>{t("keys.row.useOwn")}</button>

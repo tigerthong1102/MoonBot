@@ -102,6 +102,7 @@ import { loadingLine } from "@/lib/app-loading";
 import { useAiSwitchKeeper } from "@/lib/ai-switch";
 import { useSessionEnded } from "@/lib/session-ended";
 import { PairPage } from "./pair/PairPage";
+import { BrowserDesktopTool } from "@/components/BrowserSettings";
 import { AppPreviewPanel } from "@/components/published-apps/AppPreviewPanel";
 import { FilePreviewPanel } from "@/components/FilePreviewPanel";
 import { refreshPublishedApps } from "@/lib/own-published-apps";
@@ -201,7 +202,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     dispatch(phonePairingSettingsAction());
   }, [dispatch]);
   useConnectLink(dispatch, Boolean(config?.team));
-  useExternalChatLinks({ hydrated, read: store.state }, dispatch);
+  const linksReady = hydrated && (import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" || config != null);
+  useExternalChatLinks({ hydrated: linksReady, read: store.state }, dispatch);
   useDesktopNotificationOpens({ hydrated, read: store.state }, dispatch);
   useNewBotFromOtherPlace(hydrated === true, useCallback(() => dispatch({ type: "newBot" }), [dispatch]));
   usePresence({ hydrated, language: config?.language, read: store.state }, dispatch);
@@ -422,6 +424,15 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     pluginsOpen;
 
   useEffect(() => {
+    if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" || !hydrated) return;
+    try {
+      if (sessionStorage.getItem("startupbot.returnToAI") !== "1") return;
+      sessionStorage.removeItem("startupbot.returnToAI");
+      dispatch({ type:"toggleAppSettings", open:true, section:"engines" });
+    } catch { /* private storage may be disabled */ }
+  }, [dispatch, hydrated]);
+
+  useEffect(() => {
     return window.ogb?.onOpenAppSettings?.(section => dispatch(!remoteClient && (section === "ken-plugins" || section === "ken-mcp")
       ? { type: "togglePlugins", open: true, surface: section === "ken-mcp" ? "mcp" : "apps" }
       : section === "phone" ? phonePairingSettingsAction() : (section === "cloud-add" || section === "cloud-add-howto") && window.ogb?.cloudAccount && !remoteClient
@@ -532,13 +543,13 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       ) : activeView === "skills" ? (
         <SkillsFinderPage initialBotId={skillsFocusBotId} />
       ) : activeView === "published-apps" ? (
-        <PublishedAppsPage />
+        import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? <BrowserDesktopTool onBack={() => dispatch({type:"showChat"})}/> : <PublishedAppsPage />
       ) : activeView === "announcements" ? (
         <AnnouncementsPage />
       ) : activeView === "team-files" && config?.team ? (
         <TeamFilesPage />
       ) : activeView === "routines" ? (
-        <TriggersPage onBack={closeCalendar} onOpenRoom={openCalendarRoom} />
+        import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? <BrowserDesktopTool automation onBack={closeCalendar}/> : <TriggersPage onBack={closeCalendar} onOpenRoom={openCalendarRoom} />
       ) : !remoteClient && localVmWorkspaceBotId ? (
         <LocalVmWorkspace
           primaryBotId={localVmWorkspaceBotId}

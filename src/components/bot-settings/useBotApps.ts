@@ -113,7 +113,8 @@ export function useBotApps(bot: AppAccess, load = true): BotAppsState {
       setCardsSettled(true);
     });
     const stopCatalog = onAppCatalog((catalog) => setCards(cardsBySlug(catalog)));
-    void api("/api/email")
+    if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") setEmailSettled(true);
+    else void api("/api/email")
       .then((result: EmailStatus) => { if (!cancelled) setEmail(result); })
       .catch(() => {})
       .finally(() => { if (!cancelled) setEmailSettled(true); });

@@ -16,11 +16,7 @@ def stage(target):
             ('--resolve "$DOMAIN:443:127.0.0.1"', '--connect-to "$DOMAIN:443:127.0.0.1:18443"', probes),
         ]
         if script == 'install.sh':
-            # Docker's publish filter matches the container port.
-            changes.extend([
-                ('for port in 80 443', 'for port in 80 18443', 1),
-                ('"publish=$port"', '"publish=${port#18}"', 1),
-            ])
+            changes.append(('for port in 80 443', 'for port in 80 18443', 1))
         if probes:
             changes.append(('ports 80 and 443:', 'ports 80 and 18443:', 2 if script == 'install.sh' else 1))
         for old, new, count in changes:

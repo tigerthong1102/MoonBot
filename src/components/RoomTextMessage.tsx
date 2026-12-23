@@ -7,8 +7,8 @@ import { otherSpeaker } from "@/lib/own-profile";
 import { sameDrawnBots } from "@/lib/drawn-bots";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { useSpeech } from "@/lib/tts/useSpeech";
-import { splitTranscriptAttachments } from "@/lib/composer-attachments";
-import { splitTranscriptCitations, type CitationAttachment } from "@/lib/citations";
+import { useMessageAttachments } from "@/lib/use-message-attachments";
+import { type CitationAttachment } from "@/lib/citations";
 import { highlightCitationSource } from "@/lib/citations-dom";
 import { cn } from "@/lib/cn";
 import { formatTime, type Bot, type Message } from "@/state/store";
@@ -99,9 +99,8 @@ export const RoomTextMessage = memo(function RoomTextMessage({
   const user = m.role === "user";
   const speaker = otherSpeaker(m, useSpeakerViewer());
   const rawText = user ? (m.text ?? "") : stripLeakedSystemHarnessMessages(m.text ?? "");
-  const cited = user && m.text ? splitTranscriptCitations(m.text) : null;
-  const attachments = user && m.text ? splitTranscriptAttachments(cited?.display ?? m.text) : null;
-  const display = user && !dm ? roomQuestion(attachments?.display ?? rawText) : attachments?.display ?? rawText;
+  const {cited,attachments,localImages,visibleText}=useMessageAttachments(user,rawText,threadId,m.sendId,true,m.webGallery);
+  const display = user && !dm ? roomQuestion(visibleText) : visibleText;
   const [expanded, setExpanded] = useState(false);
   const [viewRaw, setViewRaw] = useState(false);
   const speech = useSpeech();
@@ -114,7 +113,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
   const botText = rawText; const teammates = useTeammates(); const peers = useMemo(() => [...members, ...(dm ? [] : departmentChoices(members)), ...teammates.peers], [members, dm, teammates]);
   const forward = dm || isLiveReply(m) ? undefined :
     workForwardSource("group", groupId, threadId, m, user ? display : botText, attachments);
-  const pin = roomPin({ id: groupId, pinnedMessageId: pinned ? m.id : undefined }, m, dispatch);
+  const pin = roomPin({ id: groupId, threadId, pinnedMessageId: pinned ? m.id : undefined }, m, dispatch);
   const forkAction = !phone && !dm && m.kind === "text" && !m.id.startsWith("optimistic-")
     ? [forkMessageItem({ kind: "group", ownerId: groupId, threadId, messageId: m.id }, dispatch, working)] : [];
   const botMenu = useBotMessageMenu({
@@ -158,7 +157,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
             tabled ? "w-full" : "w-fit",
             simple ? cn(!tabled && SIMPLE_BUBBLE_MAX, SIMPLE_BUBBLE_TEXT) : "max-w-[min(var(--chat-bubble-max),var(--chat-bubble-pct))] rounded-2xl text-[15px] leading-relaxed",
             !user && emerging && !streamedReply(m.id) && "turn-answer",
-            tabled || (!user && !m.text?.trim() && !m.replyToId && m.attachments?.length)
+            tabled || localImages?.length || (!user && !m.text?.trim() && !m.replyToId && m.attachments?.length)
               ? "text-ink"
               : !simple && !user && isFormattedReply(m.text ?? "")
                 ? cn(formattedReplyWidth(m.text ?? ""), "px-1 text-ink")
@@ -182,14 +181,15 @@ export const RoomTextMessage = memo(function RoomTextMessage({
           )}
           {user ? (
             <>
-              {attachments && <AttachmentGallery images={attachments.images} files={attachments.files} message={{ threadId, messageId: m.id }} eager={eager} className={!attachments.display ? "mb-0" : undefined} />}
+              {attachments && <AttachmentGallery localImages={localImages} images={attachments.images} files={attachments.files} message={{ threadId, messageId: m.id }} eager={eager} className={!attachments.display ? "mb-0" : undefined} />}
               <div
-                className={cn(collapsible && "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]")}
+                className={cn(localImages?.length && display && cn("chat-text ms-auto mt-2 w-fit max-w-full whitespace-pre-wrap rounded-2xl [overflow-wrap:anywhere]",simple ? SIMPLE_USER_BUBBLE : "bg-bubble-user px-4 py-2.5"),collapsible && "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]")}
                 data-citation-source={m.id}
                 data-citation-owner-type="group"
                 data-citation-owner={groupId}
                 data-citation-thread={threadId}
               >
+                {m.webPhoto && !localImages && <span className="me-1 text-xs">{t("attach.imageUnavailable")}</span>}
                 <ThreadRefText text={display} peers={peers} everyone={!dm} />
               </div>{m.bugReport ? <BugReportNote report={m.bugReport} /> : m.pointed?.length ? <UserLineNote message={m} /> : null}
               {cited && <SentCitations

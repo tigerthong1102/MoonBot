@@ -1,725 +1,139 @@
-import { whenQuestionAccepted } from "@/lib/update-events";
-/* Modified for StartupBot. */ import { CouncilPicker } from "./CouncilPicker";
+// Modified for StartupBot.
+import { Phone as DesktopCallIcon } from "lucide-react";
+import { BrowserVoiceDialog } from "./BrowserVoice";
+import { CouncilPicker } from "./CouncilPicker";
 import { MobileDraftReceiver } from "./MobileDraftReceiver";
-import { useComposerDraftActions } from "@/lib/use-composer-draft-actions";
 import { ComposerSourceLines } from "./ComposerSourceLines";
-import { useComposerSourceCheck } from "@/lib/use-composer-source-check";
 import { groupDisplayName } from "@/lib/group-name";
-import { directMessageSent, roomMessageSent } from "@/lib/product-events";
 import { FollowConversationSide } from "./TeamSideSwitch";
-import { useComposerDictation } from "@/lib/use-composer-dictation"; import { DismissWarning } from "./DismissWarning"; import { composerOrderStyle, useComposerLayout } from "@/lib/composer-layout"; import { isPlaceId, placedWords } from "@/lib/place-chat";
-import { ComposerForkError, useComposerFork } from "./ComposerFork"; import { SideQuestionDrawer, useComposerSideQuestion } from "./SideQuestionDrawer";
-import { isNewChatThread, newChatThreadId } from "@/state/new-chat";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BrowserTeach } from "./BrowserTeach";
+import { DismissWarning } from "./DismissWarning";
+import { composerOrderStyle } from "@/lib/composer-layout";
+import { ComposerForkError } from "./ComposerFork";
+import { SideQuestionDrawer } from "./SideQuestionDrawer";
 import { Mic, Square } from "lucide-react";
-import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select"; import { useStoreRef } from "@/state/store-ref"; import { sameDrawnBots } from "@/lib/drawn-bots";
-import { visibleMessages, currentTaskBot, type Bot } from "@/state/store";
-import { cn } from "@/lib/cn"; import { useComposerFocusHandlers } from "@/lib/composer-focus"; import { tapHaptic } from "@/lib/haptics";
-import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
-import { useMenuMotion } from "./MenuMotion";
+import { visibleMessages } from "@/state/store";
+import { cn } from "@/lib/cn";
+import { tapHaptic } from "@/lib/haptics";
 import { ELEVATED_CARD, ELEVATED_COMPOSER, ELEVATED_FLOAT } from "./elevated";
-import { uploadDraftImage } from "@/lib/composer-uploads";
-import { intakeFilesWithNotice } from "@/lib/attach-notice";
 import { activeLocale, t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
 import { isDictationToggle, isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { applyComposerListKey } from "@/lib/composer-list";
-import { imeComposing, sendKeyLabel, sendsMessage, useSendKey } from "@/lib/send-key";
-import { alternateSend, alternateSendLabel, useFollowUpDefault } from "@/lib/follow-up"; import { followUpChoices, resolveFollowUp, type FollowUp } from "../../shared/follow-up";
-import {
-  draftRevision,
-  appendDraftAttachments,
-  changeDraftAttachmentPending, isDraftAttachmentPending,
-  forgetFailedComposerSend,
-  markDraftEdited,
-  prependComposerDraft,
-  recoverFailedComposerSend,
-  rememberFailedComposerSend,
-  restoredSendId,
-  restoredSendIdFor,
-  restoredRequestText,
-  restoredSendData,
-  useComposerDraft,
-  useComposerChannelMode,
-  useDraftAttachmentPending, useSendOnRequest, keepReadingPlaceFor,
-  useFailedComposerSends,
-  type FailedComposerSend,
-} from "@/lib/drafts";
-import { inMentionSections, MentionMenu, teammateChoices, typedSpaceAgain, unmatchedMention, type MentionChoice } from "./MentionMenu"; import { useMentionApps } from "./use-mention-apps"; import { appsField } from "@/lib/app-mentions"; import { useTeammates } from "@/state/team-people"; import { hiddenFromSidebar, useViewerEmail } from "@/lib/default-bot"; import { useMayAct } from "./SharedQueueLine";
-import { SlashCommandMenu } from "./SlashCommandMenu"; import { ComposerFailedSends } from "./ComposerFailedSends";
-import { MentionTextarea } from "./MentionTextarea"; import { useSuggestedReply } from "./use-suggested-reply"; import { SUGGESTION_HINT_ID, SuggestedReplyGhost } from "./SuggestedReplyGhost";
-import { ComposerAttachments, localPathForFile, pathForFile } from "./ComposerAttachments";
-import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
-import { requeueFileComments, takePointedChips, useFileComments } from "@/lib/pointed-chips";
-import { picturesForSend, takeAllPointed, usePickPictureIntake } from "@/lib/browser-picks";
-import { openPageFor } from "@/lib/open-page";
-import { splitTranscriptCitations, type CitationAttachment } from "@/lib/citations";
+import { imeComposing, sendsMessage } from "@/lib/send-key";
+import { alternateSend, alternateSendLabel } from "@/lib/follow-up";
+import { followUpChoices } from "../../shared/follow-up";
+import { changeDraftAttachmentPending } from "@/lib/drafts";
+import { MentionMenu, typedSpaceAgain } from "./MentionMenu";
+import { SlashCommandMenu } from "./SlashCommandMenu";
+import { ComposerFailedSends } from "./ComposerFailedSends";
+import { MentionTextarea } from "./MentionTextarea";
+import { SUGGESTION_HINT_ID, SuggestedReplyGhost } from "./SuggestedReplyGhost";
+import { ComposerAttachments } from "./ComposerAttachments";
+import { PointedChips } from "./app/PointedChips";
+import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
+import { requeueFileComments } from "@/lib/pointed-chips";
+import { type CitationAttachment } from "@/lib/citations";
+import { BrowserMediaDialog } from "./BrowserMedia";
 import { ComposerAdvancedTools } from "./ComposerAdvancedTools";
 import { approvalModeFor } from "../../shared/approval-mode";
-import { useOnCall } from "@/lib/call";
-import { isLiveCallRunning, useLiveMedia } from "@/lib/live-call-media";
-import {
-  appendPastedText,
-  clipboardFilesToAttach,
-  clipboardHasImages,
-  clipboardImageFiles,
-  composeMessage,
-  dataContextFor,
-  discardUnplacedAttachments, discardUnsentUpload,
-  composerShouldRefocus,
-  composerTakesFocusOnOpen,
-  imageBytesLeft,
-  imageSlotsLeft,
-  imagesThatFit,
-  instanceTakesImages,
-  replyTargetTakesFocus,
-  isLongPaste,
-  pasteAttachment,
-  releaseAttachmentImagePreview,
-  type Attachment,
-  type PasteAttachment,
-  selectedUploadReceipts,
-} from "@/lib/composer-attachments";
-import { goalCoordinatorForComposer, jevRoomRoutingOn, openTaskWorking, roomRouteForComposer } from "@/lib/group-routing";
-import { composerForkOwner, composerPlaceholder, sendLabels, SIMPLE_COMPOSER, SIMPLE_CONTROL, slotColors } from "./composer-simple"; import { ComposerSendButton } from "./ComposerSendButton"; import { ComposerContextMenu } from "./ComposerContextMenu";
-import { PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "./PendingApproval";
+import { jevRoomRoutingOn } from "@/lib/group-routing";
+import { composerPlaceholder, SIMPLE_COMPOSER, SIMPLE_CONTROL } from "./composer-simple";
+import { ComposerSendButton } from "./ComposerSendButton";
+import { ComposerContextMenu } from "./ComposerContextMenu";
+import { PendingApprovalActions, PendingApprovalPanel } from "./PendingApproval";
 import { CallButton } from "./CallView";
 import { GroupCallButton } from "./GroupCallView";
 import { ApprovalChip, ComposerPlusMenu, GoalToggle } from "./ComposerPlusMenu";
 import { PlaceMark } from "./PlaceChip";
-import type { Place } from "@/lib/place";
 import { PhonePlus } from "./PhonePlus";
-import { useThreadApproval } from "./thread-approval";
-import { useTallPill } from "./composer-wrap";
 import { ComposerReplyStrip } from "./ReplyQuote";
-import { advisoryPrefix, escapeCancelsReply } from "@/lib/replies";
-import { useThreadRefs } from "./ThreadRefs";
-import {
-  QueuedComposerMessages,
-  composerCanSteerQueuedMessages,
-  doubleEnterSteerWindowExpiresAt,
-  doubleEnterSteersQueue, queuedImageNeedsStop,
-  roomSteersQueued,
-} from "./ComposerQueuedMessages";
-import { skillAuthoringEnabled, skillsLibraryEnabled, skillReviewEnabled } from "@/lib/feature-flags";
-import { departmentChoices, mentionChoicesForQuery, mentionQueryAt, teamDepartmentChoices } from "@/lib/mentions"; import { mentionPicksFor, restoreMentionPicks } from "@/lib/mention-picks";
-import { serializeThreadRefs, threadTokenFromPaste, threadTokenSpacing } from "@/lib/thread-refs";
-import {
-  composerSlashTrigger,
-  goalTextFromComposer,
-  builtInCommandText, SIDE_QUESTION_ALIASES,
-  replaceComposerSlashTrigger,
-  skillSlashCommands,
-  composerBuiltIns, rankSlashCommands,
-  type ComposerSlashCommand,
-} from "@/lib/composer-commands";
-import { useSlashSkills } from "@/lib/use-slash-skills";
-import { recordSlashSkillUse, slashSkillUsage } from "@/lib/slash-skill-usage";
-import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { useSlashLibraryActivation } from "./use-slash-library-activation";
-import { randomUuid } from "@/lib/random-uuid";
-import { conversationCommands, useComposerThreadCommand } from "./use-composer-thread-command";
+import { escapeCancelsReply } from "@/lib/replies";
+import { QueuedComposerMessages, doubleEnterSteersQueue } from "./ComposerQueuedMessages";
+import { departmentChoices, teamDepartmentChoices } from "@/lib/mentions";
+import { useComposerController } from "./use-composer-controller";
+import type { ComposerProps } from "./composer-types";
 
-import { supportsAgents, type ComposerDraftSnapshot, type ComposerProps } from "./composer-types";
-
-export function Composer({
-  bot: profile,
-  group,
-  members,
-  onEditLast,
-  replyTo,
-  onClearReply,
-  onConsumeReply,
-  onRestoreReply,
-  onSendGroup,
-}: ComposerProps) {
-  const bot = profile ? currentTaskBot(profile) : undefined;
-  const locked = Boolean(bot?.awaitingThreadSnapshot);
-  const state = useStoreSelector((s) => ({ instances: s.instances, config: s.config, departmentMeta: s.departmentMeta, queued: s.pendingQueued[group?.threadId ?? bot?.threadId ?? ""] }), sameFields), dispatch = useStoreDispatch(), store = useStoreRef(), bots = useStoreSelector((s) => s.bots, sameDrawnBots);
-  const { threads, currentBotId } = useThreadRefs();
-  const advanced = useAdvancedMode();
-  // On a phone the composer is a dock: a round + (attach and every other tool), then one pill with the field, the mic and the voice button.
-  const singleRow = useMediaQuery(PHONE_LAYOUT);
-  // Simple mode on a wider screen: one pill holding a round +, the field, the mic and one round button in the bot's colour.
-  const simpleDock = !advanced && !singleRow;
-  // Advanced mode on a wider screen: the field on its own line, with one quiet footer row of tools under it.
-  const stacked = advanced && !singleRow;
-  const sendKey = useSendKey(); const followUpDefault = useFollowUpDefault();
-  const sendLabel = sendKeyLabel(sendKey);
-  const remoteClient = window.ogb?.remoteClient?.active === true;
-  const threadId = group?.threadId ?? bot?.threadId ?? "";
-  const currentGroupTask = group?.tasks?.find((task) => task.threadId === threadId);
-  const groupBusyBotId = currentGroupTask?.busyBotId ?? (currentGroupTask?.working ? group?.busyBotId : (group?.threadId === threadId ? group?.busyBotId : null));
-  const groupWorking = group ? openTaskWorking(group) : false;
-  const busy = group ? Boolean(groupWorking || groupBusyBotId) : Boolean(bot?.busy);
-  const steerInstanceId = group
-    ? members?.find((member) => member.id === groupBusyBotId)?.modelSelection.instanceId
-    : bot?.modelSelection.instanceId;
-  const steerCapabilities = state.instances.find((i) => i.instanceId === steerInstanceId)?.capabilities;
-  const canSteer = steerCapabilities?.queueing === true;
-  const composerTask = profile?.tasks?.find((task) => task.threadId === threadId);
-  // Visible branch only: an approval left on an abandoned branch must not block the composer.
-  const approvals = pendingApprovals(group ? group.messages : bot ? visibleMessages(bot) : []);
-  const approval = approvals[0];
-  // A Turn on card can wait while the person walks to their computer: they can still write meanwhile.
-  const blocking = Boolean(approval && !approval.message.card?.computerAsk);
-  const asker = useStoreSelector((s) => s.bots.find((one) => one.id === approval?.message.inbox?.from.botId)), approvalBot = group
-    ? members?.find((member) => member.id === approval?.message.from?.botId) ??
-      members?.find((member) => member.id === groupBusyBotId)
-    : asker ?? bot;
-  const busyName = group
-    ? (members?.find((b) => b.id === groupBusyBotId)?.name ??
-      (groupWorking ? t("composer.busy.team") : t("composer.busy.aBot")))
-    : (bot?.name ?? t("composer.busy.theBot"));
-  const draftId = group
-    ? `group:${group.id}:${group.threadId}`
-    : `bot:${bot?.id ?? ""}:${bot?.threadId ?? ""}`;
-  const [draftText, setText, attachments, setAttachments] = useComposerDraft(
-    draftId,
-    !group && bot && !state.config?.team ? `bot:${bot.id}` : undefined,
-  );
-  const forkOwnerId = composerForkOwner({ phone: singleRow, group, botId: bot?.id, threadId: threadId && !isNewChatThread(threadId) ? threadId : undefined, startsThread: Boolean(onSendGroup) });
-  const attachmentPending = useDraftAttachmentPending(draftId);
-  const failedSends = useFailedComposerSends(draftId); const picks = mentionPicksFor(draftId);
-  const [channelMode, setChannelMode] = useComposerChannelMode(draftId);
-  const { editText: editDraft, editAttachments } = useComposerDraftActions(draftId, setText, setAttachments);
-  const commandPrefix = group?.kenBoardState && channelMode === "chat" ? advisoryPrefix(draftText) : "";
-  const text = draftText.slice(commandPrefix.length);
-  const editText = useCallback((value: string) => editDraft(commandPrefix + value), [commandPrefix, editDraft]);
-  const restoreDraft = useCallback(
-    /** `keepBeside`: the send's pointed parts no longer fit back into the message box, so it waits beside it. */
-    (sent: ComposerDraftSnapshot, keepBeside = false) => {
-      const outcome = recoverFailedComposerSend(sent, keepBeside);
-      if (outcome === "restored") {
-        restoreMentionPicks(sent.draftId, sent.mentions); if (sent.reply) onRestoreReply?.(sent.reply, sent.threadId);
-      }
-      return outcome;
-    },
-    [onRestoreReply],
-  );
-  const addAttachments = useCallback(
-    (next: Attachment[]) => appendDraftAttachments(draftId, next),
-    [draftId],
-  );
-  const removeAttachment = useCallback(
-    (id: string) => {
-      const removed = attachments.find((attachment) => attachment.id === id);
-      if (removed?.kind === "image") releaseAttachmentImagePreview(removed);
-      if (removed) discardUnsentUpload(removed);
-      editAttachments((prev) => prev.filter((attachment) => attachment.id !== id));
-    },
-    [attachments, editAttachments],
-  );
-  const displayPasteInChatBox = useCallback(
-    function displayPasteInChatBox(attachment: PasteAttachment) {
-      const nextText = appendPastedText(text, attachment.text);
-      editText(nextText);
-      editAttachments((prev) => prev.filter((a) => a.id !== attachment.id));
-      setCaret(nextText.length);
-      setDismissedAt(null);
-      requestAnimationFrame(() => {
-        const input = inputRef.current;
-        if (!input) return;
-        input.focus();
-        input.setSelectionRange(nextText.length, nextText.length);
-      });
-    },
-    [text, editText, editAttachments],
-  );
-  const composerLayout = useComposerLayout(), { recording, ready: micReady, speechError, dismissSpeechError, toggle: toggleMic, stop: stopDictation } = useComposerDictation({ draftId, text, onText: editText });
-  const fork = useComposerFork({ ownerId: forkOwnerId, kind: group ? "group" : "bot", threadId,
-    branchLeafId: group ? undefined : bot?.activeLeafId ?? undefined, draftId, text, editText, stopDictation });
-  const side = useComposerSideQuestion({ target: !group && bot && forkOwnerId && threadId ? { botId: bot.id, threadId } : undefined, text, editText, stopDictation, focusComposer: () => inputRef.current?.focus() });
-  const micShown = !locked && !busy && micReady;
-  const [caret, setCaret] = useState(0);
-  const shellRef = useRef<HTMLDivElement>(null); const composerFocus = useComposerFocusHandlers(threadId);
-  const tall = useTallPill(shellRef, simpleDock);
-  const multiline = simpleDock && (tall || text.includes("\n"));
-  const [highlight, setHighlight] = useState(0);
-  const [dismissedAt, setDismissedAt] = useState<number | null>(null);
-  const [dismissedSlashAt, setDismissedSlashAt] = useState<number | null>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const draftIdRef = useRef(draftId);
-  draftIdRef.current = draftId;
-  const caretRef = useRef(0);
-  caretRef.current = caret;
-  const escapeBlurs = useRef(0);
-  const refocusInput = useCallback((escapesBefore: number) => {
-    requestAnimationFrame(() => {
-      const input = inputRef.current;
-      if (escapeBlurs.current !== escapesBefore || !input || input.disabled || !composerShouldRefocus(document.activeElement, input)) return;
-      const at = Math.min(caretRef.current, input.value.length);
-      input.focus();
-      input.setSelectionRange(at, at);
-    });
-  }, []);
-  // Touch screens are skipped: focusing there pops the on-screen keyboard over the conversation.
-  useEffect(() => {
-    if (window.matchMedia?.("(hover: none) and (pointer: coarse)").matches) return;
-    const frame = requestAnimationFrame(() => {
-      const input = inputRef.current;
-      if (!input || input.disabled || !composerTakesFocusOnOpen(document.activeElement, input)) return;
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  const replyToId = replyTo?.id ?? null;
-  const focusedReplyRef = useRef(replyToId);
-  useEffect(() => {
-    const previous = focusedReplyRef.current;
-    focusedReplyRef.current = replyToId;
-    if (!replyTargetTakesFocus(previous, replyToId)) return;
-    if (window.matchMedia?.("(hover: none) and (pointer: coarse)").matches) return;
-    const frame = requestAnimationFrame(() => {
-      const input = inputRef.current;
-      if (!input || input.disabled || !composerTakesFocusOnOpen(document.activeElement, input)) return;
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [replyToId]);
-  const mentionListRef = useRef<HTMLDivElement>(null); const spaceAfterPick = useRef<number | null>(null);
-  const commandListRef = useRef<HTMLDivElement>(null);
-
-  const botSupportsImages = (candidate?: Bot) =>
-    Boolean(candidate && instanceTakesImages(state.instances, candidate.modelSelection.instanceId));
-  const imageTargetsSupport = (message: string, mode: "chat" | "goal") => {
-    if (!group) return botSupportsImages(bot);
-    if (mode === "goal") {
-      return botSupportsImages(goalCoordinatorForComposer(message, members ?? [], group, picks.ids(message)) ?? undefined);
-    }
-    const route = roomRouteForComposer(message, members ?? [], group, picks.ids(message));
-    return route.ambiguous || (route.responders.length > 0 && route.responders.every(botSupportsImages));
-  };
-  const typedGoalText = !group?.dm && !commandPrefix ? goalTextFromComposer(text) : null;
-  const effectiveText = typedGoalText ?? (text.trim() ? draftText : text);
-  const threadCommandAvailable = !group && Boolean(composerTask);
-  const startedThread = Boolean(bot && threadCommandAvailable && !isNewChatThread(threadId) && visibleMessages(bot).length > 0);
-  const { command: threadCommand, freshPrompt, run: runThreadCommand, dialog: threadCommandDialog, contextMenu } = useComposerThreadCommand({
-    text, bot: !group ? bot : undefined, threadId, mainThreadId: profile?.mainThreadId, threads: profile?.tasks, threadActions: threadCommandAvailable, started: startedThread,
-    title: composerTask?.title, busy, dispatch, returnFocusRef: inputRef,
-    clearText: () => { stopDictation(); editText(""); picks.clear(); setCaret(0); },
-    onCleared: () => { editText(""); setAttachments([]); picks.clear(); setCaret(0); setDismissedSlashAt(null); onConsumeReply?.(); setChannelMode("chat"); },
-  });
-  const effectiveChannelMode = typedGoalText !== null ? "goal" : channelMode;
-  const engineSupportsImages = imageTargetsSupport(effectiveText, effectiveChannelMode);
-
-  const slash = composerSlashTrigger(text, caret);
-  const locale = activeLocale();
-  const ownerOrAdmin = useOwnerOrAdmin();
-  const allowLibrary = skillsLibraryEnabled(state.config) && !window.ogb?.remoteClient?.active && (!state.config?.team || ownerOrAdmin === true);
-  const slashOpen = Boolean(slash && slash.start !== dismissedSlashAt);
-  const slashSkills = useSlashSkills(group || isPlaceId(bot?.id) ? undefined : bot?.id, threadId, slashOpen, allowLibrary, locale);
-  const activation = useSlashLibraryActivation(group || isPlaceId(bot?.id) ? undefined : bot?.id, threadId, (message) => dispatch({ type: "error", message }));
-  const canLearn = skillAuthoringEnabled(state.config) && !isPlaceId(bot?.id) &&
-    (group ? (members ?? []).some((member) => supportsAgents(state.instances, member)) : supportsAgents(state.instances, bot)), canRefine = !group && skillReviewEnabled(state.config);
-  const commandCandidates = useMemo(() => {
-    if (!slash || slash.start === dismissedSlashAt) return [];
-    const available: ComposerSlashCommand[] = [];
-    const builtIns = slash.start === 0; // Built-in commands only work at the start of a message; skills can be named anywhere.
-    if (builtIns) available.push(...composerBuiltIns(!group, Boolean(group?.dm), canLearn, !group && supportsAgents(state.instances, bot)));
-    if (builtIns && forkOwnerId) available.push({ kind: "command", id: "fork", label: "/fork", description: t("composer.command.forkDesc") }); if (builtIns && side.available) available.push({ kind: "command", id: "btw", label: "/btw", description: t("composer.command.btwDesc"), aliases: SIDE_QUESTION_ALIASES }); if (builtIns && canRefine) available.push({ kind: "command", id: "refine", label: "/refine", description: t("chat.reviewNow") });
-    if (builtIns && threadCommandAvailable && bot) available.push(...conversationCommands(startedThread));
-    available.push(...skillSlashCommands(slashSkills).filter((command) => !available.some((builtIn) => builtIn.id === command.id)));
-    return rankSlashCommands(available, slash.query, slashSkillUsage());
-  }, [slash, dismissedSlashAt, group, bot, threadCommandAvailable, startedThread, canLearn, state.instances, locale, slashSkills, forkOwnerId, side.available, canRefine]);
-  const commandPickerOpen = commandCandidates.length > 0;
-
-  const mention = mentionQueryAt(text, caret); const teammates = useTeammates(); const viewer = useViewerEmail(); const appChoices = useMentionApps(bot, Boolean(bot && !group && !isPlaceId(bot.id)), text, bots, teammates.people);
-  const candidates = useMemo(() => {
-    if (!mention || mention.start === dismissedAt || isPlaceId(bot?.id)) return []; // a My Cloud bot's chat names none of this computer's
-    const pool: MentionChoice[] = group
-      ? [
-          ...(!group.dm ? [{ id: "__everyone__", name: "everyone" }, ...departmentChoices(members ?? []), ...teamDepartmentChoices(bots, state.departmentMeta.members, departmentChoices(members ?? []))] : []),
-          ...(members ?? []).map((member) => ({ id: member.id, name: member.name, bot: member })),
-        ]
-      : [...(!bot?.defaultBot?.person ? teamDepartmentChoices(bots, state.departmentMeta.members) : []), ...bots.filter((member) => member.id !== bot?.id && !member.hidden && !isPlaceId(member.id) && !hiddenFromSidebar(member, viewer)).map((member) => ({ id: member.id, name: member.name, bot: member })), ...appChoices];
-    return inMentionSections(mentionChoicesForQuery([...pool, ...teammateChoices(teammates.people)], mention.query));
-  }, [mention, dismissedAt, bots, bot?.id, bot?.defaultBot?.person, group, members, teammates, viewer, state.config?.bugReportsEnabled, state.departmentMeta.members, appChoices]);
-  const mentionPickerOpen = candidates.length > 0;
-  const unmatched = mention && mention.start !== dismissedAt && !isPlaceId(bot?.id) ? unmatchedMention(mention.query, candidates) : null;
-  const commandMotion = useMenuMotion(commandPickerOpen);
-  const mentionMotion = useMenuMotion(mentionPickerOpen || unmatched !== null);
-
-  useEffect(
-    () => setHighlight(0),
-    [mention?.start, mention?.query, slash?.start, slash?.query],
-  );
-
-  useEffect(() => {
-    if (!commandPickerOpen) return;
-    setHighlight((current) => Math.min(current, commandCandidates.length - 1));
-  }, [commandCandidates.length, commandPickerOpen]);
-
-  useEffect(() => {
-    if (!commandPickerOpen) return;
-    commandListRef.current
-      ?.querySelector<HTMLElement>(`[data-command-index="${highlight}"]`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [highlight, commandPickerOpen]);
-
-  useEffect(() => {
-    if (!mentionPickerOpen) return;
-    mentionListRef.current
-      ?.querySelector<HTMLElement>(`[data-mention-index="${highlight}"]`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [highlight, mentionPickerOpen]);
-
-  const pickMention = (peer: MentionChoice) => {
-    if (!mention) return;
-    const after = text.slice(caret);
-    const next = `${text.slice(0, mention.start)}@${peer.name}${/^\s/.test(after) ? "" : " "}${after}`;
-    picks.pick(peer); editText(next);
-    const newCaret = mention.start + peer.name.length + 2; spaceAfterPick.current = after ? null : newCaret;
-    setCaret(newCaret);
-    setDismissedAt(mention.start);
-    requestAnimationFrame(() => {
-      inputRef.current?.focus();
-      inputRef.current?.setSelectionRange(newCaret, newCaret);
-    });
-  };
-
-  const pickCommand = (command: ComposerSlashCommand | undefined) => {
-    if (!slash || !command) return;
-    const spaceAfter = /^\s/.test(text.slice(slash.end)) ? "" : " ";
-    const replacement = command.kind === "skill" ? `${command.label}${spaceAfter}`
-      : builtInCommandText(command.id);
-    const next = replaceComposerSlashTrigger(text, slash, replacement);
-    const revision = draftRevision(draftId);
-    const insert = () => {
-      if (draftRevision(draftId) !== revision) return;
-      if (command.kind === "command" && command.id === "goal") editDraft(next.text); else editText(next.text);
-      setCaret(next.caret);
-      setDismissedSlashAt(slash.start);
-      setChannelMode(command.kind === "command" && command.id === "goal" ? "goal" : "chat");
-      requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(next.caret, next.caret); });
-    };
-    if (command.kind === "skill" && command.activate) {
-      setDismissedSlashAt(slash.start);
-      void activation.pick(command, insert);
-    } else insert();
-  };
-  const teachTask = () => {
-    const learn = "/learn ";
-    editText(learn + text.replace(/^\/learn\s*/, "").trimStart());
-    setCaret(learn.length);
-    setChannelMode("chat");
-    requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(learn.length, learn.length); });
-  };
-
-  const sharedChat = Boolean(state.config?.team && !group && profile?.tasks?.some((task) => task.threadId === threadId && !task.private));
-  const queuedMessages = sharedChat ? [] : state.queued ?? [];
-  const pendingCount = queuedMessages.length, queuedImagesNeedStop = queuedImageNeedsStop(queuedMessages[0]?.text, steerCapabilities?.steerImages, Boolean(group));
-  const canSteerQueued = composerCanSteerQueuedMessages(busy, locked, pendingCount, blocking);
-  const roomSteers = Boolean(group) && roomSteersQueued(canSteer, groupBusyBotId);
-  const quickSteer = canSteerQueued && (group ? roomSteers : canSteer && !queuedImagesNeedStop);
-  const [steering, setSteering] = useState(false);
-  const interruptTurn = () => {
-    if (group) dispatch({ type: "interruptGroup", groupId: group.id, threadId });
-    else if (bot) dispatch({ type: "interrupt", botId: bot.id, threadId });
-  };
-  const queueHeadId = queuedMessages[0]?.queueId;
-  const steerQueued = () => {
-    if (!queueHeadId) return;
-    setSteering(true);
-    const settle = () => setSteering(false);
-    if (group) {
-      if (roomSteers) dispatch({ type: "steerGroupQueued", groupId: group.id, threadId, queueId: queueHeadId, onError: settle, onSettled: settle });
-      else settle();
-    } else if (bot && canSteer && !queuedImagesNeedStop) {
-      dispatch({ type: "steerQueued", botId: bot.id, threadId, queueId: queueHeadId, onError: settle, onSettled: settle });
-    } else if (bot) {
-      dispatch({ type: "interrupt", botId: bot.id, threadId, onError: settle });
-    }
-  };
-  useEffect(() => setSteering(false), [threadId, queueHeadId]);
-  // Only a confirmed removal hands the words back, so a message that already drained into a turn is never resent.
-  const editQueued = (queueId: string) => {
-    const queued = queuedMessages.find((item) => item.queueId === queueId);
-    if (!queued) return;
-    const targetDraftId = draftId;
-    const onCancelled = () => {
-      const cited = splitTranscriptCitations(queued.text);
-      if (cited.display) prependComposerDraft(targetDraftId, cited.display);
-      appendDraftAttachments(targetDraftId, cited.citations);
-      if (targetDraftId !== draftIdRef.current) return;
-      requestAnimationFrame(() => {
-        const input = inputRef.current;
-        if (!input) return;
-        input.focus();
-        input.setSelectionRange(cited.display.length, cited.display.length);
-      });
-    };
-    if (group) dispatch({ type: "cancelGroupQueued", groupId: group.id, threadId, queueId, onCancelled });
-    else if (bot) dispatch({ type: "cancelQueued", botId: bot.id, threadId, queueId, onCancelled });
-  };
-  const steerAgainUntilRef = useRef(0);
-  const prevPendingCountRef = useRef(pendingCount);
-  useEffect(() => {
-    const expiresAt = doubleEnterSteerWindowExpiresAt(
-      prevPendingCountRef.current,
-      pendingCount,
-      busy,
-      quickSteer,
-    );
-    steerAgainUntilRef.current = expiresAt ?? 0;
-    prevPendingCountRef.current = pendingCount;
-  }, [pendingCount, busy, quickSteer, queueHeadId, threadId]);
-  useEffect(() => {
-    if (!busy || pendingCount === 0) {
-      setSteering(false);
-      return;
-    }
-    if (!steering) return;
-    const timeout = window.setTimeout(() => setSteering(false), 20_000);
-    return () => window.clearTimeout(timeout);
-  }, [busy, pendingCount, steering]);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null), placed = isPlaceId(bot?.id), filesThere = () => setAttachmentNotice(placedWords(bot?.id, "files")); // a My Cloud bot open in place takes no files here
-  const modeBot = group ? undefined : bot;
-  const pinPlace = (surface: Place | null) => modeBot && dispatch({ type: "updateTask", botId: modeBot.id, threadId: modeBot.threadId, patch: { surface } });
-  const place = modeBot && !remoteClient && advanced ? { bot: modeBot, task: composerTask, disabled: Boolean(modeBot.busy), onPin: pinPlace } : undefined;
-  const { choice: approvalChoice, dialogs: approvalDialogs } = useThreadApproval(modeBot);
-  const portable = Boolean(!group && bot?.defaultBot && !state.config?.team);
-  const uploadImage = useCallback((file: File) => (placed ? Promise.resolve(null) : uploadDraftImage(draftId, file, portable)), [draftId, placed, portable]);
-  const pickFiles = async (picked: FileList | readonly File[] | null, keep?: (attachment: Attachment) => boolean): Promise<Attachment[]> => {
-    if (!picked?.length) return []; if (placed) { filesThere(); return []; }
-    const escapesBefore = escapeBlurs.current;
-    changeDraftAttachmentPending(draftId, true);
-    let added: Attachment[] = [];
-    try {
-      const { attachments: taken, notice } = await intakeFilesWithNotice(Array.from(picked), {
-        allowImages: engineSupportsImages, getPath: pathForFile, localPath: localPathForFile, uploadImage,
-        portable,
-        imageSlots: imageSlotsLeft(attachments), imageBytes: imageBytesLeft(attachments),
-      });
-      added = keep ? taken.filter(keep) : taken; discardUnplacedAttachments(taken.filter((each) => !added.includes(each)));
-      if (added.length) addAttachments(added); if (notice) setAttachmentNotice(notice);
-    } finally { changeDraftAttachmentPending(draftId, false); }
-    refocusInput(escapesBefore);
-    return added;
-  };
-
-  usePickPictureIntake(draftId, threadId, pickFiles);
-  const hasContent = Boolean(effectiveText.trim()) || attachments.length > 0;
-  const commentsQueued = useFileComments(threadId).some((comment) => comment.status === "queued") && !group && effectiveChannelMode !== "goal";
-  const sendable = hasContent || commentsQueued;
-  const suggestion = useSuggestedReply({ botId: group ? undefined : bot?.id, threadId, messages: !group && bot ? visibleMessages(bot) : [], working: busy || Boolean(bot?.waitingForTeammates), held: locked || blocking || pendingCount > 0 || Boolean(replyTo) || recording, draft: text, attached: attachments.length > 0, inputRef, fill: (value) => { editText(value); setCaret(value.length); } });
-  const onCall = useOnCall();
-  const media = useLiveMedia();
-  const callTarget = group?.id ?? bot?.id;
-  const calling = callTarget !== undefined && (onCall === callTarget || (isLiveCallRunning(media.phase) && media.botId === callTarget));
-  const mayAct = useMayAct(), mayStop = !sharedChat || mayAct(profile?.tasks?.find((task) => task.threadId === threadId)?.askedBy);
-  const stoppable = (busy || Boolean(!group && bot?.waitingForTeammates)) && mayStop;
-  const stopInSlot = simpleDock && stoppable && !locked && !sendable && !calling;
-  const callShown = singleRow || !sendable || busy || Boolean(!group && bot?.waitingForTeammates) || calling;
-  const slot = slotColors(bot?.color, Boolean(group));
-  // A bot at work: Enter does the chosen follow-up and Ctrl/⌘ with it the other one. A room joins in when its speaking engine can steer,
-  // without the send menu: a room's turn has no restart.
-  const followUpFor = (alternate: boolean) => resolveFollowUp({ running: busy && (group ? roomSteers : Boolean(bot)), alternate, preferred: followUpDefault, canSteer }) ?? undefined;
-  const steersNow = followUpFor(false) === "steer";
-  const sendNames = fork.command || side.command ? { label: t(fork.command ? "composer.command.forkDesc" : "composer.command.btwSend"), title: t(fork.command ? "composer.command.forkDesc" : "composer.command.btwSend") }
-    : sendLabels({ simple: !advanced, busy, canSteer: steersNow, name: busyName, sendLabel });
-  const sources = useComposerSourceCheck(threadId, draftId, draftIdRef, setAttachmentNotice);
-  const retryFailedSend = async (failed: FailedComposerSend) => {
-    if (failed.sourceReferences?.length && !await sources.verify(failed.sourceReferences)) return;
-    const failedMode = failed.channelMode ?? "chat";
-    if (failed.requestText.includes("<attached-image ") && !imageTargetsSupport(failed.requestText, failedMode)) {
-      dispatch({ type: "error", message: t("composer.error.noImages") });
-      return;
-    }
-    forgetFailedComposerSend(draftId, failed.id);
-    const retry = {
-      dataContext: failed.dataContext,
-      workBotUploadReceipts: failed.workBotUploadReceipts,
-      sendId: failed.sendId,
-      text: failed.requestText,
-      replyToId: failed.replyToId,
-      threadId: failed.threadId, mentions: failed.mentions,
-      onError: () => {
-        const { id: _id, ...again } = failed;
-        rememberFailedComposerSend(draftId, again);
-      },
-    };
-    if (group) {
-      (onSendGroup ?? dispatch)({ type: "sendGroup", groupId: group.id, mode: failedMode, ...(failed.followUp ? { followUp: failed.followUp } : {}), ...retry });
-    } else if (bot) {
-      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...(failed.pointed ? { pointed: failed.pointed } : {}), ...appsField(failed.requestText, appChoices, bots), ...retry, onAccepted: () => recordSlashSkillUse(failed.text, failed.sendId) });
-    }
-  };
-  const send = async (followUp: FollowUp | undefined = followUpFor(false), fromCiteCard = false) => {
-    if (locked || isDraftAttachmentPending(draftId) || activation.pending || sources.busy.current) return;
-    if (threadCommand && !freshPrompt) { setDismissedSlashAt(slash?.start ?? 0); runThreadCommand(); return; }
-    if (fork.command || side.command) {
-      setDismissedSlashAt(slash?.start ?? 0);
-      (fork.command ? fork : side).submit();
-      return;
-    }
-    if (group && effectiveChannelMode === "chat" && /^(?:\/(?:council|twin)|@AI(?:Council|Twin)(?:\.[\w-]+)?)(?:[\s,:：]|$)/i.test(draftText.trim()) && attachments.length) {
-      setAttachmentNotice(t("server.roomCouncil.textOnly"));
-      return;
-    }
-    if (
-      attachments.some((attachment) => attachment.kind === "image") &&
-      !imageTargetsSupport(effectiveText, effectiveChannelMode)
-    ) {
-      dispatch({ type: "error", message: t("composer.error.noImages") });
-      return;
-    }
-    const sentThread = freshPrompt && startedThread && bot ? newChatThreadId(bot.id) : threadId, sentDraftId = sentThread === threadId ? draftId : `bot:${bot?.id ?? ""}:${sentThread}`;
-    const { sent: sentAttachments, left: leftPictures } = picturesForSend(threadId, attachments, !bot || Boolean(group) || (effectiveChannelMode !== "goal" && sentThread === threadId));
-    const sourceReferences = sentAttachments.flatMap(a => a.kind === "paste" && a.resource ? [a.resource] : []);
-    const resolved = sourceReferences.length ? await sources.prepare(sentAttachments, sourceReferences) : sentAttachments;
-    if (!resolved) return;
-    const composed = composeMessage(serializeThreadRefs(freshPrompt || effectiveText, threads, currentBotId), resolved);
-    if (!composed && !commentsQueued) return;
-    stopDictation();
-    const body = restoredRequestText(draftId) ?? composed;
-    const dataContext = restoredSendId(draftId) ? restoredSendData(draftId) : dataContextFor(body, store.state().computerOpen ? store.state().dataView : null, !group && bot ? { botId: bot.id, threadId: sentThread } : undefined);
-    const sentDraft: ComposerDraftSnapshot = {
-      draftId: sentDraftId,
-      revision: draftRevision(sentDraftId),
-      sendId: restoredSendId(sentDraftId) ?? randomUuid(),
-      text: freshPrompt || draftText,
-      requestText: body,
-      attachments: sentThread === threadId ? [...attachments] : sentAttachments,
-      ...(sourceReferences.length ? { sourceReferences } : {}),
-      dataContext,
-      workBotUploadReceipts: selectedUploadReceipts(attachments),
-      reply: sentThread === threadId ? replyTo ?? null : null,
-      replyToId: sentThread === threadId ? replyTo?.id : undefined,
-      threadId: sentThread,
-      channelMode: effectiveChannelMode, mentions: picks.ids(body), followUp,
-    };
-    if (group) {
-      const points = effectiveChannelMode === "goal" ? null : takePointedChips(threadId, { files: false }); if (fromCiteCard) keepReadingPlaceFor(sentDraft.sendId);
-      (onSendGroup ?? dispatch)({
-        type: "sendGroup",
-        groupId: group.id,
-        text: body,
-        sendId: sentDraft.sendId,
-        replyToId: replyTo?.id,
-        threadId,
-        mode: effectiveChannelMode, mentions: sentDraft.mentions,
-        ...(points ? { pointed: points.pointed } : {}), ...(followUp ? { followUp } : {}),
-        onError: () => { points?.restore(); restoreDraft(sentDraft); },
-      });
-      roomMessageSent(effectiveChannelMode, busy);
-    } else if (bot) {
-      if (freshPrompt && startedThread) dispatch({ type: "newTask", botId: bot.id });
-      const points = effectiveChannelMode === "goal" ? null : takeAllPointed(sentThread, attachments); const page = effectiveChannelMode === "goal" ? undefined : openPageFor(sentThread);
-      const pointed = points?.pointed;
-      const sending: ComposerDraftSnapshot = {
-        ...sentDraft, ...(points ? { pointed: points.pointed, commentIds: points.commentIds } : {}),
-        sendId: restoredSendId(sentDraftId) === undefined ? sentDraft.sendId : restoredSendIdFor(sentDraftId, points?.commentIds ?? []) ?? randomUuid(),
-      }; if (fromCiteCard) keepReadingPlaceFor(sending.sendId);
-      dispatch({
-        type: "send", botId: bot.id, text: body, workBotUploadReceipts: sentDraft.workBotUploadReceipts, sendId: sending.sendId, replyToId: sentThread === threadId ? replyTo?.id : undefined, threadId: sentThread, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
-        ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...appsField(body, appChoices, bots),
-        onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => recordSlashSkillUse(effectiveText, sentDraft.sendId)),
-        onError: () => { if (restoreDraft(sending, points ? !points.fits() : false) === "restored") points?.restore(); },
-      });
-      directMessageSent(state.instances, bot.modelSelection?.instanceId, busy && followUp !== "steer");
-    }
-    setText("");
-    setAttachments(leftPictures); picks.clear();
-    onConsumeReply?.();
-    setChannelMode("chat");
-  };
-
-  useSendOnRequest(draftId, () => send(followUpFor(false), true), !locked && !attachmentPending);
-  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const pastedFiles = clipboardFilesToAttach(e.clipboardData); if (placed && (pastedFiles.length || clipboardHasImages(e.clipboardData))) { e.preventDefault(); filesThere(); return; }
-    if (pastedFiles.length > 0) {
-      e.preventDefault();
-      void pickFiles(pastedFiles);
-      return;
-    }
-    const imageFiles = clipboardImageFiles(e.clipboardData);
-    if (imageFiles.length > 0 || clipboardHasImages(e.clipboardData)) {
-      e.preventDefault();
-      if (!engineSupportsImages) {
-        dispatch({
-          type: "error",
-          message: t("composer.error.noImages"),
-        });
-        return;
-      }
-      if (!imageFiles.length) {
-        dispatch({ type: "error", message: t("composer.error.clipboardImage") });
-        return;
-      }
-      const kept = imagesThatFit(imageFiles, imageSlotsLeft(attachments), setAttachmentNotice, imageBytesLeft(attachments));
-      changeDraftAttachmentPending(draftId, true);
-      void (async () => {
-        try {
-          const results = await Promise.allSettled(kept.map(uploadImage));
-          for (const result of results) {
-            if (result.status === "rejected") {
-              dispatch({
-                type: "error",
-                message: result.reason instanceof Error ? result.reason.message : "image upload failed",
-              });
-            }
-          }
-        } finally {
-          changeDraftAttachmentPending(draftId, false);
-        }
-      })();
-      return;
-    }
-    const pasted = e.clipboardData.getData("text/plain");
-    const reference = threadTokenFromPaste(pasted, threads, currentBotId);
-    if (reference) {
-      e.preventDefault();
-      const start = e.currentTarget.selectionStart ?? text.length;
-      const end = e.currentTarget.selectionEnd ?? start;
-      const { lead, trail } = threadTokenSpacing(text, start, end);
-      const token = lead + reference.token + trail;
-      editText(text.slice(0, start) + token + text.slice(end));
-      const at = start + token.length;
-      setCaret(at);
-      requestAnimationFrame(() => {
-        inputRef.current?.focus();
-        inputRef.current?.setSelectionRange(at, at);
-      });
-      return;
-    }
-    if (!isLongPaste(pasted)) return;
-    e.preventDefault();
-    const start = e.currentTarget.selectionStart;
-    const end = e.currentTarget.selectionEnd;
-    if (start !== end) {
-      editText(`${text.slice(0, start)}${text.slice(end)}`);
-      setCaret(start);
-    }
-    editAttachments((prev) => [...prev, pasteAttachment(pasted)]);
-  };
-
-  const toggleGoal = () => {
-    markDraftEdited(draftId);
-    if (typedGoalText !== null) {
-      const nextCaret = Math.max(0, caret - (text.length - typedGoalText.length));
-      editText(typedGoalText);
-      setCaret(nextCaret);
-      setChannelMode("chat");
-      requestAnimationFrame(() => {
-        inputRef.current?.focus();
-        inputRef.current?.setSelectionRange(nextCaret, nextCaret);
-      });
-      return;
-    }
-    if (commandPrefix) editDraft(text);
-    setChannelMode((current) => current === "goal" ? "chat" : "goal");
-  };
-  const goal = !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
-
+export function Composer(props: ComposerProps) {
+  const {
+    simpleDock, canSearch, searchCommand, text, viFollow, editText,
+    web, canLearn, webLesson, draftId, group, bot,
+    reading, cancelReading, photoOwners, extractText, showLesson, nextText, guest, locked, mediaKind, chooseMedia,
+    threadId, state, remoteClient, attachments, busy, blocking,
+    replyTo, attachmentPending, channelMode, voice, setVoice, setCaret,
+    armTurn, inputRef, readTurn, pendingImage, removePicture, setAttachmentNotice,
+    speechError, dismissSpeechError, side, fork, send, failedSends,
+    retryFailedSend, commandListRef, commandMotion, commandCandidates, highlight, pickCommand,
+    setHighlight, activation, mentionListRef, mentionMotion, candidates, unmatched,
+    pickMention, approval, approvalBot, approvals, interruptTurn, removeAttachment,
+    editAttachments, placed, filesThere, addAttachments, displayPasteInChatBox, engineSupportsImages,
+    portable, attachmentNotice, uploadImage, queuedMessages, dispatch, canSteerQueued,
+    roomSteers, steerQueued, canSteer, queuedImagesNeedStop, steering, editQueued,
+    draftText, editDraft, singleRow, shellRef, multiline, openWebVoice,
+    onMedia, fileInput, goal, webFind, teachTask, approvalChoice,
+    modeBot, place, onClearReply, stacked, pickFiles,
+    profile, composerTask, suggestion, composerFocus, members, bots,
+    appChoices, teammates, recording, stopDictation, spaceAfterPick, setDismissedAt,
+    setDismissedSlashAt, handlePaste, sendKey, threadCommand, commandPickerOpen, slash,
+    mentionPickerOpen, mention, micShown, micClick, hasContent, onEditLast,
+    quickSteer, steerAgainUntilRef, pendingCount, sendable, followUpFor, caret,
+    escapeBlurs, advanced, steersNow, busyName, sendLabel, onSendGroup,
+    callShown, pinPlace, composerLayout, stoppable, mayStop, stopInSlot,
+    slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog
+  } = useComposerController(props);
   return (
     <div className={cn("pointer-events-none relative px-4", simpleDock ? "pb-4" : "pb-3")}>
+      {canSearch && (searchCommand || /^(?:tìm|tìm kiếm|tra cứu|search|web search|search the web|tìm trên web)(?:[.!?]*$)/iu.test(text.trim())) &&
+        <div role="status" data-web-search="" className="pointer-events-auto mx-auto flex max-w-full items-center justify-center gap-2 px-2 text-xs text-ink-secondary">
+          {viFollow?"Tìm trên web · OpenAI có thể tính thêm phí":"Web search · OpenAI may charge extra"}
+          {searchCommand && <button type="button" className="min-h-10 underline" onClick={()=>editText(text.trimStart().slice(7).trimStart())}>{t("common.cancel")}</button>}
+        </div>}
+      {web && canLearn && webLesson?.draft===draftId && <BrowserTeach key={draftId} initial={webLesson.initial}
+        messages={group || !bot ? [] : visibleMessages(bot)} bot={group?undefined:bot} close={()=>showLesson(undefined)}/>}
+      {web && nextText.pending && !guest && !locked && (
+        <div data-web-pending="" className="pointer-events-auto mx-auto flex max-w-full items-center justify-center gap-2 px-2 text-xs text-ink-secondary">
+          <span role="status">{nextText.queued ? (viFollow?"Sẽ gửi sau khi trả lời. Sửa để hủy.":"Queued for after this reply. Edit to cancel.") :
+            !text.trim() ? (viFollow?"Đang trả lời…":"Replying…") : nextText.eligible ?
+              (viFollow?"Chờ câu trả lời hoặc chọn gửi tiếp.":"Wait for the reply or send next.") :
+              (viFollow?"Hãy gửi khi có câu trả lời.":"Send this when the reply is ready.")}</span>
+          {nextText.eligible && <button type="button" className="min-h-11 shrink-0 px-2 font-medium text-accent-text"
+            data-web-next={nextText.queued?"cancel":"queue"} onClick={nextText.queued?nextText.cancel:nextText.arm}>
+            {nextText.queued?(viFollow?"Hủy":"Cancel"):(viFollow?"Gửi tiếp sau":"Send next")}</button>}
+        </div>
+      )}
+      {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && mediaKind && !guest && !locked &&
+        <BrowserMediaDialog key={mediaKind} type={mediaKind} draft={text} close={()=>chooseMedia(null)}/>}
       {window.ogb?.mobileDraft && bot && threadId && !group && !state.config?.team && !remoteClient && !text &&
         !attachments.length && !busy && !locked && !blocking && !replyTo && !attachmentPending && channelMode === "chat" &&
         <MobileDraftReceiver key={draftId} receive={editText} />}
+      {web && voice && !guest && !locked && !busy && voice.id===draftId && text===voice.base &&
+        <BrowserVoiceDialog mode={voice.mode} close={()=>setVoice(undefined)} insert={(words,read)=>{
+          const next=voice.base && !/\s$/.test(voice.base)?voice.base+" "+words:voice.base+words;
+          editText(next);setCaret(next.length);
+          armTurn(read?{id:draftId}:undefined);
+          requestAnimationFrame(()=>inputRef.current?.focus());
+        }}/>}
+      {readTurn?.id===draftId && <button type="button" className="pointer-events-auto mb-1 flex min-h-9 items-center gap-2 rounded-lg bg-control px-3 text-sm"
+        onClick={()=>armTurn(undefined)}>{t("call.mode.turns")} · {t("common.cancel")} ×</button>}
+      {reading && <div className="pointer-events-auto mb-1 flex items-center gap-3 px-2 text-sm">
+        <span role="status" className="min-w-0 flex-1 truncate">{reading}</span>
+        <button type="button" className="min-h-10 shrink-0 font-medium" onClick={cancelReading}>{t("common.cancel")}</button>
+      </div>}
+      {pendingImage && <div data-browser-picture="" className="pointer-events-auto mb-1 flex min-w-0 items-center gap-2 rounded-xl bg-card p-2">
+        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+          {[pendingImage].flat().map((src,index)=><div key={index} className="relative shrink-0">
+            <img src={src} alt={t("chat.reply.image")+" "+(index+1)} className="size-16 rounded-lg object-contain"/>
+            {photoOwners?.[index] ? <span className="absolute end-0 top-0 rounded bg-black/70 px-1 text-xs text-white">PDF</span> : <button type="button" disabled={!!reading} className="absolute end-0 top-0 size-8 rounded-full bg-black/65 text-lg text-white"
+              onClick={()=>removePicture(index)} aria-label={t("common.delete")+" "+(index+1)}>×</button>}
+          </div>)}
+        </div>
+        <div className="max-w-[46%] text-xs text-ink-secondary">
+          {!group && bot?.imageModelSelection && <strong className="block truncate" dir="ltr">{bot.imageModelSelection.model}</strong>}
+          <div>{t("chat.file.privacy")}</div>
+          <button type="button" data-chat-ocr="" disabled={!!reading} onClick={extractText} className="min-h-10 text-start font-medium text-accent-text">
+            {t("chat.file.ocr")}
+          </button>
+        </div>
+      </div>}
       {speechError && <div className="pointer-events-auto mb-2 flex w-full items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[12px] text-warning">
         <span role="status" className="min-w-0 flex-1 break-words">{speechError}</span><DismissWarning onDismiss={() => { dismissSpeechError(); inputRef.current?.focus(); }} /></div>}
       <div className="pointer-events-auto relative w-full">
@@ -745,7 +159,7 @@ export function Composer({
         )}
         <PointedChips threadId={threadId} onPictureRemoved={(name) => { const picture = attachments.find((attachment) => "name" in attachment && attachment.name === name); if (picture) removeAttachment(picture.id); }} />{!group && bot && <SetupRequestChip bot={bot} threadId={threadId} />}
         {!locked && <ComposerSourceLines key={draftId} draftId={draftId} threadId={threadId} messages={group ? group.messages : bot ? visibleMessages(bot) : []} attach={a => editAttachments(current => [...current, a])} />}
-        <ComposerAttachments threadId={threadId}
+        <ComposerAttachments threadId={threadId} onBrowserDrop={web ? pickFiles : undefined}
           items={attachments}
           onAdd={placed ? filesThere : addAttachments}
           onRemove={removeAttachment}
@@ -788,9 +202,9 @@ export function Composer({
         {singleRow && !locked && (
           <div className="flex shrink-0 items-center">
             <PhonePlus
-              onAttach={() => fileInput.current?.click()}
+              onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()}
               goal={goal}
-              teach={canLearn ? teachTask : undefined}
+              webFind={webFind} teach={canLearn ? teachTask : undefined}
               approval={approvalChoice && modeBot && { name: modeBot.name, choice: approvalChoice }}
               callBotId={bot && !group ? bot.id : undefined}
               place={place}
@@ -802,6 +216,7 @@ export function Composer({
         <div data-composer-row className={cn("flex items-end", simpleDock ? "gap-1.5" : stacked ? "flex-wrap gap-x-1 gap-y-1.5" : "gap-1")}>
           <input
             ref={fileInput}
+            accept={import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? "image/jpeg,image/png,image/webp,image/bmp,image/avif,image/gif,text/*,.txt,.csv,.tsv,.md,.markdown,.json,.jsonl,.xml,.log,.yaml,.yml,.pdf,.xls,.xlsx,.xlsb,.xlsm,.ods,.docx,.odt,.pptx,.sql,.srt,.vtt,.py,.js,.ts,.css,.html,.java,.cpp,.c,.go,.rs,.toml,.ini" : undefined}
             type="file"
             multiple
             className="hidden"
@@ -813,7 +228,7 @@ export function Composer({
           />
           {!locked && simpleDock && (
             <div className="flex items-center gap-1 shrink-0">
-              <ComposerPlusMenu onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined} />
+              <ComposerPlusMenu onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()} goal={goal} webFind={webFind} teach={canLearn ? teachTask : undefined} />
               {/* Simple mode shows a mode's chip only while it is on, so a choice made in the + menu or the bot panel stays in view. */}
               {goal?.on && <GoalToggle {...goal} />}
               {approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && <ApprovalChip choice={approvalChoice} />}
@@ -828,7 +243,9 @@ export function Composer({
           dir="auto"
           rows={1}
           value={text}
+          onCompositionEnd={guest ? e => guest.edit(e.currentTarget.value, false) : undefined}
           onChange={(e) => {
+            if (guest) { guest.edit(e.target.value, (e.nativeEvent as InputEvent).isComposing); return; }
             if (recording) stopDictation();
             if (typedSpaceAgain(text, e.target.value, spaceAfterPick.current)) return; spaceAfterPick.current = null;
             editText(e.target.value);
@@ -836,10 +253,14 @@ export function Composer({
             setDismissedAt(null);
             setDismissedSlashAt(null);
           }}
-          onPaste={handlePaste}
+          onPaste={guest ? undefined : handlePaste}
           onKeyUp={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
           onClick={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
           onKeyDown={(e) => {
+            if (guest) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); guest.requireAccount(); }
+              return;
+            }
             // An input method's confirming Enter and arrows pick its own candidates, not a mention or command.
             if (imeComposing(e.nativeEvent) || suggestion.onKeyDown(e)) return;
             const submitsFork = ((fork.command && commandCandidates[highlight]?.id === "fork") || (side.command && commandCandidates[highlight]?.id === "btw")) && sendsMessage(e.nativeEvent, sendKey);
@@ -884,7 +305,7 @@ export function Composer({
             }
             if (micShown && isDictationToggle(e.nativeEvent)) {
               e.preventDefault();
-              if (!e.nativeEvent.repeat) toggleMic();
+              if (!e.nativeEvent.repeat) micClick();
               return;
             }
             if (onClearReply && escapeCancelsReply(e.nativeEvent, { replying: Boolean(replyTo), recording })) {
@@ -935,12 +356,12 @@ export function Composer({
           />
           {stacked && (
             <ComposerAdvancedTools profile={profile} bot={modeBot} task={composerTask} locked={locked} remoteClient={remoteClient}
-              onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined} approval={approvalChoice}
+              onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()} goal={goal} webFind={webFind} teach={canLearn ? teachTask : undefined} approval={approvalChoice}
               callBotId={callShown && bot && !group && !placed ? bot.id : undefined}
               onPin={pinPlace} />
           )}
           <div data-composer-actions style={composerOrderStyle(composerLayout.order)} className={cn("flex items-center", simpleDock ? "gap-2" : "gap-1", stacked && "ms-auto")}>
-          {(simpleDock ? stoppable : busy && mayStop) && !locked && (
+          {(web ? nextText.pending : simpleDock ? stoppable : busy && mayStop) && !locked && (
           <button
             onClick={() => { tapHaptic(); interruptTurn(); }} data-composer-end="stop"
             aria-label={t("chat.stopTurn")}
@@ -958,9 +379,9 @@ export function Composer({
           </button>
         )}
         {!locked && <ComposerContextMenu bot={bot} group={group} members={members} handle={contextMenu} className={cn(simpleDock ? "size-7" : "size-8", advanced || singleRow ? "text-ink-secondary hover:bg-raised hover:text-ink" : SIMPLE_CONTROL)} />}
-        {micShown && (
+        {micShown && !nextText.pending && (
           <button
-            onClick={toggleMic} data-composer-end="mic"
+            onClick={micClick} data-composer-end="mic"
             aria-label={recording ? t("composer.dictation.stop") : t("composer.dictation.start")}
             className={cn(
               "flex shrink-0 items-center justify-center rounded-full",
@@ -974,9 +395,14 @@ export function Composer({
             <Mic size={16} className="[&_rect]:fill-current" />
           </button>
         )}
+        {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && !guest && !locked && !sendable && !nextText.pending && !busy && !placed && (bot || group) &&
+          <button type="button" onClick={()=>openWebVoice?.("turns")} title={t("call.mode.menu")} aria-label={t("call.mode.menu")} data-call-root="composer"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-app hover:opacity-80">
+            <DesktopCallIcon size={16}/>
+          </button>}
         {callShown && bot && !group && !placed && <CallButton bot={bot} placement="composer" fill={advanced || singleRow ? undefined : slot.fill} ink={slot.ink} inverse={singleRow} modeMenu={!stacked} />}
         {callShown && group && !advanced && <GroupCallButton group={group} members={members ?? []} placement="composer" fill={slot.fill} ink={slot.ink} />}
-        {sendable && !locked && (
+        {sendable && !locked && !nextText.pending && (
           <ComposerSendButton compact={simpleDock} waits={!fork.command && !side.command && busy && !steersNow} label={sendNames.label} title={sendNames.title} look={slot.button}
             disabled={attachmentPending} onSend={(alternate) => send(followUpFor(alternate))} onChoose={send}
             menu={!fork.command && !side.command && !group && followUpFor(false) ? { choices: followUpChoices(followUpDefault, canSteer), name: busyName, sendKey: sendLabel, alternateKey: alternateSendLabel(sendKey) } : undefined} />

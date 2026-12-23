@@ -123,3 +123,39 @@ it("uses native textarea rendering during composition and restores mention rende
   expect(editor.hasAttribute("data-composing")).toBe(false);
   act(() => root.unmount());
 });
+
+it("coalesces width changes and writes the measured height outside the ResizeObserver cycle", () => {
+  let resized!: () => void;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resized = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  const request = vi.fn((_run: FrameRequestCallback) => 42);
+  const cancel = vi.fn();
+  vi.stubGlobal("requestAnimationFrame", request);
+  vi.stubGlobal("cancelAnimationFrame", cancel);
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  const inputRef = createRef<HTMLTextAreaElement>();
+  act(() => root.render(createElement(MentionTextarea, { inputRef, peers: [] })));
+  const input = inputRef.current!;
+  let width = input.clientWidth;
+  Object.defineProperty(input, "clientWidth", { get: () => width });
+  request.mockClear();
+  resized();
+  expect(request).not.toHaveBeenCalled();
+  const mirror = document.querySelector<HTMLElement>(".mention-editor-mirror")!;
+  const before = mirror.style.width;
+  width += 10;
+  resized();
+  width += 12;
+  resized();
+  expect(request).toHaveBeenCalledOnce();
+  expect(mirror.style.width).toBe(before);
+  request.mock.calls[0]![0](1);
+  expect(mirror.style.width).toBe(width + "px");
+  width++;
+  resized();
+  act(() => root.unmount());
+  expect(cancel).toHaveBeenCalledWith(42);
+});

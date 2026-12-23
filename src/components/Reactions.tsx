@@ -19,7 +19,9 @@ const LABEL: Record<Reaction, LocaleKey> = {
   "👀": "chat.reaction.looking",
 };
 
-const labelOf = (emoji: string) => (Object.hasOwn(LABEL, emoji) ? t(LABEL[emoji as Reaction]) : emoji);
+const labelOf = (emoji: string) => import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && emoji === "👍"
+  ? t("chat.react") + " " + emoji
+  : Object.hasOwn(LABEL, emoji) ? t(LABEL[emoji as Reaction]) : emoji;
 
 type Entry = NonNullable<Message["reactions"]>[number];
 const sameEntry = (a: Entry | null | undefined, b: Entry | null | undefined) => a?.emoji === b?.emoji && a?.at === b?.at;

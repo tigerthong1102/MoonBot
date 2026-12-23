@@ -5,9 +5,10 @@ import type { LocaleKey } from "@/locales";
 import { FIELD, LINK, PRIMARY_WIDE } from "./cloud-buy/parts";
 
 type Result = "ok" | "invalid" | "limited" | "unavailable";
-export function EmailCodeForm({ sendCode, verifyCode, complete, inlineSignup = false, browser }: {
+export function EmailCodeForm({ sendCode, verifyCode, complete, inlineSignup = false, browser, browserOnly = false }: {
   browser?: NonNullable<NonNullable<Window["ogb"]>["personalAccount"]>["browser"];
   inlineSignup?: boolean;
+  browserOnly?: boolean;
   sendCode(email: string): Promise<Result>;
   verifyCode(email: string, code: string): Promise<Result>;
   complete(): void;
@@ -86,7 +87,7 @@ export function EmailCodeForm({ sendCode, verifyCode, complete, inlineSignup = f
     <button type="button" className={LINK} disabled={busy} onClick={() => { setDeviceCode(undefined); setError(null); }}>{t("cloudBuy.signIn.change")}</button>
   </div>;
   const inline = inlineSignup && !sent;
-  return <form className={inline ? "grid w-full min-[480px]:grid-cols-[minmax(0,1fr)_auto] items-end gap-2" : "flex w-full flex-col gap-4"} onSubmit={event => { event.preventDefault(); if (browser && !sent) void device("start"); else void submit(sent); }}>
+  return <form className={inline && browserOnly ? "web-email-signin" : inline ? "grid w-full min-[480px]:grid-cols-[minmax(0,1fr)_auto] items-end gap-2" : "flex w-full flex-col gap-4"} onSubmit={event => { event.preventDefault(); if (browser && !sent) void device("start"); else void submit(sent); }}>
     {sent ? <>
       <label className="grid min-w-0 gap-2 text-sm [overflow-wrap:anywhere]">{t("cloudBuy.signIn.codeLabel", { email: isolateLtr(email) })}
         <input className={FIELD} ref={codeField} aria-describedby={codeHelpId} autoComplete="one-time-code" inputMode="numeric" dir="ltr" name="otp" pattern="[0-9]{8}" required value={code} onChange={event => { setCode(decimalDigits(event.target.value, 8)); setError(null); }} />
@@ -96,12 +97,12 @@ export function EmailCodeForm({ sendCode, verifyCode, complete, inlineSignup = f
       <label htmlFor={emailId} className={inline ? "col-span-full text-sm font-medium" : "text-sm -mb-2"}>
         {t(inline ? "onboarding.meet.emailSignup" : "personalInbox.yourEmail")}
       </label>
-      <input id={emailId} className={FIELD} autoFocus={!inline} placeholder={inline ? t("personalInbox.yourEmail") : undefined}
+      <input id={emailId} className={browserOnly ? FIELD + " web-credential" : FIELD} autoFocus={!inline} placeholder={inline ? t("personalInbox.yourEmail") : undefined}
         type="email" name="email" dir="ltr" maxLength={254} autoComplete="email" required readOnly={busy}
         value={email} onChange={event => { setEmail(event.target.value); setError(null); }} />
     </>}
     <button type="submit" disabled={busy || (sent && code.length !== 8)} data-primary={inlineSignup ? "" : undefined} className={inline ? "ui-button ui-button-primary ui-button-lg" : PRIMARY_WIDE}>{t(sent ? "personalInbox.signIn" : browser ? "native.accountChat.deviceLogin" : inline ? "onboarding.meet.sendCode" : "personalInbox.sendCode")}</button>
-    {browser && !sent && <button type="button" className={LINK + " col-span-full justify-self-start"} disabled={busy}
+    {browser && !browserOnly && !sent && <button type="button" className={LINK + " col-span-full justify-self-start"} disabled={busy}
       onClick={event => { if (event.currentTarget.form?.reportValidity()) void submit(false); }}>{t("native.accountChat.legacyCode")}</button>}
     {error && <p role="alert" className="col-span-full text-sm text-danger">{t(error)}</p>}
     {sent && <div className="flex flex-wrap items-center justify-between gap-3">

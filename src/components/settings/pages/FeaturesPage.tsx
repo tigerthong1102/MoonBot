@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { LocaleKey } from "@/locales";
-import { t } from "@/lib/i18n";
+import { t, activeLocale } from "@/lib/i18n";
 import { useFeature, type Feature } from "@/lib/use-feature";
 import { api, type ConfigStatus } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -38,7 +38,9 @@ function FeatureRow({ name }: { name: Feature }) {
   };
   const copy = COPY[name];
   return (
-    <SettingRow title={t(copy.title)} subtitle={t(copy.line)} message={error ? <p role="alert" className="text-danger">{error}</p> : null}>
+    <SettingRow title={t(copy.title)} subtitle={import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && name==="suggestedReplies"
+      ? activeLocale()==="vi"?"Dùng lượt trao đổi gần nhất để gợi ý một câu trả lời. Mỗi lần gợi ý dùng thêm một lượt API của mô hình đã chọn khi cho phép gửi lịch sử.":"Suggest a reply using the latest exchange. Uses one extra request to the selected model when sharing chat history is on."
+      : t(copy.line)} message={error ? <p role="alert" className="text-danger">{error}</p> : null}>
       <Switch data-feature-switch={name} checked={on} aria-label={t(copy.title)} disabled={saving} onClick={() => void save(!on)}
         className="disabled:cursor-wait disabled:opacity-50" />
     </SettingRow>
@@ -51,10 +53,10 @@ export function FeaturesPage() {
   return (
     <SettingsGroup block="features">
       <SettingsRows>
-        <FeatureRow name="skillBurger" />
+        {import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && <FeatureRow name="skillBurger" />}
         <FeatureRow name="threadTabs" />
         <FeatureRow name="suggestedReplies" />
-        {ctx.advanced && <FeatureRow name="skillsLibrary" />}
+        {(ctx.advanced || import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") && <FeatureRow name="skillsLibrary" />}
         <FeatureRow name="promotions" />
       </SettingsRows>
     </SettingsGroup>

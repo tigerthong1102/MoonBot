@@ -13,6 +13,7 @@ import { InertRow, useSwitchToComputer } from "../inert";
 import { PlaceBadge, YouAvatar } from "../SettingsNav";
 import { SignOutConfirm } from "../SignOutConfirm";
 import { CloudAccountSettings } from "../../CloudAccountSettings";
+import { BrowserTwin } from "../../BrowserTwin";
 import { AiTwinSettings } from "../../AiTwinSettings";
 import { useCloudUsageSettings } from "../../CloudUsageMeter";
 import { OrganizationSettings } from "../../OrganizationSettings";
@@ -52,8 +53,8 @@ export function AccountPage() {
     <SettingsGroup block="you">
       <SettingsRows>
         {elsewhere && computer.open
-          ? <SettingsLinkRow title={t("settings.account.nameRow")} badge={computerBadge} value={t("settings.account.onPlace", { place: computer.name })} external onClick={computer.open} data={{ "data-account-name-row": "" }} />
-          : <SettingsLinkRow title={t("settings.account.nameRow")} badge={<PlaceBadge place={place} size={14} />} value={profileLabel(profile)} onClick={() => go("bots", "about-you")} data={{ "data-account-name-row": "" }} />}
+          ? <SettingsLinkRow title={t(import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1"?"settings.bots.aboutYou":"settings.account.nameRow")} badge={computerBadge} value={t("settings.account.onPlace", { place: computer.name })} external onClick={computer.open} data={{ "data-account-name-row": "" }} />
+          : <SettingsLinkRow title={t(import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1"?"settings.bots.aboutYou":"settings.account.nameRow")} badge={<PlaceBadge place={place} size={14} />} value={profileLabel(profile)} onClick={() => go("bots", "about-you")} data={{ "data-account-name-row": "" }} />}
       </SettingsRows>
     </SettingsGroup>
     {billing && (
@@ -86,7 +87,7 @@ export function AccountPage() {
         <a className="ui-button" href="http://127.0.0.1:8537/" target="_blank" rel="noreferrer">{t("pilot.open")}</a>
       </SettingRow></SettingsRows></SettingsGroup>
     )}
-    {aiTwinAvailable(config, session) && <SettingsGroup block="ai-twin"><AiTwinSettings /></SettingsGroup>}
+    {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? <BrowserTwin/> : aiTwinAvailable(config, session) && <SettingsGroup block="ai-twin"><AiTwinSettings /></SettingsGroup>}
     {personal && <SettingsGroup label={t("settings.account.mausbot", { app: productName() })} block="mausbot-account">
       <SettingsRows><SettingRow title={summary.username ?? summary.email ?? t("cloudBuy.signIn.email")}
         subtitle={summary.username ? summary.email : undefined} leading={<YouAvatar size={32} />}>
@@ -128,6 +129,10 @@ export function AccountPage() {
       <SettingsGroup block="mausbot-account">
         <SettingsRows>
           <SettingRow title={t("settings.account.signedInTo", { place: place.name })} subtitle={profile?.email}>{null}</SettingRow>
+          {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && <>
+            <SettingRow title={t("cloudSetup.engine.title")}><button type="button" className="settings-quiet" onClick={()=>go("ai","providers")}>{t("model.simple.manage")}</button></SettingRow>
+            <SettingRow title="JSON"><a className="settings-quiet" href="/api/web/export" download>{t("sidebar.backup.export")}</a></SettingRow>
+          </>}
           {session?.kind === "session" && (
             <SettingRow title={t("settings.account.signOutBrowser")}>
               <button type="button" data-danger="" className="settings-quiet cursor-pointer" onClick={() => setSigningOut(true)}>{t("settings.account.signOutShort")}</button>

@@ -26,6 +26,7 @@ import { AntigravityFreeSpace } from "./AntigravityFreeSpace";
 import { CacheKeepWarmSettings } from "./CacheKeepWarmSettings";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Select } from "./Select";
+import { ProviderSettingsRow } from "./ProviderSettingsRow";
 import { SettingsFoldRow, SettingsGroup, SettingsMark, SettingsRows, StatusDot } from "./SettingsPrimitives";
 import { OllamaModels, ollamaShortStatus } from "./OllamaStatusLine";
 import { isAddedServer } from "@/lib/openai-compat-endpoints";
@@ -501,19 +502,12 @@ function ProviderRow({ instance, ready, open, onToggle, compact, children }: {
   const status = simpleStatus(instance, ready);
   const cli = useCliUpdate(instance);
   const cliStatus = ready && cli ? cliUpdateStatus(cli.row) : null;
-  return <>
-    <div data-simple-engine={instance.instanceId} className={cn("flex items-center gap-3 px-4", compact && !ready && !status.tone ? "min-h-11 py-1.5" : "min-h-16 py-3")}>
-      <SettingsMark><InstanceProviderMark instance={instance} size={18} subtle /></SettingsMark>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-[14px] leading-5 text-ink">{accountGroupOf(instance) === "antigravity" ? accountGroupTitle("antigravity") : instance.displayName}</span>
-        {!(compact && !ready && !status.tone) && <span className="truncate text-[13px] leading-[18px] text-ink-secondary"><StatusDot tone={status.tone} />{status.text}{cliStatus && <span data-cli-update-status="">{` · ${cliStatus}`}</span>}</span>}
-      </span>
-      <button type="button" aria-expanded={open} className="ui-button ml-3 shrink-0" onClick={onToggle}>
-        {t(open ? "common.close" : ready ? "settings.simple.ai.manage" : "settings.simple.ai.setUp")}
-      </button>
-    </div>
-    {open && <div data-provider-fold={instance.instanceId} className="pb-4 pl-[60px] pr-4 pt-3">{children}</div>}
-  </>;
+  return <ProviderSettingsRow id={instance.instanceId} ready={ready} compact={compact} open={open} onToggle={onToggle}
+    mark={<InstanceProviderMark instance={instance} size={18} subtle />}
+    name={accountGroupOf(instance) === "antigravity" ? accountGroupTitle("antigravity") : instance.displayName}
+    status={status} extra={cliStatus && <span data-cli-update-status="">{` · ${cliStatus}`}</span>}>
+    {children}
+  </ProviderSettingsRow>;
 }
 
 const GOOGLE_MARK = { driverKind: "openai-compat", icon: { kind: "preset", preset: "google" } } as const;

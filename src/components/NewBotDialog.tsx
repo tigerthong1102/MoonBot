@@ -314,6 +314,7 @@ function StartingRole({ draft, defaultsMode }: { draft: BotCreationDraft; defaul
   useEffect(() => {
     if (defaultsMode) return;
     let cancelled = false;
+    if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") return;
     void api<{ presets: BotPreset[] }>("/api/bot-presets")
       .then(result => { if (!cancelled) setPresets(result.presets); })
       .catch(() => { if (!cancelled) setPresets([]); });

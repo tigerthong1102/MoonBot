@@ -127,7 +127,7 @@ function NewBotEffortSelect({ effort, className }: { effort: ReturnType<typeof u
       onChange={(event) => void effort.save(event.target.value)}
     >
       <option value="">{t("settings.newBotEffort.default")}</option>
-      {EFFORT_LEVELS.map((level) => (
+      {EFFORT_LEVELS.filter(level => import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" || level !== "ultra").map((level) => (
         <option key={level} value={level}>
           {effortLabel(level)}
         </option>
@@ -141,7 +141,7 @@ export function NewBotEffortRow() {
   return (
     <SettingRow
       title={t("settings.newBotEffort.title")}
-      subtitle={t("settings.newBotEffort.short")}
+      subtitle={t(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? "settings.newBotEffort.subtitle" : "settings.newBotEffort.short")}
       message={effort.error ? <p role="alert" className="text-danger">{effort.error}</p> : null}
     >
       <NewBotEffortSelect effort={effort} className="w-full max-w-[240px]" />
@@ -158,6 +158,10 @@ function ReplayAppTourButton({ label = t("settings.welcome.appTour") }: { label?
       <button
         disabled={saving}
         onClick={() => {
+          if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
+            dispatch({ type: "toggleTour", open: true });
+            return;
+          }
           setSaving(true);
           setFailed(false);
           void api("/api/config", {

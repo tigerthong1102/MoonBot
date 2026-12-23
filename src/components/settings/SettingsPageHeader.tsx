@@ -67,7 +67,7 @@ export function SettingsPageHeader({ page, ctx, place, narrow, missing, peek = f
   action?: ReactNode;
 }) {
   // A browser has no updates of its own, so its This app intro leaves them out.
-  const intro = page.id !== "app" ? INTRO[page.id]
+  const intro = import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && ["vault","desktops"].includes(page.id) ? undefined : page.id !== "app" ? INTRO[page.id]
     : !ctx.desktop ? ctx.advanced ? "settings.app.introBrowserAdvanced" : "settings.app.introBrowser"
     : ctx.advanced ? INTRO.app : "settings.app.introSimple";
   const title = page.id === "account" ? t("settings.page.account") : pageLabel(page, place, ctx.desktop);

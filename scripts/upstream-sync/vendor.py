@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a single-parent vendor commit from an audited tree in a separate Git store."""
 import argparse
+from contextlib import redirect_stdout
 import hashlib
 import json
 import os
@@ -69,7 +70,11 @@ def main():
     from guard import Guard, enforce
     gate = Guard()
     require(args.parent == gate.policy["previousVendor"], "Unapproved vendor parent")
-    enforce(gate.presync(src, policy))
+    manifest = f"scripts/upstream-sync/policy/{args.release}.json"
+    require(git(dst, "cat-file", "blob", f"{args.baseline}:{manifest}") == policy_bytes,
+            "Exclusion manifest differs from the frozen destination")
+    with redirect_stdout(sys.stderr):
+        enforce(gate.presync(src, policy))
     expected = gate.policy["imports"][pin]["vendor"]
     epoch = lines(src, "show", "-s", "--format=%ct", pin)
     before = entries(src, pin)
@@ -121,7 +126,9 @@ def main():
     old = lines(dst, "rev-parse", args.ref) if lookup.returncode == 0 else "0" * 40
     require(old in (args.parent, commit, "0" * 40), "Ref points to a different snapshot")
     git(dst, "update-ref", args.ref, commit, old)
-    print(json.dumps(dict(upstream_sha=pin, upstream_tree=tree, vendor_sha=commit, vendor_tree=filtered,
+    print(json.dumps(dict(upstream_repository=gate.policy["repository"], previous_upstream_sha=gate.policy["previousOriginal"],
+                          exclusion_manifest=manifest, upstream_sha=pin, upstream_tree=tree,
+                          vendor_sha=commit, vendor_tree=filtered,
                           vendor_parent=args.parent, destination_baseline=args.baseline, release=args.release,
                           included_paths=len(allowed), excluded_paths=len(removed), policy_sha256=digest), indent=2))
 

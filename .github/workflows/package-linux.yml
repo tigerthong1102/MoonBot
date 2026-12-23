@@ -86,7 +86,7 @@ jobs:
         run: |
           printf '%s\n' https://mirrors.edge.kernel.org/ubuntu https://mirror.math.princeton.edu/pub/ubuntu https://archive.ubuntu.com/ubuntu |
             sudo tee /etc/apt/startupbot-ubuntu-mirrors.txt >/dev/null
-          sudo sed -Ei 's#https?://([a-z0-9.-]+\.)?ubuntu\.com/ubuntu/?#mirror+file:/etc/apt/startupbot-ubuntu-mirrors.txt#g' /etc/apt/sources.list.d/ubuntu.sources
+          sudo sed -Ei '/^URIs:/s#([[:space:]])(https?://([a-z0-9.-]+\.)?ubuntu\.com/ubuntu/?|mirror\+file:/+etc/apt/apt-mirrors\.txt)([[:space:]]|$)#\1mirror+file:/etc/apt/startupbot-ubuntu-mirrors.txt\4#g' /etc/apt/sources.list.d/ubuntu.sources
           ubuntu_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=2)
           sudo apt-get "${ubuntu_sources[@]}" update
           sudo apt-get "${ubuntu_sources[@]}" install -y at-spi2-core cpio dbus-x11 desktop-file-utils libxi6 libxkbcommon0 openbox rpm squashfs-tools x11-utils xdotool xvfb

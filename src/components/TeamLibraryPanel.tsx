@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { DesktopRow } from "./BrowserDesktopRows";
 import { track } from "@/lib/analytics";
 import { useStoreDispatch } from "@/state/store-select";
 import { t } from "@/lib/i18n";
@@ -77,6 +78,7 @@ export function TeamLibraryPanel({
   }, []);
 
   useEffect(() => {
+    if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") { setCatalogLoading(false); return; }
     void loadCatalog();
   }, [loadCatalog]);
 
@@ -363,9 +365,10 @@ export function TeamLibraryPanel({
                 </section>
               )}
               <ReadyBotGallery search={search} onDialog={setNestedDialog} onAdded={onClose} />
-              <div className="mb-3 text-[12px] font-medium text-ink-tertiary">
+              {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && <DesktopRow anchor="community" name={t("templates.communityTemplates")}/>}
+              {import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && <div className="mb-3 text-[12px] font-medium text-ink-tertiary">
                 {search ? t("templates.searchResults") : t("templates.communityTemplates")}
-              </div>
+              </div>}
               {error && <div ref={galleryErrorRef} role="alert" className="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</div>}
               {catalogLoading && (
                 <div className="flex items-center justify-center gap-2 py-24 text-[13px] text-ink-secondary">

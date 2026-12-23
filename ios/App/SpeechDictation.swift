@@ -32,6 +32,14 @@ final class SpeechDictation: ObservableObject {
     /// the user already cancelled cannot open the mic.
     private var generation = 0
     private var startTask: Task<Void, Never>?
+    private let deactivateAudio: () -> Void
+    private var audioSessionActive = false
+
+    init(deactivateAudio: @escaping () -> Void = {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }) {
+        self.deactivateAudio = deactivateAudio
+    }
 
     func toggle(capturing base: String) {
         if isListening || isStarting {
@@ -119,6 +127,7 @@ final class SpeechDictation: ObservableObject {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.record, mode: .measurement)
         try session.setActive(true, options: .notifyOthersOnDeactivation)
+        audioSessionActive = true
 
         let engine = AVAudioEngine()
         let request = SFSpeechAudioBufferRecognitionRequest()
@@ -195,7 +204,10 @@ final class SpeechDictation: ObservableObject {
         recognitionRequest = nil
         audioEngine = nil
         recognizer = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if audioSessionActive {
+            audioSessionActive = false
+            deactivateAudio()
+        }
     }
 
     private enum CaptureError: Error {

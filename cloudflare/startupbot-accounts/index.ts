@@ -1,3 +1,4 @@
+import { renewBrowserGrant } from "./browser-lifetime";
 import { accountSession, createAuth } from "../control-plane/src/auth";
 import { handleAccountAuth, checkScheduleProof, issueScheduleProof } from "../control-plane/src/mobile-schedule-authority";
 import { accountDiscovery, expireDiscovery, readPin, refreshBrief } from "./discovery.mjs";
@@ -52,6 +53,7 @@ export default {
       if (url.pathname === "/v1/me") {
         const session = await accountSession(req,auth);
         if (!session) return errorResponse(401,"unauthorized");
+        await renewBrowserGrant(req, env.DB, auth, session);
         const {id,email,name,emailVerified} = session.user;
         return json({user:{id,email,name,emailVerified}});
       }

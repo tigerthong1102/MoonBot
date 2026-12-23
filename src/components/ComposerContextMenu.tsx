@@ -82,6 +82,14 @@ function Breakdown({ rows }: { rows: ContextRow[] }) {
 
 /** A reading taken before the conversation was summarized says nothing about its size now. */
 function currentContext(bot: Bot, messages: readonly Message[]) {
+  if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
+    type WebMessage = Message & {webUsage?: {input: number}; modelSelection?: Bot["modelSelection"]};
+    const last = messages.at(-1) as WebMessage | undefined;
+    const selected = bot.tasks?.find(t => t.threadId === bot.threadId)?.modelSelection ?? bot.modelSelection;
+    if (!last || last.kind !== "text" || !selected || last.modelSelection?.instanceId !== selected.instanceId || last.modelSelection?.model !== selected.model) return;
+    const measured = last.webUsage;
+    return measured ? {tokens: measured.input, window: undefined} : undefined;
+  }
   return compactedSinceReading(messages) ? undefined : bot.tasks?.find((task) => task.threadId === bot.threadId)?.usage?.context;
 }
 
@@ -151,18 +159,32 @@ function ChatContext({ bot, reading, breakdown, detailed, onDone }: { bot: Bot; 
   const fresh = useContextAction();
   const messages = visibleMessages(bot);
   const rows = contextRows(breakdown);
+  const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
+  const freshIndex = web ? messages.findLastIndex(m => m.compaction?.fresh) : -1;
+  const tooShort = web && messages.slice(freshIndex + 1).filter(m => m.role === "user").length < 3;
+  const submitCompact = () => {
+    const selection = bot.tasks?.find(t => t.threadId === bot.threadId)?.modelSelection ?? bot.modelSelection;
+    if (web && !window.confirm(t("contextMenu.browser.confirm", { model: selection.model }))) return;
+    compact.run(`/api/bots/${bot.id}/compact`, {
+      threadId: bot.threadId, ...(web && { leaf: messages.at(-1)?.id, confirm: true, selection }),
+    });
+  };
   const atFreshStart = messages.at(-1)?.compaction?.fresh === true;
   const idle = !bot.busy && !compact.pending && !fresh.pending && messages.length > 0 && !atFreshStart && !bot.switchingTo;
   return (
     <>
       <div className={MENU_LABEL}>{t("contextMenu.title")}</div>
-      {reading && (detailed || reading.percent !== undefined) ? <Meter reading={reading} detailed={detailed} /> : <p className={WRAP_NOTE}>{t("contextMenu.empty")}</p>}
+      {web ? <p className={WRAP_NOTE}>
+        {reading ? `${t("contextMenu.browser.lastRequest")} · ${tokensLine(reading)}` : null}
+        {reading && <br />}
+        {t("contextMenu.browser.history")} {tooShort && t("contextMenu.browser.minimum")}
+      </p> : reading && (detailed || reading.percent !== undefined) ? <Meter reading={reading} detailed={detailed} /> : <p className={WRAP_NOTE}>{t("contextMenu.empty")}</p>}
       {rows && <Breakdown rows={rows} />}
       {breakdown?.autoCompact === true && <p className={WRAP_NOTE}>{t("contextMenu.providerCompacts")}</p>}
       <div className={MENU_SEPARATOR} />
-      <button type="button" data-context-compact className={WRAP_ACTION} disabled={compact.pending || fresh.pending || !canCompactConversation(bot, messages)}
+      <button type="button" data-context-compact className={WRAP_ACTION} disabled={tooShort || compact.pending || fresh.pending || !canCompactConversation(bot, messages)}
         title={t(bot.busy ? "contextWarning.busy" : "contextMenu.compactHint")}
-        onClick={() => compact.run(`/api/bots/${bot.id}/compact`, { threadId: bot.threadId })}>
+        onClick={submitCompact}>
         <Shrink size={16} className={MENU_ICON} />
         <span className="min-w-0 [overflow-wrap:anywhere]">{compact.pending ? t("contextWarning.compacting") : t("contextMenu.compact")}</span>
       </button>
@@ -215,7 +237,7 @@ export function ComposerContextMenu({ bot, group, members, className, handle }: 
   useEffect(() => {
     if (open) panel.current?.focus();
   }, [open]);
-  const breakdown = useContextBreakdown(group || !advanced ? undefined : bot, open);
+  const breakdown = useContextBreakdown(group || !advanced || import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? undefined : bot, open);
   if (!bot && !group) return null;
   const context = bot && currentContext(bot, visibleMessages(bot));
   const fullest = group

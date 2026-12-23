@@ -1,6 +1,7 @@
 // Modified for StartupBot.
 // The descriptor and turn token travel in environment variables, never argv or logs.
 import { homedir } from "node:os";
+import { localDriverRefusal, localDriverTools } from "./computer-tool-list.ts";
 import { runMcpBridge } from "./mcp-bridge.ts";
 import { LIST_CACHE_ENV } from "./mcp-list-front.ts";
 import { augmentedPath } from "./env-path.ts";
@@ -48,7 +49,8 @@ runMcpBridge({
   args,
   env: { ...childEnv, PATH: augmentedPath() },
   label: "Local Cua Driver",
-  gate: { url: url!, token: token!, describe: localComputerCallQuery },
+  gate: { url: url!, token: token!, describe: localComputerCallQuery, refuse: localDriverRefusal },
+  filterTools: localDriverTools,
   ...(tap ? { journal: { ...tap, ...(journalledWindows ? { platform: "win32" as const } : {}) } } : {}),
   rewriteResponse: (line) => localComputerResultLine(line, journalledWindows),
   ...(journal === "1" && nativePlatform === "darwin" ? { rewriteRequest: macSavedStepsWindowRequest } : {}),

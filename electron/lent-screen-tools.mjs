@@ -1,6 +1,4 @@
-// From cua-driver 0.63.3 `describe` schemas, keeping only arguments that observe or operate the screen: nothing that names
-// a path, command line, port or system prompt. Unlisted tools and arguments are refused, so a newer driver lends nothing new.
-// 0.41 addresses elements by element_token only and keys its agent cursor by session; set_agent_cursor_style is gone.
+// Only reviewed screen operations are allowed. The host retains control of paths, commands, ports and system prompts.
 const ID = { type: "string", max: 200 };
 const LABEL = { type: "string", max: 1000 };
 const TEXT = { type: "string", max: 20_000 };
@@ -37,13 +35,12 @@ export const LENT_SCREEN_ARGUMENTS = Object.freeze({
   launch_app: { bundle_id: ID, name: ID, creates_new_application_instance: BOOLEAN, urls: WEB_URLS },
   list_apps: {},
   list_windows: { on_screen_only: BOOLEAN, pid: INTEGER },
-  get_window_state: { ...target, capture_mode: oneOf("ax", "vision"), include_screenshot: BOOLEAN, max_depth: INTEGER, max_elements: INTEGER, query: LABEL },
-  get_accessibility_tree: {},
+  get_window_state: { ...target, include_screenshot: BOOLEAN, max_depth: INTEGER, max_elements: INTEGER, query: LABEL },
   get_desktop_state: { session: ID },
   get_screen_size: { session: ID },
   get_cursor_position: { session: ID },
   zoom: { pid: INTEGER, window_id: INTEGER, x1: NUMBER, y1: NUMBER, x2: NUMBER, y2: NUMBER },
-  start_session: { session: ID, capture_scope: oneOf("auto", "window", "desktop") },
+  start_session: { session: ID },
   end_session: { session: ID },
   get_agent_cursor_state: { session: ID },
   set_agent_cursor_enabled: { session: ID, enabled: BOOLEAN },

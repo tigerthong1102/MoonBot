@@ -63,7 +63,7 @@ try {
     assert.notEqual(result.isError, true, name);
     return result.structuredContent;
   };
-  await call("start_session", { session: "wayland-fixture", capture_scope: "window" });
+  await call("start_session", { session: "wayland-fixture" });
   let target;
   for (let i = 0; i < 60 && !target; i++) {
     const data = await call("list_windows", { session: "wayland-fixture", pid: fixture.pid });

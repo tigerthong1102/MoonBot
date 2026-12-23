@@ -25,7 +25,7 @@ Electron main process
   Desktop / Cherry Studio / LibreChat.
 - **Local desktop use = `cua-driver`**. macOS packages the Rust Mach-O in app
   Resources; Windows x64 packages `cua-driver.exe`, its background helper and the
-  matching UniFFI SDK outside ASAR; Ubuntu x64 packages the certified 0.63.3 ELF
+  matching UniFFI SDK outside ASAR; Ubuntu x64 packages the certified 0.84.0 ELF
   plus its cursor-theme sidecar outside ASAR. Each remains paired with the
   application release. The Linux support applies to the Ubuntu 24.04 GNOME/Xorg
   beta and guarded GNOME/Wayland beta;
@@ -96,11 +96,10 @@ GNOME/Wayland additionally requires WinRects v8 plus the exact Cua health-report
 
 ### macOS packaging target
 
-- Ship the binary at `OpenMausBot.app/Contents/Resources/cua-driver`,
+- Ship the binary at `StartupBot.app/Contents/Resources/cua-driver`,
   **outside the ASAR**, executable bit preserved (electron-builder
   `extraResources`).
-- **Re-sign it with our Team ID** before signing + notarizing the app (the
-  installed copy is signed by trycua `YCK386LBJ7`). Biggest new build step.
+- Sign the patched driver with the app’s Team ID before app signing and notarization.
 - Info.plist: `NSAccessibilityUsageDescription`,
   `NSScreenCaptureUsageDescription` (mirror `/Applications/CuaDriver.app`'s
   strings).
@@ -109,7 +108,7 @@ GNOME/Wayland additionally requires WinRects v8 plus the exact Cua health-report
   and `?Privacy_ScreenCapture`). Expect macOS 15's ~monthly screen-recording
   re-prompt; the `persistent-content-capture` entitlement is Apple-gated and
   not realistically available to us.
-- Computer use needs macOS 15 or later: the pinned 0.63.3 SDK declares
+- Computer use needs macOS 15 or later: the pinned 0.84.0 SDK declares
   `minos 13.0` in `otool -l`, but links ScreenCaptureKit strongly and names
   `SCScreenshotManager` (macOS 14) and `SCRecordingOutput` (macOS 15), so dyld
   cannot load it below 15. `macDriverUnsupported` in
@@ -118,31 +117,27 @@ GNOME/Wayland additionally requires WinRects v8 plus the exact Cua health-report
   `otool -L | grep ScreenCaptureKit` for `(weak)` and the `nm -u` class list;
   `minos` alone cannot see this.
 
-### MCP exposure: the official `cua-driver mcp` proxy (no custom proxy)
+### MCP connections and permissions
 
-Do NOT hand-roll a socket proxy. The driver ships its own stdio MCP proxy:
+StartupBot uses the individual-tool interface on an explicit socket.
+A bare `mcp` invocation can expose a different, compact tool catalog in the
+[0.84.0 release](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.84.0).
+The desktop host uses the app identity `ai.startupbot.desktop`. Inside the
+Local VM the daemon runs in the isolated desktop session. Each architecture
+has a separately verified wheel from the same release.
 
-```
-cua-driver mcp                              # standalone (attaches to running daemon)
-cua-driver mcp --embedded --socket <path>   # embedded (host-owned daemon)
-```
-
-It speaks line-delimited JSON-RPC 2.0 on stdin/stdout, executes nothing
-itself, and forwards to the host-owned daemon. Verified round-trip against the
-installed `CuaDriver.app` binary:
-`tools/call get_screen_size` → `{"width":1512,"height":982,"scale_factor":1}`.
-
-So the harness just adds one entry to a bot's `--mcp-config`:
-
-```jsonc
-{ "mcpServers": { "computer": {
-    "command": "<cua-driver binary>",
-    "args": ["mcp", "--embedded", "--socket", "<socketPath>"],
-    "env": { "CUA_DRIVER_EMBEDDED": "1", "CUA_DRIVER_HOST_BUNDLE_ID": "com.opengrokbot.app" }
-} } }
+```sh
+cua-driver mcp --embedded --socket <desktopSocket>
+cua-driver mcp --socket <guestSocket>
 ```
 
-Electron main keeps that descriptor in `<userData>/cua-connection.json` (see
+The local bridge checks each action before forwarding it to the official
+driver. The model cannot use batch runners, request locked-screen input
+or opt out of typed-text filtering. A lent screen has a separate, narrower
+allowlist. Keep the list of accepted arguments aligned with the driver
+schemas when upgrading.
+
+Electron main keeps the connection descriptor in `<userData>/cua-connection.json` (see
 `electron/cua.mjs`), but no server reads it from there: the app hands it to the
 one server it launched over that child's private utility-process port
 (`electron/local-computer-grant.mjs` → `server/desktop-computer.ts`), and sends
@@ -151,17 +146,28 @@ StartupBot server on the same computer (a copy run from source, a demo) never
 finds this computer. Before a bot's first action on the person's own computer
 in a request, unless the person picked this computer as the place, the person
 is asked once in plain words (`server/your-computer-consent.ts`), at every
-approval level. The driver's own non-idempotent-action safety and
-the `ax → ax_fg → cgevent → cgevent_fg → cgevent_hid` delivery ladder
-(background pid-addressed input first — does not steal the user's cursor) are
-handled inside the binary; the host adds nothing.
+approval level. A coordinate action needs a recent window capture in
+the same session. Saved Steps discards recorded element indexes and tree
+revisions. On replay it needs a fresh element token and evidence that the
+current window tree is complete.
 
-Driver tool surface (per `cua-driver list-tools`): start_session, click,
-double_click, right_click, drag, scroll, type_text, press_key, hotkey,
-move_cursor, get_window_state, get_desktop_state, get_accessibility_tree,
-list_windows, list_apps, launch_app, bring_to_front, check_permissions,
-get_screen_size, zoom, screenshot. AX element paths are preferred over pixel
-coordinates and work on backgrounded/hidden windows.
+### Checking an upgrade
+
+- Match SDK versions and all seven npm tarballs to the pinned release.
+  Verify signed desktop archives and the exact source revision. Regenerate
+  the Linux inventory and retain the native license texts and source links.
+- Check the Windows CLI and background helper with `pnpm build:cua:win`
+  followed by `pnpm smoke:cua-win` on Windows. The smoke checks the daemon
+  contract and native tool schemas before any optional interactive tests.
+- Run `pnpm smoke:cua-x11-input` on a disposable X11 desktop with a window
+  manager. Use `OMB_CUA_CONTAINER` to select a dedicated test VM for
+  `pnpm test:cua-container` before and after a driver restart.
+- On macOS, verify the patched window proof, the SDK’s framework references
+  on both architectures and the permissions of a disposable test app.
+- Run `pnpm i18n:verify` and the Linux local-control component tests.
+  The release version is a parameter. Draft messages for languages under
+  review stay in `localization/staging/cua` until the locale is enabled.
+  Keep the exact source digest and remove its draft when promoting a language.
 
 ### Policy: CUA is the only computer-use path
 

@@ -79,7 +79,7 @@ describe("a computer step replayed on the live screen", () => {
     expect(rows).toEqual([[0, "started", "Type {text} in “Body”"], [0, "done", "done"], [1, "started", "Click “Save” in TextEdit"], [1, "done", "done"], [2, "started", "Press ⌘S"], [2, "done", "done"]]);
   });
 
-  it("sends each driver tool only arguments its 0.41.3 schema takes, with the ones it requires", async () => {
+  it("sends each driver tool only arguments its 0.84.0 schema takes, with the ones it requires", async () => {
     const schemas = (JSON.parse(readFileSync(new URL("../../electron/fixtures/cua-driver-lent-tool-schemas.json", import.meta.url), "utf8")) as { tools: Record<string, { properties: Record<string, unknown>; required?: string[] }> }).tools;
     const driver = fakeDriver();
     const scroll: ComputerAction = { tool: "scroll", app: APP, window: WINDOW, element: { role: "AXTextArea", label: "Body", path: [] }, direction: "down", amount: 3 };

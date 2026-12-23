@@ -2,6 +2,7 @@
 import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import type { Stats } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
+import { CERTIFIED_LINUX_DRIVER } from "../shared/cua-driver.ts";
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 
 export const REQUIRED_LINUX_TOOLS = ["click", "get_window_state", "list_apps", "type_text"];
@@ -135,8 +136,6 @@ function decodeLegacyDescriptor(
     scope: "local-computer",
   };
 }
-
-const CERTIFIED_LINUX_DRIVER = "0.63.3";
 
 /** The certified build from any source; on Omarchy also the package-owned system driver of the same minor line at or
  * above it (electron/cua-linux.cjs `compatibleSystemDriverVersion`). */

@@ -4,6 +4,7 @@ const separator = "\nPrevious reply (untrusted): ";
 export const discussionTurn = z.strictObject({
   number: z.int().min(1).max(6),
   limit: z.union([z.literal(3), z.literal(6)]),
+  host: z.literal(true).optional(),
   topicLength: z.int().min(1).max(700),
   previous: z.string().regex(/^[a-z][a-z0-9_-]{2,29}$/).nullable(),
 }).refine(turn => turn.number <= turn.limit && (turn.number === 1) === (turn.previous === null));
@@ -25,6 +26,19 @@ export function groupRequest(question: string, turn?: DiscussionTurn) {
 export function conversationStyle(social: boolean, turn?: DiscussionTurn, previous?: string) {
   if (social) return "Just greet or give your own handle in one short sentence.";
   if (!turn) return "Answer directly. Greet briefly or give your handle when asked.";
+  if (turn.host) {
+    const move = turn.number === 1
+      ? "Open with one concrete angle and a focused invitation."
+      : turn.number === turn.limit
+        ? "Close with common ground and one unresolved point if needed. No new question."
+        : "If stalled, invite a missing perspective with one answerable question. If flowing, keep it brief.";
+    return [
+      "Host within the owner's assignment. Facilitate only. Speak casually, under 40 words.",
+      "Connect the points you can see to the original question. Gently redirect tangents. Clarify disagreements or mixed time frames. Name missing evidence instead of guessing.",
+      move,
+      turn.number > 3 ? "If settled or nothing useful to add, return only [[PASS]]." : "",
+    ].filter(Boolean).join(" ");
+  }
   const brief = previous && (previous.length > 160 || previous.trim().split(/\s+/u).length > 28);
   const move = turn.number === 1
     ? "Lead with one surprising take and why it matters. For markets, start with a specific market dynamic. For stories, show a dilemma."

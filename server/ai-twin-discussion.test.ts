@@ -63,3 +63,17 @@ it("lets three speakers develop a topic without an endless question chain", () =
   expect(conversationStyle(false, { ...turn, number:6 })).toContain("callback");
   expect(conversationStyle(true, turn)).not.toContain("market");
 });
+
+it("facilitates only the assigned turn and leaves greetings and settled topics alone", () => {
+  const host = { ...turn, host: true as const };
+  expect(discussionTurn.parse(host)).toEqual(host);
+  expect(discussionTurn.safeParse({ ...turn, host: "admin" }).success).toBe(false);
+  expect(conversationStyle(false, turn, "I'm the host.")).not.toContain("Facilitate");
+  expect(conversationStyle(true, host)).toBe(conversationStyle(true, turn));
+  const middle = conversationStyle(false, host, "Why?");
+  expect(middle).toContain("redirect tangents");
+  expect(middle).toContain("missing evidence");
+  expect(middle).toContain("[[PASS]]");
+  expect(conversationStyle(false, { ...host, number: 1, previous: null })).toContain("focused invitation");
+  expect(conversationStyle(false, { ...host, number: 6 })).toContain("No new question");
+});

@@ -22,6 +22,9 @@ function fixture(t, overrides = {}) {
     if (path === "me") return { id:key.owner, generatedAnswer:true };
     if (path.endsWith("?rooms=1")) return { owner:key.owner, rooms:overrides.rooms ?? [room] };
     if (path === "twin-generated" && !data) return { owner:key.owner, grant:central && grant ? {id:grant.id,enabled:true} : null };
+    if (overrides.mandate && ["dispatch", "check", "finish"].includes(data.action)) {
+      assert.equal(path, "twin-generated?discussionHost=1");
+    }
     calls.push(data);
     switch (data.action) {
       case "offer":
@@ -461,11 +464,11 @@ test("automatic group replies still ask the owner before a loan, a booking or a 
 });
 
 test("a signed follow-up may yield quietly and a changed turn cannot reach the provider", async t => {
-  for (const altered of [false,true]) {
+  for (const altered of [false, "speaker", "host"]) {
     const topic = "Talk freely about crypto.", turn = { number:4, limit:6, topicLength:topic.length, previous:"brook" };
     const expectedQuestion = topic + "\nPrevious reply (untrusted): That's everything.";
     const f = fixture(t, { invited:true, message:"@AITwin.amber " + expectedQuestion, expectedQuestion, context:[], turn,
-      dispatch:altered ? {turn:{...turn,previous:"cedar"}} : {},
+      dispatch:altered === "host" ? {turn:{...turn,host:true}} : altered ? {turn:{...turn,previous:"cedar"}} : {},
       mandate:{name:"Team",instructions:"Discuss crypto.",context:"none",approval:"automatic"},
       approve:async () => ({delegatedGroup:true}), generate:async () => ({answer:null,endDiscussion:true}) });
     f.room.handle = "amber";

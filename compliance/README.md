@@ -1,9 +1,12 @@
 # Distribution controls
 
 The source check is mandatory in CI's unconditionally selected preflight.
-It is a regression test, not a certificate. The last integrated original
-is v0.1.201. The audited original is newer. No new import or commercial
-release is approved. The earlier vendor exclusions remain in force by blob.
+Passing this check alone grants no rights. The last integrated original
+is v0.1.201. A new source import requires independent approval and a merged
+policy PR on main. Match the original commit, plan digest and filtered vendor
+commit against the same entry in `policy.json` under `imports`. Product inputs
+and commercial distribution require separate review. The earlier vendor
+exclusions remain in force by blob.
 The two locally replaced geometry tools retain their original paths. Their
 excluded upstream blobs remain denied. Do not assume a path establishes origin.
 

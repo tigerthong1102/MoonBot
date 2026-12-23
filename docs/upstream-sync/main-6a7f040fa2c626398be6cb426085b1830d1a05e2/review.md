@@ -1,8 +1,9 @@
 # Main snapshot review for 6a7f040f
 
-This is a proposal for a source import. It contains metadata and tooling only.
-Independent policy review must finish before the import. No application, vendor
-commit, deployment, provider access or commercial distribution is approved here.
+The policy PR contains metadata and tooling only. The source plan applies
+only after independent approval and merge to main. It covers the exact
+filtered snapshot in the selection record. Product dependencies, codec
+distribution, deployment and provider access remain outside this approval.
 
 ## Exact selection
 
@@ -25,7 +26,7 @@ The prior vendor tree equals the previous original minus its 1,014 exclusions.
 
 The trusted watch returned 183 findings before this proposal, including multiple
 findings on the same files. The proposed reviews bind 26 exact input versions.
-The main branch has no approved import at this stage. The current StartupBot product reviews remain authoritative.
+The existing StartupBot product reviews remain authoritative.
 Only the pinned source plan and its exact intermediate vendor commit may use
 the 26 source reviews. Review reconciled product files separately under the
 [policy](../../../compliance/README.md), including any notice replacements.

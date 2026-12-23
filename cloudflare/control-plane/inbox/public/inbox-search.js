@@ -1,5 +1,5 @@
 import { addresses, contactSuggestions, excerpt } from "./inbox-suggestions.js";
-import { roomTime } from "./inbox-tools.js";
+import { deviceCalendar, roomTime } from "./inbox-tools.js";
 
 export function contactTarget(value) {
   const text = value.trim().replace(/^@(?=[^@]+@)/, "");
@@ -128,6 +128,7 @@ export function messageSearch(options) {
       try {
         const page = await api("rooms/search", { query, before }, state.request.signal);
         if (active !== state) return;
+        const localCalendar = deviceCalendar();
         for (const hit of page.hits) {
           const room = byId.get(hit.room);
           if (!room) continue;
@@ -138,7 +139,10 @@ export function messageSearch(options) {
           const text = node("span", ""), head = node("span", "");
           text.className = "room-name";
           head.className = "room-line";
-          head.append(node("strong", roomName(room)), node("time", roomTime(new Date(hit.created), language)));
+          const created = new Date(hit.created);
+          const time = node("time", roomTime(created, language, localCalendar));
+          time.dateTime = created.toISOString();
+          head.append(node("strong", roomName(room)), time);
           text.append(head);
           if (!hidePreview(room)) {
             const preview = node("small","");

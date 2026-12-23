@@ -115,7 +115,8 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
     ...announcementConditions(s),
   }), sameFields);
   const dispatch = useStoreDispatch();
-  const promotions = upstreamPromotionsEnabled() && promotionsEnabled(config);
+  const browserWorkspace = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
+  const promotions = !browserWorkspace && upstreamPromotionsEnabled() && promotionsEnabled(config);
   const remote = window.ogb?.remoteClient?.active === true;
   const local = localDesktopPage();
   const bridge = !remote && local ? window.ogb?.cloudAccount : undefined;
@@ -326,7 +327,7 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
     : !viewer || (desktop && !desktopState) || organization === null || firstChat === null || mausBotFirst || moving === null || grokLanding || grokBlocked ? null : true;
   // What's new: once some bot has answered, the launch a new install's welcome finished in included. Never in the launch
   // MausBot's card took, over a first run's own screens or another dialog, during a live call or a move.
-  const whatsNewNow = !whatsNewOwed || moving || firstChat === true || launchDialogShown() === "mausbot" ? false
+  const whatsNewNow = browserWorkspace || !whatsNewOwed || moving || firstChat === true || launchDialogShown() === "mausbot" ? false
     : whatsNewState === "loading" || !viewer || organization === null || (desktop && !desktopState) || firstChat === null || mausBotFirst || moving === null || whatsNewBlocked ? null : true;
   // A card from the project's announcements file: never in the launch a welcome or MausBot's card took, else the built-in
   // sponsor card's exclusions, and src/lib/announcements.ts's rules for which card and for whom (once per person, one
@@ -345,7 +346,7 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   // organization's desktop; never in the launch a welcome or MausBot's card took, before a first reply, over a first run's
   // own screens or another dialog, during a live call or a move.
   const teamsSeen = noticeSeen(record, TEAMS_NOTICE) || Boolean(desktopState?.seen.includes(TEAMS_NOTICE));
-  const teamsHere = !branded && whatsNewTeam !== null && !teamsSeen && !whatsNewOwed;
+  const teamsHere = !browserWorkspace && !branded && whatsNewTeam !== null && !teamsSeen && !whatsNewOwed;
   const teamsBlocked = useOtherDialogOpen(teamsHere, true) || liveCall;
   const teamsNow = !teamsHere || moving || afterWelcome === true ? false
     : organization === null || !viewer || (desktop && !desktopState) || afterWelcome === null || mausBotFirst || moving === null || teamsBlocked ? null : true;

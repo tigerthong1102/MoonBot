@@ -15,6 +15,8 @@ export interface SuggestedReplyInput {
   botId?: string;
   threadId: string;
   messages: readonly SuggestionRow[];
+  /** Browser responses may arrive with the very first ask in the same snapshot. */
+  localSendId?: string;
   /** The bot is working on this thread. */
   working: boolean;
   /** Something else comes first: an approval waits, a message is queued, a reply is being quoted, or the field is locked. */
@@ -63,13 +65,18 @@ export function useSuggestedReply(input: SuggestedReplyInput): SuggestedReply {
     if (sameThread && draft && replyId && (offered.get(threadId)?.after === replyId || asked.get(threadId) === replyId)) declined.set(threadId, replyId);
   }, [threadId, draft, replyId]);
 
-  const live = on && Boolean(botId) && ((watched.threadId === threadId && watched.worked) || sent) && !held && !draft && !attached;
+  const ownReply = input.localSendId && exchange && input.messages.some(
+    row => row.id === exchange.askId && (row as {sendId?:string}).sendId === input.localSendId,
+  );
+  const live = on && Boolean(botId) && (ownReply || (watched.threadId === threadId && watched.worked) || sent) && !held && !draft && !attached;
   useEffect(() => {
     if (!live || !replyId || asked.get(threadId) === replyId) return;
     const stop = new AbortController();
     const timer = setTimeout(() => {
       asked.set(threadId, replyId);
-      api<{ text?: string | null }>("/api/suggested-reply", { method: "POST", body: JSON.stringify({ botId, threadId, after: replyId }), signal: stop.signal })
+      api<{ text?: string | null }>("/api/suggested-reply", { method: "POST", body: JSON.stringify({ botId, threadId, after: replyId,
+        ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && {webSelection:
+          (input.messages.find(m=>m.id===replyId) as {modelSelection?:unknown}|undefined)?.modelSelection}) }), signal: stop.signal })
         .then((answer) => {
           if (stop.signal.aborted || !answer?.text) return;
           offered.set(threadId, { after: replyId, text: answer.text });

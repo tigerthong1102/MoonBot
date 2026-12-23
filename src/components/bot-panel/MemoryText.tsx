@@ -1,6 +1,7 @@
 // Modified for StartupBot.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
+import { BrowserMemoryReview } from "../BrowserMemoryReview";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { fetchThreadNotes, saveThreadNotes, type MemoryDoc, type TextSaveResult, type ThreadNotesDoc } from "@/lib/memory";
@@ -84,6 +85,14 @@ export function MemoryText({ label, doc, placeholder, save, attr, botName }: {
   persistRef.current = persist;
   useEffect(() => () => void persistRef.current(), []);
 
+  const changeText = (value: string) => {
+    latest.current = value;
+    setText(value);
+    if (conflict.current) return;
+    setStatus("idle");
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void persistRef.current(), AUTOSAVE_MS);
+  };
   const hint = status === "saving" ? t("common.saving") : status === "saved" ? t("common.saved") : status === "error" ? t("botPanel.library.memoryError") : "";
   return (
     <section data-memory-scope={attr} className="group/memory flex flex-col gap-1">
@@ -100,16 +109,11 @@ export function MemoryText({ label, doc, placeholder, save, attr, botName }: {
         className="chat-text block w-full resize-none overflow-hidden rounded-[8px] bg-transparent px-3.5 py-1.5 text-[15px] font-normal text-ink caret-accent outline-none [overflow-wrap:anywhere] whitespace-pre-wrap placeholder:text-ink-tertiary hover:bg-ink/[0.02] focus:bg-ink/[0.03] transition-colors duration-[120ms] motion-reduce:transition-none"
         value={text}
         placeholder={placeholder}
-        onChange={(event) => {
-          latest.current = event.target.value;
-          setText(event.target.value);
-          if (conflict.current) return;
-          setStatus("idle");
-          if (timer.current) clearTimeout(timer.current);
-          timer.current = setTimeout(() => void persistRef.current(), AUTOSAVE_MS);
-        }}
+        onChange={(event) => changeText(event.target.value)}
         onBlur={() => void persistRef.current()}
       />
+      {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" &&
+        <BrowserMemoryReview text={text} change={changeText} busy={status==="saving" || status==="conflict" || status==="error"}/>}
       {status === "conflict" && <div role="alert" className="px-3.5 text-[13px] text-warning">
         <div>{t("memory.conflict.title", { name: botName })}</div>
         <button type="button" className="mr-3 underline" onClick={() => {

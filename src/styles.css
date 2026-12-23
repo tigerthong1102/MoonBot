@@ -4537,4 +4537,83 @@ button:disabled.bg-danger {
   [data-account-entry] form input {
     font-size: max(16px, var(--sb-content));
   }
+
+}
+
+/* The localized action wraps below the address when either label needs room. */
+.web-email-signin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  width: 100%;
+}
+.web-email-signin > label, .web-email-signin > [role="alert"] {
+  flex: 0 0 100%;
+}
+.web-email-signin > .web-credential {
+  flex: 1 1 336px;
+  width: auto;
+}
+.web-email-signin > button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.web-credential {
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+}
+.web-credential:focus {
+  border-color: var(--color-ink);
+  outline: 2px solid color-mix(in srgb, var(--color-ink) 16%, transparent);
+  outline-offset: 1px;
+}
+@media (max-width: 639px) {
+  .web-email-signin > button, .web-email-signin > .web-credential {
+    flex-basis: 100%;
+    width: 100%;
+  }
+}
+@media (pointer: coarse) {
+  .web-account-dialog [data-provider-grid] .ui-button-pill,
+  .web-account-dialog .ui-button-sm {
+    min-height: 40px;
+  }
+}
+@media (max-height: 500px) {
+  .web-account-dialog header img {
+    display: none;
+  }
+}
+
+/* The web workspace can be narrower than the window when the bot list is open. */
+[data-web-finder] { container-type: inline-size; min-width: 0; }
+@container (max-width: 690px) {
+  [data-web-finder] > header {
+    height: auto;
+    display: grid;
+    grid-template-columns: 40px minmax(0,1fr) auto 40px 40px;
+    grid-template-areas: "back search search search add" "folder folder views preview refresh";
+    gap: 6px;
+    padding: 8px;
+  }
+  [data-web-finder] > header > div { display: contents; }
+  [data-web-finder] > header > div:first-child > :not(:first-child) { display: none; }
+  [data-web-finder] > header > div:first-child > button:first-child { grid-area: back; }
+  [data-web-finder] > header > div:last-child > div:first-child { grid-area: folder; display: block; min-width: 0; }
+  [data-web-finder] > header > div:last-child > div:first-child > * { max-width: 100%; width: 100%; min-height: 40px; }
+  [data-web-finder] > header [role="group"] { grid-area: views; }
+  [data-web-finder] > header [data-finder-view] { width: 36px; height: 34px; }
+  [data-web-finder] > header > div > button { width: 40px; height: 40px; }
+  [data-web-finder] > header > div:last-child > button:first-of-type { grid-area: preview; }
+  [data-web-finder] > header > div:last-child > button:nth-of-type(2) { grid-area: refresh; }
+  [data-web-finder] > header [data-finder-add] { grid-area: add; justify-content: center; }
+  [data-web-finder] > header [data-finder-add] > span { display: none; }
+  [data-web-finder] > header label { grid-area: search; width: 100%; min-width: 0; height: 40px; margin: 0; }
+  [data-web-finder] > header input { font-size: 16px; }
 }

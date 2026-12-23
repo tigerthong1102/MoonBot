@@ -1,3 +1,7 @@
+import { Switch } from "./SettingsPrimitives";
+import { MemoryPage } from "./bot-panel/pages";
+import { BrowserBotSkills, BrowserUsage } from "./BrowserSettings";
+import { DesktopRow } from "./BrowserDesktopRows";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { ChevronDown, Search, X } from "lucide-react";
 
@@ -61,12 +65,13 @@ export function BotSettingsDialog({ bot, overlay = false }: {
   const ownerOrAdmin = useOwnerOrAdmin();
   const teamName = useTeamName();
   const showsVault = useShowsBotVault();
+  const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1";
   const sections = BOT_SECTIONS
-    .filter((entry) => entry.id !== "slack" || slackUrl !== null)
+    .filter((entry) => entry.id !== "slack" || slackUrl !== null || web)
     .filter((entry) => entry.id !== "visibility" || (!window.ogb && ownerOrAdmin === true && !teamName))
-    .filter((entry) => entry.id !== "vault" || showsVault);
+    .filter((entry) => entry.id !== "vault" || showsVault || web);
   // Connected apps load only once the person searches; their names find the Access section.
-  const searchApps = useBotApps(bot, q !== "");
+  const searchApps = useBotApps(bot, !web && q !== "");
   const appNames = searchApps.apps.flatMap((app) => [app.label, app.slug]);
   const visibleSections = sections.filter((entry) => sectionMatches(entry, q, appNames));
 
@@ -112,6 +117,21 @@ export function BotSettingsDialog({ bot, overlay = false }: {
   }, [dispatch]);
 
   const renderSectionBody = (id: (typeof BOT_SECTIONS)[number]["id"]) => {
+    if(web){
+      switch(id){
+        case "skills":return <BrowserBotSkills key={bot.id} botId={bot.id}/>;
+        case "usage":return <BrowserUsage key={bot.id} botId={bot.id}/>;
+        case "memory":return <>
+          <label className="mb-3 flex items-center justify-between gap-3 p-2 text-sm">
+            {t("memory.enable")}
+            <Switch checked={bot.memoryEnabled!==false} aria-label={t("memory.enable")}
+              onClick={()=>derived.patch({memoryEnabled:bot.memoryEnabled===false})}/>
+          </label>
+          <MemoryPage bot={bot} derived={derived}/>
+          <DesktopRow name={t("memory.upkeep.title")} anchor="upkeep"/>
+        </>;
+      }
+    }
     switch (id) {
       case "overview":
         return overview === null && overviewError ? (
@@ -247,7 +267,7 @@ export function BotSettingsDialog({ bot, overlay = false }: {
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {visibleSections.length === 0 && (
             <div className="px-4 py-4 text-[13px] leading-relaxed text-ink-secondary">
-              {searchEmptyText(query.trim(), appSearchPhase(searchApps))}
+              {web?t("botSettings.searchNone",{query:query.trim()}):searchEmptyText(query.trim(), appSearchPhase(searchApps))}
             </div>
           )}
           {sections.map((entry) => {
@@ -255,6 +275,16 @@ export function BotSettingsDialog({ bot, overlay = false }: {
             const label = sectionLabel(entry);
             const matched = sectionMatches(entry, q, appNames);
             if (!matched && id !== "memory") return null;
+            if(web && ["routines","access","permissions","slack","vault","visibility"].includes(id)){
+              const options=entry.headingKeys?.map(key=>t(key))??[];
+              return <div key={id} data-bot-settings-section={id} className="border-b border-hairline/30">
+                <DesktopRow name={label} anchor={id}/>
+                {options.length>0 && <details className="px-4 pb-2 text-sm text-ink-secondary">
+                  <summary className="cursor-pointer py-1">{t("botPanel.showMore")}</summary>
+                  {options.map((name,i)=><DesktopRow key={i} name={name} anchor={id+"-"+i}/>)}
+                </details>}
+              </div>;
+            }
             const open = !collapsed && section === id;
             return (
               <div

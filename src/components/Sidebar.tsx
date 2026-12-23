@@ -1,4 +1,6 @@
-/* Modified for StartupBot. */ import { chiefRole } from "@/lib/chief-role";
+/* Modified for StartupBot. */ import { DesktopMenuEntry } from "./BrowserDesktopButton";
+import { BrowserDownloads } from "./BrowserDownloads";
+import { chiefRole } from "@/lib/chief-role";
 import { groupDisplayName } from "@/lib/group-name";
 import { OrganizationIdentity } from "./OrganizationIdentity";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch } from "react";
@@ -1168,7 +1170,10 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
             <LayoutTemplate size={16} className="text-ink-secondary" />
             {t("sidebar.teamLibrary")}
           </button>}
-          {teamSettingsAllowed !== false && <button onClick={() => { setPlusOpen(false); setImportUrl(""); }} role="menuitem" className={plusItem}><FolderInput size={16} className="text-ink-secondary" />{t("sidebar.import")}</button>}
+          {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && teamSettingsAllowed !== false &&
+            <DesktopMenuEntry item={{key:"import-bot",label:t("sidebar.import"),icon:<FolderInput size={16}/>}}
+              onSelect={()=>{setPlusOpen(false);dispatch({type:"toggleAppSettings",open:true,section:"transfer"});}}/>}
+          {import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && teamSettingsAllowed !== false && <button onClick={() => { setPlusOpen(false); setImportUrl(""); }} role="menuitem" className={plusItem}><FolderInput size={16} className="text-ink-secondary" />{t("sidebar.import")}</button>}
           {advanced && archivedBots.length > 0 && (
             <button
               onClick={() => {
@@ -1426,6 +1431,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
         iconOnly={density === "icons"}
       />
 
+      {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && <BrowserDownloads compact={!phone && density === "icons"} />}
       {rail ? <SimpleRailFooter
         owner={cloudOwner}
         archived={archivedEntry}

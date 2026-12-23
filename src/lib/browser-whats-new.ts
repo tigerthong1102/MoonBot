@@ -121,3 +121,17 @@ export async function getBulletin(lang: Edition, region: string, signal: AbortSi
     last = { url, data, until: Date.now() + 60_000 };
   return data;
 }
+
+// Auto and worldwide follow the UI. An explicit market selects its publication.
+export function feedEdition(region:string, ui:Edition): Edition | null {
+  if(!regions.includes(region)) return ui;
+  const defaults:Record<string,string>={TW:"zh-tw",HK:"zh-tw",MO:"zh-tw",CN:"zh",BR:"pt-br",PT:"pt-br",IN:"hi",PK:"ur",PH:"fil",CH:"de",CA:"en",BE:"nl",SG:"en",GB:"en",US:"en",UA:"uk",VN:"vi",JP:"ja",DE:"de",KR:"ko",FR:"fr"};
+  const multi:Record<string,string[]>={CA:["fr","en"],CH:["de","fr","it"],BE:["fr","nl","de"],SG:["zh","en","ms","ta"],IN:["en","hi","ta","te","mr","gu","kn","ml","pa","bn","ur"]};
+  if(multi[region]?.includes(ui))return ui;
+  try {
+    const tag=defaults[region]??new Intl.Locale("und-"+region).maximize().language;
+    const id=copyFor(tag);
+    return id==="en" && tag!=="en" ? null : id;
+  }
+  catch {return null;}
+}

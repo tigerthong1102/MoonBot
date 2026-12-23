@@ -1,0 +1,10 @@
+[
+  {"type":"image","id":"openai","name":"OpenAI","model":"gpt-image-2"},
+  {"type":"image","id":"openai","name":"OpenAI","model":"gpt-image-1-mini"},
+  {"type":"image","id":"gemini","name":"Gemini","model":"gemini-2.5-flash-image"},
+  {"type":"image","id":"grok","name":"Grok","model":"grok-imagine-image-2.0"},
+  {"type":"image","id":"openrouter","name":"OpenRouter","model":"google/gemini-2.5-flash-image"},
+  {"type":"video","id":"grok","name":"Grok","model":"grok-imagine-video-1.5"},
+  {"type":"video","id":"gemini","name":"Gemini","model":"gemini-omni-1.2-flash"},
+  {"type":"video","id":"openrouter","name":"OpenRouter","model":"google/gemini-omni-1.2-flash"}
+]

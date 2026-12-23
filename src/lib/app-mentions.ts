@@ -30,5 +30,13 @@ export function taggedApps(text: string, choices: readonly { name: string; app: 
 /** A send's `apps` field: the tagged apps' slugs, or nothing when the line tags none. */
 export function appsField(text: string, choices: readonly { name: string; app: AppMention }[], others: readonly { name: string }[] = []): { apps?: string[] } {
   const apps = taggedApps(text, choices, others);
+  if(!apps.length && import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" &&
+    /^(?:ken[, ]+)?(?:please |hãy )?(?:đọc|tìm|xem|kiểm tra|liệt kê|tóm tắt|phân tích|read|check|list|find|show|summari[zs]e|analy[sz]e)\s/iu.test(text.trim())){
+    for(const choice of choices){
+      if(choice.name.length<3)continue;
+      const escaped=choice.name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+      if(new RegExp("(?:^|\\s)"+escaped+"(?=\\s|[.,?!:]|$)","iu").test(text))apps.push(choice.app.slug);
+    }
+  }
   return apps.length ? { apps } : {};
 }

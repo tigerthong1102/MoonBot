@@ -1,3 +1,4 @@
+import { fold } from "./inbox-suggestions.js";
 import { saveOnAndroid } from "./mobile-inbox-voice.js";
 import { botAddress } from "./inbox-share.js";
 import { language, t } from "./inbox-i18n.js";
@@ -40,7 +41,8 @@ export function roomMenu({ el, node, button, icon, api, refresh, decrypt, sender
     reconcile=undefined;
     for (const entry of tabs.children) entry.setAttribute("aria-pressed",String(entry.dataset.tab === tab));
     const members = tab === "members";
-    el("members").hidden = el("member-filter").hidden = !members;
+    el("members").hidden = filter.hidden = !members;
+    filter.oninput();
     results.hidden = members;
     results.replaceChildren();
     if (!members) void listPosts(tab, browsing).catch(fail);
@@ -116,9 +118,20 @@ export function roomMenu({ el, node, button, icon, api, refresh, decrypt, sender
     tabs.append(entry);
   }
   const filter = el("member-filter");
+  const hint = node("small", "");
+  hint.setAttribute("role", "status");
+  filter.after(hint);
   filter.oninput = () => {
-    const query = filter.value.trim().toLocaleLowerCase(language);
-    for (const row of el("members").children) row.hidden = !(row.textContent + " " + (row.dataset.search || "")).toLocaleLowerCase(language).includes(query);
+    const query = fold(filter.value.trim());
+    const needsPrefix = !!query && !query.startsWith("@");
+    const term = query.slice(1);
+    let found = false;
+    for (const row of el("members").children) {
+      row.hidden = needsPrefix || !fold(row.dataset.search ?? row.textContent).includes(term);
+      if (!row.hidden) found = true;
+    }
+    hint.hidden = filter.hidden || !query || found;
+    hint.textContent = hint.hidden ? "" : t(needsPrefix ? "personalInbox.searchHint" : "personalInbox.noMatches");
   };
   function confirm(title, label, submit, extra) {
     menu.className = "message-dialog message-delete";

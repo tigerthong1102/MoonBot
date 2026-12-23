@@ -40,7 +40,8 @@ class RosterLayoutTest {
     @Test
     fun `a search matches the name, the role chip and the preview`() {
         val rows = listOf(botSummary(preview = "shipped the release"))
-        assertEquals(1, RosterLayout.rows(rows, "Scout").size)
+        assertEquals(0, RosterLayout.rows(rows, "Scout").size)
+        assertEquals(1, RosterLayout.rows(rows, "@Scout").size)
         assertEquals(1, RosterLayout.rows(rows, "research").size)
         assertEquals(1, RosterLayout.rows(rows, "SHIPPED").size)
         assertEquals(0, RosterLayout.rows(rows, "kangaroo").size)

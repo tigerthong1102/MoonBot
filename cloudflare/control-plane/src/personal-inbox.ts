@@ -1,3 +1,4 @@
+import { groupContacts } from "./inbox-contacts";
 import { inspectSkill } from "./inbox-scanner";
 import { exportHistory, searchHistory, visiblePost } from "./inbox-history";
 import { checkOutreach, day, limit, unsafeIntroduction, requestBanner, spamReport } from "./inbox-safety";
@@ -104,7 +105,7 @@ function changed(result: D1Result) {
 async function roomDetail(db: D1Database, user: string, room: string, before: number, now: number, exact: boolean) {
   const [access, members, posts, requests, bans] = await db.batch<Row>([
     db.prepare(`SELECT r.owner,r.approval,r.public_key IS NOT NULL AS isPublic,r.announcements,r.ttl_days AS ttlDays,
-      (SELECT json_group_array(json_object('id',b.id,'name',b.name,'owner',CASE WHEN r.handles_only=1 AND u.id!=?2 THEN '@'||(SELECT handle FROM inbox_twin_handles WHERE owner=u.id) ELSE u.email END,'muted',coalesce(1-s.banned,0)))
+      (SELECT json_group_array(json_object('id',b.id,'name',b.name,'username',b.username,'owner',CASE WHEN r.handles_only=1 AND u.id!=?2 THEN '@'||(SELECT handle FROM inbox_twin_handles WHERE owner=u.id) ELSE u.email END,'muted',coalesce(1-s.banned,0)))
         FROM inbox_room_bots rb JOIN inbox_bots b ON b.id=rb.bot JOIN "user" u ON u.id=rb.owner
         LEFT JOIN inbox_bot_restrictions s ON s.room=rb.room AND s.bot=rb.bot WHERE rb.room=r.id) AS roomBots,
       (SELECT json_group_array(q.id) FROM inbox_routine_questions q JOIN inbox_group_twins seat
@@ -195,6 +196,10 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     return twinMission(req,db,user,beforeOutreach);
   }
   if (url.pathname === "/api/twin-direct") return twinSettings(req,env,user,beforeOutreach);
+  if (url.pathname === "/api/rooms/contacts" && req.method === "GET") {
+    await limit(db, user, "inbox_contacts", 30, 60_000);
+    return groupContacts(db, user);
+  }
   if (url.pathname === "/api/rooms/search" && req.method === "POST") {
     const input = await body(req, z.strictObject({
       query: z.string().trim().min(1).max(128),
@@ -237,9 +242,12 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     }
     return roomBots(req,db,botRoom[1],user,env);
   }
-  if (url.pathname === "/api/groups" && req.method === "GET") {
+  if (url.pathname === "/api/groups" && (req.method === "GET" || req.method === "POST")) {
     await limit(db,user,"inbox_directory",60,60000);
-    return publicGroups(db,user,url.searchParams.get("search") ?? "");
+    const term = req.method === "POST"
+      ? (await body(req, z.strictObject({ search: z.string().max(80) }), 1024)).search
+      : url.searchParams.get("search") ?? "";
+    return publicGroups(db, user, term);
   }
   if (url.pathname === "/api/join" && req.method === "POST") {
     await limit(db, user, "inbox_join", 60, 86400_000);
@@ -333,8 +341,8 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
           `SELECT r.id,r.kind,r.title,r.encrypted,${missionSummary} AS mission,
         CASE WHEN r.twin_dm=1 THEN CASE WHEN coalesce(t.enabled,0)=0 THEN 'off' WHEN NOT ${twinCanReceive} THEN 'budget' ELSE t.mode END END AS twinState,m.join_as AS joinAs,m.state,m.after_seq AS afterSeq,CASE WHEN m.state='active' THEN r.revision ELSE 0 END AS revision,m.admin,m.muted,m.silenced,r.announcements,r.owner=?1 AS isOwner,
         CASE WHEN r.kind='direct' AND m.state='active' THEN (
-          SELECT CASE WHEN r.twin_dm=1 AND peer.person=r.contact_peer THEN coalesce(n.twin_name,'@AITwin.'||n.handle)
-            ELSE coalesce(n.display_name,'@'||n.handle) END
+          SELECT CASE WHEN r.twin_dm=1 AND peer.person=r.contact_peer THEN json_array(n.twin_name,'@AITwin.'||n.handle)
+            ELSE json_array(n.display_name,'@'||n.handle) END
           FROM inbox_members peer JOIN inbox_twin_handles n ON n.owner=peer.person
           WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1
         ) END AS chatName,
@@ -363,7 +371,11 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         intro:!!room.firstText, silent:!!room.silenced,
       })) });
       for (const room of rooms.results) {
-        if (!room.chatName) delete room.chatName;
+        if (room.chatName) {
+          const [name, address] = JSON.parse(String(room.chatName));
+          room.chatName = name || address;
+          if (name) room.chatHandle = address;
+        } else delete room.chatName;
         if (!room.encrypted) delete room.encrypted;
         if (room.joinAs === "person") delete room.joinAs;
         if (room.twinState === null) delete room.twinState;

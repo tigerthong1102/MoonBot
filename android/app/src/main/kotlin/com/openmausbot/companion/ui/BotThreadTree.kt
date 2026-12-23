@@ -43,7 +43,9 @@ internal fun rosterThreadRows(
     untitled: String,
     queuedThreadIds: Set<String> = emptySet(),
 ): List<ChatSummary> {
-    val matching = RosterLayout.rows(summaries, query).mapTo(mutableSetOf()) { it.id }
+    val visible = RosterLayout.rows(summaries, query)
+    if (query.trimStart().startsWith("@")) return visible
+    val matching = visible.mapTo(mutableSetOf()) { it.id }
     return summaries.filter { summary ->
         summary.id in matching || (summary.chat as? Chat.BotChat)?.bot
             ?.threadGroups(matching = query, queuedThreadIds = queuedThreadIds, untitled = untitled)?.isNotEmpty() == true

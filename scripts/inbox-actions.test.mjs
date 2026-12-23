@@ -118,7 +118,7 @@ it("does not forward or delete from a stale selection after membership changes",
 
 function setupConversation() {
   document.body.innerHTML = '<form id="compose"><div><textarea id="draft" style="padding:4px;line-height:20px"></textarea><button id="expand-draft" type="button"></button></div></form>';
-  for (const id of ["history","jump-latest","posts","find-bar","find-count","composer-more","extra-tools","find","find-close","find-prev","find-next","expressions"]) {
+  for (const id of ["history","jump-latest","posts","find-bar","find-results","find-count","composer-more","extra-tools","find","find-close","find-prev","find-next","expressions"]) {
     document.body.append(Object.assign(document.createElement("div"), { id, hidden: true }));
   }
   el("find-bar").append(Object.assign(document.createElement("input"), { id: "find-text" }));

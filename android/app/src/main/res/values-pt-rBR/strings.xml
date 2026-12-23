@@ -238,6 +238,7 @@
     <string name="ui_schedule">Agendamento</string>
     <string name="ui_search">Buscar</string>
     <string name="ui_search_apps">Buscar apps</string>
+    <string name="ui_search_hint">Buscar · @ para bots</string>
     <string name="ui_search_threads">Buscar conversas</string>
     <string name="ui_section_name">Nome da seção</string>
     <string name="ui_select_text">Selecionar texto</string>

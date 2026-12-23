@@ -23,6 +23,7 @@ for (const name of ["brotli_wasm.js", "brotli_wasm_bg.wasm"]) {
 await copyFile(join(pkg, "LICENSE"), join(out, "LICENSE"));
 
 const sharedKeys = new Set([
+  "composer.mention.people", "composer.mention.bots", "composer.mention.groups", "settings.vault.filter.all",
   "room.panel.members", "inbox.action.more", "notifications.title", "chat.newMessagesAria", "native.tray.open", "call.live.mute", "call.live.unmute", "connectedWorkspaces.create",
   "publishedApps.card.preview", "skills.library.title", "apps.localPanels.invalid", "apps.localPanels.title", "browser.page.chooseFile",
   "activity.tool.team.askBot", "sidebar.search", "trace.action.back", "skills.library.noMatches",
@@ -48,6 +49,10 @@ const languageNames = JSON.parse(await readFile(new URL("../../../shared/app-lan
 for (const locale of Object.keys(languageNames)) {
   const path = new URL("../../../src/locales/" + locale + ".json", import.meta.url);
   const catalog = JSON.parse(await readFile(path, "utf8"));
+  catalog["settings.vault.filter.all"] ??= ({
+    de: "Alle", es: "Todo", fr: "Tout", hi: "सभी", uk: "Усі", tr: "Tümü", pl: "Wszystko",
+    ru: "Все", ko: "전체", fa: "همه",
+  })[locale];
   const alerts = { de: "Neue Nachrichten", fr: "Nouveaux messages", hi: "नए संदेश", uk: "Нові повідомлення", fa: "پیام‌های جدید" };
   catalog["chat.newMessagesAria"] ??= alerts[locale] ?? catalog["personalInbox.messages"];
   const reconnect = { de:"Verbindung wird wiederhergestellt…", es:"Reconectando…", fr:"Reconnexion…",

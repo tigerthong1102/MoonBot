@@ -23,6 +23,15 @@ it("keeps the group action under the pointer on join and closes it when admin ac
   );
   const more = document.querySelector("summary");
   update(1, true, ["me", "alex"]);
+  const entry = node("li", "Renée · Remove");
+  entry.dataset.search = "Renée @alex";
+  el("members").append(entry);
+  const filter = el("member-filter");
+  for (const [term,hidden] of [["alex",true], ["@alex",false], ["@renee",false], ["@remove",true], ["",false]]) {
+    filter.value = term;
+    filter.oninput();
+    expect(entry.hidden).toBe(hidden);
+  }
   more.click();
   const menu = document.querySelector("dialog");
   const bots = [...menu.querySelectorAll("button")].find(b => b.textContent === "personalInbox.bots");

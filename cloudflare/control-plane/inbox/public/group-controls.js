@@ -49,7 +49,7 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
     const name = m.twinOnly ? m.twinName || "@AITwin." + m.twinHandle
       : m.displayName || (m.username ? "@" + m.username : m.email);
     const li = participant(name, role, m.muted, m.twinOnly);
-    li.dataset.search = [name,m.username,m.email].join(" ");
+    li.dataset.search = [name,m.username && "@" + m.username,m.email,m.twinOnly && "@AITwin." + m.twinHandle].join(" ");
     li.title = m.username ? "@" + m.username : m.email;
     if (manager && m.id !== me.id && !isOwner && (owner || !m.admin)) {
       const menu = participantMenu(name, "user:" + m.id);
@@ -75,14 +75,22 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
     list.append(li);
     if (m.twinInvited && !m.twinOnly) {
       const owner = m.displayName || m.username || m.email;
-      const label = m.twinHandle ? (m.twinName || "@AITwin." + m.twinHandle) + " · " + t("personalInbox.groupTwinTitle")
-        : t("personalInbox.groupTwinOwner", { owner });
-      list.append(node("li", label));
+      const address = m.twinHandle && "@AITwin." + m.twinHandle;
+      const title = m.twinName || address || t("personalInbox.groupTwinOwner", { owner });
+      const subtitle = [t("personalInbox.groupTwinTitle"), m.twinName && address].filter(Boolean).join(" · ");
+      const twin = participant(title, subtitle, m.muted, true);
+      twin.dataset.search = [title, address].filter(Boolean).join(" ");
+      list.append(twin);
     }
   }
   for (const bot of detail.bots ?? []) {
-    const label = t("personalInbox.botOwner",{bot:botAddress(bot,detail.bots),owner:bot.owner});
+    const member = detail.members.find(m => m.email === bot.owner);
+    const label = t("personalInbox.botOwner", {
+      bot: bot.username ? "@" + bot.username : botAddress(bot, detail.bots),
+      owner: member?.displayName || (member?.username ? "@" + member.username : bot.owner),
+    });
     const li=participant(bot.name,label,bot.muted,true);
+    li.dataset.search = [bot.name, bot.username && "@" + bot.username].filter(Boolean).join(" ");
     if (manager) {
       const menu=participantMenu(bot.name, "bot:" + bot.id);
       for (const action of [bot.muted ? "unmute" : "mute","remove","ban"]) {

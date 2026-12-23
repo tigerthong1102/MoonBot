@@ -1,3 +1,4 @@
+import { excerpt } from "./inbox-suggestions.js";
 function sameDate(date, value) {
   return date.toDateString() === value.toDateString();
 }
@@ -133,18 +134,52 @@ export function conversationTools({ el, t, status, getLanguage, latest, older, f
   window.visualViewport?.addEventListener("scroll", resizeViewport);
   resizeViewport();
 
+  const suggestions = el("find-results");
+  function dismissMatches() {
+    suggestions.hidden = true;
+    suggestions.replaceChildren();
+  }
   function search(step = 0, reveal = true) {
     if (bar.hidden) return;
+    if (step) dismissMatches();
     const language = getLanguage();
     const term = query.value.trim().normalize().toLocaleLowerCase(language);
     const matches = [];
+    const texts = new Map();
     for (const row of el("posts").querySelectorAll("[data-seq]")) {
       row.classList.remove("found");
       const content = row.querySelector("pre, .file-details strong, .voice-message strong, [data-filename]");
       const text = content?.dataset.filename ?? content?.textContent;
-      if (term && text?.normalize().toLocaleLowerCase(language).includes(term)) matches.push(row);
+      if (term && text?.normalize().toLocaleLowerCase(language).includes(term)) {
+        matches.push(row);
+        texts.set(row,text);
+      }
     }
     const count = matches.length;
+    if (!suggestions.hidden) {
+      suggestions.replaceChildren(...matches.slice(-12).reverse().map(row => {
+        const button = document.createElement("button");
+        button.type = "button";
+        const span = document.createElement("span");
+        span.dir = "auto";
+        excerpt(span,texts.get(row),term,language);
+        button.append(span);
+        const time = row.querySelector("time");
+        if (time) {
+          const stamp = document.createElement("time");
+          stamp.textContent = time.textContent;
+          button.append(stamp);
+        }
+        button.onclick = () => {
+          if (!row.isConnected) return;
+          selected = row.dataset.seq;
+          dismissMatches();
+          query.blur();
+          search();
+        };
+        return button;
+      }));
+    }
     const old = matches.findIndex(row => row.dataset.seq === selected);
     const index = old === -1 ? count - 1 : (old + step + count) % count;
     el("find-count").textContent = count ? t("chat.find.position", { index:index + 1, count }) : term ? t("chat.find.noResults") : "";
@@ -159,6 +194,7 @@ export function conversationTools({ el, t, status, getLanguage, latest, older, f
     }
   }
   function closeFind() {
+    dismissMatches();
     bar.hidden = true;
     query.value = "";
     selected = undefined;
@@ -199,7 +235,13 @@ export function conversationTools({ el, t, status, getLanguage, latest, older, f
     } catch(error) { fail(error); }
     finally { scanning = false; }
   }
-  query.oninput = () => { selected = undefined; search(); void scanHistory(); };
+  query.oninput = () => {
+    selected = undefined;
+    suggestions.hidden = !query.value.trim();
+    search();
+    void scanHistory();
+  };
+  query.onclick = () => { if (query.value.trim()) { suggestions.hidden = false; search(0,false); } };
   el("find-prev").onclick = () => search(-1);
   el("find-next").onclick = () => search(1);
   bar.onkeydown = event => {
@@ -237,6 +279,7 @@ export function conversationTools({ el, t, status, getLanguage, latest, older, f
   return {
     resizeDraft, reply, bottom, nearEnd,
     reveal(term, seq) {
+      dismissMatches();
       closeExtra();
       bar.hidden = false;
       el("find").setAttribute("aria-expanded", "true");

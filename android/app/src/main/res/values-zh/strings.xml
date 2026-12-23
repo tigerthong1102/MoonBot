@@ -238,6 +238,7 @@
     <string name="ui_schedule">运行计划</string>
     <string name="ui_search">搜索</string>
     <string name="ui_search_apps">搜索应用</string>
+    <string name="ui_search_hint">搜索 · 输入 @ 查找机器人</string>
     <string name="ui_search_threads">搜索对话</string>
     <string name="ui_section_name">分区名称</string>
     <string name="ui_select_text">选择文本</string>

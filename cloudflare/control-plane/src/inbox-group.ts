@@ -61,7 +61,8 @@ export async function publicGroups(db: D1Database, user: string, term: string) {
     AND NOT EXISTS(SELECT 1 FROM inbox_members WHERE room=r.id AND person=?2)
     AND NOT EXISTS(SELECT 1 FROM inbox_group_bans WHERE room=r.id AND person=?2)
     AND NOT EXISTS(SELECT 1 FROM inbox_blocks WHERE (person=?2 AND sender=r.owner) OR (sender=?2 AND person=r.owner))
-    ORDER BY r.title,r.id LIMIT 10`).bind(query,user).all<{title:string;token:string;members:number}>();
+    ORDER BY CASE WHEN lower(r.title)=?1 THEN 0 WHEN instr(lower(r.title),?1)=1 THEN 1 ELSE 2 END,
+      r.title COLLATE NOCASE,r.id LIMIT 10`).bind(query,user).all<{title:string;token:string;members:number}>();
   return json({ groups:rows.results });
 }
 

@@ -238,6 +238,7 @@
     <string name="ui_schedule">शेड्यूल</string>
     <string name="ui_search">खोजें</string>
     <string name="ui_search_apps">ऐप्स खोजें</string>
+    <string name="ui_search_hint">खोजें · बॉट के लिए @</string>
     <string name="ui_search_threads">थ्रेड खोजें</string>
     <string name="ui_section_name">सेक्शन का नाम</string>
     <string name="ui_select_text">टेक्स्ट चुनें</string>

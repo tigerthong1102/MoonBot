@@ -1,3 +1,4 @@
+import { matchingRooms, searchScopes } from "./inbox-suggestions.js";
 import { privacyControls } from "./inbox-privacy.js";
 import { invitationLanguages } from "./inbox-messages.js";
 import { installTwinDirect } from "./twin-direct.js";
@@ -467,6 +468,7 @@ function signedOut() {
   rooms = [];
   roomsLoaded = false;
   el("filter").value = "";
+  searchScope();
   inboxSearch.clear();
   el("create-room").reset();
   el("new-room").open = false;
@@ -746,7 +748,9 @@ function updateRoomSnippet(room) {
     target.replaceWith(roomSnippet(entry));
   }
 }
+const searchScope = searchScopes(el("filter"), el("rooms"), el("search-scopes"), t, renderRooms);
 const inboxSearch = messageSearch({
+  openRoom: select,
   openGroup: token => { joinToken = token; return showGroupInvitation(); },
   api, button, node, icon, t, roomName, hidePreview: room => preferences.hidePreview(room),
   openContact(target) {
@@ -781,20 +785,21 @@ const lastSeen = new Map();
 function renderRooms() {
   const list = el("rooms");
   const focusedRoom = list.contains(document.activeElement) ? document.activeElement.closest("button")?.dataset.room : null;
-  const query = el("filter").value.trim().toLocaleLowerCase(language);
+  const query = el("filter").value.trim();
+  const scope = searchScope();
   for (const room of rooms) {
     const key = [me.id,room.id,room.afterSeq].join("/");
     if ((room.id === current && !viewingSaved) || !lastSeen.has(key) || room.silenced || !room.lastSeq)
       lastSeen.set(key,room.lastSeq || 0);
   }
-  const visible = rooms.filter(room => [roomName(room), room.kind === "direct" && (room.isOwner ? room.title : room.inviter)]
-    .some(name => name && name.toLocaleLowerCase(language).includes(query)));
+  const visible = matchingRooms(rooms,query,scope,roomName);
   const existing = new Map(Array.from(list.children, row => [row.dataset.room, row]));
   const rows = visible.map((r) => {
     const name = roomName(r);
     const title = r.state === "pending" ? t("personalInbox.invitationLabel", { name }) : name;
     const selected = String(r.id === current && !viewingSaved);
     const snippet = roomSnippet(r);
+    if (query.startsWith("@") && r.chatHandle) snippet.textContent = r.chatHandle;
     const time = r.lastAt && roomTime(new Date(r.lastAt), language);
     const seenKey = [me.id,r.id,r.afterSeq].join("/");
     const unread = r.lastSeq > lastSeen.get(seenKey);
@@ -824,10 +829,11 @@ function renderRooms() {
     return row;
   });
   twinDirect.missions.update(rooms,current);
-  const own=twinDirect.missions.search(el("filter").value);
-  if (own) inboxSearch.clear();
-  const extra = own ?? inboxSearch.render(me, rooms, el("filter").value, language);
-  updateRows(list, [...rows, ...extra]);
+  const own = query.startsWith("@") && scope !== "people" ? twinDirect.missions.search(query) : null;
+  const extra = inboxSearch.render(me, rooms, query, language, scope, visible.length + (own?.length ?? 0));
+  const sections = query && rows.length && !query.startsWith("@") && scope==="all" ? [node("strong",t("composer.mention.groups"))] : [];
+  if (sections.length) sections[0].className = "search-heading";
+  updateRows(list, [...sections, ...rows, ...(own ?? []), ...extra]);
   if (focusedRoom) (list.querySelector('button[data-room="' + CSS.escape(focusedRoom) + '"]') ?? el("filter")).focus({preventScroll:true});
   list.setAttribute("aria-busy", String(!roomsLoaded));
   if (!roomsLoaded && !list.childElementCount) {
@@ -1296,6 +1302,7 @@ el("create-room").onsubmit = run(async event => {
   form.reset();
   createLabels();
   el("filter").value = "";
+  searchScope();
   inboxSearch.clear();
   await select(id);
   if (encrypted && input.kind!=="twin" && id===current && !privacy.locked() && !el("privacy").hidden) el("privacy").click();
@@ -2118,8 +2125,8 @@ document.addEventListener("visibilitychange", () => {
 });
 function chooseLanguage(tag) {
   setLanguage(tag);
-  el("filter").placeholder = t("sidebar.search") + " · " + t("personalInbox.contactTarget");
-  el("filter").setAttribute("aria-label", [t("personalInbox.search"), t("personalInbox.messages"), t("personalInbox.contactTarget")].join(", "));
+  el("filter").placeholder = t("personalInbox.searchHint");
+  el("filter").setAttribute("aria-label", t("personalInbox.searchHint"));
   tools.resizeDraft(true);
   preferences.localize();
   expressions.close();

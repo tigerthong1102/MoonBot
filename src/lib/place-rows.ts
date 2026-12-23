@@ -9,6 +9,7 @@
 // Everything here is keyed by a place, not by "My Cloud": today the places are this computer and My Cloud, and a
 // person's own always-on machine (a server of their own, or a computer at home) is meant to join the same list later
 // as one more place, with its own key, kind, name and state.
+import { identityMatches } from "./palette-rank";
 import type { Dispatch } from "react";
 import { BOT_BODY_IDS, type BotBodyId } from "../../shared/bot-body";
 import { MASCOT_FACE_COLORS, mascotBodyColorSchema, mascotMaterialSchema, type MascotFaceColor } from "../../shared/bot-avatar";
@@ -151,7 +152,7 @@ export function useOtherPlaceBots(query: string): readonly PlacedBot[] {
   const all = usePlacesTogetherPart(placedList);
   if (!query || !all.length) return all;
   if (lastSearch.all !== all || lastSearch.query !== query) {
-    lastSearch = { all, query, found: all.filter((bot) => bot.name.toLowerCase().includes(query) || bot.title.toLowerCase().includes(query)) };
+    lastSearch = { all, query, found: identityMatches(all,query) };
   }
   return lastSearch.found;
 }

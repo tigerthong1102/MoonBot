@@ -890,13 +890,13 @@
     },
     "package.json": {
       "category": "C",
-      "sha256": "067b04138a90e2160a2f3e7a8b67842cb371ca7de47473d63fd4f5084617ad1a",
-      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. First-party manifest. Only the exact MIT @trycua/cua-driver version changes from 0.63.3. No new scripts or dependency names."
+      "sha256": "ac70666e42fc5e2cb7f0d84495b309f35ac4c891aedc214de2bc25f7349ddbbb",
+      "evidence": "Local OCR for #681 at be558c35af63f69c0e637f76efb1097f3557533c. See docs/compliance/ocr-681/README.md and docs/compliance/ocr-681/archives.json."
     },
     "pnpm-lock.yaml": {
       "category": "C",
-      "sha256": "b866bef5da9ab397d7604552e73a9f495251886499836f5148b19387829c083e",
-      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Only the SDK and six platform pins change. All seven tarballs match npm SHA-512 and GitHub SHA-256. npm publishing revision 7f9325382e3afa9c5f4b162f4be1f5eb623a191a. Native packages retain MIT AND MPL-2.0 and category B release holds in reviewed-inputs.tsv. No binaries committed."
+      "sha256": "694ba311b32a483ba4c6e292fef86a17ee843e16cbc5d254f893d690026f7a83",
+      "evidence": "Local OCR for #681 at be558c35af63f69c0e637f76efb1097f3557533c. See docs/compliance/ocr-681/README.md and docs/compliance/ocr-681/archives.json."
     },
     "third_party/cua-driver/about.toml": {
       "category": "C",
@@ -932,6 +932,16 @@
       "category": "A",
       "evidence": "PR #666. Only adds the first-party scanner test command. Browser and Worker share the root jose 6.2.10 dependency. Its MIT notice remains in the browser build.",
       "sha256": "e50ce85e9d16e8cb155ffb33b26ddb89f73689cea7685891f902231b131629ab"
+    },
+    "third_party/bundle-licenses/README.md": {
+      "category": "C",
+      "sha256": "48b2266a737c06c4e8260c9bf142c04767a273d60fdc98ae2a7efe28fd3a013d",
+      "evidence": "Local OCR for #681 at be558c35af63f69c0e637f76efb1097f3557533c. See docs/compliance/ocr-681/README.md and docs/compliance/ocr-681/archives.json."
+    },
+    "third_party/bundle-licenses/tesseract-data-1.0.0.txt": {
+      "category": "A",
+      "sha256": "3ae6a582713143c94a63fc3d89dc7be563bf15c6e435bf56f81fefa040c52ffc",
+      "evidence": "Local OCR for #681 at be558c35af63f69c0e637f76efb1097f3557533c. See docs/compliance/ocr-681/README.md and docs/compliance/ocr-681/archives.json."
     }
   },
   "imports": {

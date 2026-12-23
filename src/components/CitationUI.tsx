@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { visibleMessages } from "@/state/snapshot-navigation";
 import { useStoreRef } from "@/state/store-ref";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { createPortal } from "react-dom";
@@ -385,14 +386,16 @@ function ForwardedCitation({ citation }: { citation: CitationAttachment }) {
   return <CitationBadge citation={citation} onNavigate={async () => {
     const { ownerType, ownerId, threadId, messageId } = citation.source;
     const state = store.state();
-    const owner = (ownerType === "bot" ? state.bots : state.groups).find(o => o.id === ownerId);
+    const bot = ownerType === "bot" ? state.bots.find(b => b.id === ownerId) : undefined;
+    const owner = ownerType === "bot" ? bot : state.groups.find(group => group.id === ownerId);
     if (!owner || (owner.threadId !== threadId && !owner.tasks?.some(task => task.threadId === threadId))) return false;
     if (owner.threadId === threadId && !owner.hasMore && !owner.messages.some(m => m.id === messageId)) return false;
+    const onActivePath = !bot || (bot.threadId === threadId && visibleMessages(bot).some(message => message.id === messageId));
     const { landOnSearchHit } = await import("@/lib/focus-message");
     await landOnSearchHit({
       ...(ownerType === "bot" ? { botId: ownerId } : { groupId: ownerId }),
       messageId, threadId,
-      snippet: "", matchStart: 0, matchLength: 0, onActivePath: true,
+      snippet: "", matchStart: 0, matchLength: 0, onActivePath,
     }, state, store.dispatch, threads);
     return true;
   }} />;

@@ -74,11 +74,10 @@ export async function landOnSearchHit(
   if (bot && !hit.onActivePath) {
     const branch = await api(`/api/bots/${bot.id}/active-branch`, {
       method: "POST",
-      body: JSON.stringify({ messageId: hit.messageId, threadId: hit.threadId }),
+      body: JSON.stringify({ messageId: hit.messageId, threadId: hit.threadId, onlyIfHidden: true }),
     });
-    if (branch?.activeLeafId) {
-      dispatch({ type: "threadActive", threadId: hit.threadId, activeLeafId: branch.activeLeafId });
-    }
+    if (!branch?.activeLeafId) throw new Error(t("chat.find.unavailable"));
+    dispatch({ type: "threadActive", threadId: hit.threadId, activeLeafId: branch.activeLeafId });
   }
   if (switchAlone) dispatch({ type: "switchTask", botId: switchAlone.id, threadId: hit.threadId, whole: true });
   dispatch({

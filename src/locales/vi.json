@@ -13903,6 +13903,8 @@
   "settings.notificationStatus.testBody": "Bạn sẽ thấy thông báo như thế này khi bot làm xong hoặc cần bạn.",
   "helperIntro.chip.notify": "Bật thông báo",
   "server.reports.off": "Phản hồi @devs đang tắt nên không có gì được gửi tới đội StartupBot. Để gửi báo cáo, hãy bật Giúp cải thiện StartupBot trong [Cài đặt → Quyền riêng tư]({link}).",
+  "settings.privacy.aiMetrics.title": "Chia sẻ thống kê sử dụng AI",
+  "settings.privacy.aiMetrics.subtitle": "Gửi cho Google Analytics tên model công khai, công cụ AI, loại tác vụ, kết quả, thời lượng, số token, số lần gọi công cụ, hình thức tính phí và chi phí được báo hoặc ước tính. Không gửi nội dung tác vụ.",
   "settings.privacy.usageData.title": "Giúp cải thiện StartupBot",
   "settings.privacy.usageData.subtitle": "Google Analytics nhận thông tin về các tính năng bạn dùng và mã cài đặt ngẫu nhiên. Khi bạn đăng nhập, Google Analytics còn nhận một mã đại diện cho tài khoản của bạn. Không gửi tin nhắn, tệp hay khóa. Tắt mục này cũng tắt phản hồi @devs và không tải biểu tượng trang web nào.",
   "settings.privacy.link": "Mỗi mục gửi những gì",

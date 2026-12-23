@@ -969,11 +969,10 @@ const bridge = {
     },
   },
   desktopAnalytics: {
-    enabled: () => {
-      if (analyticsChoice === undefined) analyticsChoice = savedAnalyticsChoice();
-      return analyticsChoice;
-    },
+    enabled: () => analyticsChoice === undefined ? (analyticsChoice = savedAnalyticsChoice()) : analyticsChoice,
     ...(isLocalPage ? { track: (name, milliseconds) => ipcRenderer.send("desktop-analytics:event", name, milliseconds), set: enabled => { analyticsChoice = enabled === true; return ipcRenderer.invoke("desktop-analytics:set", analyticsChoice); },
+      aiMetrics: () => ipcRenderer.sendSync("desktop-analytics:ai-read") === true,
+      setAiMetrics: enabled => ipcRenderer.invoke("desktop-analytics:ai-set", enabled === true),
       id: () => { try { const id = ipcRenderer.sendSync("desktop-analytics:id"); return typeof id === "string" ? id : null; } catch { return null; } } } : {}),
   },
   desktopLanguage: {

@@ -13781,6 +13781,8 @@
   "settings.notificationStatus.testBody": "Ne vedrai una così quando un bot finisce o ha bisogno di te.",
   "helperIntro.chip.notify": "Attiva le notifiche",
   "server.reports.off": "Il feedback @devs è disattivato, quindi non è stato inviato nulla al team di StartupBot. Per inviare segnalazioni, attiva Contribuisci a migliorare StartupBot in [Impostazioni → Privacy]({link}).",
+  "settings.privacy.aiMetrics.title": "Condividi le statistiche di utilizzo dell’IA",
+  "settings.privacy.aiMetrics.subtitle": "Invia a Google Analytics il nome pubblico del modello, il motore, il tipo di attività, l’esito, la durata, il numero di token e di chiamate agli strumenti, la modalità di fatturazione e il costo indicato o stimato. Il contenuto resta privato.",
   "settings.privacy.usageData.title": "Contribuisci a migliorare StartupBot",
   "settings.privacy.usageData.subtitle": "Google Analytics riceve dati sulle funzioni usate, un ID di installazione casuale e, dopo l’accesso, un ID account pseudonimizzato. Nessun messaggio, file o chiave. Disattivandolo si disattiva anche il feedback @devs e non si caricano icone dei siti.",
   "settings.privacy.link": "Cosa invia ciascuno",

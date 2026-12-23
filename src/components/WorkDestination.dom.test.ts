@@ -116,6 +116,7 @@ it("forwards to an editable draft with a bounded preview and opens the original 
   await act(async () => { await vi.dynamicImportSettled(); });
   await click("Go to source");
   await act(async () => { await vi.dynamicImportSettled(); });
+  expect(requests).not.toHaveBeenCalled();
   expect(dispatch).toHaveBeenCalledWith({ type: "select", id: "lead" });
   expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "focusMessage", threadId: "brief", messageId: "draft" }));
 });
@@ -150,4 +151,29 @@ it("navigates directly into a forwarded room thread without changing the group's
     ]);
     expect(requests).not.toHaveBeenCalled();
   } finally { vi.restoreAllMocks(); }
+});
+
+it("restores a forwarded bot reply on an inactive branch before focusing the reply", async () => {
+  const messages = [
+    { id: "first" }, { id: "hidden", parentId: "first" }, { id: "replacement", parentId: "first" },
+  ];
+  const branched = { ...bot, messages, activeLeafId: "replacement" };
+  const store = { state: { ...initialState, bots: [branched], groups: [group] }, dispatch } as unknown as StoreValue;
+  const { citationAttachment } = await import("@/lib/citations");
+  const quote = citationAttachment({ ownerType: "bot", ownerId: "lead", threadId: "brief", messageId: "hidden" },
+    { text: "Original answer", start: 0, end: 15, prefix: "", suffix: "" });
+  requests.mockResolvedValueOnce({ activeLeafId: "hidden" });
+  await act(async () => root.render(createElement(StoreContext.Provider, { value: store },
+    createElement(SentCitations, { citations: [quote], threadId: "today", onNavigate: vi.fn() }))));
+  await click("Original answer");
+  await click("Go to source");
+  await act(async () => { await vi.dynamicImportSettled(); });
+  expect(requests).toHaveBeenCalledWith("/api/bots/lead/active-branch", {
+    method: "POST", body: JSON.stringify({ messageId: "hidden", threadId: "brief", onlyIfHidden: true }),
+  });
+  expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
+    { type: "select", id: "lead" },
+    { type: "threadActive", threadId: "brief", activeLeafId: "hidden" },
+    { type: "focusMessage", threadId: "brief", messageId: "hidden", matchText: "" },
+  ]);
 });

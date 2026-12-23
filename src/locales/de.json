@@ -5514,6 +5514,8 @@
   "settings.notificationStatus.testBody": "So sieht es aus, wenn ein Bot fertig ist oder dich braucht.",
   "helperIntro.chip.notify": "Mitteilungen einschalten",
   "server.reports.off": "Das @devs-Feedback ist ausgeschaltet, deshalb wurde nichts an das StartupBot-Team gesendet. Um Berichte zu senden, schalte „StartupBot verbessern helfen“ in [Einstellungen → Datenschutz]({link}) ein.",
+  "settings.privacy.aiMetrics.title": "KI-Nutzungsstatistiken teilen",
+  "settings.privacy.aiMetrics.subtitle": "Google Analytics erhält den öffentlichen Modellnamen, die KI-Engine, Aufgabenart, Ergebnisstatus, Dauer, Token- und Werkzeugaufrufzahlen, Abrechnungsart und gemeldete oder geschätzte Kosten. Aufgabeninhalte bleiben privat.",
   "settings.privacy.usageData.title": "StartupBot verbessern helfen",
   "settings.privacy.usageData.subtitle": "Google Analytics erhält Daten zur Funktionsnutzung, eine zufällige Installations-ID und bei Anmeldung eine pseudonyme Konto-ID. Keine Nachrichten, Dateien oder Schlüssel. Wenn du das ausschaltest, ist auch das @devs-Feedback aus und es werden keine Website-Symbole geladen.",
   "settings.privacy.link": "Was jeweils gesendet wird",

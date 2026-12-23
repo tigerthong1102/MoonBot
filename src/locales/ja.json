@@ -13603,6 +13603,8 @@
   "settings.notificationStatus.testBody": "ボットが作業を終えたときや、あなたの対応が必要なときに、このような通知が表示されます。",
   "helperIntro.chip.notify": "通知をオンにする",
   "server.reports.off": "@devs フィードバックはオフのため、StartupBot チームには何も送信されませんでした。レポートを送るには、[設定 → プライバシー]({link}) で「StartupBot の改善に協力する」をオンにしてください。",
+  "settings.privacy.aiMetrics.title": "AI の利用統計を共有",
+  "settings.privacy.aiMetrics.subtitle": "モデルの公開名、エンジン、タスクの種類と成否、所要時間、トークン数、ツールの呼び出し回数、課金方式、報告額または推定費用を Google Analytics に送信します。タスクの内容は送信しません。",
   "settings.privacy.usageData.title": "StartupBot の改善に協力する",
   "settings.privacy.usageData.subtitle": "Google Analytics に機能の使用状況、ランダムなインストール ID、ログイン時には仮名化したアカウント ID を送信します。メッセージ、ファイル、キーは送りません。 オフにすると @devs フィードバックもオフになり、Web サイトのアイコンは読み込まれません。",
   "settings.privacy.link": "それぞれが送信する内容",

@@ -36,7 +36,7 @@ function Picker({ title, choices, close, preview }: { title: string; preview?: s
     }
   }
   return (
-    <div className="ui-scrim fixed inset-0 z-[100] flex items-center justify-center p-4"
+    <div className="ui-scrim fixed inset-0 z-[90] flex items-center justify-center p-4"
       onMouseDown={e => { if (e.target === e.currentTarget && !busy) close(); }}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-label={title} aria-modal="true"
         className="ui-modal flex max-h-[82dvh] w-full max-w-sm flex-col gap-3 p-4" onKeyDown={e => e.stopPropagation()}>

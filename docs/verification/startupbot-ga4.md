@@ -51,3 +51,32 @@ Kiểm tra Realtime hoặc DebugView trên property QA. Thử từ chối, bật
 - [Google tag](https://developers.google.com/analytics/devguides/collection/ga4/reference/config)
 - [Kiểm soát thu thập trên Firebase](https://firebase.google.com/docs/analytics/configure-data-collection)
 - [DebugView](https://firebase.google.com/docs/analytics/debugview)
+
+## Kiểm tra từ bản 1.0.3 trở đi
+
+- Desktop dùng chung mã đo cho macOS, Windows và Linux. Tạo tệp trống `~/.startupbot-exclude-analytics` (Windows dùng thư mục hồ sơ người dùng) và khởi động lại để loại trừ máy nội bộ khỏi luồng production. Tệp này nằm ngoài bộ cài. Khi chạy bản đóng gói từ công cụ tự động, đặt `STARTUPBOT_ANALYTICS_EXCLUDE=1` trước khi mở. Không dựa vào việc tiến trình mở qua Finder sẽ kế thừa biến môi trường. Không đưa tên, email, mã máy hay dấu loại trừ vào gói phân phối.
+- iOS dùng bộ đếm gốc của Firebase. Bản thử, TestFlight, thiếu biên nhận hợp lệ và XCTest không được gửi vào production. Khi kiểm tra từ App Store, tắt Help improve StartupBot trên thiết bị nội bộ trước khi sử dụng. Kiểm tra lại lựa chọn sau khi cài lại hoặc đổi thiết bị. Tắt analytics không xóa dữ liệu lịch sử.
+- Với từng phiên bản, thử cài sạch, mở lần hai và nâng cấp giữ hồ sơ trong môi trường cô lập. Desktop chỉ gửi app_first_open ở lần mở đầu đủ điều kiện, app_updated khi phiên bản thay đổi. Kiểm tra bản nâng cấp từ 1.0.2 bằng last-run-version.json. Không dùng số lần tải, số lần nâng cấp hay tổng các ngày để tính người dùng duy nhất. iOS dùng first_open và app_update tự động.
+- Chọn đúng stream Desktop hoặc iOS trong GA4 và tách theo hệ điều hành. Đọc Active users của cả kỳ, tổng User engagement tính bằng giây chia 60 ra phút. Không cộng thời gian từ các dòng khác vào tổng. Kiểm tra cửa sổ hoạt động, mất tiêu điểm, quay lại, nền và tắt chia sẻ. Chạy thử với dự án QA riêng và kiểm tra DebugView. Không bắn sự kiện giả vào production.
+- Báo cáo là phần đo được từ thiết bị đồng ý. Một người có thể có nhiều thiết bị. Cài lại, xóa hồ sơ, mất mạng, thoát đột ngột, thiết bị ngủ hoặc đổi lựa chọn chia sẻ có thể ảnh hưởng số đo. Không truy ngược dữ liệu trước khi có quyền chia sẻ.
+
+## Báo cáo nội bộ về model AI trên desktop
+
+Trong Admin → Custom definitions, dùng các trường cấp sự kiện dưới đây cho `ai_turn`. Tạo riêng trên QA trước khi cấu hình property thật. Chỉ cho người cần phân tích truy cập. Không cấp quyền GA4 cho bên nhận bản tin.
+
+| Trường | Ý nghĩa |
+|---|---|
+| ai_model, ai_engine | Model trong danh mục công khai kèm ứng dụng và bộ chạy. Tên riêng hoặc chưa hỗ trợ vào nhóm other. Bộ chạy không xác nhận nhà cung cấp cuối cùng. |
+| ai_trigger | owner, bot, routine, helper. Đây là nguồn khởi chạy. Không suy luận nội dung tác vụ. |
+| ai_outcome | ok, error, interrupted, ended hoặc unknown. Thành công kỹ thuật chưa xác nhận người dùng hài lòng. |
+| ai_tokens | complete, partial, unavailable. Tách lượt thiếu dữ liệu. |
+| ai_billing, ai_price_source | metered, subscription hoặc unknown và reported, estimated hoặc unknown. |
+| ai_input, ai_cached, ai_output | Chỉ số số nguyên. Input đã gồm phần cache. Tổng token bằng input cộng output. |
+| ai_tools, ai_tool_errors, ai_duration_ms | Lần gọi công cụ, lỗi, thời gian xử lý của lượt tính bằng mili giây. Tách khỏi thời gian người dùng tương tác. |
+| ai_cost_microusd | Số nguyên, chia 1.000.000 để ra USD. Tách riêng từng nhóm giá và phương thức thanh toán. Không suy ra hóa đơn hoặc chi phí của StartupBot. |
+
+Trong Explore, lọc theo tên sự kiện và luồng desktop production. Xem Event count và Total users theo model, sau đó tách theo nguồn khởi chạy và hệ điều hành. Báo cáo độ tin cậy dùng số lượt ok chia cho tổng ok và error, ghi riêng số lượt bị ngắt và không rõ kết quả. Tỷ lệ có giá bằng số lượt có nguồn giá xác định chia tổng lượt. Phân tích giá theo lượt đo được và nêu tỷ lệ thiếu. Đối soát chi phí công ty bằng hóa đơn và sổ thanh toán riêng.
+
+Một lượt là một dòng ghi nhận mới của bộ chạy, có thể là bước phụ trong tác vụ lớn. Chỉ tính khi desktop và chia sẻ chi tiết đã bật. Không đọc lại lịch sử. Bỏ qua dòng gắn email hoặc nguồn user, máy nội bộ bị loại trừ và máy chủ độc lập. Không dùng mẫu này để suy ra tất cả khách hàng hoặc thị phần toàn ngành. Số người theo từng model có thể trùng nhau. Không cộng số người giữa các hàng.
+
+Trước khi công bố, xác nhận phạm vi đồng ý và thông báo quyền riêng tư phù hợp với mục đích công bố. Chỉ dùng thống kê tổng hợp, không chia sẻ mã người dùng hay bản ghi từng lượt. Đề xuất ngưỡng nội bộ tối thiểu 30 người mỗi nhóm, kiểm tra thêm nguy cơ nhận diện từ nhóm nhỏ và từ chênh lệch giữa các kỳ. Ghi rõ thời gian, nền tảng, cỡ mẫu, số liệu thiếu và phương pháp.

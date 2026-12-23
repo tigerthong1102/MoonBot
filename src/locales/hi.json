@@ -4919,6 +4919,8 @@
   "settings.notificationStatus.testBody": "जब कोई बॉट काम पूरा करेगा या उसे आपकी ज़रूरत होगी, तो आपको ऐसी सूचना दिखेगी।",
   "helperIntro.chip.notify": "सूचनाएँ चालू करें",
   "server.reports.off": "@devs फ़ीडबैक बंद है, इसलिए StartupBot टीम को कुछ नहीं भेजा गया। रिपोर्ट भेजने के लिए [सेटिंग्स → निजता]({link}) में StartupBot को बेहतर बनाने में मदद करें चालू करें।",
+  "settings.privacy.aiMetrics.title": "एआई के इस्तेमाल के आँकड़े साझा करें",
+  "settings.privacy.aiMetrics.subtitle": "Google Analytics को मॉडल का सार्वजनिक नाम, इंजन, काम का प्रकार, स्थिति, अवधि, टोकन और टूल कॉल की संख्या, बिलिंग का तरीका और बताई गई या अनुमानित लागत भेजें। काम की सामग्री नहीं भेजी जाती।",
   "settings.privacy.usageData.title": "StartupBot को बेहतर बनाने में मदद करें",
   "settings.privacy.usageData.subtitle": "Google Analytics को सुविधाओं के उपयोग की जानकारी, एक रैंडम इंस्टॉलेशन आईडी और लॉग इन होने पर खाते की छद्म आईडी मिलती है। संदेश, फ़ाइलें या कुंजियाँ नहीं भेजी जातीं। इसे बंद करने से @devs फ़ीडबैक भी बंद हो जाता है और कोई वेबसाइट आइकन लोड नहीं होता।",
   "settings.privacy.link": "हर एक क्या भेजता है",

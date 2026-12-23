@@ -8319,6 +8319,8 @@
   "settings.notificationStatus.testBody": "Zobaczysz takie powiadomienie, gdy bot skończy albo będzie cię potrzebować.",
   "helperIntro.chip.notify": "Włącz powiadomienia",
   "server.reports.off": "Opinie @devs są wyłączone, więc nic nie zostało wysłane do zespołu StartupBot. Aby wysyłać zgłoszenia, włącz Pomóż ulepszać StartupBot w [Ustawienia → Prywatność]({link}).",
+  "settings.privacy.aiMetrics.title": "Udostępniaj statystyki użycia AI",
+  "settings.privacy.aiMetrics.subtitle": "Google Analytics otrzyma publiczną nazwę modelu, silnik, typ zadania, jego status, czas trwania, liczbę tokenów i wywołań narzędzi, sposób rozliczenia oraz zgłoszony lub szacowany koszt. Treść zadania pozostaje prywatna.",
   "settings.privacy.usageData.title": "Pomóż ulepszać StartupBot",
   "settings.privacy.usageData.subtitle": "Google Analytics otrzymuje dane o użyciu funkcji, losowy identyfikator instalacji i po zalogowaniu pseudonimowy identyfikator konta. Bez wiadomości, plików ani kluczy. Wyłączenie tej opcji wyłącza też opinie @devs i nie wczytuje żadnych ikon stron.",
   "settings.privacy.link": "Co wysyła każda z nich",

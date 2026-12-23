@@ -611,7 +611,7 @@ export function useComposerController({
     if (group) {
       (onSendGroup ?? dispatch)({ type: "sendGroup", groupId: group.id, mode: failedMode, ...(failed.followUp ? { followUp: failed.followUp } : {}), ...retry });
     } else if (bot) {
-      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...(failed.pointed ? { pointed: failed.pointed } : {}), ...appsField(failed.requestText, appChoices, bots), ...retry, onAccepted: () => recordSlashSkillUse(failed.text, failed.sendId) });
+      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...(failed.pointed ? { pointed: failed.pointed } : {}), ...(failed.webAppRoute ?? appsField(failed.requestText, appChoices, bots)), ...retry, onAccepted: () => recordSlashSkillUse(failed.text, failed.sendId) });
     }
   };
   const canWait = web && !!threadId && !locked && !guest && !recording && !pendingImage && !attachments.length &&
@@ -671,15 +671,16 @@ export function useComposerController({
     const sourceReferences = sentAttachments.flatMap(a => a.kind === "paste" && a.resource ? [a.resource] : []);
     const resolved = sourceReferences.length ? await sources.prepare(sentAttachments, sourceReferences) : sentAttachments;
     if (!resolved) return;
+    const fileTurn = web && Boolean(pendingImage || resolved.length);
     let sendChoices=appChoices;
-    if(web && bot && !group && !guest && /(?:^|\s)@|^(?:ken[, ]+)?(?:please |hãy )?(?:đọc|tìm|xem|kiểm tra|liệt kê|tóm tắt|phân tích|read|check|list|find|show|summari[zs]e|analy[sz]e)\s/iu.test(effectiveText.trim())){
+    if(web && !fileTurn && bot && !group && !guest && /(?:^|\s)@|^(?:ken[, ]+)?(?:please |hãy )?(?:đọc|tìm|xem|kiểm tra|liệt kê|tóm tắt|phân tích|read|check|list|find|show|summari[zs]e|analy[sz]e)\s/iu.test(effectiveText.trim())){
       const [{botAppsFrom,loadAppCards},{preloadConnectedApps},{appMentionChoices}]=await Promise.all([
         import("./bot-settings/useBotApps"),import("@/lib/connected-apps"),import("@/lib/app-mentions")]);
       const [inventory,cards]=await Promise.all([preloadConnectedApps(),loadAppCards()]);
       const {apps}=botAppsFrom(bot,inventory,cards);
       sendChoices=appMentionChoices(apps,{composioMcp:true},[...bots,...teammates.people]);
     }
-    const tagged=appsField(effectiveText,sendChoices,bots).apps;
+    const tagged = fileTurn ? undefined : appsField(effectiveText, sendChoices, bots).apps;
     if(web && bot && !group && !guest && tagged?.length &&
       /(?:^|\s)(send|delete|create|update|post|edit|share|gửi|xóa|xoá|tạo|sửa|đăng|chia sẻ)(?:\s|$)/iu.test(effectiveText) &&
       !/(?:^|\s)(read|list|find|show|summarize|đọc|liệt kê|tìm|xem|tóm tắt)(?:\s|$)/iu.test(effectiveText)){
@@ -736,15 +737,16 @@ export function useComposerController({
       if (freshPrompt && startedThread) dispatch({ type: "newTask", botId: bot.id });
       const points = effectiveChannelMode === "goal" ? null : takeAllPointed(sentThread, attachments); const page = effectiveChannelMode === "goal" ? undefined : openPageFor(sentThread);
       const pointed = points?.pointed;
+      const appRoute = fileTurn ? {} : appsField(body, sendChoices, bots);
       const sending: ComposerDraftSnapshot = {
-        ...sentDraft, ...(points ? { pointed: points.pointed, commentIds: points.commentIds } : {}),
+        ...sentDraft, ...(web ? { webAppRoute: appRoute } : {}), ...(points ? { pointed: points.pointed, commentIds: points.commentIds } : {}),
         sendId: restoredSendId(sentDraftId) === undefined ? sentDraft.sendId : restoredSendIdFor(sentDraftId, points?.commentIds ?? []) ?? randomUuid(),
       }; if (fromCiteCard) keepReadingPlaceFor(sending.sendId);
       if (web) browserSendId.current=sending.sendId;
       dispatch({
         ...webPhotos,
         type: "send", botId: bot.id, text: body, workBotUploadReceipts: sentDraft.workBotUploadReceipts, sendId: sending.sendId, replyToId: sentThread === threadId ? replyTo?.id : undefined, threadId: sentThread, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
-        ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...(web && (pendingImage || resolved.length) ? {} : appsField(body, sendChoices, bots)),
+        ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...appRoute,
         onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => recordSlashSkillUse(effectiveText, sentDraft.sendId)),
         onError: () => { if (restoreDraft(sending, points ? !points.fits() : false) === "restored") points?.restore(); },
       });

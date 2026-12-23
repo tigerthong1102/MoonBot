@@ -28,7 +28,7 @@ import type { NotificationLogEntry } from "../../shared/notification";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import { bumpThreadUpdatedAt, mergeTaskStamps, rewindThreadUpdatedAt } from "./thread-stamps";
 import { botOpensTo, closeTrayUnlessShown, closeUnpinnedTray, focusSwitchedWait, openBot, openThread, visibleNotificationThread, withRememberedTrayPin } from "./thread-navigation";
-import { patchGroupTask } from "./thread-edits"; import { unreadBeyondFrame, wholeBotFrame } from "./bot-thread-frame";
+import { applyGroupPatch, groupPatchPath, patchGroupTask } from "./thread-edits"; import { unreadBeyondFrame, wholeBotFrame } from "./bot-thread-frame";
 import type { EngineInstall } from "./engine-install"; import { holdRestoredUnread, launchNavigation } from "./read-visible";
 import { roomAdvisorText } from "@/lib/room-advisors";
 import { leafAfterOptimisticRollback, optimisticMessageId, optimisticUserMessage, sendArrived, sendReconciled } from "./optimistic-send";
@@ -604,6 +604,7 @@ export type Action =
   | {
       type: "patchGroup";
       groupId: string;
+      threadId?: string;
       patch: Partial<Pick<Group, "name" | "bulletin" | "description" | "memberIds" | "defaultResponder" | "turnsPerMember" | "pinnedMessageId" | "section">>;
     }
   | { type: "deleteGroup"; groupId: string }
@@ -1541,10 +1542,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       return threadId ? switchBotBranch(bumpTranscriptGeneration(state, threadId), action.botId, threadId, action.messageId) : state;
     }
     case "patchGroup":
-      return {
-        ...state,
-        groups: state.groups.map((g) => (g.id === action.groupId ? { ...g, ...action.patch } : g)),
-      };
+      return applyGroupPatch(state, action);
     case "pendingQueued": {
       if (state.consumedQueueIds[action.queueId]) {
         const consumedQueueIds = { ...state.consumedQueueIds };
@@ -2609,7 +2607,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         }
         case "patchGroup":
-          api(`/api/groups/${action.groupId}`, {
+          api(groupPatchPath(action), {
             method: "PATCH",
             body: JSON.stringify(action.patch),
           }).catch(showSavedState({ groupId: action.groupId }));

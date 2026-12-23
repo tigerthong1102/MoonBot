@@ -197,6 +197,17 @@ describe("channel draft delivery mode", () => {
     expect(retryPhotos({...failed, webImage:[webImage,webImage], webPhotoHistory:[false,true]}).webPhotoHistory).toEqual([false,true]);
   });
 
+  it.each([["image", {}], ["spreadsheet", {}], ["direct", { apps: ["gmail"] }]] as const)(
+    "keeps the original %s app route when the outbox retries @Gmail", (kind, route) => {
+      const draftId = "retry-" + kind;
+      const send = { draftId, revision: draftRevision(draftId), sendId: kind, threadId: kind, attachments: [],
+        text: "Read @Gmail", requestText: "Read @Gmail", webAppRoute: structuredClone(route) as { apps?: string[] },
+        ...(kind === "image" ? { webImage: "data:image/jpeg;base64,ZmFrZQ==" } : {}) };
+      markDraftEdited(draftId);
+      expect(recoverFailedComposerSend(send)).toBe("outbox");
+      expect(failedComposerSends(draftId)[0]?.webAppRoute).toEqual(route);
+    });
+
   it("keeps a newer chat draft when an older goal send fails", () => {
     const store = memoryStorage();
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store });

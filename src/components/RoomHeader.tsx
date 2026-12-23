@@ -12,6 +12,7 @@ import { openRoomPanel } from "@/lib/room-panel";
 import { chosenResponder, responderChoice, responderTitle } from "@/lib/room-responder";
 import { busyPlaceOf, roomSpeakerIds } from "@/lib/room-threads";
 import { contextTokens } from "@/lib/context-usage";
+import { roomMessagePin } from "@/state/thread-edits";
 import type { Bot, Group } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import type { RoomQueueEntry } from "../../shared/wire";
@@ -182,7 +183,7 @@ export function RoomHeader({
       pins={pinnedPreview(group.messages, group.pinnedMessageId, t("room.aBot"), false)}
       triggerClassName="transition-colors hover:bg-ink/[0.06]"
       onJump={(messageId) => dispatch({ type: "focusMessage", threadId: group.threadId, messageId })}
-      onUnpin={remoteClient ? undefined : () => dispatch({ type: "patchGroup", groupId: group.id, patch: { pinnedMessageId: "" } })}
+      onUnpin={remoteClient ? undefined : () => dispatch(roomMessagePin(group, ""))}
     />
   );
   const membersLabel = members.length === 1

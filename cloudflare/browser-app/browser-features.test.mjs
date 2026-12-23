@@ -700,6 +700,19 @@ test("Replies in private chats and group chats survive a reload and forks, and p
     const rows=copy.messages;
     assert.notEqual(rows[1].id,quoted.id);
     assert.equal(rows[2].replyToId,rows[1].id);
+    if(kind==="groups") {
+      const side=path+"/tasks/"+result.task.threadId;
+      assert.equal((await run(task,"PATCH",{pinnedMessageId:quoted.id})).status,200);
+      assert.equal((await run(side,"PATCH",{pinnedMessageId:quoted.id})).status,404);
+      assert.equal((await run(side,"PATCH",{pinnedMessageId:rows[1].id})).status,200);
+      const both=await load();
+      assert.equal(both.threadId,who.threadId);
+      assert.equal(both.pinnedMessageId,quoted.id);
+      assert.equal(both.tasks.find(t=>t.threadId===result.task.threadId).pinnedMessageId,rows[1].id);
+      assert.equal((await run(side,"PATCH",{pinnedMessageId:""})).status,200);
+      assert.equal((await load()).pinnedMessageId,quoted.id);
+      assert.equal((await load()).tasks.find(t=>t.threadId===result.task.threadId).pinnedMessageId,undefined);
+    }
     outside=quoted.id;
   }
 });

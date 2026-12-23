@@ -29,6 +29,8 @@ export function retryPhotos({webImage, webPhotoOnly, webPhotoHistory}: Pick<Fail
 }
 
 export interface FailedComposerSend {
+  /** The original web route, including an explicit empty route for files. Never infer apps from extracted text on retry. */
+  webAppRoute?: { apps?: string[] };
   webImage?: string | string[];
   webPhotoOnly?: boolean;
   webPhotoHistory?: boolean[];
@@ -591,6 +593,7 @@ export function recoverFailedComposerSend(sent: ComposerSendSnapshot, keepBeside
   sent = landedSend(sent);
   if (keepBeside || draftRevision(sent.draftId) !== sent.revision) {
     rememberFailedComposerSend(sent.draftId, {
+      ...(sent.webAppRoute ? { webAppRoute: sent.webAppRoute } : {}),
       ...(sent.webImage ? { ...retryPhotos(sent), webPhotoSizes:sent.webPhotoSizes, webPhotoOwners:sent.webPhotoOwners } : {}),
       sourceReferences: sent.sourceReferences,
       dataContext: sent.dataContext,

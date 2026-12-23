@@ -70,3 +70,20 @@ it("prefers a live patch over an older fetched copy while loading", () => {
   expect(loaded.forkPanel).toMatchObject({ loading: false, activeLeafId: source.id });
   expect(loaded.forkPanel?.messages[0]?.text).toBe("Updated");
 });
+
+it("updates a web side panel from its own snapshot without duplicating an in-flight send", () => {
+  const sent = addForkOptimistic(state(), { type: "send", botId: "bot", threadId: "fork", text: "Photo", sendId: "q" });
+  const refresh = { type: "forkPanelRefresh" as const, threadId: "fork", loadId: "load-1",
+    held: new Set(sent.forkPanel!.messages.map(m => m.id)),
+    page: { messages: [source], activeLeafId: source.id, hasMore: false } };
+  expect(reducer(sent, { ...refresh, loadId: "stale" })).toBe(sent);
+  expect(reducer(sent, refresh).forkPanel?.messages).toEqual(sent.forkPanel?.messages);
+  const confirmed = { ...source, id: "q1", sendId: "q", webPhoto: true, webGallery: { names: ["q.jpg"], auto: false } };
+  const reply: Message = { id: "r", parentId: "q1", role: "bot", kind: "text", text: "Read the photo", at: 3 };
+  const next = reducer(sent, { ...refresh, page: { ...refresh.page, messages: [source, confirmed, reply], activeLeafId: reply.id } });
+  expect(next.forkPanel?.messages).toEqual([source, confirmed, reply]);
+  expect(next.forkPanel?.activeLeafId).toBe("r");
+  expect(reducer(next, refresh)).toBe(next);
+  const receipt = { ...confirmed, webGallery: undefined };
+  expect(reducer(next, { type: "forkPanelMessage", threadId: "fork", message: receipt })).toBe(next);
+});

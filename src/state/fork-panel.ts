@@ -22,6 +22,7 @@ export interface ForkPanelState {
 export type ForkPanelAction =
   | { type: "forkMessage"; kind: "bot" | "group"; ownerId: string; threadId: string; messageId?: string; branchLeafId?: string; onSuccess?: () => void; onError?: (message: string) => void }
   | { type: "openForkPanel"; kind: "bot" | "group"; ownerId: string; threadId: string; loadId?: string; focusComposer?: boolean }
+  | { type: "forkPanelRefresh"; threadId: string; loadId: string; held: ReadonlySet<string>; page: ThreadPagesLoaded }
   | { type: "forkPanelLoaded"; threadId: string; loadId: string; messages: Message[]; activeLeafId: string | null; olderPending?: boolean }
   | { type: "forkPanelLoadFailed"; threadId: string; loadId: string }
   | { type: "forkPanelMessage"; threadId: string; message: Message; patch?: true }
@@ -35,6 +36,23 @@ export function reduceForkPanel(state: AppState, action: ForkPanelAction): AppSt
       return { ...state, settingsOpen: false, computerOpen: false, inspectorOpen: false, activityOpen: false,
         forkPanel: { kind: action.kind, ownerId: action.ownerId, threadId: action.threadId, messages: [], activeLeafId: null,
           loading: true, loadId: action.loadId ?? "", loadFailed: false, focusComposer: action.focusComposer } };
+    case "forkPanelRefresh": {
+      const panel = state.forkPanel;
+      if (!panel || panel.threadId !== action.threadId || panel.loadId !== action.loadId || panel.loading) return state;
+      const { messages, activeLeafId, hasMore } = action.page;
+      const kept = hasMore ? panel.messages.findIndex(m => m.id === messages[0]?.id) : 0;
+      if (kept < 0) return state;
+      // A receipt can outrun a snapshot which started while the send was pending.
+      // A newer snapshot will include the receipt. Never roll a confirmed row back.
+      const ids = new Set(messages.map(m => m.id));
+      const optimistic = (m: Message) => m.sendId && m.id === optimisticMessageId(m.sendId);
+      if (panel.messages.some(m => !action.held.has(m.id) && !ids.has(m.id) && !optimistic(m))) return state;
+      const arrived = new Set(messages.map(m => m.sendId).filter(Boolean));
+      const pending = panel.messages.filter(m => m.sendId && optimistic(m) && !arrived.has(m.sendId));
+      return { ...state, forkPanel: { ...panel,
+        messages: [...panel.messages.slice(0, kept), ...messages, ...pending],
+        activeLeafId: pending.at(-1)?.id ?? activeLeafId } };
+    }
     case "forkPanelLoaded": {
       const panel = state.forkPanel;
       if (panel?.threadId !== action.threadId || panel.loadId !== action.loadId) return state;
@@ -58,6 +76,8 @@ export function reduceForkPanel(state: AppState, action: ForkPanelAction): AppSt
       const optimisticId = action.message.sendId ? optimisticMessageId(action.message.sendId) : null;
       const replacedOptimistic = optimisticId && panel.messages.some((message) => message.id === optimisticId);
       const existing = panel.messages.some((message) => message.id === action.message.id);
+      if (existing && !action.patch && action.message.webPhoto && !action.message.webGallery &&
+          panel.messages.some(m => m.id === action.message.id && m.webGallery)) return state;
       if (action.patch && !existing && !replacedOptimistic) {
         // A patch to a row not shown yet waits outside the shown rows, for the page that brings the row in.
         if (!panel.loading && !panel.olderPending) return state;

@@ -751,3 +751,38 @@ test("Web reactions persist, reject forged identity, tolerate stale removal and 
     assert.equal(calls.length,count);
   }
 });
+
+test("The room feed opens a side task without moving another device, and only lists its own threads",async t=>{
+  const {run}=fixture(t);
+  const {bots:[ken]}=await run("bots");
+  const create=async()=> (await run("groups","POST",{memberIds:[ken.id]})).group;
+  const g=await create(), other=await create();
+  const path="groups/"+g.id, summaries=path+"/threads/summary";
+  const made=await run(path+"/tasks","POST",{activate:false});
+  const threadId=made.task.threadId, taskPath=path+"/tasks/"+threadId;
+  assert.notEqual(threadId,g.threadId);
+  assert.equal(made.group.threadId,g.threadId);
+  const write=(sendId,text)=>run(path+"/messages","POST",{threadId,sendId,text});
+  assert.equal((await write("first","🐾".repeat(401))).status,200);
+  assert.equal((await write("second","Next")).status,200);
+  const {threads}=await run(summaries);
+  assert.equal(threads.find(t=>t.threadId===g.threadId).first,null);
+  const card=threads.find(t=>t.threadId===threadId);
+  assert.equal(card.first.text,"🐾".repeat(400));
+  assert.equal(card.first.clipped,true);
+  assert.equal(card.replies,3);
+  assert.deepEqual(card.latest.map(r=>r.text),["Next","A reply"]);
+  assert.deepEqual(card.repliers,[{botId:ken.id},{person:{}}]);
+  assert.deepEqual((await run("groups/"+other.id+"/threads/summary")).threads.map(t=>t.threadId),[other.threadId]);
+  assert.equal((await run("groups/"+other.id+"/tasks/"+threadId,"PATCH",{closed:true})).status,404);
+  assert.equal((await run(taskPath,"PATCH",{closed:"yes"})).status,422);
+  const close=await run(taskPath,"PATCH",{closed:true,title:"Launch"});
+  const target=result=>result.group.tasks.find(t=>t.threadId===threadId);
+  assert.equal(target(close).titleMode,"manual");
+  assert.equal(target(close).closedBy.id,"owner");
+  assert.equal(target(await run(taskPath,"PATCH",{closed:false})).closedAt,undefined);
+  await run(taskPath,"PATCH",{archivedAt:123});
+  assert.equal((await run(summaries)).threads.length,1);
+  assert.equal((await run(summaries+"?archived=1")).threads.length,2);
+  assert.equal((await run(path)).group.threadId,g.threadId);
+});

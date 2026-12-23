@@ -41,7 +41,7 @@ export function desktop(path, owner, user, selection, preferences, models) {
         aboutMe:preferences?.webSettings?.aboutMe||"",avatarUrl:preferences?.webSettings?.avatarUrl||null},managedPolicy:null,language:"",computerName:"StartupBot Web",everyBotRules:"",
       rooms:{turnTimeoutMinutes:5},mcp:{callTimeoutMinutes:10},automaticRecovery:{enabled:false},threadTitles:{model:null,instances:[choice.id]},
       cacheKeepWarm:{enabled:false},teammateSkills:"apply",newBots:preferences?.newBotEffort ? {effort:preferences.newBotEffort} : {},threads:{maxConcurrentPerBot:1},localVm:{mode:"shared",maxInstances:0},
-      features:{showToolCalls:preferences?.showToolCalls===true,promotions:preferences?.promotions===true,skillsLibrary:preferences?.skillsLibrary!==false,skillAuthoring:false,browser:false,sharedComputers:false,threadTabs:preferences?.threadTabs!==false,skillBurger:false,savedSteps:false,suggestedReplies:preferences?.suggestedReplies===true,roomFeed:false},
+      features:{showToolCalls:preferences?.showToolCalls===true,promotions:preferences?.promotions===true,skillsLibrary:preferences?.skillsLibrary!==false,skillAuthoring:false,browser:false,sharedComputers:false,threadTabs:preferences?.threadTabs!==false,skillBurger:false,savedSteps:false,suggestedReplies:preferences?.suggestedReplies===true,roomFeed:true},
       onboarding:{completedAt:"2026-12-20T00:00:00Z",version:1,reelSeen:true,hintsSeen:[]},
       browserEngine:{kind:"unavailable",installable:false,myChrome:false},browserProfiles:[],signIn:{admins:[],members:[]},
       membership:{authority:"local",pairingCodes:false},workspaceBanner:null,...preferences

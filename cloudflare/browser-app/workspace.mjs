@@ -1,3 +1,4 @@
+import {roomThreadSummaries} from "./room-feed.mjs";
 import {nextReaction,normalizeReaction} from "../../shared/reactions.ts";
 import {replyTargetIn,promptWithReply} from "../../server/replies.ts";
 import {newLook} from "./ken.mjs";
@@ -446,19 +447,13 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       sql("UPDATE requests SET state='done' WHERE id=?",sendId);
       delete target.webLeaf;
       target.updatedAt = target.lastThreadOrderAt = parent.at;
-      if (target.title === "New chat") target.title = text.slice(0,60);
+      if (target.title === "New chat" && target.titleMode!=="manual") target.title = text.slice(0,60);
       skill?.used();
       if (room) saveGroup(current); else save(current);
     });
     return json({threadId:thread,message:userMessage,...(signal.aborted && {stopped:true})});
   }
   function updateThread(room,id,method,data) {
-    if (method==="POST" && !id) {
-      const next=task("New chat");
-      room.tasks.unshift(next);
-      room.threadId=next.threadId;
-      return;
-    }
     const t=room.tasks.find(t=>t.threadId===id);
     if (!t) return fail(404,"Unknown conversation");
     if (method==="DELETE") {
@@ -643,6 +638,10 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       commit(()=>save(a));
       return json({bot:view(a)});
     }
+    if (kind==="groups" && read && action==="tasks" && parts.length===7 && parts[6]==="owners") {
+      if (!getGroup(id)?.tasks.some(t=>t.threadId===sub)) return fail(404,"Unknown conversation");
+      return json({people:[]});
+    }
     if (["groups","bots"].includes(kind) && action==="tasks" && parts.length>6) {
       if (parts.length!==7 || parts[6]!=="forks" || !post) return fail(422,"Unknown conversation action");
       const group=kind==="groups",owner=group?getGroup(id):get(id);
@@ -665,6 +664,18 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       }
       const g=getGroup(id);
       if (!g) return fail(404,"Unknown group");
+      if (read && action==="threads" && sub==="summary" && parts.length===6) {
+        const archived=url.searchParams.get("archived")==="1";
+        const ids=g.tasks.filter(t=>archived || t.archivedAt===undefined).map(t=>t.threadId);
+        return json({threads:roomThreadSummaries(sql,ids)});
+      }
+      if (post && action==="tasks" && !sub) {
+        const next=task(clean(data.title,180)||"New chat");
+        g.tasks.unshift(next);
+        if (data.activate!==false) g.threadId=next.threadId;
+        commit(()=>saveGroup(g));
+        return json({group:groupView(g),task:next});
+      }
       if (read && action==="workflow-approvals") return json({approvals:[]});
       if (read && !action) return json({group:groupView(g)});
       if (post && action==="messages" && !sub) {
@@ -699,6 +710,18 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       } else if (action==="tasks" && (post||patch||method==="DELETE")) {
         const target=g.tasks.find(t=>t.threadId===sub);
         if (target && patch) {
+          if (data.owner!==undefined) return fail(422,"This workspace is personal");
+          if (data.closed!==undefined) {
+            if (typeof data.closed!=="boolean") return fail(422,"Invalid close state");
+            if (data.closed && !target.closedAt) {
+              target.closedAt=Date.now();
+              target.closedBy={kind:"person",id:"owner",name:prefs().webSettings?.name||""};
+            } else if (!data.closed) {
+              delete target.closedAt;
+              delete target.closedBy;
+            }
+          }
+          if (clean(data.title,180)) target.titleMode="manual";
           const error=applyMetadata(target,data,id=>first("SELECT 1 FROM messages WHERE thread=? AND json_extract(data,'$.id')=?",sub,id));
           if (error) return error;
         }

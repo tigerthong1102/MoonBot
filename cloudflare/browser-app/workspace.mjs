@@ -1,6 +1,7 @@
+import { normalizeConnectorScopes } from "../../shared/connector-scopes.ts";
 import {webTwin} from "./twin.mjs";
 import {webIntent} from "./web-search.mjs";
-import { efforts,imageInput } from "./routes.mjs";
+import { catalogEfforts,efforts,imageInput } from "./routes.mjs";
 import { lastExchange, cleanSuggestion, SUGGESTION_MAX_WORDS } from "../../shared/suggested-reply.ts";
 import {updateWebPreferences, dataSummary, importTranscript} from "./preferences.mjs";
 import { CEO_TITLE, DEFAULT_BOT_NAME, DEFAULT_BOT_COLOR, isDefaultCeo } from "../../shared/default-bot.ts";
@@ -96,7 +97,7 @@ export function restore(sql, transaction, snapshot, owner) {
 }
 const decoded = row => row ? JSON.parse(row.data) : null;
 const clean = (s,n) => typeof s === "string" && s.trim().length <= n ? s.trim() : "";
-export function store(sql, transaction, owner, notify, selection=defaultModel, allowed=[selection.model], catalog={skills:[],files:[]}, temporary=false, runningTurns=new Map()) {
+export function store(sql, transaction, owner, notify, selection=defaultModel, allowed=[selection.model], catalog={skills:[],files:[]}, temporary=false, runningTurns=new Map(), newBotEfforts=null) {
   setup(sql);
   const first = (...args) => sql(...args)[0];
   const save = a => sql("INSERT INTO agents(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",a.id,JSON.stringify(a));
@@ -506,7 +507,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       const invalid=choose(a,null,data) || saveRoutes(a,data);
       if (invalid) return invalid;
       const choice=active(a), level=prefs().newBotEffort;
-      if (!choice.effort && level && efforts(choice.instanceId,choice.model).includes(level)) {
+      if (!choice.effort && level && (newBotEfforts ?? catalogEfforts(choice.instanceId,choice.model)).includes(level)) {
         (a.webPicks??={})[selection.instanceId]={instanceId:choice.instanceId,model:choice.model,effort:level};
       }
       if (importing && agents().some(other=>["name","title","description","soul"].every(k=>other[k]===a[k])))
@@ -795,6 +796,14 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       const changed=soul!==undefined && a.soul!==soul;
       const invalidAppearance=applyAppearance(a,data);
       if (invalidAppearance) return invalidAppearance;
+      if ("connectorScopes" in data) {
+        const scopes = normalizeConnectorScopes(data.connectorScopes);
+        if (!scopes || Object.keys(data.connectorScopes).some(key => key !== "apps") ||
+            Object.entries(data.connectorScopes.apps).some(([slug,scope]) =>
+              scope !== "read" || slug in Object.prototype || !Object.hasOwn(scopes.apps,slug)))
+          return fail(422,"Invalid app access");
+        a.connectorScopes = scopes;
+      }
       if("replyStyle" in data){
         if(!["default","conversational"].includes(data.replyStyle))return fail(422,"Unknown reply style");
         a.replyStyle=data.replyStyle;

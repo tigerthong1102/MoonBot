@@ -67,7 +67,7 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
   const state = useStoreSelector((s) => ({ config: s.config, instances: s.instances, modelVariantSessions: s.modelVariantSessions }), sameFields), dispatch = useStoreDispatch(), { flushBotPatches } = useStoreActions();
   const { capabilities, ready } = useDesktopCapabilities();
   const nativeTools = import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1";
-  const apps = useBotApps(bot, nativeTools);
+  const apps = useBotApps(bot);
   const { servers: allServers } = useMcpServers();
   const approval = useThreadApproval(currentTaskBot(bot));
   const storedCallMode = useCallMode();
@@ -220,9 +220,9 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
           title: t(PAGES.apps.title),
           body: <>
             {pageBody("apps")}
-            <PopupSection data-popup-section="browser" title={t("settings.sites.title")}>
+            {nativeTools && <PopupSection data-popup-section="browser" title={t("settings.sites.title")}>
               <BrowserLogins bot={bot} browserEnabled={derived.browserEnabled} onOpenBrowser={() => { open(null); openComputer("browser"); }} />
-            </PopupSection>
+            </PopupSection>}
           </>,
         };
       case "access":
@@ -301,17 +301,13 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
 
       <SettingsGroup label={t("botPanel.group.uses")} anchor="computer">
         <BotKeeps bot={bot} onOpen={open} />
-        {!nativeTools ? <>
-          <DesktopRow anchor="where" name={t("computer.simple.whereWorks",{name})}/>
-          <DesktopRow anchor="apps" name={t("botPanel.appsRow")}/>
-          <DesktopRow anchor="vault" name={t("botSettings.sections.vault")}/>
-        </> : <><NavRow
+        {!nativeTools ? <DesktopRow anchor="where" name={t("computer.simple.whereWorks",{name})}/> : <NavRow
           data-panel-row="where"
           icon={Monitor}
           title={t("computer.simple.whereWorks", { name })}
           value={places.options.find((option) => option.value === places.current)?.label}
           onClick={() => open("where")}
-        />
+        />}
         <NavRow
           data-panel-page="apps"
           icon={AppWindow}
@@ -319,7 +315,7 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
           value={enabledApps.length > 0 ? enabledApps.join(", ") : t("botPanel.appsNoneYet")}
           onClick={() => open("apps")}
         />
-        {showsVault && <NavRow data-panel-row="vault" icon={LockKeyhole} title={t("botSettings.sections.vault")} onClick={() => open("vault")} />}</>}
+        {!nativeTools ? <DesktopRow anchor="vault" name={t("botSettings.sections.vault")}/> : showsVault && <NavRow data-panel-row="vault" icon={LockKeyhole} title={t("botSettings.sections.vault")} onClick={() => open("vault")} />}
       </SettingsGroup>
 
       <SettingsGroup label={t("botPanel.group.permissions")} anchor="approval">

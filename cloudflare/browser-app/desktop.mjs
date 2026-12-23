@@ -1,4 +1,4 @@
-import {efforts,imageInput} from "./routes.mjs";
+import {catalogEfforts,imageInput} from "./routes.mjs";
 import {provider} from "./providers.mjs";
 import { json } from "./auth.mjs";
 const providers = ["xai","mistral","minimax","cerebras","groq","greenference","modelgo","meta","deepseek","treg","postiz","openrouter","box","anthropic"];
@@ -54,7 +54,7 @@ export function webInstance(choice,model,models,connected=true,supported=new Map
   return {
       instanceId:choice.id,driverKind:"openai-compat",displayName:choice.service,access:"api",
       snapshot:connected ? {state:"available",authenticated:true,billing:"metered",account:{method:"api-key"}} : {state:"unavailable",reason:"Connect your API key"},
-      models:{default:models?.includes(model) ? model : models?.[0] || model,options:(models || [model]).map(id=>({id,label:id,effortLevels:supported.get(id) ?? (choice.id==="openrouter" ? [] : efforts(choice.id,id)),webImageInput:imageInput(choice.id,id)}))},capabilities:{backgroundText:true,composioMcp:true},
+      models:{default:models?.includes(model) ? model : models?.[0] || model,options:(models || [model]).map(id=>({id,label:id,effortLevels:catalogEfforts(choice.id,id,supported),webImageInput:imageInput(choice.id,id)}))},capabilities:{backgroundText:true,composioMcp:true},
       install:{docsUrl:choice.keys,settings:"connections",platform:"web"},
       cliCandidates:[],...(choice.id==="openai" && {icon:{kind:"preset",preset:"openai"}})
     };

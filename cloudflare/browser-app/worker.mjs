@@ -1,3 +1,4 @@
+import {catalogEfforts} from "./routes.mjs";
 import { connectorRoute, readApps } from "./connections.mjs";
 import { exchangeBinding } from "./browser-session.mjs";
 import { featuredModel } from "./featured-model.mjs";
@@ -62,7 +63,8 @@ export class Workspace extends DurableObject {
       for(const socket of this.ctx.getWebSockets()) {
         try { socket.send(hello(cursor,false)); } catch {}
       }
-    },selection,allowed,catalog,Boolean(expiry),this.runningTurns);
+    },selection,allowed,catalog,Boolean(expiry),this.runningTurns,
+      JSON.parse(req.headers.get("x-new-bot-efforts") || "null"));
     if (url.pathname === "/api/events" && req.headers.get("upgrade") === "websocket") {
       if (this.ctx.getWebSockets().length >= 16) return fail(429,"Too many open windows");
       const [client,server] = Object.values(new WebSocketPair());
@@ -167,6 +169,9 @@ async function route(request,env) {
         body=JSON.stringify(data);
         const choices=[data.modelSelection,data.imageModelSelection,data.webBackupModel].filter(c=>c!=null);
         const ids=[...new Set(choices.map(c=>c.instanceId))];
+        const creating=path==="/api/bots" && request.method==="POST";
+        const target=data.modelSelection ?? {instanceId:connection.id,model:connection.model};
+        if (creating && !ids.includes(target.instanceId)) ids.push(target.instanceId);
         const providers=ids.map(id=>connections.find(c=>c.id===id));
         if(providers.some(p=>!p)) return fail(422,"Connect this provider first");
         if (providers.length) {
@@ -177,8 +182,13 @@ async function route(request,env) {
             if ((supported || pick.instanceId==="openrouter") && !supported?.includes(pick.effort))
               return fail(422,"Choose a supported effort");
           }
-          headers.set("x-model-options",JSON.stringify(Object.fromEntries(
-            ids.map((id,i)=>[id,catalogs[i].ids]))));
+          if (creating) {
+            const {instanceId:id,model}=target;
+            const levels=catalogEfforts(id,model,catalogs[ids.indexOf(id)].supported);
+            headers.set("x-new-bot-efforts",JSON.stringify(levels));
+          }
+          if (choices.length) headers.set("x-model-options",JSON.stringify(Object.fromEntries(
+            ids.map((id,i)=>[id,choices.filter(p=>p.instanceId===id && catalogs[i].ids.includes(p.model)).map(p=>p.model)]))));
         }
       }
       if (path==="/api/web/meter" && request.method==="GET") {

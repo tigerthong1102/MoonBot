@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {sqlite} from "./sqlite.mjs";
 import {answer} from "./providers.mjs";
-import {efforts} from "./routes.mjs";
+import {catalogEfforts,efforts} from "./routes.mjs";
 const basic={instanceId:"openai",model:"gpt-5.4-mini"};
 const secondary={instanceId:"openai",model:"gpt-5.4-nano"};
 const alt={instanceId:"anthropic",model:"claude-haiku-4-5"};
@@ -196,5 +196,35 @@ test("OpenRouter uses each credential's advertised model choices, including expl
     const {ids,supported}=await availableCatalog({id,model,key:"sk-or-fixture-"+account});
     const option=webInstance(provider(id),model,ids,true,supported).models.options[0];
     assert.deepEqual(option.effortLevels,expected);
+    const db=sqlite();t.after(()=>db.close());
+    const levels=catalogEfforts(id,model,supported);
+    const ws=db.start("router",()=>{},{instanceId:id,model},{[id]:ids},undefined,false,undefined,levels);
+    const call=(path,data,method="POST")=>ws.handle(new URL("https://app.startupbot.ai/api/"+path),method,data);
+    for (const level of ["low","high"]) {
+      assert.equal((await call("config",{newBots:{effort:level}},"PATCH")).status,200);
+      for (const profile of [{name:"Nova"},{webImportProfile:true,name:"Cedar "+level,title:"Editor",description:"Demo",soul:"Write"}]){
+        const created=await call("bots",profile);
+        assert.equal(created.status,200);
+        assert.equal((await created.json()).bot.modelSelection.effort,expected.includes(level)?level:undefined);
+      }
+    }
   }
+});
+test("the bot's app switches persist, fail closed and only permit explicit reads",async t=>{
+  const {bot,patch,send}=await fixture(t);
+  const gmail={apps:["gmail"]};
+  const generate=async(...args)=>{assert.deepEqual(args[6],gmail.apps);return "read ok"};
+  for(const apps of [{}, {googledrive:"read"}]){
+    assert.equal((await patch({connectorScopes:{apps}})).status,200);
+    assert.deepEqual((await bot()).connectorScopes,{apps});
+    assert.equal((await send(gmail,generate)).status,422);
+  }
+  for (const connectorScopes of [null,{}, {apps:{gmail:"write"}},{apps:{constructor:"read"}},
+    {apps:{gmail:"read"},accounts:{}},{apps:{"GMAIL":"read"}}]){
+    assert.equal((await patch({connectorScopes})).status,422);
+    assert.deepEqual((await bot()).connectorScopes,{apps:{googledrive:"read"}});
+  }
+  assert.equal((await patch({connectorScopes:{apps:{gmail:"read"}}})).status,200);
+  assert.equal((await send(gmail,generate)).status,200);
+  assert.equal((await send({apps:["gmail","googledrive"]},generate)).status,422);
 });

@@ -1,5 +1,10 @@
 import { API_EFFORTS, OPENAI_REASONING } from "../../server/drivers/compat-reasoning.ts";
 
+// Keep the picker and inherited bot defaults on the same credential-specific list.
+export function catalogEfforts(id,model,supported) {
+  return supported?.get(model) ?? (id==="openrouter" ? [] : efforts(id,model));
+}
+
 // Advertise only effort values understood by the concrete model and transport.
 export function efforts(id,model) {
   if (typeof model!=="string") return [];

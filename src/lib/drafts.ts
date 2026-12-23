@@ -23,7 +23,6 @@ const attachmentPendingCounts = new Map<string, number>();
 const attachmentPendingListeners = new Map<string, Set<() => void>>();
 const sendRequests = new Set<string>();
 const sendRequestListeners = new Map<string, Set<() => void>>();
-/** Preserve the original photo/scan distinction even after switching threads. */
 export function retryPhotos({webImage, webPhotoOnly, webPhotoHistory}: Pick<FailedComposerSend, "webImage" | "webPhotoOnly" | "webPhotoHistory">) {
   return webImage ? {webImage, webPhotoOnly, webPhotoHistory} : {};
 }

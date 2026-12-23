@@ -12,8 +12,6 @@ export function patchGroupTask(state: AppState, groupId: string, threadId: strin
 
 type GroupPatch = Extract<Action, {type: "patchGroup"}>;
 
-/** A browser fork can sit beside the current room. Address its task without
- * switching the room or changing the native server's group-level protocol. */
 export function roomMessagePin({ id, threadId }: Pick<Group, "id" | "threadId">, pinnedMessageId: string): GroupPatch {
   const scoped = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? { threadId } : {};
   return { type: "patchGroup", groupId: id, ...scoped, patch: { pinnedMessageId } };

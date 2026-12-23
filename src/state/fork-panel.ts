@@ -42,8 +42,6 @@ export function reduceForkPanel(state: AppState, action: ForkPanelAction): AppSt
       const { messages, activeLeafId, hasMore } = action.page;
       const kept = hasMore ? panel.messages.findIndex(m => m.id === messages[0]?.id) : 0;
       if (kept < 0) return state;
-      // A receipt can outrun a snapshot which started while the send was pending.
-      // A newer snapshot will include the receipt. Never roll a confirmed row back.
       const ids = new Set(messages.map(m => m.id));
       const optimistic = (m: Message) => m.sendId && m.id === optimisticMessageId(m.sendId);
       if (panel.messages.some(m => !action.held.has(m.id) && !ids.has(m.id) && !optimistic(m))) return state;

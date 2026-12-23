@@ -51,7 +51,6 @@ export function planRoom(room,data,get,model,same) {
   }};
 }
 
-// Sequential as on desktop. A later pass sees replies, never another bot's private prompt.
 export async function answerRoom(plan,room,signal,valid,ask) {
   const replies=[];
   let spoken=new Set();

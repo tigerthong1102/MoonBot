@@ -172,8 +172,6 @@ export async function availableCatalog(info, fresh=false) {
       if (ids.length) {
         if (recent.size>=128) recent.delete(recent.keys().next().value);
         const supported = new Map();
-        // Like desktop, honor negative declarations. OpenRouter spans many
-        // unrelated models, so only show choices it actually advertises.
         const allowed = new Set(ids);
         for (const row of payload.data) {
           if (!allowed.has(row?.id)) continue;

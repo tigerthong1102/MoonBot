@@ -3,7 +3,6 @@
 const prefix = "startupbot.web.sent-pictures.";
 const budget = 3_000_000;
 const live = new Map<string, string[]>();
-// Only suppress a generated prompt. Identical text typed by a person is a caption.
 const implicit = new WeakSet<string[]>();
 export const generatedPhotoPrompt = (pictures?: string[]) => !!pictures && implicit.has(pictures);
 let scope: string | undefined;

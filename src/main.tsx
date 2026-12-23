@@ -147,8 +147,6 @@ async function chooseRoot(): Promise<React.ReactNode> {
 
 // The hosted app has a fixed title in its HTML. Only self-hosted and desktop windows load custom branding.
 if (!hosted) document.title = productName();
-// The hosted HTML stays visible until React commits the first screen, even
-// while the network is stalled or an early import fails outside PageBoundary.
 const opening = hosted ? document.getElementById("web-opening") : null;
 function openingStatus(failed: boolean) {
   if (!opening?.isConnected) return;

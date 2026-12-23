@@ -41,8 +41,6 @@ export function reservePictures(sql,photos,running) {
   return usedBytes+pending+size<=maxBytes ? size : null;
 }
 
-// Keep a small tombstone until the last thread goes away. A refresh must
-// invalidate any in-tab preview too, including in copies of this thread.
 export function clearPictures(sql) {
   const cutoff=Date.now()-ATTACHMENT_CLEAR_MIN_AGE_MS;
   const [stats]=sql("SELECT count(*) AS removed,coalesce(sum(bytes),0) AS freedBytes FROM chat_images WHERE bytes>0 AND created<=?",cutoff);

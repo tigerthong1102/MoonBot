@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ForkPanelAction, ForkPanelState } from "@/state/fork-panel";
 import { threadPagesNewestFirst } from "@/state/message-history";
 
-// Hosted rooms receive snapshot invalidations instead of desktop message frames.
 export function useWebPanelSync(panel: ForkPanelState | null | undefined, tasks: unknown, dispatch: (action: ForkPanelAction) => void) {
   const ready = panel && !panel.loading && !panel.loadFailed && !panel.olderPending;
   const current = useRef(panel);

@@ -337,8 +337,6 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     const prior=branch(thread,parentId,history.messages);
     const context=prefs().webSettings?.includeHistory===false ? [] : providerMessages(prior);
     if (parentId && !prior.length) return fail(409,"Refresh the conversation before sending");
-    // A quote belongs to this branch. For an older row, project only the
-    // requested ancestor instead of copying the whole thread into context.
     const replyId=original ? original.replyToId : data.replyToId;
     let quote;
     try {
@@ -350,8 +348,6 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     }
     const marker=prior.findLast(m=>m.kind==="compaction");
     const note=marker?.compaction?.summary ? {webSummaryId:marker.id} : {};
-    // A large document goes to this turn only. Keep history bounded for clients
-    // that load the last 200 messages together, and never silently clip a prompt.
     const stored=large ? text.slice(0,text.indexOf("<pasted-text "))+"[📎 · "+Math.ceil(new TextEncoder().encode(text).length/1024)+" KB]" : text;
     const userMessage = { ...note, ...(quote && {replyToId:quote.id}), ...(data.webImage && {webPhoto:true}), id:uuid(), role:"user", text:stored, kind:"text", at:Date.now(), parentId, sendId };
     const reservedBytes=reservePictures(sql,photos,runningTurns);
@@ -446,7 +442,6 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       }
       sql("UPDATE requests SET state='done' WHERE id=?",sendId);
       delete target.webLeaf;
-      // Like desktop reopenOnLine, reopen only the thread receiving a committed line.
       if (room) reopenRoomThread(target);
       target.updatedAt = target.lastThreadOrderAt = parent.at;
       if (target.title === "New chat" && target.titleMode!=="manual") target.title = text.slice(0,60);

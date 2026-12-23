@@ -1,8 +1,6 @@
 import {assembleRoomThreads} from "../../shared/room-thread-lines.ts";
 import {ROOM_THREAD_FIRST_CHARS,ROOM_THREAD_LATEST,ROOM_THREAD_LATEST_CHARS} from "../../shared/room-threads.ts";
 
-// Web rooms store a single linear history per task. A fork gets its own task.
-// Only project the boundary lines and speaker counts, never full file payloads.
 const source="thread IN (SELECT value FROM json_each(?))";
 const speaker="json_extract(data,'$.role') AS role,json_extract(data,'$.from.botId') AS botId,NULL AS senderId,NULL AS senderName";
 export function roomThreadSummaries(sql,ids) {

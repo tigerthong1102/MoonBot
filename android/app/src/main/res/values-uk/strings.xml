@@ -238,6 +238,7 @@
     <string name="ui_schedule">Розклад</string>
     <string name="ui_search">Пошук</string>
     <string name="ui_search_apps">Пошук застосунків</string>
+    <string name="ui_search_hint">Пошук · @ для ботів</string>
     <string name="ui_search_threads">Пошук гілок</string>
     <string name="ui_section_name">Назва розділу</string>
     <string name="ui_select_text">Вибрати текст</string>

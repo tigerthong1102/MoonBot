@@ -250,3 +250,17 @@ summary::-webkit-details-marker { display: none; }
   #privacy { min-height:26px; }
   #privacy span { max-width:36vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 }
+
+.inbox-progress {
+  display: block;
+  inline-size: min(10rem, 50%);
+  block-size: 0.25rem;
+  margin: 2rem auto;
+  accent-color: currentColor;
+  animation: inbox-wait 300ms step-end;
+}
+.inbox-progress[hidden] { display: none; }
+@keyframes inbox-wait { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .inbox-progress { animation: none; }
+}

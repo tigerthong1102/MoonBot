@@ -5,7 +5,8 @@ import { offersSkillCommand } from "../../shared/skill-command";
 import { SkillSourceDialog as ReviewedSkillSource } from "./SkillSourceDialog";
 import type { SkillsLibrarySkillWire } from "../../shared/wire";
 // Security: local browse only, with no registry and no network fetch, so an import is exactly the bytes pasted here.
-import { Pencil, Search, X } from "lucide-react";
+import { ShareLibrarySkill, useCanManageSkills } from "./RoomSkills";
+import { Pencil, Search, Share2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { intlLocale, t, tFromServer } from "@/lib/i18n";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
@@ -101,6 +102,9 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
   const fileInput = useRef<HTMLInputElement>(null);
   const advanced = useAdvancedMode();
 
+  const [sharing, setSharing] = useState<SkillsLibrarySkillWire>();
+  const groups = useStoreSelector(s => s.groups?.some(g => !g.dm));
+  const manage = useCanManageSkills(Boolean(groups));
   const bots = useStoreSelector((state) => state.bots.filter((bot) => !bot.hidden), sameItems);
   const departments = useStoreSelector((state) => state.sections ?? [], sameItems);
   const tags = useMemo(
@@ -344,6 +348,7 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
 
   return (
     <div className="flex flex-col gap-4">
+      {sharing && manage && <ShareLibrarySkill skill={sharing} close={() => setSharing(undefined)} />}
       <Card title={t("skills.library.title")} subtitle={t("skills.library.subtitle")}>
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
@@ -413,6 +418,9 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
                       <div className="truncate font-mono text-[13px] text-ink">{skill.name}</div>
                       <div className="mt-0.5 line-clamp-2 text-[12px] text-ink-secondary">{skillDescription(skill)}</div>
                     </button>
+                    {groups && manage && skill.enabled && <button type="button" className="ui-button ui-button-sm shrink-0"
+                      aria-label={`${t("chat.preview.share")} · ${skill.name}`} title={t("chat.preview.share")}
+                      disabled={Boolean(working || importing)} onClick={() => setSharing(skill)}><Share2 size={15} /></button>}
                     <button
                       ref={(node) => {
                         if (node) renameButtons.current.set(skill.name, node);

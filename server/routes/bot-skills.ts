@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { canAssignRoomSkill, changeRoomSkill } from "./room-skills.ts";
 import { isSkillName } from "../../shared/skill-md.ts";
 import { burgerBotOf } from "../../shared/skill-burger/saved.ts";
 import { z } from "zod";
@@ -227,6 +228,13 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       return json(res, 404, { error: removed.error });
     }
 
+    m = path.match(/^\/api\/skills-library\/rooms\/([\w-]+)$/);
+    if (m && method === "POST") {
+      if (!skillsLibraryEnabled(cfg)) return json(res, 404, { error: "skills library is not enabled" });
+      if (!ownerOrAdmin(auth)) return json(res, 403, { error: "not permitted" });
+      const result = changeRoomSkill(store, id => !!deps.visibleThread?.(auth, id), m[1]!, await readBody(req));
+      return "error" in result ? json(res, result.status, { error: result.error }) : json(res, 200, result);
+    }
     m = path.match(/^\/api\/skills-library$/);
     if (m && method === "GET") {
       if (!skillsLibraryEnabled(cfg)) return json(res, 404, { error: "skills library is not enabled" });
@@ -325,11 +333,20 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
     m = path.match(/^\/api\/bots\/([\w-]+)\/skills-library$/);
     if (m && method === "PATCH") {
       if (!skillsLibraryEnabled(cfg)) return json(res, 404, { error: "skills library is not enabled" });
-      const parsed = z.object({ name: z.string().refine(isSkillName), assigned: z.boolean() }).safeParse(await readBody(req));
+      const parsed = z.object({
+        name: z.string().refine(isSkillName), assigned: z.boolean(),
+        sharedIn: z.object({ id: z.string().min(1).max(128), importedAt: z.string().min(1).max(64) }).optional(),
+      }).safeParse(await readBody(req));
       if (!parsed.success) return json(res, 400, { error: "expected a skill name and an assignment" });
       const bot = store.bot(m[1]);
       if (!bot) return json(res, 404, { error: "no such bot" });
-      const { name, assigned } = parsed.data;
+      const { name, assigned, sharedIn } = parsed.data;
+      if (sharedIn) {
+        if (!ownerOrAdmin(auth) || !deps.visibleBot(auth, bot.id)) return json(res, 403, { error: "not permitted" });
+        const group = store.group(sharedIn.id);
+        if (!group || !deps.visibleThread?.(auth, group.threadId) || !assigned ||
+          !canAssignRoomSkill(group, bot.id, name, sharedIn.importedAt)) return json(res, 409, { error: "skill unavailable" });
+      }
       const index = readSkillLibraryIndex();
       if (!Object.hasOwn(index, name)) return json(res, 422, { error: "not in the library" });
       const entry = index[name]!;

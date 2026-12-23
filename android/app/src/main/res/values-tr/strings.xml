@@ -238,6 +238,7 @@
     <string name="ui_schedule">Zamanlama</string>
     <string name="ui_search">Ara</string>
     <string name="ui_search_apps">Uygulamalarda ara</string>
+    <string name="ui_search_hint">Ara · Bot için @</string>
     <string name="ui_search_threads">Konuları ara</string>
     <string name="ui_section_name">Bölüm adı</string>
     <string name="ui_select_text">Metni seç</string>

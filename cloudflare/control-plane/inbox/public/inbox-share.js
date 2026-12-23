@@ -91,7 +91,10 @@ export function workSharing({ el, api, node, icon, context, enqueue, errorText, 
       bottom.className = "share-actions";
       const send = action(t("personalInbox.send"), () => {
         if (!active() || el("compose").hidden || el("attach").disabled) throw Error("unavailable");
-        const item = payload.kind === "text" ? payload : {
+        const item = payload.saved ? {
+          nonce:payload.nonce, body:title,
+          reference:{source:{saved:payload.saved}, bot:payload.bot, afterSeq:room.afterSeq},
+        } : payload.kind === "text" ? payload : {
           nonce:payload.nonce, file:new File([payload.body], payload.name),
           share:{ kind, bot:payload.bot, afterSeq:room.afterSeq },
         };
@@ -178,7 +181,8 @@ export function workSharing({ el, api, node, icon, context, enqueue, errorText, 
         search.oninput = () => {
           query = search.value.trim();
           const matches = saved.filter(p => skillTitle(p.body).toLowerCase().includes(query.toLowerCase()));
-          list.replaceChildren(...matches.map(p => action(skillTitle(p.body), () => preview(p.body, picker), "bookmark")));
+          list.replaceChildren(...matches.map(p => action(skillTitle(p.body), () =>
+            confirm(skillTitle(p.body), p.body, { saved:p.seq, nonce:crypto.randomUUID(), bot:sender.value || undefined }), "bookmark")));
           if (!matches.length) list.append(node("small", t("skills.library.noMatches")));
         };
         search.oninput();
@@ -198,7 +202,7 @@ export function workSharing({ el, api, node, icon, context, enqueue, errorText, 
       bots = result.bots.filter(bot => !bot.muted && !room.announcements);
       for (const bot of bots) if (bot.owner === me.email) sender.add(new Option(botAddress(bot, bots), bot.id));
     }).catch(warn).finally(() => { loadingBots = false; ready(); });
-    if (isSkill) void api("saved", undefined, AbortSignal.timeout?.(8000)).then(result => {
+    if (isSkill) void api("saved?kind=skill&summary=1", undefined, AbortSignal.timeout?.(8000)).then(result => {
       if (active()) saved = result.saved.filter(p => p.kind === "skill");
     }).catch(warn).finally(() => { saved ??= []; ready(); });
     ready();

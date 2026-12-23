@@ -238,13 +238,12 @@ const bridge = {
   } : {}),
   ...(inboxEnabled ? {
     inboxDictation: {
-      subscribe: (listener) => {
-        return listen("personal-inbox:dictation-command", (_event, command) => listener(command));
-      },
+      subscribe: listener => listen("personal-inbox:dictation-command", (_event, command) => listener(command)),
       report: (id, result) => ipcRenderer.invoke("personal-inbox:dictation-result", id, result),
     },
     openPersonalInbox: () => ipcRenderer.invoke("personal-inbox:open"),
     personalInbox: {
+      sharePersonalSkill: seq => ipcRenderer.invoke("personal-inbox:share-skill", seq),
       personalSkills: () => ipcRenderer.invoke("personal-inbox:personal-skills"),
       routineQuestionChoices: room => ipcRenderer.invoke("personal-inbox:routine-question-choices",room),
       shareRoutineQuestion: (routine,owner,room,peer) => ipcRenderer.invoke("personal-inbox:routine-question-share",routine,owner,room,peer),

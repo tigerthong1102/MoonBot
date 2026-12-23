@@ -17,6 +17,7 @@ it("opens Messages after a failed connection even if saving the language never f
   const page = readFileSync("cloudflare/control-plane/inbox/public/index.html", "utf8");
   document.body.innerHTML = page.split("<body>")[1].split("</body>")[0];
   let profiles = 0;
+  const firstRooms = Promise.withResolvers();
   const requests = [];
   vi.stubGlobal("fetch", async path => {
     requests.push(path);
@@ -25,7 +26,7 @@ it("opens Messages after a failed connection even if saving the language never f
       return Response.json({ id: "member", email: "member@example.test", maxFileBytes: 50000000 });
     }
     if (path === "/api/language") return new Promise(() => {});
-    if (path === "/api/rooms") return Response.json({ rooms: [] });
+    if (path === "/api/rooms") return (await firstRooms.promise).clone();
     throw Error("Unexpected request " + path);
   });
   await import("../cloudflare/control-plane/inbox/public/inbox.js");
@@ -40,5 +41,14 @@ it("opens Messages after a failed connection even if saving the language never f
   expect(requests).toContain("/api/rooms");
   expect(retry.hidden).toBe(true);
   expect(document.getElementById("inbox").hidden).toBe(false);
+  const list = document.getElementById("rooms");
+  expect(list.getAttribute("aria-busy")).toBe("true");
+  expect(list.querySelector("progress")).not.toBeNull();
+  expect(list.textContent).not.toContain("personalInbox.noRooms");
+  firstRooms.resolve(Response.json({ rooms: [] }));
+  await vi.advanceTimersByTimeAsync(30);
+  expect(list.getAttribute("aria-busy")).toBe("false");
+  expect(list.querySelector("progress")).toBeNull();
+  expect(list.textContent).toContain("personalInbox.noRooms");
   expect(document.getElementById("status").textContent).toBe("");
 });

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
-import { deliverPrivate } from "../../cloudflare/control-plane/inbox/public/inbox-privacy.js";
+import { deliverPrivate } from "../../cloudflare/control-plane/inbox/public/inbox-delivery.js";
 import { connectMobileVoice, registerMobileInbox, saveOnAndroid } from "../../cloudflare/control-plane/inbox/public/mobile-inbox-voice.js";
 
 vi.mock("../../cloudflare/control-plane/inbox/public/inbox-i18n.js", () => ({ t: key => key }));

@@ -93,7 +93,8 @@ const input = () => document.querySelector<HTMLInputElement>("#skills-library-re
 
 it("switches between the shared library and personal Skills without changing assignments", async () => {
   const personalSkills = vi.fn(async () => [{ seq: 42, body: "# Weekly plan\nPrepare next week." }]);
-  vi.stubGlobal("ogb", { personalInbox: { personalSkills } });
+  const sharePersonalSkill = vi.fn(async () => {});
+  vi.stubGlobal("ogb", { personalInbox: { personalSkills, sharePersonalSkill } });
   await renderSection();
   const toggle = container.querySelector<HTMLButtonElement>("button[aria-pressed]")!;
   expect(renameButton()).toBeTruthy();
@@ -102,6 +103,10 @@ it("switches between the shared library and personal Skills without changing ass
   expect(toggle.getAttribute("aria-pressed")).toBe("true");
   expect(container.querySelector("details summary")?.textContent).toBe("Weekly plan");
   expect(renameButton()).toBeNull();
+  const share = Array.from(container.querySelectorAll("details button")).find(b => b.textContent === "Share");
+  expect(share).toBeTruthy();
+  await act(async () => (share as HTMLButtonElement).click());
+  expect(sharePersonalSkill).toHaveBeenCalledExactlyOnceWith(42);
   await act(async () => toggle.click());
   expect(toggle.getAttribute("aria-pressed")).toBe("false");
   expect(renameButton()).toBeTruthy();

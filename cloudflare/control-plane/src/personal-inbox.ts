@@ -1,3 +1,4 @@
+import { groupContacts } from "./inbox-contacts";
 import { inspectSkill } from "./inbox-scanner";
 import { exportHistory, searchHistory, visiblePost } from "./inbox-history";
 import { checkOutreach, day, limit, unsafeIntroduction, requestBanner, spamReport } from "./inbox-safety";
@@ -104,7 +105,7 @@ function changed(result: D1Result) {
 async function roomDetail(db: D1Database, user: string, room: string, before: number, now: number, exact: boolean) {
   const [access, members, posts, requests, bans] = await db.batch<Row>([
     db.prepare(`SELECT r.owner,r.approval,r.public_key IS NOT NULL AS isPublic,r.announcements,r.ttl_days AS ttlDays,
-      (SELECT json_group_array(json_object('id',b.id,'name',b.name,'owner',CASE WHEN r.handles_only=1 AND u.id!=?2 THEN '@'||(SELECT handle FROM inbox_twin_handles WHERE owner=u.id) ELSE u.email END,'muted',coalesce(1-s.banned,0)))
+      (SELECT json_group_array(json_object('id',b.id,'name',b.name,'username',b.username,'owner',CASE WHEN r.handles_only=1 AND u.id!=?2 THEN '@'||(SELECT handle FROM inbox_twin_handles WHERE owner=u.id) ELSE u.email END,'muted',coalesce(1-s.banned,0)))
         FROM inbox_room_bots rb JOIN inbox_bots b ON b.id=rb.bot JOIN "user" u ON u.id=rb.owner
         LEFT JOIN inbox_bot_restrictions s ON s.room=rb.room AND s.bot=rb.bot WHERE rb.room=r.id) AS roomBots,
       (SELECT json_group_array(q.id) FROM inbox_routine_questions q JOIN inbox_group_twins seat
@@ -114,7 +115,7 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
       FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id WHERE r.id=?1 AND m.person=?2 AND m.state='active'`).bind(room,user,now),
     db
       .prepare(
-        `SELECT u.id,m.join_as AS joinAs,CASE WHEN m.join_as='twin' THEN '@AITwin.'||h.handle
+        `SELECT u.id,m.join_as AS joinAs,h.display_name AS displayName,h.twin_name AS twinName,CASE WHEN m.join_as='twin' THEN '@AITwin.'||h.handle
         WHEN (r.contact_peer IS NOT NULL OR r.handles_only=1) AND u.id!=? THEN '@'||h.handle ELSE u.email END AS email,m.admin,m.muted,
         CASE WHEN r.kind='group' THEN h.handle END AS username,
         CASE WHEN r.kind='group' AND seat.named=1 THEN h.handle END AS twinHandle,
@@ -127,9 +128,13 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
       .bind(user, room, room, user),
     db
       .prepare(
-        `SELECT p.*, CASE WHEN r.kind='direct' AND ((p.bot_name='AI Twin' AND p.twin_handle IS NOT NULL) OR (r.twin_dm=1 AND (p.generated_reply OR p.exact_reply))) THEN h.handle END AS directTwin, (SELECT linked.post FROM inbox_routine_questions linked WHERE linked.reply=p.seq AND linked.post>m.after_seq) AS replyTo,q.id AS questionId,q.owner AS questionOwner,q.choices AS questionChoices,q.expires AS questionExpires,q.picked AS questionPicked,CASE WHEN f.post IS NULL AND upload.post IS NULL THEN p.kind ELSE 'file' END AS shownKind,coalesce(upload.size,length(f.bytes)) AS fileSize,CASE WHEN (r.contact_peer IS NOT NULL OR r.handles_only=1) AND u.id!=m.person THEN '@'||h.handle ELSE u.email END AS authorEmail
-      FROM inbox_posts p JOIN inbox_rooms r ON r.id=p.room LEFT JOIN inbox_twin_handles h ON h.owner=p.author LEFT JOIN inbox_routine_questions q ON q.post=p.seq AND q.peer=? AND q.expires>? AND EXISTS(SELECT 1 FROM inbox_group_twins seat WHERE seat.room=q.room AND seat.owner=q.owner AND seat.stamp=q.stamp) LEFT JOIN inbox_files f ON f.post=p.seq
-      LEFT JOIN inbox_uploads upload ON upload.post=p.seq
+        `SELECT p.*, h.display_name AS displayName, h.twin_name AS twinName,h.handle AS currentHandle,
+      CASE WHEN p.bot_id IS NOT NULL AND coalesce(trim(p.bot_name),'')='' THEN
+        (SELECT coalesce(nullif(trim(b.name),''),'@'||b.username) FROM inbox_bots b WHERE b.id=p.bot_id AND b.owner=p.author)
+        ELSE p.bot_name END AS chatBotName,
+      CASE WHEN r.kind='direct' AND ((p.bot_name='AI Twin' AND p.twin_handle IS NOT NULL) OR (r.twin_dm=1 AND (p.generated_reply OR p.exact_reply))) THEN h.handle END AS directTwin, (SELECT linked.post FROM inbox_routine_questions linked WHERE linked.reply=p.seq AND linked.post>m.after_seq) AS replyTo,q.id AS questionId,q.owner AS questionOwner,q.choices AS questionChoices,q.expires AS questionExpires,q.picked AS questionPicked,CASE WHEN f.post IS NULL AND upload.post IS NULL THEN p.kind ELSE 'file' END AS shownKind,coalesce(upload.size,length(f.bytes)) AS fileSize,CASE WHEN (r.contact_peer IS NOT NULL OR r.handles_only=1) AND u.id!=m.person THEN '@'||h.handle ELSE u.email END AS authorEmail
+      FROM inbox_posts p JOIN inbox_rooms r ON r.id=p.room LEFT JOIN inbox_twin_handles h ON h.owner=p.author LEFT JOIN inbox_routine_questions q ON q.post=p.seq AND q.peer=? AND q.expires>? AND EXISTS(SELECT 1 FROM inbox_group_twins seat WHERE seat.room=q.room AND seat.owner=q.owner AND seat.stamp=q.stamp) LEFT JOIN inbox_files f ON f.post=coalesce(p.file_source,p.seq)
+      LEFT JOIN inbox_uploads upload ON upload.post=coalesce(p.file_source,p.seq)
       JOIN inbox_members m ON m.room=p.room AND m.person=? AND m.state='active'
       JOIN "user" u ON u.id=p.author WHERE p.room=? AND ${visiblePost} AND p.seq<? AND p.created>=?
       ORDER BY p.seq DESC LIMIT ?`,
@@ -146,7 +151,8 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
     liveRoutineQuestions:JSON.parse(String(liveRoutineQuestions)),
     bots:JSON.parse(String(roomBots)),
     group, requests: requests.results, bans: bans.results,
-    members: members.results.map(({username,twinHandle,twinInvited,joinAs,...member}) => ({
+    members: members.results.map(({username,twinHandle,twinInvited,joinAs,displayName,twinName,...member}) => ({
+      ...(joinAs!=="twin" && displayName && {displayName}), ...(twinInvited && twinName && {twinName}),
       ...member, ...(joinAs==="twin" && {twinOnly:true}), ...(username && {username}), ...(twinHandle && {twinHandle}), ...(twinInvited && {twinInvited}),
     })),
     posts: posts.results.slice(0, pageSize).reverse().map(p => ({
@@ -156,8 +162,11 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
       ...(p.replyTo && {replyTo:p.replyTo}),
       ...(p.questionId && {routineQuestion: {id:p.questionId,owner:p.questionOwner,choices:JSON.parse(String(p.questionChoices)),expires:p.questionExpires,picked:p.questionPicked}}),
       ...(p.expires_at && {expiresAt:p.expires_at}),
-      ...(p.bot_id && {botId:p.bot_id}), botName: p.bot_name, author: p.authorEmail,
+      ...(p.bot_id && {botId:p.bot_id}), botName: p.chatBotName, author: p.authorEmail,
       ...(p.author_username && { authorUsername:p.author_username }),
+      ...(p.displayName && !p.bot_id && {displayName:p.displayName}),
+      ...(p.twinName && (p.directTwin || p.generated_reply || p.exact_reply || p.twin_handle) && {twinName:p.twinName}),
+      ...(p.currentHandle && !p.author_username && !p.authorEmail?.toString().startsWith("@") && {chatHandle:p.currentHandle}),
       ...(p.directTwin ? {directTwin:p.directTwin} : p.twin_handle && { twinHandle:p.twin_handle }),
       ...(exact && { exactReply: p.exact_reply }),
       ...(p.generated_reply && { generatedReply: p.generated_reply }),
@@ -187,6 +196,10 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     return twinMission(req,db,user,beforeOutreach);
   }
   if (url.pathname === "/api/twin-direct") return twinSettings(req,env,user,beforeOutreach);
+  if (url.pathname === "/api/rooms/contacts" && req.method === "GET") {
+    await limit(db, user, "inbox_contacts", 30, 60_000);
+    return groupContacts(db, user);
+  }
   if (url.pathname === "/api/rooms/search" && req.method === "POST") {
     const input = await body(req, z.strictObject({
       query: z.string().trim().min(1).max(128),
@@ -229,9 +242,12 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     }
     return roomBots(req,db,botRoom[1],user,env);
   }
-  if (url.pathname === "/api/groups" && req.method === "GET") {
+  if (url.pathname === "/api/groups" && (req.method === "GET" || req.method === "POST")) {
     await limit(db,user,"inbox_directory",60,60000);
-    return publicGroups(db,user,url.searchParams.get("search") ?? "");
+    const term = req.method === "POST"
+      ? (await body(req, z.strictObject({ search: z.string().max(80) }), 1024)).search
+      : url.searchParams.get("search") ?? "";
+    return publicGroups(db, user, term);
   }
   if (url.pathname === "/api/join" && req.method === "POST") {
     await limit(db, user, "inbox_join", 60, 86400_000);
@@ -257,11 +273,17 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
   if (url.pathname === "/api/saved") {
     if (req.method === "GET") {
       const skillsOnly = url.searchParams.get("kind") === "skill";
+      const preview = url.searchParams.get("summary") === "1";
+      const seq = url.searchParams.has("seq") ? Number(url.searchParams.get("seq")) : null;
+      if (seq !== null && (!Number.isSafeInteger(seq) || seq <= 0)) throw new HTTPError(400,"invalid_request");
       const saved = await db
         .prepare(
-          "SELECT source_seq AS seq,kind,body,done FROM inbox_saved WHERE person=? AND (?=0 OR kind='skill') ORDER BY source_seq DESC",
+          `SELECT source_seq AS seq,kind,${preview
+            ? "CASE WHEN kind='skill' AND length(body)>240 THEN substr(body,1,240)||'…' ELSE body END AS body, (kind='skill' AND length(body)>240) AS truncated"
+            : "body"},done
+           FROM inbox_saved WHERE person=?1 AND (?2=0 OR kind='skill') AND (?3 IS NULL OR source_seq=?3) ORDER BY source_seq DESC`,
         )
-        .bind(user, skillsOnly ? 1 : 0)
+        .bind(user, skillsOnly ? 1 : 0, seq)
         .all<Row>();
       return json({ ...(skillsOnly ? { owner: user } : {}), saved: saved.results });
     }
@@ -318,6 +340,12 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         .prepare(
           `SELECT r.id,r.kind,r.title,r.encrypted,${missionSummary} AS mission,
         CASE WHEN r.twin_dm=1 THEN CASE WHEN coalesce(t.enabled,0)=0 THEN 'off' WHEN NOT ${twinCanReceive} THEN 'budget' ELSE t.mode END END AS twinState,m.join_as AS joinAs,m.state,m.after_seq AS afterSeq,CASE WHEN m.state='active' THEN r.revision ELSE 0 END AS revision,m.admin,m.muted,m.silenced,r.announcements,r.owner=?1 AS isOwner,
+        CASE WHEN r.kind='direct' AND m.state='active' THEN (
+          SELECT CASE WHEN r.twin_dm=1 AND peer.person=r.contact_peer THEN json_array(n.twin_name,'@AITwin.'||n.handle)
+            ELSE json_array(n.display_name,'@'||n.handle) END
+          FROM inbox_members peer JOIN inbox_twin_handles n ON n.owner=peer.person
+          WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1
+        ) END AS chatName,
         CASE WHEN m.state='active' THEN r.history_revision + m.private_revision + m.cleared_through ELSE 0 END AS historyRevision,
         ${requestBanner} AS requestBanner,
         ${env.INBOX_GENERATED_ANSWER === "1" ? "(SELECT stamp FROM inbox_group_twins seat WHERE seat.room=r.id AND seat.owner=m.person AND m.state='active') AS routineSeat," : ""}
@@ -343,6 +371,11 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         intro:!!room.firstText, silent:!!room.silenced,
       })) });
       for (const room of rooms.results) {
+        if (room.chatName) {
+          const [name, address] = JSON.parse(String(room.chatName));
+          room.chatName = name || address;
+          if (name) room.chatHandle = address;
+        } else delete room.chatName;
         if (!room.encrypted) delete room.encrypted;
         if (room.joinAs === "person") delete room.joinAs;
         if (room.twinState === null) delete room.twinState;

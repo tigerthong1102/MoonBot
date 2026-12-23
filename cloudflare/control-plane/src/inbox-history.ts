@@ -3,6 +3,8 @@ import { HTTPError, json } from "./http";
 export const livePost = "(p.expires_at IS NULL OR p.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))";
 export function visibleTo(member: "m" | "mine") {
   return `p.seq>${member}.after_seq AND p.seq>${member}.cleared_through AND ${livePost}
+    AND (p.file_source IS NULL OR EXISTS (SELECT 1 FROM inbox_posts origin WHERE origin.seq=p.file_source
+      AND (origin.expires_at IS NULL OR origin.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))))
     AND NOT EXISTS(SELECT 1 FROM inbox_hidden_posts hidden WHERE hidden.person=${member}.person AND hidden.post=p.seq)`;
 }
 export const visiblePost = visibleTo("m");

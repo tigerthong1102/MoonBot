@@ -17,7 +17,7 @@ final class ThreadNavigationUITests: XCTestCase {
         app.tabBars.buttons["Home"].tap()
         XCTAssertTrue(recent.waitForExistence(timeout: 5))
         app.tabBars.buttons["Search"].tap()
-        let field = app.textFields["Search threads"]
+        let field = app.textFields["roster-search"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("iCloud")
@@ -133,11 +133,30 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testSearchSeparatesBotNamesFromContent() {
+        let app = launchPreview()
+        app.tabBars.buttons["Search"].tap()
+        let search = app.textFields["roster-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertEqual(search.placeholderValue, "Search · @ for bots")
+        search.tap()
+        search.typeText("Pepper")
+        XCTAssertTrue(app.staticTexts["Nothing matches"].waitForExistence(timeout: 5))
+        app.buttons["Clear"].firstMatch.tap()
+        search.tap()
+        search.typeText("@pep")
+        let result = app.buttons.containing(.staticText, identifier: "Pepper").firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        result.tap()
+        assertThread("Triage Gmail", in: app)
+    }
+
+    @MainActor
     func testHomeSearchFindsSiblingTitlesAndFolders() {
         let app = launchPreview()
         app.buttons["threads-toggle.preview-pepper"].tap()
         app.tabBars.buttons["Search"].tap()
-        let search = app.textFields["Search threads"]
+        let search = app.textFields["roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         search.typeText("iCloud")

@@ -238,6 +238,7 @@
     <string name="ui_schedule">Расписание</string>
     <string name="ui_search">Поиск</string>
     <string name="ui_search_apps">Поиск приложений</string>
+    <string name="ui_search_hint">Поиск · @ для ботов</string>
     <string name="ui_search_threads">Поиск по веткам</string>
     <string name="ui_section_name">Название раздела</string>
     <string name="ui_select_text">Выделить текст</string>

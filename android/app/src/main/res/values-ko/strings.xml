@@ -238,6 +238,7 @@
     <string name="ui_schedule">일정</string>
     <string name="ui_search">검색</string>
     <string name="ui_search_apps">앱 검색</string>
+    <string name="ui_search_hint">검색 · 봇은 @로 검색</string>
     <string name="ui_search_threads">스레드 검색</string>
     <string name="ui_section_name">섹션 이름</string>
     <string name="ui_select_text">텍스트 선택</string>

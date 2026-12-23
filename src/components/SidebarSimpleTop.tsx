@@ -100,7 +100,7 @@ export function SidebarAdvancedSearch({ query, onQuery }: { query: string; onQue
           value={query}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && onQuery("")}
-          placeholder={t("sidebar.search")}
+          placeholder={t("sidebar.searchHint")}
           aria-label={t("sidebar.searchAria")}
           className="w-full bg-transparent text-[13px] text-ink placeholder:text-ink-tertiary focus:outline-none"
         />
@@ -123,7 +123,7 @@ export function SidebarSearchPill({ query, onQuery, onClose }: { query: string; 
             event.preventDefault();
             onClose();
           }}
-          placeholder={t("sidebar.searchAria")}
+          placeholder={t("sidebar.searchHint")}
           aria-label={t("sidebar.searchAria")}
           className="min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-tertiary focus:outline-none"
         />

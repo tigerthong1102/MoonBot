@@ -158,12 +158,28 @@ class Boundaries(unittest.TestCase):
             (Path(tmp) / 'app.ts').write_bytes(b'export const flag = true')
             tip = save('product retains the wrong dependencies')
             self.assertTrue(any('pnpm-lock.yaml:' in item for item in self.guard.post(tmp, base, tip)))
+            (Path(tmp) / 'app.ts').write_bytes(b'export const flag = false')
+            inherited = save('another product commit retains the wrong dependencies')
             for path in packages:
                 (Path(tmp) / path).write_bytes(b'product')
             restored = save('restore product dependencies')
+            issues = self.guard.post(tmp, base, restored)
+            for commit in (tip, inherited):
+                for path in packages:
+                    self.assertTrue(any(item.startswith(f'{commit} {path}:') for item in issues), (commit, path, issues))
+            p.setdefault('historicalReviews', {})[tip] = {
+                path: dict(category='C', sha256=sha(b'source'), evidence='separate product review')
+                for path in packages
+            }
+            issues = self.guard.post(tmp, base, restored)
+            self.assertFalse(any(item.startswith(tip + ' ') for item in issues))
+            self.assertTrue(any(item.startswith(inherited + ' pnpm-lock.yaml:') for item in issues))
+            p['historicalReviews'][inherited] = p['historicalReviews'][tip].copy()
             self.assertFalse(self.guard.post(tmp, base, restored))
+            integrated = run('commit-tree', restored+'^{tree}', '-p', base, '-p', vendor, '-m', 'adapt on merge')
+            self.assertFalse(self.guard.post(tmp, base, integrated))
             binding['vendor'] = '9' * 40
-            self.assertTrue(any('electron-builder.yml:' in item for item in self.guard.post(tmp, base, restored)))
+            self.assertTrue(any('electron-builder.yml:' in item for item in self.guard.post(tmp, base, integrated)))
             with self.assertRaisesRegex(ValueError, 'product tree'):
                 self.guard.scan(tmp, {}, {}, source_reviews=source)
 

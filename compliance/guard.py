@@ -38,9 +38,9 @@ def git(repo, *args):
     return subprocess.check_output(['git', '-C', repo, *args])
 
 
-def tree(repo, ref):
+def tree(repo, ref, *paths):
     records = {}
-    for entry in git(repo, 'ls-tree', '-rz', '--full-tree', ref).split(b'\0'):
+    for entry in git(repo, '--literal-pathspecs', 'ls-tree', '-rz', '--full-tree', ref, '--', *paths).split(b'\0'):
         if entry:
             meta, path = entry.split(b'\t', 1)
             mode, _, oid = meta.decode().split()
@@ -198,6 +198,9 @@ class Guard:
         issues = self.scan(repo, current, previous)
         # A merge followed by deletion still redistributes the new ancestors.
         commits = git(repo, 'rev-list', '--parents', head, '^'+base).decode().splitlines()
+        vendors = {r['vendor']: r for r in self.policy['imports'].values()
+                   if r.get('vendor') and r.get('plan') and r.get('evidence')}
+        source_paths = sorted({path for r in vendors.values() for path in r.get('reviews', {})})
         for line in commits:
             commit, *parents = line.split()
             author = git(repo, 'show', '-s', '--format=%an', commit).decode().strip()
@@ -222,12 +225,14 @@ class Guard:
                 path = path.decode()
                 if action != 'D' and current.get(path) != (mode,oid):
                     extra[path] = (mode,oid)
+            # An inherited dependency still requires product approval outside the exact vendor commit.
+            if source_paths and commit not in vendors:
+                for path, entry in tree(repo, commit, *source_paths).items():
+                    if entry != previous.get(path) and entry != current.get(path):
+                        extra[path] = entry
             if extra:
-                # Only the reviewed intermediate vendor commit may carry source-only inputs.
-                bound = next((r for r in self.policy['imports'].values()
-                              if r.get('vendor') == commit and r.get('plan') and r.get('evidence')), {})
                 issues.extend(commit + ' ' + issue for issue in self.scan(
-                    repo, extra, {}, True, historical_commit=commit, source_reviews=bound.get('reviews')))
+                    repo, extra, {}, True, historical_commit=commit, source_reviews=vendors.get(commit, {}).get('reviews')))
         return issues
 
 

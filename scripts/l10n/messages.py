@@ -74,7 +74,6 @@ def export(destination, packs):
         raise ValueError("Choose an empty Messages preview directory")
     public = ROOT / "cloudflare/control-plane/inbox/public"
     js = (public / "inbox-messages.js").read_text(encoding="utf-8")
-    # Do not combine fresh drafts with stale shipping labels from an older build.
     shipped = json.loads(js.splitlines()[0].removeprefix("export const messages = ").removesuffix(";"))
     tables = {name: {} for name in NAVIGATION}
     for code, pack in packs.items():

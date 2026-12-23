@@ -1,17 +1,18 @@
+import { t } from "@/lib/i18n";
 import {IMAGE_MAX_BYTES,TURN_IMAGE_MAX_BYTES,TURN_IMAGE_MAX_COUNT,pasteAttachment,type Attachment} from "./composer-attachments";
 import {webPictureForChat} from "./browser-picture";
 import {readChatFiles,type ReadProgress} from "./browser-chat-files";
 
 export type PhotoBatch={images:string[];sizes:number[];owners:string[]};
-export function intakeError(error:unknown,vi:boolean) {
+export function intakeError(error:unknown) {
   const reason=error instanceof Error?error.message:"";
-  if(reason==="images")return vi?"Tối đa 10 ảnh (kể cả trang quét), tổng 40 MB mỗi tin. Mỗi ảnh tối đa 12 MB.":"Up to 10 images including scanned pages, 40 MB total and 12 MB per image.";
-  if(reason==="photo")return vi?"Không đọc được ảnh. Dùng JPEG, PNG, GIF hoặc WebP.":"Could not read this picture. Use JPEG, PNG, GIF or WebP.";
-  if(reason==="size")return vi?"Tệp vượt quá 100 MB.":"File exceeds 100 MB.";
-  if(reason==="length")return vi?"Văn bản vượt 512 KB. Chia nhỏ tệp hoặc chọn ít trang tính hơn.":"Text exceeds 512 KB. Split the file or include fewer sheets.";
-  if(reason==="pages")return vi?"Hãy chia PDF thành các phần tối đa 500 trang.":"Split the PDF into sections of up to 500 pages.";
-  if(reason==="slide")return vi?"Có slide không đọc được chữ. Hãy xuất PDF để dùng OCR.":"A slide has no readable text. Export to PDF for OCR.";
-  return vi?"Không đọc được tệp. Dùng PDF, Excel, Word (.docx), PowerPoint (.pptx), ODS, ODT hoặc văn bản không khóa.":"Could not read file. Use unlocked PDF, Excel, Word (.docx), PowerPoint (.pptx), ODS, ODT or text.";
+  if(reason==="images")return t("chat.file.images");
+  if(reason==="photo")return t("chat.file.photo");
+  if(reason==="size")return t("chat.file.size");
+  if(reason==="length")return t("chat.file.length");
+  if(reason==="pages")return t("chat.file.pages");
+  if(reason==="slide")return t("chat.file.slide");
+  return t("chat.file.unsupported");
 }
 
 export async function intake(files:File[],prior:PhotoBatch|undefined,items:Attachment[],report:ReadProgress,signal:AbortSignal) {

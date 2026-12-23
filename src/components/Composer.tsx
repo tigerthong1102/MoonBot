@@ -128,9 +128,9 @@ export function Composer(props: ComposerProps) {
         </div>
         <div className="max-w-[46%] text-xs text-ink-secondary">
           {!group && bot?.imageModelSelection && <strong className="block truncate" dir="ltr">{bot.imageModelSelection.model}</strong>}
-          <div>{viFollow?"Ảnh gửi cho AI khi bạn bấm Gửi.":"Images go to AI when you send."}</div>
+          <div>{t("chat.file.privacy")}</div>
           <button type="button" data-chat-ocr="" disabled={!!reading} onClick={extractText} className="min-h-10 text-start font-medium text-accent-text">
-            {viFollow?"Yêu cầu AI đọc chữ (OCR)":"Ask AI to read text (OCR)"}
+            {t("chat.file.ocr")}
           </button>
         </div>
       </div>}

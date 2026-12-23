@@ -18,8 +18,9 @@ function spreadsheet(bytes:Uint8Array) {
       if(sheet["!rows"]?.[r]?.hidden || sheet["!cols"]?.[c]?.hidden)continue;
       const cell=sheet[addr] as CellObject;
       const value=cell.w??utils.format_cell(cell);
-      if(!cell.f && !value)continue;
-      const shown=JSON.stringify(value);
+      if(!cell.f && !value && typeof cell.v!=="number")continue;
+      const raw=typeof cell.v==="number" && String(cell.v)!==value ? " [raw "+cell.v+"]" : "";
+      const shown=JSON.stringify(value)+raw;
       body+=(r===row?"\t":"\n")+addr+":"+shown+(cell.f?" ="+cell.f:"");
       row=r;
       if(text.length+body.length>524288)throw Error("length");

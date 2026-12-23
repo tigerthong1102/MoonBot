@@ -5,7 +5,11 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -16,6 +20,7 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.mockwebserver.Dispatcher
@@ -36,8 +41,11 @@ import kotlin.test.assertNotNull
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(ExperimentalTestApi::class)
 class GeneratedImageWiringTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>(
+        effectContext = StandardTestDispatcher(),
+    )
     private val server = MockWebServer()
     private val requests = ConcurrentLinkedQueue<RecordedRequest>()
     private var scene: WiringScene? = null
@@ -92,11 +100,13 @@ class GeneratedImageWiringTest {
         }
         compose.runOnIdle { wiring.session.connect() }
         compose.waitUntil(5_000) { wiring.session.state.value.bot(fixture.id) != null }
-        val imageNode = compose.onNodeWithContentDescription("Image attachment: screenshot.png. Tap to preview.")
+        val preview = "Image attachment: screenshot.png. Tap to preview."
+        val imageNode = compose.onNodeWithContentDescription(preview)
         imageNode.assertDoesNotExist()
         compose.runOnIdle {
             shown.value = original.copy(attachments = listOf(MessageImageAttachment("image", "/fixture/screenshot.png", "image/png")))
         }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription(preview)).fetchSemanticsNodes().size == 1 }
         imageNode.assertIsDisplayed()
         if (failFirst) {
             compose.waitUntil(5_000) {
@@ -105,10 +115,10 @@ class GeneratedImageWiringTest {
             compose.onNodeWithText("Image unavailable").assertIsDisplayed()
             compose.onNodeWithText("Retry").performClick()
         }
-        compose.waitUntil(10_000) {
-            imageNode.performClick()
-            opened != null
-        }
+        val ready = hasContentDescription(preview) and isEnabled()
+        compose.waitUntil(10_000) { compose.onAllNodes(ready).fetchSemanticsNodes().size == 1 }
+        imageNode.assertIsEnabled().performClick()
+        compose.waitForIdle()
         assertEquals("reply", openedMessage?.id)
         assertEquals("image/png", assertNotNull(opened).contentType)
         assertEquals(if (failFirst) 2 else 1, requests.size)

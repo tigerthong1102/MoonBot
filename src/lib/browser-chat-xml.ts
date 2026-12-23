@@ -16,9 +16,10 @@ export async function readPresentation(file:File,signal:AbortSignal) {
       if(doc.querySelector("parsererror"))throw Error("format");
       return doc;
     }
-    const paragraphs=(doc:Document)=>Array.from(doc.getElementsByTagNameNS("*","p"))
+    const paragraphs=(doc:Document,odt=false)=>Array.from(doc.getElementsByTagName("*"))
+      .filter(node=>node.localName==="p" || (odt && node.localName==="h"))
       .map(p=>p.textContent?.trim()).filter(Boolean).join("\n");
-    if(/\.odt$/i.test(file.name))return paragraphs(await xml("content.xml"));
+    if(/\.odt$/i.test(file.name))return paragraphs(await xml("content.xml"),true);
     const order=await xml("ppt/presentation.xml");
     const rels=await xml("ppt/_rels/presentation.xml.rels");
     const paths=new Map(Array.from(rels.getElementsByTagNameNS("*","Relationship"),el=>[el.getAttribute("Id"),el.getAttribute("Target")]));

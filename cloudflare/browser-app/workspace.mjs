@@ -297,10 +297,16 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       return fail(422,"Use a private text chat and an app available to this bot.");
     if (data.workBotUploadReceipts?.length || data.dataContext || data.pointed?.length || data.openPage || (!room && data.mentions?.length) || data.mode === "goal")
       return fail(422,"This action needs a desktop workspace");
+    const requestHash = () => digest(JSON.stringify([sendId,thread,editId,text,data.webImage]));
     const previous = first("SELECT * FROM requests WHERE id=?",sendId);
     if (previous) {
       const msg = decoded(first("SELECT data FROM messages WHERE send=?",sendId));
-      if (previous.state === "done" && previous.thread === thread && msg?.text === text) return json({message:msg,threadId:thread});
+      if (previous.state === "done" && previous.thread === thread && msg) {
+        const matches = msg.webRequestHash
+          ? large && msg.webRequestHash === await requestHash()
+          : !large && msg.text === text;
+        if (matches) return json({message:msg,threadId:thread});
+      }
       return fail(409,"Already submitted. Check the conversation before trying again.");
     }
     if (first("SELECT 1 FROM requests WHERE thread=? AND state='running' AND started>?",thread,Date.now()-150000))
@@ -357,7 +363,8 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     runningTurns.set(sendId,{thread,controller});
     const run=()=>Promise.race([generate(instructions,[...context,turn],selected,meter,onRejected,search,apps,signal),stopped]);
     try {
-      output=await run();
+      if (large) userMessage.webRequestHash=await requestHash();
+      if (!signal.aborted) output=await run();
       if (!signal.aborted && !output && !apps.length && !search && rejected===429 && !room && !editId && !data.webImage && backup && same(backup,data.webBackupModel) &&
           backup.instanceId===selected.instanceId && backup.model!==selected.model) {
         const current=get(a.id);

@@ -203,9 +203,7 @@ export function ComposerAttachments({
         <pre dir="auto" className="max-h-[60dvh] overflow-auto whitespace-pre-wrap break-words text-sm">{documentPreview.text}</pre>
       </dialog>}
       {onBrowserDrop && items.some(a=>a.kind==="paste" && a.webFileName) &&
-        <div className="px-2 text-xs text-ink-secondary">{document.documentElement.lang.startsWith("vi")
-          ?"Chạm tên tệp để kiểm tra. Chỉ gửi văn bản. Tệp dài trên 60.000 ký tự chỉ dùng cho lượt này."
-          :"Tap a filename to review extracted text. Messages over 60,000 characters use files for this turn only."}</div>}
+        <div className="px-2 text-xs text-ink-secondary">{t("chat.file.preview")}</div>}
       {items.length > 0 && (
         <div className={cn("mb-2 flex flex-wrap gap-2", onBrowserDrop && "max-h-[26dvh] overflow-y-auto p-2")}>
           {items.map((a) =>

@@ -18,7 +18,7 @@ import { useOnCall } from "@/lib/call";
 import { isLiveCallRunning, useLiveMedia } from "@/lib/live-call-media";
 import { useStoreSelector } from "@/state/store-select";
 import { cn } from "@/lib/cn";
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { liveLineHeldElsewhere } from "./LiveCallBar";
 import { useMenuMotion } from "./MenuMotion";
@@ -173,9 +173,9 @@ export function ComposerPlusMenu({ onAttach, onMedia, onVoice, webFind, goal, te
     { key: "attach", label: t("composer.attachFiles"), icon: <Paperclip size={16} />, onSelect: onAttach },
     ...(onMedia ? [
       ...(window.isSecureContext && typeof navigator.mediaDevices?.getDisplayMedia==="function" ?
-        [{key:"screen",label:activeLocale()==="vi"?"Chụp ảnh màn hình":"Take a screenshot",icon:<ScanLine size={16}/>,onSelect:()=>onMedia("screen")}] : []),
-      { key:"image",label:activeLocale()==="vi"?"Tạo ảnh":"Create image",icon:<Image size={16}/>,onSelect:()=>onMedia("image") },
-      { key:"video",label:activeLocale()==="vi"?"Tạo video":"Create video",icon:<Video size={16}/>,onSelect:()=>onMedia("video") },
+        [{key:"screen",label:t("chat.file.screen"),icon:<ScanLine size={16}/>,onSelect:()=>onMedia("screen")}] : []),
+      { key:"image",label:t("chat.file.createImage"),icon:<Image size={16}/>,onSelect:()=>onMedia("image") },
+      { key:"video",label:t("chat.file.createVideo"),icon:<Video size={16}/>,onSelect:()=>onMedia("video") },
     ] : []),
     ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && onMedia ? [
       ...(!goal ? [{key:"goal",label:t("composer.goal.soloAria"),icon:<Target size={16}/>}]:[]),

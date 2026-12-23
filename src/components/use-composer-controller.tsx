@@ -429,7 +429,7 @@ export function useComposerController({
     if (web) {
       void stopBrowserTurn(threadId,(threadId,sendId)=>browserApi("/api/web/interrupt",{
         method:"POST",body:JSON.stringify({threadId,sendId}),
-      })).catch(()=>dispatch({type:"error",message:document.documentElement.lang.startsWith("vi")?"Không thể dừng. Hãy thử lại.":"Could not stop the reply. Please try again."}));
+      })).catch(()=>dispatch({type:"error",message:t("chat.file.stop")}));
       return;
     }
     if (group) dispatch({ type: "interruptGroup", groupId: group.id, threadId });
@@ -499,16 +499,25 @@ export function useComposerController({
   const { choice: approvalChoice, dialogs: approvalDialogs } = useThreadApproval(modeBot);
   const portable = Boolean(!group && bot?.defaultBot && !state.config?.team);
   const uploadImage = useCallback((file: File) => (placed ? Promise.resolve(null) : uploadDraftImage(draftId, file, portable)), [draftId, placed, portable]);
-  const readWebFiles=async (files:File[],ocr=false):Promise<Attachment[]>=>{
+  const readWebFiles=async (source:File[]|typeof captureWebFrame,ocr=false):Promise<Attachment[]>=>{
     if(guest){guest.requireAccount();return [];}
     if(isDraftAttachmentPending(draftId) || readController.current)return [];
-    const vi=document.documentElement.lang.startsWith("vi");
     const ctl=new AbortController();
     readController.current=ctl;
     changeDraftAttachmentPending(draftId,true);
     setAttachmentNotice("");
-    showReading(vi?"Đang đọc…":"Reading…");
+    showReading(t("chat.file.reading"));
     try{
+      let files:File[];
+      if (typeof source==="function") {
+        try { files=[await source()]; }
+        catch(error) {
+          if (!ctl.signal.aborted && !["NotAllowedError","AbortError"].includes((error as Error)?.name))
+            setAttachmentNotice(t("chat.file.captureFailed"));
+          return [];
+        }
+        if (ctl.signal.aborted || imageOwner.current!==draftId) return [];
+      } else files=source;
       const {intake,intakeError}=await import("@/lib/browser-chat-intake");
       try{
         const result=await intake(files,batch,attachments,(name,i,n,recognizing)=>{
@@ -520,11 +529,11 @@ export function useComposerController({
         if(result.attachments.length)addAttachments(result.attachments);
         return result.attachments;
       }catch(error){
-        if(!ctl.signal.aborted)setAttachmentNotice(intakeError(error,vi));
+        if(!ctl.signal.aborted)setAttachmentNotice(intakeError(error));
         return [];
       }
     }catch{
-      if(!ctl.signal.aborted)setAttachmentNotice(vi?"Không tải được công cụ đọc. Hãy thử lại.":"File reader unavailable. Please retry.");
+      if(!ctl.signal.aborted)setAttachmentNotice(t("chat.file.unavailable"));
       return [];
     }finally{
       if(readController.current===ctl){readController.current=null;showReading("");}
@@ -604,7 +613,7 @@ export function useComposerController({
     !attachmentPending && !calling && !placed && effectiveChannelMode==="chat" && Boolean(text.trim());
   const nextText = useWebFollowUp(web ? threadId : "", ()=>canWait ? JSON.stringify([draftId,text,
     group ? group.memberIds : bot?.modelSelection,bot?.webBackupModel]) : "",()=>{void send();});
-  const viFollow=web && document.documentElement.lang.startsWith("vi");
+  const viFollow=web && activeLocale()==="vi";
   const webModel=bot?.tasks?.find(t=>t.threadId===threadId)?.modelSelection ?? bot?.modelSelection;
   const canSearch=web && !group && !guest && !locked && webModel?.instanceId==="openai" && !attachments.length;
   const searchCommand=/^\/search(?:\s|$)/i.test(text.trimStart());
@@ -629,7 +638,7 @@ export function useComposerController({
       return;
     }
     if (pendingImage && (busy || commandPrefix || threadCommand || fork.command || side.command || effectiveChannelMode==="goal" || placed)) {
-      setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Hãy gửi ảnh kèm câu hỏi trong cuộc trò chuyện thông thường khi bot rảnh.":"Send the photo with a question in a regular chat when the bot is ready.");return;
+      setAttachmentNotice(t("chat.file.photoBusy"));return;
     }
     if (threadCommand && !freshPrompt) { setDismissedSlashAt(slash?.start ?? 0); runThreadCommand(); return; }
     if (fork.command || side.command) {
@@ -669,11 +678,11 @@ export function useComposerController({
       return;
     }
     const question = !web || effectiveText.trim() || freshPrompt ? freshPrompt || effectiveText : pendingImage
-      ? (document.documentElement.lang.startsWith("vi")?(Array.isArray(pendingImage)?"Mô tả từng ảnh.":"Mô tả ảnh này."):(Array.isArray(pendingImage)?"Describe each image.":"Describe this image."))
-      : resolved.length ? (document.documentElement.lang.startsWith("vi")?"Tóm tắt tệp đính kèm.":"Summarize the attached files.") : effectiveText;
+      ? (Array.isArray(pendingImage)?t("chat.file.describeAll"):t("chat.file.describe"))
+      : resolved.length ? (t("chat.file.summary")) : effectiveText;
     const composed = composeMessage(serializeThreadRefs(question, threads, currentBotId), resolved);
     if (web && (resolved.length ? new TextEncoder().encode(composed).length>524288 : composed.length>60000)) {
-      setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Tin nhắn quá dài. Tối đa 60.000 ký tự hoặc 512 KB khi kèm tệp.":"Message too long. Limit 60,000 characters or 512 KB with files.");return;
+      setAttachmentNotice(t("chat.file.tooLong"));return;
     }
     if (!composed && !commentsQueued) return;
     stopDictation();
@@ -827,17 +836,10 @@ export function useComposerController({
     if (guest) return guest.requireAccount();
     if (kind!=="screen") return chooseMedia(kind);
     if (locked || attachmentPending || (batch?.images.length??0)>=10) {
-      setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Hãy hoàn tất tệp hiện tại trước khi chụp.":"Finish the current attachment before taking a screenshot.");
+      setAttachmentNotice(t("chat.file.captureBusy"));
       return;
     }
-    const request=captureWebFrame();
-    changeDraftAttachmentPending(draftId,true);
-    void request.then(file=>{
-      if (imageOwner.current===draftId) return pickFiles([file]);
-    }).catch(error=>{
-      if (!["NotAllowedError","AbortError"].includes(error?.name) && imageOwner.current===draftId)
-        setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Chưa chụp được. Bạn có thể dán ảnh vào ô chat.":"Could not capture this screen. You can paste an image here instead.");
-    }).finally(()=>changeDraftAttachmentPending(draftId,false));
+    void readWebFiles(captureWebFrame);
   } : undefined;
   const goal = import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
 

@@ -23,7 +23,7 @@ export function useWebPanelSync(panel: ForkPanelState | null | undefined, tasks:
         }
       }
     };
-    void refresh().catch(() => { /* Keep the last good page until the next snapshot. */ });
+    void refresh().catch(() => undefined);
     return () => { cancelled = true; };
   }, [dispatch, loadId, ready, tasks]);
 }

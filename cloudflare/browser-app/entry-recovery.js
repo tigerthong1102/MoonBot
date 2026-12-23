@@ -1,4 +1,3 @@
-// Runs before the hashed entry. The app's own chunk guard cannot run if the entry itself is missing.
 (() => {
   const entry = document.querySelector('script[type="module"][src^="/assets/index-"]');
   const opening = document.getElementById("web-opening");
@@ -18,7 +17,7 @@
       try {
         const response = await fetch(entry.src, { method: "HEAD", cache: "no-store", credentials: "omit" });
         if (response.ok && response.headers.get("content-type")?.includes("javascript")) break;
-      } catch { /* The visible reload link remains usable while offline. */ }
+      } catch { continue; }
     }
     if (opening.isConnected && navigator.onLine) location.reload();
   }, { once: true });

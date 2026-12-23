@@ -30,8 +30,7 @@ export async function intake(files:File[],prior:PhotoBatch|undefined,items:Attac
     catch{throw Error("photo");}
   }
   const used=items.reduce((n,a)=>n+(a.kind==="paste"?a.size:0),0);
-  // Scan pages are a part of their PDF. Removing the document also removes
-  // the rendered pages. Never contact a vision service while preparing a draft.
+  // Never contact a vision service while preparing a draft.
   const pages=docs.map(()=>0);
   const texts=await readChatFiles(docs,used,report,signal,index=>async (canvas,page)=>{
     if(images.length>=TURN_IMAGE_MAX_COUNT)throw Error("images");

@@ -2,48 +2,8 @@ import { documentKind, fileActions, showDocument } from "./inbox-documents.js";
 import { t } from "./inbox-i18n.js";
 import { requestDownload } from "./inbox-safety.js";
 
-export function messageGestures(target, tap, menu) {
-  let press, timer, suppressUntil = 0;
-  function cancel() {
-    clearTimeout(timer);
-    press = null;
-  }
-  function open(x, y) {
-    cancel();
-    suppressUntil = performance.now() + 700;
-    menu(x, y);
-  }
-  target.addEventListener("pointerdown", event => {
-    cancel();
-    suppressUntil = 0;
-    if (event.target.closest("button:not(.photo-open):not([data-media]), a") || event.pointerType === "mouse" || !event.isPrimary || event.button !== 0) return;
-    press = { x: event.clientX, y: event.clientY, id: event.pointerId };
-    timer = setTimeout(() => open(press.x, press.y), 450);
-  });
-  target.addEventListener("pointermove", event => {
-    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) cancel();
-  });
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture", "pointerleave"]) target.addEventListener(type, event => { if (press?.id === event.pointerId) cancel(); });
-  target.oncontextmenu = event => {
-    event.preventDefault();
-    if (event.pointerType !== "touch" || performance.now() >= suppressUntil) open(event.clientX, event.clientY);
-  };
-  target.onkeydown = event => {
-    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-    event.preventDefault();
-    const rect = target.getBoundingClientRect();
-    open(rect.left + rect.width / 2, rect.top + rect.height / 2);
-  };
-  target.addEventListener("click", event => {
-    if (performance.now() < suppressUntil) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  }, true);
-  target.onclick = event => {
-    if (!event.target.closest("button:not(.photo-open), a, audio")) tap(event);
-  };
-}
+import { messageGestures } from "./inbox-gestures.js";
+export { messageGestures };
 
 async function copyPixels(img) {
   const width = img.naturalWidth, height = img.naturalHeight;
@@ -59,6 +19,7 @@ async function copyPixels(img) {
 export function messageActions({ copyText, el, icon, node, button, status, account, room, destinations, roomName, select, sendReferences, useSkill, deleteSelection }) {
   let active, restore, pending;
   const selected = new Set();
+  const connected = new WeakMap();
   const dialog = document.createElement("dialog");
   document.body.append(dialog);
   const toolbar = node("div", "");
@@ -371,6 +332,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
       target.setAttribute("aria-keyshortcuts", "Shift+F10");
       const item = { target, post, row, reply, canDeleteForEveryone, skill, owner: account(), room: room()?.id,
         img: target.querySelector("img"), url: post.privateURL || "/api/rooms/" + room()?.id + "/files/" + post.seq };
+      connected.set(row, item);
       messageGestures(target, () => view(item), (x, y) => menu(item, x, y));
       let start;
       if (target === bubble) {
@@ -383,6 +345,10 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
           start = null;
         }, { passive:true });
       }
+    },
+    showForRow(row, x, y) {
+      const item = connected.get(row);
+      if (item && visible(item)) menu(item, x, y);
     },
     shareSaved(post, row) {
       forward([{saved:true, post, row, owner:account()}]);

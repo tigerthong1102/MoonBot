@@ -177,6 +177,10 @@ const actionsMenu = messageActions({ copyText, el, icon, node, button, status, a
   },
 });
 const roomActions = roomMenu({el,node,button,icon,api,refresh, decrypt:page=>privacy.decrypt(page),senders:()=>availableSenders,
+  showActions: (row, x, y) => actionsMenu.showForRow(row, x, y),
+  canShare: () => !privacy.locked() && !el("compose").hidden && !el("attach").disabled &&
+    rooms.some(room => room.id === current && !room.encrypted && room.state === "active"),
+  share: kind => sharing.open(kind),
   chooseSender(id) {
     senderBot=availableSenders.find(bot=>bot.id===id);
     renderAttachments();
@@ -665,6 +669,7 @@ async function start(profile) {
     await select(invitedRoom); invitedRoom = null; history.replaceState(null,"",location.pathname + location.search);
   }
   if (joinToken) await showGroupInvitation();
+  else if (entry.has("shareSkill")) await openSavedSkill(entry);
   else if (/^[a-z][a-z0-9_-]{2,29}$/i.test(entry.get("contact") || "")) {
     el("filter").value = "@" + entry.get("contact");
     entry.delete("contact"); history.replaceState(null,"",location.pathname + location.search); renderRooms();
@@ -705,6 +710,7 @@ window.addEventListener("hashchange", run(async () => {
   invitedRoom = params.get("room");
   el("join-prompt").hidden = true;
   if (joinToken) await showGroupInvitation();
+  else if (me && params.has("shareSkill")) await openSavedSkill(params);
   else if (me && invitedRoom && /^[a-f0-9-]{36}$/.test(invitedRoom)) {
     const room = invitedRoom;
     await select(room);
@@ -1979,7 +1985,14 @@ async function loadOlder() {
   return page.posts;
 }
 el("older").onclick = run(async () => { await loadOlder(); await refresh(); });
-async function showSaved() {
+async function openSavedSkill(params) {
+  const seq = Number(params.get("shareSkill"));
+  params.delete("shareSkill");
+  history.replaceState(null, "", location.pathname + location.search);
+  if (!Number.isSafeInteger(seq) || seq <= 0) return;
+  await showSaved(seq);
+}
+async function showSaved(shareSeq) {
   saveDraft();
   clearRoom();
   viewingSaved = true;
@@ -1988,8 +2001,10 @@ async function showSaved() {
   el("saved").hidden = false;
   el("saved-list").replaceChildren();
   const version = revision,
-    { saved } = await api("saved?summary=1");
+    { saved, owner } = await api(Number.isSafeInteger(shareSeq) ? "saved?kind=skill&summary=1&seq=" + shareSeq : "saved?summary=1");
   if (!viewingSaved || !me || version !== revision) return;
+  if (Number.isSafeInteger(shareSeq) && owner !== me.id) throw Error("unavailable");
+  let requested;
   const shareCopy = (p, row) => button(t("chat.preview.share"), () => actionsMenu.shareSaved(p, row));
   const removeCopy = p => button(t("personalInbox.deleteCopy"), async () => {
     await api("saved", { seq: p.seq, action: "delete" });
@@ -1998,6 +2013,7 @@ async function showSaved() {
   el("saved-list").replaceChildren(
     ...saved.filter(p => p.kind === "skill").map(p => {
       const item = node("article", "");
+      if (p.seq === shareSeq) requested = { post:p, row:item };
       const details = node("details", "");
       const preview = node("pre", p.body);
       details.append(node("summary", skillTitle(p.body)), preview);
@@ -2036,6 +2052,8 @@ async function showSaved() {
       return item;
     }),
   );
+  if (requested) actionsMenu.shareSaved(requested.post, requested.row);
+  else if (Number.isSafeInteger(shareSeq)) status(t("personalInbox.unavailable"), true);
   if (!saved.length) el("saved-list").append(node("p", t("personalInbox.noSaved")));
 }
 el("open-saved").onclick = run(showSaved);

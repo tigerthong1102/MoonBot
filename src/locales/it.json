@@ -6113,6 +6113,8 @@
   "room.panel.folder.own": "La propria cartella",
   "room.panel.instructions": "Istruzioni",
   "room.panel.instructionsHint": "Spiega ai bot a cosa serve questa chat di gruppo",
+  "skills.library.unavailable": "Questa competenza non è disponibile in questa chat.",
+  "room.panel.skills.intro": "Condividi un link a una competenza. Per usarla, scegli un bot e controlla la bozza prima di inviarla.",
   "room.panel.members": "Membri",
   "room.panel.turnLimit": "Tempo per turno",
   "room.panel.minutes": "{minutes} min",

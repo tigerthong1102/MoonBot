@@ -5933,6 +5933,7 @@
   "room.panel.folder.own": "它自己的文件夹",
   "room.panel.instructions": "说明",
   "room.panel.instructionsHint": "告诉机器人这个群组聊天是做什么的",
+  "room.panel.skills.intro": "分享技能链接。使用时，先选择机器人，再检查草稿并发送。",
   "room.panel.members": "成员",
   "room.panel.turnLimit": "每轮时长",
   "room.panel.minutes": "{minutes} 分钟",

@@ -6215,6 +6215,7 @@
   "room.panel.folder.own": "Thư mục riêng của nó",
   "room.panel.instructions": "Hướng dẫn",
   "room.panel.instructionsHint": "Nói với các bot phòng này để làm gì.",
+  "room.panel.skills.intro": "Chia sẻ liên kết đến kỹ năng. Để dùng, chọn bot rồi kiểm tra bản nháp trước khi gửi.",
   "room.panel.members": "Thành viên",
   "room.panel.turnLimit": "Thời gian mỗi lượt",
   "room.panel.minutes": "{minutes} phút",

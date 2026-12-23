@@ -6202,6 +6202,7 @@
   "room.panel.folder.own": "Pasta própria",
   "room.panel.instructions": "Instruções",
   "room.panel.instructionsHint": "Diga aos bots para que serve este grupo",
+  "room.panel.skills.intro": "Compartilhe um link para uma habilidade. Para usá-la, escolha um bot e revise o rascunho antes de enviar.",
   "room.panel.members": "Membros",
   "room.panel.turnLimit": "Tempo por sessão",
   "room.panel.minutes": "{minutes} min",

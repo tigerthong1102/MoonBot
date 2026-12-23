@@ -6163,6 +6163,7 @@
   "room.panel.folder.own": "它自己的資料夾",
   "room.panel.instructions": "指示",
   "room.panel.instructionsHint": "告訴機器人這個房間的用途",
+  "room.panel.skills.intro": "分享技能連結。使用時，先選擇機器人，再確認草稿並傳送。",
   "room.panel.members": "成員",
   "room.panel.turnLimit": "每回合時間",
   "room.panel.minutes": "{minutes} 分鐘",

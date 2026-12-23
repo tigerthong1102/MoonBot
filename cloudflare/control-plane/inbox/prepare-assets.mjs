@@ -25,7 +25,7 @@ await copyFile(join(pkg, "LICENSE"), join(out, "LICENSE"));
 const sharedKeys = new Set([
   "composer.mention.people", "composer.mention.bots", "composer.mention.groups", "settings.vault.filter.all",
   "room.panel.members", "inbox.action.more", "notifications.title", "chat.newMessagesAria", "native.tray.open", "call.live.mute", "call.live.unmute", "connectedWorkspaces.create",
-  "publishedApps.card.preview", "skills.library.title", "apps.localPanels.invalid", "apps.localPanels.title", "browser.page.chooseFile",
+  "settings.section.skills", "publishedApps.card.preview", "skills.library.title", "apps.localPanels.invalid", "apps.localPanels.title", "browser.page.chooseFile",
   "activity.tool.team.askBot", "sidebar.search", "trace.action.back", "skills.library.noMatches",
   "model.effort.default", "engines.reset", "settings.profile.avatar.choose", "settings.profile.avatar.saveError",
   "settings.chatTextSize.title", "settings.chatTextSize.small", "settings.chatTextSize.medium", "settings.chatTextSize.large",

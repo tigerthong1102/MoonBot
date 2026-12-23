@@ -39,8 +39,8 @@ export async function loadThroughMessage(
 }
 
 export async function landOnSearchHit(
-  hit: SearchHit,
-  state: Pick<AppState, "bots" | "groups" | "transcriptGeneration" | "clearRevisions">,
+  hit: SearchHit | Pick<SearchHit, "botId" | "groupId" | "threadId" | "messageId" | "onActivePath" | "snippet" | "matchStart" | "matchLength">,
+  state: Pick<AppState, "bots" | "groups" | "transcriptGeneration" | "clearRevisions"> & Partial<Pick<AppState, "config">>,
   dispatch: React.Dispatch<Action>,
   threadsShown: boolean,
 ): Promise<void> {
@@ -49,6 +49,16 @@ export async function landOnSearchHit(
   const group = hit.groupId ? state.groups.find((candidate) => candidate.id === hit.groupId) : undefined;
   if (!ownerId || (!bot && !group)) throw new Error(t("chat.conversationGone"));
 
+  const matchText = hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength);
+  if (group && state.config) {
+    const { roomFeedShows, openFeedThread } = await import("./room-feed");
+    if (roomFeedShows(state.config, group)) {
+      dispatch({ type: "select", id: group.id });
+      dispatch(openFeedThread(group.id, hit.threadId));
+      dispatch({ type: "focusMessage", threadId: hit.threadId, messageId: hit.messageId, matchText });
+      return;
+    }
+  }
   const switchAlone = bot && bot.threadId !== hit.threadId && !threadsShown ? bot : undefined;
   if (!switchAlone) dispatch({ type: "select", id: ownerId });
   if (bot && bot.threadId !== hit.threadId && !switchAlone) {
@@ -75,7 +85,7 @@ export async function landOnSearchHit(
     type: "focusMessage",
     threadId: hit.threadId,
     messageId: hit.messageId,
-    matchText: hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength),
+    matchText,
   });
 }
 

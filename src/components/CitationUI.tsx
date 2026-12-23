@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useStoreRef } from "@/state/store-ref";
+import { useShowThreads } from "@/lib/thread-preferences";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { Quote, X } from "lucide-react";
@@ -366,7 +368,7 @@ export function CitationBadge({
           {citation.comment && <div dir="auto" className="mt-3 text-[13px] leading-[18px] [overflow-wrap:anywhere]"><span className="font-medium">{t("chat.citation.comment")}</span> <span className="whitespace-pre-wrap">{citation.comment}</span></div>}
           {unavailable && <p role="status" className={cn(CITATION_NOTE, "mt-2 text-warning")}>{t("chat.citation.unavailable")}</p>}
           <div className="mt-3 flex justify-end gap-2">
-            {onNavigate && <button type="button" onClick={() => { void onNavigate().then((found) => { setUnavailable(!found); if (found) setOpen(false); }); }} className={CITATION_BUTTON}>{t("chat.citation.goToSource")}</button>}
+            {onNavigate && <button type="button" onClick={() => { void onNavigate().then((found) => { setUnavailable(!found); if (found) setOpen(false); }, () => setUnavailable(true)); }} className={CITATION_BUTTON}>{t("chat.citation.goToSource")}</button>}
             {onChange && <button type="button" onClick={() => { setOpen(false); setEditing(true); }} className={CITATION_BUTTON}>{t("chat.citation.editComment")}</button>}
             <button type="button" onClick={() => { setOpen(false); restoreTriggerFocus(); }} className={CITATION_BUTTON}>{t("common.close")}</button>
           </div>
@@ -377,7 +379,30 @@ export function CitationBadge({
   );
 }
 
-export function SentCitations({ citations, onNavigate }: { citations: CitationAttachment[]; onNavigate: (citation: CitationAttachment) => Promise<boolean> }) {
+function ForwardedCitation({ citation }: { citation: CitationAttachment }) {
+  const store = useStoreRef();
+  const threads = useShowThreads();
+  return <CitationBadge citation={citation} onNavigate={async () => {
+    const { ownerType, ownerId, threadId, messageId } = citation.source;
+    const state = store.state();
+    const owner = (ownerType === "bot" ? state.bots : state.groups).find(o => o.id === ownerId);
+    if (!owner || (owner.threadId !== threadId && !owner.tasks?.some(task => task.threadId === threadId))) return false;
+    if (owner.threadId === threadId && !owner.hasMore && !owner.messages.some(m => m.id === messageId)) return false;
+    const { landOnSearchHit } = await import("@/lib/focus-message");
+    await landOnSearchHit({
+      ...(ownerType === "bot" ? { botId: ownerId } : { groupId: ownerId }),
+      messageId, threadId,
+      snippet: "", matchStart: 0, matchLength: 0, onActivePath: true,
+    }, state, store.dispatch, threads);
+    return true;
+  }} />;
+}
+
+export function SentCitations({ citations, threadId, onNavigate }: {
+  citations: CitationAttachment[]; threadId?: string; onNavigate: (citation: CitationAttachment) => Promise<boolean>;
+}) {
   if (!citations.length) return null;
-  return <div className="mt-2 flex flex-wrap gap-1.5">{citations.map((citation) => <CitationBadge key={citation.id} citation={citation} onNavigate={() => onNavigate(citation)} />)}</div>;
+  return <div className="mt-2 flex flex-wrap gap-1.5">{citations.map(citation => threadId && threadId !== citation.source.threadId
+    ? <ForwardedCitation key={citation.id} citation={citation} />
+    : <CitationBadge key={citation.id} citation={citation} onNavigate={() => onNavigate(citation)} />)}</div>;
 }

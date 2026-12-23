@@ -1,5 +1,8 @@
-import { Children, createContext, use, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Ellipsis, Reply } from "lucide-react";
+import { Children, lazy, Suspense, createContext, use, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import type { Message } from "@/state/store";
+import type { TranscriptAttachments } from "../../shared/transcript-attachments";
+import type { ForwardSource } from "./ForwardWorkMessage";
+import { Ellipsis, Forward, Reply } from "lucide-react";
 import { CopyFeedbackIcon } from "./CopyFeedbackIcon";
 import { popoverClosesOnKey, usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { cn } from "@/lib/cn";
@@ -7,6 +10,20 @@ import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
 import { StreamingReplyContext } from "@/state/live-reply";
+
+const ForwardWorkMessage = lazy(() => import("./ForwardWorkMessage"));
+
+export function workForwardSource(
+  ownerType: ForwardSource["ownerType"], ownerId: string, threadId: string,
+  message: Message, text: string, transcript: TranscriptAttachments | null,
+): ForwardSource | undefined {
+  if (message.kind !== "text" || message.id.startsWith("optimistic-")) return;
+  const files = transcript
+    ? [...transcript.files, ...transcript.images].map(file => file.name)
+    : message.attachments?.map(file => ("name" in file && file.name) || t("personalInbox.file"));
+  if (!text.trim() && !files?.length) return;
+  return { ownerType, ownerId, threadId, messageId: message.id, text, files };
+}
 
 export const ACTION_ICON = { size: 17, strokeWidth: 1.5 } as const;
 
@@ -71,7 +88,8 @@ export function MessageActions({
   side,
   forceOpen = false,
   className,
-  menu: items = [],
+  menu: commands = [],
+  forward,
   contextItems = [],
   children,
 }: {
@@ -79,6 +97,7 @@ export function MessageActions({
   forceOpen?: boolean;
   className?: string;
   menu?: MessageMenuItem[];
+  forward?: ForwardSource;
   /** Added before `menu` when a right-click on the bubble opens it, for the actions that are inline buttons otherwise. */
   contextItems?: MessageMenuItem[];
   children?: ReactNode;
@@ -90,6 +109,10 @@ export function MessageActions({
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
   const [pointAt, setPointAt] = useState<{ x: number; y: number; clientX: number; clientY: number } | null>(null);
+  const [forwarding, setForwarding] = useState<ForwardSource>();
+  const items: MessageMenuItem[] = forward
+    ? [...commands, { key: "forward", icon: <Forward {...ACTION_ICON} />, label: t("trace.action.forward"), onSelect: () => setForwarding(forward) }]
+    : commands;
   const offered = pointAt ? [...contextItems, ...items] : items;
   // use() may run conditionally: a closed menu has no reason to follow the turn.
   const busy = menuOpen && offered.some((item) => item.idleOnly || item.disabledWhileBusy) ? use(ChatBusyContext) : false;
@@ -261,6 +284,7 @@ export function MessageActions({
         (document.activeElement as HTMLElement | null)?.blur();
       }}
     >
+      {forwarding && <Suspense fallback={null}><ForwardWorkMessage source={forwarding} close={() => setForwarding(undefined)} /></Suspense>}
       {drawn ? children : Children.toArray(children).map((_, index) => <span key={index} aria-hidden="true" className="size-7 shrink-0" />)}
       {items.length > 0 && (
         <button

@@ -6053,6 +6053,8 @@
   "room.panel.folder.own": "各ボット自身のフォルダー",
   "room.panel.instructions": "指示",
   "room.panel.instructionsHint": "このルームの目的をボットに伝えてください",
+  "skills.library.unavailable": "このチャットではこのスキルを使えません。",
+  "room.panel.skills.intro": "スキルのリンクを共有します。使うにはボットを選び、送信前に下書きを確認してください。",
   "room.panel.members": "メンバー",
   "room.panel.turnLimit": "1 ターンの時間",
   "room.panel.minutes": "{minutes} 分",

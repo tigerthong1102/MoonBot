@@ -6167,6 +6167,8 @@
   "room.panel.folder.own": "Folder sendiri",
   "room.panel.instructions": "Instruksi",
   "room.panel.instructionsHint": "Beri tahu bot untuk apa ruang ini",
+  "skills.library.unavailable": "Keahlian ini tidak tersedia di obrolan ini.",
+  "room.panel.skills.intro": "Bagikan tautan ke keahlian. Untuk menggunakannya, pilih bot dan periksa draf sebelum mengirim.",
   "room.panel.members": "Anggota",
   "room.panel.turnLimit": "Waktu per giliran",
   "room.panel.minutes": "{minutes} mnt",

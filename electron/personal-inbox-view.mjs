@@ -92,12 +92,13 @@ export async function signOutPersonalAccount(origin) {
   if (!response.ok) throw new Error("StartupBot sign-out failed");
 }
 
-export async function showPersonalInbox(window, origin, language, requestSignIn, { localWorkspace, room, localRequest, safeStorage, translate, inboxProof, localRuntime }) {
+export async function showPersonalInbox(window, origin, language, requestSignIn, { localWorkspace, room, shareSkill, localRequest, safeStorage, translate, inboxProof, localRuntime }) {
   if (!window || window.isDestroyed() || !origin) return;
+  const target = room ? "room=" + encodeURIComponent(room) : shareSkill ? "shareSkill=" + shareSkill : "";
   const existing = panels.get(window)?.view;
   if (existing) {
-    if (room) await existing.webContents.executeJavaScript(
-      "if (location.origin === " + JSON.stringify(origin) + ") location.hash = " + JSON.stringify("room=" + room),
+    if (target) await existing.webContents.executeJavaScript(
+      "if (location.origin === " + JSON.stringify(origin) + ") location.hash = " + JSON.stringify(target),
     );
     existing.webContents.focus();
     return;
@@ -196,7 +197,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
     const load = async () => {
       await new Promise((resolve, reject) => {
         page.once("dom-ready", resolve);
-        page.loadURL(origin + "/?" + params + (room ? "#room=" + room : "")).catch(reject);
+        page.loadURL(origin + "/?" + params + (target ? "#" + target : "")).catch(reject);
       });
       if (page.isDestroyed() || new URL(page.getURL()).origin !== origin) throw Error("Inbox unavailable");
       return page.mainFrame.executeJavaScript(`new Promise(resolve => {
@@ -262,12 +263,12 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
     if (!isLocal(win)) throw Error("Open StartupBot on this computer.");
     win.webContents.send("personal-account:prompt", inbox);
   }
-  async function open(accountOnly = false, room) {
+  async function open(accountOnly = false, room, shareSkill) {
     const win = window();
     win.show();
     if (accountOnly) return requestSignIn(win, false);
     const existing = panels.get(win)?.view;
-    if (existing && !room) { existing.webContents.focus(); return; }
+    if (existing && !room && !shareSkill) { existing.webContents.focus(); return; }
     const base = origin();
     const email = await personalAccountEmail(base);
     if (win.isDestroyed()) return;
@@ -275,7 +276,7 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
     await waitForWorkspace(win);
     return showPersonalInbox(win, base, locale(), () => requestSignIn(win, true), {
       safeStorage, translate,
-      localWorkspace: () => !win.isDestroyed() && isLocal(win), room, localRequest, inboxProof, localRuntime,
+      localWorkspace: () => !win.isDestroyed() && isLocal(win), room, shareSkill, localRequest, inboxProof, localRuntime,
     });
   }
   function install(ipcMain, localOnly, requireMainWindowSender) {
@@ -605,6 +606,10 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
       if (!current() || owner !== id || !Array.isArray(saved)) throw Error("unavailable");
       return saved.filter(item => item.kind === "skill" && Number.isSafeInteger(item.seq) && typeof item.body === "string")
         .map(({ seq, body }) => ({ seq, body }));
+    });
+    handle("personal-inbox:share-skill", (_event, seq) => {
+      if (!Number.isSafeInteger(seq) || seq <= 0) throw Error("unavailable");
+      return open(false, undefined, seq);
     });
     handle("personal-inbox:open", () => open());
     handle("personal-inbox:close", () => panels.get(window())?.close());

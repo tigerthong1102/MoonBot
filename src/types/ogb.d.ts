@@ -179,6 +179,7 @@ const __APP_VERSION__: string;
       };
       openPersonalInbox?: () => Promise<void>;
       personalInbox?: {
+        sharePersonalSkill?(seq: number): Promise<void>;
         personalSkills?(): Promise<{ seq: number; body: string }[]>;
         routineQuestionChoices?(room?: string): Promise<{owner:string;rooms?:{id:string;title:string}[];members?:{id:string;email:string}[]}>;
         shareRoutineQuestion?(routine:string,owner:string,room:string,peer:string): Promise<boolean>;

@@ -6215,6 +6215,7 @@
   "room.panel.folder.own": "Its own folder",
   "room.panel.instructions": "Instructions",
   "room.panel.instructionsHint": "Tell the bots what this room is for",
+  "room.panel.skills.intro": "Share a link to a skill. To use it, choose a bot and review the draft before sending.",
   "room.panel.members": "Members",
   "room.panel.turnLimit": "Time per turn",
   "room.panel.minutes": "{minutes} min",

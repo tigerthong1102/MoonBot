@@ -1,10 +1,11 @@
 import { fold } from "./inbox-suggestions.js";
 import { saveOnAndroid } from "./mobile-inbox-voice.js";
-import { botAddress } from "./inbox-share.js";
+import { messageGestures } from "./inbox-gestures.js";
+import { botAddress, canUseSkill, skillTitle } from "./inbox-share.js";
 import { language, t } from "./inbox-i18n.js";
 import { inboxSelect } from "./inbox-select.js";
 
-export function roomMenu({ el, node, button, icon, api, refresh, decrypt, senders, chooseSender, current, leave, posts, older, copyText, status, fail }) {
+export function roomMenu({ el, node, button, icon, api, refresh, decrypt, senders, chooseSender, current, leave, posts, older, copyText, status, fail, showActions, canShare, share }) {
   const info = el("room-options"), more = info.querySelector("summary"), heading = el("title").parentElement;
   const menu = node("dialog", "");
   document.body.append(menu);
@@ -51,25 +52,44 @@ export function roomMenu({ el, node, button, icon, api, refresh, decrypt, sender
     const room = current();
     const append = list => {
       for (const post of [...list].reverse()) {
-        const labels = tab === "media" ? (post.kind === "file" ? [post.body] : []) :
+        const plugin = post.kind === "file" && /\.plugin\.json$/i.test(post.body);
+        const work = canUseSkill(post) || plugin;
+        const labels = tab === "skills" ? (work ? [post.kind === "skill" ? skillTitle(post.body) : post.body] : []) :
+          tab === "media" ? (post.kind === "file" ? [post.body] : []) :
           post.body.match(/https?:\/\/[^\s<>"`]+/gi) || [];
         for (const label of labels) {
-          const link = button(label, async () => {
-            while (version===browsing && current()===room && posts()[0]?.seq>post.seq && !el("older").hidden) {
+          const reveal = async point => {
+            if (!info.open || version !== browsing || current() !== room) return;
+            while (info.open && version===browsing && current()===room && posts()[0]?.seq>post.seq && !el("older").hidden) {
               if (!(await older())?.length) break;
             }
-            if (version!==browsing || current()!==room) return;
+            if (!info.open || version!==browsing || current()!==room) return;
             const row = el("posts").querySelector('[data-seq="'+post.seq+'"]');
             if (!row) return status(t("personalInbox.unavailable"),true);
             info.open = false;
             row.scrollIntoView({block:"center"});
             row.querySelector(".bubble")?.focus({preventScroll:true});
-          });
-          link.prepend(icon(tab === "media" ? "file" : "chat"));
+            if (point) showActions(row, point.x, point.y);
+          };
+          const link = node("button", label);
+          link.type = "button";
+          link.dataset.resource = String(post.seq);
+          link.setAttribute("aria-keyshortcuts","Shift+F10");
+          link.prepend(icon(tab === "links" ? "chat" : plugin ? "plugin" : work ? "skill" : "file"));
+          messageGestures(link, () => reveal().catch(fail), (x,y) => reveal({x,y}).catch(fail));
           const row = node("div","");
+          const options = button("", () => {
+            const rect = options.getBoundingClientRect();
+            return reveal({ x:rect.left, y:rect.top });
+          });
+          options.className = "ui-icon-button round";
+          options.setAttribute("aria-label", t("personalInbox.messageOptions") + " · " + label);
+          options.setAttribute("aria-haspopup", "dialog");
+          options.append(icon("more"));
           row.append(link);
           if (tab === "links") row.append(button(t("common.copy"),async () =>
             status(t(await copyText(label)==="copied" ? "chat.copyMessageDone" : "chat.copyMessageFailed"))));
+          row.append(options);
           results.append(row);
         }
       }
@@ -90,6 +110,22 @@ export function roomMenu({ el, node, button, icon, api, refresh, decrypt, sender
       const first = snapshot[0]?.seq;
       extra = extra.filter(post=>post.seq<first && (!post.expiresAt || post.expiresAt>Date.now()));
       results.replaceChildren();
+      if (tab === "skills" && canShare?.()) {
+        const shareRow = node("div", "");
+        shareRow.className = "room-share";
+        for (const kind of ["skill","plugin"]) {
+          const send = button(t("personalInbox." + kind), () => {
+            if (version !== browsing || room !== current() || !canShare()) return status(t("personalInbox.unavailable"), true);
+            info.open = false;
+            share(kind);
+          });
+          send.prepend(icon(kind));
+          send.setAttribute("aria-haspopup","dialog");
+          shareRow.append(send);
+        }
+        shareRow.prepend(node("small",t("chat.preview.share")));
+        results.append(shareRow);
+      }
       append(snapshot);
       append(extra);
       if (hasMore && before) results.append(load);
@@ -112,7 +148,7 @@ export function roomMenu({ el, node, button, icon, api, refresh, decrypt, sender
     };
     render();
   }
-  for (const tab of ["members","media","links"]) {
+  for (const tab of ["members","media","skills","links"]) {
     const entry = button("",() => showTab(tab));
     entry.dataset.tab = tab;
     tabs.append(entry);
@@ -283,7 +319,7 @@ export function roomMenu({ el, node, button, icon, api, refresh, decrypt, sender
         el("info-title").textContent=el("title").textContent;
       }
       el("info-count").textContent=el("room-meta").textContent;
-      for (const tab of tabs.children) tab.textContent=t(tab.dataset.tab==="members" ? "room.panel.members" : "personalInbox."+tab.dataset.tab);
+      for (const tab of tabs.children) tab.textContent=t(tab.dataset.tab==="members" ? "room.panel.members" : tab.dataset.tab==="skills" ? "settings.section.skills" : "personalInbox."+tab.dataset.tab);
       more.setAttribute("aria-label",t(info.open ? "common.close" : "inbox.action.more"));
       filter.oninput();
       const retention=info.querySelector(".retention");

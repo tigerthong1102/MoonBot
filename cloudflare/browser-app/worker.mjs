@@ -99,7 +99,7 @@ export class Workspace extends DurableObject {
       const response = desktop(url.pathname, owner, user, selection, workspace.prefs());
       if (response) return response;
     }
-    const data = await readBody(req,url.pathname==="/api/web/import" ? 1024*1024 : url.pathname.endsWith("/messages") ? 1800000 : 131072);
+    const data = await readBody(req,url.pathname==="/api/web/import" ? 1024*1024 : url.pathname.endsWith("/messages") ? 11000000 : 131072);
     if (!data) return fail(400,"Invalid request");
     const response = await workspace.handle(url,req.method,data,async (instructions,history,selected,report,onRejected,search,apps,signal)=>{
       const {instanceId:id,model,effort}=selected;
@@ -202,7 +202,7 @@ async function route(request,env) {
         body=JSON.stringify(data);
       }
       if (request.method==="POST" && /^\/api\/(?:bots|groups)\/[^/]+\/(?:messages(?:\/[^/]+\/edit)?|compact)$/.test(path)) {
-        const data=await readBody(request,path.endsWith("/messages") ? 1800000 : 131072);
+        const data=await readBody(request,path.endsWith("/messages") ? 11000000 : 131072);
         if (!data) return fail(400,"Invalid request");
         body=JSON.stringify(data);
         const group=path.startsWith("/api/groups/");

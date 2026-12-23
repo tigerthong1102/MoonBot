@@ -86,6 +86,8 @@ export function ComposerAttachments({
   uploadImage: (file: File) => Promise<Attachment | null>;
 }) {
   const [dragging, setDragging] = useState(false);
+  const [documentId,showDocument]=useState<string>();
+  const documentPreview=items.find((a):a is PasteAttachment=>a.kind==="paste" && a.id===documentId && !!a.webFileName);
   // Live queue by id so a failed upload drops its revoked blob instead of leaving it arrowable.
   const [previewId, setPreviewId] = useState<string | null>(null);
   const previewQueue = previewId ? composerImagePreviews(items) : [];
@@ -191,6 +193,19 @@ export function ComposerAttachments({
         </div>
       )}
 
+      {documentPreview && <dialog ref={el=>{if(el && !el.open)el.showModal();}}
+        className="m-auto max-h-[80dvh] w-[min(92vw,42rem)] rounded-2xl bg-panel p-4 text-ink shadow-xl backdrop:bg-black/40"
+        aria-label={documentPreview.webFileName} onClose={()=>showDocument(undefined)}>
+        <div className="flex items-center gap-3">
+          <strong className="min-w-0 flex-1 truncate">{documentPreview.webFileName}</strong>
+          <button type="button" className="grid size-11 place-items-center" aria-label={t("common.close")} onClick={()=>showDocument(undefined)}><X size={18}/></button>
+        </div>
+        <pre dir="auto" className="max-h-[60dvh] overflow-auto whitespace-pre-wrap break-words text-sm">{documentPreview.text}</pre>
+      </dialog>}
+      {onBrowserDrop && items.some(a=>a.kind==="paste" && a.webFileName) &&
+        <div className="px-2 text-xs text-ink-secondary">{document.documentElement.lang.startsWith("vi")
+          ?"Chạm tên tệp để kiểm tra. Chỉ gửi văn bản. Tệp dài trên 60.000 ký tự chỉ dùng cho lượt này."
+          :"Tap a filename to review extracted text. Messages over 60,000 characters use files for this turn only."}</div>}
       {items.length > 0 && (
         <div className={cn("mb-2 flex flex-wrap gap-2", onBrowserDrop && "max-h-[26dvh] overflow-y-auto p-2")}>
           {items.map((a) =>
@@ -209,7 +224,8 @@ export function ComposerAttachments({
             ) : a.kind === "paste" && a.webFileName ? (
               <div key={a.id} className="flex min-w-0 max-w-full items-center gap-2 rounded-xl bg-raised ps-3 ring-1 ring-ink/10">
                 <FileIcon size={16} className="shrink-0" />
-                <bdi className="truncate text-sm" title={a.webFileName}>{a.webFileName}</bdi>
+                <button type="button" className="min-h-10 min-w-0 truncate text-sm hover:underline" title={t("markdown.preview",{name:a.webFileName})}
+                  onClick={()=>showDocument(a.id)}><bdi>{a.webFileName}</bdi></button>
                 <span className="shrink-0 text-xs text-ink-secondary">{sizeText(a.size)}</span>
                 <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-ink/10"
                   aria-label={t("common.delete")+" "+a.webFileName} onClick={()=>onRemove(a.id)}><X size={15}/></button>

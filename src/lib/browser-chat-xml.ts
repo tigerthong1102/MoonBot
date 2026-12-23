@@ -1,0 +1,39 @@
+import { BlobReader, ZipReader, TextWriter } from "@zip.js/zip.js/index-native.js";
+import { assertOfficeZipInflates, WORKBOOK_EXPANDED_MAX_BYTES } from "./office-limits";
+
+export async function readPresentation(file:File,signal:AbortSignal) {
+  await assertOfficeZipInflates(new Uint8Array(await file.arrayBuffer()),WORKBOOK_EXPANDED_MAX_BYTES);
+  const zip=new ZipReader(new BlobReader(file),{useWebWorkers:false,useCompressionStream:true});
+  try {
+    const entries=await zip.getEntries();
+    async function xml(path:string) {
+      signal.throwIfAborted();
+      const entry=entries.find(e=>e.filename===path);
+      if(!entry || entry.directory || entry.encrypted || entry.uncompressedSize>12000000)throw Error("format");
+      const data=await entry.getData(new TextWriter(),{signal});
+      if(/<!DOCTYPE/i.test(data))throw Error("format");
+      const doc=new DOMParser().parseFromString(data,"application/xml");
+      if(doc.querySelector("parsererror"))throw Error("format");
+      return doc;
+    }
+    const paragraphs=(doc:Document)=>Array.from(doc.getElementsByTagNameNS("*","p"))
+      .map(p=>p.textContent?.trim()).filter(Boolean).join("\n");
+    if(/\.odt$/i.test(file.name))return paragraphs(await xml("content.xml"));
+    const order=await xml("ppt/presentation.xml");
+    const rels=await xml("ppt/_rels/presentation.xml.rels");
+    const paths=new Map(Array.from(rels.getElementsByTagNameNS("*","Relationship"),el=>[el.getAttribute("Id"),el.getAttribute("Target")]));
+    let text="",number=0;
+    for(const slide of Array.from(order.getElementsByTagNameNS("*","sldId"))){
+      const path=paths.get(slide.getAttribute("r:id"))?.replace(/^\/ppt\//,"");
+      if(!path || !/^slides\/slide\d+\.xml$/.test(path))throw Error("slide");
+      const doc=await xml("ppt/"+path);
+      number++;
+      if(doc.documentElement.getAttribute("show")==="0")continue;
+      const body=paragraphs(doc);
+      if(!body)throw Error("slide");
+      text+="[Slide "+number+"]\n"+body+"\n";
+      if(text.length>524288)throw Error("length");
+    }
+    return text;
+  } finally {await zip.close();}
+}

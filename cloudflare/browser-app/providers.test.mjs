@@ -116,3 +116,22 @@ test("a rejected key, quota error or redirect never starts chat or tries another
     }
   }
 });
+
+test("each browser vision payload sends its question once followed by all images in order",async t=>{
+  for(const id of ["openai","anthropic","gemini"]) {
+    const model=catalog.find(p=>p.id===id).model;
+    const key="sk-"+randomBytes(24).toString("hex");
+    const images=["data:image/jpeg;base64,/9j/aaaa","data:image/jpeg;base64,/9j/bbbb"];
+    let content;
+    const stub=t.mock.method(globalThis,"fetch",async (_,init)=>{
+      const data=JSON.parse(init.body);
+      content=(data.input??data.messages).at(-1).content;
+      return Response.json({status:"completed",output:[],content:[],choices:[]});
+    });
+    await answer({id,model,key},"",[{role:"user",text:"compare",webImage:images}]);
+    stub.mock.restore();
+    assert.equal(content.length,3);
+    assert.equal(content[0].text,"compare");
+    assert.deepEqual(content.slice(1).map(p=>p.source?"data:image/jpeg;base64,"+p.source.data:p.image_url.url??p.image_url),images);
+  }
+});

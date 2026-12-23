@@ -1,31 +1,45 @@
 import mammoth from "mammoth";
-import { read, utils } from "xlsx";
-import { assertOfficeZipInflates } from "./office-limits";
+import { read, utils, type CellObject } from "xlsx";
+import { assertOfficeZipInflates, WORKBOOK_EXPANDED_MAX_BYTES } from "./office-limits";
 
-self.onmessage = async ({data: file}: MessageEvent<File>) => {
-  try {
-    const arrayBuffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(arrayBuffer);
-    await assertOfficeZipInflates(bytes, 16 * 1024 * 1024);
-    if (/\.docx$/i.test(file.name)) {
-      const { value } = await mammoth.extractRawText({ arrayBuffer });
-      self.postMessage(value.length <= 48000 ? value : null);
-      return;
+// Read stored values and formulas only. Never recalculate formulas, execute
+// macros, follow external links, or enumerate the empty rectangle of a sparse sheet.
+function spreadsheet(bytes:Uint8Array) {
+  const book=read(bytes,{type:"array",cellFormula:true,cellStyles:true,cellHTML:false,bookVBA:false,cellText:true});
+  let text="";
+  for(const [i,name] of book.SheetNames.entries()){
+    if(book.Workbook?.Sheets?.[i]?.Hidden) continue;
+    const sheet=book.Sheets[name];
+    if(!sheet) continue;
+    let row=-1,body="";
+    for(const addr of Object.keys(sheet)) {
+      if(!/^[A-Z]+[0-9]+$/.test(addr))continue;
+      const {r,c}=utils.decode_cell(addr);
+      if(sheet["!rows"]?.[r]?.hidden || sheet["!cols"]?.[c]?.hidden)continue;
+      const cell=sheet[addr] as CellObject;
+      const value=cell.w??utils.format_cell(cell);
+      if(!cell.f && !value)continue;
+      const shown=JSON.stringify(value);
+      body+=(r===row?"\t":"\n")+addr+":"+shown+(cell.f?" ="+cell.f:"");
+      row=r;
+      if(text.length+body.length>524288)throw Error("length");
     }
-    const book = read(bytes, {type:"array", dense:true, sheetRows:10001});
-    let text = "", cells = 0;
-    for (const name of book.SheetNames) {
-      const sheet = book.Sheets[name];
-      if (!sheet?.["!ref"]) continue;
-      const {s,e} = utils.decode_range(sheet["!fullref"] ?? sheet["!ref"]);
-      cells += (e.r - s.r + 1) * (e.c - s.c + 1);
-      if (e.r >= 10000 || e.c >= 512 || cells > 100000) throw Error("size");
-      const csv = utils.sheet_to_csv(sheet, {blankrows:false});
-      if (csv.trim()) text += name + "\n" + csv + "\n";
-      if (text.length > 48000) throw Error("size");
-    }
-    self.postMessage(text);
-  } catch {
-    self.postMessage(null);
+    if(body) text+="[Sheet "+JSON.stringify(name)+"]"+body+"\n";
+  }
+  return text;
+}
+
+self.onmessage=async ({data:file}:MessageEvent<File>)=>{
+  try{
+    const arrayBuffer=await file.arrayBuffer();
+    const bytes=new Uint8Array(arrayBuffer);
+    const zip=bytes[0]===0x50 && bytes[1]===0x4b;
+    if(zip)await assertOfficeZipInflates(bytes,WORKBOOK_EXPANDED_MAX_BYTES);
+    else if(!/\.xls$/i.test(file.name)||bytes[0]!==0xd0||bytes[1]!==0xcf)throw Error("format");
+    const value=/\.docx$/i.test(file.name)?(await mammoth.extractRawText({arrayBuffer})).value:spreadsheet(bytes);
+    if(value.length>524288)throw Error("length");
+    self.postMessage({value});
+  }catch(e){
+    self.postMessage({error:e instanceof Error && e.message==="length"?"length":"format"});
   }
 };

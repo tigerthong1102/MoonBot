@@ -1,6 +1,6 @@
 // Decode and re-encode locally. File names, EXIF and GPS never enter the request.
 export async function webPictureForChat(file: File) {
-  if (file.size>12*1024*1024 || !/^image\/(jpeg|png|webp)$/.test(file.type)) throw Error();
+  if (file.size>12*1024*1024 || (!/^image\/(jpeg|png|webp|gif|bmp|avif)$/.test(file.type) && (file.type || !/\.(jpe?g|png|gif|webp|bmp|avif)$/i.test(file.name)))) throw Error();
   const bitmap=await createImageBitmap(file);
   try {
     if (!bitmap.width || !bitmap.height || bitmap.width*bitmap.height>36000000) throw Error();
@@ -14,7 +14,7 @@ export async function webPictureForChat(file: File) {
       ctx.fillStyle="white";ctx.fillRect(0,0,canvas.width,canvas.height);
       ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
       const value=canvas.toDataURL("image/jpeg",0.84);
-      if (value.startsWith("data:image/jpeg;base64,/9j/") && value.length<1450000) return value;
+      if (value.startsWith("data:image/jpeg;base64,/9j/") && value.length<850000) return value;
     }
     throw Error();
   } finally {bitmap.close();}

@@ -10,6 +10,7 @@ export { dataContextFor, type DataContext, type DataViewContext } from "../../sh
 
 export type PasteAttachment = {
   webFileName?: string;
+  webScanCount?: number;
   kind: "paste";
   resource?: SourceLineReference;
   id: string;

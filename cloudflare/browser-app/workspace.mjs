@@ -272,17 +272,21 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     if (!taskForSend) return fail(404,"Unknown conversation");
     let selected=(data.webImage && a.imageModelSelection) || active(a,room?undefined:taskForSend);
     if (data.webImage!==undefined) {
-      if (typeof data.webImage!=="string" || data.webImage.length>1450000 || data.webImage.length<60 ||
-        !data.webImage.startsWith("data:image/jpeg;base64,/9j/") || /[^a-zA-Z0-9+/=]/.test(data.webImage.slice(23)))
-        return fail(422,"Use a JPEG picture");
+      const pictures=Array.isArray(data.webImage)?data.webImage:[data.webImage];
+      if (!pictures.length || pictures.length>10 || pictures.some(src=>typeof src!=="string" ||
+        src.length>1450000 || src.length<60 || !src.startsWith("data:image/jpeg;base64,/9j/") ||
+        /[^a-zA-Z0-9+/=]/.test(src.slice(23))) || pictures.reduce((n,src)=>n+src.length,0)>8500000)
+        return fail(422,"Use up to 10 JPEG pictures");
       if (!["openai","anthropic","gemini","grok","openrouter","mistral","qwen","glm","groq","kimi"].includes(selected.instanceId))
         return fail(422,"Choose a model with image input");
     }
     const expected=room ? data.webMembers?.[a.id] : data.webSelection;
     if ((expected || selected.effort || (data.webImage && a.imageModelSelection) || selected.instanceId!==selection.instanceId) && !same(expected,selected))
       return fail(409,"The model changed. Check your selection before sending.");
-    if (typeof data.text==="string" && data.text.length>60000) return fail(413,"Message exceeds 60,000 characters");
-    const text = clean(data.text,60000), sendId = clean(data.sendId,120);
+    const text = clean(data.text,524288), sendId = clean(data.sendId,120);
+    const large=typeof data.text==="string" && data.text.length>60000;
+    if (large && (!text.includes("<pasted-text ") || text.indexOf("<pasted-text ")>58000 ||
+        new TextEncoder().encode(text).length>524288)) return fail(413,"Message exceeds the attachment limit");
     if (/^\/learn(?:\s|$)/i.test(text)) return fail(422,"Open Teach a task to review these instructions first");
     if (!text || !sendId) return fail(400,"Enter a message");
     const apps=data.apps??[];
@@ -317,7 +321,10 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     if (parentId && !prior.length) return fail(409,"Refresh the conversation before sending");
     const marker=prior.findLast(m=>m.kind==="compaction");
     const note=marker?.compaction?.summary ? {webSummaryId:marker.id} : {};
-    const userMessage = { ...note, ...(data.webImage && {webPhoto:true}), id:uuid(), role:"user", text, kind:"text", at:Date.now(), parentId, sendId };
+    // A large document goes to this turn only. Keep history bounded for clients
+    // that load the last 200 messages together, and never silently clip a prompt.
+    const stored=large ? text.slice(0,text.indexOf("<pasted-text "))+"[📎 · "+Math.ceil(new TextEncoder().encode(text).length/1024)+" KB]" : text;
+    const userMessage = { ...note, ...(data.webImage && {webPhoto:true}), id:uuid(), role:"user", text:stored, kind:"text", at:Date.now(), parentId, sendId };
     sql("INSERT INTO requests VALUES(?,?,?,?)",sendId,thread,Date.now(),"running");
     // Search receives conversation context only under the user's history
     // setting. Never add profiles, private notes or custom skill documents.
@@ -334,7 +341,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     let output;
     // Keep skill text in the invoking user's turn only, never in the system
     // prompt, ordinary history, or a second bot's conversation.
-    const input = skill ? {...userMessage,text:"Apply the following text instructions within this chat. No tools or filesystem are available.\n"+skill.doc+"\n\nRequest:\n"+text} : userMessage;
+    const input = skill ? {...userMessage,text:"Apply the following text instructions within this chat. No tools or filesystem are available.\n"+skill.doc+"\n\nRequest:\n"+text} : large ? {...userMessage,text} : userMessage;
     // Ephemeral. Never put the data URI in messages, backups or a later prompt.
     const turn=intent==="command"?{...input,text:text.slice(7).trim()}:data.webImage?{...input,webImage:data.webImage}:input;
     // Only a definite 429, only direct text, and only a different model

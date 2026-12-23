@@ -59,7 +59,13 @@
           <button class="ui-button" type="submit" data-i18n="personalInbox.twinUsernameSave">Save username</button>
         </form>
       </section>
-      <div id="join-prompt" hidden><strong dir="auto" id="join-title"></strong> <button class="ui-button" id="join-button" data-i18n="personalInbox.joinByLink">Join group via link</button></div>
+      <div id="join-prompt" hidden>
+        <strong dir="auto" id="join-title" role="status"></strong>
+        <button class="ui-button" id="join-button" data-i18n="personalInbox.joinByLink">Join group via link</button>
+        <button class="ui-icon-button round" id="join-close" type="button" data-i18n-aria-label="common.close" data-i18n-title="common.close">
+          <svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-close"></use></svg>
+        </button>
+      </div>
       <div id="inbox" hidden>
         <aside>
           <div id="return-link"></div>

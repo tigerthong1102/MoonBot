@@ -69,6 +69,7 @@ const node = (tag, text) => {
   return element;
 };
 const entry = new URLSearchParams(location.hash.slice(1));
+let searchInvitation = false;
 let joinToken = entry.get("join"), invitedRoom = entry.get("room"), moderators = new Set();
 if (new URLSearchParams(location.search).get("fromMail") === "1" && /^[a-f0-9-]{36}$/.test(invitedRoom ?? "")) {
   const nativeLink = el("open-messages-app");
@@ -467,6 +468,7 @@ function signedOut() {
   void preferences.identify(null);
   rooms = [];
   roomsLoaded = false;
+  if (searchInvitation) dismissInvitation();
   el("filter").value = "";
   searchScope();
   inboxSearch.clear();
@@ -669,8 +671,20 @@ async function start(profile) {
   }
   connectSignals();
 }
+function dismissInvitation() {
+  if (!searchInvitation && new URLSearchParams(location.hash.slice(1)).has("join"))
+    history.replaceState(null, "", location.pathname + location.search);
+  searchInvitation = false;
+  joinToken = null;
+  el("join-prompt").hidden = true;
+}
+function dismissSearchInvitation() {
+  if (searchInvitation && !el("join-button").disabled) dismissInvitation();
+}
+el("join-close").onclick = dismissInvitation;
 async function showGroupInvitation() {
   const token = joinToken;
+  el("join-prompt").hidden = true;
   try {
     const info = await api("join/preview",{token});
     if (joinToken !== token) return;
@@ -686,6 +700,7 @@ async function showGroupInvitation() {
 }
 window.addEventListener("hashchange", run(async () => {
   const params = new URLSearchParams(location.hash.slice(1));
+  searchInvitation = false;
   joinToken = params.get("join");
   invitedRoom = params.get("room");
   el("join-prompt").hidden = true;
@@ -701,15 +716,15 @@ window.addEventListener("hashchange", run(async () => {
 el("join-button").onclick = run(async () => {
   const submit = el("join-button"), token = joinToken, account = me?.id;
   if (!token || !account || submit.disabled) return;
-  submit.disabled = true;
+  submit.disabled = el("join-close").disabled = true;
   try {
     const response = await api("join",{token});
     if (joinToken !== token || me?.id !== account) return;
-    joinToken = null; history.replaceState(null,"",location.pathname + location.search); el("join-prompt").hidden = true;
+    dismissInvitation();
     if (response.state === "requested") status(t("personalInbox.requested"),true);
     else await select(response.id);
   } finally {
-    submit.disabled = false;
+    submit.disabled = el("join-close").disabled = false;
   }
 });
 function roomName(r) {
@@ -748,10 +763,18 @@ function updateRoomSnippet(room) {
     target.replaceWith(roomSnippet(entry));
   }
 }
-const searchScope = searchScopes(el("filter"), el("rooms"), el("search-scopes"), t, renderRooms);
+const searchScope = searchScopes(el("filter"), el("rooms"), el("search-scopes"), t, () => {
+  dismissSearchInvitation();
+  renderRooms();
+});
 const inboxSearch = messageSearch({
   openRoom: select,
-  openGroup: token => { joinToken = token; return showGroupInvitation(); },
+  openGroup: token => {
+    if (el("join-button").disabled) return;
+    searchInvitation = true;
+    joinToken = token;
+    return showGroupInvitation();
+  },
   api, button, node, icon, t, roomName, hidePreview: room => preferences.hidePreview(room),
   openContact(target) {
     const form = el("create-room");
@@ -844,6 +867,7 @@ function renderRooms() {
   } else if (!list.childElementCount) list.append(node("p", query ? t("personalInbox.noMatches") : t("personalInbox.noRooms")));
 }
 el("filter").oninput = () => {
+  dismissSearchInvitation();
   el("new-room").open = false;
   renderRooms();
   el("rooms").scrollTop = 0;
@@ -1085,6 +1109,7 @@ async function refreshRoom(poll) {
   if (waiting && r.introduction === "sent") el("room-meta").textContent = t("personalInbox.pending");
 }
 async function select(id) {
+  dismissSearchInvitation();
   alerts.selected(id);
   if (current !== id || viewingSaved) {
     saveDraft();
@@ -1704,6 +1729,7 @@ function renderPosts() {
       const invitation = p.kind === "text" && URL.canParse(p.body) ? new URL(p.body) : null;
       const token = invitation?.origin === location.origin && new URLSearchParams(invitation.hash.slice(1)).get("join");
       if (token && /^[a-f0-9-]{36}$/.test(token)) bubble.append(button(t("personalInbox.openInvite"), () => {
+        searchInvitation = false;
         joinToken = token; return showGroupInvitation();
       }));
     }

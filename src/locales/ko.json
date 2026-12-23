@@ -10834,5 +10834,21 @@
   "chat.notice.computerToolsStillNotStarting": "이 컴퓨터용 도구가 여전히 시작되지 않습니다.",
   "chat.notice.computerNotReadyMacPermission": "StartupBot이 아직 이 컴퓨터를 사용할 수 없습니다 — {reason}. 누락된 macOS 권한을 부여한 뒤 StartupBot을 다시 실행하세요.",
   "chat.notice.computerSystemUnsupported": "이 시스템에서는 봇이 이 컴퓨터를 사용할 수 없습니다. 이 봇이 작업할 다른 위치를 선택하세요.",
-  "chat.notice.computerAiUnsupported": "이 봇의 AI는 이 컴퓨터를 사용할 수 없습니다. 이 봇에 다른 AI를 선택하거나 봇이 작업할 다른 위치를 선택하세요."
+  "chat.notice.computerAiUnsupported": "이 봇의 AI는 이 컴퓨터를 사용할 수 없습니다. 이 봇에 다른 AI를 선택하거나 봇이 작업할 다른 위치를 선택하세요.",
+  "pdf.zoomIn": "확대",
+  "pdf.fitWidth": "너비에 맞추기",
+  "settings.customThemes.loading": "불러오는 중…",
+  "inbox.action.previous": "이전",
+  "inbox.action.next": "다음",
+  "inbox.action.more": "더 보기",
+  "attach.showInFinder": "Finder에서 보기",
+  "publishedApps.card.preview": "미리보기",
+  "trace.action.select": "선택",
+  "trace.action.back": "뒤로",
+  "remoteDesktop.previewUnavailable": "미리보기를 사용할 수 없습니다",
+  "browser.page.chooseFile": "파일 선택",
+  "activity.tool.team.askBot": "봇에게 질문하기",
+  "native.context.saveImageAs": "다른 이름으로 이미지 저장…",
+  "apps.localPanels.title": "로컬 패널",
+  "apps.localPanels.invalid": "이 패널을 열 수 없습니다. 매니페스트와 크기를 확인하고 플러그인이 8개를 초과하지 않는지 확인하세요."
 }

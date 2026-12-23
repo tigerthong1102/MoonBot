@@ -759,6 +759,7 @@ function roomSnippet(r) {
     snippet.className = "error-text";
   } else if (queued.some(item => item.state !== "sent")) snippet.textContent = t("personalInbox.sending");
   else if (draft) snippet.textContent = t("chat.draftBlock.title") + " · " + (draft.body || draft.attachments[0].file.name);
+  else if (r.snippetKind === "skill" && r.snippet) snippet.textContent = t("personalInbox.skill") + " · " + skillTitle(r.snippet);
   else if (stickerName(r.snippet)) snippet.textContent = t("personalInbox.stickers");
   return snippet;
 }

@@ -15251,5 +15251,7 @@
   "personalInbox.publicGroup": "公開群組 · 可透過搜尋找到",
   "personalInbox.roundConsent": "在接下來的 10 分鐘內，這三個 Twins 可以回覆你在群組中傳送的訊息，每個話題最多回覆兩次。它們的服務供應商會收到你的訊息和上一則回覆。可能會產生費用。",
   "personalInbox.roundReady": "允許我的 Twin 參與",
-  "personalInbox.roundWithdraw": "撤銷授權"
+  "personalInbox.roundWithdraw": "撤銷授權",
+  "apps.localPanels.title": "本機面板",
+  "apps.localPanels.invalid": "無法開啟此面板。請檢查資訊清單和面板大小，並確認外掛程式數量未超過 8 個。"
 }

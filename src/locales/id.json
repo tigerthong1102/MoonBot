@@ -14987,5 +14987,9 @@
   "personalInbox.publicGroup": "Grup publik · muncul di hasil pencarian",
   "personalInbox.roundConsent": "Selama 10 menit, ketiga Twins ini dapat membalas pesan Anda di grup hingga dua kali per topik. Penyedia layanan mereka akan menerima pesan Anda dan balasan sebelumnya. Biaya mungkin berlaku.",
   "personalInbox.roundReady": "Izinkan Twin saya berpartisipasi",
-  "personalInbox.roundWithdraw": "Cabut izin"
+  "personalInbox.roundWithdraw": "Cabut izin",
+  "pdf.zoomIn": "Perbesar",
+  "pdf.fitWidth": "Sesuaikan dengan lebar",
+  "apps.localPanels.title": "Panel lokal",
+  "apps.localPanels.invalid": "Panel ini tidak dapat dibuka. Periksa manifes, ukuran panel, dan batas delapan plugin."
 }

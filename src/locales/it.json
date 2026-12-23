@@ -15174,5 +15174,9 @@
   "personalInbox.publicGroup": "Gruppo pubblico · visibile nei risultati di ricerca",
   "personalInbox.roundConsent": "Per 10 minuti, questi tre Twins potranno rispondere ai tuoi messaggi nel gruppo fino a due volte per argomento. I loro fornitori riceveranno il tuo messaggio e la risposta precedente. Potrebbero essere applicati dei costi.",
   "personalInbox.roundReady": "Consenti al mio Twin di partecipare",
-  "personalInbox.roundWithdraw": "Revoca il consenso"
+  "personalInbox.roundWithdraw": "Revoca il consenso",
+  "pdf.zoomIn": "Ingrandisci",
+  "pdf.fitWidth": "Adatta alla larghezza",
+  "apps.localPanels.title": "Pannelli locali",
+  "apps.localPanels.invalid": "Impossibile aprire il pannello. Controlla il file manifesto, le dimensioni e il limite di otto plugin."
 }

@@ -14399,5 +14399,9 @@
   "personalInbox.publicGroup": "กลุ่มสาธารณะ · ปรากฏในผลการค้นหา",
   "personalInbox.roundConsent": "Twins ทั้งสามนี้สามารถตอบข้อความของคุณในกลุ่มได้เป็นเวลา 10 นาที โดยตอบได้สูงสุด 2 ครั้งต่อหัวข้อ ผู้ให้บริการของ Twins เหล่านี้จะได้รับข้อความของคุณและข้อความตอบกลับก่อนหน้า อาจมีค่าบริการ",
   "personalInbox.roundReady": "อนุญาตให้ Twin ของฉันเข้าร่วม",
-  "personalInbox.roundWithdraw": "ถอนการอนุญาต"
+  "personalInbox.roundWithdraw": "ถอนการอนุญาต",
+  "pdf.zoomIn": "ขยาย",
+  "pdf.fitWidth": "พอดีกับความกว้าง",
+  "apps.localPanels.title": "แผงในเครื่อง",
+  "apps.localPanels.invalid": "เปิดแผงนี้ไม่ได้ โปรดตรวจสอบไฟล์กำกับ ขนาดแผง และจำนวนปลั๊กอินว่ามีไม่เกิน 8 รายการ"
 }

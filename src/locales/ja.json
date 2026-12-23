@@ -15004,5 +15004,9 @@
   "personalInbox.publicGroup": "公開グループ · 検索結果に表示されます",
   "personalInbox.roundConsent": "この3つのTwinsは、10分間、あなたがグループに送信したメッセージにトピックごとに最大2回まで返信できます。各Twinsの提供元には、あなたのメッセージと直前の返信が送信されます。料金が発生する場合があります。",
   "personalInbox.roundReady": "自分のTwinの参加を許可",
-  "personalInbox.roundWithdraw": "許可を取り消す"
+  "personalInbox.roundWithdraw": "許可を取り消す",
+  "pdf.zoomIn": "拡大",
+  "pdf.fitWidth": "幅に合わせる",
+  "apps.localPanels.title": "ローカルパネル",
+  "apps.localPanels.invalid": "このパネルを開けませんでした。マニフェストとサイズを確認し、プラグインが上限の8個を超えていないか確認してください。"
 }

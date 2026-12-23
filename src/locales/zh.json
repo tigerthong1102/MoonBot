@@ -14564,5 +14564,9 @@
   "personalInbox.publicGroup": "公开群组 · 可通过搜索找到",
   "personalInbox.roundConsent": "在接下来的 10 分钟内，这三个 Twins 可以回复你在群组中发送的消息，每个话题最多回复两次。它们的服务提供商会收到你的消息和上一条回复。可能会产生费用。",
   "personalInbox.roundReady": "允许我的 Twin 参与",
-  "personalInbox.roundWithdraw": "撤销授权"
+  "personalInbox.roundWithdraw": "撤销授权",
+  "pdf.zoomIn": "放大",
+  "pdf.fitWidth": "适应宽度",
+  "apps.localPanels.title": "本地面板",
+  "apps.localPanels.invalid": "无法打开此面板。请检查清单文件和面板大小，并确认插件数量未超过 8 个。"
 }

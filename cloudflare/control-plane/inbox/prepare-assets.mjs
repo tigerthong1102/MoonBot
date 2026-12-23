@@ -80,7 +80,16 @@ for (const locale of Object.keys(languageNames)) {
     if (!privacy[locale]?.[key]?.trim()) throw new Error("Missing privacy label "+locale+" "+key);
     messages[locale][key]=privacy[locale][key];
   }
+}
 
+const placeholders = text => (text.match(/\{\w+\}/g) ?? []).sort().join(",");
+for (const [key, original] of Object.entries(messages.en)) {
+  for (const [locale, catalog] of Object.entries(messages)) {
+    const translated = catalog[key];
+    if (!translated?.trim() || placeholders(translated) !== placeholders(original)) {
+      throw new Error("Missing or incompatible Messages label for " + locale + ": " + key);
+    }
+  }
 }
 const logo = await readFile(new URL("../../../public/startupbot-icon-180.png", import.meta.url));
 const logoPath = new URL("../src/inbox-logo.json", import.meta.url);

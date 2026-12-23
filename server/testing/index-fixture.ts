@@ -23,7 +23,7 @@ import { hostTimeout } from "./host-timeout.ts";
 /** The stubs' state the tests set: one object, since a test file cannot assign another module's `let`. */
 export const fx = {
   /** Holds a "box_slow" credential check open until released; unset, it takes 150 ms. */
-  boatSlowHold: null as Promise<void> | null,
+  boatSlowGate: null as DeferredGate | null,
   managedBoatRows: [] as Array<Record<string, unknown>>,
   managedBoatListRowsOverride: null as Array<Record<string, unknown>> | null,
   managedBoatListStatus: 200,
@@ -56,8 +56,6 @@ export const FAKE_MCP_SERVER = join(SERVER_DIR, "testing", "fake-mcp-server.ts")
 // Picked, not reserved: useIndexServer() picks again when another process already listens there.
 export let PORT = workerPort(18800, 10_000);
 export let BASE = `http://127.0.0.1:${PORT}`;
-export let WEBHOOK_PORT = workerPort(39000, 10_000);
-export let WEBHOOK_BASE = `http://127.0.0.1:${WEBHOOK_PORT}`;
 export const TEST_CAPABILITY_KEY = "index-fixture-internal-capability";
 
 export async function mintTestCapability(
@@ -121,7 +119,6 @@ export let boatStub: Server;
 export let boatStubPort = 0;
 export const boatRouteCalls: Array<{ method: string; path: string }> = [];
 export const boatPromptBodies: Array<Record<string, unknown>> = [];
-export let boatSlowRequestCount = 0;
 export type DeferredGate = {
   wait: Promise<void>;
   release: () => void;
@@ -1056,8 +1053,9 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
         req.headers.authorization === "Bearer box_slow"
         && new URL(req.url ?? "/", "http://box.invalid").pathname === "/sandboxes"
       ) {
-        boatSlowRequestCount += 1;
-        await (fx.boatSlowHold ?? new Promise((resolve) => setTimeout(resolve, 150)));
+        const gate = fx.boatSlowGate;
+        gate?.enter();
+        await (gate?.wait ?? new Promise((resolve) => setTimeout(resolve, 150)));
       }
       if (
         req.headers.authorization === "Bearer box_route" ||
@@ -1298,7 +1296,7 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
         HOME: home,
         USERPROFILE: home,
         OMB_PORT: String(PORT),
-        OMB_WEBHOOK_PORT: String(WEBHOOK_PORT),
+        OMB_WEBHOOK_PORT: "0",
         OMB_EXTRA_PATH: fakeDockerDir,
         OMB_BOAT_API: `http://127.0.0.1:${boatStubPort}`,
         OMB_COMPOSIO_API: `http://127.0.0.1:${boatStubPort}/api/v3.1`,
@@ -1327,8 +1325,6 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
       stdio: ["ignore", "pipe", "pipe"],
     });
 
-    // Only this file's own server counts as up: a port another process already listens on answers health too, and
-    // the tests would then run against that server. Such a start exits on EADDRINUSE and goes again on new ports.
     for (let attempt = 1; ; attempt++) {
       stderr = "";
       child = start();
@@ -1350,8 +1346,6 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
       if (attempt < 3 && /EADDRINUSE/.test(stderr)) {
         PORT = workerPort(18800, 10_000);
         BASE = `http://127.0.0.1:${PORT}`;
-        WEBHOOK_PORT = workerPort(39000, 10_000);
-        WEBHOOK_BASE = `http://127.0.0.1:${WEBHOOK_PORT}`;
         continue;
       }
       throw new Error(`server exited ${child.exitCode ?? child.signalCode}. stderr:\n${stderr}`);
@@ -1372,7 +1366,10 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
 
 /** One shared server and store: drain busy holds between tests so a leak fails in its own test, not the next one's 409. */
 export async function drainSharedServer(): Promise<void> {
-    // One shared server and store: drain busy holds between tests so a leak fails in its own test, not the next one's 409.
+    fx.boatSlowGate?.release();
+    fx.boatSlowGate = null;
+    fx.managedBoatRenameGate?.release();
+    fx.managedBoatRenameGate = null;
     fx.managedBoatListGate?.release();
     fx.managedBoatListGate = null;
     fx.managedBoatCreateGate?.release();

@@ -992,10 +992,12 @@ it("gives an engine switched in while a teammate works the full assignment when 
   await sourceWaiting(f);
   f.open(f.gate("lead"));
   await f.wait();
-  expect(f.turns()).toHaveLength(4);
-  const returned = f.turns().at(-1);
+  const turns = f.turns();
+  expect(turns).toHaveLength(4);
+  const returned = turns.at(-1);
   expect(returned.resumedThread).toBeTruthy();
   expect(count(f.prompt(returned), "SWITCH_RESULT")).toBe(1);
+  expect(turns.slice(0, -1).some((turn: any) => f.prompt(turn).includes("SWITCH_RESULT"))).toBe(false);
   const lead = f.nodes().find((node: any) => node.botId === f.lead.id);
   expect(f.prompt(returned)).toContain(`[From @${f.lead.name} (bot) · report on assignment ${lead.id}: done · information only]`);
 }, { codex: {} }), hostTimeout(90_000));

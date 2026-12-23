@@ -6,7 +6,8 @@ import { speaker as webSpeaker } from "@/lib/tts";
 import { useComposerDraftActions } from "@/lib/use-composer-draft-actions";
 import { useComposerSourceCheck } from "@/lib/use-composer-source-check";
 import { directMessageSent, roomMessageSent } from "@/lib/product-events";
-import { useWebFollowUp, inProgress, nextOnReply } from "@/lib/browser-turns";
+import { api as browserApi } from "@/state/api";
+import { stopBrowserTurn, useWebFollowUp, inProgress, nextOnReply } from "@/lib/browser-turns";
 import { useComposerDictation } from "@/lib/use-composer-dictation";
 import { useComposerLayout } from "@/lib/composer-layout";
 import { isPlaceId, placedWords } from "@/lib/place-chat";
@@ -417,6 +418,12 @@ export function useComposerController({
   const quickSteer = canSteerQueued && (group ? roomSteers : canSteer && !queuedImagesNeedStop);
   const [steering, setSteering] = useState(false);
   const interruptTurn = () => {
+    if (web) {
+      void stopBrowserTurn(threadId,(threadId,sendId)=>browserApi("/api/web/interrupt",{
+        method:"POST",body:JSON.stringify({threadId,sendId}),
+      })).catch(()=>dispatch({type:"error",message:document.documentElement.lang.startsWith("vi")?"Không thể dừng. Hãy thử lại.":"Could not stop the reply. Please try again."}));
+      return;
+    }
     if (group) dispatch({ type: "interruptGroup", groupId: group.id, threadId });
     else if (bot) dispatch({ type: "interrupt", botId: bot.id, threadId });
   };
@@ -486,6 +493,9 @@ export function useComposerController({
   const uploadImage = useCallback((file: File) => (placed ? Promise.resolve(null) : uploadDraftImage(draftId, file, portable)), [draftId, placed, portable]);
   const pickFiles = async (picked: FileList | readonly File[] | null, keep?: (attachment: Attachment) => boolean): Promise<Attachment[]> => {
     if (!picked?.length) return []; if (placed) { filesThere(); return []; }
+    if (web && isDraftAttachmentPending(draftId)) {
+      setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Hãy chờ tệp trước tải xong.":"Wait for the previous attachment to finish.");return [];
+    }
     const escapesBefore = escapeBlurs.current;
     changeDraftAttachmentPending(draftId, true);
     let added: Attachment[] = [];
@@ -493,33 +503,27 @@ export function useComposerController({
       if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
         const files=Array.from(picked);
         if (guest) {guest.requireAccount();return [];}
-        if (files.some(f=>f.type.startsWith("image/"))) {
-          const vi=document.documentElement.lang.startsWith("vi");
-          if (files.length!==1 || pendingImage) {setAttachmentNotice(vi?"Mỗi lần chọn một ảnh.":"Select one picture at a time.");return [];}
-          try {
-            const src=await webPictureForChat(files[0]);
-            if (imageOwner.current===draftId) {markDraftEdited(draftId);showPicture({draft:draftId,src});setAttachmentNotice("");}
-          } catch {
-            if (imageOwner.current===draftId) setAttachmentNotice(vi?"Chọn ảnh JPEG, PNG hoặc WebP tối đa 12 MB.":"Choose a JPEG, PNG or WebP image up to 12 MB.");
-          }
-          return [];
-        }
-        const total=files.reduce((sum,file)=>sum+file.size,0)+attachments.reduce((sum,file)=>sum+(file.kind==="paste"?file.size:0),0);
-        if (total>48000 || files.some(file=>!file.type.startsWith("text/") && !/\.(txt|json|md|csv|tsv|log|xml|yaml|yml)$/i.test(file.name))) {
-          setAttachmentNotice(document.documentElement.lang.startsWith("vi") ? "Bản web nhận tệp văn bản, tối đa 48 KB mỗi tin." : "Attach text files totaling up to 48 KB per message on the web.");
-          return [];
+        const photos=files.filter(f=>f.type.startsWith("image/"));
+        const docs=files.filter(f=>!photos.includes(f));
+        const vi=document.documentElement.lang.startsWith("vi");
+        if (photos.length>1 || (photos.length && pendingImage)) {
+          setAttachmentNotice(vi?"Mỗi tin nhắn chỉ gửi được một ảnh.":"Attach one image per message.");return [];
         }
         try {
-          added=await Promise.all(files.map(async file=>{
-            const content=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
-            if (content.includes("\0")) throw Error();
-            return pasteAttachment(file.name+"\n"+content);
-          }));
-          addAttachments(added);
+          const src=photos.length ? await webPictureForChat(photos[0]) : undefined;
+          if (docs.length) {
+            const {readChatFiles}=await import("@/lib/browser-chat-files");
+            added=(await readChatFiles(docs,attachments.reduce((n,a)=>n+(a.kind==="paste"?a.text.length:0),0))).map((text,i)=>({...pasteAttachment(text),webFileName:docs[i].name}));
+          }
+          if (imageOwner.current!==draftId) return [];
+          if (src) {markDraftEdited(draftId);showPicture({draft:draftId,src});}
+          if (added.length) addAttachments(added);
           setAttachmentNotice("");
           return added;
         } catch {
-          setAttachmentNotice(document.documentElement.lang.startsWith("vi") ? "Hãy chọn tệp văn bản UTF-8." : "Choose a UTF-8 text file.");
+          if(imageOwner.current===draftId)setAttachmentNotice(docs.length
+            ? (vi?"Dùng văn bản UTF-8, PDF có chữ, DOCX hoặc XLSX. Tối đa 12 MB và 48.000 ký tự.":"Use UTF-8 text, a searchable PDF, DOCX or XLSX. Limit 12 MB and 48,000 characters.")
+            : (vi?"Chọn ảnh JPEG, PNG hoặc WebP tối đa 12 MB.":"Choose a JPEG, PNG or WebP image up to 12 MB."));
           return [];
         }
       }
@@ -536,7 +540,7 @@ export function useComposerController({
   };
 
   usePickPictureIntake(draftId, threadId, pickFiles);
-  const hasContent = Boolean(effectiveText.trim()) || attachments.length > 0;
+  const hasContent = Boolean(pendingImage || effectiveText.trim()) || attachments.length > 0;
   const commentsQueued = useFileComments(threadId).some((comment) => comment.status === "queued") && !group && effectiveChannelMode !== "goal";
   const sendable = hasContent || commentsQueued;
   const suggestion = useSuggestedReply({ localSendId:web ? browserSendId.current : undefined, botId: group ? undefined : bot?.id, threadId, messages: !group && bot ? visibleMessages(bot) : [], working: busy || Boolean(bot?.waitingForTeammates), held: locked || blocking || pendingCount > 0 || Boolean(replyTo) || recording, draft: text, attached: !!pendingImage || attachments.length > 0, inputRef, fill: (value) => { editText(value); setCaret(value.length); } });
@@ -613,7 +617,7 @@ export function useComposerController({
       if(nextText.eligible && nextOnReply() && !fromCiteCard) nextText.arm();
       return;
     }
-    if (pendingImage && (!text.trim() || busy || commandPrefix || threadCommand || fork.command || side.command || effectiveChannelMode==="goal" || placed)) {
+    if (pendingImage && (busy || commandPrefix || threadCommand || fork.command || side.command || effectiveChannelMode==="goal" || placed)) {
       setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Hãy gửi ảnh kèm câu hỏi trong cuộc trò chuyện thông thường khi bot rảnh.":"Send the photo with a question in a regular chat when the bot is ready.");return;
     }
     if (threadCommand && !freshPrompt) { setDismissedSlashAt(slash?.start ?? 0); runThreadCommand(); return; }
@@ -653,7 +657,13 @@ export function useComposerController({
       dispatch({type:"togglePlugins",open:true,surface:"apps",search:"@"+tagged[0]});
       return;
     }
-    const composed = composeMessage(serializeThreadRefs(freshPrompt || effectiveText, threads, currentBotId), resolved);
+    const question = !web || effectiveText.trim() || freshPrompt ? freshPrompt || effectiveText : pendingImage
+      ? (document.documentElement.lang.startsWith("vi")?"Mô tả ảnh này.":"Describe this image.")
+      : resolved.length ? (document.documentElement.lang.startsWith("vi")?"Tóm tắt tệp đính kèm.":"Summarize the attached files.") : effectiveText;
+    const composed = composeMessage(serializeThreadRefs(question, threads, currentBotId), resolved);
+    if (web && composed.length>60000) {
+      setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Tin nhắn và tệp vượt quá 60.000 ký tự.":"Message and files exceed 60,000 characters.");return;
+    }
     if (!composed && !commentsQueued) return;
     stopDictation();
     const body = restoredRequestText(draftId) ?? composed;
@@ -703,7 +713,7 @@ export function useComposerController({
       dispatch({
         ...(pendingImage?{webImage:pendingImage}:{}),
         type: "send", botId: bot.id, text: body, workBotUploadReceipts: sentDraft.workBotUploadReceipts, sendId: sending.sendId, replyToId: sentThread === threadId ? replyTo?.id : undefined, threadId: sentThread, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
-        ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...appsField(body, sendChoices, bots),
+        ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...(web && (pendingImage || resolved.length) ? {} : appsField(body, sendChoices, bots)),
         onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => recordSlashSkillUse(effectiveText, sentDraft.sendId)),
         onError: () => { if (restoreDraft(sending, points ? !points.fits() : false) === "restored") points?.restore(); },
       });

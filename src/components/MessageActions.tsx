@@ -115,7 +115,7 @@ export function MessageActions({
     : commands;
   const offered = pointAt ? [...contextItems, ...items] : items;
   // use() may run conditionally: a closed menu has no reason to follow the turn.
-  const busy = menuOpen && offered.some((item) => item.idleOnly || item.disabledWhileBusy) ? use(ChatBusyContext) : false;
+  const busy = (menuOpen || import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") && offered.some((item) => item.idleOnly || item.disabledWhileBusy) ? use(ChatBusyContext) : false;
   const menu = busy ? offered.filter((item) => !item.idleOnly).map((item) => (item.disabledWhileBusy ? { ...item, disabled: true } : item)) : offered;
   const [hovered, setHovered] = useState(false);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
@@ -123,6 +123,7 @@ export function MessageActions({
   const [menuAbove, setMenuAbove] = useState(false);
   const [menuFlipped, setMenuFlipped] = useState(false);
   const mirrored = side === "user";
+  const edit = import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && mirrored ? menu.find(item=>item.key==="edit") : undefined;
   const streaming = use(StreamingReplyContext);
   const shown = !streaming && (forceOpen || menuOpen || hovered || keyboardFocus || tapped);
   // The buttons mount on the row's first hover, focus, tap or right-click; until then the "more" button is the way in.
@@ -285,6 +286,8 @@ export function MessageActions({
       }}
     >
       {forwarding && <Suspense fallback={null}><ForwardWorkMessage source={forwarding} close={() => setForwarding(undefined)} /></Suspense>}
+      {edit && <button type="button" className={messageActionClass} aria-label={edit.label}
+        title={edit.label} disabled={edit.disabled} onClick={()=>edit.onSelect()}>{edit.icon}</button>}
       {drawn ? children : Children.toArray(children).map((_, index) => <span key={index} aria-hidden="true" className="size-7 shrink-0" />)}
       {items.length > 0 && (
         <button

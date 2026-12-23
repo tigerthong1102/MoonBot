@@ -2,22 +2,39 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 // Only a turn actually submitted in this document can release a waiting draft.
 // No polling, persistent outbox, or resubmission after reload or network loss.
-type Turn={session:string;outcome:"pending"|"success"|"failure"};
+type Turn={session:string;sendId?:string;stopping?:boolean;outcome:"pending"|"success"|"failure"};
 const active=new Map<string,Turn>();
 const subscribers=new Set<()=>void>();
 const listen=(f:()=>void)=>{subscribers.add(f);return ()=>{subscribers.delete(f);};};
 function session(){try{return localStorage.getItem("startupbot.web.session")||"";}catch{return "";}}
-export function startBrowserTurn(key:string|undefined){
+export function startBrowserTurn(key:string|undefined,sendId?:string){
   if (!key) return;
-  const turn:Turn={session:session(),outcome:"pending"};
+  const turn:Turn={sendId,session:session(),outcome:"pending"};
   active.set(key,turn);
   subscribers.forEach(f=>f());
   return (ok:boolean)=>{
     if(active.get(key)!==turn) return;
-    turn.outcome=ok?"success":"failure";
+    turn.outcome=ok&&!turn.stopping?"success":"failure";
     active.delete(key);
     subscribers.forEach(f=>f());
   };
+}
+// A large upload can arrive after the very small stop request. Never target a
+// successor on this thread, even if the browser switches accounts mid-upload.
+export async function stopBrowserTurn(key:string,request:(threadId:string,sendId:string)=>Promise<{stopped:boolean}>) {
+  const turn=active.get(key);
+  if(!turn?.sendId || turn.stopping) return;
+  turn.stopping=true;
+  try {
+    for(let n=0;n<40 && active.get(key)===turn && session()===turn.session;n++){
+      if((await request(key,turn.sendId)).stopped) return;
+      await new Promise(resolve=>setTimeout(resolve,Math.min(150*(n+1),1000)));
+    }
+    if(active.get(key)===turn) throw Error("stop");
+  } catch(error) {
+    turn.stopping=false;
+    if(active.get(key)===turn) throw error;
+  }
 }
 const switched="startupbot:web-next-preference";
 const pref="startupbot.web.nextOnReply";

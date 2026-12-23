@@ -96,7 +96,7 @@ export function restore(sql, transaction, snapshot, owner) {
 }
 const decoded = row => row ? JSON.parse(row.data) : null;
 const clean = (s,n) => typeof s === "string" && s.trim().length <= n ? s.trim() : "";
-export function store(sql, transaction, owner, notify, selection=defaultModel, allowed=[selection.model], catalog={skills:[],files:[]}, temporary=false) {
+export function store(sql, transaction, owner, notify, selection=defaultModel, allowed=[selection.model], catalog={skills:[],files:[]}, temporary=false, runningTurns=new Map()) {
   setup(sql);
   const first = (...args) => sql(...args)[0];
   const save = a => sql("INSERT INTO agents(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",a.id,JSON.stringify(a));
@@ -281,6 +281,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     const expected=room ? data.webMembers?.[a.id] : data.webSelection;
     if ((expected || selected.effort || (data.webImage && a.imageModelSelection) || selected.instanceId!==selection.instanceId) && !same(expected,selected))
       return fail(409,"The model changed. Check your selection before sending.");
+    if (typeof data.text==="string" && data.text.length>60000) return fail(413,"Message exceeds 60,000 characters");
     const text = clean(data.text,60000), sendId = clean(data.sendId,120);
     if (/^\/learn(?:\s|$)/i.test(text)) return fail(422,"Open Teach a task to review these instructions first");
     if (!text || !sendId) return fail(400,"Enter a message");
@@ -300,7 +301,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     }
     if (first("SELECT 1 FROM requests WHERE thread=? AND state='running' AND started>?",thread,Date.now()-150000))
       return fail(409,"A response is still in progress");
-    const intent=apps.length?null:webIntent(text);
+    const intent=apps.length || text.includes("<pasted-text ") || data.webImage ? null : webIntent(text);
     const search=!!intent && selected.instanceId==="openai" && !room && !data.webImage;
     if(intent==="command" && !search)return fail(422,"Web search requires a direct OpenAI text chat.");
     if(intent==="command" && !text.slice(7).trim())return fail(422,"Enter a web search query.");
@@ -316,7 +317,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     if (parentId && !prior.length) return fail(409,"Refresh the conversation before sending");
     const marker=prior.findLast(m=>m.kind==="compaction");
     const note=marker?.compaction?.summary ? {webSummaryId:marker.id} : {};
-    const userMessage = { ...note, id:uuid(), role:"user", text, kind:"text", at:Date.now(), parentId, sendId };
+    const userMessage = { ...note, ...(data.webImage && {webPhoto:true}), id:uuid(), role:"user", text, kind:"text", at:Date.now(), parentId, sendId };
     sql("INSERT INTO requests VALUES(?,?,?,?)",sendId,thread,Date.now(),"running");
     // Search receives conversation context only under the user's history
     // setting. Never add profiles, private notes or custom skill documents.
@@ -342,9 +343,15 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     let rejected;
     const onRejected=status=>{ rejected=status; };
     const meter=measured=>{usage=measured;};
+    // Shared by requests to this account's Durable Object, scoped to this exact turn.
+    const controller=new AbortController();
+    const {signal}=controller;
+    const stopped=new Promise(resolve=>signal.addEventListener("abort",()=>resolve(null),{once:true}));
+    runningTurns.set(sendId,{thread,controller});
+    const run=()=>Promise.race([generate(instructions,[...context,turn],selected,meter,onRejected,search,apps,signal),stopped]);
     try {
-      output=await generate(instructions,[...context,turn],selected,meter,onRejected,search,apps);
-      if (!output && !apps.length && !search && rejected===429 && !room && !editId && !data.webImage && backup && same(backup,data.webBackupModel) &&
+      output=await run();
+      if (!signal.aborted && !output && !apps.length && !search && rejected===429 && !room && !editId && !data.webImage && backup && same(backup,data.webBackupModel) &&
           backup.instanceId===selected.instanceId && backup.model!==selected.model) {
         const current=get(a.id);
         const target=current?.tasks.find(t=>t.threadId===thread);
@@ -352,11 +359,12 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
             target.webLeaf===taskForSend.webLeaf && cursor()===beforeRequest) {
           selected=backup;
           rejected=undefined;
-          output=await generate(instructions,[...context,turn],selected,meter,onRejected);
+          output=await run();
         }
       }
     } catch { /* Disconnected, timed out or interrupted. Do not resubmit. */ }
-    if (!output) {
+    finally { runningTurns.delete(sendId); }
+    if (!output && !signal.aborted) {
       // Retain the send ID on ambiguous failures to prevent duplicate charges.
       if (rejected && !apps.length) sql("DELETE FROM requests WHERE id=? AND thread=? AND state='running'",sendId,thread);
       else sql("UPDATE requests SET state='failed' WHERE id=?",sendId);
@@ -372,7 +380,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     const reply = { ...note, id:uuid(), parentId:userMessage.id, at:Date.now(), role:"bot", kind:"text", modelSelection:selected, ...(usage && {webUsage:usage}), ...(room && {from:{botId:a.id,name:a.name,color:a.color}}), text:output };
     commit(()=>{
       sql("INSERT INTO messages(thread,data,send) VALUES(?,?,?)",thread,JSON.stringify(userMessage),sendId);
-      sql("INSERT INTO messages(thread,data,send) VALUES(?,?,NULL)",thread,JSON.stringify(reply));
+      if (!signal.aborted) sql("INSERT INTO messages(thread,data,send) VALUES(?,?,NULL)",thread,JSON.stringify(reply));
       sql("UPDATE requests SET state='done' WHERE id=?",sendId);
       delete target.webLeaf;
       target.updatedAt = target.lastThreadOrderAt = reply.at;
@@ -380,7 +388,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       skill?.used();
       if (room) saveGroup(current); else save(current);
     });
-    return json({threadId:thread,message:userMessage});
+    return json({threadId:thread,message:userMessage,...(signal.aborted && {stopped:true})});
   }
   function updateThread(room,id,method,data) {
     if (method==="POST" && !id) {
@@ -401,6 +409,12 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
   }
   async function handle(url,method,data,generate) {
     const path = url.pathname, read = method === "GET", post = method === "POST", patch = method === "PATCH";
+    if (post && path==="/api/web/interrupt") {
+      const turn=runningTurns.get(data.sendId);
+      if (!turn || turn.thread!==data.threadId) return json({stopped:false});
+      turn.controller.abort();
+      return json({stopped:true});
+    }
     if (path==="/api/web/twin") return webTwin({sql,transaction,selection,temporary},method,data,generate);
     if (post && path==="/api/suggested-reply") {
       const {threadId,botId,after,webSelection}=data;

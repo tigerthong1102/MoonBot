@@ -9,6 +9,7 @@ import { serverFetch } from "./relay-server.ts";
 export { dataContextFor, type DataContext, type DataViewContext } from "../../shared/data-context.ts";
 
 export type PasteAttachment = {
+  webFileName?: string;
   kind: "paste";
   resource?: SourceLineReference;
   id: string;

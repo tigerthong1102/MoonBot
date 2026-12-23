@@ -59,7 +59,7 @@ export function localPathForFile(file: File): string {
 }
 
 export function ComposerAttachments({
-  threadId, items,
+  threadId, items, onBrowserDrop,
   onAdd,
   onRemove,
   onChangeCitation,
@@ -73,6 +73,7 @@ export function ComposerAttachments({
 }: {
   threadId?: string;
   items: Attachment[];
+  onBrowserDrop?: (files: File[]) => void;
   onAdd: (attachments: Attachment[]) => void;
   onRemove: (id: string) => void;
   onChangeCitation: (citation: CitationAttachment) => void;
@@ -102,8 +103,8 @@ export function ComposerAttachments({
   // A drop past the images the message can still take is left out with a notice.
   const imageSlots = imageSlotsLeft(items);
   const imageBytes = imageBytesLeft(items);
-  const callbacks = useRef({ onAdd, onNotice, onPendingChange, allowImages, portable, imageSlots, imageBytes, uploadImage });
-  callbacks.current = { onAdd, onNotice, onPendingChange, allowImages, portable, imageSlots, imageBytes, uploadImage };
+  const callbacks = useRef({ onAdd, onNotice, onPendingChange, allowImages, portable, imageSlots, imageBytes, uploadImage, onBrowserDrop });
+  callbacks.current = { onAdd, onNotice, onPendingChange, allowImages, portable, imageSlots, imageBytes, uploadImage, onBrowserDrop };
   const pendingDrops = useRef(new Set<symbol>());
   // Marks which pane this composer sits in, so a drop is taken only by the composer under it.
   const anchor = useRef<HTMLSpanElement>(null);
@@ -132,6 +133,7 @@ export function ComposerAttachments({
       setDragging(false);
       if (threadPanelAt(e.clientX, e.clientY) !== (anchor.current?.closest(THREAD_PANEL) ?? null)) return;
       const files = Array.from(e.dataTransfer?.files ?? []);
+      if (callbacks.current.onBrowserDrop) return callbacks.current.onBrowserDrop(files);
       const operation = Symbol("attachment-drop");
       pendingDrops.current.add(operation);
       callbacks.current.onPendingChange?.(true);
@@ -190,7 +192,7 @@ export function ComposerAttachments({
       )}
 
       {items.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2">
+        <div className={cn("mb-2 flex flex-wrap gap-2", onBrowserDrop && "max-h-[26dvh] overflow-y-auto p-2")}>
           {items.map((a) =>
             a.kind === "citation" ? (
               <CitationBadge
@@ -204,6 +206,14 @@ export function ComposerAttachments({
               <Chip key={a.id} label="FILE" title={a.text} onRemove={() => onRemove(a.id)}>
                 <SourceLineChip source={a.resource} threadId={threadId ?? ""} />
               </Chip>
+            ) : a.kind === "paste" && a.webFileName ? (
+              <div key={a.id} className="flex min-w-0 max-w-full items-center gap-2 rounded-xl bg-raised ps-3 ring-1 ring-ink/10">
+                <FileIcon size={16} className="shrink-0" />
+                <bdi className="truncate text-sm" title={a.webFileName}>{a.webFileName}</bdi>
+                <span className="shrink-0 text-xs text-ink-secondary">{sizeText(a.size)}</span>
+                <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-ink/10"
+                  aria-label={t("common.delete")+" "+a.webFileName} onClick={()=>onRemove(a.id)}><X size={15}/></button>
+              </div>
             ) : a.kind === "paste" ? (
               <Chip
                 key={a.id}

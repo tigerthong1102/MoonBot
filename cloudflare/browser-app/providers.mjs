@@ -15,14 +15,14 @@ const origins = {
   groq:"https://api.groq.com/openai/v1", openrouter:"https://openrouter.ai/api/v1"
 };
 export function provider(id) { return catalog.find(p => p.id === id); }
-function connection(p,key) {
+function connection(p,key,signal) {
   const host = p.id;
   if (key.startsWith("sk-or-") !== (host === "openrouter")) throw Error("Provider mismatch");
   const base = origins[host];
   if (!base) throw Error("Unsupported provider");
   const auth = host === "anthropic" ? {"x-api-key":key,"anthropic-version":"2023-06-01"} : {authorization:"Bearer "+key};
   return (path,payload) => fetch(base+path, {
-    redirect:"manual",signal:AbortSignal.timeout(payload?115000:15000),
+    redirect:"manual",signal:signal ? AbortSignal.any([signal,AbortSignal.timeout(115000)]) : AbortSignal.timeout(payload?115000:15000),
     method:payload?"POST":"GET",headers:{...auth,"content-type":"application/json"},
     ...(payload ? {body:JSON.stringify(payload)} : {})
   });
@@ -78,11 +78,11 @@ export async function checkConnection(data) {
   }
   return {id:p.id,model,key};
 }
-export async function answer({id,model,key,effort},instructions,messages,report=()=>{},onRejected,search=false,receipt) {
+export async function answer({id,model,key,effort},instructions,messages,report=()=>{},onRejected,search=false,receipt,signal) {
   const p=provider(id);
   if (!p || !key || (search && id!=="openai")) return null;
   if (["qwen","minimax","glm"].includes(id) && !textFamilies[id].test(model)) return null;
-  const call=connection(p,key);
+  const call=connection(p,key,signal);
   if (effort!==undefined && !efforts(id,model).includes(effort)) return null;
   const input=messages.map(m=>{
     const role=m.role==="bot"?"assistant":"user";

@@ -111,3 +111,35 @@ test("existing web Ken gets CEO on read without rewriting custom roles or the st
     assert.ok(instructions.includes(expected));
   }
 });
+
+test("Stop is scoped to a send and keeps only the user's message even on late completion",async t=>{
+  const db=sqlite();
+  t.after(()=>db.close());
+  const w=db.start("alice");
+  const {bots:[bot]}=await (await w.handle(url("/api/bots"),"GET",{})).json();
+  const path=url("/api/bots/"+bot.id+"/messages");
+  const data={text:"hold",threadId:bot.threadId,sendId:crypto.randomUUID()};
+  const stop=async args=>(await w.handle(url("/api/web/interrupt"),"POST",args)).json();
+  let finish,signal;
+  const pending=w.handle(path,"POST",data,async (...args)=>{
+    signal=args.at(-1);
+    return new Promise(resolve=>{finish=resolve;});
+  });
+  assert.equal((await stop({...data,threadId:"other"})).stopped,false);
+  assert.equal((await stop({...data,sendId:"wrong"})).stopped,false);
+  assert.equal(signal.aborted,false);
+  assert.equal((await stop(data)).stopped,true);
+  assert.equal(signal.aborted,true);
+  const sent=await (await pending).json();
+  assert.equal(sent.stopped,true);
+  assert.equal(sent.message.text,data.text);
+  finish("late");
+  const retry=await w.handle(path,"POST",data,()=>assert.fail("duplicate"));
+  assert.equal(retry.status,200);
+  const next=await w.handle(path,"POST",{...data,sendId:crypto.randomUUID(),text:"next"},async (_,input)=>{
+    assert.deepEqual(input.map(m=>m.text),["hold","next"]);
+    return "ok";
+  });
+  assert.equal(next.status,200);
+  assert.equal((await stop(data)).stopped,false);
+});

@@ -117,7 +117,7 @@ export function Composer(props: ComposerProps) {
       {pendingImage && <div data-browser-picture="" className="pointer-events-auto mb-2 flex min-w-0 items-center gap-3 rounded-xl bg-card p-2">
         <img src={pendingImage} alt="" className="size-14 shrink-0 rounded-lg object-contain"/>
         <span className="min-w-0 flex-1 break-words text-[13px] leading-5 text-ink-secondary">{!group && bot?.imageModelSelection &&
-          <strong className="block" dir="ltr">{bot.imageModelSelection.instanceId} · {bot.imageModelSelection.model}</strong>}{document.documentElement.lang.startsWith("vi")?"Ảnh chỉ gửi cho mô hình ở lượt này. Nhập câu hỏi bên dưới.":"Sent to the model for this turn only. Add a question below."}</span>
+          <strong className="block" dir="ltr">{bot.imageModelSelection.instanceId} · {bot.imageModelSelection.model}</strong>}{document.documentElement.lang.startsWith("vi")?"Ảnh chỉ dùng cho lượt này. Bạn có thể thêm câu hỏi.":"Image for this turn only. A question is optional."}</span>
         <button type="button" className="size-11 shrink-0 text-lg" onClick={removePicture} aria-label={t("common.delete")}>×</button>
       </div>}
       {speechError && <div className="pointer-events-auto mb-2 flex w-full items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[12px] text-warning">
@@ -145,7 +145,7 @@ export function Composer(props: ComposerProps) {
         )}
         <PointedChips threadId={threadId} onPictureRemoved={(name) => { const picture = attachments.find((attachment) => "name" in attachment && attachment.name === name); if (picture) removeAttachment(picture.id); }} />{!group && bot && <SetupRequestChip bot={bot} threadId={threadId} />}
         {!locked && <ComposerSourceLines key={draftId} draftId={draftId} threadId={threadId} messages={group ? group.messages : bot ? visibleMessages(bot) : []} attach={a => editAttachments(current => [...current, a])} />}
-        <ComposerAttachments threadId={threadId}
+        <ComposerAttachments threadId={threadId} onBrowserDrop={web ? pickFiles : undefined}
           items={attachments}
           onAdd={placed ? filesThere : addAttachments}
           onRemove={removeAttachment}
@@ -202,7 +202,7 @@ export function Composer(props: ComposerProps) {
         <div data-composer-row className={cn("flex items-end", simpleDock ? "gap-1.5" : stacked ? "flex-wrap gap-x-1 gap-y-1.5" : "gap-1")}>
           <input
             ref={fileInput}
-            accept={import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? "image/jpeg,image/png,image/webp,text/*,.txt,.csv,.tsv,.md,.json,.xml,.log,.yaml,.yml" : undefined}
+            accept={import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? "image/jpeg,image/png,image/webp,text/*,.txt,.csv,.tsv,.md,.json,.xml,.log,.yaml,.yml,.pdf,.xlsx,.docx" : undefined}
             type="file"
             multiple
             className="hidden"
@@ -347,7 +347,7 @@ export function Composer(props: ComposerProps) {
               onPin={pinPlace} />
           )}
           <div data-composer-actions style={composerOrderStyle(composerLayout.order)} className={cn("flex items-center", simpleDock ? "gap-2" : "gap-1", stacked && "ms-auto")}>
-          {(simpleDock ? stoppable : busy && mayStop) && !locked && (
+          {(web ? nextText.pending : simpleDock ? stoppable : busy && mayStop) && !locked && (
           <button
             onClick={() => { tapHaptic(); interruptTurn(); }} data-composer-end="stop"
             aria-label={t("chat.stopTurn")}
@@ -365,7 +365,7 @@ export function Composer(props: ComposerProps) {
           </button>
         )}
         {!locked && <ComposerContextMenu bot={bot} group={group} members={members} handle={contextMenu} className={cn(simpleDock ? "size-7" : "size-8", advanced || singleRow ? "text-ink-secondary hover:bg-raised hover:text-ink" : SIMPLE_CONTROL)} />}
-        {micShown && (
+        {micShown && !nextText.pending && (
           <button
             onClick={micClick} data-composer-end="mic"
             aria-label={recording ? t("composer.dictation.stop") : t("composer.dictation.start")}
@@ -381,14 +381,14 @@ export function Composer(props: ComposerProps) {
             <Mic size={16} className="[&_rect]:fill-current" />
           </button>
         )}
-        {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && !guest && !locked && !sendable && !busy && !placed && (bot || group) &&
+        {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && !guest && !locked && !sendable && !nextText.pending && !busy && !placed && (bot || group) &&
           <button type="button" onClick={()=>openWebVoice?.("turns")} title={t("call.mode.menu")} aria-label={t("call.mode.menu")} data-call-root="composer"
             className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-app hover:opacity-80">
             <DesktopCallIcon size={16}/>
           </button>}
         {callShown && bot && !group && !placed && <CallButton bot={bot} placement="composer" fill={advanced || singleRow ? undefined : slot.fill} ink={slot.ink} inverse={singleRow} modeMenu={!stacked} />}
         {callShown && group && !advanced && <GroupCallButton group={group} members={members ?? []} placement="composer" fill={slot.fill} ink={slot.ink} />}
-        {sendable && !locked && (
+        {sendable && !locked && !nextText.pending && (
           <ComposerSendButton compact={simpleDock} waits={!fork.command && !side.command && busy && !steersNow} label={sendNames.label} title={sendNames.title} look={slot.button}
             disabled={attachmentPending} onSend={(alternate) => send(followUpFor(alternate))} onChoose={send}
             menu={!fork.command && !side.command && !group && followUpFor(false) ? { choices: followUpChoices(followUpDefault, canSteer), name: busyName, sendKey: sendLabel, alternateKey: alternateSendLabel(sendKey) } : undefined} />

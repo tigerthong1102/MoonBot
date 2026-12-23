@@ -472,7 +472,7 @@ const Bubble = memo(function Bubble({
                   data-citation-owner={botId}
                   data-citation-thread={threadId}
                 >
-                  <ThreadRefText text={visibleText} peers={mentionPeers} />
+                  {message.webPhoto && <span className="me-1 text-xs">{t("chat.reply.image")}</span>}<ThreadRefText text={visibleText} peers={mentionPeers} />
                 </div>
               )}
               {cited && <SentCitations

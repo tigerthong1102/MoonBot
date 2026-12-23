@@ -52,10 +52,13 @@ export function messageAlerts({ el, t, open, name }) {
       seen.set(room.id, { seq: Math.max(seq, old?.seq || 0), intro: !!room.firstText });
       if (!previous || room.silenced || (room.id === current && !document.hidden && document.hasFocus())) continue;
       const invitation = room.state === "pending" && (!old || (room.firstText && !old.intro));
-      if (invitation || (seq > (old?.seq || 0) && room.lastMine === 0)) next ??= room;
+      if (invitation || (seq > (old?.seq || 0) && room.lastMine === 0)) {
+        // A visible WKWebView can report no focus until the keyboard opens.
+        if (!next || next.id === current) next = room;
+      }
     }
     if (target && !rooms.some(r => r.id === target && !r.silenced)) reset();
-    if (!next) return;
+    if (!next || (next.id === current && (desktop || !enabled()))) return;
     reset();
     const id = owner, room = next.id;
     target = room;
@@ -66,10 +69,12 @@ export function messageAlerts({ el, t, open, name }) {
       window.focus();
       open(room);
     };
-    banner.textContent = text + " · " + name(next);
-    banner.onclick = show;
-    banner.hidden = false;
-    timeout = setTimeout(() => { banner.hidden = true; }, 7000);
+    if (room !== current) {
+      banner.textContent = text + " · " + name(next);
+      banner.onclick = show;
+      banner.hidden = false;
+      timeout = setTimeout(() => { banner.hidden = true; }, 7000);
+    }
     if (desktop || (!document.hidden && document.hasFocus()) || !enabled()) return;
     try {
       displayed = new Notification("StartupBot", { body: text, tag: "startupbot-" + room });

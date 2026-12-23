@@ -173,8 +173,10 @@ The example keeps one enrollment in memory and grants no model access. A managed
 ### Checking Messages translations
 
 The Inbox uses the app catalogs for enabled languages. The files in
-`localization/messages` are reviewed overlays for the new Messages controls,
-AI Twin, voice, and mobile navigation in languages that are still being prepared.
+`localization/messages` are preview translations of the full Messages
+catalog, including privacy, AI Twin, voice and shared desktop actions, plus
+mobile navigation. The asset builder and preview validator both read
+`catalog-keys.json` for shared controls and email-only exclusions.
 The app language picker and the mail service use the shipping list.
 
 Run `node cloudflare/control-plane/inbox/prepare-assets.mjs` from the repository root.

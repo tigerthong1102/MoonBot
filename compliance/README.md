@@ -11,6 +11,10 @@ excluded upstream blobs remain denied. Do not assume a path establishes origin.
 
 1. Use a separate bare store and fetch both original commits. Resolve a
    release tag to its peeled commit and compare to the approved source.
+   For an explicitly requested main snapshot, record the observed branch
+   tip once. Bind the plan to upstream_branch main and the full SHA.
+   Use the [read-only prediction procedure](../docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md)
+   for independent review. Never substitute a moving ref for that SHA.
    Never merge from this store. Git must not push to it.
 2. Run the inspection below. Review all name-status records, including
    copies, license changes, binary and vendored inputs. Reuse the original

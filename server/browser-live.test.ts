@@ -711,15 +711,16 @@ describe("authenticated browser viewer relay", () => {
     expect(a.res.writableEnded).toBe(true);
   });
   it("waits out an idle close in progress before starting a view", async () => {
+    vi.useFakeTimers();
     let finish!: (closed: boolean) => void;
     runtime = new BrowserRuntime({ closeBrowser: () => new Promise<boolean>((resolve) => { finish = resolve; }) }); live = new BrowserLive({ runtime });
     const first = await open();
     first.socket.close();
-    await new Promise((resolve) => setTimeout(resolve, 15));
+    await vi.advanceTimersByTimeAsync(15);
     const closing = runtime.closeIfIdle("profile-a", 10);
     execute.mockClear();
     const opening = open();
-    await new Promise((resolve) => setTimeout(resolve, 15));
+    await vi.advanceTimersByTimeAsync(15);
     expect(execute).not.toHaveBeenCalled();
     finish(true);
     expect(await closing).toBe(true);

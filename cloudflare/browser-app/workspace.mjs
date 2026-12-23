@@ -446,12 +446,18 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       }
       sql("UPDATE requests SET state='done' WHERE id=?",sendId);
       delete target.webLeaf;
+      // Like desktop reopenOnLine, reopen only the thread receiving a committed line.
+      if (room) reopenRoomThread(target);
       target.updatedAt = target.lastThreadOrderAt = parent.at;
       if (target.title === "New chat" && target.titleMode!=="manual") target.title = text.slice(0,60);
       skill?.used();
       if (room) saveGroup(current); else save(current);
     });
     return json({threadId:thread,message:userMessage,...(signal.aborted && {stopped:true})});
+  }
+  function reopenRoomThread(task) {
+    delete task.closedAt;
+    delete task.closedBy;
   }
   function updateThread(room,id,method,data) {
     const t=room.tasks.find(t=>t.threadId===id);
@@ -716,10 +722,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
             if (data.closed && !target.closedAt) {
               target.closedAt=Date.now();
               target.closedBy={kind:"person",id:"owner",name:prefs().webSettings?.name||""};
-            } else if (!data.closed) {
-              delete target.closedAt;
-              delete target.closedBy;
-            }
+            } else if (!data.closed) reopenRoomThread(target);
           }
           if (clean(data.title,180)) target.titleMode="manual";
           const error=applyMetadata(target,data,id=>first("SELECT 1 FROM messages WHERE thread=? AND json_extract(data,'$.id')=?",sub,id));

@@ -781,6 +781,14 @@ test("The room feed opens a side task without moving another device, and only li
   assert.equal(target(close).titleMode,"manual");
   assert.equal(target(close).closedBy.id,"owner");
   assert.equal(target(await run(taskPath,"PATCH",{closed:false})).closedAt,undefined);
+  await run(taskPath,"PATCH",{closed:true});
+  await run(path+"/tasks/"+g.threadId,"PATCH",{closed:true});
+  assert.equal((await write("third","Back to this question")).status,200);
+  const resumed=await run(path);
+  assert.equal(target(resumed).closedAt,undefined);
+  assert.equal(target(resumed).closedBy,undefined);
+  assert.equal(target(resumed).title,"Launch");
+  assert.ok(resumed.group.tasks.find(t=>t.threadId===g.threadId).closedAt);
   await run(taskPath,"PATCH",{archivedAt:123});
   assert.equal((await run(summaries)).threads.length,1);
   assert.equal((await run(summaries+"?archived=1")).threads.length,2);

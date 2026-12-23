@@ -35,12 +35,17 @@ export async function readPdf(file:File, report:ReadProgress, signal:AbortSignal
           canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
           try {
             await page.render({canvas,viewport,background:"white"}).promise;
-            reader??=(await import("./browser-ocr")).localReader(signal);
-            const result=await reader.read(canvas);
-            if(!result.text && !text)throw Error("unreadable page "+i);
-            if(result.text){
-              text=result.text+(text && !result.text.includes(text)?"\n"+text:"");
-              label+=" · OCR"+(result.confidence<70?" (?)":"");
+            signal.throwIfAborted();
+            if (!text && isBlankPage(canvas)) {
+              label += " · blank";
+            } else {
+              reader??=(await import("./browser-ocr")).localReader(signal);
+              const result=await reader.read(canvas);
+              if(!result.text && !text)throw Error("unreadable page "+i);
+              if(result.text){
+                text=result.text+(text && !result.text.includes(text)?"\n"+text:"");
+                label+=" · OCR"+(result.confidence<70?" (?)":"");
+              }
             }
           }finally{canvas.width=canvas.height=0;}
         }
@@ -54,4 +59,17 @@ export async function readPdf(file:File, report:ReadProgress, signal:AbortSignal
     reader?.close();
     await task.destroy().catch(()=>{});
   }
+}
+
+// PDF.js renders onto white. Only skip a provably empty page, never
+// classify a faint scan as blank. Bound temporary pixel memory per strip.
+function isBlankPage(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext("2d");
+  if (!context || !canvas.width || !canvas.height) return false;
+  for (let y = 0; y < canvas.height; y += 128) {
+    const rows = Math.min(128, canvas.height - y);
+    const { data } = context.getImageData(0, y, canvas.width, rows);
+    if (new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4).some(pixel => pixel !== 0xffffffff)) return false;
+  }
+  return true;
 }

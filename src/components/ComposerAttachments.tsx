@@ -1,4 +1,6 @@
 // Modified for StartupBot.
+import { createPortal } from "react-dom";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { SourceLineChip } from "./ComposerSourceLines";
 import { useEffect, useRef, useState } from "react";
 import { ClipboardPaste, File as FileIcon, Image as ImageIcon, LoaderCircle, MessageSquareText, X } from "lucide-react";
@@ -193,15 +195,7 @@ export function ComposerAttachments({
         </div>
       )}
 
-      {documentPreview && <dialog ref={el=>{if(el && !el.open)el.showModal();}}
-        className="m-auto max-h-[80dvh] w-[min(92vw,42rem)] rounded-2xl bg-panel p-4 text-ink shadow-xl backdrop:bg-black/40"
-        aria-label={documentPreview.webFileName} onClose={()=>showDocument(undefined)}>
-        <div className="flex items-center gap-3">
-          <strong className="min-w-0 flex-1 truncate">{documentPreview.webFileName}</strong>
-          <button type="button" className="grid size-11 place-items-center" aria-label={t("common.close")} onClick={()=>showDocument(undefined)}><X size={18}/></button>
-        </div>
-        <pre dir="auto" className="max-h-[60dvh] overflow-auto whitespace-pre-wrap break-words text-sm">{documentPreview.text}</pre>
-      </dialog>}
+      {documentPreview && <DocumentPreview file={documentPreview} onClose={() => showDocument(undefined)} />}
       {onBrowserDrop && items.some(a=>a.kind==="paste" && a.webFileName) &&
         <div className="px-2 text-xs text-ink-secondary">{t("chat.file.preview")}</div>}
       {items.length > 0 && (
@@ -345,5 +339,25 @@ function Chip({
         <X size={11} />
       </button>
     </div>
+  );
+}
+
+function DocumentPreview({ file, onClose }: { file: PasteAttachment; onClose: () => void }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  useModalDialog(dialog, onClose);
+  return createPortal(
+    <div className="ui-scrim fixed inset-0 z-50 flex items-center justify-center p-4"
+      onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label={file.webFileName} tabIndex={-1}
+        className="ui-modal flex max-h-[80dvh] w-full max-w-2xl flex-col p-4 text-ink outline-none">
+        <div className="flex shrink-0 items-center gap-3">
+          <h2 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-[-0.01em]">{file.webFileName}</h2>
+          <button type="button" className="grid size-11 place-items-center rounded-lg hover:bg-ink/10"
+            aria-label={t("common.close")} onClick={onClose}><X size={18} /></button>
+        </div>
+        <pre dir="auto" tabIndex={0} className="min-h-0 overflow-auto whitespace-pre-wrap break-words text-sm">{file.text}</pre>
+      </div>
+    </div>,
+    document.body,
   );
 }

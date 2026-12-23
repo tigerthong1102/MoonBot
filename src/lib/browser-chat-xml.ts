@@ -19,7 +19,23 @@ export async function readPresentation(file:File,signal:AbortSignal) {
     const paragraphs=(doc:Document,odt=false)=>Array.from(doc.getElementsByTagName("*"))
       .filter(node=>node.localName==="p" || (odt && node.localName==="h"))
       .map(p=>p.textContent?.trim()).filter(Boolean).join("\n");
-    if(/\.odt$/i.test(file.name))return paragraphs(await xml("content.xml"),true);
+    if (/\.odt$/i.test(file.name)) {
+      const doc = await xml("content.xml");
+      const ns = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
+      // These empty ODF elements contribute real separators. Limit total
+      // expansion before allocating spaces, including across paragraphs.
+      let remaining = 524288;
+      for (const node of Array.from(doc.getElementsByTagNameNS(ns, "*"))) {
+        if (node.localName === "s") {
+          const count = Number(node.getAttributeNS(ns, "c") ?? "1");
+          if (!Number.isSafeInteger(count) || count < 1 || count > remaining) throw Error("length");
+          remaining -= count;
+          node.replaceWith(" ".repeat(count));
+        } else if (node.localName === "tab") node.replaceWith("\t");
+        else if (node.localName === "line-break") node.replaceWith("\n");
+      }
+      return paragraphs(doc, true);
+    }
     const order=await xml("ppt/presentation.xml");
     const rels=await xml("ppt/_rels/presentation.xml.rels");
     const paths=new Map(Array.from(rels.getElementsByTagNameNS("*","Relationship"),el=>[el.getAttribute("Id"),el.getAttribute("Target")]));

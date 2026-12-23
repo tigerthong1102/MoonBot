@@ -104,3 +104,25 @@ it("gives only the chosen bot a facilitation turn",async()=>{
   expect(next.job.id).toBe(round);
   expect(next.job.host).toBeUndefined();
 });
+
+it("keeps a moderator hosting through promotion but releases the role on demotion",async()=>{
+  const {a,b,mod,detail}=await group();
+  expect(await mod(a,"moderator",b.id,{enabled:true})).toBe(true);
+  expect(await mod(a,"assignHost",b.id)).toBe(true);
+  expect(await mod(a,"promote",b.id)).toBe(true);
+  expect((await detail()).group.hostPerson).toBe(b.id);
+  expect(await mod(a,"demote",b.id)).toBe(true);
+  expect((await detail()).group.hostPerson).toBe(a.id);
+});
+
+it("lets a returning host accept a promotion and step down again",async()=>{
+  const {a,b,mod,detail}=await group();
+  expect(await mod(a,"assignHost",b.id)).toBe(true);
+  expect(await mod(b,"leaveHost")).toBe(true);
+  expect((await detail()).group.hostPerson).toBe(a.id);
+  expect(await mod(a,"assignHost",b.id)).toBe(true);
+  expect(await mod(a,"moderator",b.id,{enabled:true})).toBe(true);
+  expect((await detail()).group.hostPerson).toBe(b.id);
+  expect(await mod(b,"leaveHost")).toBe(true);
+  expect((await detail()).group.hostPerson).toBe(a.id);
+});

@@ -39,10 +39,14 @@ CREATE TRIGGER inbox_host_set AFTER INSERT ON inbox_assigned_hosts BEGIN
   DELETE FROM inbox_host_votes WHERE room=NEW.room;
   UPDATE inbox_rooms SET revision=revision+1 WHERE id=NEW.room;
 END;
+CREATE TRIGGER inbox_host_retirement AFTER UPDATE OF host_retired ON inbox_members WHEN NEW.host_retired=1 BEGIN
+  DELETE FROM inbox_assigned_hosts WHERE room=NEW.room AND person=NEW.person;
+END;
 CREATE TRIGGER inbox_host_changed AFTER UPDATE OF admin,moderator,host_retired,muted,state ON inbox_members BEGIN
   DELETE FROM inbox_host_votes WHERE room=NEW.room;
   DELETE FROM inbox_assigned_hosts WHERE room=NEW.room AND person=NEW.person
-    AND (NEW.muted=1 OR NEW.state!='active' OR NEW.host_retired=1 OR NEW.admin<OLD.admin OR NEW.moderator<OLD.moderator);
+    AND (NEW.muted=1 OR NEW.state!='active' OR NEW.admin<OLD.admin
+      OR (NEW.admin=0 AND NEW.moderator<OLD.moderator));
   UPDATE inbox_rooms SET revision=revision+1 WHERE id=NEW.room AND kind='group';
 END;
 CREATE TRIGGER inbox_host_restricted AFTER INSERT ON inbox_bot_restrictions BEGIN

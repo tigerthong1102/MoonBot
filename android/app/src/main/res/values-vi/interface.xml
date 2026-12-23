@@ -240,6 +240,7 @@
     <string name="ui_schedule">Lịch trình</string>
     <string name="ui_search">Tìm kiếm</string>
     <string name="ui_search_apps">Tìm kiếm ứng dụng</string>
+    <string name="ui_search_hint">Tìm kiếm · @ để tìm bot</string>
     <string name="ui_search_threads">Tìm kiếm luồng</string>
     <string name="ui_section_name">Tên phần</string>
     <string name="ui_select_text">Chọn văn bản</string>

@@ -207,3 +207,44 @@ test("large transfers use binary object storage and reconcile holes before publi
   expect(data.length).toBe(530000 - 524288);
   expect(data.every(byte => byte === 45)).toBe(true);
 });
+
+test("forwards to a different verified roster without fetching or uploading the encrypted attachment again", async () => {
+  const { a, b, room, route, alice, bob, register } = await setup();
+  await register(a.cookie,alice);
+  const {keys} = await register(b.cookie,bob);
+  const target = {room, author:a.id, nonce:uuid()};
+  const file = new File(["An original document"], "travel.txt");
+  const original = await seal(alice,keys,target,"",file);
+  const media = {INBOX_MEDIA:env.TEST_INBOX_MEDIA};
+  expect((await call(route+"/secure/part",a.cookie,{nonce:target.nonce,index:0,packet:original.parts[0]},media)).ok).toBe(true);
+  expect((await call(route+"/secure",a.cookie,{nonce:target.nonce,packet:original.packet})).ok).toBe(true);
+  const {posts:[source]} = await (await call(route,b.cookie)).json<{posts:{seq:number;sealed:string}[]}>();
+  const {attachment} = await unseal(bob,b.id,keys,target,source.sealed);
+
+  const c = await login("c@example.test"), carol = await generateDevice();
+  const dest = uuid(), path = "rooms/"+dest;
+  await call("rooms",b.cookie,{id:dest,kind:"direct",encrypted:true,email:c.email});
+  await call(path+"/accept",c.cookie,{});
+  const next = await (await call(path+"/secure/keys",c.cookie,carol.public)).json<{keys:Device[]}>();
+  const address = {room:dest, author:b.id, nonce:uuid()};
+  const copy = await seal(bob,next.keys,address,"",undefined,undefined,{...attachment,delivery:target});
+  expect(copy.parts).toHaveLength(0);
+  const input = {nonce:address.nonce,packet:copy.packet,source:source.seq};
+  expect(JSON.stringify(input)).not.toContain(attachment.key);
+  expect(JSON.stringify(input)).not.toContain(file.name);
+  expect((await call(path+"/secure",b.cookie,{...input,source:source.seq+99})).ok).toBe(false);
+  expect((await call(path+"/secure",b.cookie,input)).status).toBe(200);
+  expect((await call(path+"/secure",b.cookie,input)).status).toBe(200);
+  expect(await testEnv.DB.prepare("SELECT count(*) AS n FROM inbox_sealed_parts").first("n")).toBe(1);
+  const {posts:[forward]} = await (await call(path,c.cookie)).json<{posts:{seq:number;sealed:string}[]}>();
+  const opened = await unseal(carol,c.id,next.keys,address,forward.sealed);
+  expect(opened.attachment.name).toBe(file.name);
+  const get = path+"/secure/part?index=0&post="+forward.seq;
+  expect((await call(get,a.cookie,undefined,media)).status).toBe(404);
+  const received = await (await call(get,c.cookie,undefined,media)).json<{packet:string}>();
+  const bytes = await openPart(received.packet,opened.attachment.delivery,0,opened.attachment.key);
+  expect(new TextDecoder().decode(bytes)).toBe(await file.text());
+  await call(route+"/moderate",a.cookie,{action:"deleteSelection",seqs:[source.seq],everyone:true});
+  expect((await call(get,c.cookie,undefined,media)).status).toBe(404);
+  expect((await call(path+"/secure",b.cookie,input)).ok).toBe(false);
+});

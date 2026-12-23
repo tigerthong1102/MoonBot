@@ -222,7 +222,7 @@ import { createTraceRecorder } from "./usage-trace/recorder.ts";
 import { GroupUsageReader } from "./group-thread-usage.ts";
 import { ledgerCost, measuredSpend } from "./model-prices.ts";
 import type { PriceList } from "./prices.ts";
-import type { RequestAuth } from "./request-auth.ts"; import { desktopParent } from "./parent-port.ts";
+import type { RequestAuth } from "./request-auth.ts"; import { desktopParent } from "./parent-port.ts"; import { createAiUsageReporter } from "./ai-usage-metrics.ts";
 import { adminAuditPlan, type AuditPlan } from "./admin-audit-plan.ts"; import { departmentGrants, type DepartmentGrant } from "./department-grants.ts";
 import { onKeyRejectionChange } from "./key-rejections.ts";
 import { budgetRoot, createRequestBudgets } from "./request-budget.ts";
@@ -1514,7 +1514,7 @@ function bookTurnUsage(row: Omit<UsageRow, "at" | "costSource">, tokensReported 
   }
   const booked = attributeUsage({ ...row, ...cost, billing: row.billing ?? registry.lastSnapshot(row.instanceId)?.billing, ...trace, at: new Date().toISOString() });
   // The append is async; noteSpend counts the row from memory until it lands, so the cap check sees it.
-  noteSpend(DATA_DIR, booked, appendUsage(DATA_DIR, booked));
+  noteSpend(DATA_DIR, booked, appendUsage(DATA_DIR, booked)); if (!cfg.privacy?.offTheGrid && cfg.privacy?.usageData !== false) reportAiTurn(booked, tokensReported);
   const state = spendState(cfg, DATA_DIR);
   const alert = takeSpendAlert(DATA_DIR, state);
   if (alert && state) {
@@ -1567,7 +1567,7 @@ const availableSkills = () => mergeSkills(bundledSkills, loadUserSkills(join(DAT
 const HAS_USB_PORT = !CLOUD_HOME && !HOSTED_WORKSPACE, usbPhoneTakeoverOn = () => HAS_USB_PORT && usbPhoneTakeoverEnabled(cfg); // A Cloud home or a hosted workspace has no USB port.
 
 // The desktop app's private port, heard only through its one dispatcher (parent-port.ts); plain Node leaves it absent.
-const utilityParentPort = desktopParent; const linkLimits = createLinkLimits({ selfKind: CLOUD_HOME ? "cloud" : DESKTOP_MANAGED ? "computer" : "server", grant: (peer) => botLink.commands.granted(peer), sourceKind: (peer) => botLink.link.kindOfLinked(peer), source: (id) => botLink.link.sourceOf(id), placeName: (peer) => botLink.link.placeName(peer), node: (id) => coordinator.node(id), confinable: (bot) => registry.get(store.bot(bot.id)?.modelSelection.instanceId ?? "")?.adapter.capabilities.guestTurns === "confined" }), linkLineage = createOwnerLineage({ on: () => heldToOwner(cfg.features?.placesWorkTogether === true, () => botLink.link.dials()), single: () => botLink.accepts(), run: (threadId) => activeRoutineRunForThread(threadId), guest: (threadId, handoffId) => outsideDrivenThread(threadId) || cloudGuestDriven(threadId) || cloudGuestDrivenHandoff(handoffId), api: (threadId) => botApiThread(threadId), lastLine: (threadId) => store.activePath(threadId).findLast((line) => line.kind === "text" && Boolean(line.text)) });
+const reportAiTurn = createAiUsageReporter(CLOUD_HOME ? null : desktopParent); const utilityParentPort = desktopParent; const linkLimits = createLinkLimits({ selfKind: CLOUD_HOME ? "cloud" : DESKTOP_MANAGED ? "computer" : "server", grant: (peer) => botLink.commands.granted(peer), sourceKind: (peer) => botLink.link.kindOfLinked(peer), source: (id) => botLink.link.sourceOf(id), placeName: (peer) => botLink.link.placeName(peer), node: (id) => coordinator.node(id), confinable: (bot) => registry.get(store.bot(bot.id)?.modelSelection.instanceId ?? "")?.adapter.capabilities.guestTurns === "confined" }), linkLineage = createOwnerLineage({ on: () => heldToOwner(cfg.features?.placesWorkTogether === true, () => botLink.link.dials()), single: () => botLink.accepts(), run: (threadId) => activeRoutineRunForThread(threadId), guest: (threadId, handoffId) => outsideDrivenThread(threadId) || cloudGuestDriven(threadId) || cloudGuestDrivenHandoff(handoffId), api: (threadId) => botApiThread(threadId), lastLine: (threadId) => store.activePath(threadId).findLast((line) => line.kind === "text" && Boolean(line.text)) });
 type DesktopPrivateMessage = BrowserCleanupWireRequest | import("./login-handoff.ts").LoginHandoffResult | ZaloCredentialRequest | ZaloPersonalCredentialRequest | ZaloOaCredentialRequest | {
   type: "openmausbot:browser-control";
   botId: string;

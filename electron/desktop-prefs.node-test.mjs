@@ -140,7 +140,7 @@ function desktopMain({ offered = true, page = event => event.page, config = () =
 
 test("every page of this desktop's window reads and records the same notices; nothing else is answered", async () => {
   const main = desktopMain();
-  assert.deepEqual(main.channels, ["desktop-notices:state", "desktop-notices:seen", "desktop-profile:system-name", "desktop-analytics:set", "desktop-language:set", "window-frame:state", "window-frame:set"]);
+  assert.deepEqual(main.channels, ["desktop-notices:state", "desktop-notices:seen", "desktop-profile:system-name", "desktop-analytics:ai-set", "desktop-analytics:set", "desktop-language:set", "window-frame:state", "window-frame:set"]);
   for (const page of ["local", "cloud", "server"]) assert.deepEqual(await main.ask("desktop-notices:state", page), { seen: [], cloud: true });
   await main.ask("desktop-notices:seen", "server", POPUP);
   assert.deepEqual(await main.ask("desktop-notices:state", "local"), { seen: [POPUP], cloud: true });
@@ -562,4 +562,20 @@ test("Settings reads and changes the window's frame on any page of the window; o
   assert.deepEqual(await handlers.get("window-frame:set")({}, false), { on: false, restart: false }, "no window yet");
   asking = null;
   assert.throws(() => handlers.get("window-frame:set")({}, true), /only available in this app's window/);
+});
+
+test("AI metrics need a separate local choice and are reset with basic analytics", async () => {
+  const channel = "desktop-analytics:ai-set";
+  const main = desktopMain();
+  for (const page of ["cloud", "server"]) assert.throws(() => main.ask(channel, page, true), /only available/);
+  assert.equal(await main.ask(channel, "local", true), false);
+  await main.ask("desktop-analytics:set", "local", true);
+  assert.equal(main.saved().aiMetrics, undefined);
+  assert.equal(await main.ask(channel, "local", true), true);
+  assert.equal(main.saved().aiMetrics, true);
+  const internal = desktopMain({record: main.saved(), silenced: () => true});
+  assert.equal(await internal.ask(channel, "local", true), false);
+  await main.ask("desktop-analytics:set", "local", false);
+  await main.ask("desktop-analytics:set", "local", true);
+  assert.equal(main.saved().aiMetrics, undefined);
 });

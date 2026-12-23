@@ -1,3 +1,4 @@
+import { forwardPost, reference } from "./inbox-forward";
 import { inspectSkill, type ScanConfig } from "./inbox-scanner";
 import { z } from "zod";
 import { maxShareBytes, shareContent } from "../../../shared/inbox-share";
@@ -14,9 +15,10 @@ const request = z.strictObject({
   body: z.string().min(1).max(maxShareBytes),
 });
 
-export async function shareWork(req: Request, db: D1Database, room: string, user: string, config: ScanConfig) {
-  const parsed = request.safeParse(await readBoundedJSON(req, maxShareRequest));
+export async function shareWork(req: Request, db: D1Database, room: string, user: string, config: ScanConfig, retention: number) {
+  const parsed = z.union([reference, request]).safeParse(await readBoundedJSON(req, maxShareRequest));
   if (!parsed.success || req.headers.get("x-inbox-sender") !== user) throw new HTTPError(400, "invalid_request");
+  if ("source" in parsed.data) return forwardPost(db, room, user, parsed.data, retention, config);
   const { kind, nonce, bot, afterSeq } = parsed.data;
   let content;
   try {

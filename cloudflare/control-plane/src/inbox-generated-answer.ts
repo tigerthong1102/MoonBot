@@ -139,7 +139,7 @@ const eligible = `FROM inbox_generated_grants g ${pairing}
     AND (r.announcements=0 OR sender.admin=1 OR sender.person=r.owner)
     ELSE r.kind!='group' OR NOT ${twinAddress("p.body")} END)
  AND NOT EXISTS(SELECT 1 FROM inbox_blocks b WHERE (b.person=p.author AND b.sender=g.owner) OR (b.person=g.owner AND b.sender=p.author))
- AND (NOT EXISTS(SELECT 1 FROM inbox_files f WHERE f.post=p.seq) AND NOT EXISTS(SELECT 1 FROM inbox_uploads u WHERE u.post=p.seq))
+ AND (p.file_source IS NULL AND NOT EXISTS(SELECT 1 FROM inbox_files f WHERE f.post=p.seq) AND NOT EXISTS(SELECT 1 FROM inbox_uploads u WHERE u.post=p.seq))
  AND NOT EXISTS(SELECT 1 FROM inbox_exact_receipts e WHERE e.owner=g.owner AND e.source=p.seq)
  AND NOT EXISTS(SELECT 1 FROM inbox_exact_grants e WHERE e.owner=g.owner AND e.after_seq<p.seq AND e.expires>${now} AND e.question=p.body AND e.signatures<20
    AND EXISTS(SELECT 1 FROM inbox_twin_pairings ek WHERE ek.id=e.pairing AND ek.inbox_session IS NOT NULL AND ek.expires>${now})

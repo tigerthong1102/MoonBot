@@ -238,6 +238,7 @@
     <string name="ui_schedule">Programación</string>
     <string name="ui_search">Buscar</string>
     <string name="ui_search_apps">Buscar apps</string>
+    <string name="ui_search_hint">Buscar · @ para bots</string>
     <string name="ui_search_threads">Buscar hilos</string>
     <string name="ui_section_name">Nombre de la sección</string>
     <string name="ui_select_text">Seleccionar texto</string>

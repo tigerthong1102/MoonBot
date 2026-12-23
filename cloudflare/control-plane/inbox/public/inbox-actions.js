@@ -2,48 +2,8 @@ import { documentKind, fileActions, showDocument } from "./inbox-documents.js";
 import { t } from "./inbox-i18n.js";
 import { requestDownload } from "./inbox-safety.js";
 
-export function messageGestures(target, tap, menu) {
-  let press, timer, suppressUntil = 0;
-  function cancel() {
-    clearTimeout(timer);
-    press = null;
-  }
-  function open(x, y) {
-    cancel();
-    suppressUntil = performance.now() + 700;
-    menu(x, y);
-  }
-  target.addEventListener("pointerdown", event => {
-    cancel();
-    suppressUntil = 0;
-    if (event.target.closest("button:not(.photo-open):not(.use-skill), a") || event.pointerType === "mouse" || !event.isPrimary || event.button !== 0) return;
-    press = { x: event.clientX, y: event.clientY, id: event.pointerId };
-    timer = setTimeout(() => open(press.x, press.y), 450);
-  });
-  target.addEventListener("pointermove", event => {
-    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) cancel();
-  });
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture", "pointerleave"]) target.addEventListener(type, event => { if (press?.id === event.pointerId) cancel(); });
-  target.oncontextmenu = event => {
-    event.preventDefault();
-    if (event.pointerType !== "touch" || performance.now() >= suppressUntil) open(event.clientX, event.clientY);
-  };
-  target.onkeydown = event => {
-    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-    event.preventDefault();
-    const rect = target.getBoundingClientRect();
-    open(rect.left + rect.width / 2, rect.top + rect.height / 2);
-  };
-  target.addEventListener("click", event => {
-    if (performance.now() < suppressUntil) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  }, true);
-  target.onclick = event => {
-    if (!event.target.closest("button:not(.photo-open), a, audio")) tap(event);
-  };
-}
+import { messageGestures } from "./inbox-gestures.js";
+export { messageGestures };
 
 async function copyPixels(img) {
   const width = img.naturalWidth, height = img.naturalHeight;
@@ -56,16 +16,17 @@ async function copyPixels(img) {
   await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
 }
 
-export function messageActions({ copyText, el, icon, node, button, status, account, room, destinations, roomName, select, stageFiles, deleteSelection }) {
+export function messageActions({ copyText, el, icon, node, button, status, account, room, destinations, roomName, select, sendReferences, useSkill, deleteSelection }) {
   let active, restore, pending;
   const selected = new Set();
+  const connected = new WeakMap();
   const dialog = document.createElement("dialog");
   document.body.append(dialog);
   const toolbar = node("div", "");
   toolbar.className = "message-toolbar";
   toolbar.hidden = true;
   el("timeline").before(toolbar);
-  const visible = item => item.row.isConnected && item.room === room()?.id && item.owner === account();
+  const visible = item => item.row.isConnected && (item.saved || item.room === room()?.id) && item.owner === account();
   const canReply = () => !el("compose").hidden && !el("draft").readOnly;
   const close = () => {
     pending?.abort();
@@ -108,6 +69,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
   }
   function view(item) {
     if (selected.size) return toggle(item);
+    if (item.post.loadPrivate && !item.post.privateURL) return;
     if (item.post.kind === "file" && documentKind(item.post.body) && open(item, "document-viewer", item.post.body)) {
       pending = new AbortController();
       return showDocument({ dialog, item, icon, exit: action("common.close", "close", close), save: saveFile(item), signal: pending.signal });
@@ -177,56 +139,83 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
   function canForward() {
     return destinations().some(dest => dest.id !== room()?.id && dest.state === "active" && (!room()?.encrypted || dest.encrypted));
   }
+  async function forwardBatch(items, dest, signal) {
+    const batch = [];
+    let bytes = 0;
+    for (const item of items) {
+      const {post, room, saved} = item;
+      const outgoing = {nonce:crypto.randomUUID(), body:post.body};
+      if (!dest.encrypted) {
+        if (post.sealed) throw Error("unavailable");
+        outgoing.reference = {afterSeq:dest.afterSeq, source:saved ? {saved:post.seq} : {room, seq:post.seq}};
+      } else if (post.sealed) {
+        if (!post.verified || (post.kind === "file" && !post.forwardPrivate)) throw Error("unavailable");
+        if (post.forwardPrivate) {
+          outgoing.forwardPrivate = post.forwardPrivate;
+          outgoing.source = post.seq;
+        }
+      } else if (post.kind === "skill" || (post.kind === "file" && post.body.endsWith(".plugin.json"))) {
+        throw Error("attachment_blocked");
+      } else if (post.kind === "file") {
+        // Messages sent before the room enabled encryption have no reusable encrypted parts.
+        bytes += post.fileSize;
+        if (!Number.isFinite(bytes) || bytes > 100_000_000) throw Error("too_large");
+        const response = await fetch(item.url, {signal, redirect:"error"});
+        if (!response.ok || !visible(item)) throw Error("unavailable");
+        const blob = await response.blob();
+        if (!blob.size || blob.size !== post.fileSize) throw Error("unavailable");
+        outgoing.file = new File([blob], post.body, {type:blob.type});
+        delete outgoing.body;
+      }
+      batch.push(outgoing);
+    }
+    return batch;
+  }
   function forward(items) {
-    const privateOnly=room()?.encrypted;
+    const saved = items[0].saved;
+    const privateOnly = !saved && room()?.encrypted;
+    const title = t(saved ? "chat.preview.share" : "trace.action.forward");
     items.sort((a, b) => a.post.seq - b.post.seq);
-    if (!open(items[0], "message-destinations", t("trace.action.forward"))) return;
+    if (!open(items[0], "message-destinations", title)) return;
+    dialog.append(node("strong", title));
     dialog.append(action("common.cancel", "close", close));
-    for (const dest of destinations()) {
-      if (dest.id === items[0].room || dest.state !== "active" || (privateOnly && !dest.encrypted)) continue;
-      dialog.append(button(roomName(dest), async () => {
+    const targets = destinations().filter(dest => dest.id !== items[0].room && dest.state === "active" &&
+      (!privateOnly || dest.encrypted) && (!saved || !dest.encrypted) && dest.joinAs !== "twin" && !dest.muted &&
+      (!dest.announcements || dest.admin || dest.isOwner));
+    if (!targets.length) dialog.append(node("p", t("personalInbox.unavailable")));
+    for (const dest of targets) {
+      dialog.append(button(roomName(dest), () => {
         if (pending || !items.every(visible)) return;
-        const controller = pending = new AbortController();
-        try {
-          const files = [], lines = [], work = new Map();
-          let size = 0;
-          for (const item of items) {
-            if (item.post.kind === "skill") {
-              const file = new File([item.post.body], "SKILL.md", { type:"text/markdown" });
-              work.set(file, "skill");
-              files.push(file);
-              continue;
-            }
-            if (item.post.kind !== "file") { lines.push(item.post.body); continue; }
-            size += item.post.fileSize;
-            if (!Number.isFinite(size) || size > 100_000_000) throw Error("too_large");
-            const response = await fetch(item.url, { signal: controller.signal, redirect: "error" });
-            if (!response.ok || !items.every(visible)) throw Error("unavailable");
-            const blob = await response.blob();
-            const ext = item.post.body.split(".").pop().toLowerCase();
-            const type = { jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp", gif:"image/gif" }[ext];
-            const file = new File([blob], item.post.body, { type: type || blob.type });
-            if (file.name.endsWith(".plugin.json")) work.set(file, "plugin");
-            files.push(file);
+        const send = action("personalInbox.send", "send", async () => {
+          if (pending || !send.isConnected || !items.every(visible)) return;
+          const controller = pending = new AbortController();
+          send.disabled = true;
+          try {
+            const batch = await forwardBatch(items, dest, controller.signal);
+            if (pending !== controller) return;
+            const latest = destinations().find(r => r.id === dest.id);
+            if (!items.every(visible) || latest?.state !== "active" || latest.encrypted !== dest.encrypted ||
+                latest.afterSeq !== dest.afterSeq) throw Error("unavailable");
+            pending = null;
+            close();
+            clearSelection();
+            if (!dest.encrypted) sendReferences(dest, batch);
+            await select(dest.id);
+            if (!dest.encrypted || account() !== items[0].owner) return;
+            if (room()?.id !== dest.id || room().state !== "active" || !room().encrypted ||
+                room().afterSeq !== dest.afterSeq || !canReply()) throw Error("unavailable");
+            sendReferences(dest, batch);
+          } catch (error) {
+            if (controller.signal.aborted || account() !== items[0].owner) return;
+            if (pending === controller) close();
+            const key = error.message === "too_large" ? "personalInbox.tooLarge"
+              : error.message === "attachment_blocked" ? "personalInbox.fileBlocked" : "personalInbox.unavailable";
+            status(t(key), true);
           }
-          if (pending !== controller || !items.every(visible)) return;
-          pending = null;
-          close();
-          await select(dest.id);
-          if (account() !== items[0].owner || room()?.id !== dest.id) return;
-          if (room().state !== "active" || (privateOnly && !room().encrypted) || !canReply() || (files.length && el("attach").disabled)) return status(t("personalInbox.unavailable"), true);
-          const draft = el("draft");
-          if (lines.length) {
-            const text = [draft.value, ...lines].filter(Boolean).join("\n");
-            if (text.length > draft.maxLength) return status(t("personalInbox.tooLarge"), true);
-            draft.value = text;
-            draft.dispatchEvent(new Event("input", { bubbles:true }));
-          }
-          if (files.length) stageFiles(files, work);
-          draft.focus({ preventScroll:true });
-        } catch (error) {
-          if (!controller.signal.aborted) { close(); status(t(error.message === "too_large" ? "personalInbox.tooLarge" : "personalInbox.unavailable"), true); }
-        } finally { if (pending === controller) pending = null; }
+        });
+        dialog.replaceChildren(node("strong", roomName(dest)), send,
+          action("trace.action.back", "back", () => forward(items)), action("common.cancel", "close", close));
+        send.focus();
       }));
     }
     dialog.showModal();
@@ -309,9 +298,10 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
         if (visible(item)) status(t(copied === "copied" ? "chat.copyMessageDone" : "chat.copyMessageFailed"));
       })));
     }
-    if (item.post.kind === "file" || item.post.kind === "skill") list.append(saveFile(item));
+    if (item.skill) list.append(action("personalInbox.saveSkill", "bookmark", run(() => useSkill(item.room, item.post.seq))));
+    if ((item.post.kind === "file" && (!item.post.loadPrivate || item.post.privateURL)) || item.post.kind === "skill") list.append(saveFile(item));
     list.append(action(pinned() === String(item.post.seq) ? "chat.unpin" : "sidebar.bot.pin", "pin", run(() => pin(item))));
-    if (canForward()) list.append(action("trace.action.forward", "forward", run(() => forward([item]))));
+    if (canForward() && (!item.post.sealed || item.post.verified)) list.append(action("trace.action.forward", "forward", run(() => forward([item]))));
     list.append(action("trace.action.select", "select", run(() => toggle(item))));
     if (deleteSelection) {
       const remove = action("common.delete", "trash", run(() => confirmDelete([item])));
@@ -325,11 +315,11 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
     dialog.style.top = Math.max(8, Math.min(y - 40, innerHeight - rect.height - 8)) + "px";
   }
   return {
-    connect(row, post, reply, canDeleteForEveryone) {
+    connect(row, post, reply, canDeleteForEveryone, skill) {
       const bubble = row.querySelector(".bubble");
       const target = bubble.querySelector(".photo-open") ?? bubble;
       if (target === bubble) bubble.tabIndex = 0;
-      if (post.kind === "file" && documentKind(post.body)) {
+      if (post.kind === "file" && (!post.loadPrivate || post.privateURL) && documentKind(post.body)) {
         bubble.classList.add("document-open");
         bubble.setAttribute("aria-label", t("attach.previewAria", { name: post.body }));
         bubble.setAttribute("aria-haspopup", "dialog");
@@ -340,8 +330,9 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
         });
       }
       target.setAttribute("aria-keyshortcuts", "Shift+F10");
-      const item = { target, post, row, reply, canDeleteForEveryone, owner: account(), room: room()?.id,
+      const item = { target, post, row, reply, canDeleteForEveryone, skill, owner: account(), room: room()?.id,
         img: target.querySelector("img"), url: post.privateURL || "/api/rooms/" + room()?.id + "/files/" + post.seq };
+      connected.set(row, item);
       messageGestures(target, () => view(item), (x, y) => menu(item, x, y));
       let start;
       if (target === bubble) {
@@ -354,6 +345,13 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
           start = null;
         }, { passive:true });
       }
+    },
+    showForRow(row, x, y) {
+      const item = connected.get(row);
+      if (item && visible(item)) menu(item, x, y);
+    },
+    shareSaved(post, row) {
+      forward([{saved:true, post, row, owner:account()}]);
     },
     refresh,
     reset() { pending?.abort(); pending = null; close(); clearSelection(); toolbar.hidden = true; toolbar.replaceChildren(); },

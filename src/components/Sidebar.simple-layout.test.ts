@@ -272,6 +272,9 @@ describe("Simple-mode sidebar layout", () => {
     expect(toggle().open).toBe(true);
     pill()!.onQuery("bea");
     expect(pill()!.query).toBe("bea");
+    expect(listedBots(render().tree)).toEqual([]);
+    pill()!.onQuery("@bea");
+    expect(pill()!.query).toBe("@bea");
     expect(listedBots(render().tree)).toEqual(["bea"]);
     pill()!.onClose();
     expect(pill()).toBeUndefined();

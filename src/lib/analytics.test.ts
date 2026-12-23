@@ -38,3 +38,44 @@ it("does not collect from a browser or remote page without a local bridge", asyn
   await analytics.initAnalytics();
   expect(analytics.analyticsEnabled()).toBe(false);
 });
+
+it("flushes foreground intervals once and skips hidden, sleep and revoked time", async () => {
+  vi.useFakeTimers();
+  let now = 0;
+  const track = vi.fn();
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  Object.assign(window, { ogb: { desktopAnalytics: { track, enabled: () => null, set: async () => {} } } });
+  const analytics = await import("./analytics");
+  try {
+    await analytics.initAnalytics();
+    analytics.analyticsOnboardingPassed();
+    analytics.serverPrivacyArrived(undefined);
+    analytics.setAnalyticsEnabled(true);
+    await analytics.initAnalytics();
+    now = 30000;
+    vi.advanceTimersByTime(30000);
+    now += 1240;
+    window.dispatchEvent(new Event("pagehide"));
+    now += 5000;
+    window.dispatchEvent(new Event("pageshow"));
+    now += 1500;
+    window.dispatchEvent(new Event("blur"));
+    now += 10000;
+    window.dispatchEvent(new Event("focus"));
+    now += 900000;
+    vi.advanceTimersByTime(30000);
+    analytics.setAnalyticsEnabled(false);
+    now += 2000;
+    window.dispatchEvent(new Event("pagehide"));
+    expect(track.mock.calls).toEqual([
+      ["app_opened"], ["desktop_engagement", 30000], ["desktop_engagement", 1240],
+      ["desktop_engagement", 1500], ["stop"],
+    ]);
+  } finally {
+    analytics.setAnalyticsEnabled(false);
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    Reflect.deleteProperty(window, "ogb");
+  }
+});

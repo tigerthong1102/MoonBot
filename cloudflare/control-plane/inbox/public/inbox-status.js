@@ -1,19 +1,35 @@
 export function inboxStatus(element) {
-  let timer, pollNotice = false;
+  let timer, reconnectTimer, pollNotice = false;
   function show(text, persistent = false) {
     clearTimeout(timer);
+    clearTimeout(reconnectTimer);
+    reconnectTimer = undefined;
     pollNotice = false;
     element.textContent = text;
     if (text && !persistent) timer = setTimeout(() => { element.textContent = ""; }, 4500);
   }
   return {
     show,
+    reconnecting(text) {
+      // One missed background read is common when switching networks. Never
+      // ask the user to repeat a write, or erase a foreground action result.
+      if (pollNotice || reconnectTimer !== undefined) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = undefined;
+        if (!element.textContent) {
+          show(text, true);
+          pollNotice = true;
+        }
+      }, 3200);
+    },
     interrupted(text) {
       if (element.textContent) return;
       show(text, true);
       pollNotice = true;
     },
     restored() {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = undefined;
       if (pollNotice) show("");
     },
   };

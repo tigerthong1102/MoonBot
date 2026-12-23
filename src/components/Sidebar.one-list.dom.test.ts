@@ -257,16 +257,19 @@ describe("switch on: one list", () => {
     expect(JSON.stringify(dispatch.mock.calls)).not.toContain("cloud:");
   });
 
-  it("the sidebar's search finds rows of both places", async () => {
+  it("the sidebar requires @ to find bots across both places", async () => {
     window.ogb = { placesTogether: page } as never;
     mode.advanced = true;
     await render();
     const search = q('input[aria-label]')!;
-    await act(async () => {
+    const type = (value: string) => act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      setter.call(search, "sco");
+      setter.call(search, value);
       search.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    await type("sco");
+    expect(ids()).toEqual([]);
+    await type("@sco");
     expect(ids()).toEqual(["cloud:scout"]);
   });
 

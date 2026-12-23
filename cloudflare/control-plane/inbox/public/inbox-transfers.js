@@ -131,7 +131,7 @@ export function transferStore({ account, warn }) {
       for (const record of records) if (record.secure) {
         const envelope=await record.secure.envelope;
         if (!envelope || envelope.error) throw Error("upload_unavailable");
-        record.secure={owner,code:record.secure.code,envelope};
+        record.secure={owner,code:record.secure.code,envelope,...(record.secure.source && {source:record.secure.source})};
       }
       await persistBatch(records);
     };

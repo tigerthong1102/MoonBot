@@ -113,7 +113,8 @@ fun RosterScreen(navigator: CompanionNavigator) {
     var creatingBot by remember { mutableStateOf(false) }
     var managingThreads by remember { mutableStateOf<Chat?>(null) }
 
-    val query = bar.query
+    val query = bar.query.trim()
+    val findingBot = query.startsWith("@")
 
     LaunchedEffect(query, state.clearRevisions) {
         hits = emptyList()
@@ -157,7 +158,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                 last = last,
                 onClick = { navigator.open(environment.chatPreferences.restoringThread(summary.chat, connection?.id)) },
             )
-            (summary.chat as? Chat.BotChat)?.bot?.let { bot ->
+            if (!findingBot) (summary.chat as? Chat.BotChat)?.bot?.let { bot ->
                 BotThreadTree(
                     bot = bot,
                     queuedThreadIds = state.queuedThreadIds,
@@ -222,7 +223,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                 val nothingToList =
                     if (query.isEmpty()) rooms.isEmpty() && !RosterLayout.listsAnyBot(summaries) else rows.isEmpty()
                 val awaitingWorkspace = query.isEmpty() && nothingToList && status != Session.Status.Live
-                if (nothingToList && hits.isEmpty() && !awaitingWorkspace) {
+                if (nothingToList && hits.isEmpty() && !searching && !awaitingWorkspace) {
                     EmptyState(
                         title = if (query.isEmpty()) stringResource(R.string.ui_no_bots_yet) else stringResource(R.string.ui_nothing_matches),
                         description = if (query.isEmpty()) {
@@ -337,7 +338,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                         }
                     }
 
-                    if (query.isNotEmpty() && hits.isNotEmpty()) {
+                    if (!findingBot && query.isNotEmpty() && (searching || hits.isNotEmpty())) {
                         item(key = "search-header") {
                             Row(
                                 modifier = Modifier
@@ -370,12 +371,12 @@ fun RosterScreen(navigator: CompanionNavigator) {
                                 },
                             )
                         }
-                        item(key = "chats-label") {
-                            SectionLabel(stringResource(R.string.ui_threads), Modifier.padding(top = 14.dp, bottom = 4.dp))
-                        }
                     }
 
-                    if (query.isNotEmpty()) {
+                    if (query.isNotEmpty() && rows.isNotEmpty()) {
+                        item(key = "chats-label") {
+                            SectionLabel(stringResource(if (findingBot) R.string.ui_bots else R.string.ui_threads), Modifier.padding(top = 14.dp, bottom = 4.dp))
+                        }
                         itemsIndexed(rows, key = { _, summary -> summary.chat.threadId }) { index, summary ->
                             entry(summary, index == rows.lastIndex)
                         }
@@ -851,7 +852,7 @@ private fun RosterBottomBar(
                 )
                 Box(modifier = Modifier.weight(1f)) {
                     if (bar.query.isEmpty()) {
-                        Text(stringResource(R.string.ui_search_threads), fontSize = CompanionType.title, color = secondaryTint)
+                        Text(stringResource(R.string.ui_search_hint), fontSize = CompanionType.title, color = secondaryTint)
                     }
                     BasicTextField(
                         value = bar.query,

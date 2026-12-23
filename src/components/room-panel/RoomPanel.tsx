@@ -1,7 +1,9 @@
 import { groupDisplayName } from "@/lib/group-name";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, FileText, Folder, MessagesSquare, Users, X } from "lucide-react";
+import { skillsLibraryEnabled } from "@/lib/feature-flags";
+import { RoomSkills, useCanManageSkills } from "../RoomSkills";
+import { BookOpen, ChevronRight, FileText, Folder, MessagesSquare, Users, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -20,9 +22,10 @@ import { buttonCls, Card, ColRow, NavRow, PageHeader, PageIntro, roundButtonCls,
 import { sidePanelCls } from "../bot-panel/side-panel";
 import { ResponderPage } from "./ResponderPage";
 
-type RoomPage = "responder" | "folder";
+type RoomPage = "responder" | "folder" | "skills";
 
 const PAGES: Record<RoomPage, { title: LocaleKey; intro: LocaleKey }> = {
+  skills: { title: "settings.section.skills", intro: "room.panel.skills.intro" },
   responder: { title: "room.panel.whoResponds", intro: "room.panel.responder.intro" },
   folder: { title: "room.folder.title", intro: "room.folder.detail" },
 };
@@ -127,6 +130,8 @@ export function RoomPanel({ group, overlay = false }: { group: Group; overlay?: 
     (state) => group.memberIds.map((id) => state.bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => Boolean(bot)),
     sameItems,
   );
+  const library = useStoreSelector(s => skillsLibraryEnabled(s.config));
+  const showSkills = useCanManageSkills(!group.dm && library);
   const folder = roomWorkingFolder(group);
   const closeMembers = useCallback(() => setMembersOpen(false), []);
 
@@ -216,6 +221,8 @@ export function RoomPanel({ group, overlay = false }: { group: Group; overlay?: 
                   tooltip={folder?.path}
                   onClick={() => openPage("folder")}
                 />
+                {showSkills && <NavRow data-panel-page="skills" icon={BookOpen} title={t("settings.section.skills")}
+                  value={String(group.sharedSkills?.length ?? 0)} onClick={() => openPage("skills")} />}
                 <InstructionsRow group={group} />
                 <NavRow
                   ref={membersRowRef}
@@ -232,7 +239,9 @@ export function RoomPanel({ group, overlay = false }: { group: Group; overlay?: 
               <span id="room-panel-title" className="sr-only">{groupDisplayName(group)}</span>
               <PageIntro>{t(PAGES[page].intro)}</PageIntro>
               <div className="mt-4 flex flex-col gap-3">
-                {page === "responder" ? <ResponderPage group={group} members={members} /> : <RoomWorkingFolder group={group} heading={false} />}
+                {page === "skills" && showSkills && <RoomSkills key={group.id} group={group} members={members} />}
+                {page === "responder" && <ResponderPage group={group} members={members} />}
+                {page === "folder" && <RoomWorkingFolder group={group} heading={false} />}
               </div>
             </div>
           )}

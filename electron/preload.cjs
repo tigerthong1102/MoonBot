@@ -238,13 +238,12 @@ const bridge = {
   } : {}),
   ...(inboxEnabled ? {
     inboxDictation: {
-      subscribe: (listener) => {
-        return listen("personal-inbox:dictation-command", (_event, command) => listener(command));
-      },
+      subscribe: listener => listen("personal-inbox:dictation-command", (_event, command) => listener(command)),
       report: (id, result) => ipcRenderer.invoke("personal-inbox:dictation-result", id, result),
     },
     openPersonalInbox: () => ipcRenderer.invoke("personal-inbox:open"),
     personalInbox: {
+      sharePersonalSkill: seq => ipcRenderer.invoke("personal-inbox:share-skill", seq),
       personalSkills: () => ipcRenderer.invoke("personal-inbox:personal-skills"),
       routineQuestionChoices: room => ipcRenderer.invoke("personal-inbox:routine-question-choices",room),
       shareRoutineQuestion: (routine,owner,room,peer) => ipcRenderer.invoke("personal-inbox:routine-question-share",routine,owner,room,peer),
@@ -970,11 +969,10 @@ const bridge = {
     },
   },
   desktopAnalytics: {
-    enabled: () => {
-      if (analyticsChoice === undefined) analyticsChoice = savedAnalyticsChoice();
-      return analyticsChoice;
-    },
+    enabled: () => analyticsChoice === undefined ? (analyticsChoice = savedAnalyticsChoice()) : analyticsChoice,
     ...(isLocalPage ? { track: (name, milliseconds) => ipcRenderer.send("desktop-analytics:event", name, milliseconds), set: enabled => { analyticsChoice = enabled === true; return ipcRenderer.invoke("desktop-analytics:set", analyticsChoice); },
+      aiMetrics: () => ipcRenderer.sendSync("desktop-analytics:ai-read") === true,
+      setAiMetrics: enabled => ipcRenderer.invoke("desktop-analytics:ai-set", enabled === true),
       id: () => { try { const id = ipcRenderer.sendSync("desktop-analytics:id"); return typeof id === "string" ? id : null; } catch { return null; } } } : {}),
   },
   desktopLanguage: {

@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 import { useStoreDispatch } from "@/state/store-select";
 import { AboutDialog } from "../../AboutDialog";
 import { askUpdateAllWhenShown } from "../../devices/UpdateAll";
-import { OffTheGridRow, UsageDataRow } from "../../PrivacyRows";
+import { AiMetricsRow, OffTheGridRow, UsageDataRow } from "../../PrivacyRows";
 import { ChatPaperRow, AppZoomRow } from "../../ChatReadingRows";
 import { ChatTextSizeRow, ChatWidthRow, FontRow, SidebarToolsLayoutRow, UsageIndicatorRow } from "../../AppearanceSelectRows";
 import {
@@ -155,7 +155,7 @@ export function GeneralPage() {
 
 export function PrivacyPage() {
   return <SettingsGroup label={t("settings.general.privacy")} block="privacy">
-    <SettingsRows><OffTheGridRow /><UsageDataRow /><UpdatePrivacy /></SettingsRows>
+    <SettingsRows><OffTheGridRow /><UsageDataRow /><AiMetricsRow /><UpdatePrivacy /></SettingsRows>
   </SettingsGroup>;
 }
 

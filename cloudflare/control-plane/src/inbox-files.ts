@@ -363,8 +363,8 @@ export async function inboxFile(
 ) {
   if (req.method === "GET" && /^[1-9]\d{0,15}$/.test(key)) {
     const { seat, params } = memberAccess(user, room, Number(key), retention, agent);
-    const access = `JOIN inbox_posts p ON p.seq=f.post AND p.room=f.room JOIN inbox_members m ON m.room=f.room AND m.person=?1 AND m.state='active'
-      WHERE f.room=?2 AND f.post=?3 AND ${visiblePost} AND f.created>=?4 ${seat}`;
+    const access = `JOIN inbox_posts p ON coalesce(p.file_source,p.seq)=f.post JOIN inbox_members m ON m.room=p.room AND m.person=?1 AND m.state='active'
+      WHERE p.room=?2 AND p.seq=?3 AND ${visiblePost} AND f.created>=?4 ${seat}`;
     if (agent || new URL(req.url).searchParams.get("skill") === "1") {
       const skill = await db.prepare(
         `SELECT p.body FROM inbox_posts p JOIN inbox_members m ON m.room=p.room AND m.person=?1 AND m.state='active'
@@ -383,9 +383,9 @@ export async function inboxFile(
       if (!agent) throw new HTTPError(404, "unavailable");
     }
     const row = await db.prepare(
-      `SELECT f.id,f.size,f.name,f.scanned_at AS scanned,f.quarantined,NULL AS bytes FROM inbox_uploads f ${access}
-       UNION ALL SELECT NULL,length(f.bytes),f.name,f.scanned_at,f.quarantined,f.bytes FROM inbox_files f ${access}`,
-    ).bind(...params).first<{id: string | null; size: number; name: string; scanned: number; quarantined: number; bytes: number[]}>();
+      `SELECT f.post AS source,f.id,f.size,f.name,f.scanned_at AS scanned,f.quarantined,NULL AS bytes FROM inbox_uploads f ${access}
+       UNION ALL SELECT f.post,NULL,length(f.bytes),f.name,f.scanned_at,f.quarantined,f.bytes FROM inbox_files f ${access}`,
+    ).bind(...params).first<{source: number; id: string | null; size: number; name: string; scanned: number; quarantined: number; bytes: number[]}>();
     if (!row) throw new HTTPError(404, "unavailable");
     if (row.quarantined) throw new HTTPError(415, "attachment_blocked");
     if (!pluginFile.test(row.name)) checkAttachmentName(row.name);
@@ -399,7 +399,7 @@ export async function inboxFile(
     const guard = { sql: `SELECT 1 FROM ${upload ? "inbox_uploads" : "inbox_files"} f ${access} AND f.quarantined=0${upload ? " AND f.id=inbox_upload_parts.upload" : ""}`, params };
     if (requiresScan(config, row.scanned)) {
       const source = upload ? storedBytes(db, upload, count, guard) : new Uint8Array(row.bytes);
-      const object = upload ?? Number(key);
+      const object = upload ?? row.source;
       const scanned = await inspectStored(db, config, object, row.name, row.size, source);
       const update = upload
         ? "UPDATE inbox_uploads SET scanned_at=? WHERE id=? AND scanned_at=? AND quarantined=0"

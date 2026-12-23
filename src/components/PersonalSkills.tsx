@@ -9,6 +9,15 @@ function PersonalSkillRow({ skill, onImport }: { skill: PersonalSkill; onImport(
   const [message, setMessage] = useState("");
   const parsed = parseSkillMd(skill.body);
   const title = "name" in parsed ? parsed.name : skill.body.match(/^#\s+(.+)$/m)?.[1] || skill.body.trim().split("\n")[0];
+  const share = window.ogb?.personalInbox?.sharePersonalSkill;
+  async function shareSkill() {
+    if (!share || busy) return;
+    setBusy(true);
+    setMessage("");
+    try { await share(skill.seq); }
+    catch { setMessage(t("personalInbox.unavailable")); }
+    finally { setBusy(false); }
+  }
   async function add() {
     setBusy(true);
     try {
@@ -22,7 +31,10 @@ function PersonalSkillRow({ skill, onImport }: { skill: PersonalSkill; onImport(
     <details className="rounded-xl border border-hairline/40 p-3">
       <summary className="cursor-pointer wrap-anywhere text-[13px] font-medium text-ink" dir="auto">{title}</summary>
       <pre dir="auto" className="my-3 max-h-64 overflow-auto font-mono text-[12px] whitespace-pre-wrap wrap-anywhere">{skill.body}</pre>
-      {"name" in parsed && <button type="button" className="ui-button" disabled={busy} onClick={add}>{t("skills.library.importButton")}</button>}
+      <div className="flex flex-wrap gap-2">
+        {share && <button type="button" className="ui-button" disabled={busy} onClick={shareSkill}>{t("chat.preview.share")}</button>}
+        {"name" in parsed && <button type="button" className="ui-button" disabled={busy} onClick={add}>{t("skills.library.importButton")}</button>}
+      </div>
       {message && <div role="status" className="mt-2 text-[12px]">{message}</div>}
     </details>
   );

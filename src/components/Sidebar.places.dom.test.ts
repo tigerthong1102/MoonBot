@@ -367,7 +367,7 @@ describe("search", () => {
   it.each([false, true])("finds the rows kept for a place that is away, under its header (advanced: %s)", async (advanced) => {
     mode.advanced = advanced;
     await shows(said([computer, cloud(), mini({ state: "offline", bots: kept, sections: [] })]));
-    await search("forge");
+    await search("@forge");
     expect(rows()).toEqual([`${MINI}:forge`]);
     expect(all("[data-place-header]").map((header) => header.dataset.placeHeader)).toEqual([MINI]);
     expect(q("[data-place-filter]"), "no pill while searching").toBeNull();
@@ -379,7 +379,7 @@ describe("search", () => {
     sessionStorage.setItem("omb.sidebar.place", "cloud");
     await shows(said([computer, cloud(), mini({ state: "offline", bots: kept, sections: [] })]));
     expect(rows()).not.toContain(`${MINI}:forge`);
-    await search("render");
+    await search("@render");
     expect(rows()).toEqual([`${MINI}:render`]);
   });
 });

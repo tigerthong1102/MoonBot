@@ -227,7 +227,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   if (share) {
     if (req.method !== "POST") return errorResponse(405, "method_not_allowed");
     await limitInboxAction(env.DB, session.user.id, "inbox_post", 60, 60_000);
-    const response = await shareWork(req, env.DB, share[1], session.user.id, env);
+    const response = await shareWork(req, env.DB, share[1], session.user.id, env, inboxRetention);
     if ((env.SIGNALS || pushConfig(env)) && response.ok) ctx.waitUntil(notifyRoom(env, share[1]).catch(() => console.error("inbox notification failed")));
     return response;
   }

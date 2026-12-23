@@ -87,3 +87,17 @@ it("updates a web side panel from its own snapshot without duplicating an in-fli
   const receipt = { ...confirmed, webGallery: undefined };
   expect(reducer(next, { type: "forkPanelMessage", threadId: "fork", message: receipt })).toBe(next);
 });
+
+it.each([false, true])("keeps one pending or confirmed send across a partial refresh (confirmed %s)", (confirmed) => {
+  const sent = addForkOptimistic(state(), { type: "send", botId: "bot", threadId: "fork", text: "Photo", sendId: "q" });
+  const other: Message = { ...source, id: "other", parentId: source.id, at: 2, text: "From another device" };
+  const arrived = reduceForkPanel(sent, { type: "forkPanelMessage", threadId: "fork", message: other });
+  const saved: Message = { ...source, id: "saved", sendId: "q", parentId: source.id, at: 3, text: "Photo" };
+  const messages = confirmed ? [other, saved] : [other];
+  const next = reducer(arrived, { type: "forkPanelRefresh", threadId: "fork", loadId: "load-1",
+    held: new Set(arrived.forkPanel!.messages.map(m => m.id)),
+    page: { messages, activeLeafId: messages.at(-1)!.id, hasMore: true } });
+  const expected = confirmed ? saved : sent.forkPanel!.messages.at(-1)!;
+  expect(next.forkPanel?.messages).toEqual([source, other, expected]);
+  expect(next.forkPanel?.activeLeafId).toBe(expected.id);
+});

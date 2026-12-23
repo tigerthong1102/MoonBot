@@ -48,7 +48,7 @@ export function reduceForkPanel(state: AppState, action: ForkPanelAction): AppSt
       const arrived = new Set(messages.map(m => m.sendId).filter(Boolean));
       const pending = panel.messages.filter(m => m.sendId && optimistic(m) && !arrived.has(m.sendId));
       return { ...state, forkPanel: { ...panel,
-        messages: [...panel.messages.slice(0, kept), ...messages, ...pending],
+        messages: [...panel.messages.slice(0, kept).filter(m => !optimistic(m)), ...messages, ...pending],
         activeLeafId: pending.at(-1)?.id ?? activeLeafId } };
     }
     case "forkPanelLoaded": {

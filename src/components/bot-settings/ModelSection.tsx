@@ -1,3 +1,5 @@
+import { BrowserModelRoutes } from "../BrowserModelRoutes";
+import { DesktopRow } from "../BrowserDesktopRows";
 import { EffortRow, ModelPicker } from "../ModelPicker";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -57,6 +59,11 @@ export function ModelSection({ bot }: { bot: Bot }) {
           </div>
         }
       />
+      {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && !draft ? <>
+        <div className="rounded-xl bg-card p-4"><BrowserModelRoutes bot={bot}/></div>
+        <DesktopRow anchor="check-work" name={t("botSettings.checkWork.title")}/>
+        <DesktopRow anchor="cache" name={t("bot.keepWarm.title")}/>
+      </> : <>
       {!draft && <ImageModelRow bot={bot} />}
       {!draft && <CheckWorkSetting bot={bot} />}
       {!draft && <FallbackChain bot={bot} onChange={(fallback) => dispatch({ type: "updateBot", botId: bot.id, patch: { fallback } })} />}
@@ -64,6 +71,7 @@ export function ModelSection({ bot }: { bot: Bot }) {
         <KeepWarmRow bot={bot} workspaceOn={state.config.cacheKeepWarm.enabled}
           onChange={(cacheKeepWarm) => dispatch({ type: "updateBot", botId: bot.id, patch: { cacheKeepWarm } })} />
       )}
+      </>}
     </div>
   );
 }

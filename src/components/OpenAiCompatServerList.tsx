@@ -250,14 +250,20 @@ function AddedServers({ servers }: { servers: ReturnType<typeof addedServers> })
         );
       })}
       <div className="mt-2 flex flex-col gap-1.5">
-        <button
-          type="button"
-          onClick={() => { setName(GEMINI_PRESET.name); setUrl(GEMINI_PRESET.url); }}
-          disabled={busy !== null}
-          className="ui-button self-end"
-        >
-          {t("apiInstances.geminiPreset")}
-        </button>
+        <div className="flex flex-wrap justify-end gap-2">
+          {[GEMINI_PRESET, { name: "Qwen", url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1" }].map(preset =>
+            <button key={preset.url} type="button" className="ui-button" disabled={busy !== null}
+              onClick={() => {
+                if (url.trim() !== preset.url) { setKey(""); setModels(""); }
+                setName(preset.name);
+                setUrl(preset.url);
+                setLocal(false);
+                setError(null);
+              }}>
+              {preset === GEMINI_PRESET ? t("apiInstances.geminiPreset") : "Qwen · Alibaba Cloud (Singapore)"}
+            </button>
+          )}
+        </div>
         {url.trim() === GEMINI_PRESET.url && <p className="text-[12px] leading-4 text-ink-secondary">{t("apiInstances.geminiKeyHint")}</p>}
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("apiInstances.name")} aria-label={t("apiInstances.name")}
           spellCheck={false} disabled={busy !== null} className={INPUT} />

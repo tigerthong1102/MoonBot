@@ -1,0 +1,105 @@
+# StartupBot browser workspace
+
+The web build at app.startupbot.ai uses the desktop React components for chat. The default build keeps its native pairing and desktop provider flows. Build from the repository root with Node 26 and the workspace dependencies.
+
+```sh
+node_modules/.bin/tsc --noEmit
+node --test cloudflare/browser-app/*.test.mjs
+VITE_STARTUPBOT_BROWSER_APP=1 node_modules/.bin/vite build
+```
+
+Use the web app Worker configuration in this directory. Verify the account service binding, the SQLite Durable Object class and the destination before release. Keep WEB_SECRET in the Worker secret store and preserve its 32 random bytes in base64 across releases. Never put an API key or a session secret into a Vite variable. For rollback, restore the previous Worker version with the corresponding assets. Keep the v1 workspace storage.
+
+## Login and chat
+
+Test in English in a fresh browser context. Focus alone leaves the dialog closed. Typing or pasting opens email and the same nine main AI choices as desktop. Confirm See more expands the list. Cancel, check the original draft, and reopen with Send and Enter. Confirm no draft text appears in outgoing requests. On a mobile IME, wait for composition end. Check both narrow and wide screens.
+
+* Email uses the account service's verified device flow. Until approval, the user cannot access an account or its history. A provider is selected after sign-in.
+* A direct key or OpenRouter connection creates an isolated browser workspace. Encrypted cookies last 180 days and renew on session checks after 30 days of use. Signing out invalidates the login generation. Clearing cookies, issuer revocation or inactivity can require authentication again. No email identity is inferred from a key. The Worker schedules automatic cleanup of temporary storage. An email account has a different workspace even if the same person uses both.
+* The provider names refer to model families. Web access uses a separate API credential. The UI discloses the API service and model before connection. The desktop CLI and subscription OAuth flows are not implemented here.
+* Keys are encrypted in Secure HttpOnly cookies. The server decrypts the chosen key for provider calls. The account token and key must never be in a workspace export or an application log. The browser session ID binds writes. Verify sign-out and that private reads then return 401.
+* Chat supports text. Check persistence after a reload, provider errors, an account switch, and replay of a send ID. Voice, device control, external integrations and running schedules still require the desktop or another runtime.
+
+## Moving the service
+
+The workspace core uses SQL and a transaction callback. The Worker adapter handles issuer verification, sockets, rate limits and temporary expiry. The portable JSON v1 snapshot is available from the signed-in Account settings. Treat the export as private conversation history. Restore a verified user's export offline into a new SQLite file with the expected owner digest from the trusted session.
+
+```sh
+node cloudflare/browser-app/sqlite.mjs snapshot.json restored.sqlite "$EXPECTED_OWNER"
+```
+
+The import checks owner, version, an empty destination and equality inside a transaction. Test a restore before any migration. A production provider change would still require the replacement runtime and account adapter, synchronizing all writes, verifying the last revision per owner, draining old requests and retaining the previous route for rollback. Export and restore alone do not provide live replication.
+
+## Subscription availability and smoke tests
+
+The ChatGPT, Claude, Gemini (Antigravity) and Grok choices show the desktop plan route first. The API form requires an explicit selection. No provider key is read from the host, and failure to use a plan must never start a metered request. The desktop link opens the official download page. See `signin.smoke.mjs` for a read-only Playwright check covering the guest, password field, cancelled choices and unsent draft.
+
+`openai-plan.mjs` is a server-side preparation module only. The Worker has no ChatGPT callback route or production plan credentials. For the hosted app, obtain a commercial [OpenAI registration](https://developers.openai.com/siwc/request-client-id) and explicit Responses access. Register the exact URL `https://app.startupbot.ai/auth/openai/callback`. Confirm discovery, scopes, the allowed usage endpoint and authentication method with the partner team. The preparation module supports confidential clients using client_secret_post only. Disable it for any other configuration.
+
+Before enabling a web plan, supply a one-time server transaction store, a session binding across the provider redirect, and a revocable, encrypted server token store. Check the returned subject on reconnect. Keep authorization codes out of logs and strip callback parameters immediately. Implement usage and disconnect controls, model selection and the approved plan inference path independently of the API key implementation. Require a real request on an approved plan, cancellation, expiry, quota exhaustion, sign-out, session isolation and a test that no billable API fallback occurs. See [Sign in with ChatGPT for websites](https://developers.openai.com/siwc/website) and [Grok Build partner OAuth](https://docs.grok.com/build/agents-window/security/oauth-applications). A provider identity alone does not authorize plan usage.
+
+## Hosted workspace checks
+
+Run `node cloudflare/browser-app/build-catalog.mjs` from the repository root before starting a local Worker. Wrangler runs this step at deploy time. It checks the repository's approved SKILL.md hashes and bundles the instructions and notices. Do not commit the generated catalog or any credentials.
+
+- Verify a new browser session with a project that exposes two chat models. Switch in the chat header, send once, inspect the model and token counts under spending, and refresh. Switch providers and verify the original choice is never sent to another provider. A retrieved model ID does not guarantee project access or billing.
+- In the bot's settings, filter the skills list, enable a skill for only that bot and check a second bot. Reload, disable it, and check that the server refuses an unassigned command. The web runtime applies reviewed text instructions for a single turn. It does not execute native helpers, scripts or local binaries.
+- Check a new bot, group chat, department, Unicode search, model choice, pin, fork, edit, regenerate, select an earlier answer, reset context, memory and JSON export. Export contains private text. Keep it local. A context reset keeps the transcript and the bot's persistent notes.
+- Usage is computed from replies still stored in this workspace. Copies in forks are not counted twice. The provider's invoice remains authoritative. Deleting history removes those usage rows.
+- Run login layout checks in light and dark modes at 360, 820 and 1440 CSS pixels. The browser-only beta packs can fall back to English. An absence of visual overflow is not a translation audit.
+- Keep testing of simulated providers separate from tests against paid accounts. On a live run, use an isolated session, one explicit short prompt, no unapproved changes to customer data, and confirm logout prevents subsequent reads.
+
+### Manual conversation summaries on the web
+
+An explicit Compact context action after at least three chat exchanges uses the selected model once. Check the model and cost prompt and try cancelling first. Requests must match the current leaf, model and provider. No automatic summarization or fallback model is enabled. The browser retains the transcript. The summary covers the older part of up to 200 recent messages on this branch, keeping the two newest exchanges intact. The next turn uses the last summary as quoted conversation data and up to 60 recent messages after folding. Start fresh drops this context but preserves chat history and bot notes.
+
+In an isolated workspace, test a failed summarization, a second click while a summary is pending, concurrent profile changes, a fork, a fresh start, switching models and editing a message on a previous page. Verify that the first answer remains visible without desktop onboarding or team promotions. Check the Context menu at narrow widths. Web measurement shows the last request's reported input count, not a guess at the model capacity. Summaries count as provider calls in usage.
+
+
+## Personal model access
+
+Qwen uses Alibaba Cloud Model Studio in Singapore. MiniMax uses the international platform and GLM uses the Z.ai general API. These services require their own keys. The app checks the selected key with that service’s model list before allowing a chat. A previously connected OpenRouter key remains scoped to OpenRouter. No provider error or declined plan starts a chargeable chat.
+
+OpenRouter supports both a manual key and [OAuth with S256 PKCE](https://openrouter.ai/docs/guides/overview/auth/oauth). The web callback is https://app.startupbot.ai/auth/openrouter/callback. The originating window must remain open. The session-bound verifier expires after ten minutes. The isolated callback page returns only the authorization code to the requesting tab, which submits it to the Worker for exchange. The Worker checks the issued key and stores it in the same encrypted session cookie as manual entry. Disconnecting clears the local connection. Users can revoke the grant in [OpenRouter keys](https://openrouter.ai/settings/keys).
+
+The native desktop entry in the OpenRouter key row uses a temporary IPv4 loopback listener and saves through the existing desktop credential store. Neither the key nor the verifier is returned to the renderer. The [Antigravity runtime](https://antigravity.google/docs/faq/) handles Google login on desktop. Do not relay desktop credentials to the web app or advertise [Google AI Ultra access](https://ai.dev/connect) without approval.
+
+## Web AI settings
+
+The hosted provider rows and the desktop engines share ProviderSettingsRow. The hosted setup form uses the same key validation and OpenRouter OAuth as the login screen. Only web-capable APIs can be connected here. The subscription and local CLI routes still require a supported desktop runtime.
+
+Settings can keep up to three validated credentials per provider in a browser session. One is active across all bots using that provider. Adding a key keeps the active one in place. Only an explicit switch or replacement changes which credential is billed. A key change rotates the session binding. Extra encrypted cookies are bound to that session, discarded on sign-out and never part of a workspace backup. The first connected service supplies the initial default. Selecting an additional service requires an explicit model selection. Provider and model IDs, never keys, are persisted with a bot or thread. Check both the default and a thread override after reloading. Switching to a different model in another tab must invalidate a stale send. Never fall back to another provider to retry a failed request.
+
+For a release, check both temporary and email sessions, scoped model search, key replacement and removal, refreshed models, chat and logout. Run cloudflare/browser-app/settings.test.mjs with the full browser worker suite.
+
+### Browser-specific checks
+
+- In Simple and Advanced modes, inspect the matching desktop and hosted settings pages. Exercise thread tabs and the Skills library, toggle both back, and reload. Verify search takes you to visible sections.
+- A desktop row opens on hover or click, and on touch. Check its close control, the relevant OS installer names and their final download headers. A phone, tablet or unknown platform should offer the desktop downloads page. Never infer CPU architecture from the OS.
+- Image and video orders require a confirmed prompt and an active session credential. The server accepts only the provider and model pairs in shared/browser-media.json. Polling a video must never start another order. Leave redirects disabled, never send provider headers to signed clip URLs and keep media out of chat history and backups. Test with fixtures before any explicitly authorized billable order.
+- Generated media lives in the current tab. Save results before changing credentials or reloading. The chat usage table does not include media charges.
+- Transfers export a workspace snapshot. Import restores a single text conversation as a new thread. Verify limits, ownership, deduplication and preservation of the existing conversation.
+
+## Browser connections
+
+Open Connect apps in the sidebar (on phones open the bot list, then Tools
+and Apps). Use the Composio sign-in button or a personal or project key.
+A project key uses a dedicated user scoped to the StartupBot workspace.
+A personal login uses the selected organization's Composio For You user.
+A temporary workspace has a new identity on every new login.
+
+Only the Composio approval page receives the short-lived login URL. The
+verifier and scoped account stay in separate encrypted HttpOnly cookies,
+bound to the StartupBot login. The link expires in at most ten minutes.
+The connector session lasts at most eight hours. Signing out here clears
+the browser session. Disconnecting a named account explicitly revokes
+that authorization at Composio, including other clients using that account.
+
+To use an app, type @ and its name in a private chat or select Use an app.
+Choose an account and describe one operation. Preview shares the request
+with Composio for tool discovery and uses the session's default AI model
+to propose arguments. Review the exact account, tool and arguments before
+confirming. Confirmation lasts five minutes and is consumed before execution.
+A timeout can mean an operation already ran. Check the provider first.
+Results stay in the panel unless copied. Local MCP processes, native sign-in
+helpers and desktop background triggers are separate from this workflow.

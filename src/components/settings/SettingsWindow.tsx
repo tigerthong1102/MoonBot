@@ -14,6 +14,7 @@ import { LicenseExpiryBanner } from "../LicenseExpiryBanner";
 import { SeatLimitBanner } from "../LicenceCard";
 import { shortcutLabel } from "../ShortcutHint";
 import { SettingsLook } from "../SettingsPrimitives";
+import { BrowserDesktopRows, desktopRows } from "../BrowserDesktopRows";
 import { SettingsPageBody } from "./pages/SettingsPageBody";
 import { useSwitchToComputer } from "./inert";
 import { KEY_CATALOG, keyHidden, keyMatches, type KeyEntry } from "../keys/key-catalog";
@@ -25,6 +26,7 @@ import { SettingsNav, hitLabel, pageLabel } from "./SettingsNav";
 import { SettingsPageHeader } from "./SettingsPageHeader";
 import { SettingsSkeletonCard, SettingsUnreachable } from "./SettingsStates";
 
+type Visit = { page: SettingsPageId; anchor: string | null; query: string; top: number };
 const NARROW = "(max-width: 767.98px)";
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 const OPENED = "omb-settings-opened";
@@ -77,10 +79,16 @@ export function SettingsWindow() {
   const dialogRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { setAnchor(target.anchor ?? null); setNarrowPage((open) => open || section !== "overview"); }, [section, target.anchor]);
+  const restore = useRef<Visit | null>(null);
+  const [trail,setTrail] = useState<Visit[]>([]);
+  const previous = trail.at(-1);
+  useEffect(() => { setAnchor(restore.current?.anchor ?? target.anchor ?? null); setNarrowPage((open) => open || section !== "overview"); }, [section, target.anchor]);
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      if (anchor) revealAnchor(scrollRef.current, anchor);
+      if (restore.current?.page === target.page && scrollRef.current) {
+        scrollRef.current.scrollTop = restore.current.top;
+        restore.current = null;
+      } else if (anchor) revealAnchor(scrollRef.current, anchor);
       else if (scrollRef.current) scrollRef.current.scrollTop = 0;
     });
     return () => window.cancelAnimationFrame(frame);
@@ -89,17 +97,39 @@ export function SettingsWindow() {
   useEffect(markOpened, []);
 
   const hits = useMemo(() => searchSettings(query, ctx, (entry) => hitLabel({ entry, elsewhere: false, score: 0 }, place, ctx.desktop),
-    (candidate) => pageLabel(candidate, place, ctx.desktop)), [query, ctx, place]);
+    (candidate) => pageLabel(candidate, place, ctx.desktop),
+    import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? desktopRows : undefined), [query, ctx, place]);
 
-  const keyHits = useMemo(() => (ctx.client || !query.trim() ? [] : KEY_CATALOG.filter((entry) => !keyHidden(entry.id, config) && keyMatches(entry, query.trim().toLowerCase(), config)).slice(0, 8)), [ctx.client, query, config]);
+  const keyHits = useMemo(() => (import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" || ctx.client || !query.trim() ? [] : KEY_CATALOG.filter((entry) => !keyHidden(entry.id, config) && keyMatches(entry, query.trim().toLowerCase(), config)).slice(0, 8)), [ctx.client, query, config]);
   const openKey = (entry: KeyEntry) => { setQuery(""); setNarrowPage(true); dispatch(entry.uses ? openKeySettings(entry.uses, entry.id) : openKeySettings(entry.id)); };
   const computer = useSwitchToComputer();
   const close = () => dispatch({ type: "toggleAppSettings", open: false });
   const go = (next: SettingsPageId, nextAnchor?: string) => {
+    if ((!narrow || narrowPage) && (query.trim() || next !== target.page || (nextAnchor ?? null) !== anchor)) {
+      const visit = { page: target.page, anchor, query, top: scrollRef.current?.scrollTop ?? 0 };
+      setTrail(stack => [...stack.slice(-39), visit]);
+    }
+    restore.current = null;
     setNarrowPage(true);
     if (next === target.page) setAnchor(nextAnchor ?? null);
     dispatch({ type: "toggleAppSettings", open: true, section: next });
     if (nextAnchor) window.setTimeout(() => setAnchor(nextAnchor), 0);
+  };
+  const back = () => {
+    if (sub) { sub.onBack(); return; }
+    if (previous) {
+      setTrail(stack=>stack.slice(0,-1));
+      setQuery(previous.query);
+      restore.current=previous.page===target.page && previous.anchor===anchor ? null : previous;
+      setAnchor(previous.anchor);
+      dispatch({type:"toggleAppSettings",open:true,section:previous.page});
+    } else if (narrow) {
+      setNarrowPage(false);
+    } else if (target.page!=="overview" || anchor || query) {
+      setQuery("");
+      setAnchor(null);
+      dispatch({type:"toggleAppSettings",open:true,section:"overview"});
+    } else close();
   };
   const openHit = (hit: SearchHit) => {
     const entry = hit.entry;
@@ -119,6 +149,7 @@ export function SettingsWindow() {
   };
   /** Turning Advanced off on a page Simple doesn't show lands on the place's Overview; anywhere else it stays put. */
   const setAdvanced = (on: boolean) => {
+    if (!on) setTrail(stack=>stack.filter(v=>pageById(v.page).when({...ctx,advanced:false})));
     if (!on && !pageById(target.page).when({ ...ctx, advanced: false })) dispatch({ type: "toggleAppSettings", open: true, section: "overview" });
     setAdvancedMode(on);
   };
@@ -158,13 +189,13 @@ export function SettingsWindow() {
   const showList = narrow && !narrowPage;
   // Narrow header: the back label and the centred page title share 48 px of height; when the pair can't fit (half the
   // width each side of the centre), the back button says only "Back", and keeps only its chevron when even that can't.
-  const backFull = sub ? sub.back : t("settings.title");
+  const backFull = sub ? sub.back : previous ? pageLabel(pageById(previous.page), place, ctx.desktop) : t("settings.title");
   const headTitle = sub ? sub.short ?? sub.title : pageLabel(page, place, ctx.desktop);
   const backFits = (label: string) => typeof window === "undefined" || window.innerWidth / 2 - 16 - (30 + label.length * 7) >= (headTitle.length * 9) / 2;
   const backLabel = !narrow || backFits(backFull) ? backFull : backFits(t("rail.back")) ? t("rail.back") : null;
   const closeButton = (
     <button type="button" onClick={close} aria-label={t("settings.close")} title={`${t("settings.close")} (${shortcutLabel("close-panel")})`}
-      className={cn("ui-icon-button z-20 size-8 shrink-0 cursor-pointer rounded-full text-ink-secondary hover:bg-menu-hover hover:text-ink", !narrow && "absolute right-3 top-3")}>
+      className={cn("ui-icon-button z-20 size-8 shrink-0 cursor-pointer rounded-full text-ink-secondary hover:bg-menu-hover hover:text-ink", !narrow && "absolute end-3 top-3")}>
       <X size={16} aria-hidden="true" />
     </button>
   );
@@ -184,9 +215,9 @@ export function SettingsWindow() {
                 <div className="relative flex h-12 items-center justify-between gap-2 px-2">
                   {showList ? <h2 className="flex-1 px-2 text-[16px] font-semibold leading-[22px] text-ink">{t("settings.title")}</h2> : (
                     <>
-                      <button type="button" data-settings-back="" aria-label={backLabel === null ? sub?.back ?? t("settings.backTo") : undefined} title={backLabel === backFull ? undefined : backFull}
-                        onClick={() => { if (sub) { sub.onBack(); return; } setNarrowPage(false); setQuery(""); }}
-                        className={cn("flex h-8 shrink-0 cursor-pointer items-center gap-0.5 rounded-full text-[13px] font-medium leading-5 text-ink-secondary hover:bg-menu-hover hover:text-ink", backLabel === null ? "w-8 justify-center" : "pl-1 pr-2")}>
+                      <button type="button" data-settings-back="" aria-label={backLabel === null ? sub?.back ?? t("rail.back") : undefined} title={backLabel === backFull ? undefined : backFull}
+                        onClick={back}
+                        className={cn("flex h-10 touch:h-11 shrink-0 cursor-pointer items-center gap-0.5 rounded-full text-[13px] font-medium leading-5 text-ink-secondary hover:bg-menu-hover hover:text-ink", backLabel === null ? "w-11 justify-center" : "pl-1 pr-2")}>
                         <ChevronLeft size={16} aria-hidden="true" className="rtl:-scale-x-100" />{backLabel}
                       </button>
                       <h2 className={cn("pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 truncate text-center text-[16px] font-semibold leading-[22px] text-ink",
@@ -205,8 +236,15 @@ export function SettingsWindow() {
               {(!narrow || !showList) && (
                 <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
                   {!narrow && closeButton}
+                  {!narrow && !sub && (
+                    <button type="button" data-settings-back="" aria-label={t("rail.back")} title={t("rail.back")}
+                      onClick={back}
+                      className="ui-icon-button absolute start-2 top-2 z-20 size-10 touch:size-11 cursor-pointer rounded-full text-ink-secondary hover:bg-menu-hover hover:text-ink">
+                      <ChevronLeft size={20} aria-hidden="true" className="rtl:-scale-x-100" />
+                    </button>
+                  )}
                   <div ref={scrollRef} data-settings-scroll data-settings-content=""
-                    className={cn("settings-scroll min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]", narrow ? "pb-12" : "pb-12 pl-8 pr-16")}>
+                    className={cn("settings-scroll min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]", narrow ? "pb-12" : "pb-12 ps-12 pe-16")}>
                     <div className={cn("flex max-w-[640px] flex-col", narrow && "max-w-none")}>
                       <SettingsPageHeader page={page} ctx={ctx} place={place} narrow={narrow} missing={missing} peek={!ctx.advanced && !page.when(ctx) && !anchor} sub={sub} action={headerAction} />
                       <div key={target.page} data-settings-page-body={target.page} className={cn("flex flex-col gap-6", narrow && "px-4")}>
@@ -215,7 +253,8 @@ export function SettingsWindow() {
                         {page.owner === "place" && config === null
                           ? unreachable ? <SettingsUnreachable place={place.name} onRetry={() => void api<ConfigStatus>("/api/config").then((config) => dispatch({ type: "configStatus", config })).catch(() => {})} />
                             : <><SettingsSkeletonCard place={place.name} /><SettingsSkeletonCard place={place.name} /></>
-                          : <SettingsPageBody page={target.page} onShown={() => setArrived((n) => n + 1)} />}
+                          : <><SettingsPageBody page={target.page} onShown={() => setArrived((n) => n + 1)} />
+                            {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && !sub && <BrowserDesktopRows page={target.page}/>}</>}
                       </div>
                     </div>
                   </div>

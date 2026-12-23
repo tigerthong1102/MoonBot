@@ -15,6 +15,7 @@ import {
   ToolCallsRow, UniversalPinsRow, UpdatesRow, AutoUpdatesRow,
 } from "../../AppSettingsRows";
 import { ChromeRailRow } from "../../ChromeRailToggle";
+import { BrowserFollowUpRow, BrowserUpdates } from "../../BrowserFollowUp";
 import { ConnectedWorkspacesSettings } from "../../ConnectedWorkspacesSettings";
 import { LendComputerSwitch } from "../../LendComputerSwitch";
 import { CustomThemesSettings } from "../../CustomThemesSettings";
@@ -39,6 +40,7 @@ import { useOtherPlaces } from "../settings-context";
 /** A row this page can't change because it lives on This computer: not on the app's own home page (main's home:page). */
 const elsewhere = (bridge: unknown, ctx: { desktop: boolean; here: boolean; home: boolean; client: boolean }) => ctx.desktop && !ctx.client && !ctx.here && !ctx.home && !bridge;
 
+import {WebColors,WebDiagnostics} from "../../BrowserWorkspaceSettings";
 export function AppPage() {
   const { ctx } = useSettingsShell();
   const dispatch = useStoreDispatch();
@@ -75,13 +77,14 @@ export function AppPage() {
       ? <ConnectedWorkspacesSettings label={t("settings.app.computers")} description={t("settings.app.computersLine")} />
       : !ctx.client && <PlacesFromHere />)}
     {ctx.desktop && ctx.advanced && <RemoteComputerSection hideWhenUnavailable legacyOnly />}
+    {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && <><BrowserUpdates/><WebDiagnostics/></>}
     <SettingsGroup label={t("sidebar.menu.helpShort")} block="help">
       <SettingsRows>
         <SettingsLinkRow title={t("sidebar.menu.help")} external onClick={() => void openExternalLink(HELP_CENTER_URL)} />
         {/* Simple keeps the Help card short (feedback and shortcuts are in the outer menu's Help too), with the file for support. */}
         {ctx.advanced && <SettingsLinkRow title={t("sidebar.menu.feedback")} external onClick={() => void openExternalLink(FEEDBACK_URL)} />}
         {ctx.advanced && <SettingsLinkRow title={t("sidebar.menu.shortcuts")} onClick={() => { dispatch({ type: "toggleAppSettings", open: false }); dispatch({ type: "toggleShortcuts", open: true }); }} />}
-        {ctx.advanced && !ctx.client && <ReplayTourRow />}
+        {(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" || (ctx.advanced && !ctx.client)) && <ReplayTourRow />}
         {desk && (window.ogb?.exportDiagnostics ? <DiagnosticsRow simple /> : ctx.advanced && <InertRow title={t("settings.app.diagnostics")}
           control={<button type="button" className="ui-button" tabIndex={-1}>{t("settings.diagnostics.export")}</button>} />)}
         <div data-settings-block="about" className="contents">
@@ -137,13 +140,13 @@ export function GeneralPage() {
       <SettingsRows selectWidth={208}>
         <LanguageRow simple />
         <SendKeyRow simple />
-        <FollowUpRow simple />
+        {import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" ? <FollowUpRow simple /> : <BrowserFollowUpRow/>}
         {window.ogb?.talkShortcut ? <TalkShortcutRow /> : elsewhere(window.ogb?.talkShortcut, ctx) && ctx.cloud ? <InertRow title={t("settings.search.talk")} control={<span className="text-[13px] leading-5 text-ink-secondary">{t("settings.general.talkOff")}</span>} /> : null}
       </SettingsRows>
     </SettingsGroup></AdvancedPagePart>
     <AdvancedPagePart anchor="notifications"><SettingsGroup label={t("notifications.title")} block="notifications"
-      footnote={!ctx.client && <>{t("settings.general.awayEmails")}{" "}<button type="button" className="cursor-pointer text-accent-text hover:underline" onClick={() => go("bots", "about-you")}>{`${place.name} › ${t("settings.page.bots")}`}</button></>}>
-      <SettingsRows><NotificationRows simple advanced /></SettingsRows>
+      footnote={import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && !ctx.client && <>{t("settings.general.awayEmails")}{" "}<button type="button" className="cursor-pointer text-accent-text hover:underline" onClick={() => go("bots", "about-you")}>{`${place.name} › ${t("settings.page.bots")}`}</button></>}>
+      <SettingsRows><NotificationRows simple advanced={import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1"} /></SettingsRows>
     </SettingsGroup></AdvancedPagePart>
     {ctx.desktop && !ctx.client && (
       <AdvancedPagePart anchor="startup"><SettingsGroup label={t("settings.general.startup")} block="startup">
@@ -182,7 +185,7 @@ export function AppearancePage() {
         {!ctx.client && <SettingsLinkRow title={t("placeLook.sidebarColor")} value={place.name} badge={<PlaceBadge place={place} size={14} />} onClick={() => go("overview", "sidebar")} data={{ "data-settings-door": "sidebar-color" }} />}
       </SettingsRows>
     </SettingsGroup>
-    <CustomThemesSettings />
+    {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? <WebColors/> : <CustomThemesSettings />}
     <SettingsGroup label={t("settings.appearance.chat")} block="chat">
       <SettingsRows>
         {!ctx.client && <ToolCallsRow />}

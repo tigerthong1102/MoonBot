@@ -262,6 +262,13 @@ export function resolveBotAvatarOutcome(params: {
 
 export function BotAvatar({ bot, size = 44, label, readable = false, ...mascotProps }: BotAvatarProps) {
   const profile = botAvatarProfile(bot);
+  // The standalone web workspace stores a bounded, canvas-encoded JPEG.
+  // Keep the shared desktop attachment policy unchanged.
+  if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" &&
+      typeof bot.avatarUrl === "string" && bot.avatarUrl.length <= 64000 &&
+      /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(bot.avatarUrl)) {
+    profile.avatarUrl = bot.avatarUrl;
+  }
   const festival = useFestivalDress();
   const [imageFailed, setImageFailed] = useState(false);
 

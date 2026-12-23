@@ -1,0 +1,126 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync} from "node:fs";
+import {randomBytes} from "node:crypto";
+import {connectorRoute} from "./connections.mjs";
+
+function fixture(t) {
+  const env={WEB_SECRET:randomBytes(32).toString("base64")};
+  const db=new DatabaseSync(":memory:");
+  const storage={sql:{exec:(q,...args)=>({toArray:()=>db.prepare(q).all(...args)})}};
+  const cookies=new Map(),log=[];
+  const original=globalThis.fetch;
+  t.after(()=>{db.close();globalThis.fetch=original;});
+  let dest="https://connect.composio.dev/link", active=true;
+  const state={setUrl:x=>dest=x,revoke:()=>active=false,log,cookies};
+  globalThis.fetch=async(url,init)=>{
+    const addr=new URL(url);
+    log.push({path:addr.pathname,host:addr.hostname,headers:init.headers,redirect:init.redirect,method:init.method});
+    const path=addr.pathname.slice("/api/v3.1/".length);
+    const ok=Response.json;
+    if(path==="cli/create-session")return ok({id:"demo-id",code:"ABC123"});
+    if(path==="cli/get-session")return ok({status:"linked",api_key:"uak_very_private"});
+    if(path==="auth/session/info")return ok({});
+    if(path==="org/list")return ok({organizations:[{id:"org1"},{id:"org2"}]});
+    if(path==="org/consumer/project/resolve")return ok({org_id:"org2",project_nano_id:"proj",consumer_user_id:"user1"});
+    if(path==="connected_accounts")return ok({items:[
+      {id:"other",toolkit:{slug:"gmail"},user_id:"another",status:"ACTIVE"},
+      {id:"own",toolkit:{slug:"gmail"},user_id:"user1",status:active?"ACTIVE":"EXPIRED",alias:"Inbox",data:{secret:"priv"}}
+    ]});
+    if(path==="tool_router/session")return ok({session_id:"session_123"});
+    if(path==="tool_router/session/session_123/link")return ok({redirect_url:dest});
+    if(path==="tools"){
+      assert.equal(addr.searchParams.has("query"),false);
+      if(!addr.searchParams.has("cursor"))return ok({items:[],next_cursor:"second"});
+      return ok({items:[{toolkit:{slug:"gmail"},slug:"GMAIL_LIST",input_parameters:{description:"x".repeat(10000)}}]});
+    }
+    if(path==="tools/execute/GMAIL_LIST")return ok({successful:true,data:{message:"OK",access_token:"private"}});
+    if(path==="connected_accounts/own"&&init.method==="DELETE")return ok({});
+    throw Error("unexpected connection");
+  };
+  async function run(path,body,method=body?"POST":"GET",session="a"){
+    const headers={"x-app-session":session,cookie:[...cookies.values()].join("; ")};
+    const request=new Request("https://app.startupbot.ai/api/connectors/"+path,{headers,method,...(body ? {body:JSON.stringify(body)} : {})});
+    const res=await connectorRoute(request,env,"a".repeat(64),storage,async()=>JSON.stringify({tool:"GMAIL_LIST",arguments:{limit:2}}));
+    for(const cookie of res.headers.getSetCookie()){
+      assert.match(cookie,/Secure; HttpOnly; SameSite=Strict/);
+      assert.ok(!cookie.includes("uak_very_private"));
+      cookies.set(cookie.split("=")[0],cookie.split(";")[0]);
+    }
+    const data=await res.json();
+    assert.doesNotMatch(JSON.stringify(data),/uak_very_private|"priv"|private|cli-session-secret/);
+    return {status:res.status,...data};
+  }
+  async function login(){
+    const start=await run("start",{});
+    assert.equal(start.state,"waiting");
+    assert.equal(start.confirmationCode,"ABC123");
+    assert.equal((await run("poll",{})).state,"choose");
+    assert.equal((await run("choose",{org:"org2"})).state,"linked");
+  }
+  return {...state,run,login};
+}
+test("Web starts with the desktop featured list, no unsigned calls",async t=>{
+  const {run,log}=fixture(t);
+  const cards=(await run("catalog")).cards;
+  const desktop=readFileSync(new URL("../../server/composio.ts",import.meta.url),"utf8").split("const CURATED:")[1].split("];")[0];
+  assert.deepEqual(cards.map(c=>c.slug),[...desktop.matchAll(/slug: "([^"]+)"/g)].map(m=>m[1]));
+  assert.equal((await run("gmail/authorize",{})).status,428);
+  assert.equal(log.length,0);
+});
+test("Bound sign-in, organization, safe redirects, account isolation and logout",async t=>{
+  const {run,login,log,setUrl}=fixture(t);
+  await login();
+  assert.ok(log[1].headers["x-cli-session-secret"]);
+  assert.deepEqual((await run("connected")).services.gmail.accounts,[{id:"own",alias:"Inbox",status:"ACTIVE"}]);
+  assert.equal((await run("connected",undefined,"GET","other")).configured,false);
+  assert.equal((await run("gmail/accounts/other",undefined,"DELETE")).status,404);
+  assert.equal((await run("slack/accounts/own",undefined,"DELETE")).status,404);
+  assert.equal((await run("gmail/authorize",{alias:"Work"})).status,200);
+  setUrl("https://connect.composio.dev.example.org/phishing");
+  assert.equal((await run("gmail/authorize",{})).status,502);
+  assert.equal((await run("gmail/accounts/own",undefined,"DELETE")).status,200);
+  assert.ok(log.every(r=>r.host==="backend.composio.dev"&&r.redirect==="manual"&&!r.headers.cookie));
+  assert.ok(log.filter(r=>r.path.endsWith("/connected_accounts")).every(r=>r.headers["x-project-id"]==="proj"&&r.headers["x-org-id"]==="org2"));
+  await run("session",undefined,"DELETE");
+  assert.equal((await run("connected")).configured,false);
+});
+test("No execution before review, wrong account, changed arguments, replay or revoked access",async t=>{
+  const {run,login,log,revoke}=fixture(t);
+  await login();
+  const params={id:"own",slug:"gmail",text:"List two messages"};
+  const {ticket,operation}=await run("plan",params);
+  assert.ok(ticket);
+  const confirm={...params,ticket,operation,confirm:true};
+  assert.equal((await run("execute",{...confirm,confirm:false})).status,400);
+  assert.equal((await run("execute",{...confirm,id:"other"})).status,409);
+  assert.equal((await run("execute",{...confirm,operation:{...operation,arguments:{limit:100}}})).status,409);
+  const calls=()=>log.filter(r=>r.path.includes("/execute/")).length;
+  assert.equal(calls(),0);
+  const responses=await Promise.all([run("execute",confirm),run("execute",confirm)]);
+  assert.deepEqual(responses.map(x=>x.status).sort(),[200,409]);
+  const next=await run("plan",params);
+  revoke();
+  assert.equal((await run("execute",{...confirm,ticket:next.ticket})).status,409);
+  assert.equal(calls(),1);
+});
+
+test("chat only accepts verified non-mutating operations across connected apps",async()=>{
+  const {chatRead}=await import("./connections.mjs");
+  const candidate={toolkit:{slug:"slack"},slug:"SLACK_LIST_CHANNELS",tags:["readOnlyHint"]};
+  assert.ok(chatRead(candidate));
+  assert.ok(!chatRead({...candidate,tags:[]}));
+  assert.ok(!chatRead({...candidate,tags:["readOnlyHint","updateHint"]}));
+  for(const slug of ["SLACK_SEND_MESSAGE","SLACK_GET_API_KEY","SLACK_LIST_AND_DELETE","SLACK_GET_TOKEN","SLACK_RUN_SQL"])
+    assert.ok(!chatRead({...candidate,slug}));
+});
+
+test("Gmail analysis uses the exact difference from one response, without leaking profile details",async()=>{
+  const {gmailCounts}=await import("./connections.mjs");
+  assert.deepEqual(gmailCounts({threadsTotal:19875,messagesTotal:50201,emailAddress:"private",historyId:"private"}),
+    {threadsTotal:19875,messagesTotal:50201,messagesMinusThreads:30326});
+  assert.equal(gmailCounts({messagesTotal:0,threadsTotal:0}).messagesMinusThreads,0);
+  for(const missing of [null,undefined,-1,Infinity,1.1,"12",{},Number.MAX_SAFE_INTEGER+1])
+    assert.deepEqual(gmailCounts({messagesTotal:missing,threadsTotal:9}),{threadsTotal:9});
+});

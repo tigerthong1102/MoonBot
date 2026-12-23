@@ -52,3 +52,24 @@ it("says when Check again could not reach the server, and clears that on the nex
   await settle();
   expect(host.querySelector("[data-key-engine-missing] [role=alert]")).toBeNull();
 });
+
+it("keeps OpenRouter OAuth on the local desktop, next to manual entry", async () => {
+  const connect = vi.fn().mockResolvedValue({ openrouter: { configured: true, last4: "1234" } });
+  const saved = vi.fn();
+  const original = window.ogb;
+  try {
+    window.ogb = { openRouterLogin: { connect, cancel: vi.fn().mockResolvedValue(undefined) } } as unknown as typeof window.ogb;
+    flushSync(() => root.render(createElement(KeyRow, { id: "openrouter", onSaved: saved })));
+    const button = () => [...host.querySelectorAll("button")].find(b => b.textContent?.includes("Connect OpenRouter"));
+    expect(host.querySelector('input[type="password"]')).toBeTruthy();
+    button()!.click();
+    await settle();
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(saved).toHaveBeenCalledWith(true);
+    Object.assign(window.ogb!, { remoteClient: { active: true } });
+    flushSync(() => root.render(createElement(KeyRow, { id: "openrouter" })));
+    expect(button()).toBeUndefined();
+  } finally {
+    window.ogb = original;
+  }
+});

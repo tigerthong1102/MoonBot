@@ -1,3 +1,4 @@
+import { threadApprovalModes } from "./thread-approval-modes"; export { threadApprovalModes };
 import { used, acceptedModel } from "@/lib/update-events";
 /* Modified for StartupBot. */ import type { AppSettingsSection, BotSettingsSection } from "./settings-sections";
 export type { AppSettingsSection, BotSettingsSection, SettingsPageId } from "./settings-sections";
@@ -13,6 +14,7 @@ import { appendPeripheralUpdate, peripheralUpdate } from "./peripheral-snapshot"
 import { followHeldTails, noteAppPagePatch } from "./held-tails";
 export { MESSAGE_PAGE_SIZE } from "./message-history";
 import { addForkOptimistic, reduceForkPanel, removeForkOptimistic, runForkEffect, type ForkPanelAction, type ForkPanelState } from "./fork-panel";
+import { startBrowserTurn } from "@/lib/browser-turns";
 import { use, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createAppStore } from "./app-store"; import { readOneBot } from "./bot-read"; import { sameJson } from "./same-json"; import { forgetSharedSession } from "@/lib/session-reuse"; import { StoreContext, StoreSourceContext } from "./store-context";
 import { flushSync } from "react-dom";
@@ -310,7 +312,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "councilRole" | "ma
   busy?: boolean;
   activity?: "working" | "waiting-on-you" | "idle" | "no-signal" | "dead" | "parked.computer";
   turnStartedAt?: number | null;
-  modelSelection: ModelSelection; imageModelSelection?: ModelSelection;
+  modelSelection: ModelSelection; imageModelSelection?: ModelSelection; webBackupModel?: ModelSelection | null;
   computer?: "cloud" | "vm" | "local" | "browser" | "off";
   cloudBackend?: CloudBackend;
   autoStartVps?: boolean;
@@ -361,12 +363,6 @@ export interface BotProject {
 
 export type ProjectUpdatePatch = { name?: string; emoji?: string | null };
 
-export function threadApprovalModes(bot: Pick<Bot, "approvalMode" | "autoApprove" | "tasks">): ApprovalMode[] {
-  return (bot.tasks ?? []).map((task) => approvalModeFor({
-    approvalMode: task.approvalMode ?? (task.autoApprove === undefined ? bot.approvalMode : undefined),
-    autoApprove: task.autoApprove ?? bot.autoApprove,
-  }));
-}
 
 export function currentTaskBot(bot: Bot, threadId = bot.threadId): Bot {
   const task = bot.tasks?.find((candidate) => candidate.threadId === threadId);
@@ -598,6 +594,7 @@ export type Action =
   | { type: "createGroup"; memberIds: string[]; name?: string; section?: string; setup?: { bulletin: string; defaultResponder: GroupDefaultResponder } }
   | {
       type: "sendGroup";
+      webImage?: string;
       groupId: string;
       text: string;
       sendId?: string;
@@ -632,6 +629,7 @@ export type Action =
   | { type: "select"; id: string; keepPanel?: boolean }
   | {
       type: "send";
+      webImage?: string;
       workBotUploadReceipts?: string[];
       botId: string;
       text: string;
@@ -2298,15 +2296,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             return sendArrived(panel?.kind === "bot" && panel.ownerId === action.botId && panel.threadId === threadId
               ? panel.messages : stateRef.current.bots.find((bot) => bot.id === action.botId && bot.threadId === threadId)?.messages, sendId);
           };
+          const endWebTurn = import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? startBrowserTurn(threadId) : undefined;
           void waitForExecutionSettings(botBeforeSend ? [botBeforeSend] : [], threadId)
             .then(() => sendReconciled(() => api(`/api/bots/${action.botId}/messages`, {
                 method: "POST",
-                body: JSON.stringify({ text: action.text, replyToId: action.replyToId, threadId, sendId, workBotUploadReceipts: action.workBotUploadReceipts, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.apps?.length ? { apps: action.apps } : {}) }),
+                body: JSON.stringify({ ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && botBeforeSend && { webImage: action.webImage, webBackupModel: botBeforeSend.webBackupModel,
+                  webSelection: (action.webImage && botBeforeSend.imageModelSelection) || currentTaskBot(botBeforeSend, threadId).modelSelection }),
+                  text: action.text, replyToId: action.replyToId, threadId, sendId, workBotUploadReceipts: action.workBotUploadReceipts, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.apps?.length ? { apps: action.apps } : {}) }),
               }), arrived))
             .then((sent) => {
               const choice = botBeforeSend?.tasks?.find(t=>t.threadId===threadId)?.modelSelection ?? botBeforeSend?.modelSelection;
               acceptedModel(choice?.model,stateRef.current.instances.find(i=>i.instanceId===choice?.instanceId)?.access);
               action.onAccepted?.();
+              endWebTurn?.("body" in sent && !!sent.body?.message);
               if (!("body" in sent)) return;
               const body = sent.body;
               if (body?.transferred === true && typeof body.threadId === "string" && typeof body.queueId === "string") {
@@ -2330,6 +2332,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }
             })
             .catch((error) => {
+              endWebTurn?.(false);
               if (threadId) {
                 rawDispatch({ type: "optimisticMessageRemoved", threadId, sendId });
               }
@@ -2345,7 +2348,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           void waitForExecutionSettings(executionBotsBeforeAction, threadId)
             .then(() => api(`/api/bots/${action.botId}/messages/${action.messageId}/edit`, {
               method: "POST",
-              body: JSON.stringify({ text: action.text.trim(), threadId, sendId }),
+              body: JSON.stringify({ text: action.text.trim(), threadId, sendId,
+                ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && executionBotsBeforeAction[0] && { webSelection: currentTaskBot(executionBotsBeforeAction[0], threadId).modelSelection }) }),
             }))
             .then((body) => {
               if (body?.message && threadId) {
@@ -2551,10 +2555,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             return sendArrived(panel?.kind === "group" && panel.ownerId === action.groupId && panel.threadId === threadId
               ? panel.messages : stateRef.current.groups.find((group) => group.id === action.groupId && group.threadId === threadId)?.messages, sendId);
           };
+          const endWebTurn = import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? startBrowserTurn(threadId) : undefined;
           void waitForExecutionSettings(executionBotsBeforeAction)
             .then(() => sendReconciled(async () => api(`/api/groups/${action.groupId}/messages`, {
               method: "POST",
               body: JSON.stringify({
+                ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && { webImage: action.webImage, webMembers: Object.fromEntries(executionBotsBeforeAction.map(b=>[b.id,(action.webImage && b.imageModelSelection)||b.modelSelection])) }),
                 text: await roomAdvisorText(action.text),
                 replyToId: action.replyToId,
                 threadId,
@@ -2563,6 +2569,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }),
             }), arrived))
             .then((sent) => {
+              endWebTurn?.("body" in sent && !!sent.body?.message);
               if (!("body" in sent)) return;
               const body = sent.body;
               if (body?.message && typeof body.threadId === "string") {
@@ -2592,6 +2599,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }
             })
             .catch((error) => {
+              endWebTurn?.(false);
               if (threadId) {
                 rawDispatch({ type: "optimisticMessageRemoved", threadId, sendId });
               }

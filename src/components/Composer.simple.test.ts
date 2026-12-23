@@ -133,7 +133,10 @@ describe("the Simple composer in a bot chat", () => {
     expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.textContent)).toEqual(["Attach files", "Work until done", "Teach a task"]);
     const row = menu()!.querySelector("[data-menu-key='attach']")!.className.split(" ");
     expect(row).toEqual(expect.arrayContaining(["h-8", "gap-2", "px-2", "rounded-md", "text-[14px]", "leading-5"]));
-    expect(menu()!.className.split(" ")).toEqual(expect.arrayContaining(["popover-surface", "rounded-[12px]", "w-max", "min-w-[200px]", "max-w-[280px]"]));
+    expect(menu()!.className.split(" ")).toEqual(expect.arrayContaining([
+      "popover-surface", "rounded-[12px]", "w-max", "min-w-[200px]", "max-w-[min(280px,88vw)]",
+      "max-h-[min(60dvh,26rem)]", "overflow-y-auto",
+    ]));
   });
 
   it("waits for the selected invoice and sends the verified lines with the current draft", async () => {

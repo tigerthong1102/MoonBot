@@ -24,6 +24,7 @@ const attachmentPendingListeners = new Map<string, Set<() => void>>();
 const sendRequests = new Set<string>();
 const sendRequestListeners = new Map<string, Set<() => void>>();
 export interface FailedComposerSend {
+  webImage?: string;
   sourceReferences?: SourceLineReference[];
   dataContext?: DataContext;
   workBotUploadReceipts?: string[];
@@ -581,6 +582,7 @@ export function recoverFailedComposerSend(sent: ComposerSendSnapshot, keepBeside
   sent = landedSend(sent);
   if (keepBeside || draftRevision(sent.draftId) !== sent.revision) {
     rememberFailedComposerSend(sent.draftId, {
+      ...(sent.webImage ? { webImage: sent.webImage } : {}),
       sourceReferences: sent.sourceReferences,
       dataContext: sent.dataContext,
       workBotUploadReceipts: sent.workBotUploadReceipts,

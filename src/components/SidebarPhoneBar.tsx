@@ -1,4 +1,4 @@
-import { FolderOpen, Hamburger, LayoutGrid, Puzzle, Rocket, Search, UsersRound, X, Zap } from "lucide-react";
+import { BookOpen, FolderOpen, Hamburger, LayoutGrid, Puzzle, Rocket, Search, UsersRound, X, Zap } from "lucide-react";
 
 import { useCloudFilesReady } from "@/lib/cloud-files";
 import { t } from "@/lib/i18n";
@@ -20,7 +20,7 @@ export function SidebarPhoneBar({ query, onQuery }: { query: string; onQuery: (q
   const skillBurger = useFeature("skillBurger");
   const items: SidebarMenuItem[] = [
     {
-      key: "automations",
+      key: "automations", desktopHint: true,
       label: t("sidebar.nav.automations"),
       icon: <Zap size={18} />,
       active: activeView === "routines",
@@ -42,7 +42,7 @@ export function SidebarPhoneBar({ query, onQuery }: { query: string; onQuery: (q
       onSelect: () => dispatch({ type: "showFiles" }),
     }] : []),
     {
-      key: "published-apps",
+      key: "published-apps", desktopHint: true,
       label: t("sidebar.nav.publishedApps"),
       icon: <Rocket size={18} />,
       active: activeView === "published-apps",
@@ -55,6 +55,13 @@ export function SidebarPhoneBar({ query, onQuery }: { query: string; onQuery: (q
       active: pluginsOpen,
       onSelect: () => dispatch({ type: "togglePlugins", open: true }),
     },
+    ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? [{
+      key: "skills",
+      label: t("skillsFinder.title"),
+      icon: <BookOpen size={18} />,
+      active: activeView === "skills",
+      onSelect: () => dispatch({ type: "showSkills" }),
+    }] : []),
     ...(skillBurger ? [{
       key: "skill-burgers",
       label: t("skillBurger.list.title"),

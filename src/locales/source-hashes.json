@@ -7708,7 +7708,17 @@
       "chat.newMessagesAria": "ef5df7e6051540cadc2942c9c85501a74772f87f4d30d28913478a84331b8062",
       "browser.panel.reconnecting": "27b80374e1151af6df7824a358606c77502548bff4d467e4ae2e146801f601ce",
       "code.saveAsFile": "4441dbfa223fc8fec78bc37dfa7aa30220ee2db1f0ffbc71b0ac4eeafb960c35",
-      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53"
+      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "es": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -17000,7 +17010,17 @@
       "settings.vault.filter.all": "a52ace420f2175d08b1577a1bea5445e36801229c074ef9ed6c55a73401fd9c2",
       "browser.panel.reconnecting": "27b80374e1151af6df7824a358606c77502548bff4d467e4ae2e146801f601ce",
       "code.saveAsFile": "4441dbfa223fc8fec78bc37dfa7aa30220ee2db1f0ffbc71b0ac4eeafb960c35",
-      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53"
+      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "fa": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -22245,7 +22265,17 @@
       "chat.newMessagesAria": "ef5df7e6051540cadc2942c9c85501a74772f87f4d30d28913478a84331b8062",
       "browser.panel.reconnecting": "27b80374e1151af6df7824a358606c77502548bff4d467e4ae2e146801f601ce",
       "settings.profile.name": "2c6b2e253c01fb2ed7209c15766745ccee92a35ac8209f544789bdf9500e0944",
-      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53"
+      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "fr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -29511,7 +29541,17 @@
       "chat.newMessagesAria": "ef5df7e6051540cadc2942c9c85501a74772f87f4d30d28913478a84331b8062",
       "browser.panel.reconnecting": "27b80374e1151af6df7824a358606c77502548bff4d467e4ae2e146801f601ce",
       "code.saveAsFile": "4441dbfa223fc8fec78bc37dfa7aa30220ee2db1f0ffbc71b0ac4eeafb960c35",
-      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53"
+      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "hi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -36634,7 +36674,17 @@
       "chat.newMessagesAria": "ef5df7e6051540cadc2942c9c85501a74772f87f4d30d28913478a84331b8062",
       "browser.panel.reconnecting": "27b80374e1151af6df7824a358606c77502548bff4d467e4ae2e146801f601ce",
       "code.saveAsFile": "4441dbfa223fc8fec78bc37dfa7aa30220ee2db1f0ffbc71b0ac4eeafb960c35",
-      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53"
+      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "id": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -51084,7 +51134,17 @@
       "pdf.zoomIn": "0e47f09a748fa1321dbaee5c8983f8e8f2880b1212956fb4f21ae9d60b88a8b2",
       "pdf.fitWidth": "953eba677de43bc8ff7000869aa12db65fb4030aa5c3635c9604cd19873e9346",
       "apps.localPanels.title": "fcbfe0184e3c17809ad73d3e922a4f79e60660bef0fd62f8259d976545a39ccf",
-      "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa"
+      "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "it": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -65716,7 +65776,17 @@
       "pdf.zoomIn": "0e47f09a748fa1321dbaee5c8983f8e8f2880b1212956fb4f21ae9d60b88a8b2",
       "pdf.fitWidth": "953eba677de43bc8ff7000869aa12db65fb4030aa5c3635c9604cd19873e9346",
       "apps.localPanels.title": "fcbfe0184e3c17809ad73d3e922a4f79e60660bef0fd62f8259d976545a39ccf",
-      "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa"
+      "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "ja": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -80181,7 +80251,17 @@
       "pdf.fitWidth": "953eba677de43bc8ff7000869aa12db65fb4030aa5c3635c9604cd19873e9346",
       "apps.localPanels.title": "fcbfe0184e3c17809ad73d3e922a4f79e60660bef0fd62f8259d976545a39ccf",
       "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa",
-      "personalInbox.searchHint": "344d035e1a68f5f185f0fabebf87c45d2813c6bfc365a78a37d894935130737d"
+      "personalInbox.searchHint": "344d035e1a68f5f185f0fabebf87c45d2813c6bfc365a78a37d894935130737d",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "ko": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -90485,7 +90565,17 @@
       "apps.localPanels.title": "fcbfe0184e3c17809ad73d3e922a4f79e60660bef0fd62f8259d976545a39ccf",
       "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa",
       "settings.vault.filter.all": "a52ace420f2175d08b1577a1bea5445e36801229c074ef9ed6c55a73401fd9c2",
-      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53"
+      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "pl": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -100349,7 +100439,17 @@
       "personalInbox.searchHint": "344d035e1a68f5f185f0fabebf87c45d2813c6bfc365a78a37d894935130737d",
       "settings.vault.filter.all": "a52ace420f2175d08b1577a1bea5445e36801229c074ef9ed6c55a73401fd9c2",
       "code.saveAsFile": "4441dbfa223fc8fec78bc37dfa7aa30220ee2db1f0ffbc71b0ac4eeafb960c35",
-      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53"
+      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "pt-br": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -115516,7 +115616,17 @@
       "personalInbox.publicGroup": "850927cb67c821497e6f7b476f232d6a10c807ef2e38360347aec64ca27e4954",
       "personalInbox.roundConsent": "c9294336323bb2320686c3557acb0e3fae9e3a7fd39265fe0fd7ab782653bb87",
       "personalInbox.roundReady": "f075745097c6803303a187266d930a6fa182e3c27fdface83fd3170831b5df06",
-      "personalInbox.roundWithdraw": "6e59874bb7ef4c6587d94aa1cd05f24d14247fbac79d70eceed03d97c977f19e"
+      "personalInbox.roundWithdraw": "6e59874bb7ef4c6587d94aa1cd05f24d14247fbac79d70eceed03d97c977f19e",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "ru": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -125431,7 +125541,17 @@
       "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa",
       "settings.vault.filter.all": "a52ace420f2175d08b1577a1bea5445e36801229c074ef9ed6c55a73401fd9c2",
       "code.saveAsFile": "4441dbfa223fc8fec78bc37dfa7aa30220ee2db1f0ffbc71b0ac4eeafb960c35",
-      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53"
+      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "th": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -139295,7 +139415,17 @@
       "pdf.zoomIn": "0e47f09a748fa1321dbaee5c8983f8e8f2880b1212956fb4f21ae9d60b88a8b2",
       "pdf.fitWidth": "953eba677de43bc8ff7000869aa12db65fb4030aa5c3635c9604cd19873e9346",
       "apps.localPanels.title": "fcbfe0184e3c17809ad73d3e922a4f79e60660bef0fd62f8259d976545a39ccf",
-      "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa"
+      "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "tr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -148266,7 +148396,17 @@
       "settings.vault.filter.all": "a52ace420f2175d08b1577a1bea5445e36801229c074ef9ed6c55a73401fd9c2",
       "browser.panel.reconnecting": "27b80374e1151af6df7824a358606c77502548bff4d467e4ae2e146801f601ce",
       "code.saveAsFile": "4441dbfa223fc8fec78bc37dfa7aa30220ee2db1f0ffbc71b0ac4eeafb960c35",
-      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53"
+      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "uk": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -155777,7 +155917,17 @@
       "chat.newMessagesAria": "ef5df7e6051540cadc2942c9c85501a74772f87f4d30d28913478a84331b8062",
       "browser.panel.reconnecting": "27b80374e1151af6df7824a358606c77502548bff4d467e4ae2e146801f601ce",
       "code.saveAsFile": "4441dbfa223fc8fec78bc37dfa7aa30220ee2db1f0ffbc71b0ac4eeafb960c35",
-      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53"
+      "native.tray.open": "c753baba6fd405b8bc595519753847ff2aac1a639a005fa8c71cadeea2076b53",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "vi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -170911,7 +171061,17 @@
       "personalInbox.publicGroup": "850927cb67c821497e6f7b476f232d6a10c807ef2e38360347aec64ca27e4954",
       "personalInbox.roundConsent": "c9294336323bb2320686c3557acb0e3fae9e3a7fd39265fe0fd7ab782653bb87",
       "personalInbox.roundReady": "f075745097c6803303a187266d930a6fa182e3c27fdface83fd3170831b5df06",
-      "personalInbox.roundWithdraw": "6e59874bb7ef4c6587d94aa1cd05f24d14247fbac79d70eceed03d97c977f19e"
+      "personalInbox.roundWithdraw": "6e59874bb7ef4c6587d94aa1cd05f24d14247fbac79d70eceed03d97c977f19e",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "zh": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -184922,7 +185082,17 @@
       "pdf.zoomIn": "0e47f09a748fa1321dbaee5c8983f8e8f2880b1212956fb4f21ae9d60b88a8b2",
       "pdf.fitWidth": "953eba677de43bc8ff7000869aa12db65fb4030aa5c3635c9604cd19873e9346",
       "apps.localPanels.title": "fcbfe0184e3c17809ad73d3e922a4f79e60660bef0fd62f8259d976545a39ccf",
-      "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa"
+      "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     },
     "zh-tw": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -199618,7 +199788,17 @@
       "personalInbox.roundReady": "f075745097c6803303a187266d930a6fa182e3c27fdface83fd3170831b5df06",
       "personalInbox.roundWithdraw": "6e59874bb7ef4c6587d94aa1cd05f24d14247fbac79d70eceed03d97c977f19e",
       "apps.localPanels.title": "fcbfe0184e3c17809ad73d3e922a4f79e60660bef0fd62f8259d976545a39ccf",
-      "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa"
+      "apps.localPanels.invalid": "537067c5dc8fa7412276b16257b96d738e29f5cb96d66e1dad77a16954faabfa",
+      "personalInbox.discussionHost": "27e2ac20aa386071d891d91a946c0a2a6b375acebd2b191711d3fa34cc001985",
+      "personalInbox.makeHost": "1aaac27072851a1508a23aef5a4c0dbb38911fd0721a5fa271a1d79547787114",
+      "personalInbox.leaveHost": "a99558251a8b46b51005a166f73deabb2952080de60e043e82175317a55ec4dc",
+      "personalInbox.discussionMod": "6748ec8b76683b7388719d17dbd1f682f0853b1442d4b31ed12c3f41eed513db",
+      "personalInbox.makeMod": "5258d84b7b64b8c7843e453611225a48bc7ff6ae305e0854af4bb82f8168fbf0",
+      "personalInbox.removeMod": "5794f0f4dd946e05bcd7159e1ce42af7ed8cd261a39213eb1bf20b51d2758c65",
+      "personalInbox.voteHost": "7982facab1726bd9f0f536b0779ed7292b15086d65e2762efe2136fbc159ac45",
+      "personalInbox.hostVoteMine": "24638ec512d47e6b94f3101f26fa3848fea2b5cab907ef1c18d5f770cac4fe03",
+      "personalInbox.electHost": "e17378b47b531e991f32bc19f94bfe189ffb68528eb017406be0aaf6d1754681",
+      "personalInbox.hostScope": "4a60708ba83f707f97e3db82e3442b1f2e26c44774ddd5a541805a73f79f8e21"
     }
   }
 }

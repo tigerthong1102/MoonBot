@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Den inbyggda dikteringen är inte tillgänglig här.",
     "composer.dictation.permission": "Diktering behöver åtkomst till mikrofon och taligenkänning. Aktivera båda i Systeminställningar → Integritet och säkerhet.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Bara verifierade enheter kan läsa nya meddelanden. Tidigare molnhistorik finns kvar på servern. Om en nyckel går förlorad kan historiken bli oläslig.",
     "privacy.files": "Servern kan inte skanna de här filerna. Öppna bara bilagor du litar på.",
     "privacy.noFiles": "Skanning på servern krävs, så privata bilagor är inaktiverade.",
-    "privacy.warning": "Servern kan läsa den här chatten. Krypteringen av framtida meddelanden är permanent och inaktiverar molnbottar och automatiska svar från AI Twin."
+    "privacy.warning": "Servern kan läsa den här chatten. Krypteringen av framtida meddelanden är permanent och inaktiverar molnbottar och automatiska svar från AI Twin.",
+    "personalInbox.discussionHost": "Diskussionsledare",
+    "personalInbox.makeHost": "Utse till diskussionsledare",
+    "personalInbox.leaveHost": "Avgå som diskussionsledare",
+    "personalInbox.discussionMod": "Moderator",
+    "personalInbox.makeMod": "Utse till moderator",
+    "personalInbox.removeMod": "Ta bort moderatorrollen",
+    "personalInbox.voteHost": "Rösta på medlemmen som diskussionsledare",
+    "personalInbox.hostVoteMine": "Din röst",
+    "personalInbox.electHost": "Välj en diskussionsledare genom majoritetsval",
+    "personalInbox.hostScope": "Diskussionsledaren ser till att diskussionen håller sig till ämnet. Rollen ger inga administratörsbehörigheter."
   },
   "ios": {
     "Home": "Hem",

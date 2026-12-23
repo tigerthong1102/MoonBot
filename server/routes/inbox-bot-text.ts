@@ -27,6 +27,7 @@ const request = z.object({
   artifact: z.enum(["file","skill","plugin"]).optional(),
   topic: z.string().min(1).max(1800),
   prior: z.string().max(2400).nullable(),
+  host: z.literal(true).optional(),
   locale: z.string().max(20),
   workspaceId: z.string().uuid().optional(),
 });
@@ -75,7 +76,7 @@ export function inboxBotTextRoutes(deps: Deps): RouteHandler {
       const writer = bot && deps.jobs.text("inbox-discussion", id);
       if (!writer || !bot) return void json(res, 404, { error: "unavailable" });
       const artifact = parsed.data.artifact;
-      const prompt = groupBotPrompt(bot.name, locale, topic, prior, artifact);
+      const prompt = groupBotPrompt(bot.name, locale, topic, prior, artifact, parsed.data.host);
       const result = await writer.generateText(prompt, {
         timeoutMs: 60_000, maxOutputTokens: 512, outputTokenLimit: 512, finalTextOnly: true,
       });

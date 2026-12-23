@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Babu tsarin mayar da magana zuwa rubutu na asali a nan.",
     "composer.dictation.permission": "Mayar da magana zuwa rubutu na buƙatar izinin amfani da Makirufo da Gane Magana. Ku kunna su duka a Saitunan Na'ura → Sirri da Tsaro.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Na'urorin da aka tabbatar da su kaɗai za su iya karanta sababbin saƙonni. Tarihin hirar da ta gabata a gajimare zai ci gaba da kasancewa a uwar garke. Rasa maɓalli na iya sa a kasa karanta tarihin.",
     "privacy.files": "Uwar garke ba za ta iya bincika waɗannan fayilolin ba. A buɗe fayilolin da aka haɗa waɗanda kuka amince da su kaɗai.",
     "privacy.noFiles": "Dole ne uwar garke ta bincika fayiloli, don haka an kashe damar haɗa fayiloli na sirri.",
-    "privacy.warning": "Uwar garke za ta iya karanta wannan hirar. Ɓoye saƙonnin da za a aika nan gaba da maɓalli zai kasance na dindindin kuma zai kashe botocin gajimare da amsoshin Twin na atomatik."
+    "privacy.warning": "Uwar garke za ta iya karanta wannan hirar. Ɓoye saƙonnin da za a aika nan gaba da maɓalli zai kasance na dindindin kuma zai kashe botocin gajimare da amsoshin Twin na atomatik.",
+    "personalInbox.discussionHost": "Jagoran tattaunawa",
+    "personalInbox.makeHost": "Naɗa a matsayin jagoran tattaunawa",
+    "personalInbox.leaveHost": "Sauka daga jagorancin tattaunawa",
+    "personalInbox.discussionMod": "Mai kula da tattaunawa",
+    "personalInbox.makeMod": "Naɗa a matsayin mai kula da tattaunawa",
+    "personalInbox.removeMod": "Cire matsayin mai kula da tattaunawa",
+    "personalInbox.voteHost": "Kaɗa ƙuri’a ga wannan mamba don jagorantar tattaunawa",
+    "personalInbox.hostVoteMine": "Ƙuri’arka",
+    "personalInbox.electHost": "Zaɓi jagoran tattaunawa da rinjayen ƙuri’u",
+    "personalInbox.hostScope": "Jagoran tattaunawa yana tabbatar da cewa ba a kauce wa batun ba. Wannan matsayi ba ya ba da ikon gudanar da rukuni."
   },
   "ios": {
     "Home": "Babban shafi",

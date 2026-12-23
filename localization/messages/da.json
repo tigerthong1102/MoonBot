@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Den indbyggede dikteringsfunktion er ikke tilgængelig her.",
     "composer.dictation.permission": "Diktering kræver adgang til Mikrofon og Talegenkendelse. Slå begge til under Systemindstillinger → Anonymitet & sikkerhed.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Kun bekræftede enheder kan læse nye beskeder. Tidligere historik fra skyen forbliver på serveren. Hvis du mister en nøgle, kan historikken blive ulæselig.",
     "privacy.files": "Serveren kan ikke scanne disse filer. Åbn kun vedhæftede filer, du har tillid til.",
     "privacy.noFiles": "Scanning på serveren er påkrævet, så private vedhæftede filer er deaktiveret.",
-    "privacy.warning": "Serveren kan læse denne chat. Kryptering af fremtidige beskeder er permanent og deaktiverer bots i skyen og automatiske svar fra Twin."
+    "privacy.warning": "Serveren kan læse denne chat. Kryptering af fremtidige beskeder er permanent og deaktiverer bots i skyen og automatiske svar fra Twin.",
+    "personalInbox.discussionHost": "Ordstyrer",
+    "personalInbox.makeHost": "Gør til ordstyrer",
+    "personalInbox.leaveHost": "Træd tilbage som ordstyrer",
+    "personalInbox.discussionMod": "Moderator",
+    "personalInbox.makeMod": "Gør til moderator",
+    "personalInbox.removeMod": "Fjern moderatorrollen",
+    "personalInbox.voteHost": "Stem på dette medlem som ordstyrer",
+    "personalInbox.hostVoteMine": "Din stemme",
+    "personalInbox.electHost": "Vælg en ordstyrer ved flertalsafstemning",
+    "personalInbox.hostScope": "Ordstyreren sørger for, at diskussionen holder sig til emnet. Rollen giver ingen administratorrettigheder."
   },
   "ios": {
     "Home": "Hjem",

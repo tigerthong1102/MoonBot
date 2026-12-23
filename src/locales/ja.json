@@ -15008,5 +15008,15 @@
   "pdf.zoomIn": "拡大",
   "pdf.fitWidth": "幅に合わせる",
   "apps.localPanels.title": "ローカルパネル",
-  "apps.localPanels.invalid": "このパネルを開けませんでした。マニフェストとサイズを確認し、プラグインが上限の8個を超えていないか確認してください。"
+  "apps.localPanels.invalid": "このパネルを開けませんでした。マニフェストとサイズを確認し、プラグインが上限の8個を超えていないか確認してください。",
+  "personalInbox.discussionHost": "話し合いの進行役",
+  "personalInbox.makeHost": "進行役にする",
+  "personalInbox.leaveHost": "進行役を降りる",
+  "personalInbox.discussionMod": "モデレーター",
+  "personalInbox.makeMod": "モデレーターにする",
+  "personalInbox.removeMod": "モデレーターの役割を解除する",
+  "personalInbox.voteHost": "この人に進行役として投票する",
+  "personalInbox.hostVoteMine": "あなたの投票先",
+  "personalInbox.electHost": "多数決で進行役を選ぶ",
+  "personalInbox.hostScope": "進行役は話し合いが本題からそれないようにします。この役割に管理者権限はありません。"
 }

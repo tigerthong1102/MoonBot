@@ -3610,16 +3610,19 @@ it("lets three consenting Twins answer an ordinary human post, caps the chain an
   await say("Let’s talk crypto.");
   expect(await current()).toMatchObject({turn_limit:6});
   const { discussionHost } = await import("../src/inbox-discussion");
-  const hosts = async (owner: string) => (await f.db.prepare(`SELECT g.owner FROM inbox_twin_discussions d
-    CROSS JOIN (SELECT ? AS owner) r JOIN inbox_generated_grants g ON g.id IN (d.first_id,d.second_id,d.third_id)
-    JOIN inbox_members m ON m.room=d.room AND m.person=g.owner WHERE d.room=? AND (${discussionHost})`)
-    .bind(owner,f.room).all<{owner:string}>()).results.map(row => row.owner);
-  const absent = uuid();
-  expect(await hosts(f.desktop.id)).toEqual([f.desktop.id]);
-  expect(await hosts(absent)).toEqual([]);
-  await f.db.prepare("UPDATE inbox_members SET admin=1 WHERE room=? AND person=?").bind(f.room,third.id).run();
-  expect(await hosts(f.desktop.id)).toEqual([f.desktop.id]);
-  expect(await hosts(absent)).toEqual([third.id]);
+  const hosts = async () => (await f.db.prepare(`SELECT g.owner FROM inbox_twin_discussions d
+    JOIN inbox_generated_grants g ON g.id IN (d.first_id,d.second_id,d.third_id)
+    WHERE d.room=? AND (${discussionHost})`).bind(f.room).all<{owner:string}>()).results.map(row => row.owner);
+  const setHost = (action:string,person?:string) => call(base+"/moderate",f.desktop.cookie,{action,person});
+  expect(await hosts()).toEqual([f.desktop.id]);
+  expect((await setHost("promote",third.id)).ok).toBe(true);
+  expect(await hosts()).toEqual([f.desktop.id]);
+  expect((await setHost("assignHost",f.peer.id)).ok).toBe(true);
+  expect(await hosts()).toEqual([f.peer.id]);
+  expect((await call(base+"/moderate",f.peer.cookie,{action:"leaveHost"})).ok).toBe(true);
+  expect(await hosts()).toEqual([f.desktop.id]);
+  expect((await setHost("leaveHost")).ok).toBe(true);
+  expect(await hosts()).toEqual([third.id]);
   expect((await twin(third,"stopDiscussion")).ok).toBe(true);
   expect(await current()).toBeNull();
   for (const p of members) await twin(p,"ready",{enabled:true,participants:ids});

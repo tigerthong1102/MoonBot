@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Vstavané diktovanie tu nie je k dispozícii.",
     "composer.dictation.permission": "Diktovanie vyžaduje prístup k mikrofónu a rozpoznávaniu reči. Obe povolenia zapnite v časti Systémové nastavenia → Súkromie a bezpečnosť.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Nové správy možno čítať iba v overených zariadeniach. Doterajšia história cloudového četu zostane na serveri. Pri strate kľúča môže byť história nečitateľná.",
     "privacy.files": "Server nemôže skontrolovať tieto súbory. Otvárajte iba prílohy, ktorým dôverujete.",
     "privacy.noFiles": "Vyžaduje sa kontrola na serveri, preto sú súkromné prílohy vypnuté.",
-    "privacy.warning": "Server môže čítať tento čet. Šifrovanie budúcich správ je trvalé a vypne cloudové boty aj automatické odpovede AI Twin."
+    "privacy.warning": "Server môže čítať tento čet. Šifrovanie budúcich správ je trvalé a vypne cloudové boty aj automatické odpovede AI Twin.",
+    "personalInbox.discussionHost": "Vedúci diskusie",
+    "personalInbox.makeHost": "Určiť za vedúceho diskusie",
+    "personalInbox.leaveHost": "Vzdať sa vedenia diskusie",
+    "personalInbox.discussionMod": "Moderátor",
+    "personalInbox.makeMod": "Určiť za moderátora",
+    "personalInbox.removeMod": "Odobrať rolu moderátora",
+    "personalInbox.voteHost": "Hlasovať za vedúceho diskusie",
+    "personalInbox.hostVoteMine": "Váš hlas",
+    "personalInbox.electHost": "Zvoľte vedúceho diskusie väčšinou hlasov",
+    "personalInbox.hostScope": "Vedúci diskusie dbá na to, aby sa účastníci držali témy. Táto rola neudeľuje práva správcu."
   },
   "ios": {
     "Home": "Domov",

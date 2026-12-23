@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Ingeboude diktering is nie hier beskikbaar nie.",
     "composer.dictation.permission": "Diktering vereis toegang tot die mikrofoon en spraakherkenning. Skakel albei aan in Stelselinstellings → Privaatheid en sekuriteit.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Net geverifieerde toestelle kan nuwe boodskappe lees. Vroeëre wolkgeskiedenis bly op die bediener. As jy ’n sleutel verloor, kan die geskiedenis onleesbaar word.",
     "privacy.files": "Die bediener kan nie hierdie lêers skandeer nie. Maak net aanhegsels oop wat jy vertrou.",
     "privacy.noFiles": "Skandering deur die bediener is verpligtend, daarom is private aanhegsels gedeaktiveer.",
-    "privacy.warning": "Die bediener kan hierdie klets lees. Enkripsie van toekomstige boodskappe is permanent en deaktiveer wolkbots en outomatiese Twin-antwoorde."
+    "privacy.warning": "Die bediener kan hierdie klets lees. Enkripsie van toekomstige boodskappe is permanent en deaktiveer wolkbots en outomatiese Twin-antwoorde.",
+    "personalInbox.discussionHost": "Gespreksleier",
+    "personalInbox.makeHost": "Stel as gespreksleier aan",
+    "personalInbox.leaveHost": "Tree as gespreksleier uit",
+    "personalInbox.discussionMod": "Moderator",
+    "personalInbox.makeMod": "Stel as moderator aan",
+    "personalInbox.removeMod": "Verwyder moderatorrol",
+    "personalInbox.voteHost": "Stem vir dié lid as gespreksleier",
+    "personalInbox.hostVoteMine": "Jou stem",
+    "personalInbox.electHost": "Kies ’n gespreksleier met ’n meerderheid van die stemme",
+    "personalInbox.hostScope": "Die gespreksleier sorg dat die gesprek by die onderwerp bly. Hierdie rol verleen geen administrateurregte nie."
   },
   "ios": {
     "Home": "Tuisblad",

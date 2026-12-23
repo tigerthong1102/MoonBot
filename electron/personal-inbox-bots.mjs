@@ -380,6 +380,7 @@ export function personalInboxBots(window, page, origin, localRequest, language =
               topic: job.topic,
               ...(job.artifact && { artifact: job.artifact }),
               prior: job.prior,
+              ...(job.host === true && !job.artifact && { host: true }),
               locale: job.locale,
             });
             text = reply.text || null;

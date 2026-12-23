@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Daxili diktə funksiyası burada əlçatan deyil.",
     "composer.dictation.permission": "Diktə üçün mikrofondan və nitqin tanınması funksiyasından istifadəyə icazə lazımdır. Sistem parametrləri → Məxfilik və təhlükəsizlik bölməsində hər ikisini aktivləşdirin.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Yeni mesajları yalnız doğrulanmış cihazlar oxuya bilər. Əvvəlki bulud tarixçəsi serverdə qalır. Açarın itirilməsi tarixçəni oxunmaz edə bilər.",
     "privacy.files": "Server bu faylları yoxlaya bilmir. Yalnız etibar etdiyiniz qoşmaları açın.",
     "privacy.noFiles": "Faylların serverdə yoxlanılması tələb olunduğu üçün məxfi qoşmalar deaktiv edilib.",
-    "privacy.warning": "Server bu söhbəti oxuya bilər. Gələcək mesajların şifrələnməsi daimidir və bu zaman bulud botları ilə Twin-in avtomatik cavabları deaktiv edilir."
+    "privacy.warning": "Server bu söhbəti oxuya bilər. Gələcək mesajların şifrələnməsi daimidir və bu zaman bulud botları ilə Twin-in avtomatik cavabları deaktiv edilir.",
+    "personalInbox.discussionHost": "Müzakirə aparıcısı",
+    "personalInbox.makeHost": "Aparıcı təyin et",
+    "personalInbox.leaveHost": "Aparıcılıqdan imtina et",
+    "personalInbox.discussionMod": "Moderator",
+    "personalInbox.makeMod": "Moderator təyin et",
+    "personalInbox.removeMod": "Moderator rolunu ləğv et",
+    "personalInbox.voteHost": "Aparıcı olması üçün səs ver",
+    "personalInbox.hostVoteMine": "Səsiniz",
+    "personalInbox.electHost": "Aparıcını səs çoxluğu ilə seçin",
+    "personalInbox.hostScope": "Aparıcı müzakirənin mövzudan yayınmamasına nəzarət edir. Bu rol inzibatçı hüquqları vermir."
   },
   "ios": {
     "Home": "Ana səhifə",

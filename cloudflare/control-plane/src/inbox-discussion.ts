@@ -9,14 +9,20 @@ export const discussionCommands = [
   z.strictObject({ action:z.literal("stopDiscussion"), actor:z.uuid() }),
 ] as const;
 
-export const discussionHost = `CASE WHEN d.room IS NOT NULL AND (m.person=r.owner OR m.admin=1) THEN g.id=(
-  SELECT COALESCE(
-    MAX(CASE WHEN candidate.owner=r.owner THEN candidate.id END),
-    MIN(CASE WHEN participant.admin=1 THEN candidate.id END))
-  FROM inbox_generated_grants candidate
-  JOIN inbox_members participant ON participant.room=d.room AND participant.person=candidate.owner
-  WHERE candidate.id IN (d.first_id,d.second_id,d.third_id)
+export const discussionHost = `CASE WHEN d.room IS NOT NULL THEN g.owner=(
+  SELECT CASE WHEN h.bot IS NULL THEN COALESCE(
+    MAX(CASE WHEN candidate.owner=h.person THEN candidate.owner END),
+    CASE WHEN explicit.room IS NULL THEN COALESCE(
+      MIN(CASE WHEN participant.admin=1 THEN candidate.owner END),
+      MIN(CASE WHEN participant.moderator=1 THEN candidate.owner END)) END)
+    END
+  FROM inbox_hosts h JOIN inbox_members participant ON participant.room=h.room
+  JOIN inbox_generated_grants candidate ON candidate.owner=participant.person
+  LEFT JOIN inbox_assigned_hosts explicit ON explicit.room=h.room
+  WHERE h.room=d.room AND candidate.id IN (d.first_id,d.second_id,d.third_id)
     AND participant.state='active' AND participant.muted=0
+    AND (participant.host_retired=0 OR explicit.person=participant.person)
+  GROUP BY h.room,h.bot,explicit.room
 ) ELSE 0 END`;
 
 const roster = `SELECT g.id,g.owner,member.join_as ${currentMandate}

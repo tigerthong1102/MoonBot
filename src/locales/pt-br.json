@@ -16349,5 +16349,15 @@
   "personalInbox.publicGroup": "Grupo público · visível nas buscas",
   "personalInbox.roundConsent": "Durante 10 minutos, estes três Twins poderão responder às suas mensagens no grupo até duas vezes por assunto. Os provedores deles receberão sua mensagem e a resposta anterior. Poderão ser aplicadas cobranças.",
   "personalInbox.roundReady": "Permitir que meu Twin participe",
-  "personalInbox.roundWithdraw": "Revogar permissão"
+  "personalInbox.roundWithdraw": "Revogar permissão",
+  "personalInbox.discussionHost": "Facilitador da discussão",
+  "personalInbox.makeHost": "Tornar facilitador",
+  "personalInbox.leaveHost": "Deixar de ser facilitador",
+  "personalInbox.discussionMod": "Moderador",
+  "personalInbox.makeMod": "Tornar moderador",
+  "personalInbox.removeMod": "Remover função de moderador",
+  "personalInbox.voteHost": "Votar neste membro para facilitador",
+  "personalInbox.hostVoteMine": "Seu voto",
+  "personalInbox.electHost": "Eleger o facilitador por maioria de votos",
+  "personalInbox.hostScope": "O facilitador mantém a discussão focada no tema. Essa função não concede permissões de administrador."
 }

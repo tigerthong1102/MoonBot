@@ -8063,5 +8063,15 @@
   "chat.newMessagesAria": "Нові повідомлення",
   "browser.panel.reconnecting": "Відновлення з’єднання…",
   "code.saveAsFile": "Зберегти як файл",
-  "native.tray.open": "Відкрити StartupBot"
+  "native.tray.open": "Відкрити StartupBot",
+  "personalInbox.discussionHost": "Ведучий обговорення",
+  "personalInbox.makeHost": "Призначити ведучим",
+  "personalInbox.leaveHost": "Відмовитися від ролі ведучого",
+  "personalInbox.discussionMod": "Модератор",
+  "personalInbox.makeMod": "Призначити модератором",
+  "personalInbox.removeMod": "Зняти роль модератора",
+  "personalInbox.voteHost": "Проголосувати за цього кандидата у ведучі",
+  "personalInbox.hostVoteMine": "Ваш голос",
+  "personalInbox.electHost": "Обрати ведучого більшістю голосів",
+  "personalInbox.hostScope": "Ведучий стежить, щоб обговорення не відхилялося від теми. Ця роль не надає прав адміністратора."
 }

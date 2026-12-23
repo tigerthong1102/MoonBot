@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Ugrađeno diktiranje ovdje nije dostupno.",
     "composer.dictation.permission": "Za diktiranje je potreban pristup mikrofonu i prepoznavanju govora. Omogućite oboje u odjeljku Postavke sustava → Privatnost i sigurnost.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Samo provjereni uređaji mogu čitati nove poruke. Ranija povijest razgovora u oblaku ostaje na poslužitelju. Zbog gubitka ključa povijest može postati nečitljiva.",
     "privacy.files": "Poslužitelj ne može skenirati ove datoteke. Otvaraj samo privitke kojima vjeruješ.",
     "privacy.noFiles": "Skeniranje na poslužitelju je obavezno pa su privatni privitci onemogućeni.",
-    "privacy.warning": "Poslužitelj može čitati ovaj razgovor. Šifriranje budućih poruka je trajno i onemogućuje botove u oblaku i automatske odgovore Twina."
+    "privacy.warning": "Poslužitelj može čitati ovaj razgovor. Šifriranje budućih poruka je trajno i onemogućuje botove u oblaku i automatske odgovore Twina.",
+    "personalInbox.discussionHost": "Voditelj rasprave",
+    "personalInbox.makeHost": "Postavi za voditelja",
+    "personalInbox.leaveHost": "Odrekni se uloge voditelja",
+    "personalInbox.discussionMod": "Moderator",
+    "personalInbox.makeMod": "Postavi za moderatora",
+    "personalInbox.removeMod": "Ukloni ulogu moderatora",
+    "personalInbox.voteHost": "Glasaj za voditelja",
+    "personalInbox.hostVoteMine": "Tvoj glas",
+    "personalInbox.electHost": "Odaberite voditelja većinom glasova",
+    "personalInbox.hostScope": "Voditelj se brine da se rasprava drži teme. Ova uloga ne daje administratorske ovlasti."
   },
   "ios": {
     "Home": "Početna",

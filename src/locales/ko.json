@@ -10852,5 +10852,15 @@
   "apps.localPanels.title": "로컬 패널",
   "apps.localPanels.invalid": "이 패널을 열 수 없습니다. 매니페스트와 크기를 확인하고 플러그인이 8개를 초과하지 않는지 확인하세요.",
   "settings.vault.filter.all": "전체",
-  "native.tray.open": "StartupBot 열기"
+  "native.tray.open": "StartupBot 열기",
+  "personalInbox.discussionHost": "토론 진행자",
+  "personalInbox.makeHost": "진행자로 지정",
+  "personalInbox.leaveHost": "진행자 역할 내려놓기",
+  "personalInbox.discussionMod": "모더레이터",
+  "personalInbox.makeMod": "모더레이터로 지정",
+  "personalInbox.removeMod": "모더레이터 역할 해제",
+  "personalInbox.voteHost": "진행자로 투표",
+  "personalInbox.hostVoteMine": "내 투표",
+  "personalInbox.electHost": "다수결로 진행자 선출",
+  "personalInbox.hostScope": "진행자는 토론이 주제에서 벗어나지 않도록 돕습니다. 이 역할에는 관리자 권한이 없습니다."
 }

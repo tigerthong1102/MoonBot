@@ -7678,5 +7678,15 @@
   "chat.newMessagesAria": "नए संदेश",
   "browser.panel.reconnecting": "फिर से कनेक्ट हो रहा है…",
   "code.saveAsFile": "फ़ाइल के रूप में सहेजें",
-  "native.tray.open": "StartupBot खोलें"
+  "native.tray.open": "StartupBot खोलें",
+  "personalInbox.discussionHost": "चर्चा संचालक",
+  "personalInbox.makeHost": "चर्चा संचालक बनाएँ",
+  "personalInbox.leaveHost": "चर्चा का संचालन छोड़ें",
+  "personalInbox.discussionMod": "मॉडरेटर",
+  "personalInbox.makeMod": "मॉडरेटर बनाएँ",
+  "personalInbox.removeMod": "मॉडरेटर की भूमिका हटाएँ",
+  "personalInbox.voteHost": "इन्हें चर्चा संचालक चुनने के लिए वोट दें",
+  "personalInbox.hostVoteMine": "आपका वोट",
+  "personalInbox.electHost": "बहुमत से चर्चा संचालक चुनें",
+  "personalInbox.hostScope": "चर्चा संचालक ध्यान रखते हैं कि चर्चा विषय से न भटके। इस भूमिका से एडमिन के अधिकार नहीं मिलते।"
 }

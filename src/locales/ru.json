@@ -10462,5 +10462,15 @@
   "apps.localPanels.invalid": "Не удалось открыть панель. Проверьте её манифест и размер, а также убедитесь, что не превышен лимит в 8 плагинов.",
   "settings.vault.filter.all": "Все",
   "code.saveAsFile": "Сохранить как файл",
-  "native.tray.open": "Открыть StartupBot"
+  "native.tray.open": "Открыть StartupBot",
+  "personalInbox.discussionHost": "Ведущий обсуждения",
+  "personalInbox.makeHost": "Назначить ведущим",
+  "personalInbox.leaveHost": "Отказаться от роли ведущего",
+  "personalInbox.discussionMod": "Модератор",
+  "personalInbox.makeMod": "Назначить модератором",
+  "personalInbox.removeMod": "Снять роль модератора",
+  "personalInbox.voteHost": "Проголосовать за этого кандидата в ведущие",
+  "personalInbox.hostVoteMine": "Ваш голос",
+  "personalInbox.electHost": "Выбрать ведущего большинством голосов",
+  "personalInbox.hostScope": "Ведущий следит за тем, чтобы обсуждение не отклонялось от темы. Эта роль не даёт прав администратора."
 }

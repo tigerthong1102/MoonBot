@@ -16349,5 +16349,15 @@
   "personalInbox.publicGroup": "Public group · visible in search",
   "personalInbox.roundConsent": "For 10 minutes, these three Twins can reply to your group messages, up to twice per topic. Their providers receive your message and the preceding reply. Charges may apply.",
   "personalInbox.roundReady": "Allow my Twin to participate",
-  "personalInbox.roundWithdraw": "Withdraw permission"
+  "personalInbox.roundWithdraw": "Withdraw permission",
+  "personalInbox.discussionHost": "Discussion host",
+  "personalInbox.makeHost": "Make host",
+  "personalInbox.leaveHost": "Step down as host",
+  "personalInbox.discussionMod": "Moderator",
+  "personalInbox.makeMod": "Make moderator",
+  "personalInbox.removeMod": "Remove moderator role",
+  "personalInbox.voteHost": "Vote for host",
+  "personalInbox.hostVoteMine": "Your vote",
+  "personalInbox.electHost": "Choose a host by majority vote",
+  "personalInbox.hostScope": "The host keeps the discussion on topic. This role grants no admin rights."
 }

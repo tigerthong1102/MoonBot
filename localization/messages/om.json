@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Tajaajilli dubbachuun barreessuu sirna keessa jiru asitti hin argamu.",
     "composer.dictation.permission": "Dubbachuun barreessuuf hayyamni Maayikiroofonii fi Dubbii Adda Baasuu barbaachisa. Qindaaʼinoota Sirnaa → Iccitii Dhuunfaa fi Nageenya keessatti lamaan isaanii iyyuu banaa.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Meeshaalee mirkanaaʼan qofatu ergaawwan haaraa dubbisuu dandaʼa. Seenaan haasawaa duraan duumessa keessa kuufame sarvaricha irratti hafa. Furtuu yoo dhabdan seenaa dubbisuu dadhabuu dandeessu.",
     "privacy.files": "Sarvarichi faayiloota kana sakattaʼuu hin dandaʼu. Faayiloota maxxanfaman amanattan qofa banaa.",
     "privacy.noFiles": "Sarvarichi faayiloota sakattaʼuu waan qabuuf faayiloota dhuunfaa itti maxxansuun hin dandaʼamu.",
-    "privacy.warning": "Sarvarichi haasawa kana dubbisuu dandaʼa. Icciiteessi ergaawwan gara fuulduraa dhaabbataa dha, bootota duumessaa fi deebiiwwan Twin ofumaan kennaman ni dhaaba."
+    "privacy.warning": "Sarvarichi haasawa kana dubbisuu dandaʼa. Icciiteessi ergaawwan gara fuulduraa dhaabbataa dha, bootota duumessaa fi deebiiwwan Twin ofumaan kennaman ni dhaaba.",
+    "personalInbox.discussionHost": "Geggeessaa marii",
+    "personalInbox.makeHost": "Geggeessaa marii godhi",
+    "personalInbox.leaveHost": "Geggeessummaa marii irraa gad bu’i",
+    "personalInbox.discussionMod": "To’ataa",
+    "personalInbox.makeMod": "To’ataa godhi",
+    "personalInbox.removeMod": "Gahee to’ataa irraa kaasi",
+    "personalInbox.voteHost": "Geggeessummaa mariif sagalee kenni",
+    "personalInbox.hostVoteMine": "Sagalee kee",
+    "personalInbox.electHost": "Caalmaa sagaleetiin geggeessaa marii filadhaa",
+    "personalInbox.hostScope": "Geggeessaan marii marichi mata duree isaa irraa akka hin maqne taasisa. Gaheen kun mirga bulchaa hin kennu."
   },
   "ios": {
     "Home": "Fuula duraa",

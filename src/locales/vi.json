@@ -16349,5 +16349,15 @@
   "personalInbox.publicGroup": "Nhóm công khai · hiển thị trong kết quả tìm kiếm",
   "personalInbox.roundConsent": "Trong 10 phút, ba Twin này có thể trả lời tin nhắn của bạn trong nhóm, tối đa hai lần cho mỗi chủ đề. Nhà cung cấp của các Twin này sẽ nhận được tin nhắn của bạn và câu trả lời ngay trước đó. Có thể phát sinh phí.",
   "personalInbox.roundReady": "Cho phép Twin của tôi tham gia",
-  "personalInbox.roundWithdraw": "Thu hồi quyền tham gia"
+  "personalInbox.roundWithdraw": "Thu hồi quyền tham gia",
+  "personalInbox.discussionHost": "Người điều phối thảo luận",
+  "personalInbox.makeHost": "Chỉ định làm người điều phối",
+  "personalInbox.leaveHost": "Thôi làm người điều phối",
+  "personalInbox.discussionMod": "Kiểm duyệt viên",
+  "personalInbox.makeMod": "Chỉ định làm kiểm duyệt viên",
+  "personalInbox.removeMod": "Gỡ vai trò kiểm duyệt viên",
+  "personalInbox.voteHost": "Bầu làm người điều phối",
+  "personalInbox.hostVoteMine": "Phiếu bầu của bạn",
+  "personalInbox.electHost": "Bầu người điều phối theo đa số phiếu",
+  "personalInbox.hostScope": "Người điều phối giúp cuộc thảo luận đi đúng chủ đề. Vai trò này không cấp quyền quản trị."
 }

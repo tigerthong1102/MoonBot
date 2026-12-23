@@ -14568,5 +14568,15 @@
   "pdf.zoomIn": "放大",
   "pdf.fitWidth": "适应宽度",
   "apps.localPanels.title": "本地面板",
-  "apps.localPanels.invalid": "无法打开此面板。请检查清单文件和面板大小，并确认插件数量未超过 8 个。"
+  "apps.localPanels.invalid": "无法打开此面板。请检查清单文件和面板大小，并确认插件数量未超过 8 个。",
+  "personalInbox.discussionHost": "讨论主持人",
+  "personalInbox.makeHost": "设为主持人",
+  "personalInbox.leaveHost": "辞去主持人一职",
+  "personalInbox.discussionMod": "协管员",
+  "personalInbox.makeMod": "设为协管员",
+  "personalInbox.removeMod": "移除协管员身份",
+  "personalInbox.voteHost": "投票选此人为主持人",
+  "personalInbox.hostVoteMine": "你的投票",
+  "personalInbox.electHost": "以多数票选出主持人",
+  "personalInbox.hostScope": "主持人负责引导讨论，避免偏离主题。此角色不具备管理员权限。"
 }

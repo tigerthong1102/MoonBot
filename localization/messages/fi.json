@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Sisäänrakennettu sanelu ei ole käytettävissä tässä.",
     "composer.dictation.permission": "Sanelu tarvitsee mikrofonin ja puheentunnistuksen käyttöoikeudet. Ota molemmat käyttöön kohdassa Järjestelmäasetukset → Tietosuoja ja suojaus.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Vain vahvistetuilla laitteilla voi lukea uusia viestejä. Aiempi pilveen tallennettu viestihistoria säilyy palvelimella. Jos avain katoaa, viestihistoriaa ei ehkä voi enää lukea.",
     "privacy.files": "Palvelin ei voi tarkistaa näitä tiedostoja. Avaa vain liitteitä, joihin luotat.",
     "privacy.noFiles": "Palvelimella tehtävä tarkistus on pakollinen, joten yksityiset liitteet ovat pois käytöstä.",
-    "privacy.warning": "Palvelin voi lukea tämän keskustelun. Tulevien viestien salaus on pysyvä ja poistaa pilvibotit ja Twinin automaattivastaukset käytöstä."
+    "privacy.warning": "Palvelin voi lukea tämän keskustelun. Tulevien viestien salaus on pysyvä ja poistaa pilvibotit ja Twinin automaattivastaukset käytöstä.",
+    "personalInbox.discussionHost": "Keskustelun vetäjä",
+    "personalInbox.makeHost": "Nimeä vetäjäksi",
+    "personalInbox.leaveHost": "Luovu vetäjän roolista",
+    "personalInbox.discussionMod": "Moderaattori",
+    "personalInbox.makeMod": "Nimeä moderaattoriksi",
+    "personalInbox.removeMod": "Poista moderaattorin rooli",
+    "personalInbox.voteHost": "Äänestä vetäjäksi",
+    "personalInbox.hostVoteMine": "Oma äänesi",
+    "personalInbox.electHost": "Valitkaa vetäjä enemmistöäänestyksellä",
+    "personalInbox.hostScope": "Vetäjä huolehtii siitä, että keskustelu pysyy aiheessa. Rooli ei anna ylläpitäjän oikeuksia."
   },
   "ios": {
     "Home": "Koti",

@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "A beépített diktálás itt nem érhető el.",
     "composer.dictation.permission": "A diktáláshoz hozzáférés szükséges a mikrofonhoz és a beszédfelismeréshez. Engedélyezze mindkettőt a Rendszerbeállítások → Adatvédelem és biztonság menüben.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Az új üzeneteket csak ellenőrzött eszközökön lehet olvasni. A korábbi felhőbeli előzmények a szerveren maradnak. Egy kulcs elvesztése olvashatatlanná teheti az előzményeket.",
     "privacy.files": "A szerver nem tudja ellenőrizni ezeket a fájlokat. Csak olyan mellékleteket nyiss meg, amelyekben megbízol.",
     "privacy.noFiles": "A szerveroldali ellenőrzés kötelező, ezért a privát mellékletek le vannak tiltva.",
-    "privacy.warning": "A szerver olvashatja ezt a csevegést. A jövőbeli üzenetek titkosítása végleges, és letiltja a felhőalapú botokat és a Twin automatikus válaszait."
+    "privacy.warning": "A szerver olvashatja ezt a csevegést. A jövőbeli üzenetek titkosítása végleges, és letiltja a felhőalapú botokat és a Twin automatikus válaszait.",
+    "personalInbox.discussionHost": "Beszélgetésvezető",
+    "personalInbox.makeHost": "Kinevezés beszélgetésvezetőnek",
+    "personalInbox.leaveHost": "Lemondás a beszélgetés vezetéséről",
+    "personalInbox.discussionMod": "Moderátor",
+    "personalInbox.makeMod": "Kinevezés moderátornak",
+    "personalInbox.removeMod": "Moderátori szerepkör eltávolítása",
+    "personalInbox.voteHost": "Őt választom beszélgetésvezetőnek",
+    "personalInbox.hostVoteMine": "Szavazatod",
+    "personalInbox.electHost": "Válasszatok beszélgetésvezetőt többségi szavazással",
+    "personalInbox.hostScope": "A beszélgetésvezető ügyel arra, hogy a beszélgetés a témánál maradjon. Ez a szerepkör nem jár adminisztrátori jogosultságokkal."
   },
   "ios": {
     "Home": "Kezdőlap",

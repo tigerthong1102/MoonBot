@@ -35,9 +35,14 @@ export async function readPdf(file:File, report:ReadProgress, signal:AbortSignal
           canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
           try {
             await page.render({canvas,viewport,background:"white"}).promise;
-            if(!attach)throw Error("images");
-            await attach(canvas,i);
-            label+=" · scan attached for OCR";
+            signal.throwIfAborted();
+            if (!text && isBlankPage(canvas)) {
+              label += " · blank";
+            } else {
+              if(!attach)throw Error("images");
+              await attach(canvas,i);
+              label+=" · scan attached for OCR";
+            }
           }finally{canvas.width=canvas.height=0;}
         }
         output+="["+label+"]\n"+text+"\n";
@@ -50,4 +55,17 @@ export async function readPdf(file:File, report:ReadProgress, signal:AbortSignal
 
     await task.destroy().catch(()=>{});
   }
+}
+
+// PDF.js renders onto white. Only skip a provably empty page, never
+// classify a faint scan as blank. Bound temporary pixel memory per strip.
+function isBlankPage(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext("2d");
+  if (!context || !canvas.width || !canvas.height) return false;
+  for (let y = 0; y < canvas.height; y += 128) {
+    const rows = Math.min(128, canvas.height - y);
+    const { data } = context.getImageData(0, y, canvas.width, rows);
+    if (new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4).some(pixel => pixel !== 0xffffffff)) return false;
+  }
+  return true;
 }

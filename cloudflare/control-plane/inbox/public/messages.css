@@ -107,6 +107,12 @@ aside h2 { padding: 4px 0; margin: 0; padding-inline: 8px 48px; }
 .message { position: relative; gap: 5px; max-width: min(80%, calc(var(--column) / var(--phi))); min-width: 0; }
 .message > small { font-size: 13px; line-height: 17px; margin: 0 4px; font-weight: 500; }
 .message:not(.mine) > small:not(.sr) { color: var(--color-ink); }
+.message .account-tag {
+  display: inline-block; min-height: 24px; padding: 0 4px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--color-ink-secondary); font: inherit; font-size: .9em;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere; unicode-bidi: isolate;
+}
+.message button.account-tag:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--soft); color: var(--color-ink); }
 .message.participant { margin-left: 42px; }
 .message.participant .avatar { position: absolute; left: -42px; width: 32px; height: 32px; top: 0; font-size: 13px; }
 .message > time { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--color-ink-secondary); margin: 0 5px; line-height: 14px; }

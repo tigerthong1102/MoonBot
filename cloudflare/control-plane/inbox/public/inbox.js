@@ -12,7 +12,7 @@ import { isMarkdown, uploadFile } from "./inbox-upload.js";
 import { expressionPicker, stickerName } from "./inbox-expressions.js";
 import { conversationTools, formatDay, roomAvatar, roomTime, updateRows } from "./inbox-tools.js";
 import { blockedPeopleSync, inboxStatus, readInboxProfile } from "./inbox-status.js";
-import { inboxAuthorLabel } from "./inbox-identities.js";
+import { appendGroupAttribution, groupAccountTags, groupAttribution, inboxAuthorLabel } from "./inbox-identities.js";
 import { renderRequest, confirmReport, dismissSafety, requestDownload } from "./inbox-safety.js";
 import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
 import { installExactReview } from "./twin-exact.js";
@@ -70,7 +70,7 @@ const node = (tag, text) => {
 };
 const entry = new URLSearchParams(location.hash.slice(1));
 let searchInvitation = false;
-let joinToken = entry.get("join"), invitedRoom = entry.get("room"), moderators = new Set();
+let joinToken = entry.get("join"), invitedRoom = entry.get("room"), moderators = new Set(), accountTags = new Map();
 if (new URLSearchParams(location.search).get("fromMail") === "1" && /^[a-f0-9-]{36}$/.test(invitedRoom ?? "")) {
   const nativeLink = el("open-messages-app");
   nativeLink.href = "startupbot://messages/" + invitedRoom;
@@ -390,6 +390,7 @@ function retainRooms(next, dispose) {
 }
 
 function clearRoom() {
+  accountTags.clear();
   privacy.reset();
   mediaObserver.disconnect();
   el("twin-attention").hidden=true;
@@ -994,6 +995,7 @@ async function refreshRoom(poll) {
   el("create-group-from-direct").hidden = !peer;
   el("create-group-from-direct").dataset.peer = peer && r.twinState && peer.email.startsWith("@") ? "@AITwin." + peer.email.slice(1) : peer?.email ?? "";
   el("invite-actions").hidden = !group && !peer;
+  accountTags = groupAccountTags(group ? detail.members : []);
   moderators = new Set(detail.members.filter(m => m.admin || m.id === detail.group.owner).map(m => m.email));
   const oldRevision = previousRoom?.revision;
   if (previousRoom?.historyRevision !== r.historyRevision) readingOlder = false;
@@ -1630,9 +1632,10 @@ function renderPosts() {
       lastDay = day;
     }
     const removable = p.author === me.email || (room?.kind === "group" && (room.isOwner || (room.admin && (p.botId || !moderators.has(p.author)))));
+    const account = room?.kind === "group" ? groupAttribution(p, accountTags, t) : undefined;
     const cached = existing.get(String(p.seq));
     const view = !p.routineQuestion
-      ? JSON.stringify([current, language, me.email, room?.kind, removable, grouped, p]) : null;
+      ? JSON.stringify([current, language, me.email, room?.kind, removable, grouped, account, p]) : null;
     if (view && rowViews.get(cached) === view) {
       items.push(cached);
       previous = p;
@@ -1646,7 +1649,8 @@ function renderPosts() {
     const bubble = node("div", "");
     bubble.className = "bubble";
     const type = {skill:t("personalInbox.skillSuffix"),task:t("personalInbox.taskSuffix")}[p.kind] || "";
-    const meta = node("small", inboxAuthorLabel(p, me.email, room?.kind === "group", t));
+    const meta = node("small", "");
+    meta.append(node("bdi", inboxAuthorLabel(p, me.email, room?.kind === "group", t)));
     if (p.directTwin || p.generatedReply || p.exactReply || (!p.botId && p.twinHandle && p.botName === "AI Twin")) {
       const badge = node("span", t("personalInbox.groupTwinTitle"));
       badge.className = "named-twin-author";
@@ -1752,6 +1756,7 @@ function renderPosts() {
       li.classList.add("continued");
       meta.className = "sr";
     }
+    appendGroupAttribution(meta, account);
     bubble.title = meta.title;
     li.append(meta, bubble, label);
     const quoted = p.kind === "file" && stickerName(p.body) ? { body:t("personalInbox.stickers") } : p;

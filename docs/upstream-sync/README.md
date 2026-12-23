@@ -28,6 +28,8 @@ git -c rerere.enabled=true -c rerere.autoupdate=false -c merge.conflictStyle=dif
 
 The builder uses a temporary Git index. It compares the entire filtered tree to the declared original-minus-exclusions set, transfers objects reachable from that tree alone, and creates a single-parent commit with a reproducible identity and timestamp. The vendor commit records the policy digest. A repeat run with the same inputs must produce the same commit ID. The product merge preserves both parents. During a merge, `git ls-files --unmerged` lists the outstanding index stages. Re-running the vendor merge in an existing unresolved checkout discards the benefit of the saved work.
 
+For a new approved import, the plan at `scripts/upstream-sync/policy/$release.json` must match the copy committed at the frozen destination. Capture standard output from `vendor.py` in a temporary file. On success, validate the JSON and save it as `docs/upstream-sync/$release/vendor.json` in the integration commit. Diagnostics go to standard error. Keep `previous_upstream_sha` for the original source comparison and `vendor_parent` for the filtered Git history. The receipt records a snapshot only. Run qualification against the actual integration commit.
+
 ## Preserve language names
 
 After resolving conflicts and before creating the product merge commit, restore the script labels in the product checkout. Keep the vendor tree intact.

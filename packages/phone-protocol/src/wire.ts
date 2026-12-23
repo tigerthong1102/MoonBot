@@ -826,6 +826,8 @@ export interface GroupTask extends TaskCreation {
 
 /** A room as a client may see it: the record plus the computed working flag. */
 export interface WireGroup {
+  /** References to workspace library entries. Sharing never assigns a skill to a bot. */
+  sharedSkills?: Array<{ name: string; importedAt: string }>;
   councilAvailable?: boolean;
   kenBoardAvailable?: boolean;
   kenReviewsAvailable?: boolean;

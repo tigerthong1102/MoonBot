@@ -112,7 +112,7 @@ app
       assert.equal(e.sender, d.webContents);
       assert.equal(e.senderFrame, e.sender.mainFrame);
     });
-    await Promise.all([d.loadURL(cfg.desktopOrigin), b.loadURL(cfg.origin), mobile.loadURL(cfg.origin)]);
+    await Promise.all([d.loadURL(cfg.desktopOrigin), b.loadURL(cfg.origin + "/?lang=en"), mobile.loadURL(cfg.origin + "/?lang=en")]);
     await until(d, 'document.querySelector("summary")?.textContent');
     await until(b, 'document.getElementById("inbox")?.hidden === false');
     await until(mobile, 'document.getElementById("inbox")?.hidden === false');

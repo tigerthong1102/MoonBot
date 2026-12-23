@@ -238,6 +238,7 @@
     <string name="ui_schedule">กำหนดเวลา</string>
     <string name="ui_search">ค้นหา</string>
     <string name="ui_search_apps">ค้นหาแอป</string>
+    <string name="ui_search_hint">ค้นหา · ใช้ @ เพื่อค้นหาบอต</string>
     <string name="ui_search_threads">ค้นหาเธรด</string>
     <string name="ui_section_name">ชื่อส่วน</string>
     <string name="ui_select_text">เลือกข้อความ</string>

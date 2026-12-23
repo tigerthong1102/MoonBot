@@ -1,4 +1,4 @@
-import { deliverPrivate } from "./inbox-privacy.js";
+import { deliverPrivate } from "./inbox-delivery.js";
 import { postPayload, refreshTransferMarker, transferStore } from "./inbox-transfers.js";
 import { uploadFile } from "./inbox-upload.js";
 

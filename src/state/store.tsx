@@ -171,7 +171,7 @@ export interface Message extends Pick<import("../../shared/wire").WireMessage, "
 
 export type GroupDefaultResponder = import("../../shared/wire").GroupDefaultResponder;
 
-export interface Group extends Pick<WireGroup, "memberContext" | "queue" | "chiefAbsent" | "farMembers" | "turnsPerMember" | "defaultKind" | "crossDepartment" | "councilAvailable" | "kenBoardAvailable" | "kenReviewsAvailable" | "kenBoardState" | "kenBoardIds"> {
+export interface Group extends Pick<WireGroup, "sharedSkills" | "memberContext" | "queue" | "chiefAbsent" | "farMembers" | "turnsPerMember" | "defaultKind" | "crossDepartment" | "councilAvailable" | "kenBoardAvailable" | "kenReviewsAvailable" | "kenBoardState" | "kenBoardIds"> {
   usage?: GroupThreadUsage | null;
   id: string;
   threadId: string;

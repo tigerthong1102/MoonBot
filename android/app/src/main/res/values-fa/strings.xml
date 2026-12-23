@@ -238,6 +238,7 @@
     <string name="ui_schedule">زمان‌بندی</string>
     <string name="ui_search">جست‌وجو</string>
     <string name="ui_search_apps">جست‌وجوی برنامه‌ها</string>
+    <string name="ui_search_hint">جستجو · @ برای ربات‌ها</string>
     <string name="ui_search_threads">جست‌وجوی رشته‌ها</string>
     <string name="ui_section_name">نام بخش</string>
     <string name="ui_select_text">انتخاب متن</string>

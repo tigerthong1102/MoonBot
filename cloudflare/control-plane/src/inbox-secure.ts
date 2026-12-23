@@ -12,7 +12,7 @@ import type { InboxEnv } from "./personal-inbox-worker";
 const coordinate = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const point = z.strictObject({ kty: z.literal("EC"), crv: z.literal("P-256"), x: coordinate, y: coordinate });
 const register = z.strictObject({ encryption: point, signing: point });
-const message = z.strictObject({ nonce: z.uuid(), packet: z.string().max(180000) });
+const message = z.strictObject({ nonce: z.uuid(), packet: z.string().max(180000), source: z.int().positive().optional() });
 const index = z.int().min(0).max(privateParts - 1);
 const part = z.strictObject({ nonce: z.uuid(), index, packet: z.string().min(50).max(700000) });
 export const securePath = /^\/api\/rooms\/([0-9a-f-]{36})\/secure(?:\/(keys|enable|part|progress))?$/;
@@ -85,9 +85,9 @@ export async function secureInbox(
     const statement = db
       .prepare(
         `SELECT c.packet,c.object_id FROM inbox_sealed_parts c
-      JOIN inbox_posts p ON p.seq=c.post AND p.room=c.room
+      JOIN inbox_posts p ON coalesce(p.file_source,p.seq)=c.post
       JOIN inbox_members m ON m.room=p.room WHERE p.room=? AND m.person=? AND m.state='active'
-      AND p.seq=? AND c.part=? AND p.created>=? AND ${visiblePost}`,
+      AND p.seq=? AND p.sealed IS NOT NULL AND c.part=? AND p.created>=? AND ${visiblePost}`,
       )
       .bind(room, user, seq.data, i.data, Date.now() - retention);
     const record = await statement.first<{ packet: ArrayBuffer | null; object_id: string | null }>();
@@ -189,24 +189,34 @@ export async function secureInbox(
   await limit(db, user, "inbox_post", 60, 60000);
   const input = message.safeParse(await readBoundedJSON(req, secureBytes));
   if (!input.success) throw invalid();
-  const { nonce, packet } = input.data;
+  const { nonce, packet, source } = input.data;
   const { keys, missing } = await roster(db, room, user);
   if (!keys.length || missing.length) throw changed();
   const { parts, sender } = await authenticate(packet, { room, author: user, nonce }, keys).catch(() => {
     throw changed();
   });
   if (parts && !allowFiles(env)) throw new HTTPError(415, "attachment_blocked");
+  if (source && !parts) throw invalid();
+  // Re-use the original ciphertext only. The forwarding device supplies a
+  // newly signed envelope addressed to the verified destination devices.
+  const original = `SELECT coalesce(p.file_source,p.seq) FROM inbox_posts p
+    JOIN inbox_members m ON m.room=p.room AND m.person=?2 AND m.state='active'
+    WHERE p.seq=?10 AND p.room!=?1 AND p.sealed IS NOT NULL AND p.created>=?11 AND ${visiblePost}
+      AND EXISTS(SELECT 1 FROM inbox_posts root WHERE root.seq=coalesce(p.file_source,p.seq)
+        AND root.sealed IS NOT NULL AND root.created>=?11)`;
   // Compare the exact active key set in the same SQL statement as admission.
   const result = await db
     .prepare(
-      `INSERT INTO inbox_posts(room,author,nonce,kind,body,created,sealed)
-    SELECT ?1,?2,?3,'text',?3,?4,?5 WHERE EXISTS(${canPost}) AND EXISTS(${active})
+      `INSERT INTO inbox_posts(room,author,nonce,kind,body,created,sealed,file_source)
+    SELECT ?1,?2,?3,'text',?3,?4,?5,${source ? "("+original+")" : "NULL"} WHERE EXISTS(${canPost}) AND EXISTS(${active})
     AND ?6=(${rosterSQL}) AND EXISTS(SELECT 1 FROM inbox_device_keys WHERE session=?7 AND owner=?2 AND kid=?8)
     AND (SELECT count(*)=?9 AND coalesce(max(part),-1)=?9-1 FROM inbox_sealed_parts
-      WHERE room=?1 AND author=?2 AND nonce=?3)
-    ON CONFLICT(room,author,nonce) DO UPDATE SET nonce=excluded.nonce WHERE sealed=excluded.sealed`,
+      WHERE ${source ? "post=("+original+")" : "room=?1 AND author=?2 AND nonce=?3"})
+    ${source ? "AND NOT EXISTS(SELECT 1 FROM inbox_sealed_parts WHERE room=?1 AND author=?2 AND nonce=?3)" : ""}
+    ON CONFLICT(room,author,nonce) DO UPDATE SET nonce=excluded.nonce
+      WHERE sealed=excluded.sealed AND file_source IS excluded.file_source`,
     )
-    .bind(room, user, nonce, Date.now(), packet, keys.map((k) => k.kid).join(","), session, sender, parts)
+    .bind(room, user, nonce, Date.now(), packet, keys.map((k) => k.kid).join(","), session, sender, parts, ...source ? [source, Date.now()-retention] : [])
     .run();
   if (!result.meta.changes) throw changed();
   notify();

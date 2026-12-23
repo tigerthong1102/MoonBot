@@ -22,10 +22,10 @@ export async function actOnSkill(
   const { seat, params } = memberAccess(user, room, seq, retention, agent);
   // Shares over 8,000 characters are single-part SKILL.md attachments.
   const source = `FROM inbox_posts p JOIN inbox_members m ON m.room=p.room
-    LEFT JOIN inbox_uploads u ON u.post=p.seq
-    LEFT JOIN inbox_files f ON f.post=p.seq
+    LEFT JOIN inbox_uploads u ON u.post=coalesce(p.file_source,p.seq)
+    LEFT JOIN inbox_files f ON f.post=coalesce(p.file_source,p.seq)
     WHERE m.person=?1 AND m.state='active' AND p.room=?2 AND p.seq=?3 AND p.created>=?4
-      AND ${visiblePost} ${seat} AND coalesce(u.quarantined,f.quarantined,0)=0 AND (p.kind='skill' OR
+      AND coalesce(u.created,f.created,p.created)>=?4 AND ${visiblePost} ${seat} AND coalesce(u.quarantined,f.quarantined,0)=0 AND (p.kind='skill' OR
         (lower(coalesce(u.name,f.name))='skill.md' AND coalesce(u.size,length(f.bytes)) BETWEEN 1 AND ${maxShareBytes}))`;
   const row = await db.prepare(`SELECT p.kind,p.body,f.bytes,
     (SELECT data FROM inbox_upload_parts WHERE upload=u.id AND part=0) AS data ${source}`)

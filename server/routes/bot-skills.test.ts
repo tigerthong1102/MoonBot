@@ -13,7 +13,7 @@ import { IMPORTED_SKILLS_DIR, importedSkillListings, importedSkillsFor, readImpo
 import { personKey } from "../person-key.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { SessionRecord } from "../sessions.ts";
-import { installLibrarySkill, readLibrarySkillFile, setLibrarySkillEveryBot } from "../skill-library.ts";
+import { installLibrarySkill, librarySkillFilePath, readLibrarySkillFile, readSkillLibraryIndex, setLibrarySkillEveryBot } from "../skill-library.ts";
 import type { Store } from "../store.ts";
 import { installSkill, listSkills, readSkillFile, resolveBotSkills } from "../skills.ts";
 import { skillsSystemPrompt } from "../skills-index.ts";
@@ -31,12 +31,13 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
 });
 
-async function serve(botId: string) {
-  const store = { bot: (id: string) => (id === botId ? { id } : undefined), bots: [] } as unknown as Store;
+async function serve(botId: string, rooms?: Partial<Store>, service = false) {
+  const store = { bot: (id: string) => (id === botId ? { id } : undefined), bots: [], ...rooms } as unknown as Store;
   const routes = [createBotSkillsRoutes({
     store,
     cfg: {} as AppConfig,
     visibleBot: () => true,
+    visibleThread: (_, id) => id !== "private",
     listBotSkills: (bot) => listSkills(bot.id),
     readBotSkillFile: (bot, name) => readSkillFile(bot.id, name),
     toggleWorkspaceSkill: () => null,
@@ -45,7 +46,7 @@ async function serve(botId: string) {
   })];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
-    const auth = { kind: "loopback", scopes: ["admin"] } as unknown as RequestAuth;
+    const auth = { kind: "loopback", trust: service ? "service" : "owner", scopes: ["admin"] } as unknown as RequestAuth;
     if (!await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth, json, readBody })) json(res, 404, {});
   });
   servers.push(server);
@@ -541,4 +542,48 @@ describe("a bot's opt-outs from every-bot skills", () => {
       chmodSync(dirname(optOutFile("opt-out-unreadable")), 0o700);
     }
   });
+});
+
+it("shares only approved library references and rechecks both groups and the selected bot", async () => {
+  const name = "weekly-brief";
+  expect(installLibrarySkill({ name, source: "lib", instructions: SKILL.replace("pdf-forms", name), reviewState: "approved" })).toMatchObject({ name });
+  const { importedAt } = readSkillLibraryIndex()[name]!;
+  const ref = { name, importedAt };
+  const groups = ["source", "target", "private", "dm"].map(id => ({
+    id, threadId: id, memberIds: ["lead"], dm: id === "dm", sharedSkills: [] as (typeof ref)[],
+  }));
+  const patchBot = vi.fn();
+  const patchGroup = vi.fn((id, patch) => Object.assign(groups.find(g => g.id === id)!, patch));
+  const rooms = { group: (id: string) => groups.find(g => g.id === id), patchGroup, patchBot } as unknown as Partial<Store>;
+  const base = await serve("lead", rooms);
+  const write = async (room: string, extra: Record<string, unknown>, server = base) => fetch(server + "/api/skills-library/rooms/" + room, {
+    method: "POST", body: JSON.stringify({ ...ref, action: "share", ...extra }),
+  });
+  const forward = { action: "forward", from: "source" };
+  expect((await write("source", {}, await serve("lead", rooms, true))).status).toBe(403);
+  expect((await write("private", {})).status).toBe(404);
+  expect((await write("dm", {})).status).toBe(404);
+  expect((await write("source", { body: SKILL })).status).toBe(400);
+  expect((await write("source", { importedAt: "old" })).status).toBe(409);
+  expect((await write("target", forward)).status).toBe(404);
+  expect(await (await write("source", {})).json()).toEqual({ sharedSkills: [ref] });
+  expect((await write("source", {})).status).toBe(200);
+  expect(patchGroup).toHaveBeenCalledTimes(1);
+  expect((await write("target", { action: "forward", from: "private" })).status).toBe(404);
+  expect(await (await write("target", forward)).json()).toEqual({ sharedSkills: [ref] });
+  expect(patchBot).not.toHaveBeenCalled();
+  const assign = async () => fetch(base + "/api/bots/lead/skills-library", {
+    method: "PATCH", body: JSON.stringify({ name, assigned: true, sharedIn: { id: "source", importedAt } }),
+  });
+  groups[0]!.memberIds = [];
+  expect((await assign()).status).toBe(409);
+  groups[0]!.memberIds = ["lead"];
+  expect((await assign()).status).toBe(200);
+  expect(patchBot).toHaveBeenCalledWith("lead", { assignedSkills: [name] });
+  writeFileSync(librarySkillFilePath(name), "changed");
+  expect((await assign()).status).toBe(409);
+  expect((await write("target", forward)).status).toBe(409);
+  expect(await (await write("source", { action: "remove" })).json()).toEqual({ sharedSkills: [] });
+  expect((await write("target", forward)).status).toBe(404);
+  expect(groups[1]!.sharedSkills).toEqual([ref]);
 });

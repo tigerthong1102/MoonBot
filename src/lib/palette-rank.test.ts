@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { rankByName } from "./palette-rank";
+import { identityMatches, rankByName } from "./palette-rank";
 
 const names = (items: Array<{ name: string }>) => items.map((i) => i.name);
 
@@ -31,4 +31,12 @@ describe("rankByName", () => {
     expect(names(rankByName(items, ""))).toEqual(["Momo", "Moss"]);
     expect(names(rankByName(items, "   "))).toEqual(["Momo", "Moss"]);
   });
+});
+
+it("only finds identities with @ and prioritizes exact names over partial matches", () => {
+  const rows = ["Team José","Josef","José","Jose","Đức"].map(name => ({name}));
+  expect(identityMatches(rows, "Jose")).toEqual([]);
+  expect(identityMatches(rows, "@")).toEqual(rows);
+  expect(names(identityMatches(rows, "  @jose"))).toEqual(["José","Jose","Josef","Team José"]);
+  expect(names(identityMatches(rows, "@duc"))).toEqual(["Đức"]);
 });

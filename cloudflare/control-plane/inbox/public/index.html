@@ -5,11 +5,12 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content" />
     <title data-i18n="personalInbox.pageTitle">Messages · StartupBot</title>
     <link rel="stylesheet" href="/inbox-skins.css" />
-    <link rel="stylesheet" href="/inbox.css?v=8" />
+    <link rel="stylesheet" href="/inbox.css?v=9" />
     <link rel="stylesheet" href="/messages.css?v=3" />
     <link rel="stylesheet" href="/inbox-preferences.css" />
     <link rel="stylesheet" href="/inbox-share.css" />
-    <script type="module" src="/inbox.js?v=24"></script>
+    <link rel="modulepreload" href="/inbox-messages.js" />
+    <script type="module" src="/inbox.js?v=25"></script>
   </head>
   <body>
     <header>
@@ -17,7 +18,8 @@
       ><span id="account"></span><label id="language-control"><span class="sr" data-i18n="personalInbox.language">Language</span><inbox-select id="mail-lang"></inbox-select></label><button class="ui-button" id="logout" hidden data-i18n="personalInbox.logout">Sign out</button>
     </header>
     <main>
-      <h1 class="sr" data-i18n="personalInbox.messages">Messages</h1>
+      <h1 id="messages-title" class="sr" data-i18n="personalInbox.messages">Messages</h1>
+      <progress id="startup-progress" class="inbox-progress" aria-labelledby="messages-title"></progress>
       <p role="status" id="status"></p>
       <div aria-live="polite"><button type="button" id="message-alert" hidden></button></div>
       <button type="button" class="ui-button" id="startup-retry" data-i18n="chat.retry" hidden>Retry</button>
@@ -50,12 +52,20 @@
           <label><span data-i18n="personalInbox.humanUsername">Username</span><input name="username" dir="ltr" required
             pattern="[A-Za-z][A-Za-z0-9_\-]{2,29}" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
           <p data-i18n="personalInbox.groupTwinHandleTerms"></p>
+          <label><span data-i18n="settings.profile.name">Your name</span><input name="displayName" dir="auto" maxlength="60" pattern="[^@]*" autocomplete="off"></label>
+          <label><span data-i18n="personalInbox.groupTwinTitle">AI Twin</span><input name="twinName" dir="auto" maxlength="60" pattern="[^@]*" autocomplete="off"></label>
           <button class="ui-button" type="button" id="username-cancel" data-i18n="common.cancel" hidden>Cancel</button>
           <p id="twin-username-error" role="status" hidden></p>
           <button class="ui-button" type="submit" data-i18n="personalInbox.twinUsernameSave">Save username</button>
         </form>
       </section>
-      <div id="join-prompt" hidden><strong dir="auto" id="join-title"></strong> <button class="ui-button" id="join-button" data-i18n="personalInbox.joinByLink">Join group via link</button></div>
+      <div id="join-prompt" hidden>
+        <strong dir="auto" id="join-title" role="status"></strong>
+        <button class="ui-button" id="join-button" data-i18n="personalInbox.joinByLink">Join group via link</button>
+        <button class="ui-icon-button round" id="join-close" type="button" data-i18n-aria-label="common.close" data-i18n-title="common.close">
+          <svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-close"></use></svg>
+        </button>
+      </div>
       <div id="inbox" hidden>
         <aside>
           <div id="return-link"></div>
@@ -84,7 +94,8 @@
               <button type="submit" class="ui-button" id="invite-chat" data-i18n="personalInbox.sendInvitation" hidden>Send invitation</button>
             </form>
           </details>
-          <label class="search"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-search"></use></svg><input dir="auto" type="search" id="filter" maxlength="254" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search conversations" data-i18n-placeholder="personalInbox.search" aria-label="Search conversations" data-i18n-aria-label="personalInbox.search" /></label>
+          <label class="search"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-search"></use></svg><input dir="auto" type="search" id="filter" maxlength="254" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search · @ for people or bots" data-i18n-placeholder="personalInbox.searchHint" aria-label="Search · @ for people or bots" data-i18n-aria-label="personalInbox.searchHint" /></label>
+          <div id="search-scopes" role="group" data-i18n-aria-label="sidebar.search" hidden></div>
           <nav id="rooms" aria-label="Conversations" data-i18n-aria-label="personalInbox.conversations"></nav>
           <button class="ui-button" id="my-twin" type="button" hidden><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-skill"></use></svg><span></span></button>
           <button class="ui-button" id="open-saved" ><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-bookmark"></use></svg><span data-i18n="personalInbox.saved">Your skills and tasks</span></button>
@@ -182,7 +193,7 @@
                 <button class="ui-button" type="submit" data-i18n="personalInbox.sendInvitation">Send invitation</button>
               </form>
               <div id="room-tabs"></div>
-              <input type="search" id="member-filter" data-i18n-placeholder="sidebar.search" data-i18n-aria-label="sidebar.search">
+              <input type="search" id="member-filter" dir="auto" autocapitalize="off" spellcheck="false" data-i18n-placeholder="personalInbox.searchHint" data-i18n-aria-label="personalInbox.searchHint">
               <div id="room-results" hidden></div>
               <ul id="members"></ul>
               <div id="manage"></div>
@@ -197,6 +208,7 @@
               <button type="button" id="find-next" class="ui-icon-button round" data-i18n-aria-label="chat.find.next" data-i18n-title="chat.find.next" ><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-next"></use></svg></button>
               <button type="button" id="find-close" class="ui-icon-button round" data-i18n-aria-label="chat.find.close" data-i18n-title="chat.find.close" ><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-close"></use></svg></button>
             </div>
+            <div id="find-results" hidden></div>
             <div id="timeline">
               <img alt="" id="conversation-paper" hidden />
               <div id="history" role="region" tabindex="0" data-i18n-aria-label="personalInbox.messages">

@@ -13913,6 +13913,27 @@
         "th": {"stringUnit": {"state": "translated", "value": "ค้นหาแชท"}},
         "fa": {"stringUnit": {"state": "translated", "value": "جست‌وجوی گفت‌وگوها"}}
       }},
+    "Search · @ for bots": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Search · @ for bots"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Suche · @ für Bots"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Buscar · @ para bots"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Rechercher · @ pour les bots"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "खोजें · बॉट के लिए @"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "検索 · ボットは @ から"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Buscar · @ para bots"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索 · 输入 @ 查找机器人"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "搜尋 · 輸入 @ 尋找機器人"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Пошук · @ для ботів"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tìm kiếm · @ để tìm bot"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Ara · Bot için @"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Szukaj · @ dla botów"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Поиск · @ для ботов"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Cerca · @ per bot"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "검색 · 봇은 @로 검색"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Cari · @ untuk bot"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ค้นหา · ใช้ @ เพื่อค้นหาบอต"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "جستجو · @ برای ربات‌ها"}}
+      }},
     "Search threads": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Search threads"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Tìm kiếm luồng"}},

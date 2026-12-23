@@ -238,6 +238,7 @@
     <string name="ui_schedule">排程</string>
     <string name="ui_search">搜尋</string>
     <string name="ui_search_apps">搜尋應用程式</string>
+    <string name="ui_search_hint">搜尋 · 輸入 @ 尋找機器人</string>
     <string name="ui_search_threads">搜尋對話</string>
     <string name="ui_section_name">分區名稱</string>
     <string name="ui_select_text">選取文字</string>

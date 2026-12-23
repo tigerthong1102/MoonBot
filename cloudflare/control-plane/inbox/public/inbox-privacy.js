@@ -1,53 +1,10 @@
+import { deliverPrivate, path, pinned } from "./inbox-delivery.js";
 import { t } from "./inbox-i18n.js";
 // Never pass a clear draft, file, preview or file name to the network transport.
 const cryptography = () => import("./inbox-private-crypto.js");
-const path = (room) => "rooms/" + room + "/secure";
-const pinned = (owner, room) => "inbox:protected:" + owner + ":" + room;
 const trusted = (owner, room, code) => pinned(owner, room) + ":" + code;
 const readable = (code) => code.match(/.{1,5}/g).join(" ");
 const pending = new Map();
-
-export async function deliverPrivate(api, room, item, signal) {
-  const { owner, code } = item.secure;
-  const nonce = item.nonce;
-  let start = 0, received;
-  if (item.restored || item.attempted) {
-    const result = await api(path(room) + "/progress?nonce=" + nonce, undefined, signal);
-    if (result.sent) return;
-    start = result.uploaded;
-    if (result.received) received = new Set(result.received);
-  }
-  const sealed = await item.secure.envelope;
-  if (!sealed || sealed.error) throw Error(sealed?.error || "upload_unavailable");
-  const requireVerified = () => {
-    if (localStorage.getItem(pinned(owner, room)) !== code) throw Error("devices_changed");
-  };
-  requireVerified();
-  item.attempted = true;
-  const binary = sealed.parts[0]?.type === "application/octet-stream";
-  const width = binary ? 3 : 1;
-  let completed = start;
-  for (let offset = received ? 0 : start; offset < sealed.parts.length; offset += width) {
-    const batch = sealed.parts.slice(offset, offset + width);
-    const results = await Promise.allSettled(batch.map(async (part, n) => {
-      const index = offset + n;
-      if (received?.has(index)) return;
-      if (binary) {
-        requireVerified();
-        await api(path(room) + "/part?nonce=" + nonce + "&index=" + index, part, signal);
-      } else {
-        const packet = typeof part === "string" ? part : await part.text();
-        requireVerified();
-        await api(path(room) + "/part", { nonce, index, packet }, signal);
-      }
-      item.progress?.(Math.floor(99 * ++completed / sealed.parts.length));
-    }));
-    const error = results.find(r => r.status === "rejected");
-    if (error) throw error.reason;
-  }
-  requireVerified();
-  return api(path(room), { nonce, packet: sealed.packet }, signal);
-}
 
 export function privacyControls({ el, icon, node, api, refresh, fail, active, paint }) {
   const badge = el("privacy"),
@@ -220,6 +177,9 @@ export function privacyControls({ el, icon, node, api, refresh, fail, active, pa
         p.body = body;
         p.verified = true;
         if (attachment) {
+          const delivery = attachment.delivery ?? target;
+          // Keep key material out of serialized posts, UI state and retry records.
+          p.forwardPrivate = () => ({ ...attachment, delivery });
           p.kind = "file";
           p.body = attachment.name;
           p.fileSize = attachment.size;
@@ -240,7 +200,7 @@ export function privacyControls({ el, icon, node, api, refresh, fail, active, pa
                   const url = path(s.id) + "/part?post=" + p.seq + "&index=" + index;
                   const packet = binary ? await api(url + "&format=binary") : (await api(url)).packet;
                   if (!valid()) throw Error("unavailable");
-                  const data = await openPart(packet, target, index, attachment.key);
+                  const data = await openPart(packet, delivery, index, attachment.key);
                   const partBytes = binary ? 4194304 : 524288;
                   check(data.length === Math.min(partBytes, attachment.size - index * partBytes));
                   return data;
@@ -292,15 +252,16 @@ export function privacyControls({ el, icon, node, api, refresh, fail, active, pa
   function stage(room, items) {
     const s = state;
     if (!current(s) || !s.ready || !s.locked || room.id !== s.id) throw Error("devices_changed");
-    if (items.some((i) => i.share || i.sender || (i.file && !s.files) || (i.kind && i.kind !== "text")))
+    if (items.some((i) => i.share || i.sender || ((i.file || i.forwardPrivate) && !s.files) || (i.kind && i.kind !== "text")))
       throw Error("attachment_blocked");
     return items.map((item) => {
       const target = { room: s.id, author: s.owner, nonce: item.nonce };
+      const { forwardPrivate, source, ...display } = item;
       const envelope = cryptography()
         // Keep large encrypted batches outside the IndexedDB structured clone size limit.
-        .then(({ seal }) => seal(s.local, s.keys, target, item.body || "", item.file, part => new Blob([part])))
+        .then(({ seal }) => seal(s.local, s.keys, target, forwardPrivate ? "" : item.body || "", item.file, part => new Blob([part]), forwardPrivate?.()))
         .catch((error) => ({ error: error.message }));
-      return { ...item, secure: { owner: s.owner, code: s.code, envelope } };
+      return { ...display, secure: { owner: s.owner, code: s.code, envelope, source } };
     });
   }
   async function send(room, item, signal) {

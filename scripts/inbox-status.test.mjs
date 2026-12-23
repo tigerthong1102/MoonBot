@@ -87,3 +87,26 @@ it("aborts stalled profile reads before the native readiness timeout and stops a
   expect(read).toHaveBeenCalledTimes(2);
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it("waits out a dropped read and distinguishes reconnection from a failed action", () => {
+  vi.useFakeTimers();
+  const el = {textContent:""};
+  const notices = inboxStatus(el);
+  notices.reconnecting("Reconnecting…");
+  vi.advanceTimersByTime(2500);
+  notices.restored();
+  vi.advanceTimersByTime(4000);
+  expect(el.textContent).toBe("");
+  notices.reconnecting("Reconnecting…");
+  vi.advanceTimersByTime(2500);
+  notices.reconnecting("Reconnecting…");
+  vi.advanceTimersByTime(800);
+  expect(el.textContent).toBe("Reconnecting…");
+  notices.restored();
+  expect(el.textContent).toBe("");
+  notices.reconnecting("Reconnecting…");
+  notices.show("Check your draft", true);
+  vi.advanceTimersByTime(5000);
+  notices.restored();
+  expect(el.textContent).toBe("Check your draft");
+});

@@ -164,8 +164,11 @@ describe("a language switch", () => {
     await settle();
     const field = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')?.placeholder;
     const before = field();
+    expect(before).toBe(t("personalInbox.searchHint"));
+    expect(before).toContain("@");
     await speak("pt-br");
-    expect(field()).toBe(t("commandPalette.searchPlaceholder"));
+    expect(field()).toBe(t("personalInbox.searchHint"));
+    expect(field()).toContain("@");
     expect(field()).not.toBe(before);
   });
 });

@@ -238,6 +238,7 @@
     <string name="ui_schedule">スケジュール</string>
     <string name="ui_search">検索</string>
     <string name="ui_search_apps">アプリを検索</string>
+    <string name="ui_search_hint">検索 · ボットは @ から</string>
     <string name="ui_search_threads">スレッドを検索</string>
     <string name="ui_section_name">セクション名</string>
     <string name="ui_select_text">テキストを選択</string>

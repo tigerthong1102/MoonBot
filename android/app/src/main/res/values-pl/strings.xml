@@ -238,6 +238,7 @@
     <string name="ui_schedule">Harmonogram</string>
     <string name="ui_search">Szukaj</string>
     <string name="ui_search_apps">Szukaj aplikacji</string>
+    <string name="ui_search_hint">Szukaj · @ dla botów</string>
     <string name="ui_search_threads">Szukaj wątków</string>
     <string name="ui_section_name">Nazwa sekcji</string>
     <string name="ui_select_text">Zaznacz tekst</string>

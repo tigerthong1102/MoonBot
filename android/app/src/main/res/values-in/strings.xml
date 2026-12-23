@@ -238,6 +238,7 @@
     <string name="ui_schedule">Jadwal</string>
     <string name="ui_search">Cari</string>
     <string name="ui_search_apps">Cari aplikasi</string>
+    <string name="ui_search_hint">Cari · @ untuk bot</string>
     <string name="ui_search_threads">Cari percakapan</string>
     <string name="ui_section_name">Nama bagian</string>
     <string name="ui_select_text">Pilih teks</string>

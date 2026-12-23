@@ -12,6 +12,8 @@ private enum RosterTab { case home, bots, messages, search }
 struct ChatListView: View {
     @EnvironmentObject private var session: Session
     @State private var query = ""
+    private var searchTerm: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var findingBot: Bool { searchTerm.hasPrefix("@") }
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @State private var path = NavigationPath()
     @State private var searchHits: [SearchHit] = []
@@ -108,7 +110,7 @@ struct ChatListView: View {
             .task(id: SearchRequest(query: query, clearRevisions: session.state.clearRevisions)) {
                 searchHits = []
                 let expected = query
-                guard expected.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else {
+                guard !findingBot, searchTerm.count >= 2 else {
                     searching = false
                     return
                 }
@@ -118,7 +120,7 @@ struct ChatListView: View {
                 }
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled, query == expected else { return }
-                let hits = await session.search(expected)
+                let hits = await session.search(searchTerm)
                 guard !Task.isCancelled, query == expected else { return }
                 searchHits = hits
             }
@@ -154,7 +156,7 @@ struct ChatListView: View {
                                 }
                             }
                         } else {
-                            if !searchHits.isEmpty {
+                            if !findingBot && !searchHits.isEmpty {
                                 HStack {
                                     sectionLabel(Text("Messages"))
                                     Spacer()
@@ -177,17 +179,19 @@ struct ChatListView: View {
                                     .buttonStyle(.plain)
                                     .padding(.horizontal, 16)
                                 }
-                                sectionLabel(Text("Threads"))
-                                    .padding(.top, 14)
-                                    .padding(.bottom, 4)
-                            } else if searching {
+                            } else if searching && !findingBot {
                                 ProgressView()
                                     .controlSize(.small)
                                     .frame(maxWidth: .infinity)
                                     .padding(.top, 24)
                             }
 
-                            botRows(chats)
+                            if !chats.isEmpty {
+                                sectionLabel(findingBot ? Text("Bots") : Text("Threads"))
+                                    .padding(.top, 14)
+                                    .padding(.bottom, 4)
+                                botRows(chats)
+                            }
                         }
                     }
                     .padding(.bottom, 12)
@@ -424,7 +428,7 @@ struct ChatListView: View {
                     )
                 }
                 .buttonStyle(.plain)
-                if case let .bot(bot) = summary.chat {
+                if !findingBot, case let .bot(bot) = summary.chat {
                     BotThreadTree(
                         botID: bot.id, query: $query,
                         expanded: Binding(
@@ -455,7 +459,8 @@ struct ChatListView: View {
         HStack(spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search threads", text: $query)
+                TextField("Search threads", text: $query, prompt: Text("Search · @ for bots"))
+                    .accessibilityIdentifier("roster-search")
                     .submitLabel(.search)
                     .onSubmit { searchFocused = false }
                     .autocorrectionDisabled()
@@ -541,11 +546,22 @@ struct ChatListView: View {
         guard !query.isEmpty else {
             return all.filter { if case .bot = $0.chat { return true } else { return false } }
         }
-        return all.filter {
-            $0.chat.name.localizedCaseInsensitiveContains(query)
-                || $0.chat.subtitle.localizedCaseInsensitiveContains(query)
-                || $0.preview.localizedCaseInsensitiveContains(query)
-                || matchesThread($0.chat)
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        if findingBot {
+            let name = String(searchTerm.dropFirst()).trimmingCharacters(in: .whitespaces)
+            return all.compactMap { row -> (ChatSummary, Int)? in
+                guard case .bot = row.chat else { return nil }
+                if name.isEmpty { return (row, 0) }
+                guard let range = row.chat.name.range(of: name, options: options) else { return nil }
+                let score = range.lowerBound == row.chat.name.startIndex ? (range.upperBound == row.chat.name.endIndex ? 0 : 1) : 2
+                return (row, score)
+            }.sorted { $0.1 < $1.1 }.map { $0.0 }
+        }
+        return all.filter { row in
+            if case .room = row.chat, row.chat.name.range(of: searchTerm, options: options) != nil { return true }
+            return row.chat.subtitle.localizedCaseInsensitiveContains(searchTerm)
+                || row.preview.localizedCaseInsensitiveContains(searchTerm)
+                || matchesThread(row.chat)
         }
     }
 

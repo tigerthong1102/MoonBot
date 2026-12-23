@@ -35,7 +35,7 @@ module.exports = async function verifyGenerated({ d, b, mobile, cfg, until, dela
   const peer = new BrowserWindow({show:false,webPreferences:{partition:"temporary-generated-peer",contextIsolation:true,sandbox:true}});
   try {
     await peer.webContents.session.cookies.set({url:cfg.origin,...cfg.cookies[3],path:"/",secure:true,httpOnly:true});
-    await peer.loadURL(cfg.origin);
+    await peer.loadURL(cfg.origin + "/?lang=en");
     const selector = JSON.stringify('button[data-room="'+cfg.room+'"]');
     await until(peer, '!!document.querySelector('+selector+')');
     await js(peer, 'document.querySelector('+selector+').click()');
@@ -93,6 +93,10 @@ module.exports = async function verifyGenerated({ d, b, mobile, cfg, until, dela
       JSON.stringify(cfg.answer)+'))';
     const attribution = await js(peer, 'import("/inbox-i18n.js").then(({t})=>t("personalInbox.generatedAttribution",{owner:"owner@example.test"}))');
     await until(peer, '('+visibleReply+')?.querySelector("small")?.textContent.includes('+JSON.stringify(attribution)+')');
+    const label = await js(peer, '('+visibleReply+').querySelector("small").innerText');
+    assert.match(label, /^@AITwin\.fixture-/);
+    assert.equal(await js(peer, '('+visibleReply+').querySelector(".named-twin-author").textContent'), "AI Twin");
+    assert.ok(await js(peer, '('+visibleReply+').querySelector("small").title.includes('+JSON.stringify(attribution)+')'));
     const expected = [cfg.answer];
     if (cfg.renewalCycle) {
       const status = () => js(b, '(async()=>(await(await fetch("/api/twin-generated")).json()).grant)()');

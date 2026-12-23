@@ -57,6 +57,7 @@ test("temporary sessions cannot act as email users or resume by API key",async t
     const who=await (await request("/api/auth/session",cookie)).json();
     assert.equal(id,who.id);
     assert.deepEqual(who.scopes,["client"]);
+    assert.equal(who.personalBotControls,true);
     assert(!who.email);
     assert(who.expiresAt>Date.now()+179*86400000);
     owners.add(who.environmentId);

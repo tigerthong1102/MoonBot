@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import { readReportLink } from "./lib/report-link";
+import { PersonalBotControls } from "./lib/personal-bot-controls";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -138,6 +139,9 @@ async function chooseRoot(): Promise<React.ReactNode> {
   }
   const { default: App } = await (appPage ?? loadApp());
   void loadTheme();
+  if (hosted && session.kind === "session" && session.personalBotControls && !session.team && !session.cloudGuest) {
+    return <PersonalBotControls.Provider value><App /></PersonalBotControls.Provider>;
+  }
   return <App />;
 }
 

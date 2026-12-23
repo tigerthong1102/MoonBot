@@ -19,7 +19,7 @@ export interface TeamSession { id: string; name: string; role: string }
 
 export type SessionState =
   | { kind: "loopback"; trust?: "service"; speaker?: string }
-  | { kind: "session"; id: string; webConnected?: boolean; label: string; email?: string; scopes: string[]; expiresAt: number; cloudGuest?: true; openedThreads?: string[]; reactor?: string; speaker?: string; team?: TeamSession; teamSignIn?: string }
+  | { kind: "session"; id: string; webConnected?: boolean; personalBotControls?: true; label: string; email?: string; scopes: string[]; expiresAt: number; cloudGuest?: true; openedThreads?: string[]; reactor?: string; speaker?: string; team?: TeamSession; teamSignIn?: string }
   | { kind: "unauthenticated"; error: string; errorKey?: string }
   | { kind: "unreachable"; error: string; code?: WorkspaceMaintenanceCode };
 
@@ -77,6 +77,7 @@ export async function readSessionState(fetchImpl: typeof serverFetch = serverFet
       kind: "session",
       id: record.id,
       ...(typeof record.webConnected === "boolean" ? { webConnected: record.webConnected } : {}),
+      ...(record.personalBotControls === true ? { personalBotControls: true } : {}),
       label: typeof record.label === "string" ? record.label : "",
       ...(typeof record.email === "string" ? { email: record.email } : {}),
       scopes: Array.isArray(record.scopes) ? record.scopes.filter((s): s is string => typeof s === "string") : [],

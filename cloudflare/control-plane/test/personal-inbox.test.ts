@@ -780,7 +780,7 @@ it("lets members invite only their bots and only managers remove them, even duri
   expect((await cmd(b,"remove",{bot:second})).status).toBe(409);
   const start=async()=>{
     const round=uuid();
-    expect((await cmd(b,"start",{round,first,second,topic:"Compare two approaches",locale:"vi"})).status).toBe(200);
+    expect((await cmd(b,"start",{round,first,second,topic:"Compare two approaches",locale:"fil"})).status).toBe(200);
     return round;
   };
   await call(room+"/moderate",a.cookie,{action:"mute",person:b.id});
@@ -794,8 +794,9 @@ it("lets members invite only their bots and only managers remove them, even duri
   expect(await (await call(room+"/bots",a.cookie)).json()).toMatchObject({round:{topic:"Compare two approaches"}});
   expect(await (await call("bot-turns",b.cookie)).json()).toEqual({jobs:[]});
   expect(await (await call("bot-turns",a.cookie)).json()).toEqual({jobs:[{bot:first,room:id}]});
-  const claim=async(who:typeof a,bot:string)=>(await cmd(who,"claim",{bot})).json<{job:null|{claim:string;prior:string|null}}>();
+  const claim=async(who:typeof a,bot:string)=>(await cmd(who,"claim",{bot})).json<{job:null|{claim:string;prior:string|null;locale:string}}>();
   const one=(await claim(a,first)).job!;
+  expect(one.locale).toBe("fil");
   expect(one.prior).toBeNull();expect((await claim(a,first)).job).toBeNull();
   const reply={round,bot:first,claim:one.claim,text:"First suggestion"};
   expect((await cmd(b,"reply",reply)).ok).toBe(false);expect((await cmd(a,"reply",reply)).ok).toBe(true);

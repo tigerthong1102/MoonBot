@@ -10,6 +10,7 @@ import { groupManager } from "./inbox-group";
 
 type BotRow = Record<string, string | number | null>;
 const uuid = z.uuid();
+const botLocale = z.string().regex(/^[a-z]{2,3}(?:-[a-z]{2})?$/);
 const dbNow = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
 const actions = z.discriminatedUnion("action", [
   z.object({
@@ -24,14 +25,14 @@ const actions = z.discriminatedUnion("action", [
   z.object({ action: z.literal("add"), bot: uuid }),
   z.object({ action: z.enum(["remove","ban","unban","mute","unmute"]), bot: uuid }),
   z.object({ action: z.literal("create"), round:uuid, bot:uuid, artifact:z.enum(["skill","plugin","file"]),
-    topic:z.string().trim().min(1).max(1600), locale:z.string().regex(/^[a-z]{2}(?:-[a-z]{2})?$/) }),
+    topic:z.string().trim().min(1).max(1600), locale:botLocale }),
   z.object({
     action: z.literal("start"),
     round: uuid,
     first: uuid,
     second: uuid,
     topic: z.string().trim().min(1).max(1800),
-    locale: z.string().regex(/^[a-z]{2}(?:-[a-z]{2})?$/),
+    locale: botLocale,
   }),
   z.object({ action: z.literal("stop"), round: uuid }),
   z.object({ action: z.literal("claim"), bot: uuid }),

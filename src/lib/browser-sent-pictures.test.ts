@@ -51,3 +51,11 @@ it("distinguishes automatically generated descriptions from real captions after 
   expect(generatedPhotoPrompt(sentPictures("chat","typed"))).toBe(false);
   expect(generatedPhotoPrompt(sentPictures("other","auto"))).toBe(false);
 });
+
+it("does not cache PDF pages as sent pictures alongside photos", () => {
+  scopePictures("session");
+  rememberPictures("main", "mixed", [jpeg, jpeg+"AAAA"], false, [false,true]);
+  expect(sentPictures("main","mixed")).toEqual([jpeg+"AAAA"]);
+  rememberPictures("main", "pages", jpeg, false, [false]);
+  expect(sentPictures("main","pages")).toBeUndefined();
+});

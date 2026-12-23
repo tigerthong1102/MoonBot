@@ -28,8 +28,8 @@ function pictureKey(thread: string, sendId: string) {
   return scope + JSON.stringify([thread, sendId]);
 }
 
-export function rememberPictures(thread: string, sendId: string, input: string | string[], auto = false) {
-  const pictures = Array.isArray(input) ? [...input] : [input];
+export function rememberPictures(thread: string, sendId: string, input: string | string[], auto = false, mask?: readonly boolean[]) {
+  const pictures = (Array.isArray(input) ? input : [input]).filter((_,i)=>!mask || mask[i]);
   if (!scope || !valid(pictures)) return;
   const key = pictureKey(thread, sendId);
   live.delete(key);

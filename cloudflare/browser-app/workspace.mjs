@@ -1,3 +1,4 @@
+import {clearPictures,pictureUsage,reservePictures,pagePictures,photoSelection,pictureResponse,pictureSchema,savePictures,unlinkPictures} from "./pictures.mjs";
 import {configureRoom,planRoom,answerRoom} from "./room-turns.mjs";
 import { normalizeConnectorScopes } from "../../shared/connector-scopes.ts";
 import {webTwin} from "./twin.mjs";
@@ -58,6 +59,7 @@ function bot(name) {
     modelSelection:defaultModel, waitingForTeammates:false, tasks:[main] };
 }
 const schema = [
+  ...pictureSchema,
   "CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, owner TEXT NOT NULL, prefs TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS messages (seq INTEGER PRIMARY KEY, thread TEXT NOT NULL, data TEXT NOT NULL, send TEXT UNIQUE)",
@@ -179,7 +181,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     const page=messages(thread,count,before?.seq);
     const activeLeafId=selected??page.activeLeafId;
     const anchor=before ? before.parent : activeLeafId;
-    if (!anchor) return {...page,activeLeafId};
+    if (!anchor) return pagePictures(sql,thread,{...page,activeLeafId});
     let visible=lineage(page.messages,anchor);
     const incomplete=!visible.length || (visible[0].parentId && visible[0]!==page.messages[0]);
     if (incomplete) {
@@ -199,7 +201,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
         if (missing.length) page.messages=[...page.messages,...missing].sort((a,b)=>a.at-b.at);
       }
     }
-    return {...page,activeLeafId};
+    return pagePictures(sql,thread,{...page,activeLeafId});
   }
   function branch(thread,leaf,rows) {
     if (!leaf) return [];
@@ -250,6 +252,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
   }
   const groupView=g=>({...g,...roomMessages(g)});
   function deleteThread(id) {
+    unlinkPictures(sql,id);
     sql("DELETE FROM notes WHERE path=?","thread/"+id);
     sql("DELETE FROM messages WHERE thread=?",id);
     sql("DELETE FROM requests WHERE thread=?",id);
@@ -282,6 +285,8 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       if (!["openai","anthropic","gemini","grok","openrouter","mistral","qwen","glm","groq","kimi"].includes(selected.instanceId))
         return fail(422,"Choose a model with image input");
     }
+    const photos=!temporary && data.webImage ? photoSelection(data) : [];
+    if (!photos) return fail(422,"Invalid photo selection");
     const expected=room ? data.webMembers?.[a.id] : data.webSelection;
     if ((expected || selected.effort || (data.webImage && a.imageModelSelection) || selected.instanceId!==selection.instanceId) && !same(expected,selected))
       return fail(409,"The model changed. Check your selection before sending.");
@@ -333,6 +338,8 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     // that load the last 200 messages together, and never silently clip a prompt.
     const stored=large ? text.slice(0,text.indexOf("<pasted-text "))+"[📎 · "+Math.ceil(new TextEncoder().encode(text).length/1024)+" KB]" : text;
     const userMessage = { ...note, ...(data.webImage && {webPhoto:true}), id:uuid(), role:"user", text:stored, kind:"text", at:Date.now(), parentId, sendId };
+    const reservedBytes=reservePictures(sql,photos,runningTurns);
+    if (reservedBytes===null) return fail(413,"Attachment storage is full. Clear old attachments in Settings → Data.");
     sql("INSERT INTO requests VALUES(?,?,?,?)",sendId,thread,Date.now(),"running");
     // Search receives conversation context only under the user's history
     // setting. Never add profiles, private notes or custom skill documents.
@@ -362,7 +369,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     const controller=new AbortController();
     const {signal}=controller;
     const stopped=new Promise(resolve=>signal.addEventListener("abort",()=>resolve(null),{once:true}));
-    runningTurns.set(sendId,{thread,controller});
+    runningTurns.set(sendId,{thread,controller,reservedBytes});
     const run=()=>Promise.race([generate(instructions,[...context,turn],selected,meter,onRejected,search,apps,signal),stopped]);
     try {
       if (large) userMessage.webRequestHash=await requestHash();
@@ -410,6 +417,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       [{role:"bot",kind:"text",modelSelection:selected,...(usage && {webUsage:usage}),text:output}];
     commit(()=>{
       sql("INSERT INTO messages(thread,data,send) VALUES(?,?,?)",thread,JSON.stringify(userMessage),sendId);
+      savePictures(sql,thread,userMessage.id,photos,data.webPhotoOnly===true);
       let parent=userMessage;
       for (const answer of replies) {
         const reply={...note,...answer,id:uuid(),parentId:parent.id,at:Date.now()};
@@ -444,6 +452,11 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
   }
   async function handle(url,method,data,generate) {
     const path = url.pathname, read = method === "GET", post = method === "POST", patch = method === "PATCH";
+    if (path==="/api/attachment-storage" && !temporary) {
+      if (read) return json(pictureUsage(sql));
+      if (post) return json(commit(()=>clearPictures(sql)));
+    }
+    if (read && path.startsWith("/api/attachments/")) return temporary ? fail(404,"Picture not found") : pictureResponse(sql,path);
     if (post && path==="/api/web/interrupt") {
       const turn=runningTurns.get(data.sendId);
       if (!turn || turn.thread!==data.threadId) return json({stopped:false});
@@ -765,8 +778,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       if (groups().some(g=>g.memberIds.includes(id))) return fail(409,"Remove this bot from its group chats first");
       commit(()=>{
         for(const t of a.tasks) {
-          sql("DELETE FROM messages WHERE thread=?",t.threadId);
-          sql("DELETE FROM requests WHERE thread=?",t.threadId);
+          deleteThread(t.threadId);
         }
         sql("DELETE FROM routines WHERE json_extract(data,'$.botId')=?",id);
         sql("DELETE FROM notes WHERE agent=?",id);

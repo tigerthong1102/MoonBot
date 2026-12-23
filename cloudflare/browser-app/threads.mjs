@@ -50,6 +50,7 @@ export function forkConversation({sql,ancestors,owner,thread,data,task,commit,sa
         foldedThroughId:ids.get(m.compaction.foldedThroughId)??""};
       sql("INSERT INTO messages(thread,data,send) VALUES(?,?,NULL)",next.threadId,
         JSON.stringify({...original,id,parentId,webCopy:true}));
+      if (m.webPhoto) sql("INSERT INTO image_links SELECT ?,?,position,name,implicit FROM image_links WHERE thread=? AND message=?",next.threadId,id,thread,m.id);
       parentId=id;
     }
     save(owner);

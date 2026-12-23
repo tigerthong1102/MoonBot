@@ -99,7 +99,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
   const user = m.role === "user";
   const speaker = otherSpeaker(m, useSpeakerViewer());
   const rawText = user ? (m.text ?? "") : stripLeakedSystemHarnessMessages(m.text ?? "");
-  const {cited,attachments,localImages,visibleText}=useMessageAttachments(user,rawText,threadId,m.sendId,true);
+  const {cited,attachments,localImages,visibleText}=useMessageAttachments(user,rawText,threadId,m.sendId,true,m.webGallery);
   const display = user && !dm ? roomQuestion(visibleText) : visibleText;
   const [expanded, setExpanded] = useState(false);
   const [viewRaw, setViewRaw] = useState(false);

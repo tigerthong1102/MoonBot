@@ -720,7 +720,7 @@ export function useComposerController({
       const points = effectiveChannelMode === "goal" ? null : takePointedChips(threadId, { files: false }); if (fromCiteCard) keepReadingPlaceFor(sentDraft.sendId);
       (onSendGroup ?? dispatch)({
         type: "sendGroup",
-        ...(pendingImage?{webImage:pendingImage,webPhotoOnly}:{}),
+        ...(pendingImage?{webImage:pendingImage,webPhotoOnly,webPhotoHistory:batch?.owners.map(owner=>!owner)}:{}),
         groupId: group.id,
         text: body,
         sendId: sentDraft.sendId,
@@ -741,7 +741,7 @@ export function useComposerController({
       }; if (fromCiteCard) keepReadingPlaceFor(sending.sendId);
       if (web) browserSendId.current=sending.sendId;
       dispatch({
-        ...(pendingImage?{webImage:pendingImage,webPhotoOnly}:{}),
+        ...(pendingImage?{webImage:pendingImage,webPhotoOnly,webPhotoHistory:batch?.owners.map(owner=>!owner)}:{}),
         type: "send", botId: bot.id, text: body, workBotUploadReceipts: sentDraft.workBotUploadReceipts, sendId: sending.sendId, replyToId: sentThread === threadId ? replyTo?.id : undefined, threadId: sentThread, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
         ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...(web && (pendingImage || resolved.length) ? {} : appsField(body, sendChoices, bots)),
         onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => recordSlashSkillUse(effectiveText, sentDraft.sendId)),

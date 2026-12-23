@@ -1,3 +1,4 @@
+import { AttachmentStorageSettings } from "./AttachmentStorageSettings";
 import { BrowserProfileImport } from "./BrowserProfileImport";
 import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
@@ -25,6 +26,7 @@ export function WebData(){
       {stats===null?<p role="alert">{t("settings.account.connectionFailed")}</p>:!stats?"…":<SettingsRows>
         <SettingRow title={copy("Messages","Tin nhắn")}>{stats.messages.toLocaleString()}</SettingRow>
         <SettingRow title={copy("Message data","Dung lượng tin nhắn")}>{stats.bytes.toLocaleString()} B</SettingRow>
+        <AttachmentStorageSettings key={request} />
         <SettingRow title={copy("Saved notes","Ghi nhớ đã lưu")}>{stats.notes.toLocaleString()}</SettingRow>
         {stats.last && <SettingRow title={copy("Last message","Tin nhắn gần nhất")}><span className="text-sm">{new Date(stats.last).toLocaleString()}</span></SettingRow>}
         <SettingsLinkRow title={t("settings.page.importExport")} onClick={()=>go("transfer")}/>

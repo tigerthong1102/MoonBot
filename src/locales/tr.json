@@ -7119,6 +7119,8 @@
   "settings.notificationStatus.testBody": "Bir bot işini bitirdiğinde veya sana ihtiyaç duyduğunda buna benzer bir bildirim görürsün.",
   "helperIntro.chip.notify": "Bildirimleri aç",
   "server.reports.off": "@devs geri bildirimi kapalı, bu yüzden StartupBot ekibine hiçbir şey gönderilmedi. Rapor göndermek için [Ayarlar → Gizlilik]({link}) bölümünde StartupBot’u geliştirmeye yardımcı ol seçeneğini açın.",
+  "settings.privacy.aiMetrics.title": "Yapay zekâ kullanım istatistiklerini paylaş",
+  "settings.privacy.aiMetrics.subtitle": "Herkese açık model adı, motor, görev türü, durum, süre, token ve araç çağrısı sayıları, ücretlendirme türü ve bildirilen veya tahmini maliyet Google Analytics’e gönderilir. Görev içeriği paylaşılmaz.",
   "settings.privacy.usageData.title": "StartupBot’u geliştirmeye yardımcı ol",
   "settings.privacy.usageData.subtitle": "Google Analytics, özellik kullanım bilgilerini, rastgele kurulum kimliğini ve giriş yapıldığında takma hesap kimliğini alır. Mesaj, dosya veya anahtar gönderilmez. Bunu kapatmak @devs geri bildirimini de kapatır ve hiçbir site simgesi yüklenmez.",
   "settings.privacy.link": "Her biri ne gönderir",

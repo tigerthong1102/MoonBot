@@ -17,16 +17,15 @@ enum ProductAnalytics {
     static var isAvailable: Bool { environment != nil }
     private static var environment: String? {
         #if DEBUG || targetEnvironment(simulator)
-        guard ProcessInfo.processInfo.environment["STARTUPBOT_GA4_QA"] == "1",
-              FirebaseOptions.defaultOptions()?.googleAppID == "1:138385562076:ios:caa59eba6964ba0cf89719" else { return nil }
-        return "testing"
+        let development = true
         #else
-        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
-            && Bundle.main.bundleIdentifier == "ai.startupbot.ios"
-            && Bundle.main.appStoreReceiptURL?.lastPathComponent != "sandboxReceipt"
-            && FirebaseOptions.defaultOptions()?.googleAppID == "1:534033596003:ios:31edd2cc8c73e68b7fc256" else { return nil }
-        return "production"
+        let development = false
         #endif
+        return AnalyticsBuild.environment(
+            development: development, variables: ProcessInfo.processInfo.environment,
+            bundleID: Bundle.main.bundleIdentifier, receipt: Bundle.main.appStoreReceiptURL?.lastPathComponent,
+            firebaseID: FirebaseOptions.defaultOptions()?.googleAppID
+        )
     }
 
     static func updateAccount(_ id: String?) {

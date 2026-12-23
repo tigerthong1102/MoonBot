@@ -13115,6 +13115,8 @@
   "settings.notificationStatus.testBody": "机器人完成工作或需要你时，你会看到这样的通知。",
   "helperIntro.chip.notify": "开启通知",
   "server.reports.off": "@devs 反馈已关闭，因此没有向 StartupBot 团队发送任何内容。如需发送报告，请在 [设置 → 隐私]({link}) 中开启“帮助改进 StartupBot”。",
+  "settings.privacy.aiMetrics.title": "分享 AI 使用统计数据",
+  "settings.privacy.aiMetrics.subtitle": "向 Google Analytics 发送公开的模型名称、引擎、任务类型、执行状态、耗时、令牌数、工具调用次数、计费方式以及报告或估算的费用。不发送任务内容。",
   "settings.privacy.usageData.title": "帮助改进 StartupBot",
   "settings.privacy.usageData.subtitle": "Google Analytics 会收到功能使用情况、随机安装 ID 和登录后的假名化账号 ID。不会发送消息、文件或密钥。 关闭此项也会关闭 @devs 反馈，且不会加载网站图标。",
   "settings.privacy.link": "各自会发送什么",

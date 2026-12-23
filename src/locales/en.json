@@ -13899,6 +13899,8 @@
   "settings.notificationStatus.testBody": "You'll see one like this when a bot finishes or needs you.",
   "helperIntro.chip.notify": "Turn on notifications",
   "server.reports.off": "@devs feedback is off, so nothing was sent to the StartupBot team. To send reports, turn on Help improve StartupBot in [Settings → Privacy]({link}).",
+  "settings.privacy.aiMetrics.title": "Share AI usage statistics",
+  "settings.privacy.aiMetrics.subtitle": "Send Google Analytics the public model name, engine, task type, result, duration, token and tool counts, billing type and reported or estimated cost. No task content.",
   "settings.privacy.usageData.title": "Help improve StartupBot",
   "settings.privacy.usageData.subtitle": "Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys. Turning this off also turns off @devs feedback and loads no website icons.",
   "settings.privacy.link": "What each one sends",

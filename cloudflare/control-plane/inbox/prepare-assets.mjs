@@ -22,53 +22,17 @@ for (const name of ["brotli_wasm.js", "brotli_wasm_bg.wasm"]) {
 }
 await copyFile(join(pkg, "LICENSE"), join(out, "LICENSE"));
 
-const sharedKeys = new Set([
-  "composer.mention.people", "composer.mention.bots", "composer.mention.groups", "settings.vault.filter.all",
-  "room.panel.members", "inbox.action.more", "notifications.title", "chat.newMessagesAria", "native.tray.open", "call.live.mute", "call.live.unmute", "connectedWorkspaces.create",
-  "settings.section.skills", "publishedApps.card.preview", "skills.library.title", "apps.localPanels.invalid", "apps.localPanels.title", "browser.page.chooseFile",
-  "activity.tool.team.askBot", "sidebar.search", "trace.action.back", "skills.library.noMatches",
-  "model.effort.default", "engines.reset", "settings.profile.avatar.choose", "settings.profile.avatar.saveError",
-  "settings.chatTextSize.title", "settings.chatTextSize.small", "settings.chatTextSize.medium", "settings.chatTextSize.large",
-  "settings.chatWidth.title", "settings.chatWidth.standard", "settings.chatWidth.wide", "settings.chatWidth.full",
-  "settings.customThemes.canvas", "settings.chatTextSize.line", "mascotColor.blue", "mascotColor.green", "mascotColor.purple", "mascotColor.pink",
-  "settings.profile.name", "browser.panel.reconnecting", "chat.preview.share", "native.context.saveImageAs", "code.saveAsFile", "attach.showInFolder", "attach.showInFinder", "attach.previewAria",
-  "pdf.zoomIn", "pdf.fitWidth", "inbox.action.previous", "inbox.action.next", "settings.customThemes.loading", "remoteDesktop.previewUnavailable",
-  "sidebar.section.expand", "sidebar.section.collapse", "common.copy", "attach.copyImage", "attach.download", "chat.reply", "sidebar.bot.pin", "sidebar.section.pinned", "chat.unpin", "trace.action.select", "trace.action.forward", "common.delete",
-  "common.saved", "rail.localPersonal", "common.save", "common.cancel", "common.close", "attach.image", "chat.retry", "chat.copyMessage", "chat.copyMessageDone", "chat.copyMessageFailed",
-  "chat.jumpToLatestAria", "chat.day.today", "chat.day.yesterday", "chat.draftBlock.title", "chat.find",
-  "chat.find.failed", "chat.find.unavailable", "chat.find.searching", "chat.find.placeholder", "chat.find.position", "chat.find.noResults", "chat.find.previous", "chat.find.next", "chat.find.close",
-  "fileComments.sent", "people.remove", "composer.failed.dismissAria",
-]);
+const { shared, mail: mailKeys } = JSON.parse(await readFile(new URL("./catalog-keys.json", import.meta.url), "utf8"));
+const sharedKeys = new Set(shared);
 const messages = {};
 const mail = {};
 const invitationLanguages = Object.fromEntries(JSON.parse(await readFile(new URL("../../../shared/localization/registry.json", import.meta.url), "utf8"))
   .map(({ id, native }) => [id, native]));
-const mailKeys = ["emailSubject", "emailIntro", "emailOpen", "emailStop", "otpSubject", "otpBody"];
 const privacy=JSON.parse(await readFile(new URL("./privacy.json",import.meta.url),"utf8"));
 const languageNames = JSON.parse(await readFile(new URL("../../../shared/app-language-names.json", import.meta.url), "utf8"));
 for (const locale of Object.keys(languageNames)) {
   const path = new URL("../../../src/locales/" + locale + ".json", import.meta.url);
   const catalog = JSON.parse(await readFile(path, "utf8"));
-  catalog["settings.vault.filter.all"] ??= ({
-    de: "Alle", es: "Todo", fr: "Tout", hi: "सभी", uk: "Усі", tr: "Tümü", pl: "Wszystko",
-    ru: "Все", ko: "전체", fa: "همه",
-  })[locale];
-  const alerts = { de: "Neue Nachrichten", fr: "Nouveaux messages", hi: "नए संदेश", uk: "Нові повідомлення", fa: "پیام‌های جدید" };
-  catalog["chat.newMessagesAria"] ??= alerts[locale] ?? catalog["personalInbox.messages"];
-  const reconnect = { de:"Verbindung wird wiederhergestellt…", es:"Reconectando…", fr:"Reconnexion…",
-    hi:"फिर से कनेक्ट हो रहा है…", uk:"Відновлення з’єднання…", tr:"Yeniden bağlanıyor…", fa:"در حال اتصال مجدد…" };
-  catalog["browser.panel.reconnecting"] ??= reconnect[locale];
-  const saveAs = {
-    de: "Als Datei speichern", es: "Guardar como archivo", fr: "Enregistrer comme fichier",
-    hi: "फ़ाइल के रूप में सहेजें", uk: "Зберегти як файл", tr: "Dosya olarak kaydet",
-    pl: "Zapisz jako plik", ru: "Сохранить как файл",
-  };
-  catalog["code.saveAsFile"] ??= saveAs[locale];
-  if (locale === "fa") {
-    catalog["chat.preview.share"] ??= "اشتراک‌گذاری";
-    catalog["settings.profile.name"] ??= "نام شما";
-  }
-  catalog["native.tray.open"] ??= "StartupBot";
   mail[locale] = Object.fromEntries(mailKeys.map(key => {
     const value = catalog["personalInbox." + key];
     if (!value?.trim()) throw new Error("Missing inbox email text for " + locale + ": " + key);
@@ -80,7 +44,16 @@ for (const locale of Object.keys(languageNames)) {
     if (!privacy[locale]?.[key]?.trim()) throw new Error("Missing privacy label "+locale+" "+key);
     messages[locale][key]=privacy[locale][key];
   }
+}
 
+const placeholders = text => (text.match(/\{\w+\}/g) ?? []).sort().join(",");
+for (const [key, original] of Object.entries(messages.en)) {
+  for (const [locale, catalog] of Object.entries(messages)) {
+    const translated = catalog[key];
+    if (!translated?.trim() || placeholders(translated) !== placeholders(original)) {
+      throw new Error("Missing or incompatible Messages label for " + locale + ": " + key);
+    }
+  }
 }
 const logo = await readFile(new URL("../../../public/startupbot-icon-180.png", import.meta.url));
 const logoPath = new URL("../src/inbox-logo.json", import.meta.url);

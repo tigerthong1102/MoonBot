@@ -251,16 +251,12 @@ summary::-webkit-details-marker { display: none; }
   #privacy span { max-width:36vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 }
 
-.inbox-progress {
-  display: block;
-  inline-size: min(10rem, 50%);
-  block-size: 0.25rem;
-  margin: 2rem auto;
-  accent-color: currentColor;
-  animation: inbox-wait 300ms step-end;
-}
-.inbox-progress[hidden] { display: none; }
-@keyframes inbox-wait { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .inbox-progress { animation: none; }
-}
+body:has(#startup-shell:not([hidden])) > header:not(:has(#desktop-back:not([hidden]))) { display: none; }
+#startup-shell { padding: 20px 13px; max-width: 420px; }
+#startup-shell h2 { padding-inline: 8px; margin-bottom: 68px; }
+.room-outlines { color: var(--soft); pointer-events: none; }
+.room-outlines i { display: flex; align-items: center; gap: 13px; height: 70px; padding-inline: 8px; }
+.room-outlines i::before { content: ""; width: 42px; height: 42px; border-radius: 50%; background: currentColor; }
+.room-outlines i::after { content: ""; width: 42%; height: 10px; border-radius: 5px; background: currentColor; }
+.room-outlines i:nth-child(2)::after { width: 54%; }
+.room-outlines i:nth-child(3)::after { width: 34%; }

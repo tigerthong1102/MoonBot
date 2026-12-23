@@ -349,7 +349,8 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         CASE WHEN m.state='active' THEN r.history_revision + m.private_revision + m.cleared_through ELSE 0 END AS historyRevision,
         ${requestBanner} AS requestBanner,
         ${env.INBOX_GENERATED_ANSWER === "1" ? "(SELECT stamp FROM inbox_group_twins seat WHERE seat.room=r.id AND seat.owner=m.person AND m.state='active') AS routineSeat," : ""}
-        last.seq AS lastSeq,last.author=m.person AS lastMine,CASE WHEN last.sealed IS NULL THEN substr(last.body,1,100) END AS snippet,last.created AS lastAt,
+        last.seq AS lastSeq,last.author=m.person AS lastMine,CASE WHEN last.sealed IS NULL THEN substr(last.body,1,100) END AS snippet,
+        CASE WHEN last.sealed IS NULL THEN last.kind END AS snippetKind,last.created AS lastAt,
         CASE WHEN r.contact_peer IS NOT NULL OR r.handles_only=1 OR m.join_as!='person' THEN '@'||h.handle ELSE u.email END AS inviter,
         CASE WHEN r.contact_peer IS NOT NULL AND EXISTS(SELECT 1 FROM inbox_members waiting WHERE waiting.room=r.id AND waiting.person=r.contact_peer AND waiting.state='pending')
           THEN CASE WHEN r.intro_nonce IS NULL THEN 'open' ELSE 'sent' END END AS introduction,

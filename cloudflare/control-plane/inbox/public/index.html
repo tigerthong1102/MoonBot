@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content" />
     <title data-i18n="personalInbox.pageTitle">Messages · StartupBot</title>
     <link rel="stylesheet" href="/inbox-skins.css" />
-    <link rel="stylesheet" href="/inbox.css?v=9" />
+    <link rel="stylesheet" href="/inbox.css?v=10" />
     <link rel="stylesheet" href="/messages.css?v=3" />
     <link rel="stylesheet" href="/inbox-preferences.css" />
     <link rel="stylesheet" href="/inbox-share.css" />
     <link rel="modulepreload" href="/inbox-messages.js" />
-    <script type="module" src="/inbox.js?v=25"></script>
+    <script type="module" src="/inbox.js?v=26"></script>
   </head>
   <body>
     <header>
@@ -19,7 +19,10 @@
     </header>
     <main>
       <h1 id="messages-title" class="sr" data-i18n="personalInbox.messages">Messages</h1>
-      <progress id="startup-progress" class="inbox-progress" aria-labelledby="messages-title"></progress>
+      <section id="startup-shell" aria-busy="true" aria-labelledby="messages-title">
+        <h2 data-i18n="personalInbox.messages">Messages</h2>
+        <div class="room-outlines" aria-hidden="true"><i></i><i></i><i></i></div>
+      </section>
       <p role="status" id="status"></p>
       <div aria-live="polite"><button type="button" id="message-alert" hidden></button></div>
       <button type="button" class="ui-button" id="startup-retry" data-i18n="chat.retry" hidden>Retry</button>
@@ -340,8 +343,8 @@
             <option value="small" data-i18n="settings.chatTextSize.small">Small</option>
             <option value="medium" data-i18n="settings.chatTextSize.medium">Medium</option>
             <option value="large" data-i18n="settings.chatTextSize.large">Large</option>
-            <option value="xl">20 px</option>
-            <option value="xxl">24 px</option>
+            <option value="xl" dir="ltr">20 px</option>
+            <option value="xxl" dir="ltr">24 px</option>
           </inbox-select>
         </div>
         <div class="preference-line">

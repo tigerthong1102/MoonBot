@@ -595,7 +595,7 @@ export type Action =
   | { type: "createGroup"; memberIds: string[]; name?: string; section?: string; setup?: { bulletin: string; defaultResponder: GroupDefaultResponder } }
   | {
       type: "sendGroup";
-      webImage?: string;
+      webImage?: string | string[];
       groupId: string;
       text: string;
       sendId?: string;
@@ -630,7 +630,7 @@ export type Action =
   | { type: "select"; id: string; keepPanel?: boolean }
   | {
       type: "send";
-      webImage?: string;
+      webImage?: string | string[];
       workBotUploadReceipts?: string[];
       botId: string;
       text: string;

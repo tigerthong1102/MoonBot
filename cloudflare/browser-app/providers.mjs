@@ -87,10 +87,12 @@ export async function answer({id,model,key,effort},instructions,messages,report=
   const input=messages.map(m=>{
     const role=m.role==="bot"?"assistant":"user";
     if (!m.webImage || role!=="user") return {role,content:m.text};
-    if (id==="openai") return {role,content:[{type:"input_text",text:m.text},{type:"input_image",image_url:m.webImage}]};
-    const image=id==="anthropic" ? {type:"image",source:{type:"base64",media_type:"image/jpeg",data:m.webImage.split(",")[1]}}
-      : {type:"image_url",image_url:{url:m.webImage}};
-    return {role,content:[{type:"text",text:m.text},image]};
+    const pictures=Array.isArray(m.webImage)?m.webImage:[m.webImage];
+    if (id==="openai") return {role,content:[{type:"input_text",text:m.text},...pictures.map(image_url=>({type:"input_image",image_url}))]};
+    const images=pictures.map(url=>id==="anthropic"
+      ? {type:"image",source:{type:"base64",media_type:"image/jpeg",data:url.split(",")[1]}}
+      : {type:"image_url",image_url:{url}});
+    return {role,content:[{type:"text",text:m.text},...images]};
   });
   const res=id==="openai" ? await call("/responses",{model,store:false,instructions,input,...(search && searchPayload()),...(effort && {reasoning:{effort}})}) :
     id==="anthropic" ? await call("/messages",{model,system:instructions,messages:input,max_tokens:8192}) :

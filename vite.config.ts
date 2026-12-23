@@ -122,7 +122,9 @@ export default defineConfig(({ command, mode }) => ({
         // that is a queue of round trips six at a time. Chunks under this size join a chunk loaded with them.
         experimentalMinChunkSize: 10_000,
         // [extname] includes the dot only for files with an extension. NSIS must preserve PDF license filenames.
-        assetFileNames: "assets/[name]-[hash][extname]",
+        assetFileNames: asset => asset.names.some(name => /^(eng|vie)\.traineddata\.gz$/.test(name))
+          ? "assets/ocr-v1/[name][extname]" // Tesseract appends the language code to a shared directory.
+          : "assets/[name]-[hash][extname]",
         manualChunks(id) {
           const skill = skillDocumentChunk(id);
           if (skill) return skill;

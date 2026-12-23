@@ -1,6 +1,6 @@
 // Modified for StartupBot.
 import { whenQuestionAccepted } from "@/lib/update-events";
-import { captureWebFrame, webPictureForChat } from "@/lib/browser-picture";
+import { captureWebFrame } from "@/lib/browser-picture";
 import type { VoiceMode } from "@/lib/browser-voice";
 import { speaker as webSpeaker } from "@/lib/tts";
 import { useComposerDraftActions } from "@/lib/use-composer-draft-actions";
@@ -139,8 +139,12 @@ export function useComposerController({
   }, [guest, group, bot, draftText, setText]);
   const editText = useCallback((value: string) => editDraft(commandPrefix + value), [commandPrefix, editDraft]);
   const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
-  const [picture,showPicture]=useState<{draft:string;src:string}>();
-  const pendingImage=web && picture?.draft===draftId?picture.src:undefined;
+  const [picture,showPicture]=useState<{draft:string;images:string[];sizes:number[]}>();
+  const batch=web && picture?.draft===draftId?picture:undefined;
+  const pendingImage=batch?.images.length===1?batch.images[0]:batch?.images;
+  const [reading,showReading]=useState("");
+  const readController=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{readController.current?.abort();},[draftId]);
   const imageOwner=useRef(draftId);
   imageOwner.current=draftId;
   useEffect(()=>{if(picture && picture.draft!==draftId)showPicture(undefined);},[draftId,picture]);
@@ -149,9 +153,10 @@ export function useComposerController({
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  const removePicture = () => {
+  const removePicture = (index:number) => {
+    if(!batch || readController.current)return;
     markDraftEdited(draftId);
-    showPicture(undefined);
+    showPicture(batch.images.length>1?{draft:draftId,images:batch.images.filter((_,i)=>i!==index),sizes:batch.sizes.filter((_,i)=>i!==index)}:undefined);
     setAttachmentNotice("");
   };
   const restoreDraft = useCallback(
@@ -160,7 +165,10 @@ export function useComposerController({
       const inactivePicture = !!sent.webImage && (!mounted.current || sent.draftId !== imageOwner.current || sent.threadId.startsWith("new-chat-"));
       const outcome = recoverFailedComposerSend(sent, keepBeside || inactivePicture);
       if (outcome === "restored") {
-        if (sent.webImage) showPicture({draft:sent.draftId,src:sent.webImage});
+        if (sent.webImage) {
+          const images=Array.isArray(sent.webImage)?sent.webImage:[sent.webImage];
+          showPicture({draft:sent.draftId,images,sizes:sent.webPhotoSizes??images.map(x=>x.length)});
+        }
         restoreMentionPicks(sent.draftId, sent.mentions); if (sent.reply) onRestoreReply?.(sent.reply, sent.threadId);
       }
       return outcome;
@@ -491,42 +499,45 @@ export function useComposerController({
   const { choice: approvalChoice, dialogs: approvalDialogs } = useThreadApproval(modeBot);
   const portable = Boolean(!group && bot?.defaultBot && !state.config?.team);
   const uploadImage = useCallback((file: File) => (placed ? Promise.resolve(null) : uploadDraftImage(draftId, file, portable)), [draftId, placed, portable]);
+  const readWebFiles=async (files:File[],ocr=false):Promise<Attachment[]>=>{
+    if(guest){guest.requireAccount();return [];}
+    if(isDraftAttachmentPending(draftId) || readController.current)return [];
+    const vi=document.documentElement.lang.startsWith("vi");
+    const ctl=new AbortController();
+    readController.current=ctl;
+    changeDraftAttachmentPending(draftId,true);
+    setAttachmentNotice("");
+    showReading(vi?"Đang đọc…":"Reading…");
+    try{
+      const {intake,intakeError}=await import("@/lib/browser-chat-intake");
+      try{
+        const result=await intake(files,batch,attachments,(name,i,n,recognizing)=>{
+          if(!ctl.signal.aborted)showReading((recognizing?"OCR · ":"")+name+(n?" · "+i+"/"+n:""));
+        },ctl.signal,ocr);
+        if(ctl.signal.aborted || imageOwner.current!==draftId)return [];
+        markDraftEdited(draftId);
+        showPicture(result.photos?{draft:draftId,...result.photos}:undefined);
+        if(result.attachments.length)addAttachments(result.attachments);
+        return result.attachments;
+      }catch(error){
+        if(!ctl.signal.aborted)setAttachmentNotice(intakeError(error,vi));
+        return [];
+      }
+    }catch{
+      if(!ctl.signal.aborted)setAttachmentNotice(vi?"Không tải được công cụ đọc. Hãy thử lại.":"File reader unavailable. Please retry.");
+      return [];
+    }finally{
+      if(readController.current===ctl){readController.current=null;showReading("");}
+      changeDraftAttachmentPending(draftId,false);
+    }
+  };
   const pickFiles = async (picked: FileList | readonly File[] | null, keep?: (attachment: Attachment) => boolean): Promise<Attachment[]> => {
     if (!picked?.length) return []; if (placed) { filesThere(); return []; }
-    if (web && isDraftAttachmentPending(draftId)) {
-      setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Hãy chờ tệp trước tải xong.":"Wait for the previous attachment to finish.");return [];
-    }
+    if(web)return readWebFiles(Array.from(picked));
     const escapesBefore = escapeBlurs.current;
     changeDraftAttachmentPending(draftId, true);
     let added: Attachment[] = [];
     try {
-      if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
-        const files=Array.from(picked);
-        if (guest) {guest.requireAccount();return [];}
-        const photos=files.filter(f=>f.type.startsWith("image/"));
-        const docs=files.filter(f=>!photos.includes(f));
-        const vi=document.documentElement.lang.startsWith("vi");
-        if (photos.length>1 || (photos.length && pendingImage)) {
-          setAttachmentNotice(vi?"Mỗi tin nhắn chỉ gửi được một ảnh.":"Attach one image per message.");return [];
-        }
-        try {
-          const src=photos.length ? await webPictureForChat(photos[0]) : undefined;
-          if (docs.length) {
-            const {readChatFiles}=await import("@/lib/browser-chat-files");
-            added=(await readChatFiles(docs,attachments.reduce((n,a)=>n+(a.kind==="paste"?a.text.length:0),0))).map((text,i)=>({...pasteAttachment(text),webFileName:docs[i].name}));
-          }
-          if (imageOwner.current!==draftId) return [];
-          if (src) {markDraftEdited(draftId);showPicture({draft:draftId,src});}
-          if (added.length) addAttachments(added);
-          setAttachmentNotice("");
-          return added;
-        } catch {
-          if(imageOwner.current===draftId)setAttachmentNotice(docs.length
-            ? (vi?"Dùng văn bản UTF-8, PDF có chữ, DOCX hoặc XLSX. Tối đa 12 MB và 48.000 ký tự.":"Use UTF-8 text, a searchable PDF, DOCX or XLSX. Limit 12 MB and 48,000 characters.")
-            : (vi?"Chọn ảnh JPEG, PNG hoặc WebP tối đa 12 MB.":"Choose a JPEG, PNG or WebP image up to 12 MB."));
-          return [];
-        }
-      }
       const { attachments: taken, notice } = await intakeFilesWithNotice(Array.from(picked), {
         allowImages: engineSupportsImages, getPath: pathForFile, localPath: localPathForFile, uploadImage,
         portable,
@@ -658,11 +669,11 @@ export function useComposerController({
       return;
     }
     const question = !web || effectiveText.trim() || freshPrompt ? freshPrompt || effectiveText : pendingImage
-      ? (document.documentElement.lang.startsWith("vi")?"Mô tả ảnh này.":"Describe this image.")
+      ? (document.documentElement.lang.startsWith("vi")?(Array.isArray(pendingImage)?"Mô tả từng ảnh.":"Mô tả ảnh này."):(Array.isArray(pendingImage)?"Describe each image.":"Describe this image."))
       : resolved.length ? (document.documentElement.lang.startsWith("vi")?"Tóm tắt tệp đính kèm.":"Summarize the attached files.") : effectiveText;
     const composed = composeMessage(serializeThreadRefs(question, threads, currentBotId), resolved);
-    if (web && composed.length>60000) {
-      setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Tin nhắn và tệp vượt quá 60.000 ký tự.":"Message and files exceed 60,000 characters.");return;
+    if (web && (resolved.length ? new TextEncoder().encode(composed).length>524288 : composed.length>60000)) {
+      setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Tin nhắn quá dài. Tối đa 60.000 ký tự hoặc 512 KB khi kèm tệp.":"Message too long. Limit 60,000 characters or 512 KB with files.");return;
     }
     if (!composed && !commentsQueued) return;
     stopDictation();
@@ -670,7 +681,7 @@ export function useComposerController({
     const dataContext = restoredSendId(draftId) ? restoredSendData(draftId) : dataContextFor(body, store.state().computerOpen ? store.state().dataView : null, !group && bot ? { botId: bot.id, threadId: sentThread } : undefined);
     const sentDraft: ComposerDraftSnapshot = {
       draftId: sentDraftId,
-      ...(pendingImage ? { webImage: pendingImage } : {}),
+      ...(pendingImage ? { webImage: pendingImage, webPhotoSizes:batch?.sizes } : {}),
       revision: draftRevision(sentDraftId),
       sendId: restoredSendId(sentDraftId) ?? randomUuid(),
       text: freshPrompt || draftText,
@@ -815,7 +826,7 @@ export function useComposerController({
   const onMedia=import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? (kind:"image"|"video"|"screen")=>{
     if (guest) return guest.requireAccount();
     if (kind!=="screen") return chooseMedia(kind);
-    if (locked || attachmentPending || pendingImage) {
+    if (locked || attachmentPending || (batch?.images.length??0)>=10) {
       setAttachmentNotice(document.documentElement.lang.startsWith("vi")?"Hãy hoàn tất tệp hiện tại trước khi chụp.":"Finish the current attachment before taking a screenshot.");
       return;
     }
@@ -833,6 +844,7 @@ export function useComposerController({
   return {
     simpleDock, canSearch, searchCommand, text, viFollow, editText,
     web, canLearn, webLesson, draftId, group, bot,
+    reading, cancelReading:()=>readController.current?.abort(), extractText:()=>readWebFiles([],true),
     showLesson, nextText, guest, locked, mediaKind, chooseMedia,
     threadId, state, remoteClient, attachments, busy, blocking,
     replyTo, attachmentPending, channelMode, voice, setVoice, setCaret,

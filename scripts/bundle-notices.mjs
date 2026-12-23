@@ -38,6 +38,8 @@ export function bundleNotices(ids) {
       files[file.name] = key;
     }
     const supplement = {
+      "@tesseract.js-data/eng@1.0.0": "tesseract-data-1.0.0.txt",
+      "@tesseract.js-data/vie@1.0.0": "tesseract-data-1.0.0.txt",
       "@better-auth/utils@0.4.2": "better-auth-utils.txt",
       "@better-auth/utils@0.5.0": "better-auth-utils.txt",
       "lazy-val@1.0.5": "lazy-val-1.0.5.txt",

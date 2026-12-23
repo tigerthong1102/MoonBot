@@ -57,7 +57,7 @@ export function Composer(props: ComposerProps) {
   const {
     simpleDock, canSearch, searchCommand, text, viFollow, editText,
     web, canLearn, webLesson, draftId, group, bot,
-    showLesson, nextText, guest, locked, mediaKind, chooseMedia,
+    reading, cancelReading, extractText, showLesson, nextText, guest, locked, mediaKind, chooseMedia,
     threadId, state, remoteClient, attachments, busy, blocking,
     replyTo, attachmentPending, channelMode, voice, setVoice, setCaret,
     armTurn, inputRef, readTurn, pendingImage, removePicture, setAttachmentNotice,
@@ -114,11 +114,25 @@ export function Composer(props: ComposerProps) {
         }}/>}
       {readTurn?.id===draftId && <button type="button" className="pointer-events-auto mb-1 flex min-h-9 items-center gap-2 rounded-lg bg-control px-3 text-sm"
         onClick={()=>armTurn(undefined)}>{t("call.mode.turns")} · {t("common.cancel")} ×</button>}
-      {pendingImage && <div data-browser-picture="" className="pointer-events-auto mb-2 flex min-w-0 items-center gap-3 rounded-xl bg-card p-2">
-        <img src={pendingImage} alt="" className="size-14 shrink-0 rounded-lg object-contain"/>
-        <span className="min-w-0 flex-1 break-words text-[13px] leading-5 text-ink-secondary">{!group && bot?.imageModelSelection &&
-          <strong className="block" dir="ltr">{bot.imageModelSelection.instanceId} · {bot.imageModelSelection.model}</strong>}{document.documentElement.lang.startsWith("vi")?"Ảnh chỉ dùng cho lượt này. Bạn có thể thêm câu hỏi.":"Image for this turn only. A question is optional."}</span>
-        <button type="button" className="size-11 shrink-0 text-lg" onClick={removePicture} aria-label={t("common.delete")}>×</button>
+      {reading && <div className="pointer-events-auto mb-1 flex items-center gap-3 px-2 text-sm">
+        <span role="status" className="min-w-0 flex-1 truncate">{reading}</span>
+        <button type="button" className="min-h-10 shrink-0 font-medium" onClick={cancelReading}>{t("common.cancel")}</button>
+      </div>}
+      {pendingImage && <div data-browser-picture="" className="pointer-events-auto mb-1 flex min-w-0 items-center gap-2 rounded-xl bg-card p-2">
+        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+          {[pendingImage].flat().map((src,index)=><div key={index} className="relative shrink-0">
+            <img src={src} alt={t("chat.reply.image")+" "+(index+1)} className="size-16 rounded-lg object-contain"/>
+            <button type="button" disabled={!!reading} className="absolute end-0 top-0 size-8 rounded-full bg-black/65 text-lg text-white"
+              onClick={()=>removePicture(index)} aria-label={t("common.delete")+" "+(index+1)}>×</button>
+          </div>)}
+        </div>
+        <div className="max-w-[46%] text-xs text-ink-secondary">
+          {!group && bot?.imageModelSelection && <strong className="block truncate" dir="ltr">{bot.imageModelSelection.model}</strong>}
+          <div>{viFollow?"Ảnh chỉ dùng cho lượt này.":"Images for this turn only."}</div>
+          <button type="button" data-chat-ocr="" disabled={!!reading} onClick={extractText} className="min-h-10 text-start font-medium text-accent-text">
+            {viFollow?"Đổi ảnh thành chữ (OCR)":"Convert to text (OCR)"}
+          </button>
+        </div>
       </div>}
       {speechError && <div className="pointer-events-auto mb-2 flex w-full items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[12px] text-warning">
         <span role="status" className="min-w-0 flex-1 break-words">{speechError}</span><DismissWarning onDismiss={() => { dismissSpeechError(); inputRef.current?.focus(); }} /></div>}
@@ -202,7 +216,7 @@ export function Composer(props: ComposerProps) {
         <div data-composer-row className={cn("flex items-end", simpleDock ? "gap-1.5" : stacked ? "flex-wrap gap-x-1 gap-y-1.5" : "gap-1")}>
           <input
             ref={fileInput}
-            accept={import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? "image/jpeg,image/png,image/webp,text/*,.txt,.csv,.tsv,.md,.json,.xml,.log,.yaml,.yml,.pdf,.xlsx,.docx" : undefined}
+            accept={import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? "image/jpeg,image/png,image/webp,image/bmp,image/avif,image/gif,text/*,.txt,.csv,.tsv,.md,.markdown,.json,.jsonl,.xml,.log,.yaml,.yml,.pdf,.xls,.xlsx,.xlsb,.xlsm,.ods,.docx,.odt,.pptx,.sql,.srt,.vtt,.py,.js,.ts,.css,.html,.java,.cpp,.c,.go,.rs,.toml,.ini" : undefined}
             type="file"
             multiple
             className="hidden"

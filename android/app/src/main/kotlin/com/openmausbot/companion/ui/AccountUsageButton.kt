@@ -161,16 +161,29 @@ internal fun AccountModelUsage(usage: CompanionClient.AccountUsage, locale: Loca
             }
         }
     }
+    if (usage.openaiPending.isNotEmpty()) {
+        Text("OpenAI · " + stringResource(R.string.usage_detail_lifetime), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        for (row in usage.openaiPending) {
+            Text(row.model, style = MaterialTheme.typography.titleSmall)
+            UsageValue(R.string.usage_pending, usageAmount(row.reserved, locale))
+            ModelTokens(row.tokens, row.input, row.output, locale)
+        }
+    }
 }
 
 @Composable
 private fun ModelMetrics(row: UsageSection.Metrics, locale: Locale) {
+    UsageValue(R.string.usage_settled, usageAmount(row.cost, locale))
+    ModelTokens(row.tokens, row.input, row.output, locale)
+}
+
+@Composable
+private fun ModelTokens(tokens: Long?, input: Long?, output: Long?, locale: Locale) {
     val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
     fun count(value: Long?) = value?.let { numbers.format(it) } ?: "—"
-    UsageValue(R.string.usage_settled, usageAmount(row.cost, locale))
-    UsageValue(R.string.usage_detail_tokens, count(row.tokens))
-    UsageValue(R.string.usage_detail_input, count(row.input))
-    UsageValue(R.string.usage_detail_output, count(row.output))
+    UsageValue(R.string.usage_detail_tokens, count(tokens))
+    UsageValue(R.string.usage_detail_input, count(input))
+    UsageValue(R.string.usage_detail_output, count(output))
 }
 
 @Composable

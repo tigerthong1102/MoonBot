@@ -961,6 +961,7 @@ class CompanionClient(
         val pendingBeforeToday: Long? = null,
         val commercial: PlanUsage? = null,
         val breakdown: List<UsageSection>? = null,
+        val openaiPending: List<UsageSection.Pending> = emptyList(),
     )
 
     @Serializable
@@ -1065,7 +1066,8 @@ class CompanionClient(
         } else null
         val commercial = data["commercial"]?.let { CompanionJson.decodeFromString<PlanUsage>(it.toString()) }
         return AccountUsage(data.amount("available"), expires, byok.amount("settled"), byok.amount("pending"),
-            prior, commercial = commercial, breakdown = data["breakdown"]?.jsonArray?.map { UsageSection.read(it.jsonObject) })
+            prior, commercial = commercial, breakdown = data["breakdown"]?.jsonArray?.map { UsageSection.read(it.jsonObject) },
+            openaiPending = data["openaiPending"]?.jsonArray?.map { UsageSection.pending(it.jsonObject) }.orEmpty())
     }
 
     suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))

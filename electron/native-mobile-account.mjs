@@ -381,6 +381,8 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         return {
           available,expires,byokPendingBeforeTodayUTC,byokTodayUTC:{settled,pending},
           commercial: plan && {name:plan.name,active:plan.active,spendable:plan.spendable,remaining:plan.remaining,used:plan.used,pending:plan.pending},
+          openaiPending:data.openaiPending?.map(({model,reserved,input,output,tokens}) =>
+            ({model,reserved,input,output,tokens})),
           breakdown:data.breakdown?.map(row => ({source:row.source,...metrics(row),
             models:row.models.map(item => ({model:item.model,...metrics(item)}))})),
         };

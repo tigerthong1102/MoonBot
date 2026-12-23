@@ -10,7 +10,15 @@ import kotlinx.serialization.json.long
 data class UsageSection(val source: String, val total: Metrics, val models: List<Metrics>) {
     data class Metrics(val model: String?, val cost: Long, val input: Long?, val output: Long?, val tokens: Long?)
 
+    data class Pending(val model: String, val reserved: Long, val input: Long?, val output: Long?, val tokens: Long?)
+
     companion object {
+        internal fun pending(row: JsonObject): Pending {
+            val model = row.getValue("model").jsonPrimitive
+            require(model.isString && model.content.isNotEmpty())
+            return Pending(model.content, requireNotNull(row.count("reserved")), row.count("input"), row.count("output"), row.count("tokens"))
+        }
+
         private fun JsonObject.count(name: String): Long? {
             val value = getValue(name).jsonPrimitive
             if (value == JsonNull) return null

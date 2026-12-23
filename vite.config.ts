@@ -28,7 +28,16 @@ function hostedTabTitle(): Plugin {
     configResolved({ env }) { hosted = env.VITE_STARTUPBOT_BROWSER_APP === "1"; },
     transformIndexHtml(html, { filename }) {
       if (hosted && filename === page("./index.html")) {
-        return html.replace("<title>StartupBot</title>", "<title>Build Your AI Team</title>");
+        return html.replace("<title>StartupBot</title>", "<title>Build Your AI Team</title>")
+          .replace('<div id="root"></div>', `<div id="root">
+            <div id="web-opening" style="display:grid;place-content:center;justify-items:center;gap:12px;min-height:100dvh;font:15px system-ui;text-align:center;padding-inline:20px">
+              <img src="/startupbot-icon-192.png" width="56" height="56" alt="" />
+              <strong style="font-size:20px">StartupBot</strong>
+              <span role="status">…</span>
+              <progress style="width:140px;height:5px"></progress>
+              <a href="/" style="color:inherit;display:grid;place-items:center;min-height:44px">↻ Reload</a>
+            </div>
+          </div>`);
       }
     },
   };

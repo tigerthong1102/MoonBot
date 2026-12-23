@@ -26,6 +26,7 @@ import { signInGateShown } from "./lib/sign-in-gate";
 import { startDesktopLaunchMarks } from "./lib/launch-marks";
 import { bindBrowserSession, enterGuestMode, serverFetch } from "./lib/relay-server";
 import { startFirstSnapshot } from "./state/first-snapshot";
+import { scopePictures } from "./lib/browser-sent-pictures";
 import { startStaleChunkGuard } from "./lib/stale-chunk";
 import "./styles.css";
 
@@ -78,6 +79,7 @@ async function chooseRoot(): Promise<React.ReactNode> {
   const session = await readSessionState();
   if (hosted) {
     if (session.kind !== "session") {
+      if (session.kind === "unauthenticated") scopePictures();
       enterGuestMode();
       const { GuestChat } = await (guestPage ?? import("./components/GuestChat"));
       return <GuestChat offline={session.kind === "unreachable"} />;
@@ -85,8 +87,15 @@ async function chooseRoot(): Promise<React.ReactNode> {
     const { watchSession } = await import("./components/BrowserAccount");
     bindBrowserSession(session.id);
     watchSession(session.id);
-    const status = await serverFetch("/api/web/provider");
-    if (location.pathname === "/connect" || !status.ok || !(await status.json()).connected) {
+    scopePictures(session.id);
+    // Older Workers require a second lookup. Never treat an outage as a lost key.
+    let connected = session.webConnected;
+    if (connected === undefined) {
+      const status = await serverFetch("/api/web/provider");
+      if (!status.ok) throw Error("Provider status unavailable");
+      connected = (await status.json()).connected;
+    }
+    if (location.pathname === "/connect" || !connected) {
       enterGuestMode();
       const { GuestChat } = await import("./components/GuestChat");
       return <GuestChat account={session} />;
@@ -134,6 +143,19 @@ async function chooseRoot(): Promise<React.ReactNode> {
 
 // The hosted app has a fixed title in its HTML. Only self-hosted and desktop windows load custom branding.
 if (!hosted) document.title = productName();
-void Promise.all([hosted ? null : bootstrapBrand(), chooseRoot(), pageLanguage]).then(([, root]) => {
+// The hosted HTML stays visible until React commits the first screen, even
+// while the network is stalled or an early import fails outside PageBoundary.
+const opening = hosted ? document.getElementById("web-opening") : null;
+function openingStatus(failed: boolean) {
+  if (!opening?.isConnected) return;
+  const label = opening.querySelector('[role="status"]');
+  const link = opening.querySelector("a");
+  if (label) label.textContent = failed ? t("settings.account.connectionFailed") : t("app.loading");
+  if (link) link.textContent = t("page.broken.reload");
+  if (failed) opening.querySelector("progress")?.remove();
+}
+if (opening) void pageLanguage.then(() => openingStatus(!opening.querySelector("progress")), () => openingStatus(true));
+const launch = Promise.all([hosted ? null : bootstrapBrand(), chooseRoot(), pageLanguage]).then(([, root]) => {
   createRoot(document.getElementById("root")!).render(<StrictMode><PageBoundary>{root}</PageBoundary></StrictMode>);
 });
+if (opening) void launch.catch(() => openingStatus(true));

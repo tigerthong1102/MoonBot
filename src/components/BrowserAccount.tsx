@@ -1,3 +1,4 @@
+import { scopePictures } from "@/lib/browser-sent-pictures";
 import { DesktopInstallers } from "./BrowserDownloads";
 import { useEffect, useRef, useState } from "react";
 import { requestOpenRouter } from "@/lib/browser-openrouter";
@@ -31,6 +32,7 @@ export function watchSession(id: string) {
     const checkSession = () => {
       if (leaving || localStorage.getItem(name) === id) return;
       leaving = true;
+      scopePictures();
       location.replace("/");
     };
     window.addEventListener("storage", checkSession);
@@ -118,7 +120,7 @@ function AccountActions() {
     </>}
     <button className={LINK} type="button" onClick={async ()=>{
       const response = await post("/api/auth/logout", {}).catch(()=>null);
-      if (response?.ok) { localStorage.clear(); location.replace("/"); }
+      if (response?.ok) { scopePictures(); localStorage.clear(); location.replace("/"); }
       else setError(true);
     }}>{t("settings.account.signOutShort")}</button>
     {error && <p role="alert">{t("settings.account.connectionFailed")}</p>}

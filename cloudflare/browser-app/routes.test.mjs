@@ -152,3 +152,49 @@ test("profile imports inherit compatible effort without requesting an explicit m
   assert.deepEqual((await res.json()).bot.modelSelection,{...basic,effort:"high"});
   assert.equal((await call("bots",{name:"Other",modelSelection:secondary})).status,422);
 });
+
+test("chat maps the desktop choice to the provider wire format without inventing levels",async t=>{
+  const old=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=old;});
+  const requests=[];
+  globalThis.fetch=async(_,init)=>{
+    requests.push(JSON.parse(init.body));
+    return new Response(null,{status:403});
+  };
+  for (const [id,model,effort,expected] of [
+    ["gemini","gemini-3-flash-preview","medium",{reasoning_effort:"medium"}],
+    ["deepseek","deepseek-v4-pro","max",{reasoning_effort:"max"}],
+    ["groq","openai/gpt-oss-120b","low",{reasoning_effort:"low"}],
+    ["anthropic","claude-sonnet-4-6","high",{output_config:{effort:"high"}}],
+    ["openrouter","openai/gpt-5","low",{reasoning:{effort:"low"}}],
+    ["openai","gpt-6.3-astra","xhigh",{reasoning:{effort:"xhigh"}}],
+    ["openai","gpt-6.3-astra",undefined,{}]
+  ]) {
+    await answer({id,model,key:id==="openrouter"?"sk-or-fixture":"fixture",effort},"",[]);
+    assert.equal(requests.length,1);
+    assert.deepEqual(Object.fromEntries(Object.entries(requests.pop()).filter(([key])=>
+      ["reasoning","output_config","reasoning_effort"].includes(key))),expected);
+  }
+  for(const [id,model,effort] of [
+    ["deepseek","deepseek-flash","medium"],["anthropic","claude-haiku-4-5","high"],
+    ["openai","gpt-4o","medium"],["gemini","gemini-3-flash-preview","max"]
+  ]) await answer({id,model,key:"fixture",effort},"",[]);
+  assert.equal(requests.length,0);
+});
+
+test("OpenRouter uses each credential's advertised model choices, including explicit opt-out",async t=>{
+  const {availableCatalog,provider}=await import("./providers.mjs");
+  const {webInstance}=await import("./desktop.mjs");
+  const old=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=old;});
+  const model="openai/gpt-5",id="openrouter";
+  globalThis.fetch=async(_,init)=>Response.json({data:[{
+    id:model,supported_parameters:["reasoning"],reasoning_efforts:["medium","high"],
+    supports_reasoning_effort:init.headers.authorization.endsWith("first")
+  }]});
+  for(const [account,expected] of [["first",["medium","high"]],["second",[]],["first",["medium","high"]]]) {
+    const {ids,supported}=await availableCatalog({id,model,key:"sk-or-fixture-"+account});
+    const option=webInstance(provider(id),model,ids,true,supported).models.options[0];
+    assert.deepEqual(option.effortLevels,expected);
+  }
+});

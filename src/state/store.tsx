@@ -14,6 +14,7 @@ import { appendPeripheralUpdate, peripheralUpdate } from "./peripheral-snapshot"
 import { followHeldTails, noteAppPagePatch } from "./held-tails";
 export { MESSAGE_PAGE_SIZE } from "./message-history";
 import { addForkOptimistic, reduceForkPanel, removeForkOptimistic, runForkEffect, type ForkPanelAction, type ForkPanelState } from "./fork-panel";
+import { rememberPictures } from "@/lib/browser-sent-pictures";
 import { startBrowserTurn } from "@/lib/browser-turns";
 import { use, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createAppStore } from "./app-store"; import { readOneBot } from "./bot-read"; import { sameJson } from "./same-json"; import { forgetSharedSession } from "@/lib/session-reuse"; import { StoreContext, StoreSourceContext } from "./store-context";
@@ -222,12 +223,7 @@ export interface GroupTask extends Pick<import("../../shared/wire").GroupTask, "
   busyBotId?: string | null;
 }
 
-export interface ModelSelection {
-  instanceId: string;
-  model: string;
-  effort?: EffortLevel;
-  variant?: string;
-}
+export type ModelSelection = import("../../shared/wire").ModelSelection;
 
 export interface Task extends Pick<WireTask, "heldUnread" | "private" | "shared" | "sharedWith" | "setupRequest" | "inbox" | "openAsks" | "askedBy" | "handoff" | "sideOf" | "contextMode" | "machine" | "dueDate" | "doneWhen"> {
   waitingForTeammates?: boolean; sharedChat?: true;
@@ -2160,6 +2156,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (action.type === "botPatched") action = { ...action, bot: withTaskWrites(action.bot) };
       if (action.type === "openForkPanel" && !action.loadId) action = { ...action, loadId: randomUuid() };
       if ((action.type === "send" || action.type === "sendGroup" || action.type === "editMessage") && !action.sendId) action = { ...action, sendId: randomUuid() };
+      if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && (action.type === "send" || action.type === "sendGroup")
+          && action.webImage && action.sendId && action.threadId) {
+        rememberPictures(action.threadId, action.sendId, action.webImage);
+      }
       const botBeforeUpdate =
         action.type === "updateBot" || action.type === "setModel"
           ? stateRef.current.bots.find((candidate) => candidate.id === action.botId)

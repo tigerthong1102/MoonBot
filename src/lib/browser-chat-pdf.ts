@@ -1,4 +1,4 @@
-import { openSourcePdf } from "@/components/knowledge/pdf-text";
+import { openSourcePdf, pdfPageText } from "@/components/knowledge/pdf-text";
 import type { ReadProgress } from "./browser-chat-files";
 export type ScanPage=(canvas:HTMLCanvasElement,page:number)=>Promise<void>;
 
@@ -17,8 +17,7 @@ export async function readPdf(file:File, report:ReadProgress, signal:AbortSignal
       report(file.name,i,pdf.numPages,false);
       const page=await pdf.getPage(i);
       try {
-        const content=await page.getTextContent();
-        let text=content.items.map(item=>"str" in item ? item.str+(item.hasEOL?"\n":" "):"").join("").trim();
+        let text=await pdfPageText(page);
         // A scan can have a selectable page number or header but no body text.
         let scan=!text;
         if(!scan && text.length<150) {

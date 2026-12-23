@@ -1,5 +1,6 @@
 import {cite,searchPayload} from "./web-search.mjs";
 import {prioritized} from "./model-priority.mjs";
+import {advertisedReasoning, reasoningBody, API_EFFORTS} from "../../server/drivers/compat-reasoning.ts";
 import {efforts} from "./routes.mjs";
 import catalog from "../../shared/browser-providers.json" with {type:"json"};
 
@@ -83,7 +84,12 @@ export async function answer({id,model,key,effort},instructions,messages,report=
   if (!p || !key || (search && id!=="openai")) return null;
   if (["qwen","minimax","glm"].includes(id) && !textFamilies[id].test(model)) return null;
   const call=connection(p,key,signal);
-  if (effort!==undefined && !efforts(id,model).includes(effort)) return null;
+  const levels = effort === undefined ? [] : efforts(id,model);
+  if (effort!==undefined && !levels.includes(effort)) return null;
+  const thinking = effort === undefined ? {} : id==="anthropic"
+    ? {output_config:{effort}}
+    : reasoningBody({wire:id==="openai" || id==="openrouter" ? "nested":"flat",
+      choices:levels.map(id=>({id,label:id}))},effort);
   const input=messages.map(m=>{
     const role=m.role==="bot"?"assistant":"user";
     if (!m.webImage || role!=="user") return {role,content:m.text};
@@ -94,9 +100,9 @@ export async function answer({id,model,key,effort},instructions,messages,report=
       : {type:"image_url",image_url:{url}});
     return {role,content:[{type:"text",text:m.text},...images]};
   });
-  const res=id==="openai" ? await call("/responses",{model,store:false,instructions,input,...(search && searchPayload()),...(effort && {reasoning:{effort}})}) :
-    id==="anthropic" ? await call("/messages",{model,system:instructions,messages:input,max_tokens:8192}) :
-    await call("/chat/completions",{model,messages:[{role:"system",content:instructions},...input]});
+  const res=id==="openai" ? await call("/responses",{model,store:false,instructions,input,...(search && searchPayload()),...thinking}) :
+    id==="anthropic" ? await call("/messages",{model,system:instructions,messages:input,max_tokens:8192,...thinking}) :
+    await call("/chat/completions",{model,messages:[{role:"system",content:instructions},...input],...thinking});
   if (!res.ok) {
     await res.body?.cancel();
     if ([400,401,402,403,404,413,415,422,429].includes(res.status)) onRejected?.(res.status);
@@ -152,24 +158,45 @@ export function chatModels(p, payload) {
 }
 
 const recent = new Map();
-export async function availableModels(info, fresh=false) {
+export async function availableCatalog(info, fresh=false) {
   const p = provider(info.id);
   const key = info.key;
   const slot = p.id+":"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key)))).join(".");
   const old=recent.get(slot);
-  if (!fresh && old?.until>Date.now()) return old.ids;
+  if (!fresh && old?.until>Date.now()) return old;
   try {
     const res=await connection(p,key)(listPath(p.id));
     if (res.ok) {
-      const ids=chatModels(p,await res.json());
+      const payload=await res.json();
+      const ids=chatModels(p,payload);
       if (ids.length) {
         if (recent.size>=128) recent.delete(recent.keys().next().value);
-        recent.set(slot,{ids,until:Date.now()+120000});
-        return ids;
+        const supported = new Map();
+        // Like desktop, honor negative declarations. OpenRouter spans many
+        // unrelated models, so only show choices it actually advertises.
+        const allowed = new Set(ids);
+        for (const row of payload.data) {
+          if (!allowed.has(row?.id)) continue;
+          const caps = advertisedReasoning(row);
+          if (p.id==="openrouter") {
+            const nested = row.supported_parameters?.includes?.("reasoning");
+            const choices = nested && caps ? caps.choices.map(c=>c.id) : [];
+            supported.set(row.id, API_EFFORTS.filter(level=>choices.includes(level)));
+          } else if (caps && !caps.inferred) {
+            supported.set(row.id,efforts(p.id,row.id).filter(level=>caps.choices.some(c=>c.id===level)));
+          }
+        }
+        const result={ids,supported,until:Date.now()+120000};
+        recent.set(slot,result);
+        return result;
       }
     } else await res.body?.cancel();
   } catch { /* Restricted projects may only permit sending to the verified default. */ }
-  return [info.model];
+  return {ids:[info.model],supported:new Map()};
+}
+
+export async function availableModels(info, fresh=false) {
+  return (await availableCatalog(info,fresh)).ids;
 }
 
 // Explicit refresh only. Return numbers and units, never provider metadata,

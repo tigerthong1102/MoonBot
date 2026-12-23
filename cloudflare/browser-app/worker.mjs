@@ -9,7 +9,7 @@ import { searchFile, searchPolicy } from "./search.mjs";
 import { DurableObject } from "cloudflare:workers";
 import { webVoice } from "./voice.mjs";
 import { authorize, fail, readBody, json } from "./auth.mjs";
-import { answer, availableModels, provider, remaining } from "./providers.mjs";
+import { answer, availableCatalog, provider, remaining } from "./providers.mjs";
 import { desktop, webInstance } from "./desktop.mjs";
 import catalog from "./catalog.generated.json" with { type: "json" };
 import { digest } from "./notes.mjs";
@@ -153,8 +153,8 @@ async function route(request,env) {
       const refresh = request.method==="POST" && connections.find(c=>path==="/api/instances/"+c.id+"/refresh-models");
       if ((path==="/api/instances" && request.method==="GET") || refresh) {
         const instances=await Promise.all(connections.map(async c=>{
-          const models=await availableModels(c,c===refresh || url.searchParams.get("fresh")==="1");
-          return webInstance(provider(c.id),c.model,models);
+          const models=await availableCatalog(c,c===refresh || url.searchParams.get("fresh")==="1");
+          return webInstance(provider(c.id),c.model,models.ids,true,models.supported);
         }));
         return Response.json({instances,claudeSignIn:false},{headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
       }
@@ -169,8 +169,17 @@ async function route(request,env) {
         const ids=[...new Set(choices.map(c=>c.instanceId))];
         const providers=ids.map(id=>connections.find(c=>c.id===id));
         if(providers.some(p=>!p)) return fail(422,"Connect this provider first");
-        if(providers.length) headers.set("x-model-options",JSON.stringify(Object.fromEntries(
-          await Promise.all(providers.map(async c=>[c.id,await availableModels(c)])))));
+        if (providers.length) {
+          const catalogs=await Promise.all(providers.map(c=>availableCatalog(c)));
+          for (const pick of choices) {
+            if (pick.effort===undefined) continue;
+            const supported=catalogs[ids.indexOf(pick.instanceId)].supported.get(pick.model);
+            if ((supported || pick.instanceId==="openrouter") && !supported?.includes(pick.effort))
+              return fail(422,"Choose a supported effort");
+          }
+          headers.set("x-model-options",JSON.stringify(Object.fromEntries(
+            ids.map((id,i)=>[id,catalogs[i].ids]))));
+        }
       }
       if (path==="/api/web/meter" && request.method==="GET") {
         const active=connections.find(c=>c.id===url.searchParams.get("provider"));

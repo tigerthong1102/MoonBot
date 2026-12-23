@@ -71,7 +71,8 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   assert.match(header,/Secure; HttpOnly; SameSite=Strict/);
   assert.equal(header.includes("fixture-credential"),false);
   const cookie=header.split(";")[0];
-  const {id}=await (await run("/api/auth/session",cookie)).json();
+  const {id,webConnected}=await (await run("/api/auth/session",cookie)).json();
+  assert.equal(webConnected,false);
   assert.ok(id);
   assert.equal((await run("/api/bots",cookie,{},"old")).status,401);
   assert.equal((await run("/api/bots",cookie,{},id)).status,428);

@@ -1,0 +1,102 @@
+{
+  "repository": "https://github.com/milind-soni/OpenMausBot",
+  "upstream": "6a7f040fa2c626398be6cb426085b1830d1a05e2",
+  "branch": "main",
+  "tree": "53a0aff33a6f3ab2ad0be7004ce82547212ea345",
+  "previousOriginal": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
+  "previousVendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "previousAudit": "7272536473671d58babe5bc4b557d2dd73ef65c4",
+  "destination": "9485554902b7f4e6149c166b19ec32764e3978d7",
+  "commits": 663,
+  "watch": {
+    "pin": "6a7f040fa2c626398be6cb426085b1830d1a05e2",
+    "changed": 3420,
+    "diffSha256": "2b6fc3f3cf6150a85fc08ccd61873ed86560a2a5e07bdd4f9056387b39456d99",
+    "excluded": 1003,
+    "kept": 11401,
+    "findings": 183
+  },
+  "changedDocuments": {
+    "NOTICE": [
+      "96cd5ee0581bdac07efb478d830bb01191c4ca37",
+      "00406875fbeb915dec4fa3026289899f686a640c"
+    ],
+    "CLA.md": [
+      "841924e8f95204e2394fea27858a18a7d70b4bb4",
+      "6b2dfaafd080a0e2f549c40c4998fed3ab47eefc"
+    ],
+    "README.md": [
+      "32df6970462c7a7f4f8d4e2f2d548e65e342c63b",
+      "346c5cde235759ec8b4331e9e8a824f546eb7a1f"
+    ],
+    "enterprise/LICENSE": [
+      "9096da6409b4fa33ede3bc471ca35040cbfcfd03",
+      "812c4f064350bfc18956a7af634db20555763b1c"
+    ]
+  },
+  "proposed": {
+    "plan": "4b6f52d28b6db3bf8580b460f7ac013ae3e7bbc1fe72f491adf6dad4c1fe6fb9",
+    "policy_sha256": "5f81d68072d8c796a627d636d9e07d8723a51e62664fc9561aa6adb310b9f037",
+    "vendor": "1f10c8b3376ca22041fab8aa0fb8d8c2511b5a7b",
+    "vendor_tree": "a17b39173aca55655c359824da328f05a1537aab",
+    "excluded": 1148,
+    "selected": 11256,
+    "categories": {
+      "product-artwork": 48,
+      "sponsor-mark": 12,
+      "upstream-visual-evidence": 1068,
+      "enterprise": 11,
+      "mascot-geometry": 6,
+      "unverified-provenance": 2,
+      "supplier-mark": 1
+    },
+    "inputReviews": [
+      "CLA.md",
+      "NOTICE",
+      "connector/test/licence-write.test.ts",
+      "electron-builder.yml",
+      "native/pointer/Package.resolved",
+      "native/pointer/Package.swift",
+      "package.json",
+      "packages/mausbot-sdk/LICENSE",
+      "packages/mausbot-sdk/package.json",
+      "pnpm-lock.yaml",
+      "server/license-refresh.test.ts",
+      "server/license-tenants.test.ts",
+      "server/license-tenants.ts",
+      "server/memory-store.test.ts",
+      "server/routes/license.test.ts",
+      "server/routes/license.ts",
+      "server/testing/telegram-tone.ogg",
+      "src/components/notice-dialogs.test.ts",
+      "src/components/notice-dialogs.ts",
+      "third_party/app-icons/README.md",
+      "third_party/browser/README.md",
+      "third_party/browser/agent-browser-windows-stdio.patch",
+      "third_party/fluidaudio/LICENSE",
+      "third_party/fluidaudio/fastcluster-LICENSE.md",
+      "third_party/whisperkit/LICENSE",
+      "third_party/whisperkit/NOTICES"
+    ]
+  },
+  "changeRecords": {
+    "M": 2467,
+    "A": 938,
+    "C": 8,
+    "R": 2,
+    "D": 5
+  },
+  "pathCount": 3422,
+  "pathTriage": {
+    "diverged": 1140,
+    "upstream-only": 2129,
+    "exclude:product-artwork": 3,
+    "exclude:sponsor-mark": 8,
+    "exclude:upstream-visual-evidence": 122,
+    "exclude:enterprise": 9,
+    "identical": 11
+  },
+  "archiveReviewSha256": "7d437759459e1c708b71ca68f6a6316adf22255514d4eb7d11414fc82798ea3b",
+  "inventorySha256": "6395131874bbc7a03b3b027d01784dcb470d8841b51adddd73d68adf3311342d",
+  "integration": null
+}

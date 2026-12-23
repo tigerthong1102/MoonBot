@@ -118,6 +118,71 @@ class Boundaries(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(component_report(json.dumps(value)))
 
+    def test_source_review_cannot_approve_a_product_dependency(self):
+        with TemporaryDirectory() as tmp:
+            def run(*args):
+                return subprocess.check_output(['git', '-C', tmp, '-c', 'user.name=tigerthong1102',
+                    '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', *args]).decode().strip()
+
+            def save(label):
+                run('add', '.')
+                run('commit', '-qm', label)
+                return run('rev-parse', 'HEAD')
+
+            run('init', '-q')
+            p = self.guard.policy
+            p['notices'] = {}
+            p['upstreamDocuments'] = {}
+            for name in ('LICENSE', 'NOTICE', 'LICENSING.md'):
+                (Path(tmp) / name).write_bytes(b'fixture')
+                p['notices'][name] = sha(b'fixture')
+            packages = ('package.json', 'pnpm-lock.yaml', 'electron-builder.yml')
+            for path in packages:
+                (Path(tmp) / path).write_bytes(b'product')
+                p['reviews'][path] = dict(category='C', sha256=sha(b'product'), evidence='product')
+            base = p['previousOriginal'] = save('destination')
+            for path in packages:
+                (Path(tmp) / path).write_bytes(b'source')
+            vendor = p['audited'] = save('vendor')
+            plan = dict(upstream_sha=vendor, upstream_tree=run('rev-parse', 'HEAD^{tree}'), exclusions=[])
+            source = {key: dict(category='C', sha256=sha(b'source'), evidence='source only') for key in packages}
+            binding = p['imports'][vendor] = dict(vendor=vendor, evidence='review', reviews=source,
+                                                  plan=sha(json.dumps(plan, sort_keys=True).encode()))
+            self.assertFalse(self.guard.presync(tmp, plan))
+            failures = self.guard.presync(tmp, dict(plan, upstream_branch='main'))
+            self.assertTrue(any('package.json:' in item for item in failures))
+            for path in packages:
+                self.assertTrue(self.problems(path, b'source'))
+                self.assertFalse(self.problems(path, b'product'))
+            self.assertTrue(any('package.json:' in item for item in self.guard.post(tmp, base, vendor)))
+            (Path(tmp) / 'app.ts').write_bytes(b'export const flag = true')
+            tip = save('product retains the wrong dependencies')
+            self.assertTrue(any('pnpm-lock.yaml:' in item for item in self.guard.post(tmp, base, tip)))
+            (Path(tmp) / 'app.ts').write_bytes(b'export const flag = false')
+            inherited = save('another product commit retains the wrong dependencies')
+            for path in packages:
+                (Path(tmp) / path).write_bytes(b'product')
+            restored = save('restore product dependencies')
+            issues = self.guard.post(tmp, base, restored)
+            for commit in (tip, inherited):
+                for path in packages:
+                    self.assertTrue(any(item.startswith(f'{commit} {path}:') for item in issues), (commit, path, issues))
+            p.setdefault('historicalReviews', {})[tip] = {
+                path: dict(category='C', sha256=sha(b'source'), evidence='separate product review')
+                for path in packages
+            }
+            issues = self.guard.post(tmp, base, restored)
+            self.assertFalse(any(item.startswith(tip + ' ') for item in issues))
+            self.assertTrue(any(item.startswith(inherited + ' pnpm-lock.yaml:') for item in issues))
+            p['historicalReviews'][inherited] = p['historicalReviews'][tip].copy()
+            self.assertFalse(self.guard.post(tmp, base, restored))
+            integrated = run('commit-tree', restored+'^{tree}', '-p', base, '-p', vendor, '-m', 'adapt on merge')
+            self.assertFalse(self.guard.post(tmp, base, integrated))
+            binding['vendor'] = '9' * 40
+            self.assertTrue(any('electron-builder.yml:' in item for item in self.guard.post(tmp, base, integrated)))
+            with self.assertRaisesRegex(ValueError, 'product tree'):
+                self.guard.scan(tmp, {}, {}, source_reviews=source)
+
     def test_history_and_pre_import(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

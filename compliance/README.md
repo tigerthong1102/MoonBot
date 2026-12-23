@@ -1,9 +1,12 @@
 # Distribution controls
 
 The source check is mandatory in CI's unconditionally selected preflight.
-It is a regression test, not a certificate. The last integrated original
-is v0.1.201. The audited original is newer. No new import or commercial
-release is approved. The earlier vendor exclusions remain in force by blob.
+Passing this check alone grants no rights. The last integrated original
+is v0.1.201. A new source import requires independent approval and a merged
+policy PR on main. Match the original commit, plan digest and filtered vendor
+commit against the same entry in `policy.json` under `imports`. Product inputs
+and commercial distribution require separate review. The earlier vendor
+exclusions remain in force by blob.
 The two locally replaced geometry tools retain their original paths. Their
 excluded upstream blobs remain denied. Do not assume a path establishes origin.
 
@@ -11,6 +14,10 @@ excluded upstream blobs remain denied. Do not assume a path establishes origin.
 
 1. Use a separate bare store and fetch both original commits. Resolve a
    release tag to its peeled commit and compare to the approved source.
+   For an explicitly requested main snapshot, record the observed branch
+   tip once. Bind the plan to upstream_branch main and the full SHA.
+   Use the [read-only prediction procedure](../docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md)
+   for independent review. Never substitute a moving ref for that SHA.
    Never merge from this store. Git must not push to it.
 2. Run the inspection below. Review all name-status records, including
    copies, license changes, binary and vendored inputs. Reuse the original
@@ -22,8 +29,11 @@ excluded upstream blobs remain denied. Do not assume a path establishes origin.
    versions. Store new object IDs and regenerate fingerprints without adding
    restricted text to this repo. The import entry keyed by full SHA requires
    the plan digest printed by the guard, evidence and the expected filtered
-   vendor commit. Review dependency archives, not a package name. For a
-   reviewed input, bind its repository path in reviews to category A or C,
+   vendor commit. Review dependency archives, not a package name.
+   Scope source-only approvals to the reviews map inside the exact import.
+   They apply only to that plan and its intermediate vendor commit. Keep
+   product approvals in the top-level reviews map. For each reviewed
+   input, bind its repository path in the appropriate map to category A or C,
    a SHA-256 over its exact bytes and an evidence reference. Deletions use
    action reviewed-deletion. For an existing pinned notice, approve the next
    SHA-256 in reviews with action replace-notice first. In a subsequent PR

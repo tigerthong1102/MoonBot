@@ -48,7 +48,7 @@ it("moves only the bots ticked, and says how many", async () => {
   expect(q("[data-move-chosen]")!.textContent).toBe("Move 2 bots");
   expect(q('[data-move-bot="b3"]')!.getAttribute("aria-checked")).toBe("true");
   await click(q("[data-move-chosen]"));
-  expect(page.moveBots).toHaveBeenCalledWith(["b1", "b3"], { commands: false, together: false });
+  expect(page.moveBots).toHaveBeenCalledWith(["b1", "b3"], { folder: false, commands: false, together: false });
 });
 
 it("offers the bots main lists, whichever page asks: a page's own bots are never what is moved", async () => {
@@ -92,14 +92,119 @@ const menu = async (bot: Record<string, unknown>) => { await act(async () => roo
 it("a bot's menu offers Move to My Cloud, and it goes after one confirm", async () => {
   await menu({ id: "ada", name: "Ada" });
   await click(q("[data-item]"));
-  expect(q("[data-bot-move-confirm]")!.textContent).toContain("Ada moves with its chats, memory, skills and routines, and works on My Cloud from then on. Your logins, saved secrets, profile and connections go too, except connections that only work on this computer.");
+  expect(q("[data-bot-move-confirm]")!.textContent).toContain("Ada will move to My Cloud with its chats, memory, skills and routines. It will run there from then on. Moving just one bot can also transfer your profile, saved login credentials (including passwords), saved secrets (such as API keys) and connections to My Cloud. This can include data unrelated to the bot. Connections that work only on this computer won’t transfer.");
   expect(q("[data-bot-move-confirm]")!.textContent).toContain("Tables Ada loaded in Data don't move: they stay on this computer, where Ada can't open them once it lives on My Cloud.");
   await click(all("button").find((button) => button.textContent === "Move") ?? null);
-  expect(page.moveBots).toHaveBeenCalledWith(["ada"], { commands: false, together: false });
+  expect(page.moveBots).toHaveBeenCalledWith(["ada"], { folder: false, commands: false, together: false });
 });
 
 const facts = { folder: "~/code/app", folders: 1, engine: "Ollama", tools: ["git"], skills: ["weekly-digest"], hidden: ["~/.claude"], teammates: ["Proofreader"] };
 const noLending = { paused: false, folderLent: false, terminal: false };
+
+it("a pending single-bot move cannot be dismissed or change its submitted permissions, and a failure remains visible", async () => {
+  const moveChanges = vi.fn(async () => ({ facts, lending: noLending }));
+  window.ogb = { cloudSendPage: { ...page, moveChanges } } as never;
+  let reject!: (reason: Error) => void;
+  page.moveBots.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+  await menu({ id: "ada", name: "Ada" });
+  await click(q("[data-item]"));
+  const dialog = () => q('[role="alertdialog"]');
+  const button = (text: string) => all("button").find((node) => node.textContent === text) as HTMLButtonElement;
+  const commands = () => q('[data-move-choice="commands"] [role="switch"]') as HTMLButtonElement;
+  await click(button("Cancel"));
+  expect(dialog()).toBeNull();
+  expect(page.moveBots).not.toHaveBeenCalled();
+  await click(q("[data-item]"));
+  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(dialog()).toBeNull();
+  await click(q("[data-item]"));
+  await act(async () => { dialog()!.parentElement!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
+  expect(dialog()).toBeNull();
+  await click(q("[data-item]"));
+  await act(async () => {});
+  await click(commands());
+  await click(button("Move"));
+  expect(page.moveBots).toHaveBeenCalledWith(["ada"], { folder: true, commands: true, together: false });
+  expect(dialog()?.getAttribute("aria-busy")).toBe("true");
+  expect(button("Cancel").disabled).toBe(true);
+  expect(commands().disabled).toBe(true);
+  await click(commands());
+  expect(commands().getAttribute("aria-checked")).toBe("true");
+  await act(async () => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    dialog()!.parentElement!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  });
+  expect(dialog()).not.toBeNull();
+  expect(page.moveBots).toHaveBeenCalledTimes(1);
+  await act(async () => reject(new Error("Synthetic move failure")));
+  expect(q('[role="alert"]')?.textContent).toContain("Synthetic move failure");
+  expect(commands().disabled).toBe(false);
+  expect(button("Move").disabled).toBe(false);
+  await click(button("Cancel"));
+  expect(dialog()).toBeNull();
+});
+
+it("while the chooser move is pending, selection, permissions and dismiss controls stay locked until failure", async () => {
+  const moveChanges = vi.fn(async () => ({ facts, lending: noLending }));
+  window.ogb = { cloudSendPage: { ...page, moveChanges } } as never;
+  let reject!: (reason: Error) => void;
+  page.moveBots.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+  await render(named(2));
+  await click(q('[data-move-bot="b1"]'));
+  await act(async () => {});
+  const commands = () => q('[data-move-choice="commands"] [role="switch"]') as HTMLButtonElement;
+  const bot = () => q('[data-move-bot="b0"]') as HTMLButtonElement;
+  await click(commands());
+  await click(q("[data-move-chosen]"));
+  expect(page.moveBots).toHaveBeenCalledWith(["b1"], { folder: true, commands: true, together: false });
+  expect(commands().disabled).toBe(true);
+  expect(bot().disabled).toBe(true);
+  expect(document.activeElement).toBe(q("[data-move-chooser]"));
+  const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+  await act(async () => { window.dispatchEvent(tab); });
+  expect(tab.defaultPrevented).toBe(true);
+  expect(document.activeElement).toBe(q("[data-move-chooser]"));
+  await click(commands());
+  await click(bot());
+  expect(commands().getAttribute("aria-checked")).toBe("true");
+  expect(bot().getAttribute("aria-checked")).toBe("false");
+  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  await click(q('[aria-label="Close"]'));
+  await click(all("button").find((node) => node.textContent === "Not now") ?? null);
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async () => reject(new Error("Synthetic chooser failure")));
+  expect(q('[role="alert"]')?.textContent).toContain("Synthetic chooser failure");
+  expect(commands().disabled).toBe(false);
+  expect(bot().disabled).toBe(false);
+  await click(q('[aria-label="Close"]'));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it("does not grant a working folder before the selected bot's disclosure arrives", async () => {
+  let finish!: (value: { facts: typeof facts; lending: typeof noLending }) => void;
+  const moveChanges = vi.fn(() => new Promise<{ facts: typeof facts; lending: typeof noLending }>((resolve) => { finish = resolve; }));
+  window.ogb = { cloudSendPage: { ...page, moveChanges } } as never;
+  await menu({ id: "ada", name: "Ada" });
+  await click(q("[data-item]"));
+  expect(q("[data-move-choice]")).toBeNull();
+  await click(all("button").find((node) => node.textContent === "Move") ?? null);
+  expect(page.moveBots).toHaveBeenCalledWith(["ada"], { folder: false, commands: false, together: false });
+  await act(async () => finish({ facts, lending: noLending }));
+});
+
+it("does not extend previously shown folder permission to bots whose disclosure is not yet available", async () => {
+  const moveChanges = vi.fn(async () => ({ facts, lending: noLending }));
+  window.ogb = { cloudSendPage: { ...page, moveChanges } } as never;
+  await render(named(4));
+  await click(q('[data-move-bot="b1"]'));
+  await act(async () => {});
+  expect(q('[data-move-choice="folder"] [role="switch"]')?.getAttribute("aria-checked")).toBe("true");
+  await click(q('[data-move-bot="b3"]'));
+  expect(q("[data-move-choice]")).toBeNull();
+  await click(q("[data-move-chosen]"));
+  expect(moveChanges).toHaveBeenCalledTimes(1);
+  expect(page.moveBots).toHaveBeenCalledWith(["b1", "b3"], { folder: false, commands: false, together: false });
+});
 
 it("before Move, says what changes for the bot from its real setup, four lines at most until asked for more", async () => {
   const moveChanges = vi.fn(async () => ({ facts, lending: noLending }));
@@ -127,7 +232,11 @@ it("the folder is lent by default, commands only when turned on, and the choice 
   expect(q('[data-move-choice="folder"]')!.textContent).toBe("Let Ada open and edit ~/code/app");
   expect(toggle("folder")!.getAttribute("aria-checked")).toBe("true");
   expect(toggle("commands")!.getAttribute("aria-checked")).toBe("false");
-  expect(q('[data-move-choice="commands"]')!.textContent).toBe("Let your Clouds run commands on this computerAs you, for the bots on all your own Clouds, while this computer is on. You confirm on this computer and can turn it off from the StartupBot icon.");
+  expect(q('[data-move-choice="commands"]')!.textContent).toBe("Let your Clouds run commands on this computerIf you confirm on this computer, bots on all your Clouds will have ongoing permission to run commands here under your account whenever this computer is on. The app won’t ask you to approve each command. You can turn off this permission in the StartupBot icon’s menu.");
+  const description = toggle("commands")!.getAttribute("aria-describedby");
+  expect(description).toBeTruthy();
+  expect(document.getElementById(description!)?.textContent).toContain("StartupBot");
+  expect(toggle("folder")!.hasAttribute("aria-describedby")).toBe(false);
   await click(toggle("commands"));
   expect(q("[data-move-change=commands]")).toBeNull();
   await click(toggle("folder"));

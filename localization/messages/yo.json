@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Kò ṣeé lo ètò fífi ohùn kọ̀wé tó wà nínú ẹ̀rọ níbí.",
     "composer.dictation.permission": "Fífi ohùn kọ̀wé nílò àṣẹ láti lo maíkíròfóònù àti ìdámọ̀ ọ̀rọ̀ ẹnu. Ẹ tan méjèèjì ní Ètò ẹ̀rọ → Àṣírí àti ààbò.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Àwọn ẹ̀rọ tí a ti jẹ́rìí sí nìkan ló lè ka ìfiránṣẹ́ tuntun. Ìtàn ìjíròrò àtẹ̀yìnwá lórí àwọsánmà máa wà lórí ẹ̀rọ apèsè. Bí kọ́kọ́rọ́ kan bá sọnù, ó lè má ṣeé ṣe láti ka ìtàn ìjíròrò mọ́.",
     "privacy.files": "Ẹ̀rọ apèsè kò lè yẹ àwọn fáìlì wọ̀nyí wò. Kìkì àwọn fáìlì àfikún tí ẹ fọkàn tán ni kí ẹ ṣí.",
     "privacy.noFiles": "Ó jẹ́ dandan kí ẹ̀rọ apèsè yẹ fáìlì wò, nítorí náà a ti dá lílo àwọn fáìlì àṣírí tí a so mọ́ ìfiránṣẹ́ dúró.",
-    "privacy.warning": "Ẹ̀rọ apèsè lè ka ìjíròrò yìí. A kò lè yí ètò sísọ àwọn ìfiránṣẹ́ ọjọ́ iwájú di kóòdù àṣírí padà, ó sì máa dá iṣẹ́ àwọn bot lórí àwọsánmà àti ìdáhùn aládàáṣiṣẹ́ Twin dúró."
+    "privacy.warning": "Ẹ̀rọ apèsè lè ka ìjíròrò yìí. A kò lè yí ètò sísọ àwọn ìfiránṣẹ́ ọjọ́ iwájú di kóòdù àṣírí padà, ó sì máa dá iṣẹ́ àwọn bot lórí àwọsánmà àti ìdáhùn aládàáṣiṣẹ́ Twin dúró.",
+    "personalInbox.discussionHost": "Olùdarí ìjíròrò",
+    "personalInbox.makeHost": "Yàn án sípò olùdarí ìjíròrò",
+    "personalInbox.leaveHost": "Fi ipò olùdarí ìjíròrò sílẹ̀",
+    "personalInbox.discussionMod": "Alábòójútó ìjíròrò",
+    "personalInbox.makeMod": "Yàn án sípò alábòójútó ìjíròrò",
+    "personalInbox.removeMod": "Yọ ọ́ kúrò ní ipò alábòójútó ìjíròrò",
+    "personalInbox.voteHost": "Dìbò fún un láti darí ìjíròrò",
+    "personalInbox.hostVoteMine": "Ìbò rẹ",
+    "personalInbox.electHost": "Ẹ yan olùdarí ìjíròrò pẹ̀lú ìbò ọ̀pọ̀ jù lọ",
+    "personalInbox.hostScope": "Olùdarí ìjíròrò máa ń rí i dájú pé ìjíròrò kò kúrò lórí kókó ọ̀rọ̀. Ipò yìí kò fúnni ní àṣẹ láti ṣàkóso ẹgbẹ́."
   },
   "ios": {
     "Home": "Ojúewé àkọ́kọ́",

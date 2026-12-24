@@ -15281,5 +15281,15 @@
   "pdf.zoomIn": "Ingrandisci",
   "pdf.fitWidth": "Adatta alla larghezza",
   "apps.localPanels.title": "Pannelli locali",
-  "apps.localPanels.invalid": "Impossibile aprire il pannello. Controlla il file manifest, le dimensioni e il limite di otto plugin."
+  "apps.localPanels.invalid": "Impossibile aprire il pannello. Controlla il file manifest, le dimensioni e il limite di otto plugin.",
+  "personalInbox.discussionHost": "Coordinatore della discussione",
+  "personalInbox.makeHost": "Nomina coordinatore",
+  "personalInbox.leaveHost": "Lascia il ruolo di coordinatore",
+  "personalInbox.discussionMod": "Moderatore",
+  "personalInbox.makeMod": "Nomina moderatore",
+  "personalInbox.removeMod": "Rimuovi il ruolo di moderatore",
+  "personalInbox.voteHost": "Vota come coordinatore",
+  "personalInbox.hostVoteMine": "Il tuo voto",
+  "personalInbox.electHost": "Scegli un coordinatore a maggioranza",
+  "personalInbox.hostScope": "Il coordinatore mantiene la discussione in tema. Questo ruolo non conferisce privilegi di amministratore."
 }

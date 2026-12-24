@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "አብሮ የተሰራውን በድምፅ የመጻፍ ባህሪ እዚህ መጠቀም አይቻልም።",
     "composer.dictation.permission": "በድምፅ ለመጻፍ ማይክሮፎንንና የንግግር ማወቂያን የመጠቀም ፈቃድ ያስፈልጋል። ሁለቱንም በስርዓት ቅንብሮች → ግላዊነትና ደህንነት ውስጥ ያብሩ።",
@@ -561,7 +561,17 @@
     "privacy.notice": "አዲስ መልዕክቶችን ማንበብ የሚችሉት የተረጋገጡ መሣሪያዎች ብቻ ናቸው። የቀድሞው የደመና ውይይት ታሪክ በአገልጋዩ ላይ ይቆያል። ቁልፍ ከጠፋ ታሪኩን ማንበብ ላይቻል ይችላል።",
     "privacy.files": "አገልጋዩ እነዚህን ፋይሎች መፈተሽ አይችልም። የሚያምኗቸውን አባሪዎች ብቻ ይክፈቱ።",
     "privacy.noFiles": "ፋይሎች በአገልጋዩ መፈተሽ ስላለባቸው የግል አባሪዎችን መጠቀም አይቻልም።",
-    "privacy.warning": "አገልጋዩ ይህን ውይይት ማንበብ ይችላል። ለወደፊት መልዕክቶች የሚደረገው ምስጠራ ቋሚ ነው፣ የደመና ቦቶችንና የTwin ራስ-ሰር መልሶችንም ያሰናክላል።"
+    "privacy.warning": "አገልጋዩ ይህን ውይይት ማንበብ ይችላል። ለወደፊት መልዕክቶች የሚደረገው ምስጠራ ቋሚ ነው፣ የደመና ቦቶችንና የTwin ራስ-ሰር መልሶችንም ያሰናክላል።",
+    "personalInbox.discussionHost": "የውይይት መሪ",
+    "personalInbox.makeHost": "የውይይት መሪ ያድርጉ",
+    "personalInbox.leaveHost": "ከውይይት መሪነት ይልቀቁ",
+    "personalInbox.discussionMod": "የውይይት ተቆጣጣሪ",
+    "personalInbox.makeMod": "የውይይት ተቆጣጣሪ ያድርጉ",
+    "personalInbox.removeMod": "የተቆጣጣሪነት ሚናን ያስወግዱ",
+    "personalInbox.voteHost": "ይህ አባል ውይይቱን እንዲመራ ድምፅ ይስጡ",
+    "personalInbox.hostVoteMine": "ድምፅዎ",
+    "personalInbox.electHost": "የውይይት መሪ በአብላጫ ድምፅ ይምረጡ",
+    "personalInbox.hostScope": "የውይይት መሪው ውይይቱ ከርዕሱ እንዳይወጣ ያደርጋል። ይህ ሚና የቡድን አስተዳዳሪነት ሥልጣን አይሰጥም።"
   },
   "ios": {
     "Home": "ዋና ገጽ",

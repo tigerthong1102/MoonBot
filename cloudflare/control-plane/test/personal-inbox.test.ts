@@ -780,7 +780,7 @@ it("lets members invite only their bots and only managers remove them, even duri
   expect((await cmd(b,"remove",{bot:second})).status).toBe(409);
   const start=async()=>{
     const round=uuid();
-    expect((await cmd(b,"start",{round,first,second,topic:"Compare two approaches",locale:"vi"})).status).toBe(200);
+    expect((await cmd(b,"start",{round,first,second,topic:"Compare two approaches",locale:"fil"})).status).toBe(200);
     return round;
   };
   await call(room+"/moderate",a.cookie,{action:"mute",person:b.id});
@@ -794,8 +794,9 @@ it("lets members invite only their bots and only managers remove them, even duri
   expect(await (await call(room+"/bots",a.cookie)).json()).toMatchObject({round:{topic:"Compare two approaches"}});
   expect(await (await call("bot-turns",b.cookie)).json()).toEqual({jobs:[]});
   expect(await (await call("bot-turns",a.cookie)).json()).toEqual({jobs:[{bot:first,room:id}]});
-  const claim=async(who:typeof a,bot:string)=>(await cmd(who,"claim",{bot})).json<{job:null|{claim:string;prior:string|null}}>();
+  const claim=async(who:typeof a,bot:string)=>(await cmd(who,"claim",{bot})).json<{job:null|{claim:string;prior:string|null;locale:string}}>();
   const one=(await claim(a,first)).job!;
+  expect(one.locale).toBe("fil");
   expect(one.prior).toBeNull();expect((await claim(a,first)).job).toBeNull();
   const reply={round,bot:first,claim:one.claim,text:"First suggestion"};
   expect((await cmd(b,"reply",reply)).ok).toBe(false);expect((await cmd(a,"reply",reply)).ok).toBe(true);
@@ -3608,6 +3609,20 @@ it("lets three consenting Twins answer an ordinary human post, caps the chain an
   expect(await current()).toBeNull();
   await say("Let’s talk crypto.");
   expect(await current()).toMatchObject({turn_limit:6});
+  const { discussionHost } = await import("../src/inbox-discussion");
+  const hosts = async () => (await f.db.prepare(`SELECT g.owner FROM inbox_twin_discussions d
+    JOIN inbox_generated_grants g ON g.id IN (d.first_id,d.second_id,d.third_id)
+    WHERE d.room=? AND (${discussionHost})`).bind(f.room).all<{owner:string}>()).results.map(row => row.owner);
+  const setHost = (action:string,person?:string) => call(base+"/moderate",f.desktop.cookie,{action,person});
+  expect(await hosts()).toEqual([f.desktop.id]);
+  expect((await setHost("promote",third.id)).ok).toBe(true);
+  expect(await hosts()).toEqual([f.desktop.id]);
+  expect((await setHost("assignHost",f.peer.id)).ok).toBe(true);
+  expect(await hosts()).toEqual([f.peer.id]);
+  expect((await call(base+"/moderate",f.peer.cookie,{action:"leaveHost"})).ok).toBe(true);
+  expect(await hosts()).toEqual([f.desktop.id]);
+  expect((await setHost("leaveHost")).ok).toBe(true);
+  expect(await hosts()).toEqual([third.id]);
   expect((await twin(third,"stopDiscussion")).ok).toBe(true);
   expect(await current()).toBeNull();
   for (const p of members) await twin(p,"ready",{enabled:true,participants:ids});

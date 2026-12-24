@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Ọrụ iji olu dee ihe e tinyere na sistemụ adịghị ebe a.",
     "composer.dictation.permission": "Iji olu dee ihe chọrọ ikike iji maịkrofọn na ọrụ ịmata okwu ọnụ. Gbanye ha abụọ na Ntọala sistemụ → Nzuzo na nchekwa.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Ọ bụ naanị ngwaọrụ a nyochara ma kwado nwere ike ịgụ ozi ọhụrụ. Akụkọ mkparịta ụka dịbu n’igwe ojii ga-anọgide na sava. Ọ bụrụ na igodo efuo, o nwere ike ghara ikwe omume ịgụ akụkọ mkparịta ụka.",
     "privacy.files": "Sava enweghị ike inyocha faịlụ ndị a. N’ime faịlụ ndị e tinyere n’ozi, mepee naanị ndị ị tụkwasịrị obi.",
     "privacy.noFiles": "Ebe ọ bụ na sava ga-enyocharịrị faịlụ, a gbanyụrụ ohere itinye faịlụ nzuzo.",
-    "privacy.warning": "Sava nwere ike ịgụ mkparịta ụka a. Iji koodu zoo ozi ndị a ga-eziga n’ọdịnihu ga-adịgide kpamkpam ma gbanyụọ bọt ndị dị n’igwe ojii na azịza akpaka Twin."
+    "privacy.warning": "Sava nwere ike ịgụ mkparịta ụka a. Iji koodu zoo ozi ndị a ga-eziga n’ọdịnihu ga-adịgide kpamkpam ma gbanyụọ bọt ndị dị n’igwe ojii na azịza akpaka Twin.",
+    "personalInbox.discussionHost": "Onye nduzi mkparịta ụka",
+    "personalInbox.makeHost": "Họpụta ya ka ọ duzie mkparịta ụka",
+    "personalInbox.leaveHost": "Hapụ ọrụ iduzi mkparịta ụka",
+    "personalInbox.discussionMod": "Onye nlekọta mkparịta ụka",
+    "personalInbox.makeMod": "Mee ya onye nlekọta mkparịta ụka",
+    "personalInbox.removeMod": "Wepụ ya n'ọkwa onye nlekọta mkparịta ụka",
+    "personalInbox.voteHost": "Tụọ ya votu ka ọ duzie mkparịta ụka",
+    "personalInbox.hostVoteMine": "Votu gị",
+    "personalInbox.electHost": "Jiri votu nke ọtụtụ ndị họrọ onye nduzi mkparịta ụka",
+    "personalInbox.hostScope": "Onye nduzi mkparịta ụka na-ahụ na a naghị apụ n'isiokwu a na-atụle. Ọrụ a anaghị enye ikike ịchịkwa otu ahụ."
   },
   "ios": {
     "Home": "Ihu mbụ",

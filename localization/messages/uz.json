@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Bu yerda tizimning ovoz bilan matn kiritish funksiyasi mavjud emas.",
     "composer.dictation.permission": "Ovoz bilan matn kiritish uchun mikrofon va nutqni aniqlash funksiyasidan foydalanishga ruxsat kerak. «Tizim sozlamalari» → «Maxfiylik va xavfsizlik» boʻlimida ikkalasini ham yoqing.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Yangi xabarlarni faqat tekshirilgan qurilmalar oʻqiy oladi. Avvalgi bulutli chat tarixi serverda qoladi. Kalitni yoʻqotsangiz, tarixni oʻqiy olmay qolishingiz mumkin.",
     "privacy.files": "Server bu fayllarni tekshira olmaydi. Faqat oʻzingiz ishonadigan biriktirmalarni oching.",
     "privacy.noFiles": "Serverda tekshirish talab qilinadi, shu sababli maxfiy fayllarni biriktirib boʻlmaydi.",
-    "privacy.warning": "Server bu suhbatni oʻqiy oladi. Kelgusi xabarlar uchun shifrlashni yoqqach, uni oʻchirib boʻlmaydi va bulutli botlar hamda Twin yordamchisining avtomatik javoblari oʻchiriladi."
+    "privacy.warning": "Server bu suhbatni oʻqiy oladi. Kelgusi xabarlar uchun shifrlashni yoqqach, uni oʻchirib boʻlmaydi va bulutli botlar hamda Twin yordamchisining avtomatik javoblari oʻchiriladi.",
+    "personalInbox.discussionHost": "Muhokama boshlovchisi",
+    "personalInbox.makeHost": "Boshlovchi etib tayinlash",
+    "personalInbox.leaveHost": "Boshlovchilikdan voz kechish",
+    "personalInbox.discussionMod": "Moderator",
+    "personalInbox.makeMod": "Moderator etib tayinlash",
+    "personalInbox.removeMod": "Moderator rolini olib tashlash",
+    "personalInbox.voteHost": "Boshlovchi bo‘lishi uchun ovoz berish",
+    "personalInbox.hostVoteMine": "Ovozingiz",
+    "personalInbox.electHost": "Boshlovchini ko‘pchilik ovozi bilan tanlang",
+    "personalInbox.hostScope": "Boshlovchi muhokamaning mavzudan chetga chiqmasligini ta’minlaydi. Bu rol administrator huquqlarini bermaydi."
   },
   "ios": {
     "Home": "Bosh sahifa",

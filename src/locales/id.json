@@ -15094,5 +15094,15 @@
   "pdf.zoomIn": "Perbesar",
   "pdf.fitWidth": "Sesuaikan dengan lebar",
   "apps.localPanels.title": "Panel lokal",
-  "apps.localPanels.invalid": "Panel ini tidak dapat dibuka. Periksa manifes, ukuran panel, dan batas delapan plugin."
+  "apps.localPanels.invalid": "Panel ini tidak dapat dibuka. Periksa manifes, ukuran panel, dan batas delapan plugin.",
+  "personalInbox.discussionHost": "Pemandu diskusi",
+  "personalInbox.makeHost": "Jadikan pemandu",
+  "personalInbox.leaveHost": "Mundur sebagai pemandu",
+  "personalInbox.discussionMod": "Moderator",
+  "personalInbox.makeMod": "Jadikan moderator",
+  "personalInbox.removeMod": "Cabut peran moderator",
+  "personalInbox.voteHost": "Pilih sebagai pemandu",
+  "personalInbox.hostVoteMine": "Suara Anda",
+  "personalInbox.electHost": "Pilih pemandu berdasarkan suara mayoritas",
+  "personalInbox.hostScope": "Pemandu menjaga agar diskusi tetap sesuai topik. Peran ini tidak memberikan hak admin."
 }

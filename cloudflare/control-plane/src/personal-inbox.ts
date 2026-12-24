@@ -104,19 +104,21 @@ function changed(result: D1Result) {
 
 async function roomDetail(db: D1Database, user: string, room: string, before: number, now: number, exact: boolean) {
   const [access, members, posts, requests, bans] = await db.batch<Row>([
-    db.prepare(`SELECT r.owner,r.approval,r.public_key IS NOT NULL AS isPublic,r.announcements,r.ttl_days AS ttlDays,
-      (SELECT json_group_array(json_object('id',b.id,'name',b.name,'username',b.username,'owner',CASE WHEN r.handles_only=1 AND u.id!=?2 THEN '@'||(SELECT handle FROM inbox_twin_handles WHERE owner=u.id) ELSE u.email END,'muted',coalesce(1-s.banned,0)))
+    db.prepare(`SELECT h.person AS hostPerson,h.bot AS hostBot,v.person AS votePerson,v.bot AS voteBot,r.owner,r.approval,r.public_key IS NOT NULL AS isPublic,r.announcements,r.ttl_days AS ttlDays,
+      (SELECT json_group_array(json_object('id',b.id,'ownerId',b.owner,'name',b.name,'username',b.username,'owner',CASE WHEN r.handles_only=1 AND u.id!=?2 THEN '@'||(SELECT handle FROM inbox_twin_handles WHERE owner=u.id) ELSE u.email END,'muted',coalesce(1-s.banned,0)))
         FROM inbox_room_bots rb JOIN inbox_bots b ON b.id=rb.bot JOIN "user" u ON u.id=rb.owner
         LEFT JOIN inbox_bot_restrictions s ON s.room=rb.room AND s.bot=rb.bot WHERE rb.room=r.id) AS roomBots,
       (SELECT json_group_array(q.id) FROM inbox_routine_questions q JOIN inbox_group_twins seat
         ON seat.room=q.room AND seat.owner=q.owner AND seat.stamp=q.stamp
         WHERE q.room=r.id AND q.peer=m.person AND q.post>m.after_seq AND q.picked IS NULL AND q.expires>?3
         AND r.announcements=0 AND m.muted=0) AS liveRoutineQuestions,coalesce(r.public_key,CASE WHEN r.invite_until>?3 THEN r.invite_key END) AS link
-      FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id WHERE r.id=?1 AND m.person=?2 AND m.state='active'`).bind(room,user,now),
+      FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id
+      LEFT JOIN inbox_hosts h ON h.room=r.id LEFT JOIN inbox_host_votes v ON v.room=r.id AND v.voter=m.person
+      WHERE r.id=?1 AND m.person=?2 AND m.state='active'`).bind(room,user,now),
     db
       .prepare(
         `SELECT u.id,m.join_as AS joinAs,h.display_name AS displayName,h.twin_name AS twinName,CASE WHEN m.join_as='twin' THEN '@AITwin.'||h.handle
-        WHEN (r.contact_peer IS NOT NULL OR r.handles_only=1) AND u.id!=? THEN '@'||h.handle ELSE u.email END AS email,m.admin,m.muted,
+        WHEN (r.contact_peer IS NOT NULL OR r.handles_only=1) AND u.id!=? THEN '@'||h.handle ELSE u.email END AS email,m.admin,m.moderator,m.muted,
         CASE WHEN r.kind='group' THEN h.handle END AS username,
         CASE WHEN r.kind='group' AND seat.named=1 THEN h.handle END AS twinHandle,
         CASE WHEN r.kind='group' AND seat.owner IS NOT NULL THEN 1 END AS twinInvited

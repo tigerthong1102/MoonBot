@@ -1,3 +1,4 @@
+import { hostCommands, setHost } from "./inbox-hosts";
 import { deletePosts } from "./inbox-history";
 import { z } from "zod";
 import { HTTPError, json, readBoundedJSON } from "./http";
@@ -18,6 +19,7 @@ const person = z.string().min(1).max(128);
 export const groupAddress = z.string().regex(/^@(?:(?:ai)?twin\.)?[a-z][a-z0-9_-]{2,29}$/i)
   .transform(value => value.toLowerCase().replace(/^@twin\./, "@aitwin."));
 const command = z.discriminatedUnion("action", [
+  ...hostCommands,
   z.object({
     action: z.enum([
       "promote",
@@ -122,6 +124,8 @@ export async function moderate(req: Request, db: D1Database, room: string, user:
   if (!parsed.success) throw new HTTPError(400, "invalid_request");
   const cmd = parsed.data,
     args = [room, user];
+  if (cmd.action==="assignHost" || cmd.action==="voteHost" || cmd.action==="leaveHost" || cmd.action==="moderator")
+    return setHost(req,db,room,user,cmd);
   const manager = `EXISTS (${groupManager})`;
   if (cmd.action === "cancelInvite") {
     const [allowed] = await db.batch([
@@ -212,7 +216,7 @@ export async function moderate(req: Request, db: D1Database, room: string, user:
     case "demote":
       return changed(
         await db
-          .prepare(`UPDATE inbox_members SET admin=?4,muted=0 WHERE join_as!='twin' AND ${target} AND EXISTS(${owner})`)
+          .prepare(`UPDATE inbox_members SET admin=?4,moderator=0,muted=0 WHERE join_as!='twin' AND ${target} AND EXISTS(${owner})`)
           .bind(...args, Number(cmd.action === "promote"))
           .run(),
       );

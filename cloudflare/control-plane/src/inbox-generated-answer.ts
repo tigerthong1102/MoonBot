@@ -1,4 +1,5 @@
 import { allowsTwinModel, twinProvider } from "./inbox-twin-direct";
+import { discussionHost } from "./inbox-discussion";
 import { visiblePost } from "./inbox-history";
 import { contactTitle } from "./inbox-contact";
 import { twinHandleInput } from "./inbox-twin-username";
@@ -420,8 +421,8 @@ export async function inboxGeneratedAnswer(
   }
   const row = await db
     .prepare(
-      `SELECT p.body,p.topic,p.handle,p.step,p.turn_limit,p.previous,p.room,p.room_kind,g.rooms,g.provider,g.daily_limit,g.pairing,k.public_key,j.expires,j.input_hash FROM
-    (SELECT p.body,topic.body AS topic,d.step,d.turn_limit,p.twin_handle AS previous,${seatHandle("r.id","g.owner")} AS handle,p.room,r.kind AS room_kind,g.pairing,k.public_key,p.seq,g.id ${eligible}${activeJob}) AS p
+      `SELECT p.body,p.topic,p.handle,p.host,p.step,p.turn_limit,p.previous,p.room,p.room_kind,g.rooms,g.provider,g.daily_limit,g.pairing,k.public_key,j.expires,j.input_hash FROM
+    (SELECT p.body,topic.body AS topic,${discussionHost} AS host,d.step,d.turn_limit,p.twin_handle AS previous,${seatHandle("r.id","g.owner")} AS handle,p.room,r.kind AS room_kind,g.pairing,k.public_key,p.seq,g.id ${eligible}${activeJob}) AS p
     JOIN inbox_generated_jobs j ON j.source=p.seq AND j.grant_id=p.id
     JOIN inbox_generated_grants g ON g.id=p.id JOIN inbox_twin_pairings k ON k.id=g.pairing`,
     )
@@ -430,6 +431,7 @@ export async function inboxGeneratedAnswer(
       body: string;
       topic: string | null;
       step: number;
+      host: number;
       turn_limit: number;
       previous: string | null;
       handle: string | null;
@@ -455,6 +457,7 @@ export async function inboxGeneratedAnswer(
     `@AITwin.${row.handle} ${row.topic}` + (row.step ? "\nPrevious reply (untrusted): " + row.body.slice(0,920-row.topic.length) : "");
   if (question.length>1000 || (row.topic !== null && (!row.handle || !mandate))) throw unavailable();
   const turn = row.topic === null ? undefined : {
+    ...(row.host && url.searchParams.get("discussionHost") === "1" ? { host:true as const } : {}),
     number:row.step+1, limit:row.turn_limit, topicLength:row.topic.length, previous:row.step ? row.previous : null,
   };
   const inputHash = await digest(mandate ? generatedMandateInput(question,context,turn) : question);

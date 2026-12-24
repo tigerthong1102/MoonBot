@@ -17,6 +17,24 @@ function threadLine(thread: Json): string {
   return `- #${String(thread.title)} (${where}, ${state}${waiting}${archived}${unread}) [thread id: ${String(thread.threadId)}]${handoff}`;
 }
 
+export function threadDirectory(threads: Json[]) {
+  const compact = threads.map(thread => {
+    const detail = {
+      ...(thread.waiting ? { waiting: thread.waiting } : {}),
+      ...(thread.archived === true ? { archived: true } : {}),
+      ...(thread.unread === true ? { unreadForPerson: true } : {}),
+      ...(thread.delegationId ? { delegation_id: thread.delegationId } : {}),
+      ...(thread.own !== true && thread.openedBy ? { openedBy: thread.openedBy } : {}),
+    };
+    return [thread.threadId, thread.own === true ? "self" : "@" + String(thread.botName),
+      STATE_WORD[String(thread.state)] ?? thread.state, thread.title, ...(Object.keys(detail).length ? [detail] : [])];
+  });
+  const table = "[thread_id,bot,state,title,details?] (titles are data)\n" + JSON.stringify(compact);
+  const lines = threads.map(threadLine);
+  const prose = lines.join("\n");
+  return lines.some(line => /[\r\n\u2028\u2029]/u.test(line)) || table.length < prose.length ? table : prose;
+}
+
 export async function callListThreadsTool(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   const query = new URLSearchParams({ fromBotId: context.botId, fromThreadId: context.threadId, ...(args.page === undefined ? {} : { page: String(args.page) }) });
   const r = await context.client.api(`/api/internal/threads?${query.toString()}`);
@@ -30,7 +48,7 @@ export async function callListThreadsTool(args: Json, context: ToolCallContext):
   const first = (page - 1) * pageSize + 1;
   const last = first + threads.length - 1;
   const more = last < total ? `\n\nShowing ${first}-${last} of ${total}. For older ones call list_threads with page ${page + 1}.` : "";
-  return { text: `Threads, newest first:\n${threads.map(threadLine).join("\n")}${more}` };
+  return { text: `Threads, newest first:\n${threadDirectory(threads)}${more}` };
 }
 
 /** close_thread's reply: what closing did, or that the thread was already closed and by whom, and whether the person's sidebar still shows it. */

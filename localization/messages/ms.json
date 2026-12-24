@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Fungsi imlak terbina dalam tidak tersedia di sini.",
     "composer.dictation.permission": "Imlak memerlukan akses kepada Mikrofon dan Pengecaman Pertuturan. Hidupkan kedua-duanya dalam Seting Sistem → Privasi & Keselamatan.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Hanya peranti yang disahkan boleh membaca mesej baharu. Sejarah sembang awan terdahulu kekal pada pelayan. Kehilangan kunci boleh menyebabkan sejarah tidak dapat dibaca.",
     "privacy.files": "Pelayan tidak dapat mengimbas fail ini. Buka hanya lampiran yang anda percayai.",
     "privacy.noFiles": "Pengimbasan oleh pelayan diwajibkan, jadi lampiran peribadi dinyahaktifkan.",
-    "privacy.warning": "Pelayan boleh membaca sembang ini. Penyulitan untuk mesej akan datang bersifat kekal dan menyahaktifkan bot awan serta balasan automatik Twin."
+    "privacy.warning": "Pelayan boleh membaca sembang ini. Penyulitan untuk mesej akan datang bersifat kekal dan menyahaktifkan bot awan serta balasan automatik Twin.",
+    "personalInbox.discussionHost": "Pemudah cara perbincangan",
+    "personalInbox.makeHost": "Jadikan pemudah cara",
+    "personalInbox.leaveHost": "Lepaskan peranan sebagai pemudah cara",
+    "personalInbox.discussionMod": "Moderator",
+    "personalInbox.makeMod": "Jadikan moderator",
+    "personalInbox.removeMod": "Tarik balik peranan moderator",
+    "personalInbox.voteHost": "Undi calon ini sebagai pemudah cara",
+    "personalInbox.hostVoteMine": "Undi anda",
+    "personalInbox.electHost": "Pilih pemudah cara melalui undi majoriti",
+    "personalInbox.hostScope": "Pemudah cara memastikan perbincangan kekal pada topik. Peranan ini tidak memberikan sebarang hak pentadbir."
   },
   "ios": {
     "Home": "Utama",

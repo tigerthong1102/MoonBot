@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Uburyo bwo kwandika uvuga busanzwe muri iyi porogaramu ntibuboneka hano.",
     "composer.dictation.permission": "Kwandika uvuga bisaba uburenganzira bwo gukoresha mikoro n'uburyo bwo kumenya amagambo avuzwe. Fungura byombi mu Igenamiterere rya sisitemu → Ubuzima bwite n'umutekano.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Ibikoresho byagenzuwe gusa ni byo bishobora gusoma ubutumwa bushya. Amateka y'ikiganiro yari asanzwe mu bubiko bwo kuri interineti aguma kuri seriveri. Gutakaza urufunguzo bishobora gutuma amateka adashobora gusomwa.",
     "privacy.files": "Seriveri ntishobora gusuzuma izi dosiye. Fungura gusa imigereka wizeye.",
     "privacy.noFiles": "Seriveri igomba gusuzuma imigereka, bityo imigereka y'ibanga yarahagaritswe.",
-    "privacy.warning": "Seriveri ishobora gusoma iki kiganiro. Gushyira ubutumwa buzoherezwa muri kode y'ibanga ni icyemezo kidasubirwaho kandi bihagarika boti zikorera kuri seriveri zo kuri interineti n'ibisubizo byikora bya Twin."
+    "privacy.warning": "Seriveri ishobora gusoma iki kiganiro. Gushyira ubutumwa buzoherezwa muri kode y'ibanga ni icyemezo kidasubirwaho kandi bihagarika boti zikorera kuri seriveri zo kuri interineti n'ibisubizo byikora bya Twin.",
+    "personalInbox.discussionHost": "Uyobora ikiganiro",
+    "personalInbox.makeHost": "Mugire umuyobozi w’ikiganiro",
+    "personalInbox.leaveHost": "Reka kuyobora ikiganiro",
+    "personalInbox.discussionMod": "Umugenzuzi",
+    "personalInbox.makeMod": "Mugire umugenzuzi",
+    "personalInbox.removeMod": "Muvane ku nshingano z’umugenzuzi",
+    "personalInbox.voteHost": "Mutore ayobore ikiganiro",
+    "personalInbox.hostVoteMine": "Ijwi ryawe",
+    "personalInbox.electHost": "Mutore uyobora ikiganiro ku bwiganze bw’amajwi",
+    "personalInbox.hostScope": "Uyobora ikiganiro afasha abaganira kutava ku ngingo. Izi nshingano ntizimuha uburenganzira bw’umuyobozi w’itsinda."
   },
   "ios": {
     "Home": "Ahabanza",

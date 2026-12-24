@@ -44,10 +44,25 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
     menu.append(toggle);
     return menu;
   }
+  const {hostPerson,hostBot,votePerson,voteBot} = detail.group;
+  const canAssign = owner || (room.admin && (hostPerson===me.id ||
+    (hostPerson!==detail.group.owner && !detail.members.some(m=>m.id===hostPerson && m.admin))));
+  function hostActions(li, name, person, muted, bot) {
+    if (hostPerson === undefined || muted || !person || room.muted) return;
+    const current = hostPerson===person && (hostBot || null)===(bot || null);
+    const voted = votePerson===person && (voteBot || null)===(bot || null);
+    if (current || voted) li.querySelector("small").append(" · "+t(current ? "personalInbox.discussionHost" : "personalInbox.hostVoteMine"));
+    const menu=li.querySelector("details") || participantMenu(name,bot ? "bot:"+bot : "user:"+person);
+    const fields={person,...(bot && {bot})};
+    if (current && person===me.id) menu.append(actionButton(t("personalInbox.leaveHost"),"leaveHost"));
+    if (!current && canAssign) menu.append(actionButton(t("personalInbox.makeHost"),"assignHost",fields));
+    if (!hostPerson && !voted) menu.append(actionButton(t("personalInbox.voteHost"),"voteHost",fields));
+    if (menu.childElementCount>1 && !menu.parentNode) li.append(menu);
+  }
   const tags = groupAccountTags(detail.members);
   for (const m of detail.members) {
     const isOwner = m.id === detail.group.owner;
-    const role = isOwner ? t("personalInbox.owner") : m.admin ? t("personalInbox.admin") : t("personalInbox.member");
+    const role = isOwner ? t("personalInbox.owner") : m.admin ? t("personalInbox.admin") : m.moderator ? t("personalInbox.discussionMod") : t("personalInbox.member");
     const name = m.twinOnly ? m.twinName || "@AITwin." + m.twinHandle
       : m.displayName || (m.username ? "@" + m.username : m.email);
     const tag = tags.get(m.email) || (m.username && "@" + m.username);
@@ -65,6 +80,8 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
           actionButton(t("personalInbox.transfer"), "transfer", fields),
         );
       }
+      if (!m.admin && !m.muted && hostPerson !== undefined)
+        menu.append(actionButton(t(m.moderator ? "personalInbox.removeMod" : "personalInbox.makeMod"),"moderator",{person:m.id,enabled:!m.moderator}));
       if (!m.admin)
         menu.append(
           actionButton(m.muted ? t("personalInbox.unmute") : t("personalInbox.mute"), m.muted ? "unmute" : "mute", fields),
@@ -75,6 +92,7 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
       );
       li.append(menu);
     }
+    hostActions(li,name,m.id,m.muted);
     list.append(li);
     if (m.twinInvited && !m.twinOnly) {
       const owner = m.displayName || m.username || m.email;
@@ -104,9 +122,11 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
       }
       li.append(menu);
     }
+    hostActions(li,bot.name,bot.ownerId,bot.muted || member?.muted,bot.id);
     list.append(li);
   }
   const controls = document.createDocumentFragment();
+  if (hostPerson !== undefined) controls.append(node("small",t(hostPerson ? "personalInbox.hostScope" : "personalInbox.electHost")));
   if (manager) {
     const menu = node("details", "");
     menu.append(node("summary", t("personalInbox.permissions")));

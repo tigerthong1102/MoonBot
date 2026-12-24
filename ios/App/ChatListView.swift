@@ -147,6 +147,9 @@ struct ChatListView: View {
                                 }
                             } else {
                                 if page == .home, let connection = session.connection {
+                                    if session.isMobileAccount {
+                                        DirectChatButton().buttonStyle(.bordered).padding(.horizontal, 16)
+                                    }
                                     HomeChats(store: ThreadShortcuts(connection), activity: activity) {
                                         Haptics.selection()
                                         showingUpdates = true

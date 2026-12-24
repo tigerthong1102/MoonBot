@@ -256,7 +256,9 @@ struct UnpairedHomeView: View {
         NavigationStack {
             Group {
                 if let connection = MobileChatButton.connection {
-                    MobileEmailLogin(connection: connection, onConnect: onConnect)
+                    MobileEmailLogin(connection: connection, onConnect: onConnect, footer: {
+                        DirectChatButton().buttonStyle(.bordered).controlSize(.large)
+                    })
                 } else {
                     ScrollView {
                         VStack(spacing: 24) {
@@ -295,6 +297,7 @@ struct UnpairedHomeView: View {
             .safeAreaInset(edge: .bottom) {
                 if MobileChatButton.connection == nil {
                     OnboardingActions {
+                        DirectChatButton().buttonStyle(.bordered).controlSize(.large)
                         PhoneStartActions(onConnect: onConnect)
                     }
                 }

@@ -74,7 +74,6 @@ function History() {
   </SettingsGroup>;
 }
 
-// The component stays mounted for this thread across pagination, manual reloads and polling failures.
 function AccountReply({thread,last,personal,reload}:{thread:string;last?:string;personal?:boolean;reload:()=>void}) {
   const [prompt,setPrompt]=useState("");
   const [sending,setSending]=useState(false);
@@ -90,7 +89,6 @@ function AccountReply({thread,last,personal,reload}:{thread:string;last?:string;
     setSending(true);
     setFailure("");
     try {
-      // Reuse the original cursor and id after an ambiguous transport failure.
       if (pending.current?.prompt!==prompt) pending.current={id:crypto.randomUUID(),prompt,last};
       const result=await api<{ok:boolean}>("/api/account-history",{
         method:"POST",body:JSON.stringify({...pending.current,thread,consent:true}),

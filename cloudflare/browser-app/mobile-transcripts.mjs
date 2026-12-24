@@ -3,7 +3,6 @@ import {mobileTranscript} from "../../apps/ai-pilot/account-transcript.mjs";
 
 export {currentTurn,replyAccountTranscript} from "../../apps/ai-pilot/account-reply.mjs";
 
-// Export this entrypoint on the owned mobile gateway only. No public fetch handler.
 export class MobileTranscripts extends WorkerEntrypoint {
   reply(identity,input) {
     return this.env.GATEWAY.getByName("owned-issuer-v1").replyAccountTranscript(identity,input);

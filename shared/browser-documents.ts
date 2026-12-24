@@ -1,5 +1,3 @@
-// The composer marks only files it actually extracted. Ordinary pasted blocks,
-// filename-looking text and provider replies must remain readable verbatim.
 export type WebFileParts = [index: number, length: number][];
 
 export function splitBrowserDocuments(text: string, parts: unknown) {

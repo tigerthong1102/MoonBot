@@ -10,7 +10,6 @@ export function historyQuery(url) {
   return before ? {thread,before} : {thread};
 }
 
-// Never forward tool calls, prompts, provider credentials, usage or routing state.
 export function transcriptPage(rows, more) {
   const messages = rows.filter(m=>m.kind==="text" && ["user","bot"].includes(m.role))
     .map(m=>({id:m.id,role:m.role,text:m.text,at:m.at,
@@ -19,7 +18,6 @@ export function transcriptPage(rows, more) {
   return {messages, ...(more && rows.length && {before:rows[0].id})};
 }
 
-// Never accept a caller-selected account, credential, provider, quote or restore policy.
 export function transcriptReply(input) {
   if (input?.consent !== true || typeof input.prompt !== "string" || !input.prompt.trim() ||
       new TextEncoder().encode(input.prompt).length > 8192 ||

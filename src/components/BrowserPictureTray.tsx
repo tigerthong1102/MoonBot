@@ -17,7 +17,6 @@ const icon = "grid size-6 place-items-center rounded-full bg-black/70 shadow-sm"
 
 export function BrowserPictureTray({ photos, owners, reading, remove, route, extractText }: BrowserPhotos) {
   const [preview, setPreview] = useState<number | null>(null);
-  // Keep each scan inside its source PDF. Its slot in the outgoing batch is still reserved.
   const images = photos.map((src, slot) => ({ src, slot })).filter(({ slot }) => !owners?.[slot])
     .map((image, i) => ({ ...image, name: t("chat.reply.image") + " " + (i + 1) }));
   if (!images.length) return null;

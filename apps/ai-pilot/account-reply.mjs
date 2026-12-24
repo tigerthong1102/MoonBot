@@ -6,9 +6,6 @@ export function currentTurn(db,owner,thread,last) {
   return row?.id===last && !["running","stopping"].includes(row.state);
 }
 
-// Only the authenticated browser worker can invoke this through the private binding.
-// Use the existing account login and normal text send so invitation, billing,
-// history, provider pins, and session revocation use the native checks.
 export async function replyAccountTranscript(ledger,origin,local,identity,input) {
   const reply=transcriptReply(input);
   const {account,email,token}=identity;
@@ -29,8 +26,6 @@ export async function replyAccountTranscript(ledger,origin,local,identity,input)
     method:"POST",redirect:"manual",headers:{origin,"content-type":"application/json",...headers},body:JSON.stringify(body),
   }));
   const login=await post("/mobile/login",{authorization:"Bearer "+token},{client:"desktop-account",account,email});
-  // The owned scheduler predates the mobile cookie rename. Never forward other
-  // cookies or a review-session handle. Only accept the owned 32-byte token.
   const [,name,handle]=/^(__Host-startupbot-(?:mobile|erase))=([\w-]{43});/.exec(login.headers.get("set-cookie")??"") ?? [];
   await login.arrayBuffer();
   if (!login.ok || !handle) return {status:login.status===429 ? 429 : 403};
@@ -38,7 +33,6 @@ export async function replyAccountTranscript(ledger,origin,local,identity,input)
     const result=await post("/mobile/send",{cookie:name+"="+handle},{
       account,thread,id,prompt,historyGeneration,expectedLast:last,provider:"managed",runtime:"text",skill:"chat",save:true,
     });
-    // Drain the native stream, never relay provider output or cookies across RPC.
     await result.arrayBuffer();
     ledger.requireOpen(account);
     return receipt() ?? {status:[402,409,429].includes(result.status)?result.status:503};

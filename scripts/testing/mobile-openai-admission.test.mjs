@@ -141,3 +141,18 @@ it("leaves the hold unresolved when local non-dispatch cannot be recorded atomic
   expect(http).not.toHaveBeenCalled();
   expect(rows()).toMatchObject([{cost:null,reserved:100064,evidenceSource:null}]);
 });
+
+it("keeps unresolved OpenAI holds across midnight separate from settled charges", async t => {
+  const {send,db}=fixture(t);
+  await send();
+  db.prepare("UPDATE mobile_byok_usage SET created=0").run();
+  const {openAIPending,personalBreakdown}=await import("../../apps/ai-pilot/account-usage.mjs");
+  expect(openAIPending(db,"bob")).toBeUndefined();
+  expect(openAIPending(db,"alice")).toEqual([{model:"fixture",reserved:100064,input:2,output:3,tokens:5}]);
+  db.prepare("UPDATE mobile_byok_usage SET streamEvidence=? WHERE id='send'").run("malformed");
+  expect(openAIPending(db,"alice")[0]).toMatchObject({tokens:null,input:null,output:null});
+  expect(personalBreakdown(db,"alice",Date.now())).toEqual([]);
+  db.prepare("UPDATE mobile_byok_usage SET cost=10,created=?,input=2,output=3 WHERE id='send'").run(Date.now());
+  expect(openAIPending(db,"alice")).toBeUndefined();
+  expect(personalBreakdown(db,"alice",Date.now())).toMatchObject([{source:"openai-direct",cost:10,tokens:5}]);
+});

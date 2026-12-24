@@ -199,12 +199,7 @@ final class ThreadNavigationUITests: XCTestCase {
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         let draft = "Unsent manual command draft"
-        // On iOS 26.2, XCTest can drop the rest of a typing event as the inline disclosure appears.
-        let first = String(draft.prefix(1))
-        enterDraft(first, into: input, in: app)
-        try await waitForDraft(first, in: input)
-        app.typeText(String(draft.dropFirst()))
-        try await waitForDraft(draft, in: input)
+        try await enterDraftWithDisclosure(draft, into: input, in: app)
         app.buttons["Slash commands"].tap()
         let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
@@ -226,8 +221,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(action.exists)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         let draft = "Review the orchard notes"
-        enterDraft(draft, into: input, in: app)
-        try await waitForDraft(draft, in: input)
+        try await enterDraftWithDisclosure(draft, into: input, in: app)
         XCTAssertFalse(action.exists)
         XCTAssertFalse(app.alerts.firstMatch.exists)
         XCTAssertFalse(app.buttons["Send message"].exists)
@@ -410,6 +404,17 @@ final class ThreadNavigationUITests: XCTestCase {
         recordScreenshot("Separate updates for sibling threads", in: app)
         iCloud.tap()
         assertThread("Triage iCloud", in: app)
+    }
+
+    @MainActor
+    private func enterDraftWithDisclosure(_ draft: String, into input: XCUIElement, in app: XCUIApplication,
+                                          file: StaticString = #filePath, line: UInt = #line) async throws {
+        // On iOS 26.2, XCTest can drop the rest of a typing event as the inline disclosure appears.
+        let first = String(draft.prefix(1))
+        enterDraft(first, into: input, in: app, file: file, line: line)
+        try await waitForDraft(first, in: input, file: file, line: line)
+        app.typeText(String(draft.dropFirst()))
+        try await waitForDraft(draft, in: input, file: file, line: line)
     }
 
     @MainActor

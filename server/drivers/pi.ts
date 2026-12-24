@@ -31,7 +31,7 @@ import { withOwnPiAgentDir } from "./pi-agent-dir.ts";
 import { piModelId } from "./pi-model-id.ts";
 import { applyPiLocalCatalog, fetchPiModels, PI_DRIVER_KIND, PI_EFFORT_LEVELS, PI_NEGOTIATE_FRAME, piEnvironment, updatePiModelCatalog } from "./pi-models.ts";
 import { planPiLaunch, piScopeReadyPath, type PiLaunch } from "./pi-launch.ts";
-import { PiProcess, PiRpcRefusalError, type PiEvent, type PiTurnLink } from "./pi-process.ts";
+import { PiProcess, PiRpcRefusalError, PiStdinClosedError, type PiEvent, type PiTurnLink } from "./pi-process.ts";
 import { piTurnMessage } from "./pi-prompt.ts";
 import { readPiPromptImages } from "./pi-rpc.ts";
 import { piMessageUsage, PiRunUsage, type TurnUsage } from "./pi-usage.ts";
@@ -520,6 +520,18 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           try {
             await openSession(next, launch);
           } catch (error) {
+            // Node can report EPIPE before the child's final stderr and close events.
+            if (!settled && error instanceof PiStdinClosedError) {
+              await new Promise<void>((resolve) => {
+                const done = () => {
+                  clearTimeout(timer);
+                  next.child.off("close", done);
+                  resolve();
+                };
+                const timer = setTimeout(done, 1_000);
+                next.child.once("close", done);
+              });
+            }
             if (!settled) {
               emit({ ...base(threadId, turnId), type: "runtime.error", message: String((error as Error).message), text: runtimeErrorText(error) });
               await settle(false);

@@ -1129,6 +1129,14 @@ public struct CompanionClient: Sendable {
         return result
     }
 
+    public func accountTranscript(thread: String? = nil, before: String? = nil, photo: String? = nil) async throws -> Transcript {
+        let fields = [("thread", thread), ("before", before), ("photo", photo)]
+        let query = fields.compactMap { name, value in value.map { URLQueryItem(name: name, value: $0) } }
+        var request = try makeRequest("GET", "/api/account-history", query: query)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        return try await send(request, as: Transcript.self)
+    }
+
     public func mobileHistoryScope() async throws -> MobileHistoryScope {
         try await send(makeRequest("GET", "/api/mobile-history"), as: MobileHistoryScope.self)
     }

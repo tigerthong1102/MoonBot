@@ -1070,6 +1070,11 @@ class CompanionClient(
             openaiPending = data["openaiPending"]?.jsonArray?.map { UsageSection.pending(it.jsonObject) }.orEmpty())
     }
 
+    suspend fun accountTranscript(thread: String? = null, before: String? = null, photo: String? = null): AccountTranscript {
+        val query = listOfNotNull(thread?.let { "thread" to it }, before?.let { "before" to it }, photo?.let { "photo" to it })
+        return send(makeRequest("GET", "/api/account-history", query = query))
+    }
+
     suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))
 
     suspend fun setDraftPrompts(scope: MobileHistoryScope, enabled: Boolean): MobileHistoryScope =

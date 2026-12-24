@@ -1,7 +1,9 @@
+import {splitBrowserDocuments} from "../../shared/browser-documents.ts";
 import {roomThreadSummaries} from "./room-feed.mjs";
 import {nextReaction,normalizeReaction} from "../../shared/reactions.ts";
 import {replyTargetIn,promptWithReply} from "../../server/replies.ts";
 import {newLook} from "./ken.mjs";
+import {browserTranscript} from "./account-transcript.mjs";
 import {clearPictures,pictureUsage,reservePictures,pagePictures,photoSelection,pictureResponse,pictureSchema,savePictures,unlinkPictures} from "./pictures.mjs";
 import {configureRoom,planRoom,answerRoom} from "./room-turns.mjs";
 import { normalizeConnectorScopes } from "../../shared/connector-scopes.ts";
@@ -104,7 +106,8 @@ export function restore(sql, transaction, snapshot, owner) {
 }
 const decoded = row => row ? JSON.parse(row.data) : null;
 const clean = (s,n) => typeof s === "string" && s.trim().length <= n ? s.trim() : "";
-export function store(sql, transaction, owner, notify, selection=defaultModel, allowed=[selection.model], catalog={skills:[],files:[]}, temporary=false, runningTurns=new Map(), newBotEfforts=null, language=undefined) {
+export function store(sql, transaction, owner, notify, selection=defaultModel, allowed=[selection.model], catalog={skills:[],files:[]}, temporary=false, runningTurns=new Map(), newBotEfforts=null, language=undefined, vision=[]) {
+  const canSee=(id,model)=>vision.find(([service,name])=>id===service && name===model)?.[2] ?? imageInput(id,model);
   setup(sql);
   const first = (...args) => sql(...args)[0];
   const save = a => sql("INSERT INTO agents(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",a.id,JSON.stringify(a));
@@ -232,7 +235,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       if(pick===undefined) continue;
       if(pick===null) {a[key]=null;continue;}
       if(!routeAllowed(pick) || pick.effort!==undefined) return fail(422,"Select a connected model");
-      if(key==="imageModelSelection" && !imageInput(pick.instanceId,pick.model))
+      if(key==="imageModelSelection" && !canSee(pick.instanceId,pick.model))
         return fail(422,"Choose a model with image input");
       if(key==="webBackupModel" && (pick.instanceId!==active(a).instanceId || pick.model===active(a).model))
         return fail(422,"Choose another model at the same provider");
@@ -287,7 +290,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
         src.length>1450000 || src.length<60 || !src.startsWith("data:image/jpeg;base64,/9j/") ||
         /[^a-zA-Z0-9+/=]/.test(src.slice(23))) || pictures.reduce((n,src)=>n+src.length,0)>8500000)
         return fail(422,"Use up to 10 JPEG pictures");
-      if (!["openai","anthropic","gemini","grok","openrouter","mistral","qwen","glm","groq","kimi"].includes(selected.instanceId))
+      if (!canSee(selected.instanceId,selected.model))
         return fail(422,"Choose a model with image input");
     }
     const photos=!temporary && data.webImage ? photoSelection(data) : [];
@@ -349,7 +352,8 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     const marker=prior.findLast(m=>m.kind==="compaction");
     const note=marker?.compaction?.summary ? {webSummaryId:marker.id} : {};
     const stored=large ? text.slice(0,text.indexOf("<pasted-text "))+"[📎 · "+Math.ceil(new TextEncoder().encode(text).length/1024)+" KB]" : text;
-    const userMessage = { ...note, ...(quote && {replyToId:quote.id}), ...(data.webImage && {webPhoto:true}), id:uuid(), role:"user", text:stored, kind:"text", at:Date.now(), parentId, sendId };
+    const documents = !large && splitBrowserDocuments(stored,data.webDocuments) ? {webDocuments:data.webDocuments} : {};
+    const userMessage = { ...note, ...documents, ...(quote && {replyToId:quote.id}), ...(data.webImage && {webPhoto:true}), id:uuid(), role:"user", text:stored, kind:"text", at:Date.now(), parentId, sendId };
     const reservedBytes=reservePictures(sql,photos,runningTurns);
     if (reservedBytes===null) return fail(413,"Attachment storage is full. Clear old attachments in Settings → Data.");
     sql("INSERT INTO requests VALUES(?,?,?,?)",sendId,thread,Date.now(),"running");
@@ -680,7 +684,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       if (read && action==="workflow-approvals") return json({approvals:[]});
       if (read && !action) return json({group:groupView(g)});
       if (post && action==="messages" && !sub) {
-        const plan=planRoom(g,data,get,a=>(data.webImage && a.imageModelSelection)||active(a),same);
+        const plan=planRoom(g,data,get,a=>(data.webImage && a.imageModelSelection)||active(a),same,canSee);
         if (plan.error) return fail(plan.status??422,plan.error);
         return send(plan.first,data,generate,g,undefined,plan);
       }
@@ -932,5 +936,5 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     }
     return fail(422,"This action needs the desktop app");
   }
-  return {cursor,handle,prefs:()=>JSON.parse(first("SELECT prefs FROM meta").prefs)};
+  return {cursor,readTranscript:query=>browserTranscript(sql,query,ancestors),handle,prefs:()=>JSON.parse(first("SELECT prefs FROM meta").prefs)};
 }

@@ -698,3 +698,102 @@ it("shows pending personal usage without exposing billing evidence to the render
   expect(JSON.stringify(report)).not.toContain("private");
   expect(f.generations).toEqual([]);
 });
+
+it("reads history only while the same verified account is active", async () => {
+  const { mobileTranscript } = await import("../apps/ai-pilot/account-transcript.mjs");
+  const view = await login();
+  expect(await app.run("send", message(view, "Mac history"))).toEqual({ ok: true });
+  expect(mobileTranscript(f.ledger.db, "alice", {thread:view.id}).messages[0].text).toBe("Mac history");
+  expect(mobileTranscript(f.ledger.db, "bob", {thread:view.id})).toBeNull();
+  expect(mobileTranscript(f.ledger.db, "bob", {})).toEqual({threads:[]});
+  f.settings.browserTranscripts = {read: vi.fn((owner, query) => {
+    expect(owner).toBe("alice");
+    expect(query).toEqual({});
+    return {threads:[]};
+  })};
+  expect(await app.run("transcript", {})).toEqual({threads:[]});
+  f.settings.browserTranscripts.read = () => {
+    f.tokens.clear();
+    return {threads:[{id:randomUUID(),title:"private",updated:1}]};
+  };
+  expect(await app.run("transcript", {})).toHaveProperty("error");
+});
+
+it("resumes web threads using only a validated reference, never a session or message", async () => {
+  const thread=randomUUID();
+  expect(await app.run("resumeTranscript",{thread})).toHaveProperty("error");
+  await login();
+  expect(await app.run("resumeTranscript",{thread:thread+"&next=other"})).toHaveProperty("error");
+  expect(openBrowser).not.toHaveBeenCalled();
+  expect(await app.run("resumeTranscript",{thread})).toEqual({ok:true});
+  expect(openBrowser).toHaveBeenCalledWith("https://app.startupbot.ai/#conversation="+thread);
+});
+
+it("continues on the original native thread, once, under the same account and cursor", async () => {
+  const {replyAccountTranscript}=await import("../apps/ai-pilot/account-reply.mjs");
+  const {mobileTranscript}=await import("../apps/ai-pilot/account-transcript.mjs");
+  const view=await login();
+  expect(await app.run("send",message(view,"Mac history"))).toEqual({ok:true});
+  const rows=()=>mobileTranscript(f.ledger.db,"alice",{thread:view.id}).messages;
+  const sessions=()=>f.ledger.db.prepare("SELECT count(*) AS n FROM mobile_sessions").get().n;
+  const before=sessions();
+  f.settings.mobileAccountChat=true;
+  const token=randomUUID();
+  f.tokens.set(token,{id:"alice",email,emailVerified:true});
+  const identity={account:"alice",email,token};
+  const input={thread:view.id,id:randomUUID(),last:rows()[0].id,prompt:"Continue in browser",consent:true};
+  const local=vi.fn(async r=>fetch(f.url+new URL(r.url).pathname,{method:r.method,headers:r.headers,body:await r.text()}));
+  const send=(payload=input,who=identity)=>replyAccountTranscript(f.ledger,origin,local,who,payload);
+  expect(await send({...input,consent:false})).toEqual({status:400});
+  expect(await send(input,{...identity,account:"bob"})).toEqual({status:409});
+  expect(local).not.toHaveBeenCalled();
+  const generations=f.generations.length;
+  let release;
+  f.behavior.chatGate=new Promise(resolve=>{release=resolve;});
+  const started=vi.fn();
+  f.behavior.onProviderStream=started;
+  const first=send();
+  try {
+    await vi.waitFor(()=>expect(started).toHaveBeenCalledOnce());
+    expect(await send()).toEqual({status:503});
+    expect(await send({...input,prompt:"changed"})).toEqual({status:409});
+  } finally {
+    release();
+    expect(await first).toEqual({status:200});
+  }
+  expect(await send({...input,last:input.id})).toEqual({status:200});
+  expect(f.generations).toHaveLength(generations+1);
+  expect(rows().filter(r=>r.text===input.prompt)).toHaveLength(1);
+  expect(await send()).toEqual({status:200});
+  expect(await send({...input,id:randomUUID()})).toEqual({status:409});
+  expect(await send({...input,prompt:"changed"})).toEqual({status:409});
+  expect(local).toHaveBeenCalledTimes(2);
+  expect(sessions()).toBe(before);
+  expect((await app.run("read")).id).toBe(view.id);
+});
+
+it("acknowledges computer notices once and checks the last turn even during account login",async()=>{
+  const {replyAccountTranscript}=await import("../apps/ai-pilot/account-reply.mjs");
+  const view=await login();
+  await app.run("send",message(view,"Native start"));
+  f.settings.mobileAccountChat=true;
+  const token=randomUUID();
+  f.tokens.set(token,{id:"alice",email,emailVerified:true});
+  const turns=()=>f.ledger.db.prepare("SELECT id,state FROM mobile_turns WHERE owner=? AND thread=? ORDER BY created,id").all("alice",view.id);
+  const input={thread:view.id,id:randomUUID(),last:turns().at(-1).id,prompt:"Open Excel on my computer",consent:true};
+  const send=(args=input,advance)=>replyAccountTranscript(f.ledger,origin,async r=>{
+    expect(r.redirect).toBe("manual");
+    const path=new URL(r.url).pathname;
+    const response=await fetch(f.url+path,{method:r.method,headers:r.headers,body:await r.text()});
+    if (path==="/mobile/login" && advance) await advance();
+    return response;
+  },{account:"alice",email,token},args);
+  expect(await send()).toEqual({status:200});
+  expect(await send()).toEqual({status:200});
+  expect(turns().at(-1)).toEqual({id:input.id,state:"computer_needed"});
+  const stale={...input,id:randomUUID(),last:input.id};
+  expect(await send(stale,async()=>{
+    expect(await send({...stale,id:randomUUID(),prompt:"From another device"})).toEqual({status:200});
+  })).toEqual({status:409});
+  expect(turns()).toHaveLength(3);
+});

@@ -80,6 +80,41 @@ export function Composer(props: ComposerProps) {
     callShown, pinPlace, composerLayout, stoppable, mayStop, stopInSlot,
     slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog
   } = useComposerController(props);
+  const hasMedia = !!pendingImage || (web && attachments.some(a => a.kind === "paste" && a.webFileName));
+  const draftAttachments = (
+    <ComposerAttachments
+      threadId={threadId}
+      onBrowserDrop={web ? pickFiles : undefined}
+      browserPhotos={pendingImage ? {
+        photos: typeof pendingImage === "string" ? [pendingImage] : pendingImage,
+        owners: photoOwners, route: group ? undefined : bot?.imageModelSelection?.model,
+        reading: !!reading, remove: removePicture, extractText,
+      } : undefined}
+      items={attachments}
+      onAdd={placed ? filesThere : addAttachments}
+      onRemove={removeAttachment}
+      onChangeCitation={(citation: CitationAttachment) => editAttachments((current) => current.map((attachment) => attachment.id === citation.id ? citation : attachment))}
+      onDisplayInChatBox={displayPasteInChatBox}
+      allowImages={engineSupportsImages}
+      portable={portable}
+      notice={attachmentNotice}
+      onNotice={setAttachmentNotice}
+      onPendingChange={(pending) => changeDraftAttachmentPending(draftId, pending)}
+      uploadImage={uploadImage}
+    />
+  );
+  const phonePlus = singleRow && !locked && (
+    <div className="flex shrink-0 items-center">
+      <PhonePlus
+        onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()}
+        goal={goal}
+        webFind={webFind} teach={canLearn ? teachTask : undefined}
+        approval={approvalChoice && modeBot && { name: modeBot.name, choice: approvalChoice }}
+        callBotId={bot && !group ? bot.id : undefined}
+        place={place}
+      />
+    </div>
+  );
   return (
     <div className={cn("pointer-events-none relative px-4", simpleDock ? "pb-4" : "pb-3")}>
       {canSearch && (searchCommand || /^(?:tìm|tìm kiếm|tra cứu|search|web search|search the web|tìm trên web)(?:[.!?]*$)/iu.test(text.trim())) &&
@@ -118,22 +153,6 @@ export function Composer(props: ComposerProps) {
         <span role="status" className="min-w-0 flex-1 truncate">{reading}</span>
         <button type="button" className="min-h-10 shrink-0 font-medium" onClick={cancelReading}>{t("common.cancel")}</button>
       </div>}
-      {pendingImage && <div data-browser-picture="" className="pointer-events-auto mb-1 flex min-w-0 items-center gap-2 rounded-xl bg-card p-2">
-        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
-          {[pendingImage].flat().map((src,index)=><div key={index} className="relative shrink-0">
-            <img src={src} alt={t("chat.reply.image")+" "+(index+1)} className="size-16 rounded-lg object-contain"/>
-            {photoOwners?.[index] ? <span className="absolute end-0 top-0 rounded bg-black/70 px-1 text-xs text-white">PDF</span> : <button type="button" disabled={!!reading} className="absolute end-0 top-0 size-8 rounded-full bg-black/65 text-lg text-white"
-              onClick={()=>removePicture(index)} aria-label={t("common.delete")+" "+(index+1)}>×</button>}
-          </div>)}
-        </div>
-        <div className="max-w-[46%] text-xs text-ink-secondary">
-          {!group && bot?.imageModelSelection && <strong className="block truncate" dir="ltr">{bot.imageModelSelection.model}</strong>}
-          <div>{t("chat.file.privacy")}</div>
-          <button type="button" data-chat-ocr="" disabled={!!reading} onClick={extractText} className="min-h-10 text-start font-medium text-accent-text">
-            {t("chat.file.ocr")}
-          </button>
-        </div>
-      </div>}
       {speechError && <div className="pointer-events-auto mb-2 flex w-full items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[12px] text-warning">
         <span role="status" className="min-w-0 flex-1 break-words">{speechError}</span><DismissWarning onDismiss={() => { dismissSpeechError(); inputRef.current?.focus(); }} /></div>}
       <div className="pointer-events-auto relative w-full">
@@ -159,19 +178,7 @@ export function Composer(props: ComposerProps) {
         )}
         <PointedChips threadId={threadId} onPictureRemoved={(name) => { const picture = attachments.find((attachment) => "name" in attachment && attachment.name === name); if (picture) removeAttachment(picture.id); }} />{!group && bot && <SetupRequestChip bot={bot} threadId={threadId} />}
         {!locked && <ComposerSourceLines key={draftId} draftId={draftId} threadId={threadId} messages={group ? group.messages : bot ? visibleMessages(bot) : []} attach={a => editAttachments(current => [...current, a])} />}
-        <ComposerAttachments threadId={threadId} onBrowserDrop={web ? pickFiles : undefined}
-          items={attachments}
-          onAdd={placed ? filesThere : addAttachments}
-          onRemove={removeAttachment}
-          onChangeCitation={(citation: CitationAttachment) => editAttachments((current) => current.map((attachment) => attachment.id === citation.id ? citation : attachment))}
-          onDisplayInChatBox={displayPasteInChatBox}
-          allowImages={engineSupportsImages}
-          portable={portable}
-          notice={attachmentNotice}
-          onNotice={setAttachmentNotice}
-          onPendingChange={(pending) => changeDraftAttachmentPending(draftId, pending)}
-          uploadImage={uploadImage}
-        />
+        {!web && draftAttachments}
         <QueuedComposerMessages
           items={queuedMessages}
           oneThreadPerBot={state.config?.cloudStarter === true}
@@ -198,22 +205,12 @@ export function Composer(props: ComposerProps) {
             data-composer-backdrop
             className={cn("pointer-events-none absolute -left-4 -right-4 bg-app", singleRow ? "top-0" : "top-1/2", simpleDock ? "-bottom-4" : "-bottom-3")}
           />
-        <div ref={shellRef} data-tour="composer" data-look="composer" data-multiline={multiline ? "" : undefined} className={cn("@container/composer relative z-[1]", singleRow ? "flex items-end gap-2" : simpleDock ? cn(SIMPLE_COMPOSER, multiline ? "rounded-[18px]" : "rounded-[22px]") : cn("rounded-[18px] px-2 pb-2 pt-2.5", ELEVATED_COMPOSER))}>
-        {singleRow && !locked && (
-          <div className="flex shrink-0 items-center">
-            <PhonePlus
-              onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()}
-              goal={goal}
-              webFind={webFind} teach={canLearn ? teachTask : undefined}
-              approval={approvalChoice && modeBot && { name: modeBot.name, choice: approvalChoice }}
-              callBotId={bot && !group ? bot.id : undefined}
-              place={place}
-            />
-          </div>
-        )}
+        <div ref={shellRef} data-tour="composer" data-look="composer" data-multiline={multiline ? "" : undefined} className={cn("@container/composer relative z-[1]", singleRow ? "flex items-end gap-2" : simpleDock ? cn(SIMPLE_COMPOSER, hasMedia ? "rounded-[26px]" : multiline ? "rounded-[18px]" : "rounded-[22px]") : cn("rounded-[18px] px-2 pb-2 pt-2.5", ELEVATED_COMPOSER))}>
+        {!hasMedia && phonePlus}
         <div className={singleRow ? cn("min-w-0 flex-1 rounded-[26px] px-3 py-1.5", ELEVATED_FLOAT) : "contents"}>
         {replyTo && <ComposerReplyStrip message={replyTo} fallbackName={bot?.name} onClear={onClearReply} />}
-        <div data-composer-row className={cn("flex items-end", simpleDock ? "gap-1.5" : stacked ? "flex-wrap gap-x-1 gap-y-1.5" : "gap-1")}>
+        {web && draftAttachments}
+        <div data-composer-row className={cn("flex items-end", hasMedia ? "flex-wrap gap-x-1 gap-y-2" : simpleDock ? "gap-1.5" : stacked ? "flex-wrap gap-x-1 gap-y-1.5" : "gap-1")}>
           <input
             ref={fileInput}
             accept={import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? "image/jpeg,image/png,image/webp,image/bmp,image/avif,image/gif,text/*,.txt,.csv,.tsv,.md,.markdown,.json,.jsonl,.xml,.log,.yaml,.yml,.pdf,.xls,.xlsx,.xlsb,.xlsm,.ods,.docx,.odt,.pptx,.sql,.srt,.vtt,.py,.js,.ts,.css,.html,.java,.cpp,.c,.go,.rs,.toml,.ini" : undefined}
@@ -226,6 +223,7 @@ export function Composer(props: ComposerProps) {
               e.target.value = "";
             }}
           />
+          {hasMedia && phonePlus}
           {!locked && simpleDock && (
             <div className="flex items-center gap-1 shrink-0">
               <ComposerPlusMenu onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()} goal={goal} webFind={webFind} teach={canLearn ? teachTask : undefined} />
@@ -236,7 +234,7 @@ export function Composer(props: ComposerProps) {
             </div>
           )}
           <MentionTextarea
-          wrapperClassName={stacked ? "basis-full" : undefined} ghost={suggestion.text ? <SuggestedReplyGhost text={suggestion.text} onUse={suggestion.accept} /> : undefined}
+          wrapperClassName={hasMedia ? "-order-1 basis-full px-1 py-1 sm:py-2" : stacked ? "basis-full" : undefined} ghost={suggestion.text ? <SuggestedReplyGhost text={suggestion.text} onUse={suggestion.accept} /> : undefined}
           inputRef={inputRef} {...composerFocus}
           peers={[...(group ? [...(members ?? []), ...(group.dm ? [] : [...departmentChoices(members ?? []), ...teamDepartmentChoices(bots, state.departmentMeta.members, departmentChoices(members ?? []))]) ] : [...bots.filter((member) => member.id !== bot?.id), ...teamDepartmentChoices(bots, state.departmentMeta.members), ...appChoices]), ...teammates.peers]}
           everyone={Boolean(group && !group.dm)}
@@ -360,7 +358,7 @@ export function Composer(props: ComposerProps) {
               callBotId={callShown && bot && !group && !placed ? bot.id : undefined}
               onPin={pinPlace} />
           )}
-          <div data-composer-actions style={composerOrderStyle(composerLayout.order)} className={cn("flex items-center", simpleDock ? "gap-2" : "gap-1", stacked && "ms-auto")}>
+          <div data-composer-actions style={composerOrderStyle(composerLayout.order)} className={cn("flex items-center", simpleDock ? "gap-2" : "gap-1", (stacked || hasMedia) && "ms-auto")}>
           {(web ? nextText.pending : simpleDock ? stoppable : busy && mayStop) && !locked && (
           <button
             onClick={() => { tapHaptic(); interruptTurn(); }} data-composer-end="stop"

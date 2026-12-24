@@ -1,6 +1,7 @@
 import {cite,searchPayload} from "./web-search.mjs";
 import {prioritized} from "./model-priority.mjs";
 import {advertisedReasoning, reasoningBody, API_EFFORTS} from "../../server/drivers/compat-reasoning.ts";
+import {advertisedImageInput} from "../../shared/model-image-input.ts";
 import {efforts} from "./routes.mjs";
 import catalog from "../../shared/browser-providers.json" with {type:"json"};
 
@@ -129,13 +130,13 @@ const textFamilies = {
   openai: /^(?:gpt-(?:4o|4\.1|(?:[5-9]|[1-9]\d{1,2})(?:\.\d+)?)(?:-(?:mini|nano|pro|luna|sol|terra|astra))?|o[134](?:-mini)?)(?:-\d{4}-\d{2}-\d{2})?$/,
   anthropic: /^claude-(sonnet|haiku|opus)-[\w.-]+$/,
   gemini: /^gemini-[\d.]+-(?:flash(?:-lite)?|pro)(?:-preview(?:-\d{2}-\d{2})?)?$/,
-  grok: /^grok-[\d.]+(?:-(?:fast|mini|fast-(?:non-)?reasoning))?$/,
+  grok: /^grok-(?:vision-beta|[\d.]+)(?:-(?:vision|fast|mini|fast-(?:non-)?reasoning))?$/,
   deepseek: /^deepseek-(?:chat|reasoner|flash|v[\d.]+(?:-flash|-pro)?)$/,
-  mistral: /^(?:mistral-(?:small|medium|large)|magistral-(?:small|medium)|ministral-\d+b)-latest$/,
+  mistral: /^(?:pixtral-(?:12b|large)|mistral-(?:small|medium|large)|magistral-(?:small|medium)|ministral-\d+b)-latest$/,
   kimi: /^kimi-k\d+(?:\.\d+)?(?:-(?:pro|code)(?:-highspeed)?)?$/,
   groq: /^(?:openai\/gpt-oss-|llama-|meta-llama\/llama-|qwen\/qwen)[\w.-]+$/i,
-  qwen: /^qwen(?:-plus|-turbo|-max|-flash|[3-9][\d.]*-(?:plus|flash|max|coder|[\d.]+b))[\w.-]*$/i,
-  glm: /^glm-[\d.]+(?:-(?:air|flash|plus|turbo|lite|pro|[0-9]{4,}))*$/i,
+  qwen: /^qwen(?:[\d.]*-vl-(?:plus|max|flash|[\d.]+b)|-plus|-turbo|-max|-flash|[3-9][\d.]*-(?:plus|flash|max|coder|[\d.]+b))[\w.-]*$/i,
+  glm: /^glm-[\d.]+v?(?:-(?:air|flash|plus|turbo|lite|pro|[0-9]{4,}))*$/i,
   minimax: /^minimax-m[\d.]+(?:-highspeed|-flash|-lightning)?$/i,
   openrouter: /^(?:openai\/gpt-|anthropic\/claude-|google\/gemini-|qwen\/qwen|deepseek\/deepseek-|x-ai\/grok-|minimax\/minimax-m|z-ai\/glm-)[\w.-]+(?::free)?$/i,
 };
@@ -148,8 +149,10 @@ export function chatModels(p, payload) {
     const id=item.id.replace(/^models\//,"");
     if (id==="kimi-k2.5" || id==="gemini-2.5-flash" || id==="deepseek-v4-flash") continue;
     if (/(?:codex|computer-use|deep-research|search-api|transcri|healthcare|instruct-search|robotics)/i.test(id)) continue;
-    if (id.length>100 || !usable.test(id) || /(?:image|audio|tts|video|realtime|embed|moderation|preview-search|rerank|instruct-search|asr|omni|ocr|translat|guard|voice|live|speech)/i.test(id)) continue;
-    if (item.architecture?.output_modalities && !item.architecture.output_modalities.includes("text")) continue;
+    const vision = advertisedImageInput(item) === true && /^[-a-z0-9.]+\/[-a-z0-9.]+(?::free)?$/i.test(id) && p.id==="openrouter";
+    if (id.length>100 || (!usable.test(id) && !vision) || /(?:image|audio|tts|video|realtime|embed|moderation|preview-search|rerank|instruct-search|asr|omni|ocr|translat|guard|voice|live|speech)/i.test(id)) continue;
+    const modes=[item.architecture?.output_modalities ?? item.output_modalities,item.architecture?.input_modalities ?? item.input_modalities];
+    if (modes.some(m=>m!==undefined && (!Array.isArray(m)||!m.includes("text"))) || item.capabilities?.completion_chat===false) continue;
     models.set(id,{id,created:item.created});
   }
   // Prefer current aliases, keeping a dated version if no such alias exists.
@@ -171,10 +174,13 @@ export async function availableCatalog(info, fresh=false) {
       const ids=chatModels(p,payload);
       if (ids.length) {
         if (recent.size>=128) recent.delete(recent.keys().next().value);
-        const supported = new Map();
+        const supported = new Map(), images = new Map();
         const allowed = new Set(ids);
         for (const row of payload.data) {
-          if (!allowed.has(row?.id)) continue;
+          const id=row?.id?.replace?.(/^models\//,"");
+          if (!allowed.has(id)) continue;
+          const vision=advertisedImageInput(row);
+          if (vision!==undefined) images.set(id,vision);
           const caps = advertisedReasoning(row);
           if (p.id==="openrouter") {
             const nested = row.supported_parameters?.includes?.("reasoning");
@@ -184,7 +190,7 @@ export async function availableCatalog(info, fresh=false) {
             supported.set(row.id,efforts(p.id,row.id).filter(level=>caps.choices.some(c=>c.id===level)));
           }
         }
-        const result={ids,supported,until:Date.now()+120000};
+        const result={ids,supported,images,until:Date.now()+120000};
         recent.set(slot,result);
         return result;
       }

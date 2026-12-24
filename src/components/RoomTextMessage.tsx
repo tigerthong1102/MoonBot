@@ -1,3 +1,4 @@
+import { SentDocuments } from "./BrowserDocumentCards";
 import { departmentChoices } from "@/lib/mentions";
 import { memo, useEffect, useMemo, useState } from "react";
 import { formattedReplyWidth, isFormattedReply, splitReplyBlocks } from "@/lib/formatted-reply";
@@ -99,7 +100,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
   const user = m.role === "user";
   const speaker = otherSpeaker(m, useSpeakerViewer());
   const rawText = user ? (m.text ?? "") : stripLeakedSystemHarnessMessages(m.text ?? "");
-  const {cited,attachments,localImages,visibleText}=useMessageAttachments(user,rawText,threadId,m.sendId,true,m.webGallery);
+  const {documents,hasInlineMedia,cited,attachments,localImages,visibleText}=useMessageAttachments(user,rawText,threadId,m.sendId,true,m.webGallery, m.webDocuments);
   const display = user && !dm ? roomQuestion(visibleText) : visibleText;
   const [expanded, setExpanded] = useState(false);
   const [viewRaw, setViewRaw] = useState(false);
@@ -157,7 +158,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
             tabled ? "w-full" : "w-fit",
             simple ? cn(!tabled && SIMPLE_BUBBLE_MAX, SIMPLE_BUBBLE_TEXT) : "max-w-[min(var(--chat-bubble-max),var(--chat-bubble-pct))] rounded-2xl text-[15px] leading-relaxed",
             !user && emerging && !streamedReply(m.id) && "turn-answer",
-            tabled || localImages?.length || (!user && !m.text?.trim() && !m.replyToId && m.attachments?.length)
+            tabled || hasInlineMedia || (!user && !m.text?.trim() && !m.replyToId && m.attachments?.length)
               ? "text-ink"
               : !simple && !user && isFormattedReply(m.text ?? "")
                 ? cn(formattedReplyWidth(m.text ?? ""), "px-1 text-ink")
@@ -182,8 +183,9 @@ export const RoomTextMessage = memo(function RoomTextMessage({
           {user ? (
             <>
               {attachments && <AttachmentGallery localImages={localImages} images={attachments.images} files={attachments.files} message={{ threadId, messageId: m.id }} eager={eager} className={!attachments.display ? "mb-0" : undefined} />}
+              {documents && <SentDocuments files={documents} />}
               <div
-                className={cn(localImages?.length && display && cn("chat-text ms-auto mt-2 w-fit max-w-full whitespace-pre-wrap rounded-2xl [overflow-wrap:anywhere]",simple ? SIMPLE_USER_BUBBLE : "bg-bubble-user px-4 py-2.5"),collapsible && "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]")}
+                className={cn(hasInlineMedia && display && cn("chat-text ms-auto mt-2 w-fit max-w-full whitespace-pre-wrap rounded-2xl [overflow-wrap:anywhere]",simple ? SIMPLE_USER_BUBBLE : "bg-bubble-user px-4 py-2.5"),collapsible && "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]")}
                 data-citation-source={m.id}
                 data-citation-owner-type="group"
                 data-citation-owner={groupId}

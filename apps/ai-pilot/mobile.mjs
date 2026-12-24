@@ -1,4 +1,6 @@
 import { requireDraft } from "./commercial/draft-contract.mjs";
+import { currentTurn } from "./account-reply.mjs";
+import { historyQuery } from "../../shared/account-transcript.mjs";
 import { MOBILE_ASSISTANT, MOBILE_TITLE } from "./mobile-identity.mjs";
 import {workAdmission,requireFresh as requireCompanySource} from "./opc-work.mjs";
 import { opcEntitled } from "./opc-commercial.mjs";
@@ -424,6 +426,20 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (companion && method==="GET" && path==="/api/account-history") {
+        const query=historyQuery(new URL(req.url,origin));
+        if (!query) throw new Fault(400,"invalid_request");
+        ledger.requireOpen(owner);
+        if (!settings.browserTranscripts || settings.reviewAccounts) throw new Fault(503,"history_unavailable");
+        const result=await settings.browserTranscripts.read(owner,query);
+        await verifyIssuer();
+        requireCurrentSession();
+        ledger.requireOpen(owner);
+        if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
+        if (!result) throw new Fault(404,"not_found");
+        res.setHeader("Cache-Control","private, no-store");
+        return json(200,result);
+      }
       if (companion && method === "POST" && path === "/api/discovery") {
         try {
           const result=await accounts.discovery(session.token,body);
@@ -869,8 +885,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
             if (body.model !== undefined && models.turn.get(owner,body.id)?.model !== body.model) throw new Fault(409,"request_conflict");
             return saved.answer;
           }
+          const existing = lookup.get(owner,thread);
+          if (body.expectedLast !== undefined && (!existing || !currentTurn(db,owner,thread,body.expectedLast)))
+            throw new Fault(409,"history_changed");
           const now = Date.now();
-          if (!lookup.get(owner,thread)) {
+          if (!existing) {
             if (lists.all(owner).length >= 50) throw new Fault(409,"history_full");
             db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner,thread,body.prompt.trim().slice(0,80),now);
             if (body.provider === "openrouter") {
@@ -974,6 +993,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       checkPayer();
       if (ownKey && (!expectedKeyHash || personalAI.keyHash(session) !== expectedKeyHash)) throw new Fault(409,"provider_conflict");
       const existingThread = lookup.get(owner,thread);
+      if (body.expectedLast !== undefined && (!existingThread || !currentTurn(db,owner,thread,body.expectedLast)))
+        throw new Fault(409,"history_changed");
       if (companion && body.consumeWalletChoice) {
         body.consumeWalletChoice(config);
         useWallet(owner,thread);

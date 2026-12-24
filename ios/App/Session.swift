@@ -702,6 +702,16 @@ final class Session: ObservableObject {
         return result
     }
 
+    func accountTranscript(connectionID: String, revision: UUID, thread: String? = nil, before: String? = nil, photo: String? = nil) async throws -> CompanionClient.Transcript {
+        guard isMobileAccount, connection?.id == connectionID, revision == clientRevision, let client else {
+            throw CancellationError()
+        }
+        let result = try await client.accountTranscript(thread: thread, before: before, photo: photo)
+        try Task.checkCancellation()
+        guard revision == clientRevision, connection?.id == connectionID else { throw CancellationError() }
+        return result
+    }
+
     func accountUsage(connectionID: String, revision: UUID) async throws -> CompanionClient.AccountUsage {
         guard isMobileAccount, connection?.id == connectionID, revision == clientRevision, let client else {
             throw CancellationError()

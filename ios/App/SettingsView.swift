@@ -75,6 +75,11 @@ struct SettingsView: View {
                     if let gateway = MobileChatButton.connection, gateway.activeEndpoint?.url == session.connection?.activeEndpoint?.url {
                         MobileSecurityButton(connection: gateway)
                     }
+                    NavigationLink {
+                        AccountTranscriptView(connectionID: id, revision: session.clientRevision)
+                    } label: {
+                        Label { Text("Chats") + Text(verbatim: " · app.startupbot.ai") } icon: { Image(systemName: "clock.arrow.circlepath") }
+                    }
                     NavigationLink { AccountUsageView(connectionID: id) } label: {
                         Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
                     }

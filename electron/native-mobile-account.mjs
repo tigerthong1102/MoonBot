@@ -262,7 +262,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         return { available: !["code", "removed"].includes(error.message) };
       }
     }
-    const independent = op === "planner" || (op === "task" && args?.action === "models") ||
+    const independent = op === "transcript" || op === "planner" || (op === "task" && args?.action === "models") ||
       (sending !== undefined && (op === "progress" || interrupt));
     if (busy && !independent) return { error: "busy" };
     if (!independent) busy = true;
@@ -331,7 +331,21 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         email = device = undefined;
         void listen();
       } else if (!token) invalid();
-      else if (op === "progress") {
+      else if (op === "resumeTranscript") {
+        if (typeof args.thread !== "string" || !uuid.test(args.thread)) invalid();
+        await openBrowser("https://app.startupbot.ai/#conversation=" + args.thread.toLowerCase());
+        return {ok:true};
+      } else if (op === "transcript") {
+        const url = new URL("/api/account-history", origin);
+        for (const [key,value] of Object.entries(args)) {
+          if (typeof value!=="string" || value.length>64) invalid();
+          if (key==="thread" ? !uuid.test(value) :
+              key==="before" ? !args.thread || !uuid.test(value.replace(/-answer$/, "")) :
+              key==="photo" ? Object.keys(args).length!==1 || !value.endsWith(".jpg") || !uuid.test(value.slice(0,-4)) : true) invalid();
+          url.searchParams.set(key,value);
+        }
+        return await request(url.pathname+url.search);
+      } else if (op === "progress") {
         const turn = sending;
         if (!turn || args.viewId !== view.binding.id || args.threadId !== view.threadId) invalid();
         const {bots} = await request("/api/bots?messages=1",undefined,5000);

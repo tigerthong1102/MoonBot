@@ -296,8 +296,15 @@ export function useComposerController({
   const mentionListRef = useRef<HTMLDivElement>(null); const spaceAfterPick = useRef<number | null>(null);
   const commandListRef = useRef<HTMLDivElement>(null);
 
-  const botSupportsImages = (candidate?: Bot) =>
-    Boolean(candidate && instanceTakesImages(state.instances, candidate.modelSelection.instanceId));
+  const botSupportsImages = (candidate?: Bot) => {
+    if (!candidate) return false;
+    if (!web) return instanceTakesImages(state.instances, candidate.modelSelection.instanceId);
+    const route = candidate.imageModelSelection ??
+      (group ? undefined : candidate.tasks?.find(task => task.threadId === threadId)?.modelSelection) ?? candidate.modelSelection;
+    const instance = state.instances.find(item => item.instanceId === route.instanceId);
+    const model = instance?.models.options.find(item => item.id === route.model);
+    return (model as {webImageInput?: boolean} | undefined)?.webImageInput !== false;
+  };
   const imageTargetsSupport = (message: string, mode: "chat" | "goal") => {
     if (!group) return botSupportsImages(bot);
     if (mode === "goal") {
@@ -597,6 +604,7 @@ export function useComposerController({
     forgetFailedComposerSend(draftId, failed.id);
     const retry = {
       ...retryPhotos(failed),
+      ...(failed.webDocuments && { webDocuments: failed.webDocuments }),
       dataContext: failed.dataContext,
       workBotUploadReceipts: failed.workBotUploadReceipts,
       sendId: failed.sendId,
@@ -646,6 +654,10 @@ export function useComposerController({
     if (web && attachments.some(a=>a.kind==="paste" && a.webScanCount && a.webScanCount!==batch?.owners.filter(id=>id===a.id).length)) {
       setAttachmentNotice(t("chat.file.reattach"));return;
     }
+    if (web && pendingImage && !engineSupportsImages) {
+      setAttachmentNotice(t("composer.error.noImages"));
+      return;
+    }
     if (pendingImage && (busy || commandPrefix || threadCommand || fork.command || side.command || effectiveChannelMode==="goal" || placed)) {
       setAttachmentNotice(t("chat.file.photoBusy"));return;
     }
@@ -692,6 +704,9 @@ export function useComposerController({
     const question = !web || effectiveText.trim() || freshPrompt ? freshPrompt || effectiveText : hasScans ? ocrPrompt : pendingImage
       ? (Array.isArray(pendingImage)?t("chat.file.describeAll"):t("chat.file.describe"))
       : resolved.length ? (t("chat.file.summary")) : effectiveText;
+    const documents = web ? resolved.flatMap((a, i) => a.kind === "paste" && a.webFileName
+      ? [[i + 1, a.text.length] as [number, number]] : []) : [];
+    const webDocuments = documents.length ? { webDocuments: documents } : {};
     const composed = composeMessage(serializeThreadRefs(question, threads, currentBotId), resolved);
     if (web && (resolved.length ? new TextEncoder().encode(composed).length>524288 : composed.length>60000)) {
       setAttachmentNotice(t("chat.file.tooLong"));return;
@@ -701,7 +716,7 @@ export function useComposerController({
     const body = restoredRequestText(draftId) ?? composed;
     const dataContext = restoredSendId(draftId) ? restoredSendData(draftId) : dataContextFor(body, store.state().computerOpen ? store.state().dataView : null, !group && bot ? { botId: bot.id, threadId: sentThread } : undefined);
     const sentDraft: ComposerDraftSnapshot = {
-      draftId: sentDraftId,
+      draftId: sentDraftId, ...webDocuments,
       ...(pendingImage ? { ...webPhotos, webPhotoSizes:batch?.sizes, webPhotoOwners:batch?.owners } : {}),
       revision: draftRevision(sentDraftId),
       sendId: restoredSendId(sentDraftId) ?? randomUuid(),
@@ -722,7 +737,7 @@ export function useComposerController({
       const points = effectiveChannelMode === "goal" ? null : takePointedChips(threadId, { files: false }); if (fromCiteCard) keepReadingPlaceFor(sentDraft.sendId);
       (onSendGroup ?? dispatch)({
         type: "sendGroup",
-        ...webPhotos,
+        ...webPhotos, ...webDocuments,
         groupId: group.id,
         text: body,
         sendId: sentDraft.sendId,
@@ -744,7 +759,7 @@ export function useComposerController({
       }; if (fromCiteCard) keepReadingPlaceFor(sending.sendId);
       if (web) browserSendId.current=sending.sendId;
       dispatch({
-        ...webPhotos,
+        ...webPhotos, ...webDocuments,
         type: "send", botId: bot.id, text: body, workBotUploadReceipts: sentDraft.workBotUploadReceipts, sendId: sending.sendId, replyToId: sentThread === threadId ? replyTo?.id : undefined, threadId: sentThread, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
         ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...appRoute,
         onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => recordSlashSkillUse(effectiveText, sentDraft.sendId)),

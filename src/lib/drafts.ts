@@ -33,6 +33,7 @@ export interface FailedComposerSend {
   webImage?: string | string[];
   webPhotoOnly?: boolean;
   webPhotoHistory?: boolean[];
+  webDocuments?: import("../../shared/browser-documents.js").WebFileParts;
   webPhotoSizes?: number[];
   webPhotoOwners?: string[];
   sourceReferences?: SourceLineReference[];
@@ -592,6 +593,7 @@ export function recoverFailedComposerSend(sent: ComposerSendSnapshot, keepBeside
   sent = landedSend(sent);
   if (keepBeside || draftRevision(sent.draftId) !== sent.revision) {
     rememberFailedComposerSend(sent.draftId, {
+      ...(sent.webDocuments ? {webDocuments: sent.webDocuments} : {}),
       ...(sent.webAppRoute ? { webAppRoute: sent.webAppRoute } : {}),
       ...(sent.webImage ? { ...retryPhotos(sent), webPhotoSizes:sent.webPhotoSizes, webPhotoOwners:sent.webPhotoOwners } : {}),
       sourceReferences: sent.sourceReferences,

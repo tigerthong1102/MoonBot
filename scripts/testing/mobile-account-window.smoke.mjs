@@ -1,6 +1,6 @@
 // Standalone chat smoke for Electron. Uses isolated accounts, a local gateway,
 // simulated HTTPS transport and a fixture provider. No external connections.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync,readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
@@ -28,6 +28,14 @@ async function smoke() {
   fixture.behavior.lastText = ".";
   try {
     fixture.settings.mobileAccountChat = true;
+    const historyPhoto = readFileSync(new URL("../../server/testing/fixtures/banner-metadata.jpg",import.meta.url)).toString("base64");
+    const webThread = randomUUID();
+    fixture.settings.browserTranscripts = {read(owner,query) {
+      assert.equal(owner,"alice");
+      if (query.photo==="00000000-0000-4000-8000-000000000001.jpg") return {jpeg:historyPhoto};
+      if (query.thread===webThread) return {messages:[{id:"sample",role:"user",text:"Browser photo",photos:["00000000-0000-4000-8000-000000000001.jpg"]}]};
+      return {threads:[{id:webThread,title:"Browser chat"}]};
+    }};
     if (nativeMode && !reportOnly) {
       fixture.config.mobileModels = [{model:"fixture/alternate",maxOutput:37,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2}];
       fixture.save();
@@ -342,6 +350,12 @@ async function smoke() {
         await check("Conversation actions", () => js("document.getElementById('tools').open && !document.getElementById('chatModel').disabled"));
       };
       await openTools();
+      await js("document.getElementById('webHistory').open=true");
+      await check("Web conversation visible",()=>js("document.querySelector('#webHistoryRows button')?.textContent==='Browser chat'"));
+      await js("document.querySelector('#webHistoryRows button').click()");
+      await check("Browser photo decoded on desktop",()=>js("document.querySelector('#webHistoryRows img')?.naturalWidth===12 && document.querySelector('#webHistoryRows p')?.textContent==='Browser photo'"));
+      await js("document.getElementById('webHistory').open=false");
+      await check("Collapse removes private contents",()=>js("!document.getElementById('webHistoryRows').childElementCount"));
       await js("document.getElementById('query').value='Phone while Mac active'; document.getElementById('findChat').requestSubmit()");
       await check("Search found the phone message", () => js("document.querySelector('#hits li button')!==null"));
       await js("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied')}}}); document.getElementById('copyChat').click()");

@@ -2,6 +2,9 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+
+import prepare_version
 
 from guard import (FORMAT_RECORD, IOS_PROJECT, PRODUCT_MANIFESTS, VERSION_FILES,
                    Guard, git, sha, tree, version_inputs, version_plan)
@@ -116,3 +119,35 @@ class VersionOnly(unittest.TestCase):
         head = self.commit(self.after)
         self.guard.forbidden.add(tree(self.repo, head)['package.json'][1])
         self.assertIn('package.json: excluded path or blob', self.guard.post(self.repo, self.base, head))
+
+    def test_planner_dry_run_and_write_require_clean_current_release_branch(self):
+        git(self.repo, 'branch', '-M', 'main')
+        git(self.repo, 'update-ref', 'refs/remotes/origin/main', self.base)
+        def run(write):
+            with patch.object(prepare_version, 'ROOT', self.repo), patch.object(
+                    prepare_version, 'Guard', return_value=self.guard), patch('builtins.print'):
+                prepare_version.prepare('1.0.3', '27', self.base, write)
+
+        with self.assertRaisesRegex(ValueError, 'dedicated'):
+            run(True)
+        git(self.repo, 'switch', '-qc', 'release/fixture')
+        run(False)
+        self.assertFalse(git(self.repo, 'status', '--porcelain'))
+        (self.repo / 'unrelated.txt').write_text('do not overwrite')
+        with self.assertRaisesRegex(ValueError, 'clean worktree'):
+            run(True)
+        self.assertFalse(git(self.repo, 'diff'))
+        (self.repo / 'unrelated.txt').unlink()
+        run(True)
+        expected = version_plan(self.before, b'1.0.3', b'27', b'1.0.1', self.guard.policy)
+        self.assertEqual(expected, {p: (self.repo / p).read_bytes() for p in VERSION_FILES})
+        self.commit(expected)
+        with self.assertRaisesRegex(ValueError, 'origin/main'):
+            run(True)
+
+    def test_unknown_format_fields_cannot_be_dropped(self):
+        for fields in [{'future': 1}, {'published': {'future': 1}}]:
+            record = dict(json.loads(self.before[FORMAT_RECORD]), **fields)
+            files = {**self.before, FORMAT_RECORD: json.dumps(record).encode()}
+            with self.assertRaises(ValueError):
+                version_plan(files, b'1.0.3', b'27', b'1.0.2', self.guard.policy)

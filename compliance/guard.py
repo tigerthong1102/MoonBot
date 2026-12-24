@@ -127,6 +127,10 @@ def version_plan(before, new, build, published, policy):
         IOS_BUILD % prior_build, IOS_BUILD % build)
 
     record = json.loads(before[FORMAT_RECORD])
+    require(set(record) in ({'version', 'writes', 'reads'}, {'version', 'writes', 'reads', 'published'}),
+            'Review new data format fields separately')
+    if 'published' in record:
+        require(set(record['published']) == {'version', 'writes', 'reads'}, 'Unexpected publication fields')
     require(record['version'] == old.decode(), 'Data format version differs')
     current = {key: record[key] for key in ('version', 'writes', 'reads')}
     expected = dict(current, version=new.decode(), published=dict(current, version=published.decode()))

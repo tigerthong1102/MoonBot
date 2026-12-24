@@ -69,6 +69,9 @@ struct SettingsView: View {
             }
             }
 
+            if session.connection == nil || session.isMobileAccount {
+                DirectChatButton()
+            }
             MobileChatButton(title: session.isMobileAccount ? "Sign in to another account" : "Sign up or sign in")
             if session.isMobileAccount, let id = session.connection?.id {
                 Section {
@@ -711,6 +714,18 @@ struct PrivacySettingsView: View {
                         ProductPrivacyCopy.inactive
                     }
                     Text("Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
+                }
+            }
+            Section { ProductPrivacyLinks() }
+            if session.isMobileAccount, let connection = session.connection,
+               let destination = AccountDeletion.destination(
+                   configured: MobileChatButton.origin?.string, active: connection.activeEndpoint?.url,
+                   environment: connection.serverEnvironmentId
+               ) {
+                Section {
+                    Link(destination: destination) { Text("delete", tableName: "ProductPrivacy") }
+                } footer: {
+                    Text("deleteHelp", tableName: "ProductPrivacy")
                 }
             }
         }

@@ -1850,7 +1850,7 @@ final class Session: ObservableObject {
     func interrupt(bot: Bot) async {
         let turn = bot.tasks?.first { $0.threadId == bot.threadId }?.mobileTurnId
         let preference = UserDefaults.standard.string(forKey: PrefKey.language) ?? AppLanguage.system.rawValue
-        let language = AppLanguage.resolved(preference).locale?.identifier ?? Locale.autoupdatingCurrent.identifier
+        let language = AppLanguage.resolved(preference).displayLocale().identifier
         await perform { try await $0.interrupt(botId: bot.id, threadId: bot.threadId, turnId: turn, language: language.replacingOccurrences(of: "_", with: "-")) }
     }
 

@@ -47,6 +47,21 @@ final class AppLanguageTests: XCTestCase {
         }
     }
 
+    func testRegionChoosesAvailablePackAndReevaluatesAfterUpgrade() {
+        let expected = ["US":"en", "VN":"vi", "JP":"ja", "KR":"ko", "TW":"zh-Hant", "HK":"zh-Hant",
+                        "CN":"zh-Hans", "ID":"id", "TH":"th", "IN":"hi", "DE":"de", "FR":"fr", "ES":"es",
+                        "BR":"pt-BR", "PT":"pt-BR", "IT":"it", "PL":"pl", "RU":"ru", "TR":"tr", "UA":"uk",
+                        "IR":"fa", "MX":"es", "NL":"en"]
+        for (region, tag) in expected {
+            XCTAssertEqual(AppLanguage.system.displayLocale(region: region).identifier, tag, region)
+        }
+        XCTAssertEqual(AppLanguage.english.displayLocale(region: "VN").identifier, "en")
+        XCTAssertEqual(AppLanguage.vietnamese.displayLocale(region: "JP").identifier, "vi")
+        XCTAssertEqual(AppLanguage.system.displayLocale(region: nil).identifier, "en")
+        XCTAssertEqual(AppLanguage.automaticTag(region: "NL", supported: ["en", "nl"]), "nl")
+        XCTAssertEqual(AppLanguage.automaticTag(region: "PT", supported: ["pt-BR", "pt-PT"]), "pt-PT")
+    }
+
     func testLanguageOverrideCanChangeWritingDirection() {
         XCTAssertEqual(AppLanguage.persian.layoutDirection(preferredLanguage: "en"), .rightToLeft)
         XCTAssertEqual(AppLanguage.english.layoutDirection(preferredLanguage: "fa"), .leftToRight)

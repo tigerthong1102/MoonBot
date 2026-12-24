@@ -9,6 +9,7 @@ struct CompanionApp: App {
     @ObservedObject private var inboxDelivery = InboxDelivery.shared
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var region = Locale.current.region?.identifier
     @State private var liveActivities = LiveActivityCoordinator()
     @AppStorage("reading.size") private var readingSize = ReadingSize.system
     @State private var inboxRecovery = InboxTransferRecovery()
@@ -24,14 +25,19 @@ struct CompanionApp: App {
 
     var body: some Scene {
         WindowGroup {
+            let selected = AppLanguage.resolved(language)
+            let locale = selected.displayLocale(region: region)
             RootView()
                 // Read the window's text size before applying the app's reading preference.
                 .transformEnvironment(\.dynamicTypeSize) { [readingSize] size in
                     size = readingSize.adjusted(size)
                 }
                 .environmentObject(session)
-                .environment(\.locale, AppLanguage.resolved(language).locale ?? .autoupdatingCurrent)
-                .environment(\.layoutDirection, AppLanguage.resolved(language).layoutDirection(preferredLanguage: Bundle.main.preferredLocalizations.first))
+                .environment(\.locale, locale)
+                .environment(\.layoutDirection, selected.layoutDirection(preferredLanguage: locale.identifier))
+                .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
+                    region = Locale.current.region?.identifier
+                }
                 .id(language)
                 .onAppear {
                     #if DEBUG && targetEnvironment(simulator)
@@ -60,6 +66,7 @@ struct CompanionApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:
+                        region = Locale.current.region?.identifier
                         inboxDelivery.refresh()
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         LocalChatDrafts.sweep()

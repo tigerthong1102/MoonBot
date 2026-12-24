@@ -1,0 +1,54 @@
+import XCTest
+
+final class DirectChatUITests: XCTestCase {
+    #if MOBILE_CHAT_FIXTURE
+    @MainActor
+    func testInvalidEmailStaysOnWelcome() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-companion.prefs.language", "en", "--startupbot-test-fresh-welcome"]
+        app.launch()
+        let email = app.textFields["mobile-login-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 15))
+        let submit = app.buttons["mobile-login-send"]
+        XCTAssertFalse(submit.isEnabled)
+        XCTAssertLessThan(email.frame.midY, submit.frame.midY)
+        XCTAssertLessThan(submit.frame.midY, app.buttons["mobile-connect-computer"].frame.midY)
+        email.tap()
+        email.typeText("invalid")
+        submit.tap()
+        XCTAssertTrue(app.staticTexts["Enter a valid email address."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["mobile-login-code"].exists)
+        XCTAssertTrue(email.isEnabled)
+    }
+    #endif
+
+    @MainActor
+    func testDirectChatOpensWithoutSignIn() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-companion.prefs.language", "en", "--startupbot-test-fresh-welcome"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["StartupBot"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["direct-chat-open"].exists)
+        XCTAssertFalse(app.buttons["Chat without a computer"].exists)
+        XCTAssertFalse(app.buttons["Continue as guest"].exists)
+        app.buttons["welcome-skip"].tap()
+        let open = app.buttons["direct-chat-open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 15))
+        open.tap()
+        XCTAssertTrue(app.secureTextFields["direct-chat-key"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["direct-chat-save"].isEnabled)
+        XCTAssertTrue(app.textFields["direct-chat-model"].exists)
+        let picker = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Provider")).firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        picker.tap()
+        let choices = app.buttons.matching(identifier: "Claude")
+        XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: 5))
+        let claude = try XCTUnwrap(choices.allElementsBoundByIndex.first(where: { $0.isHittable }))
+        claude.tap()
+        XCTAssertEqual(app.textFields["direct-chat-model"].placeholderValue, "claude-haiku-4-5")
+        XCTAssertTrue(app.secureTextFields["direct-chat-key"].exists)
+        XCTAssertTrue(app.textFields["direct-chat-model"].exists)
+    }
+}

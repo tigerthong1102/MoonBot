@@ -1,3 +1,4 @@
+import { KenFigures } from "./KenFigures";
 import { useEffect, useState, type FormEvent } from "react";
 import { intlLocale, t } from "@/lib/i18n";
 import { Select } from "./Select";
@@ -144,9 +145,9 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
         {t("room.review.warning")} {fmt(data.config.warning)} {data.config.unit}
       </strong>}
     </p>}
-    <p className="leading-relaxed">{r.decision.basis}</p>
-    <p><strong>{t("kenGoal.next")}</strong> · {r.decision.next}</p>
-    <p><strong>{t("room.review.risk")}</strong> · {r.decision.reverse}</p>
+    <p className="leading-relaxed"><KenFigures text={r.decision.basis}/></p>
+    <p><strong>{t("kenGoal.next")}</strong> · <KenFigures text={r.decision.next}/></p>
+    <p><strong>{t("room.review.risk")}</strong> · <KenFigures text={r.decision.reverse}/></p>
     {r.evidence.combined?.map(c => {
       const pick = r.decision.pick;
       if (pick == null || c.byPick[pick] == null) return null;
@@ -176,8 +177,8 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
     }))}
 
     <details><summary className="cursor-pointer">{t("room.kenSource")} · {r.source}</summary>
-      <p>{r.accounts.warning}</p><p>{r.operations.constraint}</p>
-      {r.advice.map(a => <p key={a.id} className="my-2"><strong>{r.forecasts.find(f => f.id === a.id)?.model}</strong> · {a.reason} {a.critique?.reason}</p>)}
+      <p><KenFigures text={r.accounts.warning}/></p><p><KenFigures text={r.operations.constraint}/></p>
+      {r.advice.map(a => <p key={a.id} className="my-2"><strong>{r.forecasts.find(f => f.id === a.id)?.model}</strong> · <KenFigures text={a.reason}/> {a.critique && <KenFigures text={a.critique.reason}/>}</p>)}
     </details>
     <details open={!r.evidence.checks.some(v => v.cases.length)}>
       <summary className="cursor-pointer py-1">{t("room.review.baseline")}</summary>

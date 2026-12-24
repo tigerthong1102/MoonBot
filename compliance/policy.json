@@ -145,8 +145,9 @@
     },
     "android/app/build.gradle.kts": {
       "category": "C",
-      "sha256": "bbf20cf2e9ade543265e36d68c6edd253499cc37c57b464f66f2a7a924b1e81d",
-      "evidence": "Candidate for PR #688 at bdae43d8a9dedc2fe2737d22ff1b4bb467b5cd5f. Byte comparison against 44a32316f42d76b849516bf436013391d06a2a79 changes only the StartupBot version from 1.0.1 to 1.0.3. Prior input SHA-256 b0c865dccf377e602c626e0df0c552eb6399975b7d4b91f9ff0d16d9f2e2e10c. Dependencies, scripts, terms and notices unchanged. No commercial release approval."
+      "sha256": "b0c865dccf377e602c626e0df0c552eb6399975b7d4b91f9ff0d16d9f2e2e10c",
+      "versionAnchor": "1.0.1",
+      "evidence": "PR #666 merged locally with the Direct APK build from #662. Keeps both HostTestBuilder and URI imports, billing and Inbox origins, Analytics and ZXing. Adds Firebase Cloud Messaging 26.0.3. All 150 external release runtime inputs match the mobile SDK inventory. See Android notices for credits. Service terms remain separate."
     },
     "third_party/android/zxing-NOTICE.txt": {
       "category": "A",
@@ -890,8 +891,9 @@
     },
     "package.json": {
       "category": "C",
-      "sha256": "a8ec6611f8b703c5360d05b6d8f106f468460fe6ca2469edef85bb1c1907d457",
-      "evidence": "Candidate for PR #688 at bdae43d8a9dedc2fe2737d22ff1b4bb467b5cd5f. Byte comparison against 44a32316f42d76b849516bf436013391d06a2a79 changes only the StartupBot version from 1.0.1 to 1.0.3. Prior input SHA-256 067b04138a90e2160a2f3e7a8b67842cb371ca7de47473d63fd4f5084617ad1a. Dependencies, scripts, terms and notices unchanged. No commercial release approval."
+      "sha256": "067b04138a90e2160a2f3e7a8b67842cb371ca7de47473d63fd4f5084617ad1a",
+      "versionAnchor": "1.0.1",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. First-party manifest. Only the exact MIT @trycua/cua-driver version changes from 0.63.3. No new scripts or dependency names."
     },
     "pnpm-lock.yaml": {
       "category": "C",

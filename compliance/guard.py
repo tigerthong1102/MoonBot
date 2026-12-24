@@ -75,6 +75,88 @@ def denied_path(path, policy):
             or normalized in policy['denyPaths'])
 
 
+PRODUCT_MANIFESTS = {
+    'package.json': b'  "version": "%s",',
+    'android/app/build.gradle.kts': b'private val appVersionName = "%s"',
+}
+IOS_PROJECT = 'ios/project.yml'
+FORMAT_RECORD = 'server/data-format-released.json'
+VERSION_FILES = {*PRODUCT_MANIFESTS, IOS_PROJECT, FORMAT_RECORD}
+VERSION = re.compile(rb'[1-9][0-9]?(?:\.(?:0|[1-9][0-9]?)){2}')
+BUILD = re.compile(rb'[1-9][0-9]{0,8}')
+IOS_VERSION = b'    MARKETING_VERSION: "%s"'
+IOS_BUILD = b'    CURRENT_PROJECT_VERSION: "%s"'
+
+
+def field(data, template, pattern):
+    start, end = template.split(b'%s')
+    matches = [line[len(start):] for line in data.split(b'\n') if line.startswith(start)]
+    require(len(matches) == 1 and matches[0].endswith(end), 'Missing or duplicate version field')
+    value = matches[0].removesuffix(end)
+    require(pattern.fullmatch(value) and data.count(template % value) == 1, 'Invalid version field')
+    return value
+
+
+def version_plan(before, new, build, published, policy):
+    def number(value):
+        require(VERSION.fullmatch(value), 'Expected canonical product version')
+        return tuple(map(int, value.split(b'.')))
+
+    old = field(before['package.json'], PRODUCT_MANIFESTS['package.json'], VERSION)
+    # The desktop 1.0.2 builds shipped before their version reached main.
+    require(published == old or (old, published) == (b'1.0.1', b'1.0.2'), 'Unexpected previous version')
+    require(number(published) < number(new), 'Expected a newer release')
+    result = {}
+    for path, template in PRODUCT_MANIFESTS.items():
+        original = before[path]
+        require(field(original, template, VERSION) == old, 'Manifest versions differ')
+        review = policy['reviews'].get(path, {})
+        require(review.get('evidence') and review.get('category') in policy['allowedAfterReview'],
+                'Missing input review')
+        # A later bump must reproduce the same independently pinned bytes as the first one.
+        anchor = review.get('versionAnchor', '').encode('ascii')
+        require(VERSION.fullmatch(anchor) and sha(original.replace(template % old, template % anchor)) == review.get('sha256'),
+                'Manifest differs from reviewed bytes')
+        result[path] = original.replace(template % old, template % new)
+
+    project = before[IOS_PROJECT]
+    require(field(project, IOS_VERSION, VERSION) == old, 'iOS version differs')
+    prior_build = field(project, IOS_BUILD, BUILD)
+    require(BUILD.fullmatch(build) and int(build) > int(prior_build), 'Increase iOS build')
+    result[IOS_PROJECT] = project.replace(IOS_VERSION % old, IOS_VERSION % new).replace(
+        IOS_BUILD % prior_build, IOS_BUILD % build)
+
+    record = json.loads(before[FORMAT_RECORD])
+    require(record['version'] == old.decode(), 'Data format version differs')
+    current = {key: record[key] for key in ('version', 'writes', 'reads')}
+    expected = dict(current, version=new.decode(), published=dict(current, version=published.decode()))
+    result[FORMAT_RECORD] = (json.dumps(expected, indent=2) + '\n').encode()
+    return result
+
+
+def version_inputs(repo, previous, current, policy):
+    changed = {path for path in previous.keys() | current.keys() if previous.get(path) != current.get(path)}
+    if changed != VERSION_FILES:
+        return ()
+    for entries in (previous, current):
+        if any(entries.get(path, (None,))[0] != '100644' for path in changed):
+            return ()
+
+    def read(entries):
+        return {path: git(repo, 'cat-file', 'blob', entries[path][1]) for path in changed}
+
+    try:
+        after = read(current)
+        new = field(after['package.json'], PRODUCT_MANIFESTS['package.json'], VERSION)
+        build = field(after[IOS_PROJECT], IOS_BUILD, BUILD)
+        published = json.loads(after[FORMAT_RECORD])['published']['version'].encode('ascii')
+        if version_plan(read(previous), new, build, published, policy) == after:
+            return tuple(PRODUCT_MANIFESTS)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return ()
+
+
 class Guard:
     def __init__(self, root=ROOT):
         self.policy = p = json.loads((root / 'compliance/policy.json').read_text())
@@ -90,7 +172,7 @@ class Guard:
         self.shapes = {h for meta in marks.values() for h in meta.get('shapeSha256', {}).values()}
         self.fingerprints = {h for values in json.loads(fp).values() for h in values}
 
-    def violations(self, path, oid, data, changed, mode='100644', *, historical_commit=None, source_reviews=None):
+    def violations(self, path, oid, data, changed, mode='100644', *, historical_commit=None, source_reviews=None, version_only=()):
         if denied_path(path, self.policy) or oid in self.forbidden:
             yield 'excluded path or blob'
         # Bundlers inline SVG paths in renamed chunks. Scan the geometry independently of its wrapper.
@@ -112,7 +194,7 @@ class Guard:
             # An older reviewed input may occur in a PR's history. Never accept it at the tip or on import.
             if historical_commit and source_reviews is None and review.get('sha256') != sha(data):
                 review = self.policy.get('historicalReviews', {}).get(historical_commit, {}).get(path, {})
-            if self.policy['notices'].get(path) != sha(data) and not (review.get('sha256') == sha(data) and review.get('evidence')
+            if path not in version_only and self.policy['notices'].get(path) != sha(data) and not (review.get('sha256') == sha(data) and review.get('evidence')
                     and review.get('category') in self.policy['allowedAfterReview']):
                 yield 'license, binary, third-party or dependency review required'
         if b'\0' not in data[:8192] and (SOURCE.search(path) or changed or len(data) < 200000):
@@ -126,6 +208,7 @@ class Guard:
 
     def scan(self, repo, entries, previous, pre=False, *, historical_commit=None, source_reviews=None):
         require(pre or source_reviews is None, 'Import reviews cannot authorize a product tree')
+        version_only = () if pre or historical_commit else version_inputs(repo, previous, entries, self.policy)
         findings = []
         by_oid = {}
         for path, (mode, oid) in entries.items():
@@ -137,7 +220,7 @@ class Guard:
             for path in by_oid[oid]:
                 changed = previous.get(path) != entries[path]
                 for issue in self.violations(path, oid, data, changed, entries[path][0],
-                                             historical_commit=historical_commit, source_reviews=source_reviews):
+                                             historical_commit=historical_commit, source_reviews=source_reviews, version_only=version_only):
                     findings.append(path + ': ' + issue)
         if not pre:
             for path, digest in self.policy['notices'].items():

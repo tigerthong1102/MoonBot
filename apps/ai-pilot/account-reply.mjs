@@ -16,7 +16,9 @@ export async function replyAccountTranscript(ledger,origin,local,identity,input)
   const receipt=()=>{
     const row=db.prepare("SELECT thread,prompt,state FROM mobile_turns WHERE owner=? AND id=?").get(account,id);
     if (!row) return;
-    return {status:row.thread===thread && row.prompt===prompt && ["complete","limited","computer_needed"].includes(row.state) ? 200 : 409};
+    if (row.thread!==thread || row.prompt!==prompt) return {status:409};
+    if (["running","stopping"].includes(row.state)) return {status:503};
+    return {status:["complete","limited","computer_needed"].includes(row.state) ? 200 : 409};
   };
   const previous=receipt();
   if (previous) return previous;

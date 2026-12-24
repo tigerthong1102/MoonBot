@@ -747,8 +747,23 @@ it("continues on the original native thread, once, under the same account and cu
   expect(await send({...input,consent:false})).toEqual({status:400});
   expect(await send(input,{...identity,account:"bob"})).toEqual({status:409});
   expect(local).not.toHaveBeenCalled();
-  expect(await send()).toEqual({status:200});
-  expect(rows().map(r=>r.text)).toContain(input.prompt);
+  const generations=f.generations.length;
+  let release;
+  f.behavior.chatGate=new Promise(resolve=>{release=resolve;});
+  const started=vi.fn();
+  f.behavior.onProviderStream=started;
+  const first=send();
+  try {
+    await vi.waitFor(()=>expect(started).toHaveBeenCalledOnce());
+    expect(await send()).toEqual({status:503});
+    expect(await send({...input,prompt:"changed"})).toEqual({status:409});
+  } finally {
+    release();
+    expect(await first).toEqual({status:200});
+  }
+  expect(await send({...input,last:input.id})).toEqual({status:200});
+  expect(f.generations).toHaveLength(generations+1);
+  expect(rows().filter(r=>r.text===input.prompt)).toHaveLength(1);
   expect(await send()).toEqual({status:200});
   expect(await send({...input,id:randomUUID()})).toEqual({status:409});
   expect(await send({...input,prompt:"changed"})).toEqual({status:409});

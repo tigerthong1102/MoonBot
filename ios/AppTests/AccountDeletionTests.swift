@@ -9,7 +9,7 @@ final class AccountDeletionTests: XCTestCase {
         for address in [origin, origin + "/", "https://MOBILE.example.invalid/"] {
             let active = try XCTUnwrap(Connection.parse(address)?.activeEndpoint?.url)
             let destination = AccountDeletion.destination(configured: address, active: active, environment: environment)
-            XCTAssertEqual(destination?.absoluteString, origin + "/native-account/")
+            XCTAssertEqual(destination?.absoluteString, origin + "/mobile")
         }
         for address in [nil, "http://mobile.example.invalid", "https://a@mobile.example.invalid/",
                         origin + "/other", origin + "?q=x", origin + "#foo", "https://unrelated.example.invalid"] {

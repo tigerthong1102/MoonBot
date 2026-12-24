@@ -266,6 +266,13 @@ final class Session: ObservableObject {
                 serverEnvironmentId: standalone ? "startupbot-mobile:https://mobile.example.invalid" : nil
             )
             connection = preview
+#if MOBILE_CHAT_FIXTURE && targetEnvironment(simulator)
+            if standalone && arguments.contains("-deletion-preview") {
+                let config = URLSessionConfiguration.ephemeral
+                config.protocolClasses = [DeletionPreviewProtocol.self]
+                client = CompanionClient(connection: preview, token: "fixture", session: URLSession(configuration: config))
+            }
+#endif
             if arguments.contains("-computer-switcher-preview") {
                 let other = Connection(
                     id: "preview-other",

@@ -638,6 +638,15 @@ struct PrivacySettingsView: View {
 
     @State private var draftScope: CompanionClient.MobileHistoryScope?
     @State private var draftRevision: UUID?
+    @State private var deletionRevision: UUID?
+
+    private var deletionURL: URL? {
+        guard session.isMobileAccount, let connection = session.connection else { return nil }
+        return AccountDeletion.destination(
+            configured: MobileChatButton.origin?.string, active: connection.activeEndpoint?.url,
+            environment: connection.serverEnvironmentId
+        )
+    }
     @State private var updatingDrafts = false
     @State private var draftUpdateFailed = false
 
@@ -717,11 +726,7 @@ struct PrivacySettingsView: View {
                 }
             }
             Section { ProductPrivacyLinks() }
-            if session.isMobileAccount, let connection = session.connection,
-               let destination = AccountDeletion.destination(
-                   configured: MobileChatButton.origin?.string, active: connection.activeEndpoint?.url,
-                   environment: connection.serverEnvironmentId
-               ) {
+            if deletionRevision == session.clientRevision, let destination = deletionURL {
                 Section {
                     Link(destination: destination) { Text("delete", tableName: "ProductPrivacy") }
                 } footer: {
@@ -730,6 +735,7 @@ struct PrivacySettingsView: View {
             }
         }
         .task(id: session.clientRevision) {
+            deletionRevision = nil
             guard session.isMobileAccount else { return }
             let revision = session.clientRevision
             draftRevision = nil
@@ -739,6 +745,10 @@ struct PrivacySettingsView: View {
             guard !Task.isCancelled, session.clientRevision == revision else { return }
             draftScope = scope
             draftRevision = revision
+            guard deletionURL != nil, let scope,
+                  (try? await session.reviewClient(revision).supportsDeletionReview(account: scope.account)) == true,
+                  !Task.isCancelled, session.clientRevision == revision else { return }
+            deletionRevision = revision
         }
         .navigationTitle(ProductPrivacyCopy.title)
         .navigationBarTitleDisplayMode(.inline)

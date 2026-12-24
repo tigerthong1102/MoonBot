@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { figureRuns } from "../../electron/ken-figures.js";
+import { figureRuns } from "../../shared/ken-figures.mjs";
 
 export function KenFigures({ text }: { text: string }) {
   if (!text) return null;

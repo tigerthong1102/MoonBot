@@ -1,4 +1,4 @@
-import { figureRuns } from "./ken-figures.js";
+import { figureRuns } from "../shared/ken-figures.mjs";
 
 export function reading(node, source) {
   const text = node("pre");

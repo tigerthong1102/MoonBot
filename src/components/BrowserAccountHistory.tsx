@@ -1,3 +1,4 @@
+import { randomUuid } from "@/lib/random-uuid";
 import {useEffect, useRef, useState} from "react";
 import {api, ApiError} from "@/state/api";
 import {t} from "@/lib/i18n";
@@ -89,7 +90,7 @@ function AccountReply({thread,last,personal,reload}:{thread:string;last?:string;
     setSending(true);
     setFailure("");
     try {
-      if (pending.current?.prompt!==prompt) pending.current={id:crypto.randomUUID(),prompt,last};
+      if (pending.current?.prompt!==prompt) pending.current={id:randomUuid(),prompt,last};
       const result=await api<{ok:boolean}>("/api/account-history",{
         method:"POST",body:JSON.stringify({...pending.current,thread,consent:true}),
       });

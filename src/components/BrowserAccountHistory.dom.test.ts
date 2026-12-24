@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { randomUuid } from "@/lib/random-uuid";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -23,8 +24,8 @@ it("preserves a draft through polling failure, refresh and pagination, but isola
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
   setLocale("en");
-  const thread = crypto.randomUUID();
-  const id = crypto.randomUUID();
+  const thread = randomUuid();
+  const id = randomUuid();
   const line = { id, role:"user", text:"latest", at:10 };
   const host = document.createElement("div");
   document.body.append(host);

@@ -346,7 +346,7 @@ final class ThreadNavigationUITests: XCTestCase {
     func testSwitchingThreadsKeepsSeparateUnsentDrafts() async throws {
         let app = launchPreview()
         openGmail(in: app)
-        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        let input = app.textFields.matching(identifier: "message-input").firstMatch
         enterDraft("Gmail draft only", into: input, in: app)
         try await waitForDraft("Gmail draft only", in: input)
 

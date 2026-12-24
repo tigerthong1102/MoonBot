@@ -21,6 +21,34 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 const workers = Number(process.env.OMB_VITEST_WORKERS) || 1;
 const page = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
+function hostedTabTitle(): Plugin {
+  let hosted = false;
+  return {
+    name: "startupbot-hosted-tab-title",
+    configResolved({ env }) { hosted = env.VITE_STARTUPBOT_BROWSER_APP === "1"; },
+    generateBundle() {
+      if (hosted) this.emitFile({
+        type: "asset", fileName: "startupbot-entry.js",
+        source: readFileSync(page("./cloudflare/browser-app/entry-recovery.js"), "utf8"),
+      });
+    },
+    transformIndexHtml(html, { filename }) {
+      if (hosted && filename === page("./index.html")) {
+        return html.replace("<title>StartupBot</title>", '<title>Build Your AI Team</title><script defer src="/startupbot-entry.js"></script>')
+          .replace('<div id="root"></div>', `<div id="root">
+            <div id="web-opening" style="display:grid;place-content:center;justify-items:center;gap:12px;min-height:100dvh;font:15px system-ui;text-align:center;padding-inline:20px">
+              <img src="/startupbot-icon-192.png" width="56" height="56" alt="" />
+              <strong style="font-size:20px">StartupBot</strong>
+              <span role="status">…</span>
+              <progress style="width:140px;height:5px"></progress>
+              <a href="/" style="color:inherit;display:grid;place-items:center;min-height:44px">↻ Reload</a>
+            </div>
+          </div>`);
+      }
+    },
+  };
+}
+
 /** The window's rail of places loads /rail: rail.html, its own small page, in development as from the server. */
 function railPage(): Plugin {
   const rewrite: Connect.NextHandleFunction = (req, _res, next) => {
@@ -100,7 +128,7 @@ const include = [
 ];
 
 export default defineConfig(({ command, mode }) => ({
-  plugins: [react(), tailwindcss(), railPage(), optionalAnalytics(), engineRendererGuard, lazySkillDocuments, rendererNotices],
+  plugins: [react(), tailwindcss(), railPage(), hostedTabTitle(), optionalAnalytics(), engineRendererGuard, lazySkillDocuments, rendererNotices],
   build: {
     rollupOptions: {
       input: { index: page("./index.html"), rail: page("./rail.html") },

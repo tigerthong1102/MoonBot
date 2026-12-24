@@ -42,6 +42,10 @@ function show(resolved: string): string {
 
 export function documentLanguage(code: string): string {
   const pack = localePacks[code];
+  if (import.meta.env?.VITE_STARTUPBOT_BROWSER_APP === "1" && pack) {
+    const choice = localeChoices.find(item => item.code === pack);
+    if (choice) return choice.tag;
+  }
   const shown = (pack && localeChoices.find((choice) => localePacks[choice.code] === pack)?.code) || code;
   return shown
     .split("-")

@@ -1,3 +1,4 @@
+import {WebSidebarLook} from "../../BrowserWorkspaceSettings";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { preloadConnectedApps } from "@/lib/connected-apps";
@@ -61,10 +62,10 @@ export function OverviewPage() {
         </div>
       </SettingsRows>
     )}
-    {place.kind === "server" && !ctx.client && !window.ogb?.updater && <SettingsGroup label={t("settings.updates.title")} block="version"><SettingsRows><ServerUpdateRow title={versionLine()} />{ctx.admin && <BotSandboxRow />}</SettingsRows></SettingsGroup>}
+    {import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && place.kind === "server" && !ctx.client && !window.ogb?.updater && <SettingsGroup label={t("settings.updates.title")} block="version"><SettingsRows><ServerUpdateRow title={versionLine()} />{ctx.admin && <BotSandboxRow />}</SettingsRows></SettingsGroup>}
     {/* Where this app updates itself the Updates group is not shown; an admin still sees the bots' sandbox. */}
-    {place.kind === "server" && !ctx.client && window.ogb?.updater && ctx.admin && sandboxShown && <SettingsGroup label={t("settings.updates.title")} block="version"><SettingsRows><BotSandboxRow /></SettingsRows></SettingsGroup>}
-    {place.kind === "server" && !ctx.client && ctx.admin && <LicenceCard enabled />}
+    {import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && place.kind === "server" && !ctx.client && window.ogb?.updater && ctx.admin && sandboxShown && <SettingsGroup label={t("settings.updates.title")} block="version"><SettingsRows><BotSandboxRow /></SettingsRows></SettingsGroup>}
+    {import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && place.kind === "server" && !ctx.client && ctx.admin && <LicenceCard enabled />}
     <SettingsGroup label={t("settings.overview.glance")} block="glance">
       <SettingsRows>
         {!ctx.client && <SettingsLinkRow title={t("settings.page.devices")} value={phoneValue} onClick={() => go("devices", "phones")} data={{ "data-glance": "devices" }} />}
@@ -77,12 +78,12 @@ export function OverviewPage() {
       </SettingsRows>
     </SettingsGroup>
     <SettingsGroup label={t("settings.overview.sidebar")} block="sidebar">
-      <SettingsRows><PlaceLookRows /><DefaultBotSidebarRow simple /></SettingsRows>
+      <SettingsRows>{import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? <WebSidebarLook/> : <PlaceLookRows />}<DefaultBotSidebarRow simple /></SettingsRows>
     </SettingsGroup>
     {ctx.cloud && team && team.cloudPage && <div data-settings-block="people-and-plan"><TeamPeopleCard team={team} admin={ctx.admin} owner={teamOwner} /></div>}
     {/* Address: a self-hosted server's own web address, Advanced only. A Cloud's address is MausBot's to manage, so it
         has none here (no administrator or proxy steps for a person who has no server to set up). */}
-    {place.kind === "server" && !ctx.client && <AdvancedSection anchor="address"><CustomDomainSettings /></AdvancedSection>}
+    {import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && place.kind === "server" && !ctx.client && <AdvancedSection anchor="address"><CustomDomainSettings /></AdvancedSection>}
   </>;
 }
 

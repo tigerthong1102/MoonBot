@@ -3,7 +3,6 @@
 
 import { workBotMarkers } from "../shared/work-bot-markers.ts";
 import { withoutCitationMarkers } from "../src/lib/citations.ts";
-import { randomUUID } from "node:crypto";
 import { promptWithDataContext } from "../shared/data-context.ts";
 import type { RuntimeEvent } from "./contracts.ts";
 import type { Message } from "./store.ts";
@@ -72,7 +71,7 @@ export function isExternalContextMarker(value: string | undefined): boolean {
 }
 
 export function externalContextMarker(): string {
-  return `${EXTERNAL_CONTEXT_MARKER_PREFIX}${randomUUID()}`;
+  return `${EXTERNAL_CONTEXT_MARKER_PREFIX}${globalThis.crypto.randomUUID()}`;
 }
 
 export interface HandedState {

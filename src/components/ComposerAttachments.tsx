@@ -1,4 +1,6 @@
 // Modified for StartupBot.
+import { createPortal } from "react-dom";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { SourceLineChip } from "./ComposerSourceLines";
 import { useEffect, useRef, useState } from "react";
 import { ClipboardPaste, File as FileIcon, Image as ImageIcon, LoaderCircle, MessageSquareText, X } from "lucide-react";
@@ -59,7 +61,7 @@ export function localPathForFile(file: File): string {
 }
 
 export function ComposerAttachments({
-  threadId, items,
+  threadId, items, onBrowserDrop,
   onAdd,
   onRemove,
   onChangeCitation,
@@ -73,6 +75,7 @@ export function ComposerAttachments({
 }: {
   threadId?: string;
   items: Attachment[];
+  onBrowserDrop?: (files: File[]) => void;
   onAdd: (attachments: Attachment[]) => void;
   onRemove: (id: string) => void;
   onChangeCitation: (citation: CitationAttachment) => void;
@@ -85,6 +88,8 @@ export function ComposerAttachments({
   uploadImage: (file: File) => Promise<Attachment | null>;
 }) {
   const [dragging, setDragging] = useState(false);
+  const [documentId,showDocument]=useState<string>();
+  const documentPreview=items.find((a):a is PasteAttachment=>a.kind==="paste" && a.id===documentId && !!a.webFileName);
   // Live queue by id so a failed upload drops its revoked blob instead of leaving it arrowable.
   const [previewId, setPreviewId] = useState<string | null>(null);
   const previewQueue = previewId ? composerImagePreviews(items) : [];
@@ -102,8 +107,8 @@ export function ComposerAttachments({
   // A drop past the images the message can still take is left out with a notice.
   const imageSlots = imageSlotsLeft(items);
   const imageBytes = imageBytesLeft(items);
-  const callbacks = useRef({ onAdd, onNotice, onPendingChange, allowImages, portable, imageSlots, imageBytes, uploadImage });
-  callbacks.current = { onAdd, onNotice, onPendingChange, allowImages, portable, imageSlots, imageBytes, uploadImage };
+  const callbacks = useRef({ onAdd, onNotice, onPendingChange, allowImages, portable, imageSlots, imageBytes, uploadImage, onBrowserDrop });
+  callbacks.current = { onAdd, onNotice, onPendingChange, allowImages, portable, imageSlots, imageBytes, uploadImage, onBrowserDrop };
   const pendingDrops = useRef(new Set<symbol>());
   // Marks which pane this composer sits in, so a drop is taken only by the composer under it.
   const anchor = useRef<HTMLSpanElement>(null);
@@ -132,6 +137,7 @@ export function ComposerAttachments({
       setDragging(false);
       if (threadPanelAt(e.clientX, e.clientY) !== (anchor.current?.closest(THREAD_PANEL) ?? null)) return;
       const files = Array.from(e.dataTransfer?.files ?? []);
+      if (callbacks.current.onBrowserDrop) return callbacks.current.onBrowserDrop(files);
       const operation = Symbol("attachment-drop");
       pendingDrops.current.add(operation);
       callbacks.current.onPendingChange?.(true);
@@ -189,8 +195,11 @@ export function ComposerAttachments({
         </div>
       )}
 
+      {documentPreview && <DocumentPreview file={documentPreview} onClose={() => showDocument(undefined)} />}
+      {onBrowserDrop && items.some(a=>a.kind==="paste" && a.webFileName) &&
+        <div className="px-2 text-xs text-ink-secondary">{t("chat.file.preview")}</div>}
       {items.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2">
+        <div className={cn("mb-2 flex flex-wrap gap-2", onBrowserDrop && "max-h-[26dvh] overflow-y-auto p-2")}>
           {items.map((a) =>
             a.kind === "citation" ? (
               <CitationBadge
@@ -204,6 +213,15 @@ export function ComposerAttachments({
               <Chip key={a.id} label="FILE" title={a.text} onRemove={() => onRemove(a.id)}>
                 <SourceLineChip source={a.resource} threadId={threadId ?? ""} />
               </Chip>
+            ) : a.kind === "paste" && a.webFileName ? (
+              <div key={a.id} className="flex min-w-0 max-w-full items-center gap-2 rounded-xl bg-raised ps-3 ring-1 ring-ink/10">
+                <FileIcon size={16} className="shrink-0" />
+                <button type="button" className="min-h-10 min-w-0 truncate text-sm hover:underline" title={t("markdown.preview",{name:a.webFileName})}
+                  onClick={()=>showDocument(a.id)}><bdi>{a.webFileName}</bdi></button>
+                <span className="shrink-0 text-xs text-ink-secondary">{sizeText(a.size)}</span>
+                <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-ink/10"
+                  aria-label={t("common.delete")+" "+a.webFileName} onClick={()=>onRemove(a.id)}><X size={15}/></button>
+              </div>
             ) : a.kind === "paste" ? (
               <Chip
                 key={a.id}
@@ -321,5 +339,25 @@ function Chip({
         <X size={11} />
       </button>
     </div>
+  );
+}
+
+function DocumentPreview({ file, onClose }: { file: PasteAttachment; onClose: () => void }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  useModalDialog(dialog, onClose);
+  return createPortal(
+    <div className="ui-scrim fixed inset-0 z-50 flex items-center justify-center p-4"
+      onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label={file.webFileName} tabIndex={-1}
+        className="ui-modal flex max-h-[80dvh] w-full max-w-2xl flex-col p-4 text-ink outline-none">
+        <div className="flex shrink-0 items-center gap-3">
+          <h2 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-[-0.01em]">{file.webFileName}</h2>
+          <button type="button" className="grid size-11 place-items-center rounded-lg hover:bg-ink/10"
+            aria-label={t("common.close")} onClick={onClose}><X size={18} /></button>
+        </div>
+        <pre dir="auto" tabIndex={0} className="min-h-0 overflow-auto whitespace-pre-wrap break-words text-sm">{file.text}</pre>
+      </div>
+    </div>,
+    document.body,
   );
 }

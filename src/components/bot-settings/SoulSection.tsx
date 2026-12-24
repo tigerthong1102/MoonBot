@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { DesktopRow } from "../BrowserDesktopRows";
 import type { Bot } from "@/state/store";
 import { InstructionStudio } from "./InstructionStudio";
 import { SoulField } from "../SoulField";
@@ -15,7 +16,7 @@ export function SoulSection({ bot, patch }: { bot: Bot; patch: (patch: BotPatch)
       </p>
       <ProposalStatus bot={bot} kind="chief" />
       <SoulField bot={bot} onPatch={patch} />
-      <InstructionStudio key={bot.id} bot={bot} />
+      {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? <DesktopRow anchor="studio" name={t("studio.title")}/> : <InstructionStudio key={bot.id} bot={bot} />}
       <ReplyStyleField bot={bot} patch={patch} />
     </div>
   );

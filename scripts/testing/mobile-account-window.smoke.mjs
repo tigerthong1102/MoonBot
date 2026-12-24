@@ -314,6 +314,10 @@ async function smoke() {
       (await request("threads/" + bot.threadId + "/messages")).messages.some((m) => m.text === "Draft on Mac"),
     );
     assert.equal(fixture.generations.length, 3);
+    fixture.ledger.db.prepare(`INSERT INTO mobile_byok_usage
+      (owner,id,created,model,keyHash,reserved,provider,streamEvidence) VALUES (?,?,?,?,?,?,?,?)`)
+      .run("alice",randomUUID(),0,"pending-fixture","private",20122,"openai-direct",
+        JSON.stringify({schema:"openai-unverified-v3",usage:{input:105,output:6}}));
     if (nativeMode) {
       await check("Ready for next turn", () => js("!document.querySelector('#refresh').disabled"));
       await js("document.querySelector('#reportTitle').click()");
@@ -327,6 +331,8 @@ async function smoke() {
       assert.ok(report.includes(fixture.config.model));
       assert.ok(report.includes(text.t("native.accountChat.reportTokens")));
       assert.ok(report.includes("69"));
+      assert.ok(report.includes("pending-fixture"));
+      assert.ok(report.includes("111"));
       await js("document.querySelector('#closeReport').click()");
       await check("Balance closed", () => js("!document.querySelector('#report').open && !document.querySelector('#reportBody').textContent"));
       assert.equal(fixture.generations.length, 3);
@@ -467,6 +473,8 @@ async function smoke() {
       const content = await js("document.querySelector('#usageText').innerText");
       assert.ok(content.includes(fixture.config.model));
       assert.ok(content.includes("69"));
+      assert.ok(content.includes("pending-fixture"));
+      assert.ok(content.includes("111"));
       assert.equal(fixture.generations.length, 3);
     }
     chat.sync({});

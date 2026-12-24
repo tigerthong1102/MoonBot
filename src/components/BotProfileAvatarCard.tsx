@@ -1,4 +1,6 @@
 // Modified for StartupBot.
+import { useState } from "react";
+import { BrowserMediaDialog } from "./BrowserMedia";
 import { AnimalGallery } from "./AnimalGallery";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 
@@ -34,6 +36,7 @@ export function BotProfileAvatarCard({
   mascotMotion: { kind: Exclude<MausMotion, "none">; nonce: number } | null;
   onPatch: (patch: AvatarPatch) => void;
 }) {
+  const [media,showMedia]=useState(false);
   const { fileRef, crop, uploading, generating, busy, error, upload, removeImage, generate } = useAvatarImage(bot, onPatch);
 
   return (
@@ -214,12 +217,15 @@ export function BotProfileAvatarCard({
           </>
         )}
 
-        <AvatarImageGenerator
+        {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? <>
+          <button type="button" className="ui-button" onClick={()=>showMedia(true)}>{t("botIdentity.ai.generateWith")}</button>
+          {media && <BrowserMediaDialog type="image" draft="" close={()=>showMedia(false)} applyImage={file=>{void upload(file);showMedia(false);}}/>}
+        </> : <AvatarImageGenerator
           botLabel={bot.title || bot.name}
           disabled={uploading}
           generating={generating}
           onGenerate={generate}
-        />
+        />}
 
         {error && <div role="alert" className="mt-3 text-[12px] text-danger">{error}</div>}
       </div>

@@ -1,3 +1,4 @@
+import { DesktopMenuEntry } from "./BrowserDesktopButton";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Archive, ArrowRightLeft, BellDot, Check, CheckCheck, ChevronRight, ClipboardCopy, Copy, Crown, FolderMinus, FolderOpen, FolderPlus, Loader2, MessagesSquare, MoreHorizontal, Pause, Pencil, Pin, PinOff, Play, SquarePen, Star, Trash2, Upload, Users } from "lucide-react";
@@ -283,7 +284,9 @@ export function BotContextMenu({
     </button>
   );
   const publishItems = publishChoices(bot).map((choice) => item(<span className="flex text-ink-secondary">{choice.icon}</span>, choice.label, choice.onSelect));
-  const publishRow = publishItems.length ? flyoutButton("publish", publishRef, <Upload size={16} className="text-ink-secondary" />, t("template.publish")) : null;
+  const publishRow = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && bot.yourAccess !== "view"
+    ? <DesktopMenuEntry item={{key:"publish",label:t("template.publish"),icon:<Upload size={16}/>}}/>
+    : publishItems.length ? flyoutButton("publish", publishRef, <Upload size={16} className="text-ink-secondary" />, t("template.publish")) : null;
   // With moves between places on, one "Move to" lists every place this bot can go (today's Move to My Cloud among them),
   // and while it is on its way, Try again and Cancel take its place. Off, Move to My Cloud is where it always was.
   const placeRows = moveToRows({ bot, toCloud: moveToCloud, toPlace: moveToPlace, onPicked: onClose });

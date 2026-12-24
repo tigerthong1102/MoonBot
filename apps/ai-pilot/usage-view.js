@@ -16,7 +16,8 @@ export function showAccountUsage(root, data, t, locale, personalCurrency) {
     node(row, "bdi", value);
   };
   const metrics = (parent, row) => {
-    field(parent,"reportSettled",usd(row.cost));
+    if (row.reserved != null) field(parent,"reportPending",usd(row.reserved));
+    else field(parent,"reportSettled",usd(row.cost));
     field(parent,"reportTokens",count(row.tokens));
     field(parent,"reportInput",count(row.input));
     field(parent,"reportOutput",count(row.output));
@@ -56,6 +57,13 @@ export function showAccountUsage(root, data, t, locale, personalCurrency) {
         node(details,"h4",row.model ?? "—").dir = "auto";
         metrics(details,row);
       }
+    }
+  }
+  if (data.openaiPending?.length) {
+    const panel = group("OpenAI · " + t("reportLifetime"));
+    for (const row of data.openaiPending) {
+      node(panel,"h4",row.model).dir = "auto";
+      metrics(panel,row);
     }
   }
   if (personalCurrency && !data.breakdown) {

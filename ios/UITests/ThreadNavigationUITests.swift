@@ -198,8 +198,8 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview()
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        enterDraft("Unsent manual command draft", into: input, in: app)
-        try await waitForDraft("Unsent manual command draft", in: input)
+        let draft = "Unsent manual command draft"
+        try await enterDraftWithDisclosure(draft, into: input, in: app)
         app.buttons["Slash commands"].tap()
         let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
@@ -207,7 +207,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let done = app.buttons["Done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
-        XCTAssertEqual(input.value as? String, "Unsent manual command draft")
+        XCTAssertEqual(input.value as? String, draft)
     }
 
     @MainActor
@@ -221,8 +221,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(action.exists)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         let draft = "Review the orchard notes"
-        enterDraft(draft, into: input, in: app)
-        try await waitForDraft(draft, in: input)
+        try await enterDraftWithDisclosure(draft, into: input, in: app)
         XCTAssertFalse(action.exists)
         XCTAssertFalse(app.alerts.firstMatch.exists)
         XCTAssertFalse(app.buttons["Send message"].exists)
@@ -344,15 +343,17 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testSwitchingThreadsKeepsSeparateUnsentDrafts() {
+    func testSwitchingThreadsKeepsSeparateUnsentDrafts() async throws {
         let app = launchPreview()
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         enterDraft("Gmail draft only", into: input, in: app)
+        try await waitForDraft("Gmail draft only", in: input)
 
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
         XCTAssertNotEqual(input.value as? String, "Gmail draft only")
         enterDraft("iCloud draft only", into: input, in: app)
+        try await waitForDraft("iCloud draft only", in: input)
 
         selectThread("preview-gmail", title: "Triage Gmail", in: app)
         XCTAssertEqual(input.value as? String, "Gmail draft only")
@@ -406,6 +407,17 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    private func enterDraftWithDisclosure(_ draft: String, into input: XCUIElement, in app: XCUIApplication,
+                                          file: StaticString = #filePath, line: UInt = #line) async throws {
+        // On iOS 26.2, XCTest can drop the rest of a typing event as the inline disclosure appears.
+        let first = String(draft.prefix(1))
+        enterDraft(first, into: input, in: app, file: file, line: line)
+        try await waitForDraft(first, in: input, file: file, line: line)
+        app.typeText(String(draft.dropFirst()))
+        try await waitForDraft(draft, in: input, file: file, line: line)
+    }
+
+    @MainActor
     private func enterDraft(_ draft: String, into input: XCUIElement, in app: XCUIApplication,
                             file: StaticString = #filePath, line: UInt = #line) {
         guard input.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
@@ -417,7 +429,9 @@ final class ThreadNavigationUITests: XCTestCase {
             XCTFail("Tapping the composer did not open the software keyboard", file: file, line: line)
             return
         }
-        input.typeText(draft)
+        // Keyboard presentation can replace the SwiftUI field's accessibility snapshot.
+        // Type once through the first responder, then verify the complete draft in the composer.
+        app.typeText(draft)
     }
 
     @MainActor

@@ -551,8 +551,10 @@ type GalleryItem = { key: string; source?: string } & (
 
 const BENEATH_LIMIT = 6;
 
-export function AttachmentGallery({ images = [], files = [], originals, message, wholePictures, eager = false, beneath = false, className }: {
+export function AttachmentGallery({ images = [], localImages, files = [], originals, message, wholePictures, eager = false, beneath = false, className }: {
   images?: Array<string | TranscriptImageAttachment>;
+  /** Browser-only previews from this tab, never parsed from message text. */
+  localImages?: readonly string[];
   files?: GalleryFile[];
   originals?: AttachmentOriginals;
   message?: MessageAttachmentContext;
@@ -566,7 +568,10 @@ export function AttachmentGallery({ images = [], files = [], originals, message,
   const [dialogQueue, setDialogQueue] = useState<{ images: PreviewImage[]; initialIndex: number } | null>(null);
   const items = useMemo(() => {
     const seen = new Set<string>();
-    const result: GalleryItem[] = [];
+    const result: GalleryItem[] = (localImages ?? []).map((src, i) => ({
+      key: "sent-photo-" + i, kind: "image", path: "",
+      image: { src, name: t("attach.image") + " " + (i + 1), downloadUrl: src, downloadName: "image-" + (i + 1) + ".jpg" },
+    }));
     for (const reference of images) {
       const path = typeof reference === "string" ? reference : reference.path;
       const key = fileIdentity(path);
@@ -588,7 +593,7 @@ export function AttachmentGallery({ images = [], files = [], originals, message,
       result.push({ key, source, kind: trusted && isVideoAttachment(file.path) ? "video" : trusted && isAudioAttachment(file.path) ? "audio" : "file", file });
     }
     return result;
-  }, [images, files, originals, message]);
+  }, [images, localImages, files, originals, message]);
   const reveal = useRevealOriginalMenu();
   const edits = useEditSources(message, files);
   const besideChat = useMediaBesideChat();
@@ -609,6 +614,11 @@ export function AttachmentGallery({ images = [], files = [], originals, message,
       fallbackImages: previews,
     });
   const openImage = (image: PreviewImage, key: string, opener: HTMLElement, full: boolean) => {
+    // Inline browser images must not enter a saved pane or a filesystem action.
+    if (localImages?.includes(image.src)) {
+      setDialogQueue({ images: previews, initialIndex: previews.indexOf(image) });
+      return;
+    }
     const queue = queueFor(image, key);
     if (!besideChat({ kind: "image", image: queue.images[queue.initialIndex] ?? image, images: queue.images, initialIndex: queue.initialIndex, message }, opener, full)) {
       setDialogQueue(queue);
@@ -623,6 +633,27 @@ export function AttachmentGallery({ images = [], files = [], originals, message,
     />
   );
 
+  if (localImages?.length && !images.length && !files.length) {
+    const single = previews.length === 1;
+    return (
+      <section data-sent-photos="" aria-label={label} className={cn(
+        "ms-auto grid max-w-full gap-1.5 text-start whitespace-normal",
+        single ? "w-[min(22rem,65vw)] justify-items-end" : "w-[min(23rem,68vw)] grid-cols-2",
+      )}>
+        {previews.slice(0,4).map((image,index) => (
+          <div key={index} className={cn("relative min-w-0",previews.length===3 && index===0 && "col-span-2",single && "flex w-full justify-end")}>
+            <AttachmentThumbnail image={image} eager={eager} fullButton whole={single}
+              sentPhoto={single ? "single" : previews.length===3 && index===0 ? "wide" : "tile"} className="rounded-2xl border-0 bg-transparent"
+              onPreview={() => setDialogQueue({images:previews,initialIndex:index})}/>
+            {index === 3 && previews.length > 4 && (
+              <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-2xl bg-black/45 text-2xl font-semibold text-white">+{previews.length - 4}</span>
+            )}
+          </div>
+        ))}
+        {dialog}
+      </section>
+    );
+  }
   if (beneath) {
     const thumbs = shown.filter((item) => item.kind === "image");
     const videos = shown.filter((item) => item.kind === "video");

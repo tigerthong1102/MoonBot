@@ -48,6 +48,13 @@ export const DigestChip = memoInLocale(function DigestChip({ message }: { messag
 
 const COMPACTION_CHIP = "max-w-[600px] rounded-xl border border-hairline/40 bg-panel px-3 py-2 text-[12px] text-ink-secondary";
 
+// Leave history as untrusted text. Only render short inline emphasis, never
+// interpret links, HTML, images or actions from a generated summary.
+function browserSummary(text: string) {
+  return text.split(/(\*\*[^*\n]{1,300}\*\*)/u).map((part, index) =>
+    index % 2 ? <strong key={index}>{part.slice(2, -2)}</strong> : part);
+}
+
 export function CompactionChip({ message, onNewChat }: { message: Message; onNewChat?: () => void }) {
   if (message.compaction?.fresh) {
     return (
@@ -63,7 +70,8 @@ export function CompactionChip({ message, onNewChat }: { message: Message; onNew
     <details className={COMPACTION_CHIP} data-testid="compaction-chip">
       <summary className="cursor-pointer font-medium">{t(excerpts ? "chat.compactionExcerptTitle" : "chat.compactionTitle")}</summary>
       <p className="mt-2">{t(excerpts ? "chat.compactionExcerptHint" : "chat.compactionHint")}</p>
-      <p className="mt-2 whitespace-pre-wrap break-words">{message.compaction.summary}</p>
+      <p className="mt-2 whitespace-pre-wrap break-words">{import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && !excerpts
+        ? browserSummary(message.compaction.summary) : message.compaction.summary}</p>
     </details>
   ) : message.engineCompaction ? (
     <div className={COMPACTION_CHIP} data-testid="engine-compaction-chip">

@@ -3,6 +3,7 @@ import { Suspense, use, useEffect, type ReactNode } from "react";
 import type { SettingsPageId } from "../settings-index";
 import { useSettingsShell } from "../settings-shell";
 import { SettingsSkeletonCard } from "../SettingsStates";
+import { BrowserSettings } from "../../BrowserSettings";
 import { OverviewPage } from "./OverviewPage";
 
 type PageComponent = () => ReactNode;
@@ -66,6 +67,9 @@ export function preloadSettingsPages(): Promise<void> {
 /** `onShown` is called when a page whose code was still loading arrives; a page already loaded draws at once and never calls it. */
 export function SettingsPageBody({ page, onShown }: { page: SettingsPageId; onShown?: () => void }) {
   const { place } = useSettingsShell();
+  if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && ["ai","usage","transfer","devices","bots","data","vault","desktops","privacy"].includes(page)) {
+    return <BrowserSettings page={page} />;
+  }
   if (page === "overview") return <OverviewPage />;
   const entry = LAZY_PAGES[page];
   if (!entry) return null;

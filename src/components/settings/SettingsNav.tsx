@@ -336,6 +336,7 @@ function highlight(label: string, query: string): ReactNode {
 }
 
 export function hitLabel(hit: SearchHit, place: SettingsPlace, desktop: boolean): string {
+  if (hit.entry.desktopRowLabel) return hit.entry.desktopRowLabel;
   if (hit.entry.id === "page:overview") return place.name;
   if (hit.entry.id === "page:account") return t("settings.page.account");
   if (hit.entry.id === "page:app") return desktop ? t("settings.page.app") : t("settings.page.browser");

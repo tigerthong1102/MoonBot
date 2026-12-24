@@ -26,3 +26,9 @@ public struct UsageSection: Decodable, Sendable {
         guard total.cost >= 0, models.allSatisfy({ $0.cost >= 0 }) else { throw URLError(.cannotParseResponse) }
     }
 }
+
+public struct PendingOpenAIUsage: Decodable, Sendable {
+    public let model: String
+    public let reserved: Int64
+    public let input, output, tokens: UInt64?
+}

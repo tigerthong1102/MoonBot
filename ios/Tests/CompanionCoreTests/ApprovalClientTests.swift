@@ -629,11 +629,15 @@ final class ApprovalClientTests: XCTestCase {
     }
 
     func testModelUsageBelongsToTheAuthenticatedAccount() async throws {
-        let body = #"{"account":"alice","unit":"microUSD","available":1200000,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"breakdown":[{"source":"wallet","cost":526,"input":48,"output":63,"tokens":111,"models":[{"model":"fixture/alpha","cost":511,"input":18,"output":23,"tokens":41},{"model":"fixture/beta","cost":15,"input":30,"output":40,"tokens":70}]}]}"#
+        let body = #"{"account":"alice","unit":"microUSD","available":1200000,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"openaiPending":[{"model":"gpt-4o-mini","reserved":20122,"input":2,"output":3,"tokens":5}],"breakdown":[{"source":"wallet","cost":526,"input":48,"output":63,"tokens":111,"models":[{"model":"fixture/alpha","cost":511,"input":18,"output":23,"tokens":41},{"model":"fixture/beta","cost":15,"input":30,"output":40,"tokens":70}]}]}"#
         ApprovalRequestStub.responseBody = Data(body.utf8)
         let result = try await client.accountUsage("alice")
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-Usage"), "models-v1")
         let wallet = try XCTUnwrap(result.breakdown?.first)
+        let pending = try XCTUnwrap(result.openaiPending?.first)
+        XCTAssertEqual(pending.model, "gpt-4o-mini")
+        XCTAssertEqual(pending.reserved, 20122)
+        XCTAssertEqual(pending.tokens, 5)
         XCTAssertEqual(wallet.source, .wallet)
         XCTAssertEqual(wallet.total.tokens, 111)
         XCTAssertEqual(wallet.total.cost, 526)
@@ -641,6 +645,7 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(wallet.models.last?.output, 40)
         for edited in [body.replacingOccurrences(of: "alice", with: "bob"),
                        body.replacingOccurrences(of: "526", with: "-1"),
+                       body.replacingOccurrences(of: "20122", with: "-1"),
                        body.replacingOccurrences(of: "wallet", with: "other")] {
             ApprovalRequestStub.responseBody = Data(edited.utf8)
             do {

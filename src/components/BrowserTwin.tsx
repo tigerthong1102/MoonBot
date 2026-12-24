@@ -1,0 +1,154 @@
+import {
+  AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_NAME_MAX, AI_TWIN_QUESTION_MAX, AI_TWIN_STYLE_MAX,
+} from "../../shared/ai-twin";
+import { useEffect, useState } from "react";
+import { t } from "@/lib/i18n";
+import { api, ApiError } from "@/state/api";
+import { SETTINGS_INPUT, SettingsGroup } from "./SettingsPrimitives";
+
+type Lesson = {id:string;question:string;answer:string};
+type View = {
+  version:string; temporary:boolean;
+  selection:{instanceId:string;model:string};
+  twin:null|{name:string;style:string;paused:boolean;lessons:Lesson[]};
+};
+const path = "/api/web/twin";
+const normalize = (s:string) => s.trim().normalize("NFC").toLowerCase().replace(/\s+/gu," ");
+const row = "flex flex-wrap items-center gap-2";
+const secondary = "ui-button touch:min-h-11!";
+const primary = secondary+" ui-button-primary";
+const input = SETTINGS_INPUT+" touch:min-h-11! touch:text-base!";
+const area = input+" h-auto! min-h-20! touch:min-h-20! py-2";
+const field = "grid min-w-0 gap-1";
+
+export function BrowserTwin() {
+  const [view,setView] = useState<View>();
+  const [error,setError] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [reload,refresh] = useState(0);
+  const [editing,edit] = useState(false);
+  const [lesson,select] = useState<Lesson>();
+  const [sample,ask] = useState("");
+  const [draft,show] = useState("");
+  const [confirm,remove] = useState(false);
+  const [forget,forgetId] = useState("");
+  const [lookup,find] = useState(false);
+  useEffect(()=>{
+    const abort=new AbortController();
+    void api<View>(path,{signal:abort.signal}).then(data=>{
+      if(!abort.signal.aborted)setView(data);
+    },()=>{if(!abort.signal.aborted)setError(t("settings.aiTwin.loadError"));});
+    return ()=>abort.abort();
+  },[reload]);
+  const twin=view?.twin;
+  const match=twin?.lessons.find(l=>normalize(l.question)===normalize(sample));
+  async function submit(action:string,fields:Record<string,unknown>={}) {
+    if(!view||busy)return;
+    setBusy(true);
+    setError("");
+    find(false);
+    show("");
+    try {
+      const options={method:"POST",body:JSON.stringify({action,version:view.version,...fields}),timeoutMs:120000};
+      if(action==="preview"){
+        show((await api<{draft:string}>(path,options)).draft);
+      }else{
+        const next=await api<View>(path,options);
+        setView(next);
+        edit(false);
+        select(undefined);
+        remove(false);
+        forgetId("");
+        ask("");
+      }
+    } catch(e) {
+      const reason=e instanceof ApiError?e.body?.error:null;
+      setError(t(reason==="twin_changed"?"settings.aiTwin.conflict":reason==="sensitive"?"settings.aiTwin.lessonSensitive":
+        reason==="duplicate"?"settings.aiTwin.lessonDuplicate":reason==="full"?"settings.aiTwin.lessonFull":
+        action==="preview"?"settings.aiTwin.previewError":"settings.aiTwin.saveError"));
+    } finally {setBusy(false);}
+  }
+  return <SettingsGroup block="ai-twin" label={t("settings.aiTwin.title")}>
+    <fieldset data-web-twin="" disabled={busy} className="grid min-w-0 gap-3 rounded-xl border border-hairline p-4 text-sm leading-5 [overflow-wrap:anywhere]">
+      <p className="text-ink-secondary">{t("settings.aiTwin.subtitle")}</p>
+      {view?.temporary && <p>{t("browserNotice.twin")}</p>}
+      {!view && !error && <span role="status">…</span>}
+      {view && (editing ? <form className="grid gap-3" onSubmit={e=>{
+        e.preventDefault();
+        const fields=new FormData(e.currentTarget);
+        void submit("profile",{name:fields.get("name"),style:fields.get("style")});
+      }}>
+        <label className={field}>{t("settings.aiTwin.name")}
+          <input name="name" className={input} dir="auto" maxLength={AI_TWIN_NAME_MAX} required pattern=".*\S.*" defaultValue={twin?.name??"AI Twin"}/>
+        </label>
+        <label className={field}>{t("settings.aiTwin.style")}
+          <textarea name="style" className={area} dir="auto" maxLength={AI_TWIN_STYLE_MAX} defaultValue={twin?.style}/>
+        </label>
+        <div className={row}><button className={primary}>{t("common.save")}</button>
+          <button type="button" className={secondary} onClick={()=>{edit(false);setError("");}}>{t("common.cancel")}</button></div>
+      </form> : !twin ? <button className={primary+" justify-self-start"} onClick={()=>edit(true)}>{t("settings.aiTwin.create")}</button> :
+      <>
+        <div><strong dir="auto">{twin.name}</strong> · {t(twin.paused?"settings.aiTwin.paused":"settings.aiTwin.private")}
+          {twin.style && <p dir="auto" className="mt-1 whitespace-pre-wrap">{twin.style}</p>}</div>
+        <div className={row}>
+          <button className={secondary} onClick={()=>edit(true)}>{t("settings.aiTwin.edit")}</button>
+          <button className={secondary} onClick={()=>void submit("pause",{paused:!twin.paused})}>{t(twin.paused?"settings.aiTwin.resume":"settings.aiTwin.pause")}</button>
+        </div>
+        {!twin.paused && <>
+          <h3 className="border-t border-hairline pt-3 font-medium">{t("settings.aiTwin.preview")}</h3>
+          <label className={field}>{t("settings.aiTwin.sampleQuestion")}
+            <textarea className={area} maxLength={AI_TWIN_QUESTION_MAX} dir="auto" value={sample} onChange={e=>{ask(e.target.value);find(false);show("");}}/>
+          </label>
+          <p className="text-ink-secondary">{t("settings.aiTwin.previewDisclosure",{provider:view.selection.instanceId,model:view.selection.model})}</p>
+          <div className={row}>
+            <button disabled={!sample.trim()} className={secondary} onClick={()=>{find(true);show("");}}>{t("settings.aiTwin.lookupLesson")}</button>
+            <button disabled={!sample.trim()} className={primary} onClick={()=>void submit("preview",{sample,provider:view.selection.instanceId,model:view.selection.model})}>{t("settings.aiTwin.generateDraft")}</button>
+          </div>
+          {lookup && <div role="status">{t(match?"settings.aiTwin.lessonSource":"settings.aiTwin.lessonMissing")}
+            {match && <p className="whitespace-pre-wrap" dir="auto">{match.answer}</p>}</div>}
+          {draft && <div role="status">{t("settings.aiTwin.privateDraft")}<p dir="auto" className="whitespace-pre-wrap">{draft}</p></div>}
+        </>}
+        <h3 className="border-t border-hairline pt-3 font-medium">{t("settings.aiTwin.lessons")} · {twin.lessons.length}</h3>
+        {twin.lessons.map(item=><details key={item.id}>
+          <summary dir="auto" className="cursor-pointer py-2">{item.question}</summary>
+          <p className="mb-2 whitespace-pre-wrap" dir="auto">{item.answer}</p>
+          <div className={row}>
+            {!twin.paused && <button className={secondary} onClick={()=>select(item)}>{t("settings.aiTwin.editLesson")}</button>}
+            {forget===item.id ? <>
+              <button className={secondary} onClick={()=>forgetId("")}>{t("common.cancel")}</button>
+              <button className={secondary+" text-danger"} onClick={()=>void submit("forget",{id:item.id})}>{t("settings.aiTwin.forgetSelected")}</button>
+            </> : <button className={secondary} onClick={()=>forgetId(item.id)}>{t("settings.aiTwin.forgetLesson")}</button>}
+          </div>
+        </details>)}
+        {!twin.paused && <form key={lesson?.id??view.version} className="grid gap-3" onSubmit={e=>{
+          e.preventDefault();
+          const fields=new FormData(e.currentTarget);
+          void submit("lesson",{id:lesson?.id,question:fields.get("question"),answer:fields.get("answer")});
+        }}>
+          <label className={field}>{t("settings.aiTwin.lessonQuestion")}
+            <input name="question" ref={el=>{if(el && lesson && el.dataset.editing!==lesson.id){el.dataset.editing=lesson.id;el.focus();}}} className={input} dir="auto" maxLength={AI_TWIN_LESSON_QUESTION_MAX} required defaultValue={lesson?.question}/>
+          </label>
+          <label className={field}>{t("settings.aiTwin.lessonAnswer")}
+            <textarea name="answer" className={area} dir="auto" maxLength={AI_TWIN_LESSON_ANSWER_MAX} required defaultValue={lesson?.answer}/>
+          </label>
+          <div className={row}><button className={secondary}>{t("settings.aiTwin.saveLesson")}</button>
+            {lesson && <button type="button" className={secondary} onClick={()=>select(undefined)}>{t("common.cancel")}</button>}</div>
+        </form>}
+        {!confirm ? <button className="settings-quiet min-h-10 justify-self-start text-danger" onClick={()=>remove(true)}>{t("settings.aiTwin.delete")}</button> :
+        <div role="alert" className="grid gap-2 border-t border-hairline pt-3">
+          <p>{t("settings.aiTwin.deleteBody")}</p>
+          <div className={row}>
+            <button className={secondary} onClick={()=>remove(false)}>{t("common.cancel")}</button>
+            <button className={secondary+" text-danger"} onClick={()=>void submit("delete")}>
+              {t("settings.aiTwin.delete")}
+            </button>
+          </div>
+        </div>}
+      </>)}
+      {busy && <span role="status">…</span>}
+      {error && <div role="alert" className={row}><span className="text-danger">{error}</span>
+        <button className={secondary} onClick={()=>{setView(undefined);remove(false);forgetId("");edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
+      </div>}
+    </fieldset>
+  </SettingsGroup>;
+}

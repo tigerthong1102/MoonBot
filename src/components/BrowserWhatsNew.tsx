@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { updatesPlacement } from "@/lib/updates-placement";
 import { UpdateChoices } from "./UpdateChoices";
 import { UpdateFeedback } from "./UpdateFeedback";
 import {
@@ -29,6 +30,7 @@ import { activeLocale, subscribeLocale, t } from "@/lib/i18n";
 import {
   copyFor,
   editionName,
+  feedEdition,
   publicationLabels,
   getBulletin,
   readRegion,
@@ -183,8 +185,8 @@ function Feed({
                     dir="auto"
                     className={
                       story.pinned
-                        ? "line-clamp-3 min-w-0 flex-1 @max-[18rem]/updates:line-clamp-none [overflow-wrap:anywhere]"
-                        : "line-clamp-2 min-w-0 flex-1 @max-[18rem]/updates:line-clamp-none [overflow-wrap:anywhere]"
+                        ? "line-clamp-3 min-w-0 flex-1 text-balance [overflow-wrap:anywhere]"
+                        : "line-clamp-2 min-w-0 flex-1 text-balance [overflow-wrap:anywhere]"
                     }
                   >
                     {story.title}
@@ -236,7 +238,7 @@ function Feed({
 
 export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
   const locale = useSyncExternalStore(subscribeLocale, activeLocale);
-  const lang = copyFor(locale);
+  const uiLang = copyFor(locale);
   const copy = panelCopy();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -251,6 +253,7 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
   const [error, setError] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [region, setRegion] = useState(readRegion);
+  const lang = feedEdition(region, uiLang);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{ key: string; data: Bulletin }>();
   const key = [lang, region, revision].join("/");
@@ -259,8 +262,8 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
   const code = region === "auto" ? detected : region === "world" ? null : region;
   const country = useMemo(() => {
     if (region === "world") return copy.world;
-    return code ? new Intl.DisplayNames([lang], { type: "region" }).of(code) || code : copy.auto;
-  }, [region, lang, code, copy]);
+    return code ? new Intl.DisplayNames([uiLang], { type: "region" }).of(code) || code : copy.auto;
+  }, [region, uiLang, code, copy]);
 
   function cancel() {
     window.clearTimeout(timer.current);
@@ -304,7 +307,7 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
   }
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !lang) return;
     const controller = new AbortController();
     getBulletin(lang, region, controller.signal)
       .then((value) => {
@@ -326,6 +329,7 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
     if (!open) return;
     const card = panel.current!,
       anchor = trigger.current!;
+    const sidebar = anchor.closest<HTMLElement>("[data-sidebar-root]");
     // Keep tab order next to Download while escaping sidebar clipping and transforms.
     if (card.showPopover && !card.matches(":popover-open")) card.showPopover();
     function place() {
@@ -334,8 +338,9 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
         dismiss();
         return;
       }
-      const edge = document.dir === "rtl" ? rect.right - card.offsetWidth : rect.left;
-      card.style.left = Math.max(8, Math.min(edge, innerWidth - card.offsetWidth - 8)) + "px";
+      const position = updatesPlacement(innerWidth, sidebar?.getBoundingClientRect(), rect, document.dir === "rtl");
+      card.style.width = position.width + "px";
+      card.style.left = position.left + "px";
       const below = rect.top < innerHeight / 2;
       card.style.top = below ? rect.bottom + 4 + "px" : "auto";
       card.style.bottom = below ? "auto" : innerHeight - rect.top + 4 + "px";
@@ -359,6 +364,7 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
     place();
     const observer = new ResizeObserver(place);
     observer.observe(anchor);
+    if (sidebar) observer.observe(sidebar);
     window.addEventListener("resize", place);
     window.addEventListener("keydown", escape, true);
     return () => {
@@ -429,7 +435,7 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
           aria-label={copy.title}
           data-whats-new-panel=""
           className={
-            "popover-surface @container/updates fixed inset-auto z-50 m-0 flex w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden rounded-xl border border-hairline p-0 text-ink [overflow-wrap:anywhere] " +
+            "popover-surface @container/updates fixed inset-auto z-50 m-0 flex box-border flex-col overflow-hidden rounded-xl border border-hairline p-0 text-ink [overflow-wrap:anywhere] " +
             (editing || choosing ? "h-[456px]" : "h-auto")
           }
         >
@@ -455,15 +461,16 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
               data-market=""
               aria-expanded={choosing}
               aria-label={copy.country + " · " + country}
+              title={choosing ? undefined : country}
               onClick={() => setChoosing(!choosing)}
-              className="ui-button ui-button-ghost min-w-0 max-w-[38.2%] @max-[18rem]/updates:w-11 gap-1! px-2! text-ink-secondary touch:min-h-11!"
+              className="ui-button ui-button-ghost min-w-0 max-w-[46%] @max-[15rem]/updates:w-11 gap-1! px-2! text-ink-secondary touch:min-h-11!"
             >
               {choosing ? (
                 <ArrowLeft className="rtl:rotate-180" size={15} aria-hidden="true" />
               ) : (
                 <>
                   <MapPin size={14} className="shrink-0" aria-hidden="true" />
-                  <span className="truncate @max-[18rem]/updates:sr-only">{country}</span>
+                  <span className="truncate @max-[15rem]/updates:sr-only">{country}</span>
                 </>
               )}
             </button>
@@ -487,7 +494,7 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
           {editing && data?.profile ? (
             <UpdateChoices profile={data.profile} busy={busy} close={() => edit(false)} save={save} />
           ) : choosing ? (
-            <RegionList lang={lang} region={region} detected={detected} choose={changeRegion} />
+            <RegionList lang={uiLang} region={region} detected={detected} choose={changeRegion} />
           ) : (
             <div key={key} className="min-h-0 flex-auto overflow-y-auto overscroll-contain">
               {data?.profile && !data.profile.settings.dismissed && (
@@ -509,7 +516,8 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
                   </button>
                 </div>
               )}
-              <Feed save={save} busy={busy} lang={lang} data={data} retry={() => setRevision((n) => n + 1)} />
+              {lang ? <Feed save={save} busy={busy} lang={lang} data={data} retry={() => setRevision((n) => n + 1)} /> :
+                <p role="status" className="p-4 text-sm text-ink-secondary">{t("chat.find.noResults")}</p>}
             </div>
           )}
         </div>

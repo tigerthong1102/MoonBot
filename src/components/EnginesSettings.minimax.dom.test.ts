@@ -16,7 +16,7 @@ const { EnginesSettings } = await import("./EnginesSettings");
 const minimax = (snapshot: InstanceInfo["snapshot"]): InstanceInfo => ({
   instanceId: "minimax", driverKind: "minimax", displayName: "MiniMax (API)", access: "custom", snapshot,
   models: { default: "MiniMax-M3", options: [] },
-  install: { docsUrl: "https://platform.minimax.io/api-key", settings: "connections", signInCommand: "Save a MiniMax API key in Settings → AI → Providers." },
+  install: { docsUrl: "https://platform.minimax.io/console/keys", settings: "connections", signInCommand: "Save a MiniMax API key in Settings → AI → Providers." },
 });
 
 let container: HTMLDivElement, root: Root;

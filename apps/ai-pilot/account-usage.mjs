@@ -41,3 +41,27 @@ export function personalBreakdown(db, owner, now) {
   return ["openrouter","openai-direct"].map(provider => section(provider,statement.all(owner,provider,start)))
     .filter(part => part.models.length);
 }
+
+// A provider's stream is evidence of tokens, never an invoice. Unresolved
+// reservations survive UTC rollover and do not belong in settled usage.
+export function openAIPending(db, owner) {
+  const rows = db.prepare(`WITH holds AS (
+    SELECT model,reserved,CASE WHEN json_valid(streamEvidence) THEN streamEvidence END AS evidence
+    FROM mobile_byok_usage WHERE owner=? AND provider='openai-direct' AND cost IS NULL
+  ), observed AS (
+    SELECT model,reserved,CASE WHEN json_extract(evidence,'$.schema')='openai-unverified-v3'
+      AND coalesce(json_extract(evidence,'$.blocked'),0)=0
+      AND json_type(evidence,'$.usage.input')='integer' AND json_type(evidence,'$.usage.output')='integer'
+      AND json_extract(evidence,'$.usage.input')>=0 AND json_extract(evidence,'$.usage.output')>=0
+      THEN json_extract(evidence,'$.usage') END AS usage FROM holds
+  )
+  SELECT model,sum(reserved) reserved,
+    CASE WHEN count(usage)=count(*) THEN sum(json_extract(usage,'$.input')) END input,
+    CASE WHEN count(usage)=count(*) THEN sum(json_extract(usage,'$.output')) END output
+  FROM observed GROUP BY model ORDER BY reserved DESC,model`).all(owner);
+  if (!rows.length) return undefined;
+  return rows.map(({model,reserved,input,output}) => ({
+    model,reserved:amount(reserved),input:amount(input),output:amount(output),
+    tokens:input == null || output == null ? null : amount(input + output),
+  }));
+}

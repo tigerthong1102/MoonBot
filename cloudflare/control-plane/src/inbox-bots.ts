@@ -10,6 +10,7 @@ import { groupManager } from "./inbox-group";
 
 type BotRow = Record<string, string | number | null>;
 const uuid = z.uuid();
+const botLocale = z.string().regex(/^[a-z]{2,3}(?:-[a-z]{2})?$/);
 const dbNow = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
 const actions = z.discriminatedUnion("action", [
   z.object({
@@ -24,14 +25,14 @@ const actions = z.discriminatedUnion("action", [
   z.object({ action: z.literal("add"), bot: uuid }),
   z.object({ action: z.enum(["remove","ban","unban","mute","unmute"]), bot: uuid }),
   z.object({ action: z.literal("create"), round:uuid, bot:uuid, artifact:z.enum(["skill","plugin","file"]),
-    topic:z.string().trim().min(1).max(1600), locale:z.string().regex(/^[a-z]{2}(?:-[a-z]{2})?$/) }),
+    topic:z.string().trim().min(1).max(1600), locale:botLocale }),
   z.object({
     action: z.literal("start"),
     round: uuid,
     first: uuid,
     second: uuid,
     topic: z.string().trim().min(1).max(1800),
-    locale: z.string().regex(/^[a-z]{2}(?:-[a-z]{2})?$/),
+    locale: botLocale,
   }),
   z.object({ action: z.literal("stop"), round: uuid }),
   z.object({ action: z.literal("claim"), bot: uuid }),
@@ -251,7 +252,8 @@ export async function roomBots(
         .prepare(
           `UPDATE inbox_bot_rounds AS q SET claim=?5 WHERE room=?1 AND claim IS NULL AND EXISTS
         (SELECT 1 FROM inbox_bots b WHERE ${turn}) AND NOT EXISTS(SELECT 1 FROM inbox_bot_usage WHERE bot=?3 AND window_start>?6 AND turns>=8)
-        RETURNING id,topic,prior,locale,claim,artifact`,
+        RETURNING id,topic,prior,locale,claim,artifact,
+          EXISTS(SELECT 1 FROM inbox_hosts h WHERE h.room=?1 AND h.bot=?3) AS hosting`,
         )
         .bind(room, user, a.bot, now, key, now - 86400_000),
       db
@@ -262,9 +264,10 @@ export async function roomBots(
         )
         .bind(a.bot, now, now - 86400_000),
     ]);
-    const job = claimed.results[0];
-    if (job && !job.artifact) delete job.artifact;
-    return json({ job: job ?? null });
+    if (!claimed.results.length) return json({job:null});
+    const { hosting, ...job } = claimed.results[0];
+    if (!job.artifact) delete job.artifact;
+    return json({ job: hosting && !job.artifact ? {...job,host:true} : job });
   }
   if (a.action !== "reply") throw new HTTPError(400,"invalid_request");
   const text = a.text === null ? null : redactSecretsInText(a.text);

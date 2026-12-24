@@ -684,6 +684,21 @@ it.each([401, 404])("a device start failure (%i) is neither a bad OTP nor a remo
   client.dispose();
 });
 
+it("shows pending personal usage without exposing billing evidence to the renderer", async () => {
+  const view = await login();
+  const insert = f.ledger.db.prepare(`INSERT INTO mobile_byok_usage
+    (owner,id,created,model,keyHash,reserved,provider,streamEvidence) VALUES (?,?,?,?,?,?,?,?)`);
+  const evidence = JSON.stringify({schema:"openai-unverified-v3",project:"private",usage:{input:12,output:4}});
+  for (const owner of ["alice","bob"]) {
+    insert.run(owner,randomUUID(),0,"gpt-4o-mini","private",20122,"openai-direct",evidence);
+  }
+  const report = await app.run("usage",{viewId:view.viewId,account:"bob"});
+  expect(report.openaiPending).toEqual([{model:"gpt-4o-mini",reserved:20122,input:12,output:4,tokens:16}]);
+  expect(report.breakdown).toMatchObject([{source:"wallet",cost:0}]);
+  expect(JSON.stringify(report)).not.toContain("private");
+  expect(f.generations).toEqual([]);
+});
+
 it("reads history only while the same verified account is active", async () => {
   const { mobileTranscript } = await import("../apps/ai-pilot/account-transcript.mjs");
   const view = await login();

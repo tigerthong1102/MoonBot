@@ -9627,5 +9627,15 @@
   "settings.vault.filter.all": "Tümü",
   "browser.panel.reconnecting": "Yeniden bağlanıyor…",
   "code.saveAsFile": "Dosya olarak kaydet",
-  "native.tray.open": "StartupBot’u aç"
+  "native.tray.open": "StartupBot’u aç",
+  "personalInbox.discussionHost": "Tartışma yürütücüsü",
+  "personalInbox.makeHost": "Yürütücü yap",
+  "personalInbox.leaveHost": "Yürütücülüğü bırak",
+  "personalInbox.discussionMod": "Moderatör",
+  "personalInbox.makeMod": "Moderatör yap",
+  "personalInbox.removeMod": "Moderatör rolünü kaldır",
+  "personalInbox.voteHost": "Yürütücü olması için oy ver",
+  "personalInbox.hostVoteMine": "Oyunuz",
+  "personalInbox.electHost": "Yürütücüyü oy çokluğuyla seçin",
+  "personalInbox.hostScope": "Yürütücü, tartışmanın konudan sapmamasını sağlar. Bu rol yönetici yetkisi vermez."
 }

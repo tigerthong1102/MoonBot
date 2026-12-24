@@ -270,10 +270,14 @@ export function roomMenu({ el, node, button, icon, api, refresh, decrypt, sender
     if (through) add("personalInbox.clearMine","trash",() => confirm(t("personalInbox.clearMine"),t("common.delete"),
       ()=>change({action:"clearHistory",through})));
     if (!room.isOwner) add("personalInbox.leave","leave",() => confirm(state.room.title,t("personalInbox.leave"),()=>leave(room.id)),true);
-    if (group && room.isOwner && detail.members.length>1) add("personalInbox.leave","leave",() => {
+    if (group && room.isOwner && detail.members.some(p=>p.id!==me.id && !p.twinOnly && !p.muted)) add("personalInbox.leave","leave",() => {
       const {wrapper,select}=inboxSelect();
       select.setAttribute("aria-label",t("personalInbox.transfer"));
-      for (const person of state.detail.members) if (person.id!==me.id) select.add(new Option(person.username||person.email,person.id));
+      const rank = p => p.admin ? 2 : p.moderator ? 1 : 0;
+      const candidates = state.detail.members.filter(p=>p.id!==me.id && !p.twinOnly && !p.muted)
+        .sort((a,b)=>rank(b)-rank(a));
+      for (const person of candidates) select.add(new Option(person.displayName||person.username||person.email,person.id));
+      if (!candidates.length) return;
       confirm(t("personalInbox.transfer"),t("personalInbox.leave"),()=>change({action:"transferLeave",person:select.value}),wrapper);
     },true);
     if (room.isOwner) add("personalInbox.closeRoom","trash",() => { close(); el("room-close").click(); },true);

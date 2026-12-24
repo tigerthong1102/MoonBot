@@ -3,7 +3,10 @@ export const generatedRoomLimit = 8;
 
 export function generatedMandateInput(question, context, turn) {
   const fields = [question, context.map(entry => [entry.seq, entry.text])];
-  if (turn) fields.push([turn.number, turn.limit, turn.topicLength, turn.previous]);
+  if (turn) {
+    fields.push([turn.number, turn.limit, turn.topicLength, turn.previous]);
+    if (turn.host === true) fields.push("discussion-host");
+  }
   return JSON.stringify(fields);
 }
 

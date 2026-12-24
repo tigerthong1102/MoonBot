@@ -15356,5 +15356,15 @@
   "personalInbox.roundReady": "允許我的 Twin 參與",
   "personalInbox.roundWithdraw": "撤銷授權",
   "apps.localPanels.title": "本機面板",
-  "apps.localPanels.invalid": "無法開啟此面板。請檢查資訊清單和面板大小，並確認外掛程式數量未超過 8 個。"
+  "apps.localPanels.invalid": "無法開啟此面板。請檢查資訊清單和面板大小，並確認外掛程式數量未超過 8 個。",
+  "personalInbox.discussionHost": "討論主持人",
+  "personalInbox.makeHost": "設為主持人",
+  "personalInbox.leaveHost": "辭去主持人一職",
+  "personalInbox.discussionMod": "協管員",
+  "personalInbox.makeMod": "設為協管員",
+  "personalInbox.removeMod": "移除協管員身分",
+  "personalInbox.voteHost": "投票選此人為主持人",
+  "personalInbox.hostVoteMine": "你的投票",
+  "personalInbox.electHost": "以多數票選出主持人",
+  "personalInbox.hostScope": "主持人負責引導討論，避免偏離主題。此角色不具備管理員權限。"
 }

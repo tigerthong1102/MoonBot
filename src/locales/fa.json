@@ -5913,5 +5913,15 @@
   "chat.newMessagesAria": "پیام‌های جدید",
   "browser.panel.reconnecting": "در حال اتصال مجدد…",
   "settings.profile.name": "نام شما",
-  "native.tray.open": "باز کردن StartupBot"
+  "native.tray.open": "باز کردن StartupBot",
+  "personalInbox.discussionHost": "گردانندهٔ گفت‌وگو",
+  "personalInbox.makeHost": "تعیین به‌عنوان گرداننده",
+  "personalInbox.leaveHost": "کناره‌گیری از نقش گرداننده",
+  "personalInbox.discussionMod": "ناظر",
+  "personalInbox.makeMod": "تعیین به‌عنوان ناظر",
+  "personalInbox.removeMod": "حذف نقش ناظر",
+  "personalInbox.voteHost": "رأی به این فرد برای نقش گرداننده",
+  "personalInbox.hostVoteMine": "رأی شما",
+  "personalInbox.electHost": "انتخاب گرداننده با رأی اکثریت",
+  "personalInbox.hostScope": "گرداننده کمک می‌کند گفت‌وگو از موضوع اصلی خارج نشود. این نقش هیچ‌یک از اختیارات مدیر را به همراه ندارد."
 }

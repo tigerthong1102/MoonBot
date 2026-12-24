@@ -7932,5 +7932,15 @@
   "chat.newMessagesAria": "Nouveaux messages",
   "browser.panel.reconnecting": "Reconnexion…",
   "code.saveAsFile": "Enregistrer dans un fichier",
-  "native.tray.open": "Ouvrir StartupBot"
+  "native.tray.open": "Ouvrir StartupBot",
+  "personalInbox.discussionHost": "Animateur de la discussion",
+  "personalInbox.makeHost": "Nommer animateur",
+  "personalInbox.leaveHost": "Quitter le rôle d’animateur",
+  "personalInbox.discussionMod": "Modérateur",
+  "personalInbox.makeMod": "Nommer modérateur",
+  "personalInbox.removeMod": "Retirer le rôle de modérateur",
+  "personalInbox.voteHost": "Voter pour que ce membre anime la discussion",
+  "personalInbox.hostVoteMine": "Votre vote",
+  "personalInbox.electHost": "Élire l’animateur à la majorité",
+  "personalInbox.hostScope": "L’animateur veille à ce que la discussion reste centrée sur le sujet. Ce rôle ne confère aucun droit d’administration."
 }

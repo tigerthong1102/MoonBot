@@ -9947,5 +9947,15 @@
   "settings.vault.filter.all": "Todo",
   "browser.panel.reconnecting": "Reconectando…",
   "code.saveAsFile": "Guardar como archivo",
-  "native.tray.open": "Abrir StartupBot"
+  "native.tray.open": "Abrir StartupBot",
+  "personalInbox.discussionHost": "Coordinador del debate",
+  "personalInbox.makeHost": "Nombrar coordinador del debate",
+  "personalInbox.leaveHost": "Dejar de coordinar el debate",
+  "personalInbox.discussionMod": "Moderador",
+  "personalInbox.makeMod": "Nombrar moderador",
+  "personalInbox.removeMod": "Quitar el rol de moderador",
+  "personalInbox.voteHost": "Votar para que coordine el debate",
+  "personalInbox.hostVoteMine": "Tu voto",
+  "personalInbox.electHost": "Elegir al coordinador del debate por mayoría",
+  "personalInbox.hostScope": "El coordinador procura que el debate se mantenga centrado en el tema. Este rol no otorga permisos de administrador."
 }

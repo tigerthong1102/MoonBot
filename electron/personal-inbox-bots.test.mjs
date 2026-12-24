@@ -658,7 +658,8 @@ it.each(["file","skill","plugin"])("relays one scoped %s request and publishes o
   writeFileSync(join(fixture.home,".startupbot","personal-inbox-bots.json"),JSON.stringify({
     [bot]:{id:bot, owner:"test-owner", origin, workspaceId, localBotId:"local-planner"},
   }));
-  const local=[],sent=[];
+  const denied = "44444444-4444-4444-8444-444444444444";
+  const local=[],sent=[],attempted=[];
   const localFetch=async (endpoint,init)=>{
     if (endpoint.endsWith("bot-identity")) return {ok:true,json:async()=>({workspaceId})};
     if (!init?.body) return {ok:true,json:async()=>({bots:[]})};
@@ -669,8 +670,12 @@ it.each(["file","skill","plugin"])("relays one scoped %s request and publishes o
     executeJavaScript:code=>runInNewContext(code,{location:{origin:"http://127.0.0.1:4000"},fetch:localFetch})};
   const page={isDestroyed:()=>false,once:(_event,cb)=>{fixture.destroyed=cb;},session:{
     fetch:async(url,init)=>{
-      if (url.endsWith("/bot-turns")) return {ok:true,json:async()=>({jobs:[{bot,room}]})};
+      if (url.endsWith("/bot-turns")) return {ok:true,json:async()=>({jobs:[{bot,room:denied},{bot,room}]})};
       const payload=JSON.parse(init.body);
+      if (payload.action==="claim") {
+        attempted.push(url);
+        if (url.includes(denied)) return {ok:false,status:403};
+      }
       if (payload.action==="claim") return {ok:true,json:async()=>({job:{
         id:"round",claim:"ticket",topic:"Prepare launch",artifact,locale:"en",prior:null,history:"PRIVATE",
       }})};
@@ -681,6 +686,48 @@ it.each(["file","skill","plugin"])("relays one scoped %s request and publishes o
   vi.useFakeTimers();
   personalInboxBots({webContents:workspace},page,origin,localFetch);
   await vi.advanceTimersByTimeAsync(8000);
+  expect(attempted).toEqual([denied,room].map(id=>origin+"/api/rooms/"+id+"/bots"));
   expect(local).toEqual([{id:"local-planner",workspaceId,topic:"Prepare launch",prior:null,locale:"en",artifact}]);
   expect(sent).toEqual([{action:"reply",bot,round:"round",claim:"ticket",text:"Generated output"}]);
+});
+
+
+it("picks up pending turns on open and hands off to a second local bot without waiting for the idle timer", async () => {
+  fixture.home = mkdtempSync(join(tmpdir(), "startupbot-turn-"));
+  mkdirSync(join(fixture.home,".startupbot"));
+  const workspaceId = "33333333-3333-4333-8333-333333333333", origin = "https://fixture.invalid";
+  const room = "11111111-1111-4111-8111-111111111111";
+  const bots = ["22222222-2222-4222-8222-222222222222","44444444-4444-4444-8444-444444444444"];
+  const records = Object.fromEntries(bots.map((id,i) => [id,{ id, owner:"test-owner", origin, workspaceId, localBotId:"local-"+i }]));
+  writeFileSync(join(fixture.home,".startupbot","personal-inbox-bots.json"), JSON.stringify(records));
+  const sent = [], inputs = [], handlers = {};
+  const workspace = {
+    getURL:()=> "http://127.0.0.1:4000", isDestroyed:()=>false,
+    executeJavaScript:code=>runInNewContext(code,{location:{origin:"http://127.0.0.1:4000"},fetch:async (path,init)=>{
+      if (path.endsWith("bot-identity")) return {ok:true,json:async()=>({workspaceId})};
+      inputs.push(JSON.parse(init.body));
+      return {ok:true,json:async()=>({text:"Reply "+inputs.length})};
+    }}),
+  };
+  const page={isDestroyed:()=>false,once:(event,callback)=>{handlers[event]=callback;},session:{
+    fetch:async(url,init)=>{
+      const i=sent.length;
+      if (url.endsWith("/bot-turns")) return {ok:true,json:async()=>({jobs:i<2?[{bot:bots[i],room}]:[]})};
+      const payload=JSON.parse(init.body);
+      if(payload.action==="claim")return {ok:true,json:async()=>({job:{
+        id:"round",claim:"claim-"+i,topic:"Launch",locale:"fil",prior:i===0?null:sent[0].text,
+      }})};
+      sent.push(payload);
+      return {ok:true,json:async()=>({ok:true})};
+    },
+  }};
+  vi.useFakeTimers();
+  personalInboxBots({webContents:workspace},page,origin);
+  handlers["did-finish-load"]();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(sent.map(s=>s.bot)).toEqual(bots);
+  expect(inputs.map(i=>[i.id,i.locale,i.prior])).toEqual([["local-0","fil",null],["local-1","fil","Reply 1"]]);
+  handlers.destroyed();
+  await vi.advanceTimersByTimeAsync(9000);
+  expect(sent).toHaveLength(2);
 });

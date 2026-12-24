@@ -1005,8 +1005,9 @@ public struct CompanionClient: Sendable {
         public let byokTodayUTC: Usage
         public let byokPendingBeforeTodayUTC: Int64?
         public let breakdown: [UsageSection]?
+        public let openaiPending: [PendingOpenAIUsage]?
 
-        private enum Keys: String, CodingKey { case account, unit, commercial, available, expires, byokTodayUTC, byokPendingBeforeTodayUTC, breakdown }
+        private enum Keys: String, CodingKey { case account, unit, commercial, available, expires, byokTodayUTC, byokPendingBeforeTodayUTC, breakdown, openaiPending }
 
         public init(from decoder: Decoder) throws {
             let fields = try decoder.container(keyedBy: Keys.self)
@@ -1017,6 +1018,10 @@ public struct CompanionClient: Sendable {
             commercial = try fields.decodeIfPresent(PlanUsage.self, forKey: .commercial)
             guard commercial?.valid != false else { throw URLError(.cannotParseResponse) }
             breakdown = try fields.decodeIfPresent([UsageSection].self, forKey: .breakdown)
+            openaiPending = try fields.decodeIfPresent([PendingOpenAIUsage].self, forKey: .openaiPending)
+            guard openaiPending?.allSatisfy({ $0.reserved >= 0 && !$0.model.isEmpty }) != false else {
+                throw URLError(.cannotParseResponse)
+            }
             byokTodayUTC = try fields.decode(Usage.self, forKey: .byokTodayUTC)
             byokPendingBeforeTodayUTC = fields.contains(.byokPendingBeforeTodayUTC)
                 ? try fields.decode(Int64.self, forKey: .byokPendingBeforeTodayUTC) : nil

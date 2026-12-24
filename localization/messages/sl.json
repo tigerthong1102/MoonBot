@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Vgrajeno narekovanje tukaj ni na voljo.",
     "composer.dictation.permission": "Za narekovanje je potreben dostop do mikrofona in prepoznavanja govora. Oboje omogočite v razdelku Sistemske nastavitve → Zasebnost in varnost.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Nova sporočila lahko berejo le preverjene naprave. Prejšnja zgodovina klepeta v oblaku ostane na strežniku. Če izgubite ključ, lahko zgodovina postane neberljiva.",
     "privacy.files": "Strežnik teh datotek ne more pregledati. Odprite le priloge, ki jim zaupate.",
     "privacy.noFiles": "Pregled na strežniku je obvezen, zato so zasebne priloge onemogočene.",
-    "privacy.warning": "Strežnik lahko bere ta klepet. Šifriranje prihodnjih sporočil je trajno in onemogoči bote v oblaku ter samodejne odgovore pomočnika AI Twin."
+    "privacy.warning": "Strežnik lahko bere ta klepet. Šifriranje prihodnjih sporočil je trajno in onemogoči bote v oblaku ter samodejne odgovore pomočnika AI Twin.",
+    "personalInbox.discussionHost": "Vodja razprave",
+    "personalInbox.makeHost": "Določi za vodjo razprave",
+    "personalInbox.leaveHost": "Odstopi z mesta vodje razprave",
+    "personalInbox.discussionMod": "Moderator",
+    "personalInbox.makeMod": "Določi za moderatorja",
+    "personalInbox.removeMod": "Odstrani vlogo moderatorja",
+    "personalInbox.voteHost": "Glasuj za vodjo razprave",
+    "personalInbox.hostVoteMine": "Tvoj glas",
+    "personalInbox.electHost": "Izberite vodjo razprave z večino glasov",
+    "personalInbox.hostScope": "Vodja razprave skrbi, da se razprava drži teme. Ta vloga ne daje skrbniških pravic."
   },
   "ios": {
     "Home": "Domov",

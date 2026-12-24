@@ -360,43 +360,58 @@ export function personalInboxBots(window, page, origin, localRequest, language =
         ([, b]) => b.origin === origin && Boolean(b.workspaceId) && b.workspaceId === workspaceId,
       ).map(([key, b]) => [b.localBotId ?? key, b]);
       if (!records.length) return;
+      let followUp = false;
       const { jobs } = await cloud("bot-turns");
       for (const { bot, room } of jobs) {
         const entry = records.find(([, b]) => b.id === bot);
         if (!entry || !uuid.test(room)) continue;
-        const { job } = await cloud("rooms/" + room + "/bots", {
-          action: "claim",
-          bot,
-        });
-        if (!job) continue;
-        let text = null;
         try {
-          if (entry[1].workspaceId && (await local(undefined, identityEndpoint)).workspaceId !== entry[1].workspaceId) throw Error("workspace_changed");
-          const reply = await local({
-            id: entry[0],
-            ...(entry[1].workspaceId ? { workspaceId: entry[1].workspaceId } : {}),
-            topic: job.topic,
-            ...(job.artifact && { artifact: job.artifact }),
-            prior: job.prior,
-            locale: job.locale,
-          });
-          text = reply.text || null;
-        } finally {
-          await cloud("rooms/" + room + "/bots", {
-            action: "reply",
+          const { job } = await cloud("rooms/" + room + "/bots", {
+            action: "claim",
             bot,
-            round: job.id,
-            claim: job.claim,
-            text,
           });
+          if (!job) continue;
+          let text = null;
+          try {
+            if (entry[1].workspaceId && (await local(undefined, identityEndpoint)).workspaceId !== entry[1].workspaceId) throw Error("workspace_changed");
+            const reply = await local({
+              id: entry[0],
+              ...(entry[1].workspaceId ? { workspaceId: entry[1].workspaceId } : {}),
+              topic: job.topic,
+              ...(job.artifact && { artifact: job.artifact }),
+              prior: job.prior,
+              ...(job.host === true && !job.artifact && { host: true }),
+              locale: job.locale,
+            });
+            text = reply.text || null;
+          } finally {
+            await cloud("rooms/" + room + "/bots", {
+              action: "reply",
+              bot,
+              round: job.id,
+              claim: job.claim,
+              text,
+            });
+            if (text && !job.artifact && !job.prior && records.length > 1) followUp = true;
+          }
+        } catch (error) {
+          if (![403, 404, 409].includes(error?.status)) throw error;
         }
       }
+      return followUp;
     } finally {
       busy = false;
     }
   }
+  async function checkTurns() {
+    if (!identityOnly && await poll()) await poll();
+  }
+  function wake() {
+    void checkTurns().catch(() => {});
+  }
+  page.once("did-finish-load", wake);
   const timer = setInterval(() => {
-    if (!identityOnly) void poll().catch(() => {});
+    wake();
     void retryPreparation();
   }, 8000);
   page.once("destroyed", () => clearInterval(timer));

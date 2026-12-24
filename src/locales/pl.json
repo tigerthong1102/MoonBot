@@ -10517,5 +10517,15 @@
   "apps.localPanels.invalid": "Nie można otworzyć panelu. Sprawdź jego manifest, rozmiar i limit ośmiu wtyczek.",
   "settings.vault.filter.all": "Wszystko",
   "code.saveAsFile": "Zapisz jako plik",
-  "native.tray.open": "Otwórz StartupBot"
+  "native.tray.open": "Otwórz StartupBot",
+  "personalInbox.discussionHost": "Prowadzący dyskusję",
+  "personalInbox.makeHost": "Wyznacz na prowadzącego",
+  "personalInbox.leaveHost": "Zrezygnuj z roli prowadzącego",
+  "personalInbox.discussionMod": "Moderator",
+  "personalInbox.makeMod": "Wyznacz na moderatora",
+  "personalInbox.removeMod": "Odbierz rolę moderatora",
+  "personalInbox.voteHost": "Poprzyj kandydaturę na prowadzącego",
+  "personalInbox.hostVoteMine": "Twój głos",
+  "personalInbox.electHost": "Wybierz prowadzącego większością głosów",
+  "personalInbox.hostScope": "Prowadzący dba o to, by dyskusja nie odbiegała od tematu. Ta rola nie daje uprawnień administratora."
 }

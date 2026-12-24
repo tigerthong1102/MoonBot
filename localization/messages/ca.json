@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "El dictat integrat no està disponible aquí.",
     "composer.dictation.permission": "El dictat necessita accés al micròfon i al reconeixement de veu. Activa tots dos permisos a Configuració del Sistema → Privacitat i seguretat.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Només els dispositius verificats poden llegir els missatges nous. L’historial anterior del núvol es manté al servidor. Si perds una clau, és possible que no puguis llegir l’historial.",
     "privacy.files": "El servidor no pot analitzar aquests fitxers. Obre només els adjunts de confiança.",
     "privacy.noFiles": "Cal que el servidor analitzi els fitxers i per això els adjunts privats estan desactivats.",
-    "privacy.warning": "El servidor pot llegir aquest xat. El xifratge dels missatges futurs és permanent i desactiva els bots del núvol i les respostes automàtiques del Twin."
+    "privacy.warning": "El servidor pot llegir aquest xat. El xifratge dels missatges futurs és permanent i desactiva els bots del núvol i les respostes automàtiques del Twin.",
+    "personalInbox.discussionHost": "Dinamitzador del debat",
+    "personalInbox.makeHost": "Assigna el rol de dinamitzador",
+    "personalInbox.leaveHost": "Renuncia al rol de dinamitzador",
+    "personalInbox.discussionMod": "Moderador",
+    "personalInbox.makeMod": "Assigna el rol de moderador",
+    "personalInbox.removeMod": "Retira el rol de moderador",
+    "personalInbox.voteHost": "Vota perquè dinamitzi el debat",
+    "personalInbox.hostVoteMine": "El teu vot",
+    "personalInbox.electHost": "Tria el dinamitzador per majoria de vots",
+    "personalInbox.hostScope": "El dinamitzador vetlla perquè el debat no es desviï del tema. Aquest rol no atorga cap permís d’administració."
   },
   "ios": {
     "Home": "Inici",

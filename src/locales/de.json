@@ -8396,5 +8396,15 @@
   "chat.newMessagesAria": "Neue Nachrichten",
   "browser.panel.reconnecting": "Verbindung wird wiederhergestellt…",
   "code.saveAsFile": "Als Datei speichern",
-  "native.tray.open": "StartupBot öffnen"
+  "native.tray.open": "StartupBot öffnen",
+  "personalInbox.discussionHost": "Gesprächsleitung",
+  "personalInbox.makeHost": "Zur Gesprächsleitung ernennen",
+  "personalInbox.leaveHost": "Gesprächsleitung abgeben",
+  "personalInbox.discussionMod": "Moderator",
+  "personalInbox.makeMod": "Zum Moderator ernennen",
+  "personalInbox.removeMod": "Moderatorenrolle entziehen",
+  "personalInbox.voteHost": "Für diese Person als Gesprächsleitung stimmen",
+  "personalInbox.hostVoteMine": "Deine Stimme",
+  "personalInbox.electHost": "Gesprächsleitung per Mehrheitsentscheid wählen",
+  "personalInbox.hostScope": "Die Gesprächsleitung sorgt dafür, dass die Diskussion beim Thema bleibt. Diese Rolle verleiht keine Adminrechte."
 }

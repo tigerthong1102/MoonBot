@@ -14506,5 +14506,15 @@
   "pdf.zoomIn": "ขยาย",
   "pdf.fitWidth": "พอดีกับความกว้าง",
   "apps.localPanels.title": "แผงในเครื่อง",
-  "apps.localPanels.invalid": "เปิดแผงนี้ไม่ได้ โปรดตรวจสอบไฟล์กำกับและขนาดของแผง แล้วดูว่ามีปลั๊กอินเกิน 8 รายการหรือไม่"
+  "apps.localPanels.invalid": "เปิดแผงนี้ไม่ได้ โปรดตรวจสอบไฟล์กำกับและขนาดของแผง แล้วดูว่ามีปลั๊กอินเกิน 8 รายการหรือไม่",
+  "personalInbox.discussionHost": "ผู้ดำเนินการสนทนา",
+  "personalInbox.makeHost": "ตั้งเป็นผู้ดำเนินการสนทนา",
+  "personalInbox.leaveHost": "ลงจากตำแหน่งผู้ดำเนินการสนทนา",
+  "personalInbox.discussionMod": "ผู้ดูแลแชต",
+  "personalInbox.makeMod": "ตั้งเป็นผู้ดูแลแชต",
+  "personalInbox.removeMod": "ถอดบทบาทผู้ดูแลแชต",
+  "personalInbox.voteHost": "โหวตให้เป็นผู้ดำเนินการสนทนา",
+  "personalInbox.hostVoteMine": "คะแนนโหวตของคุณ",
+  "personalInbox.electHost": "เลือกผู้ดำเนินการสนทนาด้วยเสียงข้างมาก",
+  "personalInbox.hostScope": "ผู้ดำเนินการสนทนาช่วยให้การพูดคุยอยู่ในประเด็น บทบาทนี้ไม่ได้ให้สิทธิ์ผู้ดูแลระบบ"
 }

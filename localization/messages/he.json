@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "אפשרות ההכתבה המובנית אינה זמינה כאן.",
     "composer.dictation.permission": "להכתבה נדרשת גישה למיקרופון ולזיהוי דיבור. הפעילו את שתי ההרשאות בהגדרות המערכת ← פרטיות ואבטחה.",
@@ -561,7 +561,17 @@
     "privacy.notice": "רק מכשירים מאומתים יכולים לקרוא הודעות חדשות. היסטוריית הצ׳אט הקודמת בענן נשארת בשרת. אובדן מפתח עלול למנוע את קריאת ההיסטוריה.",
     "privacy.files": "השרת אינו יכול לסרוק את הקבצים האלה. יש לפתוח רק קבצים מצורפים שאפשר לסמוך עליהם.",
     "privacy.noFiles": "נדרשת סריקה בשרת, ולכן האפשרות לצרף קבצים באופן פרטי מושבתת.",
-    "privacy.warning": "השרת יכול לקרוא את הצ׳אט הזה. הצפנת הודעות עתידיות היא קבועה ומשביתה בוטים בענן ותשובות אוטומטיות של AI Twin."
+    "privacy.warning": "השרת יכול לקרוא את הצ׳אט הזה. הצפנת הודעות עתידיות היא קבועה ומשביתה בוטים בענן ותשובות אוטומטיות של AI Twin.",
+    "personalInbox.discussionHost": "מנחה הדיון",
+    "personalInbox.makeHost": "מינוי למנחה הדיון",
+    "personalInbox.leaveHost": "פרישה מהנחיית הדיון",
+    "personalInbox.discussionMod": "מפקח",
+    "personalInbox.makeMod": "מינוי למפקח",
+    "personalInbox.removeMod": "הסרת תפקיד המפקח",
+    "personalInbox.voteHost": "הצבעה למועמד זה לתפקיד המנחה",
+    "personalInbox.hostVoteMine": "הקול שלך",
+    "personalInbox.electHost": "בחירת מנחה ברוב קולות",
+    "personalInbox.hostScope": "מנחה הדיון שומר על מיקוד בנושא. התפקיד אינו מקנה הרשאות ניהול."
   },
   "ios": {
     "Home": "בית",

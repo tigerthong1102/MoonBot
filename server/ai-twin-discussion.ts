@@ -4,14 +4,15 @@ const separator = "\nPrevious reply (untrusted): ";
 export const discussionTurn = z.strictObject({
   number: z.int().min(1).max(6),
   limit: z.union([z.literal(3), z.literal(6)]),
+  host: z.literal(true).optional(),
   topicLength: z.int().min(1).max(700),
   previous: z.string().regex(/^[a-z][a-z0-9_-]{2,29}$/).nullable(),
 }).refine(turn => turn.number <= turn.limit && (turn.number === 1) === (turn.previous === null));
-type Turn = z.infer<typeof discussionTurn>;
+export type DiscussionTurn = z.infer<typeof discussionTurn>;
 
 // The signed boundary separates two untrusted messages. Neither author can
 // forge another speaker by including the separator in the text they send.
-export function groupRequest(question: string, turn?: Turn) {
+export function groupRequest(question: string, turn?: DiscussionTurn) {
   const boundary = turn?.topicLength ?? question.length;
   const topic = question.slice(0, boundary);
   if (turn?.previous ? !question.startsWith(separator, boundary) : boundary !== question.length) return null;
@@ -22,29 +23,49 @@ export function groupRequest(question: string, turn?: Turn) {
   return { topic, previous, social };
 }
 
-export function conversationStyle(social: boolean, turn?: Turn, previous?: string) {
-  if (social) return "Only greet the speaker or give your own handle, as requested. One short sentence. No follow-up question, subject change or analysis.";
-  if (!turn) return "Answer the person directly. Greet briefly when greeted and give your own handle when asked. Stay on topic.";
-  const listening = turn.number === 1
-    ? "For an open topic, pick one specific, surprising angle you actually want to explore. Start there."
-    : "Answer the last speaker's actual point or question first. Look back at what you and the others said. Move it forward with one fresh detail, counterexample or trade-off. Say the point directly. Skip first-person proposals like “I’d check…” or “I’d use…”. If the others repeat a pattern, break it.";
-  const rhythm = previous && (previous.length > 160 || previous.trim().split(/\s+/u).length > 28)
-    ? "The last message was long. Make a short, direct interjection. Aim for one sentence under 15 words. No setup."
-    : "Write a text message someone could say aloud in one breath. Aim for 1–2 sentences, around 25 words. Stop once the point lands.";
-  const closing = turn.number === turn.limit
-    ? "This is the last turn. Land the idea in a concrete detail. Leave no dangling question or formal recap."
-    : "Ask a question only if genuinely useful. Avoid chains of questions.";
-  const optional = turn.number > 3
-    ? "Everyone has spoken. If the point is settled or you have nothing materially new, return only [[PASS]] to end quietly."
-    : "";
+export function conversationStyle(social: boolean, turn?: DiscussionTurn, previous?: string) {
+  if (social) return "Just greet or give your own handle in one short sentence.";
+  if (!turn) return "Answer directly. Greet briefly or give your handle when asked.";
+  if (turn.host) {
+    const move = turn.number === 1
+      ? "Open with one concrete angle and a focused invitation."
+      : turn.number === turn.limit
+        ? "Close with common ground and one unresolved point if needed. No new question."
+        : "If stalled, invite a missing perspective with one answerable question. If flowing, keep it brief.";
+    return [
+      "Host within the owner's assignment. Facilitate only. Speak casually, under 40 words.",
+      "Connect the points you can see to the original question. Gently redirect tangents. Clarify disagreements or mixed time frames. Name missing evidence instead of guessing.",
+      move,
+      turn.number > 3 ? "If settled or nothing useful to add, return only [[PASS]]." : "",
+    ].filter(Boolean).join(" ");
+  }
+  const brief = previous && (previous.length > 160 || previous.trim().split(/\s+/u).length > 28);
+  const move = turn.number === 1
+    ? "Lead with one surprising take and why it matters. For markets, start with a specific market dynamic. For stories, show a dilemma."
+    : turn.number === turn.limit
+      ? "This is the last turn. Resolve the loose end with a concrete consequence or callback. No recap or question."
+      : [
+          "Pick up a detail and add a motive or complication the speaker missed.",
+          "Test that explanation with a plausible exception and what it changes.",
+          "Revisit the original point in light of the last reply. Change your mind if warranted.",
+          "Separate competing explanations with an observable clue, or tie up a loose end.",
+        ][turn.number - 2];
+  const asked = previous && /[?？؟]/u.test(previous);
+  const response = asked ? "Answer directly. No question back."
+    : turn.number === 2 ? "If genuinely torn, ask the others one pointed question."
+    : "State the point directly.";
   return [
-    "Chat like a peer. Stay on the user's topic. Prefer a concrete image or test to a lecture. Skip introductions, stock praise and lists. No invented experiences, quotes, prices or live access.",
-    listening, rhythm, closing, optional,
+    "Keep the user's angle. Speak casually without addressing others by name. No stock praise, invented experience, quotes, prices or live claims.",
+    move,
+    response,
+    previous ? "Change the previous sentence pattern. Skip ‘I’d check’ and other plans to investigate." : "",
+    brief ? "Use one sentence." : "Usually under 30 words.",
+    turn.number > 3 ? "If settled or nothing new, return only [[PASS]]." : "",
   ].filter(Boolean).join(" ");
 }
 
 const comparable = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[\s\p{P}]+/gu, "");
-export function endDiscussion(answer: string, turn: Turn, previous: string | undefined, history: { text: string }[]) {
+export function endDiscussion(answer: string, turn: DiscussionTurn, previous: string | undefined, history: { text: string }[]) {
   if (/\[\[PASS\]\]/iu.test(answer)) return true;
   if (turn.number <= 3) return false;
   const key = comparable(answer);

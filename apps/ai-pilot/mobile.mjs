@@ -24,7 +24,7 @@ import { createControlPlaneClient, ControlPlaneError } from "../../electron/cont
 import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
 import { personalReconciliation } from "./mobile-byok-reconcile.mjs";
-import { personalBreakdown, settledUsage } from "./account-usage.mjs";
+import { openAIPending, personalBreakdown, settledUsage } from "./account-usage.mjs";
 import { personalUsage } from "./mobile-byok-ledger.mjs";
 import { accountOpenAI } from "./account-openai.mjs";
 import { personalText } from "./mobile-personal-text.mjs";
@@ -253,7 +253,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const wallet = details && settledUsage(db,owner);
     const sections = details ? [...(breakdown ?? []),
       ...(!commercial || wallet.models.length ? [wallet] : []), ...personalBreakdown(db,owner,now)] : undefined;
-    return {commercial,breakdown:sections,unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
+    return {commercial,breakdown:sections,openaiPending:details ? openAIPending(db,owner) : undefined,unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
       expires:buckets.find(b => b.end && b.available > 0)?.end ?? null,
       byokTodayUTC,byokPendingBeforeTodayUTC:carried};
   }

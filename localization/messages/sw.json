@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Kipengele kilichojengewa ndani cha kuandika kwa sauti hakipatikani hapa.",
     "composer.dictation.permission": "Kuandika kwa sauti kunahitaji ruhusa ya kutumia Mikrofoni na Utambuzi wa Matamshi. Washa zote mbili katika Mipangilio ya Mfumo → Faragha na Usalama.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Vifaa vilivyothibitishwa pekee ndivyo vinavyoweza kusoma ujumbe mpya. Historia ya awali ya mazungumzo ya kwenye wingu hubaki kwenye seva. Kupoteza ufunguo kunaweza kufanya historia isisomeke.",
     "privacy.files": "Seva haiwezi kuchunguza faili hizi. Fungua tu viambatisho unavyoviamini.",
     "privacy.noFiles": "Faili lazima zichunguzwe na seva, hivyo viambatisho vya faragha vimezimwa.",
-    "privacy.warning": "Seva inaweza kusoma gumzo hili. Usimbaji fiche wa ujumbe utakaotumwa baadaye ni wa kudumu na huzima boti za wingu na majibu ya kiotomatiki ya Twin."
+    "privacy.warning": "Seva inaweza kusoma gumzo hili. Usimbaji fiche wa ujumbe utakaotumwa baadaye ni wa kudumu na huzima boti za wingu na majibu ya kiotomatiki ya Twin.",
+    "personalInbox.discussionHost": "Mwongoza mjadala",
+    "personalInbox.makeHost": "Mteue kuwa mwongoza mjadala",
+    "personalInbox.leaveHost": "Acha kuongoza mjadala",
+    "personalInbox.discussionMod": "Msimamizi wa mazungumzo",
+    "personalInbox.makeMod": "Mteue kuwa msimamizi wa mazungumzo",
+    "personalInbox.removeMod": "Mwondolee jukumu la kusimamia mazungumzo",
+    "personalInbox.voteHost": "Mpigie kura awe mwongoza mjadala",
+    "personalInbox.hostVoteMine": "Kura yako",
+    "personalInbox.electHost": "Chagueni mwongoza mjadala kwa kura za wengi",
+    "personalInbox.hostScope": "Mwongoza mjadala huhakikisha mjadala unazingatia mada. Jukumu hili halitoi mamlaka ya kusimamia kikundi."
   },
   "ios": {
     "Home": "Mwanzo",

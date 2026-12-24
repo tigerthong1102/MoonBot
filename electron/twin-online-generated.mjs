@@ -160,7 +160,11 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
     if (!active || busy) return;
     const session = active, { grant, key, abort, used } = session;
     busy = true;
-    const post = (action, extra = {}) => inbox(action === "claim" ? "twin-generated?ownerReview=1" : "twin-generated", { action, id: grant.id, owner: grant.owner, ...extra });
+    const post = (action, extra = {}) => {
+      const query = action === "claim" ? "?ownerReview=1"
+        : grant.provider.mandate && ["dispatch", "check", "finish"].includes(action) ? "?discussionHost=1" : "";
+      return inbox("twin-generated" + query, { action, id: grant.id, owner: grant.owner, ...extra });
+    };
     const renew = grant.dailyLimit !== undefined;
     function assertCurrent() {
       if (active !== session || state() !== key || abort.signal.aborted) throw unavailable();

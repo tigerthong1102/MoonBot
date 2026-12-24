@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Halkan lagama heli karo habka cod ku qorista ee ku dhex jira qalabka.",
     "composer.dictation.permission": "Cod ku qoristu waxay u baahan tahay oggolaanshaha isticmaalka makarafoonka iyo aqoonsiga hadalka. Labadaba ka daar Dejimaha nidaamka → Asturnaanta iyo amniga.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Qalabka la xaqiijiyay oo keliya ayaa akhrin kara farriimaha cusub. Taariikhdii hore ee daruurtu waxay ku sii jiraysaa seerfarka. Haddii fure kaa lumo, waxaa dhici karta in taariikhda la akhrin waayo.",
     "privacy.files": "Seerfarku ma baari karo faylashan. Fur oo keliya lifaaqyada aad ku kalsoon tahay.",
     "privacy.noFiles": "Waa in seerfarku baaro faylasha, sidaas darteed lifaaqyada gaarka ah waa la damiyay.",
-    "privacy.warning": "Seerfarku wuu akhrin karaa wada sheekeysigan. Sirgelinta farriimaha soo socda dib loogama noqon karo waxayna damisaa bot-yada daruurta iyo jawaabaha otomaatiga ah ee Twin."
+    "privacy.warning": "Seerfarku wuu akhrin karaa wada sheekeysigan. Sirgelinta farriimaha soo socda dib loogama noqon karo waxayna damisaa bot-yada daruurta iyo jawaabaha otomaatiga ah ee Twin.",
+    "personalInbox.discussionHost": "Hagaha doodda",
+    "personalInbox.makeHost": "U magacaab hagaha doodda",
+    "personalInbox.leaveHost": "Ka deg xilka hagaha doodda",
+    "personalInbox.discussionMod": "Kormeeraha doodda",
+    "personalInbox.makeMod": "U magacaab kormeeraha doodda",
+    "personalInbox.removeMod": "Ka qaad xilka kormeeraha doodda",
+    "personalInbox.voteHost": "U codee inuu doodda hago",
+    "personalInbox.hostVoteMine": "Codkaaga",
+    "personalInbox.electHost": "Ku doorta hagaha doodda cod aqlabiyad ah",
+    "personalInbox.hostScope": "Hagaha dooddu wuxuu hubiyaa inaan laga leexan mawduuca. Xilkani qofka ma siinayo awoodaha maamulaha kooxda."
   },
   "ios": {
     "Home": "Bogga hore",

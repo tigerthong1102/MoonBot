@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Isici esakhelwe ngaphakathi sokubhala ngezwi asitholakali lapha.",
     "composer.dictation.permission": "Ukubhala ngezwi kudinga imvume yokusebenzisa imakrofoni nokuqashelwa kwenkulumo. Kuvule kokubili kokuthi Izilungiselelo zesistimu → Ubumfihlo nokuvikeleka.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Amadivayisi aqinisekisiwe kuphela angafunda imilayezo emisha. Umlando wangaphambili wasefwini uhlala kuseva. Ukulahlekelwa ukhiye kungenza umlando ungafundeki.",
     "privacy.files": "Iseva ayikwazi ukuhlola lawa mafayela. Vula kuphela okunamathiselwe okwethembayo.",
     "privacy.noFiles": "Ukuhlolwa yiseva kuyadingeka, ngakho okunamathiselwe okuyimfihlo kuvaliwe.",
-    "privacy.warning": "Iseva ingafunda le ngxoxo. Ukubethela imilayezo ezayo kungunaphakade futhi kuvala ama-bot asefwini nezimpendulo ezizenzakalelayo ze-Twin."
+    "privacy.warning": "Iseva ingafunda le ngxoxo. Ukubethela imilayezo ezayo kungunaphakade futhi kuvala ama-bot asefwini nezimpendulo ezizenzakalelayo ze-Twin.",
+    "personalInbox.discussionHost": "Umholi wengxoxo",
+    "personalInbox.makeHost": "Menze umholi wengxoxo",
+    "personalInbox.leaveHost": "Yeka ukuba umholi wengxoxo",
+    "personalInbox.discussionMod": "Umqaphi wengxoxo",
+    "personalInbox.makeMod": "Menze umqaphi wengxoxo",
+    "personalInbox.removeMod": "Susa indima yokuba umqaphi wengxoxo",
+    "personalInbox.voteHost": "Mvotele ukuba abe umholi wengxoxo",
+    "personalInbox.hostVoteMine": "Ivoti lakho",
+    "personalInbox.electHost": "Khethani umholi wengxoxo ngeningi lamavoti",
+    "personalInbox.hostScope": "Umholi wengxoxo uqinisekisa ukuthi ingxoxo ihlala esihlokweni. Le ndima ayinikezi amalungelo okuphatha iqembu."
   },
   "ios": {
     "Home": "Ekhaya",

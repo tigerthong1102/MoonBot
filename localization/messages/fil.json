@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "Hindi magagamit dito ang built-in na pagdidikta.",
     "composer.dictation.permission": "Kailangan ng access sa Microphone at Speech Recognition para makapagdikta. I-on ang dalawa sa System Settings → Privacy & Security.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Mga na-verify na device lang ang makakabasa ng mga bagong mensahe. Mananatili sa server ang naunang history sa cloud. Kapag nawala ang isang key, maaaring hindi na mabasa ang history.",
     "privacy.files": "Hindi ma-scan ng server ang mga file na ito. Magbukas lang ng mga attachment na pinagkakatiwalaan mo.",
     "privacy.noFiles": "Kailangang i-scan ng server ang mga file, kaya naka-disable ang mga pribadong attachment.",
-    "privacy.warning": "Mababasa ng server ang chat na ito. Permanente ang encryption para sa mga susunod na mensahe at idi-disable nito ang mga bot sa cloud at mga awtomatikong sagot ng Twin."
+    "privacy.warning": "Mababasa ng server ang chat na ito. Permanente ang encryption para sa mga susunod na mensahe at idi-disable nito ang mga bot sa cloud at mga awtomatikong sagot ng Twin.",
+    "personalInbox.discussionHost": "Tagapagdaloy ng talakayan",
+    "personalInbox.makeHost": "Gawing tagapagdaloy",
+    "personalInbox.leaveHost": "Bumaba sa tungkulin bilang tagapagdaloy",
+    "personalInbox.discussionMod": "Moderator",
+    "personalInbox.makeMod": "Gawing moderator",
+    "personalInbox.removeMod": "Alisin ang tungkulin bilang moderator",
+    "personalInbox.voteHost": "Iboto bilang tagapagdaloy",
+    "personalInbox.hostVoteMine": "Ang boto mo",
+    "personalInbox.electHost": "Pumili ng tagapagdaloy sa pamamagitan ng boto ng nakararami",
+    "personalInbox.hostScope": "Tinitiyak ng tagapagdaloy na hindi nalilihis sa paksa ang talakayan. Hindi nagbibigay ng mga karapatan ng admin ang tungkuling ito."
   },
   "ios": {
     "Home": "Home",

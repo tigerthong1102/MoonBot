@@ -3,7 +3,7 @@ export const generatedRoomLimit: 8;
 
 export type GroupMandate = { name: string; instructions: string; context: "none" | "recent" | "summary"; approval: "automatic" | "each-step" };
 export type GroupContextEntry = { seq: number; text: string };
-export type DiscussionTurn = { number: number; limit: number; topicLength: number; previous: string | null };
+export type DiscussionTurn = { number: number; limit: number; topicLength: number; previous: string | null; host?: true };
 export function generatedMandateInput(question: string, context: readonly GroupContextEntry[], turn?: DiscussionTurn): string;
 
 type Identity = { origin: string; owner: string; pairing: string; id: string };

@@ -1,5 +1,5 @@
 {
-  "source": "0b56973623af8d7cb40ad4f8543db9b3184b685aaaa956d53c0fa9f3a3de11a5",
+  "source": "c8ce66899c33e4610f55649b9fd246eaa81331bf2ca86770013b4b81b07f1e50",
   "desktop": {
     "composer.dictation.macOnly": "De ingebouwde dicteerfunctie is hier niet beschikbaar.",
     "composer.dictation.permission": "Voor dicteren is toegang tot de microfoon en spraakherkenning nodig. Schakel beide in via Systeeminstellingen → Privacy en beveiliging.",
@@ -561,7 +561,17 @@
     "privacy.notice": "Alleen geverifieerde apparaten kunnen nieuwe berichten lezen. De eerdere cloudgeschiedenis blijft op de server staan. Als je een sleutel kwijtraakt, kan de geschiedenis onleesbaar worden.",
     "privacy.files": "De server kan deze bestanden niet scannen. Open alleen bijlagen die je vertrouwt.",
     "privacy.noFiles": "Scannen op de server is verplicht, dus privébijlagen zijn uitgeschakeld.",
-    "privacy.warning": "De server kan deze chat lezen. Versleuteling van toekomstige berichten is permanent en schakelt cloudbots en automatische antwoorden van de Twin uit."
+    "privacy.warning": "De server kan deze chat lezen. Versleuteling van toekomstige berichten is permanent en schakelt cloudbots en automatische antwoorden van de Twin uit.",
+    "personalInbox.discussionHost": "Gespreksleider",
+    "personalInbox.makeHost": "Aanwijzen als gespreksleider",
+    "personalInbox.leaveHost": "Stoppen als gespreksleider",
+    "personalInbox.discussionMod": "Moderator",
+    "personalInbox.makeMod": "Aanwijzen als moderator",
+    "personalInbox.removeMod": "Moderatorrol intrekken",
+    "personalInbox.voteHost": "Op deze persoon stemmen als gespreksleider",
+    "personalInbox.hostVoteMine": "Je stem",
+    "personalInbox.electHost": "Kies een gespreksleider bij meerderheid van stemmen",
+    "personalInbox.hostScope": "De gespreksleider zorgt dat het gesprek bij het onderwerp blijft. Deze rol geeft geen beheerdersrechten."
   },
   "ios": {
     "Home": "Start",

@@ -741,3 +741,29 @@ it("continues on the original native thread, once, under the same account and cu
   expect(sessions()).toBe(before);
   expect((await app.run("read")).id).toBe(view.id);
 });
+
+it("acknowledges computer notices once and checks the last turn even during account login",async()=>{
+  const {replyAccountTranscript}=await import("../apps/ai-pilot/account-reply.mjs");
+  const view=await login();
+  await app.run("send",message(view,"Native start"));
+  f.settings.mobileAccountChat=true;
+  const token=randomUUID();
+  f.tokens.set(token,{id:"alice",email,emailVerified:true});
+  const turns=()=>f.ledger.db.prepare("SELECT id,state FROM mobile_turns WHERE owner=? AND thread=? ORDER BY created,id").all("alice",view.id);
+  const input={thread:view.id,id:randomUUID(),last:turns().at(-1).id,prompt:"Open Excel on my computer",consent:true};
+  const send=(args=input,advance)=>replyAccountTranscript(f.ledger,origin,async r=>{
+    expect(r.redirect).toBe("manual");
+    const path=new URL(r.url).pathname;
+    const response=await fetch(f.url+path,{method:r.method,headers:r.headers,body:await r.text()});
+    if (path==="/mobile/login" && advance) await advance();
+    return response;
+  },{account:"alice",email,token},args);
+  expect(await send()).toEqual({status:200});
+  expect(await send()).toEqual({status:200});
+  expect(turns().at(-1)).toEqual({id:input.id,state:"computer_needed"});
+  const stale={...input,id:randomUUID(),last:input.id};
+  expect(await send(stale,async()=>{
+    expect(await send({...stale,id:randomUUID(),prompt:"From another device"})).toEqual({status:200});
+  })).toEqual({status:409});
+  expect(turns()).toHaveLength(3);
+});

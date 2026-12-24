@@ -19,21 +19,23 @@ export async function replyAccountTranscript(ledger,origin,local,identity,input)
   const receipt=()=>{
     const row=db.prepare("SELECT thread,prompt,state FROM mobile_turns WHERE owner=? AND id=?").get(account,id);
     if (!row) return;
-    return {status:row.thread===thread && row.prompt===prompt && ["complete","limited"].includes(row.state) ? 200 : 409};
+    return {status:row.thread===thread && row.prompt===prompt && ["complete","limited","computer_needed"].includes(row.state) ? 200 : 409};
   };
   const previous=receipt();
   if (previous) return previous;
   if (!currentTurn(db,account,thread,last)) return {status:409};
   const historyGeneration=db.prepare("SELECT generation FROM mobile_history_generations WHERE owner=?").get(account)?.generation ?? 0;
   const post=(path,headers,body)=>local(new Request(new URL(path,origin),{
-    method:"POST",redirect:"error",headers:{origin,"content-type":"application/json",...headers},body:JSON.stringify(body),
+    method:"POST",redirect:"manual",headers:{origin,"content-type":"application/json",...headers},body:JSON.stringify(body),
   }));
   const login=await post("/mobile/login",{authorization:"Bearer "+token},{client:"desktop-account",account,email});
-  const handle=/^__Host-startupbot-mobile=([\w-]{43});/.exec(login.headers.get("set-cookie")??"")?.[1];
+  // The owned scheduler predates the mobile cookie rename. Never forward other
+  // cookies or a review-session handle. Only accept the owned 32-byte token.
+  const [,name,handle]=/^(__Host-startupbot-(?:mobile|erase))=([\w-]{43});/.exec(login.headers.get("set-cookie")??"") ?? [];
   await login.arrayBuffer();
   if (!login.ok || !handle) return {status:login.status===429 ? 429 : 403};
   try {
-    const result=await post("/mobile/send",{cookie:"__Host-startupbot-mobile="+handle},{
+    const result=await post("/mobile/send",{cookie:name+"="+handle},{
       account,thread,id,prompt,historyGeneration,expectedLast:last,provider:"managed",runtime:"text",skill:"chat",save:true,
     });
     // Drain the native stream, never relay provider output or cookies across RPC.

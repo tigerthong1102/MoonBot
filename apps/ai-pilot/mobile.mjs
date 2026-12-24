@@ -885,8 +885,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
             if (body.model !== undefined && models.turn.get(owner,body.id)?.model !== body.model) throw new Fault(409,"request_conflict");
             return saved.answer;
           }
+          const existing = lookup.get(owner,thread);
+          if (body.expectedLast !== undefined && (!existing || !currentTurn(db,owner,thread,body.expectedLast)))
+            throw new Fault(409,"history_changed");
           const now = Date.now();
-          if (!lookup.get(owner,thread)) {
+          if (!existing) {
             if (lists.all(owner).length >= 50) throw new Fault(409,"history_full");
             db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner,thread,body.prompt.trim().slice(0,80),now);
             if (body.provider === "openrouter") {

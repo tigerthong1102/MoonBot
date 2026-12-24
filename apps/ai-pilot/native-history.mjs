@@ -1,6 +1,6 @@
 import { MOBILE_ASSISTANT, mobileBotName } from "./mobile-identity.mjs";
 import { createHash } from "node:crypto";
-import { Fault } from "./ledger.mjs";
+import { Fault } from "./fault.mjs";
 
 export function choiceRequestId(choice) {
   // A stale answer must never authorize a replacement offer. This relies on sealing the prompt afresh for every offer.

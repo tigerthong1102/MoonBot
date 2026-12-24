@@ -1,3 +1,4 @@
+import type { WebFileParts } from "../../shared/browser-documents";
 import { threadApprovalModes } from "./thread-approval-modes"; export { threadApprovalModes };
 import { used, acceptedModel } from "@/lib/update-events";
 /* Modified for StartupBot. */ import type { AppSettingsSection, BotSettingsSection } from "./settings-sections";
@@ -129,7 +130,7 @@ export type SecretRequestCardData = Omit<import("../../shared/wire").SecretReque
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../shared/wire").ComputerHelpRef | null };
 
 export interface Message extends Pick<import("../../shared/wire").WireMessage, "kenDecision" | "widget" | "app" | "automated" | "waitId" | "fromApp" | "pointed" | "routedBy" | "quickModel" | "automation" | "publishedPage" | "template" | "media" | "sender" | "setupSuggestion" | "settingsCard" | "emailDraft" | "draftBlock" | "helperIntro" | "helperFollowup" | "setupOffer" | "savedSteps" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "reach" | "handoffRefused" | "sentDirectly" | "doneWhen" | "checkBack" | "checkRound" | "handoff" | "bugReport" | "engineCompaction" | "itemId" | "stoppedBy" | "askedBy" | "spawn" | "subagent" | "workBotRouting" | "workBotExecutionUncertain" | "workBotReviewHold" | "workBotCopy"> {
-  webPhoto?: boolean; webGallery?: {names: string[]; auto: boolean};
+  webDocuments?: WebFileParts; webPhoto?: boolean; webGallery?: {names: string[]; auto: boolean};
   id: string;
   role: "bot" | "user";
   kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "burst" | "digest" | "compaction" | "call" | "widget" | "app" | "subagent";
@@ -591,7 +592,7 @@ export type Action =
   | { type: "createGroup"; memberIds: string[]; name?: string; section?: string; setup?: { bulletin: string; defaultResponder: GroupDefaultResponder } }
   | {
       type: "sendGroup";
-      webImage?: string | string[]; webPhotoOnly?: boolean; webPhotoHistory?: boolean[];
+      webImage?: string | string[]; webPhotoOnly?: boolean; webPhotoHistory?: boolean[]; webDocuments?: WebFileParts;
       groupId: string;
       text: string;
       sendId?: string;
@@ -627,7 +628,7 @@ export type Action =
   | { type: "select"; id: string; keepPanel?: boolean }
   | {
       type: "send";
-      webImage?: string | string[]; webPhotoOnly?: boolean; webPhotoHistory?: boolean[];
+      webImage?: string | string[]; webPhotoOnly?: boolean; webPhotoHistory?: boolean[]; webDocuments?: WebFileParts;
       workBotUploadReceipts?: string[];
       botId: string;
       text: string;
@@ -1607,7 +1608,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       const threadId = action.threadId ?? bot?.threadId;
       if (!bot || threadId !== bot.threadId) return animated;
       if (bot.messages.some((message) => message.sendId === action.sendId)) return animated;
-      const message = optimisticUserMessage(action.text, action.sendId, action.replyToId, bot.activeLeafId);
+      const message = optimisticUserMessage(action.text, action.sendId, action.replyToId, bot.activeLeafId, undefined, action.webDocuments);
       message.optimisticThreadOrderAt = bot.tasks?.find((task) => task.threadId === threadId)?.lastThreadOrderAt;
       return bumpThreadUpdatedAt(updateBot(animated, bot.id, (current) => ({
         ...current,
@@ -1741,6 +1742,7 @@ function reduceApp(state: AppState, action: Action): AppState {
         action.replyToId,
         null,
         action.mode ?? "chat",
+        action.webDocuments,
       );
       message.optimisticThreadOrderAt = group.tasks?.find((task) => task.threadId === threadId)?.lastThreadOrderAt;
       const stamped = bumpThreadUpdatedAt(withPanel, threadId, message.at, threadId === group.threadId);
@@ -2299,7 +2301,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           void waitForExecutionSettings(botBeforeSend ? [botBeforeSend] : [], threadId)
             .then(() => sendReconciled(() => api(`/api/bots/${action.botId}/messages`, {
                 method: "POST",
-                body: JSON.stringify({ ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && botBeforeSend && { webImage: action.webImage, webPhotoHistory: action.webPhotoHistory, webPhotoOnly: action.webPhotoOnly, webBackupModel: botBeforeSend.webBackupModel,
+                body: JSON.stringify({ ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && botBeforeSend && { webDocuments: action.webDocuments, webImage: action.webImage, webPhotoHistory: action.webPhotoHistory, webPhotoOnly: action.webPhotoOnly, webBackupModel: botBeforeSend.webBackupModel,
                   webSelection: (action.webImage && botBeforeSend.imageModelSelection) || currentTaskBot(botBeforeSend, threadId).modelSelection }),
                   text: action.text, replyToId: action.replyToId, threadId, sendId, workBotUploadReceipts: action.workBotUploadReceipts, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.apps?.length ? { apps: action.apps } : {}) }),
               }), arrived))
@@ -2557,7 +2559,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             .then(() => sendReconciled(async () => api(`/api/groups/${action.groupId}/messages`, {
               method: "POST",
               body: JSON.stringify({
-                ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && { webImage: action.webImage, webPhotoHistory: action.webPhotoHistory, webPhotoOnly: action.webPhotoOnly,
+                ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && { webDocuments: action.webDocuments, webImage: action.webImage, webPhotoHistory: action.webPhotoHistory, webPhotoOnly: action.webPhotoOnly,
                   webRoom: groupAtSend && [groupAtSend.memberIds,groupAtSend.defaultResponder,groupAtSend.turnsPerMember??1], webMembers: Object.fromEntries(executionBotsBeforeAction.map(b=>[b.id,(action.webImage && b.imageModelSelection)||b.modelSelection])) }),
                 text: await roomAdvisorText(action.text),
                 replyToId: action.replyToId,

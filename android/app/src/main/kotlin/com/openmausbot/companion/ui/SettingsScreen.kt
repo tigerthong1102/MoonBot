@@ -224,6 +224,7 @@ fun SettingsScreen(
                 key(account.id) {
                     SettingsSection(stringResource(R.string.usage_account)) {
                         if (status != Session.Status.Unauthorized) AiPlansButton()
+                        AccountTranscriptButton(session, account.id)
                         AccountUsageButton(session, account.id)
                         MobileSecurityButton(account)
                     }

@@ -9,7 +9,7 @@ export function verifyDesktopRuntime(archive, sourceRoot) {
     "electron/main.mjs", "electron/ga4.mjs", "electron/desktop-privacy.mjs", "electron/startup-cache-eviction.mjs",
     "electron/mobile-account-chat-window.mjs", "electron/native-mobile-account.mjs",
     "electron/mobile-chat/index.html", "electron/mobile-chat/account.css",
-    "electron/mobile-chat/account.js", "electron/mobile-chat/tools.js", "electron/mobile-chat/preload.cjs",
+    "electron/mobile-chat/account.js", "electron/mobile-chat/tools.js", "electron/mobile-chat/transcript.js", "electron/mobile-chat/preload.cjs",
     "apps/ai-pilot/usage-view.js", "apps/ai-pilot/mobile-ai-routine-ui.js", "apps/ai-pilot/mobile-reminder-ui.js",
     "cloudflare/control-plane/inbox/skin-css.mjs", "src/styles.css",
     "shared/localization/registry.json",

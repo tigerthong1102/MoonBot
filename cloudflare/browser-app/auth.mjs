@@ -1,3 +1,4 @@
+import {historyQuery,transcriptReply} from "../../shared/account-transcript.mjs";
 import {browserBinding,browserSeconds,renewAfter} from "./browser-session.mjs";
 import {proxyDiscovery} from "./discovery-proxy.mjs";
 import {connectProvider,flowCookie,startOpenRouter} from "./openrouter.mjs";
@@ -150,6 +151,29 @@ export async function authorize(request, env, dispatch) {
   const user = auth.temporary ? {id:auth.userId,name:"Temporary workspace"} : await identity(auth.token);
   if (user?.id !== auth.userId) return ended();
   const owner = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode((auth.temporary ? "startupbot-web-temporary/" : "startupbot-web-v1/") + user.id))), b => b.toString(16).padStart(2,"0")).join("");
+  if (post && path==="/api/account-history") {
+    if (auth.temporary || !sid) return fail(403,"Sign in with your account");
+    if (!env.MOBILE_HISTORY) return fail(503,"History unavailable");
+    const input=transcriptReply(await readBody(request,53248));
+    if (!input || url.search) return fail(400,"Invalid request");
+    try {
+      if (!await browserBinding(env,auth,auth.id)) return ended();
+      const {status}=await env.MOBILE_HISTORY.reply({account:user.id,email:user.email,token:auth.token},input);
+      if ((await identity(auth.token))?.id!==user.id || !await browserBinding(env,auth,auth.id)) return ended();
+      return status===200 ? json({ok:true}) : fail([402,403,409,429].includes(status)?status:503,"Reply unavailable");
+    } catch { return fail(503,"Reply unavailable"); }
+  }
+  if (!write && path==="/api/account-history") {
+    if (auth.temporary || !sid) return fail(403,"Sign in with your account");
+    const query=historyQuery(url);
+    if (!query) return fail(400,"Invalid request");
+    if(!env.MOBILE_HISTORY) return fail(503,"History unavailable");
+    try {
+      const page=await env.MOBILE_HISTORY.read(user.id,query);
+      if ((await identity(auth.token))?.id!==user.id || !await browserBinding(env,auth,auth.id)) return ended();
+      return page ? json(page) : fail(404,"Conversation unavailable");
+    } catch { return fail(503,"History unavailable"); }
+  }
   if(post && path==="/api/web/discovery")return proxyDiscovery(account,auth,await readBody(request,16384),json);
 
   if (startRouter) {

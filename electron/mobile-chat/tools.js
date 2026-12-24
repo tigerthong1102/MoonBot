@@ -1,6 +1,8 @@
 import { installReminders } from "../../apps/ai-pilot/mobile-reminder-ui.js";
 import { installAiRoutines } from "../../apps/ai-pilot/mobile-ai-routine-ui.js";
 
+import {installTranscript} from "./transcript.js";
+
 export function installAccountTools({ el, t, call, run, read, view, locale, expire, resume, select, resetHistory }) {
   const dialog = el("tools");
   const owner = crypto.randomUUID();
@@ -43,7 +45,9 @@ export function installAccountTools({ el, t, call, run, read, view, locale, expi
   };
   const clearReminders = installReminders(planner);
   const clearSchedules = installAiRoutines(planner);
+  const clearTranscript=installTranscript({el,call,t,expire});
   function close() {
+    clearTranscript();
     generation++;
     dialog.close();
     clearReminders();

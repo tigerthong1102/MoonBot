@@ -1,3 +1,4 @@
+import { BrowserAccountHistory } from "./BrowserAccountHistory";
 import { AttachmentStorageSettings } from "./AttachmentStorageSettings";
 import { BrowserProfileImport } from "./BrowserProfileImport";
 import { useEffect, useState } from "react";
@@ -33,6 +34,7 @@ export function WebData(){
         <SettingsLinkRow title={t("settings.general.privacy")} onClick={()=>go("privacy")}/>
       </SettingsRows>}
     </SettingsGroup>
+    <BrowserAccountHistory/>
     {stats && <SettingsGroup label={copy("Recent AI requests","Yêu cầu AI gần đây")} block="activity">
       {stats.recent.length?<SettingsRows>{stats.recent.map(({started,state},i)=>
         <SettingRow key={i} title={new Date(started).toLocaleString()}>{state==="done"?copy("Completed","Hoàn tất"):state==="running"?copy("Started","Đã bắt đầu"):copy("Failed","Thất bại")}</SettingRow>)}</SettingsRows>:

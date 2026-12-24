@@ -29,14 +29,18 @@ export function efforts(id,model) {
 // credential entitlements can still vary, so do not retry a rejected image.
 export function imageInput(id,model) {
   switch(id) {
-    case "openai":return /^gpt-(4o|4\.1|[56])([.-]|$)/.test(model);
+    case "openai":return /^(?:gpt-(?:4o|4\.1|[5-9])|o3|o4-mini)(?:[.-]|$)/.test(model) && !model.startsWith("o3-mini");
     case "anthropic":return model?.startsWith("claude-") ?? false;
     case "gemini":return model?.startsWith("gemini-") ?? false;
-    case "grok":return model?.startsWith("grok-4") ?? false;
-    case "mistral":return /^(mistral-(small|medium|large)|ministral-)/.test(model);
+    case "grok":return /^grok-(?:[4-9]|.*vision)/.test(model);
+    case "mistral":return /^(mistral-(small|medium|large)|ministral-|pixtral-)/.test(model);
     case "glm":return /\d[vV]/.test(model);
-    case "kimi":return /^kimi-k2\.[5-9]/.test(model);
-    case "qwen": case "groq": case "openrouter":return /vl|vision|gpt-(4o|4\.1|5|6)|claude-|gemini-|qwen3\.5|llama-4/i.test(model);
+    case "kimi":return /^kimi-k(?:2\.[5-9]|[3-9])/.test(model);
+    case "deepseek":return model==="deepseek-flash";
+    case "minimax":return /^minimax-m(?:3(?:\.1)?|4)(?:-(?:highspeed|flash|lightning))?$/i.test(model);
+    case "qwen":return /^qwen(?:[\d.]*-vl-|(?:3\.[5-8]|4)-(?:plus|flash|max|[\d.]+b))/i.test(model);
+    case "groq":return /llama-4-(?:scout|maverick)/i.test(model);
+    case "openrouter":return /-vl-|vision|gpt-(4o|4\.1|5|6)|claude-|gemini-|qwen3\.[56]-(?!coder)|llama-4-|grok-4|glm-[\d.]+v|kimi-k(?:2\.[5-9]|3)/i.test(model);
     default:return false;
   }
 }

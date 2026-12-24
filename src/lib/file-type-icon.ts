@@ -16,7 +16,7 @@ const ICON_BY_EXTENSION = new Map<string, LucideIcon>();
 const kinds: Array<[LucideIcon, string]> = [
   [FileText, "pdf txt log"],
   [FileType, "doc docx odt rtf pages"],
-  [FileSpreadsheet, "xls xlsx xlsm csv tsv ods numbers"],
+  [FileSpreadsheet, "xls xlsx xlsb xlsm csv tsv ods numbers"],
   [Presentation, "ppt pptx odp key"],
   [FileCode, "md markdown mdx json yaml yml toml xml html htm css js mjs cjs jsx ts tsx py rb go rs java c h cpp sh ps1 sql"],
   [FileImage, "png jpg jpeg gif webp svg bmp heic heif avif tif tiff ico"],

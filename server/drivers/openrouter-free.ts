@@ -1,6 +1,7 @@
 // Modified for StartupBot.
 // OpenRouter refuses every paid model with HTTP 402 for an account that never bought credit (its /key reports
 // `is_free_tier`), so such a key defaults to a free model that can call tools. OpenRouter names free models "<id>:free".
+import { advertisedImageInput } from "../../shared/model-image-input.ts";
 import { createHash } from "node:crypto";
 import type { ModelCatalog, ProviderInstance } from "../contracts.ts";
 import { checkProviderKey } from "../provider-key-check.ts";
@@ -66,9 +67,7 @@ export function freeLabel(label: string, row: OpenRouterModelRow): string {
 /** Models whose listing names their input kinds without images; sending one an image fails with HTTP 404. */
 export function textOnlyModels(rows: readonly OpenRouterModelRow[]): string[] {
   return rows.flatMap((row) => {
-    const inputs = row.architecture && typeof row.architecture === "object"
-      ? (row.architecture as { input_modalities?: unknown }).input_modalities : undefined;
-    return typeof row.id === "string" && Array.isArray(inputs) && !inputs.includes("image") ? [row.id] : [];
+    return typeof row.id === "string" && advertisedImageInput(row) === false ? [row.id] : [];
   });
 }
 

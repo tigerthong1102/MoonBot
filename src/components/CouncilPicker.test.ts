@@ -10,7 +10,7 @@ import { CouncilPicker } from "./CouncilPicker";
 import { boardRoster } from "./KenBoardSetup";
 import { RoomMoreMenu } from "./RoomMoreMenu";
 import { KenTaskStatus, statusAvailable, taskPhase } from "./KenTaskStatus";
-import type { Group, GroupTask } from "@/state/store";
+import type { Group, GroupTask, Message } from "@/state/store";
 
 vi.mock("./room-feed/use-room-feed", () => ({ useRoomFeed: () => false }));
 const bots = [
@@ -78,6 +78,23 @@ it("shows the current task only, keeps stale edits out and never calls a reply c
     expect(dialog.querySelector("[role=alert]")).not.toBeNull();
     expect(dialog.querySelector("textarea")!.disabled).toBe(true);
   } finally { root.unmount(); container.remove(); }
+});
+
+it("keeps the Ken calculation intact in the bold report heading and the explanation", () => {
+  const root = createRoot(document.createElement("div"));
+  const group = { id: "team", name: "Scope" } as Group;
+  const task = { threadId: "fork", title: "Displayed", createdAt: 123 } as GroupTask;
+  const text = "**10%×300=30 USD** Check 20%×300=60";
+  const messages = [{ id: "ken", role: "bot", kind: "text", kenDecision: "solo", text, at: 456 }] as Message[];
+  try {
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task, close() {}, messages })));
+    const line = [...document.querySelectorAll("dialog p")].find(p => p.textContent === "10%×300=30 USD Check 20%×300=60");
+    expect(line?.querySelectorAll("strong wbr")).toHaveLength(2);
+    expect(line?.querySelectorAll('bdi[dir="ltr"]')).toHaveLength(2);
+    expect(line?.querySelectorAll('bdi > bdo[dir="ltr"]')).toHaveLength(2);
+    expect(line?.querySelectorAll("wbr")).toHaveLength(4);
+    expect(messages[0].text).toBe(text);
+  } finally { root.unmount(); }
 });
 
 it("binds operating reviews to the visible task when the group is focused elsewhere", async () => {
@@ -343,7 +360,7 @@ it("marks the last report as historical when a newer statement is blocked and di
     save.mockResolvedValue({ seats: [], schedule: {
       state: "blocked", failure: "expired", pending: true, due: Date.now(), ratings: [], count: 1,
       config: { goal: "Margin", warning: 20, unit: "USD" },
-      last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0, basis: "Previous advice" }, advice: [],
+      last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0, basis: "Previous advice 10%×300=30" }, advice: [],
         evidence: { combined: [{ ids: ["H7", "T"], days: 30, byPick: [34, -50], noAction: -210, withoutOrders: { cover: "H7", expected: -86 } }],
           checks: [{ id: "H7", days: 30, protect: 0, alternative: 1, cases: [
           { origin: "ledger", source: "Latest", trials: 100, affected: 80, net: 69, noAction: -160, withoutOrders: { cover: "H7", expected: -67 } },
@@ -360,7 +377,8 @@ it("marks the last report as historical when a newer statement is blocked and di
     expect(node.querySelector("button")!.disabled).toBe(true);
     const historical = node.querySelector<HTMLDetailsElement>("details details")!;
     expect(historical.open).toBe(false);
-    expect(historical.textContent).toContain("Previous advice");
+    expect(historical.textContent).toContain("Previous advice 10%×300=30");
+    expect(historical.querySelectorAll("wbr")).toHaveLength(2);
     expect(historical.textContent).toContain("H7 + T");
     expect(historical.querySelector("details")?.open).toBe(false);
     expect(historical.textContent).toContain("34 USD");

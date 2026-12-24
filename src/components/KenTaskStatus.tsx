@@ -1,3 +1,4 @@
+import { KenFigures } from "./KenFigures";
 import { KenCycle } from "./KenCycle";
 import { Activity, ArrowRight, CircleAlert, ClipboardList, MessageSquareText } from "lucide-react";
 import { roomQuestion } from "@/lib/replies";
@@ -43,7 +44,7 @@ function KenReport({ messages, task, close }: { messages: readonly Message[]; ta
     {lines.map((line, index) => {
       const [, heading, body] = /^\*\*([^*]{1,55})\*\*\s*(.+)$/u.exec(line) ?? [];
       return <p key={index} dir="auto" className="mt-2 break-words leading-relaxed">
-        {heading && <strong>{heading} </strong>}{(body ?? line).replaceAll("**", "")}
+        {heading && <strong><KenFigures text={heading}/> </strong>}<KenFigures text={(body ?? line).replaceAll("**", "")}/>
       </p>;
     })}
     <button type="button" onClick={jump} className="mt-2 ui-button touch:min-h-11 touch:min-w-11 gap-1">

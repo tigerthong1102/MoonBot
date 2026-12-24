@@ -671,3 +671,102 @@ it.each(["en","vi"])("previews the latest direct answer and pins the approved tu
     expect(decision(held)).not.toContain("Old choice");
   }
 });
+
+it("allows wrapping a Ken calculation at operators without modifying the copied evidence", async () => {
+  const { reading } = await import("./opc-reading.js");
+  const source = "**Kho** 120−20−20%×90%×200−10%×300=34 USD\n3,75%×1.200=45 ۱۰٪×۳۰۰\nhttps://a.test/?n=10+20 2026-02-01 ABC=42 -8 1/2";
+  const report = reading(node, source);
+  expect(report.textContent).toBe(source);
+  expect([...report.querySelectorAll("wbr")].map(b => b.previousSibling.textContent.at(-1)).join("")).toBe("−−××−×=×=×");
+  expect(report.querySelector("a")).toBeNull();
+});
+
+it("keeps numeric breaks inside Ken headings and bold text without changing the original report", async () => {
+  const { reading } = await import("./opc-reading.js");
+  const formula = "120−20−20%×90%×200−10%×300=34 USD";
+  const source = `# ${formula}\n**${formula}** confirmed\n**https://a.test/?n=10+20**`;
+  const report = reading(node, source);
+  expect(report.textContent).toBe(source);
+  const headings = [...report.querySelectorAll("b")];
+  expect(headings.map(h => h.querySelectorAll("wbr").length)).toEqual([7, 7, 0]);
+  expect(headings[0].textContent).toBe(formula);
+  expect(report.querySelector("a")).toBeNull();
+});
+
+it("isolates complete arithmetic in RTL prose and keeps the currency separator", async () => {
+  const { reading } = await import("./opc-reading.js");
+  const source = "לפני 120−20 אחרי (120)×(300)×(450)×(520)\u00a0EUR";
+  const report = reading(node, source);
+  expect(report.textContent).toBe(source);
+  const runs = [...report.querySelectorAll('bdi[dir="ltr"]')];
+  expect(runs.map(run => run.textContent)).toEqual(["120−20", "(120)×(300)×(450)×(520)"]);
+  expect(runs[1].querySelectorAll("wbr")).toHaveLength(3);
+  const grouped = "לפני 1\u202f200−20 אחרי ١\u00a0٢٠٠−٢٠\u00a0EUR";
+  const paragraph = reading(node, grouped);
+  expect(paragraph.textContent).toBe(grouped);
+  expect([...paragraph.querySelectorAll('bdi > bdo[dir="ltr"]')].map(el => el.textContent))
+    .toEqual(["1\u202f200−20", "١\u00a0٢٠٠−٢٠"]);
+});
+
+it("keeps sentence punctuation outside Ken calculation direction overrides", async () => {
+  const { reading } = await import("./opc-reading.js");
+  for (const mark of [",", ".", "?", "،", "؟", "。"]) {
+    const source = "לפני “120−20”" + mark + " 120−20" + mark;
+    const report = reading(node, source);
+    expect(report.textContent).toBe(source);
+    expect([...report.querySelectorAll("bdi")].map(run => run.textContent)).toEqual(["120−20", "120−20"]);
+  }
+});
+
+it("keeps localized percentages and explicit ASCII equations intact", async () => {
+  const { reading } = await import("./opc-reading.js");
+  const equations = ["20\u00a0%×300=60", "٢٠\u202f٪×٣٠٠=٦٠", "7-2=8", "4*5=7", "30/3=10"];
+  const source = [...equations, "2026-02-01", "1/2", "-8"].join(" ");
+  const report = reading(node, source);
+  expect(report.textContent).toBe(source);
+  const runs = [...report.querySelectorAll("bdi")];
+  expect(runs.map(el => el.textContent)).toEqual(equations);
+  expect(runs.map(el => el.querySelectorAll("wbr").length)).toEqual([2, 2, 2, 2, 2]);
+});
+
+it("isolates spaced calculations and signed operands including locale-formatted percentages", async () => {
+  const { reading } = await import("./opc-reading.js");
+  const percent = new Intl.NumberFormat("ar-EG", { style: "percent" }).format(0.2);
+  for (const equation of ["120−20 = 100", "120 − 20", percent + "×٣٠٠=٦٠", "10÷−2", "10−20=−10", "10÷-2"]) {
+    const source = "לפני " + equation + " אחרי";
+    const report = reading(node, source);
+    expect(report.textContent).toBe(source);
+    expect(report.querySelector("bdi")?.textContent).toBe(equation);
+    expect(report.querySelectorAll("wbr")).toHaveLength(equation.includes("=") ? 2 : 1);
+  }
+});
+
+it("keeps unary signs with Arabic digits and prose delimiters outside numeric runs", async () => {
+  const { reading } = await import("./opc-reading.js");
+  const expression = "٣×\u061c-١٢";
+  const source = "المجموع (بعد " + expression + ") اليوم 10÷2=5,000USD 10÷2=5.000USD";
+  const report = reading(node, source);
+  expect(report.textContent).toBe(source);
+  expect([...report.querySelectorAll("bdi")].map(el => el.textContent)).toEqual([expression]);
+  expect(report.querySelectorAll("wbr")).toHaveLength(1);
+});
+
+it("preserves balanced operands and separately formatted percentages", async () => {
+  const { reading } = await import("./opc-reading.js");
+  const source = "Cost (net 3×2) + (4×5) and 20%×30%\u00a010%×50%";
+  const report = reading(node, source);
+  expect(report.textContent).toBe(source);
+  expect([...report.querySelectorAll("bdi")].map(el => el.textContent)).toEqual(["3×2", "(4×5)", "20%×30%", "10%×50%"]);
+});
+
+it("leaves connectors between calculations outside the directional override", async () => {
+  const { reading } = await import("./opc-reading.js");
+  const loss = reading(node, "Net loss (FY 2025) −4×5=−20");
+  expect(loss.querySelector("bdi")?.textContent).toBe("−4×5=−20");
+  for (const op of ["+", "×", "−", "÷", " + ", "× ", " ×"]) {
+    const source = "Cost (net 3×2)" + op + "(4×5)";
+    const report = reading(node, source);
+    expect(report.textContent).toBe(source);
+    expect([...report.querySelectorAll("bdi")].map(el => el.textContent)).toEqual(["3×2", "(4×5)"]);
+  }
+});

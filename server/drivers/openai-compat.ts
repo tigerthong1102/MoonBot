@@ -442,7 +442,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
             id,
             label: openRouter ? freeLabel(label, row) : label,
             ...(contextWindow ? { contextWindow } : {}),
-            ...(tokenRates ? { tokenRates:{...tokenRates,expiresAt:Date.now()+86_400_000} } : {}),
+            ...(tokenRates ? { tokenRates:{...tokenRates,expiresAt:Date.now()+86_400_000}, priceApplicable:true } : {}),
             ...(takesEffort(id) ? { variants: EFFORT_CHOICES } : {}),
             ...(config.catalog === "openai" || glm ? {} : { custom: true }),
           });

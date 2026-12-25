@@ -17,6 +17,16 @@ test("key-scoped chat catalog has no 170-model truncation; prices don't grant ac
   assert.equal(row.tokenRates.outputUsdPerMillion,.5);assert.equal(row.tokenRates.estimated,true);assert.ok(row.tokenRates.expiresAt>Date.now());
 });
 
+test("native price applicability requires an authenticated, verified exact API catalog member", () => {
+  const choice=provider("openrouter"), id="vendor/model", rates=new Map([[id,{inputUsdPerMillion:0.5,outputUsdPerMillion:1,expiresAt:Date.now()+60000}],["vendor/unlisted",{inputUsdPerMillion:1,outputUsdPerMillion:2,expiresAt:Date.now()+60000}]]), m=new Map();
+  const row=(connected,state,model=id)=>webInstance(choice,model,[model],connected,m,m,rates,state).models.options[0];
+  assert.equal(row(true,{verified:true,ids:[id]}).priceApplicable,true);
+  assert.equal(row(false,{verified:true,ids:[id]}).priceApplicable,undefined);
+  assert.equal(row(true,{verified:false,ids:[id]}).priceApplicable,undefined);
+  assert.equal(row(true,undefined).priceApplicable,undefined);
+  assert.equal(row(true,{verified:true,ids:[id]},"vendor/unlisted").priceApplicable,undefined);
+});
+
 test("bounded Anthropic pagination uses vendor origin and reveals late eligible models, not external instructions",async t=>{
   const paths=[];t.mock.method(globalThis,"fetch",async(u,init)=>{
     u=new URL(u);paths.push(u);assert.equal(u.origin,"https://api.anthropic.com");assert.equal(init.method,"GET");

@@ -130,6 +130,18 @@ class Session(
             }
         }
     private var token: String? = null
+
+    /** Device unlock is necessary but insufficient: local Twin access needs an active account. */
+    val phoneTwinScope: PhoneTwinScope?
+        get() {
+            if (_restoreState.value != RestoreState.Ready ||
+                (_status.value != Status.Live && _status.value !is Status.Offline) ||
+                token?.startsWith("sb_mobile_") != true) return null
+            val owner = _connection.value?.let { PhoneTwinOwner.from(it) } ?: return null
+            if (client?.connection?.let { PhoneTwinOwner.from(it) } != owner) return null
+            return PhoneTwinScope(owner, _clientEpoch.value)
+        }
+
     private var rotation = CandidateRotation(emptyList())
     private var streamJob: Job? = null
     private var endpointRefreshJob: Job? = null

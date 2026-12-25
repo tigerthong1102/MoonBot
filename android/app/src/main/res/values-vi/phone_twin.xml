@@ -45,4 +45,7 @@
     <string name="twin_profile_revised">Câu trả lời đã sửa</string>
     <string name="twin_profile_review">Lưu để xem xét</string>
     <string name="phone_twin_sensitive">Hãy bỏ thông tin đăng nhập hoặc thanh toán trước khi lưu. Nội dung bị chặn chưa được lưu.</string>
+    <string name="phone_twin_account_required">Đăng nhập tài khoản StartupBot để truy cập AI Twin.</string>
+    <string name="phone_twin_account_storage">Bài học chỉ lưu trên điện thoại này cho tài khoản đang đăng nhập, không đồng bộ sang thiết bị khác.</string>
+    <string name="phone_twin_unassigned_legacy">Các bài học cũ trên điện thoại này chưa được gắn với tài khoản và chưa được nhập.</string>
 </resources>

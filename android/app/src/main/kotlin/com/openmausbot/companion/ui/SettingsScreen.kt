@@ -174,7 +174,10 @@ fun SettingsScreen(
 
     var showingLocalTwin by remember(connection?.id) { mutableStateOf(false) }
     if (showingLocalTwin) {
-        PhoneTwinChatScreen { showingLocalTwin = false }
+        val epoch by session.clientEpoch.collectAsState()
+        val restoreState by session.restoreState.collectAsState()
+        val twinScope = remember(connection, status, epoch, restoreState) { session.phoneTwinScope }
+        PhoneTwinChatScreen(twinScope, { session.phoneTwinScope }) { showingLocalTwin = false }
         return
     }
     var showingTwin by remember(connection?.id) { mutableStateOf(false) }

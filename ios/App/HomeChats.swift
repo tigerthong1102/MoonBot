@@ -14,26 +14,24 @@ struct HomeChats: View {
                                       now: now.timeIntervalSince1970 * 1_000)
         let entries = snapshot.recentChats
         HStack {
-            Group {
-                if entries.count == 1 {
-                    Text("Continue")
-                } else {
-                    Text("Recent chats", tableName: "ThreadShortcuts")
+            if entries.count > 1 {
+                Text("Recent chats", tableName: "ThreadShortcuts")
+                    .font(.title3.bold())
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if !session.state.updates.isEmpty {
+                Spacer()
+                Button(action: showUpdates) {
+                    Image(systemName: "bell.badge")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(Color.accentColor, Color.primary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Updates")
+                .accessibilityIdentifier("updates-button")
             }
-            .font(.title3.bold())
-            .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Button(action: showUpdates) {
-                Image(systemName: session.state.updates.isEmpty ? "bell" : "bell.badge")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color.accentColor, Color.primary)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Updates")
-            .accessibilityIdentifier("updates-button")
         }
         .padding(.leading, CompanionLayout.listInset)
         .padding(.trailing, 10)
@@ -57,39 +55,6 @@ struct HomeChats: View {
         ForEach(entries) { entry in
             HomeChatRow(entry: entry, activity: activity, last: entry.id == entries.last?.id)
         }
-        if entries.count <= 1 {
-            VStack(alignment: .leading, spacing: CompanionLayout.rowGap) {
-                Text("Shortcuts", tableName: "ThreadShortcuts")
-                    .font(.title3.bold())
-                    .accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
-                    NavigationLink { ConnectedComputersView() } label: {
-                        shortcut(Text("Computers"), icon: "laptopcomputer")
-                    }
-                    .accessibilityIdentifier("computers-shortcut")
-                    Divider().padding(.leading, 16 + 26 + CompanionLayout.rowGap)
-                    NavigationLink { PhoneTwinChatView() } label: {
-                        shortcut(Text("On-device AI Twin", tableName: "PhoneTwin"), icon: "iphone")
-                    }
-                }
-                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20))
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, CompanionLayout.listInset)
-            .padding(.top, CompanionLayout.listInset)
-        }
-    }
-
-    private func shortcut(_ title: Text, icon: String) -> some View {
-        HStack(spacing: CompanionLayout.rowGap) {
-            Image(systemName: icon).frame(width: 26)
-            title
-            Spacer()
-            Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-        }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 56)
-        .contentShape(Rectangle())
     }
 }
 

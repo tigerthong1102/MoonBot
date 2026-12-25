@@ -382,6 +382,29 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testQuietHomeOmitsRedundantShortcutsAndEmptyUpdates() {
+        for empty in [false, true] {
+            let app = launchPreview(standalone: true, computerHelp: true, home: true, quietHome: true, emptyHome: empty)
+            if empty {
+                XCTAssertTrue(app.staticTexts["No threads yet"].waitForExistence(timeout: 5))
+            } else {
+                XCTAssertTrue(app.buttons["home-thread.preview-help"].waitForExistence(timeout: 5))
+            }
+            XCTAssertFalse(app.staticTexts["Continue"].exists)
+            XCTAssertFalse(app.staticTexts["Recent chats"].exists)
+            XCTAssertFalse(app.staticTexts["Shortcuts"].exists)
+            XCTAssertFalse(app.buttons["computers-shortcut"].exists)
+            XCTAssertFalse(app.buttons["updates-button"].exists)
+            app.buttons["Settings"].tap()
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Computers"].exists)
+            app.swipeUp()
+            XCTAssertTrue(app.staticTexts["On-device AI Twin"].exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testUpdatesKeepSiblingThreadsSeparate() {
         let app = launchPreview(home: true)
         let updates = app.buttons["updates-button"]
@@ -492,7 +515,7 @@ final class ThreadNavigationUITests: XCTestCase {
     #endif
 
     @MainActor
-    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil) -> XCUIApplication {
+    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.terminate()
@@ -505,6 +528,8 @@ final class ThreadNavigationUITests: XCTestCase {
             "-companion.onboarding.notificationsSeen", "YES"
         ]
         if computerHelp { app.launchArguments.append("-computer-help-preview") }
+        if quietHome { app.launchArguments.append("-quiet-home-preview") }
+        if emptyHome { app.launchArguments.append("-empty-home-preview") }
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
         if let deletion {
             app.launchArguments.append("-deletion-preview")

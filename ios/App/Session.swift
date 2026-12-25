@@ -288,7 +288,19 @@ final class Session: ObservableObject {
             } else {
                 connections = [preview]
             }
-            state.hydrate(fleet)
+            var initialFleet = fleet
+            // The existing computer-help fixture has idle threads. Limit it to
+            // one or zero for first-use Home layout regression tests only.
+            if arguments.contains("-quiet-home-preview"), previewResource == "ComputerPreview" {
+                initialFleet.groups = []
+                if arguments.contains("-empty-home-preview") {
+                    initialFleet.bots = []
+                } else if var bot = fleet.bots.first {
+                    bot.tasks = bot.tasks.map { Array($0.prefix(1)) }
+                    initialFleet.bots = [bot]
+                }
+            }
+            state.hydrate(initialFleet)
             status = arguments.contains("-offline-computer-preview") ? .offline("Offline") : .live
             return
         }

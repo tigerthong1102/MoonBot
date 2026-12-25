@@ -2492,25 +2492,56 @@ final class Session: ObservableObject {
     }
 
 
-    func loadConnectorCatalog() async -> ConnectorCatalog? {
-        let requestGeneration = runtimeGeneration
-        guard let client else { return nil }
-        do { return try currentResult(try await client.connectorCatalog(), using: client, generation: requestGeneration) }
-        catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return nil }
+    struct ConnectorScope: Hashable {
+        let connectionID: String
+        let clientRevision: UUID
     }
 
-    func loadAllConnectorStatuses() async -> ConnectorStatuses? {
-        let requestGeneration = runtimeGeneration
-        guard let client else { return nil }
-        do { return try currentResult(try await client.allConnectorStatuses(), using: client, generation: requestGeneration) }
-        catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return nil }
+    /// An ID can be paired again with a different credential. Both values, admin capability and
+    /// the live state must still match when using inventory or handing a URL to the browser.
+    var connectorScope: ConnectorScope? {
+        guard status == .live, !isMobileAccount, canAdminister, let id = connection?.id else { return nil }
+        return ConnectorScope(connectionID: id, clientRevision: clientRevision)
     }
 
-    func authorizeConnector(_ slug: String, alias: String?) async -> URL? {
-        let requestGeneration = runtimeGeneration
-        guard let client else { return nil }
-        do { return try currentResult(try await client.authorizeConnector(slug: slug, alias: alias), using: client, generation: requestGeneration) }
-        catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return nil }
+    private var pendingConnectorAuthorization: (scope: ConnectorScope, nonce: UUID)?
+
+    private func connectorResult<Value>(in scope: ConnectorScope,
+                                         _ operation: (CompanionClient) async throws -> Value) async -> Value? {
+        guard !Task.isCancelled, connectorScope == scope, let client,
+              client.connection.id == scope.connectionID else { return nil }
+        do {
+            let value = try await operation(client)
+            guard !Task.isCancelled, connectorScope == scope else { return nil }
+            return value
+        } catch {
+            if !Task.isCancelled, connectorScope == scope { actionError = error.localizedDescription }
+            return nil
+        }
+    }
+
+    func loadConnectorCatalog(in scope: ConnectorScope) async -> ConnectorCatalog? {
+        await connectorResult(in: scope) { try await $0.connectorCatalog() }
+    }
+
+    func loadAllConnectorStatuses(in scope: ConnectorScope) async -> ConnectorStatuses? {
+        await connectorResult(in: scope) { try await $0.allConnectorStatuses() }
+    }
+
+    /// The main actor serializes admission and the synchronous external handoff. The caller's
+    /// presentation can also expire while the paired computer prepares an authorization URL.
+    func openConnectorAuthorization(_ slug: String, alias: String?, in scope: ConnectorScope,
+                                    whilePresented: @MainActor () -> Bool,
+                                    open: @MainActor (URL) -> Void) async {
+        guard !Task.isCancelled, connectorScope == scope, whilePresented(),
+              pendingConnectorAuthorization?.scope != scope else { return }
+        let nonce = UUID()
+        pendingConnectorAuthorization = (scope, nonce)
+        defer { if pendingConnectorAuthorization?.nonce == nonce { pendingConnectorAuthorization = nil } }
+        guard let url = await connectorResult(in: scope, { try await $0.authorizeConnector(slug: slug, alias: alias) }),
+              !Task.isCancelled, connectorScope == scope, whilePresented(),
+              pendingConnectorAuthorization?.nonce == nonce else { return }
+        open(url)
     }
 
     func refreshNotificationAuthorization() async {

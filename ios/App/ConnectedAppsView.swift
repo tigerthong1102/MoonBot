@@ -6,19 +6,55 @@ import UIKit
 /// A paired phone may list connectors and start authorization; connector revocation remains desktop-only.
 struct ConnectedAppsView: View {
     @EnvironmentObject private var session: Session
+
+    var body: some View {
+        Group {
+            if let scope = session.connectorScope {
+                ScopedConnectedAppsView(scope: scope).id(scope)
+            } else {
+                List {
+                    VStack(alignment: .leading, spacing: CompanionSpacing.small) {
+                        Label("Couldn't load", systemImage: "link").font(CompanionType.title)
+                        Text("Connect to your computer").font(CompanionType.content).foregroundStyle(.secondary)
+                    }.padding(.vertical, CompanionSpacing.small)
+                }
+            }
+        }
+        .navigationTitle("Connected Apps")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct ScopedConnectedAppsView: View {
+    struct AliasIntent {
+        let scope: Session.ConnectorScope
+        let card: ConnectorCard
+    }
+
+    let scope: Session.ConnectorScope
+    @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var scenePhase
     @State private var catalog: ConnectorCatalog?
     @State private var statuses: [String: ConnectorStatus]?
     @State private var credentialStoreUnreadable = false
     @State private var query = ""
-    @State private var aliasCard: ConnectorCard?
+    @State private var aliasCard: AliasIntent?
+    @State private var presentation = UUID()
+    @State private var visible = true
+    @State private var authorization: UUID?
     @State private var alias = ""
     @State private var loading = true
     @State private var refreshing = false
 
-    private var canAuthorize: Bool {
-        session.canAdminister && !session.isMobileAccount && session.status != .unauthorized
-            && catalog?.configured == true && statuses != nil && !credentialStoreUnreadable && !refreshing
+    private var confirmedInventory: Bool {
+        visible && session.connectorScope == scope && catalog?.configured == true
+            && statuses != nil && !credentialStoreUnreadable && !refreshing
+    }
+
+    private var canAuthorize: Bool { confirmedInventory && authorization == nil }
+
+    private func isCurrent(_ token: UUID) -> Bool {
+        !Task.isCancelled && visible && presentation == token && session.connectorScope == scope
     }
 
     private var cards: [ConnectorCard] {
@@ -98,9 +134,19 @@ struct ConnectedAppsView: View {
         .listSectionSpacing(CompanionSpacing.row)
         .contentMargins(.top, CompanionSpacing.small, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, CompanionSpacing.tapTarget)
-        .onAppear { ProductAnalytics.log(.connectors) }
-        .navigationTitle("Connected Apps")
-        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { visible = true; ProductAnalytics.log(.connectors) }
+        .onDisappear {
+            visible = false
+            presentation = UUID()
+            authorization = nil
+            aliasCard = nil
+            alias = ""
+            catalog = nil
+            statuses = nil
+            credentialStoreUnreadable = false
+            loading = true
+            refreshing = false
+        }
         .searchable(text: $query, prompt: "Search apps")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -117,21 +163,21 @@ struct ConnectedAppsView: View {
             if phase == .active, catalog != nil { Task { await load(statusOnly: true) } }
         }
         .alert("Account alias", isPresented: Binding(
-            get: { aliasCard != nil },
+            get: { visible && session.connectorScope == scope && aliasCard?.scope == scope },
             set: { if !$0 { aliasCard = nil } }
         )) {
             TextField("Work, Personal, Client…", text: $alias)
                 .textInputAutocapitalization(.words)
             Button("Cancel", role: .cancel) { aliasCard = nil }
             Button("Continue") {
-                guard let card = aliasCard else { return }
+                guard let intent = aliasCard, intent.scope == scope, session.connectorScope == scope else { return }
                 let value = String(alias.trimmingCharacters(in: .whitespacesAndNewlines).prefix(64))
                 aliasCard = nil
-                Task { await authorize(card, alias: value) }
+                startAuthorization(intent.card, alias: value)
             }
             .disabled(!canAuthorize || alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         } message: {
-            Text("An alias makes the account explicit when an agent uses more than one \(aliasCard?.label ?? "app") account.")
+            Text("An alias makes the account explicit when an agent uses more than one \(aliasCard?.card.label ?? "app") account.")
         }
     }
 
@@ -151,7 +197,7 @@ struct ConnectedAppsView: View {
                     .foregroundStyle(.secondary)
             } else if accounts.isEmpty, !isConnected, !isPending {
                 Button("Connect \(card.label)", systemImage: "plus.circle") {
-                    Task { await authorize(card, alias: nil) }
+                    startAuthorization(card, alias: nil)
                 }
                 .disabled(!canAuthorize)
             } else if accounts.isEmpty {
@@ -184,7 +230,7 @@ struct ConnectedAppsView: View {
 
                 Button("Add another account", systemImage: "person.crop.circle.badge.plus") {
                     alias = ""
-                    aliasCard = card
+                    aliasCard = AliasIntent(scope: scope, card: card)
                 }
                 .disabled(!canAuthorize || accounts.count >= 5)
             }
@@ -204,40 +250,63 @@ struct ConnectedAppsView: View {
     }
 
     private func load(statusOnly: Bool = false) async {
-        guard !refreshing else { return }
+        let token = presentation
+        guard isCurrent(token), !refreshing else { return }
         refreshing = true
-        defer { refreshing = false; loading = false }
-        if !statusOnly { catalog = await session.loadConnectorCatalog() }
+        defer {
+            if presentation == token { refreshing = false; loading = false }
+        }
+        if !statusOnly {
+            let fetched = await session.loadConnectorCatalog(in: scope)
+            guard isCurrent(token) else { return }
+            catalog = fetched
+            if let intent = aliasCard, fetched?.cards.contains(where: { $0.slug == intent.card.slug }) != true {
+                aliasCard = nil; alias = ""
+            }
+        }
         guard catalog != nil else {
             statuses = nil
             credentialStoreUnreadable = false
             return
         }
-        await refreshStatuses()
-    }
-
-    private func refreshStatuses() async {
-        guard let response = await session.loadAllConnectorStatuses() else {
-            if !Task.isCancelled {
-                // A failed refresh is not evidence a previously connected account is still active.
-                statuses = nil
-                credentialStoreUnreadable = false
-            }
+        let response = await session.loadAllConnectorStatuses(in: scope)
+        guard isCurrent(token) else { return }
+        guard let response else {
+            aliasCard = nil; alias = ""
+            statuses = nil
+            credentialStoreUnreadable = false
             return
         }
         credentialStoreUnreadable = !response.isAuthoritative
-        // An unreadable credential store is not evidence that an account has disconnected.
-        guard response.isAuthoritative else { return }
-        statuses = response.services
+        // Never turn unreadable credentials into a fabricated disconnection.
+        if response.isAuthoritative { statuses = response.services }
+        else { aliasCard = nil; alias = "" }
     }
 
-    private func authorize(_ card: ConnectorCard, alias: String?) async {
-        guard canAuthorize, let url = await session.authorizeConnector(card.slug, alias: alias) else { return }
-        guard await UIApplication.shared.open(url) else {
-            session.actionError = AppLanguage.message("The authorization page could not be opened. Try again after checking your browser restrictions.")
-            return
+    private func startAuthorization(_ card: ConnectorCard, alias: String?) {
+        guard canAuthorize, catalog?.cards.contains(where: { $0.slug == card.slug }) == true else { return }
+        let token = presentation
+        let nonce = UUID()
+        authorization = nonce
+        Task { @MainActor in
+            defer { if authorization == nonce { authorization = nil } }
+            await session.openConnectorAuthorization(card.slug, alias: alias, in: scope, whilePresented: {
+                isCurrent(token) && confirmedInventory && authorization == nonce && scenePhase == .active
+                    && catalog?.cards.contains(where: { $0.slug == card.slug }) == true
+            }, open: { url in
+                // Start synchronously on the main actor after the final scope/presentation check.
+                UIApplication.shared.open(url, options: [:]) { opened in
+                    guard !opened else { return }
+                    Task { @MainActor in
+                        if isCurrent(token) {
+                            session.actionError = AppLanguage.message("The authorization page could not be opened. Try again after checking your browser restrictions.")
+                        }
+                    }
+                }
+            })
         }
     }
+
 }
 
 private extension ConnectorAccount {

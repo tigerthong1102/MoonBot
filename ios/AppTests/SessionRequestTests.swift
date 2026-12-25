@@ -284,7 +284,7 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
-    private func exercise<Result: Sendable>(status: Int, body: String, replace: Bool, sameID: Bool = false, fleet: Fleet? = nil, operation: @escaping @MainActor (Session, Bot) async -> Result) async throws -> (Session, Result) {
+    private func exercise<Result: Sendable>(status: Int, body: String, replace: Bool, sameID: Bool = false, restartRuntime: Bool = true, fleet: Fleet? = nil, operation: @escaping @MainActor (Session, Bot) async -> Result) async throws -> (Session, Result) {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]
         let transport = URLSession(configuration: config)
@@ -302,7 +302,7 @@ final class SessionRequestTests: XCTestCase {
         await fulfillment(of: [started], timeout: 5)
         if replace {
             let next = Connection(id: sameID ? "old" : "new", name: "New fixture", host: "127.0.0.1", port: 19992)
-            session.replaceFixtureClient(CompanionClient(connection: next, token: "new-fixture-only", session: transport))
+            session.replaceFixtureClient(CompanionClient(connection: next, token: "new-fixture-only", session: transport), restartRuntime: restartRuntime)
             session.actionError = "current connection notice"
         }
         try DeferredResponseProtocol.finish(status: status, body: body)
@@ -379,9 +379,99 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
+    private func connectorURL(_ session: Session) async -> URL? {
+        guard let scope = session.connectorScope else { return nil }
+        var result: URL?
+        await session.openConnectorAuthorization("fixture", alias: nil, in: scope, whilePresented: { true }) { result = $0 }
+        return result
+    }
+
+    @MainActor
+    func testSameIDNewClientDropsOldConnectorInventoryAndOAuthHandoff() async throws {
+        let catalog = #"{"configured":true,"cards":[]}"#
+        let (_, returnedCatalog) = try await exercise(status: 200, body: catalog, replace: true,
+                                                      sameID: true, restartRuntime: false) { session, _ in
+            guard let scope = session.connectorScope else { return false }
+            return await session.loadConnectorCatalog(in: scope) != nil
+        }
+        XCTAssertFalse(returnedCatalog)
+        let statuses = #"{"configured":true,"services":{}}"#
+        let (_, returnedStatus) = try await exercise(status: 200, body: statuses, replace: true,
+                                                     sameID: true, restartRuntime: false) { session, _ in
+            guard let scope = session.connectorScope else { return false }
+            return await session.loadAllConnectorStatuses(in: scope) != nil
+        }
+        XCTAssertFalse(returnedStatus)
+        let (session, url) = try await exercise(status: 200, body: #"{"url":"https://fixture.invalid/authorize"}"#,
+                                               replace: true, sameID: true, restartRuntime: false) { session, _ in
+            await self.connectorURL(session)
+        }
+        XCTAssertNil(url)
+        XCTAssertEqual(session.actionError, "current connection notice")
+    }
+
+    @MainActor
+    func testAliasIntentOnPreviousPairingCannotPostUnderReplacementCredential() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "same", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let oldClient = CompanionClient(connection: connection, token: "fixture-A", session: transport)
+        let newClient = CompanionClient(connection: connection, token: "fixture-B", session: transport)
+        let session = Session(fixtureClient: oldClient)
+        let intent = try XCTUnwrap(session.connectorScope)
+        session.replaceFixtureClient(newClient, restartRuntime: false)
+        XCTAssertNotEqual(intent, session.connectorScope)
+        DeferredResponseProtocol.resetRequests()
+        DeferredResponseProtocol.started = {
+            try? DeferredResponseProtocol.finish(status: 200, body: #"{"url":"https://fixture.invalid/authorize"}"#)
+        }
+        var opened = false
+        await session.openConnectorAuthorization("fixture", alias: "Fixture alias", in: intent, whilePresented: { true }) { _ in opened = true }
+        XCTAssertFalse(opened)
+        XCTAssertTrue(DeferredResponseProtocol.requests().isEmpty)
+    }
+
+    @MainActor
+    func testDismissedAndDuplicateConnectorIntentsDoNotOpenOrPostTwice() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "same", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let client = CompanionClient(connection: connection, token: "fixture-only", session: transport)
+        let session = Session(fixtureClient: client)
+        let scope = try XCTUnwrap(session.connectorScope)
+        var presented = true
+        var opened = 0
+        let started = expectation(description: "One requested authorization")
+        DeferredResponseProtocol.resetRequests()
+        DeferredResponseProtocol.started = { started.fulfill() }
+        let pending = Task { @MainActor in
+            await session.openConnectorAuthorization("fixture", alias: "Fixture alias", in: scope, whilePresented: { presented }) { _ in opened += 1 }
+        }
+        await fulfillment(of: [started], timeout: 3)
+        let duplicateReturned = expectation(description: "Duplicate rejected without sending")
+        let duplicate = Task { @MainActor in
+            await session.openConnectorAuthorization("fixture", alias: "Fixture alias", in: scope, whilePresented: { true }) { _ in opened += 1 }
+            duplicateReturned.fulfill()
+        }
+        await fulfillment(of: [duplicateReturned], timeout: 2)
+        guard DeferredResponseProtocol.requests().map(\.httpMethod) == ["POST"] else {
+            pending.cancel(); duplicate.cancel(); transport.invalidateAndCancel()
+            return XCTFail("Expected one authorization request")
+        }
+        presented = false
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"url":"https://fixture.invalid/authorize"}"#)
+        await pending.value
+        XCTAssertEqual(opened, 0)
+    }
+
+    @MainActor
     func testLateConnectorAuthorizationCannotOpenForAnotherComputer() async throws {
         let (session, url) = try await exercise(status: 200, body: "{\"url\":\"https://fixture.invalid/authorize\"}", replace: true) { session, _ in
-            await session.authorizeConnector("fixture", alias: nil)
+            await self.connectorURL(session)
         }
         XCTAssertNil(url)
         XCTAssertEqual(session.actionError, "current connection notice")
@@ -390,7 +480,7 @@ final class SessionRequestTests: XCTestCase {
     @MainActor
     func testCurrentConnectorAuthorizationStillReturnsItsURL() async throws {
         let (session, url) = try await exercise(status: 200, body: "{\"url\":\"https://fixture.invalid/authorize\"}", replace: false) { session, _ in
-            await session.authorizeConnector("fixture", alias: nil)
+            await self.connectorURL(session)
         }
         XCTAssertEqual(url?.absoluteString, "https://fixture.invalid/authorize")
         XCTAssertNil(session.actionError)

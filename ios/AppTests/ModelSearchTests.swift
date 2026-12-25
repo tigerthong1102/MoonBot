@@ -22,4 +22,39 @@ final class ModelSearchTests: XCTestCase {
         XCTAssertEqual(models.filter { $0.matches("model 512") }.map(\.id), ["provider/route-512"])
         XCTAssertTrue(models.filter { $0.matches("unlisted") }.isEmpty)
     }
+    func testModelPriceDisplayPreservesScopeAndFreshness() throws {
+        let now = Date(timeIntervalSince1970: 1000)
+        let quote = try JSONDecoder().decode(ModelTokenRates.self, from: Data(#"{"inputUsdPerMillion":0.35,"outputUsdPerMillion":0.75,"expiresAt":1001000,"maxContextExclusive":32768,"estimated":true,"maxInputUsdPerMillion":1.25,"maxOutputUsdPerMillion":2.5}"#.utf8))
+        let en = ModelPriceDisplay(rates: quote, locale: Locale(identifier: "en_US"), now: now)
+        XCTAssertEqual(en.input, "≈0.35–1.25")
+        XCTAssertEqual(en.output, "≈0.75–2.5")
+        XCTAssertEqual(en.contextLimit, 32768)
+        let vi = ModelPriceDisplay(rates: quote, locale: Locale(identifier: "vi_VN"), now: now)
+        XCTAssertEqual(vi.input, "≈0,35–1,25")
+        XCTAssertNil(ModelPriceDisplay(rates: quote, locale: .current, now: now.addingTimeInterval(1)).input)
+        XCTAssertNil(ModelPriceDisplay(rates: nil, locale: .current, now: now).output)
+    }
+    func testBlockedOptionsCannotBecomeChatDefaultAndSubscriptionDoesNotShowRates() throws {
+        let json = #"{"instanceId":"provider","driverKind":"codex","access":"subscription","snapshot":{"state":"available","billing":"subscription"},"models":{"default":"blocked","options":[{"id":"blocked","label":"Blocked","orgBlocked":true},{"id":"cli","label":"CLI","needsCliUpdate":"9"},{"id":"vector","label":"Vector","unavailableInChat":true},{"id":"ok","label":"Chat","priceApplicable":true,"tokenRates":{"inputUsdPerMillion":1,"outputUsdPerMillion":3,"expiresAt":2000}}]}}"#
+        var instance = try JSONDecoder().decode(Instance.self, from: Data(json.utf8))
+        XCTAssertEqual(instance.models.chatChoices(includeDefault: true), ["ok"])
+        XCTAssertNil(instance.displayTokenRates(instance.models.options.last))
+        instance.access = "api"
+        instance.snapshot.billing = "metered"
+        XCTAssertNotNil(instance.displayTokenRates(instance.models.options.last))
+        instance.models.options[3].priceApplicable = nil
+        XCTAssertNil(instance.displayTokenRates(instance.models.options.last))
+    }
+
+    func testBoundedFormattingAndExpiry() throws {
+        let now = Date(timeIntervalSince1970: 1)
+        func rates(_ amount: String, expiry: String) throws -> ModelTokenRates {
+            try JSONDecoder().decode(ModelTokenRates.self, from: Data(("{" + "\"inputUsdPerMillion\":" + amount + ",\"outputUsdPerMillion\":" + amount + ",\"expiresAt\":" + expiry + "}").utf8))
+        }
+        let tiny = ModelPriceDisplay(rates: try rates("1e-300", expiry: "2000"), locale: Locale(identifier: "en_US"), now: now)
+        XCTAssertNotNil(tiny.input)
+        XCTAssertLessThan(tiny.input!.count, 24)
+        XCTAssertNil(ModelPriceDisplay(rates: try rates("1e300", expiry: "2000"), locale: .current, now: now).input)
+        XCTAssertNil(ModelPriceDisplay(rates: try rates("1", expiry: "1e300"), locale: .current, now: now).input)
+    }
 }

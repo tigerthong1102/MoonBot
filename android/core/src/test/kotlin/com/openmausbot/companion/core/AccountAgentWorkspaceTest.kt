@@ -174,7 +174,7 @@ class AccountAgentWorkspaceTest {
         assertEquals(listOf(group),both.groups)
     }
 
-    @Test fun optionalGroupHttpFailureDoesNotMasqueradeAsAuthFailure() = runBlocking {
+    @Test fun optionalGroupHttpFailureDoesNotMasqueradeAsAuthFailure() = runBlocking<Unit> {
         MockWebServer().use { server ->
             server.start()
             val client = CompanionClient(requireNotNull(Connection.parse(server.url("/").toString())), "paired-token")

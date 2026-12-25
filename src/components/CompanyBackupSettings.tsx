@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { ManagedDesktopState } from "../../electron/managed-desktop.mjs";
-import type { WorkspaceBackupSummary } from "../../shared/workspace-backup";
-import { activeLocale, t } from "@/lib/i18n";
+import { validWorkspaceBackupPassword, type WorkspaceBackupSummary } from "../../shared/workspace-backup";
+import type { LocaleKey } from "@/locales";
+import { companyBackupNotice, companyBackupNotices } from "@/lib/company-backup-notices";
+import { intlLocale, isolateLtr, t } from "@/lib/i18n";
 import { collectWorkspaceClientState, WORKSPACE_RESTORE_MARKER } from "@/lib/workspace-backup-client";
 import { Card, Switch } from "./SettingsPrimitives";
 import { WorkspaceBackupRestartNotice, WorkspaceBackupSummaryView } from "./WorkspaceBackupSettings";
@@ -12,12 +14,12 @@ type Dialog = { kind: "create" | "schedule" } | { kind: "restore" | "delete"; en
 const inputClass = "mt-1 w-full rounded-lg border border-hairline/50 bg-inset px-3 py-2 text-[14px] text-ink disabled:opacity-50";
 const bytes = (value: number) => {
   const power = value >= 1024 ** 3 ? 3 : value >= 1024 ** 2 ? 2 : 1;
-  return `${new Intl.NumberFormat(activeLocale(), { maximumFractionDigits: 2 }).format(value / 1024 ** power)} ${["", "KiB", "MiB", "GiB"][power]}`;
+  return `${new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 2 }).format(value / 1024 ** power)} ${["", "KiB", "MiB", "GiB"][power]}`;
 };
 const dateLabel = (entry: CompanyBackupEntry) => {
   const date = new Date(entry.completedAt ?? entry.createdAt ?? NaN);
   return Number.isFinite(date.getTime())
-    ? new Intl.DateTimeFormat(activeLocale(), { dateStyle: "medium", timeStyle: "short" }).format(date)
+    ? new Intl.DateTimeFormat(intlLocale(), { dateStyle: "medium", timeStyle: "short" }).format(date)
     : t("companyBackup.unknownDate");
 };
 
@@ -52,31 +54,42 @@ export function CompanyBackupSettings() {
 export function SavedCompanyBackupSchedule({ bridge }: { bridge: BackupBridge }) {
   const [schedule, setSchedule] = useState<CompanyBackupState["schedule"] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<LocaleKey | "">("");
   const generation = useRef(0);
+  const revision = useRef(0);
   useEffect(() => {
-    const current = ++generation.current;
-    const unsubscribe = bridge.onState(next => { if (current === generation.current) setSchedule(next.schedule ?? null); });
-    void bridge.state().then(next => { if (current === generation.current) setSchedule(next.schedule ?? null); }).catch(() => {});
+    const current = ++generation.current, initialRevision = revision.current;
+    const receive = (next: CompanyBackupState) => {
+      if (current !== generation.current) return;
+      revision.current++;
+      setSchedule(next.schedule ?? null);
+    };
+    const unsubscribe = bridge.onState(receive);
+    void bridge.state().then(next => { if (initialRevision === revision.current) receive(next); }).catch(() => {});
     return () => { generation.current++; unsubscribe(); };
   }, [bridge]);
   if (!bridge.configureSchedule || !schedule?.enabled) return null;
   const turnOff = async () => {
     if (busy || !bridge.configureSchedule) return;
-    const current = generation.current;
+    const current = generation.current, initialRevision = revision.current;
     setBusy(true); setError("");
-    try { const next = await bridge.configureSchedule({ enabled: false }); if (current === generation.current) setSchedule(next.schedule ?? null); }
-    catch { if (current === generation.current) setError(t("companyBackup.scheduleFailed")); }
+    try {
+      const next = await bridge.configureSchedule({ enabled: false });
+      if (current === generation.current && initialRevision === revision.current) setSchedule(next.schedule ?? null);
+    }
+    catch { if (current === generation.current) setError("companyBackup.scheduleFailed"); }
     finally { if (current === generation.current) setBusy(false); }
   };
+  const notice = companyBackupNotice(schedule.message);
   return <Card title={t("companyBackup.title")} subtitle={t("companyBackup.savedSchedule")}>
-    <div className="rounded-lg border border-hairline/40 p-3">
+    <div data-company-backup="" className="rounded-lg border border-hairline/40 p-3">
       <div className="flex items-center justify-between gap-3">
         <div className="text-[14px] font-medium">{t("companyBackup.daily")}</div>
         <Switch aria-label={t("companyBackup.daily")} checked disabled={busy} onClick={() => void turnOff()} />
       </div>
       <p role="status" className="mt-2 text-[12px] text-ink-secondary">{t(`companyBackup.scheduleStatus.${schedule.status}`)}</p>
-      {error && <p role="alert" className="mt-1 text-[12px] text-danger">{error}</p>}
+      {notice && <p role="status" className="mt-1 text-[12px] text-ink-secondary">{notice}</p>}
+      {error && <p role="alert" className="mt-1 text-[12px] text-danger">{t(error)}</p>}
     </div>
   </Card>;
 }
@@ -86,8 +99,9 @@ export function ConnectedCompanyBackupSettings({ connection, bridge }: { connect
   const [state, setState] = useState<CompanyBackupState | null>(null);
   const [listing, setListing] = useState<BackupList | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [action, setAction] = useState<"create" | "prepare" | "restore" | "delete" | "schedule" | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<LocaleKey | "">("");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -99,6 +113,7 @@ export function ConnectedCompanyBackupSettings({ connection, bridge }: { connect
   const completedBackup = useRef<number | undefined>(undefined);
   const lock = useRef(false);
   const nativeDialog = useRef<HTMLDialogElement>(null);
+  const transfer = useRef<{ kind: "backup" | "restore"; started: boolean; error?: LocaleKey } | null>(null);
 
   const refresh = async () => {
     const current = generation.current;
@@ -109,15 +124,18 @@ export function ConnectedCompanyBackupSettings({ connection, bridge }: { connect
       await Promise.all([
         bridge.state().then(next => {
           // Local pending-restore authority must survive an unavailable cloud list.
-          if (current === generation.current && request === listRequest.current && revision.current === initialRevision) setState(next);
+          if (current === generation.current && request === listRequest.current && revision.current === initialRevision) {
+            completedBackup.current ??= next.lastBackupAt ?? next.schedule?.lastBackupAt;
+            setState(next);
+          }
         }),
         bridge.list().then(result => {
           if (current === generation.current && request === listRequest.current) setListing(result);
         }),
       ]);
-      if (current === generation.current && request === listRequest.current) setError("");
+      if (current === generation.current && request === listRequest.current) setLoadFailed(false);
     } catch {
-      if (current === generation.current && request === listRequest.current) setError(t("companyBackup.loadFailed"));
+      if (current === generation.current && request === listRequest.current) setLoadFailed(true);
     } finally {
       if (current === generation.current && request === listRequest.current) setLoading(false);
     }
@@ -128,6 +146,9 @@ export function ConnectedCompanyBackupSettings({ connection, bridge }: { connect
     const receive = (next: CompanyBackupState) => {
       if (current !== generation.current) return;
       revision.current++;
+      const active = transfer.current;
+      if (active && next.busy && next.kind === active.kind) active.started = true;
+      if (active?.started && !next.busy && next.message) active.error = companyBackupNotices.get(next.message);
       setState(next);
       const completedAt = next.lastBackupAt ?? next.schedule?.lastBackupAt;
       if (!next.busy && !next.pendingRestore && completedAt && completedAt !== completedBackup.current) {
@@ -144,6 +165,8 @@ export function ConnectedCompanyBackupSettings({ connection, bridge }: { connect
     const element = nativeDialog.current;
     if (!dialog || !element) return;
     element.showModal();
+    element.querySelector("h3")?.focus({ preventScroll: true });
+    element.scrollTop = 0;
     return () => { element.close(); };
   }, [dialog]);
 
@@ -160,9 +183,16 @@ export function ConnectedCompanyBackupSettings({ connection, bridge }: { connect
     if (disabled || lock.current) return;
     lock.current = true; setAction(kind); setError("");
     const current = generation.current;
+    if (kind === "create" || kind === "prepare") {
+      transfer.current = { kind: kind === "create" ? "backup" : "restore", started: false };
+    }
     try { await work(() => current === generation.current); }
-    catch { if (current === generation.current) setError(t(kind === "restore" ? "companyBackup.restoreFailed" : "companyBackup.actionFailed")); }
-    finally { lock.current = false; if (current === generation.current) setAction(null); }
+    catch {
+      if (current === generation.current) {
+        setError(transfer.current?.error ?? (kind === "restore" ? "companyBackup.restoreFailed" : "companyBackup.actionFailed"));
+      }
+    }
+    finally { transfer.current = null; lock.current = false; if (current === generation.current) setAction(null); }
   };
   const create = () => {
     if (dialog?.kind !== "create") return;
@@ -187,14 +217,14 @@ export function ConnectedCompanyBackupSettings({ connection, bridge }: { connect
         closeDialog();
       }
     } catch {
-      if (current === generation.current) setError(t("companyBackup.scheduleFailed"));
+      if (current === generation.current) setError("companyBackup.scheduleFailed");
     } finally {
       lock.current = false;
       if (current === generation.current) setAction(null);
     }
   };
   const prepare = () => {
-    if (dialog?.kind !== "restore" || (dialog.entry.passwordRequired !== false && (password.length < 12 || password.length > 1024))) return;
+    if (dialog?.kind !== "restore" || (dialog.entry.passwordRequired !== false && !validWorkspaceBackupPassword(password))) return;
     void perform("prepare", async (isCurrent) => {
       const secret = password;
       setPassword(""); setPreview(null); setConfirmation("");
@@ -224,13 +254,14 @@ export function ConnectedCompanyBackupSettings({ connection, bridge }: { connect
   const cancelTransfer = async () => {
     const current = generation.current;
     try { await bridge.cancel(); }
-    catch { if (current === generation.current) setError(t("companyBackup.actionFailed")); }
+    catch { if (current === generation.current) setError("companyBackup.actionFailed"); }
   };
 
   const ready = listing?.backups.filter((entry) => entry.status === "ready") ?? [];
   const pending = listing ? listing.backups.length - ready.length : 0;
   const progress = state?.progress;
-  const statusMessage = error || state?.message;
+  const scheduleNotice = companyBackupNotice(state?.schedule?.message);
+  const statusMessage = error ? t(error) : !dialog && state?.message ? companyBackupNotice(state.message) ?? t("companyBackup.actionFailed") : "";
   const busyView = (state?.busy || action) && <div role="status" className="flex flex-col items-start gap-2 text-[13px] text-ink-secondary">
     <span>{action === "restore" ? t("backup.restoring") : progress ? t(`companyBackup.phase.${progress.phase}`) : t("companyBackup.working")}</span>
     {progress && progress.totalBytes > 0 && <><progress className="w-full accent-accent" max={progress.totalBytes} value={Math.min(progress.bytesTransferred, progress.totalBytes)} aria-label={t("companyBackup.progress")} /><span>{t("companyBackup.transferred", { done: bytes(progress.bytesTransferred), total: bytes(progress.totalBytes) })}</span></>}
@@ -238,10 +269,12 @@ export function ConnectedCompanyBackupSettings({ connection, bridge }: { connect
   </div>;
   const title = dialog?.kind === "restore" ? t("companyBackup.restore") : dialog?.kind === "delete" ? t("companyBackup.delete") : dialog?.kind === "schedule" ? t("companyBackup.enableSchedule") : t("companyBackup.create");
   const schedule = state?.schedule;
-  const scheduledDate = (value: number) => new Intl.DateTimeFormat(activeLocale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  const account = { organization: connection.organization?.name ?? "", email: isolateLtr(connection.email ?? "") };
+  const number = new Intl.NumberFormat(intlLocale());
+  const scheduledDate = (value: number) => new Intl.DateTimeFormat(intlLocale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 
-  return <Card title={t("companyBackup.title")} subtitle={t("companyBackup.account", { organization: connection.organization?.name ?? "", email: connection.email ?? "" })}>
-    <div className="flex flex-col gap-3">
+  return <Card title={t("companyBackup.title")} subtitle={t("companyBackup.account", account)}>
+    <div data-company-backup="" className="flex flex-col gap-3">
       <p className="text-[13px] text-ink-secondary">{t("companyBackup.managedScope")}</p>
       {bridge.configureSchedule && schedule && <div className="rounded-lg border border-hairline/40 p-3">
         <div className="flex items-center justify-between gap-3">
@@ -251,58 +284,61 @@ export function ConnectedCompanyBackupSettings({ connection, bridge }: { connect
         <p role="status" className="mt-2 text-[12px] text-ink-secondary">{t(`companyBackup.scheduleStatus.${schedule.status}`)}</p>
         {schedule.enabled && schedule.nextBackupAt && Number.isFinite(schedule.nextBackupAt) && <p className="mt-1 text-[12px] text-ink-secondary">{t("companyBackup.nextBackup", { date: scheduledDate(schedule.nextBackupAt) })}</p>}
         {schedule.lastBackupAt && Number.isFinite(schedule.lastBackupAt) && <p className="mt-1 text-[12px] text-ink-secondary">{t("companyBackup.lastScheduledBackup", { date: scheduledDate(schedule.lastBackupAt) })}</p>}
-        {schedule.message && <p role="status" className="mt-1 break-words text-[12px] text-ink-secondary">{schedule.message}</p>}
+        {scheduleNotice && <p role="status" className="mt-1 break-words text-[12px] text-ink-secondary">{scheduleNotice}</p>}
       </div>}
       {needsRestart ? <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-ink"><WorkspaceBackupRestartNotice /></div> : <>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="ui-button" disabled={disabled} onClick={() => openDialog({ kind: "create" })}>{t("companyBackup.create")}</button>
           <button type="button" className="ui-button" disabled={action !== null || state?.busy || needsRestart || loading} onClick={() => void refresh()}>{t("companyBackup.refresh")}</button>
         </div>
+        {loadFailed && !dialog && <p role="alert" className="text-[13px] text-danger">{t("companyBackup.loadFailed")}</p>}
         {loading && <p role="status" className="text-[13px] text-ink-secondary">{t("companyBackup.loading")}</p>}
-        {listing && <p className="text-[12px] text-ink-secondary">{t("companyBackup.quota", { used: bytes(listing.usedBytes), total: bytes(listing.limits.ownerQuotaBytes), count: listing.limits.retainedSnapshots })}</p>}
-        {pending > 0 && <p role="status" className="text-[12px] text-ink-secondary">{t("companyBackup.pending", { count: pending })}</p>}
+        {listing && <p className="text-[12px] text-ink-secondary">{t("companyBackup.quota", { used: bytes(listing.usedBytes), total: bytes(listing.limits.ownerQuotaBytes), count: number.format(listing.limits.retainedSnapshots) })}</p>}
+        {pending > 0 && <p role="status" className="text-[12px] text-ink-secondary">{t("companyBackup.pending", { count: number.format(pending) })}</p>}
         {listing && ready.length === 0 && <p className="text-[13px] text-ink-secondary">{t("companyBackup.empty")}</p>}
         <ul className="divide-y divide-hairline/40">{ready.map((entry) => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div className="min-w-0 text-[13px]"><div className="text-ink">{dateLabel(entry)}</div><div className="text-[12px] text-ink-secondary">{bytes(entry.sizeBytes)}{entry.appVersion ? ` · ${entry.appVersion}` : ""}</div><code className="break-all text-[11px] text-ink-secondary">{entry.id}</code></div>
-          <div className="flex flex-wrap gap-2"><button type="button" className="ui-button" disabled={disabled} onClick={() => openDialog({ kind: "restore", entry })}>{t("companyBackup.restore")}</button><button type="button" className="ui-button text-danger" disabled={disabled} onClick={() => openDialog({ kind: "delete", entry })}>{t("companyBackup.delete")}</button></div>
+          <div className="min-w-0 text-[13px]"><div className="text-ink">{dateLabel(entry)}</div><div className="text-[12px] text-ink-secondary"><bdi dir="ltr">{bytes(entry.sizeBytes)}{entry.appVersion ? ` · ${entry.appVersion}` : ""}</bdi></div><code dir="ltr" className="break-all text-[11px] text-ink-secondary">{entry.id}</code></div>
+          <div className="flex flex-wrap gap-2"><button type="button" className="ui-button" disabled={disabled} onClick={() => openDialog({ kind: "restore", entry })}>{t("companyBackup.restore")}</button><button type="button" className="ui-button" data-company-destructive="" disabled={disabled} onClick={() => openDialog({ kind: "delete", entry })}>{t("companyBackup.delete")}</button></div>
         </li>)}</ul>
       </>}
       {!dialog && busyView}
       {!dialog && statusMessage && <p role="alert" className="break-words text-[13px] text-danger">{statusMessage}</p>}
     </div>
-    {dialog && <dialog ref={nativeDialog} aria-labelledby="company-backup-dialog-title" onKeyDown={(event) => {
+    {dialog && <dialog data-company-backup="" ref={nativeDialog} aria-labelledby="company-backup-dialog-title" onKeyDown={(event) => {
       // The enclosing Settings dialog has its own window-level keyboard trap.
       if (event.key === "Escape" || event.key === "Tab") event.stopPropagation();
     }} onCancel={(event) => { event.preventDefault(); if (!action) closeDialog(); }} className="fixed inset-0 m-auto max-h-[85dvh] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-hairline/50 bg-app p-5 text-ink shadow-xl backdrop:bg-black/45">
       <div className="flex flex-col gap-3">
-        <h3 id="company-backup-dialog-title" className="text-[16px] font-semibold">{title}</h3>
+        <h3 id="company-backup-dialog-title" tabIndex={-1} className="text-[16px] font-semibold">{title}</h3>
         {needsRestart && <WorkspaceBackupRestartNotice />}
-        {(dialog.kind === "restore" || dialog.kind === "delete") && <div className="text-[13px] text-ink-secondary"><p>{dateLabel(dialog.entry)} · {bytes(dialog.entry.sizeBytes)}</p><code className="break-all text-[11px]">{dialog.entry.id}</code></div>}
+        {(dialog.kind === "restore" || dialog.kind === "delete") && <div className="text-[13px] text-ink-secondary"><p>{dateLabel(dialog.entry)} · <bdi dir="ltr">{bytes(dialog.entry.sizeBytes)}</bdi></p><code dir="ltr" className="break-all text-[11px]">{dialog.entry.id}</code></div>}
         {(dialog.kind === "create" || dialog.kind === "schedule") && <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); if (dialog.kind === "schedule") void configureSchedule(true); else create(); }}>
-          <p className="text-[13px] text-ink">{t(dialog.kind === "schedule" ? "companyBackup.scheduleWarning" : "companyBackup.managedUploadWarning", { organization: connection.organization?.name ?? "", email: connection.email ?? "" })}</p>
+          <p className="text-[13px] text-ink">{t(dialog.kind === "schedule" ? "companyBackup.scheduleWarning" : "companyBackup.managedUploadWarning", account)}</p>
           {dialog.kind === "schedule" ? <details className="text-[13px] text-ink-secondary"><summary className="cursor-pointer text-ink">{t("companyBackup.included")}</summary><p className="mt-2">{t("backup.excluded")}</p><p className="mt-2">{t("companyBackup.managedPrivacy")}</p></details> : <><p className="text-[13px] text-ink-secondary">{t("backup.excluded")}</p><p className="text-[13px] text-ink-secondary">{t("companyBackup.managedPrivacy")}</p></>}
           <p className="text-[13px] text-ink-secondary">{t("companyBackup.managedEncryption")}</p>
+          {dialog.kind === "schedule" && <p className="text-[13px] text-ink-secondary">{t("companyBackup.schedulePassword")}</p>}
           {dialog.kind === "schedule" && <label className="flex items-start gap-2 text-[13px]"><input className="mt-1 accent-accent" type="checkbox" required disabled={disabled} checked={confirmation === "BACK UP THIS WORKSPACE DAILY"} onChange={event => setConfirmation(event.target.checked ? "BACK UP THIS WORKSPACE DAILY" : "")} /><span>{t("companyBackup.scheduleConsent")}</span></label>}
           <button type="submit" className="ui-button" disabled={disabled || (dialog.kind === "schedule" && confirmation !== "BACK UP THIS WORKSPACE DAILY")}>{t(dialog.kind === "schedule" ? "companyBackup.enableSchedule" : "companyBackup.create")}</button>
         </form>}
         {dialog.kind === "restore" && (!preview ? <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); prepare(); }}>
           <p className="text-[13px] text-ink-secondary">{t("companyBackup.previewHelp")}</p>
-          {dialog.entry.passwordRequired !== false && <label className="text-[13px]">{t("backup.importPassword")}<input type="password" autoComplete="off" required minLength={12} maxLength={1024} disabled={disabled} value={password} onChange={(event) => setPassword(event.target.value)} className={inputClass} /></label>}
-          <button type="submit" className="ui-button" disabled={disabled || (dialog.entry.passwordRequired !== false && (password.length < 12 || password.length > 1024))}>{t("backup.validate")}</button>
+          {dialog.entry.passwordRequired !== false && <label className="text-[13px]">{t("backup.importPassword")}<input type="password" autoComplete="off" required disabled={disabled} value={password} onChange={(event) => setPassword(event.target.value)} className={inputClass} /></label>}
+          {password && !validWorkspaceBackupPassword(password) && <p role="status" className="text-[12px] text-ink-secondary">{t("serverError.workspaceBackup.passwordLimits")}</p>}
+          <button type="submit" className="ui-button" disabled={disabled || (dialog.entry.passwordRequired !== false && !validWorkspaceBackupPassword(password))}>{t("backup.validate")}</button>
         </form> : <>
           <WorkspaceBackupSummaryView summary={preview.summary} />
-          <p className="text-[13px] text-danger">{t("backup.replaceWarning")}</p><p className="text-[13px] text-danger">{t("backup.trustWarning")}</p>
-          <label className="text-[13px]">{t("backup.confirmReplace")}<input autoComplete="off" spellCheck={false} maxLength={7} disabled={disabled} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className={inputClass} /></label>
-          <button type="button" className="ui-button text-danger" disabled={disabled || confirmation !== "REPLACE"} onClick={restore}>{t("backup.replace")}</button>
+          <p className="text-[13px] text-danger">{t("backup.replaceWarning")}</p><p className="text-[13px]">{t("backup.trustWarning")}</p>
+          <label className="text-[13px]">{t("backup.confirmReplace")}<input dir="ltr" autoCorrect="off" autoCapitalize="characters" autoComplete="off" spellCheck={false} disabled={disabled} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className={inputClass} /></label>
+          <button type="button" className="ui-button" data-company-destructive="" disabled={disabled || confirmation !== "REPLACE"} onClick={restore}>{t("backup.replace")}</button>
         </>)}
         {dialog.kind === "delete" && <>
           <p className="text-[13px] text-danger">{t("companyBackup.deleteWarning")}</p>
-          <label className="text-[13px]">{t("companyBackup.confirmDelete")}<input autoComplete="off" spellCheck={false} maxLength={6} disabled={disabled} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className={inputClass} /></label>
-          <button type="button" className="ui-button text-danger" disabled={disabled || confirmation !== "DELETE"} onClick={deleteBackup}>{t("companyBackup.delete")}</button>
+          <label className="text-[13px]">{t("companyBackup.confirmDelete")}<input dir="ltr" autoCorrect="off" autoCapitalize="characters" autoComplete="off" spellCheck={false} disabled={disabled} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className={inputClass} /></label>
+          <button type="button" className="ui-button" data-company-destructive="" disabled={disabled || confirmation !== "DELETE"} onClick={deleteBackup}>{t("companyBackup.delete")}</button>
         </>}
         {busyView}
         {statusMessage && <p role="alert" className="break-words text-[13px] text-danger">{statusMessage}</p>}
-        <button type="button" autoFocus className="ui-button w-fit" disabled={action !== null} onClick={closeDialog}>{t("companyBackup.cancel")}</button>
+        <button type="button" className="ui-button w-fit" disabled={action !== null} onClick={closeDialog}>{t("companyBackup.cancel")}</button>
       </div>
     </dialog>}
   </Card>;

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
-import type { WorkspaceBackupExportStatus } from "../shared/workspace-backup.ts";
+import { validWorkspaceBackupPassword, type WorkspaceBackupExportStatus } from "../shared/workspace-backup.ts";
 import { WORKSPACE_BACKUP_CLIENT_KEYS } from "../shared/workspace-backup-client.ts";
 import {
   createWorkspaceBackup, stageWorkspaceBackup, commitPendingWorkspaceRestore,
@@ -15,7 +15,7 @@ import {
   type WorkspaceBackupSummary,
 } from "./workspace-backup.ts";
 import type { RequestAuth } from "./request-auth.ts";
-import { userErrorFields } from "./user-errors.ts";
+import { userError, userErrorFields, userErrorThrown } from "./user-errors.ts";
 
 /** For the gate's flush (server/index.ts): each bot's Data tables written into their files and let go. */
 export { releaseDataForBackup } from "./workspace-backup-databases.ts";
@@ -24,7 +24,7 @@ const PREFIX = "/api/workspace-backup";
 const MAX_UPLOAD_BYTES = MAX_WORKSPACE_BACKUP_UPLOAD_BYTES;
 const MAX_CLIENT_STATE_BYTES = 2 * 1024 ** 2;
 const EXPIRES_MS = 60 * 60_000;
-const passwordSchema = z.string().min(12, "Use a password of at least 12 characters.").max(1024);
+const passwordSchema = z.string().refine(validWorkspaceBackupPassword);
 const exportSchema = z.object({ password: passwordSchema, clientState: z.record(z.string(), z.string()).default({}) });
 const failure = (message: string, status = 400) => Object.assign(new Error(message), { status });
 type Artifact = { owner: string; kind: "download" | "upload" | "staged"; path?: string; expires: number; summary?: WorkspaceBackupSummary; keepUntilExpiry?: boolean };
@@ -34,6 +34,7 @@ type ExportJob =
   | { state: "ready"; id: string; filename: string; expiresAt: number };
 
 function backupError(error: unknown) {
+  if (error instanceof z.ZodError && error.issues[0]?.path[0] === "password") return userError("serverError.workspaceBackup.passwordLimits");
   return {
     error: error instanceof z.ZodError ? error.issues[0]?.message ?? "Invalid backup request." : error instanceof Error ? error.message : "Backup failed.",
     ...userErrorFields(error),
@@ -68,7 +69,7 @@ export function createWorkspaceBackupRoutes(options: {
   };
   const owner = (auth: RequestAuth) => auth.kind === "session" ? auth.session.id : "local-owner";
   const check = (req: IncomingMessage, auth: RequestAuth) => {
-    if (!options.authorized(req, auth)) throw failure("Your session changed. Reopen Backups and try again.", 403);
+    if (!options.authorized(req, auth)) throw Object.assign(userErrorThrown("serverError.workspaceBackup.sessionChanged"), { status: 403 });
   };
   function remove(id: string, artifact: Artifact) {
     if (artifact.path) { try { unlinkSync(artifact.path); } catch {} }
@@ -112,7 +113,7 @@ export function createWorkspaceBackupRoutes(options: {
     expire();
     const artifact = typeof id === "string" ? artifacts.get(id) : undefined;
     if (!artifact || artifact.owner !== owner(auth) || artifact.kind !== kind) {
-      throw failure("This backup has expired or belongs to another session. Select the file again.", 404);
+      throw Object.assign(userErrorThrown("serverError.workspaceBackup.expired"), { status: 404 });
     }
     return artifact;
   };
@@ -248,7 +249,7 @@ export function createWorkspaceBackupRoutes(options: {
               callback(bytes > MAX_UPLOAD_BYTES ? failure("The backup is too large.", 413) : null, chunk);
             } });
             await pipeline(req.iterator({ destroyOnReturn: false }), limit, createWriteStream(file, { flags: "wx", mode: 0o600 }));
-            if (bytes !== length) throw failure("The upload was incomplete. Select the file again.");
+            if (bytes !== length) throw userErrorThrown("serverError.workspaceBackup.uploadIncomplete");
             check(req, auth);
             artifacts.set(id, { owner: owner(auth), kind: "upload", path: file, expires: Date.now() + EXPIRES_MS });
             json(res, 200, { id });

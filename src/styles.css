@@ -2118,6 +2118,62 @@ body {
   line-height: 20px;
   font-weight: 500;
 }
+[data-backup-summary] {
+  container-type: inline-size;
+}
+@container (width < 17rem) {
+  [data-backup-summary] :is(dt:last-of-type, dd:last-of-type) {
+    grid-column: 1 / -1;
+  }
+}
+[data-company-backup],
+div.bg-card:has(> [data-company-backup]),
+section:has(> [data-company-backup], > div > [data-company-backup]) {
+  overflow-wrap: anywhere;
+}
+[data-company-backup] :is(input:not([type=checkbox]), button, summary) {
+  max-width: 100%;
+}
+[data-company-backup] .ui-button {
+  height: auto;
+  padding-block: 3px;
+  white-space: normal;
+}
+[data-company-backup] [data-company-destructive] {
+  background-color: var(--color-danger);
+  color: var(--color-danger-ink);
+}
+[data-company-backup] [data-switch]:dir(rtl) {
+  transform: scaleX(-1);
+}
+@media (width < 640px) {
+  [data-company-backup] :is(.ui-button, input:not([type=checkbox]), summary) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  [data-company-backup] summary {
+    align-content: center;
+  }
+}
+.workspace-backup-row,
+[data-settings-dialog]:has(#backup-export, #backup-import) {
+  overflow-wrap: anywhere;
+}
+.workspace-backup-row [data-settings-control] {
+  max-width: 100%;
+}
+@media (width < 640px) {
+  .workspace-backup-row [data-settings-control] {
+    flex-basis: 100%;
+    justify-content: end;
+  }
+  [data-settings-dialog]:has(#backup-export, #backup-import) :is(button, input) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+[data-settings-look] .workspace-backup-row .ui-button,
+[data-settings-dialog]:has(#backup-export, #backup-import) .ui-button,
 [data-settings-look] [data-server-row] .ui-button,
 [data-settings-look] [data-settings-page-open="devices"] .ui-button {
   height: auto;
@@ -2127,12 +2183,13 @@ body {
   overflow-wrap: anywhere;
 }
 @media (width < 640px) {
+  [data-settings-look] .workspace-backup-row button,
   [data-settings-look] [data-server-row] button,
   [data-settings-look] [data-settings-page-open="devices"] .ui-button {
     min-height: 44px;
     min-width: 44px;
   }
-  [data-settings-look] :is([data-lend-add], [data-lend-switch]) [data-switch],
+  [data-settings-look] :is([data-lend-add], [data-lend-switch], [data-company-backup]) [data-switch],
   [data-settings-look] [data-switch][data-network-share] {
     width: 44px;
     height: 44px;
@@ -2141,7 +2198,7 @@ body {
     background-clip: padding-box;
     box-shadow: none;
   }
-  [data-settings-look] :is([data-lend-add], [data-lend-switch]) [data-switch][aria-checked="false"]::before,
+  [data-settings-look] :is([data-lend-add], [data-lend-switch], [data-company-backup]) [data-switch][aria-checked="false"]::before,
   [data-settings-look] [data-network-share][aria-checked="false"]::before {
     content: "";
     position: absolute;
@@ -2179,6 +2236,7 @@ body {
 }
 form:is([data-place-add="connect-server"], [data-place-add="own-server"]):lang(ko),
 [data-cloud-add-dialog]:lang(ko), [data-cloud-cancel-sheet]:lang(ko), [data-settings-dialog]:lang(ko),
+[data-company-backup]:lang(ko), .workspace-backup-row:lang(ko),
 :is([data-cloud-intent], [data-cloud-setup], [data-cloud-welcome], [data-cloud-sign-in], [data-cloud-usage], [data-cloud-usage-card], [role="alertdialog"]):lang(ko) {
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -2248,11 +2306,11 @@ form:is([data-place-add="connect-server"], [data-place-add="own-server"]):lang(k
     min-width: 44px;
   }
 }
-[data-settings-look] .ui-button:not(.ui-button-primary) {
+[data-settings-look] .ui-button:not(.ui-button-primary, [data-company-destructive]) {
   background: color-mix(in srgb, var(--color-ink) 5%, transparent);
   color: var(--color-ink);
 }
-[data-settings-look] .ui-button:not(.ui-button-primary):enabled:is(:hover, :active) {
+[data-settings-look] .ui-button:not(.ui-button-primary, [data-company-destructive]):enabled:is(:hover, :active) {
   background: color-mix(in srgb, var(--color-ink) 10%, transparent);
 }
 [data-settings-look] .settings-quiet {

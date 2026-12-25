@@ -413,7 +413,8 @@ final class ThreadNavigationUITests: XCTestCase {
             }
             XCTAssertTrue(twin.isHittable)
             twin.tap()
-            XCTAssertTrue(app.buttons["Unlock chat"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Connection unknown"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["Unlock chat"].exists, "Unauthenticated preview cannot open another account’s Twin")
             app.terminate()
         }
     }

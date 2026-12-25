@@ -41,16 +41,31 @@ final class PhoneTwinAccountScopeTests: XCTestCase {
         XCTAssertNil(PhoneTwinOwner(connection: Connection(id: "old", name: "Desktop", host: "127.0.0.1", port: 1234)))
     }
 
-    func testReplacementInvalidatesPresentationWithoutLosingAccountIdentity() throws {
+    func testReplacementInvalidatesPresentationWithoutLosingAccountIdentity() async throws {
         let a = try account("a"), b = try account("b")
         let bearer = "sb_mobile_fixture-only"
         let session = Session(fixtureClient: CompanionClient(connection: a, token: bearer), fixtureToken: bearer)
         let first = try XCTUnwrap(session.phoneTwinScope)
-        session.replaceFixtureClient(CompanionClient(connection: a, token: "sb_mobile_replaced-fixture"))
+        // Hold a biometric-result equivalent until after the authenticated runtime is replaced.
+        // ScopedPhoneTwinChatView checks this same current scope before opening its database.
+        let (delayedPermission, completePermission) = AsyncStream<Void>.makeStream()
+        let ready = expectation(description: "Old owner captured its scope before permission returns")
+        let oldRequest = Task { @MainActor in
+            ready.fulfill()
+            for await _ in delayedPermission { break }
+            return session.phoneTwinScope == first
+        }
+        await fulfillment(of: [ready], timeout: 5)
+        session.replaceFixtureClient(CompanionClient(connection: a, token: "sb_mobile_replaced-fixture"), fixtureToken: "sb_mobile_replaced-fixture")
+        completePermission.yield(())
+        completePermission.finish()
+        let oldMayOpen = await oldRequest.value
+        XCTAssertFalse(oldMayOpen, "Delayed prior presentation cannot unlock even after a same-account credential rotation")
         let new = try XCTUnwrap(session.phoneTwinScope)
         XCTAssertEqual(first.owner, new.owner)
         XCTAssertNotEqual(first, new)
-        session.replaceFixtureClient(CompanionClient(connection: b, token: "sb_mobile_other-fixture"))
+        session.replaceFixtureClient(CompanionClient(connection: b, token: "sb_mobile_other-fixture"), fixtureToken: "sb_mobile_other-fixture")
+        XCTAssertNotEqual(session.phoneTwinScope, new, "Previous account's presentation is also invalid")
         XCTAssertNotEqual(try XCTUnwrap(session.phoneTwinScope).owner, first.owner)
         let desktop = Connection(id: "desktop", name: "Fixture", host: "127.0.0.1", port: 1234)
         session.replaceFixtureClient(CompanionClient(connection: desktop, token: "fixture"))

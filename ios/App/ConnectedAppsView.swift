@@ -109,17 +109,25 @@ private struct ConnectorDiscoveryView: View {
     var body: some View {
         List {
             ConnectorSearchField(query: $query)
-            Section {
-                VStack(alignment: .leading, spacing: CompanionSpacing.small) {
-                    Label(session.isMobileAccount ? LocalizedStringKey("Computer only") : LocalizedStringKey("Connection unknown"),
-                          systemImage: session.isMobileAccount ? "laptopcomputer" : "lock")
-                        .font(CompanionType.content.weight(.semibold))
-                    if session.isMobileAccount {
-                        NavigationLink { ConnectedComputersView() } label: {
+            if session.isMobileAccount {
+                Section {
+                    NavigationLink { ConnectedComputersView() } label: {
+                        HStack(spacing: CompanionSpacing.row) {
+                            Image(systemName: "laptopcomputer").accessibilityHidden(true)
                             Text("Connect to your computer").font(CompanionType.content)
-                                .frame(minHeight: CompanionSpacing.tapTarget, alignment: .leading)
-                        }.accessibilityIdentifier("hub-apps-choose-computer")
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
+                    .accessibilityIdentifier("hub-apps-choose-computer")
+                } header: {
+                    Text("Computer only").font(CompanionType.detail.weight(.semibold)).textCase(nil)
+                }
+            } else {
+                Section {
+                    Label("Connection unknown", systemImage: "lock")
+                        .font(CompanionType.content.weight(.semibold))
                 }
             }
             ForEach(ConnectorDirectory.groups(ConnectorDirectory.featured, query: query), id: \.name) { group in

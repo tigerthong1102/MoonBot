@@ -235,8 +235,9 @@ final class Session: ObservableObject {
         if let fleet { state.hydrate(fleet) }
     }
 
-    func replaceFixtureClient(_ replacement: CompanionClient, restartRuntime: Bool = true) {
+    func replaceFixtureClient(_ replacement: CompanionClient, restartRuntime: Bool = true, fixtureToken: String? = nil) {
         if restartRuntime { stopActiveRuntime() }
+        if let fixtureToken { token = fixtureToken }
         client = replacement
         connection = replacement.connection
         status = .live

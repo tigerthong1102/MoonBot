@@ -129,6 +129,11 @@ data class AccountGroupSend(
     fun terminal(page: AccountGroupPage): Boolean =
         ownRow(page)?.mobileTurnState in setOf("complete","limited","stopped","interrupted")
 
+    fun awaitingLedger(page: AccountGroupPage): Boolean = admitted(page) && !terminal(page)
+
+    fun ledgerRunning(page: AccountGroupPage): Boolean =
+        ownRow(page)?.mobileTurnState in setOf("running","stopping")
+
     /** Only our own admitted, newest live ledger turn can be interrupted; never another device's run. */
     fun canStop(page: AccountGroupPage): Boolean = ownRow(page)?.mobileTurnState in setOf("running","stopping") &&
         page.group.busy && page.group.busyBotId == responderId && page.group.mobileTurnId == sendId &&

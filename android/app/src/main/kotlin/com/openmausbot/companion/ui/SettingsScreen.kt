@@ -90,6 +90,7 @@ internal fun openLanguageSettings(context: Context) {
 internal fun PrivacyDialog(
     fromComposer: Boolean = false,
     allowAndSend: (() -> Unit)? = null,
+    canChangeSharing: () -> Boolean = { true },
     close: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -107,8 +108,9 @@ internal fun PrivacyDialog(
                     Row(
                         Modifier.fillMaxWidth().toggleable(
                             value = choice.allowed,
+                            enabled = canChangeSharing(),
                             role = androidx.compose.ui.semantics.Role.Switch,
-                            onValueChange = { sharing.set(choice, it) },
+                            onValueChange = { if (canChangeSharing()) sharing.set(choice, it) },
                         ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -144,7 +146,9 @@ internal fun PrivacyDialog(
         },
         confirmButton = {
             if (allowAndSend != null) {
-                TextButton(onClick = allowAndSend) { Text(stringResource(R.string.startupbot_allow_and_send)) }
+                TextButton(enabled = canChangeSharing(), onClick = { if (canChangeSharing()) allowAndSend() }) {
+                    Text(stringResource(R.string.startupbot_allow_and_send))
+                }
             } else {
                 TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
             }

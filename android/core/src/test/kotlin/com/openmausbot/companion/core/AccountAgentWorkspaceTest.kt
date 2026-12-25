@@ -84,6 +84,7 @@ class AccountAgentWorkspaceTest {
         val disappeared = requireNotNull(store.observe(reopened,AccountGroupPage(idle,emptyList())))
         assertEquals("Hello",disappeared.draft)
         assertEquals(send,disappeared.attempt)
+        assertFalse(send.awaitingLedger(AccountGroupPage(idle,emptyList())), "A vanished row enables same-ID retry")
         assertFalse(disappeared.admitted)
         assertEquals(send,store.beginSend(reopened,idle,"Hello",a))
         val runningAgain = requireNotNull(store.observe(reopened,admitted))
@@ -92,6 +93,8 @@ class AccountAgentWorkspaceTest {
         // descriptor may still contain running/stopping, missing, or unknown data.
         for (ledger in listOf("running","stopping",null,"future_state")) {
             val staleIdle = AccountGroupPage(idle,listOf(user(send.sendId,state=ledger)))
+            assertTrue(send.awaitingLedger(staleIdle), "Retry stays hidden while the exact nonterminal/unknown ledger row exists")
+            assertEquals(ledger in setOf("running","stopping"), send.ledgerRunning(staleIdle))
             assertEquals(send,requireNotNull(store.observe(reopened,staleIdle)).attempt)
             assertEquals("Hello",requireNotNull(store.observe(reopened,staleIdle)).draft)
         }

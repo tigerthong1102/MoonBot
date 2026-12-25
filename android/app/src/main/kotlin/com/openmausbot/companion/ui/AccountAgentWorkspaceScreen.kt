@@ -213,7 +213,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
                     page = fresh
                     if (earlier.isEmpty()) hasEarlier = fresh.hasMore
                     val previous = attempt
-                    draft = if (retained.admitted) "" else retained.draft
+                    draft = if (retained.attempt?.admitted(fresh) == true) "" else retained.draft
                     responder = retained.responder
                     attempt = retained.attempt
                     if (retained.admitted || previous?.admitted(fresh) == true) failed = false
@@ -232,7 +232,8 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
 
     fun submit(allowAndSend: Boolean = false) {
         val loadedPage = page ?: return
-        if (!canPublish(presented) || sending || loadedPage.group.busy) return
+        if (!canPublish(presented) || sending || loadedPage.group.busy ||
+            attempt?.awaitingLedger(loadedPage) == true) return
         val text = attempt?.text ?: draft.trim()
         val selected = attempt?.responderId ?: responder
         if (!AccountAgentRules.text(text) || selected !in loadedPage.group.memberIds) return
@@ -308,12 +309,13 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
                     }
                 }
             }
-            if (current.group.busy) {
+            val pending = attempt
+            val waitingForLedger = pending?.awaitingLedger(current) == true
+            if (current.group.busy || pending?.ledgerRunning(current) == true) {
                 val name = workspace.agents.bots.firstOrNull { it.id == current.group.busyBotId }?.name
                 Text(name?.let { stringResource(R.string.account_group_working, it) }
                     ?: stringResource(R.string.account_group_busy), style = MaterialTheme.typography.bodySmall)
             }
-            val pending = attempt
             if (pending != null && pending.canStop(current)) {
                 TextButton(enabled = !stopping, onClick = {
                     if (!canPublish(presented)) return@TextButton
@@ -341,20 +343,23 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
                         }, label = { Text(name) })
                 }
             }
-            if (failed || (pending != null && !current.group.busy && !sending))
+            if (!waitingForLedger && (failed || (pending != null && !current.group.busy && !sending)))
                 Text(stringResource(if (pending != null) R.string.account_operation_retry else R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
+            else if (waitingForLedger && !current.group.busy && pending?.ledgerRunning(current) != true)
+                Text(stringResource(R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(draft, {
                     if (canPublish(presented)) session.editAccountGroupDraft(workspace,current.group,it,responder)?.let { saved -> draft = saved.draft }
                 },
                     enabled = pending == null && !sending, label = { Text(stringResource(R.string.account_group_message)) },
                     modifier = Modifier.weight(1f), maxLines = 4)
-                Button(enabled = !sending && !current.group.busy && (pending != null || AccountAgentRules.text(draft.trim())),
+                if (!waitingForLedger) Button(enabled = !sending && !current.group.busy && (pending != null || AccountAgentRules.text(draft.trim())),
                     onClick = { submit() }) { Text(stringResource(if (pending != null) R.string.ui_retry else R.string.ui_send)) }
             }
         }
     }
     if (showPrivacy && canPublish(presented)) PrivacyDialog(fromComposer = true,
         allowAndSend = { if (showPrivacy) { showPrivacy = false; submit(allowAndSend = true) } },
+        canChangeSharing = { showPrivacy && canPublish(presented) && page?.matches(initial) == true },
         close = { showPrivacy = false })
 }

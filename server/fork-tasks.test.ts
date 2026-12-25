@@ -176,3 +176,27 @@ it("removes copied history when registering the fork fails", async () => {
   expect(readMessage(importedThreadId, anchor.id)).toBeNull();
   expect(store.taskByThread(bot.id, importedThreadId)).toBeUndefined();
 });
+
+it("retains the original lesson folder after moves, forks, deletion and restart without copying approval", async () => {
+  const store = await freshStore();
+  const bot = store.createBot();
+  const project = store.createProject(bot.id, "Dispatch")!;
+  const legacy = { owner: "teacher", scope: "packing", saved: { id: "approved", digest: "private" } };
+  const second = store.createBot();
+  store.patchTask(bot.id, bot.threadId, { projectId: project.id, kenLesson: legacy });
+  const answer = store.appendMessage(bot.threadId, { role: "bot", kind: "text", text: "Recorded" });
+  store.patchTask(bot.id, bot.threadId, { projectId: undefined });
+  const fork = store.forkTask(bot.id, bot.threadId, answer.id)!;
+  const other = store.createProject(second.id, "Receiving")!;
+  store.patchTask(second.id, second.threadId, { projectId: other.id, kenLesson: legacy });
+  store.deleteProject(second.id, other.id);
+  const { closeMessageDb } = await import("./message-db.ts");
+  closeMessageDb();
+  const { Store } = await import("./store.ts");
+  const reopened = new Store(() => ({ instanceId: "claude", model: "m" }));
+  expect(reopened.taskByThread(bot.id, bot.threadId)?.kenLesson).toEqual({ ...legacy, teachingProject: project.id });
+  expect(reopened.taskByThread(bot.id, fork.threadId)?.kenLesson).toEqual({
+    owner: legacy.owner, scope: legacy.scope, teachingProject: project.id,
+  });
+  expect(reopened.taskByThread(second.id, second.threadId)?.kenLesson).toEqual({ ...legacy, teachingProject: other.id });
+});

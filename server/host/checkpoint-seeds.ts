@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 

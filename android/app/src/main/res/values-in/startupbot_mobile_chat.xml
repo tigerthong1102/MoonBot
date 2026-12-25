@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_computer_options">Anda dapat menggunakan komputer yang terhubung, termasuk PC cloud, atau mengunduh StartupBot Desktop.</string>
+    <string name="mobile_copy_link">Salin tautan</string>
+    <string name="mobile_computer_needed">Tugas ini memerlukan komputer.</string>
+    <string name="mobile_native_factor">Kode aplikasi autentikator</string>
+    <string name="mobile_native_credentials">Periksa email dan kata sandi Anda.</string>
+    <string name="mobile_native_password">Kata sandi</string>
+    <string name="mobile_native_retry">Coba lagi</string>
+</resources>

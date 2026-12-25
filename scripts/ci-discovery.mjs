@@ -10,9 +10,12 @@ export function commercialLane(relativePath) {
 }
 
 const special = {
+  "cloudflare/browser-app/*.test.mjs": "browser-app",
+  "cloudflare/phone-preview/tunnel.test.mjs": "static",
   "cloudflare/startupbot-accounts/**/*.test.ts": "account-page",
   "cloudflare/composio-broker/src/**/*.test.ts": "broker",
   "cloudflare/control-plane/test/**/*.test.ts": "control-plane",
+  "cloudflare/control-plane/inbox/scanner/server.test.mjs": "control-plane",
   "relay/test/*.test.ts": "relay",
   "electron/*.node-test.mjs": "electron",
   "startupbot-site/*.test.mjs": "website",
@@ -43,6 +46,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const rows = inventory(files, tests);
   const missing = Object.keys(rows).filter(file => rows[file] === "unassigned");
   if (!tests.has("scripts/testing/commercial-ai.test.mjs")) missing.push("commercial wrapper");
+  if (!tests.has("scripts/testing/browser-app.test.mjs")) missing.push("browser app wrapper");
   if (missing.length) throw new Error("Assign tests to a CI lane before merging:\n" + missing.join("\n"));
   console.log(JSON.stringify(rows, null, 2));
 }

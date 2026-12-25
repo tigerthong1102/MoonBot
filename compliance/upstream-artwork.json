@@ -1,0 +1,1017 @@
+{
+  "015be3d6d6cd4433255dfccf681d5c2fb4243292": {
+    "path": "docs/verification/assets/chat-reading-layout/midnight-advanced.png",
+    "sha256": "710ff58263b512af03d3056e06191465e84755de0f23e9512b8e55fb738238ee",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "019dbf2ea29b42e063b0adbc0e8fd6d7bed0eee3": {
+    "path": "docs/verification/evidence/ui-ux-polish/people-after-1440-daylight.png",
+    "sha256": "5920453fac79d53677fa7da1635107ca407d60c30251c1d2bc3099296e0733d2",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "02f37c2e0ff0e488c6429713f383b89e26e0ccb1": {
+    "path": "docs/verification/evidence/ui-detail-pass/cloud-plans-after.png",
+    "sha256": "4e7f3577d3191db403403050728f5e21b9aa42ac9de9069b9b58d274d245a8b6",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "0310119ce7d79b4e97db38a930d1a895269975a5": {
+    "path": "docs/verification/evidence/ui-ux-polish/find-after-midnight.png",
+    "sha256": "d4931d9eb7daeb61162effb146a2e7b770709e654c0908c09e18b31a5733a326",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "03f9ca9d3ca7177f77aace49c0cb299e8c06163f": {
+    "path": "docs/verification/images/team-inbox/team-bots.png",
+    "sha256": "f858c0207b66a52a178dc7f2873e99232e227033f5b32abcbc37457ff15b2c69",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "044ec5f0e95fa9e8f876cd695168bdcf31de43f7": {
+    "path": "docs/verification/evidence/ui-ux-polish/appearance-before-390-daylight.png",
+    "sha256": "e54e6dc0cb0d2d7e120253e47edc155cdc132f65d3417feca0f2e3a74518d010",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "05c487b993f98cf1be23c96eec8134097f5a51d0": {
+    "path": "public/app-icon.svg",
+    "sha256": "68f86c710a922b7d96d3f634cf90ea0ddfced5fe1811d58ba8253307f81b4a05",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "075cd93408b2899457d9df01e4b79ab1c4c9112d": {
+    "path": "docs/verification/evidence/voice-call-pause/voice-call-pause-390-midnight.png",
+    "sha256": "4347991df7a1b14d277171a5240e6bed5d0c9568eb0b967da17bef502e324310",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "098b25b52995eef1c53df7c78d9ef8bd1c0d53d8": {
+    "path": "docs/verification/evidence/ui-detail-pass/inbox-after.png",
+    "sha256": "560ffbaeb3978608a63f7168453dc518a7f24340908195345396bc354429dc75",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "0bab01d8a0a612b00e2a4e365460416fc7130af4": {
+    "path": "packages/phone-protocol/src/cursor-face-data.ts",
+    "sha256": "bbc7a945028a1646c93078914bbad89bf93bdb6a1d0b46e629d3db1b4c4f2ac0",
+    "source": "571c8cf2bbdb72f4e283d05080562d521ce77cb2"
+  },
+  "0c4e3a0b12742d0e7769b8938ddea10eb866989d": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/before-phone-list.png",
+    "sha256": "ee685c1ecbd094024ef9b57d043ea9ebb1c1bd0d961b6c5fdff06cc7e09dfeb5",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "0d74e172f6b0b30113cf35163e3d62cdba915157": {
+    "path": "build/background@2x.png",
+    "sha256": "cbbf58df2101b0013cbcecd6172c4962121e66490048792c9c77e4ab2672de5c",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "0ea130ab1fbca21478155fe33df783d3bbafdcad": {
+    "path": "docs/verification/evidence/bulk-archive/bulk-archive-768-midnight.png",
+    "sha256": "64b73662df6cf341c0c044d97562331b3cd5d1e6d7629d40b8777f104ae7ed28",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "0f66a5e9169b80b74295d7da809617cc8dddaefc": {
+    "path": "docs/verification/assets/chat-reading-layout/daylight-advanced.png",
+    "sha256": "0dd39dc95b143bc6c81e6244a2d564f7efdb808b56817177eb766dea360f5ce3",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "10782e7fff05c962a9b8c5036aa55b18d0ff06c1": {
+    "path": "docs/verification/images/team-inbox/midnight-after.png",
+    "sha256": "433049a6e548cf4d4d491fa7c5a2f297f7151d3aa5cd6e1cc4d9e336686be3fd",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "11782b168eb4f6a1756cf5dfc9b8b0b4ce87111d": {
+    "path": "docs/verification/evidence/telegram/setup-midnight.png",
+    "sha256": "51e4a59ede96f0adc213ac92ed0ce6ac07a89f69bee76206bfbe2c786b93b811",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "1219ad7ba248225935d32bcab3b35cbaae91a0e7": {
+    "path": "docs/verification/images/team-inbox/daylight-after.png",
+    "sha256": "594dbef00456b0a311b0861e7673f8d03098942c11b05cd51790e27d335cf588",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "12fecf22dc193cc2497755a20fc50307b6e55164": {
+    "path": "build/icon.svg",
+    "sha256": "c6fb7de650dbd01ce4ac5082d09e77fcd752dae480f50a80eca17a163baa5588",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "15f80b5c03caa078143ff34c883f517303300808": {
+    "path": "src/assets/hindsight/logo.png",
+    "sha256": "d27765de1580a05222d6966b68e80a2f9af641b4b15cc11963312302b09c6c14",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "17f9d1a111481b57ac7fbb2dd04fb49e2492e01d": {
+    "path": "docs/verification/evidence/ui-ux-polish/sidebar/simple-daylight-actions.png",
+    "sha256": "65b429a6e93eaf33dd45778f25ddf4f824d1f1c226cac734946a561dee12816a",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "182f34bf52f2756f7871d64d95d397c0010844db": {
+    "path": "docs/verification/evidence/ui-ux-polish/palette-before-daylight.png",
+    "sha256": "5911084524a7d3c63d9c45db9b79b571a7745bf5c4ebd4117d4cc9c599ea61bb",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "19ca730240fe06336a6c65ea9bd588edfa06e266": {
+    "path": "docs/verification/evidence/ui-ux-polish/sidebar/simple-midnight-actions.png",
+    "sha256": "8163841af75c938cffce215a69918f0db31f5b6d9d0545a21024ba4ad1dde1a7",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "1a5d02bb26debc16c7d48c30fa13dc2fb75884ef": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/after-desktop-daylight.png",
+    "sha256": "122b05c1d5bac82b1e0fa8b6c9cb42e40d97fffc2a587ba73fc15f20f0b3959a",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "1b77c41768fec6a546820bc20fc39adfd17745b0": {
+    "path": "docs/verification/evidence/voice-call-pause/voice-call-pause-390-daylight.png",
+    "sha256": "11ca7fb0cde0d6c7e10143f45703b696a2cac0ee8216addc5174178650104d8a",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "1c7e1266a2e568498ff206efde3faf0ff955f5c2": {
+    "path": "docs/verification/evidence/ui-ux-polish/find-after-daylight.png",
+    "sha256": "260a21f27d16c2529dd7af2a2e0cab72c0336c24651b42a0b69b853164662712",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "1cdd5fe4c27d6a8146229c1689218ff5a03da411": {
+    "path": "docs/verification/evidence/voice-call-pause/voice-call-pause-1440-daylight.png",
+    "sha256": "45d5beb18f2eebb6cad45f23c6e2a920f1ba683c37eb62f92e0d6f1e50d46ab4",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "1dbbc108a161cb26d8ddcfe0503a0a76b936f51f": {
+    "path": "src/assets/whats-new/server-dark.webp",
+    "sha256": "036786030ce0f8c2cac989055cecea039d4e5b9b8029eee73496238df693aca8",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "200007bbfcfb9c52711d2479d106a9f5fae17315": {
+    "path": "android/PlayStore/assets/feature-graphic-1024x500.png",
+    "sha256": "14bdb29219573b858e15d3074262de080bf67910e0a3fbcac2bb7b83ad8d3f87",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "21d615ea415614dc0bdc937666139e73a788e236": {
+    "path": "android/PlayStore/assets/screenshots/02-chat.png",
+    "sha256": "7302f605871944bae208267af432b0b6fe54ad851b1211eace5897128054bf99",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "25735bf30fec98c59e555b2d280887702d2e45c9": {
+    "path": "build/icon.icns",
+    "sha256": "3f1913515f53f28302a4f6c7f0c836cf833c348577cf78b0e2b75ace5a9cda24",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "25c71b1cc71cb453c1b5d32f9133a8cb263766cc": {
+    "path": "docs/verification/evidence/ui-ux-polish/people-after-1440-midnight.png",
+    "sha256": "b659900a42ddf691fced582ab267ae0958a5d6b0de88bb5bc33ed6a0a486c95c",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "2802d405c905cae6beaaae69e2e6a7318c6274db": {
+    "path": "android/app/src/main/res/drawable/ic_launcher_foreground.xml",
+    "sha256": "dfcc7947ca728fa7a3ae662e8f0c4e2f71d64a17a90ea5edb3ec9747a4a1389c",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "2a4a4c44851922dfe4268d3273a6c5264e04123a": {
+    "path": "packages/phone-protocol/src/mascot-bodies.ts",
+    "sha256": "8b095a8a6a8ba78e0b6d09911be053f713050f17fe65d4b4924425d54ef8c1e7",
+    "shapeSha256": {
+      "cursor": "b1d7e6a3bc652119d0ff3aed6369cd535a60cd308d6b5c01426d01eeb4b70806"
+    },
+    "source": "571c8cf2bbdb72f4e283d05080562d521ce77cb2"
+  },
+  "2b4428936a17556a399a5175cfa9b6740411b7e5": {
+    "path": "docs/verification/evidence/ui-detail-pass/cloud-trial-before.png",
+    "sha256": "458917c36a4f0b139f9ac3270f6db4eaec0c80fe6a5f5557ad856e1f45a1a9b7",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "2df2d996b390686a3dc4277a17027bf962bd5128": {
+    "path": "scripts/mascot-bodies/builders.ts",
+    "sha256": "f5ee22ca314245673483261b8df3e86e53677acc42a0c920f6cdc46af6cd11f5",
+    "source": "571c8cf2bbdb72f4e283d05080562d521ce77cb2"
+  },
+  "2f433c5cfe2734a931e440ecd52cc7a127acafba": {
+    "path": "src/assets/mausbot-steel/cursor-40.webp",
+    "sha256": "f0fd466e72442e6944a8e6a4a2fa171b6a6971b2b098e449cce66e4f0c9bae9e",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "2f5057a984ad3e90701b7ac7d1b382b045186739": {
+    "path": "docs/verification/images/team-inbox/direct-chat.png",
+    "sha256": "1ec6d2f461bca758b17e131e7948eaa51b93c5147f378ef764d0666fbd003fbd",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "309d5a91a2236c10b3988c7bed889de54c3afb4e": {
+    "path": "src/assets/whats-new/team-departments-light.webp",
+    "sha256": "8be5def036b6ec618889a5a1915be59c40941e444cd360559e618d150ff60ae8",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "3274ad6996050979ba2756593b59f2d382d35235": {
+    "path": "docs/assets/sponsors/hindsight-logo-white.svg",
+    "sha256": "874b82c01b13c2f2634c85d81f8e6e3cdb1df324e129f1598e205ec6211a93f0",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "340614f5a1af08211b5d483a6ed79cceec8b1341": {
+    "path": "android/PlayStore/assets/screenshots/04-pairing.png",
+    "sha256": "5e31ccef05bb21dd0f985c28e646112de9f8f66bb9bf5346de3296a2a49599d4",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "341200cfb54c095946362b68cbd4cd62ba4d4603": {
+    "path": "src/assets/adplug/logo.png",
+    "sha256": "bab8f44569b6ecf8e6805d8a0afa437db626c2d8fc2e9d7dca0381109e0f7883",
+    "source": "7272536473671d58babe5bc4b557d2dd73ef65c4"
+  },
+  "355b69c4d17e0760e60f1dab4a7ad18e218d1454": {
+    "path": "docs/verification/evidence/point-and-tell/before-daylight-390.png",
+    "sha256": "87845c26b7d98ea428abdd27d78b3bfcbf1cd41695ff3125fe615529c4a45716",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "36809641cac4e462f7910302e2a85442215b86c1": {
+    "path": "docs/assets/sponsors/adplug-logo.svg",
+    "sha256": "55ec9a68e872dcd1819021ef4af7fcfe284c3ee5d9798956d19f18ae8254ddbd",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "3765d44c6456d6076f97370fff11eb15be4d5b0c": {
+    "path": "docs/verification/evidence/bulk-archive/bulk-archive-before-768-daylight.png",
+    "sha256": "d2186b4a6879c920eecade9c419bf86a9b1d3864224bfe43c4aedc22a21a7b56",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "3885fb2d1841ae409ffcec4c37ae86fb17d2ac38": {
+    "path": "docs/verification/evidence/ui-ux-polish/palette-after-daylight.png",
+    "sha256": "59d3755b6780fa94c87d752fe1eea60f953aebd9c20f6b1727b8fb5c4333c7b2",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "3957726361590c8eed36e6efe23e9478a7f56631": {
+    "path": "scripts/mascot-bodies/halloween.ts",
+    "sha256": "0ac1903ec378f3b2a7ed257fa639e762f037e1e2ec3f1cc60f9fce7b37e49f35",
+    "source": "571c8cf2bbdb72f4e283d05080562d521ce77cb2"
+  },
+  "39746fa0d07596f05b63a26f98b562d19fe4534a": {
+    "path": "src/assets/mausbot-steel/cursor-256.webp",
+    "sha256": "e8928e9b28c5a2a044c521ecf81a155046535b0695d3618b3f35d1903fc9e8d6",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "3b1bfa8d6c20e0b8c99d3922a9d52bcad8c27ca1": {
+    "path": "docs/verification/evidence/voice-call-pause/voice-call-pause-before-1440-midnight.png",
+    "sha256": "94b613fa1bcc7a35b8fcc65b10fd308aa882067d3ac7b3501abf7f29a076328f",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "3c1473af518abb37404f1a7d04c227e8f7fdfb84": {
+    "path": "src/assets/bubblav/logo.png",
+    "sha256": "c8da432c1efa1d9a1628bbd34c3b5f352a4ca2261a970525659eeb99f6334c9f",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "3cfe06d2a75239ff73abcfc52d9446e9996c919e": {
+    "path": "docs/verification/evidence/ui-ux-polish/sidebar/sidebar.mp4",
+    "sha256": "a3a0be7a6f7736e302ce9c0bb86c82e299d4dc188ea3130cba5ff55f1f508ca6",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "3d47b24a3c5eae31c403899faf2440f4c8ee935f": {
+    "path": "android/PlayStore/assets/screenshots/01-threads.png",
+    "sha256": "1d3e4cf1fdc6931151ce64823a1f2948a2482b5522af4b485a9cc57d1dc0e000",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "3d70d9655f6f4f34f537af775f6daed9a8cc39ce": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/before-phone.png",
+    "sha256": "78b3d987c9f9273294a5915fcce8b6b72aa1265c7bb26276deba067f58059b67",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "3e4c196127872df84cba2e986c9b1f3a6babc861": {
+    "path": "docs/verification/evidence/ui-ux-polish/appearance-after-390-midnight.png",
+    "sha256": "a9d922e71c6b75a6862942f2b31a8b503a670e8f4553bc96f2fcd52cffbab9de",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "3ef8822bcc1fa1e23e7a26ab9b9506a963b3d3c0": {
+    "path": "src/assets/mausbot-steel/cursor-128.webp",
+    "sha256": "95c76a1fa1d75a294fbadef80a8dfb87464aa0e8c39e63a3895fbfdbd4ed8b21",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "3f23900c974629e7d11534bebc95c5f65bfe2899": {
+    "path": "docs/verification/evidence/deterministic-automations/05-event-daylight-1440.png",
+    "sha256": "c8b23e78da33f21d6d85af4931e90578711d0bcef28035cd47efc4ce35f50dae",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "40c8dc9c66784298152038da8df800396b0c017c": {
+    "path": "src/assets/mausbot-steel/cursor-88.webp",
+    "sha256": "d1860c671ea76245e5ff992dbff12d7bb0d1fce583202b9768e7ad66e48e2685",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "4263b84f1305a71642fc0523d43b0311029d26b4": {
+    "path": "docs/verification/evidence/bulk-archive/bulk-archive-before-768-midnight.png",
+    "sha256": "87121b8411101102ff0f84049cce1c8d59de07b0218c9641abbbe2c868647285",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "458fd75c732009b846b38c11b78f99149c2cc3df": {
+    "path": "docs/verification/evidence/telegram/group-daylight.png",
+    "sha256": "900cc32a38936456b31b43f8f8b0b8da1c4264314c7f6e4781ec3a0144546d5e",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "4595e552440abe86cb265a67daacbcfaa8f8e582": {
+    "path": "docs/verification/evidence/ui-ux-polish/sidebar/advanced-midnight-rows.png",
+    "sha256": "505bf9c4d431a4d9c2bc44e9ab3fa9116b0927f49b162005aba0b8bdf7785419",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "483588ecac98bfdf235315538c4adea31e82243c": {
+    "path": "public/apple-touch-icon.png",
+    "sha256": "80f1235141ce2bc2ec1ce43b6ee085158cc6401d3ca195d6f6a8d1a533f70017",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "48393294b277c061d2f8da502b4c37012ff7fcfa": {
+    "path": "docs/verification/evidence/ui-detail-pass/skills-light-after.png",
+    "sha256": "aadedb9ab27e573e65cec5ea4923d6a21a6437ec72a5c5bb52004b25f23abf8d",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "48d95950fbf56ba38bc1c5f09f9b1d05a0729537": {
+    "path": "build/background.png",
+    "sha256": "9c3e9dab3255488fdfa20aea87d50900c78cb68a6535d8f8a4fb9ba106b2378c",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "49184bb0044270071a2bc717f07a0faa06d68fe9": {
+    "path": "build/icon.iconset/icon_512x512@2x.png",
+    "sha256": "d54ae288db73ba9aeb8b33fc7a4d5844187c6c5be27f4fdf552eae88d601e60e",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "49bad842bdfc755ab4bb798aefba62ded06f7865": {
+    "path": "src/assets/poppy/logo.png",
+    "sha256": "9973f3e31eb47ea8f060a8d274fe5ecc9b7b9f207d0bbb8bd4fcbc31e6117074",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "4a25aec65a48850c0bca351b01ffbcf742561ea4": {
+    "path": "android/PlayStore/assets/app-icon-source.svg",
+    "sha256": "6aa7cf9e19283d6a8072e0d62d1d6db680ecf57b3c7eddcb42e89b9ca0d084d2",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "4a5898e326aa618d35eef01d9991557c78b4c5df": {
+    "path": "docs/verification/evidence/ui-ux-polish/people-before-390-daylight.png",
+    "sha256": "05c76d5b6d2f73d920a209e1bf4482695236e7eda4526be0f18b77e6e1323dd3",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "4bbd5ab89280c82b060bbd72d50585477aaa7b57": {
+    "path": "packages/phone-protocol/src/carved-bodies.ts",
+    "sha256": "8c6b3d8f57fd32f49bf73b089607434986b55ef17daf511eed4f549ec366b6db",
+    "shapeSha256": {
+      "anaar": "87cd185c3fca0721f57af1c7ab0ced8f29aac908ba4f3316abe790dbc16c3eeb",
+      "bat": "e937ca2fa4091bb0337cdb9d51bcbdeecdbb39a6d75518286c555bbce4f2943e",
+      "bomb": "7ed36d2c01eea0e9a7d6b3f2a0419de5076e1e36958d4c82345bef14537611df",
+      "cat": "0fbaf5f61c06ef90b32f0780e34a88e520b7ca207a861731a4874343c5f01a7e",
+      "chakli": "501071b4260d7cc9e8ebfb27d643e1f767f8707552c535bf3788e6eaa76e7b5a",
+      "chakri": "2a3d0c3e4829fc82283981b7c9ba4028f4117376aae0ef975633577fd26ab73e",
+      "ghost": "d0c9e562bd5c1780771b601982328cc969d383443b674547c914103075f920f3",
+      "jalebi": "d343f81469c6d778ef58b4a5a3e2eb06c254d89bdb357a5cd94fbd41c301e225",
+      "karanji": "c33e7ccbb19b87d106fb86add7bfe3491b00380b7bbf45940996533a2a1e02c3",
+      "katli": "2a41d4930a031da6355ae139e33739f9d064ef00db9851354528009b4c3b371b",
+      "laddu": "eff4f8dc302cedb4c9a6c14dcf15b1d957eb2b97a59442e015e8408564fe7523",
+      "monster": "f38c83c874e07b6adf88577ee22ed181a7042232da604ce7583cf5d54c93c944",
+      "mummy": "8fc804dadb9523a8b56889dd8b36fbf4af1b78a097073102f62da25597f3f72d",
+      "pumpkin": "191ebbe32aed07cccd47139ed0f6be3939ea32c85410f1c451f36f2d8a9d5340",
+      "rocket": "18aa588b28d77735b0cfae649a6835652441ef65934c44b940816890112cd383",
+      "skull": "29a48d6719f3c9cd5b280aefd49d8e01751ca3352a0987681ed8632a22f036d0",
+      "sparkler": "ce2a9993e2af03c8222d590b42c57bbc1cc5cd517b294c8f65c7c28639977621",
+      "spider": "122901fbca0cd91badcbc41e72dca176885fb905c9016a91c519b6afa03ca3de",
+      "vampire": "6f84fdc158e07ccce22412af19e38f83d1bc7694e0c9671bcfeae85cbf09346e",
+      "witch": "a869b933b3f619c925122cf908d136664a5a5f31a07319a3f15314d4d07f2a68"
+    },
+    "source": "571c8cf2bbdb72f4e283d05080562d521ce77cb2"
+  },
+  "4c5003fb85af6a1f4317d05b8d12712d627dc951": {
+    "path": "src/assets/whats-new/team-dark.mp4",
+    "sha256": "0121575ee75d90c890a43e96e57895224c2b91dd1bbe4b125aeb658831496dc3",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "4ea982352f0a92b4b5c8fc8eb0b10fcda442b059": {
+    "path": "docs/verification/evidence/voice-call-pause/voice-call-pause-768-daylight.png",
+    "sha256": "366c3fb3e823186c7c1a76b394d62826445a9cdcf151bcdf859d51ebb301db11",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "51bfbc43595048163665b6ab7a5e903119fd8eec": {
+    "path": "docs/verification/evidence/bulk-archive/bulk-archive-1440-daylight.png",
+    "sha256": "9b6d3d5ccf91bab25f7460dc9b3b7c054a2bb8b33b8ef29fbeec55f2a80e2c54",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "521ae60a232cddb2f8edb0e9e1b82efb37ce0245": {
+    "path": "docs/verification/evidence/ui-detail-pass/cloud-email-after.png",
+    "sha256": "53c8fd3001fb6039fce2e3178c49d7c1a5a87580735ec4bc7c7f0ab25430b919",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "53bc70b97d3d4bb76840b3b3d1170886f3041837": {
+    "path": "docs/verification/evidence/bulk-archive/bulk-archive-before-1440-daylight.png",
+    "sha256": "849aaa304efd426fc8483502ee1a7554935aedd2d9a55d3029b5e61a5031a1c0",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "53ecc814725cdef2d4adc825d1bb818383c10921": {
+    "path": "docs/verification/evidence/voice-call-pause/voice-call-pause-before-390-midnight.png",
+    "sha256": "195260d559d3277e6dd6280f67ca02af3e36fa4fdc3291853738f0f36d3abd9d",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "55f197390a520e9ca8f5c57d20e0c0d4a8d54e9c": {
+    "path": "docs/verification/evidence/voice-call-pause/voice-call-pause-before-768-midnight.png",
+    "sha256": "1e6392a5864cc6d63ae872e1a0ba4ff9d133373efbdcb800a48aac235af12364",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "56b28b0c31c0afe359d55ee3df70224a0718d979": {
+    "path": "docs/verification/evidence/deterministic-automations/06-event-daylight-390.png",
+    "sha256": "a360be5c850851e282fc9d5bc296999f14e23136c51ad5017001f600dea548a2",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "57e32f6b4731e57daf9e1fd525488da17a6bfd37": {
+    "path": "docs/verification/evidence/ui-detail-pass/map-before.png",
+    "sha256": "58dd588a80405da028c7531089429de2492f2534a28a2caed3f42f3c5c1d9a8d",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "58bdaedd947c04bc90788555195f58e49b3d01a1": {
+    "path": "docs/verification/evidence/bulk-archive/bulk-archive-390-daylight.png",
+    "sha256": "3edfb2c8ee3f10c011ab7e88271904d2220605d523833de891b146e126b3b004",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "5bb189e5ad9e58b2dfd40dd453864e371859282f": {
+    "path": "docs/verification/evidence/deterministic-automations/04-event-midnight-390.png",
+    "sha256": "d7fd2c1ab5d6cf2202477315d576c304671310b351be91dc0a1dce23f19e7435",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "5eec06db358ebc61d5bc88162b57933f34313283": {
+    "path": "docs/verification/evidence/bulk-archive/bulk-archive-768-daylight.png",
+    "sha256": "8e3a4992b996caafd98c1f69082eb070562238114cbef99d511dd88f95c61efb",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "6016857790be1f311698384b8d573d2ac67c83a7": {
+    "path": "ios/build/OpenMausCompanion.xcarchive/Products/Applications/OpenMausCompanion.app/AppIcon76x76@2x~ipad.png",
+    "sha256": "20c17a30f0198c9f680c470538a3a200e85ba12fe4a7aeff995d72b8d3fea39d",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "61007b99db7659e1e2c84dbf36b4eb8ee1b1f87c": {
+    "path": "docs/verification/evidence/voice-call-pause/voice-call-pause-1440-midnight.png",
+    "sha256": "6f0f0caf13d18ab957e0acefc5f99c336d862648d391620b57e9215973edd29c",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "637cf30a070794f23fd50222b119d417d20b500a": {
+    "path": "docs/verification/evidence/voice-call-pause/voice-call-pause-768-midnight.png",
+    "sha256": "c37d16b93a62f8913d5603917f81709e09e253c6c26ab554ad1e60297c033540",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "69f0a3f483d3f6c849cf9c7ba519ef150710b799": {
+    "path": "docs/verification/evidence/telegram/before-midnight.png",
+    "sha256": "076655607dc1dd89b4b5f70b45e3b33fbb45e5ccf106b6bca33835fe7105eca1",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "69f35eb91e577bb46899bc7dfdeee946d72f748b": {
+    "path": "docs/verification/evidence/ui-ux-polish/sidebar/simple-daylight-rows.png",
+    "sha256": "eeec8896dd4104e0497005120ae212ca0edd609b184cac5e31604f3a4ede7759",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "6ac71a5e8fbecb3c4fccfd9854c6e5cd315a0411": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/advanced-320-rtl-list.png",
+    "sha256": "5826b549977d5e0e00a9982479c81b1ae6e7be1526be0386671ddbae177ad8f7",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "6d19a145f9092160e12bf4374275e43a661689e7": {
+    "path": "docs/verification/evidence/voice-call-pause/voice-call-pause-before-768-daylight.png",
+    "sha256": "223417cd2ac8ce795cf88b5f611642731a8fabadfdf17936668d1b3edc8e9356",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "7102b7905f04717c153c6ccd9562d6fe34e9fff5": {
+    "path": "android/app/src/main/res/drawable/ic_launcher_monochrome.xml",
+    "sha256": "1e3fefda638b6218844928fd59d60028a6feb2a0df64dc404f8fb496bdf9345e",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "712488b3668a9cf19fc32f839f24160dc8020ab8": {
+    "path": "src/assets/whats-new/team-dark.webp",
+    "sha256": "8d778b7d0c09dbedbeb10aba2d8fdb49dfd24b5b7c6854a48cdd48129febb034",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "728e4db9647a025f9f13b98b363b63d0a6206cbd": {
+    "path": "src/assets/whats-new/server-light.webp",
+    "sha256": "e940167904e3937b50a53faf15ff520b25ec1e61807cb3abce28da9b151cb9a3",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "73039aeee51405538343df89fb3322103c5b4230": {
+    "path": "build/dmg/background.svg",
+    "sha256": "e90d8ed7d3de3587f7ea42f3210acb847a8cbcc7383d4733e6f14c4c3ad3613f",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "73cb79532f63d0a9e79a6cc836b9b7772a0f48bc": {
+    "path": "ios/build/OpenMausCompanion.xcarchive/Products/Applications/OpenMausCompanion.app/AppIcon60x60@2x.png",
+    "sha256": "31fcbe9dcaf3759287c06d4b354118c1af714971dc32a8f7c8cbce6268032a1a",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "741846ffd7e8d125aac8a022c68ce16769ec838a": {
+    "path": "docs/verification/evidence/telegram/phone-midnight.png",
+    "sha256": "e51b3b7ad43ca0b6a05bf1bfc22e17469ba468cd78086e5943e8cf8812352bb9",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "741d8d4d51716ebf0c9595b1c003a45e622b55df": {
+    "path": "docs/verification/images/team-inbox/manage-team.png",
+    "sha256": "64c219644a49191c11bc1acc598ec05f600e9a2c7441ac34837a18b2a92edb91",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "74c64d9fd625f0d4bf25b4f844bc7cc268e80724": {
+    "path": "docs/verification/assets/chat-reading-layout/daylight-simple.png",
+    "sha256": "596e71680158aa85dcc6d823dd0a6d6c4dd4169f9d3805b2bb07fb0957f81481",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "7691bb439b9982e412fd060d028d537f9d490ec9": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/before-activity.png",
+    "sha256": "21ce74c015f1e368ebf5bb1390434079192509a9893ad3beb36c1e92869038da",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "778f0a3a9b5c8463da72b22680bf35c3839d0dbd": {
+    "path": "docs/verification/evidence/point-and-tell/after-daylight-crop.png",
+    "sha256": "a17e1bf282729aa088764541cae85d161f18b616f6a0965c5f20946b84635d5b",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "7a0570e1f5fcec07953936aadd01d74060f58716": {
+    "path": "docs/verification/evidence/telegram/setup-daylight.png",
+    "sha256": "4ad753be92b2207fa8ff1be7e17208b22fed0c2716ed57560f2bda6da46c8e28",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "7a33503b2003fa66a422c28ae807f8701c9d946f": {
+    "path": "build/icon.iconset/icon_16x16.png",
+    "sha256": "89db81fc3f1fbe06c23592be3965f6253325ebe5de5517fa97ac7ee0e10a548b",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "7b6c7eb9cbff05e1dd92ebfdd93761ab23477d64": {
+    "path": "src/assets/whats-new/team-departments-dark.webp",
+    "sha256": "a39b122486fce58dcd298b8edd7d02a67440eedeaea1144b9b4448ad68c3cbaa",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "7b994780764e871ee7aec30913ec6748408896e2": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/simple.png",
+    "sha256": "f6ee15e291216bdd761ac0906ef546cb1d4b7972c1165c18556f0437f60ca964",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "7c8c03b69520dffc22e483f5e9f3b45245127ff4": {
+    "path": "docs/verification/evidence/point-and-tell/after-midnight-390.png",
+    "sha256": "9181c6ff6da5ecf130e272e76bb33be4af29000258e068fc0de395a65b6d7a1b",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "7e94c4a092ec3e9945eab2a1e990f113356b2a17": {
+    "path": "docs/verification/evidence/deterministic-automations/02-before-daylight.png",
+    "sha256": "6e3005b4047831d0651303bfb7b4c4a2585d201ee76a11dac974ed6e124a1e1d",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "7ff8c6cb6a458bea6711d3bc08283d71f216bce7": {
+    "path": "docs/verification/evidence/ui-detail-pass/map-after.png",
+    "sha256": "42457c7f46b0731fcb73a106e6bae18fd5c92d7eb5d03767fe9516dd796fc61c",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "819d8c2ca4f35bcefb2ea5edc19c1d6925919051": {
+    "path": "docs/assets/sponsors/hindsight-logo.svg",
+    "sha256": "cfed2eb2f83c6efdd2a1cc5b1f6b3f8ff02c1da5a18645a1f86cdb9231271c56",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "8282ecee9226c89602c0339ca78032e70d6f802e": {
+    "path": "public/app-icon-192.png",
+    "sha256": "4b38c3081429dcc790f279a6fcf74ff5a8c683c986f3dbe3c5fc274ffbcb4b0c",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "8321b2efc09c3170a3c8295d2f1278d904e6f5ba": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/after-activity.png",
+    "sha256": "936e8588687a16f8dbf2762e83749aa9d1d1be7a6eb9ad365385912e14824dd8",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "89ad3c5a35a7302bce70dc27213b5eb29c7f7823": {
+    "path": "ios/AppStore/screenshots/iPhone-6.9-roster.png",
+    "sha256": "f80a6d927351884bc50c8c5e12017d8d41e430fb14d0da15be092a42244752f1",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "89ae5218e068a85175abf4eec28c61f464f48147": {
+    "path": "docs/assets/sponsors/adplug-logo-white.svg",
+    "sha256": "db1714c0b8950f3153eaaaf3d0e83dd49aa4ab627c0bb77e448bc8f979682f0f",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "89ba4398c3e154fd3a44201a844daa223068ca95": {
+    "path": "docs/verification/evidence/ui-detail-pass/skills-light-before.png",
+    "sha256": "411383c13930be6350f6c73080127184788060be5990fff1118ac6c27f89c0a3",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "89f9e5a4a600c8a0edfcad0dfbb8ff178975356d": {
+    "path": "docs/verification/evidence/telegram/group-midnight.png",
+    "sha256": "573c9ae8418892e8c1c73d295b297c2d3f4e92876e68cfda57c8c66abae12406",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "8a479e347447cccec75df83f881f7f3bab0773c1": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/touch-tools.png",
+    "sha256": "1d502e610432797e261615858f0d6f007d116cdbf719b6750695b5d3921e5ef2",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "8b56cf45321d9e3181d5ebd08c1818db138013c6": {
+    "path": "docs/verification/evidence/telegram/after-daylight.png",
+    "sha256": "6f666f14e98eb2cec7b8675fe6d139e9cabd2d19983b78de78f009fd6a7827e8",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "8d409f078ac1ebec815a9c43e637aa21320bd70c": {
+    "path": "docs/verification/evidence/ui-ux-polish/find-before-daylight.png",
+    "sha256": "021b84a3edb4734c4c9a0d1f43d2f66bd2a8d965ba784b39ce628be416d4cc53",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "903005cd4674926079f5ebd794d1e476ed2090e0": {
+    "path": "docs/verification/evidence/telegram/after-midnight.png",
+    "sha256": "05438ffe5db91cbe223daec95825b5f27ec73eb6ce09337675c38a3dc4d128c6",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "90c6c833fd16bf8523ee1f1e31595c1f2b2f609c": {
+    "path": "src/assets/mausbot-steel/cursor-56.webp",
+    "sha256": "529f530dbd2b4e119ddbd6abf191319529b6dfe2e534a69360ae4faf47f6e72c",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "94fbe964ebd7a7841a4f0837d9ae86b75c2e5787": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/after-model.png",
+    "sha256": "804c1de7e48559d0d6824972c7479d9229814c543987c1eec0cb7085d2321155",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "987838873855622e23b3cf6189a528c10752d8df": {
+    "path": "ios/AppStore/screenshots/iPhone-6.9/01-island-approval.png",
+    "sha256": "74b3e21488858fae91dad53a62a343018f68edf1ccd24a75cbc7c13b41c02c08",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "9983817397b1dd0d847c319aa0e719ef72c13a0e": {
+    "path": "docs/verification/evidence/ui-ux-polish/people-before-390-midnight.png",
+    "sha256": "acbfe4598ea103b65b763a186512beaa11d21fd63b05b287633024760e91213d",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "9d53a676bb9e6f782eba64e7c228cbd83d60975e": {
+    "path": "build/icon.iconset/icon_128x128@2x.png",
+    "sha256": "beaa602eced3ce390e258240562c4d802b484a84688cb44dd052fb78d362d686",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "9ea416a5f86cf26c24af2339158bdca4a0afd6c3": {
+    "path": "docs/verification/evidence/ui-ux-polish/sidebar/simple-midnight-rows.png",
+    "sha256": "37aad8c0fc25f4743fadef59f40a27d39ccd284b686f10d485100c61f2861237",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "9f496db343a42911aede4be59cbe649d047190be": {
+    "path": "docs/verification/evidence/ui-ux-polish/people-after-390-daylight.png",
+    "sha256": "d792f41b1c2bc34212e65930fd383fee7f72742bb3af81d390e945af15379bc7",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "9f7f04ccf8cd5a8115c23273afe0a7df7cbc8394": {
+    "path": "android/PlayStore/assets/screenshots/03-call.png",
+    "sha256": "4d3857540e111d8eafc9e1e2656e60c081ede091f1e5834a63badcb7a79a80e5",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "a08550862c1c7b228be78e4930b4929bae912166": {
+    "path": "src/assets/whats-new/team-light.mp4",
+    "sha256": "844489d451c3e8da8af730674593dfca4569d2ea53aacf90abfe160dbe119a45",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "a0a1fb4aca229832d13d9eba90f349faa0dcadc8": {
+    "path": "src/assets/whats-new/server-light.mp4",
+    "sha256": "d46c378c949916d41cfb9cd39c9402cc6d86cedeab08ee67f77e743f4c4ea062",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "a470d553479227dac646795d253aec7e6b200495": {
+    "path": "docs/verification/evidence/ui-detail-pass/cloud-mobile-after.png",
+    "sha256": "a6a7b4f3856f2787b777a0818cd8876d37ebc1eec7690152b604de8c18e7687a",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "a50a33515f71ea3a86b3745aae1c84263d03fe9d": {
+    "path": "docs/verification/images/team-inbox/daylight-before.png",
+    "sha256": "27c37d8d6c84474a8b83f349fa324b54c01516f949fe165ce866efaa1b3a3492",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "a548560d3e1a2c74489322f5f10140145c532491": {
+    "path": "ios/AppStore/screenshots/iPhone-6.9/05-chat-light.png",
+    "sha256": "29cb081d51f8e817ed8939247ff5702846f7f7e42b2cfd62b70b739388309473",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "a6c4e2101132fa65e7b8048b5047f41c2617b82e": {
+    "path": "build/icon.iconset/icon_128x128.png",
+    "sha256": "94879eaad9052b9b52346a1c4fb3ecd65cbb9a8729d0f519d5419a519e69d3b1",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "a8a8082b21984b34ee6102b8d47dacd8647f6993": {
+    "path": "src/assets/whats-new/server-dark.mp4",
+    "sha256": "c5700026a351977bdcd3702b003752056c73e6e05c0f8dbe26baf47fea119f86",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "a8e3b63f6f84c46b5cf1f7b348da46a643c31d6d": {
+    "path": "docs/verification/evidence/ui-detail-pass/cloud-plans-before.png",
+    "sha256": "a8ae07ffcb7340e71bcc4f506811ba47d167d71b938a600dfa4835df7b94288f",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "a92ca032fd85c216211e58975202d219cf1fbf7e": {
+    "path": "build/icon-1024.png",
+    "sha256": "3534d2140f51a8c6cf7c950eb1fb16b61c5b2313c08eaea74838b7fa02956c70",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "aad3aa66526ff54517a75326bc078154fc4dbf84": {
+    "path": "docs/verification/evidence/point-and-tell/after-daylight-reply.png",
+    "sha256": "522884e0cc15e0d4b55e45c0dd64c14fe133c7a6d9448b1678a751a55c7e2509",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "ab8ff4ad0605caf7b2cd01dd08ba10ec7891b683": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/after-phone-list.png",
+    "sha256": "0165ac926a18d57ef55bd73cf6faf102bd3d996e372534b01c1967725f970f92",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "ac239bb9f742cad684013f4a63089b6fd4031578": {
+    "path": "ios/AppStore/screenshots/iPhone-6.9/03-plus-sheet.png",
+    "sha256": "58566f928b8b1a95183e62a537ec0ebd2ea6a9ae377bd7812557503f9e999f18",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "ad5a72a894e7c5255179f1921c96a53aae911d22": {
+    "path": "docs/verification/assets/chat-reading-layout/midnight-simple.png",
+    "sha256": "106feeb3e7f5fec889045ecdfb0647f00318cf9c57bcba4c7fb1e742f5d9a4a8",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "ae5c737f7ad021c4327035e4f953b6dcdce61275": {
+    "path": "src/assets/whats-new/team-own-apps-light.webp",
+    "sha256": "f723a51c056428eed00c43d9b15a756e2df4a04a5d0a361998688ead430bedf2",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "aebb3906f47810b6ceccf9c1317ce3bd95d0e00b": {
+    "path": "src/assets/whats-new/modelgo-dark.mp4",
+    "sha256": "df295ef7a4ae315a6b6ee4ba468bfd940adb93cda554650892078f878fdea1ba",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "aec4c6c3857112dc5a5e5f74361770c24a3fd252": {
+    "path": "android/PlayStore/assets/screenshots/05-updates.png",
+    "sha256": "30dc6eed86d69f148fc2df56c00cf19ff2b4820793ab740c4c04b4578b020f62",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "b17c5c2e33d1d071eb57063aaf5af3f9feec80cd": {
+    "path": "docs/verification/evidence/deterministic-automations/03-event-midnight-1440.png",
+    "sha256": "5f7ccf081e74f57703693ba981dbb8bb325b244e5663a97b700e313a08c0e26d",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "b319f526c3b12702f85e6a6aeab3c18f0d5b54b5": {
+    "path": "docs/verification/evidence/bulk-archive/bulk-archive-1440-midnight.png",
+    "sha256": "42c2f545c6114c2381e48dd07e9ad5091f5cfa972cb7cc141d81dddefc77729f",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "b3d2ae43ef49aac1c46c95686b699222cd44f059": {
+    "path": "docs/verification/evidence/point-and-tell/before-midnight-390.png",
+    "sha256": "93a32232f471b9e45b3fa91360f5ab9445338e450b366abf80236cd6a1dde154",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "b52bb17a60821ebfd225801b6938dcc3377b1d33": {
+    "path": "src/assets/whats-new/team-office-network-dark.webp",
+    "sha256": "d52f0d5a63fb98f17710c531f8f75cc69d59f8d9c9994667a58e5bc3c2b750a8",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "b52db33ed377f06a0bf5c5b96e3f45278026d03b": {
+    "path": "src/assets/whats-new/team-office-network-light.webp",
+    "sha256": "5bf2ca8091856708c783bf1b3baa5fb6c2fbabd2aaf984b50748a26806018e22",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "b605e84b40d28bcdbb18f7a5a01257c1b4d3111a": {
+    "path": "docs/verification/evidence/point-and-tell/after-midnight-crop.png",
+    "sha256": "b33c144874057cb24a2a8737ced22aeadb53af15485f713dab5ec992d938e5f1",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "b63a017c1a976a3ae8eb41fbc57f52c58f46e22c": {
+    "path": "docs/verification/evidence/ui-detail-pass/skills-dark-after.png",
+    "sha256": "019b6a210f3edaae9681a62f1046adddea480fe46ee2dfb45f61611f85034549",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "b75134a382870b78cd660d3efe316137847f5345": {
+    "path": "docs/verification/evidence/bulk-archive/bulk-archive-390-midnight.png",
+    "sha256": "fa6d96b1be44210039e67c6d0ee0eb9280da51f205df4297e0644a5a6b1a8f28",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "bba22c43e85132d1eb0151c05030e53721ea31d4": {
+    "path": "src/assets/whats-new/modelgo-dark.webp",
+    "sha256": "487e22df0d324a2c418ef6ea7a2ec0349992ea2539923ceeaad41cb2511245f0",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "bbaffca3b1076c1cd3de89d4edc1bedfe2c6991d": {
+    "path": "docs/verification/evidence/telegram/before-daylight.png",
+    "sha256": "ff0ffd75d007b53884bf16955c10037750e1efb67b5c3090cc3538b234c047f5",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "bd0bec4d4cb6bec92886567fe75c53b55f85389f": {
+    "path": "docs/verification/evidence/bulk-archive/bulk-archive-before-390-daylight.png",
+    "sha256": "66bcd6673a1c4e4f6f93ac449da28898d8967483dfcb04f690a1df69df901f1e",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "bdf5186ab351853b47388205c9b62415e0ed2864": {
+    "path": "docs/verification/evidence/ui-ux-polish/people-after-390-midnight.png",
+    "sha256": "39507f1c776f2bc63f455596e405da43f636c6afb651f8e5e045d8c05759b580",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "c04fb95de76d921c761687a0ce7bfcbaf2c1256b": {
+    "path": "android/PlayStore/assets/play-icon-512.png",
+    "sha256": "23c0c5ef0846d4c9f187e67bb6c8d6ba3c2cd25ab9f842a664796de5f23746d8",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "c30d431fead35d381fe64483a9da972e9b2e5704": {
+    "path": "ios/AppStore/screenshots/iPhone-6.9/02-chat-approval.png",
+    "sha256": "b8921cfcb40f7e5b24578644a5f4562d096ee3ed4934e419747986c8dab71ed7",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "c68a1320ff1229fde1a94f65bf8f3d68a865a92e": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/after-phone.png",
+    "sha256": "55d622fd7b4002b6d4f379e7149bcdca6a6d3bf534044359e832a6f38871a1fd",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "c70615f19f0a79abe04aad64fbf82b764c459aa8": {
+    "path": "docs/verification/evidence/ui-detail-pass/inbox-before.png",
+    "sha256": "8d6fa4b9bd98f167ca40eb0139a9d486c6f32bf8b9cedbae7178b39b997f5f6a",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "c747dd3977bda41ecbc86a62939561573c4958f7": {
+    "path": "docs/verification/evidence/ui-detail-pass/cloud-mobile-before.png",
+    "sha256": "9dd563b30c22e68685ff61f86b4f590b1707fb6c08e5cd132609d0638141c48d",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "c77d04291014585ea73d3090cc0a8e32c7999be8": {
+    "path": "docs/verification/images/team-inbox/permissions.png",
+    "sha256": "f9baab78566f240c89f327b5ce8b6ba44e5686f3c7ce408becbf58e8780f8f81",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "c7b65eebab7e41125b40a3ac135201ca992f62fa": {
+    "path": "docs/verification/evidence/bulk-archive/bulk-archive-before-390-midnight.png",
+    "sha256": "eb9a4bdd93bf4d73143f773665050a829cc3ec74611193d2fd19d9602d3017aa",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "c865cf811cc852a1e1b330ccd4d09be2072154d5": {
+    "path": "ios/AppStore/screenshots/iPhone-6.9/04-island-approval-light.png",
+    "sha256": "80290b84b5b683dff6390662b23b75777329125882e7e168403f3da1b2e2302b",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "cbdda6b2d6843d30d8cb89a2916c16e6fd820149": {
+    "path": "build/icon.iconset/icon_32x32@2x.png",
+    "sha256": "ed682b8f315655208c88d5ae7704d021b8665348749394f6bd77a511caca2a19",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "cc4b4278699ea295ee1ddba7349d626d1dc9b4ac": {
+    "path": "docs/verification/images/team-inbox/phone.png",
+    "sha256": "66ba81c784f3d33da185138f58ac5b55699c470c2731cffa9c5d8b2d1d15389e",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "ccd46d6ebf732f198325a0e808f1b64f1e99c53f": {
+    "path": "build/icon.iconset/icon_256x256@2x.png",
+    "sha256": "d7a8e1082b1ca766b80d446082bd2a8765641e3d6579015127b39867477ab088",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "cd7c7720e0486046fafd0ff734ee9a14f4db467e": {
+    "path": "docs/verification/evidence/ui-ux-polish/people-before-1440-midnight.png",
+    "sha256": "3c35d7ac14ded9b529d0b4313be53ca17374575b29c1d2ae3a59b89bc351d092",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "ce1c5cafab4cda00773f776a10766ca0833ca936": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/before-desktop-daylight.png",
+    "sha256": "0e27efdcc2b9318d0045ebe29d4397169c048f93dfd3897175ebe99be4f037ac",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "ce4c226917e941d0f06e6adb2fe2f1243b5e6895": {
+    "path": "docs/verification/evidence/deterministic-automations/01-before-midnight.png",
+    "sha256": "8a991808f4d201179edf8aa51ea5ab8c7fa27285b282969694a43e26663cda73",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "ce9c3f853ba65b60c4079593221013dedfd202cd": {
+    "path": "docs/verification/evidence/ui-ux-polish/palette-before-midnight.png",
+    "sha256": "234d1ae40eb1a21abb891bdf5775fc98439c077bd46748d1dea41c0ecd6d976d",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "cebe637a7ec2321be1c281d71b672c52dce16671": {
+    "path": "docs/verification/evidence/ui-ux-polish/people-before-1440-daylight.png",
+    "sha256": "b57f149966c1e74058db35ccd3e5c7619222479e87fb587ee08c84c617159852",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "cf6695d68d292ec670b16f5ddb4b704714450e4c": {
+    "path": "docs/verification/evidence/ui-ux-polish/appearance-before-390-midnight.png",
+    "sha256": "de61a564782c6978ccc28086a000f3033caea93af76ebcb9d2b46fe572903012",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "cfdbef4eeb31c5fb75f31680e3cd201c7bf6685e": {
+    "path": "docs/verification/evidence/ui-detail-pass/cloud-trial-after.png",
+    "sha256": "b0c6b1124b74a7f9e9cdf16532d38e644c5b53fa38c0c6892cbef21be2126824",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "d0501d0da19ed3b4b756f170265aec6f173e743b": {
+    "path": "docs/verification/evidence/ui-ux-polish/sidebar/advanced-daylight-rows.png",
+    "sha256": "12f08d42df85790b916fb03ead127954381bc7f41ab48e1ca9639dfe5a5c1ad5",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "d1de9ad2dd2d229f5f194cd6cc2319d0c099e79d": {
+    "path": "src/assets/whats-new/team-light.webp",
+    "sha256": "5e9eb00d71ddb93e455fc37a7a199d9a0d1abcc5493beaae7de40c30a0a66dfa",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "d3a646ffc8e3022e6326a57167071a0e3dc1b45d": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/after-desktop-midnight.png",
+    "sha256": "96c69fb9003901fd6ea2c8716a0fc099d41b2205f9016963c558958a4d6e782f",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "d477135c15808c100b3422e5b89a86072ecc2dba": {
+    "path": "docs/verification/evidence/ui-ux-polish/palette-after-midnight.png",
+    "sha256": "bb5351bd6bec934df27c043d304ffd44d90e464c6bad2682f61efef1890497ac",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "d66e6cb0346f4fbfcceb0c36960dcb271d7b26cf": {
+    "path": "docs/verification/evidence/ui-ux-polish/appearance-after-390-daylight.png",
+    "sha256": "c10315909f70ab681ca9c66551851d32af5494d7d0cf0fd45e2c890f6cd49d6a",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "d94288a15fc214490242449937287e31c5256ae0": {
+    "path": "docs/verification/evidence/ui-ux-polish/find-before-midnight.png",
+    "sha256": "c2798b53bb127994c193e64ae9dacbb18a29d83690ce74c2460278a2d84f0e8e",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "daf55b4bbf1f6427bd31cca46a6ae17f2047a681": {
+    "path": "docs/verification/evidence/ui-detail-pass/cloud-email-before.png",
+    "sha256": "2bc0ed8d34854bbaf3220102031b4823759ea4b6e4020c7f19f377eee8363ae3",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "db6f8699f897ca2c8878ef0022b3140985957b03": {
+    "path": "docs/verification/images/team-inbox/midnight-before.png",
+    "sha256": "561c8d81c57dcef481dc5e880d2760714ec1f3d7138a1ab042a4406cc977f096",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "db74ea9d217cffa4c384f6771f486ceb6e74c8a0": {
+    "path": "docs/verification/evidence/voice-call-pause/voice-call-pause-before-1440-daylight.png",
+    "sha256": "648ed4c869d510cbdfb824f47e472d171ad6a63f3611434028f6456e64b2fa51",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "dd99bd1ead4ef82927cdacdbdae16912484d44b3": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/touch-small-chat.png",
+    "sha256": "0c6e0f5bab9afc8cd7c1a0c00f9f7f0d6ae337f44d3a14de855ff5d8ce1434bc",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "df351eed6baf169ff7ba7e33846a755b67e8223e": {
+    "path": "docs/verification/evidence/point-and-tell/after-midnight-reply.png",
+    "sha256": "928d16bc252be0b441c78c165dde7be6faa3286ae26bbf17cf04fe47ef4844a7",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "e04a9ba3ac0fdfeda813f661a9ddaf23eb526ce4": {
+    "path": "docs/verification/evidence/voice-call-pause/voice-call-pause-before-390-daylight.png",
+    "sha256": "14dab838582a330326d59c921e4e154dd217d0a1454a130c26c3178d470bb767",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "e0b8bb4eed91534ed536adb9876397fee2e9dfec": {
+    "path": "build/icon.ico",
+    "sha256": "2089fb34ed375801b7840c4bf8b149bee53bdeb57bc978c1f124c5588e731bc8",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "e0bb959d2bef382ed70b06e3e5007dcfa4cc4704": {
+    "path": "build/icon.iconset/icon_16x16@2x.png",
+    "sha256": "9209b09d3b1e3270ba494a7b0933aa2ed35d6847831ae786c8fb1e9b27a1e165",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "e101217807d173b4ebf4b26ebb4920fb1f8a6dbe": {
+    "path": "scripts/mascot-bodies/diwali.ts",
+    "sha256": "97fa1265a76626613b9e354f917b9411296f6870354b598e31cd0b0cfb9be7a5",
+    "source": "571c8cf2bbdb72f4e283d05080562d521ce77cb2"
+  },
+  "e10a23cd42399d0d553a8a1aee49103de28cd360": {
+    "path": "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+    "sha256": "cd5bfd3f5b05280461d671e92a63a001754957f4698b082be1f266151c73846e",
+    "source": "16ad4080f20fcd2fb310e27d527ce0f6a36e3724"
+  },
+  "e15cdb9ede1bd95e664484218e3238721eb9d909": {
+    "path": "src/assets/whats-new/modelgo-light.mp4",
+    "sha256": "3824f7c245b6da7e29f8e3359406f623757286ae07b29da39553a4f94390eca1",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "e2335aa604d4d6e08254b99fa9fbe8afdcc3291c": {
+    "path": "src/assets/mausbot-steel/cursor-192.webp",
+    "sha256": "d32c48f4785d6cfd0bfdc9a9f2b1efa8b1e6475828ecc3f3b67244fa3aeb8f42",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "e2424291d419a786e8e9e742935083a0b72db490": {
+    "path": "src/assets/whats-new/team-own-apps-dark.webp",
+    "sha256": "2d60a8fe5b00d488767e6d07f727e2613ad11900e37e649bf4079a5e88235857",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "e497dc0ec1077ddf7416dbeb1a39d04379a04c44": {
+    "path": "docs/verification/evidence/point-and-tell/after-daylight-390.png",
+    "sha256": "db1f168a5d1c4bd6108ac2887525fba70c366468fd360a60af1b0d8ae6c51fd2",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "e4dddd2c29c11e8e008583e0dd9ff79983d88532": {
+    "path": "src/assets/whats-new/modelgo-light.webp",
+    "sha256": "e9e13a339ce970dfd00474af931744bb6868c49d93586c99a51ce2c08e831e1d",
+    "source": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3"
+  },
+  "e57d04ea85e1ad3525468874a5623fecf3f2b89b": {
+    "path": "docs/verification/evidence/telegram/phone-daylight.png",
+    "sha256": "8564054db075aafb8e6dd358c07555c0ed735e2b2d6ee448af7f220bc8e91cd2",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "e8666aa7b6ac98047edba9aaeb79ac39c5916e4f": {
+    "path": "docs/verification/evidence/bulk-archive/bulk-archive-before-1440-midnight.png",
+    "sha256": "a56b65c2fd122f10bd5f2a4827e9fa7ac7745324e0d298213f7df18c537112bc",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "edd66c343f85c29f9b236065976ad8a38314a6d6": {
+    "path": "ios/App/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+    "sha256": "822c21e57d25db06baa8abe9aa11c151c93449f32861468094b350f23b99046d",
+    "source": "37a9d185d825641750b865114497c0ddab43e6dd"
+  },
+  "ef9275757387462fd9220d0ef98db21d2f3c33ec": {
+    "path": "src/assets/kling-ai/logo.png",
+    "sha256": "f05ba3c6189b546ec6c5cebffa304f2f479c38a8bb2be47fd3a984e13d515829",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "f0911fa7dfa8e84fba465ca6652fae75dd0ac179": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/before-desktop-midnight.png",
+    "sha256": "59bd723caa9d68505625ed5c064ca61bb13ab956498ac68acf73f5fa01a4b62b",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "f2882ae1cf8a302c3a6c6ff610fd0dfcd64195d6": {
+    "path": "docs/verification/evidence/ui-ux-polish/sidebar/advanced-midnight-actions.png",
+    "sha256": "9c34cf6670e87d7b81e7f5b3d65696f94b606aaf0a1958b96d1ccb1959589b2b",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "f69448a36a28c2da826b8e46da135c038c03ceab": {
+    "path": "docs/verification/evidence/ui-ux-polish/sidebar/advanced-daylight-actions.png",
+    "sha256": "4831bfda64df4a7b58e258bae3e31a16d25633d67bdd0b59bddb4fa6acf8d1c7",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "fb40cb60152f6b8418170db73dc6d5f66a39b76c": {
+    "path": "docs/verification/evidence/ui-ux-polish/advanced/finder-320-folder.png",
+    "sha256": "06d3545bc05acdbb4d60225319fc4d92dcbb468808a0e842351c8bcb4c36b6f5",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  },
+  "ffedb436e4d88671cfc009fcc7b4cd663f4df42a": {
+    "path": "docs/verification/evidence/ui-detail-pass/skills-dark-before.png",
+    "sha256": "664172914de54ac18bbd72d5e756446d1982ae40a1f383a8de019ea400e8462f",
+    "source": "6a7f040fa2c626398be6cb426085b1830d1a05e2"
+  }
+}

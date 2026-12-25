@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import assert from "node:assert/strict";
 import fs, { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -139,7 +140,7 @@ function desktopMain({ offered = true, page = event => event.page, config = () =
 
 test("every page of this desktop's window reads and records the same notices; nothing else is answered", async () => {
   const main = desktopMain();
-  assert.deepEqual(main.channels, ["desktop-notices:state", "desktop-notices:seen", "desktop-profile:system-name", "desktop-analytics:set", "desktop-language:set", "window-frame:state", "window-frame:set"]);
+  assert.deepEqual(main.channels, ["desktop-notices:state", "desktop-notices:seen", "desktop-profile:system-name", "desktop-analytics:ai-set", "desktop-analytics:set", "desktop-language:set", "window-frame:state", "window-frame:set"]);
   for (const page of ["local", "cloud", "server"]) assert.deepEqual(await main.ask("desktop-notices:state", page), { seen: [], cloud: true });
   await main.ask("desktop-notices:seen", "server", POPUP);
   assert.deepEqual(await main.ask("desktop-notices:state", "local"), { seen: [POPUP], cloud: true });
@@ -254,7 +255,8 @@ test("a run that sends no analytics reads as switched off on every page of the w
     assert.equal(main.read(null), null, "a page outside this desktop's window is told nothing");
     assert.deepEqual(main.saved(), record, "nothing is written: the kept choice holds for a run that does send");
   }
-  assert.equal(desktopMain({ record: { analytics: true }, silenced: () => false }).read("local"), true);
+  assert.equal(desktopMain({ record: { analytics: true }, silenced: () => false }).read("local"), false);
+  assert.equal(desktopMain({ record: { analytics: true, ga4: true }, silenced: () => false }).read("local"), true);
 });
 
 test("the app language picked on any page of the window is the one every page reads, and it outlives a restart", async () => {
@@ -427,7 +429,7 @@ test("production wiring: main answers this computer's page, My Cloud's own page 
   const windows = [window("team"), window("home"), window("closed")];
   let switched = async id => { calls.push(["switch", id]); }, loads = true, broadcasts = 0;
   const context = vm.createContext({
-    registerDesktopPrefs: value => { options = value; }, jsonFile: file => ({ read: () => file, write: () => {} }), ipcMain: {}, updatesConsent: null, cloudAccount: "the client",
+    sendAnalytics: () => {}, registerDesktopPrefs: value => { options = value; }, jsonFile: file => ({ read: () => file, write: () => {} }), ipcMain: {}, updatesConsent: null, cloudAccount: "the client",
     nativeText: { prefs: { kept: true }, set: code => { calls.push(["language", code]); return code === "pt-br"; }, follow: code => { calls.push(["shown", code]); return code === "de"; } }, applyNativeLanguage: () => calls.push("relabel"), talk: { relabel: () => calls.push("talk relabel") },
     path: { join: (...parts) => parts.join("/") }, app: { getPath: () => "/user-data" }, desktopDataDir: () => "/home/.openmausbot",
     navigateMainWindow: async url => { calls.push(["navigate", url]); return loads; },
@@ -560,4 +562,20 @@ test("Settings reads and changes the window's frame on any page of the window; o
   assert.deepEqual(await handlers.get("window-frame:set")({}, false), { on: false, restart: false }, "no window yet");
   asking = null;
   assert.throws(() => handlers.get("window-frame:set")({}, true), /only available in this app's window/);
+});
+
+test("AI metrics need a separate local choice and are reset with basic analytics", async () => {
+  const channel = "desktop-analytics:ai-set";
+  const main = desktopMain();
+  for (const page of ["cloud", "server"]) assert.throws(() => main.ask(channel, page, true), /only available/);
+  assert.equal(await main.ask(channel, "local", true), false);
+  await main.ask("desktop-analytics:set", "local", true);
+  assert.equal(main.saved().aiMetrics, undefined);
+  assert.equal(await main.ask(channel, "local", true), true);
+  assert.equal(main.saved().aiMetrics, true);
+  const internal = desktopMain({record: main.saved(), silenced: () => true});
+  assert.equal(await internal.ask(channel, "local", true), false);
+  await main.ask("desktop-analytics:set", "local", false);
+  await main.ask("desktop-analytics:set", "local", true);
+  assert.equal(main.saved().aiMetrics, undefined);
 });

@@ -12,6 +12,7 @@ test("account pages have independent nonces and restrictive headers", async () =
   const csp = first.headers.get("content-security-policy")!;
   const nonce = csp.match(/script-src 'nonce-([^']+)'/)?.[1];
   assert.ok(nonce);
+  assert.match(csp, /frame-src 'none'/);
   assert.match(csp, /frame-ancestors 'none'/);
   assert.match(csp, /default-src 'none'/);
   assert.notEqual(csp, second.headers.get("content-security-policy"));
@@ -71,7 +72,7 @@ async function fixture(
     body: Record<string, string>,
   ) => { status?: number; data: unknown } | Promise<{ status?: number; data: unknown }>,
   fragment = "",
-  options: { verificationUnavailable?: boolean; savedDevice?: string } = {},
+  options: { savedDevice?: string } = {},
 ) {
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
@@ -84,6 +85,7 @@ async function fixture(
     const url = String(path);
     const body = options?.body ? JSON.parse(String(options.body)) : {};
     assert.equal(new Headers(options?.headers).get("X-StartupBot-Web"), "1");
+    assert.equal(new Headers(options?.headers).has("X-StartupBot-Challenge"), false);
     calls.push({ path: url, body });
     const result = await handler(url, body);
     return new window.Response(JSON.stringify(result.data), {
@@ -91,7 +93,7 @@ async function fixture(
       headers: { "content-type": "application/json" },
     });
   }) as typeof window.fetch;
-  const html = await accountPage("", options.verificationUnavailable).text();
+  const html = await accountPage().text();
   if (options.savedDevice) window.sessionStorage.setItem("startupbot.pending-device", options.savedDevice);
   const script = html.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1];
   window.document.write(html.replace(/<script[^>]*>[\s\S]*?<\/script>/, ""));
@@ -139,6 +141,17 @@ test("signup, password reset and legacy email setup use their respective endpoin
   });
   await f.click("Create account");
   await f.submit({ email: "test@example.com" });
+  const terms = f.window.document.querySelector('input[name="terms"]');
+  assert.ok(terms instanceof f.window.HTMLInputElement);
+  assert.equal(terms.required, true);
+  assert.equal(terms.checked, false);
+  for (const path of ["terms", "privacy"]) {
+    const link = f.window.document.querySelector('a[href="https://startupbot.ai/en/' + path + '/"]');
+    assert.equal(link?.getAttribute("rel"), "noopener noreferrer");
+  }
+  await f.submit({ code: "12345678", password: "a long test password" });
+  assert.ok(!f.calls.some(c => c.path === "/api/auth/sign-in/email-otp"));
+  terms.click();
   await f.submit({ code: "12345678", password: "a long test password" });
   assert.deepEqual(
     f.calls.find((c) => c.path === "/api/auth/sign-in/email-otp")?.body,
@@ -166,6 +179,9 @@ test("signup, password reset and legacy email setup use their respective endpoin
   );
   await f.click("Set up with email");
   await f.submit({ email: "legacy@example.com" });
+  const legacyTerms = f.window.document.querySelector('input[name="terms"]');
+  assert.ok(legacyTerms instanceof f.window.HTMLInputElement);
+  legacyTerms.click();
   await f.submit({ code: "12345678", password: "a long test password" });
   assert.ok(f.calls.some((c) => c.path === "/api/auth/sign-in/email-otp" && c.body.email === "legacy@example.com" && c.body.password === "a long test password"));
   await f.close();
@@ -330,19 +346,20 @@ test("language changes restore fields to their original authenticator form", asy
   await f.close();
 });
 
-test("missing verification settings leave passkeys and existing sessions accessible", async () => {
-  const f = await fixture(path => ({ data: path === "/api/auth/get-session" ? null : {} }), "", { verificationUnavailable: true });
+test("sign-in and recovery work without a human check and existing sessions remain accessible", async () => {
+  const f = await fixture(path => ({ data: path === "/api/auth/get-session" ? null : {} }));
   const submit = f.window.document.querySelector('button[type="submit"]');
-  assert.ok(submit instanceof f.window.HTMLButtonElement && submit.disabled);
-  assert.ok(f.window.document.body.textContent.includes("temporarily unavailable"));
+  assert.ok(submit instanceof f.window.HTMLButtonElement && !submit.disabled);
+  assert.equal(f.window.document.querySelector("iframe, script[src]"), null);
   const passkey = [...f.window.document.querySelectorAll("button")].find(b => b.textContent === "Sign in with a passkey");
   assert.ok(passkey && !passkey.disabled);
   await f.click("Forgot password?");
-  assert.ok(!f.calls.some(c => c.path === "/api/auth/email-otp/request-password-reset"));
+  await f.submit({email: "test@example.com"});
+  assert.ok(f.calls.some(c => c.path === "/api/auth/email-otp/request-password-reset"));
   await f.close();
   const signed = await fixture(path => ({ data: path === "/api/auth/get-session"
     ? { user: { email: "test@example.com" } } : path === "/v1/sessions"
-      ? { sessions: [{ id: "one", current: true }] } : { hasPassword: true } }), "", { verificationUnavailable: true });
+      ? { sessions: [{ id: "one", current: true }] } : { hasPassword: true } }));
   await signed.click("Sessions");
   assert.ok(signed.window.document.body.textContent.includes("This session"));
   await signed.close();
@@ -366,4 +383,35 @@ test("reauthentication returns to trusted browsers without retrying the stale se
   assert.equal(f.calls.filter(c => c.path === "/api/auth/trusted-devices").length, 2);
   assert.ok(f.window.document.body.textContent.includes("No trusted browsers yet."));
   await f.close();
+});
+
+test("a late legacy widget cannot interrupt signup or duplicate the email code request", async () => {
+  const f = await fixture(path => ({ data: path === "/api/auth/get-session" ? null : { success: true } }));
+  const win = f.window;
+  const loader = win.document.createElement("script");
+  loader.id = "account-verification-script";
+  win.document.body.append(loader);
+  await f.click("Create account");
+  let count = 0;
+  Object.assign(win, { turnstile: { render() { count++; return "test"; } } });
+  loader.dispatchEvent(new win.Event("load"));
+  await f.submit({ email: "test@example.com" });
+  assert.equal(count, 0);
+  assert.equal(win.document.querySelector("iframe, script[src], #turnstile"), null);
+  const requests = f.calls.filter(c => c.path === "/api/auth/email-otp/send-verification-otp");
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].body.email, "test@example.com");
+  assert.ok(win.document.querySelector('input[name="code"]'));
+  await f.close();
+});
+
+test("account security shows the current enrollment level and next step", async () => {
+  for (const [hasPassword, twoFactorEnabled, level] of [
+    [false, false, 1], [true, false, 2], [true, true, 3],
+  ] as const) {
+    const f = await fixture(path => ({ data: path === "/api/auth/get-session"
+      ? { user: { email: "test@example.com" } } : { hasPassword, twoFactorEnabled } }));
+    assert.ok(f.window.document.body.textContent.includes("Protection " + level + " of 3"));
+    await f.close();
+  }
 });

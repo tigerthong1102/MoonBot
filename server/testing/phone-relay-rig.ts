@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real server with OMB_PHONE_RELAY=1 for tests, beside a fake control plane that grants relay tokens and the fake
 // relay those tokens open.
 import { spawn, type ChildProcess } from "node:child_process";

@@ -59,6 +59,18 @@ it("returns an authorization response only to the fixed app destination and vali
   expect(f.generations).toEqual([]);
 });
 
+it("identifies computer-only requests before personal inference",async()=>{
+  await connect();
+  const body = request(await ok("models"));
+  const response = await call("ask",{...body,prompt:"Open Excel"});
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({computerNeeded:true});
+  expect(f.generations).toEqual([]);
+  const stale = await call("ask",{...body,historyGeneration:body.historyGeneration+1});
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).not.toHaveProperty("computerNeeded");
+});
+
 it("shows all entries and uses exactly the chosen personal route with a saved answer and cost",async()=>{
   await connect();
   const data=Array.from({length:512},(_,n)=>({id:"vendor/other-"+n}));

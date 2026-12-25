@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The forwarding half of the sidecar. The harness serves only a loopback Host
 // (a DNS-rebinding defence), so a device's request is replayed to 127.0.0.1
 // as this process, never with the device's Host or Origin.

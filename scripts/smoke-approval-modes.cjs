@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Run with `pnpm exec electron scripts/smoke-approval-modes.cjs`.
 // Exercises the real private Electron utility-process grant protocol using
 // only a disposable home and fake Claude/Antigravity/Codex/Qwen CLIs. Never uses the live app.
@@ -101,7 +102,7 @@ app.whenReady().then(async () => {
   for (const id of Object.keys(PRODUCT_FLEET_ADDITIONS)) {
     instances[id] ??= { driver: "fixture-shadow" };
   }
-  writeFileSync(join(home, "config.json"), JSON.stringify({ instances }));
+  writeFileSync(join(home, "config.json"), JSON.stringify({ instances }), { mode: 0o600 });
   const dump = join(home, "claude-argv.json");
   const testCapabilityKey = randomUUID();
   const coordinator = createTrustedApprovalModeCoordinator({ randomId: randomUUID });

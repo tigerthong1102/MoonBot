@@ -1,0 +1,187 @@
+import { serverFetch } from "./relay-server";
+import { activeLocale } from "./i18n";
+
+interface Recognition {
+  lang: string;
+  interimResults: boolean;
+  onresult: (event: {results: ArrayLike<{0:{transcript:string}}>}) => void;
+  onerror: (event: {error:string}) => void;
+  onend: () => void;
+  start():void;
+  stop():void;
+  abort():void;
+}
+type Recognizer = new () => Recognition;
+export function voiceOptions() {
+  const w = window as Window & { SpeechRecognition?: Recognizer; webkitSpeechRecognition?: Recognizer };
+  const capture = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
+  return {
+    native: window.isSecureContext ? w.SpeechRecognition || w.webkitSpeechRecognition : undefined,
+    mime: capture && typeof MediaRecorder !== "undefined" ?
+      ["audio/webm","audio/mp4"].find(type => MediaRecorder.isTypeSupported?.(type)) : undefined,
+    call: capture && typeof RTCPeerConnection !== "undefined",
+  };
+}
+
+export type VoiceMode = "dictation" | "turns" | "live";
+export type VoiceStatus = "connecting" | "listening" | "sending" | "live";
+export type VoiceIssue = "permission" | "empty" | "failed" | "timeout" | "limit" | "billing" | "device";
+export type VoiceService = "native" | "clip" | "live";
+
+// A single foreground action owns its resources. Teardown invalidates all
+// outstanding callbacks, including prompts that resolve after leaving a chat.
+export function startVoice(service:VoiceService, events:{
+  status:(state:VoiceStatus)=>void;
+  preview:(text:string)=>void;
+  transcript:(text:string)=>void;
+  error:(reason:VoiceIssue)=>void;
+}) {
+  const controller = new AbortController();
+  const {signal} = controller;
+  const options = voiceOptions();
+  let audio:HTMLAudioElement|undefined;
+  let stream:MediaStream|undefined;
+  let peer:RTCPeerConnection|undefined;
+  let recorder:MediaRecorder|undefined;
+  let recognition:Recognition|undefined;
+  let timer:number|undefined;
+  let finished=false;
+  const stopTracks=()=>stream?.getTracks().forEach(track=>track.stop());
+  function cancel() {
+    if (signal.aborted) return;
+    controller.abort();
+    clearTimeout(timer);
+    try { recognition?.abort(); } catch { /* already closed */ }
+    try { if (recorder?.state==="recording") recorder.stop(); } catch { /* release tracks even if already stopped */ }
+    stopTracks();
+    peer?.close();
+    if (audio) { audio.pause(); audio.srcObject=null; }
+  }
+  function fail(reason:VoiceIssue) {
+    if (signal.aborted) return;
+    cancel();
+    events.error(reason);
+  }
+  function timeout(ms:number, reason:VoiceIssue="timeout") {
+    clearTimeout(timer);
+    timer=window.setTimeout(()=>fail(reason),ms);
+  }
+  const done=(text:string)=>{
+    if (signal.aborted) return;
+    if (!text.trim()) return fail("empty");
+    cancel();
+    events.transcript(text.trim());
+  };
+  async function submit(live:boolean,body:BodyInit) {
+    timeout(35000);
+    const res=await serverFetch(live?"/api/web/live":"/api/web/transcribe",{
+      method:"POST",body,signal,headers:{"x-voice-confirm":"openai",
+        "x-voice-language":activeLocale().split("-")[0],...(live?{"content-type":"application/json"}:{})},
+    });
+    if (!res.ok) {
+      fail([403,428,429].includes(res.status)?"billing":"failed");
+      return;
+    }
+    return res.json();
+  }
+  function listen() {
+    if (!options.native) return fail("device");
+    const engine=recognition=new options.native();
+    engine.lang=document.documentElement.lang||activeLocale();
+    engine.interimResults=true;
+    let text="";
+    engine.onresult=event=>{
+      if (signal.aborted) return;
+      text=Array.from(event.results,r=>r[0].transcript).join(" ").trim();
+      events.preview(text);
+    };
+    engine.onerror=e=>fail(["not-allowed","service-not-allowed","audio-capture"].includes(e.error)?"permission":e.error==="no-speech"?"empty":"failed");
+    engine.onend=()=>done(text);
+    engine.start();
+    if (signal.aborted) return;
+    events.status("listening");
+    timeout(90000,"limit");
+  }
+  function record(media:MediaStream) {
+    if (!options.mime) return fail("device");
+    const mic=recorder=new MediaRecorder(media,{mimeType:options.mime,audioBitsPerSecond:64000});
+    let bytes=0;
+    const chunks:Blob[]=[];
+    mic.ondataavailable=e=>{
+      if (signal.aborted) return;
+      if ((bytes+=e.data.size)>4*1024*1024) return fail("limit");
+      chunks.push(e.data);
+    };
+    mic.onerror=()=>fail("failed");
+    mic.onstop=()=>{
+      stopTracks();
+      if (signal.aborted) return;
+      if (!finished || !bytes) return fail("empty");
+      const audio=new Blob(chunks,{type:options.mime});
+      void submit(false,audio).then(result=>done(result?.text||"")).catch(()=>fail("failed"));
+    };
+    mic.start(1000);
+    events.status("listening");
+    timeout(90000,"limit");
+  }
+  async function connect(media:MediaStream) {
+    const pc=peer=new RTCPeerConnection();
+    const output=audio=new Audio();
+    output.autoplay=true;
+    pc.ontrack=({track})=>{
+      if (signal.aborted) return;
+      output.srcObject=new MediaStream([track]);
+      void output.play().catch(()=>fail("device"));
+    };
+    pc.onconnectionstatechange=()=>{
+      if (signal.aborted) return;
+      if (pc.connectionState==="connected") {
+        clearTimeout(timer);
+        events.status("live");
+      }
+      if (["failed","closed","disconnected"].includes(pc.connectionState)) fail("failed");
+    };
+    pc.addTrack(media.getAudioTracks()[0],media);
+    const channel=pc.createDataChannel("oai-events");
+    channel.onclose=()=>fail("failed");
+    channel.onmessage=e=>{
+      try { if (JSON.parse(e.data).type==="error") fail("failed"); } catch { /* other events */ }
+    };
+    await pc.setLocalDescription(await pc.createOffer());
+    if (signal.aborted) return;
+    if (pc.iceGatheringState!=="complete") await new Promise<void>(resolve=>{
+      const id=setTimeout(resolve,2000);
+      pc.onicegatheringstatechange=()=>{
+        if (pc.iceGatheringState==="complete") {clearTimeout(id);resolve();}
+      };
+    });
+    if (signal.aborted) return;
+    const result=await submit(true,JSON.stringify({sdp:pc.localDescription?.sdp}));
+    if (!signal.aborted) await pc.setRemoteDescription({type:"answer",sdp:result.sdp});
+  }
+  async function start() {
+    timeout(35000);
+    events.status("connecting");
+    if (service==="native") return listen();
+    const media=stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true},video:false});
+    if (signal.aborted) return stopTracks();
+    media.getAudioTracks()[0].onended=()=>fail("device");
+    if (service==="live") await connect(media); else record(media);
+  }
+  void Promise.resolve().then(()=>signal.aborted ? undefined : start()).catch(error=>fail(error?.name==="NotAllowedError"?"permission":error?.name==="NotFoundError"?"device":"failed"));
+  return {
+    cancel,
+    mute:(value:boolean)=>stream?.getAudioTracks().forEach(track=>{track.enabled=!value;}),
+    finish(){
+      if (signal.aborted||finished) return;
+      finished=true;
+      events.status("sending");
+      timeout(10000);
+      try {
+        if (recognition) recognition.stop();
+        else if (recorder?.state==="recording") {recorder.stop();stopTracks();}
+        else fail("failed");
+      } catch {fail("failed");}
+    },
+  };
+}

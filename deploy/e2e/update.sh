@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Modified for StartupBot.
 # deploy/update.sh for real, on a host with Docker and nothing else running in it (CI, or a private docker:dind):
 # a server on one released version, then --check, an update to a stable record (with a history of earlier versions)
 # naming the next release by digest, the same again (nothing to do), --rollback, an update to an image that never

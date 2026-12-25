@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ServerUpdateStatus } from "../shared/server-update";
 
 export declare const UPDATE_ALL: Readonly<{ pollMs: number; timeoutMs: number; giveUpMs: number; waitMs: number }>;

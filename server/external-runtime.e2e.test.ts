@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // `<data dir>/external-runtimes.json` gives a bot whose engine also runs outside this server a standing capability for a pinned thread.
 import { once } from "node:events";
 import { spawn } from "node:child_process";

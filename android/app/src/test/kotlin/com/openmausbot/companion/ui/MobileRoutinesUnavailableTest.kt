@@ -4,6 +4,12 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -50,12 +56,53 @@ class MobileRoutinesUnavailableTest {
         MockWebServer().use { server ->
             server.start()
             mount(server.port, "startupbot-mobile:fixture") {
-                SettingsScreen(onBack = {}, onOpenRoutines = {})
+                SettingsScreen(onBack = {}, onOpenRoutines = {}, onOpenConnectedApps = {}, onOpenVoice = {})
             }
             compose.onNodeWithText(compose.activity.getString(R.string.ui_threads_routines)).assertExists()
             compose.onNodeWithText(compose.activity.getString(R.string.mobile_routines_background_limits)).assertExists()
             compose.onNodeWithText(compose.activity.getString(R.string.mobile_routines_notifications_unavailable)).assertExists()
+            listOf(R.string.ai_twin_title, R.string.ui_connected_apps, R.string.ui_voice).forEach {
+                compose.onNodeWithText(compose.activity.getString(it)).assertDoesNotExist()
+            }
             assertEquals(0, server.requestCount)
+        }
+    }
+
+    @Test
+    fun onlyOpeningPrivacyLoadsDraftPromptsAndChangesRequireAUserAction() {
+        MockWebServer().use { server ->
+            fun preference(enabled: Boolean) = MockResponse().setHeader("Content-Type", "application/json")
+                .setBody("""{"account":"owner","historyGeneration":3,"draftPrompts":$enabled}""")
+            val identity = "/.well-known/openmausbot/environment"
+            fun environment() = MockResponse().setHeader("Content-Type", "application/json")
+                .setBody("""{"environmentId":"startupbot-mobile:fixture","label":"Fixture"}""")
+            server.enqueue(environment())
+            server.enqueue(preference(true))
+            server.enqueue(environment())
+            server.enqueue(preference(false))
+            server.start()
+            mount(server.port, "startupbot-mobile:fixture") { SettingsScreen(onBack = {}) }
+            val label = compose.activity.getString(R.string.mobile_allow_drafts)
+            compose.onNodeWithText(label).assertDoesNotExist()
+            assertEquals(0, server.requestCount)
+            compose.onNodeWithText(compose.activity.getString(R.string.startupbot_privacy_title))
+                .performScrollTo().performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().size == 1 }
+            assertEquals(2, server.requestCount)
+            assertEquals(identity, server.takeRequest().path)
+            val load = server.takeRequest()
+            assertEquals("GET", load.method)
+            assertEquals("/api/mobile-history", load.path)
+            compose.onNodeWithText(label).assertIsOn().performScrollTo().performClick()
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(hasText(label) and isOff()).fetchSemanticsNodes().size == 1
+            }
+            assertEquals(4, server.requestCount)
+            assertEquals(identity, server.takeRequest().path)
+            val edit = server.takeRequest()
+            assertEquals("POST", edit.method)
+            assertEquals("/api/mobile-history/draft-prompts", edit.path)
+            assertEquals(false, org.json.JSONObject(edit.body.readUtf8()).getBoolean("draftPrompts"))
         }
     }
 

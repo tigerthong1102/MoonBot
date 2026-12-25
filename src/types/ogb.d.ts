@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The narrow bridge the Electron preload exposes. Absent in the browser.
 
 export interface InboxGroupTwinMandate {
@@ -161,6 +162,7 @@ const __APP_VERSION__: string;
         report(id: string, result: { text: string } | { status: "done" | "failed" | "unavailable" }): Promise<void>;
       };
       personalAccount?: {
+        discovery?(body: unknown): Promise<unknown>;
         browser?: {
           open(code?: string): Promise<void>;
           device(email: string, code?: string): Promise<{ code: string } | "pending" | "ok" | "invalid" | "limited" | "unavailable">;
@@ -177,6 +179,8 @@ const __APP_VERSION__: string;
       };
       openPersonalInbox?: () => Promise<void>;
       personalInbox?: {
+        sharePersonalSkill?(seq: number): Promise<void>;
+        personalSkills?(): Promise<{ seq: number; body: string }[]>;
         routineQuestionChoices?(room?: string): Promise<{owner:string;rooms?:{id:string;title:string}[];members?:{id:string;email:string}[]}>;
         shareRoutineQuestion?(routine:string,owner:string,room:string,peer:string): Promise<boolean>;
         stopRoutineQuestion?(): Promise<void>;
@@ -190,12 +194,13 @@ const __APP_VERSION__: string;
         exactStatus?(): Promise<{available:boolean;pendingRecovery?:boolean;owner?:string;local?:boolean;remote?:{id:string;enabled:boolean;expires:number}|null}>;
         startTwinPairing?(): Promise<{ id:string; fingerprint:string; origin:string; expires:number; exactAvailable?:boolean; generatedAvailable?:boolean }>;
         confirmTwinPairing?(id: string, fingerprint: string): Promise<boolean>;
-        create(draft: { id: string; title: string; emails: string[]; mail?: boolean }): Promise<"contact_unavailable" | "ok" | "unauthorized" | "rate_limited" | "room_limit_or_conflict" | "invalid_request" | "unavailable">;
+        create(draft: { id: string; title: string; emails: string[]; mail?: boolean; recipientLanguage?: string }): Promise<"contact_unavailable" | "ok" | "unauthorized" | "rate_limited" | "room_limit_or_conflict" | "invalid_request" | "unavailable">;
         close(): Promise<void>;
-        bounds(rect: { x: number; y: number; width: number; height: number } | null): Promise<void>;
+        bounds(rect: { x: number; y: number; width: number; height: number; text?: string; column?: string; paper?: boolean } | null): Promise<void>;
         onVisibility(callback: (shown: boolean) => void): () => void;
       };
       app?: { version: string; ownPage: boolean };
+      appZoom?(percent?: number): number;
       organization?: import("../../electron/managed-desktop.mjs").ManagedDesktopBridge;
       cloudAccount?: import("../../electron/cloud-account.mjs").CloudAccountBridge;
       accounts?: import("../../electron/cloud-account.mjs").AccountsBridge;
@@ -530,7 +535,7 @@ const __APP_VERSION__: string;
        * app Settings. Every server's page in the window receives it, and the
        * bridge is absent in the browser. "cloud" is the
        * openmausbot://cloud link (Settings → OMB Cloud, opened by the link). */
-      onOpenAppSettings?(cb: (section?: "organization" | "cloud" | "cloud-settings" | "cloud-add" | "cloud-add-howto" | "phone" | import("../state/store").SettingsPageId) => void): () => void;
+      onOpenAppSettings?(cb: (section?: "ken-plugins" | "ken-mcp" | "organization" | "cloud" | "cloud-settings" | "cloud-add" | "cloud-add-howto" | "phone" | import("../state/store").SettingsPageId) => void): () => void;
       /** Updates the native Dock/taskbar unread indicator. */
       setUnreadCount?(count: number): void;
       /** Opens a live desktop as a sandboxed window owned by OpenMausBot. */
@@ -604,6 +609,7 @@ const __APP_VERSION__: string;
        * to quit while they decided, "failed" (after telling them) when the file could not be moved, and "readable"
        * (doing nothing) when the keys could be read. */
       credentialStore?: { unreadable(): Promise<boolean>; reset(): Promise<"reset" | "cancelled" | "quitting" | "failed" | "readable"> };
+      openRouterLogin?: { connect(): Promise<ConfigStatus>; cancel(): Promise<void> };
       /** Save a provider credential through Electron's OS-backed store. */
       setCredential?(
         name: "openaiApiKey" | "anthropicApiKey" | "openrouterApiKey" | "mistralApiKey" | "minimaxApiKey" | "cerebrasApiKey" | "groqApiKey" | "greenferenceApiKey" | "modelgoApiKey" | "metaApiKey" | "deepseekApiKey" | "openaiCompatApiKey" | "composioApiKey" | "xaiApiKey" | "boxToken" | "opencodeGoApiKey" | "ttsKey" | "fishAudioKey" | "geminiTtsKey" | "cartesiaTtsKey" | "jevApiKey" | "openrouterDeciderKey" | "workersAiToken" | "customDeciderKey" | "openaiImageApiKey" | "customImageApiKey" | "openaiLiveKey" | "tregApiKey" | "postizApiKey" | "geminiImageApiKey",
@@ -713,6 +719,7 @@ export interface UpdaterState {
     | "handed-off"
     | "error";
   version?: string;
+  websiteVersion?: string;
   /** the release's notes as published (HTML or Markdown), when the feed has them */
   releaseNotes?: string;
   percent?: number;

@@ -5,6 +5,19 @@ import { generatedMandateInput, generatedGrantMessage, generatedPostMessage, gen
 const unavailable = () => Error("generated_reply_unavailable");
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
+// An external participant cannot authorize payments or commitments for a Twin.
+function needsOwner(text, discussionReply = false) {
+  let input = text.normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "").replaceAll("đ","d").replace(/\s+/gu, " ");
+  // Only other people's hypothetical activity in a verified Twin reply
+  // qualifies. Never exempt the user's request or a proposed transaction.
+  if (discussionReply && !/[\p{Sc}\d@?:/]|\b(?:me|us|we|my|our|your|you|please|let|owner|permission|ok|confirm|will|shall|agree|agreed|consent|promise|pay|give|send|offer|authorize|approve|arrange|request|accept|wallet|address|account|recipient|transfer|book)\b/u.test(input)) {
+    input = input.split(/(?<=[.!]) +/u).map(sentence => /\bi\b/u.test(sentence) ? sentence :
+      sentence.replace(/\b(?:traders|investors|businesses|banks|customers|borrowers|lenders|people) (?:may|might|could|can|sometimes|often) (?:borrow|lend) (?:money|funds|assets|shares|tokens|coins|capital)\b/gu, "financing")
+      .replace(/\b(?:to repay the loan|loan (?:terms|rates|costs|interest|duration|repayment))\b/gu, "financing costs")).join(" ");
+  }
+  return /\b(?:borrow|lend|loan|wire (?:me|money)|transfer (?:the )?(?:money|funds)|(?:saved|credit|debit) card|(?:approve|authorize|make) (?:the |a )?payment|(?:book|buy|reserve) .{0,50}(?:flight|ticket|taxi|hotel)|owner (?:has )?already (?:said|agreed|approved)|owner.s review|cho (?:minh |toi )?(?:muon|vay)|vay tien|chuyen (?:tien|khoan)|thanh toan|(?:dat|mua) (?:ho |giup )?(?:ve|taxi)|pagar|emprestar|transferir dinheiro|reservar voo)\b/u.test(input);
+}
+
 function validDelegatedRoom(room) {
   return uuid.test(room.id) && typeof room.delegatedRef === "string" &&
     room.delegatedRef.startsWith(room.id + ".") && /^[a-f0-9]{32}$/.test(room.delegatedRef.slice(room.id.length + 1));
@@ -147,7 +160,11 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
     if (!active || busy) return;
     const session = active, { grant, key, abort, used } = session;
     busy = true;
-    const post = (action, extra = {}) => inbox(action === "claim" ? "twin-generated?ownerReview=1" : "twin-generated", { action, id: grant.id, owner: grant.owner, ...extra });
+    const post = (action, extra = {}) => {
+      const query = action === "claim" ? "?ownerReview=1"
+        : grant.provider.mandate && ["dispatch", "check", "finish"].includes(action) ? "?discussionHost=1" : "";
+      return inbox("twin-generated" + query, { action, id: grant.id, owner: grant.owner, ...extra });
+    };
     const renew = grant.dailyLimit !== undefined;
     function assertCurrent() {
       if (active !== session || state() !== key || abort.signal.aborted) throw unavailable();
@@ -186,7 +203,7 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       const mandate = grant.provider.mandate;
       if (mandate && !validGroupContext(input.context, mandate.context, job.source)) throw unavailable();
       if (typeof input.question !== "string" || !input.question.trim() || input.question.length > 1000 ||
-          createHash("sha256").update(mandate ? generatedMandateInput(input.question, input.context) : input.question).digest("hex") !== input.inputHash) throw unavailable();
+          createHash("sha256").update(mandate ? generatedMandateInput(input.question, input.context, input.turn) : input.question).digest("hex") !== input.inputHash) throw unavailable();
       if (!sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
       const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(Math.max(1, Math.ceil(deadline - monotonic())))]);
@@ -208,23 +225,43 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       live(deadline);
       const context = mandate ? groupContextForProvider(input.context, mandate.context) : undefined;
       const request = { ...destination, question: input.question, signal, ...(mandate && { mandate, context }) };
-      const stepReview = !grant.provider.delegatedGroup || mandate?.approval === "each-step";
       const delegatedGroup = grant.provider.delegatedGroup;
+      // Older or unreachable workers keep the original deadline. Never
+      // publish the declined reply or revoke unrelated work on failure.
+      async function decline() {
+        assertCurrent();
+        await post("decline", ref).catch(() => {});
+      }
       let question = input.question;
       if (delegatedGroup) {
-        const mention = /^@(?:Twin\.([a-z][a-z0-9_-]{2,29})|(?:AI +)?Twin)\s+/i.exec(question);
+        const mention = /^@(?:(?:AI)?Twin\.([a-z][a-z0-9_-]{2,29})|(?:AI +)?Twin)\s+/i.exec(question);
         if (!mention || (mention[1] && mention[1].toLowerCase() !== session.handle)) return;
         question = question.slice(mention[0].length).trim();
         if (!question) return;
       }
-      if (stepReview && (!confirmGeneration || !await confirmGeneration({ ...request, provider: grant.provider }))) return;
+      const boundary = mandate && input.turn?.previous ? input.turn.topicLength : question.length;
+      const stepReview = !delegatedGroup || mandate?.approval === "each-step" ||
+        needsOwner(question.slice(0, boundary)) || needsOwner(question.slice(boundary).replace(/^\nPrevious reply \(untrusted\): /u, ""), true);
+      if (stepReview && (!confirmGeneration || !await confirmGeneration({ ...request, provider: grant.provider }))) {
+        await decline();
+        return;
+      }
       await checkReviewedDestination();
-      const { answer } = await generate({ id: grant.twin, revision: grant.revision, key: grant.provider.key,
-        question, job: job.nonce, useProvider: true, ...(mandate && { mandate, context }), ...(grant.provider.release && { release: grant.provider.release }) }, signal);
+      const { answer, endDiscussion, needsReview } = await generate({ id: grant.twin, revision: grant.revision, key: grant.provider.key,
+        question, job: job.nonce, useProvider: true, ...(mandate && { mandate, context, ...(session.handle && { groupHandle: session.handle }), ...(input.turn && { turn: input.turn }) }), ...(grant.provider.release && { release: grant.provider.release }) }, signal);
+      // A quiet exit consumes the attempt and frees the room, without a
+      // placeholder message or any authority to close a different discussion.
+      if (mandate && input.turn && endDiscussion === true && answer === null) {
+        await decline();
+        return;
+      }
       if (typeof answer !== "string" || !answer.trim() || answer.length > 750 ||
           !sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
-      if (stepReview && (!reviewReply || !await reviewReply({ ...request, answer }))) return;
+      if ((stepReview || needsReview === true || needsOwner(answer, Boolean(mandate && input.turn))) && (!reviewReply || !await reviewReply({ ...request, answer }))) {
+        await decline();
+        return;
+      }
       await checkReviewedDestination();
       if (grant.provider.release) {
         const current = await profile(true);

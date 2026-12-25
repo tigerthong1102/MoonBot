@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { FileText, FolderOpen } from "lucide-react";
 import { useStoreSelector, useStoreDispatch } from "@/state/store-select";
 import { useMemo, useState } from "react";

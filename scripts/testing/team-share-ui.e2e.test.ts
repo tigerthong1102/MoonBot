@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,7 +70,18 @@ describe("Share a department in the real renderer", () => {
     expect(zip).toContain("team.md");
     expect(zip).not.toContain("UIFIXTURESECRET");
     expect(zip).not.toContain("UI_FIXTURE_MEMORY");
-    await click("Close");
+    const share = `document.querySelector('[data-share-department="Sales desk"]')`;
+    expect(await evaluate(`(() => {
+      const footer = ${share}.closest('[role=dialog]').querySelector('footer');
+      const buttons = [...footer.querySelectorAll('button')].filter(b => b.innerText.trim() === 'Close');
+      if (buttons.length !== 1 || buttons[0].disabled) return false;
+      const [close] = buttons;
+      const { x, y, width, height } = close.getBoundingClientRect();
+      if (!close.contains(document.elementFromPoint(x + width / 2, y + height / 2))) return false;
+      close.click();
+      return true;
+    })()`)).toBe(true);
+    await expect.poll(() => evaluate(`${share} === null`), { timeout: 5_000 }).toBe(true);
     process.stdout.write(`${JSON.stringify({ fixture: info!, departmentShared: true, savedZip: true })}\n`);
   }, launchTimeout + 120_000);
 });

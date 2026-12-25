@@ -1,9 +1,11 @@
+/* Modified for StartupBot. */ import { DesktopMenuEntry } from "./BrowserDesktopButton";
+import { BrowserDownloads } from "./BrowserDownloads";
 import { chiefRole } from "@/lib/chief-role";
 import { groupDisplayName } from "@/lib/group-name";
 import { OrganizationIdentity } from "./OrganizationIdentity";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch } from "react";
 import { createPortal } from "react-dom";
-import { Archive, Check, ChevronRight, ClipboardCopy, Crown, FolderInput, FolderPlus, LayoutTemplate, Loader2, MessageSquarePlus, MoreHorizontal, Network, Pencil, Phone, Pin, Plus, Search, SquarePen, TextQuote, Trash2, Users, X } from "lucide-react";
+import { Archive, Check, ChevronRight, ClipboardCopy, Crown, FolderInput, FolderPlus, LayoutTemplate, Loader2, MessageSquarePlus, MoreHorizontal, Network, Pencil, Phone, Pin, Plus, SquarePen, TextQuote, Trash2, Users, X } from "lucide-react";
 import { botPendingQueued, botRoutineRuns, sameBotRowProps, sidebarState } from "./sidebar-state"; import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select"; import { useStoreRef } from "@/state/store-ref"; import { sameDrawnBots } from "@/lib/drawn-bots";
 import { api, formatTime, visibleMessages, currentTaskBot, botOpensTo, openBot, openThread, type Action, type AppState, type Bot, type BotProject, type Group, type InstanceInfo, type Message } from "@/state/store";
 import { approvalModeFor } from "../../shared/approval-mode";
@@ -29,6 +31,7 @@ import { RoomMark, StackedMauses } from "./StackedMauses";
 import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 import { nextRename } from "@/lib/rename";
 import { useDesktopCapabilities, windowFramed } from "./DesktopCapabilities";
+import { identityMatches } from "@/lib/palette-rank";
 import { MIN_QUERY } from "@/lib/search-hit";
 import { useDepartmentManageCheck, useDepartmentOpenCheck } from "@/lib/use-department-lead"; import { departmentRoomShown, openDepartmentRoom, SidebarDepartmentDialogs, TeamHubDefaultRow, type DefaultGroupRowDraw } from "./DefaultGroupRow"; import { ImportDialog, ShareTemplateDialog, TeamDialog, TeamLibraryPanel, TeamSettingsDialog } from "./lazy-screens";
 import { SidebarNewChatPanel } from "./SidebarNewChatPanel";
@@ -37,6 +40,7 @@ import { RenameTitle } from "./RenameTitle";
 import { BotProjectDialog, FolderActions, FolderIcon, navigateThreadMenu } from "./BotProjects";
 import { NewTaskFolderDialog } from "./NewTaskFolderDialog";
 import { GroupThreadList } from "./SidebarGroupThreadList";
+import { usePersonalBotControls } from "@/lib/personal-bot-controls";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { draggedFolder, FOLDER_DRAG_TYPE, moveFolder, placeFolder } from "@/lib/folder-order";
 import { folderUnreadThreadIds, markFolderRead } from "@/lib/folder-read";
@@ -81,11 +85,10 @@ import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { NeedsYouButton, OwnerPickerHost } from "./TeamOwner"; import { SidebarPeople } from "./SidebarPeople"; import { SidebarInboxButton, SidebarInboxRow } from "./SidebarInboxRow"; import { TeamSideSwitch, useTeamSideLists } from "./TeamSideSwitch"; import { SidebarActiveThreads } from "./SidebarActiveThreads"; import { setAttentionPinned, useAttentionPinned } from "./inbox/attention-pinned"; import { useInboxSupport } from "@/state/inbox";
 import { TeamMenuItems } from "./SidebarTeamMenu";
 import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
-import { ELEVATED_CONTROL } from "./elevated";
 export { TeamMenuItems };
 import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
 import { SidebarPinnedArea } from "./SidebarPinnedArea";
-import { PHONE_TOP_BUTTON, SIMPLE_CORNER_BUTTON, SIMPLE_ROW_FOCUS, SIMPLE_TOP_BUTTON, SidebarIconsSearch, SidebarSearchPill, SidebarSearchToggle, sidebarCorner } from "./SidebarSimpleTop";
+import { PHONE_TOP_BUTTON, SIMPLE_CORNER_BUTTON, SIMPLE_ROW_FOCUS, SIMPLE_TOP_BUTTON, SidebarAdvancedSearch, SidebarIconsSearch, SidebarMessagesButton, SidebarSearchPill, SidebarSearchToggle, sidebarCorner } from "./SidebarSimpleTop";
 import { isSidebarToggle } from "@/lib/keyboard-shortcuts";
 import { SidebarRailSeparator, SidebarRailTop, SimpleRailFooter } from "./SidebarSimpleRail";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -98,7 +101,7 @@ import { AvatarActivityDot, AvatarCornerDot, RowDot, RowStatusText, rowSelectedS
 import { SidebarRecentConversations } from "./SidebarRecentConversations";
 import { SidebarAttentionPanel } from "./SidebarAttentionPanel";
 import { useLiveMedia } from "@/lib/live-call-media";
-import { SidebarConversationActions, liveBadgeFor } from "./LiveCallPill";
+import { LiveCallPill, liveBadgeFor } from "./LiveCallPill";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { useAdvancedMode } from "@/lib/interface-mode"; import { useRoomFeed } from "./room-feed/use-room-feed"; import { feedPreview, roomFeedShows } from "@/lib/room-feed";
 import { myDefaultBot, useViewerEmail, useWelcomingBot } from "@/lib/default-bot";
@@ -925,7 +928,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
   const [newTeam, setNewTeam] = useState(false);
   const [teamMenu, setTeamMenu] = useState<{ name: string; x: number; y: number } | null>(null);
   const [teamSettings, setTeamSettings] = useState<string | null>(null);
-  const teamSettingsAllowed = useOwnerOrAdmin(), canManageDepartment = useDepartmentManageCheck(), canOpenDepartment = useDepartmentOpenCheck();
+  const teamSettingsAllowed = useOwnerOrAdmin(), personalBots = usePersonalBotControls(), canManageDepartment = useDepartmentManageCheck(), canOpenDepartment = useDepartmentOpenCheck();
   const teamMotion = useHeldMenuMotion(teamMenu);
   const teamMenuReturn = useRef<HTMLElement | null>(null);
   const closeTeamMenu = () => {
@@ -1060,18 +1063,14 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
   const botDrag = useSidebarBotDrag({ dispatch, announce: sections.announce, onNamed: sections.focusHeader, onRenamed: sections.renamed,
     onError: (text) => setTeamFeedback({ error: true, text }), onCancelled: () => sidebarRef.current?.focus() }), roomDrag = useSidebarRoomDrag({ dispatch, announce: sections.announce, enabled: (sections.interactive || density === "icons") && !phone && !q, groups: state.groups });
 
-  const sideLists = useTeamSideLists(state), matchingBots = sideLists.bots
-    .filter((b) => !b.hidden && !isPlaceId(b.id)) // a My Cloud bot open in place is drawn as its own row of the one list
-    .filter(
-      (b) =>
-        !q ||
-        b.name.toLowerCase().includes(q) ||
-        (b.title ?? "").toLowerCase().includes(q) ||
-        botPreview(b, visibleMessages(b), state.instances, advanced).toLowerCase().includes(q) ||
-        b.tasks?.some((task) => !task.routineRunId && task.title.toLowerCase().includes(q)) ||
-        b.projects?.some((folder) => folder.name.toLowerCase().includes(q)),
-    );
-  const visibleGroups = sideLists.groups.filter((g) => !q || groupDisplayName(g).toLowerCase().includes(q) || g.tasks?.some((task) => task.title.toLowerCase().includes(q)));
+  const sideLists = useTeamSideLists(state);
+  const identities = q.startsWith("@");
+  const candidates = sideLists.bots.filter(b => !b.hidden && !isPlaceId(b.id));
+  const matchingBots = identities ? identityMatches(candidates,q) : candidates.filter(b =>
+    !q || b.tasks?.some(task => !task.routineRunId && task.title.toLowerCase().includes(q)) ||
+    b.projects?.some(folder => folder.name.toLowerCase().includes(q)));
+  const visibleGroups = identities ? identityMatches(sideLists.groups.filter(g=>g.dm),q) : sideLists.groups.filter(g =>
+    !q || (!g.dm && groupDisplayName(g).toLowerCase().includes(q)) || g.tasks?.some(task => task.title.toLowerCase().includes(q)));
   const viewerEmail = useViewerEmail(), placed = useOtherPlaceBots(q), placeHere = useOneListHere(), oneList = useOneList(matchingBots, placed, state.sections ?? NO_SECTIONS, dispatch, state.hydrated === true), placeList = usePlaceList(placed, matchingBots.length, q, density === "icons", sections);
   const welcoming = useWelcomingBot();
   const parts = partitionSidebarBots(botDrag.preview(oneList?.bots ?? matchingBots), { universalPins, viewerEmail, welcoming, searching: Boolean(q) });
@@ -1149,7 +1148,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
             {t("sidebar.newChat.title")}
           </button>}
           {!advanced && plusBot && <><button role="menuitem" className={plusItem} onClick={() => { setPlusOpen(false); dispatch({ type: "newTask", botId: plusBot.id }); }}><SquarePen size={16} className="shrink-0 text-ink-secondary" /><span className="min-w-0 truncate" title={plusBot.name}>{t("sidebar.newConversationWith", { name: plusBot.name })}</span></button><div role="separator" className={MENU_ITEM_SEPARATOR} /></>}{plusRoom && <><button role="menuitem" data-plus-room-thread={plusRoom.id} disabled={plusRoomBusy} title={plusRoomBusy ? t("task.newBusy") : undefined} className={cn(plusItem, "disabled:opacity-40")} onClick={() => { setPlusOpen(false); dispatch({ type: "newGroupTask", groupId: plusRoom.id }); }}><SquarePen size={16} className="shrink-0 text-ink-secondary" /><span className="min-w-0 truncate" title={groupDisplayName(plusRoom)}>{t("sidebar.newThreadIn", { name: groupDisplayName(plusRoom) })}</span></button><div role="separator" className={MENU_ITEM_SEPARATOR} /></>}
-          {(teamSettingsAllowed !== false || state.config?.team) && <NewBotItems itemClass={plusItem} advanced={advanced} onClose={closePlus} onNewBot={newBot} onChoosing={setPlusPlaces} />}
+          {(personalBots || teamSettingsAllowed !== false || state.config?.team) && <NewBotItems itemClass={plusItem} advanced={advanced} onClose={closePlus} onNewBot={newBot} onChoosing={setPlusPlaces} />}
           <button
             onClick={() => {
               setPlusOpen(false);
@@ -1161,7 +1160,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
             <Users size={16} className="text-ink-secondary" />{t("sidebar.newChannel.title")}
           </button>
           {!remoteClient && <InvitePeopleMenuItem itemClass={plusItem} onClose={() => setPlusOpen(false)} />}
-          {!remoteClient && teamSettingsAllowed !== false && <button onClick={() => { setPlusOpen(false); setNewTeam(true); }} role="menuitem" className={plusItem}><FolderPlus size={16} className="text-ink-secondary" />{t("sidebar.addDepartment")}</button>}
+          {!remoteClient && (personalBots || teamSettingsAllowed !== false) && <button onClick={() => { setPlusOpen(false); setNewTeam(true); }} role="menuitem" className={plusItem}><FolderPlus size={16} className="text-ink-secondary" />{t("sidebar.addDepartment")}</button>}
           {!remoteClient && ((state.sections?.length ?? 0) >= 1 || state.departmentMeta.coordination.enabled) && <button onClick={() => { setPlusOpen(false); setInterDeptOpen(true); }} role="menuitem" className={plusItem}><Network size={16} className="text-ink-secondary" />{t("team.coordination.title")}</button>}
           {!remoteClient && <>
           {teamSettingsAllowed !== false && <button
@@ -1172,7 +1171,10 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
             <LayoutTemplate size={16} className="text-ink-secondary" />
             {t("sidebar.teamLibrary")}
           </button>}
-          {teamSettingsAllowed !== false && <button onClick={() => { setPlusOpen(false); setImportUrl(""); }} role="menuitem" className={plusItem}><FolderInput size={16} className="text-ink-secondary" />{t("sidebar.import")}</button>}
+          {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && teamSettingsAllowed !== false &&
+            <DesktopMenuEntry item={{key:"import-bot",label:t("sidebar.import"),icon:<FolderInput size={16}/>}}
+              onSelect={()=>{setPlusOpen(false);dispatch({type:"toggleAppSettings",open:true,section:"transfer"});}}/>}
+          {import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && teamSettingsAllowed !== false && <button onClick={() => { setPlusOpen(false); setImportUrl(""); }} role="menuitem" className={plusItem}><FolderInput size={16} className="text-ink-secondary" />{t("sidebar.import")}</button>}
           {advanced && archivedBots.length > 0 && (
             <button
               onClick={() => {
@@ -1252,6 +1254,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
           style={windowNoDragStyle}
         >
           {simpleDesk && <SidebarInboxButton className={corner ? SIMPLE_CORNER_BUTTON : SIMPLE_TOP_BUTTON} iconSize={corner ? 18 : 16} running={inboxRunning} />}
+          {(simpleDesk || density === "icons" || phone) && <SidebarMessagesButton corner={corner} icons={density === "icons"} />}
           {simpleDesk && <SidebarSearchToggle ref={searchToggleRef} corner={corner} open={searchShown} onToggle={() => (searchShown ? closeSearch() : setSearchOpen(true))} />}
           {density === "icons" && <SidebarIconsSearch onClick={openCommandPalette} />}
           {advanced && inboxSupport === "no" && <SidebarActiveThreads entries={attention} icons={density === "icons"} phone={phone} dispatch={dispatch} />}
@@ -1261,19 +1264,9 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
 
       {density === "icons" && !rail && !placeList?.coversRail && <DesktopWorkspaceSwitcher compact cloudHome={state.config?.cloudHome === true} place={state.config?.team?.name} owner={cloudOwner} howTo={state.cloudHowTo} onMenuClosed={endHowTo} />}
       <OrganizationIdentity compact={density === "icons"} />
-      {phone ? null : simple ? searchShown && <SidebarSearchPill query={query} onQuery={setQuery} onClose={closeSearch} /> : <div className={cn("pt-1 pb-3", density === "icons" ? "hidden" : "px-3")}>
-        <div className={cn("flex h-8 items-center gap-2 rounded-full px-3 focus-within:ring-focus", ELEVATED_CONTROL)}>
-          <Search size={15} className="shrink-0 text-ink-secondary" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-            placeholder={t("sidebar.search")}
-            aria-label={t("sidebar.searchAria")}
-            className="w-full bg-transparent text-[13px] text-ink placeholder:text-ink-tertiary focus:outline-none"
-          />
-        </div>
-      </div>}
+      {!phone && (simple
+        ? searchShown && <SidebarSearchPill query={query} onQuery={setQuery} onClose={closeSearch} />
+        : density !== "icons" && <SidebarAdvancedSearch query={query} onQuery={setQuery} />)}
       {!q && <TeamSideSwitch compact={density === "icons"} listOnly={phone} />}{!q && !simpleDesk && !rail && <SidebarInboxRow icons={density === "icons"} large={!advanced} running={inboxRunning} onOpened={phone ? onClose : undefined} />}
       {universalPins && pinnedBots.length > 0 && !simpleDesk && (
         <SidebarPinnedArea resizable={pinnedCircles && density !== "icons" && !phone}>
@@ -1311,7 +1304,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
       <GlassScroller {...unpinDrop.props} data-unpin-drop={unpinDrop.over ? "" : undefined}
         className={cn(rail ? "[scrollbar-gutter:stable_both-edges]" : simpleDesk ? "px-3" : "px-2", unpinDrop.enabled && DROP_ZONE, unpinDrop.over && "bg-ink/[0.04]")}>
         <div className={cn("flex flex-col", simpleDesk ? cn("gap-0.5 pb-2", !tiles && "pt-2") : advanced ? "gap-0.5" : "gap-1 pb-2 pt-2")}>
-          {matchingBots.length === 0 && visibleGroups.length === 0 && !placed.length && q && q.length < MIN_QUERY && (
+          {matchingBots.length === 0 && visibleGroups.length === 0 && !placed.length && q && (identities || q.length < MIN_QUERY) && (
             <div className="px-3 py-6 text-center text-[13px] text-ink-secondary">{t("sidebar.noMatch", { query })}</div>
           )}
           {!q && <NeedsYouButton compact={rail} />}{!q && onTeamSide && <SidebarPeople compact={rail} onOpened={phone ? onClose : undefined} />}{everyoneGroup ? groupRow(everyoneGroup) : standIns && !state.groups.some((group) => !group.dm && group.defaultKind === "team") && <TeamHubDefaultRow bots={state.bots} sections={state.sections} draw={groupRow} onOpened={phone ? onClose : undefined} />}
@@ -1385,7 +1378,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
                     attention={attention}
                     onToggle={layoutInteractive ? () => toggleSection(id) : undefined}
                     {...layout.header(id)} {...(id === UNREAD_SECTION_ID && { ...(unreadCount > 0 && { count: unreadCount }), reorderable: false })} naming={drops.naming(sectionName)} dropInto={drops.into(sectionName)} department={sectionName !== null} quiet={placeList?.grouped === true && sectionName !== null}
-                    onDelete={!simple && !remoteClient && teamSettingsAllowed !== false && editable ? () => setDeletingTeam(editable) : undefined} onShare={!simple && !remoteClient && teamSettingsAllowed !== false && editable && !oneList?.virtual(editable) ? () => setShareTeam(editable) : undefined}
+                    onDelete={!simple && !remoteClient && (personalBots || teamSettingsAllowed !== false) && editable ? () => setDeletingTeam(editable) : undefined} onShare={!simple && !remoteClient && teamSettingsAllowed !== false && editable && !oneList?.virtual(editable) ? () => setShareTeam(editable) : undefined}
                   />
                 )}
                 {collapsed && queued.length > 0 && <button type="button" onClick={() => toggleSection(id)}
@@ -1405,7 +1398,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
                         listItem={BotListItem}
                       />
                     ) : sectionBotItems.map((bot) => <BotListItem key={bot.id} {...botRow(bot)} />)}
-                    {!remoteClient && onTeamSide && editable && canManageDepartment(editable) && layoutInteractive && !drops.naming(sectionName) && (!simple || sectionChiefItems.length + sectionGroupItems.length + sectionBotItems.length === 0) && (
+                    {!remoteClient && onTeamSide && editable && (personalBots || canManageDepartment(editable)) && layoutInteractive && !drops.naming(sectionName) && (!simple || sectionChiefItems.length + sectionGroupItems.length + sectionBotItems.length === 0) && (
                       <button onClick={() => void (oneList?.realize(editable) ?? Promise.resolve()).then(() => setMoveToTeam(editable), () => {})} aria-label={t(state.bots.some(bot => !bot.hidden && bot.section?.trim() === sectionName) ? "team.manageBotsIn" : "team.addBotsTo", { name: editable })}
                         className="mx-3 my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[12px] text-ink-secondary hover:bg-raised hover:text-ink">
                         <Plus size={13} /> {t(state.bots.some(bot => !bot.hidden && bot.section?.trim() === sectionName) ? "team.manageBots" : "team.addBots")}
@@ -1417,7 +1410,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
               </div>
             );
           })}
-          {placeList && <PlaceGroups list={placeList} simple={simple} dispatch={dispatch} row={botRow} Item={BotListItem} />}<OtherPlaceLine query={query} icons={density === "icons"} /><PlacedBotMenuHost /><MovedBotRows bots={state.bots} /><MovedToMyCloudRow bots={state.bots} /><MovedToPlaceRows bots={state.bots} />{query.trim().length >= MIN_QUERY && <SearchResults query={query} onLanded={() => { setQuery(""); setSearchOpen(false); }} />}
+          {placeList && <PlaceGroups list={placeList} simple={simple} dispatch={dispatch} row={botRow} Item={BotListItem} />}<OtherPlaceLine query={query} icons={density === "icons"} /><PlacedBotMenuHost /><MovedBotRows bots={state.bots} /><MovedToMyCloudRow bots={state.bots} /><MovedToPlaceRows bots={state.bots} />{!identities && query.trim().length >= MIN_QUERY && <SearchResults query={query} onLanded={() => { setQuery(""); setSearchOpen(false); }} />}
           {showPinnedCircleThreads && (
             <PinnedCircleThreadSection
               bots={pinnedBots}
@@ -1433,12 +1426,13 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
       </p>
 
       <GlassBar edge="bottom">
-      <SidebarConversationActions
+      <LiveCallPill
         currentBotId={state.activeView === "chat" ? state.selectedId : null}
         onOpen={(botId, threadId) => openThread(dispatch, { botId, threadId }, state, showThreads)}
         iconOnly={density === "icons"}
       />
 
+      {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && <BrowserDownloads compact={!phone && density === "icons"} />}
       {rail ? <SimpleRailFooter
         owner={cloudOwner}
         archived={archivedEntry}
@@ -1479,13 +1473,13 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
             navigateThreadMenu(event);
           }}>
           <TeamMenuItems
-            department={oneList?.virtual(teamMotion.value!.name) ? undefined : teamMotion.value!.name} onRead={closeTeamMenu} onGroupChat={!remoteClient && !oneList?.virtual(teamMotion.value!.name) && canOpenDepartment(teamMotion.value!.name) ? () => { closeTeamMenu(); void openDepartmentRoom(dispatch, teamMotion.value!.name, state.groups); if (phone) onClose?.(); } : undefined} onAddBots={canManageDepartment(teamMotion.value!.name) ? () => { closeTeamMenu(); const name = teamMotion.value!.name; void (oneList?.realize(name) ?? Promise.resolve()).then(() => setMoveToTeam(name), () => {}); } : undefined}
+            department={oneList?.virtual(teamMotion.value!.name) ? undefined : teamMotion.value!.name} onRead={closeTeamMenu} onGroupChat={!remoteClient && !oneList?.virtual(teamMotion.value!.name) && canOpenDepartment(teamMotion.value!.name) ? () => { closeTeamMenu(); void openDepartmentRoom(dispatch, teamMotion.value!.name, state.groups); if (phone) onClose?.(); } : undefined} onAddBots={personalBots || canManageDepartment(teamMotion.value!.name) ? () => { closeTeamMenu(); const name = teamMotion.value!.name; void (oneList?.realize(name) ?? Promise.resolve()).then(() => setMoveToTeam(name), () => {}); } : undefined}
             onManagePeople={canManageDepartment(teamMotion.value!.name) && !oneList?.virtual(teamMotion.value!.name) ? () => { closeTeamMenu(); setPeopleDepartment(teamMotion.value!.name); } : undefined}
             onMoveUp={phone && sections.interactive ? () => { layout.header(userSectionId(teamMotion.value!.name)).onMove(-1); } : undefined}
             onMoveDown={phone && sections.interactive ? () => { layout.header(userSectionId(teamMotion.value!.name)).onMove(1); } : undefined}
-            onRename={teamSettingsAllowed !== false ? () => { closeTeamMenu(); (advanced && !oneList?.virtual(teamMotion.value!.name) ? setRenameTeam : botDrag.startRename)(teamMotion.value!.name); } : undefined}
+            onRename={personalBots || teamSettingsAllowed !== false ? () => { closeTeamMenu(); (advanced && !oneList?.virtual(teamMotion.value!.name) ? setRenameTeam : botDrag.startRename)(teamMotion.value!.name); } : undefined}
             onShare={teamSettingsAllowed !== false && !oneList?.virtual(teamMotion.value!.name) ? () => { closeTeamMenu(); setShareTeam(teamMotion.value!.name); } : undefined}
-            onDelete={teamSettingsAllowed !== false ? () => { closeTeamMenu(); setDeletingTeam(teamMotion.value!.name); } : undefined}
+            onDelete={personalBots || teamSettingsAllowed !== false ? () => { closeTeamMenu(); setDeletingTeam(teamMotion.value!.name); } : undefined}
             onSetForAll={teamSettingsAllowed === true && !oneList?.virtual(teamMotion.value!.name) ? () => { closeTeamMenu(); setTeamSettings(teamMotion.value!.name); } : undefined}
           />
         </div>
@@ -1553,7 +1547,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
           anchor={sidebarRef.current}
           style={windowNoDragStyle}
           onClose={() => setNewChatOpen(false)}
-          onNewBot={teamSettingsAllowed === false && !state.config?.team ? undefined : () => { setNewChatOpen(false); dispatch({ type: "newBot" }); }}
+          onNewBot={!personalBots && teamSettingsAllowed === false && !state.config?.team ? undefined : () => { setNewChatOpen(false); dispatch({ type: "newBot" }); }}
           onNewGroup={() => { setNewChatOpen(false); setNewRoom(true); }}
         />,
         document.body,

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Stage the Windows CUA executable and native SDK outside ASAR.
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -8,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { build } from "esbuild";
 import { probeCuaVersion, windowsRunnerFacts } from "./cua-binary-version.mjs";
+import { matchesWindowsExecutable, windowsRelease } from "./cua-win-release.mjs";
 import { createBackgroundExecutable } from "./cua-windows-background.mjs";
 
 if (process.platform !== "win32" || !["x64", "arm64"].includes(process.arch)) throw new Error("prepare-cua-win requires 64-bit Windows");
@@ -21,15 +23,7 @@ const dependencyRoot = join(sdkRoot, "..", "..");
 const sdkPackage = JSON.parse(await readFile(join(sdkRoot, "package.json"), "utf8"));
 const expectedVersion = String(sdkPackage.version);
 
-const release = process.arch === "arm64" ? {
-  version: "0.63.3",
-  file: "cua-driver-rs-0.63.3-windows-arm64-binary.zip",
-  sha256: "9916b0bcb9441da0fbe2886f5042f3e7985da0520a155a37ccc084522016ee17",
-} : {
-  version: "0.63.3",
-  file: "cua-driver-rs-0.63.3-windows-x86_64-binary.zip",
-  sha256: "8396507389f65ba446cf49a7680e6019b05cd8f39463711ce3b411664e1fb150",
-};
+const release = windowsRelease(process.arch);
 
 if (expectedVersion !== release.version) {
   throw new Error(
@@ -43,7 +37,7 @@ const reported = ({ version, why }) => (version ? `it reports ${version}` : why)
 async function officialBinary() {
   const cache = join(root, "node_modules", ".cache", "openmausbot", `cua-driver-${release.version}-win-${process.arch}`);
   const cachedBinary = join(cache, "cua-driver.exe");
-  if (existsSync(cachedBinary) && (await probeCuaVersion(cachedBinary, { attempts: 1 })).version === expectedVersion) return cachedBinary;
+  if (existsSync(cachedBinary) && matchesWindowsExecutable(await readFile(cachedBinary), release)) return cachedBinary;
 
   await rm(cache, { recursive: true, force: true });
   await mkdir(cache, { recursive: true });
@@ -74,6 +68,9 @@ async function officialBinary() {
   if (!existsSync(cachedBinary)) {
     console.error(windowsRunnerFacts(cache));
     throw new Error(`extracting ${release.file} with ${tar} exited 0 but left no cua-driver.exe in ${cache}`);
+  }
+  if (!matchesWindowsExecutable(await readFile(cachedBinary), release)) {
+    throw new Error("Extracted CUA executable does not match the pinned release");
   }
   const probe = await probeCuaVersion(cachedBinary);
   if (probe.version !== expectedVersion) {
@@ -116,8 +113,12 @@ if (!details.isFile()) {
 
 await rm(stage, { recursive: true, force: true });
 await mkdir(stage, { recursive: true });
-await copyFile(binary, join(stage, "cua-driver.exe"));
-await writeFile(join(stage, "cua-driver-background.exe"), createBackgroundExecutable(await readFile(binary), process.arch));
+const bytes = await readFile(binary);
+if (!process.env.CUA_DRIVER_PATH && !matchesWindowsExecutable(bytes, release)) {
+  throw new Error("Staged CUA executable does not match the pinned release");
+}
+await writeFile(join(stage, "cua-driver.exe"), bytes);
+await writeFile(join(stage, "cua-driver-background.exe"), createBackgroundExecutable(bytes, process.arch));
 
 const nativeDir = join(stage, "cua-sdk", "native");
 const winNativePackage = join(dependencyRoot, "@trycua", `cua-driver-win32-${process.arch}-msvc`);

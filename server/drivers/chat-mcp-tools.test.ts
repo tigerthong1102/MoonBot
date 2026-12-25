@@ -1,4 +1,4 @@
-import { planToolMenu } from "../mcp-tool-menu.ts";
+/* Modified for StartupBot. */ import { planToolMenu } from "../mcp-tool-menu.ts";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { crc32 } from "node:zlib";
@@ -1133,7 +1133,7 @@ describe("Chat MCP tool limit", () => {
 
   it("reaches built-ins that overflow through the tool search instead of leaving them out, keeping the agents server whole", async () => {
     const { session, names } = await mount(windowsTurn(51, {
-      composio: catalog(syntheticToolNames("router", 14)),
+      composio: catalog(syntheticToolNames("router", 15)),
       email: catalog(syntheticToolNames("mail", 20)),
       device: catalog(syntheticToolNames("phone", 23)),
     }));
@@ -1144,13 +1144,13 @@ describe("Chat MCP tool limit", () => {
     expect(names.slice(-3)).toEqual(["mcp_search_tools", "mcp_describe_tool", "mcp_call_tool"]);
     expect(names.filter((name) => /^(?:data|email|device)_/.test(name))).toEqual([]);
     expect(session.skipped).toEqual([]);
-    expect(session.trimmed).toEqual([{ server: "composio", listed: 13, of: 14 }, { server: "data", listed: 0, of: 5 }, { server: "email", listed: 0, of: 20 }, { server: "device", listed: 0, of: 23 }]);
-    expect(trimmedToolsNotice(session.trimmed)).toBe(`"composio" listed 13 of 14 tools, "data" listed 0 of 5 tools, "email" listed 0 of 20 tools, "device" listed 0 of 23 tools up front this turn; the rest are reached through the tool search.`);
+    expect(session.trimmed).toEqual([{ server: "composio", listed: 14, of: 15 }, { server: "data", listed: 0, of: 5 }, { server: "email", listed: 0, of: 20 }, { server: "device", listed: 0, of: 23 }]);
+    expect(trimmedToolsNotice(session.trimmed)).toBe(`"composio" listed 14 of 15 tools, "data" listed 0 of 5 tools, "email" listed 0 of 20 tools, "device" listed 0 of 23 tools up front this turn; the rest are reached through the tool search.`);
     expect(trimmedToolsNotice([])).toBeUndefined();
     const found = JSON.parse((await session.execute("mcp_search_tools", { query: "phone 23" }, signal)).text);
     expect(found.matches.map((match: { name: string }) => match.name)).toContain("device_phone_23");
     await expect(session.execute("mcp_call_tool", { name: "device_phone_23", arguments: {} }, signal)).resolves.toEqual({ ok: true, text: "ran phone_23" });
-    await expect(session.execute("mcp_call_tool", { name: "composio_router_14", arguments: {} }, signal)).resolves.toEqual({ ok: true, text: "ran router_14" });
+    await expect(session.execute("mcp_call_tool", { name: "composio_router_15", arguments: {} }, signal)).resolves.toEqual({ ok: true, text: "ran router_15" });
   });
 
   it("gives the agents server its whole list before a computer mounted ahead of it", async () => {
@@ -1164,17 +1164,17 @@ describe("Chat MCP tool limit", () => {
   });
 
   it("reaches a configured server that does not fit beside the built-ins through the tool search, leaving room for ask_user", async () => {
-    const fits = await mount(windowsTurn(42, { custom: { notes: catalog(syntheticToolNames("note", 13)) } }));
+    const fits = await mount(windowsTurn(42, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }));
     expect(fits.names).toHaveLength(127);
     expect(fits.session.skipped).toEqual([]);
-    expect(fits.session.budget.servers).toEqual([{ name: "notes", tools: 13, direct: true }]);
-    const over = await mount(windowsTurn(42, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }));
-    expect(over.names).toHaveLength(117);
+    expect(fits.session.budget.servers).toEqual([{ name: "notes", tools: 14, direct: true }]);
+    const over = await mount(windowsTurn(42, { custom: { notes: catalog(syntheticToolNames("note", 15)) } }));
+    expect(over.names).toHaveLength(116);
     expect(over.names.slice(-3)).toEqual(["mcp_search_tools", "mcp_describe_tool", "mcp_call_tool"]);
     expect(over.session.skipped).toEqual([]);
     expect(over.session.trimmed).toEqual([]);
-    expect(over.session.budget).toEqual({ limit: 128, listed: 117, servers: [{ name: "notes", tools: 14, direct: false }] });
-    await expect(over.session.execute("mcp_call_tool", { name: "notes_note_14", arguments: {} }, new AbortController().signal)).resolves.toEqual({ ok: true, text: "ran note_14" });
+    expect(over.session.budget).toEqual({ limit: 128, listed: 116, servers: [{ name: "notes", tools: 15, direct: false }] });
+    await expect(over.session.execute("mcp_call_tool", { name: "notes_note_15", arguments: {} }, new AbortController().signal)).resolves.toEqual({ ok: true, text: "ran note_15" });
   });
 
   it("keeps room for the tool search when built-ins alone would fill the limit", async () => {
@@ -1565,11 +1565,17 @@ describe("Chat MCP schema validation", () => {
   it("keeps a server after a read-only call timed out, so the turn can ask again, and still stops one after a write", async () => {
     const hangOnce = `if (message.method === "tools/call" && !globalThis.__ombHung) { globalThis.__ombHung = true; return; }`;
     const readOnly = fixture(hangOnce, schema, { readOnlyHint: true });
-    const session = await mountChatTools({ custom: { audit: readOnly.server } }, readOnly.controller.signal, false, undefined, 100);
+    // Both calls share a deadline. The first deliberately hangs, while the second needs a real subprocess round trip.
+    const session = await mountChatTools({ custom: { audit: readOnly.server } }, readOnly.controller.signal, false, undefined, 1_000);
     sessions.push(session);
     await expect(session.execute("audit_write", { value: "x" }, readOnly.controller.signal))
       .resolves.toMatchObject({ ok: false, text: expect.stringContaining("advertises that tool as read-only") });
+    const pid = readOnly.read().pid;
     await expect(session.execute("audit_write", { value: "y" }, readOnly.controller.signal)).resolves.toMatchObject({ ok: true, text: "recorded:y" });
+    const receipt = readOnly.read();
+    expect(receipt.pid).toBe(pid);
+    expect(receipt.calls.filter((call) => call.method === "tools/call").map((call) => call.params?.arguments))
+      .toEqual([{ value: "x" }, { value: "y" }]);
 
     const required = fixture(`if (message.method === "tools/call" && !globalThis.__ombHung3) { globalThis.__ombHung3 = true; return; }`, schema, { readOnlyHint: true });
     const mandatory = await mountChatTools({ agents: required.server }, required.controller.signal, false, undefined, 100);
@@ -1657,7 +1663,6 @@ describe("Chat MCP tool limit, fairly shared", () => {
     dirs.push(dir);
     return server;
   }
-  /** Built-ins of 102 tools, four entries for one URL server, an Executor gateway and a memory server. */
   async function customerTurn(toolLimit?: number | null) {
     const reason = await startFakeHttpMcp({ tools: whopLikeCatalog(12) });
     const executor = await startFakeHttpMcp({ tools: EXECUTOR_LIKE_TOOLS });
@@ -1715,7 +1720,7 @@ describe("Chat MCP tool limit, fairly shared", () => {
       expect(session.budget).toEqual({ limit: null, listed: names.length, servers: [
         { name: "reason", tools: 12, direct: true }, { name: "executor-2", tools: 6, direct: true }, { name: "basicmemory", tools: 10, direct: true },
       ] });
-      expect(names).toHaveLength(28 + 32 + 42 + 12 + 6 + 10);
+      expect(names).toHaveLength(27 + 32 + 42 + 12 + 6 + 10);
       expect(names.some((name) => name.startsWith("mcp_"))).toBe(false);
       expect(chatToolNotices(session)).toEqual([expect.stringContaining('"reason-2", "reason-3" and "reason-4"')]);
     } finally { await closeRemotes(); }

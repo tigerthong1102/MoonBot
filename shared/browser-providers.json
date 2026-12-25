@@ -1,0 +1,14 @@
+[
+  {"id":"anthropic","name":"Claude","driver":"claudeAgent","service":"Anthropic","keys":"https://platform.claude.com/settings/keys","model":"claude-sonnet-4-6"},
+  {"id":"openai","name":"ChatGPT","driver":"codex","service":"OpenAI","keys":"https://platform.openai.com/api-keys","model":"gpt-5.4-mini","featuredModel":"gpt-6.3-astra"},
+  {"id":"gemini","name":"Gemini","driver":"antigravityAgent","service":"Google AI Studio","keys":"https://aistudio.google.com/apikey","model":"gemini-3.5-flash-lite"},
+  {"id":"grok","name":"Grok","driver":"grokAgent","service":"xAI","keys":"https://console.x.ai/","model":"grok-4.7"},
+  {"id":"deepseek","name":"DeepSeek","driver":"deepseekAgent","service":"DeepSeek","keys":"https://platform.deepseek.com/api_keys","model":"deepseek-flash"},
+  {"id":"mistral","name":"Mistral","driver":"mistral","service":"Mistral","keys":"https://console.mistral.ai/api-keys/","model":"mistral-small-latest"},
+  {"id":"qwen","name":"Qwen","driver":"qwenAgent","service":"Alibaba Cloud Model Studio · Singapore","keys":"https://modelstudio.console.alibabacloud.com/?tab=globalset#/apikey","model":"qwen-plus"},
+  {"id":"kimi","name":"Kimi","driver":"kimiAgent","service":"Moonshot AI","keys":"https://platform.moonshot.ai/console/api-keys","model":"kimi-k3"},
+  {"id":"minimax","name":"MiniMax","driver":"minimaxCodeAgent","service":"MiniMax","keys":"https://platform.minimax.io/console/keys","model":"MiniMax-M3.1-Flash"},
+  {"id":"groq","name":"Groq","driver":"groq","service":"Groq","keys":"https://console.groq.com/keys","model":"openai/gpt-oss-120b"},
+  {"id":"openrouter","name":"OpenRouter","driver":"openrouter","service":"OpenRouter","keys":"https://openrouter.ai/settings/keys","model":"openai/gpt-oss-120b"},
+  {"id":"glm","name":"GLM","driver":"glm","service":"Z.ai","keys":"https://z.ai/manage-apikey/apikey-list","model":"glm-5.4"}
+]

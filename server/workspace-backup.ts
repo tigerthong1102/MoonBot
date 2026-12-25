@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Encrypted filesystem snapshot: quiesce writers before create/commit; restore runs before config/store load.
 import { stripDesktopTwinProvenance } from "./desktop-twin-provenance.ts";
 import { databaseCounts } from "./workspace-backup-db.ts";
@@ -20,7 +21,7 @@ import { WORKSPACE_BACKUP_CLIENT_KEYS } from "../shared/workspace-backup-client.
 import { INSTRUCTION_FILE, restoreWorkspacePaths, validRelative, ensurePrivateBackupFolder as folder } from "./workspace-backup-paths.ts";
 import { cjkSearchText } from "./cjk-search.ts";
 export { EXCLUDED } from "./workspace-backup-policy.ts";
-import { EXCLUDED, WAITS_FILE, setAsideRegistryCopy, threadRowsFile, browserProfileFolder, bytecodeCache, carriedTwice, dataEngineSpillPath, dataRelativePath, dataRelativePaths, examplePaths, ephemeralWorkspaceTokenPath, excludedWorkspaceAuthPath, installedDependencyFolder, legacyMailboxCredentialPath, managedTaskSkillLink, pathUnder, portableWorkspaceConfig, redownloadedOrgLibraryPath, restoredWorkspaceConfig, topLevelLinksOut, type FollowedTopLevelLink, EXCLUSION_NOTES, RESTORE_WARNING } from "./workspace-backup-policy.ts";
+import { backupEntryStat, EXCLUDED, WAITS_FILE, setAsideRegistryCopy, threadRowsFile, browserProfileFolder, bytecodeCache, carriedTwice, dataEngineSpillPath, dataRelativePath, dataRelativePaths, examplePaths, ephemeralWorkspaceTokenPath, excludedWorkspaceAuthPath, installedDependencyFolder, legacyMailboxCredentialPath, managedTaskSkillLink, pathUnder, portableWorkspaceConfig, redownloadedOrgLibraryPath, restoredWorkspaceConfig, runtimeWriteTemp, topLevelLinksOut, type FollowedTopLevelLink, EXCLUSION_NOTES, RESTORE_WARNING } from "./workspace-backup-policy.ts";
 import { omittedAsTeamPrivate, routinesWithoutTeamPrivate, stripTeamPrivate, TEAM_PRIVATE_NOTE, teamPrivateAttachments, teamPrivateThreads, withoutTeamPrivate, assertTeamAttachmentInventory, teamAttachmentInventory, readPrivateTeamAppEvents } from "./workspace-backup-team-private.ts";
 import { flushLaterSaves } from "./save-batch.ts";
 import { materializedRegistryRecords, readRegistryFolder, type RegistryPart } from "./registry-folder.ts";
@@ -313,7 +314,8 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
         if (forbiddenArchivePath(path)) throw new Error("A workspace filename conflicts with a protected authentication or runtime path.");
         if (!validRelative(path)) throw new Error(`Cannot back up a name that cannot be restored on every supported platform, such as one with ":" or "\\", a trailing dot or space, or a Windows device name like CON or AUX; rename it first: ${path}`);
         let source = join(directory, name);
-        let stat = lstatSync(source);
+        let stat = backupEntryStat(source, path);
+        if (!stat) continue;
         if (installedDependencyFolder(source, name, stat)) {
           skippedDependencies++;
           continue;
@@ -785,6 +787,17 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
     if (!record(value)) throw new Error("Invalid calendar definitions in workspace backup.");
     if (Array.isArray(value.calls)) for (const call of value.calls) if (record(call)) call.nextRunAt = null;
   });
+  changeJson("ken-reviews.json", (value) => {
+    if (!Array.isArray(value)) throw new Error("Invalid review journal in workspace backup.");
+    for (const review of value) {
+      if (!record(review) || typeof review.revision !== "number" || review.revision < 0 || !Number.isSafeInteger(review.revision + 1))
+        throw new Error("Invalid review revision in workspace backup.");
+      // Keep the evidence, but require fresh consent even when restoring to the same desktop.
+      if (review.state === "waiting" || review.state === "running") review.state = "paused";
+      review.key = randomUUID();
+      review.revision++;
+    }
+  });
   changeJson("app-triggers.json", (value) => {
     if (!record(value)) throw new Error("Invalid app automations in workspace backup.");
     if (Array.isArray(value.triggers)) for (const trigger of value.triggers) if (record(trigger)) trigger.enabled = false;
@@ -976,5 +989,5 @@ export function removeWorkspaceBackupJob(dataDir: string, id: string): void {
 }
 
 export function omittedFromWorkspaceBackup(path: string): boolean {
-  return excluded(path.split("/")[0]) || excludedWorkspaceAuthPath(path) || ephemeralWorkspaceTokenPath(path) || redownloadedOrgLibraryPath(path) || dataEngineSpillPath(path);
+  return runtimeWriteTemp(path) || excluded(path.split("/")[0]) || excludedWorkspaceAuthPath(path) || ephemeralWorkspaceTokenPath(path) || redownloadedOrgLibraryPath(path) || dataEngineSpillPath(path);
 }

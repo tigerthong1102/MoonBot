@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readLastConversation } from "../lib/last-conversation";
 import { serverFetch } from "../lib/relay-server";
 

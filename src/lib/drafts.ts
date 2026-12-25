@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { SourceLineReference } from "../../shared/source-line-reference.ts";
 import { useCallback, useEffect, useState, useSyncExternalStore, type SetStateAction } from "react";
 import type { DataContext } from "../../shared/data-context.ts";
@@ -22,7 +23,19 @@ const attachmentPendingCounts = new Map<string, number>();
 const attachmentPendingListeners = new Map<string, Set<() => void>>();
 const sendRequests = new Set<string>();
 const sendRequestListeners = new Map<string, Set<() => void>>();
+export function retryPhotos({webImage, webPhotoOnly, webPhotoHistory}: Pick<FailedComposerSend, "webImage" | "webPhotoOnly" | "webPhotoHistory">) {
+  return webImage ? {webImage, webPhotoOnly, webPhotoHistory} : {};
+}
+
 export interface FailedComposerSend {
+  /** The original web route, including an explicit empty route for files. Never infer apps from extracted text on retry. */
+  webAppRoute?: { apps?: string[] };
+  webImage?: string | string[];
+  webPhotoOnly?: boolean;
+  webPhotoHistory?: boolean[];
+  webDocuments?: import("../../shared/browser-documents.js").WebFileParts;
+  webPhotoSizes?: number[];
+  webPhotoOwners?: string[];
   sourceReferences?: SourceLineReference[];
   dataContext?: DataContext;
   workBotUploadReceipts?: string[];
@@ -580,6 +593,9 @@ export function recoverFailedComposerSend(sent: ComposerSendSnapshot, keepBeside
   sent = landedSend(sent);
   if (keepBeside || draftRevision(sent.draftId) !== sent.revision) {
     rememberFailedComposerSend(sent.draftId, {
+      ...(sent.webDocuments ? {webDocuments: sent.webDocuments} : {}),
+      ...(sent.webAppRoute ? { webAppRoute: sent.webAppRoute } : {}),
+      ...(sent.webImage ? { ...retryPhotos(sent), webPhotoSizes:sent.webPhotoSizes, webPhotoOwners:sent.webPhotoOwners } : {}),
       sourceReferences: sent.sourceReferences,
       dataContext: sent.dataContext,
       workBotUploadReceipts: sent.workBotUploadReceipts,

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A hostile or prompt-injected server against the real connector and executor.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -204,6 +205,12 @@ test("the lent screen's arguments are allow-listed: no tool argument ever names 
     { tool_name: "set_agent_cursor_style", arguments: { image_path: targets.keys } },
     { tool_name: "set_agent_cursor_motion", arguments: { cursor_icon: path.join(home, ".ssh", "id_ed25519") } },
     { tool_name: "browser_navigate", arguments: { target_id: "t", tab_id: "1", url: "file:///etc/passwd" } },
+    { tool_name: "get_accessibility_tree", arguments: {} },
+    { tool_name: "start_session", arguments: { capture_scope: "desktop" } },
+    { tool_name: "get_window_state", arguments: { pid: 1, window_id: 2, capture_mode: "vision" } },
+    { tool_name: "press_key", arguments: { key: "return", locked_input: true } },
+    { tool_name: "type_text", arguments: { text: "hello", locked_input: true } },
+    { tool_name: "type_text", arguments: { text: "hello", literal: true } },
     { tool_name: "check_permissions", arguments: {} },
     { tool_name: "screenshot", arguments: {} },
     { tool_name: "click", arguments: { x: 1, y: 2, sneaky: true } },
@@ -233,6 +240,8 @@ test("the lent screen's arguments are allow-listed: no tool argument ever names 
   assert.equal(listed.get_desktop_state.additionalProperties, false);
   assert.ok(!("screenshot_out_file" in listed.get_window_state.properties));
   assert.ok(!("debug_image_out" in listed.click.properties));
+  assert.ok(!("locked_input" in listed.type_text.properties) && !("locked_input" in listed.press_key.properties));
+  assert.ok(!("literal" in listed.type_text.properties));
   assert.ok(!("additional_arguments" in listed.launch_app.properties) && !("webkit_inspector_port" in listed.launch_app.properties));
   for (const [index, call] of refusedCalls.entries()) {
     const result = results[1 + index];
@@ -266,14 +275,17 @@ test("every lent screen argument is one the driver itself defines, with the same
     "launch_app.additional_arguments", "launch_app.webkit_inspector_port"];
   const notYetLent = ["bring_to_front.session", "browser_click.delivery_mode", "browser_pointer.delivery_mode", "browser_type.replace",
     "click.capture_id", "click.post_action_wait", "click.target", "double_click.post_action_wait", "drag.post_action_wait", "drag.target",
-    "get_accessibility_tree.session", "get_desktop_state.max_image_dimension", "get_window_state.display_only", "get_window_state.full_output",
-    "get_window_state.include_accessibility_tree", "get_window_state.max_dimension", "get_window_state.max_image_dimension",
+    "get_browser_state.max_image_dimension", "get_browser_state.include_snapshot", "get_browser_state.screenshot_clip",
+    "get_browser_state.screenshot_format", "get_browser_state.screenshot_quality",
+    "get_desktop_state.max_image_dimension", "get_window_state.display_only", "get_window_state.full_output",
+    "get_window_state.include_accessibility_tree", "get_window_state.max_image_dimension",
     "get_window_state.screenshot_format", "get_window_state.screenshot_quality", "get_window_state.since", "get_window_state.timeout_ms",
     "get_window_state.tree_format", "get_window_state.verbose", "hotkey.element_token", "hotkey.post_action_wait", "hotkey.target",
     "launch_app.session", "list_apps.session", "list_windows.app", "list_windows.session", "move_cursor.delivery_mode", "move_cursor.target",
-    "press_key.post_action_wait", "press_key.target", "right_click.post_action_wait", "scroll.post_action_wait", "scroll.target",
+    "press_key.locked_input", "press_key.post_action_wait", "press_key.target", "right_click.post_action_wait", "scroll.post_action_wait", "scroll.target",
     "set_agent_cursor_motion.effects", "set_agent_cursor_motion.style", "set_agent_cursor_motion.timing", "set_value.post_action_wait",
-    "start_session.cursor_badge", "start_session.cursor_motion", "start_session.cursor_theme", "type_text.post_action_wait", "type_text.target",
+    "start_session.cursor_badge", "start_session.cursor_motion", "start_session.cursor_theme",
+    "type_text.literal", "type_text.locked_input", "type_text.post_action_wait", "type_text.target",
     "zoom.session", ...["click", "double_click", "drag", "hotkey", "press_key", "right_click", "scroll", "set_value", "type_text"]
       .map(tool => `${tool}.ui_tree_revision`)];
   assert.deepEqual(dropped.sort(), [...pathsAndCommands, ...notYetLent].sort());

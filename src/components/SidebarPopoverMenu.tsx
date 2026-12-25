@@ -1,3 +1,4 @@
+import { DesktopMenuEntry, BrowserToolButton } from "./BrowserDesktopButton";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight } from "lucide-react";
@@ -5,10 +6,13 @@ import { cn } from "@/lib/cn";
 import { MENU_ENTER, useMenuMotion } from "./MenuMotion";
 import { returnMenuFocus, useMenuPress } from "./menu-press";
 import { popoverClosesOnKey, usePopoverDismiss } from "@/hooks/use-popover-dismiss";
+import { isTypeaheadKey, TYPEAHEAD_RESET_MS, typeaheadMatch, typeaheadText, type Typeahead } from "@/lib/menu-keys";
 import { submenuIntent, type Point, type SubmenuIntent } from "@/lib/submenu-intent";
 import { MENU_HEADING, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 
 export interface SidebarMenuItem {
+  desktopOnly?: boolean;
+  desktopHint?: boolean;
   key: string;
   label: string;
   subtitle?: string;
@@ -29,6 +33,7 @@ export interface SidebarMenuItem {
   chevron?: boolean;
   /** a 32 px leading picture and a 48 px row: the account at the top of the menu */
   large?: boolean;
+  compact?: boolean;
   /** a sentence that wraps instead of being cut short */
   wrap?: boolean;
   /** the row's tooltip, for what its one line leaves out */
@@ -121,12 +126,14 @@ function MenuRows({
         <div key={item.key} className={cn("flex flex-col", !dense || item.separatorBefore || item.heading ? "gap-1" : undefined, dense && item.separatorBefore && "pt-1")}>
           {item.separatorBefore && <div role="separator" className={MENU_ITEM_SEPARATOR} />}
           {item.heading && <div className={MENU_HEADING}>{item.heading}</div>}
-          <button
+          {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && item.desktopOnly ? <DesktopMenuEntry item={item}/> :
+          <BrowserToolButton hint={item.desktopHint ? item.label : undefined}
             type="button"
             role={item.checked === undefined ? "menuitem" : "menuitemradio"}
             aria-checked={item.checked}
             data-tour={item.tourId}
             data-menu-key={item.key}
+            data-menu-label={item.label}
             title={item.title}
             disabled={item.disabled}
             aria-haspopup={item.submenu ? "menu" : undefined}
@@ -138,6 +145,8 @@ function MenuRows({
             onBlur={item.rowIntent?.onBlur}
             className={cn(
               "flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-[14px] leading-5 disabled:opacity-60 focus-visible:bg-menu-hover focus-visible:outline-none",
+              !item.large && "touch:min-h-11",
+              item.compact && "text-[12px] leading-4",
               item.large && "min-h-12 py-1.5",
               item.active || (item.submenu && openSubmenu === item.key && (engaged || dense)) ? "bg-menu-active text-ink" : "text-ink hover:bg-menu-hover",
             )}
@@ -169,7 +178,7 @@ function MenuRows({
               />
             )}
             {(item.submenu || item.chevron) && <ChevronRight size={14} aria-hidden className="-me-0.5 shrink-0 text-ink-secondary rtl:-scale-x-100" />}
-          </button>
+          </BrowserToolButton>}
         </div>
       ))}
     </>
@@ -231,6 +240,7 @@ export function SidebarPopoverMenu({
     submenuBox: () => subRef.current?.getBoundingClientRect() ?? null,
   });
   const intent = intentRef.current;
+  const typed = useRef<Typeahead | null>(null);
   const focusFirst = useRef(false);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -275,6 +285,7 @@ export function SidebarPopoverMenu({
   const close = useCallback((refocus = false) => {
     clearTimers();
     intentRef.current?.reset();
+    typed.current = null;
     setPinned(false);
     setOpen(false);
     setSubmenu(null);
@@ -360,6 +371,17 @@ export function SidebarPopoverMenu({
     const menu = event.currentTarget;
     const list = menuItems(menu);
     const current = list.indexOf(document.activeElement as HTMLElement);
+    const continuing = event.key === " " && !event.ctrlKey && !event.metaKey && !event.altKey && typed.current && event.timeStamp - typed.current.at < TYPEAHEAD_RESET_MS;
+    if (current >= 0 && !event.defaultPrevented && !event.nativeEvent.isComposing && (isTypeaheadKey(event) || continuing)) {
+      event.preventDefault();
+      event.stopPropagation();
+      typed.current = typeaheadText(typed.current, event.key, event.timeStamp);
+      const match = typeaheadMatch(list.map(row => row.dataset.menuLabel ?? ""), current, typed.current.text);
+      if (match !== null) list[match]?.focus();
+      else typed.current = null;
+      return;
+    }
+    typed.current = null;
     const next = nextMenuIndex(event.key, current, list.length);
     if (next != null) {
       event.preventDefault();

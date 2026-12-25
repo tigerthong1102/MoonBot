@@ -1,4 +1,8 @@
 <resources>
+    <string name="usage_account">Tài khoản</string>
+    <string name="usage_billing">Thanh toán</string>
+    <string name="usage_see_plans">Xem các gói AI</string>
+    <string name="usage_plans_account">Đăng nhập trên trình duyệt bằng cùng tài khoản StartupBot.</string>
     <string name="usage_title">Số dư và mức sử dụng</string>
     <string name="usage_available">Có thể dùng cho AI</string>
     <string name="usage_expiry">Khoản hết hạn sớm nhất</string>
@@ -11,4 +15,11 @@
     <string name="usage_close">Đóng</string>
     <string name="usage_prior">Các khoản OpenRouter tạm giữ từ trước hôm nay (UTC) vẫn chờ xử lý</string>
     <string name="usage_missing">Không xem được dữ liệu</string>
+    <string name="usage_detail_tokens">Tổng số token</string>
+    <string name="usage_detail_input">Đầu vào</string>
+    <string name="usage_detail_output">Đầu ra</string>
+    <string name="usage_detail_models">Theo mô hình</string>
+    <string name="usage_detail_period">Kỳ hiện tại</string>
+    <string name="usage_detail_lifetime">Từ trước đến nay</string>
+    <string name="usage_detail_today">Hôm nay (UTC)</string>
 </resources>

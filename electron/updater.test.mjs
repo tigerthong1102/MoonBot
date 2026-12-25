@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { EventEmitter } from "node:events";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,7 +21,7 @@ const OWN = "https://omb-c-a.fly.dev";
 const fixture = vi.hoisted(() => ({ autoUpdater: null, handlers: new Map(), home: "" }));
 
 vi.mock("electron", () => ({
-  app: { isPackaged: true, getPath: () => fixture.home, getVersion: () => "1.0.0", hide: vi.fn() },
+  app: { isPackaged: true, getName: () => "StartupBot", getPath: () => fixture.home, getVersion: () => "1.0.0", hide: vi.fn() },
   clipboard: { writeText: vi.fn() },
   ipcMain: { handle: (name, handler) => fixture.handlers.set(name, handler) },
 }));
@@ -519,4 +520,35 @@ it("keeps packaged updates disabled in the shipped configuration", async () => {
   const state = await fixture.handlers.get("update:get-state")(page(LOCAL).event);
   expect(state).toMatchObject({ status: "idle", disabled: true });
   expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+});
+
+it("retries an offline website check and honors the automatic switch", async () => {
+  vi.resetModules();
+  vi.doUnmock("./updater-config.mjs");
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  const arch = Object.getOwnPropertyDescriptor(process, "arch");
+  const request = vi.fn(async () => Response.json({ "linux-x64": "1.0.2" })).mockRejectedValueOnce(new Error("offline"));
+  try {
+    Object.defineProperty(process, "platform", { ...platform, value: "linux" });
+    Object.defineProperty(process, "arch", { ...arch, value: "x64" });
+    vi.stubGlobal("fetch", request);
+    const updater = await import("./updater.mjs");
+    updater.registerUpdaterIpc({ pageAllowed: () => true });
+    let saved = true;
+    await updater.startUpdater(null, { autoUpdates: () => saved, setAutoUpdates: value => { saved = value; } });
+    const read = () => fixture.handlers.get("update:get-state")({});
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(read().websiteVersion).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(read().websiteVersion).toBe("1.0.2");
+    fixture.handlers.get("update:set-automatic")({}, false);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(request).toHaveBeenCalledTimes(2);
+    fixture.handlers.get("update:set-automatic")({}, true);
+    expect(request).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.unstubAllGlobals();
+    Object.defineProperty(process, "platform", platform);
+    Object.defineProperty(process, "arch", arch);
+  }
 });

@@ -1,0 +1,78 @@
+{
+  "en": {
+    "invite": "Chat invitation",
+    "newMessages": "New messages"
+  },
+  "de": {
+    "invite": "Chat-Einladung",
+    "newMessages": "Neue Nachrichten"
+  },
+  "es": {
+    "invite": "Invitación al chat",
+    "newMessages": "Mensajes nuevos"
+  },
+  "fr": {
+    "invite": "Invitation à discuter",
+    "newMessages": "Nouveaux messages"
+  },
+  "hi": {
+    "invite": "चैट का निमंत्रण",
+    "newMessages": "नए संदेश"
+  },
+  "ja": {
+    "invite": "チャットへの招待",
+    "newMessages": "新しいメッセージ"
+  },
+  "pt-br": {
+    "invite": "Convite para conversar",
+    "newMessages": "Novas mensagens"
+  },
+  "zh": {
+    "invite": "聊天邀请",
+    "newMessages": "新消息"
+  },
+  "zh-tw": {
+    "invite": "聊天邀請",
+    "newMessages": "新訊息"
+  },
+  "uk": {
+    "invite": "Запрошення до чату",
+    "newMessages": "Нові повідомлення"
+  },
+  "vi": {
+    "invite": "Lời mời trò chuyện",
+    "newMessages": "Tin nhắn mới"
+  },
+  "tr": {
+    "invite": "Sohbet daveti",
+    "newMessages": "Yeni mesajlar"
+  },
+  "pl": {
+    "invite": "Zaproszenie do czatu",
+    "newMessages": "Nowe wiadomości"
+  },
+  "ru": {
+    "invite": "Приглашение в чат",
+    "newMessages": "Новые сообщения"
+  },
+  "it": {
+    "invite": "Invito alla chat",
+    "newMessages": "Nuovi messaggi"
+  },
+  "ko": {
+    "invite": "채팅 초대",
+    "newMessages": "새 메시지"
+  },
+  "id": {
+    "invite": "Undangan chat",
+    "newMessages": "Pesan baru"
+  },
+  "th": {
+    "invite": "คำเชิญให้สนทนา",
+    "newMessages": "ข้อความใหม่"
+  },
+  "fa": {
+    "invite": "دعوت به گفت‌وگو",
+    "newMessages": "پیام‌های جدید"
+  }
+}

@@ -3,3 +3,7 @@
 /public/inbox-skins.css
 /public/inbox-icons.svg
 /public/inbox-copy-text.js
+
+/public/pdfjs/
+/public/inbox-share-content.js
+/public/inbox-private-crypto.js

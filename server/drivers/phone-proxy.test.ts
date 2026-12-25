@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+/* Modified for StartupBot. */ import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";

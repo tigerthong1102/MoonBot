@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { groupDisplayName } from "@/lib/group-name";
 import { t } from "@/lib/i18n";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -9,7 +10,7 @@ import { useStoreSelector } from "@/state/store-select";
 import { useStoreRef } from "@/state/store-ref";
 import { useActiveLocale } from "@/lib/use-active-locale";
 import { workspaceTargets, type WorkspaceTarget } from "@/lib/workspace-quick-open";
-import { rankByName } from "@/lib/palette-rank";
+import { identityMatches, rankByName } from "@/lib/palette-rank";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
@@ -70,9 +71,10 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
   }, [onOpenChange, open]);
 
   const q = query.trim().toLowerCase();
+  const identities = q.startsWith("@");
 
   useEffect(() => {
-    if (!open || !q) {
+    if (!open || !q || q.startsWith("@")) {
       setMessageHits([]);
       return;
     }
@@ -95,14 +97,16 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
     selectedRef.current?.scrollIntoView({ block: "nearest" });
   }, [cursor, messageHits]);
 
-  const resourceBots = useStoreSelector(s => open && q ? s.bots : null);
-  const resourceGroups = useStoreSelector(s => open && q ? s.groups : null);
+  const resourceBots = useStoreSelector(s => open && q && !identities ? s.bots : null);
+  const resourceGroups = useStoreSelector(s => open && q && !identities ? s.groups : null);
   const resources = useMemo(() => resourceBots && resourceGroups ? workspaceTargets(resourceBots, resourceGroups) : [], [resourceBots, resourceGroups]);
   if (!open) return null;
   const matches = q ? rankByName(resources, q).slice(0, 20) : [];
 
-  const bots = rankByName(allBots.filter((b) => !b.hidden), q);
-  const rooms = rankByName(groups.map((group) => ({ ...group, name: groupDisplayName(group) })), q);
+  const visibleBots = allBots.filter(b => !b.hidden);
+  const bots = q ? identityMatches(visibleBots,q) : visibleBots;
+  const roomNames = groups.filter(group => !q || !!group.dm === identities).map(group => ({...group,name:groupDisplayName(group)}));
+  const rooms = identities ? identityMatches(roomNames,q) : rankByName(roomNames,q);
   const skillsCommand = t("sidebar.nav.skills").toLowerCase().includes(q) || "skills".includes(q);
   const themeCommand = t("palette.toggleTheme").toLowerCase().includes(q);
   const entries: PaletteEntry[] = [
@@ -111,7 +115,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
     ...matches,
     ...(skillsCommand ? [{ kind: "skills" } as const] : []),
     ...(themeCommand ? [{ kind: "theme" } as const] : []),
-    ...(q ? messageHits.map((hit): PaletteEntry => ({ kind: "message", hit })) : []),
+    ...(q && !identities ? messageHits.map((hit): PaletteEntry => ({ kind: "message", hit })) : []),
   ];
   const selected = entries.length ? Math.min(cursor, entries.length - 1) : 0;
 
@@ -201,7 +205,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label={t("commandPalette.searchLabel")}
-            placeholder={t("commandPalette.searchPlaceholder")}
+            placeholder={t("personalInbox.searchHint")}
             className="w-full bg-transparent text-[14px] text-ink placeholder:text-ink-secondary focus:outline-none"
           />
           <kbd className="shrink-0 rounded-md border border-hairline/40 px-1.5 py-0.5 text-[11px] text-ink-secondary">
@@ -235,7 +239,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
           )}
           {rooms.length > 0 && (
             <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">
-              {t("palette.groups")}
+              {t(identities ? "composer.mention.people" : "palette.groups")}
             </div>
           )}
           {rooms.map((group, i) =>
@@ -277,7 +281,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
                 <span className="truncate text-[14px] text-ink">{t("palette.toggleTheme")}</span>
               </>,
             )}
-          {q && messageHits.length > 0 && (
+          {!identities && q && messageHits.length > 0 && (
             <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">
               {t("palette.messages")}
             </div>

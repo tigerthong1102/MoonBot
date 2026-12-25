@@ -42,8 +42,8 @@ export function LinkButton({ url, label, onOpened, className = PRIMARY_BUTTON }:
   </div>;
 }
 
-export function NotNowButton({ onClick, label = t("notice.notNow") }: { onClick: () => void; label?: string }) {
-  return <button type="button" className="py-2 text-[12px] text-ink-secondary hover:text-ink" onClick={onClick}>{label}</button>;
+export function NotNowButton({ onClick, label = t("notice.notNow"), disabled = false }: { onClick: () => void; label?: string; disabled?: boolean }) {
+  return <button type="button" disabled={disabled} className="py-2 text-[12px] text-ink-secondary enabled:hover:text-ink disabled:opacity-50" onClick={onClick}>{label}</button>;
 }
 
 export function NoticeToast({ text, onDone }: { text: string; onDone: () => void }) {

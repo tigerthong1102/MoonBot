@@ -9,6 +9,12 @@ struct MobileCodeRecovery {
 
     func handoff(for address: String) -> Bool? { emails[key(address)] }
 
+    mutating func forget(_ address: String) {
+        let normalized = key(address)
+        emails.removeValue(forKey: normalized)
+        order.removeAll { $0 == normalized }
+    }
+
     mutating func remember(_ address: String, handoff: Bool) {
         let normalized = key(address)
         order.removeAll { $0 == normalized }
@@ -28,10 +34,25 @@ struct MobileCodeForm {
     }
 
     var code = ""
-    var allowDrafts = false
-    var saveHistory = false
     private(set) var acceptsCode = false
     private(set) var handoffAvailable = false
+
+    // Localized number pads may enter non-ASCII decimal digits. Never drop invalid characters.
+    var emailCode: String {
+        let scalars = code.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars
+        guard scalars.count == 8 else { return "" }
+        var digits = ""
+        for scalar in scalars {
+            guard scalar.properties.numericType == .decimal, let digit = scalar.properties.numericValue else { return "" }
+            digits += String(Int(digit))
+        }
+        return digits
+    }
+
+    func canSubmit(hasDeviceApproval: Bool) -> Bool {
+        guard acceptsCode && !hasDeviceApproval else { return true }
+        return !emailCode.isEmpty
+    }
 
     mutating func receivedCodeResponse(desktopHandoff: Bool) {
         self = Self()
@@ -41,6 +62,6 @@ struct MobileCodeForm {
 
     mutating func failedCodeRequest(_ failure: MobileAuthFailure?) {
         self = Self()
-        acceptsCode = failure != .rateLimited
+        acceptsCode = failure != .rateLimited && failure != .browserRequired && failure != .codeDenied
     }
 }

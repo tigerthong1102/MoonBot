@@ -1,0 +1,19 @@
+StartupBot • Open-source acknowledgements
+
+Portions derived from OpenMausBot, Copyright 2026 Milind Soni and
+OpenMausBot contributors. Source https://github.com/milind-soni/OpenMausBot
+Apache License, Version 2.0. See the accompanying LICENSE and NOTICE.
+StartupBot modified the interfaces, deployment and account services,
+automation, device integration and packaging. No endorsement is implied.
+
+Server packages include THIRD-PARTY-NOTICES.json. Web application bundles
+include licenses/renderer-components.json. These files associate package
+versions with the full texts, indexed by SHA-256. The licenses directory
+contains additional source notices. See also novnc-NOTICE.txt for the
+MPL-2.0 source and the component-specific notices under skills.
+
+Desktop distributions also include Electron and Chromium notices, native
+component source locations, fonts and platform-specific files in licenses.
+Mobile distributions have their own OpenMausBot notices, PDFium credits
+and dependency information. Components vary by target. No right to use
+a third-party service or brand is implied.

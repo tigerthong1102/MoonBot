@@ -9,6 +9,13 @@ import { RenameTitle } from "./RenameTitle";
 export function EmptyChat({ bot }: { bot: Bot }) {
   const dispatch = useStoreDispatch();
   const advanced = useAdvancedMode();
+  if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && bot.id === "welcome") {
+    return <div className="flex flex-1 flex-col items-center px-4 py-[clamp(2rem,14dvh,10rem)] text-center">
+      <img alt="" width={64} height={64} className="mb-3 size-16" src="/startupbot-icon-192.png" />
+      <h1 className="text-[26px] font-semibold tracking-tight text-ink">StartupBot</h1>
+      <p className="mt-1 text-[17px] font-semibold text-ink-secondary">{t("brand.slogan")}</p>
+    </div>;
+  }
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 py-24 text-center">
       <BotAvatar bot={bot} state="idle" size={64} motion="none" motionKey={0} />

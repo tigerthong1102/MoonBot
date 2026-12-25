@@ -59,7 +59,19 @@ app
     dialog.showMessageBox = async (w, opts) => {
       assert.equal(w, d);
       if (cfg.generated) {
-        for (const field of [cfg.endpoint, "fixture-model", ...(cfg.future ? ["All current and future accepted direct messages","All current and future groups I own or manage"] : [cfg.room]), cfg.origin, "5", "charges", ...(cfg.ongoing ? ["automatically renews", "5 per rolling 24 hours", "in-flight"] : [])]) assert.ok(opts.detail.includes(field), field);
+        const scopes = cfg.future
+          ? ["All current and future accepted direct chats", "All current and future groups I own or manage"]
+          : [cfg.room];
+        const renewal = cfg.ongoing ? [
+          "The desktop app renews permission for the same provider and rooms for up to 10 minutes at a time.",
+          "The limit for any 24 hours is 5.",
+          "Requests in progress may still incur charges.",
+        ] : [];
+        for (const field of [
+          cfg.endpoint, "fixture-model", ...scopes, cfg.origin,
+          "The provider may charge for up to five attempts in ten minutes, even for unpublished replies.",
+          "Inbox sets no spending cap.", ...renewal,
+        ]) assert.ok(opts.detail.includes(field), field);
       } else {
         assert.ok(cfg.exact);
         for (const field of [cfg.question, cfg.answer, cfg.room, cfg.origin])
@@ -100,7 +112,7 @@ app
       assert.equal(e.sender, d.webContents);
       assert.equal(e.senderFrame, e.sender.mainFrame);
     });
-    await Promise.all([d.loadURL(cfg.desktopOrigin), b.loadURL(cfg.origin), mobile.loadURL(cfg.origin)]);
+    await Promise.all([d.loadURL(cfg.desktopOrigin), b.loadURL(cfg.origin + "/?lang=en"), mobile.loadURL(cfg.origin + "/?lang=en")]);
     await until(d, 'document.querySelector("summary")?.textContent');
     await until(b, 'document.getElementById("inbox")?.hidden === false');
     await until(mobile, 'document.getElementById("inbox")?.hidden === false');
@@ -162,6 +174,7 @@ app
     await until(b, 'document.querySelector("#twin-pair-active li")?.textContent');
     if (cfg.generated) {
       await require("./twin-generated-ui.cjs")({ d, b, mobile, cfg, until, delay, BrowserWindow, assert });
+      assert.equal(dialogs, 1);
     }
     if (cfg.exact) {
       await b.webContents.executeJavaScript(
@@ -177,7 +190,7 @@ app
       await d.webContents.executeJavaScript(
         '(()=>{const s=document.querySelector("details select");s.selectedIndex=1;s.dispatchEvent(new Event("change",{bubbles:true}));document.querySelectorAll("details input[type=checkbox]")[1].click()})()',
       );
-      await until(d, '!document.querySelector("details fieldset > button").disabled');
+      await until(d, 'document.querySelector("details fieldset > button")?.disabled === false');
       await d.webContents.executeJavaScript('document.querySelector("details fieldset > button").click()');
       await until(
         d,

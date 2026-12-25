@@ -1,5 +1,6 @@
 package com.openmausbot.companion.ui
 
+import androidx.compose.ui.semantics.getOrNull
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +43,91 @@ class MobileEmailLoginRestorationTest {
 
     @After fun stop() = scene.session.disconnect()
 
+    private fun requestPrivateCode() {
+        compose.onNodeWithText("Send email code").assertDoesNotExist()
+        compose.onNodeWithText("Sign up or sign in").performClick()
+        compose.onNodeWithText("Email code").performClick()
+    }
+
     private val grant = CompanionClient.MobileDevice("https://accounts.example.test", "012345ABCD", "a".repeat(64), true)
+
+    @Test fun onlyAnAbsentIssuerRouteSelectsLegacyEmailCodes() {
+        val request = MobileCodeRequestModel()
+        var approvals = 0
+        for (status in listOf(401, 404, 429, 503, 200)) {
+            val attempt = status.toString()
+            compose.runOnIdle {
+                request.startEmail(attempt, "test@example.invalid", {
+                    if (status == 200) error("Invalid issuer metadata")
+                    throw MobileAuthError(status, MobileAuthFailure.UNAVAILABLE)
+                }) { approvals++; grant }
+            }
+            compose.runOnIdle {
+                val result = request.state(attempt)
+                assertEquals(status == 401 || status == 404, result == MobileCodeRequestState.Legacy)
+                assertEquals(false, result == MobileCodeRequestState.Pending)
+            }
+        }
+        assertEquals(0, approvals)
+    }
+
+    @Test fun browserRequirementReplacesCodeEntryWithoutRepeatingEitherRequest() {
+        val restoration = StateRestorationTester(compose)
+        var requests = 0
+        var approvals = 0
+        val connection = requireNotNull(Connection.parse("https://example.com"))
+        restoration.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) {
+                    MobileChatEntry(connection, requestCode = {
+                        requests++
+                        throw MobileAuthError(403, MobileAuthFailure.BROWSER_REQUIRED)
+                    }, requestDevice = { approvals++; grant }, dialog = inlineDialog)
+                }
+            }
+        }
+        compose.onNodeWithText("Sign up or sign in").performClick()
+        compose.onNodeWithText("Email").performTextInput("test@example.com")
+        requestPrivateCode()
+        compose.onNodeWithText("Send email code").assertExists()
+        compose.onNodeWithText(grant.code).assertDoesNotExist()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Open in browser").assertDoesNotExist()
+        compose.onNodeWithText("Send email code").assertIsNotEnabled()
+        compose.onNodeWithText("Email code").assertDoesNotExist()
+        compose.onNodeWithText("Change email").performClick()
+        compose.onNodeWithText("I already have a code").assertDoesNotExist()
+        assertEquals(1, requests)
+        assertEquals(1, approvals)
+    }
+
+    @Test fun publicSignupUsesOnlyTheProtectedFlowAndNeverRestoresPasswords() {
+        val restoration = StateRestorationTester(compose)
+        val request = MobileCodeRequestModel()
+        val connection = requireNotNull(Connection.parse("https://example.com"))
+        var starts = 0
+        restoration.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) {
+                    MobileEmailLogin(connection, { error("Private email path unexpectedly used") },
+                        { starts++; grant }, request, "public", inlineDialog) {}
+                }
+            }
+        }
+        compose.onNodeWithText("Email").performTextInput("signup@example.com")
+        compose.onNodeWithText("Sign up or sign in").performClick()
+        compose.onNodeWithText("Password").performClick()
+        compose.onNodeWithText("Password").performTextInput("temporary fixture password")
+        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Password").assertTextEquals("Password", "")
+        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Sign in without AI").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(grant, (request.state("public") as MobileCodeRequestState.Approval).device) }
+        compose.onNodeWithText("Change email").performClick()
+        compose.runOnIdle { assertEquals(MobileCodeRequestState.Idle, request.state("public")) }
+        assertEquals(1, starts)
+    }
 
     @Test fun rotationRetainsOnlyTheInMemoryApprovalAndResetDropsIt() {
         val restoration = StateRestorationTester(compose)
@@ -57,16 +142,20 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("test@example.com")
         compose.onNodeWithText("Sign up or sign in").performClick()
-        compose.onNodeWithText(grant.code).assertExists()
-        compose.onNodeWithText("Save chats to my account (required)").performClick()
+        compose.onNodeWithText("Password").performClick()
+        compose.onNodeWithText("Password").assertExists()
+        compose.onNodeWithText(grant.code).assertDoesNotExist()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertDoesNotExist()
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText(grant.code).assertExists()
-        compose.onNodeWithText("Save chats to my account (required)").assertIsOff()
+        compose.onNodeWithText("Password").assertExists()
+        compose.onNodeWithText(grant.code).assertDoesNotExist()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertDoesNotExist()
         compose.onNodeWithText("Change email").performClick()
         restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Password").assertDoesNotExist()
         compose.onNodeWithText(grant.code).assertDoesNotExist()
         compose.onNodeWithText("Sign up or sign in").assertIsEnabled()
         assertEquals(1, starts)
@@ -90,7 +179,7 @@ class MobileEmailLoginRestorationTest {
         }
     }
 
-    @Test fun restoresEmailAndSentStepWithoutRestoringCodeOrConsent() {
+    @Test fun restoresEmailAndSentStepWithoutRestoringCodeOrShowingPreferences() {
         val restoration = StateRestorationTester(compose)
         var requests = 0
         val connection = requireNotNull(Connection.parse("https://example.com"))
@@ -101,22 +190,39 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.startupbot_account_terms)).assertHasClickAction()
         compose.onNodeWithText("Email").performTextInput("test@example.com")
-        compose.onNodeWithText("Send email code").performClick()
-        compose.onNodeWithText("Email code").performTextInput("123456")
-        compose.onNodeWithText("Save chats to my account (required)").performClick()
-        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").performClick()
+        requestPrivateCode()
+        compose.onNodeWithText(compose.activity.getString(R.string.startupbot_chat_disclosure)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.startupbot_account_terms)).assertHasClickAction()
+        compose.onNodeWithText("Allow AI and sign in").assertDoesNotExist()
+        compose.onNodeWithText("Email code").performTextInput("1234567")
+        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Email code").performTextInput("8")
         compose.onNodeWithText("Sign in").assertIsEnabled()
+        compose.onNodeWithText("Email code").performTextClearance()
+        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Email code").performTextInput("1234567a")
+        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Email code").performTextClearance()
+        compose.onNodeWithText("Email code").performTextInput("٠١٢٣٤٥٦٧")
+        compose.onNodeWithText("Sign in").assertIsEnabled()
+        compose.onNodeWithText("Sign in without AI").assertDoesNotExist()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertDoesNotExist()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
+        compose.onNodeWithText("Sign in").assertIsEnabled()
+        compose.onNodeWithText("Sign in without AI").assertDoesNotExist()
 
         restoration.emulateSavedInstanceStateRestore()
 
         compose.onNodeWithText("test@example.com").assertExists()
         compose.onNodeWithText("Email code").assertExists()
-        compose.onNodeWithText("123456").assertDoesNotExist()
-        compose.onNodeWithText("Save chats to my account (required)").assertIsOff()
-        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertIsOff()
+        compose.onNodeWithText("01234567").assertDoesNotExist()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertDoesNotExist()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
         compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Sign in without AI").assertDoesNotExist()
         assertEquals(1, requests)
 
     }
@@ -133,9 +239,9 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("test@example.com")
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.waitUntil(5_000) { requests == 1 }
 
         restoration.emulateSavedInstanceStateRestore()
@@ -143,16 +249,17 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("test@example.com").assertExists()
         compose.onNodeWithText("Email code").assertExists().assertIsNotEnabled()
         compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
-        compose.onNodeWithText("Save chats to my account (required)").assertIsOff()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertDoesNotExist()
         compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Sign in without AI").assertDoesNotExist()
         assertEquals(1, requests)
 
         response.complete(true)
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Send desktop tasks as drafts to my receiving computer").fetchSemanticsNodes().isNotEmpty()
+            compose.onNodeWithText("Email code").fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Disabled) == null
         }
         compose.onNodeWithText("Email code").assertIsEnabled()
-        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertIsOff()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
         assertEquals(1, requests)
     }
 
@@ -169,13 +276,14 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("bad")
-        compose.onNodeWithText("Send email code").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
+        compose.onNodeWithText("Email code").assertDoesNotExist()
         compose.onNodeWithText("Enter a valid email address.").assertExists()
         assertEquals(0, requests)
         compose.onNodeWithText("Email").assertIsEnabled().performTextReplacement("second@example.com")
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.onNodeWithText("Email code").assertExists()
         assertEquals(1, requests)
     }
@@ -198,14 +306,16 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Trò chuyện không cần máy tính").performClick()
+        compose.onNodeWithText("Đăng ký hoặc đăng nhập").performClick()
         compose.onNodeWithText("Email").performTextInput("user@example.invalid")
-        compose.onNodeWithText("Gửi mã qua email").performClick()
+        compose.onNodeWithText("Đăng ký hoặc đăng nhập").performClick()
+        compose.onNodeWithText("Mã xác minh qua email").performClick()
         compose.onNodeWithText("Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi rồi thử lại.").assertExists()
         compose.onNodeWithText("Mã xác minh qua email").assertDoesNotExist()
         compose.onNodeWithText("Email").assertIsEnabled().performTextReplacement("second@example.invalid")
         assertEquals(listOf("user@example.invalid"), requestedEmails)
-        compose.onNodeWithText("Gửi mã qua email").performClick()
+        compose.onNodeWithText("Đăng ký hoặc đăng nhập").performClick()
+        compose.onNodeWithText("Mã xác minh qua email").performClick()
         compose.onNodeWithText("Mã xác minh qua email").assertExists()
         assertEquals(listOf("user@example.invalid", "second@example.invalid"), requestedEmails)
     }
@@ -239,18 +349,18 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("user@example.invalid")
-        compose.onNodeWithText("Send email code").performClick()
-        compose.onNodeWithText("Save chats to my account (required)").performClick()
-        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").performClick()
+        requestPrivateCode()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertDoesNotExist()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
         compose.onNodeWithText("Change email").performClick()
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.onNodeWithText("Email").assertIsEnabled()
         compose.onNodeWithText("I already have a code").performClick()
         compose.onNodeWithText("Email code").assertExists()
-        compose.onNodeWithText("Save chats to my account (required)").assertIsOff()
-        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertIsOff()
+        compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertDoesNotExist()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
         assertEquals(2, requests)
     }
 
@@ -271,15 +381,15 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("user@example.invalid")
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Change email").assertIsNotEnabled()
         assertEquals(1, requests)
         compose.runOnIdle { response.cancel() }
         compose.onNodeWithText("Change email").performClick()
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.onNodeWithText("I already have a code").performClick()
         compose.onNodeWithText("Email code").assertExists()
         assertEquals(2, requests)
@@ -304,18 +414,18 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("first@example.invalid")
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.onNodeWithText("Change email").performClick()
         compose.onNodeWithText("Email").performTextReplacement("second@example.invalid")
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.onNodeWithText("Change email").performClick()
         compose.onNodeWithText("Email").performTextReplacement("first@example.invalid")
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.onNodeWithText("I already have a code").performClick()
         compose.onNodeWithText("Email code").assertExists()
-        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertExists()
+        compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
         assertEquals(3, requests)
     }
 
@@ -334,15 +444,15 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("first@example.com")
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.waitUntil(5_000) { requests == 1 }
         compose.onNodeWithText("Cancel").performClick()
         first.complete(true)
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("second@example.com")
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.waitUntil(5_000) { requests == 2 }
         compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
         second.complete(false)
@@ -364,13 +474,13 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("first@example.com")
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.onNodeWithText("Email code").assertExists().assertIsNotEnabled()
         compose.runOnIdle { visible.value = false }
         compose.runOnIdle { visible.value = true }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").assertIsEnabled()
         compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
     }
@@ -390,9 +500,9 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("test@example.com")
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.waitUntil(5_000) { requests == 1 }
         compose.runOnIdle {
             previous.viewModelStore.clear()
@@ -432,15 +542,15 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("test@example.com")
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.onNodeWithText("We couldn’t confirm that the code was sent. Check your email before requesting another code.").assertExists()
         compose.onNodeWithText("Email code").assertExists()
         assertEquals(1, requests)
         compose.onNodeWithText("Change email").performClick()
         assertEquals(1, requests)
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.onNodeWithText("Email code").assertExists()
         assertEquals(2, requests)
     }
@@ -456,9 +566,9 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("test@example.com")
-        compose.onNodeWithText("Send email code").performClick()
+        requestPrivateCode()
         compose.waitUntil(5_000) { requests == 1 }
         response.cancel()
         compose.waitUntil(5_000) {

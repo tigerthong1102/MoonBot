@@ -1,6 +1,8 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +64,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.openmausbot.companion.R
 import com.openmausbot.companion.avatar.AvatarImagePicker
@@ -86,6 +87,7 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: () -> Unit, onOpenOverview: (String) -> Unit) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.Agent) }
     val environment = LocalCompanion.current
     val session = environment.session
     val state by session.state.collectAsState()
@@ -115,16 +117,16 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
     var savedModel by remember { mutableStateOf(opened.modelSelection) }
     var selectedInstanceId by rememberSaveable { mutableStateOf(opened.modelSelection.instanceId) }
     var selectedModelId by rememberSaveable { mutableStateOf(opened.modelSelection.model) }
-    var selectedEffort by rememberSaveable { mutableStateOf(opened.modelSelection.effort.orEmpty()) }
+    var selectedEffort by rememberSaveable { mutableStateOf((opened.modelSelection.variant ?: opened.modelSelection.effort).orEmpty()) }
     val selectedInstance = instances.firstOrNull { it.instanceId == selectedInstanceId }
-    val modelDraft = ModelSelection(selectedInstanceId, selectedModelId, selectedEffort.ifEmpty { null })
+    val modelDraft = ModelRules.selection(selectedInstance, selectedInstanceId, selectedModelId, selectedEffort.ifEmpty { null })
 
     fun liveBot(): Bot = session.state.value.bot(opened.id) ?: opened
 
     fun showModel(selection: ModelSelection) {
         selectedInstanceId = selection.instanceId
         selectedModelId = selection.model
-        selectedEffort = selection.effort.orEmpty()
+        selectedEffort = (selection.variant ?: selection.effort).orEmpty()
     }
 
     LaunchedEffect(modelOnly) {
@@ -202,7 +204,7 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                     }
                     Text(
                         text = stringResource(if (modelOnly) R.string.ui_model else R.string.ui_bot_settings),
-                        fontSize = 17.sp,
+                        fontSize = CompanionType.title,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.align(Alignment.Center),
                     )
@@ -223,7 +225,7 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                             modifier = Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(if (modelOnly) stringResource(R.string.chat_models_loading) else ModelRules.LOADING, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Text(if (modelOnly) stringResource(R.string.chat_models_loading) else ModelRules.LOADING, fontSize = CompanionType.content, modifier = Modifier.weight(1f))
                             CircularProgressIndicator(modifier = Modifier.size(20.dp))
                         }
                     } else if (instanceChoices.isEmpty()) {
@@ -246,7 +248,7 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                                         id = it.instanceId,
                                         label = ModelRules.instanceLabel(it),
                                         detail = null,
-                                        enabled = it.snapshot.isAvailable,
+                                        enabled = ModelRules.providerSelectable(it),
                                     ),
                                 )
                             }
@@ -260,39 +262,31 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                                 if (instance != null) showModel(ModelRules.defaultsFor(instance, savedModel))
                             },
                         )
-                        val offered = selectedInstance?.models?.options.orEmpty().map { it.id }.toSet()
                         val modelChoices = ModelRules.modelChoices(selectedInstance, selectedModelId)
-                        val modelEnabled = selectedInstance?.snapshot?.isAvailable == true
-                        val defaultId = if (modelOnly) null else selectedInstance?.models?.defaultModel
-                        val available = (if (defaultId.isNullOrEmpty()) offered else offered + defaultId) -
-                            selectedInstance?.models?.otherModels.orEmpty().map { it.id }.toSet()
-                        if (modelChoices.size > 12) {
-                            SearchableModelPicker(
-                                choices = modelChoices,
-                                available = available,
-                                selected = selectedModelId,
-                                enabled = modelEnabled,
-                                onSelect = { selectedModelId = it },
-                            )
-                        } else {
-                            ChoicePicker(
-                                label = stringResource(R.string.ui_model),
-                                choices = modelChoices.map { option ->
-                                    VoiceChoice(id = option.id, label = option.label, detail = null, enabled = option.id in available)
-                                },
-                                selected = selectedModelId,
-                                enabled = modelEnabled,
-                                onSelect = { selectedModelId = it },
-                            )
-                        }
-                        val effortLevels = ModelRules.effortLevels(selectedInstance)
+                        val modelEnabled = ModelRules.providerSelectable(selectedInstance)
+                        val available = ModelRules.offeredModels(selectedInstance)
+                        val guide = rememberModelGuidance(selectedInstance)
+                        SearchableModelPicker(
+                            choices = modelChoices, available = available, selected = selectedModelId, enabled = modelEnabled,
+                            details = { id -> guide.detail(selectedInstance, id) },
+                            onSelect = { id ->
+                                selectedEffort = ModelRules.levelAfterPick(selectedInstance, id, modelDraft).orEmpty()
+                                selectedModelId = id
+                            },
+                        )
+                        val effortLevels = ModelRules.effortLevels(selectedInstance, selectedModelId)
                         if (effortLevels.isNotEmpty()) {
                             ChoicePicker(
                                 label = stringResource(R.string.ui_reasoning_effort),
                                 choices = buildList {
                                     add(VoiceChoice(id = "", label = ModelRules.DEFAULT_EFFORT_LABEL, detail = null, enabled = true))
                                     effortLevels.forEach {
-                                        add(VoiceChoice(id = it, label = ModelRules.effortLabel(it), detail = null, enabled = true))
+                                        add(VoiceChoice(id = it, label = when (it) {
+                                            "low" -> stringResource(R.string.guide_effort_low)
+                                            "medium" -> stringResource(R.string.guide_effort_medium)
+                                            "high" -> stringResource(R.string.guide_effort_high)
+                                            else -> ModelRules.effortLabel(it)
+                                        }, detail = null, enabled = true))
                                     }
                                 },
                                 selected = selectedEffort,
@@ -344,6 +338,27 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                             state = MausState.HAPPY,
                             contentDescription = stringResource(R.string.ui_avatar_96, current.name),
                         )
+                    }
+
+                    AnimalSelector(
+                        selected = current.mascotBody.takeIf { current.avatarCrop == null || current.avatarCrop == AvatarCrop.MASCOT },
+                        enabled = !busy,
+                    ) { id ->
+                        busy = true
+                        scope.launch {
+                            try {
+                                val updated = session.updateProfile(
+                                    BotProfilePatch(avatarCrop = AvatarCrop.MASCOT, mascotBody = id), liveBot(),
+                                )
+                                if (updated != null) {
+                                    val pickedCrop = updated.avatarCrop ?: AvatarCrop.MASCOT
+                                    form = form.copy(crop = pickedCrop)
+                                    baseline = baseline.copy(crop = pickedCrop)
+                                }
+                            } finally {
+                                busy = false
+                            }
+                        }
                     }
 
                     SingleChoiceSegmentedButtonRow(
@@ -614,7 +629,7 @@ internal fun ChoicePicker(
                         Column {
                             Text(choice.label)
                             choice.detail?.let {
-                                Text(it, fontSize = 13.sp, color = secondaryTint)
+                                Text(it, fontSize = CompanionType.detail, color = secondaryTint)
                             }
                         }
                     },
@@ -667,14 +682,14 @@ internal fun FormSection(
         header?.let {
             Text(
                 text = it.uppercase(),
-                fontSize = 12.sp,
+                fontSize = CompanionType.detail,
                 fontWeight = FontWeight.SemiBold,
                 color = secondaryTint,
             )
         }
         HorizontalDivider()
         content()
-        footer?.let { Text(text = it, fontSize = 13.sp, color = secondaryTint) }
+        footer?.let { Text(text = it, fontSize = CompanionType.detail, color = secondaryTint) }
     }
 }
 
@@ -714,7 +729,7 @@ internal fun ActionRow(
                 modifier = Modifier.size(20.dp),
             )
         }
-        Text(text = text, fontSize = 15.sp, color = tint)
+        Text(text = text, fontSize = CompanionType.content, color = tint)
     }
 }
 
@@ -739,7 +754,7 @@ internal fun SwitchRow(
     ) {
         Text(
             text = label,
-            fontSize = 15.sp,
+            fontSize = CompanionType.content,
             color = if (enabled) Color.Unspecified else secondaryTint.copy(alpha = 0.5f),
             modifier = Modifier.weight(1f),
         )
@@ -774,7 +789,7 @@ internal fun IconNote(
                 modifier = Modifier.size(18.dp),
             )
         }
-        Text(text = text, fontSize = 13.sp, color = resolved)
+        Text(text = text, fontSize = CompanionType.detail, color = resolved)
     }
 }
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus, X } from "lucide-react";
@@ -6,6 +7,7 @@ import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-se
 import { BotPickerList } from "./BotPickerList";
 import { t } from "@/lib/i18n";
 import { imeComposing } from "@/lib/send-key";
+import { usePersonalBotControls } from "@/lib/personal-bot-controls";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 
 export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
@@ -33,7 +35,8 @@ export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
   const moving = section !== undefined && !rename;
   const title = rename ? t("team.rename") : managing ? t(initialMembers.current.size ? "team.manageBots" : "team.addBots") : moving ? t("team.moveTo", { name: section || t("team.noDepartment") }) : t("team.create");
   // A Lead, who is no admin, moves only the bots they can edit, by the route that checks it (/api/sidebar-sections/bots).
-  const lead = useOwnerOrAdmin() === false;
+  const personal = usePersonalBotControls();
+  const lead = useOwnerOrAdmin() === false && !personal;
   const candidates = state.bots.filter((bot) => !bot.hidden && !bot.defaultBot?.person && (managing || !moving || (bot.section?.trim() ?? "") !== section) && (!lead || !managing || bot.yourAccess === "edit"));
   const addBotIds = [...picked].filter(id => !initialMembers.current.has(id));
   const removeBotIds = [...initialMembers.current].filter(id => !picked.has(id));

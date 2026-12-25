@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">اتصال رایانه</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">در رایانه، منوی حساب کاربری خود را در StartupBot باز کنید و «اتصال گوشی» را انتخاب کنید.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">هر زمان آماده بودید، رایانه را متصل کنید</string>
-    <string name="ui_onboardingcopy_welcome_connect">اتصال رایانهٔ من</string>
     <string name="ui_onboardingcopy_welcome_subtitle">تیم هوش مصنوعی خود را بسازید</string>
     <string name="ui_one_time">یک بار</string>
     <string name="ui_open">باز کردن</string>
@@ -239,6 +238,7 @@
     <string name="ui_schedule">زمان‌بندی</string>
     <string name="ui_search">جست‌وجو</string>
     <string name="ui_search_apps">جست‌وجوی برنامه‌ها</string>
+    <string name="ui_search_hint">جستجو · @ برای ربات‌ها</string>
     <string name="ui_search_threads">جست‌وجوی رشته‌ها</string>
     <string name="ui_section_name">نام بخش</string>
     <string name="ui_select_text">انتخاب متن</string>
@@ -498,6 +498,10 @@
     <string name="twin_profile_revised">پاسخ ویرایش‌شده</string>
     <string name="twin_profile_review">ذخیره برای بازبینی</string>
     <string name="phone_twin_sensitive">پیش از ذخیره، اطلاعات احراز هویت یا پرداخت را حذف کنید. محتوای مسدودشده ذخیره نشد.</string>
+    <string name="usage_account">حساب کاربری</string>
+    <string name="usage_billing">صورت‌حساب</string>
+    <string name="usage_see_plans">مشاهدهٔ طرح‌های هوش مصنوعی</string>
+    <string name="usage_plans_account">در مرورگر با همان حساب StartupBot وارد شوید.</string>
     <string name="usage_title">موجودی و مصرف</string>
     <string name="usage_available">در دسترس برای هوش مصنوعی</string>
     <string name="usage_expiry">نزدیک‌ترین تاریخ انقضای اعتبار</string>
@@ -528,7 +532,7 @@
     <string name="mobile_sign_in">ورود</string>
     <string name="mobile_send_code">ارسال کد با ایمیل</string>
     <string name="mobile_sign_in_again">برای ادامهٔ گفت‌وگو دوباره وارد شوید</string>
-    <string name="mobile_save_history">ذخیرهٔ گفت‌وگوها در حساب من (الزامی)</string>
+    <string name="mobile_save_history">گفت‌وگوها به‌طور خودکار در حساب شما ذخیره می‌شوند. ذخیره‌سازی آن‌ها الزامی است.</string>
     <string name="mobile_allow_drafts">ارسال وظایف دسکتاپ به‌صورت پیش‌نویس به رایانهٔ گیرندهٔ من</string>
     <string name="mobile_sign_out">خروج</string>
     <string name="mobile_logout_confirmation">حساب از این تلفن حذف شود و از سرور درخواست شود این نشست ورود را پایان دهد؟</string>
@@ -581,6 +585,25 @@
     <string name="always_on_notification_title">StartupBot در پس‌زمینه اجرا می‌شود</string>
     <string name="always_on_notification_text">اتصال در پس‌زمینه روشن است.</string>
     <string name="ui_room_council">شورای هوش مصنوعی</string>
+    <string name="ui_council_setup">یک مدیرعامل و ۲ تا ۳ مشاور با مدل‌های متفاوت انتخاب کنید. با ذخیره، ربات‌ها به گروه افزوده می‌شوند.</string>
+    <string name="ui_council_twin">در این گروه، AI Twin فقط از پاسخ‌های تأییدشده برای همین گروه استفاده می‌کند. پاسخ‌ها را در AI Twin روی رایانه‌تان تنظیم کنید.</string>
+    <string name="ui_council_missing">یک مدیرعامل و ۲ تا ۳ مشاور انتخاب کنید. مدل فعال هر ربات باید با بقیه متفاوت باشد. هیچ مدل هوش مصنوعی فراخوانی نشد.</string>
+    <string name="ui_ken_status_notes">یادداشت‌ها</string>
+    <string name="ui_ken_status_source">منبع</string>
+    <string name="ui_ken_status_title">وضعیت</string>
+    <string name="ui_ken_status_progress">پیشرفت</string>
+    <string name="ui_ken_status_blocker">مانع</string>
+    <string name="ui_ken_status_next">مرحله بعد</string>
+    <string name="ui_ken_status_updated">به‌روزرسانی شد</string>
+    <string name="ui_ken_status_closed">بسته</string>
+    <string name="ui_ken_status_waiting">در انتظار شما</string>
+    <string name="ui_ken_status_working">در حال کار</string>
+    <string name="ui_ken_status_blocked">مسدود شده</string>
+    <string name="ui_ken_status_issue">مشکل</string>
+    <string name="ui_ken_status_reply">پاسخ داده شد</string>
+    <string name="ui_ken_status_open">باز</string>
+    <string name="ui_ken_status_close">بستن</string>
+    <string name="ui_room_ken_board">هیئت مشاوران Ken · ۵ تا ۷ فراخوانی هوش مصنوعی و توکن بیشتر</string>
     <string name="ui_room_council_critique">افزودن یک دور نقد و بررسی</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">پرسش از AI Twin</string>
@@ -609,6 +632,15 @@
     <string name="settings_unpaired">این تلفن با هیچ رایانه‌ای جفت نشده است.</string>
     <string name="settings_always_on">روشن</string>
     <string name="usage_plan_draft">تهیهٔ پیش‌نویس پاسخ با استفاده از سهمیهٔ طرح</string>
+    <string name="usage_detail_tokens">کل توکن‌ها</string>
+    <string name="usage_detail_input">ورودی</string>
+    <string name="usage_detail_output">خروجی</string>
+    <string name="usage_detail_models">بر اساس مدل</string>
+    <string name="usage_detail_period">دورهٔ جاری</string>
+    <string name="usage_detail_lifetime">همهٔ زمان‌ها</string>
+    <string name="usage_detail_today">امروز (UTC)</string>
+    <string name="share_google_analytics">کمک به بهبود StartupBot</string>
+    <string name="google_analytics_details">Google Analytics اطلاعات استفاده از قابلیت‌ها، شناسهٔ تصادفی نصب و در صورت ورود، شناسهٔ مستعار حساب را دریافت می‌کند. پیام‌ها، فایل‌ها یا کلیدها ارسال نمی‌شوند.</string>
     <string name="pairing_camera_denied">برای اسکن کد QR جفت‌سازی که StartupBot نشان می‌دهد، اجازهٔ دسترسی به دوربین را بدهید. یا برگردید و نشانی و کد را دستی وارد کنید.</string>
     <string name="pairing_camera_failed">دوربین در اینجا باز نشد. با برنامهٔ دوربین گوشی کد QR را اسکن کنید یا نشانی و کد را دستی وارد کنید.</string>
 </resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">이메일로 가입</string>
+    <string name="ui_login_your_email">이메일</string>
+    <string name="ui_login_connect_with">또는 다음 서비스 연결</string>
+    <string name="ui_login_see_more">더 보기</string>
+</resources>

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ServerText } from "../shared/server-text.ts";
 import type { WaitNotice, WaitRecord } from "./waits.ts";
 

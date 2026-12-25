@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
@@ -48,6 +49,7 @@ export default defineConfig({
         },
         // An empty database for migration tests that need data written by an
         // older schema before the next migration runs.
+        r2Buckets: ["TEST_INBOX_MEDIA"],
         d1Databases: ["MIGRATION_DB", "PUSH_MIGRATION_DB", "INBOX_DB"],
       },
     })),
@@ -55,5 +57,8 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
     setupFiles: ["./test/setup.ts"],
+    // Each workerd instance migrates its own D1 database. Limit contention on
+    // shared CI runners while keeping the five-second test deadline.
+    ...(process.env.CI ? { maxWorkers: 2 } : {}),
   },
 });

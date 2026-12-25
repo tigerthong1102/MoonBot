@@ -11,6 +11,7 @@ export const CONNECTED_APPS_CACHE_KEY = "omb-connected-apps";
 /** A private window or blocked site data throws on localStorage access. */
 function store(explicit?: Storage): Storage | undefined {
   if (explicit) return explicit;
+  if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") return undefined;
   try {
     return typeof localStorage === "undefined" ? undefined : localStorage;
   } catch {

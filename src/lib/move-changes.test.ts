@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { moveChanges, type MoveFacts, type MoveLending } from "../../shared/move-changes.ts";
-import { setLocale } from "@/lib/i18n";
+import { loadLocale, setLocale } from "@/lib/i18n";
 import en from "@/locales/en.json";
 import { hasBotsHere, moveChangeText, namedList } from "./move-changes";
 
@@ -30,8 +30,8 @@ describe("the move step's lines, in words", () => {
     expect(say({ engine: "Ollama" })).toEqual(["Ollama runs on this computer; on My Cloud, My Cloud's model takes its place."]);
     expect(say({ tools: ["git"] })).toEqual(["My Cloud can't run commands on this computer, so git won't work there."]);
     expect(say({ folder: "~/a", folders: 1 }, { folderLent: true })[1]).toBe("My Cloud can't run commands on this computer.");
-    expect(say({ skills: ["weekly-digest"], hidden: ["~/.claude"] })).toEqual(["weekly-digest reads ~/.claude on this computer, which lending never opens, so it won't work there."]);
-    expect(say({ skills: ["logs", "recap"], hidden: ["~/.claude", "~/.codex"] })).toEqual(["logs and recap read ~/.claude and ~/.codex on this computer, which lending never opens, so they won't work there."]);
+    expect(say({ skills: ["weekly-digest"], hidden: ["~/.claude"] })).toEqual(["The weekly-digest skill won’t work on My Cloud with these settings. It needs to read from one or more hidden folders on this computer (~/.claude). Folder sharing never grants that access."]);
+    expect(say({ skills: ["logs", "recap"], hidden: ["~/.claude", "~/.codex"] })).toEqual(["logs and recap won’t work on My Cloud with these settings. These skills need to read from one or more hidden folders on this computer (~/.claude and ~/.codex). Folder sharing never grants that access."]);
   });
 
   it("names three at most and counts the rest", () => {
@@ -39,8 +39,14 @@ describe("the move step's lines, in words", () => {
     expect(namedList(["A", "B", "C", "D", "E"])).toBe("A, B, C, and 2 more");
   });
 
+  it("keeps each folder path together in a right-to-left move preview", async () => {
+    await loadLocale("fa");
+    const text = say({ folder: "~/code/app", folders: 1, skills: ["daily"], hidden: ["~/.claude", "~/.codex"] }).join("\n");
+    for (const path of ["~/code/app", "~/.claude", "~/.codex"]) expect(text).toContain(`\u2066${path}\u2069`);
+  });
+
   it("has every line, choice and the offer's line in every language the app ships, with the same placeholders", () => {
-    const keys = Object.keys(en).filter((key) => key.startsWith("cloudSend.changes.") || key === "cloudSend.botMove.goes" || key === "cloudSend.botMove.commandsFailed" || key === "cloudBuy.onePlace") as Array<keyof typeof en>;
+    const keys = Object.keys(en).filter((key) => key.startsWith("cloudSend.changes.") || key.startsWith("cloudSend.botMove.") || key === "cloudBuy.onePlace") as Array<keyof typeof en>;
     expect(keys.length).toBeGreaterThan(25);
     const holes = (text: string) => [...text.matchAll(/\{(\w+)\}/gu)].map((match) => match[1]).sort();
     const dir = new URL("../locales/", import.meta.url);

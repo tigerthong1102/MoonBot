@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // POSIX-gated: the fake CLI is a shebang script.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";

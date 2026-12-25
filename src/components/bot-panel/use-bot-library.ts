@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useState } from "react";
 import type { BotLibrary } from "../../../shared/bot-library";
 import { api } from "@/state/api";
@@ -8,6 +9,7 @@ export function useBotLibrary(bot: Pick<Bot, "id" | "threadId" | "tasks">): BotL
   const [library, setLibrary] = useState<{ key: string; library: BotLibrary } | null>(null);
   const key = JSON.stringify([bot.id, bot.threadId, [...knownThreads(bot)].sort()]);
   useEffect(() => {
+    if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1") return;
     const controller = new AbortController();
     let cancelled = false;
     api<BotLibrary>(`/api/bots/${encodeURIComponent(bot.id)}/library`, { signal: controller.signal })

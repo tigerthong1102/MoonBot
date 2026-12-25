@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { AiTwinRoutineAssignments } from "./AiTwinRoutineAssignments";
 import { AiTwinPairing, updateTwinPairingPanel, type TwinPairingPanelState } from "./AiTwinPairing";
 import { AiTwinZaloOwnerStyle } from "./AiTwinZaloOwnerStyle";
@@ -7,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { randomUuid } from "@/lib/random-uuid";
 import { api, ApiError } from "@/state/api";
 import { TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
+import { TwinSuggestions } from "./TwinSuggestions";
 import { AiTwinControls } from "./AiTwinControls";
 import { AiTwinLessons } from "./AiTwinLessons";
 import { AiTwinPreview } from "./AiTwinPreview";
@@ -24,6 +26,7 @@ function applyProfile(previous: ProfileState, read: ProfileRead): ProfileState {
 }
 
 export function AiTwinSettings() {
+  useEffect(() => { track("ai_twin_opened"); }, []);
   const [{ view, lessonKey: visibleLessons }, dispatchView] = useReducer(applyProfile, { view: null, lessonKey: "" });
   const setView = (next: AiTwinView | null) => dispatchView({ view: next });
   const lastView = useRef(view);
@@ -256,6 +259,8 @@ export function AiTwinSettings() {
                 value={activeDraft.style} onChange={(event) => setDraft({ ...activeDraft, style: event.target.value })} disabled={pending} />
             </SettingsField>
           )}
+          {twin && <TwinSuggestions key={version} value={activeDraft.style} limit={AI_TWIN_STYLE_MAX} disabled={pending}
+            onChange={style => setDraft({ ...activeDraft, style })} />}
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="ui-button ui-button-primary" disabled={!activeDraft.name.trim() || pending}>
               {t(twin ? "common.save" : "settings.aiTwin.create")}

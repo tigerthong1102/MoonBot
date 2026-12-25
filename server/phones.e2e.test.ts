@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real server with the fake engine left hanging, so a turn stays live: a phone pairs as a session and registers its
 // apps, the Chief's turn mounts the device tools, a tool call becomes a phone job the phone polls, leases and answers,
 // and the phone hears of the job over SSE. A bot whose phone apps are switched off sees no phone tools, a read-and-draft

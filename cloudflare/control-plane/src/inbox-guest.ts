@@ -1,14 +1,13 @@
-import { inboxLanguage, mailText, supportedInboxLanguage } from "./inbox-language";
+import { inviteMember, isInvitationLanguage, sendInvitation } from "./inbox-invitation";
 import { z } from "zod";
-import { redactSecretsInText } from "../../../shared/redact";
 import type { InboxEnv } from "./personal-inbox-worker";
 import { HTTPError, json, readBoundedJSON } from "./http";
 
-export const guestOptions = z.object({
-  locale: z.string().refine(supportedInboxLanguage),
-  note: z.string().trim().max(500).default(""),
+// Older clients submit an empty note. Non-empty notes and mail overrides are never accepted.
+export const guestOptions = z.strictObject({
+  locale: z.string().refine(isInvitationLanguage).default("en"),
+  note: z.literal("").optional(),
 });
-export type GuestOptions = z.infer<typeof guestOptions>;
 const week = 7 * 86400_000;
 const day = 86400_000;
 
@@ -53,14 +52,21 @@ export async function suppressGuestMail(req: Request, db: D1Database) {
   return json({ ok: true });
 }
 
-export async function recordGuestInvite(
+export async function inviteAddress(env: InboxEnv, ctx: ExecutionContext, actor: string, room: string, email: string, locale: string) {
+  if (await recordGuestInvite(env, actor, room, email, locale)) {
+    ctx.waitUntil(deliverGuestMail(env, room, email).catch(() => console.error("inbox invitation delivery failed")));
+  } else {
+    await inviteMember(env, ctx, room, actor, email, locale);
+  }
+}
+
+async function recordGuestInvite(
   env: InboxEnv,
   owner: string,
   room: string,
   email: string,
-  input: GuestOptions,
+  locale: string,
 ) {
-  if (redactSecretsInText(input.note) !== input.note) throw new HTTPError(400, "contains_secret");
   const now = Date.now(),
     db = env.DB;
   const result = await db
@@ -76,8 +82,8 @@ export async function recordGuestInvite(
     )
     .bind(
       email,
-      input.locale,
-      input.note,
+      locale,
+      "",
       now,
       room,
       owner,
@@ -94,7 +100,7 @@ export async function recordGuestInvite(
 }
 
 // Reserve each delivery before contacting the mail provider. An ambiguous provider response must not create a second unsolicited message.
-export async function deliverGuestMail(env: InboxEnv, room: string, email: string) {
+async function deliverGuestMail(env: InboxEnv, room: string, email: string) {
   const db = env.DB,
     now = Date.now();
   const [_, reservation, delivery] = await db.batch([
@@ -111,21 +117,12 @@ export async function deliverGuestMail(env: InboxEnv, room: string, email: strin
     db
       .prepare(
         `UPDATE inbox_guest_invites SET sent=? WHERE room=? AND email=? AND changes()=1 AND sent IS NULL
-      RETURNING locale,note,(SELECT token FROM inbox_mail_preferences WHERE email=inbox_guest_invites.email) AS token,
-      coalesce((SELECT email FROM "user" WHERE id=inbox_guest_invites.sender),(SELECT u.email FROM inbox_rooms r JOIN "user" u ON u.id=r.owner WHERE r.id=inbox_guest_invites.room)) AS sender`,
+      RETURNING locale,(SELECT token FROM inbox_mail_preferences WHERE email=inbox_guest_invites.email) AS token,
+      (SELECT handle FROM inbox_twin_handles WHERE owner=inbox_guest_invites.sender) AS sender`,
       )
       .bind(now, room, email),
   ]);
   if (!reservation.meta.changes || !delivery.results.length) return;
-  const value = delivery.results[0] as { locale: string; note: string; token: string; sender: string };
-  const language = inboxLanguage(value.locale);
-  const subject = mailText(language,"emailSubject");
-  const url = env.BETTER_AUTH_URL;
-  const login = url + "/?lang=" + language + "#room=" + room;
-  const stop = url + "/#stop=" + value.token + "&lang=" + language;
-  const text = [
-    mailText(language,"emailIntro",{sender:value.sender}), value.note,
-    mailText(language,"emailOpen",{url:login}), mailText(language,"emailStop",{url:stop}),
-  ].filter(Boolean).join("\n\n");
-  await env.EMAIL.send({ from: { email: env.EMAIL_FROM, name: "StartupBot" }, to: email, subject, text });
+  const value = delivery.results[0] as { locale: string; token: string; sender: string };
+  if (value.sender) await sendInvitation(env, { ...value, email }, room);
 }

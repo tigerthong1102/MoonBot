@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Inside a bot's own shell the CLI acts as that bot: it never uses the person's saved sign-in, and it signs nothing in.
 import { cliPrefix } from "../cli-invocation.ts";
 // Security: this keeps one bot from deleting or stopping the others by accident through the person's session. It is not

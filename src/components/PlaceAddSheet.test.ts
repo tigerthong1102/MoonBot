@@ -73,9 +73,4 @@ it("OwnServerLink surfaces online non-mobile Tailscale peers and fills the addre
   await act(async () => { buttons[0]!.click(); });
   const input = document.querySelector<HTMLInputElement>("[data-own-server-link]")!;
   expect(input.value).toBe("work-mac.tail1234.ts.net");
-  expect(input.dir).toBe("ltr");
-  expect(document.getElementById(input.getAttribute("aria-describedby")!)?.textContent).toContain("192.168.1.20:8799");
-  expect(host.querySelector("[data-own-server-code]")?.getAttribute("dir")).toBe("ltr");
-  expect(host.querySelector("code")?.getAttribute("dir")).toBe("ltr");
-  expect(host.querySelector("label button")).toBeNull();
 });

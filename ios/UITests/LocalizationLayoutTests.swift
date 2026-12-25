@@ -4,31 +4,32 @@ import XCTest
 #if MOBILE_CHAT_FIXTURE
 final class LocalizationLayoutTests: XCTestCase {
     @MainActor
-    func testWelcomeAndEmailAtLargeType() throws {
+    func testWelcomeAndEmailAtLargeType() async throws {
         let samples = [
-            ("en", "Build Your AI Team", "Chat without a computer"),
-            ("de", "Stell dein KI-Team zusammen", "Ohne Computer chatten"),
-            ("es", "Crea tu equipo de IA", "Chatear sin conectar un equipo"),
-            ("fr", "Créez votre équipe d’IA", "Discuter sans ordinateur"),
-            ("hi", "अपनी AI टीम बनाएँ", "कंप्यूटर के बिना चैट करें"),
-            ("ja", "自分だけのAIチームをつくろう", "パソコンなしでチャット"),
-            ("pt-BR", "Crie sua equipe de IA", "Conversar sem computador"),
-            ("zh-Hans", "打造你的 AI 团队", "无需电脑即可聊天"),
-            ("zh-Hant", "打造你的 AI 團隊", "不用電腦也能聊天"),
-            ("uk", "Створіть свою команду ШІ", "Чат без комп’ютера"),
-            ("vi", "Xây dựng đội ngũ AI của bạn", "Trò chuyện không cần máy tính"),
-            ("tr", "Kendi yapay zekâ ekibinizi kurun", "Bilgisayarsız sohbet et"),
-            ("pl", "Zbuduj swój zespół AI", "Czat bez komputera"),
-            ("ru", "Создайте свою команду ИИ", "Чат без компьютера"),
-            ("it", "Crea il tuo team di IA", "Chatta senza computer"),
-            ("ko", "나만의 AI 팀을 만드세요", "컴퓨터 없이 채팅"),
-            ("id", "Bangun tim AI Anda", "Mengobrol tanpa komputer"),
-            ("th", "สร้างทีม AI ของคุณ", "แชตโดยไม่ใช้คอมพิวเตอร์"),
-            ("fa", "تیم هوش مصنوعی خود را بسازید", "گفت‌وگو بدون رایانه"),
+            ("en", "Build Your AI Team", "Sign up or sign in"),
+            ("de", "Stell dein KI-Team zusammen", "Registrieren oder anmelden"),
+            ("es", "Crea tu equipo de IA", "Registrarse o iniciar sesión"),
+            ("fr", "Créez votre équipe d’IA", "Créer un compte ou se connecter"),
+            ("hi", "अपनी AI टीम बनाएँ", "साइन अप करें या साइन इन करें"),
+            ("ja", "自分だけのAIチームをつくろう", "新規登録またはサインイン"),
+            ("pt-BR", "Crie sua equipe de IA", "Criar conta ou entrar"),
+            ("zh-Hans", "打造你的 AI 团队", "注册或登录"),
+            ("zh-Hant", "打造你的 AI 團隊", "註冊或登入"),
+            ("uk", "Створіть свою команду ШІ", "Реєстрація або вхід"),
+            ("vi", "Xây dựng đội ngũ AI của bạn", "Đăng ký hoặc đăng nhập"),
+            ("tr", "Kendi yapay zekâ ekibinizi kurun", "Kaydol veya giriş yap"),
+            ("pl", "Zbuduj swój zespół AI", "Zarejestruj się lub zaloguj"),
+            ("ru", "Создайте свою команду ИИ", "Регистрация или вход"),
+            ("it", "Crea il tuo team di IA", "Registrati o accedi"),
+            ("ko", "나만의 AI 팀을 만드세요", "가입 또는 로그인"),
+            ("id", "Bangun tim AI Anda", "Daftar atau masuk"),
+            ("th", "สร้างทีม AI ของคุณ", "สมัครสมาชิกหรือเข้าสู่ระบบ"),
+            ("fa", "تیم هوش مصنوعی خود را بسازید", "ثبت‌نام یا ورود"),
         ]
         for (tag, slogan, chat) in samples {
             let app = XCUIApplication()
             app.launchArguments = [
+                "-startupbot.ga4.optIn", "NO",
                 "-AppleLanguages", "(\(tag))", "-companion.prefs.language", tag,
                 "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL",
                 "--startupbot-test-fresh-welcome"
@@ -37,67 +38,99 @@ final class LocalizationLayoutTests: XCTestCase {
             defer { app.terminate() }
             let welcome = app.staticTexts[slogan]
             XCTAssertTrue(welcome.waitForExistence(timeout: 12), tag)
-            let entry = app.buttons[chat]
+            let entry = app.buttons["mobile-login-send"]
             guard entry.waitForExistence(timeout: 5) else {
                 XCTFail("Missing standalone action \(tag)")
                 continue
             }
             let screen = app.frame
-            let intro = app.staticTexts["welcome-account-intro"]
+            let intro = app.textFields["mobile-login-email"]
+            XCTAssertEqual(entry.label, chat, tag)
             XCTAssertTrue(intro.exists, tag)
-            XCTAssertLessThanOrEqual(intro.frame.maxY, entry.frame.minY - 8, tag)
-            XCTAssertGreaterThanOrEqual(intro.frame.minX, screen.minX + 12, tag)
-            XCTAssertLessThanOrEqual(intro.frame.maxX, screen.maxX - 12, tag)
+            let introFrame = intro.frame
+            let entryFrame = entry.frame
+            XCTAssertLessThanOrEqual(introFrame.maxY, entryFrame.minY - 8, tag)
+            XCTAssertGreaterThanOrEqual(introFrame.minX, screen.minX + 12, tag)
+            XCTAssertLessThanOrEqual(introFrame.maxX, screen.maxX - 12, tag)
             XCTAssertTrue(entry.isHittable, tag)
-            XCTAssertGreaterThanOrEqual(entry.frame.minX, screen.minX + 12, tag)
-            XCTAssertLessThanOrEqual(entry.frame.maxX, screen.maxX - 12, tag)
-            XCTAssertEqual(entry.frame.midX, screen.midX, accuracy: 2, tag)
-            XCTAssertGreaterThanOrEqual(entry.frame.height, 44, tag)
+            XCTAssertGreaterThanOrEqual(entryFrame.minX, screen.minX + 12, tag)
+            XCTAssertLessThanOrEqual(entryFrame.maxX, screen.maxX - 12, tag)
+            XCTAssertEqual(entryFrame.midX, screen.midX, accuracy: 2, tag)
+            XCTAssertGreaterThanOrEqual(entryFrame.height, 44, tag)
             let skip = app.buttons["welcome-skip"]
             XCTAssertTrue(skip.exists, tag)
             XCTAssertTrue(skip.isHittable, tag)
-            XCTAssertLessThanOrEqual(skip.frame.maxY, screen.maxY + 1, tag)
-            XCTAssertGreaterThanOrEqual(skip.frame.height, 44, tag)
-            XCTAssertEqual(skip.frame.midX, screen.midX, accuracy: 2, tag)
-            let inbox = app.buttons["open-personal-inbox"]
-            if inbox.exists {
-                XCTAssertFalse(inbox.label.isEmpty, tag)
-                XCTAssertTrue(inbox.isHittable, tag)
-                XCTAssertGreaterThanOrEqual(inbox.frame.height, 44, tag)
-                XCTAssertEqual(inbox.frame.minX, entry.frame.minX, accuracy: 2, tag)
-                XCTAssertEqual(inbox.frame.maxX, entry.frame.maxX, accuracy: 2, tag)
-                XCTAssertGreaterThanOrEqual(inbox.frame.minY, entry.frame.maxY + 8, tag)
+            let skipFrame = skip.frame
+            XCTAssertLessThanOrEqual(skipFrame.maxY, screen.maxY + 1, tag)
+            XCTAssertGreaterThanOrEqual(skipFrame.height, 44, tag)
+            XCTAssertGreaterThanOrEqual(skipFrame.width, 44, tag)
+            XCTAssertTrue(screen.contains(skipFrame), tag)
+            let terms = app.descendants(matching: .any)["mobile-login-terms"].firstMatch
+            XCTAssertTrue(terms.exists, tag)
+            XCTAssertFalse(terms.label.isEmpty, tag)
+            XCTAssertNotEqual(terms.label, "account_terms", tag)
+            XCTAssertTrue(app.buttons["mobile-connect-computer"].exists, tag)
+            if ["en", "tr", "fa"].contains(tag) {
+                let language = app.buttons["welcome-language"]
+                XCTAssertTrue(language.isHittable, tag)
+                let languageFrame = language.frame
+                XCTAssertGreaterThanOrEqual(languageFrame.height, 44, tag)
+                XCTAssertGreaterThanOrEqual(languageFrame.width, 44, tag)
+                XCTAssertFalse(skipFrame.intersects(languageFrame), tag)
+                let tiles = ["ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"].map {
+                    app.buttons[$0].frame
+                }
+                let rows = Dictionary(grouping: tiles) { Int($0.midY.rounded()) }
+                XCTAssertTrue((2...3).contains(rows.count), tag)
+                XCTAssertEqual(Set(rows.values.map(\.count)).count, 1, tag)
+                for (index, tile) in tiles.enumerated() {
+                    XCTAssertGreaterThanOrEqual(tile.height, 44, tag)
+                    XCTAssertGreaterThanOrEqual(tile.minX, screen.minX + 12, tag)
+                    XCTAssertLessThanOrEqual(tile.maxX, screen.maxX - 12, tag)
+                    for other in tiles.prefix(index) {
+                        XCTAssertFalse(tile.insetBy(dx: 1, dy: 1).intersects(other), tag)
+                    }
+                }
             }
             snapshot(app, "\(tag)-welcome")
-            entry.tap()
+            XCTAssertFalse(app.buttons["open-personal-inbox"].exists, tag)
+            for _ in 0..<6 where !skip.isHittable { app.swipeDown() }
             let email = app.textFields["mobile-login-email"]
             XCTAssertTrue(email.waitForExistence(timeout: 6), tag)
             XCTAssertFalse(email.label.isEmpty, tag)
-            XCTAssertGreaterThanOrEqual(email.frame.minX, screen.minX + 12, tag)
-            XCTAssertEqual(email.frame.midX, screen.midX, accuracy: 2, tag)
+            let emailFrame = email.frame
+            XCTAssertGreaterThanOrEqual(emailFrame.minX, screen.minX + 12, tag)
+            XCTAssertEqual(emailFrame.midX, screen.midX, accuracy: 2, tag)
             let send = app.buttons["mobile-login-send"]
             XCTAssertTrue(send.waitForExistence(timeout: 3), tag)
             XCTAssertFalse(send.isEnabled, tag)
             XCTAssertFalse(send.label.isEmpty, tag)
-            XCTAssertGreaterThanOrEqual(send.frame.minX, screen.minX, tag)
-            XCTAssertLessThanOrEqual(send.frame.maxX, screen.maxX, tag)
-            XCTAssertTrue(app.buttons["mobile-login-cancel"].isHittable, tag)
+            let initialSendFrame = send.frame
+            XCTAssertGreaterThanOrEqual(initialSendFrame.minX, screen.minX, tag)
+            XCTAssertLessThanOrEqual(initialSendFrame.maxX, screen.maxX, tag)
+            XCTAssertTrue(skip.isHittable, tag)
             snapshot(app, "\(tag)-email")
-            email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -5)).tap()
+            guard focusEmptyField(email, in: app) else {
+                XCTFail("Email field is not ready for input (\(tag))")
+                continue
+            }
+            let keyboard = app.keyboards.firstMatch
             let address = "layout@example.invalid"
-            email.typeText(address)
-            let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", address), object: email)
-            XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 15), .completed, tag)
-            let cancel = app.buttons["mobile-login-cancel"]
+            try await typeEmail(address, into: email, in: app, context: tag)
+            let cancel = skip
             XCTAssertEqual(email.value as? String, address, tag)
             XCTAssertTrue(send.isEnabled, tag)
             XCTAssertTrue(email.isHittable, tag)
-            XCTAssertTrue(cancel.isHittable, tag)
+            XCTAssertTrue(cancel.exists, tag)
             XCTAssertLessThanOrEqual(email.frame.maxX, screen.maxX - 12, tag)
-            let keyboard = app.keyboards.firstMatch
             if keyboard.exists {
                 let tutorial = app.buttons["Continue"].firstMatch
-                if tutorial.waitForExistence(timeout: 1), tutorial.isHittable, tutorial.frame.minY >= email.frame.maxY {
+                // This system prompt is optional. Avoid XCTest's failure diagnostics when it is absent.
+                let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+                while !tutorial.exists && ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(200))
+                }
+                if tutorial.exists, tutorial.isHittable, tutorial.frame.minY >= email.frame.maxY {
                     tutorial.tap()
                     if !tutorial.waitForNonExistence(timeout: 1), tutorial.isHittable, tutorial.frame.minY >= keyboard.frame.minY {
                         tutorial.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -107,23 +140,163 @@ final class LocalizationLayoutTests: XCTestCase {
                 XCTAssertLessThanOrEqual(email.frame.maxY, keyboard.frame.minY + 1, tag)
                 snapshot(app, "\(tag)-keyboard")
             }
+            // XCTest can exclude the 45-point input candidate bar from the keyboard frame.
+            var visibleBottom: CGFloat { keyboard.exists ? keyboard.frame.minY - 48 : screen.maxY }
             for _ in 0..<2 {
-                if send.isHittable && (!keyboard.exists || send.frame.maxY <= keyboard.frame.minY + 1) { break }
+                if send.isHittable && send.frame.maxY <= visibleBottom { break }
                 let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
-                let top = cancel.frame.maxY + 15
+                let top = max(64, cancel.frame.maxY + 15)
                 let bottom = keyboard.exists ? keyboard.frame.minY - 82 : screen.maxY - 32
                 origin.withOffset(CGVector(dx: 0, dy: bottom)).press(
                     forDuration: 0.04, thenDragTo: origin.withOffset(CGVector(dx: 0, dy: top))
                 )
             }
             XCTAssertTrue(send.isHittable, tag)
-            XCTAssertLessThanOrEqual(send.frame.maxY, keyboard.exists ? keyboard.frame.minY + 1 : screen.maxY, tag)
-            XCTAssertGreaterThanOrEqual(send.frame.minX, screen.minX + 12, tag)
-            XCTAssertLessThanOrEqual(send.frame.maxX, screen.maxX - 12, tag)
+            let visibleSendFrame = send.frame
+            XCTAssertLessThanOrEqual(visibleSendFrame.maxY, visibleBottom, tag)
+            XCTAssertGreaterThanOrEqual(visibleSendFrame.minX, screen.minX + 12, tag)
+            XCTAssertLessThanOrEqual(visibleSendFrame.maxX, screen.maxX - 12, tag)
             snapshot(app, "\(tag)-send")
-            cancel.tap()
+            for _ in 0..<3 where !skip.isHittable { app.swipeDown() }
+            XCTAssertTrue(skip.isHittable, tag)
+            skip.tap()
+            XCTAssertTrue(skip.waitForNonExistence(timeout: 5), tag)
             XCTAssertTrue(entry.waitForExistence(timeout: 5), tag)
         }
+    }
+
+    @MainActor
+    private func typeEmail(_ address: String, into email: XCUIElement, in app: XCUIApplication,
+                           context: String = "", file: StaticString = #filePath, line: UInt = #line) async throws {
+        app.typeText(address)
+        // Accessibility can report just a prefix while the keyboard is still delivering events.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(15))
+        var typed = email.value as? String
+        while typed != address && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+            typed = email.value as? String
+        }
+        XCTAssertEqual(typed, address, context, file: file, line: line)
+        XCTAssertLessThanOrEqual(ContinuousClock.now, deadline, context, file: file, line: line)
+    }
+
+    // The keyboard resizes the scroll view. The field's accessibility snapshot
+    // can be replaced in the process. Tap the field, then type through the app's
+    // first responder and assert the destination before taking another action.
+    // Only an empty field may be tapped again. Never retry typing or submitting.
+    @MainActor
+    private func focusEmptyField(_ field: XCUIElement, in app: XCUIApplication) -> Bool {
+        guard field.wait(for: \.isHittable, toEqual: true, timeout: 5) else { return false }
+        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        if !keyboard.exists, !field.hasFocus, !keyboard.waitForExistence(timeout: 2),
+           !field.hasFocus, field.isHittable {
+            field.tap()
+        }
+        return field.isHittable
+    }
+
+    @MainActor
+    func testSwitchingSignInMethodsNeverSubmitsOrRestoresAPassword() async throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-companion.prefs.language", "en",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL", "--startupbot-test-fresh-welcome"
+        ]
+        app.launch()
+        defer { app.terminate() }
+        let email = app.textFields["mobile-login-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 12))
+        guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
+        try await typeEmail("layout@example.invalid", into: email, in: app)
+        let action = app.buttons["mobile-login-send"]
+        action.tap()
+        let code = app.buttons["login-use-email-code"]
+        let password = app.buttons["login-use-password"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        XCTAssertTrue(code.isSelected)
+        for button in [code, password] {
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+            XCTAssertTrue(button.isHittable)
+        }
+        XCTAssertFalse(code.frame.insetBy(dx: 1, dy: 1).intersects(password.frame))
+        password.tap()
+        let field = app.secureTextFields["mobile-login-password"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(password.isSelected)
+        XCTAssertFalse(action.isEnabled)
+        guard focusEmptyField(field, in: app) else { return XCTFail("Password field is not ready") }
+        app.typeText("temporary")
+        XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertFalse((field.value as? String ?? "").isEmpty)
+        code.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        password.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(action.isEnabled)
+        XCTAssertFalse(app.secureTextFields["mobile-login-code"].exists)
+    }
+
+    @MainActor
+    func testExplicitSignInStaysAboveNumberPad() async throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-companion.prefs.language", "en",
+            "--startupbot-test-fresh-welcome", "--startupbot-test-code-layout"
+        ]
+        app.launch()
+        defer { app.terminate() }
+        let email = app.textFields["mobile-login-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 10))
+        guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
+        try await typeEmail("layout@example.invalid", into: email, in: app)
+        let signIn = app.buttons["mobile-login-send"]
+        signIn.tap()
+        let code = app.secureTextFields["mobile-login-code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["account-history-notice"].exists)
+        XCTAssertFalse(app.switches["Send desktop tasks as drafts to my receiving computer"].exists)
+        code.tap()
+        let keyboard = app.keyboards.firstMatch
+        let hasKeypad = keyboard.keys["1"].wait(for: \.isHittable, toEqual: true, timeout: 3)
+        XCTAssertFalse(signIn.isEnabled)
+        if hasKeypad {
+            for digit in "1234567" { keyboard.keys[String(digit)].tap() }
+            XCTAssertTrue(keyboard.frame.intersects(app.frame))
+        } else {
+            // CI simulators can have a connected hardware keyboard.
+            code.typeText("1234567")
+        }
+        XCTAssertFalse(signIn.isEnabled)
+        snapshot(app, "en-code-incomplete")
+        if hasKeypad { keyboard.keys["8"].tap() } else { code.typeText("8") }
+        XCTAssertTrue(signIn.isEnabled && signIn.isHittable)
+        if hasKeypad { XCTAssertLessThanOrEqual(signIn.frame.maxY, keyboard.frame.minY - 4) }
+        let completeButton = signIn.frame
+        let gap = completeButton.minY - code.frame.maxY
+        XCTAssertLessThanOrEqual(gap, 90, "Keep only the terms between the code and the sign-in action")
+        XCTAssertGreaterThanOrEqual(gap, 0)
+        snapshot(app, "en-code-actions")
+        code.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertFalse(signIn.isEnabled)
+        code.typeText("8")
+        XCTAssertFalse(app.buttons["mobile-login-without-ai"].exists)
+        XCTAssertFalse(app.buttons["Allow AI and sign in"].exists)
+        XCTAssertFalse(app.staticTexts["mobile-login-disclosure"].exists)
+        let terms = app.descendants(matching: .any)["mobile-login-terms"].firstMatch
+        XCTAssertTrue(terms.isHittable)
+        XCTAssertLessThanOrEqual(terms.frame.maxY, signIn.frame.minY + 1)
+        XCTAssertEqual(signIn.label, "Sign in")
+        XCTAssertTrue(signIn.isEnabled && signIn.isHittable)
+        XCTAssertGreaterThanOrEqual(signIn.frame.height, 55)
+        XCTAssertLessThanOrEqual(signIn.frame.maxY, (hasKeypad ? keyboard.frame.minY : app.frame.maxY) - 4)
+        XCTAssertLessThanOrEqual(code.frame.maxY, signIn.frame.minY)
+        app.buttons["welcome-skip"].tap()
+        XCTAssertTrue(app.buttons["welcome-skip"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["mobile-login-email"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.secureTextFields["mobile-login-code"].exists)
     }
 
     @MainActor

@@ -221,6 +221,31 @@ fieldset {
   font-size: 1.22rem;
   font-variant-numeric: tabular-nums;
 }
+.campaign-preview output,
+.campaign-preview small {
+  display: block;
+  margin-block: 6px;
+}
+.campaign-preview output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.campaign-preview dl {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
+  overflow-wrap: anywhere;
+}
+.campaign-preview dd {
+  text-wrap: balance;
+}
+.campaign-warning {
+  display: block;
+  font-weight: 600;
+  margin-block: 8px;
+}
+.campaign-warning[hidden] {
+  display: none;
+}
+.campaign-warning,
 .rate-preview .warning {
   color: #914905;
 }
@@ -247,4 +272,799 @@ fieldset {
     font-weight: 600;
     margin-bottom: 6px;
   }
+}
+
+#member.show-plans > :not(#planHub),
+#member.show-billing > :not(#billingHub) {
+  display: none;
+}
+body[data-merchant="dodo"] #accountLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+body[data-merchant="dodo"] #accountLinks a:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: 9999px;
+  background: rgba(13, 13, 13, .05);
+  color: #0d0d0d;
+  font-size: .875rem;
+  text-decoration: none;
+}
+body[data-merchant="dodo"] #accountLinks a:hover {
+  background: rgba(13, 13, 13, .1);
+}
+body[data-merchant="dodo"] {
+  --ink: #0d0d0d;
+  --muted: #5d5d5d;
+  --surface: #fff;
+  --line: #dedede;
+  --cta: #0d0d0d;
+  --opposite: #fff;
+  --accent: #075bb5;
+  color: var(--ink);
+  background: var(--surface);
+}
+body[data-merchant="dodo"] :is(#login, #planHub, #orderReview, #preview) {
+  color: var(--ink);
+}
+body[data-merchant="dodo"] :is(a, summary) {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+body[data-merchant="dodo"] button {
+  background: var(--cta);
+  color: var(--opposite);
+  border-color: var(--cta);
+  border-radius: 999px;
+  min-height: 44px;
+  font-weight: 550;
+}
+body[data-merchant="dodo"] button:enabled:hover {
+  filter: brightness(1.25);
+}
+body[data-merchant="dodo"] :focus-visible {
+  outline: 3px solid #3a86dc;
+  outline-offset: 3px;
+}
+body[data-merchant="dodo"] :is(#logout, .review-controls button:first-child, #editEmail, #resend) {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+body[data-merchant="dodo"] #returnWeb {
+  margin: 0;
+  background: #f2f2f2;
+  color: var(--ink);
+  border: 0;
+  font-size: .875rem;
+}
+body[data-merchant="dodo"] #login {
+  margin: 3rem auto;
+  padding: clamp(1rem, 4vw, 2rem);
+  border-radius: 22px;
+  border-color: var(--line);
+}
+#matchAccount {
+  font-size: .94rem;
+  color: var(--muted);
+}
+body[data-merchant="dodo"] #submit {
+  width: 100%;
+  margin-inline: 0;
+}
+body[data-merchant="dodo"] #sign input {
+  min-height: 48px;
+  border-radius: 12px;
+}
+body[data-merchant="dodo"]:has(.show-plans) {
+  background: #f5f5f5;
+}
+body[data-merchant="dodo"] :is(main,header) {
+  max-width: 1170px;
+}
+body[data-merchant="dodo"] header {
+  border-color: var(--line);
+  padding-block: 7px;
+}
+#planHub h1 {
+  text-align: center;
+  font-size: clamp(1.42rem,3vw,1.7rem);
+  font-weight: 500;
+  letter-spacing: -.035em;
+  margin-block: 0;
+}
+#planHub > .row {
+  font-size: .925rem;
+  margin-block: 2px 10px;
+  justify-content: center;
+  gap: .3rem 1rem;
+}
+#planHub > p,
+#planHub small,
+#orderReview p,
+body[data-merchant="dodo"] #preview small {
+  color: var(--muted);
+  font-size: .9rem;
+}
+#planHub > section {
+  background: var(--surface);
+  border-color: var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 14px;
+  padding: 4px 10px;
+  margin: 8px 0;
+  font-size: .9rem;
+}
+#planHub > section > * {
+  margin: 0;
+}
+#planHub .plan-status button {
+  color: var(--ink);
+  background: #f2f2f2;
+  border: 0;
+  font-size: .875rem;
+  font-weight: 450;
+}
+#planHub .plan-status button:hover {
+  background: #e8e8e8;
+  filter: none;
+}
+.account-email {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.plan-grid {
+  gap: 12px;
+  margin-block: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.plan-grid section {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(12px, 1.7vh, 18px) clamp(14px, 1.55vw, 20px);
+  background: var(--surface);
+  border: 1px solid #e1e1e1;
+  border-radius: 17px;
+}
+.plan-grid :is(h3, p, ul) {
+  margin: 0;
+}
+.plan-grid h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  font-size: 1.38rem;
+  font-weight: 550;
+  letter-spacing: -.025em;
+  line-height: 1.22;
+}
+.plan-grid .plan-price {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  margin: 5px 0;
+}
+.plan-price strong {
+  color: var(--ink);
+  font: 500 clamp(2.12rem, 4.7vh, 2.6rem)/1 system-ui;
+  letter-spacing: -.055em;
+}
+.plan-price sup {
+  align-self: flex-start;
+  font-size: 1.1rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+body[data-merchant="dodo"] .plan-grid .plan-price small,
+#planHub .plan-grid h3 small {
+  font-size: .75rem;
+  margin-inline-start: .35rem;
+  letter-spacing: normal;
+}
+.plan-grid p {
+  font-size: .94rem;
+  line-height: 1.4;
+}
+.plan-grid ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+.plan-grid li {
+  display: flex;
+  align-items: center;
+  font-size: .85rem;
+  line-height: 1.35;
+  gap: .45rem;
+}
+.plan-grid svg {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.plan-grid button,
+.plan-grid .plan-label {
+  margin: 9px 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-size: .91rem;
+  font-weight: 550;
+  min-height: 44px;
+}
+.plan-grid .plan-label {
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--muted);
+}
+.plan-grid section:is(.current-plan,:focus-within) {
+  background: linear-gradient(#eaf4ff, #fff);
+  border-color: #bbd8ff;
+}
+.plan-grid .current-plan h3 small {
+  color: #074a91;
+  background: #d9eaff;
+  padding: .2rem .5rem;
+  border-radius: 99px;
+}
+body[data-merchant="dodo"] .plan-grid button.downgrade {
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+body[data-merchant="dodo"] .plan-grid button.downgrade:is(:hover, :focus-visible, :active) {
+  color: var(--ink);
+  background: #f2f5f8;
+  border-color: #8d9baa;
+  filter: none;
+}
+@media (hover: hover) {
+  body[data-merchant="dodo"] .plan-grid button:not(.downgrade):enabled:hover {
+    background: #292929;
+    border-color: transparent;
+    filter: none;
+  }
+}
+#orderReview {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  width: min(490px, calc(100% - 32px));
+  padding: 24px 24px 0;
+  max-height: 92dvh;
+  box-shadow: 0 16px 64px rgb(0 0 0 / 14%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+#orderReview::backdrop {
+  background: rgb(0 0 0 / 38%);
+}
+#orderReview h2 {
+  margin: 0 0 20px;
+  padding-inline-end: 32px;
+  font-weight: 550;
+  letter-spacing: -.025em;
+  font-size: 1.35rem;
+  line-height: 1.35;
+}
+#orderReview #reviewHeading:focus,
+body[data-merchant="dodo"] :is(#planHub, .billing-settings) h1[tabindex="-1"]:focus {
+  outline: none;
+}
+#orderReview .review-close {
+  position: absolute;
+  inset: 14px 12px auto auto;
+  width: 44px;
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  font: 400 24px/1 system-ui;
+}
+#orderReview .review-close:enabled:hover { background: #eee; filter: none; }
+#orderReview :is(.review-plan, .review-recipient) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  font-size: .9375rem;
+}
+#orderReview .review-recipient {
+  font-size: .875rem;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+#orderReview .review-recipient bdi { color: var(--ink); font-weight: 450; }
+#orderReview .review-test {
+  display: block;
+  font-size: .8125rem;
+  font-weight: 500;
+  color: #93500c;
+}
+#orderReview [role="alert"]:empty { display: none; }
+#orderReview :is(.review-controls, .billing-actions) {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  padding: 12px 0 max(18px, env(safe-area-inset-bottom));
+  margin-top: 6px;
+}
+#orderReview { scroll-padding-bottom: 90px; }
+#orderReview .billing-review .billing-download {
+  background: var(--cta);
+  color: var(--opposite);
+}
+#orderReview .billing-review dl {
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 10px;
+}
+#orderReview .billing-review dl > :nth-last-child(-n+2) {
+  border-top: var(--billing-divider);
+  padding-top: 12px;
+  font-weight: 600;
+}
+#orderReview label {
+  display: block;
+  margin-top: 10px;
+}
+#orderReview input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0;
+}
+#orderReview [role="alert"] {
+  color: #ab3d17;
+}
+.review-controls {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 10px;
+  margin-top: 18px;
+}
+.review-controls button {
+  flex: 1 0 auto;
+  max-width: 100%;
+  margin: 0;
+}
+body[data-merchant="dodo"] main {
+  padding-block: 10px 22px;
+}
+#planHub details {
+  margin-block: 10px;
+}
+#planHub details p {
+  max-height: 12rem;
+  overflow: auto;
+  font-size: .9rem;
+}
+body[data-merchant="dodo"] #preview > h2 {
+  margin-block: 0;
+}
+body[data-merchant="dodo"] #preview > p {
+  margin: 2px 0;
+  font-size: .9rem;
+}
+@media (min-width: 851px) {
+  body[data-merchant="dodo"] #login:not([hidden]):has(#code[hidden]):has(#approval[hidden]) {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    align-items: center;
+    gap: 4px 16px;
+    max-width: none;
+    margin: 0 0 10px;
+    padding: 10px 16px;
+    border-radius: 16px;
+  }
+  body[data-merchant="dodo"] #login h1 {
+    font-size: 1.15rem;
+  }
+  body[data-merchant="dodo"] #login :is(h1, p) {
+    margin: 0;
+  }
+  body[data-merchant="dodo"] #login #emailHelp {
+    font-size: .9rem;
+  }
+  body[data-merchant="dodo"] #login #matchAccount {
+    font-size: .82rem;
+  }
+  body[data-merchant="dodo"] #sign:has(#code[hidden]):has(#approval[hidden]) {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    display: grid;
+    align-items: end;
+    gap: 6px 12px;
+    grid-template-columns: 1fr auto;
+  }
+  body[data-merchant="dodo"] #sign :is(input, #submit) {
+    margin: 0;
+    min-height: 46px;
+  }
+  body[data-merchant="dodo"] #loginStatus {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+@media (min-width: 851px) and (max-height: 820px) {
+  body[data-merchant="dodo"] header {
+    padding-block: 2px;
+  }
+  #planHub > h1 {
+    font-size: 1.35rem;
+  }
+  .plan-grid section {
+    padding-block: 9px;
+  }
+  .plan-grid button,
+  .plan-grid .plan-label {
+    margin: 6px 0;
+  }
+  .plan-grid ul {
+    gap: 2px;
+  }
+}
+@media (max-width: 850px) {
+  body[data-merchant="dodo"] #login {
+    margin: 6px auto 18px;
+  }
+  #planHub .plan-status {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 6px;
+    font-size: .8125rem;
+  }
+  #planHub .plan-status button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    padding-inline: 12px;
+  }
+  .plan-grid section {
+    padding: 10px;
+  }
+  .plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .plan-grid ul {
+    display: none;
+  }
+  .plan-grid .plan-price {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .plan-grid p {
+    flex: 1;
+    font-size: .85rem;
+  }
+  .plan-grid :is(button, .plan-label) {
+    font-size: .84rem;
+    padding-inline: 5px;
+    margin-bottom: 0;
+  }
+  .plan-grid h3 {
+    font-size: 1.08rem;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .plan-grid .plan-price strong {
+    font-size: 1.65rem;
+  }
+  body[data-merchant="dodo"] .plan-grid .plan-price small {
+    font-size: .6875rem;
+    margin: 0;
+  }
+  .plan-grid .plan-price { margin: 3px 0; }
+  .plan-grid :is(button, .plan-label) { margin-top: 6px; }
+  .plan-grid .plan-price sup { font-size: .9rem; }
+  body[data-merchant="dodo"] :is(header, main) {
+    padding-inline: 10px;
+  }
+  body[data-merchant="dodo"] header {
+    font-size: .85rem;
+  }
+  body[data-merchant="dodo"] header small {
+    margin-inline-end: auto;
+  }
+}
+@media (max-width: 550px) {
+  body[data-merchant="dodo"] header {
+    gap: 8px;
+  }
+  #orderReview {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: none;
+    padding: 20px 18px 0;
+    border-radius: 20px 20px 0 0;
+  }
+}
+
+@media (max-width: 310px) {
+  .plan-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.billing-settings,
+.billing-review {
+  --billing-divider: 1px solid rgba(0, 0, 0, .1);
+  color: #0d0d0d;
+  background: #fff;
+  font-size: .875rem;
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.billing-settings {
+  max-width: 768px;
+  margin: 8px auto 32px;
+}
+.billing-settings h1 {
+  font-size: 1.5rem;
+  line-height: 1.8125rem;
+  font-weight: 400;
+  margin: 24px 0 4px;
+}
+.billing-settings h2 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+  margin: 0;
+}
+.billing-settings p {
+  margin: 8px 0 0;
+  color: #5d5d5d;
+}
+.billing-settings p:empty {
+  margin: 0;
+}
+.billing-settings .billing-intro {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  margin: 0;
+}
+.billing-settings .billing-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding-block: 8px 6px;
+  margin: 20px 0 0;
+  border-bottom: var(--billing-divider);
+}
+.billing-settings .billing-row > :first-child {
+  flex: 1 1 9rem;
+}
+.billing-settings .billing-plan {
+  padding-bottom: 16px;
+}
+.billing-settings .billing-plan p {
+  margin-top: 4px;
+}
+.billing-settings > bdi {
+  display: block;
+  margin-top: 12px;
+}
+.billing-settings .billing-end {
+  border-top: var(--billing-divider);
+  border-bottom: none;
+  padding-top: 16px;
+  margin-top: 28px;
+}
+.billing-settings .billing-end h2 {
+  font-size: .875rem;
+  line-height: 1.25rem;
+}
+body[data-merchant="dodo"] :is(.billing-settings, .billing-review) .billing-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font: 400 .875rem/1.125rem system-ui;
+  text-decoration: none;
+  color: #0d0d0d;
+  background: rgba(13, 13, 13, .05);
+  border: none;
+  border-radius: 9999px;
+  padding: 0 12px;
+  min-height: 36px;
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+body[data-merchant="dodo"] :is(.billing-settings, .billing-review) .billing-cancel {
+  color: #c42623;
+  background: rgba(250, 66, 62, .16);
+}
+body[data-merchant="dodo"] :is(.billing-settings, .billing-review) .billing-pill:is(:hover,:active) {
+  filter: brightness(.93);
+}
+body[data-merchant="dodo"] :is(.billing-settings, .billing-review) .billing-pill:focus-visible {
+  outline: 3px solid #075bb5;
+  outline-offset: 2px;
+}
+.billing-settings table {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.billing-settings th {
+  padding: 0;
+}
+.billing-settings td {
+  height: 53px;
+  padding: 0 8px 0 0;
+  border-bottom: var(--billing-divider);
+}
+.billing-settings td:nth-last-child(-n+2) {
+  text-align: end;
+}
+.billing-settings td:last-child {
+  padding: 0;
+}
+.billing-settings .billing-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.billing-review dl {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 12px;
+}
+.billing-review dd {
+  margin: 0;
+  text-align: end;
+}
+.billing-review .billing-actions {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+@media (max-width: 768px), (pointer: coarse) {
+  body[data-merchant="dodo"] :is(.billing-settings, .billing-review) .billing-pill {
+    min-height: 44px;
+  }
+}
+@media (max-width: 600px) {
+  .billing-settings {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+  .billing-settings h1 {
+    margin-top: 14px;
+  }
+  .billing-settings .billing-row {
+    margin-top: 12px;
+  }
+  .billing-settings .billing-end {
+    padding-top: 12px;
+    margin-top: 18px;
+  }
+  .billing-settings tbody,
+  .billing-settings table {
+    display: block;
+  }
+  .billing-settings tbody tr {
+    display: grid;
+    grid-template-columns: 1fr minmax(5rem, auto);
+    gap: 3px 12px;
+    align-items: center;
+    padding-block: 10px;
+    border-bottom: var(--billing-divider);
+  }
+  .billing-settings td {
+    height: auto;
+    padding: 0;
+    border: none;
+    grid-column: 1;
+  }
+  .billing-settings td:nth-last-child(-n+2) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .billing-settings td:last-child {
+    grid-row: 2 / 4;
+  }
+}
+@media (prefers-contrast: more) {
+  body[data-merchant="dodo"] :is(.billing-settings, .billing-review) .billing-cancel {
+    color: #8f1513;
+  }
+}
+
+#orderReview .upgrade-preview dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 14px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+#orderReview .upgrade-preview dd { margin: 0; text-align: end; }
+#orderReview .upgrade-preview dl > :nth-last-child(-n+2) {
+  border-top: 1px solid #80808045;
+  padding-top: 10px;
+  font-weight: 650;
+  font-size: 16px;
+}
+#orderReview .upgrade-preview p { font-size: 14px; line-height: 1.45; }
+
+#orderReview .promo-field {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  margin-block: 12px;
+}
+#orderReview .promo-field label {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: .9rem;
+}
+#orderReview .promo-field input,
+#orderReview .promo-field button {
+  margin: 0;
+  min-height: 44px;
+}
+#orderReview .promo-field input {
+  min-width: 0;
+  padding-inline: 10px;
+  border-color: #a0a7ae;
+  border-radius: 12px;
+  font-size: 16px;
+}
+#orderReview .promo-field button {
+  font-size: .875rem;
+  padding-inline: 16px;
+  color: var(--ink);
+  background: #f2f2f2;
+  border: 0;
+}
+#orderReview .promo-field button:enabled:hover {
+  background: #e8e8e8;
+  filter: none;
+}
+#orderReview .promo-field .remove-promo {
+  justify-self: start;
+  padding-inline: 12px;
+  background: rgba(13, 13, 13, .05);
+  color: var(--ink);
+  border: none;
+}
+#orderReview .promo-field:has(button:not([hidden]) + .remove-promo:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+@media (max-width: 370px) {
+  #orderReview .promo-field:has(button:not([hidden]) + .remove-promo:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #orderReview .promo-field button:not([hidden]) + .remove-promo { grid-column: 1 / -1; }
+}
+@media (max-height: 430px) {
+  #orderReview :is(.review-controls, .billing-actions) { position: static; }
 }

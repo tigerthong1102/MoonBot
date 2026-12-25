@@ -72,6 +72,54 @@ final class ServerPairingTests: XCTestCase {
         session = URLSession(configuration: configuration)
     }
 
+    func testBrowserAvailabilityDoesNotSubmitAnEmailOrTreatAnOutageAsALegacyGateway() async throws {
+        let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
+        for status in [401, 404, 429, 503] {
+            ServerRequestStub.reset { _ in (status, Data()) }
+            let offered = await client.offersBrowserSignIn()
+            XCTAssertEqual(offered, status == 429 || status == 503)
+            let requests = ServerRequestStub.captured()
+            XCTAssertEqual(requests.map { $0.url?.path }, ["/mobile/device/issuer"])
+            let request = try XCTUnwrap(requests.first)
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+            XCTAssertEqual(ServerRequestStub.body(of: request) as? [String: String], ["client": "companion"])
+        }
+    }
+
+    func testPrivateCodeSelectionRequiresAnAbsentIssuerRoute() async throws {
+        let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
+        for status in [401, 404, 200, 429, 503] {
+            ServerRequestStub.reset { _ in (status, Data(#"{"issuer":"https://example.invalid"}"#.utf8)) }
+            do {
+                let legacy = try await client.usesPrivateEmailCodes()
+                XCTAssertTrue(legacy && [401, 404].contains(status))
+            } catch {
+                XCTAssertTrue([200, 429, 503].contains(status))
+            }
+            XCTAssertEqual(ServerRequestStub.captured().map { $0.url?.path }, ["/mobile/device/issuer"])
+        }
+    }
+
+    func testMobileDraftPreferenceIncludesTheActiveAccountScope() async throws {
+        let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: "testing", session: session)
+        ServerRequestStub.reset { request in
+            XCTAssertEqual(request.url?.path, "/api/mobile-history")
+            return (200, Data(#"{"account":"owner","historyGeneration":3,"draftPrompts":true}"#.utf8))
+        }
+        let scope = try await client.mobileHistoryScope()
+        XCTAssertEqual(scope.draftPrompts, true)
+        ServerRequestStub.reset { request in
+            XCTAssertEqual(request.url?.path, "/api/mobile-history/draft-prompts")
+            let body = ServerRequestStub.body(of: request)
+            XCTAssertEqual(body?["account"] as? String, "owner")
+            XCTAssertEqual(body?["historyGeneration"] as? Int, 3)
+            XCTAssertEqual(body?["draftPrompts"] as? Bool, false)
+            return (200, Data(#"{"account":"owner","historyGeneration":3,"draftPrompts":false}"#.utf8))
+        }
+        let updated = try await client.setDraftPrompts(false, scope: scope)
+        XCTAssertEqual(updated.draftPrompts, false)
+    }
+
     func testDeviceLoginUsesOnlyThePublicCodeInTheBrowser() async throws {
         let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
         let email = "user@example.invalid"
@@ -82,6 +130,8 @@ final class ServerPairingTests: XCTestCase {
             XCTAssertEqual(ServerRequestStub.body(of: request)?["client"] as? String, "companion")
             return (200, Data(#"{"issuer":"\#(trusted)"}"#.utf8))
         }
+        let supported = await client.offersBrowserSignIn()
+        XCTAssertTrue(supported)
         let securityURL = try await client.mobileSecurityURL()
         XCTAssertEqual(securityURL.absoluteString, trusted + "/account")
         for issuer in ["http://example.com", "https://evil@test.invalid", "https://example.com/login", "https://startupbot-accounts.startupbot-pilot-038904.workers.dev.example.org", "https://startupbot-accounts.startupbot-pilot-038904.workers.dev"] {
@@ -104,6 +154,11 @@ final class ServerPairingTests: XCTestCase {
             }
             let result = try await client.pollMobileDevice(device, email: email, allowDrafts: false)
             XCTAssertNil(result)
+            ServerRequestStub.reset { request in
+                XCTAssertEqual(ServerRequestStub.body(of: request)?["desktopDrafts"] as? String, "confirm")
+                return (202, Data("{}".utf8))
+            }
+            _ = try await client.pollMobileDevice(device, email: email, allowDrafts: true)
             for (status, terminal) in [(401, true), (410, true), (429, false), (503, false)] {
                 ServerRequestStub.reset { _ in (status, Data("{}".utf8)) }
                 do {
@@ -144,6 +199,20 @@ final class ServerPairingTests: XCTestCase {
             XCTFail("Expected code request to fail")
         } catch let error as MobileAuthError {
             XCTAssertEqual(error.reason, .sendUnconfirmed)
+        }
+        for (body, expected) in [
+            (#"{"error":"browser_required"}"#, MobileAuthFailure.browserRequired),
+            (#"{"error":"not_invited"}"#, .browserRequired),
+            (#"{"error":"origin_denied","message":"browser_required"}"#, .codeDenied),
+            ("browser_required", .codeDenied)
+        ] {
+            ServerRequestStub.reset { _ in (403, Data(body.utf8)) }
+            do {
+                _ = try await client.requestMobileCode(email: "user@example.invalid")
+                XCTFail("Expected email sign-in to be refused")
+            } catch let error as MobileAuthError {
+                XCTAssertEqual(error.reason, expected)
+            }
         }
         ServerRequestStub.reset { _ in (200, Data(#"{"desktopHandoff":true}"#.utf8)) }
         let success = try await client.requestMobileCode(email: "user@example.invalid")

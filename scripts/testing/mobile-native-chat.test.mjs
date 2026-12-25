@@ -505,6 +505,30 @@ it("finishes an accepted native turn after the phone disconnects without chargin
   expect(fixture.generations).toHaveLength(1);
 });
 
+it("updates an already connected native roster after an account web rename and deletion", async () => {
+  const token = await signIn("alice"), web = await fixture.login("alice");
+  const roster = async () => (await (await request(token,"/api/bots")).json()).bots[0];
+  const root = await roster();
+  const {bot} = await (await request(token,"/api/bots/"+root.id+"/tasks",{title:"Second"})).json();
+  const thread = bot.threadId;
+  const feed = await previewFeed(token);
+  try {
+    const initial = await feed.next();
+    expect(initial).toMatchObject({kind:"hello",resumed:false});
+    expect((await fixture.call("/rename",web,{account:"alice",thread,title:"Updated on web"})).status).toBe(200);
+    const renamed = await feed.next();
+    expect(renamed).toMatchObject({kind:"hello",resumed:false});
+    expect(renamed.cursor).not.toBe(initial.cursor);
+    expect((await roster()).tasks.find(row => row.threadId === thread)?.title).toBe("Updated on web");
+    expect((await fixture.call("/delete",web,{account:"alice",thread})).status).toBe(200);
+    const deleted = await feed.next();
+    expect(deleted).toMatchObject({kind:"hello",resumed:false});
+    expect(deleted.cursor).not.toBe(renamed.cursor);
+    expect((await roster()).tasks.map(row => row.threadId)).toEqual([root.threadId]);
+    expect(fixture.generations).toHaveLength(0);
+  } finally { await feed.close(); }
+});
+
 it("deletes and renames tasks only in their owning native roster", async () => {
   const token = await signIn("alice");
   const { bots:[root] } = await (await request(token,"/api/bots")).json();
@@ -631,7 +655,9 @@ it("exports a whole private mobile conversation in the formats the original shar
   const alice = await signIn("alice");
   const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
   const insert = fixture.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)");
-  for (let i=0; i<54; i++) insert.run("alice",bot.threadId,randomUUID(),"Hỏi "+i,"Trả lời "+i,i);
+  fixture.ledger.tx(() => {
+    for (let i=0; i<54; i++) insert.run("alice",bot.threadId,randomUUID(),"Hỏi "+i,"Trả lời "+i,i);
+  });
   expect(bot).toMatchObject({name:"Ken",title:"CEO"});
   const route = "/api/threads/"+bot.threadId+"/export";
   const json = await request(alice,route+"?format=json");
@@ -929,6 +955,9 @@ it("replays an explicit model on a computer-needed receipt without charging for 
   expect((await request(alice,path,body)).status).toBe(200);
   expect((await request(alice,path,body)).status).toBe(200);
   expect((await request(alice,path,{...body,model:"another/model"})).status).toBe(409);
+  const history = await (await request(alice,"/api/threads/"+bot.threadId+"/messages")).json();
+  expect(history.messages).toMatchObject([{role:"user"},{role:"bot",computerNeeded:true}]);
+  expect(history.messages[0]).not.toHaveProperty("computerNeeded");
   expect(fixture.generations).toEqual([]);
 });
 
@@ -1038,6 +1067,29 @@ it.each(["interrupted","stopped"])("does not infer a legacy preference from a ne
   expect(db.prepare("SELECT model FROM mobile_thread_models WHERE owner=? AND thread=?").get(account,thread)).toBeUndefined();
   expect(await (await send({})).text()).toContain("complete");
   expect(fixture.generations.map(g => g.model)).toEqual([alternate.model,fixture.config.model]);
+});
+
+it("confirms only a scoped pre-admission credit refusal, then accepts one explicit retry after funding", async () => {
+  const token = await signIn("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const threadId = bot.threadId;
+  const path = "/api/bots/"+bot.id+"/scoped-messages";
+  const page = await (await request(token,"/api/threads/"+threadId+"/messages?limit=1")).json();
+  const scope = {account:page.account,historyGeneration:page.historyGeneration,threadInstance:page.threadInstance};
+  const body = {...scope,threadId,sendId:randomUUID(),text:"Keep this draft"};
+  const wrong = await request(token,path,{...body,threadInstance:randomUUID()});
+  expect(wrong.status).toBe(409);
+  expect(await wrong.json()).not.toHaveProperty("unadmitted");
+  const refusal = await request(token,path,body);
+  expect(refusal.status).toBe(402);
+  expect(await refusal.json()).toMatchObject({error:expect.stringContaining("StartupBot"),unadmitted:{sendId:body.sendId,threadId,scope}});
+  const turn = fixture.ledger.db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?");
+  expect(turn.get("alice",body.sendId)).toBeUndefined();
+  expect(fixture.generations).toHaveLength(0);
+  fixture.grant("alice");
+  expect((await request(token,path,body)).status).toBe(200);
+  expect((await request(token,path,body)).status).toBe(200);
+  expect(fixture.generations).toHaveLength(1);
 });
 
 it("proves busy and full scoped sends were not admitted without certifying a lost acknowledgement", async () => {
@@ -1558,6 +1610,49 @@ it("reads only the bearer owner's account usage without issuing credit or recove
   expect(await (await f.call("/account-usage",cookie,{account:"alice"})).json()).toEqual({...snapshot,byokReview:[]});
 });
 
+it("shares settled model totals across devices, respecting owner, routine cap and the payer", async () => {
+  const {ledger} = fixture;
+  const {db} = ledger;
+  const phone = await signIn("alice"), mac = await signIn("alice"), bob = await signIn("bob");
+  fixture.grant("alice");
+  fixture.grant("bob");
+  const cookie = await fixture.login("alice");
+  const now = Date.now();
+  const grant = (owner,id,model,input,output,cost,state="settled") => {
+    db.prepare("INSERT INTO requests(owner,id,fingerprint,state,created,cost) VALUES (?,?,?,?,?,?)").run(owner,id,"fixture",state,now,cost);
+    db.prepare("INSERT INTO usage_details(owner,requestId,model,input,output) VALUES (?,?,?,?,?)").run(owner,id,model,input,output);
+  };
+  grant("alice","first","fixture/alpha",17,21,900);
+  grant("alice","second","fixture/alpha",1,2,11);
+  grant("alice","third","fixture/beta",30,40,15);
+  grant("alice","hold","fixture/pending",400,800,null,"held");
+  grant("bob","first","fixture/other",1000,2000,50);
+  db.prepare("INSERT INTO managed_routine_charges VALUES ('alice','first',500,900,?)").run(now);
+  const personal = db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,cost,input,output,provider) VALUES ('alice',?,?,?,'hidden-key-hash',100,?,?,?,?)");
+  personal.run("own",now,"fixture/alpha",7,4,5,"openrouter");
+  personal.run("prior",now-86400000,"fixture/old",5,1,2,"openrouter");
+  personal.run("direct",now,"fixture/direct",9,null,12,"openai-direct");
+  const read = async token => (await fetch(fixture.url+"/api/account-usage?account=alice",
+    {headers:{authorization:"Bearer "+token,"x-startupbot-usage":"models-v1"}})).json();
+  const first = await read(phone);
+  expect(first).toEqual(await read(mac));
+  expect(first.breakdown).toEqual((await (await fixture.call("/account-usage",cookie,{account:"alice",details:"models-v1"})).json()).breakdown);
+  expect(first.breakdown).toEqual([
+    {source:"wallet",input:48,output:63,tokens:111,cost:526,models:[
+      {model:"fixture/alpha",input:18,output:23,tokens:41,cost:511},
+      {model:"fixture/beta",input:30,output:40,tokens:70,cost:15}]},
+    {source:"openrouter",input:4,output:5,tokens:9,cost:7,models:[
+      {model:"fixture/alpha",input:4,output:5,tokens:9,cost:7}]},
+    {source:"openai-direct",input:null,output:12,tokens:null,cost:9,models:[
+      {model:"fixture/direct",input:null,output:12,tokens:null,cost:9}]},
+  ]);
+  const wallet = ledger.summary("alice");
+  expect(first.breakdown[0]).toMatchObject(wallet.usage);
+  expect((await read(bob)).breakdown).toMatchObject([{source:"wallet",cost:50,tokens:3000}]);
+  expect(JSON.stringify(first)).not.toContain("hidden-key-hash");
+  expect(fixture.generations).toEqual([]);
+});
+
 it("applies expiry, disabled extra spending, negative balances and paused trials to native usage", async () => {
   const f = fixture, {db} = f.ledger;
   const token = await signIn("alice");
@@ -1630,4 +1725,16 @@ it("moves only outstanding personal OpenRouter holds across UTC midnight", async
   expect(await read()).toMatchObject({byokTodayUTC:{settled:0,pending:0},byokPendingBeforeTodayUTC:250000});
   db.prepare("UPDATE mobile_byok_usage SET cost=100 WHERE owner='alice' AND id=?").run(id);
   expect(await read()).toMatchObject({byokTodayUTC:{settled:0,pending:0},byokPendingBeforeTodayUTC:0});
+});
+
+it("shows recovery guidance without resubmitting a native turn when the provider outcome is unknown", async () => {
+  const token = await signIn("alice");
+  fixture.grant("alice");
+  const { bots: [bot] } = await (await request(token, "/api/bots")).json();
+  fixture.behavior.chatRejection = 503;
+  const turn = { threadId: bot.threadId, sendId: randomUUID(), text: "What is the capital of Canada?" };
+  const reply = await request(token, "/api/bots/" + bot.id + "/messages", turn);
+  expect(reply.status).toBe(503);
+  expect(await reply.json()).toEqual({ error: "Response interrupted. Check the conversation before sending again." });
+  expect(fixture.ledger.db.prepare("SELECT count(*) AS n FROM requests WHERE owner=? AND id=?").get("alice", turn.sendId).n).toBe(1);
 });

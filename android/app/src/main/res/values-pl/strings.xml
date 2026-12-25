@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">Połącz z komputerem</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">Na komputerze otwórz menu konta w StartupBot i wybierz „Połącz telefon”.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Połącz się z komputerem w dogodnym momencie</string>
-    <string name="ui_onboardingcopy_welcome_connect">Połącz z komputerem</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Zbuduj swój zespół AI</string>
     <string name="ui_one_time">Jednorazowo</string>
     <string name="ui_open">Otwórz</string>
@@ -239,6 +238,7 @@
     <string name="ui_schedule">Harmonogram</string>
     <string name="ui_search">Szukaj</string>
     <string name="ui_search_apps">Szukaj aplikacji</string>
+    <string name="ui_search_hint">Szukaj · @ dla botów</string>
     <string name="ui_search_threads">Szukaj wątków</string>
     <string name="ui_section_name">Nazwa sekcji</string>
     <string name="ui_select_text">Zaznacz tekst</string>
@@ -498,6 +498,10 @@
     <string name="twin_profile_revised">Poprawiona odpowiedź</string>
     <string name="twin_profile_review">Zapisz do sprawdzenia</string>
     <string name="phone_twin_sensitive">Przed zapisaniem usuń dane logowania lub płatności. Zablokowanej treści nie zapisano.</string>
+    <string name="usage_account">Konto</string>
+    <string name="usage_billing">Rozliczenia</string>
+    <string name="usage_see_plans">Zobacz plany AI</string>
+    <string name="usage_plans_account">W przeglądarce zaloguj się na to samo konto StartupBot.</string>
     <string name="usage_title">Saldo i zużycie</string>
     <string name="usage_available">Dostępne dla AI</string>
     <string name="usage_expiry">Najbliższy termin wygaśnięcia środków</string>
@@ -528,7 +532,7 @@
     <string name="mobile_sign_in">Zaloguj się</string>
     <string name="mobile_send_code">Wyślij kod e-mailem</string>
     <string name="mobile_sign_in_again">Zaloguj się ponownie, aby kontynuować rozmowę</string>
-    <string name="mobile_save_history">Zapisuj czaty na moim koncie (wymagane)</string>
+    <string name="mobile_save_history">Czaty są automatycznie zapisywane na Twoim koncie. Zapisywanie jest obowiązkowe.</string>
     <string name="mobile_allow_drafts">Wysyłaj na mój komputer docelowy zadania dla wersji desktopowej jako szkice</string>
     <string name="mobile_sign_out">Wyloguj się</string>
     <string name="mobile_logout_confirmation">Usunąć konto z telefonu i poprosić serwer o zakończenie tej sesji?</string>
@@ -581,6 +585,25 @@
     <string name="always_on_notification_title">StartupBot działa w tle</string>
     <string name="always_on_notification_text">Połączenie w tle jest włączone.</string>
     <string name="ui_room_council">Rada AI</string>
+    <string name="ui_council_setup">Wybierz prezesa i 2–3 doradców z różnymi modelami. Zapisanie doda boty do grupy.</string>
+    <string name="ui_council_twin">AI Twin używa tylko odpowiedzi zatwierdzonych dla tej grupy. Skonfiguruj je w AI Twin na komputerze.</string>
+    <string name="ui_council_missing">Wybierz jednego prezesa i 2–3 doradców. Każdy bot musi używać innego aktywnego modelu. Nie wywołano AI.</string>
+    <string name="ui_ken_status_notes">Notatki</string>
+    <string name="ui_ken_status_source">Źródło</string>
+    <string name="ui_ken_status_title">Status</string>
+    <string name="ui_ken_status_progress">Postęp</string>
+    <string name="ui_ken_status_blocker">Przeszkoda</string>
+    <string name="ui_ken_status_next">Kolejny krok</string>
+    <string name="ui_ken_status_updated">Zaktualizowano</string>
+    <string name="ui_ken_status_closed">Zamknięte</string>
+    <string name="ui_ken_status_waiting">Czeka na Ciebie</string>
+    <string name="ui_ken_status_working">W toku</string>
+    <string name="ui_ken_status_blocked">Zablokowane</string>
+    <string name="ui_ken_status_issue">Problem</string>
+    <string name="ui_ken_status_reply">Odpowiedziano</string>
+    <string name="ui_ken_status_open">Otwarte</string>
+    <string name="ui_ken_status_close">Zamknij</string>
+    <string name="ui_room_ken_board">Rada Kena · 5–7 wywołań AI, dodatkowe tokeny</string>
     <string name="ui_room_council_critique">Dodaj rundę krytycznej oceny</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Zapytaj AI Twin</string>
@@ -609,6 +632,15 @@
     <string name="settings_unpaired">Ten telefon nie jest sparowany z komputerem.</string>
     <string name="settings_always_on">Włączone</string>
     <string name="usage_plan_draft">Przygotuj szkic odpowiedzi w ramach limitu planu</string>
+    <string name="usage_detail_tokens">Łączna liczba tokenów</string>
+    <string name="usage_detail_input">Wejście</string>
+    <string name="usage_detail_output">Wyjście</string>
+    <string name="usage_detail_models">Według modelu</string>
+    <string name="usage_detail_period">Bieżący okres</string>
+    <string name="usage_detail_lifetime">Od początku</string>
+    <string name="usage_detail_today">Dzisiaj (UTC)</string>
+    <string name="share_google_analytics">Pomóż ulepszać StartupBot</string>
+    <string name="google_analytics_details">Google Analytics otrzymuje dane o użyciu funkcji, losowy identyfikator instalacji i po zalogowaniu pseudonimowy identyfikator konta. Bez wiadomości, plików ani kluczy.</string>
     <string name="pairing_camera_denied">Zezwól na dostęp do aparatu, aby zeskanować kod QR do parowania wyświetlany przez aplikację StartupBot. Możesz też wrócić i ręcznie wpisać adres i kod.</string>
     <string name="pairing_camera_failed">Nie udało się uruchomić aparatu. Spróbuj zeskanować kod QR aplikacją Aparat w telefonie lub wpisz adres i kod ręcznie.</string>
 </resources>

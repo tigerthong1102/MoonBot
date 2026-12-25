@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Ported from upstream's provider contracts with Promises for Effect and listeners for Stream; shapes and names are kept.
 
 import type { ApprovalMode } from "../shared/approval-mode.ts";
@@ -582,9 +583,14 @@ export interface ModelCatalog {
   otherModels?: Array<{ id: string; label: string; custom?: boolean }>;
   hermesCompatibility?: import("../shared/hermes-compatibility.ts").HermesCompatibility;
   default: string;
+  /** An empty default is intentional: discovered chat models may still be chosen explicitly, but never as a guessed automatic default. */
+  defaultIsAuthoritative?: true;
   options: Array<{
     id: string;
     label: string;
+    tokenRates?: import("../shared/openrouter-catalog-price.ts").TokenRates;
+    /** Produced only for a verified, eligible API price, not for subscription or unknown models. */
+    priceApplicable?: boolean;
     custom?: boolean;
     loaded?: boolean;
     /** Upstream provider id (e.g. "zai"), shown as a badge so BYOK duplicates stay distinguishable. */

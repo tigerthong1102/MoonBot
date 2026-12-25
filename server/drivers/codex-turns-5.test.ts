@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Codex turns on the fake CLI, part 5; the fixture is server/testing/codex-driver-turns.ts.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
@@ -398,7 +399,8 @@ describe("CodexDriver turns (fake app-server)", () => {
       const { pid } = seen();
       await removeTempDir(gate);
       const { turnId } = await fx.instance.adapter.sendTurn({ threadId: "t-stop", text: "two", resumeCursor: "codex-thread-1" });
-      await expect.poll(() => methods("turn/start")).toHaveLength(2);
+      await fx.recorder.until((event) => event.type === "item.started" && event.turnId === turnId);
+      expect(methods("turn/start")).toHaveLength(2);
       expect(fx.instance.adapter.enginePid?.("t-stop")).toBe(pid);
       await fx.instance.adapter.interruptTurn("t-stop");
       await expect(fx.recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId)).resolves.toMatchObject({ ok: false, stopReason: "interrupted" });

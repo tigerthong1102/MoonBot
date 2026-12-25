@@ -1,4 +1,7 @@
-import type { AppSettingsSection, BotSettingsSection } from "./settings-sections";
+import type { WebFileParts } from "../../shared/browser-documents";
+import { threadApprovalModes } from "./thread-approval-modes"; export { threadApprovalModes };
+import { used, acceptedModel } from "@/lib/update-events";
+/* Modified for StartupBot. */ import type { AppSettingsSection, BotSettingsSection } from "./settings-sections";
 export type { AppSettingsSection, BotSettingsSection, SettingsPageId } from "./settings-sections";
 import { taskPatchFields, type TaskUpdatePatch } from "./task-update-patch";
 export type { TaskUpdatePatch } from "./task-update-patch";
@@ -12,6 +15,8 @@ import { appendPeripheralUpdate, peripheralUpdate } from "./peripheral-snapshot"
 import { followHeldTails, noteAppPagePatch } from "./held-tails";
 export { MESSAGE_PAGE_SIZE } from "./message-history";
 import { addForkOptimistic, reduceForkPanel, removeForkOptimistic, runForkEffect, type ForkPanelAction, type ForkPanelState } from "./fork-panel";
+import { rememberPictures } from "@/lib/browser-sent-pictures";
+import { startBrowserTurn } from "@/lib/browser-turns";
 import { use, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createAppStore } from "./app-store"; import { readOneBot } from "./bot-read"; import { sameJson } from "./same-json"; import { forgetSharedSession } from "@/lib/session-reuse"; import { StoreContext, StoreSourceContext } from "./store-context";
 import { flushSync } from "react-dom";
@@ -24,8 +29,9 @@ import type { NotificationLogEntry } from "../../shared/notification";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import { bumpThreadUpdatedAt, mergeTaskStamps, rewindThreadUpdatedAt } from "./thread-stamps";
 import { botOpensTo, closeTrayUnlessShown, closeUnpinnedTray, focusSwitchedWait, openBot, openThread, visibleNotificationThread, withRememberedTrayPin } from "./thread-navigation";
-import { patchGroupTask } from "./thread-edits"; import { unreadBeyondFrame, wholeBotFrame } from "./bot-thread-frame";
+import { applyGroupPatch, groupPatchPath, patchGroupTask } from "./thread-edits"; import { unreadBeyondFrame, wholeBotFrame } from "./bot-thread-frame";
 import type { EngineInstall } from "./engine-install"; import { holdRestoredUnread, launchNavigation } from "./read-visible";
+import { roomAdvisorText } from "@/lib/room-advisors";
 import { leafAfterOptimisticRollback, optimisticMessageId, optimisticUserMessage, sendArrived, sendReconciled } from "./optimistic-send";
 import { patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
 import { createdBotSnapshot } from "./created-bot-snapshot";
@@ -123,7 +129,8 @@ export type SecretRequestCardData = Omit<import("../../shared/wire").SecretReque
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../shared/wire").WireMessage, "widget" | "app" | "automated" | "waitId" | "fromApp" | "pointed" | "routedBy" | "quickModel" | "automation" | "publishedPage" | "template" | "media" | "sender" | "setupSuggestion" | "settingsCard" | "emailDraft" | "draftBlock" | "helperIntro" | "helperFollowup" | "setupOffer" | "savedSteps" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "reach" | "handoffRefused" | "sentDirectly" | "doneWhen" | "checkBack" | "checkRound" | "handoff" | "bugReport" | "engineCompaction" | "itemId" | "stoppedBy" | "askedBy" | "spawn" | "subagent" | "workBotRouting" | "workBotExecutionUncertain" | "workBotReviewHold" | "workBotCopy"> {
+export interface Message extends Pick<import("../../shared/wire").WireMessage, "kenDecision" | "widget" | "app" | "automated" | "waitId" | "fromApp" | "pointed" | "routedBy" | "quickModel" | "automation" | "publishedPage" | "template" | "media" | "sender" | "setupSuggestion" | "settingsCard" | "emailDraft" | "draftBlock" | "helperIntro" | "helperFollowup" | "setupOffer" | "savedSteps" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "reach" | "handoffRefused" | "sentDirectly" | "doneWhen" | "checkBack" | "checkRound" | "handoff" | "bugReport" | "engineCompaction" | "itemId" | "stoppedBy" | "askedBy" | "spawn" | "subagent" | "workBotRouting" | "workBotExecutionUncertain" | "workBotReviewHold" | "workBotCopy"> {
+  webDocuments?: WebFileParts; webPhoto?: boolean; webGallery?: {names: string[]; auto: boolean};
   id: string;
   role: "bot" | "user";
   kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "burst" | "digest" | "compaction" | "call" | "widget" | "app" | "subagent";
@@ -169,7 +176,7 @@ export interface Message extends Pick<import("../../shared/wire").WireMessage, "
 
 export type GroupDefaultResponder = import("../../shared/wire").GroupDefaultResponder;
 
-export interface Group extends Pick<WireGroup, "memberContext" | "queue" | "chiefAbsent" | "farMembers" | "turnsPerMember" | "defaultKind" | "crossDepartment" | "councilAvailable"> {
+export interface Group extends Pick<WireGroup, "sharedSkills" | "memberContext" | "queue" | "chiefAbsent" | "farMembers" | "turnsPerMember" | "defaultKind" | "crossDepartment" | "councilAvailable" | "kenBoardAvailable" | "kenReviewsAvailable" | "kenBoardState" | "kenBoardIds"> {
   usage?: GroupThreadUsage | null;
   id: string;
   threadId: string;
@@ -199,7 +206,7 @@ export interface Group extends Pick<WireGroup, "memberContext" | "queue" | "chie
   hasMore?: boolean;
 }
 
-export interface GroupTask {
+export interface GroupTask extends Pick<import("../../shared/wire").GroupTask, "kenBrief" | "kenPulse"> {
   threadId: string;
   unread?: boolean;
   lastReadMessageId?: string;
@@ -217,12 +224,7 @@ export interface GroupTask {
   busyBotId?: string | null;
 }
 
-export interface ModelSelection {
-  instanceId: string;
-  model: string;
-  effort?: EffortLevel;
-  variant?: string;
-}
+export type ModelSelection = import("../../shared/wire").ModelSelection;
 
 export interface Task extends Pick<WireTask, "heldUnread" | "private" | "shared" | "sharedWith" | "setupRequest" | "inbox" | "openAsks" | "askedBy" | "handoff" | "sideOf" | "contextMode" | "machine" | "dueDate" | "doneWhen"> {
   waitingForTeammates?: boolean; sharedChat?: true;
@@ -282,7 +284,7 @@ export interface TaskUsage {
   context?: { tokens: number; window?: number };
 }
 
-export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" | "mascotBodyColor" | "mascotMaterial" | "access" | "yourAccess" | "onlyPeopleAdded" | "departmentShared" | "departmentPlusPeople" | "voicePlaybackRate" | "liveOverride" | "newThreadModel" | "groupUsername"> {
+export interface Bot extends DefaultBotFields, Pick<WireBot, "councilRole" | "mascotFaceColor" | "mascotBodyColor" | "mascotMaterial" | "access" | "yourAccess" | "onlyPeopleAdded" | "departmentShared" | "departmentPlusPeople" | "voicePlaybackRate" | "liveOverride" | "newThreadModel" | "groupUsername"> {
   toolScope?: ToolScope;
   waitingForTeammates?: boolean;
   id: string;
@@ -308,7 +310,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" |
   busy?: boolean;
   activity?: "working" | "waiting-on-you" | "idle" | "no-signal" | "dead" | "parked.computer";
   turnStartedAt?: number | null;
-  modelSelection: ModelSelection; imageModelSelection?: ModelSelection;
+  modelSelection: ModelSelection; imageModelSelection?: ModelSelection; webBackupModel?: ModelSelection | null;
   computer?: "cloud" | "vm" | "local" | "browser" | "off";
   cloudBackend?: CloudBackend;
   autoStartVps?: boolean;
@@ -359,12 +361,6 @@ export interface BotProject {
 
 export type ProjectUpdatePatch = { name?: string; emoji?: string | null };
 
-export function threadApprovalModes(bot: Pick<Bot, "approvalMode" | "autoApprove" | "tasks">): ApprovalMode[] {
-  return (bot.tasks ?? []).map((task) => approvalModeFor({
-    approvalMode: task.approvalMode ?? (task.autoApprove === undefined ? bot.approvalMode : undefined),
-    autoApprove: task.autoApprove ?? bot.autoApprove,
-  }));
-}
 
 export function currentTaskBot(bot: Bot, threadId = bot.threadId): Bot {
   const task = bot.tasks?.find((candidate) => candidate.threadId === threadId);
@@ -426,7 +422,7 @@ export interface InstanceInfo extends InstanceEndpointInfo {
   aiTest?: import("../../shared/ai-ranking").AiTestState;
   /** Why it didn't answer: in plain words when it said (signed out, a used-up limit…), and as a word from a fixed list. */
   aiTestError?: string; aiTestReason?: import("../../shared/ai-ranking").AiTestReason;
-  models: { otherModels?: Array<{ id: string; label: string; custom?: boolean }>; hermesCompatibility?: import("../../shared/hermes-compatibility").HermesCompatibility; default: string; options: Array<{ id: string; label: string; custom?: boolean; loaded?: boolean; provider?: string; variants?: ModelVariantOption[]; effortLevels?: readonly EffortLevel[]; orgBlocked?: true; unavailableInChat?: true; needsCliUpdate?: string; local?: import("../../shared/local-model").LocalModelFacts }> };
+  models: { otherModels?: Array<{ id: string; label: string; custom?: boolean }>; hermesCompatibility?: import("../../shared/hermes-compatibility").HermesCompatibility; default: string; options: Array<{ id: string; label: string; tokenRates?: import("../../shared/openrouter-catalog-price").TokenRates; custom?: boolean; loaded?: boolean; provider?: string; variants?: ModelVariantOption[]; effortLevels?: readonly EffortLevel[]; orgBlocked?: true; unavailableInChat?: true; needsCliUpdate?: string; local?: import("../../shared/local-model").LocalModelFacts }> };
   capabilities?: {
     computerMcp?: boolean;
     agentsMcp?: boolean;
@@ -596,6 +592,7 @@ export type Action =
   | { type: "createGroup"; memberIds: string[]; name?: string; section?: string; setup?: { bulletin: string; defaultResponder: GroupDefaultResponder } }
   | {
       type: "sendGroup";
+      webImage?: string | string[]; webPhotoOnly?: boolean; webPhotoHistory?: boolean[]; webDocuments?: WebFileParts;
       groupId: string;
       text: string;
       sendId?: string;
@@ -608,6 +605,7 @@ export type Action =
   | {
       type: "patchGroup";
       groupId: string;
+      threadId?: string;
       patch: Partial<Pick<Group, "name" | "bulletin" | "description" | "memberIds" | "defaultResponder" | "turnsPerMember" | "pinnedMessageId" | "section">>;
     }
   | { type: "deleteGroup"; groupId: string }
@@ -630,6 +628,7 @@ export type Action =
   | { type: "select"; id: string; keepPanel?: boolean }
   | {
       type: "send";
+      webImage?: string | string[]; webPhotoOnly?: boolean; webPhotoHistory?: boolean[]; webDocuments?: WebFileParts;
       workBotUploadReceipts?: string[];
       botId: string;
       text: string;
@@ -910,7 +909,7 @@ function reduceApp(state: AppState, action: Action): AppState {
     case "showChat":
       return state.activeView === "chat" ? state : { ...state, activeView: "chat" };
     case "forkMessage": case "openForkPanel": case "forkPanelLoaded": case "forkPanelLoadFailed":
-    case "forkPanelMessage": case "forkPanelActive": case "closeForkPanel":
+    case "forkPanelRefresh": case "forkPanelMessage": case "forkPanelActive": case "closeForkPanel":
       return reduceForkPanel(state, action);
     case "showTeamMap":
     case "showFiles": case "showWebPanel": case "showPublishedApps": case "showSkillBurgers": case "showTeamFiles": case "showAnnouncements": case "showSkills":
@@ -1544,10 +1543,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       return threadId ? switchBotBranch(bumpTranscriptGeneration(state, threadId), action.botId, threadId, action.messageId) : state;
     }
     case "patchGroup":
-      return {
-        ...state,
-        groups: state.groups.map((g) => (g.id === action.groupId ? { ...g, ...action.patch } : g)),
-      };
+      return applyGroupPatch(state, action);
     case "pendingQueued": {
       if (state.consumedQueueIds[action.queueId]) {
         const consumedQueueIds = { ...state.consumedQueueIds };
@@ -1612,7 +1608,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       const threadId = action.threadId ?? bot?.threadId;
       if (!bot || threadId !== bot.threadId) return animated;
       if (bot.messages.some((message) => message.sendId === action.sendId)) return animated;
-      const message = optimisticUserMessage(action.text, action.sendId, action.replyToId, bot.activeLeafId);
+      const message = optimisticUserMessage(action.text, action.sendId, action.replyToId, bot.activeLeafId, undefined, action.webDocuments);
       message.optimisticThreadOrderAt = bot.tasks?.find((task) => task.threadId === threadId)?.lastThreadOrderAt;
       return bumpThreadUpdatedAt(updateBot(animated, bot.id, (current) => ({
         ...current,
@@ -1746,6 +1742,7 @@ function reduceApp(state: AppState, action: Action): AppState {
         action.replyToId,
         null,
         action.mode ?? "chat",
+        action.webDocuments,
       );
       message.optimisticThreadOrderAt = group.tasks?.find((task) => task.threadId === threadId)?.lastThreadOrderAt;
       const stamped = bumpThreadUpdatedAt(withPanel, threadId, message.at, threadId === group.threadId);
@@ -2159,10 +2156,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (action.type === "botPatched") action = { ...action, bot: withTaskWrites(action.bot) };
       if (action.type === "openForkPanel" && !action.loadId) action = { ...action, loadId: randomUuid() };
       if ((action.type === "send" || action.type === "sendGroup" || action.type === "editMessage") && !action.sendId) action = { ...action, sendId: randomUuid() };
+      if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && (action.type === "send" || action.type === "sendGroup")
+          && action.webImage && action.sendId && action.threadId) {
+        rememberPictures(action.threadId, action.sendId, action.webImage, action.webPhotoOnly, action.webPhotoHistory);
+      }
       const botBeforeUpdate =
         action.type === "updateBot" || action.type === "setModel"
           ? stateRef.current.bots.find((candidate) => candidate.id === action.botId)
           : undefined;
+      if (action.type==="setModel" && botBeforeUpdate?.modelSelection?.model !== action.selection.model) used("switch");
       const botBeforeSend = action.type === "send" ? stateRef.current.bots.find((candidate) => candidate.id === action.botId) : undefined;
       const leafBeforeEdit = action.type === "editMessage" ? stateRef.current.bots.find((candidate) => candidate.id === action.botId)?.activeLeafId ?? null : null;
       const executionBotsBeforeAction = (() => {
@@ -2227,9 +2229,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           api(`/api/routines/${action.routineId}`, { method: "DELETE" }).catch(showError);
           break;
         case "runRoutine":
+          used("start.automation");
           void waitForExecutionSettings(executionBotsBeforeAction)
             .then(() => api(`/api/routines/${action.routineId}/run`, { method: "POST" }))
-            .then(({ run }) => action.onStarted?.(run))
+            .then(({ run }) => { used("routine"); action.onStarted?.(run); })
             .catch((error) => {
               if (action.onError) action.onError(error);
               else showError(error);
@@ -2294,13 +2297,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             return sendArrived(panel?.kind === "bot" && panel.ownerId === action.botId && panel.threadId === threadId
               ? panel.messages : stateRef.current.bots.find((bot) => bot.id === action.botId && bot.threadId === threadId)?.messages, sendId);
           };
+          const endWebTurn = import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? startBrowserTurn(threadId,sendId) : undefined;
           void waitForExecutionSettings(botBeforeSend ? [botBeforeSend] : [], threadId)
             .then(() => sendReconciled(() => api(`/api/bots/${action.botId}/messages`, {
                 method: "POST",
-                body: JSON.stringify({ text: action.text, replyToId: action.replyToId, threadId, sendId, workBotUploadReceipts: action.workBotUploadReceipts, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.apps?.length ? { apps: action.apps } : {}) }),
+                body: JSON.stringify({ ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && botBeforeSend && { webDocuments: action.webDocuments, webImage: action.webImage, webPhotoHistory: action.webPhotoHistory, webPhotoOnly: action.webPhotoOnly, webBackupModel: botBeforeSend.webBackupModel,
+                  webSelection: (action.webImage && botBeforeSend.imageModelSelection) || currentTaskBot(botBeforeSend, threadId).modelSelection }),
+                  text: action.text, replyToId: action.replyToId, threadId, sendId, workBotUploadReceipts: action.workBotUploadReceipts, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.apps?.length ? { apps: action.apps } : {}) }),
               }), arrived))
             .then((sent) => {
+              const choice = botBeforeSend?.tasks?.find(t=>t.threadId===threadId)?.modelSelection ?? botBeforeSend?.modelSelection;
+              acceptedModel(choice?.model,stateRef.current.instances.find(i=>i.instanceId===choice?.instanceId)?.access);
               action.onAccepted?.();
+              endWebTurn?.("body" in sent && !!sent.body?.message && !sent.body.stopped);
               if (!("body" in sent)) return;
               const body = sent.body;
               if (body?.transferred === true && typeof body.threadId === "string" && typeof body.queueId === "string") {
@@ -2324,6 +2333,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }
             })
             .catch((error) => {
+              endWebTurn?.(false);
               if (threadId) {
                 rawDispatch({ type: "optimisticMessageRemoved", threadId, sendId });
               }
@@ -2333,23 +2343,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         }
         case "editMessage": {
-          const threadId =
-            action.threadId ?? stateRef.current.bots.find((bot) => bot.id === action.botId)?.threadId;
+          const threadId = action.threadId ?? stateRef.current.bots.find((bot) => bot.id === action.botId)?.threadId;
           const sendId = action.sendId ?? randomUuid();
+          const endWebTurn = import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? startBrowserTurn(threadId,sendId) : undefined;
           void waitForExecutionSettings(executionBotsBeforeAction, threadId)
             .then(() => api(`/api/bots/${action.botId}/messages/${action.messageId}/edit`, {
               method: "POST",
-              body: JSON.stringify({ text: action.text.trim(), threadId, sendId }),
+              body: JSON.stringify({ text: action.text.trim(), threadId, sendId,
+                ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && executionBotsBeforeAction[0] && { webSelection: currentTaskBot(executionBotsBeforeAction[0], threadId).modelSelection }) }),
             }))
             .then((body) => {
-              if (body?.message && threadId) {
-                rawDispatch({ type: "messageAdded", threadId, message: body.message });
-              }
+              endWebTurn?.(!!body?.message && !body.stopped);
+              if (body?.message && threadId) rawDispatch({ type: "messageAdded", threadId, message: body.message });
             })
             .catch((error) => {
-              if (threadId) {
-                rawDispatch({ type: "optimisticMessageRemoved", threadId, sendId, restoreLeafId: leafBeforeEdit });
-              }
+              endWebTurn?.(false);
+              if (threadId) rawDispatch({ type: "optimisticMessageRemoved", threadId, sendId, restoreLeafId: leafBeforeEdit });
               showError(error);
             });
           break;
@@ -2454,6 +2463,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "newBot": { if (stoppedAtBotLimit(stateRef.current)) break;
           // A double click lands before React paints the pending state.
           if (creatingBot || stateRef.current.botCreationPending) break;
+          used("start.agents");
           creatingBot = true;
           rawDispatch({ type: "botCreationPending", on: true });
           void import("@/lib/new-bot")
@@ -2536,19 +2546,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             .catch(showError);
           break;
         case "sendGroup": {
-          const threadId =
-            action.threadId ?? stateRef.current.groups.find((group) => group.id === action.groupId)?.threadId;
+          const groupAtSend = stateRef.current.groups.find((group) => group.id === action.groupId);
+          const threadId = action.threadId ?? groupAtSend?.threadId;
           const sendId = action.sendId ?? randomUuid();
           const arrived = () => {
             const panel = stateRef.current.forkPanel;
             return sendArrived(panel?.kind === "group" && panel.ownerId === action.groupId && panel.threadId === threadId
               ? panel.messages : stateRef.current.groups.find((group) => group.id === action.groupId && group.threadId === threadId)?.messages, sendId);
           };
+          const endWebTurn = import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? startBrowserTurn(threadId,sendId) : undefined;
           void waitForExecutionSettings(executionBotsBeforeAction)
-            .then(() => sendReconciled(() => api(`/api/groups/${action.groupId}/messages`, {
+            .then(() => sendReconciled(async () => api(`/api/groups/${action.groupId}/messages`, {
               method: "POST",
               body: JSON.stringify({
-                text: action.text,
+                ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && { webDocuments: action.webDocuments, webImage: action.webImage, webPhotoHistory: action.webPhotoHistory, webPhotoOnly: action.webPhotoOnly,
+                  webRoom: groupAtSend && [groupAtSend.memberIds,groupAtSend.defaultResponder,groupAtSend.turnsPerMember??1], webMembers: Object.fromEntries(executionBotsBeforeAction.map(b=>[b.id,(action.webImage && b.imageModelSelection)||b.modelSelection])) }),
+                text: await roomAdvisorText(action.text),
                 replyToId: action.replyToId,
                 threadId,
                 sendId,
@@ -2556,6 +2569,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }),
             }), arrived))
             .then((sent) => {
+              endWebTurn?.("body" in sent && !!sent.body?.message && !sent.body.stopped);
               if (!("body" in sent)) return;
               const body = sent.body;
               if (body?.message && typeof body.threadId === "string") {
@@ -2585,6 +2599,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }
             })
             .catch((error) => {
+              endWebTurn?.(false);
               if (threadId) {
                 rawDispatch({ type: "optimisticMessageRemoved", threadId, sendId });
               }
@@ -2594,7 +2609,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         }
         case "patchGroup":
-          api(`/api/groups/${action.groupId}`, {
+          api(groupPatchPath(action), {
             method: "PATCH",
             body: JSON.stringify(action.patch),
           }).catch(showSavedState({ groupId: action.groupId }));

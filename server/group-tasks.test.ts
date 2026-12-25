@@ -22,6 +22,158 @@ afterEach(async () => {
 });
 
 describe("channel tasks", () => {
+  it("publishes changes in each task's status without sending the room again for every message", async () => {
+    const { store } = await freshStore();
+    const { watchRoomStatus } = await import("./ken-room-status.ts");
+    const room = store.createGroup("Accounting", [store.createBot().id]);
+    const first = room.threadId;
+    const second = store.createGroupTask(room.id, "Expenses")!.threadId;
+    const states: unknown[] = [];
+    const stop = watchRoomStatus(store, () => states.push([store.roomPulse(first), store.roomPulse(second)]));
+    try {
+      for (let i = 0; i < 60; i++) {
+        store.appendMessage(first, { role: "user", kind: "text", text: String(i) });
+        await Promise.resolve();
+      }
+      expect(states).toEqual([["request", undefined]]);
+      store.appendMessage(second, { role: "user", kind: "text", text: "Check" });
+      await Promise.resolve();
+      expect(states.at(-1)).toEqual(["request", "request"]);
+      store.appendMessage(first, { role: "bot", kind: "text", text: "Reconciled" });
+      const failed = store.appendMessage(second, { role: "bot", kind: "activity", tool: { name: "Verify", ok: false } });
+      await Promise.resolve();
+      expect(states.at(-1)).toEqual(["reply", "issue"]);
+      store.patchMessage(second, failed.id, { tool: { name: "Verify", ok: true } });
+      await Promise.resolve();
+      expect(states.at(-1)).toEqual(["reply", undefined]);
+      expect(states).toHaveLength(4);
+    } finally { stop(); }
+  });
+
+  it("keeps a compact status in one task across restarts and guards stale edits", async () => {
+    const { store, Store } = await freshStore();
+    const { editKenBrief, kenRoomStatus, memberStatus } = await import("./ken-room-status.ts");
+    const bot = store.createBot();
+    const room = store.createGroup("ABC", [bot.id]);
+    const other = store.createGroup("ABC", [bot.id]);
+    const first = room.threadId;
+    const task = store.patchGroupTask(room.id, first, { title: "Orders" })!;
+    const update = { at: 0, progress: "Compared six pairs", blocker: "No advance", next: "Check ledger" };
+    for (const progress of ["x".repeat(161), "<attached-file path='secret'/>", "abc\nxyz"]) {
+      expect(() => editKenBrief(task, { ...update, progress })).toThrow();
+    }
+    const kenBrief = editKenBrief(task, update);
+    store.patchGroupTask(room.id, first, { kenBrief });
+    const sibling = store.createGroupTask(room.id, "Orders")!;
+    const message = store.appendMessage(first, { role: "user", kind: "text", text: "NEVER_FORWARD_THIS_CHAT" });
+    expect(kenRoomStatus(store, room.id, first)?.facts.last).toBe("request");
+    expect(kenRoomStatus(store, room.id, sibling.threadId)?.facts.blocker).toBeUndefined();
+    expect(kenRoomStatus(store, other.id, first)).toBeUndefined();
+    expect(kenRoomStatus(store, other.id, other.threadId)?.facts.progress).toBeUndefined();
+    expect(memberStatus(store, room, first)).toContain("No advance");
+    expect(memberStatus(store, room, first)).toContain("changes in restricted balances");
+    expect(memberStatus(store, room, first)).toContain("zero for internal transfers");
+    expect(memberStatus(store, room, sibling.threadId)).not.toContain("changes in restricted balances");
+    expect(memberStatus(store, room, first)).not.toContain(message.text);
+    store.appendMessage(first, { role: "bot", kind: "activity", tool: { name: "Sensitive input", ok: false } });
+    expect(kenRoomStatus(store, room.id, first)?.facts.last).toBe("issue");
+    store.appendMessage(first, { role: "bot", kind: "text", text: "Still checking" });
+    expect(kenRoomStatus(store, room.id, first)?.facts).toMatchObject({ last: "reply", state: "open" });
+    const next = new Store(() => ({ instanceId: "claude", model: "m" }));
+    expect(next.roomPulse(first)).toBe("reply");
+    const restored = next.groupTaskByThread(room.id, first)!;
+    expect(restored.kenBrief).toEqual(kenBrief);
+    expect(() => editKenBrief(restored, update)).toThrow();
+    const clear = editKenBrief(restored, { at: kenBrief.at, progress: "", blocker: "", next: "" });
+    expect(clear.at).toBeGreaterThan(kenBrief.at);
+    next.patchGroupTask(room.id, first, { kenBrief: clear });
+    expect(memberStatus(next, room, first)).not.toContain("No advance");
+    next.patchGroupTask(room.id, first, { archivedAt: 1 });
+    expect(kenRoomStatus(next, room.id, first)).toBeUndefined();
+  });
+
+  it("keeps an issue visible on a cold start and reads only the selected path", async () => {
+    const { store, Store } = await freshStore();
+    const group = store.createGroup("Repair", [store.createBot().id]);
+    const id = group.threadId;
+    store.appendMessage(id, { role: "bot", kind: "activity", tool: { name: "Unreachable", ok: false } });
+    const cold = () => new Store(() => ({ instanceId: "claude", model: "m" }));
+    expect(cold().roomPulse(id)).toBe("issue");
+    const ask = store.appendMessage(id, { role: "user", kind: "text", text: "Try again" });
+    expect(cold().roomPulse(id, ask.id)).toBe("issue");
+    expect(cold().roomPulse(id)).toBe("request");
+    expect(cold().roomPulse("no-such-task")).toBeUndefined();
+  });
+
+  it("briefs a newly invited member on just the last 24 active messages, warm or cold", async () => {
+    const { store, Store } = await freshStore();
+    const { memberStatus, prepareMemberStatus } = await import("./ken-room-status.ts");
+    const bot = store.createBot();
+    const group = store.createGroup("Workshop", [bot.id]);
+    const id = group.threadId;
+    const ask = () => store.appendMessage(id, { role: "user", kind: "text", text: "Check again" });
+    for (let i = 0; i < 40; i++) ask();
+    const anchor = ask();
+    const turn = prepareMemberStatus(store, group, id, bot.id);
+    store.appendMessage(id, {
+      role: "bot", kind: "text", from: { botId: bot.id, name: bot.name, color: bot.color },
+      turnTerminal: true, turnId: "stock", text: "**Progress** Stock counted\n**Risk** Low supply\n**Next** Confirm quantities",
+    });
+    turn.finalize!("stock");
+    const newcomer = store.createBot();
+    const expanded = store.patchGroup(group.id, { memberIds: [bot.id, newcomer.id] })!;
+    const { buildSystemPrompt } = await import("./system-prompt.ts");
+    const prompt = (text: string) => buildSystemPrompt("Member", "", [{ id: "room-status", label: "Task status", text }]);
+    const before = prompt(turn.text);
+    const after = prompt(prepareMemberStatus(store, expanded, id).text);
+    expect(after.text).toContain("Stock counted");
+    expect(after.volatile).toContain("Stock counted");
+    expect(before.volatile).not.toContain("Stock counted");
+    expect(after.stable).toBe(before.stable);
+    const cold = () => new Store(() => ({ instanceId: "claude", model: "m" }));
+    for (const source of [store, cold()]) {
+      expect(source.boundedActivePath(id, 24, 16_384)).toBeNull();
+      expect(memberStatus(source, group, id)).toContain("Stock counted");
+    }
+    const selected = store.activeLeaf(id)!;
+    store.branchMessage(id, anchor.id, "Other branch");
+    for (let i = 0; i < 26; i++) ask();
+    for (const source of [store, cold()]) expect(memberStatus(source, group, id)).not.toContain("Stock counted");
+    expect(store.setActiveLeaf(id, selected)).toBe(selected);
+    for (const source of [store, cold()]) expect(memberStatus(source, group, id)).toContain("Stock counted");
+    for (let i = 0; i < 23; i++) ask();
+    for (const source of [store, cold()]) expect(memberStatus(source, group, id)).toContain("Stock counted");
+    ask();
+    for (const source of [store, cold()]) expect(memberStatus(source, group, id)).not.toContain("Stock counted");
+  });
+
+  it("only reuses a verified Ken decision in the current branch until the owner revises it", async () => {
+    const { store } = await freshStore();
+    const { editKenBrief, prepareMemberStatus, memberStatus } = await import("./ken-room-status.ts");
+    const bot = store.createBot();
+    const group = store.createGroup("Workshop", [bot.id]);
+    const id = group.threadId;
+    const task = store.groupTaskByThread(group.id, id)!;
+    const brief = editKenBrief(task, { at: 0, progress: "Trial", blocker: "", next: "Audit" });
+    store.patchGroupTask(group.id, id, { kenBrief: brief });
+    const turn = prepareMemberStatus(store, group, id, bot.id);
+    const message = {
+      role: "bot", kind: "text", from: { botId: bot.id, name: bot.name, color: bot.color },
+      turnTerminal: true, turnId: "work", at: brief.at + 2,
+      text: "**Progress** Check stock\n**Risk** Low supply\n**Next** Owner to verify",
+    } as const;
+    store.appendMessage(id, message);
+    expect(prepareMemberStatus(store, group, id).finalize).toBeUndefined();
+    turn.finalize!("work");
+    expect(memberStatus(store, group, id)).toContain("Check stock");
+    store.appendMessage(id, { ...message, kenDecision: "twin", text: "Ken\n" + message.text });
+    expect(memberStatus(store, group, id)).not.toContain("Check stock");
+    store.patchGroupTask(group.id, id, { kenBrief: editKenBrief(task, { ...brief, progress: "Changed" }) });
+    store.appendMessage(id, { ...message, turnId: "outdated" });
+    turn.finalize!("outdated");
+    expect(store.messagesFor(id).at(-1)?.kenDecision).toBeUndefined();
+  });
+
   it("gives a user-created channel one task while DMs stay single-threaded", async () => {
     const { store, UNTITLED_TASK } = await freshStore();
     const bot = store.createBot();

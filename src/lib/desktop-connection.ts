@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type RFB from "@novnc/novnc";
 import { DESKTOP_VIEWER_TARGET } from "../../shared/desktop-viewer";
 import { isMacPlatform } from "./keyboard-shortcuts";

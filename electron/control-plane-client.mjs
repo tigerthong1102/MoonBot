@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 const INSTALLATION_CREDENTIAL =
   /^omb_install_[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/;
 const INSTALLATION_ID =
@@ -446,6 +447,12 @@ export function createControlPlaneClient({
       const user = validatedUser(payload.user);
       if (!user) throw new ControlPlaneError("invalid_response");
       return user;
+    },
+
+    async discovery(token, body) {
+      if (!boundedSecret(token)) throw new ControlPlaneError("signed_out",401);
+      const { payload } = await request("/v1/discovery",{method:"POST",token,body});
+      return payload;
     },
 
     async mobileDesktopDraft(token, body, operation) {

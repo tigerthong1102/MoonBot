@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Puzzle } from "lucide-react";
 import { useEffect, useState } from "react";
 

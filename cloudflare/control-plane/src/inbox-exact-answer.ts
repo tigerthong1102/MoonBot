@@ -1,3 +1,5 @@
+import { twinProvider } from "./inbox-twin-direct";
+import { visibleTo } from "./inbox-history";
 import { contactTitle } from "./inbox-contact";
 import { z } from "zod";
 import { exactGrantMessage, exactPostMessage } from "../../../electron/twin-exact-message.mjs";
@@ -38,10 +40,10 @@ const eligible = `
   JOIN inbox_exact_seats seat ON seat.room=p.room AND seat.person=g.owner
   JOIN inbox_members sender ON sender.room=p.room AND sender.person=p.author AND sender.state='active' AND sender.after_seq<p.seq AND sender.muted=0
   JOIN "user" author ON author.id=p.author AND author.emailVerified=1
-  WHERE g.owner=?1 AND g.id=?2 AND k.origin=?3 AND k.desktop_session=?4 AND k.inbox_session IS NOT NULL
-    AND g.after_seq IS NOT NULL AND p.seq>g.after_seq AND p.seq>mine.after_seq AND p.author!=g.owner
+  WHERE p.twin_prompt<2 AND ${twinProvider("room","g.owner","p.seq")} AND g.owner=?1 AND g.id=?2 AND k.origin=?3 AND k.desktop_session=?4 AND k.inbox_session IS NOT NULL
+    AND g.after_seq IS NOT NULL AND p.seq>g.after_seq AND ${visibleTo("mine")} AND p.author!=g.owner
     AND k.expires>${dbNow} AND g.expires>${dbNow} AND g.signatures<20
-    AND NOT EXISTS(SELECT 1 FROM inbox_files f WHERE f.post=p.seq)
+    AND p.file_source IS NULL AND NOT EXISTS(SELECT 1 FROM inbox_files f WHERE f.post=p.seq)
     AND NOT EXISTS(SELECT 1 FROM inbox_uploads u WHERE u.post=p.seq)
     AND EXISTS(SELECT 1 FROM json_each(g.rooms) WHERE value='*' OR value=(p.room||'.'||seat.stamp))
     AND NOT EXISTS(SELECT 1 FROM inbox_blocks b WHERE (b.person=p.author AND b.sender=g.owner) OR (b.person=g.owner AND b.sender=p.author))
@@ -81,7 +83,7 @@ export async function inboxExactAnswer(
       CASE WHEN r.kind='direct' THEN (${contactTitle}) ELSE r.title END AS title,
       (r.id||'.'||seat.stamp) AS ref
       FROM inbox_members m JOIN inbox_rooms r ON r.id=m.room JOIN inbox_exact_seats seat ON seat.room=m.room AND seat.person=m.person
-      WHERE m.person=? AND m.state='active' ORDER BY r.created,r.id`,
+      WHERE m.person=? AND m.state='active' AND ${twinProvider("r","m.person")} ORDER BY r.created,r.id`,
       )
       .bind(owner)
       .all<{ id: string; kind: string; title: string | null; ref: string }>();

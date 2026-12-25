@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** A real place in Settings, as the person reads it in English. `advanced`: only Advanced mode shows it; `simplePath`:
  * where Simple mode shows it instead. `only`: the one kind of place or app it shows on. `note`: what it is and the state
  * it depends on, said with the path. */
@@ -73,6 +74,7 @@ export const SETTINGS_PLACES = [
   {"id":"desktop-kinds","path":"Settings → Desktops & browser → Desktops","words":["private desktop","sandbox","docker","podman","container","vps","own server","cloud desktops","desktop","vm"],"advanced":true},
   {"id":"saved-steps","path":"Settings → Desktops & browser → Repeat computer tasks without AI","words":["repeat","saved steps","without ai"],"advanced":true},
   {"id":"vault","path":"Settings → Vault","words":["password","passwords","login","logins","secrets","1password","2fa","totp"]},
+  {"id":"ai-twin","path":"Settings → Your account → AI Twin","words":["ai twin","twin","private lessons"]},
   {"id":"spending","path":"Settings → Spending","words":["spending","cost","costs","tokens","money","usage"]},
   {"id":"mausbot-mcp","path":"Settings → Import & export → MCP → StartupBot MCP","words":["mcp","mausbot mcp","claude code","agent","connector","agents","codex","cursor","chatgpt","grok bot","mcp link","mcp server","hand off","tasks from"],"note":"The link comes from the desktop app, on this computer's own page. On any other page the row says to open This computer's Settings there."},
   {"id":"grok-move","path":"Settings → Import & export → Bring things in → Move from Grok Bot","words":["grok","grok bot","move from","import","bring","another app"]},
@@ -102,7 +104,7 @@ export const SETTINGS_PLACES = [
   {"id":"report-notifications","path":"Settings → General → Notifications → Scheduled report notifications","words":["scheduled","routine report"],"advanced":true},
   {"id":"notification-feed","path":"Settings → General → Notifications → Notification feed","words":["feed","bell","notification history"],"advanced":true},
   {"id":"startup","path":"Settings → General → Startup","words":["open at login","startup","launch"],"advanced":true,"only":"the desktop app"},
-  {"id":"analytics","path":"Settings → Privacy → Share usage data and fetch website icons","words":["analytics","usage analytics","telemetry","privacy","usage data","tracking","website icons","favicons","icons","@devs","devs feedback","bug reports"]},
+  {"id":"analytics","path":"Settings → Privacy → Help improve StartupBot","words":["analytics","usage analytics","telemetry","privacy","usage data","tracking","website icons","favicons","icons","@devs","devs feedback","bug reports"]},
   {"id":"off-the-grid","path":"Settings → Privacy → Off the grid","words":["off the grid","stealth","privacy","telemetry","tracking","analytics","send nothing"]},
   {"id":"daily-checkin","path":"Settings → Privacy → Daily check-in","words":["check-in","daily check-in","active installs","install id"]},
   {"id":"light-dark","path":"Settings → Appearance → Light or dark","words":["dark mode","night mode","light mode","dark","light","system"]},

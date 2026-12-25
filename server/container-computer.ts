@@ -1,4 +1,4 @@
-// Cua-backed Local VM: OMB owns only the sandbox boundary; desktop automation is Cua Driver's (`cua-driver mcp` in the container).
+/* Modified for StartupBot. */ // Cua-backed Local VM: OMB owns only the sandbox boundary; desktop automation is Cua Driver's (`cua-driver mcp` in the container).
 import { execFileInGroupAsync } from "./group-exec.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { lstatSync } from "node:fs";
@@ -46,7 +46,7 @@ export type CommandRunner = (
   timeout?: number,
 ) => Promise<{ stdout: string }>;
 
-export const CUA_DRIVER_VERSION = "0.58.1";
+export const CUA_DRIVER_VERSION = "0.84.0";
 export const BASE_IMAGE_REPOSITORY = "docker.io/trycua/xfce-cua";
 // Official multi-architecture Cua XFCE 0.1.0 manifest (amd64 + arm64).
 export const BASE_IMAGE_DIGEST = "sha256:274eb636f5cf3fc58f705916ee72b7a701270b3877369d08533a385c5325be9b";
@@ -133,12 +133,12 @@ export function localVmWorkspaceExists(target: LocalVmTarget): boolean {
 
 const LINUX_WHEELS = {
   x86_64: {
-    url: "https://files.pythonhosted.org/packages/2b/b3/c195e9fc8b588a9d04e8c7f51862977ee5856057adbb1db34be1a3d3333b/cua_driver-0.58.1-py3-none-manylinux_2_31_x86_64.whl",
-    sha256: "52c3b28a9cf4dce24dd2a05ccd0d51d950bfb8d76703568a47385827367f40fb",
+    url: "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.84.0/cua_driver-0.84.0-py3-none-manylinux_2_31_x86_64.whl",
+    sha256: "c9357c7d8037ca870019b0102a863dcc198039b45f0ffb4e48db5307c8a6e506",
   },
   aarch64: {
-    url: "https://files.pythonhosted.org/packages/d3/2d/f679aa5d52855ba13e05ba15796a61ad9244a83bff8823a454444680ee5e/cua_driver-0.58.1-py3-none-manylinux_2_31_aarch64.whl",
-    sha256: "9e12f9b4db102de3f7f0507cf8581b43bd1a5f0e9a26c105906cebf242650c9e",
+    url: "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.84.0/cua_driver-0.84.0-py3-none-manylinux_2_31_aarch64.whl",
+    sha256: "2d2837a79f5abeeb1fe60c7adb794006089c665afc0c505649e4c9289a71daca",
   },
 } as const;
 

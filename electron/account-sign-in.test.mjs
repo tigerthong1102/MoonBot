@@ -1,0 +1,103 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { accountGateway as gateway, accountIssuer as issuer } from "./account-sign-in.mjs";
+import { nativeAccount } from "./native-mobile-account.mjs";
+
+const address = "alice@example.test";
+const grant = {issuer, code:"ABCDEF1234", secret:"a".repeat(64)};
+const approved = {token:"sb_mobile_" + "a".repeat(43), environment:{environmentId:"startupbot-mobile:" + gateway}};
+const login = {value:"01234567", save:true};
+const clients = [];
+afterEach(() => { for (const client of clients.splice(0)) client.dispose(); });
+
+function setup(replies, check = vi.fn(async () => "fixture")) {
+  const requests = [];
+  const open = vi.fn();
+  const http = async (url, init) => {
+    if (url === gateway + "/api/events") return new Promise(resolve => {
+      init.signal.addEventListener("abort", () => resolve(new Response(null, {status:204})));
+    });
+    const {body, ...options} = init;
+    requests.push({url,...options,body:JSON.parse(body)});
+    const reply = replies.shift();
+    if (reply instanceof Error) throw reply;
+    const response = reply instanceof Response ? reply : Response.json(reply);
+    return Object.defineProperty(response,"url",{value:url});
+  };
+  const app = nativeAccount(gateway, vi.fn(), http, open, issuer, undefined, undefined, {check,language:"en"});
+  clients.push(app);
+  return {app,requests,check,open,begin:(method = "email") => app.run("beginLogin",{email:address,method})};
+}
+
+it("signs up or signs in with an email code in the app and exchanges only a scoped grant",async () => {
+  const {app,begin,requests,open,check} = setup([grant,{success:true},{ok:true},approved]);
+  expect(app.inApp).toBe(true);
+  expect(await begin()).toEqual({step:"email",uncertain:false});
+  expect(await app.run("login",{...login,value:"1234567"})).toEqual({error:"invalid"});
+  expect(await app.run("login",login)).toEqual({ok:true});
+  expect(requests.map(r=>r.url)).toEqual([gateway+"/mobile/device/start",issuer+"/api/auth/mobile/send-code",
+    issuer+"/api/auth/mobile/confirm",gateway+"/mobile/device/poll"]);
+  expect(requests[0].body).toEqual({email:address,client:"companion"});
+  expect(requests[1].headers["x-startupbot-challenge"]).toBe("fixture");
+  expect(requests[2].body).toEqual({device:grant.code,secret:grant.secret,email:address,otp:login.value});
+  expect(requests[3].body).toEqual({client:"companion",email:address,code:grant.code,secret:grant.secret,desktopDrafts:"deny"});
+  for (const r of requests) expect(r).toMatchObject({redirect:"error",credentials:"omit"});
+  expect(check).toHaveBeenCalledTimes(1);
+  expect(open).not.toHaveBeenCalled();
+});
+
+it.each(["password","email"])("obeys server-required second factor on %s",async method => {
+  const {app,begin,requests,check} = setup([grant,...(method==="email"?[{success:true}]:[]),{challenge:"totp"},{ok:true},approved]);
+  const input = {...login,value:method==="email"?login.value:"example password"};
+  await begin(method);
+  expect(await app.run("login",input)).toEqual({step:"factor"});
+  expect(await app.run("login",input)).toEqual({error:"code"});
+  expect(await app.run("login",{...input,factor:"123456"})).toEqual({ok:true});
+  expect(requests.at(-2).body.code).toBe("123456");
+  expect(requests.at(-2).url).toBe(issuer+"/api/auth/mobile/"+(method==="email"?"confirm":"password"));
+  expect(requests.filter(r=>r.url.startsWith(gateway)).map(r=>r.body)).toEqual([
+    {email:address,client:"companion"},
+    {client:"companion",email:address,code:grant.code,secret:grant.secret,desktopDrafts:"deny"},
+  ]);
+  expect(check).toHaveBeenCalledTimes(method==="password"?2:1);
+});
+
+it("only rechecks the same grant after a dropped confirmation", async () => {
+  const {app,begin,requests} = setup([grant,{success:true},Error("lost response"),{pending:true},approved]);
+  await begin();
+  expect(await app.run("login",login)).toEqual({step:"pending"});
+  expect(await app.run("login",{save:true})).toEqual({ok:true});
+  expect(requests.filter(r=>r.body.otp)).toHaveLength(1);
+  expect(requests.at(-1).body).toEqual(requests.at(-2).body);
+});
+
+it.each([[401,"code"],[410,"deviceExpired"],[429,"signInLimited"],[403,"verification"]])(
+  "handles issuer status %i locally without opening another app",async (status,error) => {
+    const {app,begin,open,requests} = setup([grant,{success:true},new Response(null,{status})]);
+    await begin();
+    expect(await app.run("login",login)).toEqual({error});
+    await app.run("cancelLogin");
+    expect(await app.run("login",login)).toEqual({error:"deviceExpired"});
+    expect(requests).toHaveLength(3);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+it("does not let the gateway choose an issuer or reopen the browser flow",async () => {
+  const {app,begin,requests,open,check} = setup([{...grant,issuer:"https://account.example.test"}]);
+  expect(await begin()).toEqual({error:"invalid"});
+  for (const op of ["browser","device","code"]) expect(await app.run(op,{email:address})).toEqual({error:"invalid"});
+  expect(requests).toHaveLength(1);
+  expect(check).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+});
+
+it("coalesces double submits and discards an unfinished verification when the window closes",async () => {
+  const started = Promise.withResolvers(), pending = Promise.withResolvers();
+  const {app,begin,requests} = setup([grant],()=>{ started.resolve(); return pending.promise; });
+  const first = begin();
+  await started.promise;
+  expect(await begin()).toEqual({error:"busy"});
+  app.dispose();
+  pending.resolve("fixture");
+  expect(await first).toEqual({error:"expired"});
+  expect(requests).toHaveLength(1);
+});

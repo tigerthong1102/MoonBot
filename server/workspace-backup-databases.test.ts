@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The databases a full backup carries are taken whole, as the server would read them: every SQLite database by the
 // snapshot SQLite makes while a writer goes on, and each bot's Data tables once the engine has let go of them.
 import { createCipheriv, createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";

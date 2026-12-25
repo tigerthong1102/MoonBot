@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A skill approval covers exactly the files shown on the card. A teammate's words in a room cannot authorize changes.
 // Team-wide changes to a person's bots require a turn acting for that person.
 import { createHash, randomUUID } from "node:crypto";

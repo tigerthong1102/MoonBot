@@ -111,3 +111,32 @@ it("keeps existing generated usage and outstanding work when upgrading an active
     .run();
   expect(await db.prepare("SELECT owner FROM inbox_generated_cutover WHERE owner='new'").first()).toBeNull();
 });
+
+it("keeps quarantined parts and bot restrictions when raising the Inbox attachment limit", async () => {
+  const db = env.MIGRATION_DB;
+  const all = env.TEST_INBOX_MIGRATIONS;
+  const cut = all.findIndex(m => m.name.startsWith("0041_"));
+  expect(cut).toBeGreaterThan(0);
+  await applyD1Migrations(db, all.slice(0, cut));
+  await db.batch([
+    db.prepare('INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES(?,?,?,?,?,?)')
+      .bind("alice", "Alice", "alice@example.test", 1, 1, 1),
+    db.prepare("INSERT INTO inbox_rooms(id,kind,title,owner,created) VALUES('room','group','QA','alice',1)"),
+    db.prepare(`INSERT INTO inbox_uploads(id,room,author,nonce,name,digest,size,created,scanned_at,quarantined,bot_id,bot_after)
+      VALUES('old','room','alice','n','old.txt','parts:qa',3,1,123,1,'bot',5)`),
+    db.prepare("INSERT INTO inbox_upload_parts VALUES('old',0,'QUJD')"),
+  ]);
+  await applyD1Migrations(db, all);
+  expect(await db.prepare(`SELECT bot_id,bot_after,scanned_at,quarantined,data FROM inbox_uploads
+    JOIN inbox_upload_parts ON upload=id WHERE id='old'`).first()).toEqual({
+    bot_id: "bot", bot_after: 5, scanned_at: 123, quarantined: 1, data: "QUJD",
+  });
+  await db.prepare("UPDATE inbox_uploads SET ready=1 WHERE id='old'").run();
+  expect(await db.prepare("SELECT ready FROM inbox_uploads WHERE id='old'").first("ready")).toBe(0);
+  const add = db.prepare(`INSERT INTO inbox_uploads(id,room,author,nonce,name,digest,size,created)
+    VALUES(?1,'room','alice',?1,'new.txt','parts:qa',?2,2)`);
+  await add.bind("ok", 100_000_000).run();
+  await expect(add.bind("too-big", 100_000_001).run()).rejects.toThrow(/CHECK/);
+  await db.prepare("DELETE FROM inbox_uploads WHERE id='old'").run();
+  expect(await db.prepare("SELECT count(*) AS n FROM inbox_upload_parts").first("n")).toBe(0);
+});

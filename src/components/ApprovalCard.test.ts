@@ -140,7 +140,9 @@ describe("ApprovalCard routine proposals", () => {
     expect(markup).toContain("Waiting for your confirmation");
     expect(pendingApprovals([message])).toMatchObject([{ requestId: "routine-request", tool: "schedule_routine" }]);
     const pending = pendingApprovals([message])[0]!;
-    expect(spokenApprovalPrompt(pending, "Scout")).toContain("Review the schedule and instructions on screen.");
+    expect(spokenApprovalPrompt(pending, "Scout")).toBe(
+      "Scout asks: Confirm routine. You can’t confirm this routine by voice. Open the chat and review the schedule, instructions, and script before confirming there. To decline, say “no”.",
+    );
     const update: Message = { ...message, card: { ...message.card!, tool: "manage_routine", routineRequest: { ...routineRequest, operation: { action: "update", routineId: "r1", expectedUpdatedAt: 1, changes: { script } } } } };
     expect(pendingApprovals([update])).toHaveLength(1);
     for (const proposal of [message, update]) {

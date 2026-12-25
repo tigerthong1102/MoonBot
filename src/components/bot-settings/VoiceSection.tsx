@@ -1,3 +1,5 @@
+// Modified for StartupBot.
+import { BrowserVoiceSettings } from "../BrowserVoice";
 import { SnoozeBotNotifications } from "../SnoozeBotNotifications";
 import { requestNotificationPermission } from "@/lib/notify";
 import { t } from "@/lib/i18n";
@@ -33,6 +35,9 @@ export function VoiceSection({
 
   return (
     <div className="flex flex-col gap-4">
+      {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? <>
+        <BrowserVoiceSettings key={bot.id} botId={bot.id}/>
+      </> : <>
       <VoiceSettings bot={bot} onPatch={patch} />
 
       {!draft && (canChooseService || liveVoicePicker) && (
@@ -70,6 +75,7 @@ export function VoiceSection({
         </div>
       )}
 
+      </>}
       <div className="flex items-center justify-between gap-4 rounded-xl bg-card p-4">
         <div>
           <div className="text-[15px] font-medium text-ink">{t("voice.notifications.title")}</div>

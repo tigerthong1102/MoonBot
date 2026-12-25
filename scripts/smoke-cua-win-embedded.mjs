@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Windows CUA smoke: the staged win32 SDK bundle loads through the packaged
 // app's env-var redirect, and one embedded driver host starts and stops. Run it
 // after `pnpm build:cua:win`.
@@ -9,6 +10,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { execFile, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
+import { checkWindowsContract } from "./cua-win-release.mjs";
 import { createBackgroundExecutable } from "./cua-windows-background.mjs";
 
 if (process.platform !== "win32") {
@@ -16,6 +18,7 @@ if (process.platform !== "win32") {
   process.exit(1);
 }
 
+const HOST_BUNDLE_ID = "ai.startupbot.desktop";
 const interactive = process.argv.includes("--qualify-interactive");
 if (interactive && process.env.OMB_CUA_ISOLATED_DESKTOP !== "1") {
   throw new Error("Run interactive qualification only in a dedicated Windows desktop fixture with OMB_CUA_ISOLATED_DESKTOP=1");
@@ -87,7 +90,7 @@ async function checkProxy(conn) {
   const { socketPath } = conn;
   const child = spawn(binary, ["mcp", "--embedded", "--socket", socketPath], {
     windowsHide: true, stdio: ["pipe", "pipe", "pipe"],
-    env: { ...process.env, CUA_DRIVER_EMBEDDED: "1", CUA_DRIVER_HOST_BUNDLE_ID: "com.openmausbot.app" },
+    env: { ...process.env, CUA_DRIVER_EMBEDDED: "1", CUA_DRIVER_HOST_BUNDLE_ID: HOST_BUNDLE_ID },
   });
   const lines = createInterface({ input: child.stdout });
   let stderr = "";
@@ -124,16 +127,16 @@ async function checkProxy(conn) {
     const list = await request(2, "tools/list", {});
     if (!Array.isArray(list?.tools) || !list.tools.length) throw new Error("MCP proxy returned no tools");
     console.log(`CLI proxy connected to background daemon: ${list.tools.length} tools`);
+    checkWindowsContract(conn, list.tools);
     if (interactive) {
-      const { checkWindowsContract, qualifyNavigation } = await import("./cua-win-qualification.mjs");
-      checkWindowsContract(conn, list.tools);
+      const { qualifyNavigation } = await import("./cua-win-qualification.mjs");
       const invoke = (name, args) => request(++callId, "tools/call", { name, arguments: args });
       if (process.env.OMB_CUA_CHAT_SMOKE === "1") {
         const { qualifyWindowsChat } = await import("./testing/cua-win-chat-smoke.mjs");
         console.log(JSON.stringify(await qualifyWindowsChat(invoke, {
           mode: "embedded", status: "ready", socketPath, mcpCommand: binary,
           mcpArgs: ["mcp", "--embedded", "--socket", socketPath],
-          mcpEnv: { CUA_DRIVER_RS_TELEMETRY_ENABLED: "0", CUA_DRIVER_EMBEDDED: "1", CUA_DRIVER_HOST_BUNDLE_ID: "com.openmausbot.app" },
+          mcpEnv: { CUA_DRIVER_RS_TELEMETRY_ENABLED: "0", CUA_DRIVER_EMBEDDED: "1", CUA_DRIVER_HOST_BUNDLE_ID: HOST_BUNDLE_ID },
         })));
       } else {
         console.log(JSON.stringify(await qualifyNavigation(invoke)));
@@ -147,7 +150,7 @@ async function checkProxy(conn) {
   }
 }
 
-const host = new sdk.EmbeddedCuaDriverHost(background, "com.openmausbot.app");
+const host = new sdk.EmbeddedCuaDriverHost(background, HOST_BUNDLE_ID);
 try {
   const conn = await host.start({ signal: AbortSignal.timeout(15_000) });
   if (!conn?.socketPath) throw new Error("embedded host reported no socketPath");

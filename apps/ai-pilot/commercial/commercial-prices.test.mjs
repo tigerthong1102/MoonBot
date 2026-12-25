@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Ledger } from "../ledger.mjs";
-import { commercialPlans, plans } from "./catalog.mjs";
+import { commercialPlans, previousCommercialPlans, plans } from "./catalog.mjs";
 import { setup } from "./deployment-fixture.mjs";
 import { deploymentCheck, verifyPayments } from "./deployment.mjs";
 import { billing } from "./paddle.mjs";
@@ -177,7 +177,8 @@ test("a v1 rate published before any order cannot become a v2 default or replace
   assert.equal(restart.get("SELECT count(*) n FROM orders").n, 0);
 });
 
-test("read-only preflight checks the six incoming prices without upgrading a sealed v1 ledger",
+for (const edition of ["v1", "previous v2"]) {
+  test("read-only preflight checks the six incoming prices without upgrading a sealed " + edition + " ledger",
   { skip: process.platform === "win32" }, async (ctx) => {
     const { acquireLedger } = await import("../restore-guard.mjs");
     const { mkdtempSync, rmSync, readFileSync, writeFileSync } = await import("node:fs");
@@ -185,21 +186,33 @@ test("read-only preflight checks the six incoming prices without upgrading a sea
     const { join } = await import("node:path");
     const dir = mkdtempSync(join(tmpdir(), "six-prices-"));
     ctx.after(() => rmSync(dir, { recursive: true, force: true }));
-    const { c, env, http } = six(true);
+    const { c, env, http, live } = six(true);
     env.AI_EXPORT = join(dir, "checkpoint");
     env.AI_AUTHORITY = join(dir, "db");
     env.AI_CONFIG = join(dir, "config.json");
     writeFileSync(env.AI_CONFIG, JSON.stringify(c));
     const writing = acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, "init-empty");
     try {
-      periods(writing.ledger, "live");
+      const s = periods(writing.ledger, "live", { commercial: edition !== "v1" });
+      if (edition !== "v1") {
+        const current = s.catalog.read().plans;
+        const previous = previousCommercialPlans.map(p => ({ ...current.find(x => x.id === p.id), ...p }));
+        s.run("UPDATE ai_catalog SET terms=? WHERE revision=1", JSON.stringify(previous));
+        const rate = { plan: "pro", price: id("pri", 90), amount: 5900 };
+        s.catalog.recordRate("founder", 1, rate);
+        live["/prices/" + rate.price] = price({ ...c.pro, price: rate.price }, rate.amount);
+        live["/prices/" + c.pro.price].status = "archived";
+      }
     } finally {
       writing.finish();
     }
     const before = readFileSync(env.AI_EXPORT);
     const result = await deploymentCheck(["check-only"], env, http);
     assert.equal(result.prices, 6);
-    assert.equal(result.revision, 1);
+    assert.equal(result.revision, edition === "v1" ? 1 : 2);
     assert.equal(result.pendingCatalogUpgrade, true);
+    live["/prices/" + c.max.price].unit_price.amount = "50000";
+    await assert.rejects(deploymentCheck(["check-only"], env, http), /price_review/);
     assert.deepEqual(readFileSync(env.AI_EXPORT), before);
   });
+}

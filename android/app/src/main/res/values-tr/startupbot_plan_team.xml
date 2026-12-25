@@ -21,6 +21,6 @@
     <string name="team_wait">İşleniyor…</string>
     <string name="team_note">Beş analiz ve bir özet. Her adımı kendiniz başlatın.</string>
     <string name="team_auto">Ekibi ve modelleri Ken seçer</string>
-    <string name="team_auto_note">Her adımı onaylayın. En fazla yedi adım.</string>
+    <string name="team_auto_note">Her adımı onaylayın. En fazla 11 adım.</string>
     <string name="team_audit">Bağımsız kontrol</string>
 </resources>

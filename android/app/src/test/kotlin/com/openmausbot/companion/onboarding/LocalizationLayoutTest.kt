@@ -3,7 +3,10 @@ package com.openmausbot.companion.onboarding
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,6 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -21,14 +27,17 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.ui.MobileChatEntry
+import com.openmausbot.companion.ui.SignInSecretField
 import com.openmausbot.companion.ui.CameraAccess
 import com.openmausbot.companion.ui.ScannerLayout
 import com.openmausbot.companion.ui.BotPickerHeader
@@ -70,6 +79,20 @@ class LocalizationLayoutTest {
             val lineWidth = layout.getLineRight(line) - layout.getLineLeft(line)
             assertTrue(lineWidth <= layout.size.width + 1f, "$language $text $lineWidth vs ${layout.size.width}")
         }
+    }
+
+    @Test fun signInHugsShortCodeFormsEvenOnTallScreens() {
+        compose.setContent {
+            com.openmausbot.companion.ui.LoginViewport(
+                Modifier.size(320.dp, 540.dp),
+                confirm = { Text("Terms"); TextButton(onClick = {}) { Text("Sign in") } },
+            ) { Text("Email code") }
+        }
+        val field = compose.onNodeWithText("Email code").getUnclippedBoundsInRoot()
+        val terms = compose.onNodeWithText("Terms").getUnclippedBoundsInRoot()
+        val submit = compose.onNodeWithText("Sign in").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(terms.top >= field.bottom && terms.top - field.bottom <= 13.dp)
+        assertTrue(submit.top >= terms.bottom && submit.top - terms.bottom <= 13.dp)
     }
 
     @Test fun scannerActionsStayReachableAtLargeTypeAcrossLanguages() = scannerLayout(320, listOf(520, 280))
@@ -153,6 +176,30 @@ class LocalizationLayoutTest {
                 compose.runOnIdle { assertEquals(1, cancels) }
             }
         }
+    }
+
+    @Test @Config(qualifiers = "ru-w320dp-h540dp")
+    fun longAuthenticatorLabelDoesNotMoveSignInWhenTyping() {
+        val value = mutableStateOf("")
+        val label = compose.activity.getString(R.string.mobile_native_factor)
+        val action = compose.activity.getString(R.string.mobile_sign_in)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                Column(Modifier.width(272.dp)) {
+                    SignInSecretField(value.value, { value.value = it }, label, true,
+                        KeyboardOptions(keyboardType = KeyboardType.Password))
+                    TextButton(onClick = {}) { Text(action) }
+                }
+            }
+        }
+        val field = compose.onNodeWithText(label)
+        assertTrue(SemanticsProperties.Password in field.fetchSemanticsNode().config)
+        val button = compose.onNodeWithText(action)
+        val before = button.getUnclippedBoundsInRoot()
+        field.performTextInput("123456")
+        compose.waitForIdle()
+        assertEquals("123456", value.value)
+        assertEquals(before, button.getUnclippedBoundsInRoot())
     }
 
     @Test fun shareActionsAndFileLimitsRespectEachLocaleAtLargeType() {
@@ -354,78 +401,113 @@ class LocalizationLayoutTest {
         assertEquals(direction, localized.resources.configuration.layoutDirection, tag)
         val slogan = localized.getString(R.string.ui_onboardingcopy_welcome_subtitle)
         if (tag != "en") assertNotEquals("Build Your AI Team", slogan, tag)
-        fun assertCompleteText(id: Int) = checkText(tag, localized.getString(id))
-        val actions = mutableListOf(R.string.ui_onboardingcopy_welcome_connect, R.string.ui_not_now)
+        val signIn = R.string.mobile_sign_in
+        val terms = R.string.startupbot_account_terms
+        fun assertCompleteText(id: Int) = checkText(tag, localized.getString(id), scroll = id != signIn && id != terms)
+        val actions = mutableListOf(R.string.ui_onboardingcopy_unpaired_home_connect, R.string.ui_not_now)
         val mobile = localized.getString(R.string.startupbot_mobile_origin).isNotEmpty()
-        if (mobile) actions += R.string.mobile_standalone_chat
-        if (personalInboxOrigin(localized.getString(R.string.startupbot_inbox_origin)) != null) {
-            actions += R.string.ui_messages
-        }
-        val content = listOf(
-            R.string.ui_language,
-            R.string.ui_onboardingcopy_welcome_subtitle,
-            R.string.ui_your_chats_in_your_pocket,
-            R.string.ui_pick_up_the_same_conversations_from_your_computer,
-            R.string.ui_respond_when_a_bot_needs_you,
-            R.string.ui_review_approvals_without_going_back_to_your_desk,
-            R.string.ui_private_by_design,
-            R.string.ui_you_choose_which_trusted_computer_this_phone_connects_to,
-        )
-        (actions + content).forEach(::assertCompleteText)
-        for (action in actions) {
-            val button = compose.onNodeWithText(localized.getString(action))
-            button.performScrollTo().assertIsDisplayed()
-            val bounds = button.getUnclippedBoundsInRoot()
-            assertEquals(24f, bounds.left.value, 1f, tag)
-            assertEquals(296f, bounds.right.value, 1f, tag)
-            assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag touch target $bounds")
-        }
         if (mobile) {
-            compose.onNodeWithText(localized.getString(R.string.mobile_standalone_chat)).performScrollTo().performClick()
-            listOf(
-                R.string.mobile_device_login,
-                R.string.mobile_legacy_code,
-                R.string.mobile_send_code,
-                android.R.string.cancel,
-            ).forEach(::assertCompleteText)
-            for (id in listOf(R.string.mobile_device_login, R.string.mobile_send_code, android.R.string.cancel)) {
+            listOf(R.string.ui_language, R.string.ui_onboardingcopy_welcome_subtitle, R.string.ui_login_signup_email,
+                R.string.ui_login_your_email, R.string.mobile_device_login, R.string.ui_login_connect_with,
+                R.string.ui_login_see_more, R.string.ui_onboardingcopy_unpaired_home_connect).forEach(::assertCompleteText)
+            val tiles = listOf("ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek").map { name ->
+                val button = compose.onNodeWithText(name)
+                button.assertHasClickAction()
+                val lines = mutableListOf<TextLayoutResult>()
+                compose.onNodeWithText(name, useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
+                val shaped = lines.single()
+                // Compose may report the full button width as the paragraph width.
+                // Check the actual glyphs and final character against the label bounds.
+                assertEquals(1, shaped.lineCount, "$tag $name")
+                assertEquals(name.length, shaped.getLineEnd(0, visibleEnd = true), "$tag $name")
+                assertFalse(shaped.isLineEllipsized(0) || shaped.didOverflowHeight, "$tag $name")
+                assertTrue(shaped.getLineRight(0) - shaped.getLineLeft(0) <= shaped.size.width + 1, "$tag $name")
+                button.getUnclippedBoundsInRoot().also {
+                    assertTrue(it.bottom - it.top >= 48.dp && it.right - it.left >= 48.dp, "$tag $name $it")
+                }
+            }
+            val rows = tiles.groupBy { it.top }.values
+            assertTrue(rows.size in 2..3 && rows.map { it.size }.distinct().size == 1, "$tag unbalanced provider rows $rows")
+            for (row in rows) {
+                assertTrue(row.sortedBy { it.left }.zipWithNext().all { (a, b) -> a.right <= b.left }, "$tag $row")
+            }
+            for (id in listOf(R.string.mobile_device_login, R.string.ui_onboardingcopy_unpaired_home_connect)) {
                 val button = compose.onNodeWithText(localized.getString(id))
                 button.performScrollTo().assertIsDisplayed()
-                if (id != android.R.string.cancel) button.assertIsNotEnabled()
+                if (id == R.string.mobile_device_login) button.assertIsNotEnabled()
+                val bounds = button.getUnclippedBoundsInRoot()
+                assertEquals(29f, bounds.left.value, 1f, tag)
+                assertEquals(291f, bounds.right.value, 1f, tag)
+                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag touch target $bounds")
+            }
+            compose.onNodeWithText(localized.getString(R.string.ui_login_see_more)).performScrollTo().performClick()
+            compose.onNodeWithText("MiniMax").performScrollTo().assertIsDisplayed()
+        } else {
+            if (personalInboxOrigin(localized.getString(R.string.startupbot_inbox_origin)) != null) {
+                actions += R.string.ui_messages
+            }
+            val content = listOf(
+                R.string.ui_language,
+                R.string.ui_onboardingcopy_welcome_subtitle,
+                R.string.ui_your_chats_in_your_pocket,
+                R.string.ui_pick_up_the_same_conversations_from_your_computer,
+                R.string.ui_respond_when_a_bot_needs_you,
+                R.string.ui_review_approvals_without_going_back_to_your_desk,
+                R.string.ui_private_by_design,
+                R.string.ui_you_choose_which_trusted_computer_this_phone_connects_to,
+            )
+            (actions + content).forEach(::assertCompleteText)
+            for (action in actions) {
+                val button = compose.onNodeWithText(localized.getString(action))
+                button.performScrollTo().assertIsDisplayed()
                 val bounds = button.getUnclippedBoundsInRoot()
                 assertEquals(24f, bounds.left.value, 1f, tag)
                 assertEquals(296f, bounds.right.value, 1f, tag)
-                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag $bounds")
+                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag touch target $bounds")
             }
-            compose.onNodeWithText(localized.getString(android.R.string.cancel)).performScrollTo().performClick()
         }
         compose.runOnIdle { showCodeFixture.value = true }
-        fun action(id: Int) = compose.onNodeWithText(localized.getString(id)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(localized.getString(R.string.mobile_standalone_chat)).assertIsDisplayed().performClick()
+        fun action(id: Int) = compose.onNodeWithText(localized.getString(id)).apply {
+            if (id != signIn && id != terms) performScrollTo()
+        }.assertIsDisplayed()
+        compose.onNodeWithText(localized.getString(R.string.mobile_device_login)).assertIsDisplayed().performClick()
+        listOf(R.string.mobile_device_login, android.R.string.cancel).forEach(::assertCompleteText)
+        action(R.string.mobile_device_login).assertIsNotEnabled()
         action(R.string.mobile_email).performTextInput("layout@example.invalid")
-        action(R.string.mobile_send_code).performClick()
-        compose.waitForIdle()
-        assertEquals(1, requests, tag)
-        listOf(
-            R.string.mobile_code_help,
-            R.string.mobile_save_history,
-            R.string.mobile_allow_drafts,
-            R.string.mobile_change_email,
-            R.string.mobile_sign_in,
-        ).forEach(::assertCompleteText)
-        for (id in listOf(R.string.mobile_save_history, R.string.mobile_allow_drafts, R.string.mobile_sign_in)) {
+        action(R.string.mobile_device_login).assertIsEnabled().performClick()
+        for (id in listOf(R.string.mobile_otp, R.string.mobile_native_password, android.R.string.cancel)) {
+            assertCompleteText(id)
             val bounds = action(id).getUnclippedBoundsInRoot()
             assertEquals(24f, bounds.left.value, 1f, tag)
             assertEquals(296f, bounds.right.value, 1f, tag)
             assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag $bounds")
         }
+        action(R.string.mobile_otp).performClick()
+        compose.waitForIdle()
+        assertEquals(1, requests, tag)
+        compose.onNodeWithText(localized.getString(R.string.startupbot_sign_in_without_ai)).assertDoesNotExist()
+        (listOf(
+            R.string.mobile_otp,
+            R.string.mobile_change_email,
+            terms,
+        ) + signIn).forEach(::assertCompleteText)
+        action(terms).assertHasClickAction()
+        compose.onNodeWithText(localized.getString(R.string.startupbot_sign_in_with_ai)).assertDoesNotExist()
+        compose.onNodeWithText(localized.getString(R.string.startupbot_chat_disclosure)).assertDoesNotExist()
+        for (id in listOf(R.string.mobile_save_history, R.string.mobile_allow_drafts)) {
+            compose.onNodeWithText(localized.getString(id)).assertDoesNotExist()
+        }
+        action(signIn).assertHasClickAction().assertIsNotEnabled()
+        val beforeInput = action(signIn).getUnclippedBoundsInRoot()
+        assertEquals(24f, beforeInput.left.value, 1f, tag)
+        assertEquals(296f, beforeInput.right.value, 1f, tag)
         action(R.string.mobile_otp).performTextInput("12345678")
-        action(R.string.mobile_allow_drafts).assertIsOff()
-        action(R.string.mobile_sign_in).assertIsNotEnabled()
-        action(R.string.mobile_save_history).assertIsOff().performClick()
-        action(R.string.mobile_save_history).assertIsOn()
-        action(R.string.mobile_allow_drafts).assertIsOff()
-        action(R.string.mobile_sign_in).assertIsEnabled()
+        assertTrue(beforeInput.bottom - beforeInput.top >= 55.dp, tag)
+        assertEquals(beforeInput, action(signIn).getUnclippedBoundsInRoot(), tag)
+        action(signIn).assertIsEnabled()
+        action(R.string.mobile_otp).performTextClearance()
+        action(signIn).assertIsNotEnabled()
         action(android.R.string.cancel).performClick()
         assertEquals(1, requests, tag)
     }

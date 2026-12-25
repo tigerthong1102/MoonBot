@@ -1,3 +1,5 @@
+// Modified for StartupBot.
+import { recallWhen } from "./agent-conversation-data.ts";
 import type { Json } from "./agents-client.ts";
 
 export function memorySearchText(memoryHits: readonly Json[], teamHits: readonly Json[]): string {
@@ -15,7 +17,7 @@ export function memorySearchText(memoryHits: readonly Json[], teamHits: readonly
 
 const RECALLED = "They are your own conversations with this person, read for this request only: use what it asks for, and save nothing from them unless the person asks you to.";
 
-const day = (at: unknown) => typeof at === "number" && Number.isFinite(at) ? new Date(at).toISOString().slice(0, 10) : "";
+const day = (at: unknown) => recallWhen(at, true);
 
 /** session_search scope "threads" without thread_id: the bot's other conversations that match. */
 export function threadsListText(query: string, r: Json): string {
@@ -36,11 +38,17 @@ export function threadReadText(r: Json): string {
   const messages = Array.isArray(r.messages) ? r.messages.filter((line): line is Json => Boolean(line) && typeof line === "object") : [];
   const notes = typeof r.notes === "string" && r.notes ? `Its notes${r.notesTruncated ? " (cut short)" : ""}:\n${r.notes}` : "It has no notes.";
   const lines = messages.map((line) => `- [${day(line.at)} · ${line.by === "person" ? "the person" : "you"}${line.messageId ? ` · message ${String(line.messageId)}` : ""}] ${String(line.text)}${line.truncated ? " …(cut)" : ""}`);
+  const records = messages.map(line => [
+    day(line.at), line.by === "person" ? "person" : "you", line.messageId ?? null, line.text, ...(line.truncated ? ["cut"] : []),
+  ]);
+  const table = "[day,speaker,message_id,text,cut?]\n" + JSON.stringify(records);
+  const text = lines.join("\n");
+  const history = table.length < text.length || lines.some(line => /[\r\n\u2028\u2029]/u.test(line)) ? table : text;
   const full = messages.some((line) => line.truncated && line.messageId)
     ? "\nTo read a cut message in full, call session_search with this thread_id and the message_id of that message. Omit scope."
     : "";
   const earlier = typeof r.earlier === "string" && r.earlier ? `\nOlder messages: call session_search with scope "threads", this thread_id, and message_id "${r.earlier}".` : "";
-  return `Conversation "${String(thread.title ?? "Untitled")}" (thread ${String(thread.threadId)}). ${notes}\n\n${lines.length ? `Its latest messages, newest first:\n${lines.join("\n")}` : "No messages."}${full}${earlier}\n\n${RECALLED}`;
+  return `Conversation "${String(thread.title ?? "Untitled")}" (thread ${String(thread.threadId)}). ${notes}\n\n${lines.length ? `Its latest messages, newest first:\n${history}` : "No messages."}${full}${earlier}\n\n${RECALLED}`;
 }
 
 /** What memory_update answers once a note is saved: `scope` "thread" when it went to this conversation's notes. */

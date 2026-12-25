@@ -1,7 +1,21 @@
+// Modified for StartupBot.
 import XCTest
 @testable import CompanionCore
 
 final class ThreadNavigationTests: XCTestCase {
+    func testAccountPreferencesSortWithinFoldersAndKeepArchivedChatsSearchable() throws {
+        var pinned = task("pinned")
+        pinned.pinned = true
+        let archived = try JSONDecoder().decode(BotTask.self, from: Data("""
+        {"threadId":"old","title":"Older notes","createdAt":1,"pinned":true,"archivedAt":0}
+        """.utf8))
+        let bot = makeBot(tasks: [task("first"), archived, task("second"), pinned])
+        XCTAssertEqual(bot.threadGroups().flatMap(\.tasks).map(\.threadId), ["pinned", "first", "second", "old"])
+        XCTAssertEqual(bot.threadGroups(matching: "Older").flatMap(\.tasks), [archived])
+        XCTAssertTrue(ThreadPreference.archive(false).patch["archivedAt"] is NSNull)
+        XCTAssertEqual(ThreadPreference.pin(false).patch["pinned"] as? Bool, false)
+    }
+
     func testSearchUsesSameUntitledFallbackAsTheRowAndPreservesUserTitles() {
         let blank = task("blank", title: "   ")
         let named = task("named", title: "Untitled thread")
@@ -127,6 +141,20 @@ final class ThreadNavigationTests: XCTestCase {
         XCTAssertEqual(bot.threadGroups(matching: "sibling").first?.tasks, [working])
         XCTAssertEqual(bot.threadId, "current")
         XCTAssertEqual(bot.tasks?.last, working)
+    }
+
+    func testStatusUsesTheViewedTaskWhenAnotherDeviceChangesTheRoomThread() throws {
+        var first = task("a", title: "Orders")
+        first.kenBrief = KenBrief(at: 1, progress: "Packed", blocker: "", next: "Dispatch")
+        var second = task("b", title: "Orders")
+        second.kenBrief = KenBrief(at: 2, progress: "Paused", blocker: "Deposit", next: "Call")
+        var room = Room(id: "work", threadId: "b", name: "ABC", memberIds: [],
+                        defaultResponder: GroupResponder(kind: "all"), bulletin: "", unread: true, createdAt: 1)
+        room.tasks = [second, first]
+        let selected = try XCTUnwrap(room.projected(forThread: "a"))
+        XCTAssertEqual(selected.tasks?.first { $0.threadId == selected.threadId }?.kenBrief, first.kenBrief)
+        room.tasks = [second]
+        XCTAssertNil(room.projected(forThread: "a"))
     }
 
     func testSiblingNavigationProjectionsKeepTheirOwnThreadAndRuntime() throws {

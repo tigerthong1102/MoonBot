@@ -305,7 +305,10 @@ class SearchPolicyTest {
     @Test
     fun `local filtering looks at name, role chip and preview`() {
         val summary = summary(name = "Scout", title = "research", preview = "found the invoice")
-        assertTrue(SearchPolicy.matches(summary, "sco"))
+        assertFalse(SearchPolicy.matches(summary, "sco"))
+        assertTrue(SearchPolicy.matches(summary, "@sco"))
+        assertFalse(SearchPolicy.matches(summary, "@invoice"))
+        assertEquals(SearchPolicy.Decision.Clear, SearchPolicy.decide(" @sco"))
         assertTrue(SearchPolicy.matches(summary, "RESEARCH"))
         assertTrue(SearchPolicy.matches(summary, "invoice"))
         assertFalse(SearchPolicy.matches(summary, "zebra"))

@@ -1,3 +1,4 @@
+import { SentDocuments } from "./BrowserDocumentCards";
 import { departmentChoices } from "@/lib/mentions";
 import { memo, useEffect, useMemo, useState } from "react";
 import { formattedReplyWidth, isFormattedReply, splitReplyBlocks } from "@/lib/formatted-reply";
@@ -7,8 +8,8 @@ import { otherSpeaker } from "@/lib/own-profile";
 import { sameDrawnBots } from "@/lib/drawn-bots";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { useSpeech } from "@/lib/tts/useSpeech";
-import { splitTranscriptAttachments } from "@/lib/composer-attachments";
-import { splitTranscriptCitations, type CitationAttachment } from "@/lib/citations";
+import { useMessageAttachments } from "@/lib/use-message-attachments";
+import { type CitationAttachment } from "@/lib/citations";
 import { highlightCitationSource } from "@/lib/citations-dom";
 import { cn } from "@/lib/cn";
 import { formatTime, type Bot, type Message } from "@/state/store";
@@ -23,13 +24,14 @@ import { ChatMarkdown } from "./ChatMarkdown";
 import { MessageBoundary } from "./ChatView";
 import { BOT_BUBBLE_FINISH, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, SIMPLE_BUBBLE_TEXT, SIMPLE_USER_BUBBLE } from "./chat-bubble";
 import { ReplyBlocks } from "./ReplyBlocks";
-import { CopyButton, MESSAGE_ROW, MessageActions, messageActionClass, ReplyAction } from "./MessageActions";
+import { CopyButton, MESSAGE_ROW, MessageActions, workForwardSource, messageActionClass, ReplyAction } from "./MessageActions";
 import { ReactAction, ReactionChips } from "./Reactions";
 import { replyAndCopy, roomPin, useBotMessageMenu, userMessageMenu } from "./message-menu";
 import { forkMessageItem, ForkLinks } from "./ForkMessage";
 import { RawMarkdownView, RawToggleAction } from "./RawMarkdownToggle";
 import { SpeakButton, speakReady } from "./SpeakButton";
 import { SentCitations } from "./CitationUI";
+import { roomQuestion } from "@/lib/replies";
 import { ReplyQuote } from "./ReplyQuote";
 import { AttachmentGallery, MessageAttachmentGallery, replyAttachmentGroup } from "./AttachmentGallery";
 import { VoiceNoteBubble, type VoiceNoteAttachment } from "./VoiceNoteBubble";
@@ -98,9 +100,8 @@ export const RoomTextMessage = memo(function RoomTextMessage({
   const user = m.role === "user";
   const speaker = otherSpeaker(m, useSpeakerViewer());
   const rawText = user ? (m.text ?? "") : stripLeakedSystemHarnessMessages(m.text ?? "");
-  const cited = user && m.text ? splitTranscriptCitations(m.text) : null;
-  const attachments = user && m.text ? splitTranscriptAttachments(cited?.display ?? m.text) : null;
-  const display = attachments?.display ?? rawText;
+  const {documents,hasInlineMedia,cited,attachments,localImages,visibleText}=useMessageAttachments(user,rawText,threadId,m.sendId,true,m.webGallery, m.webDocuments);
+  const display = user && !dm ? roomQuestion(visibleText) : visibleText;
   const [expanded, setExpanded] = useState(false);
   const [viewRaw, setViewRaw] = useState(false);
   const speech = useSpeech();
@@ -111,7 +112,9 @@ export const RoomTextMessage = memo(function RoomTextMessage({
   const simple = !useAdvancedMode();
   const speakerBot = members.find((member) => member.id === m.from?.botId);
   const botText = rawText; const teammates = useTeammates(); const peers = useMemo(() => [...members, ...(dm ? [] : departmentChoices(members)), ...teammates.peers], [members, dm, teammates]);
-  const pin = roomPin({ id: groupId, pinnedMessageId: pinned ? m.id : undefined }, m, dispatch);
+  const forward = dm || isLiveReply(m) ? undefined :
+    workForwardSource("group", groupId, threadId, m, user ? display : botText, attachments);
+  const pin = roomPin({ id: groupId, threadId, pinnedMessageId: pinned ? m.id : undefined }, m, dispatch);
   const forkAction = !phone && !dm && m.kind === "text" && !m.id.startsWith("optimistic-")
     ? [forkMessageItem({ kind: "group", ownerId: groupId, threadId, messageId: m.id }, dispatch, working)] : [];
   const botMenu = useBotMessageMenu({
@@ -131,7 +134,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
   const blocks = useMemo(() => simple && !user && !viewRaw && botText.trim() ? splitReplyBlocks(botText) : null, [simple, user, viewRaw, botText]);
   const tabled = Boolean(blocks?.some((block) => block.kind === "table"));
   const botActions = !user && (
-    <MessageActions side="bot" forceOpen={viewRaw || speaking} menu={[...botMenu, ...forkAction]} contextItems={replyAndCopy(() => onReply(m), botText)}>
+    <MessageActions forward={forward} side="bot" forceOpen={viewRaw || speaking} menu={[...botMenu, ...forkAction]} contextItems={replyAndCopy(() => onReply(m), botText)}>
       <ReplyAction onReply={() => onReply(m)} />
       {canReact && m.from && <ReactAction threadId={threadId} message={m} />}
       {botText && <CopyButton text={botText} className={messageActionClass} />}
@@ -144,7 +147,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
       {speaker && <div className="mb-0.5 px-1 text-right text-[13px] [overflow-wrap:anywhere] font-semibold text-ink-secondary">{speaker}</div>}
       <div className={cn("relative flex w-full items-end gap-1.5 has-[[data-force-open]]:max-md:pb-9 has-[[data-force-open]]:touch:pb-9", user ? "justify-end" : "justify-start")}>
         {user && (
-          <MessageActions side="user" menu={[...userMessageMenu({ messageId: m.id, pin }), ...forkAction]} contextItems={replyAndCopy(() => onReply(m), display)}>
+          <MessageActions forward={forward} side="user" menu={[...userMessageMenu({ messageId: m.id, pin }), ...forkAction]} contextItems={replyAndCopy(() => onReply(m), display)}>
             <ReplyAction onReply={() => onReply(m)} />
             {Boolean(display.trim()) && <CopyButton text={display} className={messageActionClass} />}
           </MessageActions>
@@ -155,7 +158,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
             tabled ? "w-full" : "w-fit",
             simple ? cn(!tabled && SIMPLE_BUBBLE_MAX, SIMPLE_BUBBLE_TEXT) : "max-w-[min(var(--chat-bubble-max),var(--chat-bubble-pct))] rounded-2xl text-[15px] leading-relaxed",
             !user && emerging && !streamedReply(m.id) && "turn-answer",
-            tabled || (!user && !m.text?.trim() && !m.replyToId && m.attachments?.length)
+            tabled || hasInlineMedia || (!user && !m.text?.trim() && !m.replyToId && m.attachments?.length)
               ? "text-ink"
               : !simple && !user && isFormattedReply(m.text ?? "")
                 ? cn(formattedReplyWidth(m.text ?? ""), "px-1 text-ink")
@@ -168,7 +171,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
           {replyTarget && (
             <div className="mb-2">
               <ReplyQuote
-                message={replyTarget}
+                message={!dm && replyTarget.role === "user" && replyTarget.text ? { ...replyTarget, text: roomQuestion(replyTarget.text) } : replyTarget}
                 fallbackName={t("room.fallbackBot")}
                 compact
                 onJump={() =>
@@ -179,18 +182,20 @@ export const RoomTextMessage = memo(function RoomTextMessage({
           )}
           {user ? (
             <>
-              {attachments && <AttachmentGallery images={attachments.images} files={attachments.files} message={{ threadId, messageId: m.id }} eager={eager} className={!attachments.display ? "mb-0" : undefined} />}
+              {attachments && <AttachmentGallery localImages={localImages} images={attachments.images} files={attachments.files} message={{ threadId, messageId: m.id }} eager={eager} className={!attachments.display ? "mb-0" : undefined} />}
+              {documents && <SentDocuments files={documents} />}
               <div
-                className={cn(collapsible && "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]")}
+                className={cn(hasInlineMedia && display && cn("chat-text ms-auto mt-2 w-fit max-w-full whitespace-pre-wrap rounded-2xl [overflow-wrap:anywhere]",simple ? SIMPLE_USER_BUBBLE : "bg-bubble-user px-4 py-2.5"),collapsible && "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]")}
                 data-citation-source={m.id}
                 data-citation-owner-type="group"
                 data-citation-owner={groupId}
                 data-citation-thread={threadId}
               >
+                {m.webPhoto && !localImages && <span className="me-1 text-xs">{t("attach.imageUnavailable")}</span>}
                 <ThreadRefText text={display} peers={peers} everyone={!dm} />
               </div>{m.bugReport ? <BugReportNote report={m.bugReport} /> : m.pointed?.length ? <UserLineNote message={m} /> : null}
               {cited && <SentCitations
-                citations={cited.citations}
+                citations={cited.citations} threadId={threadId}
                 onNavigate={async (citation: CitationAttachment) => {
                   const messages = store.state().groups.find((room) => room.id === groupId)?.messages ?? [];
                   if (citation.source.ownerType !== "group" || !messages.some((candidate) => candidate.id === citation.source.messageId)) return false;

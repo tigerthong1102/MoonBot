@@ -14,6 +14,9 @@ export interface DesktopNoticesBridge {
 }
 /** The desktop's own switch, the same on every port its page is served from. */
 export interface DesktopAnalyticsBridge {
+  aiMetrics?(): boolean;
+  setAiMetrics?(enabled: boolean): Promise<boolean>;
+  track?(name: string, milliseconds?: number): void;
   /** null until a choice is saved; a server's page is told only false, when this desktop turned analytics off. */
   enabled(): boolean | null;
   /** This computer's page only: the id the app itself sends its usage events under; null with analytics off. */
@@ -41,6 +44,10 @@ export interface DesktopPrefs {
   setAnalytics(enabled: boolean): void;
   /** Random, made on first use; null with analytics off, and none is made then. */
   analyticsId(): string | null;
+  aiMetrics(): boolean;
+  setAiMetrics(enabled: boolean): void;
+  analyticsVersion(): string | null;
+  setAnalyticsVersion(version: string): void;
   activeDay(): string | null;
   setActiveDay(day: string): void;
   language(): string | null;

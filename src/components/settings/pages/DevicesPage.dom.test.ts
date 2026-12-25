@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+/* Modified for StartupBot. */ // @vitest-environment happy-dom
 // The Devices page over a fake desktop bridge and a fake server: what the map draws, what its buttons call, the private
 // network's states and Add a device's pairing link, with nothing reaching a real server or Tailscale.
 import { act, createElement, useState, type ReactNode } from "react";

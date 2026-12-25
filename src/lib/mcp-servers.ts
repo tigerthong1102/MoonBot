@@ -53,7 +53,7 @@ export function loadMcpServers(force = false): Promise<McpServerSummary[]> {
 export function useMcpServers(): { servers: McpServerSummary[] | null; error: boolean; refresh: () => Promise<McpServerSummary[]> } {
   const current = useSyncExternalStore(subscribe, snapshot, snapshot);
   useEffect(() => {
-    void loadMcpServers(true);
+    if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1") void loadMcpServers(true);
   }, []);
   return { ...current, refresh: () => loadMcpServers(true) };
 }

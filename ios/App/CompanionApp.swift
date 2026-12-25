@@ -5,9 +5,14 @@ import UserNotifications
 
 @main
 struct CompanionApp: App {
+    @UIApplicationDelegateAdaptor(InboxDelivery.self) private var pushDelegate
+    @ObservedObject private var inboxDelivery = InboxDelivery.shared
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var region = Locale.current.region?.identifier
     @State private var liveActivities = LiveActivityCoordinator()
+    @AppStorage("reading.size") private var readingSize = ReadingSize.system
+    @State private var inboxRecovery = InboxTransferRecovery()
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
     #if DEBUG
@@ -20,10 +25,19 @@ struct CompanionApp: App {
 
     var body: some Scene {
         WindowGroup {
+            let selected = AppLanguage.resolved(language)
+            let locale = selected.displayLocale(region: region)
             RootView()
+                // Read the window's text size before applying the app's reading preference.
+                .transformEnvironment(\.dynamicTypeSize) { [readingSize] size in
+                    size = readingSize.adjusted(size)
+                }
                 .environmentObject(session)
-                .environment(\.locale, AppLanguage.resolved(language).locale ?? .autoupdatingCurrent)
-                .environment(\.layoutDirection, AppLanguage.resolved(language).layoutDirection(preferredLanguage: Bundle.main.preferredLocalizations.first))
+                .environment(\.locale, locale)
+                .environment(\.layoutDirection, selected.layoutDirection(preferredLanguage: locale.identifier))
+                .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
+                    region = Locale.current.region?.identifier
+                }
                 .id(language)
                 .onAppear {
                     #if DEBUG && targetEnvironment(simulator)
@@ -33,14 +47,31 @@ struct CompanionApp: App {
                     LocalChatDrafts.sweep()
                     session.connect()
                     liveActivities.attach(to: session)
+                    inboxRecovery.start()
                 }
-                .onOpenURL { session.receivePairingURL($0) }
+                .onOpenURL { url in
+                    if let destination = InboxDestination(link: url) { inboxDelivery.destination = destination }
+                    else { session.receivePairingURL(url) }
+                }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL, let route = InboxDestination(link: url) { inboxDelivery.destination = route }
+                }
+                .sheet(item: $inboxDelivery.destination) { destination in
+                    PersonalInboxView(origin: destination.url).id(destination.id)
+                }
+                .onChange(of: session.connection?.id, initial: true) { _, id in
+                    ProductAnalytics.updateAccount(session.isMobileAccount ? id : nil)
+                    ProductAnalytics.configure(UserDefaults.standard.bool(forKey: ProductAnalytics.preference))
+                }
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:
+                        region = Locale.current.region?.identifier
+                        inboxDelivery.refresh()
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         LocalChatDrafts.sweep()
                         session.connect()
+                        inboxRecovery.start()
                         Task { await session.refreshNotificationAuthorization() }
                     case .background: session.linger()
                     case .inactive: break
@@ -89,6 +120,7 @@ struct RootView: View {
                 .onAppear { hasSeenWelcome = true }
             case .chats:
                 ChatListView()
+                    .modifier(ArticleAlertDelivery())
                     .id(session.connection?.id)
                     .onAppear {
                         hasSeenWelcome = true

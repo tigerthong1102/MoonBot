@@ -106,17 +106,36 @@ object SearchPolicy {
     }
 
     fun decide(raw: String): Decision =
-        if (raw.trim().length >= MIN_LENGTH) Decision.Remote(raw) else Decision.Clear
+        if (!raw.trimStart().startsWith("@") && raw.trim().length >= MIN_LENGTH) Decision.Remote(raw) else Decision.Clear
 
     fun matches(summary: ChatSummary, query: String): Boolean {
         if (query.isEmpty()) return true
-        return summary.chat.name.contains(query, ignoreCase = true) ||
+        if (query.startsWith("@")) return summary.chat is Chat.BotChat &&
+            searchName(summary.chat.name).contains(searchName(query.drop(1).trim()))
+        return (summary.chat is Chat.RoomChat && summary.chat.name.contains(query, ignoreCase = true)) ||
             summary.chat.subtitle.contains(query, ignoreCase = true) ||
             summary.preview.contains(query, ignoreCase = true)
     }
 
-    fun filter(summaries: List<ChatSummary>, query: String): List<ChatSummary> =
-        if (query.isEmpty()) summaries else summaries.filter { matches(it, query) }
+    private val latinMarks = Regex("""(\p{IsLatin})\p{M}+""")
+    private fun searchName(value: String) = java.text.Normalizer.normalize(value.lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(latinMarks, "$1").replace('đ', 'd')
+
+    fun filter(summaries: List<ChatSummary>, query: String): List<ChatSummary> {
+        val term = query.trim()
+        if (term.isEmpty()) return summaries
+        val rows = summaries.filter { matches(it, term) }
+        if (!term.startsWith("@")) return rows
+        val prefix = searchName(term.drop(1).trim())
+        return rows.sortedBy {
+            val name = searchName(it.chat.name)
+            when {
+                name == prefix -> 0
+                name.startsWith(prefix) -> 1
+                else -> 2
+            }
+        }
+    }
 }
 
 enum class ChatActionId { PHOTOS, FILES, PDF, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT }
@@ -232,7 +251,8 @@ object RosterLayout {
     fun memberBots(state: CompanionState, room: Room): List<Bot> =
         room.memberIds.mapNotNull { state.bot(it) }
 
-    fun headerSubtitle(connectionName: String?, status: Session.Status): String {
+    fun headerSubtitle(connectionName: String?, status: Session.Status, standalone: Boolean = false): String? {
+        if (standalone) return null
         val name = connectionName ?: NOT_PAIRED
         return when (status) {
             Session.Status.Live -> "$name · connected"

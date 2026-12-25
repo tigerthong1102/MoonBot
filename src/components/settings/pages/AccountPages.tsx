@@ -1,6 +1,9 @@
+// Modified for StartupBot.
 import { openUserSignIn } from "@/lib/user-sign-in";
 import { aiTwinAvailable } from "@/lib/ai-twin";
 import { t } from "@/lib/i18n";
+import { planBrowser } from "@/lib/plan-browser";
+import { useWebPlan } from "@/lib/web-billing";
 import { allPlacesEnabled, placesWorkTogetherEnabled } from "@/lib/feature-flags";
 import { productName } from "@/lib/brand";
 import { api } from "@/state/store";
@@ -10,6 +13,7 @@ import { InertRow, useSwitchToComputer } from "../inert";
 import { PlaceBadge, YouAvatar } from "../SettingsNav";
 import { SignOutConfirm } from "../SignOutConfirm";
 import { CloudAccountSettings } from "../../CloudAccountSettings";
+import { BrowserTwin } from "../../BrowserTwin";
 import { AiTwinSettings } from "../../AiTwinSettings";
 import { useCloudUsageSettings } from "../../CloudUsageMeter";
 import { OrganizationSettings } from "../../OrganizationSettings";
@@ -36,6 +40,11 @@ export function AccountPage() {
   // shares it (S2). The same `home` decides This app's rows, so the two never disagree.
   const elsewhere = ctx.desktop && !ctx.client && !ctx.here && !ctx.home && !bridge;
   const email = summary.email ?? (summary.plan ? profile?.email ?? null : null);
+  const [billingError, setBillingError] = useState<string | null>(null);
+  const billing = planBrowser(config, ctx.admin, setBillingError,
+    session?.kind === "session" && !session.cloudGuest && !session.team ? session.id : undefined);
+  const webPlan = useWebPlan(billing?.hosted === true, session);
+  const browserTitle = billing && `${t("native.accountChat.browserOpen")} · ${billing.url.hostname}`;
   const sheet = window.ogb?.accountSheet;
   // Main refuses the sheet on a page that isn't the person's own (a self-hosted VPS), and the click would do nothing.
   const sheetOffered = useSheetOffered(elsewhere);
@@ -44,16 +53,41 @@ export function AccountPage() {
     <SettingsGroup block="you">
       <SettingsRows>
         {elsewhere && computer.open
-          ? <SettingsLinkRow title={t("settings.account.nameRow")} badge={computerBadge} value={t("settings.account.onPlace", { place: computer.name })} external onClick={computer.open} data={{ "data-account-name-row": "" }} />
-          : <SettingsLinkRow title={t("settings.account.nameRow")} badge={<PlaceBadge place={place} size={14} />} value={profileLabel(profile)} onClick={() => go("bots", "about-you")} data={{ "data-account-name-row": "" }} />}
+          ? <SettingsLinkRow title={t(import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1"?"settings.bots.aboutYou":"settings.account.nameRow")} badge={computerBadge} value={t("settings.account.onPlace", { place: computer.name })} external onClick={computer.open} data={{ "data-account-name-row": "" }} />
+          : <SettingsLinkRow title={t(import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1"?"settings.bots.aboutYou":"settings.account.nameRow")} badge={<PlaceBadge place={place} size={14} />} value={profileLabel(profile)} onClick={() => go("bots", "about-you")} data={{ "data-account-name-row": "" }} />}
       </SettingsRows>
     </SettingsGroup>
+    {billing && (
+      <SettingsGroup block="ai-billing"><SettingsRows>
+        <SettingRow title={t("settings.page.plan")} subtitle={<bdi dir="ltr">{webPlan ?? billing.url.hostname}</bdi>}
+          message={billingError && <span role="alert" className="text-danger">{billingError}</span>}>
+          <div className="flex max-w-full flex-wrap justify-end gap-2">
+            <a className="ui-button ui-button-pill" data-billing-browser=""
+              href={billing.billingUrl.href} target="_blank" rel="noopener noreferrer"
+              title={browserTitle}
+              onClick={ctx.desktop || billing.hosted ? event => {
+                event.preventDefault();
+                setBillingError(null);
+                billing.openBilling();
+              } : undefined}>{t("settings.plan.browserTitle")}</a>
+            <a className="ui-button ui-button-pill ui-button-primary" data-plan-browser=""
+              href={billing.url.href} target="_blank" rel="noopener noreferrer"
+              title={browserTitle}
+              onClick={ctx.desktop || billing.hosted ? event => {
+                event.preventDefault();
+                setBillingError(null);
+                billing.open();
+              } : undefined}>{t("pro.seePlans")}</a>
+          </div>
+        </SettingRow>
+      </SettingsRows></SettingsGroup>
+    )}
     {import.meta.env.VITE_STARTUPBOT_AI_PILOT === "sandbox" && !ctx.client && !ctx.cloud && !config?.team && (
       <SettingsGroup block="ai-pilot"><SettingsRows><SettingRow title={t("pilot.wallet")}>
         <a className="ui-button" href="http://127.0.0.1:8537/" target="_blank" rel="noreferrer">{t("pilot.open")}</a>
       </SettingRow></SettingsRows></SettingsGroup>
     )}
-    {aiTwinAvailable(config, session) && <SettingsGroup block="ai-twin"><AiTwinSettings /></SettingsGroup>}
+    {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? <BrowserTwin/> : aiTwinAvailable(config, session) && <SettingsGroup block="ai-twin"><AiTwinSettings /></SettingsGroup>}
     {personal && <SettingsGroup label={t("settings.account.mausbot", { app: productName() })} block="mausbot-account">
       <SettingsRows><SettingRow title={summary.username ?? summary.email ?? t("cloudBuy.signIn.email")}
         subtitle={summary.username ? summary.email : undefined} leading={<YouAvatar size={32} />}>
@@ -66,11 +100,14 @@ export function AccountPage() {
         {summary.email && personal.browser && <SettingsLinkRow title={t("native.accountChat.accountSecurity")} external onClick={() => {
           void personal.browser?.open().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
         }} />}
-        {summary.usernameRequired && <SettingsLinkRow title={t("personalInbox.twinUsernameChoose")} onClick={() => {
+        {(summary.usernameRequired || summary.username) && <SettingsLinkRow title={t("personalInbox.twinUsernameChoose")} onClick={() => {
           void window.ogb?.openPersonalInbox?.().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
         }} />}
-        {summary.username && <SettingRow title={t("settings.aiTwin.title")}>
-          <span className="select-all" dir="ltr">@Twin.{summary.username}</span>
+        {summary.username && <SettingRow title="AI Council · AI Twin">
+          <div className="grid gap-1 break-all" dir="ltr">
+            <span className="select-all">@AICouncil.{summary.username}</span>
+            <span className="select-all">@AITwin.{summary.username}</span>
+          </div>
         </SettingRow>}</SettingsRows>
       {signingOut && <SignOutConfirm here={place.name} onConfirm={() => personal.signOut()} onClose={() => setSigningOut(false)} />}
     </SettingsGroup>}
@@ -92,6 +129,10 @@ export function AccountPage() {
       <SettingsGroup block="mausbot-account">
         <SettingsRows>
           <SettingRow title={t("settings.account.signedInTo", { place: place.name })} subtitle={profile?.email}>{null}</SettingRow>
+          {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && <>
+            <SettingRow title={t("cloudSetup.engine.title")}><button type="button" className="settings-quiet" onClick={()=>go("ai","providers")}>{t("model.simple.manage")}</button></SettingRow>
+            <SettingRow title="JSON"><a className="settings-quiet" href="/api/web/export" download>{t("sidebar.backup.export")}</a></SettingRow>
+          </>}
           {session?.kind === "session" && (
             <SettingRow title={t("settings.account.signOutBrowser")}>
               <button type="button" data-danger="" className="settings-quiet cursor-pointer" onClick={() => setSigningOut(true)}>{t("settings.account.signOutShort")}</button>

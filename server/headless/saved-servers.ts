@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Session secrets belong in the macOS Keychain or a private file, outside servers.json.
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";

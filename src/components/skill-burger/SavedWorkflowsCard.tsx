@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useState } from "react";
 
 import { t } from "@/lib/i18n";

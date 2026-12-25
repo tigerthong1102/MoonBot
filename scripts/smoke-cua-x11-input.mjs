@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { execFile, spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import net from "node:net";
@@ -27,8 +28,7 @@ mkdirSync(home, { mode: 0o700 });
 chmodSync(runtime, 0o700);
 chmodSync(home, 0o700);
 
-// A real Xorg desktop always runs a window manager, and Cua Driver 0.41 sends foreground input only to the window the
-// manager reports active (_NET_ACTIVE_WINDOW). A bare Xvfb has none, so start a small EWMH one first.
+// Cua requires an EWMH window manager to report _NET_ACTIVE_WINDOW for foreground input.
 const windowManager = spawn("openbox", ["--sm-disable"], { env: process.env, stdio: ["ignore", "pipe", "pipe"] });
 let windowManagerOutput = "";
 for (const stream of [windowManager.stdout, windowManager.stderr]) {
@@ -243,7 +243,7 @@ try {
     },
     "the overlay-free driver handshake",
   );
-  if (metadata.driver_version !== "0.63.3" || metadata.embedded !== true) {
+  if (metadata.driver_version !== "0.84.0" || metadata.embedded !== true) {
     throw new Error(`unexpected driver metadata: ${JSON.stringify(metadata)}`);
   }
 
@@ -269,7 +269,7 @@ try {
   assertToolResult(
     await rpc("tools/call", {
       name: "start_session",
-      arguments: { session, capture_scope: "window" },
+      arguments: { session },
     }),
     "start_session",
   );
@@ -283,14 +283,17 @@ try {
     scope: "window",
     delivery_mode: "foreground",
   };
-  // Cua Driver 0.41 takes window x,y only from that window's own screenshot in this session: read it first.
-  assertToolResult(
+  // Window coordinates require a matching action capture in the same Cua session.
+  const state = assertToolResult(
     await rpc("tools/call", {
       name: "get_window_state",
-      arguments: { session, pid: target.pid, window_id: target.window_id },
+      arguments: { session, pid: target.pid, window_id: target.window_id, include_screenshot: true },
     }),
     "get_window_state",
   );
+  if (!state?.content?.some((item) => item.type === "image" && item.data?.length)) {
+    throw new Error("Cua did not return a screenshot of the X11 test window");
+  }
   assertToolResult(
     await rpc("tools/call", { name: "click", arguments: target }),
     "click",

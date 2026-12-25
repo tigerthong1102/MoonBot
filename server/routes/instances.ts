@@ -1,8 +1,10 @@
+// Modified for StartupBot.
 import { agentEndpointAddress, discoverAgentEndpointModels, hasExplicitModel, isGatewayEndpoint } from "../agent-endpoint-models.ts";
 import { codexEndpointSchema, codexEndpointUpdateSchema, newCodexEndpoint, updateCodexEndpoint, withCodexEndpointInfo, isCodexEndpoint } from "../codex-endpoints.ts";
 import { userError, userErrorFields } from "../user-errors.ts";
 import { signInReasonOf } from "../../shared/sign-in-outcome.ts";
 import { modelManifest } from "../model-manifest/manifest.ts";
+import { instanceGuidancePrices } from "../model-catalog/instance-price-guidance.ts";
 import { randomUUID } from "node:crypto";
 import { providerIconError } from "../../shared/provider-icon.ts";
 import { isGlmOrigin } from "../../shared/glm-provider.ts";
@@ -34,7 +36,7 @@ import { cancelClaudeSdkInstall, installClaudeSdk } from "../provider-runtime/in
 import { cloudHomeConfigured } from "../cloud-home.ts";
 import { updateClaudeCli } from "../claude-update.ts";
 import { appUpdateLock } from "../cli-updates.ts";
-import { instanceConfigs, persistableInstanceConfigs, saveConfig, withInstanceCli, type AppConfig } from "../config.ts";
+import { DATA_DIR, instanceConfigs, persistableInstanceConfigs, saveConfig, withInstanceCli, type AppConfig } from "../config.ts";
 import { addEndpoint, addEndpointSchema, changeEndpointAddress, endpointBaseUrl, endpointModelsReadable, isAddedEndpoint, localServerAlreadyAdded, withEndpointUrls } from "../openai-compat-endpoints.ts";
 import { CustomHeaderValidationError, mergeCustomHeadersPatch } from "../drivers/openai-compat-headers.ts";
 import { findOllama, probeOllama } from "../drivers/ollama.ts";
@@ -125,6 +127,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
     botForThread, activeGroupTurnForBot,
   } = deps;
   const detectModels = deps.endpointModelsReadable ?? endpointModelsReadable;
+  const displayPrices = instanceGuidancePrices({dataDir: DATA_DIR, env: deps.env});
   const describeInstances = async () => hostedModels ? deps.describeInstances()
     : withEndpointUrls(withCodexEndpointInfo(withClaudeBedrockInfo(withClaudeEndpointInfo(await deps.describeInstances(), cfg.instances ?? {}), cfg.instances ?? {}), cfg.instances ?? {}), cfg.instances ?? {});
   /** Bots, their backups and threads, the new-bot default, or a turn running on it: a provider in use can't go away. */
@@ -177,14 +180,18 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       return json(res, 200, { instances: hidden.map(([instanceId, entry]) => ({ instanceId, driverKind: entry.driver, displayName: entry.displayName ?? BUILT_IN_DRIVERS.find((driver) => driver.driverKind === entry.driver)?.metadata.displayName ?? instanceId })) });
     }
     if (method === "GET" && path === "/api/instances") {
+      const pickerInstances = async () => {
+        const permitted = await withOwnStatus(await describeInstances(), { auth }, deps.ownSignIns);
+        return hostedModels ? permitted : displayPrices(permitted);
+      };
       // A member reads what picking a model and steering a turn need; a rescan and a fresh read stay the admin's.
-      if (auth.kind === "session" && !auth.scopes.includes("admin")) return json(res, 200, { instances: memberInstances(await withOwnStatus(await describeInstances(), { auth }, deps.ownSignIns)), claudeSignIn: claudeSignIn() });
+      if (auth.kind === "session" && !auth.scopes.includes("admin")) return json(res, 200, { instances: memberInstances(await pickerInstances()), claudeSignIn: claudeSignIn() });
       // Rescan PATH: Windows never pushes PATH changes into a live process, so a CLI installed since launch stays invisible.
       resetPathCache();
       if (url.searchParams.get("fresh") === "1") registry.forgetSnapshots();
       // Whatever this download brings shows on the next open; the answer does not wait for it.
       void modelManifest().refreshOnDemand().catch(() => {});
-      return json(res, 200, { instances: await withOwnStatus(await describeInstances(), { auth }, deps.ownSignIns), claudeSignIn: claudeSignIn() });
+      return json(res, 200, { instances: await pickerInstances(), claudeSignIn: claudeSignIn() });
     }
     if (method === "GET" && path === "/api/instances/ollama") {
       if (hostedModels || !ownerOrAdmin(auth)) return json(res, 403, { error: "Only the owner of this server can look for Ollama." });

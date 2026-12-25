@@ -31,10 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,14 +40,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 
 
 object OnboardingCopy {
     const val WELCOME_TITLE = "StartupBot"
     const val WELCOME_SUBTITLE = "Build Your AI Team"
-    const val WELCOME_CONNECT = "Connect my computer"
     const val NOT_NOW = "Not now"
 
     const val UNPAIRED_HOME_TITLE = "Connect when you're ready"
@@ -72,12 +66,19 @@ object OnboardingCopy {
 
 @Composable
 fun WelcomeScreen(onConnect: () -> Unit, onSkip: () -> Unit) {
+    val account = mobileChatOrigin()?.let { com.openmausbot.companion.core.Connection.parse(it.toString()) }
+    if (account != null) {
+        val context = LocalContext.current
+        AccountWelcome(account, onConnect, onSkip, header = {
+            TextButton(onClick = { openLanguageSettings(context) }) { Text(stringResource(R.string.ui_language)) }
+        })
+        return
+    }
     OnboardingLayout(
         actions = {
-            MobileChatButton()
             PersonalInboxButton(Modifier.fillMaxWidth())
             Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.ui_onboardingcopy_welcome_connect), textAlign = TextAlign.Center)
+                Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect), textAlign = TextAlign.Center)
             }
             TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.ui_not_now), textAlign = TextAlign.Center)
@@ -100,7 +101,7 @@ fun WelcomeScreen(onConnect: () -> Unit, onSkip: () -> Unit) {
             if (compact) logo()
             Text(
                 text = stringResource(R.string.ui_startupbot),
-                style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
             )
@@ -108,7 +109,7 @@ fun WelcomeScreen(onConnect: () -> Unit, onSkip: () -> Unit) {
         Text(
             text = stringResource(R.string.ui_onboardingcopy_welcome_subtitle),
             style = MaterialTheme.typography.titleMedium,
-            fontSize = 18.sp,
+            fontSize = CompanionType.content,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
@@ -133,11 +134,6 @@ fun WelcomeScreen(onConnect: () -> Unit, onSkip: () -> Unit) {
 
 @Composable
 fun UnpairedHomeScreen(onConnect: () -> Unit, onOpenSettings: () -> Unit) {
-    var phoneTwin by rememberSaveable { mutableStateOf(false) }
-    if (phoneTwin) {
-        PhoneTwinChatScreen { phoneTwin = false }
-        return
-    }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -147,7 +143,7 @@ fun UnpairedHomeScreen(onConnect: () -> Unit, onOpenSettings: () -> Unit) {
         ) {
             Text(
                 text = stringResource(R.string.ui_startupbot),
-                fontSize = 17.sp,
+                fontSize = CompanionType.title,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f).padding(start = 10.dp),
             )
@@ -158,20 +154,23 @@ fun UnpairedHomeScreen(onConnect: () -> Unit, onOpenSettings: () -> Unit) {
             )
         }
         HorizontalDivider()
+        val account = mobileChatOrigin()?.let { com.openmausbot.companion.core.Connection.parse(it.toString()) }
+        if (account != null) {
+            AccountWelcome(account, onConnect, header = {})
+            return@Column
+        }
         OnboardingLayout(
             actions = {
-                MobileChatButton()
-                PersonalInboxButton(Modifier.fillMaxWidth())
+                    PersonalInboxButton(Modifier.fillMaxWidth())
                 Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect), textAlign = TextAlign.Center)
                 }
             },
         ) {
-            TextButton(onClick = { phoneTwin = true }) { Text(stringResource(R.string.phone_twin_title), textAlign = TextAlign.Center) }
             OnboardingHero(Icons.Filled.Phone)
             Text(
                 text = stringResource(R.string.ui_onboardingcopy_unpaired_home_title),
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
             )
@@ -183,7 +182,7 @@ fun UnpairedHomeScreen(onConnect: () -> Unit, onOpenSettings: () -> Unit) {
             )
             Text(
                 text = stringResource(R.string.ui_onboardingcopy_unpaired_home_hint),
-                fontSize = 13.sp,
+                fontSize = CompanionType.detail,
                 color = secondaryTint,
                 textAlign = TextAlign.Center,
             )
@@ -223,7 +222,7 @@ fun NotificationOnboardingScreen(
         OnboardingHero(Icons.Filled.Notifications)
         Text(
             text = stringResource(R.string.ui_onboardingcopy_notifications_title),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
@@ -326,7 +325,7 @@ private fun Benefit(icon: ImageVector, title: String, detail: String?) {
                 fontWeight = FontWeight.SemiBold,
             )
             detail?.let {
-                Text(text = it, fontSize = 13.sp, color = secondaryTint)
+                Text(text = it, fontSize = CompanionType.detail, color = secondaryTint)
             }
         }
     }

@@ -1,3 +1,4 @@
+import { used } from "@/lib/update-events";
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 
 import { type Bot } from "@/state/store";
@@ -140,8 +141,9 @@ export function useAvatarImage(bot: Bot, onPatch: (patch: AvatarPatch) => void) 
     setUploading(true);
     setError(null);
     try {
-      const saved = uploadAvatar ? null : await imageAttachmentFromFile(file);
-      const avatarUrl = uploadAvatar ? await uploadAvatar(file) : saved ? botAvatarUrlFromStoredPath(saved.path) : null;
+      const web=import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1";
+      const saved = uploadAvatar || web ? null : await imageAttachmentFromFile(file);
+      const avatarUrl = web ? await (await import("./BrowserWorkspaceSettings")).webPicture(file) : uploadAvatar ? await uploadAvatar(file) : saved ? botAvatarUrlFromStoredPath(saved.path) : null;
       if (!avatarUrl) throw new Error(t("botIdentity.uploadUnusable"));
       const latestCrop = cropRef.current;
       onPatch({
@@ -172,6 +174,7 @@ export function useAvatarImage(bot: Bot, onPatch: (patch: AvatarPatch) => void) 
 
   const generate = async (direction: string) => {
     if (busy) return;
+    used("start.creative");
     setGenerating(true);
     setError(null);
     try {
@@ -183,6 +186,7 @@ export function useAvatarImage(bot: Bot, onPatch: (patch: AvatarPatch) => void) 
         method: "POST",
         body: JSON.stringify({ prompt: direction.trim() }),
       });
+      used("image");
       const latestCrop = cropRef.current;
       onPatch({
         avatarUrl: result.avatarUrl,

@@ -1,3 +1,4 @@
+import { billingEnvironment, dodoConnection, providerFor } from "./billing-provider.mjs";
 import { bindIssuer } from "./consumption.mjs";
 import { verifyPayments } from "./deployment.mjs";
 import { billing, paddleApi } from "./paddle.mjs";
@@ -33,9 +34,10 @@ function audience(s, config) {
 
 export async function prepareLiveAccount(s, raw, env, ai, http) {
   const config = structuredClone(raw);
-  check(s.environment === "live" && config.environment === "live" && env.PADDLE_ENVIRONMENT === "live" &&
+  check(s.environment === "live" && config.environment === "live" && billingEnvironment(env) === "live" &&
     env.STARTUPBOT_LIVE_ORIGIN === config.origin && config.accounts !== config.origin &&
     !env.PAYOS_MODE && !config.acceptance, "live_configuration");
+  const hosted = providerFor(config) === "dodo" ? dodoConnection(config, env, http) : null;
   const owners = audience(s, config);
   const funds = s.funding;
   check(funds && funds === ai.fundingGuard && typeof ai.refreshRoutes === "function" &&
@@ -47,13 +49,14 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
   };
   async function verify() {
     const { revision, plans } = s.catalog.read();
-    await verifyPayments(config, credentials, http, plans);
+    if (hosted) await hosted.verify(plans);
+    else await verifyPayments(config, credentials, http, plans);
     check(s.catalog.read().revision === revision, "stale_catalog");
     return revision;
   }
-  await verify();
+  if (!hosted) await verify();
   bindIssuer(s, config.accounts);
-  const payments = billing(s, { ...config, webhookSecret: credentials.PADDLE_WEBHOOK_SECRET },
+  const payments = hosted ? hosted.billing(s) : billing(s, { ...config, webhookSecret: credentials.PADDLE_WEBHOOK_SECRET },
     paddleApi("live", credentials.PADDLE_API_KEY, http));
 
   function fundingSnapshot() {
@@ -122,7 +125,7 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
       preflight,
       refreshOffers,
       newOrderLimit,
-      async checkout(owner, email, plan, authorize, revision) {
+      async checkout(owner, email, plan, authorize, revision, promotion) {
         check(owners.canCheckout(owner), "checkout_restricted");
         canDeliver(owner);
         const prior = s.contract(owner);
@@ -132,9 +135,21 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
           const user = await confirm();
           check(owners.canCheckout(owner), "checkout_restricted");
           return user;
-        }, revision);
+        }, revision, promotion);
       },
-      async manage(owner, action, plan, authorize, revision) {
+      async upgradeQuote(owner, plan, authorize, revision, promo) {
+        check(hosted, "not_available");
+        canDeliver(owner);
+        await preflight(plan, owner, "upgrade");
+        return payments.upgradeQuote(owner, plan, confirmDelivery(owner, authorize), revision, promo);
+      },
+      async manage(owner, action, plan, authorize, revision, selection) {
+        if (action === "upgrade") {
+          check(hosted, "not_available");
+          canDeliver(owner);
+          await preflight(plan, owner, "upgrade");
+          return payments.manage(owner, action, plan, confirmDelivery(owner, authorize), revision, selection);
+        }
         if (action === "change") {
           canDeliver(owner);
           const downgrade = downgradePeriod(owner, plan);

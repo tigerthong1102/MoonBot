@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 import { createHash } from "node:crypto";
 import { act, createElement } from "react";
@@ -89,6 +90,29 @@ async function renderSection() {
 const renameButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Rename order-audit"]')!;
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const input = () => document.querySelector<HTMLInputElement>("#skills-library-rename-input");
+
+it("switches between the shared library and personal Skills without changing assignments", async () => {
+  const personalSkills = vi.fn(async () => [{ seq: 42, body: "# Weekly plan\nPrepare next week." }]);
+  const sharePersonalSkill = vi.fn(async () => {});
+  vi.stubGlobal("ogb", { personalInbox: { personalSkills, sharePersonalSkill } });
+  await renderSection();
+  const toggle = container.querySelector<HTMLButtonElement>("button[aria-pressed]")!;
+  expect(renameButton()).toBeTruthy();
+  expect(personalSkills).not.toHaveBeenCalled();
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  expect(container.querySelector("details summary")?.textContent).toBe("Weekly plan");
+  expect(renameButton()).toBeNull();
+  const share = Array.from(container.querySelectorAll("details button")).find(b => b.textContent === "Share");
+  expect(share).toBeTruthy();
+  await act(async () => (share as HTMLButtonElement).click());
+  expect(sharePersonalSkill).toHaveBeenCalledExactlyOnceWith(42);
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  expect(renameButton()).toBeTruthy();
+  expect(container.textContent).not.toContain("Weekly plan");
+  expect(fixture.requests.every(request => request.method === "GET")).toBe(true);
+});
 
 async function openRename() {
   renameButton().focus();

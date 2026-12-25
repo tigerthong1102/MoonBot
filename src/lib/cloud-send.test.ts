@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { readFileSync } from "node:fs";
@@ -35,7 +36,8 @@ describe("choosing which bots move", () => {
     expect(botMoveLine(move("done", 12))).toEqual({ kind: "done", text: "12 bots live on My Cloud now." });
     expect(botMoveLine(move("failed")).kind).toBe("failed");
     setLocale("pt-br");
-    expect(botMoveLine(move("done", 1)).text).toBe("Ada agora vive no Cloud.");
+    expect(botMoveLine(move("done", 1)).text).toBe("Ada agora está no My Cloud.");
+    expect(botMoveLine(move("done", 12)).text).toBe("12 bots agora estão no My Cloud.");
   });
 
   it("says nothing on the move's line while the person is asked, and nothing waits for it", () => {

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { memo, useState, type ReactNode } from "react";
 import { useStoreDispatch } from "@/state/store-select";
 import { ChevronDown, Monitor, Send, ShieldCheck, TriangleAlert } from "lucide-react";
@@ -89,9 +90,12 @@ export function spokenApprovalPrompt(pending: Pending, requester: string): strin
     allow: t("approval.action.confirm"),
     cancel: t("approval.action.deny"),
   });
-  if (card?.routineRequest) return t("approval.voice.routine", {
-    requester, title: spokenTitle(card.title.trim() || t("approval.voice.defaultConfirmRoutine")),
-  });
+  if (card?.routineRequest) {
+    const intro = t("approval.voice.routine", {
+      requester, title: spokenTitle(card.title.trim() || t("approval.voice.defaultConfirmRoutine")),
+    });
+    return [intro, t("approval.voice.routineReview")].join(" ");
+  }
   const isSkillRequest = isSkillApproval(pending);
   const isProfileRequest = isProfileApproval(pending);
   if (isSkillRequest) {

@@ -54,3 +54,17 @@ it("shows no hint on a Start fresh divider or when the chat can't start a new on
   expect(render(engine)).toBeNull();
   expect(host.querySelector("[data-testid=engine-compaction-chip]")).not.toBeNull();
 });
+
+it("renders emphasis without turning model-generated markup into active content on the web", () => {
+  const text = "Project **Iris-902** · **OK** <img src=x> [link](https://example.test) **unfinished";
+  const item = { ...summary, compaction: { ...summary.compaction!, summary: text } };
+  vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP", "1");
+  try {
+    render(item);
+    expect(Array.from(host.querySelectorAll("strong"), el => el.textContent)).toEqual(["Iris-902", "OK"]);
+    expect(host.querySelector("img, a")).toBeNull();
+    expect(host.textContent).toContain("Project Iris-902 · OK <img src=x>");
+    expect(host.textContent).toContain("**unfinished");
+    expect(item.compaction.summary).toBe(text);
+  } finally { vi.unstubAllEnvs(); }
+});

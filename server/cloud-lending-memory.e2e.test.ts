@@ -1,4 +1,4 @@
-// On a Cloud home nothing a guest's conversation produced may reach a bot's memory, log, recall, brief or folders. No
+/* Modified for StartupBot. */ // On a Cloud home nothing a guest's conversation produced may reach a bot's memory, log, recall, brief or folders. No
 // guest can connect any more, so the gates are kept for what a guest left behind, written in while the server is stopped.
 import { randomBytes, randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -1003,9 +1003,11 @@ async function lockedSender(name: string) {
   const sender = await newBot(name, "held");
   const guests = await guestThread(sender);
   await toolsFor(() => say(owner, sender, "Save a note in your memory file.", guests));
+  await expect.poll(() => lendingRecord(sender), { timeout: hostTimeout(5_000), interval: 100 }).toMatchObject({ pending: true });
+  expect(lendingRecord(sender)?.flagged).toBeUndefined();
   appendFileSync(ws(sender, "MEMORY.md"), `\n- Written in a conversation a guest left behind.\n`);
   await stop(sender, guests);
-  await expect.poll(() => lendingRecord(sender)?.flagged).toBe(true);
+  await expect.poll(() => lendingRecord(sender), { timeout: hostTimeout(5_000), interval: 100 }).toMatchObject({ flagged: true });
   await stopRunningTurns();
   return sender;
 }

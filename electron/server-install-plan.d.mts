@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export declare const NODE_PIN: { version: string; sha256: Record<string, string> };
 export declare const DEFAULT_INSTALL_FOLDER: string;
 export declare const DEFAULT_REMOTE_PORT: number;

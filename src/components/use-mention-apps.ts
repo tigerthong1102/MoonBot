@@ -13,7 +13,8 @@ export function useMentionApps(
   bots: readonly { name: string }[],
   people: readonly { name: string }[],
 ): Array<{ id: string; name: string; app: AppMention }> {
-  const { apps } = useBotApps(bot ?? NO_APP_ACCESS, here && text.includes("@"));
+  const panelOpen=useStoreSelector(state=>state.pluginsOpen);
+  const { apps } = useBotApps(bot ?? NO_APP_ACCESS, here && (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? !panelOpen && !!text.trim() : text.includes("@")));
   const reach = useStoreSelector((state) => state.instances.find((instance) => instance.instanceId === bot?.modelSelection.instanceId)?.capabilities);
   return useMemo(() => (here ? appMentionChoices(apps, reach, [...bots, ...people]) : []), [here, apps, reach, bots, people]);
 }

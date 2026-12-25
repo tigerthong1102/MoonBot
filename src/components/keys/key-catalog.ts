@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { AudioLines, Blocks, CalendarClock, Fingerprint, Image, LockKeyhole, Phone, Search, Server, Zap, type LucideIcon } from "lucide-react";
 import { BoatMark } from "../BoatMark";
 import type { AppSettingsSection, ConfigStatus } from "@/state/store";
@@ -104,7 +105,7 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     target: providerKey("mistral", { slot: "mistralApiKey", placeholder: "…", placeholderKey: "keys.mistral.placeholder", href: "https://console.mistral.ai/api-keys", test: "mistral", analytics: "mistral" }) },
   { id: "minimax", section: "ai", labelKey: "keys.minimax.label", purposeKey: "keys.purpose.minimax", name: "MiniMax", env: ["OMB_MINIMAX_API_KEY"],
     words: ["minimax", "mini max"], mark: provider("minimax"), kind: "key",
-    target: providerKey("minimax", { slot: "minimaxApiKey", placeholder: "…", placeholderKey: "keys.minimax.placeholder", href: "https://platform.minimax.io/api-key", analytics: "minimax" }) },
+    target: providerKey("minimax", { slot: "minimaxApiKey", placeholder: "…", placeholderKey: "keys.minimax.placeholder", href: "https://platform.minimax.io/console/keys", analytics: "minimax" }) },
   { id: "cerebras", section: "ai", labelKey: "keys.cerebras.label", purposeKey: "keys.purpose.cerebras", name: "Cerebras", env: ["CEREBRAS_API_KEY"],
     words: ["cerebras", "fast"], mark: provider("cerebras"), kind: "key",
     target: providerKey("cerebras", { slot: "cerebrasApiKey", placeholder: "csk-…", href: "https://cloud.cerebras.ai/", test: "cerebras", analytics: "cerebras", shape: /^csk-/ }) },

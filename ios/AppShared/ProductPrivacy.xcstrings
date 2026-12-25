@@ -1,6 +1,11 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "delete": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Request account deletion"}}, "vi": {"stringUnit": {"state": "translated", "value": "Yêu cầu xóa tài khoản"}}, "de": {"stringUnit": {"state": "translated", "value": "Kontolöschung beantragen"}}, "es": {"stringUnit": {"state": "translated", "value": "Solicitar eliminación de cuenta"}}, "fr": {"stringUnit": {"state": "translated", "value": "Demander la suppression du compte"}}, "it": {"stringUnit": {"state": "translated", "value": "Richiedi eliminazione account"}}, "pl": {"stringUnit": {"state": "translated", "value": "Poproś o usunięcie konta"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Solicitar exclusão da conta"}}, "uk": {"stringUnit": {"state": "translated", "value": "Запит на видалення облікового запису"}}, "ru": {"stringUnit": {"state": "translated", "value": "Запросить удаление аккаунта"}}, "tr": {"stringUnit": {"state": "translated", "value": "Hesap silme isteği"}}, "ja": {"stringUnit": {"state": "translated", "value": "アカウント削除を申請"}}, "ko": {"stringUnit": {"state": "translated", "value": "계정 삭제 요청"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "申请删除账户"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "申請刪除帳號"}}, "id": {"stringUnit": {"state": "translated", "value": "Minta penghapusan akun"}}, "hi": {"stringUnit": {"state": "translated", "value": "खाता मिटाने का अनुरोध"}}, "th": {"stringUnit": {"state": "translated", "value": "ขอลบบัญชี"}}, "fa": {"stringUnit": {"state": "translated", "value": "درخواست حذف حساب"}}}},
+    "deleteHelp": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Continue on the web with the same account. Save your data and resolve any credit or subscriptions first. Deletion requires confirmation and review."}}, "vi": {"stringUnit": {"state": "translated", "value": "Tiếp tục trên web bằng cùng tài khoản. Lưu dữ liệu và xử lý số dư hoặc thuê bao trước. Việc xóa cần xác nhận và xét duyệt."}}, "de": {"stringUnit": {"state": "translated", "value": "Mit demselben Konto im Web fortfahren. Zuerst Daten sichern und Guthaben oder Abos klären. Die Löschung erfordert Bestätigung und Prüfung."}}, "es": {"stringUnit": {"state": "translated", "value": "Continúa en la web con la misma cuenta. Guarda los datos y resuelve saldos o suscripciones. Se requiere confirmación y revisión."}}, "fr": {"stringUnit": {"state": "translated", "value": "Continuez sur le Web avec le même compte. Sauvegardez vos données et réglez soldes et abonnements. Une confirmation et un examen sont nécessaires."}}, "it": {"stringUnit": {"state": "translated", "value": "Continua sul web con lo stesso account. Salva i dati e gestisci saldo e abbonamenti. Servono conferma e verifica."}}, "pl": {"stringUnit": {"state": "translated", "value": "Kontynuuj w przeglądarce na tym samym koncie. Zapisz dane i ureguluj saldo oraz subskrypcje. Wymagane są potwierdzenie i weryfikacja."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Continue na web com a mesma conta. Salve os dados e resolva saldos e assinaturas. A exclusão requer confirmação e análise."}}, "uk": {"stringUnit": {"state": "translated", "value": "Продовжте у вебверсії з тим самим обліковим записом. Збережіть дані, перевірте баланс і підписки. Потрібні підтвердження й перевірка."}}, "ru": {"stringUnit": {"state": "translated", "value": "Продолжите в браузере с тем же аккаунтом. Сохраните данные и решите вопросы баланса и подписок. Нужны подтверждение и проверка."}}, "tr": {"stringUnit": {"state": "translated", "value": "Aynı hesapla web’de devam edin. Verileri kaydedin, bakiyeyi ve abonelikleri kontrol edin. Silme onay ve inceleme gerektirir."}}, "ja": {"stringUnit": {"state": "translated", "value": "同じアカウントでウェブに進みます。データの保存と残高や契約の確認を先に行ってください。削除には確認と審査が必要です。"}}, "ko": {"stringUnit": {"state": "translated", "value": "웹에서 같은 계정으로 계속하세요. 먼저 데이터를 저장하고 잔액과 구독을 처리하세요. 삭제에는 확인과 검토가 필요합니다."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "请在网页上使用同一账户继续。先保存数据并处理余额或订阅。删除需要确认和审核。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請在網頁上使用同一帳號繼續。先儲存資料並處理餘額或訂閱。刪除需要確認與審核。"}}, "id": {"stringUnit": {"state": "translated", "value": "Lanjutkan di web dengan akun sama. Simpan data dan selesaikan saldo atau langganan. Penghapusan memerlukan konfirmasi dan peninjauan."}}, "hi": {"stringUnit": {"state": "translated", "value": "वेब पर इसी खाते से आगे बढ़ें। डेटा सहेजें और शेष राशि या सदस्यताएँ जाँचें। मिटाने के लिए पुष्टि और समीक्षा चाहिए।"}}, "th": {"stringUnit": {"state": "translated", "value": "ดำเนินการบนเว็บด้วยบัญชีเดิม บันทึกข้อมูลและจัดการยอดเงินหรือการสมัครก่อน การลบต้องยืนยันและตรวจสอบ"}}, "fa": {"stringUnit": {"state": "translated", "value": "در وب با همان حساب ادامه دهید. ابتدا داده‌ها را ذخیره و مانده یا اشتراک‌ها را بررسی کنید. حذف نیازمند تأیید و بررسی است."}}}},
+    "terms": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Terms of use"}}, "vi": {"stringUnit": {"state": "translated", "value": "Điều khoản sử dụng"}}, "de": {"stringUnit": {"state": "translated", "value": "Nutzungsbedingungen"}}, "es": {"stringUnit": {"state": "translated", "value": "Condiciones de uso"}}, "fr": {"stringUnit": {"state": "translated", "value": "Conditions d’utilisation"}}, "it": {"stringUnit": {"state": "translated", "value": "Condizioni d’uso"}}, "pl": {"stringUnit": {"state": "translated", "value": "Warunki korzystania"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Termos de uso"}}, "uk": {"stringUnit": {"state": "translated", "value": "Умови використання"}}, "ru": {"stringUnit": {"state": "translated", "value": "Условия использования"}}, "tr": {"stringUnit": {"state": "translated", "value": "Kullanım koşulları"}}, "ja": {"stringUnit": {"state": "translated", "value": "利用規約"}}, "ko": {"stringUnit": {"state": "translated", "value": "이용약관"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "使用条款"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用條款"}}, "id": {"stringUnit": {"state": "translated", "value": "Ketentuan penggunaan"}}, "hi": {"stringUnit": {"state": "translated", "value": "उपयोग की शर्तें"}}, "th": {"stringUnit": {"state": "translated", "value": "ข้อกำหนดการใช้"}}, "fa": {"stringUnit": {"state": "translated", "value": "شرایط استفاده"}}}},
+    "privacyPolicy": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Privacy policy"}}, "vi": {"stringUnit": {"state": "translated", "value": "Chính sách quyền riêng tư"}}, "de": {"stringUnit": {"state": "translated", "value": "Datenschutz"}}, "es": {"stringUnit": {"state": "translated", "value": "Privacidad"}}, "fr": {"stringUnit": {"state": "translated", "value": "Confidentialité"}}, "it": {"stringUnit": {"state": "translated", "value": "Privacy"}}, "pl": {"stringUnit": {"state": "translated", "value": "Prywatność"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Privacidade"}}, "uk": {"stringUnit": {"state": "translated", "value": "Конфіденційність"}}, "ru": {"stringUnit": {"state": "translated", "value": "Конфиденциальность"}}, "tr": {"stringUnit": {"state": "translated", "value": "Gizlilik"}}, "ja": {"stringUnit": {"state": "translated", "value": "プライバシー"}}, "ko": {"stringUnit": {"state": "translated", "value": "개인정보 처리방침"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "隐私政策"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "隱私權政策"}}, "id": {"stringUnit": {"state": "translated", "value": "Privasi"}}, "hi": {"stringUnit": {"state": "translated", "value": "गोपनीयता नीति"}}, "th": {"stringUnit": {"state": "translated", "value": "ความเป็นส่วนตัว"}}, "fa": {"stringUnit": {"state": "translated", "value": "حریم خصوصی"}}}},
+    "shareOnce": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Allow this item and your instructions to be sent to the selected computer and its configured AI providers and tools? AI can make mistakes."}}, "vi": {"stringUnit": {"state": "translated", "value": "Cho phép gửi nội dung này và chỉ dẫn của bạn đến máy tính đã chọn cùng nhà cung cấp AI và công cụ đã cấu hình trên đó? AI có thể sai."}}, "de": {"stringUnit": {"state": "translated", "value": "Diesen Inhalt und Ihre Anweisungen an den ausgewählten Computer und dessen KI-Anbieter und Tools senden? KI kann irren."}}, "es": {"stringUnit": {"state": "translated", "value": "¿Enviar este contenido e instrucciones al equipo elegido y a sus proveedores de IA y herramientas? La IA puede fallar."}}, "fr": {"stringUnit": {"state": "translated", "value": "Envoyer ce contenu et vos instructions à l’ordinateur choisi et à ses outils et fournisseurs d’IA ? L’IA peut se tromper."}}, "it": {"stringUnit": {"state": "translated", "value": "Inviare contenuto e istruzioni al computer scelto e ai suoi fornitori IA e strumenti? L’IA può sbagliare."}}, "pl": {"stringUnit": {"state": "translated", "value": "Wysłać treść i instrukcje do wybranego komputera oraz jego dostawców AI i narzędzi? AI może się mylić."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Enviar este conteúdo e instruções ao computador escolhido e a seus provedores de IA e ferramentas? A IA pode errar."}}, "uk": {"stringUnit": {"state": "translated", "value": "Надіслати матеріал та інструкції обраному комп’ютеру, його постачальникам ШІ та інструментам? ШІ може помилятися."}}, "ru": {"stringUnit": {"state": "translated", "value": "Отправить материал и инструкции выбранному компьютеру, его поставщикам ИИ и инструментам? ИИ может ошибаться."}}, "tr": {"stringUnit": {"state": "translated", "value": "İçerik ve talimatlar seçilen bilgisayara, yapay zekâ sağlayıcılarına ve araçlarına gönderilsin mi? Yapay zekâ yanılabilir."}}, "ja": {"stringUnit": {"state": "translated", "value": "この内容と指示を選択したパソコンとそのAI事業者やツールに送りますか？AIは誤ることがあります。"}}, "ko": {"stringUnit": {"state": "translated", "value": "이 항목과 지시 사항을 선택한 컴퓨터와 해당 AI 제공업체 및 도구로 보낼까요? AI는 틀릴 수 있습니다."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "将此内容和指示发送至所选电脑及其 AI 提供商和工具？AI 可能出错。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "將此內容與指示傳送至所選電腦及其 AI 供應商和工具？AI 可能出錯。"}}, "id": {"stringUnit": {"state": "translated", "value": "Kirim item dan instruksi ini ke komputer yang dipilih beserta penyedia AI dan alatnya? AI bisa keliru."}}, "hi": {"stringUnit": {"state": "translated", "value": "यह सामग्री और निर्देश चुने हुए कंप्यूटर तथा उसके एआई प्रदाताओं और टूल को भेजें? एआई गलत हो सकता है।"}}, "th": {"stringUnit": {"state": "translated", "value": "ส่งข้อมูลนี้และคำสั่งไปยังคอมพิวเตอร์ที่เลือก รวมทั้งผู้ให้บริการ AI และเครื่องมือหรือไม่ AI อาจผิดพลาด"}}, "fa": {"stringUnit": {"state": "translated", "value": "این مورد و دستورها به رایانهٔ انتخابی و ارائه‌دهندگان هوش مصنوعی و ابزارهای آن ارسال شود؟ هوش مصنوعی ممکن است اشتباه کند."}}}},
     "sharing": {
       "extractionState": "manual",
       "localizations": {
@@ -358,6 +363,125 @@
         }
       }
     },
+    "sendDisclosure": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share messages, files and context with your AI providers and tools for this connection?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cho phép chia sẻ tin nhắn, tệp và ngữ cảnh với nhà cung cấp AI và công cụ của bạn trong kết nối này?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten, Dateien und Kontext für diese Verbindung mit deinen KI-Anbietern und Tools teilen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Compartir mensajes, archivos y contexto con tus proveedores y herramientas de IA durante esta conexión?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager les messages, les fichiers et le contexte avec vos fournisseurs et outils d’IA pour cette connexion ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condividere messaggi, file e contesto con i tuoi fornitori e strumenti di IA per questa connessione?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Udostępnić wiadomości, pliki i kontekst Twoim dostawcom usług AI i narzędziom w ramach tego połączenia?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar mensagens, arquivos e contexto com seus provedores e ferramentas de IA nesta conexão?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передавати повідомлення, файли й контекст вашим постачальникам послуг ШІ та інструментам для цього з’єднання?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передавать сообщения, файлы и контекст вашим поставщикам ИИ и инструментам в рамках этого подключения?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bağlantıda mesajlar, dosyalar ve bağlam yapay zekâ sağlayıcılarınız ve araçlarınızla paylaşılsın mı?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この接続のために、ご利用のAIプロバイダーおよびツールとメッセージ、ファイル、コンテキストを共有しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 연결에 한해 이용 중인 AI 제공업체 및 도구와 메시지, 파일, 컨텍스트를 공유할까요?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许在此次连接中与所用的 AI 提供商和工具共享消息、文件和上下文吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許在此次連線中與所用的 AI 供應商和工具分享訊息、檔案和上下文嗎？"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bagikan pesan, file, dan konteks kepada penyedia dan alat AI Anda selama koneksi ini?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस कनेक्शन के लिए अपने एआई प्रदाताओं और टूल के साथ संदेश, फ़ाइलें और संदर्भ शेयर करें?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แชร์ข้อความ ไฟล์ และบริบทกับผู้ให้บริการและเครื่องมือ AI ของคุณสำหรับการเชื่อมต่อนี้ไหม"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آیا اجازه می‌دهید فقط برای این اتصال، پیام‌ها، فایل‌ها و اطلاعات زمینه‌ای با ارائه‌دهندگان و ابزارهای هوش مصنوعی شما به اشتراک گذاشته شوند؟"
+          }
+        }
+      }
+    },
     "allowAndSend": {
       "extractionState": "manual",
       "localizations": {
@@ -473,6 +597,839 @@
           "stringUnit": {
             "state": "translated",
             "value": "اجازه و ارسال"
+          }
+        }
+      }
+    },
+    "privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quyền riêng tư"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenschutz"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacidad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confidentialité"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prywatność"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacidade"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфіденційність"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфиденциальность"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gizlilik"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인정보 보호"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱私權"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privasi"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "निजता"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ความเป็นส่วนตัว"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حریم خصوصی"
+          }
+        }
+      }
+    },
+    "inactive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analytics is off in this build. Your preference is saved."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tính năng phân tích đã tắt trong phiên bản này. Lựa chọn của bạn vẫn được lưu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Analyse ist in dieser Version deaktiviert. Deine Auswahl wird gespeichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los análisis están desactivados en esta versión. Tu preferencia se guarda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les statistiques sont désactivées dans cette version. Votre choix est enregistré."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस संस्करण में ऐनलिटिक्स बंद है। आपकी पसंद सहेजी जाती है।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このビルドでは分析は無効です。設定は保存されます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A análise de uso está desativada nesta versão. Sua preferência é salva."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此版本已停用数据分析。你的选择仍会保存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此版本已停用資料分析。你的選擇仍會儲存。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У цій версії аналітику вимкнено. Ваш вибір зберігається."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu sürümde analiz kapalıdır. Tercihiniz kaydedilir."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W tej wersji analityka jest wyłączona. Twój wybór jest zapisywany."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этой версии аналитика отключена. Ваш выбор сохраняется."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le analisi sono disattivate in questa versione. La tua preferenza viene salvata."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 빌드에서는 분석 기능이 꺼져 있습니다. 선택한 설정은 저장됩니다."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحلیل داده‌ها در این نسخه غیرفعال است. انتخاب شما ذخیره می‌شود."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analitik dinonaktifkan di versi ini. Pilihan Anda tetap disimpan."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เวอร์ชันนี้ปิดการวิเคราะห์ไว้ แต่จะบันทึกตัวเลือกของคุณ"
+          }
+        }
+      }
+    },
+    "account_terms": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By continuing, you agree to the StartupBot Terms."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khi tiếp tục, bạn đồng ý với Điều khoản của StartupBot."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du fortfährst, stimmst du den Nutzungsbedingungen von StartupBot zu."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al continuar, aceptas los términos de StartupBot."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En continuant, vous acceptez les conditions de StartupBot."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आगे बढ़कर आप StartupBot की शर्तें स्वीकार करते हैं।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "続行すると StartupBot の利用規約に同意したことになります。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao continuar, você aceita os Termos do StartupBot."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续即表示您同意 StartupBot 的服务条款。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續即表示您同意 StartupBot 的服務條款。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продовжуючи, ви приймаєте умови StartupBot."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devam ederek StartupBot Koşullarını kabul edersiniz."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontynuując, akceptujesz warunki StartupBot."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжая, вы принимаете условия StartupBot."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuando, accetti i termini di StartupBot."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계속하면 StartupBot 이용 약관에 동의하게 됩니다."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dengan melanjutkan, Anda menyetujui Ketentuan StartupBot."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เมื่อดำเนินการต่อ แสดงว่าคุณยอมรับข้อกำหนดของ StartupBot"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "با ادامه، شرایط StartupBot را می‌پذیرید."
+          }
+        }
+      }
+    },
+    "sign_in_with_ai": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow AI and sign in"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cho phép AI và đăng nhập"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KI erlauben und anmelden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir la IA e iniciar sesión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser l’IA et se connecter"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI की अनुमति दें और साइन इन करें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI を許可してサインイン"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir IA e entrar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许使用 AI 并登录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許使用 AI 並登入"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дозволити ШІ й увійти"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yapay zekâya izin ver ve giriş yap"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zezwól na AI i zaloguj się"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить ИИ и войти"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consenti l’IA e accedi"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 사용 허용 후 로그인"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izinkan AI dan masuk"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อนุญาต AI และลงชื่อเข้าใช้"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اجازه به هوش مصنوعی و ورود"
+          }
+        }
+      }
+    },
+    "sign_in_without_ai": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in without AI"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đăng nhập không dùng AI"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne KI anmelden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar sesión sin IA"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se connecter sans IA"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI के बिना साइन इन करें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI を使わずにサインイン"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrar sem IA"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录但不启用 AI"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登入但不啟用 AI"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увійти без ШІ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yapay zekâ olmadan giriş yap"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaloguj się bez AI"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Войти без ИИ"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accedi senza IA"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 없이 로그인"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masuk tanpa AI"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลงชื่อเข้าใช้โดยไม่ใช้ AI"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ورود بدون هوش مصنوعی"
+          }
+        }
+      }
+    },
+    "chat_disclosure": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For replies, StartupBot sends your messages and recent chat history to third-party AI providers. AI usage may cost credits. Change this in Privacy."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để trả lời, StartupBot gửi tin nhắn và lịch sử trò chuyện gần đây của bạn cho nhà cung cấp AI bên thứ ba. Dùng AI có thể tốn tín dụng. Bạn có thể thay đổi trong Quyền riêng tư."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Antworten sendet StartupBot deine Nachrichten und den jüngsten Chatverlauf an externe KI-Anbieter. KI kann Guthaben verbrauchen. Änderbar unter Datenschutz."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para responder, StartupBot envía tus mensajes y el historial reciente a proveedores de IA externos. El uso de IA puede consumir créditos. Puedes cambiarlo en Privacidad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour répondre, StartupBot envoie vos messages et les échanges récents à des fournisseurs d’IA tiers. L’IA peut consommer des crédits. Vous pouvez modifier ce choix dans Confidentialité."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जवाब पाने के लिए StartupBot आपके संदेश और चैट का हाल का इतिहास बाहरी AI प्रदाताओं को भेजता है। AI के इस्तेमाल पर क्रेडिट खर्च हो सकते हैं। निजता में इसे बदलें।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回答を得るため、StartupBot はメッセージと直近の会話履歴を外部の AI 提供元に送信します。AI の利用でクレジットを消費する場合があります。プライバシーから変更できます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para responder, o StartupBot envia suas mensagens e o histórico recente a provedores externos de IA. O uso de IA pode consumir créditos. Altere essa opção em Privacidade."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为了回答问题，StartupBot 会将您的消息和近期聊天记录发送给第三方 AI 提供商。使用 AI 可能会消耗点数。您可以在隐私设置中更改此选项。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "為了回覆您，StartupBot 會將您的訊息和近期聊天記錄傳送給第三方 AI 供應商。使用 AI 可能會消耗點數。您可以在隱私權設定中變更此選項。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для відповідей StartupBot надсилає ваші повідомлення та нещодавню історію чату стороннім постачальникам ШІ. Використання ШІ може витрачати кредити. Змінити вибір можна в розділі «Конфіденційність»."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "StartupBot, yanıt vermek için mesajlarınızı ve son sohbet geçmişinizi üçüncü taraf yapay zekâ sağlayıcılarına gönderir. Kredi harcanabilir. Bu seçimi Gizlilik bölümünden değiştirebilirsiniz."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aby uzyskać odpowiedź, StartupBot przesyła Twoje wiadomości i ostatnią historię czatu zewnętrznym dostawcom AI. Korzystanie z AI może zużywać kredyty. Zmień wybór w ustawieniach prywatności."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для ответа StartupBot отправляет ваши сообщения и недавнюю историю чата сторонним поставщикам ИИ. Работа ИИ может расходовать кредиты. Изменить выбор можно в настройках конфиденциальности."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per rispondere, StartupBot invia messaggi e cronologia recente della chat a fornitori di IA esterni. L’uso dell’IA può consumare crediti. Puoi cambiare scelta in Privacy."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답변을 위해 StartupBot이 메시지와 최근 대화 기록을 외부 AI 제공업체에 전송합니다. AI 사용 시 크레딧이 소모될 수 있습니다. 개인정보 보호에서 변경할 수 있습니다."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untuk memberikan jawaban, StartupBot mengirim pesan dan riwayat obrolan terbaru Anda ke penyedia AI pihak ketiga. Penggunaan AI dapat menghabiskan kredit. Ubah pilihan di Privasi."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "StartupBot จะส่งข้อความและประวัติแชทล่าสุดของคุณไปยังผู้ให้บริการ AI ภายนอกเพื่อสร้างคำตอบ การใช้ AI อาจใช้เครดิต เปลี่ยนได้ในความเป็นส่วนตัว"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای پاسخ، StartupBot پیام‌ها و سابقهٔ اخیر گفت‌وگوی شما را به ارائه‌دهندگان هوش مصنوعی شخص ثالث می‌فرستد. استفاده از هوش مصنوعی ممکن است اعتبار مصرف کند. این انتخاب در حریم خصوصی قابل تغییر است."
+          }
+        }
+      }
+    },
+    "terms_edition": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "en"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "de"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "es"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fr"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ja"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pt-br"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "zh-cn"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "zh-tw"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "uk"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tr"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pl"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ru"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "it"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ko"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "id"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "th"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fa"
           }
         }
       }

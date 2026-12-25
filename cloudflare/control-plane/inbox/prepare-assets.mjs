@@ -2,7 +2,10 @@ import { inboxSkinCSS } from "./skin-css.mjs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AudioLines, Mic, Paperclip, Send, FileText, Download, Users, Search, SquarePen, Ellipsis, X, MessageCircle, Info } from "lucide-react";
+import {
+  LockKeyhole, BellOff, Bell, LogOut, Timer, Sparkles, Puzzle, Share, Pin, Forward, CircleCheck, Trash2, AudioLines, Mic, Paperclip, ArrowUp, ArrowDown, ArrowLeft, Smile, Image, Copy, Check, Reply, ChevronDown, ChevronUp,
+  Settings, UserRound, RotateCcw, Bookmark, Plus, Clock, CircleAlert, LoaderCircle, FileText, Download, Users, Search, SquarePen, Ellipsis, X, MessageCircle, Info,
+} from "lucide-react";
 import { createServer } from "vite";
 import { build } from "esbuild";
 import { createRequire } from "node:module";
@@ -10,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
+const workspace = createRequire(new URL("../../../package.json", import.meta.url));
 const pkg = dirname(require.resolve("brotli-wasm"));
 const out = fileURLToPath(new URL("./public/brotli-3.0.1/", import.meta.url));
 await mkdir(out, { recursive: true });
@@ -18,9 +22,13 @@ for (const name of ["brotli_wasm.js", "brotli_wasm_bg.wasm"]) {
 }
 await copyFile(join(pkg, "LICENSE"), join(out, "LICENSE"));
 
+const { shared, mail: mailKeys } = JSON.parse(await readFile(new URL("./catalog-keys.json", import.meta.url), "utf8"));
+const sharedKeys = new Set(shared);
 const messages = {};
 const mail = {};
-const mailKeys = ["emailSubject", "emailIntro", "emailOpen", "emailStop", "otpSubject", "otpBody"];
+const invitationLanguages = Object.fromEntries(JSON.parse(await readFile(new URL("../../../shared/localization/registry.json", import.meta.url), "utf8"))
+  .map(({ id, native }) => [id, native]));
+const privacy=JSON.parse(await readFile(new URL("./privacy.json",import.meta.url),"utf8"));
 const languageNames = JSON.parse(await readFile(new URL("../../../shared/app-language-names.json", import.meta.url), "utf8"));
 for (const locale of Object.keys(languageNames)) {
   const path = new URL("../../../src/locales/" + locale + ".json", import.meta.url);
@@ -31,18 +39,53 @@ for (const locale of Object.keys(languageNames)) {
     return [key, value];
   }));
   messages[locale] = Object.fromEntries(Object.entries(catalog).filter(([key]) =>
-    (key.startsWith("personalInbox.") && !mailKeys.includes(key.slice("personalInbox.".length))) || key.startsWith("composer.dictation.") || key === "common.cancel" || key === "chat.find.noResults"));
-
+    (key.startsWith("personalInbox.") && !mailKeys.includes(key.slice("personalInbox.".length))) || key.startsWith("composer.dictation.") || sharedKeys.has(key)));
+  for (const key of Object.keys(privacy.en)) {
+    if (!privacy[locale]?.[key]?.trim()) throw new Error("Missing privacy label "+locale+" "+key);
+    messages[locale][key]=privacy[locale][key];
+  }
 }
+
+const placeholders = text => (text.match(/\{\w+\}/g) ?? []).sort().join(",");
+for (const [key, original] of Object.entries(messages.en)) {
+  for (const [locale, catalog] of Object.entries(messages)) {
+    const translated = catalog[key];
+    if (!translated?.trim() || placeholders(translated) !== placeholders(original)) {
+      throw new Error("Missing or incompatible Messages label for " + locale + ": " + key);
+    }
+  }
+}
+const logo = await readFile(new URL("../../../public/startupbot-icon-180.png", import.meta.url));
+const logoPath = new URL("../src/inbox-logo.json", import.meta.url);
+const logoContents = JSON.stringify({png: logo.toString("base64")}) + "\n";
+if (await readFile(logoPath, "utf8").catch(() => "") !== logoContents) await writeFile(logoPath, logoContents);
+const pushLabels = Object.fromEntries(Object.entries(messages).map(([locale, catalog]) => [locale, {
+  invite: catalog["personalInbox.invitation"], newMessages: catalog["chat.newMessagesAria"],
+}]));
+const labelPath = new URL("../src/inbox-push-labels.json", import.meta.url);
+const labelContents = JSON.stringify(pushLabels, null, 2) + "\n";
+if (await readFile(labelPath, "utf8").catch(() => "") !== labelContents) await writeFile(labelPath, labelContents);
 const mailPath = new URL("../src/inbox-mail-text.json", import.meta.url);
 const mailContents = JSON.stringify(mail, null, 2) + "\n";
 if (await readFile(mailPath, "utf8").catch(() => "") !== mailContents) await writeFile(mailPath, mailContents);
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
+const pdf = dirname(require.resolve("pdfjs-dist/package.json"));
+const renderer = join(root, "cloudflare/control-plane/inbox/public/pdfjs");
+await mkdir(renderer, { recursive: true });
+await copyFile(join(pdf, "LICENSE"), join(renderer, "LICENSE"));
+for (const name of ["pdf", "pdf.worker"]) {
+  await copyFile(join(pdf, "legacy/build", name + ".min.mjs"), join(renderer, name + ".js"));
+}
 await build({
   entryPoints: [join(root, "src/lib/clipboard-write.ts")],
   outfile: fileURLToPath(new URL("./public/inbox-copy-text.js", import.meta.url)),
   format: "esm", platform: "browser", bundle: true,
+});
+await build({
+  entryPoints: [join(root, "shared/inbox-share.ts")],
+  outfile: fileURLToPath(new URL("./public/inbox-share-content.js", import.meta.url)),
+  format: "esm", platform: "browser", bundle: true, minify: true,
 });
 const vite = await createServer({
   root, configFile: false, appType: "custom", logLevel: "error",
@@ -60,11 +103,13 @@ try {
 await writeFile(new URL("./public/inbox-select-template.js", import.meta.url),
   "export const selectMarkup = " + JSON.stringify(selectMarkup) + ";\n");
 await writeFile(new URL("./public/inbox-messages.js", import.meta.url), [
-  ["messages", messages], ["languageNames", languageNames],
+  ["messages", messages], ["languageNames", languageNames], ["invitationLanguages", invitationLanguages],
 ].map(([name, value]) => "export const " + name + " = " + JSON.stringify(value) + ";").join("\n") + "\n");
 
 
-const icons = { clip: Paperclip, send: Send, file: FileText, down: Download, group: Users, search: Search, new: SquarePen, more: Ellipsis, close: X, chat: MessageCircle, info: Info, mic: Mic, "audio-lines": AudioLines };
+const icons = { lock: LockKeyhole, mute: BellOff, unmute: Bell, leave: LogOut, timer: Timer, skill: Sparkles, plugin: Puzzle, share: Share, pin: Pin, forward: Forward, select: CircleCheck, trash: Trash2, clip: Paperclip, send: ArrowUp, latest: ArrowDown, back: ArrowLeft, smile: Smile, image: Image, copy: Copy, sent: Check,
+  quote: Reply, previous: ChevronUp, next: ChevronDown, settings: Settings, account: UserRound, reset: RotateCcw, bookmark: Bookmark,
+  add: Plus, wait: Clock, error: CircleAlert, sending: LoaderCircle, file: FileText, down: Download, group: Users, search: Search, new: SquarePen, more: Ellipsis, close: X, chat: MessageCircle, info: Info, mic: Mic, "audio-lines": AudioLines };
 const symbols = Object.entries(icons).map(([name, Icon]) => {
   const svg = renderToStaticMarkup(createElement(Icon));
   return svg.replace(/^<svg[^>]*>/, '<symbol id="i-' + name + '" viewBox="0 0 24 24">').replace(/<\/svg>$/, "</symbol>");
@@ -73,3 +118,10 @@ await writeFile(new URL("./public/inbox-icons.svg", import.meta.url), '<svg xmln
 
 const styles = await readFile(new URL("../../../src/styles.css", import.meta.url), "utf8");
 await writeFile(new URL("./public/inbox-skins.css", import.meta.url), inboxSkinCSS(styles));
+
+await build({
+  entryPoints:[fileURLToPath(new URL("./private.ts",import.meta.url))],
+  outfile:fileURLToPath(new URL("./public/inbox-private-crypto.js",import.meta.url)),
+  banner: { js: "/*! jose\n" + await readFile(join(dirname(workspace.resolve("jose/package.json")), "LICENSE.md"), "utf8") + "*/" },
+  platform:"browser", target:"es2022", format:"esm", bundle:true, minify:true,
+});

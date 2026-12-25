@@ -1,0 +1,397 @@
+// @vitest-environment happy-dom
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { expect, it, vi } from "vitest";
+import { advisoryPrefix, roomQuestion } from "@/lib/replies";
+import { KenCycle } from "./KenCycle";
+import { CouncilPicker } from "./CouncilPicker";
+
+import { boardRoster } from "./KenBoardSetup";
+import { RoomMoreMenu } from "./RoomMoreMenu";
+import { KenTaskStatus, statusAvailable, taskPhase } from "./KenTaskStatus";
+import type { Group, GroupTask, Message } from "@/state/store";
+
+vi.mock("./room-feed/use-room-feed", () => ({ useRoomFeed: () => false }));
+const bots = [
+  { id: "k1", name: "Lead", councilRole: "Ken" },
+  { id: "k2", name: "Second", councilRole: "Ken" },
+  { id: "a", name: "A", councilRole: "GPT" },
+  { id: "b", name: "B", councilRole: "GPT" },
+  { id: "c", name: "C", councilRole: "Claude" },
+] as const;
+const save = vi.hoisted(() => vi.fn());
+vi.mock("@/state/api", () => ({ api: save }));
+const dispatch = vi.hoisted(() => vi.fn());
+vi.mock("@/state/store-select", () => ({ useStoreSelector: () => bots, useStoreDispatch: () => dispatch }));
+
+it("displays the question in a room without changing the stored command or other text", () => {
+  for (const prefix of ["/council --board ", "/council --board-twin ", "/twin "]) {
+    const question = "Phân tích chi phí\nGiữ 20% dự phòng.";
+    expect(roomQuestion(prefix + question)).toBe(question);
+    expect(roomQuestion(prefix)).toBe(prefix);
+    expect(roomQuestion("Example " + prefix + question)).toBe("Example " + prefix + question);
+  }
+});
+
+it("preselects only missing roles and does not substitute a second model from the same family", () => {
+  expect(boardRoster([...bots], []).add).toEqual(["a", "c"]);
+  expect(boardRoster([...bots], ["k1", "k2", "b", "c"]).complete).toBe(false);
+  expect(boardRoster([...bots], ["k1", "k2", "b", "c"], "k2").complete).toBe(true);
+  const models = ["gpt-one", "gpt-two", "openai/GPT-one", "gpt-other", "claude-one"];
+  const candidates = bots.map((bot, index) => ({ ...bot, modelSelection: { model: models[index]! } }));
+  expect(boardRoster(candidates, ["k1", "a"])).toEqual({ add: ["b", "c"], complete: true });
+  expect(boardRoster([...bots], ["k2", "b"])).toEqual({ add: ["c"], complete: true });
+  expect(boardRoster(bots.slice(0, 4), ["k1"])).toEqual({ add: ["a"], complete: false });
+});
+
+it("shows the current task only, keeps stale edits out and never calls a reply completed", () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  const active = { threadId: "two", title: "Current task", createdAt: 123, kenPulse: "reply" } as GroupTask;
+  expect(taskPhase(active)).toBe("question.status.answered");
+  expect(taskPhase({ ...active, closedAt: 987 })).toBe("task.closed");
+  const render = (at: number) => flushSync(() => root.render(createElement(RoomMoreMenu, {
+    group: { messages: [{ id: "decision", role: "bot", kind: "text", text: "Verified balance", kenDecision: "solo", at: 500 }], defaultResponder: { kind: "auto" }, bulletin: "", unread: false, createdAt: 123,
+      id: "team", name: "One", threadId: active.threadId, kenBoardState: "ready", memberIds: ["k2", "b"],
+      tasks: [{ ...active, threadId: "one", title: "Sibling" }, { ...active,
+        kenBrief: { progress: "Reviewed", blocker: "Missing quote", next: "Call", at } }],
+    } satisfies Group,
+  })));
+  try {
+    render(456);
+    flushSync(() => container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
+    flushSync(() => document.querySelector<HTMLButtonElement>('[data-menu-key="status"]')!.click());
+    const dialog = document.querySelector("dialog")!;
+    expect(dialog.classList.contains("ui-modal")).toBe(true);
+    expect(dialog.textContent).toContain("Current task");
+    expect(dialog.textContent).not.toContain("Sibling");
+    expect(dialog.textContent).toContain("Missing quote");
+    expect(dialog.querySelector("textarea")).toBeNull();
+    expect(dialog.textContent).toContain("Verified balance");
+    const touchActions = () => dialog.querySelectorAll("button.ui-button.touch\\:min-h-11.touch\\:min-w-11");
+    expect(touchActions()).toHaveLength(3);
+    flushSync(() => Array.from(dialog.querySelectorAll<HTMLButtonElement>("footer button")).at(-1)!.click());
+    expect([...dialog.querySelectorAll("textarea")].map(f => f.value)).toEqual(["Reviewed", "Missing quote", "Call"]);
+    expect(touchActions()).toHaveLength(2);
+    render(789);
+    expect(dialog.querySelector("[role=alert]")).not.toBeNull();
+    expect(dialog.querySelector("textarea")!.disabled).toBe(true);
+  } finally { root.unmount(); container.remove(); }
+});
+
+it("keeps the Ken calculation intact in the bold report heading and the explanation", () => {
+  const root = createRoot(document.createElement("div"));
+  const group = { id: "team", name: "Scope" } as Group;
+  const task = { threadId: "fork", title: "Displayed", createdAt: 123 } as GroupTask;
+  const text = "**10%×300=30 USD** Check 20%×300=60";
+  const messages = [{ id: "ken", role: "bot", kind: "text", kenDecision: "solo", text, at: 456 }] as Message[];
+  try {
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task, close() {}, messages })));
+    const line = [...document.querySelectorAll("dialog p")].find(p => p.textContent === "10%×300=30 USD Check 20%×300=60");
+    expect(line?.querySelectorAll("strong wbr")).toHaveLength(2);
+    expect(line?.querySelectorAll('bdi[dir="ltr"]')).toHaveLength(2);
+    expect(line?.querySelectorAll('bdi > bdo[dir="ltr"]')).toHaveLength(2);
+    expect(line?.querySelectorAll("wbr")).toHaveLength(4);
+    expect(messages[0].text).toBe(text);
+  } finally { root.unmount(); }
+});
+
+it("binds operating reviews to the visible task when the group is focused elsewhere", async () => {
+  const root = createRoot(document.createElement("div"));
+  const group = { id: "team", threadId: "main", name: "Scope", kenBoardState: "ready", kenReviewsAvailable: true } as Group;
+  const task = { threadId: "fork", title: "Displayed", createdAt: 123 } as GroupTask;
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockResolvedValue({ seats: [] });
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task, close() {}, messages: [] })));
+    const review = document.querySelector<HTMLDetailsElement>("dialog details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("/api/ken-reviews/team/fork"));
+    expect(save).not.toHaveBeenCalledWith("/api/ken-reviews/team/main");
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("keeps an existing review manageable without a CEO and hides unsupported workspaces", async () => {
+  const root = createRoot(document.createElement("div"));
+  const task = { threadId: "fork", title: "Displayed", createdAt: 123 } as GroupTask;
+  const show = (enabled?: boolean, closedAt?: number) => {
+    const group = { id: "team", threadId: "main", name: "Scope", kenBoardState: "none", kenReviewsAvailable: enabled } as Group;
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task: { ...task, closedAt }, close() {}, messages: [] })));
+    return document.querySelector<HTMLDetailsElement>("dialog details");
+  };
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockReset();
+    expect(show()).toBeNull();
+    expect(show(false, 1234)).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    save.mockResolvedValue({ seats: [], schedule: { state: "blocked", members: [], due: Date.now(),
+      config: { goal: "Retain", staff: [], advisers: [], chair: "former-ceo" } } });
+    const review = show(true)!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(review.querySelectorAll("button").length).toBeGreaterThanOrEqual(3));
+    expect(save).toHaveBeenCalledWith("/api/ken-reviews/team/fork");
+    expect(show(false)).toBeNull();
+    vi.stubGlobal("ogb", { platform: "darwin", remoteClient: { active: true } });
+    expect(show(true)).toBeNull();
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("offers only removal for archived reviews even when the last snapshot predates archival", async () => {
+  const root = createRoot(document.createElement("div"));
+  const task = { threadId: "fork", title: "Archived review", createdAt: 123, archivedAt: 999 } as GroupTask;
+  const group = { id: "team", threadId: "fork", name: "Scope", tasks: [task], kenReviewsAvailable: true } as Group;
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin", remoteClient: { active: true } });
+    expect(statusAvailable(group, task)).toBe(false);
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    expect(statusAvailable(group, task)).toBe(true);
+    expect(statusAvailable({ ...group, dm: true }, task)).toBe(false);
+    expect(statusAvailable({ ...group, kenReviewsAvailable: false }, task)).toBe(false);
+    save.mockResolvedValue({ seats: [], schedule: { state: "waiting", members: [], due: Date.now(),
+      config: { goal: "Record", staff: [], advisers: [], chair: "former-ceo" } } });
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task, close() {}, messages: [] })));
+    const review = document.querySelector<HTMLDetailsElement>("dialog details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(review.querySelector("button")).not.toBeNull());
+    expect(taskPhase(task)).toBe("kenGoal.archived");
+    expect(review.querySelectorAll("button")).toHaveLength(1);
+    expect(document.querySelectorAll("dialog footer button")).toHaveLength(1);
+    flushSync(() => review.querySelector("button")!.click());
+    expect(review.querySelectorAll("button")).toHaveLength(2);
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("allows the owner to replace removed staff and advisers without silently appointing anyone", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    const seats = ["ken", "retained", "new-ops", "original", "new-adviser"].map(id => ({
+      id, name: id, specialty: id, model: "selected-" + id, connection: "current", instance: "source", chair: id === "ken",
+    }));
+    save.mockResolvedValue({ seats, schedule: { state: "paused", due: Date.now(), members: seats,
+      config: { chair: "ken", staff: ["retained", "removed-ops"], advisers: ["original", "removed-seat"],
+        goal: "Margin", unit: "EUR", warning: 8, everyDays: 30, seats: 2 } } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "fork", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.querySelector("button")).toBeTruthy());
+    flushSync(() => node.querySelector("button")!.click());
+    const saveButton = node.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(saveButton.disabled).toBe(true);
+    const sections = node.querySelectorAll("form section");
+    const choose = (index: number, id: string) => {
+      const el = Array.from(sections[index]!.querySelectorAll("label")).find(l => l.querySelector("bdi")?.textContent === id)!;
+      const input = el.querySelector("input")!;
+      expect(input.checked).toBe(false);
+      flushSync(() => input.click());
+    };
+    choose(0, "new-ops");
+    expect(saveButton.disabled).toBe(true);
+    choose(1, "new-adviser");
+    expect(saveButton.disabled).toBe(false);
+    flushSync(() => node.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })));
+    await vi.waitFor(() => expect(node.querySelector("form")).toBeNull());
+    const sent = JSON.parse(save.mock.calls.find(call => call[1]?.method === "POST")![1].body);
+    expect(sent.data.staff).toEqual(["retained", "new-ops"]);
+    expect(sent.data.advisers).toEqual(["original", "new-adviser"]);
+    expect(sent.approval.map((p: { id: string }) => p.id)).toEqual(seats.map(p => p.id));
+  } finally {
+    root.unmount();
+    node.remove();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("activates with one switch, preserves the question and requires a successful setup before enabling", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  const question = " Kiểm tra đề xuất\nGiữ quỹ dự phòng.";
+  let text = question;
+  const render = (kenBoardState: Group["kenBoardState"] = "ready", threadId = "one") => flushSync(() =>
+    root.render(createElement(CouncilPicker, { key: threadId, text, board: true,
+      group: { id: "team", name: "One", threadId, tasks: [{ threadId, title: "Task", createdAt: 10 }], kenBoardState, memberIds: ["k2", "b"] } as Group,
+      edit: next => { text = next; } })));
+  const toggle = () => flushSync(() => container.querySelector<HTMLButtonElement>('[role="switch"]')!.click());
+  const buttons = () => [...document.querySelectorAll<HTMLButtonElement>("dialog button:not([aria-label])")];
+  try {
+    render();
+    expect(container.textContent).toBe("AI CouncilAI Twin");
+    expect(container.querySelectorAll('[role="switch"]')).toHaveLength(2);
+    toggle();
+    expect(text).toBe("/council --board " + question);
+    expect(text.slice(advisoryPrefix(text).length)).toBe(question);
+    render();
+    toggle();
+    expect(text).toBe(question);
+    render("setup");
+    toggle();
+    expect(document.querySelector("dialog.ui-modal")).toBeTruthy();
+    const options = document.querySelectorAll<HTMLInputElement>("dialog input");
+    expect([...options].map(x => x.disabled)).toEqual([true, false, true, false, false]);
+    expect(text).toBe(question);
+    flushSync(() => buttons()[0]!.click());
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    toggle();
+    save.mockRejectedValueOnce(new Error("Access refused"));
+    buttons()[1]!.click();
+    await vi.waitFor(() => expect(document.querySelector("dialog")?.textContent).toContain("Access refused"));
+    expect(text).toBe(question);
+    save.mockResolvedValueOnce({ group: { kenBoardState: "ready" } });
+    buttons()[1]!.click();
+    await vi.waitFor(() => expect(text).toBe("/council --board " + question));
+    expect(JSON.parse(save.mock.calls[1]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [], kenBoardIds: ["k2", "b", "c"], memberIds: ["k2", "b", "c"] });
+    render();
+    container.querySelectorAll<HTMLButtonElement>('[role="switch"]')[1]!.click();
+    expect(text).toBe("/council --board-twin " + question);
+    expect(text.slice(advisoryPrefix(text).length)).toBe(question);
+    render();
+    expect(container.querySelector("small")).toBeNull();
+    expect(container.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(2);
+    container.querySelectorAll<HTMLButtonElement>('[role="switch"]')[1]!.click();
+    expect(text).toBe("/council --board " + question);
+    render();
+    toggle();
+    expect(text).toBe(question);
+    render();
+    const settings = () => flushSync(() => container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
+    const trigger = container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+    const key = (key: string) => flushSync(() =>
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    trigger.focus();
+    key("ArrowDown");
+    const items = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+    await vi.waitFor(() => expect(document.activeElement).toBe(items[0]));
+    for (const [name, index] of [["ArrowUp", 1], ["ArrowDown", 0], ["End", 1], ["Home", 0], ["a", 1], ["a", 0]] as const) {
+      key(name);
+      expect(document.activeElement).toBe(items[index]);
+    }
+    key("Escape");
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    settings();
+    expect(trigger?.classList.contains("touch:size-11")).toBe(true);
+    expect(items.map(b => b.textContent)).toEqual(["AI Council", "AI Twin"]);
+    expect(items.every(b => b.classList.contains("touch:min-h-11"))).toBe(true);
+    flushSync(() => document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')[1]!.click());
+    expect(dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "aiTwin" });
+    settings();
+    flushSync(() => document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')[0]!.click());
+    for (const target of document.querySelectorAll("dialog label, dialog button")) {
+      expect(target.classList.contains(target.hasAttribute("aria-label") ? "touch:size-11" : "touch:min-h-11")).toBe(true);
+    }
+    expect(document.querySelector("dialog")).toBeTruthy();
+    flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input")[3]!.click());
+    flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input")[2]!.click());
+    save.mockResolvedValueOnce({ group: { kenBoardState: "ready" } });
+    buttons()[1]!.click();
+    await vi.waitFor(() => expect(document.querySelector("dialog")).toBeNull());
+    expect(JSON.parse(save.mock.calls[2]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [],
+      kenBoardIds: ["k2", "c", "a"], memberIds: ["k2", "b", "c", "a"] });
+    expect(text).toBe(question);
+    render("setup");
+    toggle();
+    render("setup", "two");
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(text).toBe(question);
+  } finally {
+    root.unmount();
+    container.remove();
+  }
+});
+
+it("counts distinct adviser models against the chosen panel size and shows the projected cash warning", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    const seats = ["ken", "finance", "ops", "a", "b", "same", "c"].map(id => ({
+      id, name: id, specialty: id, chair: id === "ken", model: id === "same" ? "vendor/A" : id, instance: "source",
+    }));
+    save.mockResolvedValue({ seats, schedule: {
+      state: "waiting", due: Date.now(), members: seats, ratings: [], count: 1,
+      config: { chair: "ken", staff: ["finance", "ops"], advisers: ["a", "b", "same"], goal: "Margin",
+        unit: "USD", warning: 10, everyDays: 14, seats: 3 },
+      last: { asOf: Date.now(), headroom: 70, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
+        evidence: { checks: [], options: [{ pick: 0, spareCash: 10 }] },
+        analysis: { options: [{ jobs: ["A"], expected: [1, 2, 3] }], risks: [], costsOfInaction: [0, 0, 0] } },
+    } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "demo", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.querySelector('[role="status"]')?.textContent).toContain("10 USD"));
+    flushSync(() => node.querySelector("button")!.click());
+    const submit = node.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(submit.disabled).toBe(true);
+    expect(node.querySelector('form [role="status"]')?.textContent).toContain("2/3");
+    const adviser = [...node.querySelectorAll("form section")[1]!.querySelectorAll("label")]
+      .find(l => l.querySelector("bdi")?.textContent === "c")!;
+    flushSync(() => adviser.querySelector("input")!.click());
+    expect(submit.disabled).toBe(false);
+  } finally {
+    root.unmount();
+    node.remove();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("marks the last report as historical when a newer statement is blocked and distinguishes local scenarios", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockResolvedValue({ seats: [], schedule: {
+      state: "blocked", failure: "expired", pending: true, due: Date.now(), ratings: [], count: 1,
+      config: { goal: "Margin", warning: 20, unit: "USD" },
+      last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0, basis: "Previous advice 10%×300=30" }, advice: [],
+        evidence: { combined: [{ ids: ["H7", "T"], days: 30, byPick: [34, -50], noAction: -210, withoutOrders: { cover: "H7", expected: -86 } }],
+          checks: [{ id: "H7", days: 30, protect: 0, alternative: 1, cases: [
+          { origin: "ledger", source: "Latest", trials: 100, affected: 80, net: 69, noAction: -160, withoutOrders: { cover: "H7", expected: -67 } },
+        ] }] },
+        analysis: { options: [{ jobs: ["Y"], cover: "H7", expected: [81, 73, 67] }, { jobs: ["X"], cover: null, expected: [124, 84, 54] }],
+          risks: [{ id: "H7", loss: [20,60,90], exposure: [200,200,200], avoidedBps: 8000, probabilityBps: [1000,3000,4500] }],
+          costsOfInaction: [144,144,157] } },
+    } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.textContent).toContain("Previous advice"));
+    expect(node.querySelector('[role="alert"]')?.textContent).toContain("24");
+    expect(node.querySelector("button")!.disabled).toBe(true);
+    const historical = node.querySelector<HTMLDetailsElement>("details details")!;
+    expect(historical.open).toBe(false);
+    expect(historical.textContent).toContain("Previous advice 10%×300=30");
+    expect(historical.querySelectorAll("wbr")).toHaveLength(2);
+    expect(historical.textContent).toContain("H7 + T");
+    expect(historical.querySelector("details")?.open).toBe(false);
+    expect(historical.textContent).toContain("34 USD");
+    expect(historical.textContent).toContain("-86 USD");
+    expect(historical.textContent).toContain("-210 USD");
+    expect(historical.textContent).toContain("53 USD");
+    expect(historical.textContent).toContain("69 USD");
+    expect(historical.textContent).toContain("-67 USD");
+    expect(historical.textContent).toContain("-160 USD");
+  } finally {
+    root.unmount();
+    node.remove();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});

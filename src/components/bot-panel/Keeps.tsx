@@ -1,3 +1,4 @@
+import { DesktopRow } from "../BrowserDesktopRows";
 import { Brain, Folder, Zap } from "lucide-react";
 
 import { t } from "@/lib/i18n";
@@ -30,13 +31,13 @@ export function BotKeeps({ bot, onOpen }: { bot: Bot; onOpen: (page: "memory" | 
         value={skills.loading ? undefined : skillsOn > 0 ? skillsOn : t("botPanel.none")}
         onClick={() => onOpen("skills")}
       />
-      <NavRow
+      {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? <DesktopRow anchor="folder" name={t("computer.files.folder")}/> : <NavRow
         data-panel-page="folder"
         icon={Folder}
         title={t("computer.files.folder")}
         value={bot.cwd ? shortPath(bot.cwd, capabilities.host?.homeDir) : t("botPanel.folder.private")}
         onClick={() => onOpen("folder")}
-      />
+      />}
     </>
   );
 }

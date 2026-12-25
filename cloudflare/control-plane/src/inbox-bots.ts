@@ -1,13 +1,16 @@
+import { inspectSkill, type ScanConfig } from "./inbox-scanner";
+import { shareContent } from "../../../shared/inbox-share";
 import { groupAuthorUsername } from "./inbox-twin-username";
 import { z } from "zod";
 import { verifyBotClaim } from "../../../shared/bot-proof";
 import { redactSecretsInText } from "../../../shared/redact";
 import { HTTPError, json, readBoundedJSON } from "./http";
-import { canPost } from "./inbox-files";
+import { canPost, publishSharedFile } from "./inbox-files";
 import { groupManager } from "./inbox-group";
 
 type BotRow = Record<string, string | number | null>;
 const uuid = z.uuid();
+const botLocale = z.string().regex(/^[a-z]{2,3}(?:-[a-z]{2})?$/);
 const dbNow = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
 const actions = z.discriminatedUnion("action", [
   z.object({
@@ -20,14 +23,16 @@ const actions = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("challenge"), owner: z.string().min(1).max(128), bot: uuid }),
   z.object({ action: z.literal("add"), bot: uuid }),
-  z.object({ action: z.literal("remove"), bot: uuid }),
+  z.object({ action: z.enum(["remove","ban","unban","mute","unmute"]), bot: uuid }),
+  z.object({ action: z.literal("create"), round:uuid, bot:uuid, artifact:z.enum(["skill","plugin","file"]),
+    topic:z.string().trim().min(1).max(1600), locale:botLocale }),
   z.object({
     action: z.literal("start"),
     round: uuid,
     first: uuid,
     second: uuid,
     topic: z.string().trim().min(1).max(1800),
-    locale: z.string().regex(/^[a-z]{2}(?:-[a-z]{2})?$/),
+    locale: botLocale,
   }),
   z.object({ action: z.literal("stop"), round: uuid }),
   z.object({ action: z.literal("claim"), bot: uuid }),
@@ -49,7 +54,8 @@ const writable = (
   person: string,
 ) => `EXISTS(SELECT 1 FROM inbox_members m JOIN inbox_rooms r ON r.id=m.room
   WHERE m.room=q.room AND m.person=${person} AND m.state='active' AND m.muted=0 AND (r.announcements=0 OR r.owner=m.person OR m.admin=1))`;
-const turn = `q.step IN (0,1) AND q.expires>?4 AND ${speaking}=?3 AND b.id=?3 AND b.owner=?2 AND ${writable("b.owner")} AND ${writable("q.starter")}`;
+const eligible = `EXISTS(SELECT 1 FROM inbox_writable_bots seat WHERE seat.room=q.room AND seat.bot=b.id)`;
+const turn = `${eligible} AND q.step IN (0,1) AND q.expires>?4 AND ${speaking}=?3 AND b.id=?3 AND b.owner=?2 AND ${writable("b.owner")} AND ${writable("q.starter")}`;
 function changed(n: number) {
   if (!n) throw new HTTPError(409, "unavailable");
   return json({ ok: true });
@@ -64,32 +70,38 @@ export async function pendingBotTurns(db: D1Database, user: string) {
   const rows = await db
     .prepare(
       `SELECT q.room,b.id AS bot FROM inbox_bot_rounds q JOIN inbox_bots b ON b.id=${speaking}
-    WHERE b.owner=?1 AND q.step IN (0,1) AND q.claim IS NULL AND q.expires>?2 AND ${writable("b.owner")} AND ${writable("q.starter")}
+    WHERE b.owner=?1 AND ${eligible} AND q.step IN (0,1) AND q.claim IS NULL AND q.expires>?2 AND ${writable("b.owner")} AND ${writable("q.starter")}
     AND NOT EXISTS(SELECT 1 FROM inbox_bot_usage u WHERE u.bot=b.id AND u.window_start>?3 AND u.turns>=8) LIMIT 8`,
     )
     .bind(user, Date.now(), Date.now() - 86400_000)
     .all<BotRow>();
   return json({ jobs: rows.results });
 }
+const botOwner = `CASE WHEN u.id!=?2 AND (SELECT handles_only FROM inbox_rooms WHERE id=?1)=1
+  THEN '@'||(SELECT handle FROM inbox_twin_handles WHERE owner=u.id) ELSE u.email END`;
+
 export async function roomBots(
   req: Request,
   db: D1Database,
   room: string,
   user: string,
+  config: ScanConfig,
 ) {
   if (req.method === "GET") {
     if (new URL(req.url).searchParams.get("available") === "1") {
       const rows = await db.prepare(
         `SELECT b.id,b.name,b.username FROM inbox_bots b WHERE b.owner=?2 AND b.prepared_only=0 AND ${canInvite}
         AND NOT EXISTS(SELECT 1 FROM inbox_room_bots rb WHERE rb.room=?1 AND rb.bot=b.id)
+        AND NOT EXISTS(SELECT 1 FROM inbox_bot_restrictions s WHERE s.room=?1 AND s.bot=b.id AND s.banned=1)
         ORDER BY b.name,b.id`,
       ).bind(room, user).all<BotRow>();
       return json({ bots: rows.results.map(({ username, ...row }) => username === null ? row : { ...row, username }) });
     }
-    const [members, rounds] = await db.batch<BotRow>([
+    const [members, rounds, bans] = await db.batch<BotRow>([
       db
         .prepare(
-          `SELECT b.id,b.name,b.username,u.email AS owner FROM inbox_room_bots rb JOIN inbox_bots b ON b.id=rb.bot
+          `SELECT b.id,b.name,b.username,${botOwner} AS owner,
+          EXISTS(SELECT 1 FROM inbox_bot_restrictions s WHERE s.room=?1 AND s.bot=b.id) AS muted FROM inbox_room_bots rb JOIN inbox_bots b ON b.id=rb.bot
         JOIN "user" u ON u.id=b.owner WHERE rb.room=?1 AND ${active} ORDER BY b.name,b.id`,
         )
         .bind(room, user),
@@ -101,8 +113,11 @@ export async function roomBots(
            WHERE q.room=?1 AND m.person=?2 AND m.state='active' AND q.expires>?3`,
         )
         .bind(room, user, Date.now()),
+      db.prepare(`SELECT b.id,b.name,${botOwner} AS owner FROM inbox_bot_restrictions s JOIN inbox_bots b ON b.id=s.bot
+        JOIN "user" u ON u.id=b.owner WHERE s.room=?1 AND s.banned=1 AND EXISTS(${groupManager})`).bind(room,user),
     ]);
-    return json({ bots: members.results.map(({ username, ...row }) => username === null ? row : { ...row, username }), round: rounds.results[0] ?? null });
+    return json({ ...(bans.results.length && {banned:bans.results}),
+      bots: members.results.map(({ username, muted, ...row }) => ({...row,...(username && {username}),...(muted && {muted:true})})), round: rounds.results[0] ?? null });
   }
   const parsed = actions.safeParse(await readBoundedJSON(req));
   if (!parsed.success) throw new HTTPError(400, "invalid_request");
@@ -160,6 +175,13 @@ export async function roomBots(
     }
     return changed(registered.meta.changes && members.results.length ? 1 : 0);
   }
+  if (a.action === "mute" || a.action === "ban")
+    return changed((await db.prepare(`INSERT OR REPLACE INTO inbox_bot_restrictions(room,bot,banned)
+      SELECT room,bot,?4 FROM inbox_room_bots WHERE room=?1 AND bot=?3 AND EXISTS(${groupManager})`)
+      .bind(room,user,a.bot,Number(a.action==="ban")).run()).meta.changes);
+  if (a.action === "unmute" || a.action === "unban")
+    return changed((await db.prepare(`DELETE FROM inbox_bot_restrictions WHERE room=?1 AND bot=?3 AND banned=?4 AND EXISTS(${groupManager})`)
+      .bind(room,user,a.bot,Number(a.action==="unban")).run()).meta.changes);
   if (a.action === "remove")
     return changed(
       (
@@ -182,8 +204,9 @@ export async function roomBots(
           .run()
       ).meta.changes,
     );
-  if (a.action === "start") {
-    if (a.first === a.second || redactSecretsInText(a.topic) !== a.topic)
+  if (a.action === "start" || a.action === "create") {
+    const single = a.action === "create";
+    if ((!single && a.first === a.second) || redactSecretsInText(a.topic) !== a.topic)
       throw new HTTPError(400, "invalid_request");
     const [, result] = await db.batch<BotRow>([
       db
@@ -193,8 +216,8 @@ export async function roomBots(
         .bind(room, now),
       db
         .prepare(
-          `INSERT OR IGNORE INTO inbox_bot_rounds(id,room,starter,topic,locale,first_bot,second_bot,expires)
-        SELECT ?3,?1,?2,?4,?5,b.bot,c.bot,?8 FROM inbox_room_bots b JOIN inbox_room_bots c ON b.room=c.room
+          `INSERT OR IGNORE INTO inbox_bot_rounds(id,room,starter,topic,locale,first_bot,second_bot,expires,artifact)
+        SELECT ?3,?1,?2,?4,?5,b.bot,c.bot,?8,?10 FROM inbox_writable_bots b JOIN inbox_writable_bots c ON b.room=c.room
         WHERE b.room=?1 AND b.bot=?6 AND c.bot=?7 AND EXISTS(${canPost})
           AND NOT EXISTS(SELECT 1 FROM inbox_members m JOIN inbox_rooms r ON r.id=m.room
             WHERE m.room=?1 AND m.person IN (b.owner,c.owner)
@@ -207,16 +230,17 @@ export async function roomBots(
           a.round,
           a.topic,
           a.locale,
-          a.first,
-          a.second,
+          single ? a.bot : a.first,
+          single ? a.bot : a.second,
           now + 10 * 60_000,
           now - 86400_000,
+          single ? a.artifact : null,
         ),
       db
         .prepare(
           `INSERT INTO inbox_posts(room,author,nonce,kind,body,created,author_username) SELECT ?1,?2,?3,'text',?4,?5,${groupAuthorUsername('?1','?2')} WHERE changes()=1`,
         )
-        .bind(room, user, a.round, a.topic, now),
+        .bind(room, user, a.round, single ? "/"+a.artifact+" "+a.topic : a.topic, now),
     ]);
     return changed(result.meta.changes);
   }
@@ -228,7 +252,8 @@ export async function roomBots(
         .prepare(
           `UPDATE inbox_bot_rounds AS q SET claim=?5 WHERE room=?1 AND claim IS NULL AND EXISTS
         (SELECT 1 FROM inbox_bots b WHERE ${turn}) AND NOT EXISTS(SELECT 1 FROM inbox_bot_usage WHERE bot=?3 AND window_start>?6 AND turns>=8)
-        RETURNING id,topic,prior,locale,claim`,
+        RETURNING id,topic,prior,locale,claim,artifact,
+          EXISTS(SELECT 1 FROM inbox_hosts h WHERE h.room=?1 AND h.bot=?3) AS hosting`,
         )
         .bind(room, user, a.bot, now, key, now - 86400_000),
       db
@@ -239,8 +264,12 @@ export async function roomBots(
         )
         .bind(a.bot, now, now - 86400_000),
     ]);
-    return json({ job: claimed.results[0] ?? null });
+    if (!claimed.results.length) return json({job:null});
+    const { hosting, ...job } = claimed.results[0];
+    if (!job.artifact) delete job.artifact;
+    return json({ job: hosting && !job.artifact ? {...job,host:true} : job });
   }
+  if (a.action !== "reply") throw new HTTPError(400,"invalid_request");
   const text = a.text === null ? null : redactSecretsInText(a.text);
   const valid = `q.room=?1 AND q.id=?5 AND q.claim=?6 AND ${turn}`;
   const args = [room, user, a.bot, now, a.round, a.claim];
@@ -255,16 +284,30 @@ export async function roomBots(
           .run()
       ).meta.changes,
     );
+  const job = await db.prepare(`SELECT q.artifact,seat.after_seq AS afterSeq FROM inbox_bot_rounds q JOIN inbox_bots b ON b.id=?3
+    JOIN inbox_writable_bots seat ON seat.bot=b.id AND seat.room=q.room WHERE ${valid}`).bind(...args)
+    .first<{artifact: "skill"|"plugin"|"file"|null;afterSeq:number}>();
+  if (!job) throw new HTTPError(409,"unavailable");
+  if (job.artifact) {
+    if (text !== a.text) throw new HTTPError(400,"contains_secret");
+    let data;
+    try {
+      data = shareContent(job.artifact === "plugin" ? "plugin" : "skill",text);
+    } catch { throw new HTTPError(400,"invalid_request"); }
+    if (job.artifact !== "skill") return publishSharedFile(db,room,user,a.claim,
+      job.artifact === "file" ? "Report.txt" : data.name,data.body,{bot:a.bot,afterSeq:job.afterSeq,round:a.round},config);
+    await inspectSkill(config, text);
+  }
   const [post] = await db.batch<BotRow>([
     db
       .prepare(
-        `INSERT INTO inbox_posts(room,author,nonce,kind,body,created,bot_name)
-      SELECT q.room,b.owner,q.claim,'text',?7,?4,b.name FROM inbox_bot_rounds q JOIN inbox_bots b ON b.id=?3 WHERE ${valid}`,
+        `INSERT INTO inbox_posts(room,author,nonce,kind,body,created,bot_name,bot_id)
+      SELECT q.room,b.owner,q.claim,coalesce(q.artifact,'text'),?7,?4,b.name,b.id FROM inbox_bot_rounds q JOIN inbox_bots b ON b.id=?3 WHERE ${valid}`,
       )
       .bind(...args, text),
     db
       .prepare(
-        "DELETE FROM inbox_bot_rounds WHERE room=? AND id=? AND step=1 AND claim=? AND changes()=1",
+        "DELETE FROM inbox_bot_rounds WHERE room=? AND id=? AND (step=1 OR artifact IS NOT NULL) AND claim=? AND changes()=1",
       )
       .bind(room, a.round, a.claim),
     db

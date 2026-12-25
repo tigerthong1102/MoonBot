@@ -1,3 +1,4 @@
+import { billingEnvironment, dodoConnection, providerFor } from "./billing-provider.mjs";
 import { hasCommercialPlans } from "./catalog.mjs";
 import { configuredPrices, originalPrices } from "./paddle-base.mjs";
 import { SandboxInvitations, stagingAudience } from "./enrollment.mjs";
@@ -25,8 +26,13 @@ export function payosVerifier(env) {
   return { api: { get, verifyWebhook } };
 }
 export function configuredPeriods(ledger, config) {
-  const commercial = hasCommercialPlans(config);
-  if (commercial) {
+  const hosted = providerFor(config) === "dodo";
+  const commercial = hosted || hasCommercialPlans(config);
+  const db = ledger.db;
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hosted_merchant'").get())
+    requireState(hosted && db.prepare("SELECT 1 FROM hosted_merchant WHERE provider=? AND merchant=?")
+      .get("dodo", config.dodo?.businessId ?? null), "wrong_merchant");
+  if (commercial && !hosted) {
     const get = (sql, ...params) => ledger.db.prepare(sql).get(...params);
     if (get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_rates'")) originalPrices(get, config);
     else configuredPrices(config);
@@ -34,18 +40,32 @@ export function configuredPeriods(ledger, config) {
   return periods(ledger, config.environment, { followWorkspace: true, commercial });
 }
 
+export function stagingPlanChanges(payments, verify) {
+  return {
+    async upgradeQuote(owner, plan, authorize, revision, promo) {
+      await verify(plan, owner);
+      return payments.upgradeQuote(owner, plan, authorize, revision, promo);
+    },
+    async manage(owner, action, plan, authorize, revision, selection) {
+      if (action === "change" || action === "upgrade") await verify(plan, owner);
+      return payments.manage(owner, action, plan, authorize, revision, selection);
+    },
+  };
+}
+
 export function serveCommercial(env, mobile) {
-  requireState(env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
+  requireState(billingEnvironment(env) === "sandbox", "sandbox_only");
   const authority = commercialLedger(env, "serve");
   try {
     const raw = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
-    requireState(raw.environment === "sandbox" && env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"));
+    const hosted = providerFor(raw) === "dodo" ? dodoConnection(raw, env) : null;
+    requireState(raw.environment === "sandbox" && (hosted || env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_")));
     stagingAudience(raw);
     const s = configuredPeriods(authority.ledger, raw);
     bindIssuer(s, raw.accounts);
     const { invitedEmails, ...config } = raw;
     if (invitedEmails) config.owners = new SandboxInvitations(s, raw);
-    const payments = billing(s, {
+    const payments = hosted ? hosted.billing(s) : billing(s, {
       ...config,
       apiKey: env.PADDLE_API_KEY,
       webhookSecret: env.PADDLE_WEBHOOK_SECRET,
@@ -99,11 +119,8 @@ export function serveCommercial(env, mobile) {
         ...payments,
         payos: payosVerifier(env),
         preflight: verify,
-        async manage(owner, action, plan, authorize, revision) {
-          if (action === "change") await verify(plan, owner);
-          return payments.manage(owner, action, plan, authorize, revision);
-        },
-        async checkout(owner, email, plan, authorize, revision) {
+        ...stagingPlanChanges(payments, verify),
+        async checkout(owner, email, plan, authorize, revision, promotion) {
           s.enabled("checkout", owner);
           await verify(plan, owner);
           const funded = async () => {
@@ -111,7 +128,7 @@ export function serveCommercial(env, mobile) {
             await authorize();
             s.funding.requireCoverage("checkout");
           };
-          return payments.checkout(owner, email, plan, funded, revision);
+          return payments.checkout(owner, email, plan, funded, revision, promotion);
         },
       },
       ai,
@@ -125,7 +142,7 @@ export function serveCommercial(env, mobile) {
       );
       mobile.commercial = consumption(s, ai, config.owners);
     }
-    const stopWorkers = startWorkers(ai, payments, update);
+    const stopWorkers = startWorkers(ai, payments, update, hosted ? ai.activate : undefined);
     server.listen(Number(env.AI_COMMERCIAL_PORT ?? (mobile ? 8719 : (env.PORT ?? 8719))), "127.0.0.1");
     let drained = false;
     process.once("beforeExit", (code) => {
@@ -147,7 +164,12 @@ export function serveCommercial(env, mobile) {
 export function startWorkers(ai, payments, update, activate) {
   update();
   const refreshRoutes = setInterval(update, 60000);
-  let pending, settlement, routine, activation;
+  let pending, settlement, routine, activation, revocation;
+  const revoke = payments.revokeClosedKeys && setInterval(() => {
+    revocation ??= payments.revokeClosedKeys(ai.disable)
+      .catch(() => console.error("period_key_disable_pending"))
+      .finally(() => { revocation = undefined; });
+  }, 15000);
   const targeted = new Map();
   let requested = 0, stopping = false;
   function drain() {
@@ -205,9 +227,11 @@ export function startWorkers(ai, payments, update, activate) {
     clearInterval(timer);
     clearInterval(schedule);
     clearInterval(refreshRoutes);
+    clearInterval(revoke);
     clearInterval(keys);
     await pending;
     unwatch?.();
-    await Promise.all([settlement, routine, activation, ...targeted.values()]);
+    await Promise.all([settlement, routine, activation, revocation, ...targeted.values()]);
+    await payments.revokeClosedKeys?.(ai.disable);
   };
 }

@@ -82,3 +82,29 @@ export function DailyCheckinRow() {
     </SettingRow>
   );
 }
+
+export function AiMetricsRow() {
+  const on = useUsageDataOn();
+  const bridge = window.ogb?.desktopAnalytics;
+  if (!on || !bridge?.aiMetrics || !bridge.setAiMetrics) return null;
+  return <AiMetricsChoice read={bridge.aiMetrics} save={bridge.setAiMetrics} />;
+}
+
+function AiMetricsChoice({ read, save }: { read: () => boolean; save: (next: boolean) => Promise<boolean> }) {
+  const [checked, setChecked] = useState(read);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const title = t("settings.privacy.aiMetrics.title");
+  return (
+    <SettingRow title={title} subtitle={t("settings.privacy.aiMetrics.subtitle")} message={failed ? <Failed /> : undefined}>
+      <Switch checked={checked} disabled={busy} aria-label={title}
+        onClick={() => {
+          setBusy(true); setFailed(false);
+          void save(!checked).then(value => {
+            setChecked(value);
+            setFailed(value !== !checked);
+          }, () => { setChecked(read()); setFailed(true); }).finally(() => setBusy(false));
+        }} />
+    </SettingRow>
+  );
+}

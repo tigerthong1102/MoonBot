@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { SETTINGS_HOW_TO_OPEN, SETTINGS_PLACES, type SettingsPlace, type SettingsPlaceId } from "../../shared/settings-places.ts";
 
 const PLACES: readonly SettingsPlace[] = SETTINGS_PLACES;

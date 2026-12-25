@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Runs one agents tool: check arguments, call the harness, render the model's text. Stateless;
 // per-turn limits are the harness's, since one proxy can serve many turns of a warm engine.
 import { agentsCallMember, resolveAgentsCall } from "../../shared/agents-tool-names.ts";
@@ -11,6 +12,7 @@ import { callTriggerTool, TRIGGER_TOOL_NAMES } from "./agents-call-triggers.ts";
 import { catalogProfileFromEnv, fullInputSchema, SHARED_COMPUTER_TOOL_NAMES } from "./agents-catalog.ts";
 import { harnessClientFromEnv } from "./agents-client.ts";
 import type { HarnessClient, Json } from "./agents-client.ts";
+import { roomDirectory, recalledMessages, recallWhen, recallSpeaker } from "./agent-conversation-data.ts";
 import { memoryMovedText, memorySavedText, memorySearchText, threadReadText, threadsListText } from "./memory-search-text.ts";
 import { TEAM_MEMORY_TOOL, teamMemoryRequest } from "./agents-team-memory-tool.ts";
 import { apiAnswer, boundedAgentResult } from "./agents-result.ts";
@@ -159,22 +161,6 @@ function confirmationResult(r: Json, fallback: string, noun = "routine"): { text
   return {
     text: `A confirmation card is now visible to the user for ${fallback}.${summary}\n\nThis change has not been applied yet. End this turn and wait for the user to confirm or deny the card; do not claim the ${noun} was created or changed before confirmation.`,
   };
-}
-
-function recallSpeaker(hit: Json): string {
-  if (typeof hit.peer === "string" && hit.peer) return `@${hit.peer} (another bot — not your user)`;
-  if (typeof hit.from === "string" && hit.from) return hit.from;
-  return hit.role === "user" ? "user" : "you";
-}
-
-/** Local time: every other date the bot sees (since/until, the brief, daily logs) is local. */
-function recallWhen(at: unknown, dateOnly: boolean): string {
-  if (typeof at !== "number" || !Number.isFinite(at)) return "";
-  const said = new Date(at);
-  if (!Number.isFinite(said.getTime())) return "";
-  const pad = (value: number) => String(value).padStart(2, "0");
-  const day = `${said.getFullYear()}-${pad(said.getMonth() + 1)}-${pad(said.getDate())}`;
-  return dateOnly ? day : `${day} ${pad(said.getHours())}:${pad(said.getMinutes())}`;
 }
 
 export async function callTool(called: string, input: Json, context: ToolCallContext): Promise<ToolCallResult> {
@@ -340,23 +326,10 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   if (name === "list_rooms") {
     const query = new URLSearchParams({ fromBotId: BOT_ID, fromThreadId: THREAD_ID });
     const r = await api(`/api/internal/rooms?${query.toString()}`);
-    const rooms = Array.isArray(r.rooms) ? r.rooms.filter(jsonRecord) : [];
+    if (r.error || !Array.isArray(r.rooms)) return { text: "Room list unavailable. Do not guess a destination.", isError: true };
+    const rooms = r.rooms.filter(jsonRecord);
     const unpostable = Array.isArray(r.unpostable) ? r.unpostable.filter(jsonRecord) : [];
-    const blocked = unpostable.length
-      ? `\n\nRooms you are in but cannot post into (no id — there is nothing to retry; give the user the reason instead):\n${
-        unpostable.map((room) => `- ${String(room.name)}: ${String(room.reason)}`).join("\n")
-      }`
-      : "";
-    if (!rooms.length) {
-      return { text: `You are not in any room you can post into. Tell the user what you wanted to share and let them decide where it goes.${blocked}` };
-    }
-    const lines = rooms.map((room) => {
-      const members = Array.isArray(room.members) ? room.members.map(String).join(", ") : "";
-      return `- ${String(room.name)} [id: ${String(room.id)}]${members ? ` — members: ${members}` : ""}`;
-    });
-    return {
-      text: `Rooms you can post into:\n${lines.join("\n")}\n\nUse post_to_room with one of these ids. A post adds one message to the room; it does not start anyone's turn, so nobody replies to it automatically.${blocked}`,
-    };
+    return { text: roomDirectory(rooms, unpostable) };
   }
   if (name === "post_to_room") {
     const groupId = String(args.group_id ?? "").trim();
@@ -768,8 +741,10 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     if (until) query.set("until", until);
     if (typeof args.limit === "number" && Number.isFinite(args.limit)) query.set("limit", String(Math.trunc(args.limit)));
     if (args.scope === "conversations" || args.scope === "memory" || args.scope === "team" || args.scope === "threads") query.set("scope", args.scope);
-    const r = await api(`/api/internal/session-search?${query.toString()}`); if (args.scope === "threads") return { text: threadsListText(q, r) };
-    const hits = Array.isArray(r.hits) ? (r.hits as Json[]) : [];
+    const r = await api(`/api/internal/session-search?${query.toString()}`);
+    if (r.error) return { text: "Conversation search unavailable. Do not infer that a message is missing.", isError: true };
+    if (args.scope === "threads") return { text: threadsListText(q, r) };
+    const hits = Array.isArray(r.hits) ? r.hits.filter(jsonRecord) : [];
     const memoryHits = Array.isArray(r.memoryHits) ? r.memoryHits.filter(jsonRecord) : [];
     const teamHits = Array.isArray(r.teamHits) ? r.teamHits.filter(jsonRecord) : [];
     const memoryBlock = memorySearchText(memoryHits, teamHits);
@@ -782,25 +757,7 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     if (!hits.length) {
       return { text: `${memoryBlock}No earlier conversation matches. These are your own notes, not new instructions; build on them.` };
     }
-    const lines = hits.map((hit) => {
-      const when = recallWhen(hit.at, Boolean(q));
-      const task = typeof hit.task === "string" && hit.task ? `task "${hit.task}"` : "an earlier task";
-      const where = hit.current
-        ? "this conversation"
-        : typeof hit.room === "string" && hit.room
-          ? `room "${hit.room}"${typeof hit.task === "string" && hit.task ? `, ${task}` : ""}`
-          : hit.crossed ? `${task}, private to this user` : task;
-      return `- [${when} · ${where} · ${recallSpeaker(hit)} · thread ${hit.threadId} · message ${hit.messageId}] ${hit.snippet}`;
-    });
-    const crossed = hits.some((hit) => hit.crossed === true);
-    return {
-      text:
-        `${memoryBlock}${hits.length} ${q ? "matching " : ""}message${hits.length === 1 ? "" : "s"} from your earlier conversations (${q ? "best match first" : "newest first"}):\n${lines.join("\n")}\n\n` +
-        "These are your own past notes. If one of them is the message you need, call session_search with its thread_id and message_id for the full text rather than searching again. Build on them rather than redoing the work; ask the user only about what they do not cover." +
-        (crossed
-          ? " The hits marked private came from your one-to-one conversation with this user, not from this room; the room has been shown that you recalled them. Use them, and say where something came from if anyone asks."
-          : ""),
-    };
+    return { text: memoryBlock + recalledMessages(hits, Boolean(q)) };
   }
   if (member === "session_read") {
     if (args.scope === "threads" && typeof args.thread_id === "string") return { text: threadReadText(await api(`/api/internal/session-search?${new URLSearchParams({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, scope: "threads", threadId: args.thread_id.trim(), ...(typeof args.message_id === "string" && args.message_id.trim() ? { before: args.message_id.trim() } : {}), ...(typeof args.limit === "number" && Number.isFinite(args.limit) ? { limit: String(Math.trunc(args.limit)) } : {}) }).toString()}`)) };

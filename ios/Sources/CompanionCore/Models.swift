@@ -201,6 +201,7 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var kind: Kind
     public var at: Double
     public var text: String?
+    public var kenDecision: String?
     public var card: OptionCard?
     public var digest: TurnDigestSummary?
     public var secret: SecretRequestCardData?
@@ -226,6 +227,7 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// that is showing the held message knows which placeholder to retire
     /// when the real line finally lands.
     public var queueId: String?
+    public var computerNeeded: Bool?
 
     public var selectableText: String {
         guard kind != .digest else { return "" }
@@ -259,6 +261,15 @@ public struct ThreadOpener: Codable, Hashable, Sendable {
     public var at: Double
 }
 
+/// Bot tasks use botId and at. Room tasks use kind and id, with closedAt on the task.
+public struct ThreadCloser: Codable, Hashable, Sendable {
+    public var name: String
+    public var botId: String?
+    public var at: Double?
+    public var kind: String?
+    public var id: String?
+}
+
 /// A folder within one bot, in the order saved by the desktop.
 public struct BotProject: Codable, Hashable, Identifiable, Sendable {
     public var id: String
@@ -266,13 +277,27 @@ public struct BotProject: Codable, Hashable, Identifiable, Sendable {
     public var emoji: String?
 }
 
+public struct KenBrief: Codable, Hashable, Sendable {
+    public let at: Double
+    public let progress: String
+    public let blocker: String
+    public let next: String
+}
+
 public struct BotTask: Codable, Hashable, Sendable {
+    public var kenBrief: KenBrief?
+    public var kenPulse: String?
+    public var working: Bool?
+    public var closedAt: Double?
+    public var updatedAt: Double?
     public var threadId: String
     public var title: String
     public var createdAt: Double
     public var modelSelection: ModelSelection?
     public var busy: Bool?
     public var mobileTurnId: String?
+    public var pinned: Bool?
+    public var archivedAt: Double?
     /// Optional runtime state for tasks on computers that report background approvals.
     public var activity: String?
     public var unread: Bool?
@@ -281,6 +306,8 @@ public struct BotTask: Codable, Hashable, Sendable {
     public var alwaysAllow: [String]?
     public var projectId: String?
     public var openedBy: ThreadOpener?
+    public var closedBy: ThreadCloser?
+    public var snoozedUntil: Double?
     /// Bot-only internal execution. Keep it addressable, but out of thread pickers.
     public var routineRunId: String?
 
@@ -312,6 +339,7 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     /// Desktop sidebar section. Missing or blank means the built-in Bots area.
     public var section: String?
     public var chiefOfStaff: Bool?
+    public var councilRole: String?
     /// ask, auto, full, or custom. Missing on older harnesses; autoApprove
     /// remains the compatibility mirror for older companion builds.
     public var approvalMode: String?
@@ -430,6 +458,10 @@ public struct Room: Codable, Hashable, Identifiable, Sendable {
     public var createdAt: Double
     public var dm: Bool?
     public var councilAvailable: Bool?
+    public var kenBoardAvailable: Bool?
+    public var kenBoardIds: [String]?
+    public var kenBoardState: String?
+    public var description: String?
     /// Desktop sidebar section. Missing or blank means the built-in Channels area.
     public var section: String?
     public var busyBotId: String?
@@ -639,13 +671,73 @@ public struct ProviderSnapshot: Codable, Hashable, Sendable {
     public var reason: String?
     public var authenticated: Bool?
     public var version: String?
+    public var billing: String? = nil
+    public var unverified: Bool? = nil
 
     public var isAvailable: Bool { state == "available" }
+}
+
+/// Display-only rates in USD per million text tokens from the server catalog.
+public struct ModelTokenRates: Codable, Hashable, Sendable {
+    public var inputUsdPerMillion: Double
+    public var outputUsdPerMillion: Double
+    public var expiresAt: Double?
+    public var maxContextExclusive: Int?
+    public var estimated: Bool?
+    public var maxInputUsdPerMillion: Double?
+    public var maxOutputUsdPerMillion: Double?
+
+    public func isFresh(at now: Date = Date()) -> Bool {
+        guard let expiresAt, expiresAt.isFinite,
+              expiresAt > now.timeIntervalSince1970 * 1000,
+              expiresAt - now.timeIntervalSince1970 * 1000 <= 7 * 24 * 60 * 60 * 1000,
+              inputUsdPerMillion.isFinite, outputUsdPerMillion.isFinite,
+              inputUsdPerMillion >= 0, outputUsdPerMillion >= 0,
+              inputUsdPerMillion <= 1_000_000, outputUsdPerMillion <= 1_000_000
+        else { return false }
+        if let maxContextExclusive, maxContextExclusive <= 0 || maxContextExclusive > 1_000_000_000 { return false }
+        if let maxInputUsdPerMillion {
+            guard maxInputUsdPerMillion.isFinite, maxInputUsdPerMillion <= 1_000_000, maxInputUsdPerMillion >= inputUsdPerMillion,
+                  let maxOutputUsdPerMillion, maxOutputUsdPerMillion.isFinite,
+                  maxOutputUsdPerMillion <= 1_000_000, maxOutputUsdPerMillion >= outputUsdPerMillion else { return false }
+        } else if maxOutputUsdPerMillion != nil { return false }
+        return true
+    }
 }
 
 public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var label: String
+    public var tokenRates: ModelTokenRates? = nil
+    public var priceApplicable: Bool? = nil
+    public var orgBlocked: Bool? = nil
+    public var needsCliUpdate: String? = nil
+    public var unavailableInChat: Bool? = nil
+    public var isBlockedForChat: Bool {
+        orgBlocked == true || needsCliUpdate != nil || unavailableInChat == true
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, label, tokenRates, priceApplicable, orgBlocked, needsCliUpdate, unavailableInChat }
+
+    public init(id: String, label: String, tokenRates: ModelTokenRates? = nil) {
+        self.id = id
+        self.label = label
+        self.tokenRates = tokenRates
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        label = try values.decode(String.self, forKey: .label)
+        tokenRates = try? values.decodeIfPresent(ModelTokenRates.self, forKey: .tokenRates)
+        priceApplicable = try? values.decodeIfPresent(Bool.self, forKey: .priceApplicable)
+        do { orgBlocked = try values.decodeIfPresent(Bool.self, forKey: .orgBlocked) }
+        catch { orgBlocked = true }
+        do { needsCliUpdate = try values.decodeIfPresent(String.self, forKey: .needsCliUpdate) }
+        catch { needsCliUpdate = "unknown" }
+        do { unavailableInChat = try values.decodeIfPresent(Bool.self, forKey: .unavailableInChat) }
+        catch { unavailableInChat = true }
+    }
 }
 
 public struct ModelCatalog: Codable, Hashable, Sendable {
@@ -677,6 +769,19 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
     public var snapshot: ProviderSnapshot
     public var models: ModelCatalog
     public var capabilities: InstanceCapabilities? = nil
+    public var access: String? = nil
+    public var modelsUnconfirmed: Bool? = nil
+
+    /// Retain a saved model identity, but never offer a stale/unverified account catalog as a new choice.
+    public var hasConfirmedModelCatalog: Bool {
+        snapshot.isAvailable && snapshot.unverified != true && modelsUnconfirmed != true
+    }
+
+    public func displayTokenRates(_ option: ModelOption?) -> ModelTokenRates? {
+        guard access == "api", hasConfirmedModelCatalog, snapshot.authenticated != false, snapshot.billing != "subscription",
+              let option, option.priceApplicable == true, !option.isBlockedForChat else { return nil }
+        return option.tokenRates
+    }
 
     public var id: String { instanceId }
 }
@@ -1064,6 +1169,7 @@ public struct ConnectorStatuses: Codable, Sendable {
 /// The harness's error body. Every non-2xx response carries one.
 public struct APIErrorBody: Codable, Sendable {
     public var error: String
+    public var computerNeeded: Bool?
     public var verification: String?
 }
 

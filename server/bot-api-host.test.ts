@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { existsSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { createServer, type Server, request as httpRequest, type ClientRequest } from "node:http";
 import { tmpdir } from "node:os";

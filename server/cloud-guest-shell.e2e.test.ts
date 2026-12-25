@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real server booted the way the image's launcher boots it (secrets over a pipe, never the environment), synthetic
 // engines. No guest can connect, so what a guest left behind is written into the records while the server is stopped.
 import { BOT_API_ENGINE_REFUSAL } from "./bot-api-fence.ts";

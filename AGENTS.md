@@ -6,6 +6,12 @@ isolated fixture; never verify mutations against the user's live app or data.
 
 UI changes follow [`DESIGN.md`](DESIGN.md).
 
+## Language labels during upstream sync
+
+Use **简体中文** (Simplified Chinese) and **繁體中文** (Traditional Chinese) in language pickers, search and language instructions. When showing a code next to the label, use `zh-Hans` or `zh-Hant`. Keep saved IDs `zh` and `zh-tw`, script tags, platform codes and aliases unchanged. Country labels and flags belong to regional settings only.
+
+After reconciling upstream, run `python3 -B scripts/l10n/chinese_names.py --write` in the product checkout. Inspect the diff, check any new pickers and English language prompts, then run `pnpm i18n:verify`. Follow [the sync guide](docs/upstream-sync/README.md) for the regression tests.
+
 ## Comments
 
 Write a comment only for what the code cannot say:
@@ -27,3 +33,10 @@ name, a type, an extracted function, one shared helper. A rule ("never X",
 rule that guards correctness; fix the code.
 
 More specific `AGENTS.md` files override this note within their directories.
+
+## StartupBot version PRs
+
+Use one PR per routine product version. Follow [the release procedure](compliance/README.md#routine-version-pr)
+and run the version planner on a clean branch from current main. Keep the manifest pins, dependencies,
+data format, CI and release approvals unchanged. Require full CI and independent review. Build final
+artifacts from the merged commit. Signing, store and public distribution gates still apply.

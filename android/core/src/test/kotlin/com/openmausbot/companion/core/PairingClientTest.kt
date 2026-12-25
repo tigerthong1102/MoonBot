@@ -33,6 +33,25 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 @OptIn(ExperimentalCoroutinesApi::class)
 class PairingClientTest {
     @Test
+    fun draftPromptChangesIncludeAccountScope() = runBlocking {
+        val connection = requireNotNull(Connection.parse("https://mobile.example.invalid"))
+        val stub = PairingStub { request ->
+            when (request.url.encodedPath) {
+                "/api/mobile-history" -> StubAction.reply(200, """{"account":"owner","historyGeneration":3,"draftPrompts":true}""")
+                "/api/mobile-history/draft-prompts" -> StubAction.reply(200, """{"account":"owner","historyGeneration":3,"draftPrompts":false}""")
+                else -> StubAction.Failure()
+            }
+        }
+        val client = CompanionClient(connection, "testing", stub.client)
+        val scope = client.mobileHistoryScope()
+        assertEquals(true, scope.draftPrompts)
+        assertEquals(false, client.setDraftPrompts(scope, false).draftPrompts)
+        assertEquals("owner", stub.requests.last().stringBody("account"))
+        assertEquals("3", stub.requests.last().stringBody("historyGeneration"))
+        assertEquals("false", stub.requests.last().stringBody("draftPrompts"))
+    }
+
+    @Test
     fun mobileDeviceNeverPutsSecretsInTheBrowser() = runBlocking {
         val connection = requireNotNull(Connection.parse("https://mobile.example.invalid"))
         val secret = "b".repeat(64)
@@ -55,6 +74,9 @@ class PairingClientTest {
             val device = client.startMobileDevice(email)
             assertEquals("$issuer/account#code=12AB34CD56", device.browserURL())
             assertEquals(null, client.pollMobileDevice(device, email, false))
+            assertEquals("deny", stub.requests.last().stringBody("desktopDrafts"))
+            assertEquals(null, client.pollMobileDevice(device, email, true))
+            assertEquals("confirm", stub.requests.last().stringBody("desktopDrafts"))
             stub.requests.forEach { assertEquals("companion", it.stringBody("client")) }
         }
     }
@@ -87,6 +109,18 @@ class PairingClientTest {
             CompanionClient(connection, null, stub.client).requestMobileCode("user@example.invalid")
         }
         assertEquals(MobileAuthFailure.SEND_UNCONFIRMED, error.reason)
+        for ((body, expected) in listOf(
+            """{"error":"browser_required"}""" to MobileAuthFailure.BROWSER_REQUIRED,
+            """{"error":"not_invited"}""" to MobileAuthFailure.BROWSER_REQUIRED,
+            """{"error":"origin_denied","message":"browser_required"}""" to MobileAuthFailure.CODE_DENIED,
+            "browser_required" to MobileAuthFailure.CODE_DENIED,
+        )) {
+            val refusal = PairingStub { StubAction.reply(403, body) }
+            val failure = assertFailsWith<MobileAuthError> {
+                CompanionClient(connection, null, refusal.client).requestMobileCode("user@example.invalid")
+            }
+            assertEquals(expected, failure.reason)
+        }
 
         val success = PairingStub { StubAction.reply(200, """{"desktopHandoff":true}""") }
         assertTrue(CompanionClient(connection, null, success.client).requestMobileCode("user@example.invalid").desktopHandoff)

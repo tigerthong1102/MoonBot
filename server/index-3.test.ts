@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Part 3 of the server's HTTP API suite; the fixture (one server per file) is server/testing/index-fixture.ts.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -5,7 +6,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { SHUTDOWN_DEADLINE_MS } from "./graceful-shutdown.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { openSse } from "./testing/sse.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
@@ -742,6 +745,7 @@ describe("harness HTTP API", () => {
         FAKE_CLAUDE_PROMPTS: join(isolatedHome, "desktop-prompts.jsonl"),
         // seconds, not minutes: the point of this test is the computer cap firing (one second is the least it takes)
         OMB_COMPUTER_WAIT_MAX_MS: String(COMPUTER_WAIT_CEILING_MS),
+        FAKE_CLAUDE_INTERRUPT_SCALE: "0.1",
         OMB_COMPUTER_CALL_WAIT_MS: "500",
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -802,11 +806,9 @@ describe("harness HTTP API", () => {
         outcome: "parked",
       });
       expect(waitEvents.ended.waitedMs).toBeGreaterThanOrEqual(0);
-      await expect.poll(async () => {
-        const task = (await isolatedApi("GET", "/api/bots?messages=0")).body.bots
-          .find((entry: any) => entry.id === botId)?.tasks.find((task: any) => task.threadId === sibling.threadId);
-        return task ? `${task.busy}:${task.activity}` : "";
-      }, { timeout: 5_000 }).toBe("false:parked.computer");
+      const siblingTask = async () => (await isolatedApi("GET", "/api/bots?messages=0")).body.bots
+        .find((entry: any) => entry.id === botId)?.tasks.find((task: any) => task.threadId === siblingThreadId);
+      await expect.poll(siblingTask, { timeout: hostTimeout(5_000) }).toMatchObject({ busy: false, activity: "parked.computer" });
       const settledMessages = (await isolatedApi("GET", `/api/threads/${sibling.threadId}/messages`)).body.messages;
       expect(settledMessages.filter((message: any) => message.tool?.ok === false && /Computer still busy|Parked/.test(message.tool.name))).toHaveLength(0);
 
@@ -842,14 +844,14 @@ describe("harness HTTP API", () => {
       await expect.poll(roomRows, { timeout: 5_000 }).toEqual([[roomBot.id, null, "running", 2, null]]);
       expect(claudePrompts(join(isolatedHome, "desktop-prompts.jsonl")).at(-1)).toContain("Continue the task that parked waiting for it");
 
+      await expect.poll(siblingTask, { timeout: hostTimeout(5_000) }).toMatchObject({ busy: false, activity: "idle" });
       // Every turn counts once as it starts, and a resume once more: a stale resume would show as one prompt too many.
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "wait past the ceiling a second time", threadId: siblingThreadId })).status).toBe(202);
+      await expect.poll(promptsOnParkBox, { timeout: 10_000 }).toBe(6);
       await expect.poll(async () => JSON.stringify((await isolatedApi("GET", `/api/threads/${siblingThreadId}/messages`)).body),
         { timeout: 8_000 }).toMatch(/wait past the ceiling a second time[\s\S]*Parked — it continues automatically when the computer is free/);
       // Parked once its engine has gone: until then a message would go into the turn that is being stopped.
-      await expect.poll(async () => (await isolatedApi("GET", "/api/bots?messages=0")).body.bots
-        .find((entry: any) => entry.id === botId)?.tasks.find((task: any) => task.threadId === siblingThreadId)?.activity,
-      { timeout: 8_000 }).toBe("parked.computer");
+      await expect.poll(siblingTask, { timeout: hostTimeout(8_000) }).toMatchObject({ activity: "parked.computer" });
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "newer work replaces the parked wait", threadId: siblingThreadId })).status).toBe(202);
       expect((await isolatedApi("POST", `/api/groups/${roomId}/interrupt`, {})).status).toBe(200);
       await expect.poll(promptsOnParkBox, { timeout: 10_000 }).toBeGreaterThanOrEqual(7);
@@ -857,11 +859,7 @@ describe("harness HTTP API", () => {
       await new Promise((resolve) => setTimeout(resolve, COMPUTER_WAIT_CEILING_MS * 1.5));
       expect(promptsOnParkBox()).toBe(7);
       expect(roomRows()).toEqual([[roomBot.id, null, "cancelled", 2, null]]);
-      await expect.poll(async () => {
-        const task = (await isolatedApi("GET", "/api/bots?messages=0")).body.bots
-          .find((entry: any) => entry.id === botId)?.tasks.find((task: any) => task.threadId === siblingThreadId);
-        return task ? task.busy : "";
-      }, { timeout: 5_000 }).toBe(true);
+      await expect.poll(siblingTask, { timeout: hostTimeout(5_000) }).toMatchObject({ busy: true });
 
       const stoppedTask = (await isolatedApi("POST", `/api/bots/${botId}/tasks`, { title: "Stopped parked wait" })).body.task;
       stoppedThreadId = stoppedTask.threadId;
@@ -897,7 +895,9 @@ describe("harness HTTP API", () => {
       managedBoatCreatedIds.clear();
       fx.managedBoatCreateMode = "refuse";
       fx.managedBoatCreateId = "bx_cdefghjk";
-      await waitForExit(isolatedChild, { signal: "SIGTERM" });
+      // The server can spend its full cleanup deadline plus a second flushing the event log.
+      // Give it the normal ten-second stop window before escalating. A forced exit still fails below.
+      await waitForExit(isolatedChild, { signal: "SIGTERM", graceMs: SHUTDOWN_DEADLINE_MS + 2_000 });
       await removeTempDir(isolatedHome);
     }
     expectStoppedTestServerCleanly(isolatedChild, isolatedStderr);

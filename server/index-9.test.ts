@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { InspectorPage } from "../shared/inspector.ts";
 // Part 9 of the server's HTTP API suite; the fixture (one server per file) is server/testing/index-fixture.ts.
 import { request } from "node:http";
@@ -9,7 +10,7 @@ import { z } from "zod";
 import { startFakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
 import { startFakeOAuth } from "./testing/fake-oauth-server.ts";
 import { withFreeSignInPort } from "./testing/ports.ts";
-import { BASE, FAKE_MCP_SERVER, PORT, api, boatPromptBodies, boatRouteCalls, boatSlowRequestCount, deferredGate, drainSharedServer, fakeClaudeDump, fx, home, managedBoatCreatedIds, managedBoatNameForFixture, managedBoatRejectedTokens, mintTestCapability, protectedResourceOf, readJsonFileWhenReady, serverListing, signInThroughBrowser, useIndexServer } from "./testing/index-fixture.ts";
+import { BASE, FAKE_MCP_SERVER, PORT, api, boatPromptBodies, boatRouteCalls, deferredGate, drainSharedServer, fakeClaudeDump, fx, home, managedBoatCreatedIds, managedBoatNameForFixture, managedBoatRejectedTokens, mintTestCapability, protectedResourceOf, readJsonFileWhenReady, serverListing, signInThroughBrowser, useIndexServer } from "./testing/index-fixture.ts";
 useIndexServer();
 
 describe("harness HTTP API", () => {
@@ -175,20 +176,45 @@ describe("harness HTTP API", () => {
     }
   }, 45_000);
 
+  it("releases stalled Boat validation and rename waits when draining the shared server", async () => {
+    const validation = deferredGate();
+    const rename = deferredGate();
+    fx.boatSlowGate = validation;
+    fx.managedBoatRenameGate = rename;
+    try {
+      const released = new Set<string>();
+      void validation.wait.then(() => released.add("validation"));
+      void rename.wait.then(() => released.add("rename"));
+      await drainSharedServer();
+      expect(released).toEqual(new Set(["validation", "rename"]));
+      expect(fx.boatSlowGate).toBeNull();
+      expect(fx.managedBoatRenameGate).toBeNull();
+    } finally {
+      validation.release();
+      rename.release();
+      fx.boatSlowGate = null;
+      fx.managedBoatRenameGate = null;
+    }
+  });
+
   it("excludes new Boat turns, lifecycle actions, and bot deletion while a token change validates", async () => {
     let botId = "";
-    // The check stays open until every refusal below is seen: a save that reloads no engine is over in moments.
-    let release = () => {};
-    fx.boatSlowHold = new Promise<void>((resolve) => { release = resolve; });
+    const validation = deferredGate();
+    let changing: ReturnType<typeof api> | undefined;
+    fx.boatSlowGate = validation;
     try {
       expect((await api("PUT", "/api/config", { box: { token: "" } })).status).toBe(200);
       const bot = (await api("POST", "/api/bots")).body.bot;
       botId = bot.id;
       expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud", cloudBackend: "box" })).status).toBe(200);
 
-      const beforeSlow = boatSlowRequestCount;
-      const changing = api("PUT", "/api/config", { box: { token: "box_slow" } });
-      await expect.poll(() => boatSlowRequestCount).toBeGreaterThan(beforeSlow);
+      changing = api("PUT", "/api/config", { box: { token: "box_slow" } });
+      await Promise.race([
+        validation.entered,
+        changing.then(({ status }) => {
+          throw new Error(`Boat settings returned ${status} before validation started`);
+        }),
+      ]);
       const lifecycle = await api("POST", `/api/bots/${bot.id}/computer/provision`, {});
       expect(lifecycle.status).toBe(409);
       expect(lifecycle.body.error).toMatch(/Boat account settings are being updated/i);
@@ -196,14 +222,16 @@ describe("harness HTTP API", () => {
       expect(turn.status).toBe(409);
       expect(turn.body.error).toMatch(/Boat account settings are being updated/i);
       expect((await api("DELETE", `/api/bots/${bot.id}`)).status).toBe(409);
-      release();
+      validation.release();
       expect((await changing).status).toBe(200);
+      changing = undefined;
 
       expect((await api("DELETE", `/api/bots/${bot.id}`)).status).toBe(200);
       botId = "";
     } finally {
-      release();
-      fx.boatSlowHold = null;
+      validation.release();
+      if (fx.boatSlowGate === validation) fx.boatSlowGate = null;
+      await changing?.catch(() => undefined);
       if (botId) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
       await api("PUT", "/api/config", { box: { token: "" } }).catch(() => undefined);
     }
@@ -246,7 +274,7 @@ describe("harness HTTP API", () => {
       botId = "";
     } finally {
       renameGate.release();
-      fx.managedBoatRenameGate = null;
+      if (fx.managedBoatRenameGate === renameGate) fx.managedBoatRenameGate = null;
       await provisioning?.catch(() => undefined);
       fx.managedBoatCreateMode = "refuse";
       fx.managedBoatCreateId = "bx_cdefghjk";

@@ -1,14 +1,14 @@
-# Cua Driver 0.63.3 third-party notices
+# Cua Driver 0.84.0 third-party notices
 
-OpenMausBot redistributes two executables from the official Cua Driver 0.63.3 Linux x64 release: `cua-driver` and `cua-cursor-theme`.
+Modified for StartupBot. This Linux package includes two executables from the official Cua Driver 0.84.0 Linux x64 release: `cua-driver` and `cua-cursor-theme`.
 
-- Upstream source commit: [`4d37ba81f116c42285254bfcd6c8bc0c784ec8e2`](https://github.com/trycua/cua/commit/4d37ba81f116c42285254bfcd6c8bc0c784ec8e2)
-- Upstream `Cargo.lock` SHA-256: `e08b5e11ca901174a50b1f02fe3c8df2ad44d7bb89f399b28e9ce72008e68973`
-- Release archive SHA-256: `b971e8a2ed66f731337e5a315b7c15e657a1aeb1bf9fadf31384c43f652b5d78`
+- Upstream source commit: [`726aaefa9ac39c8f6323d3f0aad142f61cc09a5e`](https://github.com/trycua/cua/commit/726aaefa9ac39c8f6323d3f0aad142f61cc09a5e)
+- Upstream `Cargo.lock` SHA-256: `4b5b94670fdc7fead1cff84ec644a80b370237801ef2b39ffc0dd9b4fb84dc9d`
+- Release archive SHA-256: `bff496daa38840a077e5a08ee7e9e6649838386df5ec9ef17f732b71178b5376`
 - Cua's eleven workspace components remain under the accompanying MIT `LICENSE.md`.
 - The embedded Inter 4.001 font remains under the accompanying SIL OFL 1.1 `Inter-OFL-1.1.txt`.
-- Full license texts and attribution for all 388 crates.io packages and Inter are in `THIRD_PARTY_LICENSES.html`.
-- The machine-readable inventory contains 388 registry packages, 11 Cua packages, and Inter in `SBOM.cdx.json`.
+- Full license texts and attribution for all 362 crates.io packages and Inter are in `THIRD_PARTY_LICENSES.html`.
+- The machine-readable inventory contains 362 registry packages, 11 Cua packages, three Wayland protocols and Inter in `SBOM.cdx.json`.
 
 ## MPL-2.0 source availability
 
@@ -22,11 +22,17 @@ The shipped build graph contains exactly the following MPL-2.0 components. Their
 - [uniffi_meta@0.31.0 source](https://crates.io/api/v1/crates/uniffi_meta/0.31.0/download) — crate SHA-256 `9df6d413db2827c68588f8149d30d49b71d540d46539e435b23a7f7dbd4d4f86`;
 - [uniffi_pipeline@0.31.0 source](https://crates.io/api/v1/crates/uniffi_pipeline/0.31.0/download) — crate SHA-256 `a806dddc8208f22efd7e95a5cdf88ed43d0f3271e8f63b47e757a8bbdb43b63a`;
 
-The complete MPL-2.0 text and package copyright notices appear in `THIRD_PARTY_LICENSES.html`. These files remain under their original licenses; OpenMausBot's and Cua's MIT licenses do not replace them.
+The complete MPL-2.0 text and package copyright notices appear in `THIRD_PARTY_LICENSES.html`. The MPL-2.0 components retain their own license. The MIT license for Cua applies to the Cua components listed above.
 
 ## LGPL-2.1-or-later protocol definitions
 
 `wayland-protocols-plasma` 0.3.12 is declared MIT by the crate, but it compiles Rust bindings from the KDE Plasma Wayland protocol definitions it bundles. The one the driver uses, `plasma_window_management`, and 16 others are LGPL-2.1-or-later, so the records state `MIT AND LGPL-2.1-or-later`. The LGPL-2.1 text is the crate's own `plasma-wayland-protocols/COPYING.LIB` (SHA-256 `a9bdde5616ecdd1e980b44f360600ee8783b1f99b8cc83a2beb163a0a390e861`), reproduced in `THIRD_PARTY_LICENSES.html`. Source: [wayland-protocols-plasma@0.3.12](https://crates.io/api/v1/crates/wayland-protocols-plasma/0.3.12/download) (crate SHA-256 `2b6d8cf1eb2c1c31ed1f5643c88a6e53538129d4af80030c8cabd1f9fa884d91`), repository https://github.com/smithay/wayland-rs.
+
+The separate KDE keystate protocol also uses LGPL-2.1-or-later. The source table below links to its exact XML. The LGPL-2.1 text in `THIRD_PARTY_LICENSES.html` also applies to this file.
+
+## Zstandard
+
+The `zstd-sys` Rust wrapper offers MIT or Apache-2.0. The generated bindings and the bundled Zstandard C library use their respective BSD-3-Clause terms, reproduced in `THIRD_PARTY_LICENSES.html`.
 
 ## Scope and method
 
@@ -36,24 +42,23 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 
 | Package | Version | License |
 |---|---:|---|
-| cua-cursor-motion | 0.63.3 | MIT |
-| cua-driver | 0.63.3 | MIT |
-| cua-driver-contract | 0.63.3 | MIT |
-| cua-driver-core | 0.63.3 | MIT |
-| cua-driver-sdk | 0.63.3 | MIT |
-| cursor-overlay | 0.63.3 | MIT |
-| cursor-theme-cli | 0.63.3 | MIT |
-| platform-linux | 0.63.3 | MIT |
-| cua-agent-setup | 0.31.1 | MIT |
-| cua-home | 0.31.1 | MIT |
-| cua-telemetry | 0.31.1 | MIT |
+| cua-cursor-motion | 0.84.0 | MIT |
+| cua-driver | 0.84.0 | MIT |
+| cua-driver-contract | 0.84.0 | MIT |
+| cua-driver-core | 0.84.0 | MIT |
+| cua-driver-sdk | 0.84.0 | MIT |
+| cursor-overlay | 0.84.0 | MIT |
+| cursor-theme-cli | 0.84.0 | MIT |
+| platform-linux | 0.84.0 | MIT |
+| cua-agent-setup | 0.33.2 | MIT |
+| cua-home | 0.33.2 | MIT |
+| cua-telemetry | 0.33.2 | MIT |
 
 ### crates.io release-build inventory
 
 | Package | Version | Declared license expression | Crate SHA-256 |
 |---|---:|---|---|
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | `320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa` |
-| aead | 0.6.1 | MIT OR Apache-2.0 | `1973cfbc1a2daf9cf550e74e1f088c28e7f7d8c1e1418fb6c9dc5184b7e84c99` |
 | aes | 0.8.4 | MIT OR Apache-2.0 | `b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0` |
 | ahash | 0.8.12 | MIT OR Apache-2.0 | `5a15f179cd60c4584b8a8c596927aadc462e27f2ca70c04e0071964a73ba7a75` |
 | aho-corasick | 1.1.4 | Unlicense OR MIT | `ddd31a130427c27518df266943a5308ed92d4b226cc639f5a8f1002816174301` |
@@ -87,8 +92,6 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | bitflags | 2.11.1 | MIT OR Apache-2.0 | `c4512299f36f043ab09a583e57bceb5a5aab7a73db1805848e8fef3c9e8c78b3` |
 | bitvec | 1.0.1 | MIT | `1bc2832c24239b0141d5674bb9174f9d68a8b5b3f2753311927c172ca46f7e9c` |
 | block-buffer | 0.10.4 | MIT OR Apache-2.0 | `3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71` |
-| block-buffer | 0.12.1 | MIT OR Apache-2.0 | `d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa` |
-| block-padding | 0.3.3 | MIT OR Apache-2.0 | `a8894febbff9f758034a5b8e12d87918f56dfc64a8e1fe757d65e29041538d93` |
 | blocking | 1.6.2 | Apache-2.0 OR MIT | `e83f8d02be6967315521be875afa792a316e28d57b5a2d401897e2a7921b7f21` |
 | borrow-or-share | 0.2.4 | MIT-0 | `dc0b364ead1874514c8c2855ab558056ebfeb775653e7ae45ff72f28f8f3166c` |
 | bstr | 1.13.0 | MIT OR Apache-2.0 | `1f7dc094d718f2e1c1559ad110e27eeaae14a5465d3d56dd6dbd793079fbd530` |
@@ -105,31 +108,21 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | cap-std | 4.0.3 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | `c1ec78e242cfa2cfe276807ac2ecc00315a6c97786977414bcd1c3963b6c91b8` |
 | cargo_metadata | 0.19.2 | MIT | `dd5eb614ed4c27c5d706420e4320fbe3216ab31fa1c33cd8246ac36dae4479ba` |
 | cargo-platform | 0.1.9 | MIT OR Apache-2.0 | `e35af189006b9c0f00a064685c727031e3ed2d8020f7ba284d78cc2671bd36ea` |
-| cbc | 0.1.2 | MIT OR Apache-2.0 | `26b52a9543ae338f279b96b0b9fed9c8093744685043739079ce85cd58f289a6` |
 | cc | 1.2.62 | MIT OR Apache-2.0 | `a1dce859f0832a7d088c4f1119888ab94ef4b5d6795d1ce05afb7fe159d79f98` |
 | cfg-if | 1.0.4 | MIT OR Apache-2.0 | `9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801` |
 | chacha20 | 0.10.1 | MIT OR Apache-2.0 | `d524456ba66e72eb8b115ff89e01e497f8e6d11d78b70b1aa13c0fbd97540a81` |
-| chacha20poly1305 | 0.11.0 | Apache-2.0 OR MIT | `9b89e1c441e926b9c82a8d023f6e1b7ae0adcfaa7d621814e4d60789bac751cb` |
 | chrono-tz | 0.10.4 | MIT OR Apache-2.0 | `a6139a8597ed92cf816dfb33f5dd6cf0bb93a6adc938f11039f371bc5bcd26c3` |
 | chrono | 0.4.45 | MIT OR Apache-2.0 | `1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327` |
-| ciborium-io | 0.2.2 | Apache-2.0 | `05afea1e0a06c9be33d539b876f1ce3692f4afea2cb41f740e7743225ed1c757` |
-| ciborium-ll | 0.2.2 | Apache-2.0 | `57663b653d948a338bfb3eeba9bb2fd5fcfaecb9e199e87e1eda4d9e8b240fd9` |
-| ciborium | 0.2.2 | Apache-2.0 | `42e69ffd6f0917f5c029256a24d0161db17cea3997d185db0d35926308770f0e` |
 | cipher | 0.4.4 | MIT OR Apache-2.0 | `773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad` |
-| cipher | 0.5.2 | MIT OR Apache-2.0 | `e8cf2a2c93cd704877c0858356ed03480ff301ee950b43f1cbe4573b088bfa6c` |
 | clipboard-rs | 0.3.5 | MIT | `d1c988a897ea030e32f0668c90b0192800e0c561b3d941fc366f9ad5a1bf26ba` |
-| cmov | 0.5.4 | Apache-2.0 OR MIT | `0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a` |
 | cobs | 0.3.0 | MIT OR Apache-2.0 | `0fa961b519f0b462e3a3b4a34b64d119eeaca1d59af726fe450bbba07a9fc0a1` |
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT | `4ca0197aee26d1ae37445ee532fefce43251d24cc7c166799f4d46817f1d3973` |
-| coset | 0.4.2 | Apache-2.0 | `1eb98d5e9155e2cf7cd942c8b3033097d4563b6fb0a00b9caecb74669555c058` |
 | cpufeatures | 0.2.17 | MIT OR Apache-2.0 | `59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280` |
 | cpufeatures | 0.3.0 | MIT OR Apache-2.0 | `8b2a41393f66f16b0823bb79094d54ac5fbd34ab292ddafb9a0456ac9f87d201` |
 | crc32fast | 1.5.0 | MIT OR Apache-2.0 | `9481c1c90cbf2ac953f07c8d4a58aa3945c425b7185c9154d67a65e4230da511` |
 | crossbeam-channel | 0.5.15 | MIT OR Apache-2.0 | `82b8f8f868b36967f9606790d1903570de9ceaf870a7bf9fbbd3016d636a2cb2` |
 | crossbeam-utils | 0.8.21 | MIT OR Apache-2.0 | `d0a5c400df2834b80a4c3327b3aad3a4c4cd4de0629063962b03235697506a28` |
 | crypto-common | 0.1.7 | MIT OR Apache-2.0 | `78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a` |
-| crypto-common | 0.2.2 | MIT OR Apache-2.0 | `ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453` |
-| ctutils | 0.4.2 | Apache-2.0 OR MIT | `7d5515a3834141de9eafb9717ad39eea8247b5674e6066c404e8c4b365d2a29e` |
 | data-encoding | 2.11.0 | MIT | `a4ae5f15dda3c708c0ade84bfee31ccab44a3da4f88015ed22f63732abe300c8` |
 | deranged | 0.5.8 | MIT OR Apache-2.0 | `7cd812cc2bc1d69d4764bd80df88b4317eaef9e773c75226407d9bc0876b211c` |
 | des | 0.8.1 | MIT OR Apache-2.0 | `ffdd80ce8ce993de27e9f063a444a4d53ce8e8db4c1f00cc03af5ad5a9867a1e` |
@@ -179,7 +172,6 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | getrandom | 0.3.4 | MIT OR Apache-2.0 | `899def5c37c4fd7b2664648c28120ecec138e4d395b459e5ca34f9cce2dd77fd` |
 | getrandom | 0.4.2 | MIT OR Apache-2.0 | `0de51e6874e94e7bf76d726fc5d13ba782deca734ff60d5bb2fb2607c7406555` |
 | globset | 0.4.19 | Unlicense OR MIT | `e47d37d2ae4464254884b60ab7071be2b876a9c35b696bd018ddcc76847309cd` |
-| half | 2.7.1 | MIT OR Apache-2.0 | `6ea2d84b969582b4b1864a92dc5d27cd2b77b622a8d79306834f1be5ba20d84b` |
 | hash32 | 0.2.1 | MIT OR Apache-2.0 | `b0c35f58762feb77d74ebe43bdbc3210f09be9fe6742234d573bacc26ed92b67` |
 | hashbrown | 0.15.5 | MIT OR Apache-2.0 | `9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1` |
 | hashbrown | 0.16.1 | MIT OR Apache-2.0 | `841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100` |
@@ -187,11 +179,8 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | heapless | 0.7.17 | MIT OR Apache-2.0 | `cdc6457c0eb62c71aac4bc17216026d8410337c4126773b9c5daba343f17964f` |
 | heck | 0.5.0 | MIT OR Apache-2.0 | `2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea` |
 | hex | 0.4.3 | MIT OR Apache-2.0 | `7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70` |
-| hkdf | 0.12.4 | MIT OR Apache-2.0 | `7b5f8eb2ad728638ea2c7d47a21db23b7b58a72ed6a38256b8a1849f15fbbdf7` |
-| hmac | 0.12.1 | MIT OR Apache-2.0 | `6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e` |
 | http | 1.4.0 | MIT OR Apache-2.0 | `e3ba2a386d7f85a81f119ad7498ebe444d2e22c2af0b86b069416ace48b3311a` |
 | httparse | 1.10.1 | MIT OR Apache-2.0 | `6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87` |
-| hybrid-array | 0.4.14 | MIT OR Apache-2.0 | `707114b52a152fa7bdb290cd7cd5912d9467273b6d74e21b8d81aca1f8533f6b` |
 | iana-time-zone | 0.1.65 | MIT OR Apache-2.0 | `e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470` |
 | icu_collections | 2.2.0 | Unicode-3.0 | `2984d1cd16c883d7935b9e07e44071dca8d917fd52ecc02c04d5fa0b5a3f191c` |
 | icu_locale_core | 2.2.0 | Unicode-3.0 | `92219b62b3e2b4d88ac5119f8904c10f8f61bf7e95b640d25ba3075e6cac2c29` |
@@ -207,7 +196,6 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | include_dir | 0.7.4 | MIT | `923d117408f1e49d914f1a379a309cffe4f18c05cf4e3d12e613a15fc81bd0dd` |
 | indexmap | 2.14.0 | Apache-2.0 OR MIT | `d466e9454f08e4a911e14806c24e16fba1b4c121d1ea474396f396069cf949d9` |
 | inout | 0.1.4 | MIT OR Apache-2.0 | `879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01` |
-| inout | 0.2.2 | MIT OR Apache-2.0 | `4250ce6452e92010fdf7268ccc5d14faa80bb12fc741938534c58f16804e03c7` |
 | io-extras | 0.19.0 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | `20fd6de4ccfcc187e38bc21cfa543cb5a302cb86a8b114eb7f0bf0dc9f8ac00f` |
 | io-lifetimes | 2.0.4 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | `06432fb54d3be7964ecd3649233cddf80db2832f47fec34c01f65b3d9d774983` |
 | io-lifetimes | 3.0.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | `2f0fb0570afe1fed943c5c3d4102d5358592d8625fda6a0007fdbe65a92fba96` |
@@ -217,8 +205,6 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | jsonc-parser | 0.33.2 | MIT | `9ff5a48f48971be8e762a6ff955725a0802b6e46c441057992da5a673db9fd3a` |
 | jsonschema-regex | 0.46.10 | MIT | `6dbd1086b01b9349fd4ef9a07433965af64c8ce8159abe633a189e4ff817bd13` |
 | jsonschema | 0.46.10 | MIT | `f0a699d3e77675e6aa4bfffe3b907c8b5f7ed3241f9965bffb25475ad4b08d05` |
-| keyring-core | 1.0.0 | MIT OR Apache-2.0 | `fb1e621458ca9c51aa110bd0339d4751a056b9576bf1253aee1aa560dda0fc9d` |
-| keyring | 4.1.6 | MIT OR Apache-2.0 | `72585bb6cc9bc370d1d545b7e23fcce71dfd4461c5e15275e3cf51bdfd9a980a` |
 | lazy_static | 1.5.0 | MIT OR Apache-2.0 | `bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe` |
 | libc | 0.2.186 | MIT OR Apache-2.0 | `68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66` |
 | libloading | 0.8.9 | ISC | `d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55` |
@@ -269,7 +255,6 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | pkg-config | 0.3.33 | MIT OR Apache-2.0 | `19f132c84eca552bf34cab8ec81f1c1dcc229b811638f9d283dceabe58c5569e` |
 | png | 0.18.1 | MIT OR Apache-2.0 | `60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61` |
 | polling | 3.11.0 | Apache-2.0 OR MIT | `5d0e4f59085d47d8241c88ead0f274e8a0cb551f3625263c05eb8dd897c34218` |
-| poly1305 | 0.9.1 | Apache-2.0 OR MIT | `6e2d0073b297041425c7c3df6eb4792d598a15323fe63346852b092eca02904c` |
 | postcard | 1.1.3 | MIT OR Apache-2.0 | `6764c3b5dd454e283a30e6dfe78e9b31096d9e32036b5d1eaac7a6119ccb9a24` |
 | potential_utf | 0.1.5 | Unicode-3.0 | `0103b1cef7ec0cf76490e969665504990193874ea05c85ff9bab8b911d0a0564` |
 | powerfmt | 0.2.0 | MIT OR Apache-2.0 | `439ee305def115ba05938db6eb1644ff94165c5ab5e9420d1c1bcedbba909391` |
@@ -310,7 +295,6 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | schemars_derive | 1.2.1 | MIT | `7d115b50f4aaeea07e79c1912f645c7513d81715d0420f8bc77a18c6260b307f` |
 | schemars | 1.2.1 | MIT | `a2b42f36aa1cd011945615b92222f6bf73c599a102a300334cd7f8dbeec726cc` |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | `94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49` |
-| secret-service | 5.1.0 | MIT OR Apache-2.0 | `9a62d7f86047af0077255a29494136b9aaaf697c76ff70b8e49cded4e2623c14` |
 | semver | 1.0.28 | MIT OR Apache-2.0 | `8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd` |
 | serde_core | 1.0.228 | MIT OR Apache-2.0 | `41d385c7d4ca58e59fc732af25c3983b67ac852c1a25000afe1175de458b67ad` |
 | serde_derive_internals | 0.29.1 | MIT OR Apache-2.0 | `18d26a20a969b9e3fdf2fc2d9f21eda6c40e2de84c9408bb5d3b05d499aae711` |
@@ -379,7 +363,6 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | uniffi_meta | 0.31.0 | MPL-2.0 | `9df6d413db2827c68588f8149d30d49b71d540d46539e435b23a7f7dbd4d4f86` |
 | uniffi_pipeline | 0.31.0 | MPL-2.0 | `a806dddc8208f22efd7e95a5cdf88ed43d0f3271e8f63b47e757a8bbdb43b63a` |
 | uniffi | 0.31.0 | MPL-2.0 | `b8c6dec3fc6645f71a16a3fa9ff57991028153bd194ca97f4b55e610c73ce66a` |
-| universal-hash | 0.6.1 | MIT OR Apache-2.0 | `f4987bdc12753382e0bec4a65c50738ffaabc998b9cdd1f952fb5f39b0048a96` |
 | unsafe-libyaml | 0.2.11 | MIT | `673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861` |
 | untrusted | 0.9.0 | ISC | `8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1` |
 | ureq-proto | 0.6.0 | MIT OR Apache-2.0 | `e994ba84b0bd1b1b0cf92878b7ef898a5c1760108fe7b6010327e274917a808c` |
@@ -408,7 +391,6 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | x11 | 2.21.0 | MIT | `502da5464ccd04011667b11c435cb992822c2c0dbde1770c988480d312a0db2e` |
 | x11rb-protocol | 0.13.2 | MIT OR Apache-2.0 | `ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd` |
 | x11rb | 0.13.2 | MIT OR Apache-2.0 | `9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414` |
-| xkbcommon | 0.9.0 | MIT | `a7a974f48060a14e95705c01f24ad9c3345022f4d97441b8a36beb7ed5c4a02d` |
 | xkeysym | 0.2.1 | MIT OR Apache-2.0 OR Zlib | `b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56` |
 | yoke-derive | 0.8.2 | Unicode-3.0 | `de844c262c8848816172cef550288e7dc6c7b7814b4ee56b3e1553f275f1858e` |
 | yoke | 0.8.2 | Unicode-3.0 | `abe8c5fda708d9ca3df187cae8bfb9ceda00dd96231bed36e445a1a48e66f9ca` |
@@ -417,9 +399,7 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | zbus_xml | 5.1.1 | MIT | `a8067892e940ed1727dea64690378601603b31d62dfde019a5335fbb7c0e0ed9` |
 | zbus-lockstep-macros | 0.5.2 | MIT | `10da05367f3a7b7553c8cdf8fa91aee6b64afebe32b51c95177957efc47ca3a0` |
 | zbus-lockstep | 0.5.2 | MIT | `6998de05217a084b7578728a9443d04ea4cd80f2a0839b8d78770b76ccd45863` |
-| zbus-secret-service-keyring-store | 1.0.0 | MIT OR Apache-2.0 | `4ccede190ba363386a24e8021c7f3848393976609ec9f5d1f8c6c09ef37075b4` |
 | zbus | 5.16.0 | MIT | `eee682d202a77e4a9f3b2c2bdf48a7b28af5c08c34ddf66f98c93e5e39464285` |
-| zerocopy-derive | 0.8.48 | BSD-2-Clause OR Apache-2.0 OR MIT | `70e3cd084b1788766f53af483dd21f93881ff30d7320490ec3ef7526d203bad4` |
 | zerocopy | 0.8.48 | BSD-2-Clause OR Apache-2.0 OR MIT | `eed437bf9d6692032087e337407a86f04cd8d6a16a37199ed57949d415bd68e9` |
 | zerofrom-derive | 0.1.7 | Unicode-3.0 | `11532158c46691caf0f2593ea8358fed6bbf68a0315e80aae9bd41fbade684a1` |
 | zerofrom | 0.1.8 | Unicode-3.0 | `0ec05a11813ea801ff6d75110ad09cd0824ddba17dfe17128ea0d5f68e6c5272` |
@@ -433,7 +413,7 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | zmij | 1.0.21 | MIT | `b8848ee67ecc8aedbaf3e4122217aff892639231befc6a1b58d29fff4c2cabaa` |
 | zopfli | 0.8.3 | Apache-2.0 | `f05cd8797d63865425ff89b5c4a48804f35ba0ce8d125800027ad6017d2b5249` |
 | zstd-safe | 7.2.4 | MIT OR Apache-2.0 | `8f49c4d5f0abb602a93fb8736af2a4f4dd9512e36f7f570d66e65ff867ed3b9d` |
-| zstd-sys | 2.0.16+zstd.1.5.7 | MIT OR Apache-2.0 | `91e19ebc2adc8f83e43039e79776e3fda8ca919132d68a1fed6a5faca2683748` |
+| zstd-sys | 2.0.16+zstd.1.5.7 | (MIT OR Apache-2.0) AND BSD-3-Clause | `91e19ebc2adc8f83e43039e79776e3fda8ca919132d68a1fed6a5faca2683748` |
 | zstd | 0.13.3 | MIT | `e91ee311a569c327171651566e07972200e76fcfe2242a4fa446149a3881c08a` |
 | zune-core | 0.5.1 | MIT OR Apache-2.0 OR Zlib | `cb8a0807f7c01457d0379ba880ba6322660448ddebc890ce29bb64da71fb40f9` |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | `27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296` |
@@ -441,8 +421,278 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | zvariant_utils | 3.4.0 | MIT | `1e8535915cfa75547e559d8c68e8139909a4aeee076831e4ef7fc59d8172c4d6` |
 | zvariant | 5.12.0 | MIT | `a192a0bde63360d77a7523c833d4b4ce6070a927e2c53246e4c540b1a3e27be0` |
 
+### Wayland protocol definitions
+
+| Source | License | Source SHA-256 |
+|---|---|---|
+| [keystate.xml](https://github.com/trycua/cua/tree/726aaefa9ac39c8f6323d3f0aad142f61cc09a5e/libs/cua-driver/rust/crates/platform-linux/protocol/keystate.xml) | LGPL-2.1-or-later | `fb04b88e5306f1c3b5294948d5237d6115487ade13572b6c06c9a63f02622f2d` |
+| [virtual-keyboard-unstable-v1.xml](https://github.com/trycua/cua/tree/726aaefa9ac39c8f6323d3f0aad142f61cc09a5e/libs/cua-driver/rust/crates/platform-linux/protocol/virtual-keyboard-unstable-v1.xml) | MIT | `a78529dcf5a9f0d6c8af00e4ea310d7ce98746f596a03d617188685118b05917` |
+| [hyprland-toplevel-export-v1.xml](https://github.com/trycua/cua/tree/726aaefa9ac39c8f6323d3f0aad142f61cc09a5e/libs/cua-driver/rust/crates/platform-linux/protocols/hyprland-toplevel-export-v1.xml) | BSD-3-Clause | `2b8e16da22df333494b616a2c83394dcc9aac04405da535126d68106786441ad` |
+
 ### Embedded non-Cargo asset
 
 | Component | Version | License | Embedded file SHA-256 | Source |
 |---|---:|---|---|---|
 | Inter | 4.001 | OFL-1.1 | `29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031` | [Inter commit 66647c0bb](https://github.com/rsms/inter/commit/66647c0bbbe41a850d79d9c76fb13add3378940f) |
+
+## Upstream attribution
+
+The following [Cua Rust workspace notices](https://github.com/trycua/cua/tree/726aaefa9ac39c8f6323d3f0aad142f61cc09a5e/libs/cua-driver/rust/THIRD_PARTY_NOTICES.md) are reproduced verbatim across all upstream targets. The packaged Linux executables are listed at the top of this document.
+
+# Third-party notices
+
+Parts of the Cua Driver Rust workspace are derived from, or embed, these
+MIT-licensed projects. Each project's copyright notice is below, followed by the MIT
+License text they share. The release binaries also contain a font, Wayland protocol
+bindings and Rust crates under other licenses; their notices follow the MIT License
+text.
+
+trope-cua's cursor motion is itself a port of Cua Driver's Swift cursor
+implementation (`CursorMotionPath.swift`, `Bezier.swift` and the Dubins glide in
+`AgentCursorRenderer.swift`, April 2026; MIT, Copyright (c) 2025 Cua AI, Inc.).
+In `cursor-overlay`, the motion knobs, their defaults, the arc formula and the
+Dubins glide originate in that Swift code; trope-cua is credited below only for
+the items listed.
+
+| Project                                                         | Copyright                                                                                                                              | Used in                                                                                                                                                                                                                                                                                                                                                                                                  | What                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [trope-cua](https://github.com/voctory/trope-cua)               | Copyright (c) 2026 Victor Vannara                                                                                                      | `crates/platform-windows` (`src/overlay.rs`, `src/input/`, `src/tools/`); `crates/cursor-overlay/src/motion.rs` (specific items only)                                                                                                                                                                                                                                                                    | Windows cursor overlay, background input and layered pixel-click dispatch; in `cursor-overlay`, the `press_duration_ms` knob, the 80 ms dwell default, the former 20 s idle default and the `with_overrides` method shape                                                                                                                                                                                                                           |
+| [Interface-Agent](https://github.com/francedot/Interface-Agent) | Copyright (c) 2024 Francesco Bonacci                                                                                                   | `crates/platform-windows` (`src/uia/`, `src/win32/`, `src/tools/`)                                                                                                                                                                                                                                                                                                                                       | Windows UI Automation tree walk, app and window enumeration, InvokePattern click and ValuePattern set-value                                                                                                                                                                                                                                                                                                                                         |
+| [yabai](https://github.com/koekeishiya/yabai)                   | Copyright (c) 2019 Åsmund Vikane                                                                                                       | `crates/platform-macos/src/input/skylight.rs` (`activate_without_raise`)                                                                                                                                                                                                                                                                                                                                 | The focus-without-raise SkyLight event-record sequence                                                                                                                                                                                                                                                                                                                                                                                              |
+| [QuickJS-ng](https://github.com/quickjs-ng/quickjs)             | Copyright (c) 2017-2026 Fabrice Bellard; (c) 2017-2024 Charlie Gordon; (c) 2023-2026 Ben Noordhuis; (c) 2023-2026 Saúl Ibarra Corretgé | `crates/cua-driver-core/src/script_tool/` (compiled in through rquickjs-sys)                                                                                                                                                                                                                                                                                                                             | The JavaScript engine behind the experimental `run_script` tool                                                                                                                                                                                                                                                                                                                                                                                     |
+| [rquickjs](https://github.com/DelSkayn/rquickjs)                | Copyright (c) 2020 Mees Delzenne; (c) 2025 Rquickjs Contributors                                                                       | `crates/cua-driver-core/src/script_tool/`                                                                                                                                                                                                                                                                                                                                                                | Rust bindings to QuickJS-ng                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [T3 Code](https://github.com/pingdotgg/t3code)                  | Copyright (c) 2026 T3 Tools Inc.                                                                                                       | `crates/cua-driver-sdk/src/embedded.rs` (`allowed_environment_name`); `crates/platform-linux/src/wayland/shell_helper.rs` and `shell_helper/transport.rs`; `crates/platform-linux/src/wayland/libei.rs` (input acknowledgement); `crates/platform-linux/src/wayland/mod.rs` and `src/tools/` (GNOME window capture); `../wayland-helper/winrects@cua/` (`CaptureWindow`, `CaptureWindowPreview`)         | Linux fixes ported from T3 Code's patch to Cua Driver 0.34.0 ([pingdotgg/t3code#16975](https://github.com/pingdotgg/t3code/pull/16975), `patches/cua-driver-linux/0.34.0.patch`): the `CUA_DRIVER_RS_ENABLE_WAYLAND` embedded-host pass-through, the persistent session-bus transport for the GNOME helper, waiting for EIS to acknowledge libei input, and per-window GNOME capture with compositor-side preview downscaling (helper API 9 and 10) |
+
+## MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Inter font
+
+The agent cursor's session badge (`crates/cursor-overlay/src/session_badge.rs`)
+embeds the Inter typeface (`crates/cursor-overlay/assets/Inter.ttf`, version
+4.001), licensed under the SIL Open Font License, Version 1.1.
+
+Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+
+```text
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
+## Wayland protocols
+
+The Linux binaries contain Wayland client bindings that `crates/platform-linux`
+generates at build time from these protocol definitions, which are vendored
+unmodified.
+
+### virtual-keyboard-unstable-v1
+
+`crates/platform-linux/protocol/virtual-keyboard-unstable-v1.xml`, used by
+`src/wayland/virtual_keyboard.rs`. Licensed under the MIT License above.
+
+Copyright © 2008-2011 Kristian Høgsberg
+Copyright © 2010-2013 Intel Corporation
+Copyright © 2012-2013 Collabora, Ltd.
+Copyright © 2018 Purism SPC
+
+### hyprland-toplevel-export-v1
+
+`crates/platform-linux/protocols/hyprland-toplevel-export-v1.xml`, from
+[hyprland-protocols](https://github.com/hyprwm/hyprland-protocols), used by
+`src/wayland/hyprland_capture.rs`. Licensed under the BSD 3-Clause License.
+
+Copyright © 2022 Vaxry
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+### keystate
+
+`crates/platform-linux/protocol/keystate.xml` (`org_kde_kwin_keystate`), from KDE's
+[plasma-wayland-protocols](https://invent.kde.org/libraries/plasma-wayland-protocols),
+used by `src/wayland/kwin_keystate.rs`. Licensed under the GNU Lesser General Public
+License, version 2.1 or later (LGPL-2.1-or-later). The license text is at
+<https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html>, and the protocol source
+is the vendored file above.
+
+SPDX-FileCopyrightText: 2019 Aleix Pol Gonzalez <aleixpol@kde.org>
+
+## Mozilla Public License 2.0 crates
+
+The release binaries statically link these unmodified crates, which are licensed
+under the Mozilla Public License, Version 2.0 (<https://mozilla.org/MPL/2.0/>).
+Their source code is available from crates.io at the versions listed, and from
+the upstream repositories:
+
+| Crate             | Version | Linked on   | Source                                                                                    |
+| ----------------- | ------- | ----------- | ----------------------------------------------------------------------------------------- |
+| `uniffi`          | 0.31.0  | all targets | <https://crates.io/crates/uniffi/0.31.0>; <https://github.com/mozilla/uniffi-rs>          |
+| `uniffi_core`     | 0.31.0  | all targets | <https://crates.io/crates/uniffi_core/0.31.0>; <https://github.com/mozilla/uniffi-rs>     |
+| `uniffi_pipeline` | 0.31.0  | all targets | <https://crates.io/crates/uniffi_pipeline/0.31.0>; <https://github.com/mozilla/uniffi-rs> |
+| `option-ext`      | 0.2.0   | Linux       | <https://crates.io/crates/option-ext/0.2.0>; <https://github.com/soc/option-ext>          |
+
+## Node.js runtime
+
+The archived `cua_driver_node_runtime.node` includes the `runtimes/core` and
+`runtimes/napi` sources from
+[uniffi-bindgen-react-native 0.31.0-3](https://registry.npmjs.org/uniffi-bindgen-react-native/-/uniffi-bindgen-react-native-0.31.0-3.tgz),
+with changes to buffer handling and callback caching. The modified runtime
+is available under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/).
+
+To obtain the changes for this binary, select the matching
+`cua-driver-rs-v<version>` tag in the [Cua repository](https://github.com/trycua/cua/tags).
+Under `libs/cua-driver/scripts/`, `build-node-runtime.mjs` contains the source
+patches and copies `node-runtime-trampoline-cache.rs` into
+`runtimes/napi/src/callback/cache.rs` before compilation.
+
+### libffi
+
+The Node.js runtime includes libffi through `libffi-sys`.
+
+```text
+libffi - Copyright (c) 1996-2025  Anthony Green, Red Hat, Inc and others.
+See source files for details.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+``Software''), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED ``AS IS'', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```

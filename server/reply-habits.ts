@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { CHAT_PUNCTUATION } from "../shared/chat-punctuation.ts";
 
 // How every bot talks to the person, whatever its engine, persona or reply style.

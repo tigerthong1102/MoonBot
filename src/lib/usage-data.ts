@@ -1,9 +1,10 @@
+// Modified for StartupBot.
 // "Share usage data and fetch website icons" as it stands on this page: this page's own choice (the desktop app's for
 // its own page, else this page's storage), under the server's say (GET /api/config `privacy`). analytics.ts sends by
 // it; website icons and Settings read it.
 import type { PrivacyStatus, UsageDataForcedBy } from "../../shared/privacy";
 
-// Read before init(): an opted-out install must never call posthog.init(), so no request leaves the machine.
+// Read before init(): no request leaves an opted-out installation.
 export const OPT_OUT_KEY = "omb-analytics-opt-out";
 // The desktop app's own page is served on whichever of its ports was free, and each port has its own storage.
 export const desktopSwitch = () => globalThis.window?.ogb?.desktopAnalytics;
@@ -21,7 +22,7 @@ const changed = () => { for (const listener of listeners) listener(); };
 export function localUsageChoice(): boolean {
   if (choice !== undefined) return choice;
   const desktop = desktopSwitch()?.enabled();
-  if (typeof desktop === "boolean") return desktop;
+  if (desktopSwitch()) return desktop === true;
   try {
     return localStorage.getItem(OPT_OUT_KEY) === "0";
   } catch {
@@ -35,6 +36,9 @@ export function usageDataOn(): boolean {
 
 /** Off the grid is on for this page's server: StartupBot sends nothing about the person, whatever the detailed switches say. */
 export const offTheGrid = (): boolean => server?.offTheGrid === true;
+
+/** Account activity needs a known privacy setting, even with a previously saved opt-in. */
+export const accountActivityAllowed = (): boolean => server !== undefined && !offTheGrid();
 
 /** The server's environment variable holding usage data off for every page of it, if one does. */
 export const usageDataForcedBy = (): UsageDataForcedBy | undefined => server?.usageDataForcedBy ?? undefined;

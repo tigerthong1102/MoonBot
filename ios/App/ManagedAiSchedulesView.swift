@@ -100,7 +100,9 @@ struct ManagedAiSchedulesView: View {
             }
         }
         .disabled(busy)
+        .onAppear { ProductAnalytics.log(.automation) }
         .navigationTitle("Scheduled AI")
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(item:$review) { item in
             NavigationStack {
                 Form {
@@ -113,7 +115,13 @@ struct ManagedAiSchedulesView: View {
                     LabeledContent("Maximum per run",value:scheduleMoney(item.quote.perRunMicros))
                     LabeledContent("Maximum total",value:scheduleMoney(item.quote.totalMicros))
                     Button("Authorize schedule") { enable(item) }
-                    Button("Cancel",role:.cancel) { review=nil }
+                }
+                .navigationTitle("Scheduled AI")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel", role: .cancel) { review = nil }
+                    }
                 }
             }
         }

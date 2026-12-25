@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
@@ -303,7 +304,7 @@ describe("desktop capabilities", () => {
         compositor: "hyprland",
         enabled: true,
         status: "ready",
-        driver: { path: "/usr/bin/cua-driver", version: "0.63.3", source: "system-package" },
+        driver: { path: "/usr/bin/cua-driver", version: "0.84.0", source: "system-package" },
       };
       expect(localComputerReady("linux", connection)).toBe(true);
       expect(localComputerReady("linux", { ...connection, compositor: "gnome-mutter" })).toBe(false);
@@ -337,7 +338,7 @@ describe("desktop capabilities", () => {
       status: "ready",
       driver: {
         path: "/home/test/.local/bin/cua-driver",
-        version: "0.63.3",
+        version: "0.84.0",
         source: "user-local",
       },
     };
@@ -352,7 +353,7 @@ describe("desktop capabilities", () => {
       support: "limited",
       enabled: true,
       status: "ready",
-      driverVersion: "0.63.3",
+      driverVersion: "0.84.0",
       driverSource: "user-local",
     });
     expect(localComputerReady("linux", { ...connection, session: "wayland" })).toBe(false);

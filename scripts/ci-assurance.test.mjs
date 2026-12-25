@@ -3,7 +3,9 @@ import { spawnSync } from "node:child_process";
 import { it, expect } from "vitest";
 import { parse } from "yaml";
 import { electronBatches, runElectronTests } from "./ci-electron-tests.mjs";
+import { interpolate } from "./testing/github-expression.ts";
 import { inventory } from "./ci-discovery.mjs";
+import { canRecordPr, testedMerge } from "./ci-pr-base.mjs";
 import { nativeRequired } from "./ci-native.mjs";
 import { checkpointJobs, completeJobs, integrationPassed, verifiedCommit, ciOutputs, MAIN_SCOPE, WINDOWS_OS, moveLinuxIntoStatic } from "./ci-scope.mjs";
 
@@ -12,6 +14,23 @@ it("requires the dedicated Workers journey alongside nested commercial fixtures"
   const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
   expect(inventory([file], new Set())[file]).toBe("control-plane");
   expect(workflow.jobs["control-plane"].steps).toContainEqual(expect.objectContaining({ run: "node --test " + file }));
+});
+
+it("runs the Inbox scanner socket tests in the control-plane job", () => {
+  const file = "inbox/scanner/server.test.mjs";
+  const path = "cloudflare/control-plane/" + file;
+  const manifest = JSON.parse(readFileSync(new URL("../cloudflare/control-plane/package.json", import.meta.url), "utf8"));
+  const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  expect(inventory([path], new Set())[path]).toBe("control-plane");
+  expect(manifest.scripts.test).toContain("node --test " + file);
+  expect(workflow.jobs["control-plane"].steps).toContainEqual(expect.objectContaining({ run: "pnpm control-plane:test" }));
+});
+
+it("runs the standalone phone preview test during preflight", () => {
+  const file = "cloudflare/phone-preview/tunnel.test.mjs";
+  const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  expect(inventory([file], new Set())[file]).toBe("static");
+  expect(workflow.jobs.static.steps).toContainEqual(expect.objectContaining({ run: "node --test " + file }));
 });
 
 it("routes nested and renamed tests and reports unmatched tests", () => {
@@ -46,7 +65,46 @@ it("executes the native verdict including intentional and unexpected skips", () 
   expect(check("true", "success")).toBe(0);
   expect(check("false", "skipped")).toBe(0);
   expect(check("", "skipped")).toBe(1);
-  for (const state of ["cancelled", "skipped", "failure", "neutral"]) expect(check("true", "success", state)).toBe(1);
+  for (const state of ["cancelled", "skipped", "failure", "neutral", "abandoned", "timed_out"]) expect(check("true", "success", state)).toBe(1);
+});
+
+it("keeps one hosted ARM iOS lane and the validated simulator on either image", () => {
+  const { jobs: { ios } } = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
+  for (const [event_name, run_attempt, expected] of [["pull_request", "1", "macos-15"], ["pull_request", "2", "macos-26"],
+    ["merge_group", "1", "macos-15"], ["merge_group", "2", "macos-26"],
+    ["schedule", "1", "macos-26"], ["workflow_dispatch", "1", "macos-26"]]) {
+    expect(interpolate(ios["runs-on"], { github: { event_name, run_attempt } })).toBe(expected);
+  }
+  expect(ios.strategy).toBeUndefined();
+  expect(ios["timeout-minutes"]).toBe(130);
+  expect(ios.env.DEVELOPER_DIR).toBe("/Applications/Xcode_26.2.app/Contents/Developer");
+  const verify = ios.steps.findIndex(step => step.name === "Verify hosted iOS toolchain");
+  const swift = ios.steps.findIndex(step => step.run?.includes("swift test"));
+  const simulator = ios.steps.findIndex(step => step.run?.includes("xcodebuild test-without-building"));
+  expect(verify).toBeGreaterThanOrEqual(0);
+  expect(swift).toBeGreaterThan(verify);
+  expect(simulator).toBeGreaterThan(swift);
+  for (const fragment of ["runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2",
+    "device=com.apple.CoreSimulator.SimDeviceType.iPhone-16e", 'simctl create StartupBot-Vietnamese "$device" "$runtime"',
+    'simctl bootstatus "$simulator" -b', "build_for_testing.py", "-parallel-testing-enabled NO"]) {
+    expect(ios.steps[simulator].run).toContain(fragment);
+  }
+});
+
+it.skipIf(process.platform === "win32")("rejects a missing or incompatible iOS toolchain before any build", () => {
+  const { jobs: { ios } } = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
+  const guard = ios.steps.find(step => step.name === "Verify hosted iOS toolchain").run;
+  const env = { RUNNER_ENVIRONMENT: "github-hosted", ARCH: "arm64", XCODE: "Xcode 26.2\nBuild version 17C52", OS_SDK: "26.2", SIM_SDK: "26.2", XCRUN_RC: "0" };
+  const stubs = [
+    'uname() { test "$*" = "-m" && echo "$ARCH"; }',
+    'xcodebuild() { test "$*" = "-version" && printf "%s\\n" "$XCODE"; }',
+    'xcrun() { case "$*" in "--sdk iphoneos --show-sdk-version") echo "$OS_SDK";; "--sdk iphonesimulator --show-sdk-version") echo "$SIM_SDK";; *) return 2;; esac; return "$XCRUN_RC"; }',
+  ].join("\n");
+  const exec = changes => spawnSync("/bin/bash", ["-euc", stubs + "\n" + guard], { env: { ...env, ...changes } }).status;
+  expect(exec({})).toBe(0);
+  for (const mismatch of [{ RUNNER_ENVIRONMENT: "self-hosted" }, { ARCH: "x86_64" },
+    { XCODE: "Xcode 26.2\nBuild version 17C99" }, { XCODE: "Xcode 26.3\nBuild version 17C529" },
+    { OS_SDK: "26.1" }, { SIM_SDK: "" }, { XCRUN_RC: "1" }]) expect(exec(mismatch)).toBe(1);
 });
 
 it("requires each expected job once, even when the aggregate is green", async () => {
@@ -149,5 +207,65 @@ it("runs the Windows lease probe alone and preserves failures and every other El
     expect(batches[0]).toEqual([lease]);
     expect(batches[1]).toEqual(files.filter(file => file !== lease));
     expect(code).toBe(statuses.every(status => status === 0) ? 0 : 1);
+  }
+});
+
+it("reuses a complete PR matrix only on the identical merge after a recent independent checkpoint", async () => {
+  const before = "a".repeat(40);
+  const head = "b".repeat(40);
+  const after = "c".repeat(40);
+  const now = Date.parse("2026-01-02T12:00:00Z");
+  const repo = { full_name: "tigerthong1102/MoonBot" };
+  const pr = { base: { ref: "main", repo, sha: before }, head: { repo, sha: head }, draft: false };
+  const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  const marker = workflow.jobs.static.steps.find(step => step.name?.startsWith("Confirm complete PR integration"));
+  expect(marker.if).toContain("steps.scope.outputs.integrated_pr == 'true'");
+  const name = marker.name.replace("${{ github.event.pull_request.base.sha }}", before);
+  const run = { id: 42, run_attempt: 1, event: "pull_request", path: ".github/workflows/ci.yml", head_sha: head,
+    head_repository: repo, status: "completed", conclusion: "success", created_at: new Date(now - 60000).toISOString() };
+  const jobs = checkpointJobs(false).map(job => ({ name: job, status: "completed", conclusion: "success", run_id: run.id, run_attempt: 1,
+    head_sha: head, steps: job === "preflight" ? [{ name, conclusion: "success" }] : [] }));
+  const verify = async (fault) => {
+    const record = structuredClone(run);
+    const checks = structuredClone(jobs);
+    const git = args => {
+      if (args[0] === "show") return (fault === "parent" ? after : before) + " " + head;
+      if (args[0] === "rev-parse") return fault === "tree" && args[1].startsWith(after) ? "other" : "same";
+      if (args[0] === "merge-base") return "";
+      throw new Error("Unexpected git command");
+    };
+    if (fault === "old") record.created_at = new Date(now - 6 * 3600_000).toISOString();
+    if (fault === "fork") record.head_repository.full_name = "someone/else";
+    if (fault === "rerun") record.run_attempt++;
+    if (fault === "branch") record.head_sha = after;
+    if (fault === "failed") record.conclusion = "failure";
+    if (fault === "step") checks[0].steps[0].conclusion = "skipped";
+    if (fault === "stale") checks[0].steps[0].name = name.replace(before, after);
+    if (fault === "missing") checks.pop();
+    if (fault === "mixed") checks[1].run_attempt++;
+    if (fault === "unexpected") checks.push({ ...checks[1], name: "extra", conclusion: "failure" });
+    const api = async path => {
+      if (path === "/actions/workflows/ci.yml/runs?event=pull_request&head_sha=" + head + "&per_page=100") {
+        return { total_count: fault === "ambiguous" ? 2 : 1, workflow_runs: [record] };
+      }
+      expect(path).toBe("/actions/runs/42/attempts/1/jobs?per_page=100");
+      return { jobs: checks, total_count: checks.length + Number(fault === "truncated") };
+    };
+    const files = ["shared/plan.ts"];
+    if (fault?.startsWith("path:")) files.push(fault.slice(5));
+    if (!fault) {
+      expect(canRecordPr(git, pr, after)).toBe(true);
+      expect(canRecordPr(git, { ...pr, draft: true }, after)).toBe(false);
+      expect(canRecordPr(git, { ...pr, head: { sha: head } }, after)).toBe(false);
+    }
+    return testedMerge({ before, after, files, git, api, now, passed: rows => integrationPassed(rows, false),
+      recentBase: async sha => sha === before && fault !== "unverified" });
+  };
+  expect(await verify()).toBe(true);
+  for (const fault of ["parent", "tree", "old", "fork", "rerun", "branch", "failed", "step", "stale", "missing", "mixed",
+    "unexpected", "ambiguous", "truncated", "unverified", "path:scripts/ci-scope.mjs", "path:vite.config.ts",
+    "path:cloudflare/control-plane/vitest.config.ts", "path:src/testing/setup.ts", "path:server/testing/setup.ts",
+    "path:apps/ai-pilot/package.json", "path:packages/phone-protocol/tsconfig.json", "path:unknown/settings.ts"]) {
+    expect(await verify(fault), fault).toBe(false);
   }
 });

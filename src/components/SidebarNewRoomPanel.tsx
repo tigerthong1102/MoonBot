@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { isPlaceId } from "@/lib/place-chat";
 import { jevRoomRoutingOn } from "@/lib/group-routing";
 import { newRoomName, newRoomResponder } from "../../shared/new-room";
@@ -8,6 +9,8 @@ import { t } from "@/lib/i18n";
 import { imeComposing } from "@/lib/send-key";
 import { randomUuid } from "@/lib/random-uuid";
 import { BotPickerList } from "./BotPickerList";
+import languages from "../../shared/localization/registry.json";
+import { Select } from "./Select";
 import { EmailCodeForm } from "./EmailCodeForm";
 import { Layer } from "./Layer";
 import { FIELD, PRIMARY_WIDE } from "./cloud-buy/parts";
@@ -21,7 +24,8 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
   const account = window.ogb?.personalAccount;
   const dialog = useRef<HTMLDivElement>(null);
   const attempt = useRef<{ key: string; id: string } | null>(null);
-  const [mail, setMail] = useState(false);
+  const [recipientLanguage, setRecipientLanguage] = useState("en");
+  const retryInvite = useRef(false);
   const [addressees, setAddressees] = useState("");
   const [name, setName] = useState("");
   const [section, setSection] = useState("");
@@ -43,7 +47,7 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
       else next.add(id);
       return next;
     });
-  const create = async () => {
+  const create = async (invite = false) => {
     if (busy) return;
     if (withPeople && bridge) {
       setError(null);
@@ -56,11 +60,13 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
         setError("personalInbox.groupNameRequired");
         return;
       }
-      const key = JSON.stringify([title, emails, mail]);
+      const mail = invite || Boolean(title);
+      retryInvite.current = invite;
+      const key = JSON.stringify([title, emails, mail, recipientLanguage]);
       if (attempt.current?.key !== key) attempt.current = { key, id: randomUuid() };
       setBusy(true);
       try {
-        const result = await bridge.create({ id: attempt.current.id, title, emails, mail });
+        const result = await bridge.create({ id: attempt.current.id, title, emails, mail, recipientLanguage });
         if (result === "ok") onClose();
         else if (result === "unauthorized" && account) setSignIn(true);
         else setError(result === "invalid_request" ? "personalInbox.invalidInput"
@@ -106,21 +112,22 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
         <h2 id="new-group-title" className="mb-3 text-[17px] font-semibold text-ink">{t(signIn ? "personalInbox.signInTitle" : "sidebar.newChannel.title")}</h2>
         {signIn && account ? <EmailCodeForm sendCode={account.sendCode} verifyCode={account.verify} complete={() => {
           setSignIn(false);
-          void create();
+          void create(retryInvite.current);
         }} /> : <form className="flex flex-col gap-3" onSubmit={event => { event.preventDefault(); void create(); }}>
         {bridge && <label className="grid gap-1.5 text-sm text-ink">
           {t("personalInbox.contactTarget")}
           <input autoFocus dir="ltr" autoCapitalize="none" autoComplete="off" spellCheck={false} className={FIELD} value={addressees} maxLength={2050}
             aria-describedby={canMail ? "new-group-recipients-hint" : undefined}
-            disabled={busy} placeholder={t("personalInbox.contactTarget")} onChange={event => { setMail(false); setAddressees(event.target.value); setError(null); }}
+            disabled={busy} placeholder={t("personalInbox.contactTarget")} onChange={event => { setAddressees(event.target.value); setRecipientLanguage("en"); setError(null); }}
             onKeyDown={enter} />
         </label>}
         {canMail && <small id="new-group-recipients-hint" className="text-xs text-ink-secondary">{t("personalInbox.emailRecipientsHint")}</small>}
-        {canMail && <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
-          <input type="checkbox" className="size-4" disabled={busy} checked={mail} onChange={e => { setMail(e.target.checked); setError(null); }} />
-          {t("personalInbox.mailChoice")}
+        {canMail && <label className="grid gap-1.5 text-sm text-ink">
+          {t("personalInbox.recipientLanguage")}
+          <Select name="recipientLanguage" value={recipientLanguage} disabled={busy} onChange={event => setRecipientLanguage(event.target.value)}>
+            {languages.map(language => <option key={language.id} value={language.id}>{language.native}</option>)}
+          </Select>
         </label>}
-        {canMail && mail && <small className="text-xs text-ink-secondary">{t("personalInbox.firstContact")}</small>}
         {bridge && (!byHandle || name) && <input
           maxLength={withPeople ? 80 : 100}
           value={name}
@@ -161,6 +168,9 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
               ? t("sidebar.newChannel.createOne")
               : t("sidebar.newChannel.createMany", { count: picked.size })}
         </button>
+        {direct && (canMail || byHandle) && <button type="button" disabled={busy}
+          className="min-h-11 rounded-xl border border-hairline text-sm font-medium text-ink hover:bg-ink/[0.04]"
+          onClick={() => void create(true)}>{t("personalInbox.sendInvitation")}</button>}
         </form>}
       </div>
     </div></Layer>

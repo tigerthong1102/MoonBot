@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The server sends requests, never paths to grant, commands to install or permission changes: only the saved grant decides.
 import fs from "node:fs/promises";
 import { constants } from "node:fs";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { searchForWorkspaceRoot, type Connect, type Plugin } from "vite";
@@ -20,6 +21,34 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 const workers = Number(process.env.OMB_VITEST_WORKERS) || 1;
 const page = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
+function hostedTabTitle(): Plugin {
+  let hosted = false;
+  return {
+    name: "startupbot-hosted-tab-title",
+    configResolved({ env }) { hosted = env.VITE_STARTUPBOT_BROWSER_APP === "1"; },
+    generateBundle() {
+      if (hosted) this.emitFile({
+        type: "asset", fileName: "startupbot-entry.js",
+        source: readFileSync(page("./cloudflare/browser-app/entry-recovery.js"), "utf8"),
+      });
+    },
+    transformIndexHtml(html, { filename }) {
+      if (hosted && filename === page("./index.html")) {
+        return html.replace("<title>StartupBot</title>", '<title>Build Your AI Team</title><script defer src="/startupbot-entry.js"></script>')
+          .replace('<div id="root"></div>', `<div id="root">
+            <div id="web-opening" style="display:grid;place-content:center;justify-items:center;gap:12px;min-height:100dvh;font:15px system-ui;text-align:center;padding-inline:20px">
+              <img src="/startupbot-icon-192.png" width="56" height="56" alt="" />
+              <strong style="font-size:20px">StartupBot</strong>
+              <span role="status">…</span>
+              <progress style="width:140px;height:5px"></progress>
+              <a href="/" style="color:inherit;display:grid;place-items:center;min-height:44px">↻ Reload</a>
+            </div>
+          </div>`);
+      }
+    },
+  };
+}
+
 /** The window's rail of places loads /rail: rail.html, its own small page, in development as from the server. */
 function railPage(): Plugin {
   const rewrite: Connect.NextHandleFunction = (req, _res, next) => {
@@ -30,6 +59,27 @@ function railPage(): Plugin {
     name: "rail-page",
     configureServer: (server) => void server.middlewares.use(rewrite),
     configurePreviewServer: (server) => void server.middlewares.use(rewrite),
+  };
+}
+
+// Vite resolves lazy imports before tree shaking. Keep the SDK out of the input
+// graph as well as the output when this build has no analytics endpoint.
+function optionalAnalytics(): Plugin {
+  const absent = "\0startupbot:analytics-unconfigured";
+  let configured = false;
+  return {
+    name: "startupbot-optional-analytics",
+    enforce: "pre",
+    apply: "build",
+    configResolved({ env }) {
+      configured = Boolean(env.VITE_STARTUPBOT_POSTHOG_TOKEN && env.VITE_STARTUPBOT_POSTHOG_HOST);
+    },
+    resolveId(id) {
+      if (!configured && id === "posthog-js") return absent;
+    },
+    load(id) {
+      if (id === absent) return "export default undefined";
+    },
   };
 }
 
@@ -78,7 +128,7 @@ const include = [
 ];
 
 export default defineConfig(({ command, mode }) => ({
-  plugins: [react(), tailwindcss(), railPage(), engineRendererGuard, lazySkillDocuments, rendererNotices],
+  plugins: [react(), tailwindcss(), railPage(), hostedTabTitle(), optionalAnalytics(), engineRendererGuard, lazySkillDocuments, rendererNotices],
   build: {
     rollupOptions: {
       input: { index: page("./index.html"), rail: page("./rail.html") },
@@ -112,6 +162,14 @@ export default defineConfig(({ command, mode }) => ({
     __STARTUPBOT_TEST_RELAY__: JSON.stringify(command === "serve" && mode === "test" && process.env.VITEST === "true"),
   },
   test: {
+    // Vitest runs from a clean checkout before the Inbox browser bundles are generated.
+    alias: {
+      "./inbox-private-crypto.js": page("cloudflare/control-plane/inbox/private.ts"),
+      "./inbox-copy-text.js": page("src/lib/clipboard-write.ts"),
+      "./pdfjs/pdf.js": page("node_modules/pdfjs-dist/legacy/build/pdf.min.mjs"),
+      "./inbox-share-content.js": page("shared/inbox-share.ts"),
+      "./inbox-messages.js": page("scripts/testing/inbox-invitation-languages.mjs"),
+    },
     environment: "node",
     // Node 25+ defines localStorage before happy-dom. Without this flag the getter
     // shadows the DOM storage, so UI tests see an empty or missing store.

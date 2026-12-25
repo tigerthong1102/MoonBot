@@ -1,6 +1,7 @@
+import { billingEnvironment, providerFor } from "./billing-provider.mjs";
 import { acquireLedger } from "../restore-guard.mjs";
 import { configuredPrices, mappedPrice, originalPrices } from "./paddle-base.mjs";
-import { catalogReader } from "./offers.mjs";
+import { catalogReader, commercialUpgrade } from "./offers.mjs";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { checkMerchant, checkLiveCheckout, checkDollarPrice } from "./paddle-live.mjs";
@@ -107,12 +108,17 @@ export async function withPublishedCatalog(env, args, inspect, config) {
   const authority = acquireLedger(file, directory, "inspect");
   try {
     const get = (sql, ...values) => authority.db.prepare(sql).get(...values);
-    check(get("SELECT environment FROM ai_authority WHERE singleton=1")?.environment === env.PADDLE_ENVIRONMENT, "wrong_environment");
-    if (config) originalPrices(get, config);
+    check(get("SELECT environment FROM ai_authority WHERE singleton=1")?.environment === billingEnvironment(env), "wrong_environment");
+    if (config && providerFor(config) === "paddle") originalPrices(get, config);
     const { read } = catalogReader(get);
     const { revision, plans: current } = read();
-    if (config && hasCommercialPlans(config) && current[0].version === "ai-v1")
-      return { ...(await inspect(undefined, get)), revision, pendingCatalogUpgrade: true, commercialGo: false };
+    if (config && (providerFor(config) === "dodo" || hasCommercialPlans(config))) {
+      const plans = commercialUpgrade(current, true);
+      if (plans) {
+        const preview = { read: () => ({ revision, plans }) };
+        return { ...(await inspect(preview, get)), revision, pendingCatalogUpgrade: true, commercialGo: false };
+      }
+    }
     return { ...(await inspect({ read }, get)), revision, commercialGo: false };
   } finally {
     authority.finish();

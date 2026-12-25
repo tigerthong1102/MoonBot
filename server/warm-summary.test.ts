@@ -197,6 +197,68 @@ describe("warm summary scheduling", () => {
     expect(warm.state("t1")?.last?.outcome).toBe("abandoned: the summary was interrupted");
   });
 
+  it("keeps the new turn's plan while an abandoned summary winds down, without overlap", async () => {
+    const { time, warm, runs } = setup({
+      plan: (_, tokens) => ({ way: "native", soon: tokens === 170_000, ahead: true }),
+    });
+    warm.turnCompleted(target, { ok: true, contextTokens: 145_000 });
+    await time.advance(WARM_SUMMARY_SOON_MS);
+    expect(await warm.beforeTurn("t1")).toBe("abandoned");
+    warm.turnStarted("t1");
+    warm.turnCompleted(target, { ok: true, contextTokens: 170_000 });
+    await time.advance(WARM_SUMMARY_NOW_MS * 2);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.signal.aborted).toBe(true);
+    runs[0]!.finish({ ok: false, reason: "interrupted", retry: true });
+    await time.advance(0);
+    await time.advance(1);
+    expect(runs).toHaveLength(2);
+    expect(runs[1]!.plan.soon).toBe(true);
+    runs[1]!.finish({ ok: true });
+    await time.advance(WARM_SUMMARY_GIVE_UP_MS);
+    expect(runs).toHaveLength(2);
+  });
+
+  it.each(["started", "superseded", "failed", "forgotten", "disposed", "expired"] as const)(
+    "discards a deferred summary when the conversation is %s",
+    async (event) => {
+      const { time, warm, runs } = setup();
+      warm.turnCompleted(target, { ok: true });
+      await time.advance(WARM_SUMMARY_IDLE_MS);
+      warm.turnStarted("t1");
+      warm.turnCompleted(target, { ok: true });
+      if (event === "started") warm.turnStarted("t1");
+      if (event === "superseded") expect(await warm.beforeTurn("t1")).toBe("none");
+      if (event === "failed") warm.turnCompleted(target, { ok: false });
+      if (event === "forgotten") warm.forget("t1");
+      if (event === "disposed") warm.dispose();
+      if (event === "expired") await time.advance(WARM_SUMMARY_GIVE_UP_MS);
+      runs[0]!.finish({ ok: false, reason: "interrupted", retry: true });
+      await time.advance(0);
+      await time.advance(WARM_SUMMARY_GIVE_UP_MS);
+      expect(runs).toHaveLength(1);
+    },
+  );
+
+  it("retains the remaining delay and the cancellation result when a waiting turn gives up", async () => {
+    const { time, warm, runs } = setup({}, { way: "native", soon: true });
+    warm.turnCompleted(target, { ok: true });
+    await time.advance(WARM_SUMMARY_NOW_MS);
+    expect(await warm.beforeTurn("t1", () => false)).toBe("gave-up");
+    expect(runs[0]!.signal.aborted).toBe(true);
+    warm.turnStarted("t1");
+    warm.turnCompleted(target, { ok: true });
+    const dueAt = time.now() + WARM_SUMMARY_NOW_MS;
+    await time.advance(300);
+    runs[0]!.finish({ ok: false, reason: "cancelled" });
+    await time.advance(0);
+    expect(warm.state("t1")).toMatchObject({ dueAt, running: false, last: { outcome: "abandoned: cancelled" } });
+    await time.advance(WARM_SUMMARY_NOW_MS - 301);
+    expect(runs).toHaveLength(1);
+    await time.advance(1);
+    expect(runs).toHaveLength(2);
+  });
+
   it("cancels a summary not yet started when a turn starts", async () => {
     const { time, warm, runs } = setup();
     warm.turnCompleted(target, { ok: true, contextTokens: 150_000 });

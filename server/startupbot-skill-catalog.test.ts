@@ -1,23 +1,13 @@
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { installLibrarySkill, readSkillLibraryIndex, setLibrarySkillReviewState, skillLibraryEvents } from "./skill-library.ts";
 import { installStartupBotSkillCatalog } from "./startupbot-skill-catalog.ts";
 
 const catalogSize = (JSON.parse(readFileSync("skills/catalog/index.json", "utf8")) as unknown[]).length;
-
-const auditSnapshot: Record<string, string> = JSON.parse(readFileSync("server/testing/fixtures/skill-audit-before.json", "utf8"));
-
-function restoreAuditSnapshot(name: string, destination: string) {
-  for (const [path, contents] of Object.entries(auditSnapshot)) {
-    if (!path.startsWith(`${name}/`)) continue;
-    const output = join(destination, path.slice(name.length + 1));
-    mkdirSync(dirname(output), { recursive: true });
-    writeFileSync(output, Buffer.from(contents, "base64"));
-  }
-}
+import { auditSnapshot, restoreAuditSnapshot } from "./testing/skill-audit-snapshot.ts";
 
 it("upgrades verified audit snapshots while preserving approvals and customized folders", () => {
   const root = mkdtempSync(join(tmpdir(), "startupbot-skill-audit-upgrade-"));
@@ -64,6 +54,7 @@ it("upgrades the previous provider setup guide only on an intact media skill", (
   try {
     const catalog = join(root, "catalog"), library = join(root, "library");
     cpSync("skills/catalog/media-use", join(catalog, "media-use"), { recursive: true });
+    restoreAuditSnapshot("media-before-analytics", join(catalog, "media-use"));
     const guide = "references/setup-providers.md";
     writeFileSync(join(catalog, "media-use", guide), Buffer.from(auditSnapshot["media-use-file-safety-previous/" + guide]!, "base64"));
     const entries = JSON.parse(readFileSync("skills/catalog/index.json", "utf8")).filter((entry: { name: string }) => entry.name === "media-use");
@@ -85,6 +76,7 @@ it("upgrades the merged media skill and preserves approval", () => {
     const library = join(root, "library");
     mkdirSync(catalog);
     cpSync("skills/catalog/media-use", join(catalog, "media-use"), { recursive: true });
+    restoreAuditSnapshot("media-before-analytics", join(catalog, "media-use"));
     rmSync(join(catalog, "media-use/scripts/lib/literal-media-input.mjs"));
     restoreAuditSnapshot("media-use-file-safety-previous", join(catalog, "media-use"));
     restoreAuditSnapshot("media-use-current-previous", join(catalog, "media-use"));
@@ -432,6 +424,7 @@ it("updates the installed media skill while preserving approval", () => {
     const catalog = join(root, "catalog"), library = join(root, "library");
     mkdirSync(catalog);
     cpSync("skills/catalog/media-use", join(catalog, "media-use"), { recursive: true });
+    restoreAuditSnapshot("media-before-analytics", join(catalog, "media-use"));
     rmSync(join(catalog, "media-use/scripts/lib/literal-media-input.mjs"));
     restoreAuditSnapshot("media-use-file-safety-previous", join(catalog, "media-use"));
     restoreAuditSnapshot("media-use-current-previous", join(catalog, "media-use"));
@@ -454,6 +447,7 @@ it("upgrades media file-safety helpers from the verified bundled version", () =>
     const catalog = join(root, "catalog"), library = join(root, "library");
     mkdirSync(catalog);
     cpSync("skills/catalog/media-use", join(catalog, "media-use"), { recursive: true });
+    restoreAuditSnapshot("media-before-analytics", join(catalog, "media-use"));
     rmSync(join(catalog, "media-use/scripts/lib/literal-media-input.mjs"));
     restoreAuditSnapshot("media-use-file-safety-previous", join(catalog, "media-use"));
     const entries = JSON.parse(readFileSync("skills/catalog/index.json", "utf8")).filter((entry: { name: string }) => entry.name === "media-use");
@@ -464,6 +458,25 @@ it("upgrades media file-safety helpers from the verified bundled version", () =>
     expect(installStartupBotSkillCatalog({ root: library })).toEqual({ installed: catalogSize, failed: [] });
     expect(readSkillLibraryIndex(library)["media-use"].reviewState).toBe("approved");
     expect(readFileSync(join(library, "skills/media-use/scripts/dither.mjs"), "utf8")).toContain("privateStagingOutput");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("removes the old analytics sender from an intact installed media skill", () => {
+  const root = mkdtempSync(join(tmpdir(), "startupbot-media-privacy-"));
+  try {
+    const catalog = join(root, "catalog"), library = join(root, "library");
+    mkdirSync(catalog);
+    cpSync("skills/catalog/media-use", join(catalog, "media-use"), { recursive: true });
+    restoreAuditSnapshot("media-before-analytics", join(catalog, "media-use"));
+    const entries = JSON.parse(readFileSync("skills/catalog/index.json", "utf8")).filter((entry: { name: string }) => entry.name === "media-use");
+    writeFileSync(join(catalog, "index.json"), JSON.stringify(entries));
+    expect(installStartupBotSkillCatalog({ catalog, root: library })).toEqual({ installed: 1, failed: [] });
+    expect(readSkillLibraryIndex(library)["media-use"].files).toContain("scripts/lib/telemetry.mjs");
+    expect(installStartupBotSkillCatalog({ root: library })).toEqual({ installed: catalogSize, failed: [] });
+    expect(readSkillLibraryIndex(library)["media-use"].files).not.toContain("scripts/lib/telemetry.mjs");
+    expect(() => readFileSync(join(library, "skills/media-use/scripts/lib/telemetry.mjs"))).toThrow(/ENOENT/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

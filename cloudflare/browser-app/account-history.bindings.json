@@ -1,0 +1,12 @@
+{
+  "startupbot-mobile-scheduler": {
+    "binding": "BROWSER_HISTORY",
+    "entrypoint": "BrowserTranscripts",
+    "service": "startupbot-web-app"
+  },
+  "startupbot-web-app": {
+    "binding": "MOBILE_HISTORY",
+    "entrypoint": "MobileTranscripts",
+    "service": "startupbot-mobile-scheduler"
+  }
+}

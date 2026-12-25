@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import {
   forwardRef,
   memo,
@@ -15,7 +16,7 @@ import { ACTIVE_STATES } from "./mascot-motion";
 import { MOTION_FACE, useBeatState } from "./mascot-beat";
 import { avatarCropRadius, botAvatarProfile, clampAvatarFocus, clampAvatarZoom, mascotBodyColorSchema, mascotFaceInk, mascotMaterialSchema, type BotAvatarCrop, type MascotFaceColor, type MascotMaterial } from "../../shared/bot-avatar";
 import { MASCOT_BODIES, botMascotBody } from "../../shared/mascot-bodies";
-import { isCarvedBody, type BotBodyId } from "../../shared/bot-body";
+import { isAnimalBody, isCarvedBody, type BotBodyId } from "../../shared/bot-body";
 import { engineBody } from "../../shared/object-bodies";
 import { useFestivalDress, wornBody } from "@/lib/festival-dress";
 import { t } from "@/lib/i18n";
@@ -98,6 +99,7 @@ export type MausAvatarProps = {
 
 function MausAvatarComponent(props: MausAvatarProps, ref: React.Ref<MausAvatarHandle>) {
   const { bodyId, color, size, state, motion, motionKey, gaze, trackPointer, animated, label, kind } = props;
+  if (isAnimalBody(bodyId)) return <StartupBotAvatar ref={ref} {...props} />;
   if (isCarvedBody(bodyId)) {
     return (
       <CarvedAvatar
@@ -260,6 +262,13 @@ export function resolveBotAvatarOutcome(params: {
 
 export function BotAvatar({ bot, size = 44, label, readable = false, ...mascotProps }: BotAvatarProps) {
   const profile = botAvatarProfile(bot);
+  // The standalone web workspace stores a bounded, canvas-encoded JPEG.
+  // Keep the shared desktop attachment policy unchanged.
+  if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" &&
+      typeof bot.avatarUrl === "string" && bot.avatarUrl.length <= 64000 &&
+      /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(bot.avatarUrl)) {
+    profile.avatarUrl = bot.avatarUrl;
+  }
   const festival = useFestivalDress();
   const [imageFailed, setImageFailed] = useState(false);
 

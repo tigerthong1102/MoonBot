@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -267,18 +268,30 @@ describe("the way into local models", () => {
     expect(html).toContain("No local models found");
   });
 
-  it("lets a signed-out Claude run a local model it already found", () => {
-    fixture.instances = [claude({ state: "available", authenticated: false }, [...official, qwen])];
+  it.each(["omlx", "ollama", "local_ollama", "exo", "lmstudio", "unsloth", "unsloth_api", "rapid_mlx"])("lets a signed-out Claude run an already discovered %s local model", (host) => {
+    const localOption = { ...qwen, id: `${host}::qwen3` };
+    fixture.instances = [claude({ state: "available", authenticated: false }, [...official, localOption])];
     const onClaude = bot("claude", "claude-opus-5-5");
     const entry = open(onClaude).nodes.find((node) => node.props["data-model-local-entry"])!;
     expect(entry.props["aria-label"]).toBe("Use a local model (1 available)");
     (entry.props.onClick as () => void)();
     const local = render(onClaude);
-    const row = local.nodes.find((node) => (node.props.option as { id?: string } | undefined)?.id === qwen.id) as ReactElement<{ onPick: () => void }>;
+    const row = local.nodes.find((node) => (node.props.option as { id?: string } | undefined)?.id === localOption.id) as ReactElement<{ onPick: () => void }>;
     row.props.onPick();
     expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({
-      type: "setModel", botId: "atlas", threadId: "thread-atlas", selection: { instanceId: "claude", model: qwen.id },
+      type: "setModel", botId: "atlas", threadId: "thread-atlas", selection: { instanceId: "claude", model: localOption.id },
     }));
+  });
+
+  it.each(["remote-not-ollama", "remote::qwen", "ollama::bad name"])("does not exempt a signed-out Claude's arbitrary custom option %s", (id) => {
+    const remote = { id, label: "Other remote model", custom: true };
+    fixture.instances = [claude({ state: "available", authenticated: false }, [...official, remote])];
+    const onClaude = bot("claude", "claude-opus-5-5");
+    const entry = open(onClaude).nodes.find((node) => node.props["data-model-local-entry"])!;
+    (entry.props.onClick as () => void)();
+    const row = render(onClaude).nodes.find((node) => (node.props.option as { id?: string } | undefined)?.id === remote.id) as ReactElement<{ onPick: () => void }>;
+    row.props.onPick();
+    expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "setModel" }));
   });
 
   it("is offered by Claude whenever its CLI is present, and by other engines once they list a local model", () => {

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { OfficeNetworkSection } from "../../devices/OfficeNetworkSection";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Laptop, Loader2 } from "lucide-react";

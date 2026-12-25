@@ -1,8 +1,12 @@
+// Modified for StartupBot.
+import { createRequire } from "node:module";
 import { gzipSync } from "node:zlib";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CERTIFIED_LINUX_DRIVER } from "../shared/cua-driver.ts";
+import { windowsRelease } from "./cua-win-release.mjs";
 import {
   LINUX_CUA_RELEASE,
   parseLinuxCuaArchive,
@@ -74,6 +78,28 @@ function fileContract(bytes, staged = true) {
 }
 
 describe("Linux CUA release staging", () => {
+  it("pins the release cache, AppImage staging and SBOM to the same Linux executables", () => {
+    const { FILES } = createRequire(import.meta.url)("../electron/cua-linux-bundle.cjs");
+    const sbom = JSON.parse(fs.readFileSync(new URL("../third_party/cua-driver/SBOM.cdx.json", import.meta.url), "utf8"));
+    const release = LINUX_CUA_RELEASE;
+    const sdk = createRequire(import.meta.url)("../package.json").dependencies["@trycua/cua-driver"];
+    expect(release.version).toBe(CERTIFIED_LINUX_DRIVER);
+    expect(release.version).toBe(sdk);
+    for (const arch of ["x64", "arm64"]) expect(windowsRelease(arch).version).toBe(sdk);
+    expect(release.archiveName).toBe("cua-driver-rs-0.84.0-linux-x86_64-binary.tar.gz");
+    expect(release.url).toBe(`https://github.com/trycua/cua/releases/download/cua-driver-rs-v${release.version}/${release.archiveName}`);
+    expect(FILES).toEqual({
+      "cua-driver": release.driverSha256,
+      "cua-cursor-theme": release.cursorThemeSha256,
+    });
+    expect(sbom.metadata.component.version).toBe(release.version);
+    const properties = Object.fromEntries(sbom.metadata.component.properties.map(({ name, value }) => [name, value]));
+    expect(properties["openmausbot:archive:sha256"]).toBe(release.archiveSha256);
+    for (const [name, digest] of Object.entries(FILES)) {
+      expect(properties[`openmausbot:file:${name}:sha256`]).toBe(digest);
+    }
+  });
+
   it("extracts only explicitly staged regular files from an exact reviewed archive", () => {
     const driver = Buffer.from("driver");
     const ignoredSdk = Buffer.from("unused sdk");
@@ -211,7 +237,7 @@ describe("Linux CUA release staging", () => {
       LINUX_CUA_RELEASE.archiveName,
     );
     fs.mkdirSync(path.dirname(cache), { recursive: true });
-    fs.writeFileSync(cache, "cua-driver 0.63.3 but not the release bytes");
+    fs.writeFileSync(cache, "cua-driver 0.84.0 but not the release bytes");
     const fetchImpl = vi.fn();
 
     await expect(

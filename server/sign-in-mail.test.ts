@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createServer, type Server } from "node:net";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";

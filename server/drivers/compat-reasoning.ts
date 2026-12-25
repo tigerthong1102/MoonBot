@@ -1,5 +1,9 @@
 import { isModelVariant, type ModelCatalog, type ModelVariantOption } from "../contracts.ts";
 
+export const API_EFFORTS = ["low", "medium", "high"] as const;
+/** OpenAI's reasoning models, gpt-5 onward. o1-mini, o1-preview and the chat aliases refuse `reasoning_effort`. */
+export const OPENAI_REASONING = /^(?:o1(?!-mini|-preview)|o[3-9]|gpt-(?:[5-9]|[1-9]\d)(?![\d.]*-chat))/i;
+
 export type ReasoningWire = "flat" | "nested";
 export interface ReasoningChoices {
   choices: ModelVariantOption[];
@@ -114,7 +118,7 @@ export function reasoningCatalog(catalog: ModelCatalog, selection: (id: string) 
   }) };
 }
 
-export function reasoningBody(selected: ReasoningChoices | undefined, variant: string | undefined): Record<string, unknown> | undefined {
+export function reasoningBody(selected: ReasoningChoices | undefined, variant: string | undefined): { reasoning: { effort: string } } | { reasoning_effort: string } | undefined {
   if (!selected || !variant) return undefined;
   if (!selected.choices.some((choice) => choice.id === variant)) {
     throw new Error("Selected reasoning effort is unavailable for this model. Refresh models and choose a supported effort or use the provider default.");

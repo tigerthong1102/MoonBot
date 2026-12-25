@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // macOS TCC attributes the packaged embedded driver to StartupBot.
 // Agents use the stdio MCP proxy, which executes nothing; the host-owned daemon does.
 
@@ -41,7 +42,6 @@ const STANDALONE_SOCKET = path.join(
   "Library/Caches/cua-driver/cua-driver.sock",
 );
 const HOST_BUNDLE_ID = "ai.startupbot.desktop";
-// cua-driver 0.63 reads both as booleans ("0" and "false" both turn them off); "false" everywhere, as Linux needs.
 const CUA_ENV = { CUA_DRIVER_RS_TELEMETRY_ENABLED: "false", CUA_DRIVER_RS_UPDATE_CHECK: "false" };
 const execFileAsync = promisify(execFile);
 process.env.CUA_DRIVER_RS_TELEMETRY_ENABLED ??= "false";
@@ -253,11 +253,16 @@ async function attachStandalone(signal) {
     }
   }
   if (!(await socketAlive(STANDALONE_SOCKET))) return null;
+  return standaloneConnection(driver);
+}
+
+function standaloneConnection(driver) {
   return {
     mode: "standalone",
     socketPath: STANDALONE_SOCKET,
     mcpCommand: driver,
-    mcpArgs: ["mcp"],
+    // Cua 0.84 defaults to packed tools without a socket. Saved Steps needs individual actions.
+    mcpArgs: ["mcp", "--socket", STANDALONE_SOCKET],
     mcpEnv: { ...CUA_ENV },
   };
 }
@@ -290,7 +295,6 @@ async function startEmbedded(binary, signal) {
     // The SDK's default socket has the start's random id in it; a fixed one stays valid for a bridge that outlives a restart.
     socketPath: embeddedSocketPath(),
     approveCapabilityManifest: false,
-    approveSessionPolicy: false,
     dangerouslyBypassApprovals: false,
     environment: Object.entries(CUA_ENV).map(([name, value]) => ({ name, value })),
     inheritStderr: true,
@@ -363,14 +367,7 @@ export async function startCua({ attempt = 0 } = {}) {
       }
     }
   } else if (process.platform === "darwin" && (await socketAlive(STANDALONE_SOCKET))) {
-      // Never on Windows: the shared pipe belongs to whatever driver the user has, so it is never adopted implicitly.
-    nextConnection = {
-      mode: "standalone",
-      socketPath: STANDALONE_SOCKET,
-      mcpCommand: binary,
-      mcpArgs: ["mcp"],
-      mcpEnv: { ...CUA_ENV },
-    };
+    nextConnection = standaloneConnection(binary);
   } else {
     nextConnection = {
       mode: "unavailable",

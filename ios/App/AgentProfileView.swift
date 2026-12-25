@@ -15,6 +15,7 @@ struct AgentProfileView: View {
     @State private var crop: AvatarCrop
     @State private var voice: String
     @State private var speakReplies: Bool
+    @State private var animalPicker = false
     @State private var photo: PhotosPickerItem?
     @State private var prompt = ""
     @State private var voices: [Voice] = []
@@ -53,15 +54,15 @@ struct AgentProfileView: View {
     private var selectedInstance: Instance? {
         instances.first { $0.instanceId == selectedInstanceID }
     }
-    private var availableInstances: [Instance] { instances.filter(\.snapshot.isAvailable) }
+    private var availableInstances: [Instance] { instances.filter(\.hasConfirmedModelCatalog) }
     private var instanceChoices: [Instance] {
         guard let currentInstance = instances.first(where: { $0.instanceId == savedModel.instanceId }),
-              !currentInstance.snapshot.isAvailable
+              !currentInstance.hasConfirmedModelCatalog
         else { return availableInstances }
         return [currentInstance] + availableInstances
     }
     private var selectedModelChoices: [ModelChoice] {
-        guard let instance = selectedInstance else {
+        guard let instance = selectedInstance, instance.hasConfirmedModelCatalog else {
             return selectedModelID.isEmpty ? [] : [ModelChoice(id: selectedModelID, label: selectedModelID)]
         }
         var seen = Set<String>()
@@ -71,11 +72,12 @@ struct AgentProfileView: View {
             seen.insert(instance.models.default)
             choices.append(ModelChoice(
                 id: instance.models.default,
-                label: defaultOption?.label ?? instance.models.default
+                label: defaultOption?.label ?? instance.models.default,
+                tokenRates: instance.displayTokenRates(defaultOption)
             ))
         }
         for option in instance.models.options + (instance.models.otherModels ?? []) where seen.insert(option.id).inserted {
-            choices.append(ModelChoice(id: option.id, label: option.label))
+            choices.append(ModelChoice(id: option.id, label: option.label, tokenRates: instance.displayTokenRates(option)))
         }
         if !selectedModelID.isEmpty, seen.insert(selectedModelID).inserted {
             choices.append(ModelChoice(id: selectedModelID, label: selectedModelID))
@@ -83,8 +85,9 @@ struct AgentProfileView: View {
         return choices
     }
     private var effortLevels: [String] {
+        guard let instance = selectedInstance, instance.hasConfirmedModelCatalog else { return [] }
         var seen = Set<String>()
-        return (selectedInstance?.capabilities?.effortLevels ?? []).filter {
+        return (instance.capabilities?.effortLevels ?? []).filter {
             !$0.isEmpty && seen.insert($0).inserted
         }
     }
@@ -93,9 +96,9 @@ struct AgentProfileView: View {
     }
     private var canApplyModel: Bool {
         guard modelsLoaded, current.busy != true,
-              let selectedInstance, selectedInstance.snapshot.isAvailable
+              let selectedInstance, selectedInstance.hasConfirmedModelCatalog
         else { return false }
-        let modelIsOffered = selectedInstance.models.chatChoices(includeDefault: !session.isMobileAccount).contains(selectedModelID)
+        let modelIsOffered = selectedInstance.chatChoices(includeDefault: !session.isMobileAccount).contains(selectedModelID)
         let effortIsOffered = selectedEffort.map(effortLevels.contains) ?? true
         return modelIsOffered && effortIsOffered && modelDraft != savedModel
     }
@@ -126,7 +129,7 @@ struct AgentProfileView: View {
                                     ForEach(instanceChoices) { instance in
                                         Text(instanceLabel(instance))
                                             .tag(instance.instanceId)
-                                            .disabled(!instance.snapshot.isAvailable)
+                                            .disabled(!instance.hasConfirmedModelCatalog)
                                     }
                                 }
                                 .onChange(of: selectedInstanceID) { _, instanceID in
@@ -135,24 +138,19 @@ struct AgentProfileView: View {
                             }
 
                             let choices = selectedModelChoices
-                            let offered = selectedInstance?.models.chatChoices(includeDefault: !session.isMobileAccount) ?? []
+                            let offered = selectedInstance?.chatChoices(includeDefault: !session.isMobileAccount) ?? []
                             Group {
-                                if choices.count > 12 {
-                                    NavigationLink {
-                                        ModelSearchList(choices: choices, offered: offered, selected: $selectedModelID)
-                                    } label: {
+                                NavigationLink {
+                                    ModelSearchList(choices: choices, offered: offered, selected: $selectedModelID)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 8) {
                                         LabeledContent("Model", value: choices.first { $0.id == selectedModelID }?.label ?? selectedModelID)
-                                    }
-                                } else {
-                                    Picker("Model", selection: $selectedModelID) {
-                                        ForEach(choices) { option in
-                                            Text(option.label).tag(option.id)
-                                                .disabled(!offered.contains(option.id))
-                                        }
+                                        ModelPriceRows(rates: offered.contains(selectedModelID) ? choices.first { $0.id == selectedModelID }?.tokenRates : nil)
                                     }
                                 }
+                                .disabled(choices.isEmpty)
                             }
-                            .disabled(selectedInstance?.snapshot.isAvailable != true)
+                            .disabled(selectedInstance?.hasConfirmedModelCatalog != true)
 
                             if !effortLevels.isEmpty {
                                 Picker("Reasoning effort", selection: $selectedEffort) {
@@ -167,7 +165,7 @@ struct AgentProfileView: View {
                                 Label("Stop this bot before changing its model.", systemImage: "hourglass")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
-                            } else if selectedInstance?.snapshot.isAvailable != true {
+                            } else if selectedInstance?.hasConfirmedModelCatalog != true {
                                 Label("Choose an available provider to change this bot's model.", systemImage: "info.circle")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
@@ -194,12 +192,28 @@ struct AgentProfileView: View {
                         }
                         .listRowBackground(Color.clear)
 
+                        if crop == .mascot, let selected = current.mascotBody, AnimalCatalog.ids.contains(selected) {
+                            AnimalVariants(selected: selected, pick: chooseAnimal)
+                                .disabled(busy)
+                                .listRowBackground(Color.clear)
+                        }
+
                         Picker("Shape", selection: $crop) {
                             ForEach(AvatarCrop.allCases, id: \.self) { shape in
                                 Text(shape.label).tag(shape)
                             }
                         }
                         .pickerStyle(.segmented)
+
+                        Button { animalPicker = true } label: {
+                            Label { Text(verbatim: AnimalCatalog.title(AppLanguage.currentLocale)) } icon: { Image(systemName: "pawprint.fill") }
+                        }
+                        .disabled(busy || AnimalCatalog.items.isEmpty)
+                        .sheet(isPresented: $animalPicker) {
+                            AnimalPicker(selected: current.avatarCrop == .mascot ? current.mascotBody : nil) { id in
+                                chooseAnimal(id)
+                            }
+                        }
 
                         PhotosPicker(selection: $photo, matching: .images) {
                             Label("Upload image", systemImage: "photo.badge.plus")
@@ -313,6 +327,7 @@ struct AgentProfileView: View {
                     }
                 }
             }
+            .onAppear { ProductAnalytics.log(.agent) }
             .navigationTitle(session.isMobileAccount ? Text("Model") : Text("Bot settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -341,6 +356,19 @@ struct AgentProfileView: View {
             .onChange(of: photo) { _, item in
                 guard let item else { return }
                 Task { await upload(item) }
+            }
+        }
+    }
+
+    private func chooseAnimal(_ id: String) {
+        animalPicker = false
+        busy = true
+        Task {
+            defer { busy = false }
+            let patch = BotProfilePatch(avatarCrop: .mascot, mascotBody: id)
+            if let updated = await session.updateProfile(patch, for: current) {
+                crop = updated.avatarCrop ?? .mascot
+                baseline.crop = crop
             }
         }
     }
@@ -399,7 +427,7 @@ struct AgentProfileView: View {
     private func instanceLabel(_ instance: Instance) -> String {
         let base = instance.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = base.flatMap { $0.isEmpty ? nil : $0 } ?? instance.instanceId
-        return instance.snapshot.isAvailable ? name : "\(name) (Unavailable)"
+        return instance.hasConfirmedModelCatalog ? name : "\(name) (Unavailable)"
     }
 
     private func effortLabel(_ effort: String) -> String {
@@ -509,11 +537,18 @@ struct AgentProfileView: View {
     }
 }
 
+extension Instance {
+    func chatChoices(includeDefault: Bool) -> Set<String> {
+        hasConfirmedModelCatalog ? models.chatChoices(includeDefault: includeDefault) : []
+    }
+}
+
 extension ModelCatalog {
     func chatChoices(includeDefault: Bool) -> Set<String> {
-        var ids = Set(options.map(\.id))
+        var ids = Set(options.filter { !$0.isBlockedForChat }.map(\.id))
         if includeDefault { ids.insert(self.default) }
         ids.subtract(otherModels?.map(\.id) ?? [])
+        ids.subtract(options.filter(\.isBlockedForChat).map(\.id))
         return ids.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }
@@ -521,6 +556,7 @@ extension ModelCatalog {
 struct ModelChoice: Identifiable {
     let id: String
     let label: String
+    var tokenRates: ModelTokenRates? = nil
 
     func matches(_ query: String) -> Bool {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -542,15 +578,20 @@ private struct ModelSearchList: View {
                 selected = option.id
                 dismiss()
             } label: {
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(verbatim: option.label)
-                        if option.id != option.label {
-                            Text(verbatim: option.id).font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(verbatim: option.label)
+                            if option.id != option.label {
+                                Text(verbatim: option.id).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
+                        Spacer()
+                        Image(systemName: "checkmark")
+                            .opacity(selected == option.id ? 1 : 0)
+                            .accessibilityHidden(true)
                     }
-                    Spacer()
-                    if selected == option.id { Image(systemName: "checkmark") }
+                    ModelPriceRows(rates: offered.contains(option.id) ? option.tokenRates : nil)
                 }
                 .contentShape(Rectangle())
             }
@@ -560,7 +601,76 @@ private struct ModelSearchList: View {
         }
         .overlay { if matches.isEmpty { ContentUnavailableView.search(text: query) } }
         .navigationTitle("Model")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+    }
+}
+
+// Display-only pricing metadata. A missing or expired quote is never a free price.
+struct ModelPriceDisplay {
+    let input: String?
+    let output: String?
+    let contextLimit: Int?
+
+    init(rates: ModelTokenRates?, locale: Locale, now: Date) {
+        guard let rates, rates.isFresh(at: now) else {
+            input = nil
+            output = nil
+            contextLimit = nil
+            return
+        }
+        func amount(_ value: Double) -> String {
+            if value > 0 && value < 0.000001 {
+                return String(format: "%.3e", locale: locale, value)
+            }
+            return value.formatted(.number.locale(locale).precision(.significantDigits(1...12)))
+        }
+        func price(_ min: Double, _ max: Double?) -> String {
+            let lower = amount(min)
+            let range = max.flatMap { $0 != min ? lower + "–" + amount($0) : nil } ?? lower
+            return (rates.estimated == true ? "≈" : "") + range
+        }
+        input = price(rates.inputUsdPerMillion, rates.maxInputUsdPerMillion)
+        output = price(rates.outputUsdPerMillion, rates.maxOutputUsdPerMillion)
+        contextLimit = rates.maxContextExclusive
+    }
+}
+
+private struct ModelPriceRows: View {
+    let rates: ModelTokenRates?
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let now = Date()
+        let expiry = rates?.expiresAt.flatMap { $0.isFinite ? Date(timeIntervalSince1970: $0 / 1000) : nil }
+        TimelineView(.explicit([now] + (expiry.map { $0 > now ? [$0] : [] } ?? []))) { _ in
+            let display = ModelPriceDisplay(rates: rates, locale: locale, now: Date())
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text("INPUT")
+                    Spacer(minLength: 12)
+                    if let input = display.input { Text(verbatim: input).monospacedDigit() }
+                    else { Text("Unknown") }
+                }
+                HStack {
+                    Text("OUTPUT")
+                    Spacer(minLength: 12)
+                    if let output = display.output { Text(verbatim: output).monospacedDigit() }
+                    else { Text("Unknown") }
+                }
+                if display.input != nil {
+                    Text("USD / 1M tokens")
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    if let cap = display.contextLimit {
+                        Text("Input tokens below \(cap.formatted(.number.locale(locale)))")
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The setup check a bot runs from chat (app_settings doctor). The check list follows Hermes Agent's doctor (MIT,
 // Nous Research: DOCTOR_CHECKS in hermes_cli/doctor.py at 66f987f4137fd0ebab35ffc42fa26773601956d1), mapped onto what
 // StartupBot can look at.

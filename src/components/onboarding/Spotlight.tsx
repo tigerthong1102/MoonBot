@@ -211,7 +211,7 @@ export function Spotlight({
             <div className="text-[14px] leading-relaxed text-ink">
               {children}
             </div>
-            <div className="mt-2.5 flex items-center gap-3">
+            <div className={import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? "mt-2 flex flex-wrap items-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11" : "mt-2.5 flex items-center gap-3"}>
               {primary && (
                 <button
                   type="button"

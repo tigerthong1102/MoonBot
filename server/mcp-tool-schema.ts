@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Strict providers (OpenAI, xAI, Bedrock, Kimi…) refuse a tool schema whose root is not a plain `type: "object"`, failing
 // the whole turn; cua-driver 0.22.1 ships such a root on browser_prepare. Servers still validate calls against their own.
 import { fitToolSchema, type ToolSchemaProfile } from "./tool-schema-profile.ts";
@@ -147,7 +148,8 @@ export function fitToolListResult(result: unknown, profile: ToolSchemaProfile | 
 /** `ownTools`: listed after the child's on its last page, in place of any child tool of the same name. */
 /** `fitted`: a last step over each whole list (a single page), after the profile's. */
 export function createToolListNormalizer(profile?: ToolSchemaProfile, log?: (line: string) => void, ownTools: readonly JsonObject[] = [],
-  fitted: (tools: unknown[]) => unknown[] = (tools) => tools): {
+  fitted: (tools: unknown[]) => unknown[] = (tools) => tools,
+  filterTools: (tools: unknown[]) => unknown[] = (tools) => tools): {
   observeRequest: (line: string) => void;
   rewriteResponse: (line: string) => string;
 } {
@@ -180,16 +182,18 @@ export function createToolListNormalizer(profile?: ToolSchemaProfile, log?: (lin
 
       const own = frame.result.nextCursor ? [] : ownTools;
       const ownNames = new Set(ownTools.map((tool) => tool.name));
+      const original = frame.result.tools;
+      const eligible = filterTools(original);
       const listed: unknown[] = ownNames.size
-        ? [...frame.result.tools.filter((tool: unknown) => !isObject(tool) || !ownNames.has(tool.name)), ...own]
-        : frame.result.tools;
+        ? [...eligible.filter((tool: unknown) => !isObject(tool) || !ownNames.has(tool.name)), ...own]
+        : eligible;
       const profiled = profile ? fitToolList(listed, profile, log) : listed.map((tool: unknown) => {
         if (!isObject(tool)) return tool;
         const inputSchema = providerSafeInputSchema(tool.inputSchema);
         return inputSchema === tool.inputSchema ? tool : { ...tool, inputSchema };
       });
       const tools = frame.result.nextCursor ? profiled : fitted(profiled);
-      const changed = own.length > 0 || listed.length !== frame.result.tools.length || tools.length !== listed.length || tools.some((tool, index) => tool !== listed[index]);
+      const changed = tools.length !== original.length || tools.some((tool, index) => tool !== original[index]);
       return changed ? JSON.stringify({ ...frame, result: { ...frame.result, tools } }) : line;
     },
   };

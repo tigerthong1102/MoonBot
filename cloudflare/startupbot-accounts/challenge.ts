@@ -3,7 +3,8 @@ import { HTTPError } from "../control-plane/src/http";
 import { constantTimeEqual, digest, generateRandomString } from "../control-plane/src/standalone-crypto";
 
 const minute = 60_000;
-type Purpose = "signup" | "reset" | "email-otp" | "totp";
+type EmailPurpose = "signup" | "reset" | "legacy" | "mobile";
+type Purpose = EmailPurpose | "email-otp" | "totp";
 export interface Challenge {
   subject: string;
   challengeId: string;
@@ -24,6 +25,29 @@ export async function limit(env: Env, name: string, subject: string, max: number
   if (!result.meta.changes) throw new HTTPError(429, "rate_limited");
 }
 
+async function reserveSignup(env: Env) {
+  const [short, long] = await Promise.all([
+    digest(env, "limit", "public-mail-minute", "signup"),
+    digest(env, "limit", "public-mail-hour", "signup"),
+  ]);
+  // Charge both windows atomically for every signup. Later requests must not reveal
+  // whether a previous address already belonged to an account.
+  const result = await env.DB.prepare(`WITH windows(bucket, ceiling, duration) AS (
+      VALUES (?1, 30, ?3), (?2, 300, ?4)
+    )
+    INSERT INTO sb_auth_limit (bucket, attempts, expires)
+      SELECT bucket, 1, ?5 + duration FROM windows
+      WHERE NOT EXISTS (
+        SELECT 1 FROM sb_auth_limit l JOIN windows w USING (bucket)
+        WHERE l.expires > ?5 AND l.attempts >= w.ceiling
+      )
+    ON CONFLICT(bucket) DO UPDATE SET
+      attempts=CASE WHEN expires<=?5 THEN 1 ELSE attempts+1 END,
+      expires=CASE WHEN expires<=?5 THEN excluded.expires ELSE expires END`)
+    .bind(short, long, minute, 60 * minute, Date.now()).run();
+  if (result.meta.changes !== 2) throw new HTTPError(429, "rate_limited");
+}
+
 export async function cleanup(env: Env) {
   const now = Date.now();
   await env.DB.batch([
@@ -38,12 +62,14 @@ export async function challenge(env: Env, ctx: ExecutionContext, purpose: Purpos
   email: string, revision: string | null, eligible = true, language = "vi") {
   const mail = purpose !== "totp";
   if (mail) {
-    await limit(env, "send", email, 1);
-    await limit(env, "mail", email, 3, 15 * minute);
+    const prefix = purpose === "legacy" ? "legacy-" : "";
+    await limit(env, prefix + "send", email, 1);
+    await limit(env, prefix + "mail", email, 3, 15 * minute);
+    if (purpose === "signup" || purpose === "mobile") await reserveSignup(env);
   }
   const challengeId = generateRandomString(40);
   const id = await digest(env, "challenge", challengeId);
-  const subject = purpose === "signup" || purpose === "reset" ? await digest(env, purpose, email) : id;
+  const subject = purpose === "signup" || purpose === "reset" || purpose === "legacy" || purpose === "mobile" ? await digest(env, purpose, email) : id;
   const otp = mail ? generateRandomString(8, "0-9") : "";
   const hash = mail ? await digest(env, "otp", subject, id, otp) : null;
   // Even ineligible addresses take the same path, with an unusable challenge.
@@ -72,7 +98,7 @@ export function invalid(): never {
   throw new HTTPError(401, "invalid_credentials");
 }
 
-export async function attempt(env: Env, input: { purpose: "signup" | "reset"; email: string } | { challengeId: string }, code: string) {
+export async function attempt(env: Env, input: { purpose: EmailPurpose; email: string } | { challengeId: string }, code: string) {
   const byId = "challengeId" in input;
   const key = byId ? await digest(env, "challenge", input.challengeId) : await digest(env, input.purpose, input.email);
   const row = await env.DB.prepare(`UPDATE sb_challenge SET attempts=attempts+1

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Today } from "./Today";
 import { useSharedClock } from "@/lib/shared-clock";
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";

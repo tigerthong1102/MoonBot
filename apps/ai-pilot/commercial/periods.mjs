@@ -1,9 +1,18 @@
+import { promotions } from "./promotions.mjs";
 import { initializeRisk } from "./cost-risk.mjs";
 import { offers } from "./offers.mjs";
 import { randomUUID } from "node:crypto";
 import { Fault } from "../ledger.mjs";
 import { commissions } from "./commissions.mjs";
-import { planFor } from "./catalog.mjs";
+import { planFor, validAiBps } from "./catalog.mjs";
+
+export function requestDelay(get, owner, now) {
+  const row = get(
+    "SELECT created FROM requests WHERE owner=? AND created>? ORDER BY created DESC LIMIT 1 OFFSET 9",
+    owner, now - 60000,
+  );
+  return row ? Math.min(60000, row.created + 60000 - now) : 0;
+}
 
 export function requireState(ok, code = "review_required") {
   if (!ok) throw new Fault(409, code);
@@ -18,6 +27,9 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
   const run = (sql, ...args) => db.prepare(sql).run(...args);
   const all = (sql, ...args) => db.prepare(sql).all(...args);
   requireState(["sandbox", "live"].includes(environment));
+  const requireIndividualLedger = () =>
+    requireState(!get("SELECT 1 FROM sqlite_master WHERE name='bundle_authority'"), "separate_ledger_required");
+  requireIndividualLedger();
   db.exec("PRAGMA synchronous=FULL");
   const audit = (action, subject, detail) =>
     run(
@@ -28,6 +40,8 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
       JSON.stringify(detail),
     );
   ledger.tx(() => {
+    // A competing initializer can claim a fresh database before BEGIN IMMEDIATE.
+    requireIndividualLedger();
     db.exec(`
       CREATE TABLE IF NOT EXISTS ai_authority(singleton INTEGER PRIMARY KEY CHECK(singleton=1), environment TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS ai_usage_notices(version INTEGER PRIMARY KEY, first INTEGER NOT NULL,
@@ -40,6 +54,12 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
       ${contractsSchema}
       CREATE TABLE IF NOT EXISTS ai_periods(grantId TEXT PRIMARY KEY REFERENCES grants(id), plan TEXT NOT NULL,
         ceiling INTEGER, frozen INTEGER DEFAULT 0, fee INTEGER, tax INTEGER, invoice TEXT);
+      CREATE TABLE IF NOT EXISTS ai_paid_upgrades(
+        grantId TEXT PRIMARY KEY NOT NULL REFERENCES grants(id) DEFERRABLE INITIALLY DEFERRED,
+        previousGrantId TEXT UNIQUE NOT NULL REFERENCES grants(id),
+        payment TEXT UNIQUE NOT NULL REFERENCES grants(payment) DEFERRABLE INITIALLY DEFERRED,
+        previousEnd INTEGER NOT NULL, amount INTEGER NOT NULL, carryUsed INTEGER NOT NULL,
+        CHECK(grantId<>previousGrantId AND amount>0 AND carryUsed>=0));
       CREATE TABLE IF NOT EXISTS ai_commissions(payment TEXT PRIMARY KEY, affiliate TEXT, policy INTEGER,
         eligible INTEGER, amount INTEGER, state TEXT, releaseAt INTEGER, payout TEXT UNIQUE);
 
@@ -179,7 +199,7 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
       payment,
     );
   }
-  function grant(c, { payment, subscription, plan, start, end, fee, tax, invoice }) {
+  function grant(c, { payment, subscription, plan, start, end, fee, tax, invoice, confirmedInitialWindow = false }) {
     planFor(plan);
     return atomic(() => {
       ledger.requireOpen(c.owner);
@@ -199,10 +219,14 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
         Number.isSafeInteger(start) &&
           Number.isSafeInteger(end) &&
           end - start >= 28 * 86400000 &&
-          end - start <= 31 * 86400000,
+          // Dodo starts the first period when charging begins but calculates the
+          // next billing date on success. Keep both provider timestamps intact.
+          end - start <= 31 * 86400000 + (confirmedInitialWindow && !domestic ? 300000 : 0),
       );
       const existing = get(
-        "SELECT g.*,p.plan FROM grants g JOIN ai_periods p ON p.grantId=g.id WHERE g.payment=?",
+        `SELECT g.id,g.orderId,g.start,coalesce(u.previousEnd,g.end) AS end,p.plan
+         FROM grants g JOIN ai_periods p ON p.grantId=g.id
+         LEFT JOIN ai_paid_upgrades u ON u.previousGrantId=g.id WHERE g.payment=?`,
         payment,
       );
       if (existing) {
@@ -216,6 +240,11 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
         return existing.id;
       }
       requireState(!current.retired, "historical_payment_review");
+      const upgrade = get(
+        `SELECT u.* FROM ai_paid_upgrades u JOIN grants g ON g.id=u.previousGrantId
+         WHERE u.payment=? AND g.orderId=? AND g.owner=? AND g.end=?`,
+        payment, c.orderId, c.owner, start,
+      );
       const last = get("SELECT max(end) AS boundary FROM grants WHERE orderId=?", c.orderId).boundary;
       if (last === null) {
         requireState(current.session === payment && current.sku === p.id && !current.subscription);
@@ -225,7 +254,7 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
           !domestic &&
             last === start &&
             current.subscription === subscription &&
-            (current.nextPlan === plan ||
+            (upgrade || current.nextPlan === plan ||
               get(
                 "SELECT plan FROM ai_periods JOIN grants ON grants.id=grantId WHERE owner=? AND end=?",
                 c.owner,
@@ -233,7 +262,13 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
               ).plan === plan),
           "renewal_review",
         );
-      const id = randomUUID();
+      const promo = get("SELECT * FROM ai_promo_uses WHERE payment=?", payment);
+      const charged = upgrade?.amount ?? (p.amount - (promo?.amount ?? 0));
+      if (promo) requireState(!domestic && promo.owner === c.owner && promo.plan === p.id &&
+        promo.action === (upgrade ? "upgrade" : "checkout") && promo.subtotal - promo.amount === charged &&
+        (upgrade || last === null) && charged > 0 && validAiBps(p.aiBps), "payment_review");
+      const deduction = promo && !promo.funded ? promo.amount * p.aiBps : 0;
+      const id = upgrade?.grantId ?? randomUUID();
       run(
         "UPDATE ai_contracts SET subscription=?,nextPlan=CASE WHEN nextPlan=? THEN NULL ELSE nextPlan END WHERE orderId=?",
         subscription,
@@ -249,10 +284,10 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
         c.orderId,
         start,
         end,
-        p.allowance,
+        p.allowance - deduction - (upgrade?.carryUsed ?? 0),
       );
       run("INSERT INTO ai_periods(grantId,plan,fee,tax,invoice) VALUES(?,?,?,?,?)", id, p.id, fee, tax, invoice);
-      if (!domestic) referrals.accrue(c.owner, payment, p);
+      if (!domestic && (!promo || promo.allowReferral)) referrals.accrue(c.owner, payment, { ...p, amount: charged });
       if (get("SELECT 1 FROM ai_adjustment_holds WHERE payment=?", payment))
         freezeInTransaction(payment, "prior_adjustment");
       audit("grant", id, { payment, plan, start, end });
@@ -260,7 +295,25 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
     });
   }
   function freezeInTransaction(payment, reason) {
-    run("UPDATE ai_periods SET frozen=1 WHERE grantId IN (SELECT id FROM grants WHERE payment=?)", payment);
+    run(
+      `WITH RECURSIVE affected(id) AS (
+         SELECT id FROM grants WHERE payment=?
+         UNION
+         SELECT u.grantId FROM affected a JOIN ai_paid_upgrades u ON u.previousGrantId=a.id
+         JOIN grants g ON g.id=u.grantId
+         LEFT JOIN ai_periods p ON p.grantId=g.id
+         LEFT JOIN ai_contracts c ON c.orderId=g.orderId
+         LEFT JOIN ai_catalog k ON k.revision=c.revision
+         LEFT JOIN json_each(CASE WHEN json_valid(k.terms) THEN k.terms ELSE '[]' END) t
+           ON CASE WHEN t.type='object' THEN json_extract(t.value,'$.id')=p.plan END
+         LEFT JOIN ai_promo_uses m ON m.payment=u.payment
+         WHERE u.carryUsed<>0 OR u.amount+coalesce(m.amount,0) IS NOT json_extract(t.value,'$.amount')
+            OR g.credits IS NOT
+               (u.amount+CASE WHEN m.funded=1 THEN m.amount ELSE 0 END)*json_extract(t.value,'$.aiBps')
+       )
+       UPDATE ai_periods SET frozen=1 WHERE grantId IN (SELECT id FROM affected)`,
+      payment,
+    );
     run(
       "UPDATE ai_commissions SET state=CASE WHEN payout IS NOT NULL OR state IN ('paid','recover') THEN 'recover' ELSE 'withheld' END WHERE payment=?",
       payment,
@@ -271,9 +324,11 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
   function current(owner, now = Date.now()) {
     return get(
       `SELECT g.*,c.revision,p.plan,p.frozen,p.ceiling,c.state,c.renew,c.nextAt,c.nextPlan,
+      m.amount promoAmount,m.funded promoFunded,
       COALESCE((SELECT sum(a.held) FROM allocations a JOIN requests r ON r.owner=a.owner AND r.id=a.request
        WHERE a.grantId=g.id AND r.state='held'),0) pending
       FROM grants g JOIN ai_periods p ON p.grantId=g.id JOIN ai_contracts c ON c.orderId=g.orderId
+      LEFT JOIN ai_promo_uses m ON m.payment=g.payment
       WHERE c.retired=0 AND g.owner=? AND g.start<=? AND g.end>?`,
       owner,
       now,
@@ -288,6 +343,8 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
   }
   function requireAllowance(owner, grantId, amount, ceiling, now = Date.now()) {
     const g = active(owner, now);
+    if (get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hosted_upgrades'"))
+      requireState(!get("SELECT 1 FROM hosted_upgrades WHERE grantId=? AND state='pending'", g.id), "upgrade_pending");
     requireState(
       g.id === grantId &&
         Number.isSafeInteger(amount) &&
@@ -304,10 +361,7 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
       const g = requireAllowance(owner, grantId, amount, ceiling, now);
       requireState(!get("SELECT 1 FROM ai_controls WHERE scope=? AND paused=1", "model:" + model), "model_paused");
       catalog.admit(g, model, amount, now);
-      requireState(
-        get("SELECT count(*) n FROM requests WHERE owner=? AND created>?", owner, now - 60000).n < 10,
-        "rate_limit",
-      );
+      requireState(!requestDelay(get, owner, now), "rate_limit");
       coverage("dispatch", funds);
       ledger.assertRequestPayer(owner, id, "managed");
       run(
@@ -360,6 +414,7 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
     audit,
     catalog,
     referrals,
+    promotions: promotions({ db, get, run, ledger, audit }),
     contract,
     restartable,
     enabled,

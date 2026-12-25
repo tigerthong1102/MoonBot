@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { AlertTriangle } from "lucide-react";
 
@@ -29,7 +30,7 @@ export interface ConfirmDialogProps {
 }
 
 /**
- * Cancel is focused by default so a stray Enter never confirms. A modal Layer: on <body>, where the sidebar's translate
+ * Destructive confirmations focus Cancel without scrolling past the warning. A modal Layer on <body>, where the sidebar's translate
  * below md can't become the containing block, and above the modal that opened it, which then leaves Escape to it.
  */
 export function ConfirmDialog(props: ConfirmDialogProps) {
@@ -41,7 +42,6 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    cancelRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -53,7 +53,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         if (!controls?.length) { event.preventDefault(); dialogRef.current?.focus(); return; }
         const first = controls[0]!;
         const last = controls[controls.length - 1]!;
-        if (event.shiftKey && document.activeElement === first) {
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) {
           event.preventDefault();
           last.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
@@ -73,9 +73,14 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   // Capture the opener above before moving focus on open or pending changes.
   useEffect(() => {
     if (!open) return;
-    if (props.pending) dialogRef.current?.focus();
-    else cancelRef.current?.focus();
-  }, [open, props.pending]);
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (props.pending || (props.tone === "neutral" && dialog.scrollHeight > dialog.clientHeight)) {
+      dialog.focus({ preventScroll: true });
+    } else {
+      cancelRef.current?.focus({ preventScroll: true });
+    }
+  }, [open, props.pending, props.tone]);
 
   if (!open) return null;
 
@@ -83,7 +88,13 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     <Layer modal>
       <div
         className={`fixed inset-0 ${props.layer ?? "z-50"} flex items-center justify-center bg-black/55 p-3 sm:p-6`}
-        onMouseDown={(event) => event.target === event.currentTarget && onCancel()}
+        onMouseDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (props.pending) {
+            event.preventDefault();
+            dialogRef.current?.focus({ preventScroll: true });
+          } else onCancel();
+        }}
       >
         <ConfirmDialogCard ref={dialogRef} cancelRef={cancelRef} {...props} />
       </div>
@@ -137,7 +148,7 @@ export function ConfirmDialogCard({
           </div>
         </div>
       </div>
-      <div className="mt-5 flex flex-wrap justify-end gap-2 [&_button]:max-w-full max-sm:[&_button]:min-h-11">
+      <div className="mt-5 flex flex-wrap justify-end gap-2 [&_button]:max-w-full max-sm:[&_button]:min-h-[max(44px,2.75rem)] max-sm:[&_button]:min-w-[44px]">
         <button
           ref={cancelRef}
           type="button"

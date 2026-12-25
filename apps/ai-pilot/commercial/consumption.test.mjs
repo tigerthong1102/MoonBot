@@ -48,6 +48,15 @@ test("companion and web consume one paid allowance without changing personal or 
   assert.equal(response.status, 200, JSON.stringify(result));
   assert.equal(result.account, "a");
   assert.ok(result.commercial.used > 0);
+  const detail = await (await fetch(f.url+"/api/account-usage", {
+    headers: {authorization:"Bearer "+token,"x-startupbot-usage":"models-v1"},
+  })).json();
+  const dashboard = await (await f.call("/account-usage",cookie,{account:"a",details:"models-v1"})).json();
+  assert.deepEqual(detail.breakdown,dashboard.breakdown);
+  assert.equal(detail.breakdown.length,1);
+  assert.equal(detail.breakdown[0].source,"plan");
+  assert.equal(detail.breakdown[0].cost,result.commercial.used);
+  assert.equal(detail.breakdown[0].models[0].model,models[0]);
   assert.equal((await web()).commercial.used, result.commercial.used);
   assert.equal((await web()).available, before.available);
   assert.equal(s.active("b").spent, 0);

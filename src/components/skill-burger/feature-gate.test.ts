@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Settings → Features: Skill Burger off takes its chat card, its menu entries, its page and the bot panel's saved list
 // away. Nothing saved is touched, so on brings it all back.
 import { readFileSync } from "node:fs";

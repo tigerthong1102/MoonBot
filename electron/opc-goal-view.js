@@ -1,7 +1,9 @@
+import {investmentPanel} from "./opc-investment.js";
+import {marketPanel,suggestCompetitors} from "./opc-competitors.js";
 import {reading} from "./opc-reading.js";
 import {initiativeView,showTrial} from "./opc-initiative-view.js";
 import {skillPanel} from "./opc-skill-view.js";
-import {measurementSummary,needsReach,validReach} from "./opc-measurement.js";
+import {measurementSummary,needsReach,validReach,latestAdviceTurn,needsClarification} from "./opc-measurement.js";
 import {costPanel,showEstimate} from "./opc-cost-view.js";
 import {marginPanel} from "./opc-margin.js";
 import {roomPanel,speaker} from "./opc-room-view.js";
@@ -127,9 +129,31 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     },1000);
     try { await pending; } finally { active=false; clearInterval(timer); }
   }
+  const marketText=key=>t("kenGoal.company."+key);
+  let saveMarket=request;
+  const market=profile && !profile.revoked && marketPanel(data,{node,t:marketText,button,request:(...args)=>saveMarket(...args),locale});
   const conversation=o?.direct && o.advisory && o.status==="review" && !o.summary?.replaced?.length;
   const tracking=o?.direct && o.advisory && o.status==="accepted";
   box.append(node("h3",tracking?t("kenGoal.tracking"):conversation?t("kenGoal.direct"):"Ken · "+(o?states[o.status]:t("kenGoal.plan"))));
+  if (o?.roles?.length) {
+    const reports=o.roles.map(key=>o.answers.find(answer=>answer.key===key));
+    const pending=o.roles.filter((_,i)=>!reports[i]);
+    const issues=o.roles.filter((_,i)=>reports[i]?.warnings?.length);
+    const checked=reports.filter(r=>r?.checkedAt && !r.warnings?.length).length;
+    const panel=node("details");
+    panel.append(node("summary",t("kenGoal.statusTitle")+" · "+(reports.length-pending.length)+"/"+reports.length));
+    panel.open=!!issues.length;
+    const list=keys=>keys.map(k=>names[k]??k).join(" · ");
+    line(t("kenGoal.statusChecked"),checked+"/"+reports.length,panel);
+    if (issues.length) line(t("kenGoal.company.blocker"),list(issues),panel);
+    else if (o.status==="blocked") line(t("kenGoal.company.blocker"),o.reason?t(o.reason)??states.blocked:states.blocked,panel);
+    if (!data.paused && !data.stale && !["rejected","stopped","blocked"].includes(o.status)) {
+      const next=issues.length?t("kenGoal.checkFirst")+" · "+list(issues):o.status==="proposed"?t("kenGoal.approve"):
+        pending.length?list(pending):o.status==="accepted"?t("kenGoal.tracking"):t("kenGoal.review");
+      line(t("kenGoal.next"),next,panel);
+    }
+    box.append(panel);
+  }
   for (const previous of data.previousGoals??[]) {
     const history=node("details");
     history.dataset.kenArchive="";
@@ -154,7 +178,11 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       line(t("kenGoal.verified"),answer.exact,history);
     }
     if (previous.advisory && previous.summary?.replaced?.length) history.append(node("p",t("kenGoal.invalidAnswer")));
-    else line(t("kenGoal.previous"),previous.summary?.decision,history);
+    else {
+      const pin=previous.trackTurn?previous.room[previous.trackTurn-1]:undefined;
+      line(t("kenGoal.previous"),pin?.answer??previous.summary?.decision,history);
+      if (pin) line(t("kenGoal.answer"),previous.summary?.decision,history);
+    }
     if (previous.direct) for (const turn of previous.room??[]) {
       if (turn.status!=="answered") continue;
       line(t("kenGoal.owner"),turn.question,history);
@@ -164,6 +192,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     history.append(node("p",previous.model+" · "+previous.calls.length+" "+t("kenGoal.calls")));
     if (previous.costReview) showEstimate(history,previous.costReview,{node,t,locale});
     box.append(history);
+  }
+  if (market) {
+    market.open=!!goalDraft?.marketOpen;
+    box.append(market);
   }
   if (o?.initiative) return initiativeView(data,{box,t,node,button,line,checkbox,launch,request,scope,locale,show});
   if (data.location) displayPlace(data.location,{line,t,box,node});
@@ -175,12 +207,15 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     const goal=node("textarea");
     const checks=new Map();
     function savePlace(action,fields) {
-      const draft={goal:goal.value,model:draftModel(),...(preference().skill===null?{skipSkill:true}:{}),roles:specialistIds.filter(k=>checks.get(k).checked)};
+      const previous=action==="competitorArea" && data.marketArea && marketText("marketPrompt").replace("◇",()=>data.marketArea);
+      const text=previous ? goal.value.split("\n").filter(line=>line!==previous).join("\n") : goal.value;
+      const draft={goal:text,investment:investment.snapshot(),marketOpen:market?.open,model:draftModel(),...(preference().skill===null?{skipSkill:true}:{}),roles:specialistIds.filter(k=>checks.get(k).checked)};
       return request(action,fields,saved=>{
         const same=saved.id===id && saved.revision===revision+1 && saved.profile.updatedAt===profile.updatedAt;
         show(saved,same?draft:undefined);
       });
     }
+    saveMarket=savePlace;
     goal.value=goalDraft?.goal??profile.goal;
     goal.maxLength=400;
     const description=node("label",t("kenGoal.goal"));
@@ -188,14 +223,20 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     const {select:model,refresh,status,selected,draftModel}=localModelPicker({node,t,api,initial:goalDraft?.model});
     const field=node("label",t("kenGoal.installedModel"));
     field.append(model);
-    box.append(description,field,node("p",t("kenGoal.context")));
+    box.append(description);
+    const investment=investmentPanel(box,{node,t,locale,draft:goalDraft?.investment,
+      previous:data.previousGoals?.[0]?.goal,onChange:()=>update()});
+    const brief=()=>investment.compose(goal.value);
+    const refreshMarket=suggestCompetitors({goal,t:marketText,node,marketArea:data.marketArea,competitors:data.competitors,button,parent:box,update:()=>update()});
+    box.append(field,node("p",t("kenGoal.context")));
     box.append(node("p",t("kenGoal.scope")));
     if (profile.template) box.append(node("p",t("useBusiness")+" · "+
       (profile.template === "custom" ? profile.businessLabel : t(profile.template))));
-    const direct=button(t("kenGoal.direct"),()=>launch("kenPlan",{...preference(),autoTeam:true,direct:true,goal:goal.value.trim(),model:selected()}));
-    const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{...preference(),autoTeam:true,goal:goal.value.trim(),model:selected()}));
+    const direct=button(t("kenGoal.direct"),()=>launch("kenPlan",{...preference(),autoTeam:true,direct:true,goal:brief(),model:selected()}));
+    const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{...preference(),autoTeam:true,goal:brief(),model:selected()}));
     placeEditor({box,companySelect,location:data.location,t,node,button,request:savePlace,scope});
     const manual=node("details");
+    manual.dataset.kenRoles="";
     manual.append(node("summary",t("kenGoal.chooseRoles")),node("p",t("kenGoal.quoteDisclosure")));
     box.append(manual);
     field.after(refresh,status);
@@ -211,13 +252,16 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     manual.append(node("p",t("kenGoal.local")));
     const plan=button(t("kenGoal.ask"),()=>{
       const roles=specialistIds.filter(k=>checks.get(k).checked);
-      void launch("kenPlan",{...preference(),roles,model:selected(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
+      void launch("kenPlan",{...preference(),roles,model:selected(),goal:brief(),publicResearch:roles.includes("research")});
     },manual);
-    const preference=skillPanel({node,t,box,api,scope,goal,button,selected,launch,savePlace,data,skipSkill:goalDraft?.skipSkill});
+    const {preference,refresh:refreshSkills}=skillPanel({node,t,box,api,scope,brief,button,selected,launch,savePlace,data,skipSkill:goalDraft?.skipSkill});
     box.append(node("p",t("kenGoal.lead.scope")));
-    const lead=button(t("kenGoal.lead.start"),()=>launch("kenLead",{...preference(),goal:goal.value.trim(),model:selected(),localDrafts:true,limit:6}));
+    const lead=button(t("kenGoal.lead.start"),()=>launch("kenLead",{...preference(),goal:brief(),model:selected(),localDrafts:true,limit:6}));
     const update=()=>{
-      const unavailable=!selected() || !goal.value.trim();
+      refreshMarket();
+      const text=brief();
+      refreshSkills(text);
+      const unavailable=!selected() || !text || text.length>400;
       lead.disabled=direct.disabled=auto.disabled=unavailable;
       plan.disabled=unavailable || ![...checks.values()].some(c=>c.checked);
     };
@@ -225,11 +269,18 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     update();
     return box;
   }
+  const turnNumber=conversation?latestAdviceTurn(o):tracking?o.trackTurn:undefined;
+  const chosen=turnNumber?o.room[turnNumber-1]:undefined;
+  const ready=chosen?.target==="ken" && chosen.status==="answered" && !!chosen.answer;
   if (o.summary) {
     const summary=node("section");
     summary.dataset.kenDecision="";
     if (o.advisory && o.summary.replaced?.length) summary.append(node("p",t("kenGoal.invalidAnswer")));
-    else {
+    else if (chosen) {
+      line(t("kenGoal.owner"),chosen.question,summary);
+      if (ready) line(t("kenGoal.answer"),chosen.answer,summary);
+      else summary.append(node("p",t(chosen.status==="unverified"?"kenGoal.unverifiedReply":"kenGoal.noReply")));
+    } else {
       if (o.summary.replaced?.length) summary.append(node("p",t("kenGoal.unverifiedSummary")));
       line(t(o.advisory?"kenGoal.answer":"kenGoal.recommendation"),o.summary.decision,summary);
     }
@@ -238,7 +289,13 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     box.append(summary);
   }
   if (o.skill) line(t("kenGoal.skills"),o.skill.name+" · "+o.skill.source);
-  const requestLine=line(t(o.direct?"kenGoal.owner":"goalField"),o.goal);
+  const original=chosen?node("details"):box;
+  if (chosen) {
+    original.append(node("summary",t("kenGoal.previous")));
+    box.append(original);
+  }
+  const requestLine=line(t(o.direct?"kenGoal.owner":"goalField"),o.goal,original);
+  if (chosen) line(t("kenGoal.answer"),o.summary.decision,original);
   if (requestLine) requestLine.dataset.owner="";
   if (o.autoTeam && (!o.advisory || o.locality)) line(t("kenGoal.locationStep"),o.locality?.check??t("kenGoal.noArea"));
   const tokens=o.calls.reduce((n,c)=>n+[c.input,c.output].filter(x=>Number.isSafeInteger(x) && x>0).reduce((a,b)=>a+b,0),0);
@@ -354,17 +411,19 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       o.answers.some(a=>a.film && !a.warnings?.length)) box.append(marginPanel(node,t,locale));
   if (o.autoTeam && (o.team || (o.advisory && !o.summary?.replaced?.length)) &&
       ["review","accepted"].includes(o.status) && !data.paused && !data.stale)
-    box.append(roomPanel(o,{node,t,names,scope,button,request,launch}));
-  if (conversation && !data.paused && !data.stale) {
+    box.append(roomPanel(o,{node,t,locale,names,scope,button,request,launch}));
+  if (conversation && (!turnNumber || ready) && !needsClarification(o) && !data.paused && !data.stale) {
     const track=node("details");
     track.append(node("summary",t("kenGoal.trackDecision")),node("p",t("kenGoal.trackScope")));
-    line(t("kenGoal.answer"),o.summary.decision,track);
-    button(t("kenGoal.confirmTracking"),()=>request("kenAccept",{...scope,checkedFacts:true}),track);
+    if (ready) line(t("kenGoal.owner"),chosen.question,track);
+    line(t("kenGoal.answer"),ready?chosen.answer:o.summary.decision,track);
+    const target=ready?{trackTurn:turnNumber}:{};
+    button(t("kenGoal.confirmTracking"),()=>request("kenAccept",{...scope,...target,checkedFacts:true}),track);
     box.append(track);
   }
   if (!conversation && o.status==="review" && !data.paused && !data.stale) {
     const check=checkbox(box,t("checkedFacts"));
-    check.disabled=!!(o.advisory && o.summary?.replaced?.length);
+    check.disabled=needsClarification(o) || !!(o.advisory && o.summary?.replaced?.length);
     const accept=button(t("accept"),()=>request("kenAccept",{...scope,checkedFacts:check.checked}));
     accept.disabled=true;
     check.onchange=()=>{accept.disabled=check.disabled || !check.checked || o.answers.some(a=>a.warnings?.length);};

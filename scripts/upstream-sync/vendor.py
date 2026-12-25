@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a single-parent vendor commit from an audited tree in a separate Git store."""
 import argparse
+from contextlib import redirect_stdout
 import hashlib
 import json
 import os
@@ -8,6 +9,9 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import sys
+
+from snapshot import label_for, metadata
 
 
 def git(repo, *args, data=None, env=None):
@@ -55,11 +59,24 @@ def main():
     pin, tree = policy["upstream_sha"], policy["upstream_tree"]
     for oid in (pin, tree, args.parent, args.baseline):
         require(re.fullmatch("[a-f0-9]{40}", oid), "Use full immutable Git IDs")
-    require(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", args.release), "Unexpected release tag")
+    label_for(policy, args.release)
+    require(lines(src, "rev-parse", "--is-bare-repository") == "true", "Use a bare source store")
+    require(lines(src, "cat-file", "-t", pin) == "commit", "Expected a source commit")
     require(args.ref.startswith("refs/heads/vendor/"), "Only a local vendor ref can be updated")
     git(dst, "check-ref-format", args.ref)
     git(dst, "merge-base", "--is-ancestor", args.parent, args.baseline)
     require(lines(src, "rev-parse", pin + "^{tree}") == tree, "Policy targets different source tree")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "compliance"))
+    from guard import Guard, enforce
+    gate = Guard()
+    require(args.parent == gate.policy["previousVendor"], "Unapproved vendor parent")
+    manifest = f"scripts/upstream-sync/policy/{args.release}.json"
+    require(git(dst, "cat-file", "blob", f"{args.baseline}:{manifest}") == policy_bytes,
+            "Exclusion manifest differs from the frozen destination")
+    with redirect_stdout(sys.stderr):
+        enforce(gate.presync(src, policy))
+    expected = gate.policy["imports"][pin]["vendor"]
+    epoch = lines(src, "show", "-s", "--format=%ct", pin)
     before = entries(src, pin)
     allowed = dict(before)
     removed = set()
@@ -82,6 +99,8 @@ def main():
         git(src, "update-index", "--force-remove", "-z", "--stdin", data=removals, env=env)
         filtered = git(src, "write-tree", env=env).decode().strip()
         require(entries(src, filtered) == allowed, "Filtered tree differs from policy")
+        predicted = metadata(policy_bytes, args.parent, args.release, filtered, epoch)
+        require(predicted["vendor"] == expected, "Filtered commit differs from reviewed snapshot")
         # Pack only objects reachable from the filtered tree. Never fetch a raw commit into product.
         pack = Path(tmp) / "filtered.pack"
         with pack.open("wb") as out:
@@ -91,7 +110,7 @@ def main():
             subprocess.run(["git", "-C", dst, "index-pack", "--stdin", "--strict"],
                            stdin=inp, stdout=subprocess.DEVNULL, check=True)
     require(entries(dst, filtered) == allowed, "Transferred tree failed verification")
-    timestamp = lines(src, "show", "-s", "--format=%ct", pin) + " +0000"
+    timestamp = epoch + " +0000"
     identity = dict(os.environ)
     for role in ("AUTHOR", "COMMITTER"):
         identity["GIT_" + role + "_DATE"] = timestamp
@@ -101,12 +120,15 @@ def main():
     message = (f"Vendor OpenMausBot OSS {args.release}\n\nUpstream: {pin}\n"
                f"Source-tree: {tree}\nExclusion-policy-sha256: {digest}\n").encode()
     commit = git(dst, "commit-tree", filtered, "-p", args.parent, data=message, env=identity).decode().strip()
+    require(commit == expected, "Unexpected vendor identity or metadata")
     lookup = subprocess.run(["git", "-C", dst, "show-ref", "--verify", "--quiet", args.ref])
     require(lookup.returncode in (0, 1), "Cannot read local vendor ref")
     old = lines(dst, "rev-parse", args.ref) if lookup.returncode == 0 else "0" * 40
     require(old in (args.parent, commit, "0" * 40), "Ref points to a different snapshot")
     git(dst, "update-ref", args.ref, commit, old)
-    print(json.dumps(dict(upstream_sha=pin, upstream_tree=tree, vendor_sha=commit, vendor_tree=filtered,
+    print(json.dumps(dict(upstream_repository=gate.policy["repository"], previous_upstream_sha=gate.policy["previousOriginal"],
+                          exclusion_manifest=manifest, upstream_sha=pin, upstream_tree=tree,
+                          vendor_sha=commit, vendor_tree=filtered,
                           vendor_parent=args.parent, destination_baseline=args.baseline, release=args.release,
                           included_paths=len(allowed), excluded_paths=len(removed), policy_sha256=digest), indent=2))
 

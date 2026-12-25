@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 type Thread = { threadId: string };
 const positions = new WeakMap<readonly Thread[], Map<string, number>>();
 
@@ -24,15 +25,18 @@ export function taskInSnapshot<T extends Thread>(tasks: readonly T[] | undefined
 }
 
 /** A matching cached position proves membership even when an earlier duplicate has appeared. */
-export function hasThread(tasks: readonly Thread[] | undefined, threadId: string): boolean {
-  if (!tasks) return false;
+export function threadPosition(tasks: readonly Thread[] | undefined, threadId: string): number | undefined {
+  if (!tasks) return undefined;
   const previous = positions.get(tasks);
-  if (!previous) return index(tasks).has(threadId);
+  if (!previous) return index(tasks).get(threadId);
   const at = previous.get(threadId);
-  if (at !== undefined && tasks[at]?.threadId === threadId) return true;
-  const exists = tasks.some((task) => task.threadId === threadId);
-  if (exists) index(tasks);
-  return exists;
+  if (at !== undefined && tasks[at]?.threadId === threadId) return at;
+  if (tasks.some((task) => task.threadId === threadId)) return index(tasks).get(threadId);
+  return undefined;
+}
+
+export function hasThread(tasks: readonly Thread[] | undefined, threadId: string): boolean {
+  return threadPosition(tasks, threadId) !== undefined;
 }
 
 export function busyThreads<T extends Thread & { busy?: boolean }>(tasks: readonly T[], claimed: { has(threadId: string): boolean }, counts: (task: T) => boolean): number {

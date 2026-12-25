@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { RoutineCheck, RoutineScriptRun } from "../shared/routines.ts";
 import type { CheckHold } from "./routine-check-pacing.ts";
 import type { SleepReads } from "./routine-due.ts";

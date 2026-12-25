@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Stage the macOS CUA executable and native SDK outside ASAR. The npm SDK does
 // not ship the `cua-driver` CLI, so packaging fails loudly without one.
 // Build the pinned CUA source with the checked macOS accessibility patch.
@@ -23,9 +24,9 @@ const dependencyRoot = join(sdkRoot, "..", "..");
 const sdkPackage = JSON.parse(await readFile(join(sdkRoot, "package.json"), "utf8"));
 const expectedVersion = String(sdkPackage.version);
 const release = {
-  version: "0.63.3",
-  revision: "4d37ba81f116c42285254bfcd6c8bc0c784ec8e2",
-  sha256: "3b8b5919def435122ad3eb8e24215ac435b5cc93db9b8d9a26b571288a8aaba2",
+  version: "0.84.0",
+  revision: "726aaefa9ac39c8f6323d3f0aad142f61cc09a5e",
+  sha256: "24e9f78ae7ac1b8b04c7217f6731e911c276b5975616582b48bba1a5ee631c31",
 };
 const proofVersion = "startupbot-ax-proof-v1";
 const patchFile = join(root, "third_party", "cua-driver", "macos-saved-steps.patch");
@@ -82,7 +83,7 @@ async function patchedBinary() {
     await buildCommand(rustup, ["toolchain", "install", "1.97.1", "--profile", "minimal", ...targets.flatMap((target) => ["--target", target])], cwd);
     // Cargo can find an unrelated Homebrew rustc on PATH, even under rustup run.
     const compiler = await run(rustup, ["which", "--toolchain", "1.97.1", "rustc"]);
-    const buildEnv = { ...process.env, RUSTC: compiler.stdout.trim() };
+    const buildEnv = { ...process.env, RUSTC: compiler.stdout.trim(), CUA_DRIVER_GIT_SHA: release.revision };
     const binaries = [];
     for (const target of targets) {
       await buildCommand(rustup, ["run", "1.97.1", "cargo", "build", "--locked", "--release", "-p", "cua-driver", "--target", target], cwd, buildEnv);

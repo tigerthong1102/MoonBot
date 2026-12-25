@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createReadStream } from "node:fs";
 import { z } from "zod";
 

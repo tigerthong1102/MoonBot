@@ -1,4 +1,4 @@
-// Real HTTP + stdio MCP contract tests; tools write only in a fresh temporary directory.
+/* Modified for StartupBot. */ // Real HTTP + stdio MCP contract tests; tools write only in a fresh temporary directory.
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
@@ -1695,7 +1695,7 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     await f.start({ integrations: integrations(42) });
     expect(await f.completed()).toMatchObject({ ok: true });
     const names = f.requests[0].tools!.map((tool) => tool.function.name);
-    expect(names).toHaveLength(115);
+    expect(names).toHaveLength(114);
     expect(names).toContain("ask_user");
     expect(names).toEqual(expect.arrayContaining(syntheticToolNames("agents_agent", 42)));
     expect(names).toEqual(expect.arrayContaining(["computer_click", "computer_type_text", "computer_get_window_state"]));
@@ -1708,7 +1708,7 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     const warn = console.warn;
     console.warn = () => {};
     try {
-      await f.start({ integrations: integrations(51, { composio: catalog(syntheticToolNames("router", 14)), device: catalog(syntheticToolNames("phone", 23)) }) });
+      await f.start({ integrations: integrations(51, { composio: catalog(syntheticToolNames("router", 15)), device: catalog(syntheticToolNames("phone", 23)) }) });
       expect(await f.completed()).toMatchObject({ ok: true });
     } finally { console.warn = warn; }
     const names = f.requests[0].tools!.map((tool) => tool.function.name);
@@ -1725,12 +1725,12 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     const warn = console.warn;
     console.warn = () => {};
     try {
-      await f.start({ integrations: integrations(51, { composio: catalog(syntheticToolNames("router", 14)), device: catalog(syntheticToolNames("phone", 23)) }) });
+      await f.start({ integrations: integrations(51, { composio: catalog(syntheticToolNames("router", 15)), device: catalog(syntheticToolNames("phone", 23)) }) });
       await f.completed();
     } finally { console.warn = warn; }
     expect(f.requests[0].tools!.map((tool) => tool.function.name)).not.toContain("device_phone_1");
     expect(f.recorder.events.filter((event) => event.type === "runtime.notice").map((event) => (event as { message: string }).message))
-      .toEqual([`"composio" listed 13 of 14 tools, "data" listed 0 of 5 tools, "device" listed 0 of 23 tools up front this turn; the rest are reached through the tool search.`]);
+      .toEqual([`"composio" listed 14 of 15 tools, "data" listed 0 of 5 tools, "device" listed 0 of 23 tools up front this turn; the rest are reached through the tool search.`]);
   });
 
   it("says which tools the search holds when the model calls one of them directly with malformed arguments", async () => {
@@ -1741,7 +1741,7 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     const warn = console.warn;
     console.warn = () => {};
     try {
-      await f.start({ integrations: integrations(51, { composio: catalog(syntheticToolNames("router", 14)), device: catalog(syntheticToolNames("phone", 23)) }) });
+      await f.start({ integrations: integrations(51, { composio: catalog(syntheticToolNames("router", 15)), device: catalog(syntheticToolNames("phone", 23)) }) });
       await f.completed();
     } finally { console.warn = warn; }
     expect(f.recorder.events.filter((event) => event.type === "runtime.notice")).toHaveLength(1);
@@ -1749,13 +1749,13 @@ describe("a turn with the person's Windows computer, the built-in browser and th
 
   it("reaches a configured server past the limit through the tool search, says so in one line, and keeps the bot's tool budget", async () => {
     const f = await fixture((_body, response) => answer(response));
-    await f.start({ botId: "mira", integrations: integrations(42, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }) });
+    await f.start({ botId: "mira", integrations: integrations(42, { custom: { notes: catalog(syntheticToolNames("note", 15)) } }) });
     expect(await f.completed()).toMatchObject({ ok: true });
     const names = f.requests[0].tools!.map((tool) => tool.function.name);
-    expect(names).toHaveLength(118);
+    expect(names).toHaveLength(117);
     expect(names.slice(-4)).toEqual(["mcp_search_tools", "mcp_describe_tool", "mcp_call_tool", "ask_user"]);
     expect(f.recorder.events.filter((event) => event.type === "runtime.notice")).toEqual([]);
-    expect(toolBudgetOf("mira")).toEqual({ limit: 128, listed: 117, servers: [{ name: "notes", tools: 14, direct: false }] });
+    expect(toolBudgetOf("mira")).toEqual({ limit: 128, listed: 116, servers: [{ name: "notes", tools: 15, direct: false }] });
   });
 
   it("lists fewer tools once when the provider names a lower limit, learns it for the next turn, and runs the turn", async () => {
@@ -1767,17 +1767,17 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     const warn = console.warn;
     console.warn = () => {};
     try {
-      await f.start({ botId: "ines", integrations: integrations(42, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }) });
+      await f.start({ botId: "ines", integrations: integrations(42, { custom: { notes: catalog(syntheticToolNames("note", 15)) } }) });
       expect(await f.completed()).toMatchObject({ ok: true });
     } finally { console.warn = warn; }
-    expect(f.requests.map((request) => request.tools!.length)).toEqual([118, 110]);
+    expect(f.requests.map((request) => request.tools!.length)).toEqual([117, 110]);
     expect(f.requests[1].tools!.map((tool) => tool.function.name).slice(-4)).toEqual(["mcp_search_tools", "mcp_describe_tool", "mcp_call_tool", "ask_user"]);
     expect(f.recorder.events).toContainEqual(expect.objectContaining({ type: "runtime.notice",
       message: `To keep the tool list short, the tools of "notes" are reached through the tool search this turn.` }));
     expect(f.recorder.events.some((event) => event.type === "runtime.error")).toBe(false);
-    expect(toolBudgetOf("ines")).toMatchObject({ limit: 110, servers: [{ name: "notes", tools: 14, direct: false }] });
+    expect(toolBudgetOf("ines")).toMatchObject({ limit: 110, servers: [{ name: "notes", tools: 15, direct: false }] });
 
-    await f.start({ botId: "ines", integrations: integrations(42, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }) });
+    await f.start({ botId: "ines", integrations: integrations(42, { custom: { notes: catalog(syntheticToolNames("note", 15)) } }) });
     await f.recorder.until((event) => event.type === "turn.completed" && f.requests.length === 3);
     expect(f.requests[2].tools).toHaveLength(110);
   });
@@ -1794,11 +1794,11 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     const warn = console.warn;
     console.warn = () => {};
     try {
-      await f.start({ botId: "noor", integrations: integrations(42, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }) });
+      await f.start({ botId: "noor", integrations: integrations(42, { custom: { notes: catalog(syntheticToolNames("note", 15)) } }) });
       await f.completed();
     } finally { console.warn = warn; }
     expect(f.recorder.events.filter((event) => event.type === "runtime.notice").map((event) => (event as { message: string }).message))
-      .toEqual([`"composio" listed 4 of 7 tools, "data" listed 0 of 5 tools up front this turn; the rest are reached through the tool search.`,
+      .toEqual([`"composio" listed 5 of 7 tools, "data" listed 0 of 5 tools up front this turn; the rest are reached through the tool search.`,
         `To keep the tool list short, the tools of "notes" are reached through the tool search this turn.`]);
   });
 });

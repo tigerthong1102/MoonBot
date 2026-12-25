@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ReportDelivery } from "./report-delivery.ts";
 // The Today page's wire shape: what a person's bots finished in a window,
 // what only the person can unblock, and an estimate of the time it saved.

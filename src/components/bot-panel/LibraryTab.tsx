@@ -1,3 +1,5 @@
+// Modified for StartupBot.
+import {DesktopRow} from "../BrowserDesktopRows";
 import { AppWindow, ChevronDown, FileText, Globe } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
@@ -53,6 +55,7 @@ export function LibraryTab({ bot, onOpened }: { bot: Bot; onOpened?: () => void 
   if (pages.length + apps.length + shared.length + unshared.length === 0) {
     return (
       <div data-panel-tabpanel="library" className={panelTabStackCls}>
+        {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && <DesktopRow anchor="library-files" name={t("sidebar.nav.files")}/>}
         <p data-panel-empty="library" className="px-3 py-7 text-center text-[13px] leading-[18px] text-ink-tertiary">
           {t("botPanel.library.empty")}
         </p>

@@ -1,3 +1,6 @@
+// Modified for StartupBot.
+import { HTTPError } from "./http-error";
+export { HTTPError };
 import { z } from "zod";
 
 import type { ControlPlaneConfig } from "./config";
@@ -14,15 +17,6 @@ const MAX_API_BODY_BYTES = 16 * 1024;
 const BODYLESS_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const ALLOWED_CORS_METHODS = new Set(["GET", "POST", "DELETE"]);
 const ALLOWED_CORS_HEADERS = new Set(["authorization", "content-type"]);
-
-export class HTTPError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly code: string,
-  ) {
-    super(code);
-  }
-}
 
 export function json(value: JSONValue, status = 200): Response {
   return new Response(JSON.stringify(value), { status, headers: JSON_HEADERS });

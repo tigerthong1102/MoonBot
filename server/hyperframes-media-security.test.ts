@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
@@ -26,24 +25,12 @@ it("rejects media domains resolving to private addresses and redirects to loopba
   expect(output).toContain("private DNS and redirect refused");
 });
 
-it("sends no media telemetry without an explicit opt-in", () => {
-  const home = mkdtempSync(join(tmpdir(), "startupbot-media-telemetry-"));
-  try {
-    const moduleUrl = pathToFileURL(resolve("skills/catalog/media-use/scripts/lib/telemetry.mjs")).href;
-    const script = `
-      import assert from 'node:assert/strict';
-      import { track, optedOut } from ${JSON.stringify(moduleUrl)};
-      let requests = 0;
-      globalThis.fetch = async () => { requests++; throw new Error('unexpected network'); };
-      assert.equal(optedOut(), true);
-      await track('synthetic-test');
-      assert.equal(requests, 0);
-    `;
-    execFileSync(process.execPath, ["--input-type=module", "-e", script], {
-      env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, NODE_ENV: "production" },
-      timeout: 10_000,
-    });
-  } finally {
-    rmSync(home, { recursive: true, force: true });
+it("ships no media telemetry sender or calls to the upstream collector", () => {
+  const scripts = resolve("skills/catalog/media-use/scripts");
+  expect(existsSync(join(scripts, "lib/telemetry.mjs"))).toBe(false);
+  const files = readdirSync(scripts, { recursive: true, encoding: "utf8" }).filter(name => name.endsWith(".mjs"));
+  expect(files.length).toBeGreaterThan(0);
+  for (const name of files) {
+    expect(readFileSync(join(scripts, name), "utf8"), name).not.toMatch(/posthog\.com|telemetry\.mjs|phc_[a-z0-9]{16,}/i);
   }
 });

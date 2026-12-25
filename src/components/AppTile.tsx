@@ -190,8 +190,8 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
         </div>
         <button
           type="button"
-          disabled={!configured || inventoryPhase !== "ready" || busy || included || Boolean(unavailableReason)}
-          title={unavailableReason ?? undefined}
+          disabled={(!configured && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1") || inventoryPhase !== "ready" || busy || included || Boolean(unavailableReason)}
+          title={unavailableReason ?? (!configured && import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? t("keys.composio.signIn.button") : undefined)}
           onClick={() => {
             if (pending && !failed) {
               const url = reusableConnectionUrl(pendingAuthorization);
@@ -236,7 +236,7 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
             {t("connectors.openAuthorizationPage")}
           </a>
         )}
-        {connected && !pending && (
+        {connected && !pending && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && (
           <div data-app-bots={card.slug} className="mt-1.5 flex min-w-0 items-center gap-2 text-[12px] leading-5 text-ink-secondary">
             <span className="min-w-0 truncate" title={usedBy.length ? usedByLabel : undefined}>
               {usedBy.length ? usedByLabel : t("apps.usedByNone")}

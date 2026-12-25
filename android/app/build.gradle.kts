@@ -1,5 +1,8 @@
 // Modified for StartupBot; original copyright and license retained.
+import com.android.build.api.variant.HostTestBuilder
+import java.net.URI
 import java.util.Properties
+import groovy.json.JsonSlurper
 
 plugins {
     id("com.android.application")
@@ -43,7 +46,7 @@ private val releaseKeystore: java.io.File? = when {
     }
 }
 
-private val appVersionName = "1.0.1"
+private val appVersionName = "1.0.3"
 
 private val appVersionCode = run {
     val parts = appVersionName.split(".").map { it.toIntOrNull() ?: -1 }
@@ -55,6 +58,8 @@ private val appVersionCode = run {
 }
 
 android {
+    sourceSets.getByName("main").assets.directories.add("../../public/animals")
+    sourceSets.getByName("main").assets.directories.add("../../shared/animal-library")
     namespace = "com.openmausbot.companion"
     compileSdk = 37
 
@@ -64,6 +69,7 @@ android {
 
     defaultConfig {
         applicationId = "ai.startupbot.android"
+        buildConfigField("String", "AI_BILLING_ORIGIN", "\"\"")
         testInstrumentationRunner = "com.openmausbot.companion.pdf.PdfPreviewInstrumentation"
         minSdk = 26
         targetSdk = 37
@@ -71,8 +77,10 @@ android {
         versionName = appVersionName
         resValue("string", "startupbot_mobile_origin", providers.gradleProperty("startupbotMobileOrigin")
             .orElse(providers.environmentVariable("STARTUPBOT_MOBILE_ORIGIN")).orElse("").get())
-        resValue("string", "startupbot_inbox_origin", providers.gradleProperty("startupbotInboxOrigin")
-            .orElse(providers.environmentVariable("STARTUPBOT_INBOX_ORIGIN")).orElse("").get())
+        val inboxOrigin = providers.gradleProperty("startupbotInboxOrigin")
+            .orElse(providers.environmentVariable("STARTUPBOT_INBOX_ORIGIN")).orElse("").get()
+        resValue("string", "startupbot_inbox_origin", inboxOrigin)
+        manifestPlaceholders["inboxHost"] = runCatching { URI(inboxOrigin).host }.getOrNull() ?: "inbox.invalid"
     }
 
     splits {
@@ -108,10 +116,65 @@ android {
         }
         release {
             signingConfig = signingConfigs.findByName("release")
-
             isMinifyEnabled = false
             // Android Gradle Plugin requires code shrinking before resource shrinking.
             isShrinkResources = false
+        }
+        if (providers.gradleProperty("startupbotDirectApk").orNull == "true") {
+            val origin = providers.environmentVariable("STARTUPBOT_AI_BILLING_ORIGIN").orNull.orEmpty()
+            require(Regex("""https://(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.startupbot\.ai""").matches(origin)) {
+                "Direct APK requires STARTUPBOT_AI_BILLING_ORIGIN=https://<subdomain>.startupbot.ai"
+            }
+            create("direct") {
+                initWith(getByName("release"))
+                matchingFallbacks += "release"
+                buildConfigField("String", "AI_BILLING_ORIGIN", "\"$origin\"")
+            }
+            // Google Play Payments policy §4 restricts external calls to purchase digital services.
+            tasks.matching { it.name in setOf("packageDirectBundle", "signDirectBundle", "bundleDirect") }.configureEach {
+                dependsOn(providers.provider<String> {
+                    error("Direct distribution is APK-only. Use bundleRelease for Google Play.")
+                })
+            }
+        }
+    }
+
+    buildTypes.configureEach {
+        val appId = when (name) {
+            "release", "direct" -> "1:534033596003:android:00cd3b56b43a839f7fc256"
+            "preview" -> "1:138385562076:android:c6ef60bec044bb5af89719"
+            else -> return@configureEach
+        }
+        val production = name != "preview"
+        val mode = if (production) "production" else "qa"
+        val directory = providers.environmentVariable("STARTUPBOT_FIREBASE_DIR")
+            .orElse(providers.systemProperty("user.home").map { "$it/Library/Application Support/StartupBot Analytics" })
+        val config = file("${directory.get()}/$mode/google-services.json")
+        val internal = providers.environmentVariable("STARTUPBOT_INTERNAL_OFFLINE").orNull == "1" && releaseKeystore == null
+        if (!config.isFile && ((production && !internal) ||
+                providers.environmentVariable("STARTUPBOT_FIREBASE_REQUIRED").orNull == "1")) {
+            val variantName = name.replaceFirstChar { it.uppercase() }
+            tasks.matching { it.name == "pre${variantName}Build" }.configureEach {
+                doFirst { error("Missing $mode Firebase Android configuration") }
+            }
+        }
+        if (config.isFile) {
+            val root = JsonSlurper().parse(config) as Map<*, *>
+            val project = root["project_info"] as Map<*, *>
+            val projectId = if (production) "startupbotai" else "startupbot-qa-isolated-tests"
+            require(project["project_id"] == projectId && project["project_number"] == appId.split(":")[1])
+            val client = (root["client"] as List<*>).filterIsInstance<Map<*, *>>().single {
+                (it["client_info"] as Map<*, *>)["mobilesdk_app_id"] == appId
+            }
+            val info = client["client_info"] as Map<*, *>
+            val packageName = if (production) "ai.startupbot.android" else "ai.startupbot.android.preview"
+            require((info["android_client_info"] as Map<*, *>)["package_name"] == packageName)
+            val key = (client["api_key"] as List<*>).first() as Map<*, *>
+            require((key["current_key"] as String).isNotBlank())
+            resValue("string", "google_api_key", key["current_key"] as String)
+            resValue("string", "google_app_id", appId)
+            resValue("string", "project_id", projectId)
+            resValue("string", "gcm_defaultSenderId", project["project_number"] as String)
         }
     }
 
@@ -122,6 +185,7 @@ android {
 
     buildFeatures {
         aidl = true
+        buildConfig = true
         compose = true
         resValues = true
     }
@@ -142,11 +206,19 @@ android {
     }
 }
 
+androidComponents {
+    beforeVariants(selector().withBuildType("direct")) { variant ->
+        variant.hostTests.getValue(HostTestBuilder.UNIT_TEST_TYPE).enable = true
+    }
+}
+
 kotlin {
     jvmToolchain(17)
 }
 
 dependencies {
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
+    implementation("com.google.firebase:firebase-analytics:23.2.0")
     implementation(project(":core"))
     implementation("io.legere:pdfiumandroid:2.0.3")
 
@@ -173,7 +245,12 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.5.0")
     implementation("androidx.camera:camera-lifecycle:1.5.0")
     implementation("androidx.camera:camera-view:1.5.0")
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("com.google.zxing:core:3.5.4")
+
+    constraints {
+        implementation("androidx.appcompat:appcompat:1.6.1")
+        implementation("androidx.fragment:fragment:1.3.6")
+    }
 
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.2.21")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")

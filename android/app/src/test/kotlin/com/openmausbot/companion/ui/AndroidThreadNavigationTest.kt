@@ -28,14 +28,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -49,6 +54,7 @@ import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.ChatTarget
 import com.openmausbot.companion.core.CompanionJson
 import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.storage.ThreadShortcuts
 import com.openmausbot.companion.core.Fleet
 import com.openmausbot.companion.core.Frame
 import com.openmausbot.companion.core.StreamFrame
@@ -170,14 +176,22 @@ class AndroidThreadNavigationTest {
             json("""{"bot":${CompanionJson.encodeToString(Bot.serializer(), result)}}""")
         }
         mount(bot = opened) { AgentProfileSheet(opened, modelOnly = true, onDismiss = {}, onOpenOverview = {}) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("First model").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("First model").performClick()
-        compose.onNodeWithText("Second model").performClick()
-        compose.onNodeWithText("Apply model").performClick()
+        // The closed picker announces the field and its current model in one button.
+        fun trigger(name: String) = hasClickAction() and hasText(name, substring = true)
+        compose.waitUntil(5_000) { compose.onAllNodes(trigger("First model")).fetchSemanticsNodes().size == 1 }
+        compose.onNode(trigger("First model")).assertIsEnabled().performClick()
+        compose.onNodeWithText("First model").assertIsSelected()
+        compose.onNodeWithText("Second model").assertIsNotSelected().performClick()
+        compose.onNode(trigger("Second model")).assertIsDisplayed()
+        compose.onNodeWithText("Apply model").assertIsEnabled().performClick()
         compose.waitUntil(5_000) { requests.any { it.method == "PATCH" } }
         val patch = requests.single { it.method == "PATCH" }
         assertEquals("/api/bots/${opened.id}/tasks/first", patch.path)
-        assertTrue(patch.body.readUtf8().contains("fixture/second"))
+        val payload = org.json.JSONObject(patch.body.readUtf8())
+        val chosen = payload.getJSONObject("modelSelection")
+        assertEquals(selection.instanceId, chosen.getString("instanceId"))
+        assertEquals("fixture/second", chosen.getString("model"))
+        assertTrue(payload.getBoolean("requireAvailableModel"))
         assertTrue(requests.none { it.path == "/api/config" || it.path == "/api/voices" })
     }
 
@@ -317,7 +331,16 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Balance and usage").performClick()
         awaitText("mini")
         compose.onNodeWithText("Message").performScrollTo().performTextInput("Plan a launch")
-        compose.onNodeWithText("Ken chooses the team and models", substring = true).performScrollTo().performClick()
+        val start = compose.onNodeWithText("Ken chooses the team and models", substring = true)
+        start.assertIsEnabled()
+        compose.onNodeWithText("Ask Ken for suggestions").performScrollTo().performClick()
+        start.assertIsNotEnabled()
+        compose.onNodeWithText("Competitors").performScrollTo().performTextInput("Vựa Mận")
+        val area = compose.onNodeWithText("Service area · country, locality and delivery limits")
+        area.performScrollTo().performTextInput("Bến Tre | VN")
+        start.assertIsNotEnabled()
+        area.performScrollTo().performTextReplacement("Bến Tre, VN")
+        start.assertIsEnabled().performScrollTo().performClick()
         awaitText("Cutting capacity")
         compose.onNodeWithText("1%").assertExists()
         compose.onNodeWithText("Next step").assertIsEnabled()
@@ -328,6 +351,12 @@ class AndroidThreadNavigationTest {
         assertEquals(listOf("step", "stop"), calls.map { it.getString("operation") })
         assertEquals(1, calls.map { it.getString("task") }.distinct().size)
         assertTrue(calls.all { it.getInt("budget") == 200000 && it.getString("kind") == "kenTeam" && !it.has("model") })
+        val brief = calls.first().getString("text")
+        assertTrue(brief.contains("Competitors · Vựa Mận"))
+        assertTrue(brief.contains("Plan a launch"))
+        assertTrue(brief.contains("| Bến Tre, VN |"))
+        assertFalse(brief.contains("◇"))
+        assertFalse(calls.last().has("text"))
     }
 
     @Test
@@ -581,13 +610,32 @@ class AndroidThreadNavigationTest {
             } else json("""{"account":"alice","revision":9,"reminders":[]}""")
         }
         mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }
+        compose.waitUntil(5_000) { scene.session.mobileDraftGuard("thread-fixture") != null }
+        compose.waitForIdle()
         compose.onNodeWithText("Today and reminders").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Add daily reminder").performClick()
         compose.onNodeWithText("Reminder title").performTextInput("Sales review")
-        compose.onAllNodesWithText("Add daily reminder").onLast().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Could not confirm",substring = true).fetchSemanticsNodes().isNotEmpty() &&
-            compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().size == 1 }
+        // A fast conflict can arrive before Compose draws the saving state.
+        val beforeSave = compose.mainClock.currentTime
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onAllNodesWithText("Add daily reminder").onLast().performClick()
+            compose.waitUntil(5_000) {
+                compose.mainClock.advanceTimeBy(1, ignoreFrameDuration = true)
+                revisionConflict.get() == 1
+            }
+            compose.waitForIdle()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Could not confirm", substring = true).fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().size == 1
+        }
+        assertTrue(compose.mainClock.currentTime - beforeSave < 15_000, "Refresh must not wait for the periodic poll")
+        val afterCreate = requests.dropWhile { it.path != "/api/reminders/create" }
+        assertTrue(afterCreate.any { it.path == "/api/reminders" })
         assertEquals(1, revisionConflict.get())
         compose.onNodeWithText("Add daily reminder").performClick()
         compose.onAllNodesWithText("Add daily reminder").onLast().performClick()
@@ -707,6 +755,138 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun quickSwitchKeepsFavoritesSeparateFromRecentsAndServerPins() {
+        val navigator = CompanionNavigator()
+        mount {
+            when (val destination = navigator.current) {
+                is Destination.Conversation -> ChatScreen(
+                    destination, onResolved = { navigator.selectTask(destination, it) },
+                    onBack = navigator::pop, onOpenComputer = {}, onOpenOverview = {},
+                )
+                else -> RosterScreen(navigator)
+            }
+        }
+        fun showSwitch() {
+            compose.onNodeWithContentDescription("Quick switch").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Second thread").fetchSemanticsNodes().isNotEmpty() }
+        }
+        showSwitch()
+        compose.onNodeWithContentDescription("Add to favorites, First thread").performClick()
+        compose.onNodeWithText("Favorites on this device").assertIsDisplayed()
+        compose.onNodeWithText("Second thread").performClick()
+        compose.waitUntil(5_000) { (navigator.current as? Destination.Chat)?.target?.threadId == "second" }
+        compose.onNodeWithContentDescription("Back").performClick()
+        showSwitch()
+        compose.onNodeWithText("Recently opened").assertIsDisplayed()
+        compose.onNodeWithText("Clear recents").assertDoesNotExist()
+        compose.onNodeWithTag("switch.recent.menu").performClick()
+        compose.onNodeWithText("Clear recents").performClick()
+        compose.onNodeWithText("Recently opened").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Remove from favorites, First thread").performClick()
+        compose.onNodeWithText("Favorites on this device").assertDoesNotExist()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.runOnIdle { assertEquals(Destination.Settings, navigator.current) }
+        assertTrue(requests.none { it.method == "PATCH" || it.path?.endsWith("/scoped-messages") == true })
+    }
+
+    @Test
+    fun quickSwitchRespectsDesktopClosuresAndSnoozes() {
+        val prefs = compose.activity.getSharedPreferences("shortcut-filter", 0)
+        val connection = Connection(id = "filter-test", name = "Lab", host = "127.0.0.1", port = 443)
+        val store = com.openmausbot.companion.storage.ThreadShortcuts(prefs, connection)
+        val tasks = CompanionJson.decodeFromString<List<BotTask>>(
+            """[
+            {"threadId":"bot","title":"bot","createdAt":1,"closedBy":{"botId":"pm","name":"Parker","at":2}},
+            {"threadId":"room","title":"room","createdAt":1,"closedAt":5,"closedBy":{"kind":"person","id":"p","name":"Pat"}},
+            {"threadId":"closed-at","title":"Timestamp only","createdAt":1,"closedAt":5},
+            {"threadId":"until-active","title":"until-active","createdAt":1,"snoozedUntil":0},
+            {"threadId":"future","title":"future","createdAt":1,"snoozedUntil":4102444800000},
+            {"threadId":"expired","title":"expired","createdAt":1,"snoozedUntil":1},
+            {"threadId":"pinned","title":"pinned","createdAt":1,"pinned":true,"snoozedUntil":0},
+            {"threadId":"archived","title":"archived","createdAt":1,"pinned":true,"archivedAt":0},
+            {"threadId":"routine","title":"routine","createdAt":1,"pinned":true,"routineRunId":"id"}
+            ]""",
+        )
+        val state = com.openmausbot.companion.core.CompanionState(bots = listOf(fixture.copy(tasks = tasks)))
+        val timed = store.timedTasks(state)
+        fun deadline(now: Long) = com.openmausbot.companion.core.nextSnoozeExpiry(timed, now)
+        assertEquals(listOf("pinned"), store.entries(state, 0).map { it.title })
+        assertEquals(1L, deadline(0))
+        assertEquals(listOf("expired", "pinned"), store.entries(state, 1).map { it.title })
+        assertEquals(4_102_444_800_000L, deadline(1))
+        assertEquals(listOf("future", "expired", "pinned"), store.entries(state, 4_102_444_800_000L).map { it.title })
+        assertEquals(null, deadline(4_102_444_800_000L))
+    }
+
+    @Test
+    fun replacementPairingDoesNotInheritSharedThreadSelections() {
+        val prefs = compose.activity.getSharedPreferences("shortcut-pairing", 0)
+        prefs.edit().clear().commit()
+        val legacy = Connection(id = "same", name = "Lab", host = "127.0.0.1", port = 443, serverEnvironmentId = "env")
+        val chat = Chat.BotChat(fixture)
+        fun restore(value: Connection) = CompanionJson.decodeFromString<Connection>(
+            CompanionJson.encodeToString(Connection.serializer(), value),
+        )
+        for (prior in listOf(legacy, legacy.forNewPairing())) {
+            val original = ThreadShortcuts(prefs, prior)
+            original.visited(chat)
+            val key = original.recent.single()
+            original.toggle(key)
+            val restored = ThreadShortcuts(prefs, restore(prior))
+            assertEquals(listOf(key), restored.saved)
+            assertEquals(listOf(key), restored.recent)
+            val replacement = prior.forNewPairing()
+            assertEquals(prior.id, replacement.id)
+            assertTrue(replacement.localPairingId != prior.localPairingId)
+            val next = ThreadShortcuts(prefs, replacement)
+            assertTrue(next.recent.isEmpty() && next.saved.isEmpty())
+            next.visited(chat)
+            assertTrue(next.recent.single() != key)
+            val reopened = ThreadShortcuts(prefs, restore(replacement))
+            assertEquals(next.recent, reopened.recent)
+            assertTrue(reopened.saved.isEmpty())
+        }
+    }
+
+    @Test
+    fun quickSwitchStoresOnlyScopedKeysAndRejectsRemovedWork() {
+        val prefs = compose.activity.getSharedPreferences("shortcut-fixture", 0)
+        prefs.edit().clear().commit()
+        val a = Connection(id = "private-id", name = "Lab", host = "127.0.0.1", port = 443)
+        val store = com.openmausbot.companion.storage.ThreadShortcuts(prefs, a)
+        val first = Chat.BotChat(fixture)
+        store.visited(first)
+        store.visited(first)
+        assertEquals(1, store.recent.size)
+        val shortcut = store.recent.single()
+        store.toggle(shortcut)
+        assertEquals(listOf(shortcut), com.openmausbot.companion.storage.ThreadShortcuts(prefs, a).saved)
+        val other = com.openmausbot.companion.storage.ThreadShortcuts(prefs, a.copy(serverEnvironmentId = "other"))
+        assertTrue(other.saved.isEmpty() && other.recent.isEmpty())
+        val state = com.openmausbot.companion.core.CompanionState(bots = listOf(fixture))
+        assertTrue(store.entries(state).any { it.id == shortcut })
+        assertTrue(store.entries(state.copy(bots = listOf(fixture.copy(hidden = true)))).isEmpty())
+        assertTrue(store.entries(state.copy(bots = listOf(fixture.copy(tasks = emptyList())))).isEmpty())
+        assertEquals(shortcut, store.entries(state.copy(bots = listOf(fixture.copy(tasks = null)))).single().id)
+        val task = fixture.tasks!!.first()
+        val hidden = listOf(task.copy(archivedAt = 0.0), task.copy(threadId = "work", routineRunId = "run"))
+        assertTrue(store.entries(state.copy(bots = listOf(fixture.copy(tasks = hidden)))).isEmpty())
+        assertTrue(store.entries(state.copy(bots = emptyList())).isEmpty())
+        repeat(12) { store.visited(Chat.BotChat(fixture.copy(threadId = "private-thread-$it"))) }
+        assertEquals(8, store.recent.size)
+        assertTrue("private-" !in prefs.all.toString() && "First thread" !in prefs.all.toString())
+        store.clearRecent()
+        assertTrue(store.recent.isEmpty())
+        assertEquals(listOf(shortcut), store.saved)
+        store.visited(first)
+        other.visited(first)
+        store.forget()
+        assertTrue(store.saved.isEmpty() && store.recent.isEmpty())
+        assertEquals(1, other.recent.size)
+    }
+
+    @Test
     fun `reopening a bot from the roster keeps the thread chosen on this phone`() {
         val navigator = CompanionNavigator()
         mount {
@@ -726,6 +906,39 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText(fixture.name).performClick()
         compose.onNodeWithText("Second thread").assertIsDisplayed()
         assertEquals("first", scene.session.state.value.bot(fixture.id)?.threadId)
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp")
+    fun `account privacy is user opened and enabling sharing never sends the draft`() {
+        val destination = Destination.Chat(ChatTarget.Bot(fixture.id, "first"))
+        mount(mobile = true) {
+            val state by scene.session.state.collectAsState()
+            if (state.bot(fixture.id) != null) {
+                ChatScreen(destination, onResolved = {}, onBack = {}, onOpenComputer = {}, onOpenOverview = {})
+            }
+        }
+        compose.runOnIdle { scene.session.connect() }
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        val text = "Unsent until I send"
+        compose.onNode(hasSetTextAction()).performTextInput(text)
+        compose.onNodeWithText("Allow and send").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
+        val settings = compose.onNodeWithContentDescription("Privacy")
+        settings.performClick()
+        compose.onNodeWithText("Allow and send").assertIsEnabled()
+        val allow = compose.onNodeWithText("Allow sharing with AI providers and tools")
+        allow.assertExists()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNode(hasSetTextAction()).assertTextContains(text)
+        settings.performClick()
+        allow.performClick()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Send").assertIsEnabled()
+        compose.onNode(hasSetTextAction()).assertTextContains(text)
         assertTrue(requests.none { it.method == "POST" })
     }
 

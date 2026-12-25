@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // With `wait` and the `version` a previous read returned, the request is held until the job changes or the wait runs out.
 import type { RequestAuth } from "../request-auth.ts";
 import type { SessionRegistry } from "../sessions.ts";

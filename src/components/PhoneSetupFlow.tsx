@@ -1,4 +1,4 @@
-import { AccountCodeFields } from "./AccountCodeFields";
+/* Modified for StartupBot. */ import { AccountCodeFields } from "./AccountCodeFields";
 import { companionBridge } from "@/lib/companion-bridge";
 import {
   useCallback,

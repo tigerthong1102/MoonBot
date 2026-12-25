@@ -3,6 +3,93 @@ import XCTest
 @testable import CompanionCore
 
 final class PlanTeamReviewTests: XCTestCase {
+    func testFormulaWrapsAtOperatorsWithoutChangingEvidence() throws {
+        let raw = "120−20−20%×90%×200−10%×300=34 USD"
+        let result = try XCTUnwrap(KenParagraph.read(raw).first)
+        XCTAssertEqual(KenParagraph.readableFormula(result.body), "120 − 20 − 20% × 90% × 200 − 10% × 300 = 34 USD")
+        XCTAssertEqual(result.body, raw)
+        XCTAssertEqual(KenParagraph.readableFormula("  3,75%×1.200=45  ۱۰٪×۳۰۰"), "  3,75% × 1.200 = 45  ۱۰٪ × ۳۰۰")
+        let text = "https://a.test/?n=10+20 2026-02-01 ABC=42 -8 1/2 −35 +84"
+        XCTAssertEqual(KenParagraph.readableFormula(text), text)
+    }
+
+    func testIsolatedFormulaSelectionKeepsSourceAndCurrencySpacing() throws {
+        let source = "💰 לפני 120−20 אחרי (300)×(450)=135000\u{a0}EUR"
+        let layout = KenFormula(source)
+        XCTAssertEqual(layout.display, "💰 לפני \u{2066}\u{202d}120 − 20\u{202c}\u{2069} אחרי \u{2066}\u{202d}(300) × (450) = 135000\u{202c}\u{2069}\u{a0}EUR")
+        let text = layout.display as NSString
+        XCTAssertEqual(layout.original(in: text.range(of: "20 − 2")), "20−2")
+        XCTAssertEqual(layout.original(in: NSRange(location: 0, length: text.length)), source)
+        XCTAssertNil(layout.original(in: NSRange(location: NSNotFound, length: 0)))
+    }
+
+    func testGroupingSeparatorsStayInsideTheCalculation() {
+        for source in ["1\u{202f}200−20", "١\u{a0}٢٠٠−٢٠"] {
+            let formula = KenFormula(source + "\u{a0}EUR")
+            let spaced = source.replacingOccurrences(of: "−", with: " − ")
+            XCTAssertEqual(formula.display, "\u{2066}\u{202d}\(spaced)\u{202c}\u{2069}\u{a0}EUR")
+            XCTAssertEqual(formula.original(in: (formula.display as NSString).range(of: spaced)), source)
+        }
+    }
+
+    func testPunctuationStaysWithTheSurroundingProse() {
+        for mark in [",", ".", "?", "،", "؟", "。"] {
+            let source = "לפני “120−20”" + mark + " 120−20" + mark
+            let isolated = "\u{2066}\u{202d}120 − 20\u{202c}\u{2069}"
+            let layout = KenFormula(source)
+            XCTAssertEqual(layout.display, "לפני “" + isolated + "”" + mark + " " + isolated + mark)
+            XCTAssertEqual(layout.original(in: NSRange(location: 0, length: layout.display.utf16.count)), source)
+        }
+    }
+
+    func testLocalizedPercentAndExplicitEquations() {
+        for (input, expected) in [
+            ("20\u{a0}%×300=60", "20\u{a0}% × 300 = 60"),
+            ("٢٠\u{202f}٪×٣٠٠=٦٠", "٢٠\u{202f}٪ × ٣٠٠ = ٦٠"),
+            ("120−20 = 100", "120 − 20 = 100"),
+            ("120 − 20", "120 − 20"),
+            ("٢٠٪\u{061c}×٣٠٠=٦٠", "٢٠٪\u{061c} × ٣٠٠ = ٦٠"),
+            ("10÷−2", "10 ÷ −2"),
+            ("10−20=−10", "10 − 20 = −10"),
+            ("10÷-2", "10 ÷ -2"),
+            ("7-2=8", "7 - 2 = 8"), ("4*5=7", "4 * 5 = 7"), ("30/3=10", "30 / 3 = 10")
+        ] {
+            let formula = KenFormula(input)
+            XCTAssertEqual(formula.display, "\u{2066}\u{202d}" + expected + "\u{202c}\u{2069}")
+            XCTAssertEqual(formula.original(in: NSRange(location: 0, length: formula.display.utf16.count)), input)
+        }
+    }
+
+    func testSignedOperandsAndOuterPunctuation() {
+        let raw = "المجموع (بعد ٣×\u{061c}-١٢) اليوم"
+        let layout = KenFormula(raw)
+        XCTAssertEqual(layout.display, "المجموع (بعد \u{2066}\u{202d}٣ × \u{061c}-١٢\u{202c}\u{2069}) اليوم")
+        XCTAssertEqual(layout.original(in: NSRange(location: 0, length: layout.display.utf16.count)), raw)
+        for amount in ["10÷2=5,000USD", "10÷2=5.000USD"] {
+            XCTAssertEqual(KenFormula(amount).display, amount)
+        }
+    }
+
+    func testBalancedOperandsAfterAnOuterDelimiter() {
+        let raw = "Cost (net 3×2) + (4×5) and 20%×30%\u{a0}10%×50%"
+        let line = KenFormula(raw)
+        func run(_ text: String) -> String { "\u{2066}\u{202d}" + text + "\u{202c}\u{2069}" }
+        XCTAssertEqual(line.display, "Cost (net \(run("3 × 2"))) + \(run("(4 × 5)")) and \(run("20% × 30%"))\u{a0}\(run("10% × 50%"))")
+        XCTAssertEqual(line.original(in: NSRange(location: 0, length: line.display.utf16.count)), raw)
+    }
+
+    func testConnectorsAfterProse() {
+        let loss = KenFormula("Net loss (FY 2025) −4×5=−20")
+        XCTAssertEqual(loss.display, "Net loss (FY 2025) \u{2066}\u{202d}−4 × 5 = −20\u{202c}\u{2069}")
+        for op in ["+", "×", "−", "÷", " + ", "× ", " ×"] {
+            let raw = "Cost (net 3×2)" + op + "(4×5)"
+            let line = KenFormula(raw)
+            XCTAssertEqual(line.display, "Cost (net \u{2066}\u{202d}3 × 2\u{202c}\u{2069})" + op +
+                           "\u{2066}\u{202d}(4 × 5)\u{202c}\u{2069}")
+            XCTAssertEqual(line.original(in: NSRange(location: 0, length: line.display.utf16.count)), raw)
+        }
+    }
+
     private func usage(_ period: String = "p", active: Bool = true) throws -> CompanionClient.PlanUsage {
         try JSONDecoder().decode(CompanionClient.PlanUsage.self, from: Data("""
         {"period":"\(period)","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,
@@ -64,13 +151,14 @@ final class PlanTeamReviewTests: XCTestCase {
         var team = PlanTeamReview(account: "alice", plan: plan, model: "", brief: "Question", adaptive: true)
         let start = try team.body(.step, account: "alice", plan: plan)
         XCTAssertEqual(start["kind"] as? String, "kenTeam")
+        XCTAssertEqual(start["maxTeamSteps"] as? Int, 11)
         XCTAssertEqual(start["budget"] as? Int64, 200_000)
         XCTAssertNil(start["model"])
         let pinned = PlanTeamReview(account: "alice", plan: plan, model: "small", brief: "Plan", adaptive: true)
         XCTAssertFalse(pinned.canAdvance(using: plan))
         XCTAssertNil(team.approveRemaining(account: "alice", using: plan))
         var approval: PlanTeamReview.Approval?
-        let roles: [PlanTeamReview.Role] = [.chief, .specialist, .specialist, .audit, .coordinator]
+        let roles: [PlanTeamReview.Role] = [.chief] + Array(repeating: .specialist, count: 8) + [.audit, .coordinator]
         for (index, role) in roles.enumerated() {
             let last = index == roles.count - 1
             var result = PlanTeamReview.Response(account: "alice", task: team.task, steps: index + 1,
@@ -78,6 +166,11 @@ final class PlanTeamReviewTests: XCTestCase {
                 reply: "Answer", continuation: last ? nil : "sealed", total: roles.count, model: "unknown")
             XCTAssertThrowsError(try team.applying(result, operation: .step))
             result.model = "small"
+            if index == 0 {
+                result.total = 12
+                XCTAssertThrowsError(try team.applying(result, operation: .step))
+                result.total = roles.count
+            }
             if role == .specialist {
                 XCTAssertThrowsError(try team.applying(result, operation: .step))
                 result.department = "Dept \(index)"
@@ -87,6 +180,7 @@ final class PlanTeamReviewTests: XCTestCase {
             if let update {
                 let body = try team.body(.step, account: "alice", plan: plan, correction: update)
                 XCTAssertEqual(body["correction"] as? String, update)
+                XCTAssertNil(body["maxTeamSteps"])
                 XCTAssertThrowsError(try team.body(.step, account: "alice", plan: plan, correction: String(repeating:"a",count:601)))
             }
             team = try team.applying(result, operation: .step, correction: update)

@@ -1,15 +1,18 @@
+// Modified for StartupBot.
 import { catalogEntry, skillDescription } from "@/lib/library-skill-presentation";
 import { activateLibrarySkill } from "@/lib/library-skill-use";
 import { offersSkillCommand } from "../../shared/skill-command";
 import { SkillSourceDialog as ReviewedSkillSource } from "./SkillSourceDialog";
 import type { SkillsLibrarySkillWire } from "../../shared/wire";
 // Security: local browse only, with no registry and no network fetch, so an import is exactly the bytes pasted here.
-import { Pencil, Search, X } from "lucide-react";
+import { ShareLibrarySkill, useCanManageSkills } from "./RoomSkills";
+import { Pencil, Search, Share2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { intlLocale, t, tFromServer } from "@/lib/i18n";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { sameItems, useStoreSelector } from "@/state/store-select";
+import { PersonalSkills } from "./PersonalSkills";
 import { Card, Switch } from "./SettingsPrimitives";
 import { isSkillName } from "../../shared/skill-md";
 import { Layer } from "./Layer";
@@ -92,12 +95,16 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
   const [renameError, setRenameError] = useState("");
   const [renameBusy, setRenameBusy] = useState(false);
   const [renameFocus, setRenameFocus] = useState<string | null>(null);
+  const [personal, setPersonal] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const renameButtons = useRef(new Map<string, HTMLButtonElement>());
   const busy = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const advanced = useAdvancedMode();
 
+  const [sharing, setSharing] = useState<SkillsLibrarySkillWire>();
+  const groups = useStoreSelector(s => s.groups?.some(g => !g.dm));
+  const manage = useCanManageSkills(Boolean(groups));
   const bots = useStoreSelector((state) => state.bots.filter((bot) => !bot.hidden), sameItems);
   const departments = useStoreSelector((state) => state.sections ?? [], sameItems);
   const tags = useMemo(
@@ -341,9 +348,16 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
 
   return (
     <div className="flex flex-col gap-4">
+      {sharing && manage && <ShareLibrarySkill skill={sharing} close={() => setSharing(undefined)} />}
       <Card title={t("skills.library.title")} subtitle={t("skills.library.subtitle")}>
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
+            {typeof window !== "undefined" && window.ogb?.personalInbox?.personalSkills && (
+              <button type="button" className={personal ? "ui-button ui-button-primary" : "ui-button"}
+                aria-pressed={personal} onClick={() => setPersonal(!personal)}>
+                {t("rail.localPersonal")}
+              </button>
+            )}
             <Search size={15} className="shrink-0 text-ink-secondary" />
             <input
               ref={searchRef}
@@ -354,6 +368,11 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
+          {personal ? <PersonalSkills query={query} onImport={async text => {
+            const name = await importOne(text);
+            await refresh();
+            return name;
+          }} /> : <>
           {tags.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -399,7 +418,10 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
                       <div className="truncate font-mono text-[13px] text-ink">{skill.name}</div>
                       <div className="mt-0.5 line-clamp-2 text-[12px] text-ink-secondary">{skillDescription(skill)}</div>
                     </button>
-                    <button
+                    {groups && manage && skill.enabled && <button type="button" className="ui-button ui-button-sm shrink-0"
+                      aria-label={`${t("chat.preview.share")} · ${skill.name}`} title={t("chat.preview.share")}
+                      disabled={Boolean(working || importing)} onClick={() => setSharing(skill)}><Share2 size={15} /></button>}
+                    {(import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" || !catalogEntry(skill)) && <button
                       ref={(node) => {
                         if (node) renameButtons.current.set(skill.name, node);
                         else renameButtons.current.delete(skill.name);
@@ -415,7 +437,7 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
                     >
                       <Pencil size={14} aria-hidden="true" />
                       {t("skills.library.rename")}
-                    </button>
+                    </button>}
                     {chat ? <button type="button" disabled={Boolean(working) || !offersSkillCommand(skill.name)}
                       onClick={() => void useInChat(skill)} className="shrink-0 rounded-lg bg-control px-3 py-2 text-[13px] text-ink">
                       {t("skills.library.useInChat")}
@@ -497,6 +519,7 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
             </div>
           )}
           {error && <div role="alert" className="mt-2 text-[12px] text-danger">{error}</div>}
+          </>}
         </div>
       </Card>
 

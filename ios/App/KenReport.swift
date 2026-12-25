@@ -1,5 +1,6 @@
 import CompanionCore
 import SwiftUI
+import UIKit
 
 struct KenReference: View {
     let title: LocalizedStringKey
@@ -18,31 +19,21 @@ struct KenReference: View {
 struct KenReading: View {
     let source: String
     @State private var copied = false
+    @ScaledMetric(relativeTo: .subheadline) private var headerWidth = 60
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(KenParagraph.read(source).enumerated()), id: \.offset) { _, part in
                 if part.rows.isEmpty {
-                    Text(styled(part))
-                        .font(.callout)
-                        .lineSpacing(3)
+                    paragraph(part)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    ScrollView(.horizontal) {
-                        Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-                            ForEach(part.rows.indices, id: \.self) { i in
-                                GridRow {
-                                    ForEach(part.rows[i].indices, id: \.self) { j in
-                                        Text(verbatim: part.rows[i][j])
-                                            .fontWeight(i == 0 || j == 0 ? .semibold : .regular)
-                                            .padding(8)
-                                    }
-                                }
-                                .background(i == 0 ? Color.accentColor.opacity(0.10) : Color.secondary.opacity(i.isMultiple(of: 2) ? 0.06 : 0))
-                            }
+                    ViewThatFits(in: .horizontal) {
+                        table(part.rows, compact: false)
+                        ScrollView(.horizontal) {
+                            table(part.rows, compact: true)
                         }
-                        .font(.subheadline.monospacedDigit())
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
@@ -59,11 +50,97 @@ struct KenReading: View {
         .textSelection(.enabled)
     }
 
-    private func styled(_ part: KenParagraph) -> AttributedString {
-        var line = AttributedString(part.label)
-        line.inlinePresentationIntent = .stronglyEmphasized
-        line.append(AttributedString(part.body))
-        return line
+    private func table(_ rows: [[String]], compact: Bool) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+            ForEach(rows.indices, id: \.self) { i in
+                GridRow {
+                    ForEach(rows[i].indices, id: \.self) { j in
+                        Text(verbatim: rows[i][j])
+                            .fontWeight(i == 0 || j == 0 ? .semibold : .regular)
+                            .fixedSize(horizontal: i != 0, vertical: true)
+                            .frame(width: compact && i == 0 ? headerWidth : nil, alignment: .leading)
+                            .padding(.horizontal, compact ? 5 : 8)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    }
+                }
+                .background(i == 0 ? Color.accentColor.opacity(0.10) : Color.secondary.opacity(i.isMultiple(of: 2) ? 0.06 : 0))
+            }
+        }
+        .font(.subheadline.monospacedDigit())
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private func paragraph(_ part: KenParagraph) -> some View {
+        let label = KenFormula(part.label)
+        let line = label.appending(KenFormula(part.body))
+        if line.display == line.source {
+            (Text(verbatim: part.label).bold() + Text(verbatim: part.body))
+                .font(.callout)
+                .lineSpacing(3)
+        } else {
+            FormulaParagraph(line: line, labelLength: label.display.utf16.count)
+        }
+    }
+}
+
+final class KenFormulaTextView: UITextView, UITextDragDelegate {
+    var formula: KenFormula? {
+        didSet { textDragDelegate = self }
+    }
+
+    func textDraggableView(_ textDraggableView: UIView & UITextDraggable, itemsForDrag dragRequest: UITextDragRequest) -> [UIDragItem] {
+        guard let original = dragText(in: dragRequest.dragRange), !original.isEmpty else { return [] }
+        return [UIDragItem(itemProvider: NSItemProvider(object: original as NSString))]
+    }
+
+    func dragText(in range: UITextRange) -> String? {
+        let start = offset(from: beginningOfDocument, to: range.start)
+        let length = offset(from: range.start, to: range.end)
+        return formula?.original(in: NSRange(location: start, length: length))
+    }
+
+    override func copy(_ sender: Any?) {
+        guard let selection = formula?.original(in: selectedRange), !selection.isEmpty else { return }
+        PlatformBridge.copyToPasteboard(selection)
+    }
+}
+
+private struct FormulaParagraph: UIViewRepresentable {
+    let line: KenFormula
+    let labelLength: Int
+
+    func makeUIView(context: Context) -> KenFormulaTextView {
+        let view = KenFormulaTextView()
+        view.backgroundColor = .clear
+        view.isEditable = false
+        view.isSelectable = true
+        view.isScrollEnabled = false
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return view
+    }
+
+    func updateUIView(_ view: KenFormulaTextView, context: Context) {
+        let font = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: view.traitCollection)
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 3
+        let text = NSMutableAttributedString(string: line.display, attributes: [
+            .font: font, .foregroundColor: UIColor.label, .paragraphStyle: style
+        ])
+        if labelLength > 0, let bold = font.fontDescriptor.withSymbolicTraits(.traitBold) {
+            text.addAttribute(.font, value: UIFont(descriptor: bold, size: font.pointSize), range: NSRange(location: 0, length: labelLength))
+        }
+        view.formula = line
+        view.accessibilityLabel = line.source
+        if view.attributedText != text { view.attributedText = text }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: KenFormulaTextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite else { return nil }
+        return uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
     }
 }
 

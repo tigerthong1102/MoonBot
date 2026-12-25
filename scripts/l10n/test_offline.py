@@ -56,6 +56,23 @@ class OfflineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "share_instruction_limit"):
             check_instruction_limit("2,000")
 
+    def test_analytics_consent_names_the_product_and_recipient(self):
+        english = account_source()
+        title, details = "share_google_analytics", "google_analytics_details"
+        self.assertIn("StartupBot", english["mobile"][title])
+        self.assertIn("Google Analytics", english["mobile"][details])
+        sample = read(STAGING / "ar.json")
+        check_account(sample, english)
+        sample["mobile"][title] = sample["mobile"][title].replace("StartupBot", "Example")
+        with self.assertRaisesRegex(ValueError, "share_google_analytics.*brand"):
+            check_account(sample, english)
+        for replacement in ("Google", "Example"):
+            with self.subTest(replacement=replacement):
+                sample = read(STAGING / "ar.json")
+                sample["mobile"][details] = sample["mobile"][details].replace("Google Analytics", replacement)
+                with self.assertRaisesRegex(ValueError, "analytics consent"):
+                    check_account(sample, english)
+
     def test_staged_share_review_requires_current_source_target_and_profile(self):
         english = account_source()
         sample = read(STAGING / "ar.json")
@@ -111,9 +128,15 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(reuse("desktop"), sample["desktop"])
         phone = "ui_you_choose_which_trusted_computer_this_phone_connects_to"
         self.assertEqual(reuse("android"), {"main/" + k: v for k, v in sample["mobile"].items() if k not in IOS_ONLY})
-        self.assertEqual(len(reuse("android")), 135)
+        self.assertEqual(len(reuse("android")), 143)
+        self.assertEqual(reuse("android")["main/mobile_native_retry"], sample["mobile"]["mobile_native_retry"])
+        self.assertNotIn("main/ui_onboardingcopy_welcome_connect", reuse("android"))
         mobile = reuse("ios")
-        self.assertEqual(len(mobile), 93)
+        self.assertEqual(len(mobile), 100)
+        for key in ("mobile_native_factor", "mobile_native_credentials", "mobile_native_password"):
+            identity = "App/StartupBotMobile/" + english["mobile"][key]
+            self.assertEqual(mobile[identity], sample["mobile"][key])
+        self.assertNotIn("App/StartupBotMobile/" + english["mobile"]["mobile_native_retry"], mobile)
         self.assertEqual(mobile["App/Localizable/Messages"], sample["mobile"]["ui_messages"])
         self.assertEqual(mobile["App/Localizable/You choose which trusted computer this device connects to."],
                          sample["mobile"]["ios_trusted_computer"])
@@ -142,6 +165,11 @@ class OfflineTests(unittest.TestCase):
             local = read(out / "Localizable.xcstrings")["strings"]
             account = read(out / "StartupBotMobile.xcstrings")["strings"]
             arabic = samples["ar"]["mobile"]
+            for key in ("share_google_analytics", "google_analytics_details"):
+                name = english["mobile"][key]
+                self.assertEqual(local[name]["localizations"]["ar"]["stringUnit"]["value"], arabic[key])
+                self.assertNotIn(name, account)
+                self.assertIn(f'name="{key}"', (out / "res" / rows["ar"]["folder"] / "strings.xml").read_text())
             self.assertEqual(
                 local["The file and draft together must fit within 8 KiB."]["localizations"]["ar"]["stringUnit"]["value"],
                 arabic["mobile_import_text_limit"],

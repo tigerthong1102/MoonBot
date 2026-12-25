@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { fixture, id } from "./paddle-fixture.mjs";
 
 const authorize = async () => {};
-async function setup() {
+async function setup(basisPoints = 1000) {
   const f = fixture(),
     { s, t, b, checkout } = f;
   s.ledger.issue("partner");
-  s.referrals.publish("admin", 1, { ...s.referrals.policy(), holdDays: 0, methods: ["paypal"] });
+  s.referrals.publish("admin", 1, { ...s.referrals.policy(), basisPoints, holdDays: 0, methods: ["paypal"] });
   s.referrals.attribute("buyer", s.referrals.code("partner"), 2);
   Object.assign(t.details.totals, { tax: "190", total: "2090", grand_total: "2090" });
   await checkout();
@@ -108,4 +108,18 @@ test("pending and mismatched amounts stay held, rejected refund restores origina
   t.details.adjusted_totals.subtotal = "0";
   await assert.rejects(b.reconcile(t.id), /adjustment_total/);
   assert.equal(s.current("buyer").frozen, 1);
+});
+
+test("commission revisions keep the original buyer rate even when later adjusting a partial payment", async () => {
+  const { s, b, change, commission, event } = await setup(625);
+  try {
+    assert.equal(commission().amount, 118);
+    s.referrals.publish("admin", 2, { ...s.referrals.policy(), basisPoints: 400 });
+    change(950);
+    b.accept(...event("adjustment.created"));
+    await b.drain();
+    assert.equal(commission().amount, 59);
+    assert.equal(commission().state, "withheld");
+    assert.equal(s.referrals.policy(2).basisPoints, 625);
+  } finally { s.db.close(); }
 });

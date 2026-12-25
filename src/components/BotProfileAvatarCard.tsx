@@ -1,3 +1,7 @@
+// Modified for StartupBot.
+import { useState } from "react";
+import { BrowserMediaDialog } from "./BrowserMedia";
+import { AnimalGallery } from "./AnimalGallery";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 
 import type { Bot } from "@/state/store";
@@ -11,7 +15,7 @@ import {
   type MausState,
 } from "@/lib/mascot";
 import { BOT_AVATAR_CROPS } from "../../shared/bot-avatar";
-import { EVERYDAY_BODY_IDS, FESTIVAL_IDS, FESTIVALS, type BotBodyId } from "../../shared/bot-body";
+import { isAnimalBody, EVERYDAY_BODY_IDS, FESTIVAL_IDS, FESTIVALS, type BotBodyId } from "../../shared/bot-body";
 import { BotAvatar, MausAvatar } from "./Avatar";
 import { AvatarImageGenerator } from "./AvatarImageGenerator";
 import { AvatarFraming, OrganizationAvatarIcons, RESET_MASCOT_PATCH, useAvatarImage, type AvatarPatch } from "./avatar-editing";
@@ -32,6 +36,7 @@ export function BotProfileAvatarCard({
   mascotMotion: { kind: Exclude<MausMotion, "none">; nonce: number } | null;
   onPatch: (patch: AvatarPatch) => void;
 }) {
+  const [media,showMedia]=useState(false);
   const { fileRef, crop, uploading, generating, busy, error, upload, removeImage, generate } = useAvatarImage(bot, onPatch);
 
   return (
@@ -122,7 +127,9 @@ export function BotProfileAvatarCard({
           </>
         )}
 
-        {crop === "mascot" && (
+        <AnimalGallery selected={crop === "mascot" ? bot.mascotBody : null} disabled={busy}
+          onSelect={mascotBody => onPatch({ mascotBody, avatarCrop: "mascot" })} />
+        {crop === "mascot" && !isAnimalBody(bot.mascotBody) && (
           <>
             <MascotFaceColorPicker bot={bot} disabled={busy} onPatch={onPatch} />
             <MascotMaterialPicker bot={bot} disabled={busy} onPatch={onPatch} />
@@ -175,14 +182,14 @@ export function BotProfileAvatarCard({
               aria-label={t("mascot.useColor", { color: colorName(color) })}
             />
           ))}
-          <MascotBodyColorSwatch
+          {!isAnimalBody(bot.mascotBody) && <MascotBodyColorSwatch
             bot={bot}
             disabled={busy}
             onPatch={onPatch}
             className="size-10 transition-transform hover:scale-110"
             selectedClassName="ring-2 ring-accent-border ring-offset-2 ring-offset-card"
             holeClassName="bg-card"
-          />
+          />}
         </div>
 
         {crop === "mascot" && (
@@ -210,12 +217,15 @@ export function BotProfileAvatarCard({
           </>
         )}
 
-        <AvatarImageGenerator
+        {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? <>
+          <button type="button" className="ui-button" onClick={()=>showMedia(true)}>{t("botIdentity.ai.generateWith")}</button>
+          {media && <BrowserMediaDialog type="image" draft="" close={()=>showMedia(false)} applyImage={file=>{void upload(file);showMedia(false);}}/>}
+        </> : <AvatarImageGenerator
           botLabel={bot.title || bot.name}
           disabled={uploading}
           generating={generating}
           onGenerate={generate}
-        />
+        />}
 
         {error && <div role="alert" className="mt-3 text-[12px] text-danger">{error}</div>}
       </div>

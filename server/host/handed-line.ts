@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A handoff activity row is a navigation record. It grants no authority and must stay out of model context.
 import { noticeTool } from "../chat-notices.ts";
 import type { Message, Store } from "../store.ts";

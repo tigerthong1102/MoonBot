@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { languageAliases, languageCandidates } from "../shared/localization/languages.ts";
 
 /** The entry for the language set in Settings, else for its parent ("pt-br" → "pt"), else English. */

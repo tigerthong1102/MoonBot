@@ -1,6 +1,6 @@
-// The Cloud's browser sandbox, against a fake Admin relay and provider (testing/fake-computer.ts): no real provider is
+/* Modified for StartupBot. */ // The Cloud's browser sandbox, against a fake Admin relay and provider (testing/fake-computer.ts): no real provider is
 // called and no billable resource is made.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1054,14 +1054,17 @@ describe("downloads and uploads of a browser in the sandbox", () => {
       .toEqual({ behavior: "allowAndName", downloadPath: `/home/user/.omb-browser/.downloads/${profileKey("scout")}`, eventsEnabled: true });
     const bytes = Buffer.from("%PDF-1.7 report bytes");
     await finish("0f3e2a1b-guid", "report.pdf", bytes);
-    await vi.waitFor(() => expect(existsSync(join(folder, "downloads", "report.pdf"))).toBe(true));
+    const notes = await vi.waitUntil(() => {
+      const batch = cloud.takeNotes("bot-scout");
+      return batch.length ? batch : undefined;
+    });
     expect(readFileSync(join(folder, "downloads", "report.pdf"))).toEqual(bytes);
-    await vi.waitFor(() => expect(fake.files.has(downloadPath("0f3e2a1b-guid"))).toBe(false));
-    expect(cloud.takeNotes("bot-scout")).toEqual([`Downloaded "report.pdf" into your working folder as ${join("downloads", "report.pdf")} (${bytes.length} bytes).`]);
+    expect(fake.files.has(downloadPath("0f3e2a1b-guid"))).toBe(false);
+    expect(notes).toEqual([`Downloaded "report.pdf" into your working folder as ${join("downloads", "report.pdf")} (${bytes.length} bytes).`]);
     expect(cloud.takeNotes("bot-scout")).toEqual([]);
     // A second file of the same name is kept beside it, as a browser names a second copy.
     await finish("1a2b3c4d-guid", "report.pdf", Buffer.from("second"));
-    await vi.waitFor(() => expect(existsSync(join(folder, "downloads", "report (2).pdf"))).toBe(true));
+    await vi.waitFor(() => expect(readFileSync(join(folder, "downloads", "report (2).pdf"), "utf8")).toBe("second"));
   });
 
   it("a close the bot asked for answers within its cap while a download still comes home; the download arrives and the next open waits for the close", async () => {

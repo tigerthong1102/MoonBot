@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">Hubungkan komputer</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">Di komputer, buka menu akun Anda di StartupBot lalu pilih “Hubungkan ponsel Anda”.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Hubungkan saat Anda siap</string>
-    <string name="ui_onboardingcopy_welcome_connect">Hubungkan komputer saya</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Bangun tim AI Anda</string>
     <string name="ui_one_time">Satu kali</string>
     <string name="ui_open">Buka</string>
@@ -239,6 +238,7 @@
     <string name="ui_schedule">Jadwal</string>
     <string name="ui_search">Cari</string>
     <string name="ui_search_apps">Cari aplikasi</string>
+    <string name="ui_search_hint">Cari · @ untuk bot</string>
     <string name="ui_search_threads">Cari percakapan</string>
     <string name="ui_section_name">Nama bagian</string>
     <string name="ui_select_text">Pilih teks</string>
@@ -498,6 +498,10 @@
     <string name="twin_profile_revised">Jawaban yang direvisi</string>
     <string name="twin_profile_review">Simpan untuk ditinjau</string>
     <string name="phone_twin_sensitive">Hapus kredensial atau detail pembayaran sebelum menyimpan. Konten yang diblokir tidak disimpan.</string>
+    <string name="usage_account">Akun</string>
+    <string name="usage_billing">Penagihan</string>
+    <string name="usage_see_plans">Lihat paket AI</string>
+    <string name="usage_plans_account">Masuk dengan akun StartupBot yang sama di browser.</string>
     <string name="usage_title">Saldo dan penggunaan</string>
     <string name="usage_available">Tersedia untuk AI</string>
     <string name="usage_expiry">Tanggal kedaluwarsa kredit terdekat</string>
@@ -528,7 +532,7 @@
     <string name="mobile_sign_in">Masuk</string>
     <string name="mobile_send_code">Kirim kode lewat email</string>
     <string name="mobile_sign_in_again">Masuk lagi untuk melanjutkan chat</string>
-    <string name="mobile_save_history">Simpan chat di akun saya (wajib)</string>
+    <string name="mobile_save_history">Percakapan otomatis disimpan di akun Anda. Penyimpanan ini wajib.</string>
     <string name="mobile_allow_drafts">Kirim tugas desktop sebagai draf ke komputer penerima saya</string>
     <string name="mobile_sign_out">Keluar</string>
     <string name="mobile_logout_confirmation">Hapus akun ini dari ponsel ini dan minta server mengakhiri sesi masuk ini?</string>
@@ -581,6 +585,25 @@
     <string name="always_on_notification_title">StartupBot berjalan di latar belakang</string>
     <string name="always_on_notification_text">Koneksi latar belakang aktif.</string>
     <string name="ui_room_council">Dewan AI</string>
+    <string name="ui_council_setup">Pilih satu CEO dan 2–3 penasihat dengan model berbeda. Bot terpilih ditambahkan ke grup saat disimpan.</string>
+    <string name="ui_council_twin">AI Twin hanya menggunakan jawaban yang disetujui untuk grup ini. Atur jawaban di AI Twin pada komputer Anda.</string>
+    <string name="ui_council_missing">Pilih satu CEO dan 2–3 penasihat. Setiap bot harus menggunakan model aktif yang berbeda. Tidak ada panggilan AI yang dilakukan.</string>
+    <string name="ui_ken_status_notes">Catatan</string>
+    <string name="ui_ken_status_source">Sumber</string>
+    <string name="ui_ken_status_title">Status</string>
+    <string name="ui_ken_status_progress">Progres</string>
+    <string name="ui_ken_status_blocker">Kendala</string>
+    <string name="ui_ken_status_next">Langkah selanjutnya</string>
+    <string name="ui_ken_status_updated">Diperbarui</string>
+    <string name="ui_ken_status_closed">Ditutup</string>
+    <string name="ui_ken_status_waiting">Menunggu Anda</string>
+    <string name="ui_ken_status_working">Bekerja</string>
+    <string name="ui_ken_status_blocked">Terhambat</string>
+    <string name="ui_ken_status_issue">Masalah</string>
+    <string name="ui_ken_status_reply">Terjawab</string>
+    <string name="ui_ken_status_open">Terbuka</string>
+    <string name="ui_ken_status_close">Tutup</string>
+    <string name="ui_room_ken_board">Dewan Ken · 5–7 panggilan AI, token tambahan</string>
     <string name="ui_room_council_critique">Sertakan sesi kritik</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Tanya AI Twin</string>
@@ -609,6 +632,15 @@
     <string name="settings_unpaired">Ponsel ini belum disandingkan dengan komputer.</string>
     <string name="settings_always_on">Aktif</string>
     <string name="usage_plan_draft">Buat draf balasan dengan kuota paket</string>
+    <string name="usage_detail_tokens">Total token</string>
+    <string name="usage_detail_input">Input</string>
+    <string name="usage_detail_output">Output</string>
+    <string name="usage_detail_models">Per model</string>
+    <string name="usage_detail_period">Periode saat ini</string>
+    <string name="usage_detail_lifetime">Sepanjang waktu</string>
+    <string name="usage_detail_today">Hari ini (UTC)</string>
+    <string name="share_google_analytics">Bantu tingkatkan StartupBot</string>
+    <string name="google_analytics_details">Google Analytics menerima data penggunaan fitur, ID instalasi acak, dan ID akun tersamar saat masuk. Pesan, file, dan kunci tidak dikirim.</string>
     <string name="pairing_camera_denied">Izinkan akses kamera untuk memindai kode QR penyandingan yang ditampilkan StartupBot. Anda juga bisa kembali dan memasukkan alamat serta kode secara manual.</string>
     <string name="pairing_camera_failed">Kamera tidak dapat dibuka di sini. Coba pindai kode QR dengan aplikasi Kamera di ponsel Anda atau masukkan alamat dan kode secara manual.</string>
 </resources>

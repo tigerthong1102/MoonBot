@@ -1,0 +1,141 @@
+import {copyText} from "@/lib/clipboard-write";
+import { Select } from "./Select";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { t } from "@/lib/i18n";
+import { reserveConnectionPage } from "@/lib/connector-oauth";
+import type { ConnectorStatus } from "@/lib/connector-status";
+import { api } from "@/state/api";
+
+const endpoint = "/api/connectors/";
+const submit = (path: string, body: unknown = {}) => api(endpoint + path, { method:"POST", body:JSON.stringify(body) });
+const primary = "ui-button ui-button-primary min-h-9 px-3 text-[13px]";
+const minor = "ui-button ui-button-ghost min-h-9 text-[13px]";
+const field = "w-full min-w-0 rounded-lg border border-hairline bg-menu px-3 py-2 text-sm text-ink";
+type Review = {ticket:string;operation:{tool:string;arguments:Record<string,unknown>}};
+type Account = {slug:string;id:string;title:string};
+
+function AppAction({accounts,initial}:{accounts:Account[]; initial:string}) {
+  const [selected,select] = useState(accounts.find(a=>a.slug===initial)?.id);
+  const current = accounts.find(a=>a.id===selected) ?? accounts[0];
+  const [expanded,expand] = useState(!!initial);
+  return <div>
+    {!expanded && <p className="text-ink-secondary">{t("apps.browser.hint")}</p>}
+    <button className={minor} aria-expanded={expanded} onClick={()=>expand(!expanded)}>
+      {t("apps.browser.use")} {expanded?"−":"+"}
+    </button>
+    {expanded && <div className="grid min-w-0 gap-2 py-2">
+      <Select native size="lg" aria-label={t("apps.filter.connected")} className="w-full max-w-full" value={current.id} onChange={e=>select(e.target.value)}>
+        {accounts.map(a=><option value={a.id} key={a.id}>{a.title}</option>)}
+      </Select>
+      <ReviewAction key={current.id} account={current} initial={current.slug===initial}/>
+    </div>}
+  </div>;
+}
+
+function ReviewAction({account,initial}:{account:Account;initial:boolean}){
+  const [text,edit] = useState(()=>initial?document.querySelector<HTMLTextAreaElement>("main textarea")?.value??"":"");
+  const [review,setReview]=useState<Review>();
+  const [result,setResult]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [copied,setCopied]=useState(false);
+  async function run(confirmed:boolean){
+    if(busy|| (confirmed&&!review))return;
+    setBusy(true);setError("");setResult("");setCopied(false);
+    const {slug,id}=account;
+    try{
+      if(confirmed){
+        setReview(undefined);
+        const response=await submit("execute",{slug,id,...review,confirm:true});
+        setResult(response.result+(response.truncated?"\n…":""));
+      } else setReview(await submit("plan",{slug,id,text}));
+    }catch{
+      setError(confirmed?t("apps.browser.unconfirmed"):
+        t("apps.browser.incomplete"));
+    }finally{setBusy(false);}
+  }
+  return <>
+    <textarea className={field} rows={2} maxLength={2500} disabled={busy} value={text}
+      onChange={e=>{edit(e.target.value);setReview(undefined);setResult("");setError("");}}
+      aria-label={t("apps.browser.request")} placeholder={t("apps.browser.example")}/>
+    {!review && <p>{t("keys.composio.browser.disclosure")}</p>}
+    {review&&<div className="min-w-0 rounded-lg bg-menu p-3">
+      <strong className="break-words">{account.title} · {review.operation.tool}</strong>
+      <pre dir="ltr" className="mt-1 whitespace-pre-wrap break-all text-xs">{JSON.stringify(review.operation.arguments,null,2)}</pre>
+    </div>}
+    <div className="flex flex-wrap items-center gap-2">
+      {review?<><button className={primary} disabled={busy} onClick={()=>void run(true)}>{t("apps.browser.confirm")}</button>
+        <button className={minor} onClick={()=>setReview(undefined)}>{t("common.cancel")}</button></>:
+        <button className={primary} disabled={!text.trim()||busy} onClick={()=>void run(false)}>{busy?"…":t("apps.browser.preview")}</button>}
+    </div>
+    {error&&<p role="alert" className="text-danger">{error}</p>}
+    {result&&<div className="min-w-0 rounded-lg bg-menu p-2">
+      <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-all text-xs" dir="auto">{result}</pre>
+      <button className={minor} onClick={async()=>{if(await copyText(result)==="copied")setCopied(true);else{setError(t("apps.browser.copyFailed"));}}}>{copied?"✓ ":null}{t("common.copy")}</button>
+    </div>}
+  </>;
+}
+
+export function BrowserConnections({configured,status,name,refresh,initial,accountButton}:{
+  configured:boolean;status:Record<string,ConnectorStatus>;name:(slug:string)=>string;refresh:(signedIn:boolean)=>void;initial:string;accountButton:RefObject<HTMLButtonElement|null>;
+}){
+  const [key,setKey]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [confirmationCode,setConfirmationCode]=useState("");
+  const [waiting,setWaiting]=useState("");
+  const [error,setError]=useState("");
+  const [orgs,setOrgs]=useState<{name:string;id:string}[]>([]);
+  const generation=useRef(0);
+  const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  useEffect(()=>()=>{generation.current++;clearTimeout(timer.current);},[]);
+  const accounts=Object.entries(status).flatMap(([slug,s])=>(s.accounts||[]).filter(a=>a.status==="ACTIVE")
+    .map(a=>({slug,id:a.id,title:name(slug)+" · "+(a.alias||a.id)})));
+  async function request(path:string,org?:string){
+    const mine=++generation.current;
+    clearTimeout(timer.current);
+    const launch=path==="start"?reserveConnectionPage():undefined;
+    setError("");setBusy(true);
+    try{
+      const response=path==="cancel"||path==="forget"?await api(endpoint+(path==="cancel"?"start":"session"),{method:"DELETE"}):
+        await submit(path,path==="session"?{key:key.trim()}:org?{org}:{});
+      if(mine!==generation.current)return;
+      if(response.state==="waiting"){
+        if(launch){
+          setConfirmationCode(response.confirmationCode || "");
+          setWaiting(response.url);
+          await launch.open(response.url);
+        }
+        if(mine===generation.current)timer.current=setTimeout(()=>void request("poll"),5000);
+        return;
+      }
+      setWaiting("");setKey("");setOrgs(response.orgs||[]);
+      if(response.state==="timedOut")setError(t("keys.composio.signIn.timedOut"));
+      if(response.state==="linked"||path==="forget")refresh(response.state==="linked");
+    }catch{
+      if(mine===generation.current){setWaiting("");setError(t("keys.composio.browser.signInFailed"));}
+    }finally{launch?.cancel();if(mine===generation.current)setBusy(false);}
+  }
+  return <section data-web-connections="" className="mb-3 min-w-0 rounded-xl bg-control/50 px-3 py-2 text-[13px] leading-5 text-ink">
+    {configured?<><div className="flex flex-wrap items-center justify-between gap-x-3">
+      <strong>Composio · {t("apps.filter.connected")}</strong>
+      <button className={minor} disabled={busy} onClick={()=>void request("forget")}>{t("apps.browser.signOut")}</button>
+    </div>{accounts.length>0&&<AppAction accounts={accounts} initial={initial}/>}</>:
+    waiting?<div className="flex flex-wrap items-center justify-between gap-2">
+      {confirmationCode&&<p className="w-full">{t("keys.composio.browser.verifyCode")} <strong dir="ltr" className="font-mono tracking-widest">{confirmationCode}</strong></p>}
+      <a className="underline" target="_blank" rel="noopener noreferrer" href={waiting}>{t("keys.composio.signIn.waiting")}</a>
+      <button className={minor} onClick={()=>void request("cancel")}>{t("common.cancel")}</button>
+    </div>:orgs.length?<div>{orgs.map(o=><button disabled={busy} className={minor} key={o.id} onClick={()=>void request("choose",o.id)}>{o.name}</button>)}
+      <button className={minor} onClick={()=>void request("cancel")}>{t("common.cancel")}</button></div>:
+    <><div className="flex flex-wrap items-center gap-2">
+      <button ref={accountButton} className={primary} disabled={busy} onClick={()=>void request("start")}>{t("keys.composio.signIn.button")}</button>
+      <span className="text-ink-secondary">{t("apps.browser.session")}</span>
+    </div>
+    <details className="mt-1"><summary className="cursor-pointer text-ink-secondary">{t("keys.composio.browser.key")}</summary>
+      <form className="mt-1 flex gap-2" onSubmit={e=>{e.preventDefault();if(!busy&&key.trim())void request("session");}}>
+        <input type="password" autoComplete="off" aria-label={t("keys.composio.keyLabel")} className={field} placeholder="uak_… / ak_…" value={key} onChange={e=>setKey(e.target.value)}/>
+        <button className={primary} disabled={busy||!key.trim()}>{t("sidebar.connectApps")}</button>
+      </form>
+    </details></>}
+    {error&&<p role="alert" className="text-danger">{error}</p>}
+  </section>;
+}

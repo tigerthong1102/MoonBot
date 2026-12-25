@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import {
@@ -30,63 +31,63 @@ export const LICENSE_FILES = Object.freeze([
 ]);
 
 export const LINUX_CUA_RELEASE = Object.freeze({
-  version: "0.63.3",
-  archiveName: "cua-driver-rs-0.63.3-linux-x86_64-binary.tar.gz",
-  archiveSize: 30_510_965,
-  archiveSha256: "b971e8a2ed66f731337e5a315b7c15e657a1aeb1bf9fadf31384c43f652b5d78",
-  driverSha256: "093ebb94fd15b6c0a1b2b39794279d3531a1d4cd20a2864e142455193329b3e7",
-  cursorThemeSha256: "d537a56473730abf25161d851e50ea2bfd816da74738b90ce6525605ddb9fcbf",
+  version: "0.84.0",
+  archiveName: "cua-driver-rs-0.84.0-linux-x86_64-binary.tar.gz",
+  archiveSize: 31_488_363,
+  archiveSha256: "bff496daa38840a077e5a08ee7e9e6649838386df5ec9ef17f732b71178b5376",
+  driverSha256: "2152d54fe9c9a470513c7bcf0927ad9bd749ccca1748dec15511e53e8ff0860a",
+  cursorThemeSha256: "a548869a90f9f88341e44ee709d168613f2e0fcd762106a7d57b8318757168fb",
   url:
-    "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.63.3/" +
-    "cua-driver-rs-0.63.3-linux-x86_64-binary.tar.gz",
+    "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.84.0/" +
+    "cua-driver-rs-0.84.0-linux-x86_64-binary.tar.gz",
   maxArchiveBytes: 64 * MIB,
   maxExpandedBytes: 128 * MIB,
 });
 
-// Pin the complete upstream archive shape, even though OpenMausBot extracts
+// Pin the complete upstream archive shape, even though StartupBot extracts
 // only the two CLI runtime files. A release that silently grows a new native
 // payload must receive an explicit review and checksum update first.
 const ARCHIVE_MEMBERS = Object.freeze({
   "cua-driver": Object.freeze({
     kind: "file",
-    size: 37_769_488,
+    size: 38_934_368,
     sha256: LINUX_CUA_RELEASE.driverSha256,
     staged: true,
     mode: 0o755,
   }),
   "cua-cursor-theme": Object.freeze({
     kind: "file",
-    size: 2_167_088,
+    size: 2_175_184,
     sha256: LINUX_CUA_RELEASE.cursorThemeSha256,
     staged: true,
     mode: 0o755,
   }),
   "libcua_driver_sdk.so": Object.freeze({
     kind: "file",
-    size: 32_616_856,
-    sha256: "d382ff26e675fe7b0148fb70f8a7fb6995b463406ffb5100710f287536849bca",
+    size: 33_785_688,
+    sha256: "cee75093fa8b39a2ed6e362d4b96f57de5a6c7dd1c08609382db4479f6525d01",
   }),
   "cua_driver_node_runtime.node": Object.freeze({
     kind: "file",
-    size: 972_504,
-    sha256: "d8eb97f3a50b533132452e5229d7770013c24a58117b9130100c79a8216b443d",
+    size: 972_712,
+    sha256: "49fe80c1a4b929e9a0c4e5b212773f316326eaa18eecae4d561618b5b8324086",
   }),
   "cua_driver_abi.h": Object.freeze({
     kind: "file",
-    size: 7_762,
-    sha256: "e952620e41ac81b2d900886c7b0a24ebc6268a4edb8df88cc9971ae34af4ba0d",
+    size: 7_727,
+    sha256: "0d97f213cca9da10d20d02ff317dd017e29f7f9721b3cdaef581e83f5a65c5cd",
   }),
   "wayland-helper/": Object.freeze({ kind: "directory", size: 0 }),
   "wayland-helper/winrects@cua/": Object.freeze({ kind: "directory", size: 0 }),
   "wayland-helper/winrects@cua/extension.js": Object.freeze({
     kind: "file",
-    size: 41_902,
-    sha256: "80903729beb0f4d87fc6e70ee302e969706c70e05ce41e268e5bae87ca43ac4e",
+    size: 43_381,
+    sha256: "c4d8fd0abbbf9590b8407c5e9269cdac39e73c4dd1d26860e60e79947bfdc78c",
   }),
   "wayland-helper/winrects@cua/metadata.json": Object.freeze({
     kind: "file",
     size: 231,
-    sha256: "1853170d66280f1a096af0e33bb400e3740cddf07bf3e2f1e3bbeaf33550e1d0",
+    sha256: "6714ce491a37d8762511ff2c56fb21ec3948b83a03f211e5356574c85aacbfde",
   }),
   "wayland-helper/install.sh": Object.freeze({
     kind: "file",
@@ -95,8 +96,8 @@ const ARCHIVE_MEMBERS = Object.freeze({
   }),
   "wayland-helper/README.md": Object.freeze({
     kind: "file",
-    size: 9_148,
-    sha256: "fe4bd79c67176d1ee04f6e017026d1b2d9fd8be195d9a23163159aa57f89d32c",
+    size: 10_130,
+    sha256: "d103e815bd456130fc13f59b1d1a936fe46638d5bf610b5854c8c9f2a100559f",
   }),
 });
 
@@ -239,7 +240,7 @@ function releaseManifest() {
       size: LINUX_CUA_RELEASE.archiveSize,
       sha256: LINUX_CUA_RELEASE.archiveSha256,
     },
-    sourceCommit: "4d37ba81f116c42285254bfcd6c8bc0c784ec8e2",
+    sourceCommit: "726aaefa9ac39c8f6323d3f0aad142f61cc09a5e",
     files: {
       "cua-driver": {
         sha256: LINUX_CUA_RELEASE.driverSha256,
@@ -290,7 +291,7 @@ async function validateBinaryManifest(binary) {
     manifest.schema_version !== "1" ||
     manifest.binary_version !== LINUX_CUA_RELEASE.version ||
     invocationPath !== (await realpath(binary)) ||
-    JSON.stringify(manifest.mcp_invocation?.args) !== JSON.stringify(["mcp"])
+    JSON.stringify(manifest.mcp_invocation?.args) !== JSON.stringify(["mcp", "--legacy-mcp"])
   ) {
     throw new Error("staged CUA Driver returned an incompatible manifest");
   }
@@ -432,7 +433,7 @@ async function readVerifiedArchive({
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         response = await fetchImpl(LINUX_CUA_RELEASE.url, {
-          headers: { "user-agent": "OpenMausBot-packager" },
+          headers: { "user-agent": "StartupBot-packager" },
           signal: controller.signal,
         });
         break;

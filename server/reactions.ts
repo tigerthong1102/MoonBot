@@ -1,9 +1,10 @@
+// Modified for StartupBot.
 import { createHash } from "node:crypto";
 
 import { formatQuestionAnswers } from "../shared/ask-question.ts";
 import { NO, YES } from "../shared/call-consent.ts";
 import { liveCardKind } from "../shared/live-approval.ts";
-import { reactionAnswer, type Reaction, type ReactionDelivery } from "../shared/reactions.ts";
+import { nextReaction, reactionAnswer, type Reaction, type ReactionDelivery } from "../shared/reactions.ts";
 import type { OptionCardData } from "../shared/wire.ts";
 import { peerName } from "./peer-roster.ts";
 import { personOf, replyExcerpt, type PersonName, type ReplyTarget } from "./replies.ts";
@@ -165,8 +166,7 @@ export function createReactions(deps: ReactionDeps) {
     const target = store.messagesFor(threadId).find((message) => message.id === messageId);
     if (!target) throw Object.assign(new Error("no such message"), { status: 404 });
     const previous = target.reactions?.find((reaction) => reaction.by === reactor.by);
-    const kept = previous?.emoji === emoji ? null : previous?.emoji ?? null;
-    const next = on === true || (on === undefined && previous?.emoji !== emoji) ? emoji : kept;
+    const next = nextReaction(previous?.emoji,emoji,on);
     if (next === (previous?.emoji ?? null)) return { message: target, delivery: "none" };
 
     const owner = recipient(target, threadId);

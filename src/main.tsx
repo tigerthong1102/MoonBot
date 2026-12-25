@@ -1,4 +1,6 @@
+// Modified for StartupBot.
 import { readReportLink } from "./lib/report-link";
+import { PersonalBotControls } from "./lib/personal-bot-controls";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -8,6 +10,7 @@ import { bootstrapBrand, productName } from "./lib/brand";
 import { t } from "./lib/i18n";
 import { loadPageLanguage } from "./lib/language-preference";
 import { applySkinChoice, readSkinChoice } from "./lib/skins";
+import { restoreReading } from "./lib/chat-paper";
 import { applyChatWidth, readChatWidth } from "./lib/chat-width";
 import { applyChatTextSize, readChatTextSize } from "./lib/chat-text-size";
 import { applyFont, readFont } from "./lib/fonts";
@@ -22,8 +25,9 @@ import { PageBoundary } from "./components/PageBoundary";
 import { endedBeforeReload, forgetEndedSession } from "./lib/session-ended";
 import { signInGateShown } from "./lib/sign-in-gate";
 import { startDesktopLaunchMarks } from "./lib/launch-marks";
-import { serverFetch } from "./lib/relay-server";
+import { bindBrowserSession, enterGuestMode, serverFetch } from "./lib/relay-server";
 import { startFirstSnapshot } from "./state/first-snapshot";
+import { scopePictures } from "./lib/browser-sent-pictures";
 import { startStaleChunkGuard } from "./lib/stale-chunk";
 import "./styles.css";
 
@@ -34,6 +38,7 @@ applyFont(readFont());
 applySoftwareRendering();
 applyChatWidth(readChatWidth());
 applyChatTextSize(readChatTextSize());
+restoreReading();
 startTheme();
 const pageLanguage = loadPageLanguage();
 
@@ -44,7 +49,12 @@ const PAGES_WITHOUT_THE_APP = new Set(["/home", "/pair", "/desktop-viewer", "/lo
 startStaleChunkGuard();
 const loadApp = () => import("./App").catch((error: unknown) => ({ default: (): never => { throw error; } }));
 const reportLink = readReportLink(new URLSearchParams(location.search));
-const withTheApp = !reportLink && !PAGES_WITHOUT_THE_APP.has(location.pathname);
+const hosted = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
+// Cross-site navigation can omit Strict cookies on the initial HTML request.
+// The same-origin session request remains authoritative on every visit.
+const publicGuest = hosted && document.head.querySelector('meta[name="startupbot-guest"][content="1"]');
+const guestPage = publicGuest ? import("./components/GuestChat") : null;
+const withTheApp = !hosted && !reportLink && !PAGES_WITHOUT_THE_APP.has(location.pathname);
 // Asked before the app's scripts, so it isn't queued behind them on a browser's few connections per server.
 if (withTheApp) startFirstSnapshot();
 const appPage = withTheApp ? loadApp() : null;
@@ -58,7 +68,7 @@ async function chooseRoot(): Promise<React.ReactNode> {
   const home = window.ogb?.home;
   await pageLanguage;
   if (location.pathname === "/home" && home) return <HomeScreen bridge={home} manage={window.ogb?.cloudPlan?.manage} />;
-  if (location.pathname === "/pair") {
+  if (!hosted && location.pathname === "/pair") {
     const signIn = takeBrowserSignInFromLocation();
     if (signIn) {
       const preview = await previewBrowserSignIn(signIn);
@@ -66,7 +76,33 @@ async function chooseRoot(): Promise<React.ReactNode> {
     }
     return <PairPage initialCode={takePairingCodeFromLocation()} initialEmail={takeInvitedEmailFromLocation()} />;
   }
+
   const session = await readSessionState();
+  if (hosted) {
+    if (session.kind !== "session") {
+      if (session.kind === "unauthenticated") scopePictures();
+      enterGuestMode();
+      const { GuestChat } = await (guestPage ?? import("./components/GuestChat"));
+      return <GuestChat offline={session.kind === "unreachable"} />;
+    }
+    const { watchSession } = await import("./components/BrowserAccount");
+    bindBrowserSession(session.id);
+    watchSession(session.id);
+    scopePictures(session.id);
+    // Older Workers require a second lookup. Never treat an outage as a lost key.
+    let connected = session.webConnected;
+    if (connected === undefined) {
+      const status = await serverFetch("/api/web/provider");
+      if (!status.ok) throw Error("Provider status unavailable");
+      connected = (await status.json()).connected;
+    }
+    if (location.pathname === "/connect" || !connected) {
+      enterGuestMode();
+      const { GuestChat } = await import("./components/GuestChat");
+      return <GuestChat account={session} />;
+    }
+    startFirstSnapshot();
+  }
   if (session.kind === "unauthenticated") {
     if (session.errorKey === "serverError.auth.teamLeft" || session.error === TEAM_LEFT_REFUSAL) {
       signInGateShown("team_left");
@@ -103,11 +139,25 @@ async function chooseRoot(): Promise<React.ReactNode> {
   }
   const { default: App } = await (appPage ?? loadApp());
   void loadTheme();
+  if (hosted && session.kind === "session" && session.personalBotControls && !session.team && !session.cloudGuest) {
+    return <PersonalBotControls.Provider value><App /></PersonalBotControls.Provider>;
+  }
   return <App />;
 }
 
-// The window is named before the brand file is asked for: the answer only ever renames it.
-document.title = productName();
-void Promise.all([bootstrapBrand(), chooseRoot(), pageLanguage]).then(([, root]) => {
+// The hosted app has a fixed title in its HTML. Only self-hosted and desktop windows load custom branding.
+if (!hosted) document.title = productName();
+const opening = hosted ? document.getElementById("web-opening") : null;
+function openingStatus(failed: boolean) {
+  if (!opening?.isConnected) return;
+  const label = opening.querySelector('[role="status"]');
+  const link = opening.querySelector("a");
+  if (label) label.textContent = failed ? t("settings.account.connectionFailed") : t("app.loading");
+  if (link) link.textContent = t("page.broken.reload");
+  if (failed) opening.querySelector("progress")?.remove();
+}
+if (opening) void pageLanguage.then(() => openingStatus(!opening.querySelector("progress")), () => openingStatus(true));
+const launch = Promise.all([hosted ? null : bootstrapBrand(), chooseRoot(), pageLanguage]).then(([, root]) => {
   createRoot(document.getElementById("root")!).render(<StrictMode><PageBoundary>{root}</PageBoundary></StrictMode>);
 });
+if (opening) void launch.catch(() => openingStatus(true));

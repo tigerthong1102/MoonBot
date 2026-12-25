@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Half-duplex: the dictation helper is Apple's SFSpeechRecognizer on raw AVAudioEngine input with no echo cancellation,
 // so a mic open during playback transcribes the bot's own voice back. The buffer-backed recognizer does not finalize on
 // silence; the helper ends the stream.
@@ -118,7 +119,7 @@ export function CallTargetButton({
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
   const media = useLiveMedia();
   const liveThreadId = liveCapable ? threadId : undefined;
-  const canLive = liveThreadId !== undefined;
+  const canLive = liveThreadId !== undefined && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1";
   // Check Live first: startCall also marks the target as on a call.
   const liveRunning = isLiveCallRunning(media.phase);
   const onLiveCall = canLive && liveRunning && media.botId === targetId;
@@ -289,7 +290,7 @@ export function CallTargetButton({
     <div ref={rootRef} data-call-root={placement} className="relative flex items-center gap-0.5">
       <button
         ref={buttonRef}
-        disabled={liveElsewhere || (onLiveCall && media.phase === "ending")}
+        disabled={import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" || liveElsewhere || (onLiveCall && media.phase === "ending")}
         onClick={() => {
           if (onLiveCall) {
             void hangUpLiveCall();
@@ -668,6 +669,12 @@ function Call({ bot }: { bot: Bot }) {
         }
         // English is read exactly as before; chineseConsent only adds the Chinese answers.
         const decision = YES.test(said) ? "allow" : NO.test(said) ? "deny" : chineseConsent(said);
+        // Only a refusal can settle a scripted routine by voice. Review and confirm in chat.
+        if (open.routine && decision !== "deny") {
+          setHeard("");
+          void sayThenListen(t("approval.voice.routineReview"));
+          return;
+        }
         if (decision) {
           const allow = decision === "allow";
           if (allow && open.skill) {

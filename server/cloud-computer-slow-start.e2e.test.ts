@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real server, the fake Claude CLI and a stub of the Admin's Boat relay, with the call wait and the start budget
 // shortened; disposable home, no network.
 import { randomUUID } from "node:crypto";

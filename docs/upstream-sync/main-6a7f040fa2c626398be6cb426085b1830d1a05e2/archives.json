@@ -1,0 +1,154 @@
+[
+  {
+    "package": "@eshaz/web-worker@1.2.2",
+    "url": "https://registry.npmjs.org/@eshaz/web-worker/-/web-worker-1.2.2.tgz",
+    "sha256": "92af6282372f58bba0bc3afbb6df63136e3efd9ab9afa4262be0de0d6ccb682d",
+    "lockIntegrity": "sha512-WxXiHFmD9u/owrzempiDlBB1ZYqiLnm9s6aPc8AlFQalq2tKmqdmMr9GXOupDgzXtqnBipj8Un0gkIm7Sjf8mw==",
+    "declared": "Apache-2.0",
+    "licenses": {
+      "LICENSE": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
+    },
+    "hooks": {},
+    "assetFiles": 0,
+    "assetListSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+    "package": "@modelcontextprotocol/sdk@1.32.2",
+    "url": "https://registry.npmjs.org/@modelcontextprotocol/sdk/-/sdk-1.32.2.tgz",
+    "sha256": "b8d52553a4b7937c0fd9be60c4013af3f46c9a41c5ddde39b7dd0672e4fe19ef",
+    "lockIntegrity": "sha512-SWsVtH/0vULSQStoZ6xxH2K09Li8fXYTMC64ZeogCdpZ3XSi1eCPOByV1OpuJxuI3OcmHhosDWYyii07tpPsLw==",
+    "declared": "MIT",
+    "licenses": {
+      "LICENSE": "5e13dbbc1d120fc2a03cecde7c91424ae2d7de11b63d58ded2f4431e261ee50d"
+    },
+    "hooks": {},
+    "assetFiles": 0,
+    "assetListSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+    "package": "@wasm-audio-decoders/common@9.0.7",
+    "url": "https://registry.npmjs.org/@wasm-audio-decoders/common/-/common-9.0.7.tgz",
+    "sha256": "052220a48a739f2de5419d35dd393ebd89b06ffa2b69f4e9cd6742bfd7c37070",
+    "lockIntegrity": "sha512-WRaUuWSKV7pkttBygml/a6dIEpatq2nnZGFIoPTc5yPLkxL6Wk4YaslPM98OPQvWacvNZ+Py9xROGDtrFBDzag==",
+    "declared": "MIT",
+    "licenses": {},
+    "hooks": {},
+    "assetFiles": 0,
+    "assetListSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+    "package": "@wasm-audio-decoders/opus-ml@0.0.3",
+    "url": "https://registry.npmjs.org/@wasm-audio-decoders/opus-ml/-/opus-ml-0.0.3.tgz",
+    "sha256": "62c900f540e1c2e5f1fa353a44ec9f8e2f92a349b74f36ded50a3be02066fd84",
+    "lockIntegrity": "sha512-SEeTmk0eb3q5etJA/NHCRWW6BivTx9tqvNTmG0kg2ynuATEQRUZnwQE6Ibvl1BBvqIGHqI57+qyJMWmJBwb5XQ==",
+    "declared": "MIT",
+    "licenses": {},
+    "hooks": {},
+    "assetFiles": 0,
+    "assetListSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+    "package": "@winkfold/avatars@2.5.0",
+    "url": "https://registry.npmjs.org/@winkfold/avatars/-/avatars-2.5.0.tgz",
+    "sha256": "9d13ad00a619640d3f85ae7a8c523ba541f9d6285bb3a8d451b0ae5ce08c9be8",
+    "lockIntegrity": "sha512-6iO/Whz7p2Ng2WZyZUAoaf10cpw/Ul39sSNcwOyOk96KxebTFFG2LqxMyio4frpjP4bTItQs7dyVpPc/HQmgRQ==",
+    "declared": "MIT",
+    "licenses": {
+      "LICENSE": "7bea2bff4a00a6e8d585a8cf60ed232a5eca8240d2e6c598ade6c4389e07649c",
+      "NOTICE": "4cd7c222350b4168b4ddd81a7fa62d9ab8b6d1972d0489fce7b6f4339f2f6508"
+    },
+    "hooks": {},
+    "assetFiles": 0,
+    "assetListSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+    "package": "codec-parser@2.5.0",
+    "url": "https://registry.npmjs.org/codec-parser/-/codec-parser-2.5.0.tgz",
+    "sha256": "37cfcc258a77800d370b841e33cf19a18a3be6a990c0d1332ea3e01cb4ac4272",
+    "lockIntegrity": "sha512-Ru9t80fV8B0ZiixQl8xhMTLru+dzuis/KQld32/x5T/+3LwZb0/YvQdSKytX9JqCnRdiupvAvyYJINKrXieziQ==",
+    "declared": "LGPL-3.0-or-later",
+    "licenses": {
+      "LICENSE": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+    },
+    "hooks": {},
+    "assetFiles": 0,
+    "assetListSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+    "package": "ogg-opus-decoder@1.7.5",
+    "url": "https://registry.npmjs.org/ogg-opus-decoder/-/ogg-opus-decoder-1.7.5.tgz",
+    "sha256": "7882e95cc80960663388d86a0be8b4e05bde05ec688d33600e4a353e56f92713",
+    "lockIntegrity": "sha512-08WfRbuBBew1H63PqQ3zj2B/J0Eh9ISfNOTi+Dk6vuXmkBGSx8BiPJGOJ470EYeKezTa7/GhOAwHe3XlXwOZMw==",
+    "declared": "MIT",
+    "licenses": {},
+    "hooks": {},
+    "assetFiles": 0,
+    "assetListSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+    "package": "opus-decoder@0.7.12",
+    "url": "https://registry.npmjs.org/opus-decoder/-/opus-decoder-0.7.12.tgz",
+    "sha256": "da533b53ee80a0c98c58f2ea9e37221c21025145f0b0037def38ae1a31c3d5dc",
+    "lockIntegrity": "sha512-6zpHFDi/MhYvMwyYiuJPqJ2lcRkfm7wHblSvT3lUtx/kLvHkunoe/rhTn1dLKxqVGLeQj3gQi7CnR0N2p3RuOg==",
+    "declared": "MIT",
+    "licenses": {},
+    "hooks": {},
+    "assetFiles": 0,
+    "assetListSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+    "package": "simple-yenc@1.0.4",
+    "url": "https://registry.npmjs.org/simple-yenc/-/simple-yenc-1.0.4.tgz",
+    "sha256": "52151d29797654e08019f3d45e5f22c16ebc3c356258b00926aa4db636012fbd",
+    "lockIntegrity": "sha512-5gvxpSd79e9a3V4QDYUqnqxeD4HGlhCakVpb6gMnDD7lexJggSBJRBO5h52y/iJrdXRilX9UCuDaIJhSWm5OWw==",
+    "declared": "MIT",
+    "licenses": {
+      "LICENSE": "ce44a03cf2ded9cf1d326c5ffb20a29245375dd1b9f1e95e59cd275c24c00533"
+    },
+    "hooks": {},
+    "assetFiles": 0,
+    "assetListSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+    "package": "argmax-oss-swift@1.1.1",
+    "url": "https://codeload.github.com/argmaxinc/argmax-oss-swift/tar.gz/1bbc57cb7fe6410248a685b1c5a3c6d56adc2ed4",
+    "sha256": "71bc84341a8e69ddb3954c64744c5294607db3db43f9d0b309e96a5d7b17b429",
+    "lockIntegrity": "1bbc57cb7fe6410248a685b1c5a3c6d56adc2ed4",
+    "declared": null,
+    "licenses": {
+      "LICENSE": "b8673adf319f1d6905c5c38cf69513f8857930fb3445566fa9839c6948bb85c4",
+      "NOTICES": "8af554e910833382a04c73b2d9eaef669e031335c867de14b5cf631bd2239913"
+    },
+    "hooks": {},
+    "assetFiles": 94,
+    "assetListSha256": "841799988214a5d550a5825849d50db09065b0d6748f21c72d7ff52eec504bd6"
+  },
+  {
+    "package": "fluidaudio@0.18.6",
+    "url": "https://codeload.github.com/FluidInference/FluidAudio/tar.gz/c95fd7a2b744a70d6c58631093d5b6f8eabc81cd",
+    "sha256": "e857b6a45e99c2aa9c17631e95ddd26d27f3d3382562668824f988fd0c9b909d",
+    "lockIntegrity": "c95fd7a2b744a70d6c58631093d5b6f8eabc81cd",
+    "declared": null,
+    "licenses": {
+      "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "Tests/FluidAudioTests/ASR/Parakeet/SlidingWindow/Fixtures/Vocabulary/LICENSE_CC_BY_4_0.txt": "9e5f1b3c610b9c2da5c313bf81d577a7d1acec686bdb0384edefa6df0f90cd94",
+      "ThirdPartyLicenses/KokoroANE-v3/NOTICE": "bd1d8a43ff19e060124063c53f9dcd315e4766a745157d87a51e67d9a0efd8e4"
+    },
+    "hooks": {},
+    "assetFiles": 32,
+    "assetListSha256": "7d55234644c636a5e6e745d162b1990179e9e47ffb9cf447d8e4bbb39a01377c"
+  },
+  {
+    "package": "swift-argument-parser@1.8.2",
+    "url": "https://codeload.github.com/apple/swift-argument-parser/tar.gz/6a52f3251125d74daf04fcbd5e6f08a75d074382",
+    "sha256": "23ab82e8be3b82b199a008e0044229ae327a8824734d917b78bcdde64ce81ec1",
+    "lockIntegrity": "6a52f3251125d74daf04fcbd5e6f08a75d074382",
+    "declared": null,
+    "licenses": {
+      "LICENSE.txt": "770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55"
+    },
+    "hooks": {},
+    "assetFiles": 1,
+    "assetListSha256": "5acdc9b7d3705f10d2c1d54b7c2795bcb7e354c8fc7f9ce55d7fa60b3ec7085e"
+  }
+]

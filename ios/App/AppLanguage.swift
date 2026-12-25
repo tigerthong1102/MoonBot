@@ -51,7 +51,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
     var label: LocalizedStringKey {
         switch self {
-        case .system: "Follow the system"
+        case .system: "Automatic (device region)"
         case .english: "English"
         case .german: "Deutsch"
         case .spanish: "Español"
@@ -60,7 +60,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         case .japanese: "日本語"
         case .portugueseBrazil: "Português (Brasil)"
         case .simplifiedChinese: "简体中文"
-        case .traditionalChinese: "繁體中文（台灣）"
+        case .traditionalChinese: "繁體中文"
         case .ukrainian: "Українська"
         case .vietnamese: "Tiếng Việt"
         case .turkish: "Türkçe"
@@ -87,13 +87,30 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
     static var currentLocale: Locale {
         let preference = UserDefaults.standard.string(forKey: PrefKey.language) ?? system.rawValue
-        return resolved(preference).locale ?? .autoupdatingCurrent
+        return resolved(preference).displayLocale()
     }
 
     static func message(_ resource: LocalizedStringResource) -> String {
         var localized = resource
         localized.locale = currentLocale
         return String(localized: localized)
+    }
+
+    func displayLocale(region: String? = Locale.current.region?.identifier) -> Locale {
+        if let locale { return locale }
+        return Locale(identifier: Self.automaticTag(region: region, supported: Bundle.main.localizations))
+    }
+
+    static func automaticTag(region: String?, supported: [String]) -> String {
+        guard let region, region.count == 2 else { return english.rawValue }
+        let likely = Locale.Language(identifier: "und-\(region)").maximalIdentifier
+        let language = Locale.Language(identifier: likely)
+        let candidates = supported.filter {
+            let pack = Locale.Language(identifier: $0)
+            return pack.languageCode == language.languageCode && pack.script == language.script
+        }
+        return candidates.first { Locale.Language(identifier: $0).region == language.region }
+            ?? candidates.first ?? english.rawValue
     }
 
     static func resolved(_ stored: String) -> AppLanguage {

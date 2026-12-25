@@ -1,4 +1,6 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState } from "react";
+import { BrowserLanguageDialog } from "./BrowserLanguage";
 import {
   ArrowUpRight,
   Archive,
@@ -10,6 +12,7 @@ import {
   FolderOpen,
   Info,
   HelpCircle,
+  Globe,
   Keyboard,
   Laptop,
   LifeBuoy,
@@ -59,6 +62,7 @@ import { includedUsePercent, meterPercent, resetLine } from "@/lib/usage-meter";
 import type { CloudPlanSnapshot } from "../../electron/cloud-account.mjs";
 import { activeLocale, t } from "@/lib/i18n";
 import { profileInitials, profileLabel } from "@/lib/profile-name";
+import { planBrowser } from "@/lib/plan-browser";
 import { useCloudPhoneDestination } from "./devices/cloud-phone-destination";
 import { createTeamAction } from "@/lib/teams-whats-new";
 import { WHATS_NEW_SOURCES } from "@/lib/whats-new";
@@ -67,6 +71,7 @@ import { useTeamPeople } from "@/state/team-people";
 import { useTeamInviteLink } from "./InvitePeople";
 import { FEEDBACK_URL, HELP_CENTER_URL, RELEASES_URL, appVersion, openExternalLink } from "@/lib/app-links";
 import { pageIsThisComputer } from "@/lib/companion-bridge";
+import { Coins } from "lucide-react";
 import { aiTwinAvailable } from "@/lib/ai-twin";
 import { cloudPlanLabel } from "@/lib/cloud-plan";
 import { shortcutLabel } from "./ShortcutHint";
@@ -317,11 +322,11 @@ export function toolMenuItems({ activeView, automationsNeedYou, onAutomations, o
   archived?: ArchivedBots;
 }): SidebarMenuItem[] {
   return [
-    { key: "automations", label: t("sidebar.nav.automations"), icon: <Zap size={16} />, active: activeView === "routines", attention: automationsNeedYou, onSelect: onAutomations },
+    { key: "automations", desktopHint: true, label: t("sidebar.nav.automations"), icon: <Zap size={16} />, active: activeView === "routines", attention: automationsNeedYou, onSelect: onAutomations },
     ...(onTeamMap ? [{ key: "team-map", label: t("sidebar.nav.teamMap"), icon: <UsersRound size={16} />, active: activeView === "team-map", onSelect: onTeamMap }] : []),
     ...(onCreateTeam ? [{ key: "create-team", label: t("sidebar.menu.createTeam"), icon: <UserPlus size={16} />, onSelect: onCreateTeam }] : []),
     ...(onFiles ? [{ key: "files", label: t("sidebar.nav.files"), icon: <FolderOpen size={16} />, active: activeView === "files", onSelect: onFiles }] : []),
-    ...(onPublishedApps ? [{ key: "published-apps", label: t("sidebar.nav.publishedApps"), icon: <Rocket size={16} />, active: activeView === "published-apps", onSelect: onPublishedApps }] : []),
+    ...(onPublishedApps ? [{ key: "published-apps", desktopHint: true, label: t("sidebar.nav.publishedApps"), icon: <Rocket size={16} />, active: activeView === "published-apps", onSelect: onPublishedApps }] : []),
     ...(onSkillBurgers ? [{ key: "skill-burgers", label: t("skillBurger.list.title"), icon: <Hamburger size={16} />, active: activeView === "skill-burgers", onSelect: onSkillBurgers }] : []),
     ...(onTeamFiles ? [{ key: "team-files", label: t("sidebar.nav.teamFiles"), icon: <FolderTree size={16} />, active: activeView === "team-files", onSelect: onTeamFiles }] : []),
     ...(archived?.count ? [{ key: "archived", label: t("sidebar.archived.title"), icon: <Archive size={16} />, value: String(archived.count), onSelect: archived.open }] : []),
@@ -464,6 +469,7 @@ export function profileMenuItems({
   twin = null,
   invite = null,
   plan = null,
+  onComparePlans,
   switchPlace = null,
   accounts = [],
   simple,
@@ -490,6 +496,7 @@ export function profileMenuItems({
   /** a team's Invite people, for its Owner and Admins: under the header */
   invite?: (() => void) | null;
   plan?: SidebarMenuItem | null;
+  onComparePlans?: () => void;
   /** only when the rail is hidden and there is another place to go to */
   switchPlace?: SidebarMenuItem | null;
   /** who is signed in on this device, and Sign out: the last rows */
@@ -519,6 +526,11 @@ export function profileMenuItems({
   } : null;
   const help = helpMenuItems({ update: raised ? null : update, onShortcuts, onAbout, onHelp, onFeedback, onWhatsNew });
   const account: SidebarMenuItem = { key: "account", label: header.name, subtitle: header.line, icon: header.avatar, large: true, chevron: true, onSelect: header.onOpen };
+  const compare: SidebarMenuItem | null = onComparePlans ? {
+    key: "compare-plans", label: t("pro.seePlans"), icon: <CreditCard size={16} aria-hidden="true" />,
+    trailing: <ArrowUpRight size={12} aria-hidden="true" className="text-ink-tertiary" />,
+    onSelect: onComparePlans,
+  } : null;
   const inviting: SidebarMenuItem | null = invite ? { key: "invite", label: t("sidebar.invitePeople"), icon: <UserPlus size={16} />,
     trailing: <ArrowUpRight size={12} aria-hidden="true" className="text-ink-tertiary" />, onSelect: invite } : null;
   const settings: SidebarMenuItem = { key: "settings", label: t("sidebar.menu.settings"), icon: <SettingsIcon size={16} />, trailing: settingsKeyHint(), onSelect: onSettings };
@@ -535,8 +547,8 @@ export function profileMenuItems({
       : accounts.filter((item) => item.key === "accounts-sign-out"))];
   // Plan & billing follows Settings (Simple's own places sit between them); both modes end with Help, then Sign out.
   const groups = simple
-    ? [move, present(raised), present(account, inviting), present(twin, phone, connectPhone, settings), simple.tools, present(plan, switchPlace), present(news, support), out]
-    : [move, present(raised), present(account, inviting), present(twin, phone, connectPhone, settings, plan), present(switchPlace, news, support), out];
+    ? [move, present(raised), present(account, compare, inviting), present(twin, phone, connectPhone, settings), simple.tools, present(plan, switchPlace), present(news, support), out]
+    : [move, present(raised), present(account, compare, inviting), present(twin, phone, connectPhone, settings, plan), present(switchPlace, news, support), out];
   return groups.filter((group) => group.length > 0)
     .flatMap((group, at) => group.map((item, index) => (at > 0 && index === 0 ? { ...item, separatorBefore: true } : item)));
 }
@@ -660,6 +672,8 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const help = useHelpActions(() => triggerRef.current?.closest("button")?.focus());
   const config = useStoreSelector(state => state.config);
   const plan = usePlanEntry(session);
+  const billing = planBrowser(config, isOwnerOrAdmin(session), message => dispatch({ type: "error", message }),
+    session?.kind === "session" && !session.cloudGuest && !session.team ? session.id : undefined);
 
   const profile = profileForSession(configProfile, session);
   const name = profileLabel(profile);
@@ -694,11 +708,12 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
       avatar: <InitialsAvatar initials={profileInitials(profile)} avatarUrl={profile?.avatarUrl} size={32} fontSize={13} className="bg-ink/[0.08]" />,
       onOpen: () => openSettings("account"),
     },
-    twin: aiTwinAvailable(config, session)
+    twin: import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" || aiTwinAvailable(config, session)
       ? { key: "ai-twin", label: t("settings.aiTwin.title"), subtitle: t("settings.aiTwin.menuHint"), icon: <Sparkles size={16} />, onSelect: () => openSettings("aiTwin") }
       : null,
     invite: invite ? () => void openExternalLink(invite) : null,
     plan: plan ? { key: "plan", label: t("settings.page.plan"), ...(plan.line ? { subtitle: plan.line } : {}), icon: <CreditCard size={16} />, onSelect: plan.open } : null,
+    onComparePlans: billing?.open,
     switchPlace: !besideRail && desktop && !remote && window.ogb?.workspaces && account?.place.switchable
       ? { key: "switch-place", label: t("sidebar.menu.switchPlace"), icon: <ArrowLeftRight size={16} />, chevron: true, onSelect: account.place.openMenu } : null,
     accounts: window.ogb?.personalAccount ? [] : accountMenuItems(accounts),
@@ -731,6 +746,18 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
       ? { place: t("rail.thisComputer"), open: () => void openComputer("account").catch(() => {}) } : null,
     sidebarShortcuts,
   });
+  const [languageOpen, setLanguageOpen] = useState(false);
+  if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
+    const at = items.findIndex(item => item.key === "settings");
+    items.splice(at < 0 ? 1 : at, 0, {
+      key: "browser-spending", label: t("settings.page.spending"), icon: <Coins size={16} />,
+      onSelect: () => openSettings("usage"),
+    });
+    items.splice(at < 0 ? 1 : at, 0, {
+      key: "browser-language", label: t("settings.language.aria"), icon: <Globe size={16} />,
+      onSelect: () => setLanguageOpen(true),
+    });
+  }
   // The rail's Announcements button wears its own dot.
   const newsDot = news.unread && !sidebarShortcuts;
   const noteworthy = update && updateNoteworthy(update.phase, update.pending) && !updateHasButton(update.phase);
@@ -806,6 +833,8 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
           </span>
         )}
       />
+      {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && languageOpen &&
+        <BrowserLanguageDialog close={() => setLanguageOpen(false)} />}
       {help.dialog}
       {signingOut && <SignOutConfirm browser={signingOut === "browser"} here={signingOut === "browser" ? place.name : t("rail.thisComputer")}
         cloud={signingOut === "desktop" && summary.plan ? t("cloudSetup.myCloud") : null} onClose={() => setSigningOut(null)}

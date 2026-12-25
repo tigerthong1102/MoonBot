@@ -40,7 +40,8 @@ class RosterLayoutTest {
     @Test
     fun `a search matches the name, the role chip and the preview`() {
         val rows = listOf(botSummary(preview = "shipped the release"))
-        assertEquals(1, RosterLayout.rows(rows, "Scout").size)
+        assertEquals(0, RosterLayout.rows(rows, "Scout").size)
+        assertEquals(1, RosterLayout.rows(rows, "@Scout").size)
         assertEquals(1, RosterLayout.rows(rows, "research").size)
         assertEquals(1, RosterLayout.rows(rows, "SHIPPED").size)
         assertEquals(0, RosterLayout.rows(rows, "kangaroo").size)
@@ -84,6 +85,13 @@ class RosterLayoutTest {
             listOf("teal"),
             RosterLayout.memberBots(state, room().copy(memberIds = listOf("a"))).map { it.color },
         )
+    }
+
+    @Test
+    fun `account threads leave connectivity notices to the status banner`() {
+        for (status in listOf(Session.Status.Live, Session.Status.Connecting, Session.Status.Offline("No network"), Session.Status.Unauthorized)) {
+            assertEquals(null, RosterLayout.headerSubtitle("StartupBot", status, standalone = true))
+        }
     }
 
     @Test

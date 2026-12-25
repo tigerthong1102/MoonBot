@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { isSettingsPage } from "./settings-pages.ts";
 import {
   Archive, ArrowLeftRight, Bot, Coins, CreditCard, Library, HardDrive, LockKeyhole, Monitor, Network, Palette, Server, ShieldCheck, SlidersHorizontal, Sparkles, ToggleRight, Users,
@@ -5,6 +6,9 @@ import {
 } from "lucide-react";
 import type { LocaleKey } from "@/locales";
 import type { AppSettingsSection, SettingsPageId } from "@/state/store";
+
+// The settings directory is also generated in Node, outside Vite.
+const isBrowserApp = () => import.meta.env?.VITE_STARTUPBOT_BROWSER_APP === "1";
 
 export type { SettingsPageId };
 export type SettingsOwner = "place" | "account" | "app";
@@ -86,7 +90,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "data", owner: "place", labelKey: "settings.page.data", icon: Archive, when: advancedOnly(adminPage),
     synonyms: ["data", "storage", "attachments", "activity", "audit"] },
   { id: "people", owner: "place", labelKey: "settings.section.people", icon: Users,
-    when: (ctx) => !ctx.client && ctx.admin && (ctx.team || (!ctx.desktop && !ctx.cloud)),
+    when: (ctx) => !isBrowserApp() && !ctx.client && ctx.admin && (ctx.team || (!ctx.desktop && !ctx.cloud)),
     synonyms: ["people", "members", "invite", "roles", "bot access", "sharing", "team"] },
   { id: "installations", owner: "place", labelKey: "settings.section.workspaces", icon: Server, when: (ctx) => !ctx.client && ctx.installations,
     synonyms: ["installations", "fleet", "clients", "tenants"] },
@@ -172,6 +176,8 @@ export const fullContext = (over: Partial<SettingsContext> = {}): SettingsContex
 
 /** One row, section or page search can open. `label` beats `labelKey` where the name is not a string of the app's. */
 export interface SettingsIndexEntry {
+  /** Localized label shared with a web row, including third-party product names. */
+  desktopRowLabel?: string;
   id: string;
   page: SettingsPageId;
   anchor?: string;
@@ -240,6 +246,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "desktop-kinds", page: "desktops", anchor: "desktops", labelKey: "settings.desktops.title", topFor: ["private desktop", "sandbox", "docker", "podman", "container", "vps", "own server"], synonyms: ["cloud desktops", "desktop", "vm"] },
   { id: "saved-steps", page: "desktops", anchor: "automation", labelKey: "settings.savedSteps.title", advanced: true, when: (ctx) => ctx.savedSteps === true, synonyms: ["repeat", "saved steps", "without ai"] },
   { id: "vault", page: "vault", labelKey: "settings.section.vault", topFor: ["password", "passwords", "login", "logins"], synonyms: ["secrets", "1password", "2fa", "totp"] },
+  { id: "ai-twin", page: "account", anchor: "ai-twin", labelKey: "settings.aiTwin.title", when: () => isBrowserApp(), synonyms: ["ai twin", "twin", "private lessons"] },
   { id: "spending", page: "usage", labelKey: "settings.page.spending", topFor: ["spending", "cost", "costs", "tokens", "money"], synonyms: ["usage"] },
   { id: "mausbot-mcp", page: "transfer", anchor: "mausbot-mcp", labelKey: "grokMove.connector.title", sectionKey: "grokMove.connector.group",
     note: "The link comes from the desktop app, on this computer's own page. On any other page the row says to open This computer's Settings there.",
@@ -321,10 +328,23 @@ function score(query: string, label: string, words: readonly string[], topFor: r
   return 0;
 }
 
+const webRows = new Set([
+  "ai-twin","show-helper","providers","about-you","new-bots","spending","backup-import","backup-export",
+  "storage","activity","account","help","language","send-key","notifications","light-dark","theme","bubbles",
+  "layout","thread-tabs","apps","shortcuts","images","videos","routing","backup-model","keys","remote-teammates","limits","early","off-the-grid","tool-calls","startup","skill-burger-switch","suggested-replies","sidebar-picture","sidebar-color","domain"
+]);
+const webSearch:Partial<Record<SettingsPageId, string[]>> = {
+  overview:["sidebar","status"],devices:["sessions","phone","security"],ai:["ai","api","api key","copilot","mistral vibe","custom endpoint","bedrock","modelgo","cloudflare","kiro","voice","calls","image","images","video","local","ollama","lm studio","antigravity","provider","model","chatgpt","openai","claude","gemini","grok","deepseek","openrouter","qwen","glm","kimi","minimax","mistral","groq"],
+  desktops:["browser","desktop","download","notifications","proxy","socks5","automation"],bots:["members","invite","people","instructions","profile","rules","photo","about me","default"],
+  vault:["api keys","keys","credentials"],usage:["cost","usage","tokens","csv","spending","balance","chi tiêu","số dư"],transfer:["mcp","grok bot","backup","import","export","json"],
+  data:["storage","requests","activity"],privacy:["privacy","history","notes","context"],features:["skills","thread tabs"],
+};
+
 /** Search over pages and rows. Rows that can't exist on this place but can on another place on the rail come back
  * marked `elsewhere`; with one place there are none. */
 export function searchSettings(rawQuery: string, ctx: SettingsContext, label: (entry: SettingsIndexEntry) => string,
-  pageLabel: (page: SettingsPage) => string): SearchHit[] {
+  pageLabel: (page: SettingsPage) => string,
+  desktopRows?: (page: SettingsPageId) => [string,string][]): SearchHit[] {
   const query = norm(rawQuery);
   if (!query) return [];
   const hits: SearchHit[] = [];
@@ -335,14 +355,27 @@ export function searchSettings(rawQuery: string, ctx: SettingsContext, label: (e
     // A place with no Same Wi-Fi of its own doesn't offer its Devices page for "wifi": This computer's row does.
     if (page.id === "devices" && !ctx.here && LOCAL_ONLY_WORDS.includes(query)) continue;
     // A page named by the word itself ("phone", "pair") comes before its own rows, open at the section the word means.
-    const top = PAGE_TOP[page.id];
+    const browser = isBrowserApp();
+    if (browser && desktopRows) {
+      for (const [anchor,title] of desktopRows(page.id)) {
+        const value = score(query, title, [], []);
+        if (!value) continue;
+        hits.push({
+          entry: { id: "desktop:" + page.id + ":" + anchor, page: page.id, anchor,
+            labelKey: page.labelKey, desktopRowLabel: title },
+          elsewhere: false, score: value, advanced: simpleHides(page.id) || undefined,
+        });
+      }
+    }
+    const top = browser ? undefined : PAGE_TOP[page.id];
     const named = top?.words.includes(query) === true;
-    const value = named ? 101 : score(query, pageLabel(page), page.synonyms, []) - 1;
+    const value = named ? 101 : score(query, pageLabel(page), browser ? webSearch[page.id]??page.synonyms : page.synonyms, []) - 1;
     if (value > 0) {
       hits.push({ entry: { id: `page:${page.id}`, page: page.id, labelKey: page.labelKey, ...(named && top?.anchor ? { anchor: top.anchor } : {}) }, elsewhere: false, score: value, advanced: simpleHides(page.id) || undefined });
     }
   }
   for (const listed of SETTINGS_INDEX) {
+    if (isBrowserApp() && !webRows.has(listed.id)) continue;
     // Simple shows some of an Advanced page's rows on a page of its own: search lands there instead.
     const entry = !ctx.advanced && listed.simple ? { ...listed, ...listed.simple } : listed;
     const value = score(query, label(entry), entry.synonyms ?? [], entry.topFor ?? []);
@@ -357,7 +390,9 @@ export function searchSettings(rawQuery: string, ctx: SettingsContext, label: (e
   return hits
     .sort((a, b) => Number(a.elsewhere) - Number(b.elsewhere) || b.score - a.score)
     .filter((hit) => {
-      const key = `${hit.elsewhere}:${hit.entry.page}:${hit.entry.anchor ?? ""}:${hit.entry.labelKey}`;
+      const key = desktopRows && hit.entry.anchor
+        ? `${hit.entry.page}:${norm(label(hit.entry))}`
+        : `${hit.elsewhere}:${hit.entry.page}:${hit.entry.anchor ?? ""}:${hit.entry.labelKey}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Modified for StartupBot.
 // How Windows Security treats the real installer on a fresh GitHub Windows runner, after `pnpm package:win`
 // (.github/workflows/windows-defender-check.yml). GitHub's image turns most of Defender off and excludes every drive, so
 // its protection is first set to a home PC's defaults. The installer is saved with a browser download's Zone.Identifier

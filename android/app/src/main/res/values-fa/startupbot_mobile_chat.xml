@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_computer_options">می‌توانید از رایانهٔ متصل، از جمله رایانهٔ ابری، استفاده کنید یا StartupBot Desktop را دانلود کنید.</string>
+    <string name="mobile_copy_link">کپی پیوند</string>
+    <string name="mobile_computer_needed">این کار به رایانه نیاز دارد.</string>
+    <string name="mobile_native_factor">کد برنامهٔ تأیید هویت</string>
+    <string name="mobile_native_credentials">ایمیل و گذرواژهٔ خود را بررسی کنید.</string>
+    <string name="mobile_native_password">گذرواژه</string>
+    <string name="mobile_native_retry">تلاش دوباره</string>
+</resources>

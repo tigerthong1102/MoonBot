@@ -1,0 +1,181 @@
+import { WebCeo } from "./WebCeo";
+import providers from "../../shared/browser-providers.json";
+import { DEFAULT_BOT_NAME } from "../../shared/default-bot";
+import { BrowserDownloads } from "./BrowserDownloads";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUp, ChevronDown, Ellipsis, Gauge, Inbox, Mail, Menu, Plus, Search, Sparkles, UserRound, X } from "lucide-react";
+import { t } from "@/lib/i18n";
+import { usePageLanguage, useLanguageChoice } from "@/lib/language-preference";
+import { BrowserLanguage } from "./BrowserLanguage";
+import { keepGuestDraft } from "@/lib/browser-guest";
+import { bindBrowserSession, fetchApprovedBrowserSession, serverFetch } from "@/lib/relay-server";
+import { readSessionState } from "@/lib/session";
+import { BrowserAccount, watchSession } from "./BrowserAccount";
+
+const initialModel = providers.find(p => p.id === "openai")!.featuredModel!;
+const circle = "grid size-9 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-ink/10";
+function AccountDialog({ children, dismiss }: { children: ReactNode; dismiss(): void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    // A Space or Enter from a fast typist must not activate the close button.
+    dialog.focus({ preventScroll: true });
+    return () => dialog.close();
+  }, []);
+  return <dialog ref={ref} className="web-account-dialog fixed inset-0 m-auto max-h-[90dvh] max-w-[95vw] w-[min(630px,95vw)] overflow-y-auto rounded-2xl bg-app outline-none p-4 max-[359px]:px-3 sm:p-6 text-ink shadow-xl backdrop:bg-black/40"
+    aria-label={t("personalInbox.signIn")} onCancel={e => { e.preventDefault(); dismiss(); }}>
+    <button className="absolute end-2 top-2 grid size-11 place-items-center rounded-full hover:bg-ink/10"
+      type="button" aria-label={t("common.close")} onClick={dismiss}><X size={18} /></button>
+    {children}
+  </dialog>;
+}
+export function GuestChat({ account, offline = false }: { account?: {id: string; email?: string}; offline?: boolean }) {
+  const language = useLanguageChoice();
+  usePageLanguage(language ?? "");
+  const avatar = "/api/web/guest-mascot?lang=" + encodeURIComponent(language || navigator.language);
+  const [model, setModel] = useState(initialModel);
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const controller = new AbortController();
+    const loadPreview = () => {
+      if (!wide.matches) return;
+      wide.removeEventListener("change", loadPreview);
+      void serverFetch("/api/web/featured-model", { credentials: "omit", signal: controller.signal })
+        .then(response => response.ok ? response.json() : null)
+        .then(data => {
+          if (!controller.signal.aborted && typeof data?.model === "string" && /^gpt-\d{1,3}(?:\.\d{1,3})?-astra$/.test(data.model))
+            setModel(data.model);
+        })
+        .catch(() => undefined);
+    };
+    wide.addEventListener("change", loadPreview);
+    loadPreview();
+    return () => {
+      wide.removeEventListener("change", loadPreview);
+      controller.abort();
+    };
+  }, []);
+  const [user,setUser] = useState(account);
+  const [dialog,setDialog] = useState(location.pathname === "/connect" || location.pathname === "/sign-in");
+  const [drawer,setDrawer] = useState(false);
+  const [text,setText] = useState("");
+  const prompted = useRef(false);
+  const requireAccount = useCallback(() => { prompted.current = true; setDrawer(false); setDialog(true); }, []);
+  const edit = useCallback((next: string,composing: boolean) => {
+    setText(next);
+    if (next.trim() && !composing && !prompted.current) requireAccount();
+  },[requireAccount]);
+  const dismiss = () => {
+    if (location.pathname==="/connect" && user) { location.replace("/"); return; }
+    setDialog(false);
+  };
+  const complete = async () => {
+    const session = await readSessionState(fetchApprovedBrowserSession, true);
+    if (session.kind !== "session") throw Error("Sign-in expired");
+    bindBrowserSession(session.id);
+    watchSession(session.id);
+    setUser(session);
+  };
+  const toggle = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  const closeDrawer = useCallback(() => {
+    setDrawer(false);
+    toggle.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (!drawer) return;
+    nav.current?.focus();
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") closeDrawer(); };
+    const wide = window.matchMedia("(min-width: 768px)");
+    const resize = () => { if (wide.matches) setDrawer(false); };
+    window.addEventListener("keydown", escape);
+    wide.addEventListener("change", resize);
+    resize();
+    return () => {
+      window.removeEventListener("keydown", escape);
+      wide.removeEventListener("change", resize);
+    };
+  }, [drawer, closeDrawer]);
+  const action = (label: string, icon: ReactNode, extra = "") =>
+    <button type="button" title={label} aria-label={label} className={circle+" "+extra} onClick={requireAccount}>{icon}</button>;
+  const modelButton = <button type="button" onClick={requireAccount} data-guest-model={model}
+    className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-[13px] text-ink-secondary shadow-sm hover:text-ink lg:min-h-9">
+    <bdi dir="ltr">{model.replace(/^gpt-/, "GPT-").replace(/-astra$/, " Astra")}</bdi>
+    <ChevronDown size={12} aria-hidden/>
+  </button>;
+  const message = t("composer.placeholder.bot", { name: DEFAULT_BOT_NAME });
+  return <>
+    <div data-web-guest="" data-look="app" className="relative flex h-full overflow-hidden bg-frame text-ink">
+      <button type="button" ref={toggle} data-drawer-toggle="" disabled={drawer} aria-label={t("app.openBotList")} aria-expanded={drawer}
+        className={circle+" absolute start-3 top-3 z-20 border border-hairline bg-card md:hidden"} onClick={()=>setDrawer(true)}>
+        <Menu size={19}/>
+      </button>
+      {drawer && <div aria-hidden className="absolute inset-0 z-30 bg-black/40 md:hidden" onClick={closeDrawer}/>}
+      <aside aria-label={t("sidebar.aria")} ref={nav} tabIndex={-1} data-sidebar-root="" data-look="sidebar"
+        className={(drawer ? "flex " : "hidden ")+"absolute inset-y-0 start-0 z-40 w-[min(100%,360px)] flex-col bg-frame outline-none md:relative md:flex md:w-[280px] md:shrink-0"}>
+        <div className="flex h-[60px] items-center justify-end gap-1 px-4">
+          <button type="button" className={circle+" me-auto md:hidden"} onClick={closeDrawer} aria-label={t("common.close")}><X size={18}/></button>
+          {action(t("inbox.panel.title"),<Inbox size={16}/>)}
+          {action(t("sidebar.searchAria"),<Search size={16}/>)}
+          {action(t("sidebar.newOrShare"),<Plus size={16}/>)}
+        </div>
+        <button type="button" className="mx-3 mt-2 flex items-center gap-2 rounded-xl bg-ink/[0.065] p-1.5 text-sm font-medium" onClick={requireAccount}>
+          <img alt="" width={42} height={42} src={avatar}/><span>{DEFAULT_BOT_NAME}</span><WebCeo />
+        </button>
+        <div className="mt-auto"><BrowserDownloads /></div>
+        <div className="flex min-h-[68px] items-center justify-between gap-2 px-4 pb-[env(safe-area-inset-bottom)]">
+          {action(t("sidebar.profile.you"),<UserRound size={16}/>,"bg-ink/[0.06]")}
+          <button type="button" className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-hairline bg-app px-4 text-sm" onClick={requireAccount}>
+            <span className="truncate">{t("sidebar.connectApps")}</span><Mail size={13} className="shrink-0 text-ink-tertiary"/>
+          </button>
+          {action(t("sidebar.nav.skills"),<Sparkles size={16}/>)}
+        </div>
+      </aside>
+      <main data-window-card="" data-look="chat" inert={drawer} className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-app md:rounded-ss-xl md:rounded-se-xl md:rounded-es-xl">
+        <div className="relative flex min-h-[60px] items-center justify-end gap-2 px-3 md:px-5">
+          <div className="absolute start-14 md:start-4"><BrowserLanguage compact /></div>
+          <button type="button" aria-label={t("chat.openProfileAria",{name:DEFAULT_BOT_NAME})} onClick={requireAccount}
+            className="absolute start-1/2 flex h-10 -translate-x-1/2 items-center gap-2 rounded-full border border-hairline bg-card ps-1.5 pe-3 text-sm font-medium shadow-sm rtl:translate-x-1/2">
+            <img alt="" width={28} height={28} src={avatar}/><span>{DEFAULT_BOT_NAME}</span><WebCeo />
+          </button>
+          <div className="hidden lg:flex">{modelButton}</div>
+          {action(t("task.newShort"),<Plus size={16}/>)}
+          {action(t("chat.more"),<Ellipsis size={17}/>,"border border-hairline bg-card lg:hidden")}
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-4 py-[min(14dvh,10rem)] text-center">
+          <img alt="" width={64} height={64} className="mb-3 size-16" src="/startupbot-icon-192.png" />
+          <h1 className="text-[26px] font-semibold tracking-tight">StartupBot</h1>
+          <p className="mt-1 text-[17px] font-semibold text-ink-secondary">{t("brand.slogan")}</p>
+        </div>
+        <div className="mx-auto flex w-full max-w-[992px] items-end gap-2 px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:pb-4">
+          {action(t("common.add"),<Plus size={21}/>,"size-11 border border-hairline bg-card md:hidden")}
+          <div className="flex min-w-0 flex-1 items-end gap-1.5 rounded-[23px] border border-ink/15 bg-card p-2 shadow-sm">
+            {action(t("composer.attachFiles"),<Plus size={16}/>,"hidden size-7 bg-ink/[0.06] md:grid")}
+            <textarea dir="auto" rows={1} placeholder={message} aria-label={message} value={text}
+              className="block max-h-36 min-h-8 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-0.5 py-1 text-base leading-6 placeholder:text-ink-tertiary focus:outline-none md:min-h-7 md:text-sm md:leading-5"
+              onChange={e=>{
+                const field=e.currentTarget;
+                field.style.height="auto";
+                field.style.height=field.scrollHeight+"px";
+                edit(field.value,(e.nativeEvent as InputEvent).isComposing);
+              }}
+              onCompositionEnd={e=>edit(e.currentTarget.value,false)}
+              onKeyDown={e=>{
+                if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){
+                  e.preventDefault();
+                  requireAccount();
+                }
+              }}/>
+            {text.trim() ? <button type="button" data-composer-send="" aria-label={t("chat.send")} onClick={requireAccount}
+              className="grid size-8 place-items-center rounded-full bg-ink text-app md:size-7"><ArrowUp size={18}/></button>
+              : action(t("contextMenu.title"),<Gauge size={16}/>,"size-8 bg-ink/[0.06] md:size-7")}
+          </div>
+        </div>
+      </main>
+    </div>
+    {dialog && <AccountDialog dismiss={dismiss}>
+      <BrowserAccount account={user} offline={offline} onSignedIn={complete} beforeOpen={id=>keepGuestDraft(id,text)} />
+    </AccountDialog>}
+  </>;
+}

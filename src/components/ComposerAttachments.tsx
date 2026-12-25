@@ -1,3 +1,5 @@
+// Modified for StartupBot.
+import { DocumentCard, DocumentPreview } from "./BrowserDocumentCards";
 import { SourceLineChip } from "./ComposerSourceLines";
 import { useEffect, useRef, useState } from "react";
 import { ClipboardPaste, File as FileIcon, Image as ImageIcon, LoaderCircle, MessageSquareText, X } from "lucide-react";
@@ -11,6 +13,7 @@ import {
   type PasteAttachment,
 } from "@/lib/composer-attachments";
 import { LazyAttachmentPreviewDialog, previewImage, type PreviewImage } from "./AttachmentPreview";
+import { BrowserPictureTray, type BrowserPhotos } from "./BrowserPictureTray";
 import { FileTypeIcon } from "./FileTypeIcon";
 import { CitationBadge } from "./CitationUI";
 import type { CitationAttachment } from "@/lib/citations";
@@ -58,7 +61,7 @@ export function localPathForFile(file: File): string {
 }
 
 export function ComposerAttachments({
-  threadId, items,
+  threadId, items, onBrowserDrop, browserPhotos,
   onAdd,
   onRemove,
   onChangeCitation,
@@ -72,6 +75,8 @@ export function ComposerAttachments({
 }: {
   threadId?: string;
   items: Attachment[];
+  browserPhotos?: BrowserPhotos;
+  onBrowserDrop?: (files: File[]) => void;
   onAdd: (attachments: Attachment[]) => void;
   onRemove: (id: string) => void;
   onChangeCitation: (citation: CitationAttachment) => void;
@@ -84,6 +89,8 @@ export function ComposerAttachments({
   uploadImage: (file: File) => Promise<Attachment | null>;
 }) {
   const [dragging, setDragging] = useState(false);
+  const [documentId,showDocument]=useState<string>();
+  const documentPreview=items.find((a):a is PasteAttachment=>a.kind==="paste" && a.id===documentId && !!a.webFileName);
   // Live queue by id so a failed upload drops its revoked blob instead of leaving it arrowable.
   const [previewId, setPreviewId] = useState<string | null>(null);
   const previewQueue = previewId ? composerImagePreviews(items) : [];
@@ -101,8 +108,8 @@ export function ComposerAttachments({
   // A drop past the images the message can still take is left out with a notice.
   const imageSlots = imageSlotsLeft(items);
   const imageBytes = imageBytesLeft(items);
-  const callbacks = useRef({ onAdd, onNotice, onPendingChange, allowImages, portable, imageSlots, imageBytes, uploadImage });
-  callbacks.current = { onAdd, onNotice, onPendingChange, allowImages, portable, imageSlots, imageBytes, uploadImage };
+  const callbacks = useRef({ onAdd, onNotice, onPendingChange, allowImages, portable, imageSlots, imageBytes, uploadImage, onBrowserDrop });
+  callbacks.current = { onAdd, onNotice, onPendingChange, allowImages, portable, imageSlots, imageBytes, uploadImage, onBrowserDrop };
   const pendingDrops = useRef(new Set<symbol>());
   // Marks which pane this composer sits in, so a drop is taken only by the composer under it.
   const anchor = useRef<HTMLSpanElement>(null);
@@ -131,6 +138,7 @@ export function ComposerAttachments({
       setDragging(false);
       if (threadPanelAt(e.clientX, e.clientY) !== (anchor.current?.closest(THREAD_PANEL) ?? null)) return;
       const files = Array.from(e.dataTransfer?.files ?? []);
+      if (callbacks.current.onBrowserDrop) return callbacks.current.onBrowserDrop(files);
       const operation = Symbol("attachment-drop");
       pendingDrops.current.add(operation);
       callbacks.current.onPendingChange?.(true);
@@ -188,8 +196,14 @@ export function ComposerAttachments({
         </div>
       )}
 
-      {items.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2">
+      {documentPreview && <DocumentPreview name={documentPreview.webFileName!} text={documentPreview.text}
+        scans={browserPhotos?.photos.filter((_, i) => browserPhotos.owners?.[i] === documentPreview.id)}
+        onClose={() => showDocument(undefined)} />}
+      {(browserPhotos || items.length > 0) && (
+        <div className={onBrowserDrop
+          ? "flex min-w-0 max-w-full items-start gap-2 overflow-x-auto overscroll-x-contain px-1 pt-1 pb-2"
+          : "mb-2 flex flex-wrap gap-2"}>
+          {browserPhotos && <BrowserPictureTray {...browserPhotos} />}
           {items.map((a) =>
             a.kind === "citation" ? (
               <CitationBadge
@@ -203,6 +217,8 @@ export function ComposerAttachments({
               <Chip key={a.id} label="FILE" title={a.text} onRemove={() => onRemove(a.id)}>
                 <SourceLineChip source={a.resource} threadId={threadId ?? ""} />
               </Chip>
+            ) : a.kind === "paste" && a.webFileName ? (
+              <DocumentCard key={a.id} name={a.webFileName} preview={() => showDocument(a.id)} remove={() => onRemove(a.id)} />
             ) : a.kind === "paste" ? (
               <Chip
                 key={a.id}

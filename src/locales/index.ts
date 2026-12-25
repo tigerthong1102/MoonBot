@@ -1,4 +1,6 @@
+// Modified for StartupBot.
 import { shippedLanguages } from "../../shared/localization/languages.ts";
+import registry from "../../shared/localization/registry.json";
 import en from "./en.json";
 
 export { en };
@@ -26,11 +28,16 @@ const packLoaders = {
   fa: () => import("./fa.json"),
 } satisfies Record<string, () => Promise<{ default: LocalePack }>>;
 
-export type PackName = "en" | keyof typeof packLoaders;
+// Keep preview languages isolated from native apps. Missing browser strings
+// continue to resolve to the English original via t().
+const browserPreview = import.meta.env?.VITE_STARTUPBOT_BROWSER_APP === "1";
+const languages = browserPreview ? registry : shippedLanguages;
+const previewLoaders = browserPreview ? import.meta.glob<{ default: LocalePack }>("./browser/*.json") : {};
+export type PackName = "en" | keyof typeof packLoaders | (string & {});
 
 /** Every language tag the app answers to, and the pack it shows. */
 export const localePacks: Readonly<Record<string, PackName>> = Object.fromEntries(
-  shippedLanguages.flatMap(({ id, aliases }) => [id, ...aliases].map(tag => [tag, id as PackName])),
+  languages.flatMap(({ id, aliases }) => [id, ...aliases].map(tag => [tag, id as PackName])),
 );
 
 /** The packs this page has loaded, under every tag that shows them: English, and each one loadLocalePack fetched. */
@@ -40,11 +47,13 @@ export async function loadLocalePack(tag: string): Promise<LocalePack | undefine
   const name = localePacks[tag];
   if (!Object.hasOwn(localePacks, tag)) return undefined;
   if (locales[tag] || name === "en") return locales[tag];
-  const pack: LocalePack = (await packLoaders[name]()).default;
+  const load = Object.hasOwn(packLoaders,name) ? packLoaders[name as keyof typeof packLoaders] : previewLoaders[`./browser/${name}.json`];
+  if (!load) return undefined;
+  const pack: LocalePack = (await load()).default;
   for (const [alias, shown] of Object.entries(localePacks)) if (shown === name) locales[alias] ??= pack;
   return pack;
 }
 
-export const localeChoices = shippedLanguages.map(({ id, native, english, aliases, tag }) => ({
-  code: id, label: native, english, search: [native, english, id, tag, ...aliases],
+export const localeChoices = languages.map(({ id, native, english, aliases, tag, shipping }) => ({
+  code: id, label: shipping ? native : native + " · Beta", english, tag, search: [native, english, id, tag, ...aliases],
 }));

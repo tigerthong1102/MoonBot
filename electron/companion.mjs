@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The companion sidecar is the only part of the app that listens off-machine; the renderer never reaches its control port.
 import { app, utilityProcess } from "electron";
 import { randomBytes } from "node:crypto";

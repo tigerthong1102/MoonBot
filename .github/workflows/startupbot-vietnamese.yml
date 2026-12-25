@@ -1,4 +1,4 @@
-name: StartupBot Vietnamese
+name: StartupBot Languages and Native Apps
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -56,7 +56,10 @@ jobs:
           node-version: 24
       - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run scripts/vietnamese-locales.test.mjs
+      - name: Verify English source and all supported app languages
+        run: pnpm exec vitest run scripts/vietnamese-locales.test.mjs
+        env:
+          LOCALE_COVERAGE_REPORT: "1"
   android:
     needs: scope
     if: needs.scope.outputs.required == 'true'
@@ -74,6 +77,12 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew "-PstartupbotMobileOrigin=$MOBILE_ORIGIN" :app:assemblePreview :core:test :app:testDebugUnitTest
           python3 verify_pdfium_apks.py app/build/outputs/apk/preview
+          ./gradlew -q --init-script ../compliance/android-inputs.gradle :app:licensedInputs > "$RUNNER_TEMP/android-inputs.tsv"
+          cd ..
+          python3 -B compliance/mobile.py "$RUNNER_TEMP/android-inputs.tsv" --check
+          for file in android/app/build/outputs/apk/preview/*.apk; do
+            python3 -B compliance/artifact.py android "$file" "$RUNNER_TEMP/$(basename "$file").cdx.json"
+          done
       - name: Save the installable Android pilot
         if: vars.STARTUPBOT_MOBILE_PILOT_ORIGIN != '' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -85,51 +94,66 @@ jobs:
   ios:
     needs: scope
     if: needs.scope.outputs.required == 'true'
-    runs-on: macos-26-intel
+    # Both standard hosted ARM images ship Xcode 26.2. PR and merge-group reruns use
+    # the alternate image; scheduled and manually dispatched runs retain Tahoe coverage.
+    runs-on: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && github.run_attempt == '1' && 'macos-15' || 'macos-26' }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
-    timeout-minutes: 85
+    # Leave the cap unchanged until real hosted ARM timing and pass evidence exist.
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Verify hosted iOS toolchain
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          arch=$(uname -m)
+          test "$arch" = arm64
+          version=$(xcodebuild -version)
+          printf '%s\n' "$version"
+          test "$version" = $'Xcode 26.2\nBuild version 17C52'
+          device_sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          simulator_sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          test "$device_sdk" = 26.2
+          test "$simulator_sdk" = 26.2
       - name: Test native stop and stream replay
         working-directory: ios
         run: |
+          python3 -B -m unittest test_build_for_testing
           python3 verify_pdf_sandbox.py
           swift test
       - name: Generate the app and test it on an iPhone simulator
         working-directory: ios
         run: |
-          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
-          runtime="com.apple.CoreSimulator.SimRuntime.iOS-${sdk//./-}"
-          device=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"].get(sys.argv[1], [])
-          phones = [d for d in devices if d["isAvailable"] and d["name"].startswith("iPhone")]
-          if not phones:
-              sys.exit("No iPhone simulator matches " + sys.argv[1])
-          print(min(phones, key=lambda d: d["name"])["deviceTypeIdentifier"])
-          ' "$runtime")
+          phase_started=$SECONDS
+          runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2
+          device=com.apple.CoreSimulator.SimDeviceType.iPhone-16e
           echo "Testing $device on $runtime"
           simulator=$(xcrun simctl create StartupBot-Vietnamese "$device" "$runtime")
           xcrun simctl boot "$simulator"
           xcrun simctl bootstatus "$simulator" -b
           archive="$RUNNER_TEMP/xcodegen.zip"
-          curl --fail --location --silent --show-error --retry 3 \
+          curl --http1.1 --fail --location --silent --show-error --retry 3 --retry-all-errors --connect-timeout 20 --max-time 120 \
             https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip -o "$archive"
           (cd "$RUNNER_TEMP" && shasum -a 256 --check "$GITHUB_WORKSPACE/ios/xcodegen-2.49.0.sha256")
           unzip -q "$archive" -d "$RUNNER_TEMP"
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
           pins=StartupBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           mkdir -p "$pins"
-          cp Package.resolved "$pins/"
+          # swift test resolves only CompanionCore and drops app-only Firebase pins.
+          git show HEAD:ios/Package.resolved > "$pins/Package.resolved"
           settings=(-project StartupBot.xcodeproj -scheme StartupBot -configuration Debug
             -skipPackageUpdates -onlyUsePackageVersionsFromResolvedFile
             -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath "$RUNNER_TEMP/DerivedData"
             COMPILER_INDEX_STORE_ENABLE=NO STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE'
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
-          xcodebuild build-for-testing -jobs 2 "${settings[@]}"
+          echo "::notice::iOS simulator and project preparation: $((SECONDS - phase_started)) seconds"
+          phase_started=$SECONDS
+          python3 -u -B build_for_testing.py "${settings[@]}" -showBuildTimingSummary
+          echo "::notice::iOS build-for-testing: $((SECONDS - phase_started)) seconds"
+          phase_started=$SECONDS
           xcodebuild test-without-building "${settings[@]}" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/StartupBot.xcresult"
+          echo "::notice::iOS full simulator tests: $((SECONDS - phase_started)) seconds"
       - name: Preserve failed simulator results
         if: failure() && !cancelled()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

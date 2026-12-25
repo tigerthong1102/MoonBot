@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import com.openmausbot.companion.core.NotificationAuthorizationState
 import com.openmausbot.companion.core.OnboardingPairingState
@@ -18,6 +19,7 @@ import com.openmausbot.companion.ui.notificationAuthorization
 import com.openmausbot.companion.ui.onboardingPairingState
 import com.openmausbot.companion.ui.OnboardingCopy
 import com.openmausbot.companion.ui.PermissionPreferences
+import com.openmausbot.companion.ui.ReadingProvider
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -68,7 +70,9 @@ class OnboardingRoutingTest {
     private fun mount(scene: OnboardingScene) {
         compose.setContent {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
-                CompanionRoot(pendingNotification = null, onPendingTargetConsumed = {})
+                ReadingProvider {
+                    CompanionRoot(pendingNotification = null, onPendingTargetConsumed = {})
+                }
             }
         }
         compose.waitUntil(5_000) {
@@ -83,20 +87,22 @@ class OnboardingRoutingTest {
         mount(OnboardingScene())
         compose.onNodeWithText(OnboardingCopy.WELCOME_TITLE).assertIsDisplayed()
         compose.onNodeWithText("Xây dựng đội ngũ AI của bạn").assertIsDisplayed()
-        val mobileEntry = compose.onNodeWithText("Trò chuyện không cần máy tính")
-        if (compose.activity.getString(com.openmausbot.companion.R.string.startupbot_mobile_origin).isEmpty()) {
-            mobileEntry.assertDoesNotExist()
-        } else {
+        val mobileEntry = compose.onNodeWithText("Đăng ký hoặc đăng nhập")
+        if (mobile) {
             mobileEntry.assertIsDisplayed()
-            mobileEntry.performClick()
-            compose.onNodeWithText("Gửi mã qua email").assertIsDisplayed()
+            compose.onNodeWithText("Gửi mã qua email").assertDoesNotExist()
+            compose.onNodeWithText("ChatGPT").performScrollTo().assertIsDisplayed()
             assertNull(org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivity)
-            compose.onNodeWithText(compose.activity.getString(android.R.string.cancel)).performClick()
-        }
-        compose.onNodeWithText("Kết nối với máy tính của tôi").assertIsDisplayed()
-        compose.onNodeWithText("Để sau").performClick()
-        compose.onNodeWithText("Kết nối máy tính").assertIsDisplayed()
+        } else mobileEntry.assertDoesNotExist()
+        compose.onNodeWithText("Kết nối với máy tính").performScrollTo().assertIsDisplayed()
+        if (mobile) compose.onNodeWithContentDescription("Để sau").performScrollTo().performClick()
+        else compose.onNodeWithText("Để sau").performClick()
+        compose.onNodeWithText("Kết nối với máy tính").performScrollTo().assertIsDisplayed()
     }
+
+    private val mobile get() = compose.activity.getString(com.openmausbot.companion.R.string.startupbot_mobile_origin).isNotEmpty()
+    private val homeTitle get() = if (mobile) "Sign up or sign in" else OnboardingCopy.UNPAIRED_HOME_TITLE
+    private val homeConnect get() = OnboardingCopy.UNPAIRED_HOME_CONNECT
 
     @Test
     fun `a first launch says what the app is before it asks the system for anything`() {
@@ -117,16 +123,19 @@ class OnboardingRoutingTest {
         val scene = OnboardingScene()
         mount(scene)
 
-        compose.onNodeWithText(OnboardingCopy.NOT_NOW).performClick()
+        if (mobile) compose.onNodeWithContentDescription(OnboardingCopy.NOT_NOW).performClick()
+        else compose.onNodeWithText(OnboardingCopy.NOT_NOW).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText(OnboardingCopy.UNPAIRED_HOME_TITLE).assertIsDisplayed()
-        compose.onNodeWithText(OnboardingCopy.UNPAIRED_HOME_CONNECT).assertIsDisplayed()
+        compose.onNodeWithText(homeTitle).assertIsDisplayed()
+        compose.onNodeWithText(homeConnect).performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Connect a computer").assertIsDisplayed()
-        compose.onNodeWithText("Enable notifications").assertIsDisplayed()
+        compose.onNodeWithText("Enable notifications").assertDoesNotExist()
+        compose.onNodeWithText("Privacy").assertExists()
+        compose.onNodeWithText("Help improve StartupBot").assertDoesNotExist()
         compose.onNodeWithText("Unpair this phone").assertDoesNotExist()
         compose.onNodeWithText("Tasks & Routines").assertDoesNotExist()
 
@@ -134,7 +143,7 @@ class OnboardingRoutingTest {
 
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
-        compose.onNodeWithText(OnboardingCopy.UNPAIRED_HOME_TITLE).assertIsDisplayed()
+        compose.onNodeWithText(homeTitle).assertIsDisplayed()
     }
 
     @Test
@@ -142,8 +151,8 @@ class OnboardingRoutingTest {
         val scene = OnboardingScene(welcomeSeen = true)
         mount(scene)
 
-        compose.onNodeWithText(OnboardingCopy.UNPAIRED_HOME_TITLE).assertIsDisplayed()
-        compose.onNodeWithText(OnboardingCopy.UNPAIRED_HOME_CONNECT).performClick()
+        compose.onNodeWithText(homeTitle).assertIsDisplayed()
+        compose.onNodeWithText(homeConnect).performScrollTo().performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("Pair with a computer").assertIsDisplayed()
@@ -266,8 +275,9 @@ class OnboardingRoutingTest {
         compose.waitUntil(5_000) { scene.session.connection.value == null }
         compose.waitForIdle()
 
-        compose.onNodeWithText(OnboardingCopy.UNPAIRED_HOME_TITLE).assertIsDisplayed()
-        compose.onNodeWithText(OnboardingCopy.WELCOME_SUBTITLE).assertDoesNotExist()
+        compose.onNodeWithText(homeTitle).assertIsDisplayed()
+        if (mobile) compose.onNodeWithContentDescription(OnboardingCopy.NOT_NOW).assertDoesNotExist()
+        else compose.onNodeWithText(OnboardingCopy.WELCOME_SUBTITLE).assertDoesNotExist()
     }
 
     @Test
@@ -300,7 +310,7 @@ class OnboardingRoutingTest {
         compose.waitUntil(5_000) { scene.session.connection.value == null }
         compose.waitForIdle()
 
-        compose.onNodeWithText(OnboardingCopy.UNPAIRED_HOME_TITLE).assertIsDisplayed()
+        compose.onNodeWithText(homeTitle).assertIsDisplayed()
         compose.onNodeWithText("Pair with a computer").assertDoesNotExist()
         assertFalse(
             scene.relaunchedOnboarding().notificationPending.value,

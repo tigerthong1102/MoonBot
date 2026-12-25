@@ -22,7 +22,7 @@
   "scripts": {
     "inbox:assets": "node inbox/prepare-assets.mjs",
     "check": "pnpm types && tsc -p tsconfig.json",
-    "test": "vitest run",
+    "test": "node --test inbox/scanner/server.test.mjs && vitest run",
     "types": "wrangler types --config wrangler.jsonc worker-configuration.d.ts",
     "types:check": "wrangler types --check --config wrangler.jsonc worker-configuration.d.ts",
     "dry-run": "wrangler deploy --dry-run --config wrangler.jsonc"

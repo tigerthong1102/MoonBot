@@ -73,6 +73,28 @@ describe("the thread-to-bot index", () => {
     expect(hits).toBeGreaterThan(20_000);
   });
 
+  it("rechecks the task slot after reordering, moving and removing a thread", () => {
+    const index = createThreadBotIndex<Owner>();
+    const moved = { threadId: "moved" };
+    const tasks = [moved, { threadId: "second" }];
+    const first = { id: "first", threadId: "a", tasks };
+    const second = { id: "second", threadId: "b", tasks: [{ threadId: "other" }] };
+    const bots = [first, second];
+    const find = () => index.find(bots, "moved");
+    expect(find()).toBe(first);
+    tasks.reverse();
+    expect(find()).toBe(first);
+    tasks.pop();
+    second.tasks[0] = moved;
+    expect(find()).toBe(second);
+    second.tasks = [{ threadId: "replacement" }];
+    expect(find()).toBeNull();
+    first.threadId = "moved";
+    expect(find()).toBe(first);
+    first.threadId = "a";
+    expect(find()).toBeNull();
+  });
+
   it("finds a remembered thread without looking at any other bot's threads", () => {
     let looked = 0;
     const watched = (id: string, threads: string[]): Owner => ({

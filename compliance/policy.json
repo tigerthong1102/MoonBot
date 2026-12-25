@@ -1,0 +1,1203 @@
+{
+  "version": 1,
+  "repository": "https://github.com/milind-soni/OpenMausBot",
+  "branch": "main",
+  "terms": "Apache-2.0 outside enterprise, subject to third-party terms and marks",
+  "audited": "6a7f040fa2c626398be6cb426085b1830d1a05e2",
+  "auditDate": "2026-12-23",
+  "sourceBaseline": "d6686966cb8cea9d5a4b30d6bc397133271e4471",
+  "lastCommercialClearance": null,
+  "previousOriginal": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
+  "previousVendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "exclusions": "scripts/upstream-sync/policy/v0.1.201.json",
+  "exclusionsSha256": "4cb2a2310838e783c12e5572e4d6bab196057baaf74589216c59204683abae83",
+  "fingerprintsSha256": "df571324a18d588a694a34d13f37c3d7bcc705139fbf0b7a426c02b5f297b1c7",
+  "denySegments": [
+    "enterprise"
+  ],
+  "denyPaths": [
+    "src/assets/bubblav/logo.png"
+  ],
+  "enterpriseHistory": {
+    "enterprise/FEATURES": [
+      "11d99cba5af4ef1f2ab1ae12fad407acdc6619bc",
+      "23d4cef5ddeff45af00555f8d5098a2dc1753a47",
+      "432468f26c77cf19678b19b701682bd2476d3cf1",
+      "59322e089d164b1cdb4e9306dd0f0d779dcf3654",
+      "86c7e5e0f115459bf4c1b31f115158689ee926ba",
+      "a0a0eda0064323f0fc5f6b4637c4279375c53580",
+      "f28c91ae3c985a9eca9aa498a35b4fc397212d63"
+    ],
+    "enterprise/LICENSE": [
+      "812c4f064350bfc18956a7af634db20555763b1c",
+      "9096da6409b4fa33ede3bc471ca35040cbfcfd03",
+      "d318278f0756cef2bdd9e07d4b15c28b544e68c8"
+    ],
+    "enterprise/README.md": [
+      "22ecee68379fe60550ac2aa25d0a97b4652a96f3",
+      "4f2bad160ae9744d131996866ff9a0d10c216299",
+      "51e9822f750062bf3d956c9108ae648f3a95420c",
+      "566d3076c6bd25eca16dabfed94f9cf0ed47a712",
+      "b2dc7cf5deb852bd74148482ae74d1efd4e0d124",
+      "cda4286b715196993a0c8792440430576886cc8c",
+      "d124d2b1f08e587ecab9550323721c997ed6f833",
+      "e79ddffc3e93bf390cfbea7127ee2a09349b8744",
+      "f6ab22d017ca1aa4433851708cecfd6ebf883b2e"
+    ],
+    "enterprise/scripts/issue-license.mjs": [
+      "4e4f746786eca1beb7c2887621d354c2b94ccf35",
+      "54a4facca4787e0f54386ed3b12834ff34fedbb5",
+      "eca14de9a6ab508860e54529c8351773b3950b45"
+    ],
+    "enterprise/server/index.ts": [
+      "3700df7b3d51ba1cc79082c73aaf4eedee501862",
+      "5002e732118c45cd8d9e031529f448c33552ae70",
+      "5e56ec1a5fd79b5bda8839245a96ea4330b86911",
+      "ab943a7abba2c18b37751d336fa9e3cb113bfa80",
+      "f51d96573cafd172116d4f5686eea1ae7285883e",
+      "f5a86a7fe335bff67d71930a8aa131f960269595"
+    ],
+    "enterprise/server/license.test.ts": [
+      "1b101dbff789ec760937059f23784e3a6aed3902",
+      "883f0dc150a50a8a991fa1108676589e744461c8",
+      "a90a0585a7f79f7ecba3380a756314e53ed7da85"
+    ],
+    "enterprise/server/license.ts": [
+      "123a5dfe809fa1a5fc8a3e1fc3336dbfa8865f93",
+      "13eba6a542781edc95e6c221bd3b546072bd162f",
+      "414ce54f626693cbfa9447bb2960905019ce2b1d",
+      "7c1b21228b79208630783ac2711351e59078962e",
+      "7f1de95da363023eec175164e7471bc4ad052456"
+    ],
+    "enterprise/server/register.test.ts": [
+      "35a1fec96848f9e9746a993304c864ee07f3efba",
+      "4d6970a0767a0854eab5b65f70f9fb6b2fbe04e4",
+      "c53c7d6245c7bf86daaee382a87648ec5c359f77"
+    ],
+    "enterprise/server/tenants.test.ts": [
+      "152646726b09ed8129ca10e32309fe9a308678e4"
+    ],
+    "enterprise/server/workspace-access.test.ts": [
+      "3b1e3f88f02a8091045f6738cba588ece50abc34",
+      "d95a9ef46fc424b0414764483c9b82d2e90539e4"
+    ],
+    "enterprise/server/workspace-access.ts": [
+      "1e76774202042607beb2b9da4c07c39728ec60ae",
+      "fe39d5b5d18c9e3eb0fbf82585981d15fe931de0"
+    ]
+  },
+  "upstreamDocuments": {
+    "LICENSE": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "NOTICE": "00406875fbeb915dec4fa3026289899f686a640c",
+    "LICENSING.md": "0c68f59bfb373c64fd4de0634497f33054cfbd83",
+    "CLA.md": "6b2dfaafd080a0e2f549c40c4998fed3ab47eefc",
+    "CONTRIBUTING.md": "1b329aea539595d220439a7cdd723d78958c6289",
+    "README.md": "346c5cde235759ec8b4331e9e8a824f546eb7a1f",
+    "enterprise/LICENSE": "812c4f064350bfc18956a7af634db20555763b1c"
+  },
+  "reviewRequired": [
+    "new imports and ancestry",
+    "legal or dependency changes",
+    "assets, native components and binary payloads",
+    "source, service, brand and reciprocal obligations"
+  ],
+  "allowedAfterReview": [
+    "A",
+    "C"
+  ],
+  "exceptions": {
+    "@cursor/sdk": "external installation only",
+    "@anthropic-ai/claude-agent-sdk": "external installation only",
+    "Android Platform Tools": "no desktop redistribution",
+    "B": "requires separate source and linking review",
+    "D/E/F/G": "no commercial clearance"
+  },
+  "reviews": {
+    "Dockerfile": {
+      "category": "A",
+      "sha256": "2fd6c86a454acbf57e5c6a3e894ca2636fc867e4bfd76f1fdb5c6cd267177648",
+      "evidence": "Historical notice packaging before adding third_party/cloud-home/pnpm-NOTICE.txt. Pin the current notice copy instructions in notices."
+    },
+    "electron-builder.yml": {
+      "category": "A",
+      "sha256": "2611f32b588e2a8cf31aab3d90f8b3d9bd84109d36c9d90fde4680110463eab4",
+      "evidence": "Against main 6fec968d41 the only addition is the third-party notice. The three account scripts from PR 614 are local UI modules with no external imports."
+    },
+    "third_party/android/libyuv-LICENSE.txt": {
+      "category": "A",
+      "sha256": "2b2cc1180c7e6988328ad2033b04b80117419db9c4c584918bbb3cfec7e9364f",
+      "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+    },
+    "third_party/android/protobuf-LICENSE.txt": {
+      "category": "A",
+      "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+      "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+    },
+    "connector/rust/Cargo.toml": {
+      "category": "A",
+      "sha256": "93009d545a5f120d0a8653df3b2a6bccbc5bebcf4a5fb551a62f8bbf5f3c6ca4",
+      "evidence": "Existing first-party crate in upstream OSS snapshot 52116a9baf, outside enterprise. Root LICENSE and LICENSING.md. No change to dependency grants."
+    },
+    "relay/rust/Cargo.toml": {
+      "category": "A",
+      "sha256": "2596b60f128cd720802a4a8de7455a0ec64f99729bac97d1866a98c656836fc9",
+      "evidence": "Existing first-party crate in upstream OSS snapshot 52116a9baf, outside enterprise. Root LICENSE and LICENSING.md. No change to dependency grants."
+    },
+    "android/app/build.gradle.kts": {
+      "category": "C",
+      "sha256": "b0c865dccf377e602c626e0df0c552eb6399975b7d4b91f9ff0d16d9f2e2e10c",
+      "versionAnchor": "1.0.1",
+      "evidence": "PR #666 merged locally with the Direct APK build from #662. Keeps both HostTestBuilder and URI imports, billing and Inbox origins, Analytics and ZXing. Adds Firebase Cloud Messaging 26.0.3. All 150 external release runtime inputs match the mobile SDK inventory. See Android notices for credits. Service terms remain separate."
+    },
+    "third_party/android/zxing-NOTICE.txt": {
+      "category": "A",
+      "sha256": "51771c45e75552741f1d781a1663b5f144daaf2d4e0e052e4afc091b3c6a58cd",
+      "evidence": "Applicable Barcode4J portion of https://github.com/zxing/zxing/blob/zxing-3.5.4/NOTICE for PDF417 code. No JCommander or jai-imageio in core."
+    },
+    "LICENSE_GAP.md": {
+      "category": "A",
+      "sha256": "5387acf1ce5a5abf04c1a8343d8d85c59f805b2e9829c291c5b80566f28965fc",
+      "evidence": "Document the Android scanner change. Keep legacy disclosures and rights review in place."
+    },
+    "server/testing/license-fixture-hooks.mjs": {
+      "category": "A",
+      "sha256": "acf73a6e8dd59f121a74c72eb31e60d8bd1525334f000d7d95eb2fdd2d210175",
+      "evidence": "First-party isolated test hook. Imports only node:module and the OSS interface. Excluded by tsconfig.server.build.json."
+    },
+    "connector/package.json": {
+      "category": "A",
+      "sha256": "177ac653e6df4ca6249fc6bf161a81247aeaf49590f1bfb3c690d045e584a5cf",
+      "evidence": "BRANDING_AUDIT.md. Description only. Private package, CLI name, Apache-2.0 license and dependencies unchanged."
+    },
+    "branding/startupbot-mascot.png": {
+      "category": "C",
+      "sha256": "43dac864d40aea6f6aa6b7036be66fc2b39c35222f212f6ed3286a5296918634",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "public/startupbot-mascot-192.png": {
+      "category": "C",
+      "sha256": "6d508edb9c82ac46a62bfb330f9d1d4aca851ef7938267bf1263a7d4d6dc7e6d",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "android/app/src/main/res/drawable-nodpi/startupbot_mascot.png": {
+      "category": "C",
+      "sha256": "60c367c37cf517f5446d407416cf512a0df7159eda14d146a6b5e97cf9bf5fff",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "ios/Shared/Assets.xcassets/StartupBotMascot.imageset/startupbot-mascot.png": {
+      "category": "C",
+      "sha256": "60c367c37cf517f5446d407416cf512a0df7159eda14d146a6b5e97cf9bf5fff",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "src/assets/startupbot/cursor-128.png": {
+      "category": "C",
+      "sha256": "b0350ad4be5a5ae851df0a207b06eeb62bd120dd389e5abb6d7b5b43b77acfba",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "src/assets/startupbot/cursor-192.png": {
+      "category": "C",
+      "sha256": "6d508edb9c82ac46a62bfb330f9d1d4aca851ef7938267bf1263a7d4d6dc7e6d",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "src/assets/startupbot/cursor-256.png": {
+      "category": "C",
+      "sha256": "32d33ca5e8dcb169c752a4d2a6d03602deda429d50ee48796823dd457a07018c",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "src/assets/startupbot/cursor-40.png": {
+      "category": "C",
+      "sha256": "98ed88de959ed6c5a1c3a2b74ffb2038294ca4762b032e08fd627e8c023c5523",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "src/assets/startupbot/cursor-56.png": {
+      "category": "C",
+      "sha256": "6ff158de4147888da5b4f5feeebc0a10e05dde4915cd850ec0e5c5a48596a3a4",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "src/assets/startupbot/cursor-88.png": {
+      "category": "C",
+      "sha256": "8e90bbb03ad629e6642e78df84169277e96ad901a2206dc472c8420728ade2be",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "public/animals/animal-alpaca.png": {
+      "category": "C",
+      "sha256": "03286181e29eade7178d89b31098d68e6b152259b2be602820358d84739a1dc0",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [44, 938, 225, 305]. Internal review only."
+    },
+    "public/animals/animal-ant.png": {
+      "category": "C",
+      "sha256": "ddfb417b29f4d6ccb3ab15a68f0fc1dd8da924fd3d746063aab6b765bf5b09b7",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [331, 651, 272, 250]. Internal review only."
+    },
+    "public/animals/animal-armadillo.png": {
+      "category": "C",
+      "sha256": "46af0b152f179b3579d767474a8c656f403d6f67616b4614b0410f09d75b4236",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 7, tile [361, 758, 334, 278]. Internal review only."
+    },
+    "public/animals/animal-axolotl.png": {
+      "category": "C",
+      "sha256": "14a0fce15abb5b57a8ac35b1761c3b4d2ac34fba6eac47557beb4c5b5aca0646",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [935, 61, 300, 242]. Internal review only."
+    },
+    "public/animals/animal-bat.png": {
+      "category": "C",
+      "sha256": "bf13c404ba938ca9038b15334e17f246e6c59adaf4d0b1317081ad9ef0a3f7a3",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [14, 953, 298, 250]. Internal review only."
+    },
+    "public/animals/animal-bear.png": {
+      "category": "C",
+      "sha256": "26209bc0c92aef8f84342e482376c362469645a0275a7dff33725aab50d106f4",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 2, tile [750, 365, 303, 327]. Internal review only."
+    },
+    "public/animals/animal-beaver.png": {
+      "category": "C",
+      "sha256": "90f7c3fe104457cde0e3baa8f8a5ed846a6efdb51f5293327c42e2652a03616d",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 7, tile [385, 380, 338, 308]. Internal review only."
+    },
+    "public/animals/animal-bee.png": {
+      "category": "C",
+      "sha256": "4426679a95cd511193d536735fd26bc4a6d8d310cb647d9a067c3d263b823825",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [32, 346, 265, 263]. Internal review only."
+    },
+    "public/animals/animal-beetle.png": {
+      "category": "C",
+      "sha256": "3e5488e224e0a1a0cc33f473c53267d82daa411fbf3528bd18c2eccfcbea8ac8",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [640, 959, 271, 249]. Internal review only."
+    },
+    "public/animals/animal-buffalo-2.png": {
+      "category": "C",
+      "sha256": "4d42a2810b09fddc25bfdad63fd5d205d65d58507b77a7f3bd5983ca34ee880b",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [320, 363, 328, 237]. Internal review only."
+    },
+    "public/animals/animal-buffalo-3.png": {
+      "category": "C",
+      "sha256": "a7c5b86819aaaa9e974f3d89f728ff25025b76a22c5a8466d42433409113e30c",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [309, 330, 311, 268]. Internal review only."
+    },
+    "public/animals/animal-buffalo.png": {
+      "category": "C",
+      "sha256": "ba4498c635bb7fcc62168f0d84e66f6394ef72319f6b752b7e53bb3a750aa779",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 1, tile [337, 372, 380, 325]. Internal review only."
+    },
+    "public/animals/animal-butterfly.png": {
+      "category": "C",
+      "sha256": "a9042a777d9de58c8c9b5fa63437b03061e048b3cb468d8af7421b763cb97d51",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [319, 328, 298, 282]. Internal review only."
+    },
+    "public/animals/animal-camel.png": {
+      "category": "C",
+      "sha256": "7eb1879b7109c015096cdd5bbdda903d6d44d23448c5e8e05fc409fa51518734",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [324, 332, 289, 283]. Internal review only."
+    },
+    "public/animals/animal-capybara.png": {
+      "category": "C",
+      "sha256": "cbfce88a08adc54a8de19c15ecb22b409312ab2fc76e01ea3e6a1246262ed5f2",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 7, tile [32, 18, 316, 323]. Internal review only."
+    },
+    "public/animals/animal-cat-2.png": {
+      "category": "C",
+      "sha256": "e79569b54bda2ff271f55e0d35941e19c83f643ef817795d9a64843c1fa763a9",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [969, 323, 257, 300]. Internal review only."
+    },
+    "public/animals/animal-cat-3.png": {
+      "category": "C",
+      "sha256": "e6040bf10c451a8296fb685f2684d17fe306f61d29442131c93a31392f824b59",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [952, 321, 278, 287]. Internal review only."
+    },
+    "public/animals/animal-cat.png": {
+      "category": "C",
+      "sha256": "a1af0d4b22e9f911ca6e18b81f62b2a18fe7c20c9b34e3b87c9463e36ea17359",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 1, tile [1097, 371, 322, 326]. Internal review only."
+    },
+    "public/animals/animal-caterpillar.png": {
+      "category": "C",
+      "sha256": "7b0e3cd941fd1a9b3382d9ce8d2159b33aacb77d5c3be5439f1490518800a08b",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [948, 657, 277, 239]. Internal review only."
+    },
+    "public/animals/animal-chameleon.png": {
+      "category": "C",
+      "sha256": "6c82f2b67c47559dcb7445cd0e257d78212f81ba12a4ba70869647115a5d645d",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [330, 26, 269, 274]. Internal review only."
+    },
+    "public/animals/animal-chick.png": {
+      "category": "C",
+      "sha256": "661e558a2fdc59bc09a4e8ae03ef4eb74020908ffa56da89d73fce67064e88d1",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [942, 949, 267, 286]. Internal review only."
+    },
+    "public/animals/animal-clownfish.png": {
+      "category": "C",
+      "sha256": "c71eb7e2035f98107fb780a7cd87ee7ed640c08cb235679f2c02647ae34e2805",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [312, 661, 303, 230]. Internal review only."
+    },
+    "public/animals/animal-cow.png": {
+      "category": "C",
+      "sha256": "fea7c96f18a12160a7fa6fdf963ab04a6a397db043761edbdee1f841cfcbd367",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [634, 952, 295, 286]. Internal review only."
+    },
+    "public/animals/animal-crab.png": {
+      "category": "C",
+      "sha256": "8cc179a51d469cab658927812b69a699e26dcee30a284b1e95a165b11a6ae41a",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [17, 991, 278, 227]. Internal review only."
+    },
+    "public/animals/animal-crocodile.png": {
+      "category": "C",
+      "sha256": "9ba3d0827be1456554725216029c1a41eef07b2248d826f73e500faea3261c74",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [639, 54, 274, 244]. Internal review only."
+    },
+    "public/animals/animal-deer.png": {
+      "category": "C",
+      "sha256": "45da23a45171661a27919c634f6896e4421d084c48526cae056c143d34d82911",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [33, 7, 250, 293]. Internal review only."
+    },
+    "public/animals/animal-dinosaur-2.png": {
+      "category": "C",
+      "sha256": "b575621799e28011cba64158fbfc2fe0bea40990fe3651059fcfd5f00b8c8905",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [339, 943, 261, 297]. Internal review only."
+    },
+    "public/animals/animal-dinosaur.png": {
+      "category": "C",
+      "sha256": "cc3f54517b3f34c38e195bc5e05cef646a61435cd83968be24bc1bdf1cef8af6",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 2, tile [380, 5, 302, 337]. Internal review only."
+    },
+    "public/animals/animal-dog-2.png": {
+      "category": "C",
+      "sha256": "3403a45742cc39b316a7e64f5926df62002400e483434811cc428c5736265000",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [976, 646, 257, 275]. Internal review only."
+    },
+    "public/animals/animal-dog-3.png": {
+      "category": "C",
+      "sha256": "84fa2cbfd1a3ebbf5f66544527b01266bfb81a01e259a3ea221ab24208306cc8",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [947, 629, 298, 287]. Internal review only."
+    },
+    "public/animals/animal-dog.png": {
+      "category": "C",
+      "sha256": "a951960690172b21789e7406050f48f55f797ce608db9eda64a6ec83ffc3ad55",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 1, tile [1089, 739, 346, 315]. Internal review only."
+    },
+    "public/animals/animal-dolphin-3.png": {
+      "category": "C",
+      "sha256": "4b062395637dbc0dd61a1b099501d38c7709a94c25378bc1375460280ac3d606",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [653, 943, 240, 297]. Internal review only."
+    },
+    "public/animals/animal-dolphin.png": {
+      "category": "C",
+      "sha256": "d00bbb70419daf0173a9b01120f6cff23efd187a7d0aecdcd31dbef8cf8e0872",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 2, tile [1100, 374, 338, 307]. Internal review only."
+    },
+    "public/animals/animal-donkey.png": {
+      "category": "C",
+      "sha256": "b9dbd7cc739ca040783f653cb542f713b177a48a8fcf43bb483b072e418aafc4",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [975, 936, 257, 304]. Internal review only."
+    },
+    "public/animals/animal-dragon-2.png": {
+      "category": "C",
+      "sha256": "73dd42563ef8dc0397b49074eb33295c4185054ccbd2a8e974ce64e0ddaa4115",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [638, 4, 295, 298]. Internal review only."
+    },
+    "public/animals/animal-dragon-3.png": {
+      "category": "C",
+      "sha256": "c768727ed7999b0c74c93f343b20b440b9cbc393502a2504747ad445a250ae40",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [648, 11, 266, 300]. Internal review only."
+    },
+    "public/animals/animal-dragon.png": {
+      "category": "C",
+      "sha256": "0abbd0d9694af22274fbeeeca735cc5a7fa3ff7545fe71b71866391f25927c31",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 1, tile [719, 1, 381, 340]. Internal review only."
+    },
+    "public/animals/animal-dragonfly.png": {
+      "category": "C",
+      "sha256": "75c2d7522de50773ae311324c24ccc7dc774a6f83a64c96665bd69174c1d450f",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [936, 358, 297, 244]. Internal review only."
+    },
+    "public/animals/animal-duck.png": {
+      "category": "C",
+      "sha256": "5cd5699f12f0dac5bb6e9784c0261ef245df6e510d1d4eff79912ce610313a15",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 2, tile [1116, 711, 284, 345]. Internal review only."
+    },
+    "public/animals/animal-eagle.png": {
+      "category": "C",
+      "sha256": "a28a6298295891b4ac4e2a8e8815bdcf754745b355ba97d030708e5a536b34e0",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [637, 38, 287, 271]. Internal review only."
+    },
+    "public/animals/animal-elephant-3.png": {
+      "category": "C",
+      "sha256": "055b554a98f12cd03208a511723ae69665425b4c44e12e662fba04e56d76469e",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [309, 949, 296, 288]. Internal review only."
+    },
+    "public/animals/animal-elephant.png": {
+      "category": "C",
+      "sha256": "05bba94fdab7d4659745f3d7d399e4ca245f0b7a5d273c2ccb8de7caa2f71d6a",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 2, tile [1091, 14, 331, 326]. Internal review only."
+    },
+    "public/animals/animal-firefly.png": {
+      "category": "C",
+      "sha256": "2787f232318000fdfcaedc02f131b711da3810679055c00e060f9d930fdf486d",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [950, 950, 286, 257]. Internal review only."
+    },
+    "public/animals/animal-flamingo.png": {
+      "category": "C",
+      "sha256": "0a6a87130d74836a0c96314c4d134826239376e606d10fe54b7f5dee957b7249",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [70, 328, 211, 294]. Internal review only."
+    },
+    "public/animals/animal-fox-2.png": {
+      "category": "C",
+      "sha256": "891bda306026ae783ea512ca447aaf269e563332dac89aff6444321e46232d94",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [953, 947, 285, 289]. Internal review only."
+    },
+    "public/animals/animal-fox.png": {
+      "category": "C",
+      "sha256": "0f84513f183beef6d5cf039f19cadcde2b5fefd5d54fa08438b87fc319d29298",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 2, tile [380, 366, 325, 318]. Internal review only."
+    },
+    "public/animals/animal-frog.png": {
+      "category": "C",
+      "sha256": "3dc307817127012e992d718ea08ca9af591aedcd4b9dda1ed707089c050b8d2d",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [55, 48, 222, 256]. Internal review only."
+    },
+    "public/animals/animal-giraffe.png": {
+      "category": "C",
+      "sha256": "29eb8055b7f68eb8f82b29e0d23b89da85c5282ecb526e64742828a1d4699a91",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 2, tile [62, 698, 234, 360]. Internal review only."
+    },
+    "public/animals/animal-goat-2.png": {
+      "category": "C",
+      "sha256": "403695d65a2aa5ae906055e2a1e97fd0a62b6652b9e1da24f9fdede2ad953453",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [970, 8, 262, 301]. Internal review only."
+    },
+    "public/animals/animal-goat-3.png": {
+      "category": "C",
+      "sha256": "91bfba2329eddad47e06ddd7c10256f02c1aedc2a5078a130f0dc7b427c71ad9",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [960, 13, 286, 294]. Internal review only."
+    },
+    "public/animals/animal-goat.png": {
+      "category": "C",
+      "sha256": "5d5a6a82132c21f75dc804d4e796438f607a7e1f52bc1c767782d4619f7c6406",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 1, tile [1118, 15, 297, 344]. Internal review only."
+    },
+    "public/animals/animal-goldfish.png": {
+      "category": "C",
+      "sha256": "e092d0734be8e2031346086e0c02ddb9cdc1eb8544fdaa544d1d9208ad808be5",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [937, 642, 300, 249]. Internal review only."
+    },
+    "public/animals/animal-gorilla.png": {
+      "category": "C",
+      "sha256": "55b312693ebf721af352be9e7b54537dc1997a9d3aa0a7af5ae911c59256c128",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 7, tile [12, 702, 336, 359]. Internal review only."
+    },
+    "public/animals/animal-grasshopper.png": {
+      "category": "C",
+      "sha256": "98567cc94f05990751238eaadb44f686563d8088efc0314d459607ad8be7a370",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [623, 648, 297, 251]. Internal review only."
+    },
+    "public/animals/animal-hamster.png": {
+      "category": "C",
+      "sha256": "d18f496977d241850c2c598d9b777bb5ca4298105a0531116b6fd007084c3100",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 7, tile [1132, 27, 268, 315]. Internal review only."
+    },
+    "public/animals/animal-hedgehog.png": {
+      "category": "C",
+      "sha256": "6d23cf5547993def39eadc3013433937a32e686992603225b61f66933be073ca",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [640, 663, 282, 234]. Internal review only."
+    },
+    "public/animals/animal-hippo.png": {
+      "category": "C",
+      "sha256": "071a9eb73f21129df0b351e38807fbad1e7b083cce01853bfac26fe188a16904",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [972, 33, 252, 269]. Internal review only."
+    },
+    "public/animals/animal-horse-2.png": {
+      "category": "C",
+      "sha256": "81b7f55a8dcfd2e7fc64dc45e8b5b73f02fdcd7291e5bb67c0c3b9ad09c28a6c",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [15, 11, 311, 290]. Internal review only."
+    },
+    "public/animals/animal-horse-3.png": {
+      "category": "C",
+      "sha256": "752ee246ba0e609f355ede891f01fa84b50e30333a26de290641e82c2a1ba432",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [8, 57, 317, 254]. Internal review only."
+    },
+    "public/animals/animal-horse.png": {
+      "category": "C",
+      "sha256": "d4c2fa2e2c664fe0fed6ac1e0d19a6821b434cdcfae87cecb813bb4cdd505023",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 1, tile [30, 8, 351, 350]. Internal review only."
+    },
+    "public/animals/animal-hummingbird.png": {
+      "category": "C",
+      "sha256": "4cd014c8186ecdb09aab061bb3f3ee1d9c47c96fc1ffb02658b65db20dd8ec5a",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [320, 662, 288, 248]. Internal review only."
+    },
+    "public/animals/animal-jellyfish.png": {
+      "category": "C",
+      "sha256": "f3a4b25c73e3452671f252d4ea87cedb880465610b79721b07543f22290fbbeb",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [633, 941, 273, 291]. Internal review only."
+    },
+    "public/animals/animal-kangaroo.png": {
+      "category": "C",
+      "sha256": "3265742b5bd2f68e2fc6c64a85f0d552976fcec80817070f7e7dd0df4908a31f",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [20, 314, 264, 305]. Internal review only."
+    },
+    "public/animals/animal-kingfisher.png": {
+      "category": "C",
+      "sha256": "2ac17a8ec3f6ec7b4ab7ab67699962abb209642b9ed9bc902dc2b54a72967c0a",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [363, 960, 251, 269]. Internal review only."
+    },
+    "public/animals/animal-koala.png": {
+      "category": "C",
+      "sha256": "795c1de73ff293001ae58552a7593c1a0f5d80c352681cd8a6d9aedc1dec8525",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 2, tile [733, 715, 329, 340]. Internal review only."
+    },
+    "public/animals/animal-ladybug.png": {
+      "category": "C",
+      "sha256": "5ca9e8da493a485b73390952363d392f263b6ac773631ae1afc5a3822860b8e4",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [637, 351, 272, 249]. Internal review only."
+    },
+    "public/animals/animal-leopard.png": {
+      "category": "C",
+      "sha256": "b5b0238266952d5fa802cb856eb45ead491e8137117ada3f73a23e8aa7bc8e0f",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [639, 345, 284, 261]. Internal review only."
+    },
+    "public/animals/animal-lion-3.png": {
+      "category": "C",
+      "sha256": "e5a93b53e7484935440b6c562b39264d5090d7841f5e49bc373cc5c276636fdd",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [936, 972, 305, 256]. Internal review only."
+    },
+    "public/animals/animal-lion.png": {
+      "category": "C",
+      "sha256": "eea6dd8c5a2c1ee39f42d8f56ea8cc14c553a1ede6129ae4dcb3b944eb7b39fd",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 2, tile [13, 363, 332, 321]. Internal review only."
+    },
+    "public/animals/animal-lobster.png": {
+      "category": "C",
+      "sha256": "ae2dce25cbc23ebff19821dd8814f43d3e2def2a25c3c8b5ffed3d97b5e0b18a",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [293, 939, 330, 287]. Internal review only."
+    },
+    "public/animals/animal-meerkat.png": {
+      "category": "C",
+      "sha256": "6a7f10852c702579ed27de3da688288d0667982d4e30effe8328d7486db77a1b",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 7, tile [771, 366, 232, 329]. Internal review only."
+    },
+    "public/animals/animal-monkey-2.png": {
+      "category": "C",
+      "sha256": "1ce5c7c48128c6a71ecbb2e502ae15574f659c7cc888402894c08066ec36d193",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [321, 638, 285, 283]. Internal review only."
+    },
+    "public/animals/animal-monkey-3.png": {
+      "category": "C",
+      "sha256": "1565c3b4015a887c9c0b7e5e6264eefabf058abda407c456f1e7c1ff7c9ec730",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [318, 633, 281, 298]. Internal review only."
+    },
+    "public/animals/animal-monkey.png": {
+      "category": "C",
+      "sha256": "9e47e66b452d43502501e16e01cdb4cddca12afc320fdf5d9f0eeb549501eaf0",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 1, tile [355, 720, 336, 337]. Internal review only."
+    },
+    "public/animals/animal-mouse-2.png": {
+      "category": "C",
+      "sha256": "096381a4716149a45b83895c8934cb1ad4058cb7fdc6c0a1d5819994c40e9507",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [40, 324, 261, 293]. Internal review only."
+    },
+    "public/animals/animal-mouse-3.png": {
+      "category": "C",
+      "sha256": "3a799dbb9ca46dfab35cca126fb3338c334a086a1877d2be5f89075d4b4d5806",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [29, 332, 264, 274]. Internal review only."
+    },
+    "public/animals/animal-mouse.png": {
+      "category": "C",
+      "sha256": "6c573d5f9aee4b2dd2a65149d30adbcb060c4b2c8c0991800a3f0e683f7d610f",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 1, tile [43, 379, 284, 318]. Internal review only."
+    },
+    "public/animals/animal-octopus.png": {
+      "category": "C",
+      "sha256": "69736614d1045a942e1db4ca593f31ef048cf8de23b626c3762ad5924b97478d",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [631, 33, 287, 272]. Internal review only."
+    },
+    "public/animals/animal-orca.png": {
+      "category": "C",
+      "sha256": "8ac3577a6573981306879c0fd2dfe27cf9b777732a2161d4686e40268d282605",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [622, 326, 299, 289]. Internal review only."
+    },
+    "public/animals/animal-ostrich.png": {
+      "category": "C",
+      "sha256": "14e0023aaf8dadcc9cecede5e8677473ddd0fb767f6a0a1af1c87c3ae0396311",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [39, 639, 268, 284]. Internal review only."
+    },
+    "public/animals/animal-otter.png": {
+      "category": "C",
+      "sha256": "47751cdaff4a206e211d9825baa8070c84cd793db41ebfabc71935c857a42a73",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [955, 648, 274, 261]. Internal review only."
+    },
+    "public/animals/animal-owl.png": {
+      "category": "C",
+      "sha256": "ffc62f98036ef91827d16b524de795b97fd9f9f6fe48d0fa069120bbc13f4c5c",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [49, 27, 245, 281]. Internal review only."
+    },
+    "public/animals/animal-panda-2.png": {
+      "category": "C",
+      "sha256": "027a9f749c1feb0903b2b2a49f62db93414bc1e9e2a56472ae726506f7e37a37",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [630, 977, 302, 255]. Internal review only."
+    },
+    "public/animals/animal-panda.png": {
+      "category": "C",
+      "sha256": "110d137e23b7500dca65e3537383ec92c2166aa211bb9500643d3ad240ce8d31",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 2, tile [735, 9, 291, 334]. Internal review only."
+    },
+    "public/animals/animal-parrot.png": {
+      "category": "C",
+      "sha256": "28b53d66971b037f21f34d6dbb9f4e025a0ed329d8ae403116962d68e328427b",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [322, 29, 296, 284]. Internal review only."
+    },
+    "public/animals/animal-peacock.png": {
+      "category": "C",
+      "sha256": "35d8ecc3c93e88451a979e0f98a9b3352f0f98286799176b7f7057f9842c7fe5",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [943, 20, 287, 294]. Internal review only."
+    },
+    "public/animals/animal-pelican.png": {
+      "category": "C",
+      "sha256": "5075564c294dbfd385d5b25444d9a95ae41e5b1aea6d0532ae08b4786be35a84",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [940, 637, 296, 287]. Internal review only."
+    },
+    "public/animals/animal-penguin.png": {
+      "category": "C",
+      "sha256": "c7e9db61b7709e1f9c2b7579d34203c653d2d0ebac8b5d0f3a946f501c659ad7",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 2, tile [376, 729, 306, 325]. Internal review only."
+    },
+    "public/animals/animal-pig-2.png": {
+      "category": "C",
+      "sha256": "19358d933f0ba31b4d2418d3a2a4607d9cff9fd1661513999ecd542500702000",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [360, 21, 242, 288]. Internal review only."
+    },
+    "public/animals/animal-pig-3.png": {
+      "category": "C",
+      "sha256": "618732130949e5f156b4c8b8517c152c664e75e44c99acc6a4d04fa9410a6fbf",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [350, 32, 255, 281]. Internal review only."
+    },
+    "public/animals/animal-pig.png": {
+      "category": "C",
+      "sha256": "00b64ef860f593c995cde5b20adabd79716da10420f81641276229290bdeec30",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 1, tile [402, 69, 312, 285]. Internal review only."
+    },
+    "public/animals/animal-pigeon.png": {
+      "category": "C",
+      "sha256": "b6be3b6e758dfed0a5a696b3bf1b5651ff59e35cee735397bc1944cc326391c1",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [962, 342, 264, 273]. Internal review only."
+    },
+    "public/animals/animal-platypus.png": {
+      "category": "C",
+      "sha256": "0b2eaec0e9ac6396ca441ce7af162026e30af729da1fa1429a267f50cca147b0",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 7, tile [718, 783, 348, 259]. Internal review only."
+    },
+    "public/animals/animal-polar.png": {
+      "category": "C",
+      "sha256": "5f27299f4568cc4ebc50000d8505ab53527f51fe2b8784daf8a8df82130ec30a",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 7, tile [35, 378, 317, 302]. Internal review only."
+    },
+    "public/animals/animal-puffer.png": {
+      "category": "C",
+      "sha256": "973aef375c16c7af4f652ef177e5a8b64fc1e83d12880b45934cd958a77e9f51",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [625, 653, 294, 243]. Internal review only."
+    },
+    "public/animals/animal-puffin.png": {
+      "category": "C",
+      "sha256": "5ff74793660f132b921f72a737d7f541585179f7283615720d2fe77757d5e630",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [34, 955, 280, 281]. Internal review only."
+    },
+    "public/animals/animal-rabbit-2.png": {
+      "category": "C",
+      "sha256": "c4b44ca7b7f9b6f75836dd7520a6972345d3b3c7ed8dfbc2f361362147e41786",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [28, 943, 258, 300]. Internal review only."
+    },
+    "public/animals/animal-rabbit-3.png": {
+      "category": "C",
+      "sha256": "8d3efb80672970261a58705a88068c497e9af930666db155e0404ea52349eae0",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [23, 945, 267, 296]. Internal review only."
+    },
+    "public/animals/animal-rabbit.png": {
+      "category": "C",
+      "sha256": "31aa04af5309c3c3b286a3e3b9de68282b944072c76d8c42cfdac2e2881d0a7a",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 2, tile [50, 4, 277, 338]. Internal review only."
+    },
+    "public/animals/animal-raccoon.png": {
+      "category": "C",
+      "sha256": "c7ccdac52f18fdf016327418c64d1d6e87beea51deac385e2a862a6571202ba4",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [321, 662, 300, 243]. Internal review only."
+    },
+    "public/animals/animal-ray.png": {
+      "category": "C",
+      "sha256": "be73c07cceec55d22394ce4a63b979a951ced06736f6a5f60532535267767d9f",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [940, 352, 295, 228]. Internal review only."
+    },
+    "public/animals/animal-redpanda.png": {
+      "category": "C",
+      "sha256": "da7720fb17e264afa87d855af5ea260086563bbe7b80104da43622991301036c",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 7, tile [719, 26, 351, 321]. Internal review only."
+    },
+    "public/animals/animal-rhino.png": {
+      "category": "C",
+      "sha256": "5616fe3335e06ac18dca1b304df6c5e494abb4a7b4c20cdfbf0d9ef7250de3b1",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [644, 35, 268, 265]. Internal review only."
+    },
+    "public/animals/animal-rooster-2.png": {
+      "category": "C",
+      "sha256": "75e1a64731e31441683a249d4a9419b12f3a0e41e1ad6fdb62b51d8764b01e7f",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [630, 630, 307, 287]. Internal review only."
+    },
+    "public/animals/animal-rooster-3.png": {
+      "category": "C",
+      "sha256": "10a7854bc5e27c3da65356f0a425e4bda9e3701106ce070def03c91fab87a145",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [640, 634, 288, 272]. Internal review only."
+    },
+    "public/animals/animal-rooster.png": {
+      "category": "C",
+      "sha256": "c078e9cf352cf297596d26a9f6948844b559d761712bf8ba82abc663e955ac96",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 1, tile [717, 707, 350, 359]. Internal review only."
+    },
+    "public/animals/animal-seahorse.png": {
+      "category": "C",
+      "sha256": "ecb82faeda3a53dc26ffc9d6fcfc8ef57821aa4cdc79f4fd2d7a4b210c6e162b",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [59, 628, 191, 300]. Internal review only."
+    },
+    "public/animals/animal-seal.png": {
+      "category": "C",
+      "sha256": "19c4a7368f60939a3bd10db9150b81679da9f00061c18b06d72b41961c620fa9",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [10, 352, 306, 244]. Internal review only."
+    },
+    "public/animals/animal-shark.png": {
+      "category": "C",
+      "sha256": "d25fea76050c5118952ca6edd08486ccf6be5ac2f16d68ef047886757c4961e5",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [329, 42, 288, 232]. Internal review only."
+    },
+    "public/animals/animal-sheep.png": {
+      "category": "C",
+      "sha256": "9fa3e14a85296268d52af6e4bfc2c4637060ca497dbe241955fe29017512ebe9",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [320, 954, 286, 286]. Internal review only."
+    },
+    "public/animals/animal-skunk.png": {
+      "category": "C",
+      "sha256": "d6fa9232ee899c45d1fffdbe87328b8384a85c05d1399f346f794997b45592e7",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 7, tile [1068, 377, 356, 305]. Internal review only."
+    },
+    "public/animals/animal-sloth.png": {
+      "category": "C",
+      "sha256": "51e0ea19731cec673752574d12716c34ae8d0ce19bb184f7936d4d86575199e3",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 7, tile [380, 7, 298, 343]. Internal review only."
+    },
+    "public/animals/animal-snail.png": {
+      "category": "C",
+      "sha256": "969cbeedf92183d8666ed9c3800eb485a6c4d6784e671ac559a0eb9d234fa80f",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [26, 656, 264, 241]. Internal review only."
+    },
+    "public/animals/animal-snake-2.png": {
+      "category": "C",
+      "sha256": "25d53883d5ae8e4f263b6a89d71eb088597c2276503798cf4e60363852fbf598",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [34, 647, 254, 274]. Internal review only."
+    },
+    "public/animals/animal-snake-3.png": {
+      "category": "C",
+      "sha256": "7865575d9205cb32ebee7127812a15ad4ea5fd91b19496ca4ce36a543b5870ad",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [27, 636, 260, 291]. Internal review only."
+    },
+    "public/animals/animal-snake.png": {
+      "category": "C",
+      "sha256": "96fd84bae1b28d071b05c063b75f29b75d612a66db0b75a5dfc612ad8211c3a0",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 1, tile [37, 728, 283, 333]. Internal review only."
+    },
+    "public/animals/animal-sparrow.png": {
+      "category": "C",
+      "sha256": "9d5fe6a90c30097215b6cb85e4a85bf938ec4f3b560fce7712fe785ad76066c0",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [632, 657, 284, 239]. Internal review only."
+    },
+    "public/animals/animal-spider.png": {
+      "category": "C",
+      "sha256": "437058181c1677fe39276f9cd08cb759127da6acb13740b74894173e6ab9aafc",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 6, tile [322, 979, 294, 221]. Internal review only."
+    },
+    "public/animals/animal-squirrel.png": {
+      "category": "C",
+      "sha256": "059e0baef538898f75ddb6b3ab99f76bc31c9bfed98fe9cfa41a417b555f4948",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [31, 647, 269, 262]. Internal review only."
+    },
+    "public/animals/animal-starfish.png": {
+      "category": "C",
+      "sha256": "36c736e1ba884cf6e2675c8a10b7c617e1c9bc3a2791e3fc68a3b64746950377",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [937, 950, 299, 274]. Internal review only."
+    },
+    "public/animals/animal-swan.png": {
+      "category": "C",
+      "sha256": "22dba3b527aec37f818ec78bc992b31abe1efe9acefd25e13e0558ea83a08512",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [320, 336, 293, 282]. Internal review only."
+    },
+    "public/animals/animal-tiger-2.png": {
+      "category": "C",
+      "sha256": "fd47c0f65cf63545ad90c0033bae19e1776920ad5032e38e102ee60bc9b48fc0",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 8, tile [659, 319, 268, 294]. Internal review only."
+    },
+    "public/animals/animal-tiger-3.png": {
+      "category": "C",
+      "sha256": "3e63d7b71c6994c8b82c2bac3be12b607ad241654071bf5899dd0a5d7e087051",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 9, tile [634, 354, 305, 250]. Internal review only."
+    },
+    "public/animals/animal-tiger.png": {
+      "category": "C",
+      "sha256": "08b1db15f49bbc68397a1bdba42fe4f1f87eca0aa34adc55a1376d1114a4d0e0",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 1, tile [725, 374, 342, 305]. Internal review only."
+    },
+    "public/animals/animal-toucan.png": {
+      "category": "C",
+      "sha256": "f6202d5fc89d314247ace90c8e0f632ec4f38aae7b6a2ba56f41c3ecaf418db6",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [640, 351, 293, 264]. Internal review only."
+    },
+    "public/animals/animal-turtle.png": {
+      "category": "C",
+      "sha256": "ecaac526881f47b7b57366169fe3de3f1919a5492c3bfe3c547f3ead0fd0fa30",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [945, 49, 297, 244]. Internal review only."
+    },
+    "public/animals/animal-unicorn.png": {
+      "category": "C",
+      "sha256": "0035ca7cdbad2130d1de56f9029d26f368ac6ed0f2a73631ccaf4f44ebdd4fd4",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 7, tile [1092, 705, 346, 358]. Internal review only."
+    },
+    "public/animals/animal-walrus.png": {
+      "category": "C",
+      "sha256": "7c21026e4da997c66306151295df39094636953b47e1de175741d462798d2c6c",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [317, 341, 299, 260]. Internal review only."
+    },
+    "public/animals/animal-whale.png": {
+      "category": "C",
+      "sha256": "6c4a81063866ffb73ea26c544db5b66f650072c20207cc5a1a0eacd768b0b61d",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 4, tile [11, 33, 312, 256]. Internal review only."
+    },
+    "public/animals/animal-wolf.png": {
+      "category": "C",
+      "sha256": "052764926e55b2f8ee3101199ad75eb8c7c0458ec2f9dd810d7dbfaf68d5f08c",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [963, 328, 284, 287]. Internal review only."
+    },
+    "public/animals/animal-woodpecker.png": {
+      "category": "C",
+      "sha256": "df8a7c0d55bcfd0dde21864a65774c1f4166c918f25b52eb1d4232755e92a83a",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 5, tile [646, 944, 251, 287]. Internal review only."
+    },
+    "public/animals/animal-zebra.png": {
+      "category": "C",
+      "sha256": "c4544648fcbf157ea37d62623a7e1ae257d0d22fc8a55b2d0cd2c91ef1aa2a6d",
+      "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [358, 16, 245, 288]. Internal review only."
+    },
+    "public/animals/UNICODE-LICENSE.txt": {
+      "category": "A",
+      "sha256": "65eb33419e22a297550a811b5b535f5e532f9a7e0114b516c0ea18afd53c3804",
+      "evidence": "Unmodified Unicode permission notice from cldr-annotations-full 49.0.0. See BRANDING_AUDIT.md."
+    },
+    "shared/animal-library/words.json": {
+      "category": "A",
+      "sha256": "17fc96d8a25e5cb41edf196e4770bed2d14b232f9058ab7f4aab1c50a25c3d5f",
+      "evidence": "Animal names and local search aliases. Unicode CLDR data under Unicode-3.0, Wikidata labels under CC0, with editorial changes. Retain public/animals/UNICODE-LICENSE.txt. See BRANDING_AUDIT.md."
+    },
+    "package.json": {
+      "category": "C",
+      "sha256": "067b04138a90e2160a2f3e7a8b67842cb371ca7de47473d63fd4f5084617ad1a",
+      "versionAnchor": "1.0.1",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. First-party manifest. Only the exact MIT @trycua/cua-driver version changes from 0.63.3. No new scripts or dependency names."
+    },
+    "pnpm-lock.yaml": {
+      "category": "C",
+      "sha256": "b866bef5da9ab397d7604552e73a9f495251886499836f5148b19387829c083e",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Only the SDK and six platform pins change. All seven tarballs match npm SHA-512 and GitHub SHA-256. npm publishing revision 7f9325382e3afa9c5f4b162f4be1f5eb623a191a. Native packages retain MIT AND MPL-2.0 and category B release holds in reviewed-inputs.tsv. No binaries committed."
+    },
+    "third_party/cua-driver/about.toml": {
+      "category": "C",
+      "sha256": "4059dd906b2ec9f5d520f78da3470079da6adc5e1617ae10223d2a0b9f257e0a",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Generation settings only. Preserves separate BSD notices for zstd-sys bindings and bundled Zstandard. No runtime or build dependency changes."
+    },
+    "third_party/cua-driver/SBOM.cdx.json": {
+      "category": "A",
+      "sha256": "4d45244bb91e59b6946ba396c99c2cfd9a66dac4248c8d13c4722c6ce1be4587",
+      "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. Linux x64 CycloneDX inventory from both locked cargo trees. 362 registry crates, 11 local crates, 3 Wayland definitions and Inter."
+    },
+    "docs/verification/assets/inbox-privacy/after-daylight-390.png": {
+      "category": "A",
+      "sha256": "a3dcf3dc7a0cf12ae915b8fda86f793d7b0464a263e05455c2c4fe0970d65bea",
+      "evidence": "PR #666. First-party after-daylight-390 screenshot of the invitation UI with an isolated QA account. Review image only, outside application assets."
+    },
+    "docs/verification/assets/inbox-privacy/after-midnight-390.png": {
+      "category": "A",
+      "sha256": "bc3e8b8927b9beef294ac6bb3de3ae69c56fb896ae9f7e864ec141b4be5d86cd",
+      "evidence": "PR #666. First-party after-midnight-390 screenshot of the invitation UI with an isolated QA account. Review image only, outside application assets."
+    },
+    "docs/verification/assets/inbox-privacy/before-daylight-390.png": {
+      "category": "A",
+      "sha256": "8fd1f0af36a1baba9ffbceb655662e372b90d84f4fa9f52852cd180d2d8573fd",
+      "evidence": "PR #666. First-party before-daylight-390 screenshot of the invitation UI with an isolated QA account. Review image only, outside application assets."
+    },
+    "docs/verification/assets/inbox-privacy/before-midnight-390.png": {
+      "category": "A",
+      "sha256": "4c1c187b2bb6b5fda0dc4918f283158ccbe156bf5e1c84f78d8f75417d56a1fa",
+      "evidence": "PR #666. First-party before-midnight-390 screenshot of the invitation UI with an isolated QA account. Review image only, outside application assets."
+    },
+    "cloudflare/control-plane/package.json": {
+      "category": "A",
+      "evidence": "PR #666. Only adds the first-party scanner test command. Browser and Worker share the root jose 6.2.10 dependency. Its MIT notice remains in the browser build.",
+      "sha256": "e50ce85e9d16e8cb155ffb33b26ddb89f73689cea7685891f902231b131629ab"
+    }
+  },
+  "imports": {
+    "6a7f040fa2c626398be6cb426085b1830d1a05e2": {
+      "plan": "4b6f52d28b6db3bf8580b460f7ac013ae3e7bbc1fe72f491adf6dad4c1fe6fb9",
+      "vendor": "1f10c8b3376ca22041fab8aa0fb8d8c2511b5a7b",
+      "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md",
+      "branch": "main",
+      "reviews": {
+        "CLA.md": {
+          "category": "A",
+          "sha256": "fb23c4811eb9863eb0a66250a3778c8c9bd0fa1f75a2e6ac5fce88232fa8a788",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Enterprise contributor agreement ownership and contact change. No Enterprise implementation."
+        },
+        "NOTICE": {
+          "category": "A",
+          "sha256": "40f4242fc4ff0bdf4c8f45a14e7dd46e10f3ae6e9671e751ac8f8aca7d51f830",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Preserve Supamaus attribution and Pointer notices alongside earlier StartupBot credits."
+        },
+        "connector/test/licence-write.test.ts": {
+          "category": "A",
+          "sha256": "544c1dcb8358950808df9dade142b7c86f5ade15b965b4400acb75e1635dc549",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache connector CLI test using its license environment helper."
+        },
+        "electron-builder.yml": {
+          "category": "A",
+          "sha256": "5c3c40738844e030f24a3c8d7b62a12deff743dfa50422d49525f9ade1dfc1d5",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer and widget packaging instructions. Preserve StartupBot identifiers, signing and Cua 0.84.0."
+        },
+        "native/pointer/Package.resolved": {
+          "category": "C",
+          "sha256": "c76a7d7103d58d24bf4180ed2a7dff6c48b4cd18cf02ce1b4952ad7f4d4ca79c",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Three Swift revisions matched archive receipts. No model weights or Swift archives included."
+        },
+        "native/pointer/Package.swift": {
+          "category": "C",
+          "sha256": "b44f2974b34e274857c70689463ca6f2ed7dff6ada444e07143f2219e5b10f08",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer source build description and exact Swift dependencies. See archive receipts."
+        },
+        "package.json": {
+          "category": "C",
+          "sha256": "08ece6d5a86fb880d12ab9651b71da3905c15c54a75ce5624a712ca66a2b33f1",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Manifest only. Retain local package identity and protected dependencies. No approval for SDK or codec distribution."
+        },
+        "packages/mausbot-sdk/LICENSE": {
+          "category": "A",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Byte-identical to the pinned root Apache-2.0 license."
+        },
+        "packages/mausbot-sdk/package.json": {
+          "category": "A",
+          "sha256": "e6416f1b3812d83334f2ddaa77cc0963a2f76283be6795f66d061c230cd673d9",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache-2.0 SDK metadata only. No publication or use of the upstream npm namespace."
+        },
+        "pnpm-lock.yaml": {
+          "category": "C",
+          "sha256": "4687cb4eddf5772528f9c62c689c4ea269832a85b7847dacfd4da4c26f4128b8",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Resolution metadata only. Enforce a separate review for the product lock and the LGPL codec before installation or shipping."
+        },
+        "server/license-refresh.test.ts": {
+          "category": "A",
+          "sha256": "171281ffabad792df877ae9fa5c17666f5ee51c796709960c8d085552998f6d1",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
+        },
+        "server/license-tenants.test.ts": {
+          "category": "A",
+          "sha256": "fb090fa8d76b918cba8e65fa51d2edf503ab710bd9dc77e8cbe795166d8968ed",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
+        },
+        "server/license-tenants.ts": {
+          "category": "A",
+          "sha256": "83e36f60c3b196163a48812b8e839039181b50be4280f8a297afe9ce441dae82",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
+        },
+        "server/memory-store.test.ts": {
+          "category": "A",
+          "sha256": "a0430eac61d76dbb6868ca24f28810725077d4569dfa1c87caa66f7ae623d9bd",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Text test contains one literal NUL within a rejected memory path."
+        },
+        "server/routes/license.test.ts": {
+          "category": "A",
+          "sha256": "12ae280ec0961c7852e49bf3f215b880a52f9c77de3ff93e2e30b8688b37a9c5",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
+        },
+        "server/routes/license.ts": {
+          "category": "A",
+          "sha256": "a3021339e26c6e6d8f3f6307904bab22df1984d9677985edf70b2232346b2782",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache OSS entitlement interface or test. Keep license checks and the default unlicensed tenant limit."
+        },
+        "server/testing/telegram-tone.ogg": {
+          "category": "C",
+          "sha256": "f15dba363e9a18bf372b2da3fafbf4deb29d04b6993887f5f6f364afa97d6072",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Synthetic mono Opus recording documented in docs/verification/telegram.md. Confine to fixtures."
+        },
+        "src/components/notice-dialogs.test.ts": {
+          "category": "A",
+          "sha256": "c8c7468f4bf623b7a55f2791fee716b85e64a74cb72d973d616948292d29964e",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Dialog selector and queue logic or tests. No legal notice replacement."
+        },
+        "src/components/notice-dialogs.ts": {
+          "category": "A",
+          "sha256": "df8af932a6d79f4488eb09ec20ee91b542f507da0c2a296db53f9695f29fb2c9",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Dialog selector and queue logic or tests. No legal notice replacement."
+        },
+        "third_party/app-icons/README.md": {
+          "category": "C",
+          "sha256": "cfc0e7966293fe59b175cb6e4ea3deb9a7b2843bf8109c0a83e29b7578f8d11d",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | App icon provenance. Preserve StartupBot privacy settings and fallback behavior."
+        },
+        "third_party/browser/README.md": {
+          "category": "C",
+          "sha256": "1494f93d82f48f5c220f76b7fc4a2cb8a28a0850ad1e349df479f60f5b44c3ba",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Browser provenance and separate Windows build candidate. No executable supplied."
+        },
+        "third_party/browser/agent-browser-windows-stdio.patch": {
+          "category": "C",
+          "sha256": "6851d5c6bd196aaadbf9da640fa5614b6eb776d16ec51807507a749bbb1eb529",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Apache agent-browser patch text only. Test published TCP port readiness before selecting a binary."
+        },
+        "third_party/fluidaudio/LICENSE": {
+          "category": "C",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer attribution text. Retain in source and packaged notices with the linked component."
+        },
+        "third_party/fluidaudio/fastcluster-LICENSE.md": {
+          "category": "C",
+          "sha256": "67594dbe4a7477719c8160373e7767c2c319ef966a6042f76846a18af02cde0a",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer attribution text. Retain in source and packaged notices with the linked component."
+        },
+        "third_party/whisperkit/LICENSE": {
+          "category": "C",
+          "sha256": "b8673adf319f1d6905c5c38cf69513f8857930fb3445566fa9839c6948bb85c4",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer attribution text. Retain in source and packaged notices with the linked component."
+        },
+        "third_party/whisperkit/NOTICES": {
+          "category": "C",
+          "sha256": "8af554e910833382a04c73b2d9eaef669e031335c867de14b5cf631bd2239913",
+          "evidence": "docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/review.md | Pointer attribution text. Retain in source and packaged notices with the linked component."
+        }
+      }
+    }
+  },
+  "releaseProducts": {},
+  "notices": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE": "658797aa03af6b141d5309f53191cd00af38a843f0977255bef4e6fcc190b464",
+    "LICENSING.md": "658f2accdf0b201e149195f40be74778c3ddce693cd3933389f290f037dda4d1",
+    "THIRD_PARTY_NOTICES": "938d18db319e1e92506c50a4fa96622bde830de326c1a2b089cd1cb097838a74",
+    "public/novnc-NOTICE.txt": "d9d212fa1610e05dced8ccc248c91a4567a3e4c1a8f87b947b0ffbec79d1336a",
+    "ios/App/ZIPFoundation-LICENSE.txt": "a1b3078a6d85d20b533ac9861f409f06f5f06b7b13ffd1b63d2734eb489ced83",
+    "android/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt": "d676e4fb4447d992f05688b8c38165f5eca0aa6e7ee3cf1ca00f83f32b35af6d",
+    "ios/App/Licenses/THIRD_PARTY_NOTICES.txt": "bec272f73e2308fa407dfada40a03f4feffecaa9a9397d6234fce365475dc8f5",
+    "ios/App/Licenses/OpenMausBot-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "ios/App/Licenses/OpenMausBot-NOTICE.txt": "b25708725a7b0e42fde060431026d61b4403d7ff7c8b61bbf4c86fc6e91b34d1",
+    "android/app/src/main/assets/licenses/OpenMausBot-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "android/app/src/main/assets/licenses/OpenMausBot-NOTICE.txt": "0e1d25e49508fa4cba3630f5103848a27f46a90574ac891f8055f98fdcaf7956",
+    "CLA.md": "8d416e942e9b9d4bd96789ccbb9a8cd9894e51ab74b52f34e1ca0c3b3d0acd50",
+    "CONTRIBUTING.md": "877072347a058c1da260f32c24a53f16c9c7ec505cb70986c5a95ec2a3c1b594",
+    "startupbot-site/web/notices.txt": "162a63fd79ddbe8b2be168eda3f87b40c0bd13da5b866489676d71f9c2f0e8ce",
+    "public/licenses/agenticos-citation.txt": "ec9b0fcf7a5a0965e170425810ab13fede80036adc38433560659ef86f5c55d9",
+    "public/licenses/elkjs.txt": "3c5f105a0f798240547ea9504c294d32f51ba8218d41e30cd0959bfbd3e1f56f",
+    "public/licenses/hermes-agent.txt": "821556e6336796450ab852d375117b48a4887e71d255794fd6318d99982a5ab6",
+    "public/licenses/noble-hashes.txt": "4f221aee6e072336700c408c68ab3b96a3fc09f6aebe6f48f1bd99e5ef13faec",
+    "public/licenses/orca.txt": "ff1b611f80580d49f4b97e93a97b24eb050b0671b26b8afe16341fab699112f3",
+    "public/licenses/pdfjs-dist.txt": "a5d8367a0c2817c9e418381a5bbaf12ee9d31a5d1a928c770eca8e86f6aec530",
+    "public/licenses/reconciliation-document-parsers.txt": "91199b8d1352c71c802d77f74d910f8ccc9bdb5f63b38132abb7761626f0b72c",
+    "public/licenses/zca-js.txt": "a28a18d9105f091ca6ed29e8bbf32b353a06a29bc7a7fdc0128ad2e2cd6a113f",
+    "third_party/native-runtime/README.md": "fd9e1f298a3311d78d5e141dde3d3c5f92393ccb228c70c0a8f16baba846ccb2",
+    "third_party/t3-code/LICENSE": "935d8f2af0c703f9c39517ee57cc4930b19d02d533be930b63f0e82f93614b43",
+    "third_party/hpke-js/common-LICENSE.txt": "95e193aa2d18b52a542e5ad897ffff83d0d68a1bb045b5a9c370e853ca6d0e4d",
+    "third_party/hpke-js/core-LICENSE.txt": "ab49bdfb96b9c0117f908b82eb1f690be42028658f5a52fba5553b95fa90cd35",
+    "third_party/provider-icons/LICENSE-Lobe-Icons.txt": "add9d7531d1b21646317a8958e38fc727506fa39d24bdecb44154d943c82753a",
+    "packages/phone-protocol/src/open-bot-avatar/LICENSE": "891ecc8c486c4067b259a326895c539296e0a6d62afb9e2d21b410938badde24",
+    "third_party/agenticos-memory-evals/NOTICE": "2ff0049eb6b1df600493593e325e1c4486eef19430f0c0c856c717b72b2970d4",
+    "third_party/bundle-licenses/better-auth-utils.txt": "b5052b5db9a8720634e5243aaf019269ddd93c2e43f46a09f72b99e0004c8680",
+    "third_party/cua-driver/sdk/MPL-2.0.txt": "4b89d4518bd135ab4ee154a7bce722246b57a98c3d7efc1a09409898160c2bd1",
+    "third_party/cua-driver/sdk/node-runtime-NOTICE.md": "6108c4abd38b0c7f1f1323b793a654123c3f049442f9232cbc9cc792107487c1",
+    "third_party/cua-driver/sdk/resolve-lib.ts.txt": "c0c59953998f5b56fdf615ce3725c77669f276858c12c9c92549903be0f2e1cc",
+    "third_party/cua-driver/sdk/rust-credits.md": "86c61ad1c9e8067994e6df89e50497dd70b83e8a82fd6d43b2e197814f4bd6fc",
+    "third_party/cua-driver/sdk/sources.md": "3f4c3741bab969b75012f57b628ad054a96cc939823285fedd6155b6e3f088ef",
+    "third_party/cua-driver/macos-saved-steps.patch": "3cca54d0f74195eb4d055059b1f9519e0f2aca53b18cfc52ee6c1bbb40b9ba03",
+    "third_party/cua-driver/THIRD_PARTY_NOTICES.md": "0bf2d53108fb493792a52dccb9748669cd4b3177e6127843ef35eb5ac54aa316",
+    "third_party/cua-driver/THIRD_PARTY_LICENSES.html": "dd3008a5c43a80527acfd24eae1ae158c519834e264647950ecab38ac2a4f8e4",
+    "third_party/cua-driver/README.md": "8095b0784eefeb5086b4a552b30b89ad633ec6dbbdb97d5b453deec9b263e306",
+    "third_party/cua-driver/LICENSE.md": "c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9",
+    "third_party/onepassword-sdk/LICENSE": "73640cd487337718201bbec4ae0b9bcdac152192ddf263d927e27a98a30da6b1",
+    "third_party/cloud-home/pnpm-NOTICE.txt": "9d37a05d10495bd49bd43f266b9960844e15baba7b1b74ebcf80635ac57866a5",
+    "Dockerfile": "b0658f0eeb9aef36ac8d9fbcdf3b1a1b03efdbd3906a673a47944e082f9472ee",
+    "public/animals/UNICODE-LICENSE.txt": "65eb33419e22a297550a811b5b535f5e532f9a7e0114b516c0ea18afd53c3804",
+    "third_party/ios/swift-package-credits.txt": "1d68a05566c185e9a2e9d21dab72b50b07027db83fe5fed488e8b4eb913cdc92",
+    "compliance/mobile-sdks.json": "bb76a8688c57d2359504b47707b3847721ca4845bbb818ff447e07128e591dac",
+    "ios/Package.resolved": "236943bef7e289e0ceb605db57bdc0623a4501d38083555b3fc4c6d008c941f8"
+  },
+  "projectAuthors": [
+    "tigerthong1102"
+  ],
+  "cloudHomePnpm": {
+    "LICENSE": "e0a867ff513ea7be2a0ddc339ac6a031e459a38668e077b8f0e649544062f9f2",
+    "package.json": "93c546f5767c5b13bca1a73100fdcd1a7eccd783cee3fb60f71d6c8430a246ca",
+    "dist/pnpm.cjs": "cdd88c62c16accc702dcf6a6103b4c5ca61e1f0d3883ed24a8941423248f8dca",
+    "dist/node_modules/err-code/.eslintrc.json": "40a49a05cd0651e460fbad5728dcc2268ec93add68266efc045d1df5f18eead1",
+    "dist/node_modules/err-code/bower.json": "df976fe4bf93ac8ff560126417996ebb67c60fb31e1b1ce38ed83ede7b859978",
+    "dist/node_modules/err-code/index.js": "d523ab544dd4e8d0b4b48e7d47c37addd2d53d28a98fe799ed63862ae1efb6db",
+    "dist/node_modules/err-code/index.umd.js": "b21b9af33fceb86a5a2bbcccb9f97a0c6319448f74acf4a3993804ea56097980",
+    "dist/node_modules/err-code/package.json": "ff5360c17c3e197fc4a4a4fa0d07640292556d585a49c8651fd198e926d47bcc"
+  },
+  "historicalReviews": {
+    "614547b11a5ff379217c7ce89c86598dcd991af8": {
+      "electron-builder.yml": {
+        "category": "A",
+        "sha256": "594a4800fc06919062c7fc94745bc603b6feede47c5b25d2e403436e83e26a74",
+        "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+      },
+      "ios/App/Licenses/THIRD_PARTY_NOTICES.txt": {
+        "category": "A",
+        "sha256": "3467afe7a567f8ba0720391f0a4152900ce06cbed704f2733f7374717fc95f74",
+        "evidence": "Previous mobile credits before Analytics dependencies were introduced on main. Never accept this version in a current product."
+      }
+    },
+    "eef8d011e7f549febb90ba26b1f8023a6b31d3b9": {
+      "android/app/build.gradle.kts": {
+        "category": "A",
+        "sha256": "caccb5f22d9fceaf5b12bcaecdf65df7c92903e17dc0a5101769bfb4d6bf13ed",
+        "evidence": "ZXing Core 3.5.4 Apache-2.0, Maven Central JAR 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13. Retain existing AndroidX versions."
+      },
+      "android/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt": {
+        "category": "A",
+        "sha256": "df5fbee59e7c95f60a5614e11ac763fe2e3b8b03f0545946881ba731c482f335",
+        "evidence": "Previous mobile credits before Analytics dependencies were introduced on main. Never accept this version in a current product."
+      }
+    },
+    "5c9b56c85b08cfb973440ea42fe6c40c637ec2d8": {
+      "android/app/build.gradle.kts": {
+        "category": "A",
+        "sha256": "903457b60f05f782bebd6bea6752609d3ba4c1afdec16e25318a43422293ba82",
+        "evidence": "ZXing Core 3.5.4 Apache-2.0, Maven Central JAR 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13. Retain existing AndroidX versions. Adds the shared animal gallery assets directory only. See BRANDING_AUDIT.md."
+      }
+    },
+    "3ff37b3b04467b844b8e3a63c4d347421d9eaac3": {
+      "android/app/build.gradle.kts": {
+        "category": "A",
+        "sha256": "19470c44648a5b1ffa2d7b63de93ad8cfe704595020d9bacb8a38aa722dab889",
+        "evidence": "ZXing Core 3.5.4 Apache-2.0, Maven Central JAR 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13. Retain existing AndroidX versions. Adds the shared animal gallery assets and animal dictionary directories only. See BRANDING_AUDIT.md."
+      }
+    },
+    "e0048d8cf34db4e866091ec9f98463bc9e60cded": {
+      "pnpm-lock.yaml": {
+        "category": "A",
+        "sha256": "3ec812289e44dbd8a9088405cba8b4d580916daf9bd5d84dfffe01f846046f14",
+        "evidence": "PR #666. Adds the already locked jose 6.2.10 to the Worker. npm tarball SHA-256 6a081a81561122e7184ed7ec956d02441c0a568e2fb33209247c070dad12a136 matches the frozen integrity and installed files. MIT notice in Inbox browser build. Includes scanner socket tests."
+      },
+      "cloudflare/control-plane/package.json": {
+        "category": "A",
+        "sha256": "a5e43b8e851525db2f7cc29ccd1ef126de4d2d907b876bbf5a73ee6a7f32f3dc",
+        "evidence": "PR #666. Adds the already locked jose 6.2.10 to the Worker. npm tarball SHA-256 6a081a81561122e7184ed7ec956d02441c0a568e2fb33209247c070dad12a136 matches the frozen integrity and installed files. MIT notice in Inbox browser build. Includes scanner socket tests."
+      }
+    },
+    "561b7bb3e7ba39e66d073890c15033abd37bdc13": {
+      "android/app/build.gradle.kts": {
+        "category": "C",
+        "sha256": "bff5a3dff3b9f5c12c2cf92788881613823cd3a6e0da59348f2b83750db16db3",
+        "evidence": "PR #666. Retains Analytics and ZXing. Adds Firebase Cloud Messaging 26.0.3 for optional Android notifications and an Inbox origin resource. See the matching Gradle archive inventory and service terms in Android notices."
+      }
+    }
+  },
+  "artworkSha256": "90fef5a177d3ce2a138d3ce0cafa2603b0eeb071838bc48adc92d5f59e331c8b"
+}

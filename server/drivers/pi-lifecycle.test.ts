@@ -11,6 +11,7 @@ import type { ProviderInstance } from "../contracts.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import * as procs from "../procs.ts";
+import { PiProcess } from "./pi-process.ts";
 import { PiDriver } from "./pi.ts";
 
 const CLI = fileURLToPath(new URL("../testing/fake-pi-lifecycle.mjs", import.meta.url));
@@ -178,14 +179,25 @@ it("makes the private turn MCP configuration available inside the bot box", asyn
   }
 });
 
-it("fails a refused model change without sending the prompt", async () => {
-  await instance.adapter.sendTurn({ threadId: "refused-model", text: "hello", model: "fixture/refused" });
-  const completed = await events.until((event) => event.type === "turn.completed");
-  expect(completed).toMatchObject({ ok: false, stopReason: "failed" });
-  expect(events.events.some((event) => event.type === "runtime.error")).toBe(true);
-  expect(existsSync(join(dir, "rpc.jsonl")) && readFileSync(join(dir, "rpc.jsonl"), "utf8").includes('"prompt"')).toBe(false);
-  expect(events.events.find((event) => event.type === "runtime.error")).toMatchObject({ message: "Pi did not confirm the selected model" });
-  expect(events.events.some((event) => event.type === "session.started")).toBe(false);
+it.each([false, true])("fails a refused model change without sending the prompt (early stdin error: %s)", async (earlyError) => {
+  const send = PiProcess.prototype.send;
+  const spy = vi.spyOn(PiProcess.prototype, "send").mockImplementation(function (this: PiProcess, frame) {
+    send.call(this, frame);
+    if (earlyError && frame.type === "get_state") this.child.stdin.emit("error", new Error("write EPIPE"));
+  });
+  try {
+    await instance.adapter.sendTurn({ threadId: "refused-model", text: "hello", model: "fixture/refused" });
+    const completed = await events.until((event) => event.type === "turn.completed");
+    expect(completed).toMatchObject({ ok: false, stopReason: "failed" });
+    expect(events.events.some((event) => event.type === "runtime.error")).toBe(true);
+    expect(existsSync(join(dir, "rpc.jsonl")) && readFileSync(join(dir, "rpc.jsonl"), "utf8").includes('"prompt"')).toBe(false);
+    expect(events.events.find((event) => event.type === "runtime.error")).toMatchObject({ message: "Pi did not confirm the selected model" });
+    expect(events.events.some((event) => event.type === "session.started")).toBe(false);
+    expect(events.events.filter((event) => event.type === "runtime.error")).toHaveLength(1);
+    expect(events.events.filter((event) => event.type === "turn.completed")).toHaveLength(1);
+  } finally {
+    spy.mockRestore();
+  }
 });
 
 it("fails a launch whose model pi opened only a near match of, without sending the prompt", async () => {

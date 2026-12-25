@@ -1,5 +1,5 @@
 import { Fault } from "../ledger.mjs";
-import { commercialPlans, plans, planFor } from "./catalog.mjs";
+import { commercialPlans, defaultAiBps, previousCommercialPlans, plans, planFor, validAiBps } from "./catalog.mjs";
 import { models, originalModels } from "./model-routes.mjs";
 import { routeId } from "./live-routes.mjs";
 export { models };
@@ -44,51 +44,74 @@ export function planWindows(p) {
 }
 
 function editionOf(items) {
-  return items?.[0]?.version === "ai-v2" ? commercialPlans : plans;
+  if (items?.[0]?.version !== "ai-v2") return plans;
+  return previousCommercialPlans.every((p, i) => p.id === items[i]?.id) ? previousCommercialPlans : commercialPlans;
+}
+
+function budget(p, aiBps) {
+  const allowance = p.amount * aiBps;
+  const cap = n => n === null ? null : Math.min(n, allowance);
+  const plan = { ...p, aiBps, allowance, daily: cap(p.daily), weekly: cap(p.weekly) };
+  return { ...plan, windows: planWindows(plan) };
+}
+
+export function commercialUpgrade(items, followWorkspace) {
+  if (editionOf(items) === commercialPlans) return;
+  const rate = items[0].aiBps ?? defaultAiBps;
+  return initial(followWorkspace, commercialPlans).map(p => {
+    const old = items.find((x) => x.id === p.id);
+    if (!old) return budget(p, rate);
+    if (old.version === p.version && old.price) return old;
+    const { name, available, models, daily, weekly, concurrency } = old;
+    return budget({ ...p, name, available, models, daily, weekly, concurrency }, rate);
+  });
 }
 
 export function offers({ ledger, get, run, audit, followWorkspace, commercial }) {
   ledger.tx(() => {
     ledger.db.exec(`CREATE TABLE IF NOT EXISTS ai_catalog(revision INTEGER PRIMARY KEY,terms TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS ai_rates(revision INTEGER PRIMARY KEY,plan TEXT NOT NULL,price TEXT UNIQUE NOT NULL,amount INTEGER NOT NULL,allowance INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS ai_budget_rates(revision INTEGER PRIMARY KEY REFERENCES ai_catalog(revision),
+   aiBps INTEGER NOT NULL CHECK(aiBps BETWEEN 1 AND 10000));
  CREATE INDEX IF NOT EXISTS ai_usage_window ON requests(owner,created);`);
     run("INSERT OR IGNORE INTO ai_catalog VALUES(1,?)", JSON.stringify(initial(followWorkspace, commercial ? commercialPlans : plans)));
   });
   const { rates, read } = catalogReader(get);
   ledger.tx(function migrateCatalog() {
     const current = read();
-    if (commercial && editionOf(current.plans) === plans) {
-      const next = initial(followWorkspace, commercialPlans).map((p) => {
-        const old = current.plans.find((x) => x.id === p.id);
-        if (!old) return p;
-        const { name, available, models, daily, weekly, concurrency } = old;
-        return { ...p, name, available, models, daily, weekly, concurrency };
-      });
-      return publishInside("system", current.revision, next, commercialPlans);
-    }
+    const next = commercial && commercialUpgrade(current.plans, followWorkspace);
+    if (next) return publishInside("system", current.revision, next, commercialPlans);
     if (current.plans[0].weekReset !== undefined) return;
     const bases = rates(current.revision + 1);
     publishInside("system", current.revision, current.plans.map((item, i) => ({
       ...item, allowance: bases[i].allowance, weekReset: bases[i].weekReset,
     })));
   });
-  function publish(actor, expected, items) {
-    return ledger.tx(() => publishInside(actor, expected, items));
+  function publish(actor, expected, items, aiBps) {
+    return ledger.tx(() => publishInside(actor, expected, items, undefined, aiBps));
   }
-  function publishInside(actor, expected, items, migration) {
+  function publishInside(actor, expected, items, migration, aiBps) {
     const current = read();
     check(current.revision === expected, "stale_catalog");
     const edition = migration ?? editionOf(current.plans);
     check(Array.isArray(items) && items.length === edition.length);
+    check(aiBps === undefined || (edition !== plans && validAiBps(aiBps)));
     const bases = rates(expected + 1, false, edition);
-    const normalized = items.map((p, i) => validate(p, bases[i]));
+    const normalized = items.map((p, i) => {
+      const validated = validate(p, bases[i]);
+      return aiBps === undefined ? validated : budget(validated, aiBps);
+    });
     check(new Set(normalized.map((p) => p.name.toLowerCase())).size === edition.length);
     const revision = expected + 1;
     run("INSERT INTO ai_catalog VALUES(?,?)", revision, JSON.stringify(normalized));
+    if (aiBps !== undefined && aiBps !== current.plans[0].aiBps) {
+      run("INSERT INTO ai_budget_rates VALUES(?,?)", revision, aiBps);
+      audit("ai_budget", String(revision), { actor, previous: current.plans[0].aiBps, aiBps });
+    }
     audit("catalog", String(revision), { actor, previous: expected });
     return revision;
   }
-  function recordRate(actor, expected, { plan, price, amount, allowance, aiBps }) {
+  function recordRate(actor, expected, { plan, price, amount, allowance, aiBps }, provider = "paddle") {
     const atomic = (work) => ledger.db.isTransaction ? work() : ledger.tx(work);
     return atomic(() => {
       const current = read();
@@ -98,7 +121,7 @@ export function offers({ ledger, get, run, audit, followWorkspace, commercial })
       check(
         p &&
           typeof price === "string" &&
-          /^pri_[a-z0-9]{26}$/.test(price) &&
+          (provider === "dodo" ? /^pdt_[A-Za-z0-9_-]{1,124}$/.test(price) : /^pri_[a-z0-9]{26}$/.test(price)) &&
           Number.isSafeInteger(amount) &&
           amount > 0 &&
           amount <= 99999999 &&
@@ -180,19 +203,32 @@ export function offers({ ledger, get, run, audit, followWorkspace, commercial })
 }
 
 export function catalogReader(get) {
+  const hasBudgetRates = get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_budget_rates'");
+  function budgetRate(revision) {
+    if (!hasBudgetRates) return defaultAiBps;
+    const rate = get("SELECT aiBps FROM ai_budget_rates WHERE revision<=? ORDER BY revision DESC LIMIT 1", revision);
+    if (!rate) return defaultAiBps;
+    check(validAiBps(rate.aiBps));
+    return rate.aiBps;
+  }
   function rates(revision, legacy = false, edition = plans) {
+    const aiBps = edition === plans ? undefined : budgetRate(revision);
     return edition.map(({weekReset, ...terms}) => {
       const p = legacy
         ? { ...terms, allowance: terms.id === "plus" ? 10000000 : terms.allowance }
         : { ...terms, weekReset };
       const row = get(
-        `SELECT a.price,a.amount,a.allowance FROM ai_rates a LEFT JOIN ai_catalog c ON c.revision=a.revision
+        `SELECT a.price,a.amount,a.allowance,a.revision FROM ai_rates a LEFT JOIN ai_catalog c ON c.revision=a.revision
          WHERE a.plan=? AND a.revision<=? AND (c.revision IS NULL OR json_extract(c.terms,'$[0].version')=?)
          ORDER BY a.revision DESC LIMIT 1`,
         p.id, revision, p.version,
       );
-      if (row && p.aiBps) check(row.allowance === row.amount * p.aiBps);
-      return row ? { ...p, ...row } : p;
+      if (row) {
+        const { price, amount, allowance } = row;
+        if (aiBps) check(allowance === amount * budgetRate(row.revision));
+        Object.assign(p, { price, amount, allowance });
+      }
+      return aiBps ? { ...p, aiBps, allowance: p.amount * aiBps } : p;
     });
   }
   function read(revision) {

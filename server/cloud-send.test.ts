@@ -71,6 +71,17 @@ describe("what a server reports for Send to My Cloud", () => {
 });
 
 describe("saved Vault secrets in the comparison", () => {
+  it("the My Cloud disclosure covers account items even when the person chooses one bot", () => {
+    const summary = cloudSendSummary(sources({
+      bots: () => [bot(), bot({ id: "other-0002" })],
+      secrets: () => [{ id: "s1", name: "Example key", updatedAt: 9 }],
+    }), { move: true, bots: new Set(["ember-0001"]) });
+    expect(summary.items.filter((item) => item.kind === "bot").map((item) => item.id)).toEqual(["ember-0001"]);
+    expect(summary.items.map((item) => item.key)).toEqual(expect.arrayContaining([
+      itemKey.login("example.test", "alice"), itemKey.secret("s1"), itemKey.setting("profile"),
+    ]));
+  });
+
   it("go by their id here, with when they changed: never a value, and never on a bot's move into a team", () => {
     const secrets = () => [{ id: "s1", name: "Stripe secret key", updatedAt: 9 }];
     const items = cloudSendSummary(sources({ secrets })).items.filter((item) => item.kind === "secret");

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 import { createElement } from "react";
 import { flushSync } from "react-dom";
@@ -106,13 +107,25 @@ describe("Account messages", () => {
    expect(create).toHaveBeenCalledOnce();
    expect(create).toHaveBeenCalledWith(expect.objectContaining({emails:[addr],title:"",mail:false}));
   });
-  it("clears explicit email choice on recipient change",()=>{
-   const {create,input}=panel();type(input,"c@example.test");
-   const box=document.querySelector<HTMLInputElement>('input[type=checkbox]')!;
-   expect(box.checked).toBe(false);flushSync(()=>box.click());expect(box.checked).toBe(true);
-   type(input,"b@example.test");expect(box.checked).toBe(false);
-   type(input,"@bob");expect(document.querySelector('input[type=checkbox]')).toBeNull();
-   press(input,"Enter");expect(create).toHaveBeenCalledWith(expect.objectContaining({emails:["@bob"],mail:false}));
+  it("only sends a translated invitation when explicitly requested and resets the recipient language",()=>{
+    const {create,input}=panel();
+    type(input,"c@example.test");
+    const select=document.querySelector<HTMLSelectElement>('select[name=recipientLanguage]')!;
+    expect(select.options).toHaveLength(69);
+    expect(select.value).toBe("en");
+    function french() {
+      flushSync(()=>{ select.value="fr"; select.dispatchEvent(new Event("change",{bubbles:true})); });
+    }
+    french();
+    expect(select.value).toBe("fr");
+    type(input,"b@example.test");
+    expect(select.value).toBe("en");
+    french();
+    const button=Array.from(document.querySelectorAll("form button")).find(b=>b.textContent==="Send invitation") as HTMLButtonElement;
+    expect(button).toBeTruthy();
+    flushSync(()=>button.click());
+    expect(create).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({emails:["b@example.test"],mail:true,recipientLanguage:"fr"}));
   });
   it("does not create a room for invalid handle",()=>{
    const {create,input}=panel();type(input,"@x");press(input,"Enter");expect(create).not.toHaveBeenCalled();

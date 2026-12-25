@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** Workflows stay scoped to the originating bot unless explicitly shared. */
 import type { LayerKind } from "./layers.ts";
 

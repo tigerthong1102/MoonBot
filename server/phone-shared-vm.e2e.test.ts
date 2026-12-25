@@ -1,4 +1,4 @@
-// The real server with the Local VM's container boundary replaced and a stub Boat: a person
+/* Modified for StartupBot. */ // The real server with the Local VM's container boundary replaced and a stub Boat: a person
 // takes the one shared Local VM from a phone or the desktop, and every bot working on it waits until they hand it back.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";

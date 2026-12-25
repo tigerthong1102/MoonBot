@@ -29,17 +29,24 @@ module.exports = async function verifyGenerated({ d, b, mobile, cfg, until, dela
   await js(b, 'document.querySelectorAll("#generated-terms button")[1].click()');
   await until(b, 'document.querySelectorAll("#generated-terms button").length===1');
   if (cfg.future) {
-    const body=JSON.stringify({id:cfg.room,kind:"direct",email:"peer@example.test",instant:true});
+    const body=JSON.stringify({id:cfg.room,kind:"direct",email:"peer@example.test"});
     assert.equal(await js(b, 'fetch("/api/rooms",{method:"POST",headers:{"content-type":"application/json"},body:'+JSON.stringify(body)+'}).then(r=>r.status)'),200);
   }
   const peer = new BrowserWindow({show:false,webPreferences:{partition:"temporary-generated-peer",contextIsolation:true,sandbox:true}});
   try {
     await peer.webContents.session.cookies.set({url:cfg.origin,...cfg.cookies[3],path:"/",secure:true,httpOnly:true});
-    await peer.loadURL(cfg.origin);
+    await peer.loadURL(cfg.origin + "/?lang=en");
     const selector = JSON.stringify('button[data-room="'+cfg.room+'"]');
     await until(peer, '!!document.querySelector('+selector+')');
     await js(peer, 'document.querySelector('+selector+').click()');
-    await until(peer, '!document.querySelector("#generated-notice").hidden && !document.querySelector("#compose").hidden');
+    if (cfg.future) {
+      const accept = await js(peer, 'import("/inbox-i18n.js").then(({t})=>t("personalInbox.acceptChat"))');
+      const invitation = 'Array.from(document.querySelectorAll("#actions > button")).find(b=>b.textContent===' + JSON.stringify(accept) + ')';
+      await until(peer, '!!' + invitation);
+      assert.equal(await js(peer, 'document.querySelector("#conversation").hidden'), true);
+      await js(peer, invitation + '.click()');
+    }
+    await until(peer, '!document.querySelector("#conversation").hidden && !document.querySelector("#generated-notice").hidden && !document.querySelector("#compose").hidden');
     assert((await js(peer,'document.querySelector("#generated-notice").textContent')).includes(cfg.endpoint));
     async function send() {
       await js(peer, '(()=>{const f=document.querySelector("#draft");f.value='+JSON.stringify(cfg.question)+';f.dispatchEvent(new Event("input",{bubbles:true}));document.querySelector("#compose").requestSubmit();})()');
@@ -86,6 +93,10 @@ module.exports = async function verifyGenerated({ d, b, mobile, cfg, until, dela
       JSON.stringify(cfg.answer)+'))';
     const attribution = await js(peer, 'import("/inbox-i18n.js").then(({t})=>t("personalInbox.generatedAttribution",{owner:"owner@example.test"}))');
     await until(peer, '('+visibleReply+')?.querySelector("small")?.textContent.includes('+JSON.stringify(attribution)+')');
+    const label = await js(peer, '('+visibleReply+').querySelector("small").innerText');
+    assert.match(label, /^@AITwin\.fixture-/);
+    assert.equal(await js(peer, '('+visibleReply+').querySelector(".named-twin-author").textContent'), "AI Twin");
+    assert.ok(await js(peer, '('+visibleReply+').querySelector("small").title.includes('+JSON.stringify(attribution)+')'));
     const expected = [cfg.answer];
     if (cfg.renewalCycle) {
       const status = () => js(b, '(async()=>(await(await fetch("/api/twin-generated")).json()).grant)()');

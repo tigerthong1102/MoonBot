@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The provider key never leaves the harness: the renderer only ever holds the SDP answer and its media connection.
 import { CLOUD_HOME_PLACE } from "./system-prompt.ts";
 import type { LiveHistoryLimits, LiveProvider } from "../shared/wire.ts";

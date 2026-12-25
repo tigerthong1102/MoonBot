@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A send shows at once as an optimistic user message; the server's copy, which carries the same sendId, replaces it.
 import { ApiError } from "./api";
 import type { Message } from "./store";
@@ -10,6 +11,7 @@ export function optimisticUserMessage(
   replyToId?: string,
   parentId?: string | null,
   channelMode?: "chat" | "goal",
+  webDocuments?: Message["webDocuments"],
 ): Message {
   return {
     id: optimisticMessageId(sendId),
@@ -21,6 +23,7 @@ export function optimisticUserMessage(
     replyToId,
     sendId,
     channelMode,
+    ...(webDocuments && {webDocuments}),
   };
 }
 

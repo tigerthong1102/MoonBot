@@ -15,6 +15,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.openmausbot.companion.ui.PersonalInboxScreen
+import com.openmausbot.companion.ui.personalInboxOrigin
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.openmausbot.companion.dictation.SpeechDictation
@@ -28,6 +34,8 @@ import com.openmausbot.companion.ui.CameraPermissionController
 import com.openmausbot.companion.ui.ChatDraftHolder
 import com.openmausbot.companion.ui.CompanionEnvironment
 import com.openmausbot.companion.ui.CompanionRoot
+import com.openmausbot.companion.ui.ResumeInboxTransfers
+import com.openmausbot.companion.ui.ReadingProvider
 import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MicPermissionController
 import com.openmausbot.companion.ui.NotificationAccess
@@ -41,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private val app: OpenMausApp
         get() = application as OpenMausApp
 
+    private val inboxDestination = mutableStateOf<Uri?>(null)
     private lateinit var notificationNavigation: PendingThreadNavigation
 
     private lateinit var camera: CameraPermissionController
@@ -175,15 +184,27 @@ class MainActivity : ComponentActivity() {
             onToggleAlwaysOn = ::toggleAlwaysOn,
         )
 
+        if (savedInstanceState == null) receiveInboxLink(intent)
         handleIntent(intent)
 
         setContent {
+            ResumeInboxTransfers()
             val pendingTarget by notificationNavigation.pending.collectAsState()
             CompositionLocalProvider(LocalCompanion provides environment) {
-                CompanionRoot(
-                    pendingNotification = pendingTarget,
-                    onPendingTargetConsumed = notificationNavigation::consume,
-                )
+                ReadingProvider {
+                    inboxDestination.value?.let { origin ->
+                        key(origin) {
+                            val close = { inboxDestination.value = null }
+                            Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                                PersonalInboxScreen(origin = origin, onBack = close)
+                            }
+                        }
+                    }
+                    CompanionRoot(
+                        pendingNotification = pendingTarget,
+                        onPendingTargetConsumed = notificationNavigation::consume,
+                    )
+                }
             }
         }
     }
@@ -196,7 +217,13 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        receiveInboxLink(intent)
         handleIntent(intent, fresh = true)
+    }
+
+    private fun receiveInboxLink(intent: Intent) {
+        val origin = personalInboxOrigin(getString(R.string.startupbot_inbox_origin)) ?: return
+        InboxDelivery.destination(intent, origin)?.let { inboxDestination.value = it }
     }
 
     override fun onResume() {
@@ -207,6 +234,7 @@ class MainActivity : ComponentActivity() {
         camera.refresh()
         mic.refresh()
         notifications.refresh()
+        InboxDelivery.refresh(this)
     }
 
     override fun onDestroy() {

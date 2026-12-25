@@ -10,6 +10,7 @@ import type { PiUsage } from "./pi-usage.ts";
 
 /** pi answered success:false: an explicit refusal from a live runtime, not a transport failure. */
 export class PiRpcRefusalError extends Error {}
+export class PiStdinClosedError extends Error {}
 
 export interface PiEvent {
   type: string;
@@ -92,7 +93,7 @@ export class PiProcess {
       if (chunk.includes(MOUNT_FAILURE)) this.mcpFailed = true;
       this.stderr = (this.stderr + chunk).slice(-4096);
     });
-    child.stdin.on("error", () => this.rejectWaiters(new Error("pi stdin closed")));
+    child.stdin.on("error", () => this.rejectWaiters(new PiStdinClosedError("pi stdin closed")));
     child.on("error", (error) => this.link?.error(error));
     child.on("close", () => {
       this.rejectWaiters(new Error("pi process exited before replying"));

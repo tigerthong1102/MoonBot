@@ -136,5 +136,11 @@ export function sharedAccount(issuer, partition) {
       busy = false;
     }
   }
-  return { profile, auth, signOut, device, browserURL };
+  async function discovery(body) {
+    if (!body || typeof body !== "object" || JSON.stringify(body).length > 2048 || !await profile()) return null;
+    const response = await request("/v1/discovery", body);
+    if (!response.ok) throw Error("Refresh updates");
+    return response.json();
+  }
+  return { profile, auth, signOut, device, browserURL, discovery };
 }

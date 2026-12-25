@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Moving a Grok Bot here. Grok Bot keeps a Bot's setup in its own cloud account and has no export button, so the Bot
 // writes its own: the person pastes GROK_EXPORT_PROMPT into its chat and brings back what it wrote. That text becomes an
 // ordinary openmaus.package v2, so the package rules apply (skills off, routines paused, no model, no keys, no grants).

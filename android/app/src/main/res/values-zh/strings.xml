@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">连接电脑</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">在电脑上打开 StartupBot 的账号菜单，选择“连接你的手机”。</string>
     <string name="ui_onboardingcopy_unpaired_home_title">准备好后再连接</string>
-    <string name="ui_onboardingcopy_welcome_connect">连接我的电脑</string>
     <string name="ui_onboardingcopy_welcome_subtitle">打造你的 AI 团队</string>
     <string name="ui_one_time">仅一次</string>
     <string name="ui_open">打开</string>
@@ -239,6 +238,7 @@
     <string name="ui_schedule">运行计划</string>
     <string name="ui_search">搜索</string>
     <string name="ui_search_apps">搜索应用</string>
+    <string name="ui_search_hint">搜索 · 输入 @ 查找机器人</string>
     <string name="ui_search_threads">搜索对话</string>
     <string name="ui_section_name">分区名称</string>
     <string name="ui_select_text">选择文本</string>
@@ -498,6 +498,10 @@
     <string name="twin_profile_revised">修改后的答案</string>
     <string name="twin_profile_review">保存以供审核</string>
     <string name="phone_twin_sensitive">保存前请移除登录凭据或付款信息。被拦截的内容未保存。</string>
+    <string name="usage_account">账号</string>
+    <string name="usage_billing">账单</string>
+    <string name="usage_see_plans">查看 AI 套餐</string>
+    <string name="usage_plans_account">请在浏览器中登录同一个 StartupBot 账号。</string>
     <string name="usage_title">余额与用量</string>
     <string name="usage_available">AI 可用余额</string>
     <string name="usage_expiry">下次额度到期时间</string>
@@ -528,7 +532,7 @@
     <string name="mobile_sign_in">登录</string>
     <string name="mobile_send_code">发送邮箱验证码</string>
     <string name="mobile_sign_in_again">请重新登录以继续聊天</string>
-    <string name="mobile_save_history">将聊天记录保存到我的账号（必选）</string>
+    <string name="mobile_save_history">聊天记录会自动保存到你的账号。这是强制要求。</string>
     <string name="mobile_allow_drafts">将桌面任务以草稿形式发送到我的接收电脑</string>
     <string name="mobile_sign_out">退出登录</string>
     <string name="mobile_logout_confirmation">要从这部手机移除账号，并请求服务器结束本次登录会话吗？</string>
@@ -581,6 +585,25 @@
     <string name="always_on_notification_title">StartupBot 正在后台运行</string>
     <string name="always_on_notification_text">已开启后台连接。</string>
     <string name="ui_room_council">AI 委员会</string>
+    <string name="ui_council_setup">选择一位 CEO 和两到三位顾问，每人使用不同的模型。保存后会将机器人加入本群。</string>
+    <string name="ui_council_twin">AI Twin 仅使用获准在本群分享的回答。请在电脑上的 AI Twin 中设置。</string>
+    <string name="ui_council_missing">请选择一位 CEO 和两到三位顾问，每人须使用不同的可用模型。尚未调用 AI。</string>
+    <string name="ui_ken_status_notes">备注</string>
+    <string name="ui_ken_status_source">来源</string>
+    <string name="ui_ken_status_title">状态</string>
+    <string name="ui_ken_status_progress">进度</string>
+    <string name="ui_ken_status_blocker">阻碍</string>
+    <string name="ui_ken_status_next">下一步</string>
+    <string name="ui_ken_status_updated">已更新</string>
+    <string name="ui_ken_status_closed">已关闭</string>
+    <string name="ui_ken_status_waiting">等你处理</string>
+    <string name="ui_ken_status_working">工作中</string>
+    <string name="ui_ken_status_blocked">已阻塞</string>
+    <string name="ui_ken_status_issue">问题</string>
+    <string name="ui_ken_status_reply">已回答</string>
+    <string name="ui_ken_status_open">未关闭</string>
+    <string name="ui_ken_status_close">关闭</string>
+    <string name="ui_room_ken_board">Ken 顾问团 · 调用 AI 5–7 次，额外消耗令牌</string>
     <string name="ui_room_council_critique">增加一轮评议</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">询问 AI Twin</string>
@@ -609,6 +632,15 @@
     <string name="settings_unpaired">此手机尚未与电脑配对。</string>
     <string name="settings_always_on">已开启</string>
     <string name="usage_plan_draft">使用套餐额度起草回复</string>
+    <string name="usage_detail_tokens">总词元数</string>
+    <string name="usage_detail_input">输入</string>
+    <string name="usage_detail_output">输出</string>
+    <string name="usage_detail_models">按模型</string>
+    <string name="usage_detail_period">当前周期</string>
+    <string name="usage_detail_lifetime">全部时间</string>
+    <string name="usage_detail_today">今天（UTC）</string>
+    <string name="share_google_analytics">帮助改进 StartupBot</string>
+    <string name="google_analytics_details">Google Analytics 会收到功能使用情况、随机安装 ID 和登录后的假名化账号 ID。不会发送消息、文件或密钥。</string>
     <string name="pairing_camera_denied">请允许访问相机，以扫描 StartupBot 显示的配对二维码。也可以返回上一步，手动输入地址和配对码。</string>
     <string name="pairing_camera_failed">无法启动相机。请尝试用手机的相机应用扫描二维码，或手动输入地址和配对码。</string>
 </resources>

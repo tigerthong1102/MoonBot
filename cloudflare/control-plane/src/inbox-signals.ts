@@ -1,3 +1,4 @@
+import { pushRoom } from "./inbox-push";
 import { DurableObject } from "cloudflare:workers";
 import type { InboxEnv } from "./personal-inbox-worker";
 
@@ -32,6 +33,10 @@ export class InboxSignals extends DurableObject<InboxEnv> {
 }
 
 export async function notifyRoom(env: InboxEnv, room: string, includePending = false) {
+  await Promise.all([pushRoom(env,room).catch(() => console.error("inbox push failed")), signalSessions(env,room,includePending)]);
+}
+
+async function signalSessions(env: InboxEnv, room: string, includePending: boolean) {
   if (!env.SIGNALS) return;
   const { results } = await env.DB.prepare(`SELECT person FROM inbox_members WHERE room=? AND (state='active' OR (?=1 AND NOT EXISTS (
     SELECT 1 FROM inbox_rooms r WHERE r.id=inbox_members.room AND r.contact_peer=inbox_members.person AND r.intro_nonce IS NULL AND r.contact_requested=0)) OR

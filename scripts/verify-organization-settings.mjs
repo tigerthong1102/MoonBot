@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real renderer + production preload/client against an offline synthetic Admin.
 // No provider calls, real browser consent, OS keychain or user workspace data.
 // Run: node scripts/verify-organization-settings.mjs

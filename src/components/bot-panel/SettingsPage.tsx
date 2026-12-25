@@ -1,3 +1,6 @@
+// Modified for StartupBot.
+import { BrowserVoiceSettings } from "../BrowserVoice";
+import { DesktopRow } from "../BrowserDesktopRows";
 import { SnoozeBotNotifications } from "../SnoozeBotNotifications";
 import { useState, type ReactNode } from "react";
 import { AppWindow, Archive, AudioLines, Bell, CircleCheck, ExternalLink, FileText, LockKeyhole, Monitor, Plug, ShieldCheck, Slack, Sparkles, Trash2 } from "lucide-react";
@@ -11,6 +14,7 @@ import { CALL_MODES, callModeHint, effectiveCallMode, setCallMode, useCallMode, 
 import { callCapabilityHelp } from "@/lib/call-capability";
 import { listensHere, missingListenKey, speechBridge } from "@/lib/speech";
 import { requestNotificationPermission } from "@/lib/notify";
+import { usePersonalBotControls } from "@/lib/personal-bot-controls";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { currentTaskBot, type Bot } from "@/state/store";
 import type { ApprovalMode } from "../../../shared/approval-mode";
@@ -22,6 +26,7 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { DefaultBotHideNavRow } from "../DefaultBotControls";
 import { Layer } from "../Layer";
+import { BrowserModelRoutes } from "../BrowserModelRoutes";
 import { offersReasoning } from "../model-picker-reasoning";
 import { InstructionStudio } from "../bot-settings/InstructionStudio";
 import { SoulField } from "../SoulField";
@@ -62,6 +67,7 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
 }) {
   const state = useStoreSelector((s) => ({ config: s.config, instances: s.instances, modelVariantSessions: s.modelVariantSessions }), sameFields), dispatch = useStoreDispatch(), { flushBotPatches } = useStoreActions();
   const { capabilities, ready } = useDesktopCapabilities();
+  const nativeTools = import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1";
   const apps = useBotApps(bot);
   const { servers: allServers } = useMcpServers();
   const approval = useThreadApproval(currentTaskBot(bot));
@@ -130,7 +136,8 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
     ...apps.apps.filter((app) => app.scope !== null).map((app) => app.label),
     ...(allServers ? mcpServersForBot(allServers, bot.mcpServers, bot.id).map((server) => server.name) : []),
   ];
-  const manages = !bot.defaultBot && ownerOrAdmin !== false;
+  const personal = usePersonalBotControls();
+  const manages = !bot.defaultBot && (personal || ownerOrAdmin !== false);
 
   const finishInstructions = () => {
     commitJob();
@@ -172,7 +179,7 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
         return {
           title: t("botSettings.simple.instructions"),
           body: <>
-            <InstructionStudio key={bot.id} bot={bot} />
+            {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? <DesktopRow anchor="studio" name={t("studio.title")}/> : <InstructionStudio key={bot.id} bot={bot} />}
             <SoulField bot={bot} onPatch={patch} simple={{ label: t("botSettings.simple.instructions"), placeholder: t("botSettings.simple.instructionsPlaceholder", { name }) }} />
             <SoulChanges bot={bot} />
             <PopupSection title={t("botSettings.simple.job")}>{jobField}</PopupSection>
@@ -187,16 +194,16 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
           body: <>
             <Card><ModelRows bot={bot} show="model" /></Card>
             {reasoningShown && <PopupSection data-popup-section="reasoning" title={t("model.simple.reasoning")}><ModelRows bot={bot} show="reasoning" /></PopupSection>}
-            <PopupSection data-popup-section="backups" title={t("botPanel.backups.title")}><BackupAis bot={bot} onChange={(fallback) => patch({ fallback })} /></PopupSection>
+            {nativeTools ? <PopupSection data-popup-section="backups" title={t("botPanel.backups.title")}><BackupAis bot={bot} onChange={(fallback) => patch({ fallback })} /></PopupSection> : <div className="rounded-xl bg-card p-4"><BrowserModelRoutes bot={bot}/></div>}
           </>,
         };
       case "voice":
         return {
           title: t("botPanel.page.voice"),
           body: <>
-            <PopupSection title={t("call.mode.menu")}>
+            {!nativeTools ? <BrowserVoiceSettings key={bot.id} botId={bot.id}/> : <PopupSection title={t("call.mode.menu")}>
               <Segmented attr="data-call-mode" label={t("call.mode.menu")} value={callMode} onChange={setCallMode} options={callOptions} />
-            </PopupSection>
+            </PopupSection>}
             <PopupSection title={t("botSettings.replyStyle.title")}>
               <Segmented attr="data-reply-style" label={t("botSettings.replyStyle.title")} value={replyStyle} onChange={(style) => patch({ replyStyle: style })} options={replyOptions} />
             </PopupSection>
@@ -215,9 +222,9 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
           title: t(PAGES.apps.title),
           body: <>
             {pageBody("apps")}
-            <PopupSection data-popup-section="browser" title={t("settings.sites.title")}>
+            {nativeTools && <PopupSection data-popup-section="browser" title={t("settings.sites.title")}>
               <BrowserLogins bot={bot} browserEnabled={derived.browserEnabled} onOpenBrowser={() => { open(null); openComputer("browser"); }} />
-            </PopupSection>
+            </PopupSection>}
           </>,
         };
       case "access":
@@ -280,7 +287,7 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
   return (
     <div data-panel-settings className="flex flex-col gap-3">
       <PackageProvenance bot={bot} />
-      <HeavyBotRow bot={bot} />
+      {nativeTools && <HeavyBotRow bot={bot} />}
 
       <SettingsGroup label={t("botPanel.group.how", { name })} anchor="model">
         <NavRow
@@ -291,18 +298,18 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
           onClick={() => open("instructions")}
         />
         <NavRow data-panel-row="model" icon={Sparkles} title={t("model.simple.model")} value={modelLabel(instance, selection.model)} onClick={() => open("model")} />
-        <NavRow data-panel-row="voice" icon={AudioLines} title={t("botPanel.page.voice")} value={callOptions.find((option) => option.value === callMode)?.label} onClick={() => open("voice")} />
+        {<NavRow data-panel-row="voice" icon={AudioLines} title={t("botPanel.page.voice")} value={callOptions.find((option) => option.value === callMode)?.label} onClick={() => open("voice")} />}
       </SettingsGroup>
 
       <SettingsGroup label={t("botPanel.group.uses")} anchor="computer">
         <BotKeeps bot={bot} onOpen={open} />
-        <NavRow
+        {!nativeTools ? <DesktopRow anchor="where" name={t("computer.simple.whereWorks",{name})}/> : <NavRow
           data-panel-row="where"
           icon={Monitor}
           title={t("computer.simple.whereWorks", { name })}
           value={places.options.find((option) => option.value === places.current)?.label}
           onClick={() => open("where")}
-        />
+        />}
         <NavRow
           data-panel-page="apps"
           icon={AppWindow}
@@ -310,17 +317,23 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
           value={enabledApps.length > 0 ? enabledApps.join(", ") : t("botPanel.appsNoneYet")}
           onClick={() => open("apps")}
         />
-        {showsVault && <NavRow data-panel-row="vault" icon={LockKeyhole} title={t("botSettings.sections.vault")} onClick={() => open("vault")} />}
+        {!nativeTools ? <DesktopRow anchor="vault" name={t("botSettings.sections.vault")}/> : showsVault && <NavRow data-panel-row="vault" icon={LockKeyhole} title={t("botSettings.sections.vault")} onClick={() => open("vault")} />}
       </SettingsGroup>
 
       <SettingsGroup label={t("botPanel.group.permissions")} anchor="approval">
+        {!nativeTools ? <>
+          <DesktopRow anchor="access" name={t("botPanel.access.title")}/>
+          <DesktopRow anchor="check-work" name={t("botSettings.checkWork.title")}/>
+          <DesktopRow anchor="advanced" name={t("botPanel.advanced.title")}/>
+        </> : <>
         <NavRow data-panel-row="access" icon={ShieldCheck} title={t("botPanel.access.title")} value={accessValue} onClick={() => open("access")} />
         <NavRow data-panel-row="check-work" icon={CircleCheck} title={t("botSettings.checkWork.title")} value={t(bot.checkWork ? "botPanel.on" : "botPanel.off")} onClick={() => open("check-work")} />
         <AdvancedSettingsRow />
+        </>}
       </SettingsGroup>
 
       <SettingsGroup label={t("botPanel.group.manage")} anchor="manage">
-        <NavRow data-panel-row="connect" icon={Plug} title={t("botPanel.connect.title")} onClick={() => open("connect")} />
+        {!nativeTools ? <DesktopRow anchor="connect" name={t("botPanel.connect.title")}/> : <NavRow data-panel-row="connect" icon={Plug} title={t("botPanel.connect.title")} onClick={() => open("connect")} />}
         <DefaultBotHideNavRow bot={bot} />
         {manages && (
           <NavRow data-panel-row="archive" icon={Archive} title={t("sidebar.bot.archive")} disabled={actions.archiveBlocked} tooltip={actions.archiveHint} drill={false} onClick={actions.requestArchive} />

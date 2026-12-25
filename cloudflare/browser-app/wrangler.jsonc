@@ -1,0 +1,24 @@
+{
+  "name": "startupbot-web-app",
+  "main": "worker.mjs",
+  "build": { "command": "node cloudflare/browser-app/build-catalog.mjs" },
+  "account_id": "0389044e86de56d5adf23f3361265216",
+  "compatibility_date": "2026-08-25",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "app.startupbot.ai", "custom_domain": true }],
+  "assets": { "directory": "../../dist", "binding": "ASSETS", "run_worker_first": ["/", "/auth/openrouter/callback", "/api/*", "/.well-known/*", "/index.html", "/rail.html", "/pair", "/connect", "/sign-in", "/home", "/robots.txt", "/sitemap.xml"] },
+  "services": [
+    { "binding": "ACCOUNTS", "service": "startupbot-accounts" },
+    { "binding": "NEWS_PUBLIC", "service": "startupbot-site-news" },
+    { "binding": "BLOG_PUBLIC", "service": "startupbot-site-blog" }
+  ],
+  "durable_objects": { "bindings": [{ "name": "WORKSPACES", "class_name": "Workspace" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Workspace"] }],
+  "ratelimits": [
+    { "name": "LOGIN", "namespace_id": "9084161", "simple": { "limit": 30, "period": 60 } },
+    { "name": "MUTATE", "namespace_id": "9084162", "simple": { "limit": 120, "period": 60 } }
+  ],
+  "observability": { "enabled": false },
+  "limits": { "cpu_ms": 100 }
+}

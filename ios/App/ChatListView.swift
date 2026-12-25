@@ -15,7 +15,7 @@ struct ChatListView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(RegionalHomeCatalog.regionKey) private var homeIconRegion = RegionalHomeCatalog.automatic
-    @AppStorage(RegionalHomeCatalog.paletteKey) private var homeIconPalette = RegionalHomeCatalog.defaultPalette
+    @AppStorage(RegionalHomeCatalog.variantKey) private var homeIconVariant = RegionalHomeCatalog.automatic
     @State private var deviceRegion = Locale.current.region?.identifier
     @ObservedObject private var chiefAvatarPreferences = ChiefAvatarPreferences.shared
     @State private var chiefTabAvatar: ChiefTabAvatarSnapshot?
@@ -189,8 +189,9 @@ struct ChatListView: View {
 
     private var regionalHomeTabImage: UIImage {
         let catalog = RegionalHomeCatalog.bundled
-        return RegionalHomeIconRenderer.home(catalog.design(override: homeIconRegion, deviceRegion: deviceRegion),
-                                             palette: catalog.palette(homeIconPalette), dark: colorScheme == .dark)
+        return RegionalHomeIconRenderer.home(catalog.design(override: homeIconRegion, deviceRegion: deviceRegion,
+                                                              variant: homeIconVariant),
+                                             dark: colorScheme == .dark)
     }
 
     private var chiefTabScope: AvatarImageScope? {

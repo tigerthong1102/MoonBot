@@ -3,16 +3,15 @@ import UIKit
 
 @MainActor
 enum RegionalHomeIconRenderer {
-    static let tabSize: CGFloat = 28
+    nonisolated static let tabSize: CGFloat = 28
 
-    static func home(_ design: RegionalHomeDesign, palette: RegionalHomePalette,
-                     dark: Bool, size: CGFloat = tabSize) -> UIImage {
+    static func home(_ design: RegionalHomeDesign, dark: Bool, size: CGFloat = tabSize) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 3
         format.opaque = false
         let bounds = CGRect(x: 0, y: 0, width: size, height: size)
         return UIGraphicsImageRenderer(size: bounds.size, format: format).image { renderer in
-            RegionalHomeVector.draw(design, colors: dark ? palette.dark : palette.light,
+            RegionalHomeVector.draw(design, colors: dark ? design.colors.dark : design.colors.light,
                                     in: bounds, context: renderer.cgContext)
         }.withRenderingMode(.alwaysOriginal)
     }
@@ -28,17 +27,17 @@ enum RegionalHomeIconRenderer {
     }()
 }
 
-/// Icon preferences describe device appearance only. They are not account identity,
-/// country of residence, nationality, billing region, or a synced profile field.
+/// Device appearance only. Region formatting, variant and installation seed are
+/// local preferences; not nationality, physical location, account or billing data.
 struct RegionalHomeIconSettingsRow: View {
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var scheme
     @AppStorage(RegionalHomeCatalog.regionKey) private var overrideRegion = RegionalHomeCatalog.automatic
-    @AppStorage(RegionalHomeCatalog.paletteKey) private var paletteID = RegionalHomeCatalog.defaultPalette
+    @AppStorage(RegionalHomeCatalog.variantKey) private var variantID = RegionalHomeCatalog.automatic
     @State private var deviceRegion = Locale.current.region?.identifier
 
     private var current: RegionalHomeDesign {
-        RegionalHomeCatalog.bundled.design(override: overrideRegion, deviceRegion: deviceRegion)
+        RegionalHomeCatalog.bundled.design(override: overrideRegion, deviceRegion: deviceRegion, variant: variantID)
     }
     private var currentName: String {
         if current.region == RegionalHomeCatalog.neutralRegion {
@@ -52,17 +51,21 @@ struct RegionalHomeIconSettingsRow: View {
             RegionalHomeIconPicker()
         } label: {
             HStack(spacing: CompanionSpacing.small) {
-                Image(uiImage: RegionalHomeIconRenderer.home(
-                    current, palette: RegionalHomeCatalog.bundled.palette(paletteID), dark: scheme == .dark, size: 28))
+                Image(uiImage: RegionalHomeIconRenderer.home(current, dark: scheme == .dark))
                     .accessibilityHidden(true)
                 Text("Home icon", tableName: "RegionalHome")
                 Spacer()
-                Text(verbatim: currentName).font(.footnote).foregroundStyle(.secondary)
-                    .lineLimit(1)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(verbatim: currentName).font(.footnote).lineLimit(1)
+                    if current.region != RegionalHomeCatalog.neutralRegion {
+                        Text(verbatim: current.name).font(.caption2).lineLimit(1)
+                    }
+                }
+                .foregroundStyle(.secondary)
             }
             .frame(minHeight: CompanionSpacing.tapTarget)
         }
-        .accessibilityValue(Text(verbatim: currentName))
+        .accessibilityValue(Text(verbatim: currentName + (current.region == RegionalHomeCatalog.neutralRegion ? "" : ", " + current.name)))
         .accessibilityIdentifier("settings-home-icon")
         .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
             deviceRegion = Locale.current.region?.identifier
@@ -74,80 +77,99 @@ struct RegionalHomeIconPicker: View {
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var scheme
     @AppStorage(RegionalHomeCatalog.regionKey) private var overrideRegion = RegionalHomeCatalog.automatic
-    @AppStorage(RegionalHomeCatalog.paletteKey) private var paletteID = RegionalHomeCatalog.defaultPalette
+    @AppStorage(RegionalHomeCatalog.variantKey) private var variantID = RegionalHomeCatalog.automatic
     @State private var deviceRegion = Locale.current.region?.identifier
     @State private var search = ""
+    @State private var searchPresented = false
 
     private let catalog = RegionalHomeCatalog.bundled
-    private var current: RegionalHomeDesign { catalog.design(override: overrideRegion, deviceRegion: deviceRegion) }
-    private var palette: RegionalHomePalette { catalog.palette(paletteID) }
-
-    private func name(_ design: RegionalHomeDesign) -> String {
-        locale.localizedString(forRegionCode: design.region) ?? design.region
+    private var current: RegionalHomeDesign {
+        catalog.design(override: overrideRegion, deviceRegion: deviceRegion, variant: variantID)
+    }
+    private var choices: [RegionalHomeDesign] { catalog.choices(for: current.region) }
+    private var automaticStyle: RegionalHomeDesign {
+        catalog.design(override: overrideRegion, deviceRegion: deviceRegion)
+    }
+    private func name(_ region: String) -> String {
+        locale.localizedString(forRegionCode: region) ?? region
     }
 
-    private var matches: [RegionalHomeDesign] {
+    private var matches: [String] {
         let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        return catalog.designs.filter {
-            $0.region != RegionalHomeCatalog.neutralRegion &&
+        return catalog.regions.filter {
+            $0 != RegionalHomeCatalog.neutralRegion &&
             (term.isEmpty || name($0).localizedCaseInsensitiveContains(term) ||
-             $0.region.localizedCaseInsensitiveContains(term))
+             $0.localizedCaseInsensitiveContains(term))
         }.sorted { name($0).localizedStandardCompare(name($1)) == .orderedAscending }
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CompanionSpacing.section) {
-                Text("Color palette", tableName: "RegionalHome")
-                    .font(.headline)
-                HStack(spacing: CompanionSpacing.small) {
-                    ForEach(catalog.paletteTokens) { candidate in
-                        Button { paletteID = candidate.id } label: {
-                            VStack(spacing: CompanionSpacing.tight) {
-                                Image(uiImage: RegionalHomeIconRenderer.home(current, palette: candidate,
-                                                                             dark: scheme == .dark, size: 48))
-                                    .accessibilityHidden(true)
-                                Text(LocalizedStringKey(candidate.id), tableName: "RegionalHome")
-                                    .font(.caption)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: CompanionSpacing.section) {
+                    VStack(alignment: .leading, spacing: CompanionSpacing.small) {
+                        Text("Architecture style", tableName: "RegionalHome")
+                            .font(.headline)
+                        if choices.count > 1 {
+                            Button {
+                                variantID = RegionalHomeCatalog.automatic
+                            } label: {
+                                HStack {
+                                    Image(uiImage: RegionalHomeIconRenderer.home(automaticStyle, dark: scheme == .dark))
+                                        .accessibilityHidden(true)
+                                    Text("Automatic style", tableName: "RegionalHome")
+                                    Spacer()
+                                    if variantID != current.id {
+                                        Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+                                            .accessibilityHidden(true)
+                                    }
+                                }
+                                .frame(minHeight: CompanionSpacing.tapTarget)
+                                .contentShape(Rectangle())
                             }
-                            .frame(maxWidth: .infinity, minHeight: 76)
-                            .background(palette.id == candidate.id ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.07),
-                                        in: RoundedRectangle(cornerRadius: 13))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 13).strokeBorder(palette.id == candidate.id ? Color.accentColor : .clear)
-                                    .allowsHitTesting(false)
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(variantID != current.id ? .isSelected : [])
+                            .accessibilityIdentifier("home-style-auto")
+                        }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: CompanionSpacing.small)],
+                                  spacing: CompanionSpacing.small) {
+                            ForEach(choices) { design in
+                                styleChoice(design)
                             }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(palette.id == candidate.id ? .isSelected : [])
-                        .accessibilityIdentifier("home-palette-" + candidate.id)
                     }
-                }
+                    .id("regional-home-styles")
 
-                Text("Choose a region", tableName: "RegionalHome")
-                    .font(.headline)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: CompanionSpacing.small)],
-                          spacing: CompanionSpacing.small) {
-                    if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        choice(catalog.design(override: RegionalHomeCatalog.automatic, deviceRegion: deviceRegion),
-                               value: RegionalHomeCatalog.automatic,
-                               label: Text("Automatic (device region)"))
-                        choice(catalog.design(override: RegionalHomeCatalog.neutralRegion, deviceRegion: nil),
-                               value: RegionalHomeCatalog.neutralRegion,
-                               label: Text("Neutral", tableName: "RegionalHome"))
+                    Text("Choose a region", tableName: "RegionalHome")
+                        .font(.headline)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: CompanionSpacing.small)],
+                              spacing: CompanionSpacing.small) {
+                        if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            regionChoice(catalog.design(override: RegionalHomeCatalog.automatic, deviceRegion: deviceRegion),
+                                         value: RegionalHomeCatalog.automatic,
+                                         label: Text("Automatic (device region)"))
+                            regionChoice(catalog.design(override: RegionalHomeCatalog.neutralRegion, deviceRegion: nil),
+                                         value: RegionalHomeCatalog.neutralRegion,
+                                         label: Text("Neutral", tableName: "RegionalHome"))
+                        }
+                        ForEach(matches, id: \.self) { region in
+                            regionChoice(catalog.design(override: region, deviceRegion: nil),
+                                         value: region, label: Text(verbatim: name(region)))
+                        }
                     }
-                    ForEach(matches) { design in
-                        choice(design, value: design.region, label: Text(verbatim: name(design)))
-                    }
+                    Text("Home icon appearance stays on this device.", tableName: "RegionalHome")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-                Text("Home icon appearance stays on this device.", tableName: "RegionalHome")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                .padding(CompanionLayout.listInset)
             }
-            .padding(CompanionLayout.listInset)
+            .searchable(text: $search, isPresented: $searchPresented,
+                        prompt: Text("Choose a region", tableName: "RegionalHome"))
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: overrideRegion) { _, _ in
+                withAnimation { proxy.scrollTo("regional-home-styles", anchor: .top) }
+            }
         }
-        .searchable(text: $search, prompt: Text("Choose a region", tableName: "RegionalHome"))
-        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(Text("Home icon", tableName: "RegionalHome"))
         .navigationBarTitleDisplayMode(.inline)
         .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
@@ -155,22 +177,49 @@ struct RegionalHomeIconPicker: View {
         }
     }
 
-    private func choice(_ design: RegionalHomeDesign, value: String, label: Text) -> some View {
-        Button { overrideRegion = value } label: {
-            VStack(spacing: CompanionSpacing.small) {
-                Image(uiImage: RegionalHomeIconRenderer.home(design, palette: palette,
-                                                             dark: scheme == .dark, size: 44))
-                    .accessibilityHidden(true)
-                label.font(.caption).multilineTextAlignment(.center).lineLimit(2)
+    private func tile(_ design: RegionalHomeDesign, label: Text, selected: Bool, size: CGFloat, minHeight: CGFloat) -> some View {
+        VStack(spacing: CompanionSpacing.small) {
+            Image(uiImage: RegionalHomeIconRenderer.home(design, dark: scheme == .dark, size: size))
+                .accessibilityHidden(true)
+            label.font(.caption).multilineTextAlignment(.center).lineLimit(3)
+            if selected {
+                Image(systemName: "checkmark.circle.fill").font(.caption)
+                    .foregroundStyle(Color.accentColor).accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, minHeight: 90)
-            .padding(.horizontal, CompanionSpacing.tight)
-            .background(overrideRegion == value ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.07),
-                        in: RoundedRectangle(cornerRadius: 13))
-            .overlay {
-                RoundedRectangle(cornerRadius: 13).strokeBorder(overrideRegion == value ? Color.accentColor : .clear)
-                    .allowsHitTesting(false)
+        }
+        .frame(maxWidth: .infinity, minHeight: minHeight)
+        .padding(.horizontal, CompanionSpacing.tight)
+        .background(selected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.07),
+                    in: RoundedRectangle(cornerRadius: 13))
+        .overlay {
+            RoundedRectangle(cornerRadius: 13).strokeBorder(selected ? Color.accentColor : .clear)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func styleChoice(_ design: RegionalHomeDesign) -> some View {
+        let isNeutral = design.region == RegionalHomeCatalog.neutralRegion
+        return Button {
+            variantID = design.id
+        } label: {
+            tile(design, label: isNeutral ? Text("Neutral", tableName: "RegionalHome") : Text(verbatim: design.name),
+                 selected: current.id == design.id, size: 48, minHeight: 120)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(current.id == design.id ? .isSelected : [])
+        .accessibilityIdentifier("home-style-" + design.id)
+    }
+
+    private func regionChoice(_ design: RegionalHomeDesign, value: String, label: Text) -> some View {
+        Button {
+            if overrideRegion != value {
+                variantID = RegionalHomeCatalog.automatic
+                overrideRegion = value
             }
+            searchPresented = false
+            search = ""
+        } label: {
+            tile(design, label: label, selected: overrideRegion == value, size: 40, minHeight: 92)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(overrideRegion == value ? .isSelected : [])

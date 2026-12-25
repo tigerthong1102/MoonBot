@@ -2,7 +2,7 @@ import XCTest
 
 final class RegionalHomeIconUITests: XCTestCase {
     @MainActor
-    func testRegionAndPaletteOverridePersistThroughRelaunch() {
+    func testRegionAndArchitectureOverridePersistThroughRelaunch() {
         let app = XCUIApplication()
         app.launchArguments = [
             "-startupbot.ga4.optIn", "NO", "-store-preview", "-computer-help-preview",
@@ -21,10 +21,9 @@ final class RegionalHomeIconUITests: XCTestCase {
             }
             XCTAssertTrue(row.isHittable)
             row.tap()
-            XCTAssertTrue(app.buttons["home-palette-ocean"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Architecture style"].waitForExistence(timeout: 5))
         }
         openGallery()
-        app.buttons["home-palette-clay"].tap()
         let search = app.searchFields.firstMatch
         if !search.isHittable { app.swipeDown() }
         XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -33,24 +32,31 @@ final class RegionalHomeIconUITests: XCTestCase {
         let japan = app.buttons["home-region-JP"]
         XCTAssertTrue(japan.waitForExistence(timeout: 5))
         japan.tap()
-        XCTAssertTrue(japan.isSelected)
+        let machiya = app.buttons["home-style-JP:machiya"]
+        let gassho = app.buttons["home-style-JP:gassho"]
+        let kominka = app.buttons["home-style-JP:kominka"]
+        for style in [machiya, gassho, kominka] {
+            XCTAssertTrue(style.waitForExistence(timeout: 5))
+        }
+        gassho.tap()
+        XCTAssertTrue(gassho.isSelected)
+        XCTAssertFalse(machiya.isSelected)
+        XCTAssertFalse(app.buttons["home-style-auto"].isSelected)
         app.terminate()
         app.launch()
         openGallery()
-        XCTAssertTrue(app.buttons["home-palette-clay"].isSelected)
-        let field = app.searchFields.firstMatch
-        if !field.isHittable { app.swipeDown() }
-        field.tap()
-        field.typeText("Japan")
-        XCTAssertTrue(app.buttons["home-region-JP"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["home-region-JP"].isSelected)
-        // Restore the disposable fixture's default appearance.
-        if app.buttons["Cancel"].exists { app.buttons["Cancel"].tap() }
-        else if let typed = field.value as? String {
-            field.tap()
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: typed.count))
+        XCTAssertTrue(gassho.waitForExistence(timeout: 5))
+        XCTAssertTrue(gassho.isSelected)
+        XCTAssertFalse(app.buttons["home-style-auto"].isSelected)
+        // Restore the disposable fixture's automatic device and architecture appearance.
+        let auto = app.buttons["home-region-auto"]
+        for _ in 0..<4 {
+            if auto.isHittable { break }
+            app.swipeUp()
         }
-        if app.buttons["home-region-auto"].waitForExistence(timeout: 3) { app.buttons["home-region-auto"].tap() }
-        app.buttons["home-palette-ocean"].tap()
+        XCTAssertTrue(auto.exists)
+        auto.tap()
+        let styleAuto = app.buttons["home-style-auto"]
+        if styleAuto.waitForExistence(timeout: 3) { XCTAssertTrue(styleAuto.isSelected) }
     }
 }

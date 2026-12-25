@@ -41,6 +41,7 @@ final class PhoneTwinAccountScopeTests: XCTestCase {
         XCTAssertNil(PhoneTwinOwner(connection: Connection(id: "old", name: "Desktop", host: "127.0.0.1", port: 1234)))
     }
 
+#if DEBUG && targetEnvironment(simulator)
     func testReplacementInvalidatesPresentationWithoutLosingAccountIdentity() async throws {
         let a = try account("a"), b = try account("b")
         let bearer = "sb_mobile_fixture-only"
@@ -73,4 +74,5 @@ final class PhoneTwinAccountScopeTests: XCTestCase {
         let missingToken = Session(fixtureClient: CompanionClient(connection: a, token: nil))
         XCTAssertNil(missingToken.phoneTwinScope)
     }
+#endif
 }

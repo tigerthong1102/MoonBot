@@ -6,25 +6,26 @@ struct RegionalHomeDesign: Decodable, Identifiable, Hashable {
         let role: String
         let path: String
     }
-
-    let region: String
-    let name: String
-    let paths: [Layer]
-    let reference: String
-    let inspiration: String
-
-    var id: String { region }
-}
-
-struct RegionalHomePalette: Decodable, Identifiable, Hashable {
     struct Colors: Decodable, Hashable {
         let stroke: String
         let roof: String
         let wall: String
+        let accent: String
     }
-    let id: String
-    let light: Colors
-    let dark: Colors
+    struct Appearance: Decodable, Hashable {
+        let light: Colors
+        let dark: Colors
+    }
+
+    let region: String
+    let variant: String
+    let name: String
+    let paths: [Layer]
+    let reference: String
+    let inspiration: String
+    let colors: Appearance
+
+    var id: String { region + ":" + variant }
 }
 
 struct RegionalHomeCatalog: Decodable {
@@ -32,44 +33,45 @@ struct RegionalHomeCatalog: Decodable {
     let viewBox: Int
     let defaultRegion: String
     let designs: [RegionalHomeDesign]
-    let paletteTokens: [RegionalHomePalette]
 
     static let automatic = ""
     static let neutralRegion = "001"
-    static let defaultPalette = "ocean"
     static let regionKey = "companion.prefs.homeIconRegion"
-    static let paletteKey = "companion.prefs.homeIconPalette"
+    static let variantKey = "companion.prefs.homeIconVariant"
+    static let seedKey = "companion.prefs.homeIconSeed.v2"
 
     static let fallbackDesign = RegionalHomeDesign(
-        region: neutralRegion, name: "Classic home",
+        region: neutralRegion, variant: "classic", name: "Classic home",
         paths: [
             .init(role: "wall", path: "M 7 14 L 25 14 L 25 27 L 7 27 Z"),
             .init(role: "roof", path: "M 3 15 L 16 4 L 29 15 Z"),
-            .init(role: "door", path: "M 13 27 L 13 19 L 19 19 L 19 27 Z")
-        ], reference: "", inspiration: "Neutral dwelling")
-    static let fallbackPalette = RegionalHomePalette(id: defaultPalette,
-        light: .init(stroke: "243D54", roof: "5197E6", wall: "E6F0FC"),
-        dark: .init(stroke: "D5E4F5", roof: "367ABC", wall: "294258"))
+            .init(role: "accent", path: "M 13 27 L 13 19 L 19 19 L 19 27 Z")
+        ], reference: "", inspiration: "Neutral dwelling",
+        colors: .init(light: .init(stroke: "243D54", roof: "5197E6", wall: "E6F0FC", accent: "7295B7"),
+                      dark: .init(stroke: "D5E4F5", roof: "367ABC", wall: "294258", accent: "345D7B")))
 
     static func decode(_ data: Data) -> Self? {
         guard let catalog = try? JSONDecoder().decode(Self.self, from: data),
-              catalog.version == 1, catalog.viewBox == 32,
-              catalog.defaultRegion == neutralRegion,
-              catalog.designs.count == 70, catalog.paletteTokens.count == 3,
-              Set(catalog.designs.map(\.region)).count == 70,
-              Set(catalog.designs.map(\.paths)).count == 70,
-              catalog.designs.contains(where: { $0.region == neutralRegion }),
-              Set(catalog.paletteTokens.map(\.id)) == ["ocean", "clay", "jade"],
-              catalog.designs.allSatisfy({ design in
-                  (design.region == neutralRegion ||
-                   (design.region.count == 2 && design.region.utf8.allSatisfy { (65...90).contains($0) })) &&
-                  design.paths.count <= 12 && !design.paths.isEmpty &&
-                  design.paths.allSatisfy { ["wall", "roof", "door", "line", "highlight"].contains($0.role) &&
-                      RegionalHomeVector.path($0.path) != nil }
+              catalog.version == 2, catalog.viewBox == 32,
+              catalog.defaultRegion == neutralRegion, catalog.designs.count == 208,
+              Set(catalog.designs.map(\.id)).count == 208,
+              Set(catalog.designs.map(\.paths)).count == 208 else { return nil }
+        let groups = Dictionary(grouping: catalog.designs, by: \.region)
+        guard groups.count == 70, groups[neutralRegion]?.count == 1,
+              groups.allSatisfy({ region, choices in
+                  region == neutralRegion || (choices.count == 3 &&
+                    region.utf8.count == 2 && region.utf8.allSatisfy { (65...90).contains($0) })
               }),
-              catalog.paletteTokens.allSatisfy({ palette in
-                  [palette.light, palette.dark].allSatisfy { colors in
-                      [colors.stroke, colors.roof, colors.wall].allSatisfy { RegionalHomeVector.color($0) != nil }
+              catalog.designs.allSatisfy({ design in
+                  !design.variant.isEmpty && design.variant.utf8.count <= 40 &&
+                  design.variant.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 } &&
+                  !design.name.isEmpty && !design.inspiration.isEmpty &&
+                  (design.region == neutralRegion || design.reference.hasPrefix("https://")) &&
+                  design.paths.count <= 16 && !design.paths.isEmpty &&
+                  design.paths.allSatisfy { ["wall", "roof", "accent", "line", "trim"].contains($0.role) &&
+                      RegionalHomeVector.path($0.path) != nil } &&
+                  [design.colors.light, design.colors.dark].allSatisfy { colors in
+                      [colors.stroke, colors.roof, colors.wall, colors.accent].allSatisfy { RegionalHomeVector.color($0) != nil }
                   }
               }) else { return nil }
         return catalog
@@ -78,24 +80,52 @@ struct RegionalHomeCatalog: Decodable {
     static let bundled: Self = {
         guard let url = Bundle.main.url(forResource: "RegionalHomeCatalog", withExtension: "json"),
               let data = try? Data(contentsOf: url), let catalog = decode(data) else {
-            return Self(version: 1, viewBox: 32, defaultRegion: neutralRegion,
-                        designs: [fallbackDesign], paletteTokens: [fallbackPalette])
+            return Self(version: 2, viewBox: 32, defaultRegion: neutralRegion,
+                        designs: [fallbackDesign])
         }
         return catalog
     }()
 
-    func design(override: String, deviceRegion: String?) -> RegionalHomeDesign {
-        let requested = override.isEmpty ? deviceRegion : override
-        // Device region is a locale formatting preference, never a language,
-        // inferred nationality, GPS position, IP address or account attribute.
-        let region = requested?.uppercased() ?? Self.neutralRegion
-        return designs.first { $0.region == region } ??
-               designs.first { $0.region == Self.neutralRegion } ?? Self.fallbackDesign
+    // One random installation-local seed. Persist it before using, so re-render,
+    // relaunch, logout and locale changes do not reshuffle a region’s default.
+    // Neither location nor user/account identifiers are used or transmitted.
+    static func stableSeed(defaults: UserDefaults) -> String {
+        if let existing = defaults.string(forKey: seedKey), UUID(uuidString: existing) != nil { return existing }
+        let seed = UUID().uuidString
+        defaults.set(seed, forKey: seedKey)
+        return seed
     }
 
-    func palette(_ id: String) -> RegionalHomePalette {
-        paletteTokens.first { $0.id == id } ??
-        paletteTokens.first { $0.id == Self.defaultPalette } ?? Self.fallbackPalette
+    static let installationSeed = stableSeed(defaults: .standard)
+
+    var regions: [String] {
+        // Preserve deterministic catalog ordering independent of dictionary order.
+        var seen = Set<String>()
+        return designs.map(\.region).filter { seen.insert($0).inserted }
+    }
+
+    func resolvedRegion(override: String, deviceRegion: String?) -> String {
+        let requested = override.isEmpty ? deviceRegion : override
+        let normalized = requested?.uppercased() ?? Self.neutralRegion
+        return designs.contains { $0.region == normalized } ? normalized : Self.neutralRegion
+    }
+
+    func choices(for region: String) -> [RegionalHomeDesign] {
+        designs.filter { $0.region == region }
+    }
+
+    func design(override: String, deviceRegion: String?, variant: String = "",
+                seed: String = installationSeed) -> RegionalHomeDesign {
+        let region = resolvedRegion(override: override, deviceRegion: deviceRegion)
+        let options = choices(for: region)
+        if let exact = options.first(where: { $0.id == variant }) { return exact }
+        guard !options.isEmpty else { return Self.fallbackDesign }
+        // FNV-1a over the seed and resolved region; unlike Swift Hasher this is
+        // stable across process launches. It is not used as a security primitive.
+        let index = (seed + ":" + region).utf8.reduce(UInt64(14695981039346656037)) {
+            ($0 ^ UInt64($1)) &* 1099511628211
+        } % UInt64(options.count)
+        return options[Int(index)]
     }
 }
 
@@ -153,9 +183,9 @@ enum RegionalHomeVector {
     }
 
     /// Context has a top-left origin and positive y down, as in UIKit.
-    static func draw(_ design: RegionalHomeDesign, colors: RegionalHomePalette.Colors,
+    static func draw(_ design: RegionalHomeDesign, colors: RegionalHomeDesign.Colors,
                      in rect: CGRect, context: CGContext) {
-        guard let stroke = color(colors.stroke), let roof = color(colors.roof), let wall = color(colors.wall) else { return }
+        guard let stroke = color(colors.stroke), let roof = color(colors.roof), let wall = color(colors.wall), let accent = color(colors.accent) else { return }
         context.saveGState()
         defer { context.restoreGState() }
         let scale = min(rect.width, rect.height) / size
@@ -163,7 +193,7 @@ enum RegionalHomeVector {
         context.scaleBy(x: scale, y: scale)
         context.setLineJoin(.round)
         context.setLineCap(.round)
-        context.setLineWidth(1.9)
+        context.setLineWidth(1.65)
         context.setStrokeColor(stroke)
         for layer in design.paths {
             guard let shape = path(layer.path) else { continue }
@@ -175,19 +205,18 @@ enum RegionalHomeVector {
             case "roof":
                 context.setFillColor(roof)
                 context.drawPath(using: .fillStroke)
-            case "door":
-                context.setFillColor(stroke)
+            case "accent":
+                context.setFillColor(accent)
                 context.drawPath(using: .fillStroke)
-            case "highlight":
-                context.setStrokeColor(wall)
-                context.setLineWidth(1)
-                context.strokePath()
-                context.setStrokeColor(stroke)
-                context.setLineWidth(1.9)
+            case "trim":
+                context.setFillColor(wall)
+                context.setLineWidth(1.3)
+                context.drawPath(using: .fillStroke)
+                context.setLineWidth(1.65)
             default:
-                context.setLineWidth(1.5)
+                context.setLineWidth(1.2)
                 context.strokePath()
-                context.setLineWidth(1.9)
+                context.setLineWidth(1.65)
             }
         }
     }

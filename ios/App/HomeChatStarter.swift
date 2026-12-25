@@ -120,6 +120,7 @@ extension Session {
 struct HomeChatStarter: View {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var phase
+    @Environment(\.colorScheme) private var scheme
     let focused: FocusState<Bool>.Binding
     @State private var launching = false
     @Binding var draft: String
@@ -167,11 +168,12 @@ struct HomeChatStarter: View {
                     .foregroundStyle(.secondary)
             }
 
-            HStack(alignment: .bottom, spacing: CompanionSpacing.small) {
+            HStack(alignment: .bottom, spacing: CompanionSpacing.tight) {
                 if focused.wrappedValue {
                     Button { focused.wrappedValue = false } label: {
                         Image(systemName: "keyboard.chevron.compact.down")
                             .font(.body.weight(.medium))
+                            .foregroundStyle(.secondary)
                             .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
                             .contentShape(Rectangle())
                     }
@@ -183,7 +185,7 @@ struct HomeChatStarter: View {
                           ?? AppLanguage.message("Message"), text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .font(.body)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 9)
                     .frame(minHeight: CompanionSpacing.tapTarget)
                     .focused(focused)
                     .submitLabel(.send)
@@ -193,8 +195,8 @@ struct HomeChatStarter: View {
                     Image(systemName: "arrow.up")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(canLaunch ? Color.white : Color.secondary)
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(canLaunch ? Color.accentColor : Color.secondary.opacity(0.13)))
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(canLaunch ? Color.accentColor : Color.secondary.opacity(scheme == .dark ? 0.22 : 0.12)))
                         .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
                         .contentShape(Rectangle())
                 }
@@ -203,12 +205,17 @@ struct HomeChatStarter: View {
                 .accessibilityLabel("Send")
                 .accessibilityIdentifier("home-chat-send")
             }
-            .padding(.leading, CompanionSpacing.row)
+            .padding(.leading, focused.wrappedValue ? CompanionSpacing.tight : CompanionSpacing.row)
             .padding(.trailing, CompanionSpacing.tight)
-            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 24))
+            .padding(.vertical, 3)
+            .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 26))
             .overlay {
-                RoundedRectangle(cornerRadius: 24).strokeBorder(Color.secondary.opacity(0.18))
-                    .allowsHitTesting(false)
+                RoundedRectangle(cornerRadius: 26).strokeBorder(
+                    focused.wrappedValue ? Color.accentColor.opacity(0.55)
+                    : Color.secondary.opacity(scheme == .dark ? 0.42 : 0.24),
+                    lineWidth: 1
+                )
+                .allowsHitTesting(false)
             }
             .privacySensitive()
             .disabled(session.status == .unauthorized || session.connection == nil)

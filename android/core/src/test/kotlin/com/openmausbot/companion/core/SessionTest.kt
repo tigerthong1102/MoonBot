@@ -212,6 +212,8 @@ class SessionTest {
         assertEquals("omb_pair_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM", pairedCredential)
         assertEquals("device-token-abc", tokens.saved[connections.saved!!.id])
         assertEquals("Ada's Mac", connections.saved!!.name)
+        assertEquals("d1", connections.saved!!.companionDeviceId)
+        assertTrue(mayReadAppsDashboard(connections.saved))
         assertTrue(tokens.saved.values.none { it.startsWith("omb_pair_") })
     }
 

@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">Ditutup dari publikasi</string>
     <string name="apps_dashboard_not_live">Belum online</string>
     <string name="apps_dashboard_refresh">Segarkan</string>
+    <string name="apps_dashboard_saved_item">Aplikasi tersimpan</string>
+    <string name="apps_dashboard_published_item">Situs yang dipublikasikan</string>
 </resources>

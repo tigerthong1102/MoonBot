@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">已下线</string>
     <string name="apps_dashboard_not_live">尚未上线</string>
     <string name="apps_dashboard_refresh">刷新</string>
+    <string name="apps_dashboard_saved_item">已保存的应用</string>
+    <string name="apps_dashboard_published_item">已发布的网站</string>
 </resources>

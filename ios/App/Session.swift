@@ -153,8 +153,16 @@ final class Session: ObservableObject {
     private var snapshotTask: Task<Void, Never>?
     private var steeringTask: Task<Void, Never>?
     private var accountOutageCheck: Task<Void, Never>?
+    @Published private(set) var pairedReadStreamLive = false
+    @Published private(set) var pairedReadStreamEpoch: UInt64 = 0
+    var hasActivePairedReadSession: Bool {
+        guard status == .live, pairedReadStreamLive, streamTask?.isCancelled == false,
+              let connection, !isMobileAccount else { return false }
+        return client?.connection.id == connection.id
+    }
     private var streamTask: Task<Void, Never>? {
         didSet {
+            pairedReadStreamLive = false
             stopSteeringRead()
             stopSnapshotRecovery()
             cancelAccountOutageCheck()
@@ -257,7 +265,7 @@ final class Session: ObservableObject {
            let data = try? Data(contentsOf: url),
            let fleet = try? JSONDecoder().decode(Fleet.self, from: data) {
             let standalone = arguments.contains("-standalone-threads-preview")
-            let preview = Connection(
+            var preview = Connection(
                 id: "preview-current",
                 name: standalone ? "Fixture account" : "MacBook Pro",
                 host: standalone ? "mobile.example.invalid" : "preview.tailnet.ts.net",
@@ -265,6 +273,10 @@ final class Session: ObservableObject {
                 activeEndpoint: standalone ? Connection.parse("https://mobile.example.invalid")?.activeEndpoint : nil,
                 serverEnvironmentId: standalone ? "startupbot-mobile:https://mobile.example.invalid" : nil
             )
+            if !standalone && arguments.contains("-apps-dashboard-preview") {
+                preview.companionDeviceId = "fixture-device"
+                preview = preview.forNewPairing()
+            }
             connection = preview
 #if MOBILE_CHAT_FIXTURE && targetEnvironment(simulator)
             if standalone && arguments.contains("-deletion-preview") {
@@ -390,6 +402,8 @@ final class Session: ObservableObject {
         let paired = outcome.response
         var stored = outcome.connection
         if !paired.serverName.isEmpty { stored.name = paired.serverName }
+        stored.serverEnvironmentId = nil
+        stored.serverScopes = nil
         stored.companionDeviceId = paired.device.id
         // Redeeming a pairing invitation cannot widen its explicit route consent.
         stored.applyPairingAdvertisement(hosts: paired.hosts, endpoints: paired.endpoints)
@@ -430,6 +444,7 @@ final class Session: ObservableObject {
         stored.name = result.environment.label
         stored.serverEnvironmentId = result.environment.environmentId
         stored.serverScopes = ["chat"]
+        stored.companionDeviceId = nil
         stored.id = result.connectionId
         try commitPairing(stored, token: result.token)
         // No suspension between committing the authenticated client and recording this choice.
@@ -967,6 +982,8 @@ final class Session: ObservableObject {
                         needsSnapshot = false
                         if liveSince == nil { liveSince = .now }
                         status = .live
+                        if !isMobileAccount { pairedReadStreamEpoch &+= 1 }
+                        pairedReadStreamLive = !isMobileAccount
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
                         // their explicit security priority next launch.
@@ -2465,21 +2482,28 @@ final class Session: ObservableObject {
     var canReadAppsDashboard: Bool { connection?.mayReadAppsDashboard == true }
 
     func dashboardSavedApps() async -> DashboardSavedApps? {
-        let requestGeneration = runtimeGeneration
-        guard canReadAppsDashboard, status == .live, let client else { return nil }
-        do { return try currentResult(try await client.dashboardSavedApps(), using: client, generation: requestGeneration) }
-        catch let error as APIError where error.isUnauthorized {
-            if isCurrent(client, generation: requestGeneration) { status = .unauthorized }
-            return nil
-        } catch { return nil }
+        await dashboardRead { try await $0.dashboardSavedApps() }
     }
 
     func dashboardPublishedSites() async -> DashboardPublishedSites? {
+        await dashboardRead { try await $0.dashboardPublishedSites() }
+    }
+
+    private func dashboardRead<Value>(_ request: (CompanionClient) async throws -> Value) async -> Value? {
         let requestGeneration = runtimeGeneration
-        guard canReadAppsDashboard, status == .live, let client else { return nil }
-        do { return try currentResult(try await client.dashboardPublishedSites(), using: client, generation: requestGeneration) }
-        catch let error as APIError where error.isUnauthorized {
-            if isCurrent(client, generation: requestGeneration) { status = .unauthorized }
+        let revision = clientRevision
+        let stream = pairedReadStreamEpoch
+        guard canReadAppsDashboard, hasActivePairedReadSession, let client else { return nil }
+        do {
+            let result = try await request(client)
+            guard revision == clientRevision, stream == pairedReadStreamEpoch,
+                  canReadAppsDashboard, hasActivePairedReadSession else { return nil }
+            return try currentResult(result, using: client, generation: requestGeneration)
+        } catch let error as APIError where error.isUnauthorized {
+            if revision == clientRevision, stream == pairedReadStreamEpoch,
+               hasActivePairedReadSession, isCurrent(client, generation: requestGeneration) {
+                status = .unauthorized
+            }
             return nil
         } catch { return nil }
     }

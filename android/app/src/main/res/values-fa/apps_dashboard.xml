@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">از دسترس خارج شده</string>
     <string name="apps_dashboard_not_live">هنوز آنلاین نیست</string>
     <string name="apps_dashboard_refresh">تازه‌سازی</string>
+    <string name="apps_dashboard_saved_item">برنامهٔ ذخیره‌شده</string>
+    <string name="apps_dashboard_published_item">وب‌سایت منتشرشده</string>
 </resources>

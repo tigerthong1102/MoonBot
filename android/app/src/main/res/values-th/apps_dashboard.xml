@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">นำลงจากเว็บไซต์แล้ว</string>
     <string name="apps_dashboard_not_live">ยังไม่ออนไลน์</string>
     <string name="apps_dashboard_refresh">รีเฟรช</string>
+    <string name="apps_dashboard_saved_item">แอปที่บันทึกไว้</string>
+    <string name="apps_dashboard_published_item">เว็บไซต์ที่เผยแพร่แล้ว</string>
 </resources>

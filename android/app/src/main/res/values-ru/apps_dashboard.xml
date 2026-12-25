@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">Снято с публикации</string>
     <string name="apps_dashboard_not_live">Ещё не в сети</string>
     <string name="apps_dashboard_refresh">Обновить</string>
+    <string name="apps_dashboard_saved_item">Сохранённое приложение</string>
+    <string name="apps_dashboard_published_item">Опубликованный сайт</string>
 </resources>

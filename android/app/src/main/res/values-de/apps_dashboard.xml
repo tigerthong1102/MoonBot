@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">Offline genommen</string>
     <string name="apps_dashboard_not_live">Noch nicht online</string>
     <string name="apps_dashboard_refresh">Aktualisieren</string>
+    <string name="apps_dashboard_saved_item">Gespeicherte App</string>
+    <string name="apps_dashboard_published_item">Veröffentlichte Website</string>
 </resources>

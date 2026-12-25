@@ -28,7 +28,7 @@ final class AppsDashboardUITests: XCTestCase {
         let app = XCUIApplication()
         app.terminate()
         app.launchArguments = [
-            "-startupbot.ga4.optIn", "NO", "-store-preview", "-threads-preview",
+            "-startupbot.ga4.optIn", "NO", "-store-preview", "-threads-preview", "-apps-dashboard-preview",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-companion.prefs.language", "en",
             "-companion.prefs.islandIntro", "never", "-companion.onboarding.welcomeSeen", "YES", "-companion.onboarding.notificationsSeen", "YES"
         ]

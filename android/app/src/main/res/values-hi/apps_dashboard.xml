@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">हटा दिया गया</string>
     <string name="apps_dashboard_not_live">अभी ऑनलाइन नहीं है</string>
     <string name="apps_dashboard_refresh">रीफ़्रेश करें</string>
+    <string name="apps_dashboard_saved_item">सहेजा गया ऐप</string>
+    <string name="apps_dashboard_published_item">प्रकाशित वेबसाइट</string>
 </resources>

@@ -310,12 +310,13 @@ class CompanionClient(
     )
 
     suspend fun dashboardSavedApps(): DashboardSavedApps {
-        if (!mayReadAppsDashboard(connection)) throw APIError.Transport("Dashboard unavailable for this connection.")
-        return send(makeRequest("GET", "/api/local-apps").newBuilder().header("Cache-Control", "no-cache, no-store").build())
+        if (!mayReadAppsDashboard(connection) || token.isNullOrEmpty() || token.startsWith("sb_mobile_")) throw APIError.Transport("Dashboard unavailable for this connection.")
+        val wire: DashboardSavedAppsWire = send(makeRequest("GET", "/api/local-apps").newBuilder().header("Cache-Control", "no-cache, no-store").build())
+        return DashboardSavedApps(wire.apps.map { it.visible() })
     }
 
     suspend fun dashboardPublishedSites(): DashboardPublishedSites {
-        if (!mayReadAppsDashboard(connection)) throw APIError.Transport("Dashboard unavailable for this connection.")
+        if (!mayReadAppsDashboard(connection) || token.isNullOrEmpty() || token.startsWith("sb_mobile_")) throw APIError.Transport("Dashboard unavailable for this connection.")
         val wire: DashboardPublishedSitesWire = send(makeRequest("GET", "/api/published-apps").newBuilder().header("Cache-Control", "no-cache, no-store").build())
         return DashboardPublishedSites(wire.apps.map { it.visible() })
     }

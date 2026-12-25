@@ -45,10 +45,13 @@ internal fun AppsDashboardScreen(connectionId: String, onBack: () -> Unit) {
     val connection by session.connection.collectAsState()
     val status by session.status.collectAsState()
     val epoch by session.clientEpoch.collectAsState()
+    val streamEpoch by session.pairedReadStreamEpoch.collectAsState()
+    val streamLive by session.pairedReadStreamLive.collectAsState()
     var active by remember { mutableStateOf(false) }
     var refresh by remember { mutableStateOf(0) }
-    val allowed = mayReadAppsDashboard(connection) && connection?.id == connectionId && status == Session.Status.Live
-    val key = DashboardLoadKey(epoch, refresh, active && allowed)
+    val allowed = mayReadAppsDashboard(connection) && connection?.id == connectionId && status == Session.Status.Live &&
+        streamLive && session.hasActivePairedReadSession
+    val key = DashboardLoadKey(epoch, streamEpoch, refresh, active && allowed)
     var loadedKey by remember { mutableStateOf<DashboardLoadKey?>(null) }
     var saved by remember { mutableStateOf<DashboardSavedApps?>(null) }
     var sites by remember { mutableStateOf<DashboardPublishedSites?>(null) }
@@ -73,7 +76,8 @@ internal fun AppsDashboardScreen(connectionId: String, onBack: () -> Unit) {
             if (!mayReadAppsDashboard(session.connection.value) ||
                 session.connection.value?.id != connectionId ||
                 session.clientEpoch.value != key.epoch ||
-                session.status.value != Session.Status.Live) return@coroutineScope
+                session.pairedReadStreamEpoch.value != key.streamEpoch ||
+                !session.hasActivePairedReadSession) return@coroutineScope
             saved = localResult
             sites = publishedResult
             loadedKey = key
@@ -106,7 +110,7 @@ internal fun AppsDashboardScreen(connectionId: String, onBack: () -> Unit) {
                         localApps.isEmpty() -> Text(stringResource(R.string.apps_dashboard_empty_local))
                         else -> localApps.forEach { app ->
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(app.name, style = MaterialTheme.typography.titleMedium)
+                                Text(if (app.name.isEmpty()) stringResource(R.string.apps_dashboard_saved_item) else app.name, style = MaterialTheme.typography.titleMedium)
                                 app.bot?.name?.takeIf { it.isNotEmpty() }?.let {
                                     Text(it, style = MaterialTheme.typography.bodySmall)
                                 }
@@ -123,7 +127,7 @@ internal fun AppsDashboardScreen(connectionId: String, onBack: () -> Unit) {
                         published.isEmpty() -> Text(stringResource(R.string.apps_dashboard_empty_sites))
                         else -> published.forEach { site ->
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(site.title, style = MaterialTheme.typography.titleMedium)
+                                Text(if (site.title.isEmpty()) stringResource(R.string.apps_dashboard_published_item) else site.title, style = MaterialTheme.typography.titleMedium)
                                 if (site.bot.name.isNotEmpty()) Text(site.bot.name, style = MaterialTheme.typography.bodySmall)
                                 val url = site.safeOpenUrl
                                 if (url == null) {
@@ -135,9 +139,11 @@ internal fun AppsDashboardScreen(connectionId: String, onBack: () -> Unit) {
                                     Text(stringResource(explanation), style = MaterialTheme.typography.bodySmall)
                                 } else {
                                     TextButton(onClick = {
-                                        if (!active || loadedKey != key ||
+                                        if (!active || refresh != key.refresh || loadedKey != key ||
+                                            sites?.apps?.any { it.id == site.id && it.safeOpenUrl == url } != true ||
                                             session.clientEpoch.value != key.epoch ||
-                                            session.status.value != Session.Status.Live ||
+                                            session.pairedReadStreamEpoch.value != key.streamEpoch ||
+                                            !session.hasActivePairedReadSession ||
                                             session.connection.value?.id != connectionId ||
                                             !mayReadAppsDashboard(session.connection.value)) return@TextButton
                                         openFailed = false
@@ -161,7 +167,7 @@ internal fun AppsDashboardScreen(connectionId: String, onBack: () -> Unit) {
     }
 }
 
-private data class DashboardLoadKey(val epoch: Long, val refresh: Int, val active: Boolean)
+private data class DashboardLoadKey(val epoch: Long, val streamEpoch: Long, val refresh: Int, val active: Boolean)
 
 @Composable
 private fun DashboardHeading(title: String) {

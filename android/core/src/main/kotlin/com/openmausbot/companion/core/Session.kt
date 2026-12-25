@@ -131,7 +131,20 @@ class Session(
         }
     private var token: String? = null
     private var rotation = CandidateRotation(emptyList())
+    private val _pairedReadStreamLive = MutableStateFlow(false)
+    val pairedReadStreamLive = _pairedReadStreamLive.asStateFlow()
+    private val _pairedReadStreamEpoch = MutableStateFlow(0L)
+    val pairedReadStreamEpoch = _pairedReadStreamEpoch.asStateFlow()
+    val hasActivePairedReadSession: Boolean get() {
+        val active = _connection.value ?: return false
+        return _status.value == Status.Live && _pairedReadStreamLive.value && !active.isMobileAccount &&
+            streamJob?.isActive == true && client?.connection?.id == active.id
+    }
     private var streamJob: Job? = null
+        set(value) {
+            field = value
+            if (value == null) _pairedReadStreamLive.value = false
+        }
     private var endpointRefreshJob: Job? = null
     private var streamGeneration = 0
     private var reconnectDelaySeconds: Long = 0
@@ -250,6 +263,7 @@ class Session(
             id = result.connectionId, name = result.environment.label,
             serverEnvironmentId = result.environment.environmentId,
             serverScopes = listOf("chat"),
+            companionDeviceId = null,
         )
         gate.withLock {
             commitConnectionLocked(stored, result.token, false)
@@ -328,6 +342,7 @@ class Session(
                 name = paired.environment.label.ifEmpty { invited.name },
                 serverEnvironmentId = paired.environment.environmentId,
                 serverScopes = paired.session.scopes,
+                companionDeviceId = null,
             ) to paired.token
         }
         val outcome = pairFn(invited, credential, deviceName, requestId)
@@ -335,6 +350,9 @@ class Session(
         var stored = outcome.connection.copy(
             allowedRouteKinds = invited.allowedRouteKinds,
             allowedLocalRouteURLs = invited.allowedLocalRouteURLs,
+            serverEnvironmentId = null,
+            serverScopes = null,
+            companionDeviceId = paired.device.id,
         )
         if (paired.serverName.isNotEmpty()) stored = stored.copy(name = paired.serverName)
         stored = stored.applyingPairingAdvertisement(paired.hosts, paired.endpoints)
@@ -950,6 +968,9 @@ class Session(
             confirmation = null
             currentCoroutineContext().ensureActive()
             _status.value = Status.Live
+            val paired = _connection.value?.isMobileAccount == false
+            if (paired) _pairedReadStreamEpoch.update { it + 1 }
+            _pairedReadStreamLive.value = paired
         }
         var fresh = forceSnapshot
         var firstAttempt = true
@@ -2042,16 +2063,32 @@ class Session(
     suspend fun switchVoiceProvider(provider: VoiceProvider): ConfigStatus? =
         requestCurrent { it.updateVoiceProvider(provider) }
 
-    suspend fun dashboardSavedApps(): DashboardSavedApps? {
-        val origin = client ?: return null
-        if (!mayReadAppsDashboard(origin.connection) || connection.value?.id != origin.connection.id || status.value != Status.Live) return null
-        return requestCurrent(origin = origin, quietly = true) { it.dashboardSavedApps() }
-    }
+    suspend fun dashboardSavedApps(): DashboardSavedApps? = dashboardRead { it.dashboardSavedApps() }
 
-    suspend fun dashboardPublishedSites(): DashboardPublishedSites? {
+    suspend fun dashboardPublishedSites(): DashboardPublishedSites? = dashboardRead { it.dashboardPublishedSites() }
+
+    private suspend fun <T> dashboardRead(request: suspend (CompanionClient) -> T): T? {
         val origin = client ?: return null
-        if (!mayReadAppsDashboard(origin.connection) || connection.value?.id != origin.connection.id || status.value != Status.Live) return null
-        return requestCurrent(origin = origin, quietly = true) { it.dashboardPublishedSites() }
+        val epoch = clientEpoch.value
+        val stream = pairedReadStreamEpoch.value
+        fun current() = client === origin && clientEpoch.value == epoch && pairedReadStreamEpoch.value == stream &&
+            hasActivePairedReadSession && mayReadAppsDashboard(_connection.value) &&
+            _connection.value?.id == origin.connection.id
+        if (!mayReadAppsDashboard(origin.connection) || !current()) return null
+        return try {
+            if (!acceptCurrent(origin) { current() }) return null
+            val result = request(origin)
+            currentCoroutineContext().ensureActive()
+            gate.withLock { result.takeIf { current() } }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            gate.withLock {
+                if (current() && (error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+            }
+            currentCoroutineContext().ensureActive()
+            null
+        }
     }
 
     suspend fun loadConnectorCatalog(): ConnectorCatalog? = requestCurrent { it.connectorCatalog() }

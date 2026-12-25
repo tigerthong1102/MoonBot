@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">Wycofano z publikacji</string>
     <string name="apps_dashboard_not_live">Jeszcze nie jest online</string>
     <string name="apps_dashboard_refresh">Odśwież</string>
+    <string name="apps_dashboard_saved_item">Zapisana aplikacja</string>
+    <string name="apps_dashboard_published_item">Opublikowana witryna</string>
 </resources>

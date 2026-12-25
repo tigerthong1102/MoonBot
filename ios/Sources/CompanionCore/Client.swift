@@ -1439,7 +1439,7 @@ public struct CompanionClient: Sendable {
     }
 
     public func dashboardSavedApps() async throws -> DashboardSavedApps {
-        guard connection.mayReadAppsDashboard else { throw APIError.transport("Dashboard unavailable for this connection.") }
+        guard connection.mayReadAppsDashboard, let token, !token.isEmpty, !token.hasPrefix("sb_mobile_") else { throw APIError.transport("Dashboard unavailable for this connection.") }
         var request = try makeRequest("GET", "/api/local-apps")
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
@@ -1447,7 +1447,7 @@ public struct CompanionClient: Sendable {
     }
 
     public func dashboardPublishedSites() async throws -> DashboardPublishedSites {
-        guard connection.mayReadAppsDashboard else { throw APIError.transport("Dashboard unavailable for this connection.") }
+        guard connection.mayReadAppsDashboard, let token, !token.isEmpty, !token.hasPrefix("sb_mobile_") else { throw APIError.transport("Dashboard unavailable for this connection.") }
         var request = try makeRequest("GET", "/api/published-apps")
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")

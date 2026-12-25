@@ -30,7 +30,7 @@ final class AppsDashboardTests: XCTestCase {
     func testOpensOnlyValidatedPublicSites() throws {
         let url = "https://\(page).mausbot.page/"
         XCTAssertEqual(try row(url).safeOpenURL?.absoluteString, url)
-        let netlify = "https://studio.netlify.app/docs"
+        let netlify = "https://studio.netlify.app/"
         XCTAssertEqual(try row(netlify, source: "netlify", access: "public").safeOpenURL?.absoluteString, netlify)
         for access in ["owner", "unknown", "netlify-team", "future"] {
             XCTAssertNil(try row(url, access: access).safeOpenURL, access)
@@ -47,6 +47,8 @@ final class AppsDashboardTests: XCTestCase {
                           "https://\(page).mausbot.page\\@attacker.invalid", "file:///tmp/test", ""] {
             XCTAssertNil(try row(candidate).safeOpenURL, candidate)
         }
+        XCTAssertNil(try row("https://studio.netlify.app/docs", source: "netlify", access: "public").safeOpenURL)
+        XCTAssertNil(try row(netlify, source: "netlify", access: "link").safeOpenURL)
         XCTAssertNil(try row("https://netlify.app", source: "netlify", access: "public").safeOpenURL)
         XCTAssertNil(try row("https://studio.netlify.app.evil.invalid", source: "netlify", access: "public").safeOpenURL)
     }
@@ -57,7 +59,7 @@ final class AppsDashboardTests: XCTestCase {
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
         DashboardRequestStub.requests = []
-        let client = CompanionClient(connection: Connection(name: "Test", host: "127.0.0.1", port: 8810),
+        let client = CompanionClient(connection: Connection(name: "Test", host: "127.0.0.1", port: 8810, companionDeviceId: "fixture-device").forNewPairing(),
                                      token: "paired-token", session: session)
 
         DashboardRequestStub.body = Data(#"{"apps":[{"id":"la_abcde","name":"Saved","bot":null,"manifest":{"description":"Report"},"canChange":true}]}"#.utf8)
@@ -76,14 +78,31 @@ final class AppsDashboardTests: XCTestCase {
         }
     }
 
+    func testPrivateLinksAreNeverRetainedAsDisplayMetadata() throws {
+        let saved = try JSONDecoder().decode(DashboardSavedApps.self, from: Data(#"{"apps":[{"id":"saved","name":"https://private.invalid/secret","bot":{"name":"omb_page_code=secret"},"manifest":{"description":"%2Fapi%2Fowner-page-files%2Fsecret"}}]}"#.utf8))
+        XCTAssertEqual(saved.apps.first?.name, "")
+        XCTAssertEqual(saved.apps.first?.bot?.name, "")
+        XCTAssertEqual(saved.apps.first?.manifest.description, "")
+        let sites = try JSONDecoder().decode(DashboardPublishedSites.self, from: Data(#"{"apps":[{"id":"private","title":"https%3A%2F%2Fprivate.invalid%2Fsecret","bot":{"name":"/api/published-pages/secret"},"source":"page","url":"https://private.invalid/secret","access":"owner"}]}"#.utf8))
+        XCTAssertEqual(sites.apps.first?.title, "")
+        XCTAssertEqual(sites.apps.first?.bot.name, "")
+        XCTAssertNil(sites.apps.first?.safeOpenURL)
+    }
+
     func testStandaloneAndNonAdminNeverRequestDashboard() async throws {
         var connection = Connection(name: "Test", host: "127.0.0.1", port: 8810)
+        XCTAssertFalse(connection.mayReadAppsDashboard)
+        connection.companionDeviceId = "fixture-device"
+        XCTAssertFalse(connection.mayReadAppsDashboard)
+        connection = connection.forNewPairing()
         XCTAssertTrue(connection.mayReadAppsDashboard)
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DashboardRequestStub.self]
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
         DashboardRequestStub.requests = []
+        let legacy = CompanionClient(connection: Connection(name: "Legacy", host: "127.0.0.1", port: 8810), token: "paired-token", session: session)
+        do { _ = try await legacy.dashboardSavedApps(); XCTFail("Legacy unknown pairing must not load dashboard") } catch {}
         connection.serverEnvironmentId = "startupbot-mobile:account"
         connection.serverScopes = ["admin"]
         XCTAssertFalse(connection.mayReadAppsDashboard)

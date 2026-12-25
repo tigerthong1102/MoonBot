@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">公開停止</string>
     <string name="apps_dashboard_not_live">まだオンラインではありません</string>
     <string name="apps_dashboard_refresh">更新</string>
+    <string name="apps_dashboard_saved_item">保存済みアプリ</string>
+    <string name="apps_dashboard_published_item">公開済みサイト</string>
 </resources>

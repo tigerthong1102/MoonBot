@@ -12,6 +12,9 @@ import com.openmausbot.companion.core.Frame
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.StreamFrame
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import okhttp3.mockwebserver.Dispatcher
@@ -33,13 +36,21 @@ class AppsDashboardWiringTest {
     private val server = MockWebServer()
     private val requests = ConcurrentLinkedQueue<RecordedRequest>()
     private var scene: WiringScene? = null
+    private val delayed = AtomicBoolean(false)
+    private val revoked = AtomicBoolean(false)
+    private val release = CountDownLatch(1)
 
     @After fun cleanup() {
+        release.countDown()
         compose.runOnIdle { scene?.session?.disconnect() }
         server.shutdown()
     }
 
-    @Test fun settingsOpensTheRealReadOnlyDashboard() {
+    @Test fun settingsOpensTheRealReadOnlyDashboardAndHidesLateListAfterDisconnect() = exercise("disconnect")
+    @Test fun aSwitchCannotRetainThePreviousDashboard() = exercise("switch")
+    @Test fun aRevokedSessionCannotKeepTheDashboard() = exercise("revoke")
+
+    private fun exercise(action: String) {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val body = when (request.path) {
@@ -48,11 +59,14 @@ class AppsDashboardWiringTest {
                     else -> return MockResponse().setResponseCode(404)
                 }
                 requests += request
+                if (revoked.get()) return MockResponse().setResponseCode(401)
+                if (delayed.get()) release.await(5, TimeUnit.SECONDS)
                 return MockResponse().setHeader("Content-Type", "application/json").setBody(body)
             }
         }
         server.start()
-        val fixture = WiringScene(connection = Connection(id = "apps-fixture", name = "Fixture", host = "127.0.0.1", port = server.port)) {
+        val secondary = Connection(id = "apps-other", name = "Another fixture", host = "127.0.0.1", port = server.port, companionDeviceId = "other-device").forNewPairing()
+        val fixture = WiringScene(connection = Connection(id = "apps-fixture", name = "Fixture", host = "127.0.0.1", port = server.port, companionDeviceId = "fixture-device").forNewPairing(), additionalConnections = mapOf(secondary to "other-token")) {
             flow { emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1)); awaitCancellation() }
         }
         scene = fixture
@@ -76,5 +90,27 @@ class AppsDashboardWiringTest {
         assertEquals(setOf("/api/local-apps", "/api/published-apps"), requests.map { it.path }.toSet())
         assertEquals(2, requests.size)
         requests.forEach { assertEquals("GET", it.method) }
+
+        if (action == "revoke") {
+            revoked.set(true)
+            compose.onNodeWithText("Refresh").performClick()
+            compose.waitUntil(5_000) { fixture.session.status.value == Session.Status.Unauthorized }
+        } else {
+            delayed.set(true)
+            compose.onNodeWithText("Refresh").performClick()
+            compose.waitUntil(5_000) { requests.size >= 4 }
+            if (action == "switch") {
+                compose.runOnIdle { fixture.session.switchComputer(secondary.id) }
+                compose.waitUntil(5_000) { fixture.session.connection.value?.id == secondary.id }
+            } else {
+                compose.runOnIdle { fixture.session.disconnect() }
+                compose.waitUntil(5_000) { !fixture.session.hasActivePairedReadSession }
+            }
+            release.countDown()
+        }
+        compose.waitForIdle()
+        if (action != "switch") compose.onNodeWithText("Apps could not be loaded").assertExists()
+        assertEquals(0, compose.onAllNodesWithText("Fixture public site").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Open website").fetchSemanticsNodes().size)
     }
 }

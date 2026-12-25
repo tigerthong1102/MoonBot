@@ -31,6 +31,7 @@ data class Connection(
     val serverEnvironmentId: String? = null,
     val serverScopes: List<String>? = null,
     val localPairingId: String? = null,
+    val companionDeviceId: String? = null,
 ) {
     fun forNewPairing() = copy(localPairingId = UUID.randomUUID().toString())
 

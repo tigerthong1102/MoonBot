@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">게시 중단됨</string>
     <string name="apps_dashboard_not_live">아직 온라인이 아닙니다</string>
     <string name="apps_dashboard_refresh">새로 고침</string>
+    <string name="apps_dashboard_saved_item">저장한 앱</string>
+    <string name="apps_dashboard_published_item">게시된 웹사이트</string>
 </resources>

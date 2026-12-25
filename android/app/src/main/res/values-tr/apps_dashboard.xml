@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">Yayından kaldırıldı</string>
     <string name="apps_dashboard_not_live">Henüz çevrimiçi değil</string>
     <string name="apps_dashboard_refresh">Yenile</string>
+    <string name="apps_dashboard_saved_item">Kaydedilen uygulama</string>
+    <string name="apps_dashboard_published_item">Yayınlanan site</string>
 </resources>

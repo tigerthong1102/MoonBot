@@ -14,16 +14,17 @@ struct AppsDashboardView: View {
 
     private struct LoadKey: Equatable {
         let revision: UUID
+        let streamEpoch: UInt64
         let refresh: UUID
         let active: Bool
     }
 
     private var authorized: Bool {
-        session.canReadAppsDashboard && session.connection?.id == connectionID && session.status == .live
+        session.canReadAppsDashboard && session.connection?.id == connectionID && session.hasActivePairedReadSession
     }
 
     private var key: LoadKey {
-        LoadKey(revision: session.clientRevision, refresh: refreshID, active: authorized && scenePhase == .active)
+        LoadKey(revision: session.clientRevision, streamEpoch: session.pairedReadStreamEpoch, refresh: refreshID, active: authorized && scenePhase == .active)
     }
 
     var body: some View {
@@ -62,7 +63,9 @@ struct AppsDashboardView: View {
                 }
                 ForEach(apps) { app in
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(verbatim: app.name).font(.headline)
+                        if app.name.isEmpty {
+                            Text("Saved app", tableName: "AppsDashboard").font(.headline)
+                        } else { Text(verbatim: app.name).font(.headline) }
                         if let bot = app.bot?.name, !bot.isEmpty { Text(verbatim: bot).font(.caption).foregroundStyle(.secondary) }
                         if let description = app.manifest.description, !description.isEmpty {
                             Text(verbatim: description).font(.subheadline)
@@ -89,11 +92,15 @@ struct AppsDashboardView: View {
                 }
                 ForEach(sites) { site in
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(verbatim: site.title).font(.headline)
+                        if site.title.isEmpty {
+                            Text("Published site", tableName: "AppsDashboard").font(.headline)
+                        } else { Text(verbatim: site.title).font(.headline) }
                         if !site.bot.name.isEmpty { Text(verbatim: site.bot.name).font(.caption).foregroundStyle(.secondary) }
                         if let url = site.safeOpenURL {
+                            let renderedKey = key
                             Button {
-                                guard authorized, key.active, loadedKey == key else { return }
+                                guard authorized, key.active, key == renderedKey, loadedKey == renderedKey,
+                                      self.published?.apps.contains(where: { $0.id == site.id && $0.safeOpenURL == url }) == true else { return }
                                 openURL(url)
                             } label: {
                                 Label { Text("Open website", tableName: "AppsDashboard") } icon: { Image(systemName: "arrow.up.right.square") }

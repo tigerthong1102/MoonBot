@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">Đã gỡ xuống</string>
     <string name="apps_dashboard_not_live">Chưa trực tuyến</string>
     <string name="apps_dashboard_refresh">Làm mới</string>
+    <string name="apps_dashboard_saved_item">Ứng dụng đã lưu</string>
+    <string name="apps_dashboard_published_item">Website đã xuất bản</string>
 </resources>

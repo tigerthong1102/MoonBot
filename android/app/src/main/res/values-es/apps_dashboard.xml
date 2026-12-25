@@ -12,4 +12,6 @@
     <string name="apps_dashboard_taken_down">Retirado</string>
     <string name="apps_dashboard_not_live">Aún no está en línea</string>
     <string name="apps_dashboard_refresh">Actualizar</string>
+    <string name="apps_dashboard_saved_item">Aplicación guardada</string>
+    <string name="apps_dashboard_published_item">Sitio publicado</string>
 </resources>

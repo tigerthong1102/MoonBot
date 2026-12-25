@@ -138,58 +138,22 @@ struct HomeChatStarter: View {
     private var canLaunch: Bool { canReview && !requiresReview }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CompanionLayout.rowGap) {
-            HStack(spacing: 10) {
-                if let chief = session.homeChief {
-                    let chat = Chat.bot(chief)
-                    ChatAvatarView(chat: chat, size: 36).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: chief.name)
-                            .font(.headline)
-                            .lineLimit(2)
-                        if !chief.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                           chief.title != chief.name {
-                            Text(verbatim: chief.title)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
-                        }
-                        if let selected = chief.tasks?.first(where: { $0.threadId == chief.threadId }) {
-                            let title = HomeChatLaunch.displayThreadTitle(selected.localizedDisplayTitle, threadID: selected.threadId,
-                                                                         bot: chief, mobile: session.isMobileAccount)
-                            if title != chief.name {
-                                Text(verbatim: title)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                        }
-                    }
-                    Spacer(minLength: 4)
-                    NavigationLink(value: chat) {
-                        Image(systemName: "bubble.left")
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Chat")
-                    .disabled(session.status != .live)
-                } else {
-                    Label("Chief", systemImage: "bubble.left")
-                        .font(.headline)
-                    Spacer(minLength: 4)
+        VStack(alignment: .leading, spacing: CompanionSpacing.small) {
+            if session.homeChief == nil {
+                HStack {
                     Group {
                         if session.status == .connecting { Text("Connecting…") }
                         else if session.status == .live { Text("Try again.") }
                         else { Text("Not connected") }
                     }
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
+                    Spacer()
                     Button {
                         Task { await session.refresh() }
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .frame(width: 44, height: 44)
+                            .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -197,12 +161,18 @@ struct HomeChatStarter: View {
                     .accessibilityLabel("Retry")
                     .accessibilityIdentifier("home-chat-retry")
                 }
+            } else if session.isMobileAccount && session.homeChief?.currentTaskBusy == true {
+                Text("Wait for this turn to finish")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
-            HStack(alignment: .bottom, spacing: 8) {
+
+            HStack(alignment: .bottom, spacing: CompanionSpacing.small) {
                 TextField("Message", text: $draft, axis: .vertical)
-                    .lineLimit(1...4)
-                    .font(CompanionType.content)
-                    .padding(.vertical, 10)
+                    .lineLimit(1...5)
+                    .font(.body)
+                    .padding(.vertical, 12)
+                    .frame(minHeight: CompanionSpacing.tapTarget)
                     .focused($focused)
                     .submitLabel(.send)
                     .onSubmit { launch() }
@@ -211,9 +181,9 @@ struct HomeChatStarter: View {
                     Image(systemName: "arrow.up")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(canLaunch ? Color.white : Color.secondary)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 36, height: 36)
                         .background(Circle().fill(canLaunch ? Color.accentColor : Color.secondary.opacity(0.13)))
-                        .frame(width: 44, height: 44)
+                        .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -221,25 +191,30 @@ struct HomeChatStarter: View {
                 .accessibilityLabel("Send")
                 .accessibilityIdentifier("home-chat-send")
             }
-            .padding(.horizontal, 10)
-            .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 16))
+            .padding(.leading, CompanionSpacing.row)
+            .padding(.trailing, CompanionSpacing.tight)
+            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 24))
+            .overlay {
+                RoundedRectangle(cornerRadius: 24).strokeBorder(Color.secondary.opacity(0.18))
+                    .allowsHitTesting(false)
+            }
             .privacySensitive()
             .disabled(session.status == .unauthorized || session.connection == nil)
             if requiresReview && session.homeLaunchContext != nil {
                 Button { launch(reviewOnly: true) } label: {
                     Text("Open chat to review")
-                        .frame(minHeight: 44)
+                        .frame(minHeight: CompanionSpacing.tapTarget)
                 }
                 .buttonStyle(.bordered)
                 .disabled(!canReview)
                 .accessibilityIdentifier("home-chat-review-draft")
             }
         }
-        .padding(12)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20))
         .padding(.horizontal, CompanionLayout.listInset)
-        .padding(.vertical, CompanionLayout.rowGap)
-        // A semantic container keeps its own identifier off the editable field and buttons.
+        .padding(.vertical, CompanionSpacing.small)
+        .frame(maxWidth: CompanionLayout.rosterWidth)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-chat-starter")
         .onAppear { launching = false }
@@ -261,6 +236,125 @@ struct HomeChatStarter: View {
         launching = true
         focused = false
         open(HomeChatLaunch(chat: .bot(chief), context: context, reviewOnly: reviewOnly, payload: payload))
+    }
+}
+
+struct HomeChiefWelcome: View {
+    @EnvironmentObject private var session: Session
+    @State private var editingAvatar = false
+    var compact = false
+
+    var body: some View {
+        Group {
+            if let chief = session.homeChief {
+                let chat = Chat.bot(chief)
+                if compact {
+                    HStack(spacing: CompanionSpacing.row) {
+                        avatar(chief, size: CompanionSpacing.tapTarget)
+                        NavigationLink(value: chat) {
+                            HStack {
+                                identity(chief, centered: false)
+                                Spacer()
+                                Image(systemName: "chevron.forward")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(session.status != .live)
+                        .frame(minHeight: CompanionSpacing.tapTarget)
+                    }
+                } else {
+                    VStack(spacing: CompanionSpacing.row) {
+                        avatar(chief, size: 89)
+                        identity(chief, centered: true)
+                        Text("How can I help?", tableName: "ChiefAvatar")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            } else if !compact {
+                VStack(spacing: CompanionSpacing.row) {
+                    if session.status == .connecting {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "bubble.left")
+                            .font(.system(size: 38))
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    Text("Chief")
+                        .font(.title2.weight(.semibold))
+                    Group {
+                        if session.status == .connecting { Text("Connecting…") }
+                        else if session.status == .live { Text("Try again.") }
+                        else { Text("Not connected") }
+                    }
+                    .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.horizontal, CompanionLayout.listInset)
+        .padding(.vertical, compact ? CompanionSpacing.small : CompanionSpacing.section)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home-chief-welcome")
+        .sheet(isPresented: $editingAvatar) {
+            NavigationStack {
+                Form {
+                    if let chief = session.homeChief, session.isMobileAccount {
+                        MobileChiefAvatarSection(bot: chief)
+                    }
+                }
+                .navigationTitle("Avatar")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { editingAvatar = false }
+                    }
+                }
+            }
+        }
+        .onChange(of: session.clientRevision) { _, _ in editingAvatar = false }
+        .onChange(of: session.homeChief?.id) { _, _ in editingAvatar = false }
+    }
+
+    @ViewBuilder
+    private func avatar(_ chief: Bot, size: CGFloat) -> some View {
+        if session.isMobileAccount {
+            Button { editingAvatar = true } label: {
+                ChatAvatarView(chat: .bot(chief), size: size).accessibilityHidden(true)
+            }
+            .buttonStyle(.plain)
+            .disabled(session.status != .live)
+            .accessibilityLabel("Avatar")
+            .accessibilityIdentifier("home-chief-avatar-edit")
+        } else {
+            NavigationLink(value: Chat.bot(chief)) {
+                ChatAvatarView(chat: .bot(chief), size: size).accessibilityHidden(true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Chat")
+            .disabled(session.status != .live)
+        }
+    }
+
+    private func identity(_ chief: Bot, centered: Bool) -> some View {
+        VStack(alignment: centered ? .center : .leading, spacing: CompanionSpacing.tight) {
+            Text(verbatim: chief.name)
+                .font(centered ? .largeTitle.weight(.semibold) : .headline)
+                .accessibilityAddTraits(.isHeader)
+            if !chief.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               chief.title != chief.name {
+                Text(verbatim: chief.title)
+                    .font(centered ? .body : .caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .multilineTextAlignment(centered ? .center : .leading)
     }
 }
 

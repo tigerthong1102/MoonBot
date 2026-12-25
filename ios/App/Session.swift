@@ -300,6 +300,23 @@ final class Session: ObservableObject {
                     initialFleet.bots = [bot]
                 }
             }
+            if standalone && arguments.contains("-chief-empty-home-preview"), var chief = fleet.bots.first {
+                chief.id = "fixture-chief"
+                chief.threadId = chief.id
+                chief.name = "Ken"
+                chief.title = "CEO"
+                chief.chiefOfStaff = true
+                chief.hidden = false
+                chief.section = nil
+                chief.avatarUrl = nil
+                chief.avatarCrop = .mascot
+                chief.mascotBody = nil
+                chief.tasks = nil
+                chief.messages = []
+                chief.activeLeafId = nil
+                initialFleet.bots = [chief]
+                initialFleet.groups = []
+            }
             state.hydrate(initialFleet)
             status = arguments.contains("-offline-computer-preview") ? .offline("Offline") : .live
             return
@@ -578,6 +595,7 @@ final class Session: ObservableObject {
         if wasActive { stopActiveRuntime() }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
         ThreadShortcuts(forgotten).forget()
+        ChiefAvatarPreferences.shared.forget(forgotten)
         AccountSharingPreference.forget(id)
         LocalChatDrafts.forget(id)
         Keychain.remove(id)

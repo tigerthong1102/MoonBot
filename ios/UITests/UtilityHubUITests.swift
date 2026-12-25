@@ -36,16 +36,24 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertTrue(apps.waitForExistence(timeout: 5))
         XCTAssertTrue(apps.label.contains("Computer only"))
         XCTAssertGreaterThanOrEqual(apps.frame.height, 44)
+        XCTAssertLessThanOrEqual(apps.frame.height, 56)
+        XCTAssertGreaterThan(apps.frame.width, app.frame.width * 0.75)
         capture("Phone Connect hub", app)
         apps.tap()
-        XCTAssertTrue(app.buttons["hub-apps-choose-computer"].waitForExistence(timeout: 5))
+        let chooser = app.buttons["hub-apps-choose-computer"]
+        XCTAssertTrue(chooser.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(chooser.frame.height, 44)
+        capture("Phone Connected apps chooser", app)
+        chooser.tap()
+        XCTAssertTrue(app.navigationBars["Computers"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(chooser.waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let search = app.buttons["open-roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         let field = app.textFields["roster-search"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
         field.typeText("@pep")
         XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Pepper").firstMatch.waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
@@ -62,6 +70,7 @@ final class UtilityHubUITests: XCTestCase {
         let apps = app.buttons["hub-apps"]
         XCTAssertTrue(apps.waitForExistence(timeout: 5))
         XCTAssertFalse(apps.label.contains("Computer only"))
+        capture("Paired Connect hub", app)
         apps.tap()
         XCTAssertTrue(app.navigationBars["Connected apps"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Refresh"].exists)
@@ -70,7 +79,36 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(retry.frame.height, 44)
         retry.tap()
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        let refresh = app.buttons["Refresh"]
+        XCTAssertTrue(refresh.isEnabled)
+        refresh.tap()
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        capture("Paired catalog unavailable", app)
         XCTAssertFalse(app.buttons["hub-apps-choose-computer"].exists)
+    }
+
+    func testPhoneUtilitiesOpenTheRealDestinationsWithoutChangingTheAccount() {
+        let app = launch(standalone: true)
+        let tab = app.tabBars.buttons["Connect"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        app.buttons["direct-chat-open"].tap()
+        XCTAssertTrue(app.buttons["direct-chat-save"].waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
+        let destinations = [
+            ("hub-openrouter", "OpenRouter"), ("hub-today", "Today and reminders"),
+            ("hub-schedules", "Scheduled AI"), ("hub-local-twin", "On-device AI Twin"),
+            ("hub-computers", "Computers"), ("hub-usage", "Balance and usage"), ("hub-settings", "Settings")
+        ]
+        for (id, title) in destinations {
+            let row = app.buttons[id]
+            for _ in 0..<4 where !(row.exists && row.isHittable) { app.swipeUp() }
+            XCTAssertTrue(row.isHittable, "Route unavailable: " + id)
+            row.tap()
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), "Wrong destination: " + id)
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        XCTAssertTrue(tab.isSelected)
     }
 
     func testAIAgentsNameIsStableInVietnamese() {
@@ -82,7 +120,10 @@ final class UtilityHubUITests: XCTestCase {
         app.tabBars.buttons["Kết nối"].tap()
         let apps = app.buttons["hub-apps"]
         XCTAssertTrue(apps.waitForExistence(timeout: 5))
-        XCTAssertLessThanOrEqual(apps.frame.maxX, app.frame.maxX)
+        XCTAssertTrue(apps.label.contains("Chỉ trên máy tính"))
+        XCTAssertGreaterThanOrEqual(apps.frame.height, 44)
+        XCTAssertGreaterThan(apps.frame.minX, 0)
+        XCTAssertLessThan(apps.frame.maxX, app.frame.maxX)
         capture("Vietnamese Connect hub at accessibility size", app)
     }
 }

@@ -419,6 +419,67 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testActualChiefEmptyHomeCentersIdentityWithPersistentBottomComposer() {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let welcome = app.descendants(matching: .any).matching(identifier: "home-chief-welcome").firstMatch
+        XCTAssertTrue(welcome.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["Ken"].exists)
+        XCTAssertTrue(app.staticTexts["CEO"].exists)
+        XCTAssertFalse(app.staticTexts["StartupBot"].exists)
+        XCTAssertFalse(app.buttons["home-thread.fixture-chief"].exists)
+        let input = app.textFields["home-chat-input"]
+        let send = app.buttons["home-chat-send"]
+        let bar = app.tabBars.firstMatch
+        XCTAssertTrue(input.exists)
+        XCTAssertTrue(send.exists)
+        XCTAssertGreaterThanOrEqual(send.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(send.frame.height, 44)
+        XCTAssertGreaterThan(input.frame.minY, welcome.frame.midY)
+        XCTAssertLessThanOrEqual(send.frame.maxY, bar.frame.minY + 8)
+        XCTAssertLessThan(bar.frame.minY - send.frame.maxY, 80)
+        XCTAssertFalse(send.isEnabled)
+        input.tap()
+        input.typeText("Synthetic unsent draft")
+        XCTAssertTrue(send.isEnabled)
+        XCTAssertGreaterThanOrEqual(send.frame.height, 44)
+        XCTAssertEqual(input.value as? String, "Synthetic unsent draft")
+        recordScreenshot("Chief Home with keyboard and bottom composer", in: app)
+    }
+
+    @MainActor
+    func testNativeAITabIconTracksOptionalChiefAvatarSelection() {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let avatar = app.buttons["home-chief-avatar-edit"]
+        let tab = app.tabBars.buttons["AI Agents"]
+        XCTAssertTrue(avatar.waitForExistence(timeout: 6))
+        func select(_ animal: String) {
+            avatar.tap()
+            let choose = app.buttons["chief-avatar-choose"]
+            XCTAssertTrue(choose.waitForExistence(timeout: 6))
+            choose.tap()
+            let filter = app.textFields["animal-filter"]
+            XCTAssertTrue(filter.waitForExistence(timeout: 6))
+            filter.tap()
+            filter.typeText(animal)
+            let option = app.buttons["animal-choice-animal-" + animal]
+            XCTAssertTrue(option.waitForExistence(timeout: 6))
+            option.tap()
+            XCTAssertTrue(choose.waitForExistence(timeout: 6))
+            app.buttons["Done"].tap()
+            XCTAssertTrue(avatar.waitForExistence(timeout: 6))
+            XCTAssertTrue(tab.isHittable)
+        }
+        select("cat")
+        let cat = tab.screenshot().pngRepresentation
+        select("dog")
+        let dog = tab.screenshot().pngRepresentation
+        XCTAssertNotEqual(cat, dog, "The actual native AI Agents tab image must update")
+        avatar.tap()
+        if app.buttons["Default"].waitForExistence(timeout: 4) { app.buttons["Default"].tap() }
+        app.buttons["Done"].tap()
+    }
+
+    @MainActor
     func testMissingChiefKeepsHomeDraftAndExposesDistinctAccessibleControls() {
         let app = launchPreview(standalone: true, home: true)
         let input = app.textFields["home-chat-input"]
@@ -560,7 +621,7 @@ final class ThreadNavigationUITests: XCTestCase {
     #endif
 
     @MainActor
-    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false) -> XCUIApplication {
+    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.terminate()
@@ -575,6 +636,7 @@ final class ThreadNavigationUITests: XCTestCase {
         if computerHelp { app.launchArguments.append("-computer-help-preview") }
         if quietHome { app.launchArguments.append("-quiet-home-preview") }
         if emptyHome { app.launchArguments.append("-empty-home-preview") }
+        if chiefEmpty { app.launchArguments.append("-chief-empty-home-preview") }
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
         if let deletion {
             app.launchArguments.append("-deletion-preview")

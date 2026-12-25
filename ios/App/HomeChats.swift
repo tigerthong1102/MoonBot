@@ -19,14 +19,31 @@ struct HomeChats: View {
                   session.state.messages[entry.thread] != nil else { return true }
             return !session.state.visibleTranscript(forThread: entry.thread).isEmpty
         }
-        HStack {
-            if entries.count > 1 {
-                Text("Recent chats", tableName: "ThreadShortcuts")
-                    .font(.title3.bold())
-                    .accessibilityAddTraits(.isHeader)
+        GeometryReader { geometry in
+            ScrollView {
+                if entries.isEmpty {
+                    HomeChiefWelcome()
+                        .frame(minHeight: geometry.size.height)
+                } else {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        HomeChiefWelcome(compact: true)
+                        if entries.count > 1 {
+                            Text("Recent chats", tableName: "ThreadShortcuts")
+                                .font(.title3.bold())
+                                .accessibilityAddTraits(.isHeader)
+                                .padding(.horizontal, CompanionLayout.listInset)
+                                .padding(.vertical, CompanionSpacing.small)
+                        }
+                        ForEach(entries) { entry in
+                            HomeChatRow(entry: entry, activity: activity, last: entry.id == entries.last?.id)
+                        }
+                    }
+                    .padding(.bottom, CompanionSpacing.row)
+                }
             }
+            .scrollDismissesKeyboard(.interactively)
+            .refreshable { await session.refresh() }
         }
-        .padding(.horizontal, CompanionLayout.listInset)
         .onChange(of: scenePhase) { if scenePhase == .active { now = .now } }
         .task(id: snapshot.nextSnooze) {
             guard let wake = snapshot.nextSnooze else { return }
@@ -38,9 +55,6 @@ struct HomeChats: View {
                 try Task.checkCancellation()
                 now = .now
             } catch { return }
-        }
-        ForEach(entries) { entry in
-            HomeChatRow(entry: entry, activity: activity, last: entry.id == entries.last?.id)
         }
     }
 }

@@ -16,6 +16,11 @@ struct ConnectedAppsView: View {
     @State private var loading = true
     @State private var refreshing = false
 
+    private var canAuthorize: Bool {
+        session.canAdminister && !session.isMobileAccount && session.status != .unauthorized
+            && catalog?.configured == true && statuses != nil && !credentialStoreUnreadable && !refreshing
+    }
+
     private var cards: [ConnectorCard] {
         let values = catalog?.cards ?? []
         guard !query.isEmpty else { return values }
@@ -28,21 +33,24 @@ struct ConnectedAppsView: View {
     var body: some View {
         List {
             if !loading, catalog == nil {
-                VStack(spacing: 8) {
-                    Label("Couldn't load", systemImage: "link")
-                        .font(.headline)
+                VStack(alignment: .leading, spacing: CompanionSpacing.small) {
+                    Label("Couldn't load", systemImage: "link").font(CompanionType.title)
+                    if let name = session.connection?.name, !name.isEmpty {
+                        Text(verbatim: name).font(CompanionType.detail).foregroundStyle(.secondary)
+                    }
                     Button {
                         Task { await load() }
                     } label: {
                         Text("Retry")
-                            .frame(minWidth: 64, minHeight: 44)
+                            .font(CompanionType.content.weight(.medium))
+                            .frame(minWidth: 64, minHeight: CompanionSpacing.tapTarget)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("retry-connected-apps")
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, CompanionSpacing.small)
             }
             if credentialStoreUnreadable {
                 Section {
@@ -62,18 +70,34 @@ struct ConnectedAppsView: View {
 
             if catalog?.configured == false, !credentialStoreUnreadable {
                 Section {
-                    ContentUnavailableView(
-                        "Connected apps need setup",
-                        systemImage: "link.badge.plus",
-                        description: Text("Configure Composio on your computer first. Provider credentials are never returned to this device.")
-                    )
+                    VStack(alignment: .leading, spacing: CompanionSpacing.small) {
+                        Label("Connected apps need setup", systemImage: "link.badge.plus").font(CompanionType.title)
+                        Text("Configure Composio on your computer first. Provider credentials are never returned to this device.")
+                            .font(CompanionType.content).foregroundStyle(.secondary)
+                    }.padding(.vertical, CompanionSpacing.tight)
                 }
             }
 
-            ForEach(cards) { card in
-                connectorSection(card)
+            if !cards.isEmpty {
+                Section {
+                    ForEach(cards) { card in connectorRow(card) }
+                } header: {
+                    Text("Services").font(CompanionType.detail.weight(.semibold)).textCase(nil)
+                }
+            } else if !loading, catalog?.configured == true {
+                VStack(alignment: .leading, spacing: CompanionSpacing.small) {
+                    Text("No matches", tableName: "ThreadShortcuts").font(CompanionType.title)
+                    if !query.isEmpty {
+                        Button("Clear") { query = "" }
+                            .frame(minHeight: CompanionSpacing.tapTarget)
+                    }
+                }
             }
         }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(CompanionSpacing.row)
+        .contentMargins(.top, CompanionSpacing.small, for: .scrollContent)
+        .environment(\.defaultMinListRowHeight, CompanionSpacing.tapTarget)
         .onAppear { ProductAnalytics.log(.connectors) }
         .navigationTitle("Connected Apps")
         .navigationBarTitleDisplayMode(.inline)
@@ -81,16 +105,16 @@ struct ConnectedAppsView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Refresh", systemImage: "arrow.clockwise") {
-                    Task { await refreshStatuses(showProgress: true) }
+                    Task { await load() }
                 }
                 .disabled(refreshing)
             }
         }
-        .overlay { if loading { ProgressView() } }
+        .overlay { if loading && catalog == nil { ProgressView() } }
         .task { await load() }
-        .refreshable { await refreshStatuses() }
+        .refreshable { await load() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await refreshStatuses() } }
+            if phase == .active, catalog != nil { Task { await load(statusOnly: true) } }
         }
         .alert("Account alias", isPresented: Binding(
             get: { aliasCard != nil },
@@ -105,20 +129,23 @@ struct ConnectedAppsView: View {
                 aliasCard = nil
                 Task { await authorize(card, alias: value) }
             }
-            .disabled(alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(!canAuthorize || alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         } message: {
             Text("An alias makes the account explicit when an agent uses more than one \(aliasCard?.label ?? "app") account.")
         }
     }
 
     @ViewBuilder
-    private func connectorSection(_ card: ConnectorCard) -> some View {
+    private func connectorRow(_ card: ConnectorCard) -> some View {
         let status = statuses?[card.slug]
         let accounts = status?.accounts ?? []
         let isConnected = status?.connected == true
         let isPending = status?.pending == true
 
-        Section {
+        DisclosureGroup {
+            if !card.blurb.isEmpty {
+                Text(verbatim: card.blurb).font(CompanionType.detail).foregroundStyle(.secondary)
+            }
             if statuses == nil {
                 Label("Connection unknown", systemImage: "questionmark.circle")
                     .foregroundStyle(.secondary)
@@ -126,7 +153,7 @@ struct ConnectedAppsView: View {
                 Button("Connect \(card.label)", systemImage: "plus.circle") {
                     Task { await authorize(card, alias: nil) }
                 }
-                .disabled(catalog?.configured != true)
+                .disabled(!canAuthorize)
             } else if accounts.isEmpty {
                 let statusLabel: LocalizedStringKey = isPending ? "Connecting…" : "Connected"
                 let statusSymbol = isPending ? "clock" : "checkmark.circle.fill"
@@ -159,30 +186,45 @@ struct ConnectedAppsView: View {
                     alias = ""
                     aliasCard = card
                 }
-                .disabled(accounts.count >= 5)
+                .disabled(!canAuthorize || accounts.count >= 5)
             }
-        } header: {
-            HStack {
-                Text(card.label)
-                Spacer()
-                if isPending { Text("Connecting…") }
+        } label: {
+            VStack(alignment: .leading, spacing: CompanionSpacing.tight) {
+                Text(verbatim: card.label).font(CompanionType.content.weight(.medium)).foregroundStyle(.primary)
+                Group {
+                    if credentialStoreUnreadable || statuses == nil { Text("Connection unknown") }
+                    else if isPending { Text("Connecting…") }
+                    else if isConnected { Text("Connected") }
+                    else { Text("Not connected") }
+                }
+                .font(CompanionType.detail).foregroundStyle(.secondary)
             }
-        } footer: {
-            Text(card.blurb)
+            .padding(.vertical, CompanionSpacing.tight)
         }
     }
 
-    private func load() async {
-        loading = true
-        defer { loading = false }
-        catalog = await session.loadConnectorCatalog()
+    private func load(statusOnly: Bool = false) async {
+        guard !refreshing else { return }
+        refreshing = true
+        defer { refreshing = false; loading = false }
+        if !statusOnly { catalog = await session.loadConnectorCatalog() }
+        guard catalog != nil else {
+            statuses = nil
+            credentialStoreUnreadable = false
+            return
+        }
         await refreshStatuses()
     }
 
-    private func refreshStatuses(showProgress: Bool = false) async {
-        if showProgress { refreshing = true }
-        defer { if showProgress { refreshing = false } }
-        guard let response = await session.loadAllConnectorStatuses() else { return }
+    private func refreshStatuses() async {
+        guard let response = await session.loadAllConnectorStatuses() else {
+            if !Task.isCancelled {
+                // A failed refresh is not evidence a previously connected account is still active.
+                statuses = nil
+                credentialStoreUnreadable = false
+            }
+            return
+        }
         credentialStoreUnreadable = !response.isAuthoritative
         // An unreadable credential store is not evidence that an account has disconnected.
         guard response.isAuthoritative else { return }
@@ -190,7 +232,7 @@ struct ConnectedAppsView: View {
     }
 
     private func authorize(_ card: ConnectorCard, alias: String?) async {
-        guard let url = await session.authorizeConnector(card.slug, alias: alias) else { return }
+        guard canAuthorize, let url = await session.authorizeConnector(card.slug, alias: alias) else { return }
         guard await UIApplication.shared.open(url) else {
             session.actionError = AppLanguage.message("The authorization page could not be opened. Try again after checking your browser restrictions.")
             return

@@ -1,5 +1,6 @@
 // Modified for StartupBot; original copyright and license retained.
 import SwiftUI
+import UIKit
 import CompanionCore
 
 private struct SearchRequest: Equatable {
@@ -12,6 +13,8 @@ private enum RosterPage { case home, bots, search }
 
 struct ChatListView: View {
     @EnvironmentObject private var session: Session
+    @ObservedObject private var chiefAvatarPreferences = ChiefAvatarPreferences.shared
+    @State private var chiefTabAvatar: ChiefTabAvatarSnapshot?
     @State private var query = ""
     private var searchTerm: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var findingBot: Bool { searchTerm.hasPrefix("@") }
@@ -38,11 +41,21 @@ struct ChatListView: View {
             TabView(selection: $tab) {
                 searchablePage(.home) { roster(.home) }
                     .tabItem {
-                        Label { Text("Home", tableName: "ThreadShortcuts") } icon: { Image(systemName: "house") }
+                        Label { Text("Home", tableName: "ThreadShortcuts") } icon: { Image(systemName: "house.fill") }
+                            .labelStyle(.iconOnly)
+                            .accessibilityLabel(Text("Home", tableName: "ThreadShortcuts"))
+                            .accessibilityIdentifier("home-tab")
                     }
                     .tag(RosterTab.home)
                 searchablePage(.bots) { roster(.bots) }
-                    .tabItem { Label { Text(verbatim: "AI Agents") } icon: { Image(systemName: "square.grid.2x2") } }
+                    .tabItem {
+                        Label {
+                            Text(verbatim: "AI Agents")
+                        } icon: {
+                            if let image = chiefTabImage { Image(uiImage: image).renderingMode(.original) }
+                            else { Image(systemName: "person.crop.circle") }
+                        }
+                    }
                     .tag(RosterTab.bots)
                 if let origin = PersonalInboxView.origin {
                     searchablePage(.messages) {
@@ -51,7 +64,12 @@ struct ChatListView: View {
                             PersonalInboxView(origin: origin).background { ChatPaperView() }
                         }
                     }
-                        .tabItem { Label("Messages", image: "MessagesCrest") }
+                        .tabItem {
+                            Label("Messages", image: "MessagesCrest")
+                                .labelStyle(.iconOnly)
+                                .accessibilityLabel("Messages")
+                                .accessibilityIdentifier("messages-tab")
+                        }
                         .tag(RosterTab.messages)
                 }
                 searchablePage(.connect) {
@@ -65,12 +83,15 @@ struct ChatListView: View {
                     }
                 }
                 .tabItem {
-                    Label("Connect", systemImage: "point.3.connected.trianglepath.dotted")
+                    Label("Connect", systemImage: "square.grid.2x2")
+                        .labelStyle(.iconOnly)
+                        .accessibilityLabel("Connect")
                         .accessibilityIdentifier("utility-hub-tab")
                 }
                 .tag(RosterTab.connect)
             }
             .toolbar(.hidden, for: .navigationBar)
+            .task(id: chiefTabScope) { [scope = chiefTabScope] in await loadChiefTabAvatar(scope) }
             .onChange(of: tab) { _, _ in closeSearch() }
             .onChange(of: session.connection?.id) { _, _ in closeSearch() }
             .navigationDestination(for: Chat.self) { ChatView(chat: $0).id(session.localDrafts).id(session.localDrafts?.enabled == true ? session.clientRevision : nil) }
@@ -148,88 +169,110 @@ struct ChatListView: View {
         }
     }
 
+    private var chiefTabScope: AvatarImageScope? {
+        guard let chief = session.homeChief,
+              let identity = session.chiefAvatarIdentity(for: chief) else { return nil }
+        let style = chiefAvatarPreferences.style(for: chief, identity: identity, mobile: session.isMobileAccount)
+        return session.avatarScope(for: chief, style: style)
+    }
+
+    private var chiefTabImage: UIImage? {
+        if let scope = chiefTabScope, chiefTabAvatar?.scope == scope { return chiefTabAvatar?.image }
+        return ChiefTabAvatarRenderer.brand
+    }
+
+    private func loadChiefTabAvatar(_ scope: AvatarImageScope?) async {
+        chiefTabAvatar = nil
+        guard let scope, scope == chiefTabScope, let chief = session.homeChief else { return }
+        if let fallback = ChiefTabAvatarRenderer.mascot(scope.style) {
+            chiefTabAvatar = ChiefTabAvatarSnapshot(scope: scope, image: fallback)
+        }
+        guard scope.style.crop != .mascot, scope.style.url != nil else { return }
+        let data = await session.avatarData(for: chief)
+        guard !Task.isCancelled, scope == chiefTabScope, let data,
+              let image = ChiefTabAvatarRenderer.attachment(data, crop: scope.style.crop) else { return }
+        chiefTabAvatar = ChiefTabAvatarSnapshot(scope: scope, image: image)
+    }
+
     private func roster(_ page: RosterPage) -> some View {
         GeometryReader { geo in
             VStack(spacing: 0) {
                 if page == .search { searchBar } else { header(page) }
-                StatusBanner()
+                if page != .home || session.homeChief != nil { StatusBanner() }
                 MobileChatButton(visible: offerStandalone, offerSavedAccounts: true)
                     .padding(.horizontal, 16)
 
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        if page == .home {
-                            HomeChatStarter(draft: $homeDraft, draftContext: $homeDraftContext) { path.append($0) }
-                        }
-                        if page != .search || query.isEmpty {
-                            if awaitingWorkspace {
-                                if session.status == .connecting {
-                                    ProgressView("Connecting…").frame(maxWidth: .infinity).padding()
-                                }
-                                ForEach(Array(session.loadingWork.enumerated()), id: \.offset) { _, label in
-                                    Text(verbatim: label).lineLimit(2).padding(.vertical, 6).padding(.horizontal, CompanionSpacing.section)
-                                }
-                            } else {
-                                if page == .home, let connection = session.connection {
-                                    HomeChats(store: ThreadShortcuts(connection), activity: activity)
+                if page == .home {
+                    homePage
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            if page != .search || query.isEmpty {
+                                if awaitingWorkspace {
+                                    if session.status == .connecting {
+                                        ProgressView("Connecting…").frame(maxWidth: .infinity).padding()
+                                    }
+                                    ForEach(Array(session.loadingWork.enumerated()), id: \.offset) { _, label in
+                                        Text(verbatim: label).lineLimit(2).padding(.vertical, 6).padding(.horizontal, CompanionSpacing.section)
+                                    }
                                 } else {
                                     rosterSections
                                 }
-                            }
-                        } else {
-                            if !findingBot && !searchHits.isEmpty {
-                                HStack {
-                                    sectionLabel(Text("Messages"))
-                                    Spacer()
-                                    if searching { ProgressView().controlSize(.small) }
-                                }
-                                .padding(.top, 10)
-                                .padding(.bottom, 4)
-
-                                ForEach(searchHits) { hit in
-                                    Button {
-                                        Task {
-                                            if let chat = await session.open(hit) {
-                                                Haptics.selection()
-                                                path.append(chat)
-                                            }
-                                        }
-                                    } label: {
-                                        SearchHitRow(hit: hit)
+                            } else {
+                                if !findingBot && !searchHits.isEmpty {
+                                    HStack {
+                                        sectionLabel(Text("Messages"))
+                                        Spacer()
+                                        if searching { ProgressView().controlSize(.small) }
                                     }
-                                    .buttonStyle(.plain)
-                                    .padding(.horizontal, 16)
-                                }
-                            } else if searching && !findingBot {
-                                ProgressView()
-                                    .controlSize(.small)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.top, 24)
-                            }
-
-                            if !chats.isEmpty {
-                                sectionLabel(findingBot ? Text("Bots") : Text("Threads"))
-                                    .padding(.top, 14)
+                                    .padding(.top, 10)
                                     .padding(.bottom, 4)
-                                botRows(chats)
+
+                                    ForEach(searchHits) { hit in
+                                        Button {
+                                            Task {
+                                                if let chat = await session.open(hit) {
+                                                    Haptics.selection()
+                                                    path.append(chat)
+                                                }
+                                            }
+                                        } label: {
+                                            SearchHitRow(hit: hit)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .padding(.horizontal, 16)
+                                    }
+                                } else if searching && !findingBot {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.top, 24)
+                                }
+
+                                if !chats.isEmpty {
+                                    sectionLabel(findingBot ? Text("Bots") : Text("Threads"))
+                                        .padding(.top, 14)
+                                        .padding(.bottom, 4)
+                                    botRows(chats)
+                                }
                             }
                         }
+                        .padding(.bottom, 12)
                     }
-                    .padding(.bottom, 12)
-                }
-                .scrollDismissesKeyboard(.immediately)
-                .refreshable { await session.refresh() }
-                .overlay {
-                    if page != .home && rosterIsEmpty && (!query.isEmpty || session.status == .live) {
-                        ContentUnavailableView(
-                            query.isEmpty ? "No bots yet" : "Nothing matches",
-                            systemImage: query.isEmpty ? "bubble.left.and.bubble.right" : "magnifyingglass",
-                            description: Text(
-                                query.isEmpty
-                                    ? "Bots you create on your computer show up here."
-                                    : "No thread matches \u{201C}\(query)\u{201D}."
+                    .scrollDismissesKeyboard(.immediately)
+                    .refreshable { await session.refresh() }
+                    .overlay {
+                        if page != .home && rosterIsEmpty && (!query.isEmpty || session.status == .live) {
+                            ContentUnavailableView(
+                                query.isEmpty ? "No bots yet" : "Nothing matches",
+                                systemImage: query.isEmpty ? "bubble.left.and.bubble.right" : "magnifyingglass",
+                                description: Text(
+                                    query.isEmpty
+                                        ? "Bots you create on your computer show up here."
+                                        : "No thread matches \u{201C}\(query)\u{201D}."
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -246,15 +289,44 @@ struct ChatListView: View {
         }
     }
 
+    private var homePage: some View {
+        Group {
+            if let connection = session.connection, !awaitingWorkspace {
+                HomeChats(store: ThreadShortcuts(connection), activity: activity)
+            } else {
+                GeometryReader { geometry in
+                    ScrollView {
+                        VStack(spacing: CompanionSpacing.small) {
+                            HomeChiefWelcome()
+                            ForEach(Array(session.loadingWork.enumerated()), id: \.offset) { _, label in
+                                Text(verbatim: label).font(.footnote).foregroundStyle(.secondary)
+                                    .lineLimit(2).padding(.horizontal, CompanionLayout.listInset)
+                            }
+                        }
+                        .frame(minHeight: geometry.size.height)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
+                    .refreshable { await session.refresh() }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HomeChatStarter(draft: $homeDraft, draftContext: $homeDraftContext) { path.append($0) }
+        }
+    }
+
     private func header(_ page: RosterPage) -> some View {
         return HStack(spacing: 8) {
             RosterShortcuts { path.append($0) }
             searchButton
             VStack(spacing: 2) {
-                (page == .home ? Text("StartupBot") : Text(verbatim: "AI Agents"))
-                    .font(CompanionType.title)
-                    .lineLimit(1)
-                if !session.isMobileAccount {
+                if page != .home {
+                    Text(verbatim: "AI Agents")
+                        .font(CompanionType.title)
+                        .lineLimit(1)
+                }
+                if page != .home && !session.isMobileAccount {
                     headerSubtitle
                         .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)

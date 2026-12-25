@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Kokoa oma tekoälytiimisi",
     "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Emme voineet vahvistaa, että koodi lähetettiin. Tarkista sähköpostisi ennen kuin pyydät uutta koodia.",
     "native.accountChat.allowAndSend": "Salli ja lähetä",
     "native.accountChat.chatDisclosure": "Vastausten tuottamiseksi StartupBot lähettää viestisi ja keskusteluhistoriasi viimeisimmän osan ulkopuolisille tekoälypalvelujen tarjoajille. Tekoälyn käyttö voi kuluttaa krediittejä. Voit perua luvan Tietosuoja-kohdassa.",
-    "native.accountChat.notNow": "Ei nyt"
+    "native.accountChat.notNow": "Ei nyt",
+    "common.cancel": "Peruuta",
+    "rail.makeHome": "Aseta {name} ensisijaiseksi palvelimeksi",
+    "rail.makeHomeSub": "Kaikki tämän tietokoneen botit siirtyvät kohteeseen {name}. Myös niiden keskustelut, tallennetut tiedot ja rutiinit siirtyvät. Botit eivät enää toimi tällä tietokoneella.",
+    "rail.makeHomeDataStays": "Bottiesi Tiedot-osiossa lataamat taulukot jäävät tälle tietokoneelle. Kohteessa {name} toimivat botit eivät voi avata niitä.",
+    "rail.makeHomeFailed": "Bottiesi siirto ei käynnistynyt. Yritä hetken kuluttua uudelleen.",
+    "servers.makeHomeSharing": "Jakaminen käynnistyy automaattisesti vahvistuksen jälkeen, ellei sitä ole keskeytetty. Niin kauan kuin tämä sovellus on yhteydessä palvelimeen, siellä toimivat botit voivat käyttää Chrome-selainta ja tämän tietokoneen internetyhteyttä. Ne voivat lukea ja muokata tiedostoja kotikansiossasi ja omissa projektikansioissaan. Järjestelmän luvalla ne voivat nähdä näyttösi ja ohjata sovelluksia.",
+    "servers.makeHomeAfter": "Tämä tietokone poistuu sivupalkista. Jos haluat avata paikallisen kopion uudelleen sellaisena kuin se oli ennen siirtoa, poista sivupalkista tallennettu yhteys kohteeseen {name}. Myöhemmät muutokset eivät synkronoidu tähän kopioon.",
+    "servers.makeHomeConfirm": "Siirrä bottini"
   },
   "mobile": {
     "mobile_legacy_code": "Voit käyttää sähköpostitse saatua koodia vain, jos tililläsi ei ole salasanaa.",

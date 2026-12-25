@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Unda timu yako ya AI",
     "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Hatukuweza kuthibitisha kuwa msimbo ulitumwa. Angalia barua pepe yako kabla ya kuomba msimbo mwingine.",
     "native.accountChat.allowAndSend": "Ruhusu na utume",
     "native.accountChat.chatDisclosure": "Ili upate majibu, StartupBot hutuma ujumbe wako na historia ya mazungumzo yako ya hivi karibuni kwa watoa huduma za AI wa nje. Kutumia AI kunaweza kukugharimu krediti. Unaweza kuondoa ruhusa hii kwenye “Faragha”.",
-    "native.accountChat.notNow": "Si sasa"
+    "native.accountChat.notNow": "Si sasa",
+    "common.cancel": "Ghairi",
+    "rail.makeHome": "Weka {name} kuwa seva yangu kuu",
+    "rail.makeHomeSub": "Roboti zote kwenye kompyuta hii zitahamia kwenye {name} pamoja na mazungumzo, kumbukumbu na taratibu zao za kiotomatiki. Zitaacha kufanya kazi hapa.",
+    "rail.makeHomeDataStays": "Majedwali ambayo roboti zako zilipakia katika sehemu ya “Data” yatabaki kwenye kompyuta hii. Roboti zilizo kwenye {name} hazitaweza kuyafungua.",
+    "rail.makeHomeFailed": "Uhamishaji wa roboti zako haukuanza. Jaribu tena baada ya muda mfupi.",
+    "servers.makeHomeSharing": "Baada ya uthibitishaji, kompyuta hii itaanza kushiriki rasilimali zake kiotomatiki isipokuwa ikiwa kushiriki kumesitishwa kwa muda. Wakati programu hii imeunganishwa, roboti za huko zinaweza kutumia Chrome na intaneti ya kompyuta hii. Zinaweza kusoma na kuhariri faili katika folda kuu ya akaunti yako kwenye kompyuta hii na folda za miradi yao. Mfumo ukitoa ruhusa, zinaweza kuona skrini yako na kudhibiti programu.",
+    "servers.makeHomeAfter": "Kompyuta hii haitaonekana tena kwenye upau wa pembeni. Ili kufungua tena nakala ya kwenye kompyuta hii kama ilivyokuwa kabla ya uhamishaji, ondoa muunganisho uliohifadhiwa wa {name} kwenye upau huo. Mabadiliko ya baadaye hayatasawazishwa na nakala hiyo.",
+    "servers.makeHomeConfirm": "Hamisha roboti zangu"
   },
   "mobile": {
     "mobile_legacy_code": "Msimbo wa barua pepe ni kwa akaunti zisizo na nenosiri pekee.",

@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Koodiin ergamuu isaa mirkaneessuu hin dandeenye. Koodii biraa gaafachuu keessan dura imeelii keessan ilaalaa.",
     "native.accountChat.allowAndSend": "Hayyamaatii ergaa",
     "native.accountChat.chatDisclosure": "Deebii isiniif kennuuf StartupBot ergaawwan keessanii fi seenaa haasawa keessanii isa dhihoo gara dhaabbilee biroo tajaajila sammuu namtolchee (AI) kennaniitti erga. AI fayyadamuun kireeditii isin baasuu dandaʼa. Hayyama kana ‘Iccitii dhuunfaa’ keessatti kaasuu dandeessu.",
-    "native.accountChat.notNow": "Amma miti"
+    "native.accountChat.notNow": "Amma miti",
+    "common.cancel": "Dhiisaa",
+    "rail.makeHome": "{name} akka sarvarii koo isa ijoo taʼutti filadhaa",
+    "rail.makeHomeSub": "Botoonni kompiitara kana irra jiran hundi haasawa isaanii, waan yaadatan fi hojiiwwan idilee isaanii waliin gara {name} ni darbu. Asitti hojjechuu ni dhaabu.",
+    "rail.makeHomeDataStays": "Gabateewwan botoonni keessan kutaa “Daataa” keessatti feʼan kompiitara kana irratti hafu. Botoonni {name} irra jiran isaan banuu hin dandaʼan.",
+    "rail.makeHomeFailed": "Dabarsi botoota keessanii hin jalqabne. Yeroo gabaabaa booda irra deebiʼaa yaalaa.",
+    "servers.makeHomeSharing": "Qooduun yeroodhaaf yoo dhaabbate malee, erga mirkanaaʼee booda kompiitarri kun ofumaan qooduu jalqaba. Yeroo appilikeeshiniin kun walqabatee jiru, botoonni achi jiran Chrome fi qunnamtii interneetii kompiitara kanaa fayyadamuu dandaʼu. Faayiloota fooldara dhuunfaa keessanii fi fooldaroota pirojektoota isaanii keessa jiran dubbisuu fi gulaaluu dandaʼu. Sirni yoo hayyameef, iskiriinii keessan arguu fi appilikeeshinoota toʼachuu dandaʼu.",
+    "servers.makeHomeAfter": "Kompiitarri kun tarree cinaa irraa ni bada. Garagalcha kompiitara kana irra jiru haala dabarsa dura tureen deebitanii banuuf, qunnamtii gara {name} deemtu kan olkaaʼamte tarree cinaa irraa haqaa. Jijjiiramoonni booda taasifaman gara garagalcha sanaatti deebiʼanii hin darban.",
+    "servers.makeHomeConfirm": "Botoota koo dabarsaa"
   },
   "mobile": {
     "mobile_email": "Imeelii",

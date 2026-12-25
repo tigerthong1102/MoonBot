@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Hibe otu AI gị",
     "native.accountChat.deviceLogin": "Mepee akaụntụ ma ọ bụ banye",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Anyị enweghị ike ịchọpụta ma e zipụrụ koodu ahụ. Lelee email gị tupu ị rịọ koodu ọzọ.",
     "native.accountChat.allowAndSend": "Nye ikike ma ziga ozi a",
     "native.accountChat.chatDisclosure": "Iji nweta azịza, StartupBot na-ezigara ndị ọzọ na-enye ọrụ AI ozi gị na akụkụ ikpeazụ nke mkparịta ụka gị. Iji AI nwere ike iri ụfọdụ kredit gị. Ị nwere ike ịkagbu ikike a na ngalaba Nzuzo.",
-    "native.accountChat.notNow": "Ọ bụghị ugbu a"
+    "native.accountChat.notNow": "Ọ bụghị ugbu a",
+    "common.cancel": "Kagbuo",
+    "rail.makeHome": "Họrọ {name} ka ọ bụrụ sava m bụ isi",
+    "rail.makeHomeSub": "A ga-ebuga bọt niile dị na kọmputa a na {name} tinyere mkparịta ụka ha, ihe ha chetara na ọrụ ha ndị a na-eme kwa oge. Ha ga-akwụsị ịrụ ọrụ ebe a.",
+    "rail.makeHomeDataStays": "Tebụl ndị bọt gị tinyere na ngalaba “Data” ga-adịgide na kọmputa a. Bọt ndị dị na {name} agaghị enwe ike imepe ha.",
+    "rail.makeHomeFailed": "A maliteghị ibuga bọt gị. Chere ntakịrị ma nwaa ọzọ.",
+    "servers.makeHomeSharing": "Kọmputa a ga-amalite ịkekọrịta akụrụngwa ya n’onwe ya mgbe emechara nkwenye, belụsọ ma a kwụsịtụrụ ikekọrịta. Ọ bụrụhaala na ejikọrọ ngwa a, bọt ndị nọ ebe ahụ nwere ike iji Chrome na njikọ ịntanetị nke kọmputa a. Ha nwere ike ịgụ na idezi faịlụ dị na folda bụ isi nke akaụntụ gị na kọmputa a na folda ọrụ ngo ha. Ọ bụrụ na sistemụ enye ha ikike, ha nwere ike ịhụ ihuenyo gị ma chịkwaa ngwa.",
+    "servers.makeHomeAfter": "Kọmputa a agaghịzi apụta na ogwe dị n’akụkụ. Iji mepee nnomi dị na kọmputa a ọzọ otú ọ dị tupu ebuga bọt ndị ahụ, wepụ njikọ e chekwara maka {name} n’ogwe dị n’akụkụ. Mgbanwe e mere ka e mesịrị agaghị abata na nnomi ahụ.",
+    "servers.makeHomeConfirm": "Buga bọt m"
   },
   "mobile": {
     "mobile_email": "Adreesị email",

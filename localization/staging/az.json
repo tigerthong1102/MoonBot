@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Öz AI komandanızı yaradın",
     "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Kodun göndərildiyini təsdiqləyə bilmədik. Başqa kod istəməzdən əvvəl e-poçtunuzu yoxlayın.",
     "native.accountChat.allowAndSend": "İcazə ver və göndər",
     "native.accountChat.chatDisclosure": "Cavab almaq üçün StartupBot mesajlarınızı və söhbət tarixçənizin son hissəsini üçüncü tərəf süni intellekt (AI) xidməti təminatçılarına göndərir. AI-dan istifadə etdikdə balansınızdan kredit tutula bilər. Bu icazəni «Məxfilik» bölməsində ləğv edə bilərsiniz.",
-    "native.accountChat.notNow": "İndi yox"
+    "native.accountChat.notNow": "İndi yox",
+    "common.cancel": "Ləğv et",
+    "rail.makeHome": "«{name}» serverini əsas server et",
+    "rail.makeHomeSub": "Bu kompüterdəki bütün botlar söhbətləri, yaddaşlarındakı məlumatlar və müntəzəm tapşırıqları ilə birlikdə «{name}» serverinə köçəcək. Onlar burada işləməyi dayandıracaq.",
+    "rail.makeHomeDataStays": "Botlarınızın «Məlumatlar» bölməsinə yüklədiyi cədvəllər bu kompüterdə qalacaq. «{name}» serverindəki botlar onları aça bilməyəcək.",
+    "rail.makeHomeFailed": "Botlarınızın köçürülməsinə başlanmadı. Bir az sonra yenidən cəhd edin.",
+    "servers.makeHomeSharing": "Paylaşım müvəqqəti dayandırılmayıbsa, təsdiqdən sonra bu kompüter avtomatik olaraq resurslarını paylaşmağa başlayacaq. Bu tətbiq qoşulu olduğu müddətdə həmin serverdəki botlar Chrome brauzerindən və bu kompüterin internet bağlantısından istifadə edə bilər. Onlar şəxsi qovluğunuzdakı və öz layihə qovluqlarındakı faylları oxuya və redaktə edə bilər. Sistem icazə verərsə, onlar ekranınızı görə və tətbiqləri idarə edə bilər.",
+    "servers.makeHomeAfter": "Bu kompüter yan paneldən yox olacaq. Bu kompüterdəki nüsxəni köçürmədən əvvəlki vəziyyətində yenidən açmaq üçün «{name}» serveri ilə saxlanmış bağlantını yan paneldən silin. Sonrakı dəyişikliklər həmin nüsxəyə ötürülməyəcək.",
+    "servers.makeHomeConfirm": "Botlarımı köçür"
   },
   "mobile": {
     "mobile_email": "E-poçt",

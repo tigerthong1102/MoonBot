@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Yakha ithimba lakho le-AI",
     "native.accountChat.deviceLogin": "Bhalisa noma ungene ngemvume",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Asikwazanga ukuqinisekisa ukuthi ikhodi ithunyelwe. Hlola i-imeyili yakho ngaphambi kokucela enye ikhodi.",
     "native.accountChat.allowAndSend": "Vumela bese uthumela",
     "native.accountChat.chatDisclosure": "Ukuze uthole izimpendulo, i-StartupBot ithumela imilayezo yakho nomlando wakho wengxoxo wakamuva kubahlinzeki bangaphandle bezinsizakalo zobuhlakani bokwenziwa (i-AI). Ukusebenzisa i-AI kungase kudle amakhredithi akho. Ungayihoxisa le mvume ngaphansi kokuthi “Ubumfihlo”.",
-    "native.accountChat.notNow": "Hhayi manje"
+    "native.accountChat.notNow": "Hhayi manje",
+    "common.cancel": "Khansela",
+    "rail.makeHome": "Yenza i-{name} ibe iseva yami eyinhloko",
+    "rail.makeHomeSub": "Wonke amabhothi akule khompuyutha azothuthela ku-{name} nezingxoxo zawo, inkumbulo yawo nemisebenzi yawo ephindaphindwayo. Azoyeka ukusebenza lapha.",
+    "rail.makeHomeDataStays": "Amathebula alayishwe amabhothi akho esigabeni esithi “Idatha” azohlala kule khompuyutha. Amabhothi aku-{name} ngeke akwazi ukuwavula.",
+    "rail.makeHomeFailed": "Ukuthutha amabhothi akho akuqalanga. Zama futhi ngemva kwesikhashana.",
+    "servers.makeHomeSharing": "Ngemva kokuqinisekiswa, le khompuyutha izoqala ukwabelana ngokuzenzakalela ngaphandle uma ukwabelana kumiswe okwesikhashana. Uma lolu hlelo lokusebenza luxhunyiwe, amabhothi alapho angasebenzisa i-Chrome noxhumano lwe-inthanethi lwale khompuyutha. Angafunda futhi ahlele amafayela akufolda eyinhloko ye-akhawunti yakho nakumafolda amaphrojekthi awo. Uma isistimu iwanika imvume, angabona isikrini sakho futhi alawule izinhlelo zokusebenza.",
+    "servers.makeHomeAfter": "Le khompuyutha ngeke isavela kubha eseceleni. Ukuze uphinde uvule ikhophi ekule khompuyutha njengoba yayinjalo ngaphambi kokuthutha, susa uxhumano olulondoloziwe lwe-{name} kubha eseceleni. Izinguquko ezenziwa kamuva ngeke zidluliselwe kuleyo khophi.",
+    "servers.makeHomeConfirm": "Thutha amabhothi ami"
   },
   "mobile": {
     "mobile_email": "I-imeyili",

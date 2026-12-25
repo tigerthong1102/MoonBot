@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Stel je eigen AI-team samen",
     "native.accountChat.deviceLogin": "Account aanmaken of inloggen",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "We konden niet bevestigen dat de code is verstuurd. Controleer je e-mail voordat je een nieuwe code aanvraagt.",
     "native.accountChat.allowAndSend": "Toestaan en versturen",
     "native.accountChat.chatDisclosure": "Om je antwoord te geven, stuurt StartupBot je berichten en je recente chatgeschiedenis naar externe AI-aanbieders. Het gebruik van AI kan credits kosten. Je kunt je toestemming intrekken via ‘Privacy’.",
-    "native.accountChat.notNow": "Niet nu"
+    "native.accountChat.notNow": "Niet nu",
+    "common.cancel": "Annuleren",
+    "rail.makeHome": "{name} als thuisbasis instellen",
+    "rail.makeHomeSub": "Alle bots op deze computer worden verplaatst naar {name}, inclusief hun chats, geheugen en routines. Ze draaien daarna niet meer op deze computer.",
+    "rail.makeHomeDataStays": "Tabellen die je bots in ‘Gegevens’ hebben geladen, blijven op deze computer staan. De bots op {name} kunnen ze niet openen.",
+    "rail.makeHomeFailed": "Het verplaatsen van je bots is niet gestart. Probeer het zo nog eens.",
+    "servers.makeHomeSharing": "Na verificatie wordt delen automatisch ingeschakeld, tenzij delen is gepauzeerd. Zolang deze app verbonden is, kunnen de bots daar Chrome en de internetverbinding van deze computer gebruiken. Ze kunnen bestanden in je thuismap en hun projectmappen lezen en bewerken. Met toestemming van het systeem kunnen ze je scherm zien en apps bedienen.",
+    "servers.makeHomeAfter": "Deze computer verdwijnt uit de zijbalk. Verwijder de opgeslagen verbinding met {name} uit de zijbalk om de lokale kopie weer te openen zoals die vóór de verplaatsing was. Latere wijzigingen worden niet met die kopie gesynchroniseerd.",
+    "servers.makeHomeConfirm": "Mijn bots verplaatsen"
   },
   "mobile": {
     "mobile_legacy_code": "Je kunt alleen een code per e-mail gebruiken als je account geen wachtwoord heeft.",

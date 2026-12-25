@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Sestavite svojo ekipo agentov umetne inteligence",
     "native.accountChat.deviceLogin": "Registracija ali prijava",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Nismo mogli potrditi, da je bila koda poslana. Preden zahtevate drugo kodo, preverite e-pošto.",
     "native.accountChat.allowAndSend": "Dovoli in pošlji",
     "native.accountChat.chatDisclosure": "Za pripravo odgovorov StartupBot pošlje vaša sporočila in nedavno zgodovino klepeta zunanjim ponudnikom storitev umetne inteligence. Pri uporabi umetne inteligence se lahko porabijo krediti. Dovoljenje lahko prekličete v razdelku »Zasebnost«.",
-    "native.accountChat.notNow": "Ne zdaj"
+    "native.accountChat.notNow": "Ne zdaj",
+    "common.cancel": "Prekliči",
+    "rail.makeHome": "Nastavi {name} kot glavni strežnik",
+    "rail.makeHomeSub": "Vsi boti iz tega računalnika se bodo skupaj s pogovori, shranjenimi podatki in rutinami premaknili na {name}. Tukaj ne bodo več delovali.",
+    "rail.makeHomeDataStays": "Tabele, ki so jih vaši boti naložili v razdelku »Podatki«, bodo ostale v tem računalniku. Boti v računalniku {name} jih ne bodo mogli odpreti.",
+    "rail.makeHomeFailed": "Premik vaših botov se ni začel. Čez nekaj trenutkov poskusite znova.",
+    "servers.makeHomeSharing": "Po preverjanju se skupna raba samodejno vklopi, razen če je začasno ustavljena. Dokler je ta aplikacija povezana, lahko boti v ciljnem računalniku uporabljajo brskalnik Chrome in internetno povezavo tega računalnika. Berejo in urejajo lahko datoteke v vaši domači mapi in mapah svojih projektov. Z dovoljenjem sistema lahko vidijo vaš zaslon in upravljajo aplikacije.",
+    "servers.makeHomeAfter": "Ta računalnik bo izginil iz stranske vrstice. Če želite lokalno kopijo znova odpreti v stanju pred premikom, iz stranske vrstice odstranite shranjeno povezavo z računalnikom {name}. Poznejše spremembe se s to kopijo ne bodo sinhronizirale.",
+    "servers.makeHomeConfirm": "Premakni moje bote"
   },
   "mobile": {
     "mobile_legacy_code": "Kodo, poslano po e-pošti, lahko uporabite samo za račune brez gesla.",

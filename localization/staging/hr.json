@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Okupite svoj tim AI agenata",
     "native.accountChat.deviceLogin": "Registracija ili prijava",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Nismo mogli potvrditi je li kod poslan. Provjerite e-poštu prije nego što zatražite novi kod.",
     "native.accountChat.allowAndSend": "Dopusti i pošalji",
     "native.accountChat.chatDisclosure": "Za pripremu odgovora StartupBot šalje vaše poruke i nedavnu povijest razgovora vanjskim pružateljima usluga umjetne inteligencije. Upotreba AI-ja može trošiti kredite. Dopuštenje možete povući u odjeljku „Privatnost“.",
-    "native.accountChat.notNow": "Ne sada"
+    "native.accountChat.notNow": "Ne sada",
+    "common.cancel": "Odustani",
+    "rail.makeHome": "Postavi {name} kao glavni poslužitelj",
+    "rail.makeHomeSub": "Svi botovi s ovog računala premjestit će se na {name} zajedno sa svojim razgovorima, spremljenim podacima i rutinama. Ovdje više neće raditi.",
+    "rail.makeHomeDataStays": "Tablice koje su vaši botovi učitali u odjeljku „Podaci“ ostat će na ovom računalu. Botovi na računalu {name} neće ih moći otvoriti.",
+    "rail.makeHomeFailed": "Premještanje vaših botova nije započelo. Pokušajte ponovno za koji trenutak.",
+    "servers.makeHomeSharing": "Dijeljenje se automatski uključuje nakon provjere, osim ako je pauzirano. Dok je ova aplikacija povezana, botovi na odredišnom računalu mogu upotrebljavati Chrome i internetsku vezu ovog računala. Mogu čitati i uređivati datoteke u vašoj osobnoj mapi i mapama svojih projekata. Uz dopuštenje sustava mogu vidjeti vaš zaslon i upravljati aplikacijama.",
+    "servers.makeHomeAfter": "Ovo će računalo nestati s bočne trake. Da biste ponovno otvorili lokalnu kopiju u stanju u kojem je bila prije premještanja, s bočne trake uklonite spremljenu vezu s računalom {name}. Kasnije promjene neće se sinkronizirati s tom kopijom.",
+    "servers.makeHomeConfirm": "Premjesti moje botove"
   },
   "mobile": {
     "mobile_legacy_code": "Kod poslan e-poštom možete upotrijebiti samo za korisničke račune bez lozinke.",

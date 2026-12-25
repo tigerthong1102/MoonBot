@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Bou jou KI-span",
     "native.accountChat.deviceLogin": "Registreer of meld aan",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Ons kon nie bevestig dat die kode gestuur is nie. Gaan jou e-pos na voordat jy nog ’n kode aanvra.",
     "native.accountChat.allowAndSend": "Laat toe en stuur",
     "native.accountChat.chatDisclosure": "Om antwoorde te kry, stuur StartupBot jou boodskappe en onlangse gesprekgeskiedenis aan eksterne KI-diensverskaffers. Die gebruik van KI kan krediete kos. Jy kan hierdie toestemming onder “Privaatheid” terugtrek.",
-    "native.accountChat.notNow": "Nie nou nie"
+    "native.accountChat.notNow": "Nie nou nie",
+    "common.cancel": "Kanselleer",
+    "rail.makeHome": "Stel {name} as my hoofbediener in",
+    "rail.makeHomeSub": "Al die botte op hierdie rekenaar sal saam met hul gesprekke, geheue en roetines na {name} skuif. Hulle sal ophou om hier te loop.",
+    "rail.makeHomeDataStays": "Die tabelle wat jou botte in die afdeling “Data” gelaai het, bly op hierdie rekenaar. Botte op {name} sal dié tabelle nie kan oopmaak nie.",
+    "rail.makeHomeFailed": "Jou botte het nie begin skuif nie. Probeer oor ’n oomblik weer.",
+    "servers.makeHomeSharing": "Ná verifikasie begin hierdie rekenaar outomaties sy hulpbronne deel, tensy deling onderbreek is. Terwyl dié toepassing gekoppel is, kan die botte daar Chrome en hierdie rekenaar se internetverbinding gebruik. Hulle kan lêers in jou tuisgids en hul projekgidse lees en wysig. Met die stelsel se toestemming kan hulle jou skerm sien en toepassings beheer.",
+    "servers.makeHomeAfter": "Hierdie rekenaar sal uit die sybalk verdwyn. Verwyder die gestoorde verbinding met {name} uit die sybalk om die plaaslike kopie weer oop te maak soos dit voor die skuif was. Latere veranderinge sal nie na dié kopie teruggesinkroniseer word nie.",
+    "servers.makeHomeConfirm": "Skuif my botte"
   },
   "mobile": {
     "mobile_email": "E-pos",

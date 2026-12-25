@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Sett sammen ditt eget KI-team",
     "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Vi kunne ikke bekrefte at koden ble sendt. Sjekk e-posten din før du ber om en ny kode.",
     "native.accountChat.allowAndSend": "Tillat og send",
     "native.accountChat.chatDisclosure": "For å få svar sender StartupBot meldingene dine og den siste delen av chatteloggen til eksterne KI-leverandører. Det kan koste kreditter å bruke KI. Du kan trekke tilbake tillatelsen under «Personvern».",
-    "native.accountChat.notNow": "Ikke nå"
+    "native.accountChat.notNow": "Ikke nå",
+    "common.cancel": "Avbryt",
+    "rail.makeHome": "Velg {name} som hovedserver",
+    "rail.makeHomeSub": "Alle botene på denne datamaskinen flyttes til {name} sammen med samtalene, de lagrede opplysningene og rutinene sine. De kjører ikke lenger her.",
+    "rail.makeHomeDataStays": "Tabeller som botene dine har lastet inn under «Data», blir værende på denne datamaskinen. Botene på {name} kan ikke åpne dem.",
+    "rail.makeHomeFailed": "Flyttingen av botene dine kom ikke i gang. Prøv på nytt om litt.",
+    "servers.makeHomeSharing": "Hvis deling ikke er satt på pause, slås den automatisk på etter verifiseringen. Så lenge denne appen er tilkoblet, kan botene der bruke Chrome og internettforbindelsen på denne datamaskinen. De kan lese og redigere filer i hjemmemappen din og i prosjektmappene sine. Med tillatelse fra systemet kan de se skjermen din og styre apper.",
+    "servers.makeHomeAfter": "Denne datamaskinen forsvinner fra sidepanelet. Fjern den lagrede tilkoblingen til {name} fra sidepanelet for å åpne den lokale kopien igjen slik den var før flyttingen. Senere endringer synkroniseres ikke til denne kopien.",
+    "servers.makeHomeConfirm": "Flytt botene mine"
   },
   "mobile": {
     "mobile_legacy_code": "Du kan bare bruke en kode sendt på e-post hvis kontoen din ikke har passord.",

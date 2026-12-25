@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Buuin ang iyong AI team",
     "native.accountChat.deviceLogin": "Mag-sign up o mag-sign in",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Hindi namin makumpirma kung naipadala ang code. Tingnan ang email mo bago humiling ng isa pang code.",
     "native.accountChat.allowAndSend": "Payagan at ipadala",
     "native.accountChat.chatDisclosure": "Para makasagot, ipinapadala ng StartupBot ang mga mensahe mo at ang pinakahuling bahagi ng chat mo sa mga third-party na provider ng AI. Maaaring mabawasan ang credits mo kapag gumamit ka ng AI. Puwede mong bawiin ang pahintulot sa Privacy.",
-    "native.accountChat.notNow": "Huwag muna"
+    "native.accountChat.notNow": "Huwag muna",
+    "common.cancel": "Kanselahin",
+    "rail.makeHome": "Gawing pangunahing server ng mga bot ko ang {name}",
+    "rail.makeHomeSub": "Ililipat sa {name} ang lahat ng bot sa computer na ito, kasama ang mga chat, memorya at mga routine nila. Hihinto sila sa paggana rito.",
+    "rail.makeHomeDataStays": "Mananatili sa computer na ito ang mga talahanayang na-load ng mga bot mo sa seksyong Data. Hindi mabubuksan ng mga bot sa {name} ang mga ito.",
+    "rail.makeHomeFailed": "Hindi nasimulan ang paglilipat ng mga bot mo. Subukan ulit pagkaraan ng ilang sandali.",
+    "servers.makeHomeSharing": "Awtomatikong magsisimula ang pagbabahagi ng computer na ito pagkatapos ng pag-verify maliban kung naka-pause ito. Habang nakakonekta ang app na ito, magagamit ng mga bot doon ang Chrome at ang koneksyon sa internet ng computer na ito. Maaari nilang basahin at i-edit ang mga file sa home folder mo at sa mga folder ng proyekto nila. Kung may pahintulot ng system, makikita nila ang screen mo at makokontrol nila ang mga app.",
+    "servers.makeHomeAfter": "Mawawala sa sidebar ang computer na ito. Para mabuksan ulit ang lokal na kopya sa dati nitong kalagayan bago ang paglipat, alisin sa sidebar ang naka-save na koneksyon sa {name}. Hindi masi-sync sa kopyang iyon ang mga susunod na pagbabago.",
+    "servers.makeHomeConfirm": "Ilipat ang mga bot ko"
   },
   "mobile": {
     "mobile_legacy_code": "Para lang sa mga account na walang password ang code sa email.",

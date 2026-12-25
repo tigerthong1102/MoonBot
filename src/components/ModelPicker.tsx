@@ -1,3 +1,4 @@
+import { modelGuidance, priceRefreshDelay } from "@/lib/model-guidance";
 import { effortLabel } from "./effort-label";
 import { used } from "@/lib/update-events";
 // Modified for StartupBot.
@@ -67,6 +68,8 @@ export function EffortRow({
 }) {
   const state = useStoreSelector((s) => ({ instances: s.instances }), sameFields), dispatch = useStoreDispatch();
   const selection = bot.modelSelection;
+
+
   const instance = state.instances.find((candidate) => candidate.instanceId === selection.instanceId);
   if (instance?.capabilities?.modelVariants) {
     return <ModelVariantRow bot={bot} threadId={threadId} className={className} label={label} compact={compact} quiet={compact} />;
@@ -285,6 +288,19 @@ export function ModelPicker({
   }, [open, placement]);
 
   const selection = bot.modelSelection;
+  const [,setRateClock]=useState(0);
+  useEffect(()=>{
+    if (!open) return;
+    let timer:ReturnType<typeof setTimeout>;
+    const tick=()=>{
+      clearTimeout(timer);
+      setRateClock(n=>n+1);
+      timer=setTimeout(tick,priceRefreshDelay(state.instances.flatMap(instance=>instance.models.options)));
+    };
+    tick();
+    document.addEventListener("visibilitychange",tick);
+    return ()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",tick);};
+  },[open,state.instances]);
   const refocusAfterPick = useRefocusAfterPick(menuRef, open, selection, query);
   const instances = withTypedModels(state.instances, selection, query);
   const active = instances.find((instance) => instance.instanceId === selection.instanceId);
@@ -464,7 +480,7 @@ export function ModelPicker({
   };
 
   const pick = (instance: InstanceInfo, model: string, variant?: string) => {
-    if (bot.busy || instance.policy || instance.models.otherModels?.some((item) => item.id === model)) return;
+    if (bot.busy || instance.policy || instance.snapshot.unverified || instance.modelsUnconfirmed || instance.snapshot.authenticated===false && instance.access!=="custom" || instance.models.otherModels?.some((item) => item.id === model)) return;
     const nextSelection = modelSelectionForPick(selection, instance, model);
     if (variant !== undefined) nextSelection.variant = variant;
     const updateBotDefault = !threadId;
@@ -548,6 +564,7 @@ export function ModelPicker({
     <ModelRow
       key={option.id}
       option={option}
+      guidance={modelGuidance(railInstance,option.nativeModel ?? option.id)}
       current={selection.instanceId === railInstance?.instanceId && choiceIsSelected(option, selection)}
       defaultId={railInstance?.models.default ?? ""}
       botModel={botModelSelection ? choiceIsSelected(option, botModelSelection) : false}

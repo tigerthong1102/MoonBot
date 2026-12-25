@@ -293,6 +293,7 @@ data class ModelSelection(
      * server's validator does not see a field it does not know.
      */
     val effort: String? = null,
+    val variant: String? = null,
 )
 
 /**
@@ -742,12 +743,33 @@ data class ProviderSnapshot(
     val reason: String? = null,
     val authenticated: Boolean? = null,
     val version: String? = null,
+    val billing: String? = null,
+    val chatgptPlan: String? = null,
+    val freeFallback: JsonElement? = null,
+    val unverified: Boolean = false,
 ) {
     val isAvailable: Boolean get() = state == "available"
 }
 
 @Serializable
-data class ModelOption(val id: String, val label: String)
+data class ModelVariant(val id: String, val label: String)
+
+@Serializable
+data class ModelTokenRates(
+    val inputUsdPerMillion: Double? = null, val outputUsdPerMillion: Double? = null,
+    val maxInputUsdPerMillion: Double? = null, val maxOutputUsdPerMillion: Double? = null,
+    val expiresAt: Long? = null, val maxContextExclusive: Long? = null, val estimated: Boolean = false,
+)
+
+@Serializable
+data class ModelOption(
+    val id: String, val label: String,
+    val effortLevels: List<String>? = null, val variants: List<ModelVariant>? = null,
+    val orgBlocked: Boolean = false, val unavailableInChat: Boolean = false, val needsCliUpdate: String? = null,
+    val tokenRates: ModelTokenRates? = null,
+) {
+    val canChat: Boolean get() = !orgBlocked && !unavailableInChat && needsCliUpdate == null
+}
 
 @Serializable
 data class ModelCatalog(
@@ -765,6 +787,12 @@ data class Instance(
     val models: ModelCatalog,
     /** Older computers omit capabilities; omission is intentionally not permission. */
     val capabilities: InstanceCapabilities? = null,
+    val access: String? = null,
+    val url: String? = null,
+    val customHeaders: JsonElement? = null, val managed: JsonElement? = null, val policy: JsonElement? = null,
+    val trialCredit: String? = null, val claudeBedrock: JsonElement? = null, val managedModels: JsonElement? = null,
+    val placeholderKey: Boolean = false, val modelsUnconfirmed: Boolean = false,
+    val codexEndpoint: JsonElement? = null, val claudeEndpoint: JsonElement? = null,
 ) {
     val id: String get() = instanceId
 }
@@ -783,6 +811,7 @@ data class InstanceCapabilities(
      * a different promise and deserves different words in the composer.
      */
     val queueing: Boolean? = null,
+    val modelVariants: Boolean = false,
 )
 
 @Serializable

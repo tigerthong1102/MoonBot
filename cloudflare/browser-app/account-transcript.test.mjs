@@ -92,7 +92,7 @@ for (const [id,model] of Object.entries({openai:"gpt-5.4-mini",anthropic:"claude
     t.after(()=>db.close());
     let enabled=false,posts=0;
     t.mock.method(globalThis,"fetch",async(_,init)=>{
-      if(init.method==="GET")return Response.json({data:[{id:model,architecture:{input_modalities:enabled?["text","image"]:["text"]}}]});
+      if(init.method==="GET")return Response.json({data:[{id:model,architecture:{input_modalities:enabled?["text","image"]:["text"],output_modalities:["text"]}}]});
       posts++;
       const wire=JSON.parse(init.body);
       const content=(wire.input??wire.messages).at(-1).content;

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_fast">高速・低コスト</string>
+    <string name="guide_analysis">日常の分析</string>
+    <string name="guide_games">コーディング・ブラウザゲーム</string>
+    <string name="guide_debug">複雑なデバッグ</string>
+    <string name="guide_fix">コード修正</string>
+    <string name="guide_classify">一括分類</string>
+    <string name="guide_docs">文書分析</string>
+    <string name="guide_code">コーディング</string>
+    <string name="guide_steps">複数段階の作業</string>
+    <string name="guide_economy">低コストのテキスト処理</string>
+    <string name="guide_effort_low">低</string>
+    <string name="guide_effort_medium">中</string>
+    <string name="guide_effort_high">高</string>
+    <string name="guide_rate_input">入力</string>
+    <string name="guide_rate_output">出力</string>
+    <string name="guide_rate_unknown">料金不明</string>
+    <string name="guide_rate_non_api">API料金対象外</string>
+</resources>

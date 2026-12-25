@@ -65,11 +65,11 @@ describe("reasoning effort on an API key", () => {
   });
 
   it("offers an OpenRouter model the levels only when it says it reasons, and sends OpenRouter's own field", async () => {
-    const chats = server([{ id: "acme/thinker", supported_parameters: ["tools", "reasoning"] }, { id: "acme/plain", supported_parameters: ["tools"] }]);
+    const chats = server([{ id: "acme/thinker", supported_parameters: ["tools", "reasoning"], reasoning_efforts:["low","medium","high","xhigh","max"] }, { id: "acme/plain", supported_parameters: ["tools"] }, {id:"acme/unknown",supported_parameters:["tools","reasoning"]}]);
     const instance = await create({ url: "https://openrouter.ai/api/v1" });
     try {
       expect(instance.adapter.capabilities.modelVariants).toBe(true);
-      expect(variantsOf(instance)).toMatchObject({ "acme/thinker": ["low", "medium", "high", "xhigh", "max"], "acme/plain": undefined });
+      expect(variantsOf(instance)).toMatchObject({ "acme/thinker": ["low", "medium", "high", "xhigh", "max"], "acme/plain": undefined, "acme/unknown":undefined });
       await turn(instance, "acme/thinker", "high");
       await turn(instance, "acme/thinker", "max");
       expect(await turn(instance, "acme/thinker", "ultra"), "a level the model does not list is left out").toMatchObject({ ok: true });

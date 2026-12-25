@@ -1,9 +1,10 @@
 import {cite,searchPayload} from "./web-search.mjs";
-import {prioritized} from "./model-priority.mjs";
+import {prioritized,catalogCreation} from "./model-priority.mjs";
 import {advertisedReasoning, reasoningBody, API_EFFORTS} from "../../server/drivers/compat-reasoning.ts";
 import {advertisedImageInput} from "../../shared/model-image-input.ts";
 import {efforts} from "./routes.mjs";
 import catalog from "../../shared/browser-providers.json" with {type:"json"};
+import {grokTokenRates,openRouterTokenRates} from "../../shared/openrouter-catalog-price.ts";
 
 // Only the operator chooses origins. Never follow a credential-bearing redirect or
 // retry with another vendor. An API key is a billing credential, not an identity.
@@ -29,15 +30,43 @@ function connection(p,key,signal) {
     ...(payload ? {body:JSON.stringify(payload)} : {})
   });
 }
-const listPath = id=>id==="openrouter"?"/models/user":"/models";
+const listPath = id=>id==="openrouter"?"/models/user":id==="grok"?"/language-models":"/models";
+// Anthropic paginates the credential-scoped model list. Construct cursors on the
+// fixed provider origin, never follow a URL supplied in a response.
+async function catalogRows(p,call) {
+  const path=listPath(p.id);
+  let next=path, data=[], cursors=new Set();
+  while(next) {
+    const response=await call(next);
+    if(!response.ok) {
+      await response.body?.cancel();
+      return {status:response.status};
+    }
+    const page=await response.json();
+    const rows=p.id==="grok" ? page?.models ?? page?.data : page?.data;
+    if (!Array.isArray(rows)) return {status:502};
+    if (p.id==="grok") {
+      // This first-party endpoint can return a deployment ID plus key-visible aliases.
+      // Never infer an alias from an ID (nor a compatibility/price pair from another account).
+      for (const row of rows) {
+        data.push(row);
+        if (typeof row?.id==="string" && Array.isArray(row.aliases))
+          for (const alias of row.aliases.slice(0,64)) if (typeof alias==="string" && /^[a-z0-9][a-z0-9._-]{0,127}$/i.test(alias)) data.push({...row,id:alias});
+      }
+    } else data=data.concat(rows);
+    if (p.id!=="anthropic" || page.has_more!==true) break;
+    const cursor=page.last_id;
+    if (typeof cursor!=="string" || !cursor || cursor.length>200 || cursors.has(cursor) || cursors.size>=63)
+      return {status:502};
+    cursors.add(cursor);
+    next=path+"?limit=1000&after_id="+encodeURIComponent(cursor);
+  }
+  return {data};
+}
 async function discover(p,call) {
   // User-scoped OpenRouter results respect routing and privacy restrictions.
-  const res=await call(listPath(p.id));
-  if(!res.ok) {
-    await res.body?.cancel();
-    return {status:res.status};
-  }
-  return {ids:chatModels(p,await res.json())};
+  const payload=await catalogRows(p,call);
+  return payload.data ? {ids:chatModels(p,payload),automatic:chatModels(p,payload,true)} : {status:payload.status};
 }
 
 export async function checkConnection(data) {
@@ -60,9 +89,9 @@ export async function checkConnection(data) {
     if(!(await auth.json())?.data?.label)return {error:422};
     if(!auto) return {id:p.id,model:p.model,key};
   }
-  const {ids,status}=await discover(p,call);
+  const {ids,status,automatic}=await discover(p,call);
   if(status===429)return {error:429};
-  let model=ids?.[0];
+  let model=(!auto && ids?.includes(data.model??p.model) ? data.model??p.model : automatic?.[0]);
   if(!model && p.id==="openai" && [403,404].includes(status)){
     // A restricted project can sometimes retrieve only an individual model.
     const check=await call("/models/"+encodeURIComponent(p.model));
@@ -91,6 +120,7 @@ export async function answer({id,model,key,effort},instructions,messages,report=
     ? {output_config:{effort}}
     : reasoningBody({wire:id==="openai" || id==="openrouter" ? "nested":"flat",
       choices:levels.map(id=>({id,label:id}))},effort);
+  if (id==="openrouter" && effort!==undefined) thinking.provider={require_parameters:true};
   const input=messages.map(m=>{
     const role=m.role==="bot"?"assistant":"user";
     if (!m.webImage || role!=="user") return {role,content:m.text};
@@ -128,8 +158,8 @@ export async function answer({id,model,key,effort},instructions,messages,report=
 // can accept this adapter's normal text request, never image, audio or live IDs.
 const textFamilies = {
   openai: /^(?:gpt-(?:4o|4\.1|(?:[5-9]|[1-9]\d{1,2})(?:\.\d+)?)(?:-(?:mini|nano|pro|luna|sol|terra|astra))?|o[134](?:-mini)?)(?:-\d{4}-\d{2}-\d{2})?$/,
-  anthropic: /^claude-(sonnet|haiku|opus)-[\w.-]+$/,
-  gemini: /^gemini-[\d.]+-(?:flash(?:-lite)?|pro)(?:-preview(?:-\d{2}-\d{2})?)?$/,
+  anthropic: /^claude-(sonnet|haiku|opus|fable)-[\w.-]+$/,
+  gemini: /^gemini-(?:helium|[\d.]+-(?:flash(?:-lite)?|pro|neon|carbon|argon|hydrogen)(?:-preview(?:-\d{2}-\d{2})?)?)$/,
   grok: /^grok-(?:vision-beta|[\d.]+)(?:-(?:vision|fast|mini|fast-(?:non-)?reasoning))?$/,
   deepseek: /^deepseek-(?:chat|reasoner|flash|v[\d.]+(?:-flash|-pro)?)$/,
   mistral: /^(?:pixtral-(?:12b|large)|mistral-(?:small|medium|large)|magistral-(?:small|medium)|ministral-\d+b)-latest$/,
@@ -140,7 +170,7 @@ const textFamilies = {
   minimax: /^minimax-m[\d.]+(?:-highspeed|-flash|-lightning)?$/i,
   openrouter: /^(?:openai\/gpt-|anthropic\/claude-|google\/gemini-|qwen\/qwen|deepseek\/deepseek-|x-ai\/grok-|minimax\/minimax-m|z-ai\/glm-)[\w.-]+(?::free)?$/i,
 };
-export function chatModels(p, payload) {
+export function chatModels(p, payload, automatic=false) {
   const usable = textFamilies[p.id];
   if (!Array.isArray(payload?.data) || !usable) return [];
   const models = new Map();
@@ -149,54 +179,90 @@ export function chatModels(p, payload) {
     const id=item.id.replace(/^models\//,"");
     if (id==="kimi-k2.5" || id==="gemini-2.5-flash" || id==="deepseek-v4-flash") continue;
     if (/(?:codex|computer-use|deep-research|search-api|transcri|healthcare|instruct-search|robotics)/i.test(id)) continue;
-    const vision = advertisedImageInput(item) === true && /^[-a-z0-9.]+\/[-a-z0-9.]+(?::free)?$/i.test(id) && p.id==="openrouter";
-    if (id.length>100 || (!usable.test(id) && !vision) || /(?:image|audio|tts|video|realtime|embed|moderation|preview-search|rerank|instruct-search|asr|omni|ocr|translat|guard|voice|live|speech)/i.test(id)) continue;
+    const inputs=item.architecture?.input_modalities ?? item.input_modalities;
+    const outputs=item.architecture?.output_modalities ?? item.output_modalities;
+    const metadataId=(p.id==="openrouter" && /^[-a-z0-9._]+\/[-a-z0-9._]+(?::[a-z0-9-]+)?$/i.test(id)) ||
+      (p.id==="grok" && /^(?:grok-[a-z0-9._-]+|latest)$/i.test(id));
+    const textRoute=metadataId && Array.isArray(inputs) && inputs.includes("text") && Array.isArray(outputs) && outputs.includes("text");
+    if (id.length>128 || (!usable.test(id) && !textRoute) || /(?:image|audio|tts|video|realtime|embed|moderation|preview-search|rerank|instruct-search|asr|omni|ocr|translat|guard|voice|live|speech)/i.test(id)) continue;
     const modes=[item.architecture?.output_modalities ?? item.output_modalities,item.architecture?.input_modalities ?? item.input_modalities];
     if (modes.some(m=>m!==undefined && (!Array.isArray(m)||!m.includes("text"))) || item.capabilities?.completion_chat===false) continue;
-    models.set(id,{id,created:item.created});
+    const created=catalogCreation(item);
+    models.set(id,{id,created});
   }
-  // Prefer current aliases, keeping a dated version if no such alias exists.
-  return prioritized(p.id,[...models.values()]).filter(id=>!/-\d{4}-\d\d-\d\d$/.test(id)||!models.has(id.slice(0,-11)))
-    .slice(0,170);
+  return prioritized(p.id,[...models.values()],{automatic,preferred:p.model});
 }
 
 const recent = new Map();
+async function cachedSlot(id,key) {
+  return id+":"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key)))).join(".");
+}
+// No extra provider call on the initial paint. A routing aggregator must have explicitly advertised the mode on this key.
+export async function firstChatEffort(info) {
+  const p=provider(info?.id);
+  if (!p || !info.key || !info.model) return;
+  let cached=recent.get(await cachedSlot(p.id,info.key));
+  if (cached?.pending) cached=await cached.pending;
+  if(cached && (!cached.verified || !cached.ids.includes(info.model))) return;
+  const levels=cached && cached.until>Date.now() ? cached.supported.get(info.model) : undefined;
+  return (levels ?? (p.id==="openrouter" ? [] : efforts(p.id,info.model))).includes("medium") ? "medium" : undefined;
+}
+const unavailableCatalog = (status) => ({ids:[],supported:new Map(),images:new Map(),prices:new Map(),verified:false,status,until:Date.now()+15000});
 export async function availableCatalog(info, fresh=false) {
   const p = provider(info.id);
+  if (!p || typeof info.key!=="string") return unavailableCatalog(400);
   const key = info.key;
-  const slot = p.id+":"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key)))).join(".");
+  const slot = await cachedSlot(p.id,key);
   const old=recent.get(slot);
+  if (!fresh && old?.pending) return old.pending;
   if (!fresh && old?.until>Date.now()) return old;
-  try {
-    const res=await connection(p,key)(listPath(p.id));
-    if (res.ok) {
-      const payload=await res.json();
-      const ids=chatModels(p,payload);
-      if (ids.length) {
-        if (recent.size>=128) recent.delete(recent.keys().next().value);
-        const supported = new Map(), images = new Map();
-        const allowed = new Set(ids);
-        for (const row of payload.data) {
-          const id=row?.id?.replace?.(/^models\//,"");
-          if (!allowed.has(id)) continue;
-          const vision=advertisedImageInput(row);
-          if (vision!==undefined) images.set(id,vision);
-          const caps = advertisedReasoning(row);
-          if (p.id==="openrouter") {
-            const nested = row.supported_parameters?.includes?.("reasoning");
-            const choices = nested && caps ? caps.choices.map(c=>c.id) : [];
-            supported.set(row.id, API_EFFORTS.filter(level=>choices.includes(level)));
-          } else if (caps && !caps.inferred) {
-            supported.set(row.id,efforts(p.id,row.id).filter(level=>caps.choices.some(c=>c.id===level)));
+  const entry={};
+  if (!old && recent.size>=128) recent.delete(recent.keys().next().value);
+  recent.set(slot,entry);
+  entry.pending=(async()=>{
+    let result=unavailableCatalog();
+    try {
+      const payload=await catalogRows(p,connection(p,key));
+      if (payload.data) {
+        const ids=chatModels(p,payload);
+        if (ids.length) {
+          const supported = new Map(), images = new Map(), prices = new Map();
+          const allowed = new Set(ids);
+          const conflicts=new Set(), seen=new Set();
+          for (const row of payload.data) {
+            const id=row?.id?.replace?.(/^models\//,"");
+            if (!allowed.has(id)) continue;
+            if(seen.has(id)) { conflicts.add(id); continue; } seen.add(id);
+            const vision=advertisedImageInput(row);
+            if (vision!==undefined) images.set(id,vision);
+            const caps = advertisedReasoning(row);
+            if (p.id==="openrouter") {
+              const price=openRouterTokenRates(row.pricing);
+              if (price) prices.set(id,{...price,expiresAt:Date.now()+86400000});
+              const nested = Array.isArray(row.supported_parameters) && row.supported_parameters.includes("reasoning");
+              const choices = nested && caps && !caps.inferred ? caps.choices.map(c=>c.id) : [];
+              supported.set(id, API_EFFORTS.filter(level=>choices.includes(level)));
+            } else if (p.id==="grok") {
+              const price=grokTokenRates(row);
+              if (price) prices.set(id,{...price,expiresAt:Date.now()+86400000});
+              if (caps && !caps.inferred) supported.set(id,efforts(p.id,id).filter(level=>caps.choices.some(c=>c.id===level)));
+            } else if (caps && !caps.inferred) {
+              supported.set(id,efforts(p.id,id).filter(level=>caps.choices.some(c=>c.id===level)));
+            }
           }
+          // Conflicting duplicates cannot grant additional capabilities or prices.
+          const usableIds=ids.filter(id=>!conflicts.has(id));
+          for (const id of conflicts) {supported.delete(id);images.delete(id);prices.delete(id);}
+          if (usableIds.length) result={ids:usableIds,defaultModel:chatModels(p,payload,true).find(id=>!conflicts.has(id)),supported,images,prices,verified:true,until:Date.now()+120000};
         }
-        const result={ids,supported,images,until:Date.now()+120000};
-        recent.set(slot,result);
-        return result;
-      }
-    } else await res.body?.cancel();
-  } catch { /* Restricted projects may only permit sending to the verified default. */ }
-  return {ids:[info.model],supported:new Map()};
+      } else result=unavailableCatalog(payload.status);
+    } catch { /* No guessed selectable model after a failed account-catalog check. */ }
+    const newest=recent.get(slot);
+    if(newest!==entry) return newest?.pending ?? newest ?? unavailableCatalog();
+    recent.set(slot,result);
+    return result;
+  })();
+  return entry.pending;
 }
 
 export async function availableModels(info, fresh=false) {

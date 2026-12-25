@@ -51,11 +51,15 @@ export function desktop(path, owner, user, selection, preferences, models) {
   }
 }
 
-export function webInstance(choice,model,models,connected=true,supported=new Map(),images=new Map()) {
+export function webInstance(choice,model,models,connected=true,supported=new Map(),images=new Map(),prices=new Map(),catalogState) {
+  const offered=models ?? [model];
+  const unconfirmed=catalogState && !catalogState.verified;
+  const selected=offered.includes(model) ? model : catalogState ? catalogState.defaultModel??"" : offered[0]||"";
   return {
       instanceId:choice.id,driverKind:"openai-compat",displayName:choice.service,access:"api",
-      snapshot:connected ? {state:"available",authenticated:true,billing:"metered",account:{method:"api-key"}} : {state:"unavailable",reason:"Connect your API key"},
-      models:{default:models?.includes(model) ? model : models?.[0] || model,options:(models || [model]).map(id=>({id,label:id,effortLevels:catalogEfforts(choice.id,id,supported),webImageInput:images.get(id)??imageInput(choice.id,id)}))},capabilities:{backgroundText:true,composioMcp:true},
+      snapshot:connected ? {state:"available",authenticated:!(unconfirmed && [401,403].includes(catalogState.status)),...(unconfirmed && {unverified:true}),billing:"metered",account:{method:"api-key"}} : {state:"unavailable",reason:"Connect your API key"},
+      ...(unconfirmed && {modelsUnconfirmed:true}),
+      models:{default:selected,otherModels:model && !offered.includes(model) ? [{id:model,label:model}] : [],options:offered.map(id=>({id,label:id,...(prices.has(id) && {tokenRates:prices.get(id)}),effortLevels:catalogEfforts(choice.id,id,supported),webImageInput:images.get(id)??imageInput(choice.id,id)}))},capabilities:{backgroundText:true,composioMcp:true},
       install:{docsUrl:choice.keys,settings:"connections",platform:"web"},
       cliCandidates:[],...(choice.id==="openai" && {icon:{kind:"preset",preset:"openai"}})
     };

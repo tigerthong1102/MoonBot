@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { InstanceProviderMark, PresetProviderMark } from "./ProviderIcons";
 import { hasSavedApiKey, needsCli, needsSignIn } from "./EngineSetup";
-import { MENU_META, MENU_ROW } from "./menu-recipe";
+import { MENU_META, MENU_ROW, SIMPLE_MENU_ROW } from "./menu-recipe";
 import { Select } from "./Select";
 
 type ModelOption = InstanceInfo["models"]["options"][number];
@@ -23,10 +23,11 @@ export function apiKeysLabel(instances: InstanceInfo[]): string {
   return t(instances.some(hasSavedApiKey) ? "model.addOrChangeApiKeys" : "model.addApiKeys");
 }
 
-export function ModelRow({ option, current, defaultId, botModel = false, instanceId, onPick }: {
+export function ModelRow({ option, current, defaultId, botModel = false, instanceId, guidance, onPick }: {
   option: ModelOption;
   current: boolean;
   defaultId: string;
+  guidance?: ReturnType<typeof import("@/lib/model-guidance").modelGuidance>;
   botModel?: boolean;
   /** Set when the row belongs to an account, so its star can change a favorite even when the model cannot be picked. */
   instanceId?: string;
@@ -48,18 +49,27 @@ export function ModelRow({ option, current, defaultId, botModel = false, instanc
       aria-label={blocked ? `${option.label} · ${reason}` : undefined}
       title={blocked ? reason : option.provider ? t("model.provider", { name: option.provider }) : undefined}
       onClick={onPick}
-      className={cn(MENU_ROW, star && "peer/row pe-8")}
+      className={cn(guidance ? SIMPLE_MENU_ROW : MENU_ROW, star && "peer/row pe-8")}
     >
-      <span className="min-w-0 flex-1 truncate">{modelOptionLabel(option)}</span>
-      {botModel && <span data-bot-model className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{t("model.botModelTag")}</span>}
-      {meta && <span className={MENU_META}>{meta}</span>}
-      {option.loaded && (
+      <span className="min-w-0 flex-1 text-start">
+        <span className="block truncate">{modelOptionLabel(option)}</span>
+        {guidance?.strength && <small className="block text-[12px] leading-4 text-ink-secondary">{guidance.strength}</small>}
+        {guidance && meta && <span className="block break-words text-[11px] text-ink-secondary">{meta}</span>}
+        {guidance && botModel && <span data-bot-model className="block text-[11px] text-ink-secondary">{t("model.botModelTag")}</span>}
+        {guidance && option.loaded && <span className="block text-[11px] text-ink-secondary">{t("model.loadedNow")}</span>}
+      </span>
+      {guidance && <span data-model-price-column className="w-[45%] min-w-0 shrink-0 text-end tabular-nums">
+        {guidance.rates.map((line,i)=><small key={i} data-model-rate className="block break-words text-[12px] leading-4 text-ink">{line}</small>)}
+      </span>}
+      {!guidance && botModel && <span data-bot-model className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{t("model.botModelTag")}</span>}
+      {!guidance && meta && <span className={MENU_META}>{meta}</span>}
+      {!guidance && option.loaded && (
         <span className="flex shrink-0 items-center gap-1 text-[12px] leading-4 text-ink-tertiary">
           <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
           {t("model.loadedNow")}
         </span>
       )}
-      {current && <Check size={14} className="shrink-0 text-ink" aria-hidden="true" />}
+      <span className="flex size-3.5 shrink-0 items-center justify-center" aria-hidden="true">{current && <Check size={14} className="text-ink" />}</span>
     </button>
   );
   if (!star || !instanceId) return button;

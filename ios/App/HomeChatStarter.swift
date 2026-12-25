@@ -181,8 +181,13 @@ struct HomeChatStarter: View {
                     .accessibilityLabel(Text("Hide keyboard", tableName: "ChiefAvatar"))
                     .accessibilityIdentifier("home-chat-hide-keyboard")
                 }
-                TextField(session.homeChief.map { AppLanguage.message("Ask \($0.name)") }
-                          ?? AppLanguage.message("Message"), text: $draft, axis: .vertical)
+                let hint = session.homeChief.map { AppLanguage.message("Ask \($0.name)") }
+                    ?? AppLanguage.message("Message")
+                TextField(text: $draft,
+                          prompt: Text(verbatim: hint).foregroundColor(scheme == .dark ? Color(white: 0.68) : Color(white: 0.38)),
+                          axis: .vertical) {
+                    Text(verbatim: hint)
+                }
                     .lineLimit(1...5)
                     .font(.body)
                     .padding(.vertical, 9)

@@ -36,15 +36,15 @@ function CommandLine({ command, inline = false }: { command: string; inline?: bo
   const { state, copy } = useCopyFeedback(command);
   if (inline) {
     return <span className="flex min-w-0 items-center gap-2 rounded-lg bg-ink/[0.05] py-1 ps-3 pe-1">
-      <code className="min-w-0 flex-1 py-1.5 font-mono text-[12px] leading-4 text-ink">{command}</code>
-      <button type="button" onClick={copy} aria-label={t(state === "copied" ? "connect.copied" : "connect.copy")} title={t("connect.copy")} className="ui-icon-button shrink-0">
+      <code dir="ltr" className="min-w-0 flex-1 py-1.5 font-mono text-[12px] leading-4 text-ink">{command}</code>
+      <button type="button" onClick={copy} aria-label={t(state === "copied" ? "connect.copied" : "connect.copy")} title={t("connect.copy")} className="ui-icon-button shrink-0 max-sm:min-h-11 max-sm:min-w-11">
         {state === "copied" ? <Check size={14} aria-hidden="true" className="text-success" /> : <Copy size={14} aria-hidden="true" />}
       </button>
     </span>;
   }
-  return <span className="flex items-center gap-2">
-    <code className="min-w-0 truncate rounded-md bg-inset px-2 py-1 font-mono text-[12px] text-ink">{command}</code>
-    <button type="button" onClick={copy} className="text-[12px] font-medium text-accent-text hover:underline">{t(state === "copied" ? "connect.copied" : "connect.copy")}</button>
+  return <span className="flex flex-wrap items-center gap-2">
+    <code dir="ltr" className="min-w-0 max-w-full whitespace-normal rounded-md bg-inset px-2 py-1 font-mono text-[12px] text-ink">{command}</code>
+    <button type="button" onClick={copy} className="max-w-full text-start text-[12px] font-medium text-accent-text hover:underline max-sm:min-h-11 max-sm:min-w-11">{t(state === "copied" ? "connect.copied" : "connect.copy")}</button>
   </span>;
 }
 
@@ -144,17 +144,19 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
   const showCode = inline ? movedCode || (codeAsked && (!canProbe || Boolean(found))) || (codeAsked && CODE_PROBLEMS.has(problemKind ?? "")) : codeAsked;
   const codeProblem = inline && showCode && CODE_PROBLEMS.has(problemKind ?? "");
   const problemId = useId();
+  const exampleId = useId();
   useEffect(() => { if (shownProblem && inline) problemLine.current?.scrollIntoView?.({ block: "nearest" }); }, [shownProblem, inline]);
   const codeOnlyHint = movedCode && !address.trim();
   return <form data-place-add={connect ? "connect-server" : "own-server"} onSubmit={(event) => void submit(event)} className={cn("flex flex-col gap-4", !inline && "px-[30px] pb-[26px] pt-7")}>
     {onBack && <div><BackLink label={t("rail.back")} onClick={onBack} /></div>}
     {!inline && <Heading title={connect ? t("rail.connectTitle", { name: connect.name }) : start?.title ?? t("connect.otherTitle")} sub={t(connect ? "connect.signedInLede" : "connect.lede")} />}
     <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink">{t("connect.address")}
-      <input data-autofocus={start?.locked ? undefined : true} data-own-server-link value={address} disabled={busy} readOnly={start?.locked === true} onChange={(event) => { if (!start?.locked) typeAddress(event.target.value, (event.nativeEvent as InputEvent).inputType === "insertFromPaste"); }}
-        placeholder={t("connect.addressPlaceholder")} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} aria-invalid={(Boolean(shownProblem) && !codeProblem) || undefined}
-        aria-describedby={inline && shownProblem && !codeProblem ? problemId : undefined}
-        className={inline ? cn(SETTINGS_INPUT, "font-normal") : "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] font-normal text-ink outline-none focus:border-accent/50"} />
+      <input data-autofocus={start?.locked ? undefined : true} data-own-server-link dir="ltr" value={address} disabled={busy} readOnly={start?.locked === true} onChange={(event) => { if (!start?.locked) typeAddress(event.target.value, (event.nativeEvent as InputEvent).inputType === "insertFromPaste"); }}
+        autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} aria-invalid={(Boolean(shownProblem) && !codeProblem) || undefined}
+        aria-describedby={inline && shownProblem && !codeProblem ? problemId : start?.locked ? undefined : exampleId}
+        className={inline ? cn(SETTINGS_INPUT, "font-normal max-sm:min-h-11") : "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] font-normal text-ink outline-none focus:border-accent/50 max-sm:min-h-11"} />
     </label>
+    {!start?.locked && <p id={exampleId} data-connect-example="" dir="ltr" className="-mt-2 text-[12px] leading-4 text-ink-secondary [overflow-wrap:anywhere]">{t("connect.addressPlaceholder")}</p>}
     {!start?.locked && peers.length > 0 && <div data-tailscale-peers="" className="-mt-2 flex flex-col gap-1.5">
       <span className="text-[12px] text-ink-secondary">{t("connect.tailscalePeersLabel")}</span>
       <div className="flex flex-wrap gap-1.5">{peers.map((peer) => {
@@ -167,10 +169,10 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
               window.setTimeout(() => codeField.current?.focus(), 0);
             }
           }}
-          className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] transition-colors duration-[120ms] motion-reduce:transition-none",
+          className={cn("inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] transition-colors max-sm:min-h-11 max-sm:min-w-11 duration-[120ms] motion-reduce:transition-none",
             selected ? "border-accent/60 bg-accent/10 text-ink" : "border-hairline/40 bg-inset text-ink-secondary hover:border-hairline/70 hover:text-ink")}>
           {peer.found && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />}
-          <span>{peer.found?.label ?? peer.hostName}</span>
+          <bdi className="min-w-0 [overflow-wrap:anywhere]">{peer.found?.label ?? peer.hostName}</bdi>
           {peer.probing && <Loader2 size={11} aria-hidden="true" className="shrink-0 motion-safe:animate-spin text-ink-tertiary" />}
         </button>;
       })}</div>
@@ -184,13 +186,13 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
       {inline ? <Check size={14} aria-hidden="true" className="shrink-0 text-success" /> : "✓"} {found.version ? t("connect.found", { name: found.label, version: found.version }) : found.label}{!inline && <> · {t(TRANSPORT_KEY[found.transport])}</>}
     </p>}
     {showCode && <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink">{t("connect.code")}
-      <input ref={codeField} data-autofocus={start?.locked ? true : undefined} data-own-server-code value={code} disabled={busy} onChange={(event) => { setCode(event.target.value); setFailure(null); setFailureKind(null); }}
+      <input ref={codeField} data-autofocus={start?.locked ? true : undefined} data-own-server-code dir={inline && !code ? undefined : "ltr"} value={code} disabled={busy} onChange={(event) => { setCode(event.target.value); setFailure(null); setFailureKind(null); }}
         aria-invalid={codeProblem || undefined} aria-describedby={codeProblem ? problemId : undefined}
         placeholder={inline ? t("connect.codeFromServer") : "7KQ2-M9XD-H4TP"} autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false}
-        className={inline ? cn(SETTINGS_INPUT, "font-mono font-normal placeholder:font-sans") : "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 font-mono text-[14px] font-normal text-ink outline-none focus:border-accent/50"} />
+        className={inline ? cn(SETTINGS_INPUT, "font-mono font-normal placeholder:font-sans placeholder:text-ink/80 max-sm:min-h-11") : "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 font-mono text-[14px] font-normal text-ink outline-none placeholder:text-ink/80 focus:border-accent/50 max-sm:min-h-11"} />
       {codeProblem && <span ref={problemLine} id={problemId} role="alert" data-connect-problem="code" className="text-[13px] font-normal leading-[18px] text-danger">{shownProblem}</span>}
-      <span className="flex flex-col gap-1 text-[12px] font-normal text-ink-secondary">{t("connect.noCode")}<CommandLine command={PAIR_COMMAND} inline={inline} /></span>
     </label>}
+    {showCode && <div className="-mt-2 flex flex-col gap-1 text-[12px] font-normal text-ink-secondary">{t("connect.noCode")}<CommandLine command={PAIR_COMMAND} inline={inline} /></div>}
     {/* The question after pairing lives here: on, a server of the person's own may use this computer once paired. */}
     {!start?.locked && address.trim() && (!inline || !canProbe || found) && <AddFormLendSwitch address={address} />}
     {shownProblem && !inline && <p role="alert" data-connect-problem className="text-[13px] text-danger">{shownProblem}</p>}
@@ -200,7 +202,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     {found && expect && nameKey(found.label) !== nameKey(expect) && <p data-connect-other-server="" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-ink">
       <CircleAlert size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{t("servers.pairAgainOther", { found: found.label, name: expect })}
     </p>}
-    <div className="flex flex-wrap items-center gap-2"><button type="submit" data-own-server-connect disabled={busy || !address.trim() || (canProbe && !found)} className="ui-button ui-button-primary inline-flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2"><button type="submit" data-own-server-connect disabled={busy || !address.trim() || (canProbe && !found)} className="ui-button ui-button-primary inline-flex max-w-full items-center gap-2 whitespace-normal [overflow-wrap:anywhere] max-sm:min-h-11 max-sm:min-w-11">
       {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}{found ? t("connect.to", { name: found.label }) : t("rail.connect")}
     </button>{aside}</div>
   </form>;

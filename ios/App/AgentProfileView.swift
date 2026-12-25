@@ -72,11 +72,12 @@ struct AgentProfileView: View {
             seen.insert(instance.models.default)
             choices.append(ModelChoice(
                 id: instance.models.default,
-                label: defaultOption?.label ?? instance.models.default
+                label: defaultOption?.label ?? instance.models.default,
+                tokenRates: instance.displayTokenRates(defaultOption)
             ))
         }
         for option in instance.models.options + (instance.models.otherModels ?? []) where seen.insert(option.id).inserted {
-            choices.append(ModelChoice(id: option.id, label: option.label))
+            choices.append(ModelChoice(id: option.id, label: option.label, tokenRates: instance.displayTokenRates(option)))
         }
         if !selectedModelID.isEmpty, seen.insert(selectedModelID).inserted {
             choices.append(ModelChoice(id: selectedModelID, label: selectedModelID))
@@ -138,20 +139,15 @@ struct AgentProfileView: View {
                             let choices = selectedModelChoices
                             let offered = selectedInstance?.models.chatChoices(includeDefault: !session.isMobileAccount) ?? []
                             Group {
-                                if choices.count > 12 {
-                                    NavigationLink {
-                                        ModelSearchList(choices: choices, offered: offered, selected: $selectedModelID)
-                                    } label: {
+                                NavigationLink {
+                                    ModelSearchList(choices: choices, offered: offered, selected: $selectedModelID)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 8) {
                                         LabeledContent("Model", value: choices.first { $0.id == selectedModelID }?.label ?? selectedModelID)
-                                    }
-                                } else {
-                                    Picker("Model", selection: $selectedModelID) {
-                                        ForEach(choices) { option in
-                                            Text(option.label).tag(option.id)
-                                                .disabled(!offered.contains(option.id))
-                                        }
+                                        ModelPriceRows(rates: offered.contains(selectedModelID) ? choices.first { $0.id == selectedModelID }?.tokenRates : nil)
                                     }
                                 }
+                                .disabled(choices.isEmpty)
                             }
                             .disabled(selectedInstance?.snapshot.isAvailable != true)
 
@@ -542,9 +538,10 @@ struct AgentProfileView: View {
 
 extension ModelCatalog {
     func chatChoices(includeDefault: Bool) -> Set<String> {
-        var ids = Set(options.map(\.id))
+        var ids = Set(options.filter { !$0.isBlockedForChat }.map(\.id))
         if includeDefault { ids.insert(self.default) }
         ids.subtract(otherModels?.map(\.id) ?? [])
+        ids.subtract(options.filter(\.isBlockedForChat).map(\.id))
         return ids.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }
@@ -552,6 +549,7 @@ extension ModelCatalog {
 struct ModelChoice: Identifiable {
     let id: String
     let label: String
+    var tokenRates: ModelTokenRates? = nil
 
     func matches(_ query: String) -> Bool {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -573,15 +571,20 @@ private struct ModelSearchList: View {
                 selected = option.id
                 dismiss()
             } label: {
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(verbatim: option.label)
-                        if option.id != option.label {
-                            Text(verbatim: option.id).font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(verbatim: option.label)
+                            if option.id != option.label {
+                                Text(verbatim: option.id).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
+                        Spacer()
+                        Image(systemName: "checkmark")
+                            .opacity(selected == option.id ? 1 : 0)
+                            .accessibilityHidden(true)
                     }
-                    Spacer()
-                    if selected == option.id { Image(systemName: "checkmark") }
+                    ModelPriceRows(rates: offered.contains(option.id) ? option.tokenRates : nil)
                 }
                 .contentShape(Rectangle())
             }
@@ -593,6 +596,74 @@ private struct ModelSearchList: View {
         .navigationTitle("Model")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+    }
+}
+
+// Display-only pricing metadata. A missing or expired quote is never a free price.
+struct ModelPriceDisplay {
+    let input: String?
+    let output: String?
+    let contextLimit: Int?
+
+    init(rates: ModelTokenRates?, locale: Locale, now: Date) {
+        guard let rates, rates.isFresh(at: now) else {
+            input = nil
+            output = nil
+            contextLimit = nil
+            return
+        }
+        func amount(_ value: Double) -> String {
+            if value > 0 && value < 0.000001 {
+                return String(format: "%.3e", locale: locale, value)
+            }
+            return value.formatted(.number.locale(locale).precision(.significantDigits(1...12)))
+        }
+        func price(_ min: Double, _ max: Double?) -> String {
+            let lower = amount(min)
+            let range = max.flatMap { $0 != min ? lower + "–" + amount($0) : nil } ?? lower
+            return (rates.estimated == true ? "≈" : "") + range
+        }
+        input = price(rates.inputUsdPerMillion, rates.maxInputUsdPerMillion)
+        output = price(rates.outputUsdPerMillion, rates.maxOutputUsdPerMillion)
+        contextLimit = rates.maxContextExclusive
+    }
+}
+
+private struct ModelPriceRows: View {
+    let rates: ModelTokenRates?
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let now = Date()
+        let expiry = rates?.expiresAt.flatMap { $0.isFinite ? Date(timeIntervalSince1970: $0 / 1000) : nil }
+        TimelineView(.explicit([now] + (expiry.map { $0 > now ? [$0] : [] } ?? []))) { _ in
+            let display = ModelPriceDisplay(rates: rates, locale: locale, now: Date())
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text("INPUT")
+                    Spacer(minLength: 12)
+                    if let input = display.input { Text(verbatim: input).monospacedDigit() }
+                    else { Text("Unknown") }
+                }
+                HStack {
+                    Text("OUTPUT")
+                    Spacer(minLength: 12)
+                    if let output = display.output { Text(verbatim: output).monospacedDigit() }
+                    else { Text("Unknown") }
+                }
+                if display.input != nil {
+                    Text("USD / 1M tokens")
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    if let cap = display.contextLimit {
+                        Text("Input tokens below \(cap.formatted(.number.locale(locale)))")
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 

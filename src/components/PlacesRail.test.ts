@@ -367,7 +367,7 @@ it("Connect to another computer takes an address and a code typed apart: a code 
   expect(form.querySelector('[role="alert"]')?.textContent).toBe("Can't reach 192.168.1.20:8799. Check the server is running and reachable from this computer.");
   workspaces.add.mockResolvedValueOnce({ outcome: "connected", label: "kitchen-box" });
   await submit(form);
-  expect(workspaces.add.mock.calls.at(-1)).toEqual(["link", "192.168.1.20:8799", "ABCD-EFGH-JKLM"]);
+  expect(workspaces.add.mock.calls.at(-1)).toEqual(["link", "http://192.168.1.20:8799", "ABCD-EFGH-JKLM"]);
   expect(document.querySelector("[data-place-add-sheet]")).toBeNull();
 });
 

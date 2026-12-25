@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, typ
 import { Building2, Check, CircleAlert, Cloud, Copy, Laptop, Loader2, Server, UserRound, X } from "lucide-react";
 import type { CloudSwatch } from "../../electron/cloud-list.mjs";
 import type { RailAddChoices, RailPlace } from "../../electron/cloud-rail.mjs";
-import { EXAMPLE_ADDRESS, parseServerInput } from "../../electron/server-address.mjs";
+import { EXAMPLE_ADDRESS, pairingPageUrl, parseServerInput } from "../../electron/server-address.mjs";
 import { CONNECT_PROBLEM_KEYS, type ServerProbe, type ServerProbeProblem } from "../../electron/server-probe.mjs";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
@@ -80,7 +80,9 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
   const [address, setAddress] = useState(start?.address ?? "");
   const [code, setCode] = useState("");
   const [movedCode, setMovedCode] = useState(false);
-  const [probe, setProbe] = useState<ServerProbe | null>(null);
+  const [lendOrigin, setLendOrigin] = useState<string | null>(null);
+  const [checked, setChecked] = useState<{ address: string; code: string; result: ServerProbe } | null>(null);
+  const probe = checked?.address === address.trim() ? checked.result : null;
   const [probing, setProbing] = useState(false);
   const [asks, setAsks] = useState(0);
   const problemLine = useRef<HTMLParagraphElement>(null);
@@ -95,13 +97,19 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
   const linkHasCode = parsed.ok && !code.trim() && (parsed.code !== null || parsed.credential !== null);
   const codeAsked = movedCode || (address.trim() !== "" && !linkHasCode && !(parsed.ok === false && parsed.problem === "codeOnly"));
   useEffect(() => {
-    if (!canProbe || !address.trim()) { setProbe(null); setProbing(false); return; }
+    if (!canProbe || !address.trim()) { setChecked(null); setProbing(false); return; }
     let current = true;
     setProbing(true);
     const timer = window.setTimeout(() => {
+      const accept = (result: ServerProbe) => {
+        if (!current) return;
+        setChecked({ address: address.trim(), code, result });
+        if (result.outcome === "found") setMovedCode(false);
+        setLendOrigin((origin) => result.outcome === "found" && result.origin === origin ? origin : null);
+      };
       void workspaces!.probe!(address, code)
-        .then((found) => { if (current) setProbe(found); })
-        .catch(() => { if (current) setProbe({ outcome: "problem", problem: "unreachable", host: hostOf(address, code) }); })
+        .then(accept)
+        .catch(() => accept({ outcome: "problem", problem: "unreachable", host: hostOf(address, code) }))
         .finally(() => { if (current) setProbing(false); });
     }, 400);
     return () => { current = false; window.clearTimeout(timer); };
@@ -109,6 +117,11 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
   const typeAddress = (value: string, pasted: boolean) => {
     setFailure(null); setFailureKind(null);
     const read = parseServerInput(value);
+    if (value.trim() !== address.trim()) {
+      setChecked(null);
+      setLendOrigin(null);
+      if (!movedCode) setCode("");
+    }
     if (!read.ok && read.problem === "codeOnly" && read.code) {
       setCode(read.code);
       setAddress("");
@@ -119,14 +132,27 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     if (pasted && read.ok && read.code === null && read.credential === null) window.setTimeout(() => codeField.current?.focus(), 0);
   };
   const found = probe?.outcome === "found" ? probe : null;
+  const ready = Boolean(address.trim()) && !busy && (!canProbe || (found && checked?.code === code));
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!address.trim() || busy || (canProbe && !found)) return;
+    if (!ready) return;
     track("rail_add", { step: "link" });
     setBusy(true);
     setFailure(null); setFailureKind(null);
+    const wish = window.ogb?.lendComputer?.wish;
+    const target = !start?.locked && found?.origin;
+    const attempt = target && lendOrigin === target ? crypto.randomUUID() : undefined;
+    const input = found?.origin && parsed.ok && parsed.candidates.length > 1
+      ? pairingPageUrl(found.origin, code.trim() ? null : parsed.code ?? parsed.credential)
+      : address.trim();
+    let connected = false;
     try {
-      const result = await workspaces?.add?.("link", address.trim(), code.trim());
+      if (target && wish) {
+        if (attempt) await wish(target, true, attempt);
+        else await wish(target, false).catch(() => {});
+      }
+      const result = await workspaces?.add?.("link", input, code.trim());
+      connected = typeof result === "object" ? result?.outcome === "connected" : result === true;
       if (result && typeof result === "object") {
         if (result.outcome === "connected") onConnected();
         else if (result.outcome === "problem") { setFailure(problemText(result.problem, result.host)); setFailureKind(result.problem); }
@@ -134,6 +160,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     } catch (error) {
       setFailure(error instanceof Error && error.message ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : problemText("notAnAddress"));
     } finally {
+      if (!connected && target && wish && attempt) await wish(target, false, attempt).catch(() => {});
       setBusy(false);
     }
   };
@@ -156,7 +183,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
         aria-describedby={inline && shownProblem && !codeProblem ? problemId : start?.locked ? undefined : exampleId}
         className={inline ? cn(SETTINGS_INPUT, "font-normal max-sm:min-h-11") : "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] font-normal text-ink outline-none focus:border-accent/50 max-sm:min-h-11"} />
     </label>
-    {!start?.locked && <p id={exampleId} data-connect-example="" dir="ltr" className="-mt-2 text-[12px] leading-4 text-ink-secondary [overflow-wrap:anywhere]">{t("connect.addressPlaceholder")}</p>}
+    {!start?.locked && <p id={exampleId} data-connect-example="" className="-mt-2 text-[12px] leading-4 text-ink-secondary [overflow-wrap:anywhere]">{t("connect.addressPlaceholder")}</p>}
     {!start?.locked && peers.length > 0 && <div data-tailscale-peers="" className="-mt-2 flex flex-col gap-1.5">
       <span className="text-[12px] text-ink-secondary">{t("connect.tailscalePeersLabel")}</span>
       <div className="flex flex-wrap gap-1.5">{peers.map((peer) => {
@@ -165,7 +192,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
           onClick={() => {
             typeAddress(peer.address, false);
             if (peer.found) {
-              setProbe(peer.found);
+              setChecked({ address: peer.address.trim(), code: "", result: peer.found });
               window.setTimeout(() => codeField.current?.focus(), 0);
             }
           }}
@@ -194,7 +221,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     </label>}
     {showCode && <div className="-mt-2 flex flex-col gap-1 text-[12px] font-normal text-ink-secondary">{t("connect.noCode")}<CommandLine command={PAIR_COMMAND} inline={inline} /></div>}
     {/* The question after pairing lives here: on, a server of the person's own may use this computer once paired. */}
-    {!start?.locked && address.trim() && (!inline || !canProbe || found) && <AddFormLendSwitch address={address} />}
+    {!start?.locked && found?.origin && <AddFormLendSwitch on={lendOrigin === found.origin} disabled={busy} onChange={(on) => setLendOrigin(on ? found.origin : null)} />}
     {shownProblem && !inline && <p role="alert" data-connect-problem className="text-[13px] text-danger">{shownProblem}</p>}
     {canProbe && probing && !found && !shownProblem && <p data-connect-checking className="inline-flex items-center gap-1.5 text-[13px] text-ink-secondary">
       <Loader2 size={13} className="animate-spin" aria-hidden="true" />{t("connect.checking")}
@@ -202,7 +229,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     {found && expect && nameKey(found.label) !== nameKey(expect) && <p data-connect-other-server="" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-ink">
       <CircleAlert size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{t("servers.pairAgainOther", { found: found.label, name: expect })}
     </p>}
-    <div className="flex flex-wrap items-center gap-2"><button type="submit" data-own-server-connect disabled={busy || !address.trim() || (canProbe && !found)} className="ui-button ui-button-primary inline-flex max-w-full items-center gap-2 whitespace-normal [overflow-wrap:anywhere] max-sm:min-h-11 max-sm:min-w-11">
+    <div className="flex flex-wrap items-center gap-2"><button type="submit" data-own-server-connect disabled={!ready} className="ui-button ui-button-primary inline-flex max-w-full items-center gap-2 whitespace-normal [overflow-wrap:anywhere] max-sm:min-h-11 max-sm:min-w-11">
       {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}{found ? t("connect.to", { name: found.label }) : t("rail.connect")}
     </button>{aside}</div>
   </form>;

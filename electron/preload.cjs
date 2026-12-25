@@ -914,7 +914,7 @@ const bridge = {
       ? ipcRenderer.invoke("lend:allow-screen", isLocalPage ? id : null) : Promise.reject(new Error("Use the button to allow this.")),
     choose: id => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("lend:choose", isLocalPage ? id : null) : Promise.reject(new Error("Use the button to choose this.")),
-    wish: isLocalPage ? (address, on) => ipcRenderer.invoke("lend:wish", String(address ?? ""), on === true) : undefined,
+    wish: isLocalPage ? (address, on, attempt) => ipcRenderer.invoke("lend:wish", String(address ?? ""), on === true, typeof attempt === "string" ? attempt : undefined) : undefined,
   },
   confirm: message => ipcRenderer.invoke("dialog:confirm", message),
   /** The window onto My Cloud once it is the person's home: this computer's screen while My Cloud can't be opened, and

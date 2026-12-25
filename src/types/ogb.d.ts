@@ -402,7 +402,7 @@ const __APP_VERSION__: string;
         choose?(id: string | null): Promise<boolean>;
         /** The add form's switch (this app's own page only): lend to the server about to be paired at `address` if it
          * turns out to be the person's own. */
-        wish?(address: string, on: boolean): Promise<boolean>;
+        wish?(address: string, on: boolean, attempt?: string): Promise<boolean>;
       };
       confirm(message: string): Promise<boolean>;
       getCapabilities(): Promise<DesktopCapabilities>;

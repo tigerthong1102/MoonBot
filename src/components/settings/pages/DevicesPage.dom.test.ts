@@ -69,7 +69,7 @@ function install(tailscaleProblem?: CompanionState["tailscaleProblem"]) {
     switch: vi.fn(async () => {}), forget: vi.fn(async () => ({ ok: true })), retry: vi.fn(async () => {}),
   };
   workspaces = {
-    probe: vi.fn(async (address: string) => (address.trim() ? { outcome: "found", label: "Garage NUC", version: "0.1.180", transport: "https" } : { outcome: "problem", problem: "empty" })),
+    probe: vi.fn(async (address: string) => (address.trim() ? { outcome: "found", origin: "https://maus.example.org", label: "Garage NUC", version: "0.1.180", transport: "https" } : { outcome: "problem", problem: "empty" })),
     add: vi.fn(async (how: string, address?: string) => {
       if (how !== "link") return;
       saved = [...saved, { id: "nuc", kind: "remote", name: "Garage NUC", origin: address }];
@@ -977,8 +977,10 @@ describe("Add a device, in the page", () => {
     expect($("[data-connect-found]")?.textContent).toContain("Garage NUC");
     expect($("[data-lend-add]")?.getAttribute("data-lend-add")).toBe("off");
     await click("[data-lend-add] [role=switch]");
-    expect(lendWish).toHaveBeenLastCalledWith("https://maus.example.org/pair#code=7KQ2-M9XD-H4TP", true);
+    expect(lendWish).not.toHaveBeenCalled();
     await click("[data-own-server-connect]");
+    expect(lendWish.mock.calls).toEqual([["https://maus.example.org", true, expect.any(String)]]);
+    expect(lendWish.mock.invocationCallOrder[0]).toBeLessThan(workspaces.add.mock.invocationCallOrder[0]!);
     expect(workspaces.add).toHaveBeenCalledWith("link", "https://maus.example.org/pair#code=7KQ2-M9XD-H4TP", "");
     expect($("[data-add-connected='place:nuc']")?.textContent).toContain("Garage NUC is connected");
   });

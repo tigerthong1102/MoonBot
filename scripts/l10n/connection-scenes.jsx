@@ -28,6 +28,7 @@ window.renderScene = async (code, view) => {
   if (start && document.querySelector("code")?.textContent !== "startupbot pair") throw Error("Missing pairing command " + code);
   const example = document.querySelector("[data-connect-example]");
   if (!start && (example?.textContent !== t("connect.addressPlaceholder") || link.getAttribute("aria-describedby") !== example.id)) throw Error("Missing address example " + code);
+  if (example && getComputedStyle(example).direction !== document.documentElement.dir) throw Error("Wrong example direction " + code);
   if (link.dir !== "ltr" || document.querySelector("label button")) throw Error("Ambiguous address or action " + code);
   if (view === "connectionInline" && input.placeholder !== t("connect.codeFromServer")) throw Error("Missing code hint " + code);
   if (input && view !== "connectionInline") {

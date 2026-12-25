@@ -4,6 +4,7 @@
 // before. Security: only this app's own page turns it on with no question; a server's own page (its Screen panel) gets
 // main's own popup first, which no page can draw or answer and which defaults to Not now. Stopping is one tap anywhere.
 import nativeText from "./native-text.cjs";
+import { DEFAULT_PORT, parseServerInput } from "./server-address.mjs";
 
 const OWN_CHECK_MS = 30_000;
 
@@ -139,24 +140,21 @@ export function installServerLending({ ipcMain, guard, sharing, dialogs, validat
     if (await own(env) && sharing().state(env.id).enabled === true) await allowScreen();
     return view(env);
   });
-  /** The add form's switch: lend to the server about to be paired at `host`, if it turns out to be the person's own. Only
-   * from this app's own page; used once, by the next pairing of that host within ten minutes. */
-  const wishes = new Map();
-  const hostOf = origin => { try { return new URL(origin).hostname.toLowerCase(); } catch { return ""; } };
-  ipcMain.handle("lend:wish", async (event, address, on) => {
+  // Consent belongs to a single verified origin, including its scheme and port.
+  let wish = null;
+  ipcMain.handle("lend:wish", async (event, address, on, attempt) => {
     if (!local(event)) throw new Error("These controls are only available in the main desktop window");
-    const host = hostOf(/^[a-z][a-z0-9+.-]*:\/\//i.test(String(address ?? "")) ? String(address) : `https://${address ?? ""}`);
-    if (!host) return false;
-    // One wish at a time: the form's address as typed so far, never each partial host on the way.
-    wishes.clear();
-    if (on === true) wishes.set(host, now());
+    if (on === true) wish = null;
+    const parsed = parseServerInput(address);
+    if (!parsed.ok) return false;
+    const [first, fallback] = parsed.candidates;
+    // Older forms supplied a bare LAN address for the default HTTP server.
+    const origin = fallback ? parsed.candidates.find(url => url.startsWith("http://") && new URL(url).port === String(DEFAULT_PORT)) : first;
+    if (!origin) return false;
+    if (on === true) wish = { origin, attempt, at: now() };
+    else if (wish?.origin === origin && (attempt === undefined || wish.attempt === attempt)) wish = null;
     return true;
   });
-  const wished = env => {
-    const host = hostOf(env.origin), at = wishes.get(host);
-    wishes.delete(host);
-    return at !== undefined && now() - at < 10 * 60_000;
-  };
 
   const asking = new Set();
   /** Still on that server: the person may have gone elsewhere while the server answered. */
@@ -172,11 +170,14 @@ export function installServerLending({ ipcMain, guard, sharing, dialogs, validat
       if (!env || asking.has(env.id) || win.isDestroyed() || !candidate(env)) return;
       asking.add(env.id);
       try {
+        if (wish && now() - wish.at >= 10 * 60_000) wish = null;
+        const pending = wish?.origin === env.origin ? wish : null;
         const info = await sharing().ownOffer(env);
         if (info !== false) {
-          // A server of their own is no longer asked in a popup: the add form's switch said what they want (`wished`),
-          // and the switch on its row, its card and its Screen panel says and changes it from then on.
-          if (info && wished(env) && showing(win, env)) await sharing().lendOwn(env, firstGrant);
+          if (info && pending && pending === wish) {
+            wish = null;
+            if (now() - pending.at < 10 * 60_000 && showing(win, env)) await sharing().lendOwn(env, firstGrant);
+          }
           return;
         }
         if (!(await flag()) || win.isDestroyed()) return;

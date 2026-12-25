@@ -301,16 +301,37 @@ test("after pairing a server of the person's own, no popup: the add form's switc
 
   let clock = 1_000;
   const stale = mainLending({ now: () => clock });
-  await stale.handlers.get("lend:wish")({}, "192.168.1.20", true);
+  assert.equal(await stale.handlers.get("lend:wish")({}, GARAGE, true), true);
   clock += 11 * 60_000;
   await stale.lending.offer(stale.win);
   assert.deepEqual(stale.calls.lent, [], "an old wish lends nothing");
 
   const typed = mainLending();
-  await typed.handlers.get("lend:wish")({}, "192.168.1.20", true);
+  assert.equal(await typed.handlers.get("lend:wish")({}, GARAGE, true), true);
   await typed.handlers.get("lend:wish")({}, "192.168.1.2", true);
   await typed.lending.offer(typed.win);
   assert.deepEqual(typed.calls.lent, [], "only the address as last typed is wished for");
+
+  for (const origin of ["http://192.168.1.20:8800", "https://192.168.1.20:8799"]) {
+    const other = mainLending();
+    assert.equal(await other.handlers.get("lend:wish")({}, origin, true), true);
+    await other.lending.offer(other.win);
+    assert.deepEqual(other.calls.lent, [], "another port or scheme on the same computer needs separate consent");
+  }
+
+  const other = mainLending({ offer: Promise.resolve({}) });
+  await other.handlers.get("lend:wish")({}, GARAGE, true);
+  const checking = other.lending.offer(other.win);
+  await other.handlers.get("lend:wish")({}, GARAGE, false);
+  await checking;
+  assert.deepEqual(other.calls.lent, [], "a late ownership check cannot revive a revoked wish");
+
+  const newer = mainLending();
+  await newer.handlers.get("lend:wish")({}, GARAGE, true, "new");
+  await newer.handlers.get("lend:wish")({}, GARAGE, false, "old");
+  await newer.handlers.get("lend:wish")({}, "https://other.example", false);
+  await newer.lending.offer(newer.win);
+  assert.equal(newer.calls.lent.length, 1, "unrelated cleanup cannot revoke a newer submission");
 
   const elsewhere = mainLending();
   await elsewhere.handlers.get("lend:wish")({}, "other.example", true);
@@ -319,7 +340,7 @@ test("after pairing a server of the person's own, no popup: the add form's switc
   await assert.rejects(elsewhere.handlers.get("lend:wish")({ page: garage }, "192.168.1.20", true), /main desktop window/, "a server's page can't wish itself lent");
 
   const answered = mainLending({ response: 0, offer: null });
-  await answered.handlers.get("lend:wish")({}, "192.168.1.20", true);
+  assert.equal(await answered.handlers.get("lend:wish")({}, GARAGE, true), true);
   await answered.lending.offer(answered.win);
   assert.deepEqual(answered.calls.lent, [], "a pairing already answered keeps its answer");
 

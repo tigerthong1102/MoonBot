@@ -74,3 +74,82 @@ it("OwnServerLink surfaces online non-mobile Tailscale peers and fills the addre
   const input = document.querySelector<HTMLInputElement>("[data-own-server-link]")!;
   expect(input.value).toBe("work-mac.tail1234.ts.net");
 });
+
+it.each([false, true])("keeps the verified name, pairing and lending consent scoped to the selected address (inline %s)", async (inline) => {
+  const first = "https://studio.example.invalid", next = "https://office.example.invalid";
+  const probe = vi.fn(async (value: string) => ({
+    outcome: "found", origin: value, label: value === first ? "Studio" : "Office", version: "1.0", transport: "https",
+  }));
+  const add = vi.fn(async () => ({ outcome: "connected" }));
+  const wish = vi.fn(async () => true);
+  Object.assign(window, { ogb: { workspaces: { probe, add }, lendComputer: { wish } } });
+  vi.useFakeTimers();
+  try {
+    root = createRoot(host);
+    await act(async () => { root!.render(createElement(OwnServerLink, { inline, onBack: null, onConnected: vi.fn() })); });
+    const address = host.querySelector<HTMLInputElement>("[data-own-server-link]")!;
+    const type = (value: string) => act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(address, value);
+      address.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(450); });
+    const submit = () => act(async () => { host.querySelector("form")!.requestSubmit(); });
+    const button = host.querySelector<HTMLButtonElement>("[data-own-server-connect]")!;
+    await type(first);
+    await settle();
+    expect(button.textContent).toContain("Studio");
+    await act(async () => { host.querySelector<HTMLButtonElement>("[data-lend-add] [role=switch]")!.click(); });
+    expect(host.querySelector("[data-lend-add]")?.getAttribute("data-lend-add")).toBe("on");
+    expect(wish).not.toHaveBeenCalled();
+    const code = host.querySelector<HTMLInputElement>("[data-own-server-code]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(code, "ABCD-EFGH-JKLM");
+      code.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await settle();
+    expect(probe).toHaveBeenLastCalledWith(first, "ABCD-EFGH-JKLM");
+    await type(next);
+    await submit();
+    expect(add).not.toHaveBeenCalled();
+    expect(button.disabled).toBe(true);
+    expect(host.querySelector("[data-connect-found]")).toBeNull();
+    expect(wish).not.toHaveBeenCalled();
+    await settle();
+    expect(probe).toHaveBeenLastCalledWith(next, "");
+    expect(button.textContent).toContain("Office");
+    expect(host.querySelector("[data-lend-add]")?.getAttribute("data-lend-add")).toBe("off");
+    expect(wish).not.toHaveBeenCalled();
+    await submit();
+    expect(wish.mock.calls).toEqual([[next, false]]);
+    expect(add.mock.calls).toEqual([["link", next, ""]]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps an embedded code on the verified origin and revokes only this failed attempt", async () => {
+  const origin = "http://192.168.1.20:8799";
+  const address = "192.168.1.20:8799/pair#code=ABCD-EFGH-JKLM";
+  const probe = vi.fn(async () => ({ outcome: "found", origin, label: "Office", transport: "private-http" }));
+  const add = vi.fn(async () => ({ outcome: "problem", problem: "unreachable" }));
+  const wish = vi.fn(async (_target: string, _on: boolean, _attempt?: string) => true);
+  Object.assign(window, { ogb: { workspaces: { probe, add }, lendComputer: { wish } } });
+  vi.useFakeTimers();
+  try {
+    root = createRoot(host);
+    await act(async () => { root!.render(createElement(OwnServerLink, {
+      start: { address, locked: false, title: "Office" }, onBack: null, onConnected: vi.fn(),
+    })); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(450); });
+    await act(async () => { host.querySelector<HTMLButtonElement>("[data-lend-add] [role=switch]")!.click(); });
+    expect(wish).not.toHaveBeenCalled();
+    await act(async () => { host.querySelector("form")!.requestSubmit(); });
+    const attempt = wish.mock.calls[0]?.[2];
+    expect(attempt).toEqual(expect.any(String));
+    expect(wish.mock.calls).toEqual([[origin, true, attempt], [origin, false, attempt]]);
+    expect(add.mock.calls).toEqual([["link", origin + "/pair#code=ABCD-EFGH-JKLM", ""]]);
+    expect(host.querySelector("[role=alert]")).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});

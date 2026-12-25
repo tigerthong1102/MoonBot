@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { openRouterTokenRates } from "../../shared/openrouter-catalog-price.ts";
 import { desktopLocalHost } from "../desktop-local.ts";
 import { isIP } from "node:net";
 
@@ -291,7 +292,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
     const reasoningMetadata = new Map<string, ReasoningChoices>();
     const reasoningFor = (model: string) => reasoningChoices({
       model, catalog, metadata: reasoningMetadata, configured: config.reasoningEfforts,
-      manual: config.catalog !== "openai" && !isOllamaServer(config),
+      manual: config.catalog !== "openai" && !openRouter && !isOllamaServer(config),
       wire: isOpenRouterOrigin(config.url) ? "nested" : "flat",
     });
     const fact = (model: string) => facts.get(model) ?? facts.get(`${model}:latest`);
@@ -340,17 +341,16 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       return true;
     };
 
-    const takesEffort = (id: string, row: OpenRouterModelRow) => config.catalog === "openai" ? OPENAI_REASONING.test(id)
-      : openRouter && Array.isArray(row.supported_parameters) && row.supported_parameters.includes("reasoning");
+    const takesEffort = (id: string) => config.catalog === "openai" && OPENAI_REASONING.test(id);
     const apiEffort = (model: string, variant: string | undefined) => {
       const selected = reasoningFor(model);
       const listed = catalog.options.find((option) => option.id === model)?.variants;
       // An OpenAI or OpenRouter level the model no longer lists is left out, as before, so a saved level never fails the turn.
       if (variant && (config.catalog === "openai" || openRouter) && !(selected?.choices ?? listed ?? []).some((choice) => choice.id === variant)) return {};
       const explicit = reasoningBody(selected, variant);
-      if (explicit) return explicit;
+      if (explicit) return openRouter ? { ...explicit, provider: { require_parameters: true } } : explicit;
       if (!variant || !listed?.some((choice) => choice.id === variant)) return {};
-      return config.catalog === "openai" ? { reasoning_effort: variant } : openRouter ? { reasoning: { effort: variant } } : {};
+      return config.catalog === "openai" ? { reasoning_effort: variant } : openRouter ? { reasoning: { effort: variant }, provider: { require_parameters: true } } : {};
     };
 
     const clearAccountCatalog = (request: number) => {
@@ -420,7 +420,8 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         };
         // OpenAI lists its catalog unordered and mixed with non-chat models.
         if (config.catalog === "openai") {
-          rows = rows.slice().sort((a, b) => (typeof b.created === "number" ? b.created : 0) - (typeof a.created === "number" ? a.created : 0));
+          const created=(row: Row) => typeof row.created==="number" && Number.isSafeInteger(row.created) && row.created>0 && row.created<=Math.floor(Date.now()/1000) ? row.created : 0;
+          rows = rows.slice().sort((a, b) => created(b)-created(a) || (String(a.id)<String(b.id)?-1:String(a.id)>String(b.id)?1:0));
         }
         const seen = new Set<string>();
         const options: ModelCatalog["options"] = [];
@@ -436,11 +437,13 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
           }
           const label = typeof row.name === "string" && row.name.trim() ? row.name : id;
           const contextWindow = advertisedContextWindow(row);
+          const tokenRates = openRouter ? openRouterTokenRates(row.pricing) : undefined;
           options.push({
             id,
             label: openRouter ? freeLabel(label, row) : label,
             ...(contextWindow ? { contextWindow } : {}),
-            ...(takesEffort(id, row) ? { variants: EFFORT_CHOICES } : {}),
+            ...(tokenRates ? { tokenRates:{...tokenRates,expiresAt:Date.now()+86_400_000} } : {}),
+            ...(takesEffort(id) ? { variants: EFFORT_CHOICES } : {}),
             ...(config.catalog === "openai" || glm ? {} : { custom: true }),
           });
         }
@@ -469,6 +472,9 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         if (openRouter) textOnly = new Set(textOnlyModels(rows));
         reasoningMetadata.clear();
         rememberReasoning(reasoningMetadata, rows, (id) => gemini ? geminiChatModelId(id) : id);
+        // An aggregate boolean reports parameter support, not the levels available on this key/route.
+        if (openRouter) for (const [id, spec] of reasoningMetadata)
+          if (spec.inferred || spec.wire !== "nested") reasoningMetadata.set(id, {choices: [], wire: "nested"});
         const freeTools = free ? freeToolModels(rows).filter((id) => !otherModels.has(id)) : [];
         const ordered = freeToolsFirst(options, freeTools);
         const pin = blockedPin();
@@ -480,7 +486,10 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
           ordered.unshift({ id: config.model, label: config.model, ...(contextWindow ? { contextWindow } : {}), custom: true });
         }
         catalog = {
-          default: blocked ? "" : config.model ?? (free ? freeDefault(freeTools) : ordered[0]?.id) ?? "",
+          default: blocked ? "" : config.model ?? (free ? freeDefault(freeTools) : config.catalog==="openai"
+            ? ordered.find(option=>{const row=rows.find(item=>item.id===option.id);
+                return !row || row.created===undefined || (typeof row.created==="number" && Number.isSafeInteger(row.created) && row.created>0 && row.created<=Math.floor(Date.now()/1000));})?.id
+            : ordered[0]?.id) ?? "",
           options: ordered,
           ...(otherModels.size ? { otherModels: [...otherModels.values()] } : {}),
         };
@@ -495,7 +504,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
 
     const origin = onThisNetwork(config.url) ? config.url.replace(/\/v1$/, "") : null;
     const servedModel = async (model: string, requestTokens: number) => {
-      if (!model.trim() || batchOnly(model) || unavailable(model, (id) => Boolean(catalog.otherModels?.some((item) => item.id === id)))) {
+      if (!model.trim() || batchOnly(model) || (config.catalog === "openai" && !isOpenAIChatModel(model)) || unavailable(model, (id) => Boolean(catalog.otherModels?.some((item) => item.id === id)))) {
         throw new Error("No compatible model selected. Choose a chat model from this connection.");
       }
       if (directCatalog || !origin || !await isOllama(origin)) return model;

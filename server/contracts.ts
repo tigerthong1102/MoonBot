@@ -586,6 +586,7 @@ export interface ModelCatalog {
   options: Array<{
     id: string;
     label: string;
+    tokenRates?: import("../shared/openrouter-catalog-price.ts").TokenRates;
     custom?: boolean;
     loaded?: boolean;
     /** Upstream provider id (e.g. "zai"), shown as a badge so BYOK duplicates stay distinguishable. */

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_fast">Nhanh · Tiết kiệm</string>
+    <string name="guide_analysis">Phân tích thường ngày</string>
+    <string name="guide_games">Lập trình · Game web</string>
+    <string name="guide_debug">Gỡ lỗi phức tạp</string>
+    <string name="guide_fix">Sửa mã</string>
+    <string name="guide_classify">Phân loại hàng loạt</string>
+    <string name="guide_docs">Phân tích tài liệu</string>
+    <string name="guide_code">Lập trình</string>
+    <string name="guide_steps">Tác vụ nhiều bước</string>
+    <string name="guide_economy">Văn bản · Tiết kiệm</string>
+    <string name="guide_effort_low">Thấp</string>
+    <string name="guide_effort_medium">Vừa</string>
+    <string name="guide_effort_high">Cao</string>
+    <string name="guide_rate_input">Đầu vào</string>
+    <string name="guide_rate_output">Đầu ra</string>
+    <string name="guide_rate_unknown">Chưa có giá</string>
+    <string name="guide_rate_non_api">Không tính theo giá API</string>
+</resources>

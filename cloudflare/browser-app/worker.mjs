@@ -11,7 +11,8 @@ import { searchFile, searchPolicy } from "./search.mjs";
 import { WorkerEntrypoint, DurableObject } from "cloudflare:workers";
 import { webVoice } from "./voice.mjs";
 import { authorize, fail, readBody, json } from "./auth.mjs";
-import { answer, availableCatalog, provider, remaining } from "./providers.mjs";
+import { answer, availableCatalog, firstChatEffort, provider, remaining } from "./providers.mjs";
+import {createGuidancePriceStore,isGuidanceRoute} from "../../shared/model-guidance-refresh.ts";
 import { desktop, webInstance } from "./desktop.mjs";
 import catalog from "./catalog.generated.json" with { type: "json" };
 import { digest } from "./notes.mjs";
@@ -77,7 +78,7 @@ export class Workspace extends DurableObject {
         await db.setAlarm(expiry);
       }
     }
-    const selection = {instanceId:req.headers.get("x-engine"),model:req.headers.get("x-engine-model")};
+    const selection = {instanceId:req.headers.get("x-engine"),model:req.headers.get("x-engine-model"),firstUseEffort:req.headers.get("x-first-use-effort")};
     const allowed = JSON.parse(req.headers.get("x-model-options") || "[]");
     const workspace = store((statement,...args)=>db.sql.exec(statement,...args).toArray(),fn=>db.transactionSync(fn),owner,cursor=>{
       for(const socket of this.ctx.getWebSockets()) {
@@ -156,7 +157,9 @@ export class Workspace extends DurableObject {
     return response;
   }
 }
-async function route(request,env) {
+// Public display prices are provider-wide, not tied to a credential. Never send account or model data to the pricing site.
+const publicPriceGuide=createGuidancePriceStore();
+async function route(request,env,ctx) {
   const url = new URL(request.url), path = url.pathname;
   if (path === "/api/web/guest-mascot" && request.method==="GET") {
     const asset=await guestArtwork(request.headers.get("cf-connecting-ip"),url.searchParams.get("lang")?.slice(0,24),env.WEB_SECRET);
@@ -183,7 +186,14 @@ async function route(request,env) {
       if ((path==="/api/instances" && request.method==="GET") || refresh) {
         const instances=await Promise.all(connections.map(async c=>{
           const models=await availableCatalog(c,c===refresh || url.searchParams.get("fresh")==="1");
-          return webInstance(provider(c.id),c.model,models.ids,true,models.supported,models.images);
+          const rates=new Map(models.prices);
+          if (ctx?.waitUntil && isGuidanceRoute(c.id) && models.ids.length && env.OMB_DISABLE_MODEL_CATALOG_FETCH!=="1") {
+            ctx.waitUntil(publicPriceGuide.refresh(c.id));
+            for (const id of models.ids) {
+              if (!rates.has(id)) { const price=publicPriceGuide.get(c.id,id); if (price) rates.set(id,price); }
+            }
+          }
+          return webInstance(provider(c.id),c.model,models.ids,true,models.supported,models.images,rates,models);
         }));
         return Response.json({instances,claudeSignIn:false},{headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
       }
@@ -240,6 +250,8 @@ async function route(request,env) {
       }
       headers.set("x-engine",connection.id);
       headers.set("x-engine-model",connection.model);
+      const firstUseEffort=await firstChatEffort(connection);
+      if (firstUseEffort) headers.set("x-first-use-effort",firstUseEffort);
       if (expires) headers.set("x-temporary-until",String(expires));
       // No credentials on reads, model choices, notes, exports or unrelated routes.
       // The workspace checks the expected selection again against its saved state.
@@ -303,8 +315,8 @@ async function route(request,env) {
   return res;
 }
 export default {
-  async fetch(request,env) {
-    try { return searchPolicy(request, await route(request, env)); }
+  async fetch(request,env,ctx) {
+    try { return searchPolicy(request, await route(request, env, ctx)); }
     catch { return searchPolicy(request, fail(503, "StartupBot is temporarily unavailable")); }
   }
 };

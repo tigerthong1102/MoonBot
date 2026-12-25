@@ -90,6 +90,8 @@ import com.openmausbot.companion.core.RoomCouncilMode
 import com.openmausbot.companion.core.DisplayedMessageAttachment
 import com.openmausbot.companion.core.DownloadedFile
 import com.openmausbot.companion.core.Message
+import com.openmausbot.companion.core.Session
+import com.openmausbot.companion.core.livePublishedPageUrl
 import com.openmausbot.companion.core.OptionCard
 import com.openmausbot.companion.core.ThreadRef
 import com.openmausbot.companion.core.ToolActivity
@@ -152,15 +154,28 @@ fun MessageRow(
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            MessageContent(
-                chat = chat,
-                message = message,
-                endsRun = endsRun,
-                haptics = haptics,
-                openLink = openLink,
-                openAttachment = openAttachment,
-                openThread = openThread,
-            )
+            val published = message.publishedPage
+            if (published != null) {
+                val status by session.status.collectAsState()
+                val epoch by session.clientEpoch.collectAsState()
+                val streamPresent by session.pairedReadStreamLive.collectAsState()
+                val streamEpoch by session.pairedReadStreamEpoch.collectAsState()
+                val expectedEpoch = epoch
+                val expectedStreamEpoch = streamEpoch
+                val connectionId = connection?.id
+                val resolve = { session.livePublishedPageUrl(published, chat.threadId, message.id, connectionId, expectedEpoch, expectedStreamEpoch) }
+                PublishedPageReceiptView(published, if (status == Session.Status.Live && streamPresent) resolve() else null, resolve)
+            } else {
+                MessageContent(
+                    chat = chat,
+                    message = message,
+                    endsRun = endsRun,
+                    haptics = haptics,
+                    openLink = openLink,
+                    openAttachment = openAttachment,
+                    openThread = openThread,
+                )
+            }
 
             if (connection?.isMobileAccount == true && message.needsComputerHelp(stringResource(R.string.mobile_computer_needed))) {
                 ComputerHelp(message.id)

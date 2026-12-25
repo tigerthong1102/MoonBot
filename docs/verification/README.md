@@ -77,6 +77,7 @@ Use only mapped, tested commands:
 - [Chat widgets](widgets.md)
 - [Pages and apps in a room](room-pages.md)
 - [Published apps](published-apps.md)
+- [Paired-phone published-page receipts and safe links](mobile-published-page-receipts.md)
 - [Included app hosting](included-hosting.md)
 - [The Inbox on every plan](inbox.md)
 - [Reactions](reactions.md)

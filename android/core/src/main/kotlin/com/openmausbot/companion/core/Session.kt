@@ -131,7 +131,20 @@ class Session(
         }
     private var token: String? = null
     private var rotation = CandidateRotation(emptyList())
+    private val _pairedReadStreamLive = MutableStateFlow(false)
+    val pairedReadStreamLive = _pairedReadStreamLive.asStateFlow()
+    private val _pairedReadStreamEpoch = MutableStateFlow(0L)
+    val pairedReadStreamEpoch = _pairedReadStreamEpoch.asStateFlow()
+    val hasActivePairedReadSession: Boolean get() {
+        val active = _connection.value ?: return false
+        return _status.value == Status.Live && _pairedReadStreamLive.value && !active.isMobileAccount &&
+            streamJob?.isActive == true && client?.connection?.id == active.id
+    }
     private var streamJob: Job? = null
+        set(value) {
+            field = value
+            if (value == null) _pairedReadStreamLive.value = false
+        }
     private var endpointRefreshJob: Job? = null
     private var streamGeneration = 0
     private var reconnectDelaySeconds: Long = 0
@@ -950,6 +963,9 @@ class Session(
             confirmation = null
             currentCoroutineContext().ensureActive()
             _status.value = Status.Live
+            val paired = _connection.value?.isMobileAccount == false
+            if (paired) _pairedReadStreamEpoch.update { it + 1 }
+            _pairedReadStreamLive.value = paired
         }
         var fresh = forceSnapshot
         var firstAttempt = true

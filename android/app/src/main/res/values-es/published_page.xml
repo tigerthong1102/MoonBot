@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">Página publicada</string>
+    <string name="published_page_private">Solo tú</string>
+    <string name="published_page_public">Cualquier persona con el enlace</string>
+    <string name="published_page_pending">Publicación sin confirmar</string>
+    <string name="published_page_removed">Ya no está publicada</string>
+    <string name="published_page_limit">Se alcanzó el límite de páginas</string>
+    <string name="published_page_unavailable">Enlace no disponible</string>
+    <string name="published_page_copy">Copiar enlace</string>
+    <string name="published_page_open">Abrir</string>
+    <string name="published_page_copied">Copiado</string>
+</resources>

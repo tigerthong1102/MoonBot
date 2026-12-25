@@ -177,7 +177,7 @@ struct ChatListView: View {
                                             }
                                         }
                                     } label: {
-                                        SearchHitRow(hit: hit)
+                                        SearchHitRow(hit: hit, knownMessage: session.state.messages[hit.threadId]?.first { $0.id == hit.messageId })
                                     }
                                     .buttonStyle(.plain)
                                     .padding(.horizontal, 16)
@@ -776,6 +776,7 @@ struct StatusBanner: View {
 
 struct SearchHitRow: View {
     let hit: SearchHit
+    var knownMessage: Message? = nil
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -795,7 +796,7 @@ struct SearchHitRow: View {
                         .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)
                 }
-                Text(hit.snippet)
+                Text(verbatim: hit.displayedPublishedPageSnippet(knownMessage: knownMessage))
                     .font(CompanionType.content)
                     .foregroundStyle(Color.secondary)
                     .lineLimit(2)

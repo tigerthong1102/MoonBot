@@ -1758,7 +1758,16 @@ struct MessageRow: View {
 
     var body: some View {
         VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 6) {
-            content
+            if let receipt = message.publishedPage {
+                let revision = session.clientRevision
+                let streamEpoch = session.pairedReadStreamEpoch
+                let connectionID = session.connection?.id
+                PublishedPageReceiptView(receipt: receipt) {
+                    session.livePublishedPageURL(receipt, threadID: chat.threadId, messageID: message.id, connectionID: connectionID, revision: revision, streamEpoch: streamEpoch)
+                }
+            } else {
+                content
+            }
 
             if session.isMobileAccount, message.needsComputerHelp {
                 ComputerHelp().id(message.id)
@@ -1822,7 +1831,7 @@ struct MessageRow: View {
                 }
             }
             if session.allowsAI, !session.isMobileAccount,
-               message.role == .user,
+               message.role == .user, message.publishedPage == nil,
                message.kind == .text,
                attachedContent.attachments.isEmpty,
                case let .bot(bot) = chat {

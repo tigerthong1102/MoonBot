@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">प्रकाशित पेज</string>
+    <string name="published_page_private">सिर्फ़ आप</string>
+    <string name="published_page_public">लिंक वाला कोई भी व्यक्ति</string>
+    <string name="published_page_pending">प्रकाशन की पुष्टि नहीं हुई</string>
+    <string name="published_page_removed">पेज हटा लिया गया है</string>
+    <string name="published_page_limit">पेज की सीमा पूरी हो गई</string>
+    <string name="published_page_unavailable">लिंक उपलब्ध नहीं है</string>
+    <string name="published_page_copy">लिंक कॉपी करें</string>
+    <string name="published_page_open">खोलें</string>
+    <string name="published_page_copied">कॉपी हो गया</string>
+</resources>

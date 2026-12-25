@@ -37,7 +37,8 @@ export function searchMessagesInDatabase(database: DatabaseSync, query: string, 
   const pattern = `%${needle.replace(/([\\%_])/g, "\\$1")}%`;
   const scope = threadId ? "thread_id = ? AND " : "";
   const statement = database.prepare(
-    "SELECT thread_id, id, at, role, kind, text, json_extract(json, '$.tool.name') AS tool_name, json_extract(json, '$.from.name') AS from_name FROM messages " +
+    "SELECT thread_id, id, at, role, kind, text, json_extract(json, '$.tool.name') AS tool_name, json_extract(json, '$.from.name') AS from_name, " +
+      "json_type(json, '$.publishedPage') AS page_kind, json_extract(json, '$.publishedPage.title') AS page_title FROM messages " +
       `WHERE ${scope}((kind = 'text' AND text IS NOT NULL AND omb_search_lower(text) LIKE ? ESCAPE '\\') ` +
       "   OR (kind = 'activity' AND tool_name IS NOT NULL AND omb_search_lower(tool_name) LIKE ? ESCAPE '\\')) " +
       "ORDER BY at DESC LIMIT ?",
@@ -53,9 +54,16 @@ export function searchMessagesInDatabase(database: DatabaseSync, query: string, 
     text: string | null;
     tool_name: string | null;
     from_name: string | null;
+    page_kind: string | null;
+    page_title: unknown;
   }>;
   return rows.map((row) => {
-    const haystack = row.kind === "activity" ? (row.tool_name ?? "") : (row.text ?? "");
+    // Search keeps its existing candidate ordering. A receipt's plain-text fallback can contain an
+    // owner-only address: project only its display title before constructing or truncating a snippet.
+    const title = typeof row.page_title === "string" ? Array.from(row.page_title.trim()).slice(0, 256).join("") : "";
+    const haystack = row.page_kind && row.page_kind !== "null"
+      ? (title.includes("://") || /\/api\/(?:published-pages|owner-page-files)\/|omb_page_code=/iu.test(title) ? "" : title)
+      : row.kind === "activity" ? (row.tool_name ?? "") : (row.text ?? "");
     const hit = matchSpan(haystack, needle) ?? { start: 0, length: 0 };
     const start = Math.max(0, hit.start - 60);
     const end = Math.min(haystack.length, hit.start + hit.length + 90);

@@ -79,6 +79,7 @@ import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.ChatSummary
 import com.openmausbot.companion.core.Room
 import com.openmausbot.companion.core.SearchHit
+import com.openmausbot.companion.core.displayedPublishedPageSnippet
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.chat
 import com.openmausbot.companion.core.chatSummaries
@@ -361,6 +362,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                         items(hits, key = { it.id }) { hit ->
                             SearchHitRow(
                                 hit = hit,
+                                snippet = hit.displayedPublishedPageSnippet(state.messages[hit.threadId]?.firstOrNull { it.id == hit.messageId }),
                                 onClick = {
                                     scope.launch {
                                         session.open(hit)?.let {
@@ -925,7 +927,7 @@ private fun RosterBottomBar(
 private val BAR_HEIGHT = 52.dp
 
 @Composable
-private fun SearchHitRow(hit: SearchHit, onClick: () -> Unit) {
+private fun SearchHitRow(hit: SearchHit, snippet: String, onClick: () -> Unit) {
     val now = remember(hit.id) { System.currentTimeMillis() }
     Row(
         modifier = Modifier
@@ -967,7 +969,7 @@ private fun SearchHitRow(hit: SearchHit, onClick: () -> Unit) {
                 )
             }
             Text(
-                text = hit.snippet,
+                text = snippet,
                 fontSize = CompanionType.content,
                 color = secondaryTint,
                 maxLines = 2,

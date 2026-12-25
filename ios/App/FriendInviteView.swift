@@ -1,0 +1,199 @@
+import CompanionCore
+import MessageUI
+import SwiftUI
+
+struct FriendInvitation: Decodable, Identifiable {
+    let id, tag, native, dir: String
+    let aliases, apps: [String]
+    let strings: [String: String]
+
+    static let all: [Self] = {
+        guard let url = Bundle.main.url(forResource: "invitations", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([Self].self, from: data)) ?? []
+    }()
+
+    static func resolve(_ locale: String) -> Self? {
+        var parts = locale.lowercased().replacingOccurrences(of: "_", with: "-").split(separator: "-")
+        while !parts.isEmpty {
+            let key = parts.joined(separator: "-")
+            if let match = all.first(where: { $0.id == key || $0.tag.lowercased() == key || $0.aliases.contains(key) }) {
+                return match
+            }
+            parts.removeLast()
+        }
+        return all.first
+    }
+
+    subscript(_ key: String) -> String { strings[key] ?? "" }
+    var download: String { "https://startupbot.ai/" + (id == "zh" ? "zh-cn" : id) + "/download/" }
+    var message: String { self["draftSubject"] + "\n" + download }
+
+    static func valid(_ address: String) -> Bool {
+        let pattern = #"\A(?=.{1,64}@)[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\z"#
+        return address.utf8.count <= 254 && address.range(of: pattern, options: .regularExpression) != nil
+    }
+}
+
+struct FriendInviteView: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    let ui: FriendInvitation
+    let connectionID: String?
+    let revision: UUID
+    @State private var sender: String?
+    @State private var address = ""
+    @State private var selected = ""
+    @State private var notice = ""
+    @State private var response = ""
+    @State private var showSMS = false
+    @State private var sending = false
+    @State private var loading = true
+
+    private var letter: FriendInvitation {
+        FriendInvitation.all.first { $0.id == selected } ?? ui
+    }
+    private var email: String { address.trimmingCharacters(in: .whitespaces).lowercased() }
+    private var validation: String {
+        if email == sender { return ui["self"] }
+        return email.isEmpty || FriendInvitation.valid(email) ? "" : ui["invalid"]
+    }
+    private func identifying(_ key: String, _ value: String) -> String {
+        ui[key].replacingOccurrences(of: "{email}", with: "\u{2066}" + value + "\u{2069}")
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Image(systemName: "paperplane.fill").font(.largeTitle).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 92).background(.blue.gradient, in: RoundedRectangle(cornerRadius: 18))
+                    .accessibilityHidden(true)
+                Text(verbatim: ui["title"]).font(.title2.bold())
+                if response == "accepted" {
+                    Text(verbatim: identifying("accepted", email))
+                    Button { dismiss() } label: { Text(verbatim: ui["done"]) }.buttonStyle(.borderedProminent)
+                } else {
+                    Text(verbatim: letter["body"]).foregroundStyle(.secondary)
+                        .environment(\.layoutDirection, letter.dir == "rtl" ? .rightToLeft : .leftToRight)
+                    HStack {
+                        Text(verbatim: ui["language"])
+                        Spacer()
+                        Picker(selection: Binding(get: { letter.id }, set: { selected = $0; notice = "" })) {
+                            ForEach(FriendInvitation.all) { row in Text(verbatim: row.native).tag(row.id) }
+                        } label: { Text(verbatim: ui["language"]) }.labelsHidden().disabled(sending)
+                    }
+                    emailForm
+                    Divider()
+                    shareOptions
+                }
+            }.multilineTextAlignment(.center).padding()
+        }
+        .navigationTitle(Text(verbatim: ui["menu"])).navigationBarTitleDisplayMode(.inline)
+        .task {
+            defer { loading = false }
+            guard let connectionID, session.clientRevision == revision else { return }
+            sender = try? await session.mobileAccountRequest(connectionID: connectionID) { try await $0.invitationSender() }
+        }
+        .sheet(isPresented: $showSMS) { InviteSMS(message: letter.message) { failed in
+            showSMS = false
+            if failed { notice = ui["shareFailed"] }
+        } }
+    }
+
+    private var emailForm: some View {
+        Group {
+            TextField(text: $address) { Text(verbatim: ui["email"]) }
+                .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .textFieldStyle(.roundedBorder).multilineTextAlignment(.leading)
+                .environment(\.layoutDirection, .leftToRight).disabled(sending)
+                .onChange(of: address) { response = "" }
+                .accessibilityIdentifier("friend-email")
+            if let sender { Text(verbatim: identifying("disclosure", sender)).font(.footnote).foregroundStyle(.secondary) }
+            if !validation.isEmpty || !response.isEmpty {
+                Text(verbatim: validation.isEmpty ? ui[response] : validation).font(.footnote)
+            }
+            Button {
+                guard !sending else { return }
+                sending = true
+                Task { await send() }
+            } label: {
+                Text(verbatim: ui[loading || sending ? "sending" : sender == nil ? "draft" : "send"])
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(loading || sending || email.isEmpty || !validation.isEmpty || !response.isEmpty)
+        }
+    }
+
+    private var shareOptions: some View {
+        VStack(spacing: 12) {
+            if MFMessageComposeViewController.canSendText() {
+                Button { showSMS = true } label: {
+                    Label { Text(verbatim: "SMS") } icon: { Image(systemName: "message") }
+                }
+            }
+            ShareLink(item: letter.message) {
+                Label { Text(verbatim: ui["share"]) } icon: { Image(systemName: "square.and.arrow.up") }
+            }
+            Text(verbatim: ui["choose"].replacingOccurrences(of: "{app}", with: letter.apps.joined(separator: " / ")))
+                .font(.footnote).foregroundStyle(.secondary)
+            Button {
+                UIPasteboard.general.string = letter.download
+                notice = ui["copied"]
+            } label: {
+                Label { Text(verbatim: ui["copy"]) } icon: { Image(systemName: "link") }
+            }
+            if !notice.isEmpty { Text(verbatim: notice).font(.footnote) }
+        }.buttonStyle(.bordered)
+    }
+
+    @MainActor private func send() async {
+        defer { sending = false }
+        guard let sender, let connectionID else {
+            var url = URLComponents()
+            url.scheme = "mailto"
+            url.path = email
+            url.queryItems = [URLQueryItem(name: "subject", value: letter["draftSubject"]),
+                              URLQueryItem(name: "body", value: [letter["intro"], letter["body"], letter.download].joined(separator: "\n\n"))]
+            guard let destination = url.url else { response = "invalid"; return }
+            openURL(destination) { accepted in response = accepted ? "finish" : "shareFailed" }
+            return
+        }
+        guard session.clientRevision == revision else { response = "signedOut"; return }
+        do {
+            try await session.mobileAccountRequest(connectionID: connectionID) {
+                try await $0.inviteFriend(sender: sender, email: email, lang: letter.id)
+            }
+            response = "accepted"
+        } catch APIError.status(let code, _) {
+            switch code {
+            case 400: response = "invalid"
+            case 401, 403: response = "signedOut"
+            case 429: response = "limit"
+            default: response = "failed"
+            }
+        } catch { response = "failed" }
+    }
+}
+
+private struct InviteSMS: UIViewControllerRepresentable {
+    let message: String
+    let complete: (Bool) -> Void
+
+    final class Coordinator: NSObject, MFMessageComposeViewControllerDelegate {
+        let complete: (Bool) -> Void
+        init(_ complete: @escaping (Bool) -> Void) { self.complete = complete }
+        func messageComposeViewController(_ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) {
+            complete(result == .failed)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(complete) }
+    func makeUIViewController(context: Context) -> MFMessageComposeViewController {
+        let controller = MFMessageComposeViewController()
+        controller.messageComposeDelegate = context.coordinator
+        controller.body = message
+        return controller
+    }
+    func updateUIViewController(_ controller: MFMessageComposeViewController, context: Context) {}
+}

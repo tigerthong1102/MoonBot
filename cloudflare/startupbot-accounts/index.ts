@@ -1,3 +1,4 @@
+import { inviteFriend, stopFriendInvites } from "./friend-invites";
 import { renewBrowserGrant } from "./browser-lifetime";
 import { accountSession, createAuth } from "../control-plane/src/auth";
 import { handleAccountAuth, checkScheduleProof, issueScheduleProof } from "../control-plane/src/mobile-schedule-authority";
@@ -10,7 +11,7 @@ const methods = new Map([
   ["/api/auth/sign-out","POST"], ["/api/auth/revoke-sessions","POST"],
   ["/api/auth/get-session","GET"], ["/api/auth/list-sessions","GET"],
   ["/api/auth/revoke-session","POST"], ["/api/auth/revoke-other-sessions","POST"],
-  ["/v1/discovery","POST"], ["/v1/me","GET"], ["/v1/mobile-schedule-proof","POST"], ["/v1/mobile-schedule-proof/check","POST"],
+  ["/v1/friend-invites","POST"], ["/v1/discovery","POST"], ["/v1/me","GET"], ["/v1/mobile-schedule-proof","POST"], ["/v1/mobile-schedule-proof/check","POST"],
 ]);
 
 export default {
@@ -27,12 +28,14 @@ export default {
           headers: { "cache-control": "public, max-age=30", "x-content-type-options": "nosniff" },
         });
       }
+      if (url.pathname === "/friend-invites/stop" && ["GET", "POST"].includes(input.method)) return await stopFriendInvites(input, env);
       if (methods.get(url.pathname) !== input.method &&
           !isSecurityRoute(url.pathname, input.method) && !isExtensionRoute(url.pathname, input.method))
         return errorResponse(404, "not_found");
       const req = await withBoundedRequestBody(input);
       const language = req.headers.get("x-inbox-language") === "en" ? "en" : "vi";
       const auth = createAuth(env,ctx,{authBaseURL:url.origin,allowedOrigins:new Set([url.origin]),emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot",language);
+      if (url.pathname === "/v1/friend-invites") return await inviteFriend(req, env, auth);
       const extension = await handleExtension(req,env,auth);
       if (extension) return extension;
       const security = await handleSecurity(req,env,auth,ctx);

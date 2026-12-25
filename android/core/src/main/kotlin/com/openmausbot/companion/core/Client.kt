@@ -1049,6 +1049,23 @@ class CompanionClient(
         require(result["ok"] == JsonPrimitive(true))
     }
 
+    suspend fun invitationSender(): String {
+        require(token?.startsWith("sb_mobile_") == true)
+        val result = send<JsonObject>(makeRequest("GET", "/api/friend-invites"))
+        return (result.getValue("sender") as JsonPrimitive).also { require(it.isString) }.content
+    }
+
+    suspend fun inviteFriend(sender: String, email: String, language: String) {
+        require(token?.startsWith("sb_mobile_") == true)
+        val body = buildJsonObject {
+            put("sender", sender)
+            put("email", email)
+            put("lang", language)
+        }
+        val result = send<JsonObject>(makeRequest("POST", "/api/friend-invites", body = body))
+        require(result["accepted"] == JsonPrimitive(true))
+    }
+
     suspend fun accountUsage(account: String): AccountUsage {
         val request = makeRequest("GET", "/api/account-usage").newBuilder()
             .header("X-StartupBot-Usage", "models-v1").build()

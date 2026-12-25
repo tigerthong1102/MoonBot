@@ -1,0 +1,228 @@
+package com.openmausbot.companion.ui
+
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.openmausbot.companion.R
+import com.openmausbot.companion.core.APIError
+import com.openmausbot.companion.core.Session
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal class Invitation(private val data: JSONObject) {
+    val id = data.getString("id")
+    val label = data.getString("native")
+    val rtl = data.getString("dir") == "rtl"
+    val apps = data.getJSONArray("apps").let { list -> List(list.length()) { list.getString(it) } }
+    private val aliases = data.getJSONArray("aliases")
+    operator fun get(key: String): String = data.getJSONObject("strings").getString(key)
+    fun matches(code: String) = id == code || data.getString("tag").equals(code, true) ||
+        (0 until aliases.length()).any { aliases.getString(it) == code }
+    val download get() = "https://startupbot.ai/" + (if (id == "zh") "zh-cn" else id) + "/download/"
+    val message get() = get("draftSubject") + "\n" + download
+
+    companion object {
+        private val email = Regex("""(?=.{1,64}@)[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}""")
+        fun valid(value: String) = value.length <= 254 && email.matches(value)
+        fun load(context: Context): List<Invitation> {
+            val rows = context.assets.open("invitations.json").bufferedReader().use { JSONArray(it.readText()) }
+            return List(rows.length()) { Invitation(rows.getJSONObject(it)) }
+        }
+
+        fun resolve(rows: List<Invitation>, tag: String): Invitation {
+            var code = tag.lowercase().replace('_', '-')
+            while (code.isNotEmpty()) {
+                rows.firstOrNull { it.matches(code) }?.let { return it }
+                code = code.substringBeforeLast('-', "")
+            }
+            return rows.first()
+        }
+    }
+}
+
+internal val invitationPackages = mapOf(
+    "Zalo" to "com.zing.zalo", "Messenger" to "com.facebook.orca", "WhatsApp" to "com.whatsapp",
+    "LINE" to "jp.naver.line.android", "KakaoTalk" to "com.kakao.talk", "Weibo" to "com.sina.weibo",
+    "WeChat" to "com.tencent.mm",
+)
+
+internal fun Invitation.shareIntent(app: String? = null) = Intent(Intent.ACTION_SEND).apply {
+    type = "text/plain"
+    putExtra(Intent.EXTRA_TEXT, message)
+    if (app != null) setPackage(invitationPackages.getValue(app))
+}
+
+internal fun Invitation.smsIntent() = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).putExtra("sms_body", message)
+
+@Composable
+internal fun InviteFriendsButton(session: Session, connectionId: String?) {
+    val context = LocalContext.current
+    val rows = remember { Invitation.load(context) }
+    val ui = Invitation.resolve(rows, LocalResources.current.configuration.locales[0].toLanguageTag())
+    var opened by remember(connectionId) { mutableStateOf(false) }
+    SettingsButton(ui["menu"]) { opened = true }
+    if (opened) InviteDialog(session, connectionId, rows, ui) { opened = false }
+}
+
+@Composable
+private fun InviteDialog(session: Session, connectionId: String?, rows: List<Invitation>, ui: Invitation, close: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var letter by remember { mutableStateOf(ui) }
+    var picking by remember { mutableStateOf(false) }
+    var address by remember { mutableStateOf("") }
+    var sender by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf("") }
+    val guard = remember(connectionId) { connectionId?.let { session.mobileDraftGuard(it) } }
+    LaunchedEffect(connectionId) {
+        sender = connectionId?.let { session.mobileAccountRequest(it) { client -> client.invitationSender() } }
+        loading = false
+    }
+    val email = address.trim().lowercase()
+    val error = when {
+        email == sender -> ui["self"]
+        email.isNotEmpty() && !Invitation.valid(email) -> ui["invalid"]
+        else -> ""
+    }
+    fun identify(key: String, value: String) = ui[key].replace("{email}", "\u2066$value\u2069")
+    fun submit() {
+        if (busy || result.isNotEmpty() || !Invitation.valid(email) || error.isNotEmpty()) return
+        val from = sender
+        if (from == null || connectionId == null) {
+            val path = "mailto:" + Uri.encode(email, "@") + "?subject=" + Uri.encode(letter["draftSubject"]) +
+                "&body=" + Uri.encode(listOf(letter["intro"], letter["body"], letter.download).joinToString("\n\n"))
+            result = if (openInvitation(context, Intent(Intent.ACTION_SENDTO, Uri.parse(path)))) "finish" else "shareFailed"
+            return
+        }
+        busy = true
+        scope.launch {
+            try {
+                result = session.mobileAccountRequest(connectionId) { client ->
+                    if (guard?.invoke() != true) return@mobileAccountRequest "signedOut"
+                    try {
+                        client.inviteFriend(from, email, letter.id)
+                        "accepted"
+                    } catch (error: APIError.Status) {
+                        when (error.code) {
+                            400 -> "invalid"
+                            401, 403 -> "signedOut"
+                            429 -> "limit"
+                            else -> "failed"
+                        }
+                    }
+                } ?: "failed"
+            } finally { busy = false }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = close,
+        icon = { Image(painterResource(R.drawable.startupbot_logo), contentDescription = null, modifier = Modifier.size(52.dp)) },
+        title = { Text(ui["title"]) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (result == "accepted") {
+                    Text(identify("accepted", email))
+                } else {
+                    CompositionLocalProvider(LocalLayoutDirection provides if (letter.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                        Text(letter["body"])
+                    }
+                    Box {
+                        TextButton(onClick = { picking = true }, enabled = !busy) { Text(ui["language"] + " · " + letter.label) }
+                        DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                            rows.forEach { row ->
+                                DropdownMenuItem(text = { Text(row.label) }, onClick = {
+                                    letter = row
+                                    picking = false
+                                    if (result == "finish") result = ""
+                                })
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = address, onValueChange = { address = it; result = "" }, readOnly = busy,
+                        label = { Text(ui["email"]) }, singleLine = true, isError = error.isNotEmpty(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    sender?.let { Text(identify("disclosure", it), style = MaterialTheme.typography.bodySmall) }
+                    if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+                    else if (result.isNotEmpty()) Text(ui[result])
+                    HorizontalDivider()
+                    ShareInvitation(letter, ui)
+                }
+            }
+        },
+        confirmButton = {
+            if (result == "accepted") TextButton(onClick = close) { Text(ui["done"]) }
+            else if (loading || busy) CircularProgressIndicator(Modifier.size(24.dp))
+            else Button(onClick = ::submit, enabled = email.isNotEmpty() && error.isEmpty() && result.isEmpty()) {
+                Text(ui[if (sender == null) "draft" else "send"])
+            }
+        },
+        dismissButton = { if (result != "accepted") TextButton(onClick = close) { Text(ui["close"]) } },
+    )
+}
+
+private fun openInvitation(context: Context, intent: Intent): Boolean = try {
+    context.startActivity(intent)
+    true
+} catch (_: android.content.ActivityNotFoundException) {
+    false
+} catch (_: SecurityException) {
+    false
+}
+
+@Composable
+private fun ShareInvitation(letter: Invitation, ui: Invitation) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    var feedback by remember(letter) { mutableStateOf("") }
+    val installed = remember(letter) {
+        (letter.apps + invitationPackages.keys).distinct()
+            .filter { letter.shareIntent(it).resolveActivity(context.packageManager) != null }
+    }
+    fun launch(intent: Intent) {
+        feedback = if (openInvitation(context, intent)) "" else ui["shareFailed"]
+    }
+    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        installed.forEach { app ->
+            TextButton(onClick = { launch(letter.shareIntent(app)) }) { Text(app) }
+        }
+        if (letter.smsIntent().resolveActivity(context.packageManager) != null) {
+            TextButton(onClick = { launch(letter.smsIntent()) }) { Text("SMS") }
+        }
+        TextButton(onClick = { launch(Intent.createChooser(letter.shareIntent(), ui["share"])) }) { Text(ui["share"]) }
+        TextButton(onClick = {
+            scope.launch {
+                try {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(ui["copy"], letter.download)))
+                    feedback = ui["copied"]
+                } catch (_: SecurityException) { feedback = ui["copyFailed"] }
+            }
+        }) { Text(ui["copy"]) }
+    }
+    if (feedback.isNotEmpty()) Text(feedback, style = MaterialTheme.typography.bodySmall)
+}

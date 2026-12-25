@@ -1,0 +1,151 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { beforeEach, afterEach, vi, it, expect } from "vitest";
+import { FriendInviteDialog } from "./FriendInviteDialog";
+import { loadLocale, setLocale } from "@/lib/i18n";
+import { friendAddress, friendDownloadUrl } from "../../shared/friend-invite";
+
+const sender = "owner@example.test";
+const send = vi.fn(), close = vi.fn(), openExternal = vi.fn();
+let root: Root;
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("ogb", { personalAccount: { inviteFriend: send }, openExternal });
+  setLocale("en");
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+});
+afterEach(() => {
+  act(() => root.unmount());
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  setLocale("en");
+});
+
+function show(email: string | null = sender) {
+  act(() => root.render(createElement(FriendInviteDialog, { sender: email, close })));
+  const input = document.querySelector("input")!;
+  const submit = document.querySelector<HTMLButtonElement>('[type="submit"]')!;
+  const type = (value: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  return { input, submit, type };
+}
+
+it("focuses the field, disables empty, invalid and self addresses and sends once", async () => {
+  await loadLocale("vi");
+  const { input, submit, type } = show();
+  expect(document.activeElement).toBe(input);
+  expect(submit.disabled).toBe(true);
+  for (const address of ["not an address", "a@example.test,b@example.test", sender.toUpperCase()]) {
+    type(address);
+    expect(submit.disabled).toBe(true);
+  }
+  expect(document.body.textContent).toContain(sender);
+  type("Friend+1@example.test");
+  expect(submit.disabled).toBe(false);
+  let complete!: (status: number) => void;
+  send.mockReturnValueOnce(new Promise<number>(resolve => { complete = resolve; }));
+  act(() => { submit.click(); submit.click(); });
+  expect(send).toHaveBeenCalledExactlyOnceWith(sender, "friend+1@example.test", "vi");
+  expect(submit.disabled).toBe(true);
+  await act(async () => complete(202));
+  expect(document.querySelector('[role="status"]')!.textContent).toContain("Friend+1@example.test");
+  expect(document.activeElement?.textContent).toBe("Xong");
+  act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(close).toHaveBeenCalledOnce();
+});
+
+it.each([401, 429, 503])("keeps the address after %i and never falls back to a second send", async status => {
+  send.mockResolvedValueOnce(status);
+  const { input, submit, type } = show();
+  type("person@example.test");
+  await act(async () => submit.click());
+  expect(input.value).toBe("person@example.test");
+  expect(document.querySelector('[role="status"]')!.textContent).toBeTruthy();
+  expect(openExternal).not.toHaveBeenCalled();
+  expect(submit.disabled).toBe(true);
+  type("other@example.test");
+  expect(submit.disabled).toBe(false);
+});
+
+it("opens a localized one-address draft without pretending it was sent", async () => {
+  await loadLocale("vi");
+  const { submit, type } = show(null);
+  type("a+b@example.test");
+  await act(async () => submit.click());
+  const url = new URL(openExternal.mock.calls[0][0]);
+  expect(url.protocol).toBe("mailto:");
+  expect(decodeURIComponent(url.pathname)).toBe("a+b@example.test");
+  expect([...url.searchParams.keys()]).toEqual(["subject", "body"]);
+  expect(url.searchParams.get("subject")).toContain("StartupBot");
+  expect(url.searchParams.get("body")).toContain("https://startupbot.ai/vi/download/");
+  expect(document.body.textContent).toContain("Hãy gửi thư nháp");
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("only uses public download destinations and refuses mail header injection", () => {
+  expect(friendDownloadUrl("zh")).toBe("https://startupbot.ai/zh-cn/download/");
+  expect(friendDownloadUrl("../other")).toBe("https://startupbot.ai/en/download/");
+  for (const bad of ["a@-x.test", "a@t..test", "a@x.test\n", "a.b@t.test?bcc=a@t.test", "a%0a@x.test", "x".repeat(65) + "@x.test"])
+    expect(friendAddress(bad)).toBeNull();
+});
+
+function selectLanguage(id: string) {
+  const picker = document.querySelector("select")!;
+  expect(picker.options).toHaveLength(69);
+  act(() => {
+    picker.value = id;
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+const button = (label: string) => [...document.querySelectorAll("button")].find(b => b.textContent === label)!;
+
+it("previews and sends in the selected language without switching the app", async () => {
+  send.mockResolvedValueOnce(202);
+  const { submit, type } = show();
+  type("friend@example.test");
+  selectLanguage("ps");
+  expect(document.querySelector('p[lang="ps"]')?.getAttribute("dir")).toBe("rtl");
+  expect(submit.textContent).toBe("Send");
+  await act(async () => submit.click());
+  expect(send).toHaveBeenCalledExactlyOnceWith(sender, "friend@example.test", "ps");
+});
+
+it("keeps sharing separate from email, prioritizes Zalo and opens only public links", async () => {
+  const copyText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const { type } = show(null);
+  type("private@example.test");
+  selectLanguage("vi");
+  expect(document.querySelector("bdi")!.textContent).toBe("Zalo");
+  await act(async () => button("Zalo").click());
+  expect(copyText).toHaveBeenCalledWith("Cùng mình dùng thử StartupBot nhé\nhttps://startupbot.ai/vi/download/");
+  expect(openExternal).toHaveBeenCalledWith("https://chat.zalo.me/");
+  for (const [lang, app, host] of [["ja", "LINE", "line.me"], ["es", "WhatsApp", "wa.me"]] as const) {
+    selectLanguage(lang);
+    await act(async () => button(app).click());
+    const link = new URL(openExternal.mock.calls.at(-1)![0]);
+    expect(link.hostname).toBe(host);
+    expect(link.searchParams.get("text")).toContain(friendDownloadUrl(lang));
+    expect(link.searchParams.get("text")).not.toContain("@");
+  }
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("uses the system share sheet without sending on cancellation", async () => {
+  const share = vi.fn().mockRejectedValue(new DOMException("Canceled", "AbortError"));
+  Object.defineProperty(navigator, "share", { value: share, configurable: true });
+  try {
+    show();
+    selectLanguage("ko");
+    await act(async () => button("KakaoTalk").click());
+    expect(share).toHaveBeenCalledExactlyOnceWith({ text: expect.stringContaining(friendDownloadUrl("ko")) });
+    expect(openExternal).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    Reflect.deleteProperty(navigator, "share");
+  }
+});

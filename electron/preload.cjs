@@ -208,6 +208,8 @@ const bridge = {
     personalAccount: {
       open: () => ipcRenderer.invoke("personal-account:open"),
       state: () => ipcRenderer.invoke("personal-account:state"),
+      inviteFriend: isLocalPage && process.argv.includes("--startupbot-shared-account")
+        ? (sender, email, lang) => ipcRenderer.invoke("personal-account:invite-friend", sender, email, lang) : undefined,
       discovery: isLocalPage && process.argv.includes("--startupbot-shared-account")
         ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
       profile: () => ipcRenderer.invoke("personal-account:profile"),

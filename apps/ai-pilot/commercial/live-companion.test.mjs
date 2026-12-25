@@ -87,6 +87,11 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
       people.set(key, user);
       return Response.json({ user }, { headers: { "set-auth-token": key } });
     }
+    if (url.pathname === "/v1/friend-invites" && people.has(token)) {
+      assert.equal(init.headers.get("origin"), accounts);
+      assert.deepEqual(JSON.parse(init.body), { sender: people.get(token).email, email: "friend@example.test", lang: "ps" });
+      return Response.json({ accepted: true }, { status: 202 });
+    }
     if (url.pathname === "/v1/discovery" && people.has(token)) {
       const id = people.get(token).id;
       db.account(id);
@@ -119,6 +124,10 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
     return result.token;
   };
   const token = await login("a@example.test");
+  const invitation = { sender: "a@example.test", email: "friend@example.test", lang: "ps" };
+  assert.deepEqual(await request("/api/friend-invites", token), { sender: invitation.sender });
+  await request("/api/friend-invites", token, { ...invitation, sender: "other@example.test" }, 400);
+  assert.deepEqual(await request("/api/friend-invites", token, invitation, 202), { accepted: true });
   const read = { action:"read", lang:"en", region:"auto" };
   const update = await request("/api/discovery", token, read);
   assert.equal(update.settings.enabled, false);

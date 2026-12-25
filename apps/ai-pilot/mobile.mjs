@@ -317,7 +317,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
     const commercialWork = path==="/api/commercial-work" || path==="/mobile/commercial-work";
     const commercialDraft = commercialWork || path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
-    const hasBody = method === "PATCH" || (method === "POST" && (draftSetting || commercialDraft || path === "/api/discovery" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (draftSetting || commercialDraft || path === "/api/friend-invites" || path === "/api/discovery" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = (hasBody || personalApp) ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
@@ -439,6 +439,18 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (!result) throw new Fault(404,"not_found");
         res.setHeader("Cache-Control","private, no-store");
         return json(200,result);
+      }
+      if (companion && path === "/api/friend-invites" && !settings.reviewAccounts) {
+        if (method === "GET") return json(200, { sender: user.email });
+        if (method !== "POST" || !body || body.sender !== user.email) throw new Fault(400, "invalid_request");
+        try {
+          await accounts.inviteFriend(session.token, body);
+          requireCurrentSession();
+          return json(202, { accepted: true });
+        } catch (error) {
+          if (error instanceof ControlPlaneError && error.status === 400) throw new Fault(400, "invalid_request");
+          throw error;
+        }
       }
       if (companion && method === "POST" && path === "/api/discovery") {
         try {

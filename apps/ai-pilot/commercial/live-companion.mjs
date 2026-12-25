@@ -6,15 +6,15 @@ import { requireState as check } from "./periods.mjs";
 
 const identityRequests = new Set([
   "GET /v1/me", "POST /api/auth/email-otp/send-verification-otp", "POST /api/auth/sign-in/email-otp",
-  "POST /v1/discovery", "POST /api/auth/sign-out", "POST /v1/device/start", "POST /v1/device/poll",
+  "POST /v1/friend-invites", "POST /v1/discovery", "POST /api/auth/sign-out", "POST /v1/device/start", "POST /v1/device/poll",
 ]);
 const read = new Set([
   "/.well-known/openmausbot/environment", "/api/bots", "/api/instances", "/api/events",
-  "/api/mobile-history", "/api/account-usage",
+  "/api/friend-invites", "/api/mobile-history", "/api/account-usage",
 ]);
 const write = new Set([
   "/mobile/device/issuer", "/mobile/device/start", "/mobile/device/poll",
-  "/api/discovery", "/mobile/code", "/mobile/login", "/api/auth/logout", "/api/commercial-draft", "/api/commercial-work",
+  "/api/friend-invites", "/api/discovery", "/mobile/code", "/mobile/login", "/api/auth/logout", "/api/commercial-draft", "/api/commercial-work",
 ]);
 
 export function companionSettings(config, env, webPort) {

@@ -319,6 +319,19 @@ describe("profileMenuItems", () => {
     ...patch,
   });
 
+  it("keeps personal invitations separate from membership in both menus", () => {
+    for (const simple of [undefined, { tools: [] }]) {
+      const inviteFriend = vi.fn(), invite = vi.fn();
+      const items = build({ simple, invite, inviteFriend });
+      const at = items.findIndex(item => item.key === "invite-friends");
+      expect(items[at].label).toBe("Invite friends");
+      expect(items[at + 1].key).toBe("settings");
+      items[at].onSelect();
+      expect(inviteFriend).toHaveBeenCalledOnce();
+      expect(invite).not.toHaveBeenCalled();
+    }
+  });
+
   it("starts with your account, then Phone & devices, Settings and Plan & billing, then Help after a divider", () => {
     const items = build();
     expect(items.map((item) => item.key)).toEqual(["account", "phone-devices", "settings", "plan", "support"]);

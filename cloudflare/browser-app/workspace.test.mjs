@@ -50,6 +50,10 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
       case "/v1/device/start": return Response.json({code:"ABCDE00000",secret:"1".repeat(64)});
       case "/v1/device/poll": return Response.json({},{headers:{"set-auth-token":"fixture-credential"}});
       case "/v1/me": assert.equal(req.headers.get("Authorization"),"Bearer fixture-credential");return Response.json({user:{id:"account",email,emailVerified:verified}});
+      case "/v1/friend-invites":
+        assert.equal(req.headers.get("Authorization"), "Bearer fixture-credential");
+        assert.deepEqual(await req.json(), {sender:email,email:"friend@example.test",lang:"en"});
+        return Response.json({accepted:true,private:"internal"},{status:202});
       case "/api/auth/sign-out":return Response.json({ok:true});
       default:throw Error("unexpected call");
     }
@@ -73,6 +77,11 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   const cookie=header.split(";")[0];
   const {id,webConnected}=await (await run("/api/auth/session",cookie)).json();
   assert.equal(webConnected,false);
+  const invite={sender:email,email:"friend@example.test",lang:"en"};
+  assert.equal((await run("/api/web/friend-invites",cookie,invite,"old")).status,401);
+  const sent=await run("/api/web/friend-invites",cookie,invite,id);
+  assert.equal(sent.status,202);
+  assert.deepEqual(await sent.json(),{accepted:true});
   assert.ok(id);
   assert.equal((await run("/api/bots",cookie,{},"old")).status,401);
   assert.equal((await run("/api/bots",cookie,{},id)).status,428);

@@ -40,6 +40,17 @@
 
     <!-- Android API 30+ package visibility rules also apply to RecognitionService discovery. -->
     <queries>
+        <package android:name="com.zing.zalo" />
+        <package android:name="com.facebook.orca" />
+        <package android:name="com.whatsapp" />
+        <package android:name="jp.naver.line.android" />
+        <package android:name="com.kakao.talk" />
+        <package android:name="com.sina.weibo" />
+        <package android:name="com.tencent.mm" />
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="smsto" />
+        </intent>
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>

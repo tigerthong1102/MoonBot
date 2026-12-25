@@ -14647,6 +14647,7 @@
   "personalInbox.withdraw": "Tarik kembali undangan ke alamat email ini",
   "personalInbox.you": "Anda",
   "personalInbox.yourEmail": "Email Anda",
+  "friendInvite.menu": "Undang teman",
   "personalInbox.emailSubject": "Undangan percakapan StartupBot",
   "personalInbox.emailIntro": "{sender} mengundang Anda untuk mengobrol di StartupBot.",
   "personalInbox.emailOpen": "Buka {url} dan verifikasi alamat email ini dalam 7 hari untuk melihat undangan Anda.",

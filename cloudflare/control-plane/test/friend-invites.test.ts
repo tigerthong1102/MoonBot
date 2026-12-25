@@ -1,0 +1,142 @@
+import { env } from "cloudflare:workers";
+import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { beforeAll, beforeEach, expect, it } from "vitest";
+import worker from "../../startupbot-accounts";
+import { inviter } from "../../startupbot-accounts/friend-invites";
+import { createAuth } from "../src/auth";
+import { issueSession } from "../src/standalone-session";
+import { digest } from "../src/standalone-crypto";
+import type { TransactionalEmailSender } from "../src/email";
+
+const origin = env.BETTER_AUTH_URL;
+const route = "/v1/friend-invites";
+const alice = "alice@example.test", bob = "bob@example.test";
+const outbox: Parameters<TransactionalEmailSender["send"]>[0][] = [];
+const EMAIL = { async send(message: typeof outbox[number]) { outbox.push(message); } } as unknown as Env["EMAIL"];
+beforeAll(async () => { await applyD1Migrations(env.DB, env.TEST_STANDALONE_MIGRATIONS); });
+beforeEach(async () => {
+  outbox.length = 0;
+  await env.DB.batch([env.DB.prepare("DELETE FROM sb_auth_limit"), env.DB.prepare("DELETE FROM sb_friend_invite_stops")]);
+});
+
+async function login(email: string, name = "Hà Nguyễn") {
+  const ctx = createExecutionContext();
+  const auth = createAuth(env, ctx, { authBaseURL: origin, allowedOrigins: new Set([origin]), emailFrom: env.EMAIL_FROM }, "test", "StartupBot");
+  const { internalAdapter } = await auth.$context;
+  const user = await internalAdapter.createUser({ email, emailVerified: true, name, image: null }, { method: "email-otp" });
+  const response = await issueSession(new Request(origin), auth, user.id);
+  await waitOnExecutionContext(ctx);
+  return { cookie: response.headers.get("set-cookie")!.split(";")[0], authorization: "Bearer " + response.headers.get("set-auth-token") };
+}
+
+async function request(path: string, headers: Record<string, string>, body?: string, mail = EMAIL) {
+  const ctx = createExecutionContext();
+  const response = await worker.fetch(new Request(origin + path, {
+    method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", origin, ...headers }, body,
+  }), { ...env, EMAIL: mail }, ctx);
+  await waitOnExecutionContext(ctx);
+  return response;
+}
+const invite = { email: bob, sender: alice, lang: "vi" };
+it("delivers separate localized invitations in both directions without account or workspace grants", async () => {
+  const { cookie } = await login(alice);
+  const a = await request(route, { cookie }, JSON.stringify({ ...invite, email: " BOB@example.test " }));
+  expect(a.status).toBe(202);
+  expect(await a.json()).toEqual({ accepted: true });
+  expect(await env.DB.prepare('SELECT id FROM "user" WHERE email=?').bind(bob).first()).toBeNull();
+  const { authorization } = await login(bob, "");
+  const b = await request(route, { authorization }, JSON.stringify({ email: alice, sender: bob, lang: "en" }));
+  expect(b.status).toBe(202);
+  expect(outbox).toHaveLength(2);
+  for (const [index, from, to, lang] of [[0, alice, bob, "vi"], [1, bob, alice, "en"]] as const) {
+    const mail = outbox[index];
+    expect(mail.to).toBe(to);
+    expect(mail).toHaveProperty("replyTo", from);
+    expect(mail.from).toEqual({ name: "StartupBot", email: env.EMAIL_FROM });
+    for (const part of [mail.html, mail.text]) {
+      expect(part).toContain(from);
+      expect(part).toContain(`https://startupbot.ai/${lang}/download/`);
+      expect(part).not.toContain(to);
+      expect(part).not.toMatch(/Private Name|\/account#|\/rooms|password|token=/i);
+    }
+  }
+  expect(outbox[0].subject).toBe("Bạn Hà Nguyễn mời bạn tham gia StartupBot");
+  expect(outbox[1].subject).toBe(bob + " invited you to join StartupBot");
+});
+
+it("uses only a suitable account label and falls back to the verified address", () => {
+  expect(inviter({ username: "Ha_7", nickname: "Hà", name: "Alice" }, alice)).toBe("Ha_7");
+  expect(inviter({ nickname: "Hà" }, alice)).toBe("Hà");
+  for (const name of ["a\r\nBcc: bob", "spoof\u202e", "a".repeat(49), "https://test.com", bob, " ", "<me>"]) {
+    expect(inviter({ name }, alice)).toBe(alice);
+  }
+});
+
+it("renders Pashto with RTL mail and an RTL opt-out page", async () => {
+  const { cookie } = await login(alice);
+  expect((await request(route, { cookie }, JSON.stringify({ ...invite, lang: "ps-AF" }))).status).toBe(202);
+  const message = outbox[0];
+  expect(message.html).toContain('lang="ps" dir="rtl"');
+  expect(message.text).toContain("https://startupbot.ai/ps/download/");
+  const url = new URL(message.text.split("\n").at(-1)!);
+  expect(await (await request(url.pathname + url.search, {})).text()).toContain('lang="ps" dir="rtl"');
+});
+
+it("requires a current verified sender, one recipient and the expected origin", async () => {
+  const { cookie } = await login(alice);
+  const body = JSON.stringify(invite);
+  expect((await request(route, {}, body)).status).toBe(401);
+  expect((await request(route, { cookie, authorization: "Bearer invalid" }, body)).status).toBe(401);
+  expect((await request(route, { cookie, origin: "https://example.test" }, body)).status).toBe(403);
+  expect((await request(route, { cookie, origin: "" }, body)).status).toBe(403);
+  expect((await request(route, { cookie }, JSON.stringify({ ...invite, sender: bob }))).status).toBe(401);
+  for (const patch of [{ email: alice.toUpperCase() }, { email: [bob] }, { email: bob + ",other@test.com" },
+    { email: "a@a.test\r\nBcc: foo@test.com" }, { email: "a@host" }, { subject: "custom" }, { url: "https://elsewhere.test" }]) {
+    expect((await request(route, { cookie }, JSON.stringify({ ...invite, ...patch }))).status).toBe(400);
+  }
+  expect((await request(route, { cookie }, "x".repeat(1025))).status).toBe(413);
+  await env.DB.prepare('UPDATE "user" SET emailVerified=0 WHERE email=?').bind(alice).run();
+  expect((await request(route, { cookie }, body)).status).toBe(401);
+  await env.DB.prepare('DELETE FROM "session"').run();
+  expect((await request(route, { cookie }, body)).status).toBe(401);
+  expect(outbox).toHaveLength(0);
+});
+
+it("serializes concurrent deliveries and bounds the sender without consuming sign-in mail limits", async () => {
+  const { cookie } = await login(alice);
+  const send = (email: string) => request(route, { cookie }, JSON.stringify({ ...invite, email }));
+  expect((await Promise.all([send(bob), send(bob.toUpperCase())])).map(r => r.status).sort()).toEqual([202,429]);
+  for (let n = 0; n < 3; n++) expect((await send("friend" + n + "@example.test")).status).toBe(202);
+  expect((await send("other@example.test")).status).toBe(429);
+  expect(outbox).toHaveLength(4);
+  const otp = await digest(env, "limit", "send", bob);
+  expect(await env.DB.prepare("SELECT 1 FROM sb_auth_limit WHERE bucket=?").bind(otp).first()).toBeNull();
+});
+
+it("does not promise delivery or automatically repeat an ambiguous send", async () => {
+  const { cookie } = await login(alice);
+  const failing = { async send() { throw Error("private provider failure"); } } as unknown as Env["EMAIL"];
+  const first = await request(route, { cookie }, JSON.stringify(invite), failing);
+  expect(first.status).toBe(503);
+  expect(await first.json()).toEqual({ error: "invite_unavailable" });
+  expect((await request(route, { cookie }, JSON.stringify(invite))).status).toBe(429);
+  expect(outbox).toHaveLength(0);
+});
+
+it("keeps opt-out private, ignores link previews and requires a valid capability", async () => {
+  const { cookie } = await login(alice);
+  const send = () => request(route, { cookie }, JSON.stringify(invite));
+  await send();
+  const link = new URL(outbox[0].text.split("\n").at(-1)!);
+  const path = link.pathname + link.search;
+  const data = link.hash.slice(1);
+  const preview = await request(path, {});
+  expect(await preview.text()).toContain("Ngừng nhận email");
+  expect((await request(path, {}, data + "bad")).status).toBe(400);
+  expect(await env.DB.prepare("SELECT 1 FROM sb_friend_invite_stops").first()).toBeNull();
+  expect((await request(path, {}, data)).status).toBe(200);
+  expect((await request(path, {}, data)).status).toBe(200);
+  await env.DB.prepare("DELETE FROM sb_auth_limit").run();
+  expect(await (await send()).json()).toEqual({ accepted: true });
+  expect(outbox).toHaveLength(1);
+});

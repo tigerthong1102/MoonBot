@@ -174,6 +174,16 @@ export async function authorize(request, env, dispatch) {
       return page ? json(page) : fail(404,"Conversation unavailable");
     } catch { return fail(503,"History unavailable"); }
   }
+  if (post && path === "/api/web/friend-invites") {
+    if (auth.temporary || !sid) return fail(403, "Sign in with your account");
+    const data = await readBody(request, 1024);
+    if (!data) return fail(400, "Invalid request");
+    try {
+      const res = await account("/v1/friend-invites", data, auth.token);
+      if (res.status === 202 && (await res.json())?.accepted === true) return json({accepted:true}, 202);
+      return fail([400,401,403,429].includes(res.status) ? res.status : 503, "Invitation unavailable");
+    } catch { return fail(503, "Invitation unavailable"); }
+  }
   if(post && path==="/api/web/discovery")return proxyDiscovery(account,auth,await readBody(request,16384),json);
 
   if (startRouter) {

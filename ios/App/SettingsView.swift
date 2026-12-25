@@ -29,6 +29,15 @@ struct SettingsView: View {
                 }
                 .id(session.clientRevision)
             }
+            if let ui = FriendInvitation.resolve(locale.identifier) {
+                NavigationLink {
+                    FriendInviteView(ui: ui, connectionID: session.isMobileAccount ? session.connection?.id : nil,
+                                     revision: session.clientRevision)
+                        .id(session.clientRevision)
+                } label: {
+                    Label { Text(verbatim: ui["menu"]) } icon: { Image(systemName: "paperplane") }
+                }.accessibilityIdentifier("invite-friends")
+            }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
                     PersonalInboxView(origin: origin).background { ChatPaperView() }.navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)

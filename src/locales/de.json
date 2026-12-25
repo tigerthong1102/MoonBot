@@ -6577,6 +6577,7 @@
   "personalInbox.withdraw": "Einladung für diese E-Mail-Adresse zurückziehen",
   "personalInbox.you": "Du",
   "personalInbox.yourEmail": "Deine E-Mail-Adresse",
+  "friendInvite.menu": "Freunde einladen",
   "personalInbox.emailSubject": "Einladung zum Chat auf StartupBot",
   "personalInbox.emailIntro": "{sender} hat dich zum Chat auf StartupBot eingeladen.",
   "personalInbox.emailOpen": "Öffne {url} und verifiziere diese E-Mail-Adresse innerhalb von 7 Tagen, um deine Einladung zu sehen.",

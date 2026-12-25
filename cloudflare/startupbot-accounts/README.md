@@ -106,3 +106,54 @@ For account removal use the session-bound deletion endpoints, including after en
 Apply migration 0025 after 0024 before deploying this Worker. The daily job
 expires topic counters and replaces the internal editorial briefing. See the
 [rollout, privacy controls and verification plan](../../docs/personal-updates.md).
+
+## Invite friends
+
+The desktop and web profile menus and native mobile settings let users invite
+a friend to try StartupBot. Each message links to a
+public download page. It creates no account, team membership, room invitation,
+plan or marketing subscription. The service uses a safe account
+name for the subject when available, otherwise the verified email. The user
+sees the address that will appear in the email and receive replies. Without a shared account, the app
+offers a draft for the user's mail client and a public link to copy. It never
+opens a draft as a retry for a failed or uncertain service request.
+
+All clients use the same offline invitation catalog in
+`shared/friend-invites/invitations.json`. After editing this file, copy it to
+`android/app/src/main/assets/invitations.json`. The shared tests compare
+the two files byte for byte. The recipient language controls the
+preview, public link, email, opt-out page and short share message. It does
+not change the app language. The 69 editions follow the localization registry.
+The suggested messengers are per-language shortcuts. Android shows compatible
+installed targets. iOS and supported browsers let the user choose an app from
+the system share sheet. For chat apps without direct web sharing, desktop
+copies the public invitation for pasting and can open Zalo or Messenger.
+SMS uses the phone's composer. No contact list, number or destination is
+sent to the invitation service by these sharing actions.
+
+Apply standalone migration 0028 after 0027 before enabling the account Worker.
+Keep the issuer and signing secret stable. Confirm the configured sender can
+send to the intended recipients, accept replies at the verified user's address
+via Reply-To, and leave enough provider capacity for authentication email.
+Deploy the account service before the browser proxy, the mobile gateway and
+the clients. The proxy and gateway forward the authenticated account to the
+same issuer. The mobile client checks the active account before sending.
+Rolling back the clients first preserves the opt-out links. Retain the stop
+endpoint and the suppression table for previously delivered mail.
+
+The Worker accepts one address per request. The initial limits are five
+attempts per verified sender per 24 hours, 20 per IP per hour, one per
+recipient per 24 hours and 50 requests per deployment per 24 hours. These use
+separate keyed buckets from login mail. A provider timeout retains the
+reservation. A 202 acknowledges a request without identifying people who
+opted out. The stop page requires an explicit form submission and stores a
+keyed digest of the recipient address. It affects only invitations sent by
+this service.
+
+Run `node --experimental-strip-types scripts/smoke-friend-invites.mjs` from
+the repository root with the pinned dependencies and OpenSSL installed.
+The smoke uses disposable D1 data, two email-code signups, the desktop
+account client, a loopback SMTP server with STARTTLS, MIME parsing, replies
+in both directions and duplicate checks. It never delivers external mail.
+On staging use two controlled mailboxes to check provider acceptance,
+placement, replies and opt-out separately before enabling public delivery.

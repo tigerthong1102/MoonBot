@@ -240,8 +240,8 @@ export function createControlPlaneClient({
     if (mailLanguage === "en" || mailLanguage === "vi") headers.set("x-inbox-language", mailLanguage);
     if (token) headers.set("authorization", `Bearer ${token}`);
     // Node's fetch sends `Sec-Fetch-Mode: cors`, which Better Auth 1.7 treats as a browser request needing a trusted Origin.
-    // Send the validated origin to Better Auth routes only, rather than weakening the server's CSRF checks.
-    if (path.startsWith("/api/auth/") || path.startsWith("/v1/device/")) headers.set("origin", origin);
+    // Send the validated origin to endpoints requiring it, rather than weakening the server's CSRF checks.
+    if (path.startsWith("/api/auth/") || path.startsWith("/v1/device/") || path === "/v1/friend-invites") headers.set("origin", origin);
     if (body !== undefined) {
       headers.set("content-type", "application/json");
     }
@@ -447,6 +447,12 @@ export function createControlPlaneClient({
       const user = validatedUser(payload.user);
       if (!user) throw new ControlPlaneError("invalid_response");
       return user;
+    },
+
+    async inviteFriend(token, body) {
+      if (!boundedSecret(token)) throw new ControlPlaneError("signed_out", 401);
+      const { response, payload } = await request("/v1/friend-invites", { method: "POST", token, body });
+      if (response.status !== 202 || payload.accepted !== true) throw new ControlPlaneError("invalid_response");
     },
 
     async discovery(token, body) {

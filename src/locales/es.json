@@ -2048,7 +2048,7 @@
   "settings.mcpCalls.minutes": "minutos",
   "settings.mcpCalls.range": "Escribe un número entero del 1 al 60.",
   "settings.language.title": "Idioma",
-  "settings.language.subtitle": "La app sigue el idioma de tu sistema salvo que elijas uno aquí. Por ahora solo hay parte de la interfaz traducida: el texto sin traducir se queda en inglés.",
+  "settings.language.subtitle": "La app sigue el idioma del sistema salvo que elijas uno aquí. Por ahora solo se ha traducido parte de la interfaz. El texto sin traducir sigue en inglés.",
   "settings.language.system": "Sistema",
   "settings.language.aria": "Idioma de la app",
   "settings.language.error": "No se pudo guardar el idioma.",

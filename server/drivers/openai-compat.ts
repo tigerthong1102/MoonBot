@@ -437,12 +437,12 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
           }
           const label = typeof row.name === "string" && row.name.trim() ? row.name : id;
           const contextWindow = advertisedContextWindow(row);
-          const tokenRates = openRouter ? openRouterTokenRates(row.pricing) : undefined;
+          const tokenRates = openRouter && isStandardOpenRouterQuoteRoute(config) ? openRouterTokenRates(row.pricing) : undefined;
           options.push({
             id,
             label: openRouter ? freeLabel(label, row) : label,
             ...(contextWindow ? { contextWindow } : {}),
-            ...(tokenRates ? { tokenRates:{...tokenRates,expiresAt:Date.now()+86_400_000}, ...(isStandardOpenRouterQuoteRoute(config) && { priceApplicable:true }) } : {}),
+            ...(tokenRates ? { tokenRates:{...tokenRates,expiresAt:Date.now()+86_400_000}, priceApplicable:true } : {}),
             ...(takesEffort(id) ? { variants: EFFORT_CHOICES } : {}),
             ...(config.catalog === "openai" || glm ? {} : { custom: true }),
           });
@@ -558,7 +558,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         ...withEffort(thinkingEffort(fact(pickedName(model))?.thinking, variant)),
         ...apiEffort(selectedModel ?? model, variant),
         ...(config.provider && isOpenRouterUrl(config.url)
-          ? { provider: { order: [config.provider], allow_fallbacks: false } }
+          ? { provider: { ...(apiEffort(selectedModel ?? model, variant).provider ?? {}), order: [config.provider], allow_fallbacks: false } }
           : {}),
         ...(isOpenRouterUrl(config.url) && isClaudeModel(model) ? openRouterPromptCache(threadId) : {}),
         ...(onThisNetwork(config.url) ? { chat_template_kwargs: KEEP_EARLIER_THINKING } : {}),

@@ -831,10 +831,9 @@ class Session(
             if (accountWorkspaceScope != scope || history.account.isBlank() || history.historyGeneration < 0) return@requestCurrent null
             val capabilities = it.accountAgentCapabilities()
             if (accountWorkspaceScope != scope || !capabilities.supported) return@requestCurrent null
-            val groups = it.accountGroups()
-            if (accountWorkspaceScope != scope || !groups.supported) return@requestCurrent null
-            val workspace = AccountAgentWorkspace(scope, history.account, history.historyGeneration, capabilities, groups.groups,
-                capabilities.durableGroupTurnState && groups.durableGroupTurnState && groups.groups.all { it.durableGroupTurnState })
+            val groups = if (capabilities.groupStateSupported) AccountAgentRules.optionalGroups { it.accountGroups() } else null
+            if (accountWorkspaceScope != scope) return@requestCurrent null
+            val workspace = AccountAgentWorkspace.discovered(scope,history,capabilities,groups) ?: return@requestCurrent null
             if (workspace.matches(it.mobileHistoryScope())) workspace else null
         }?.takeIf { permitsAccountWorkspace(it) }?.also { accountIntents.activate(it) }
     }
@@ -846,7 +845,7 @@ class Session(
         accountIntents.group(workspace).takeIf { permitsAccountWorkspace(workspace) }
 
     fun beginAccountAgent(workspace: AccountAgentWorkspace, name: String): AccountCreateAgent? =
-        if (permitsAccountWorkspace(workspace) && workspace.agents.separateAgentCreation) accountIntents.beginAgent(workspace,name) else null
+        if (permitsAccountWorkspace(workspace) && workspace.agents.agentCreationSupported) accountIntents.beginAgent(workspace,name) else null
 
     fun beginAccountGroup(workspace: AccountAgentWorkspace, name: String, members: List<String>, responder: String): AccountCreateGroup? {
         if (!permitsAccountWorkspace(workspace) || !workspace.durableGroupTurnState || !workspace.agents.groupConversationSupported) return null
@@ -887,7 +886,7 @@ class Session(
     }
 
     suspend fun createAccountAgent(workspace: AccountAgentWorkspace, input: AccountCreateAgent): Bot? {
-        if (!workspace.agents.separateAgentCreation || AccountAgentRules.name(input.name) != input.name ||
+        if (!workspace.agents.agentCreationSupported || AccountAgentRules.name(input.name) != input.name ||
             retainedAccountAgent(workspace) != input) return null
         return accountWorkspaceRequest(workspace, mutation = true) { client ->
             val bot = try { client.createAccountAgent(input) } catch (error: APIError.Status) {

@@ -266,8 +266,9 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             HeaderBackButton(onBack)
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                Text(initial.name, style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(R.string.account_group_managed), style = MaterialTheme.typography.bodySmall)
+                val verifiedTitle = AccountAgentRules.verifiedGroupTitle(current,initial,canPublish(presented))
+                Text(verifiedTitle ?: stringResource(R.string.ui_groups), style = MaterialTheme.typography.titleLarge)
+                if (verifiedTitle != null) Text(stringResource(R.string.account_group_managed), style = MaterialTheme.typography.bodySmall)
             }
         }
         if (!session.permitsAccountWorkspace(workspace) || (loaded && current == null)) {
@@ -345,7 +346,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
             }
             if (!waitingForLedger && (failed || (pending != null && !current.group.busy && !sending)))
                 Text(stringResource(if (pending != null) R.string.account_operation_retry else R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
-            else if (waitingForLedger && !current.group.busy && pending?.ledgerRunning(current) != true)
+            else if (waitingForLedger && !current.group.busy && !pending.ledgerRunning(current))
                 Text(stringResource(R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(draft, {

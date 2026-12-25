@@ -147,12 +147,69 @@ class AccountAgentWorkspaceTest {
         assertFalse(gate.permits(second))
     }
 
+    @Test fun independentAgentCapabilitySurvivesMissingOrUnsupportedGroupRoute() {
+        val base = workspace()
+        val history = CompanionClient.MobileHistoryScope(base.account,base.historyGeneration)
+        val agentOnly = CompanionJson.decodeFromString(AccountAgentCapabilities.serializer(),
+            """{"contractVersion":1,"bots":[],"separateAgentCreation":true}""")
+        assertTrue(agentOnly.agentCreationSupported)
+        assertFalse(agentOnly.groupStateSupported)
+        val only = requireNotNull(AccountAgentWorkspace.discovered(base.scope,history,agentOnly,null))
+        assertTrue(only.agents.agentCreationSupported)
+        assertFalse(only.durableGroupTurnState)
+        assertTrue(only.groups.isEmpty())
+        val advertised = base.agents
+        val missing = requireNotNull(AccountAgentWorkspace.discovered(base.scope,history,advertised,null))
+        assertTrue(missing.agents.agentCreationSupported)
+        assertFalse(missing.durableGroupTurnState)
+        assertTrue(missing.groups.isEmpty())
+        val malformedGroup = AccountGroups(1,listOf(group.copy(durableGroupTurnState=false)),true,listOf("member"),false,true)
+        val partial = requireNotNull(AccountAgentWorkspace.discovered(base.scope,history,advertised,malformedGroup))
+        assertTrue(partial.agents.agentCreationSupported)
+        assertTrue(partial.groups.isEmpty())
+        assertFalse(partial.durableGroupTurnState)
+        val valid = AccountGroups(1,listOf(group),true,listOf("member"),false,true)
+        val both = requireNotNull(AccountAgentWorkspace.discovered(base.scope,history,advertised,valid))
+        assertTrue(both.durableGroupTurnState)
+        assertEquals(listOf(group),both.groups)
+    }
+
+    @Test fun optionalGroupHttpFailureDoesNotMasqueradeAsAuthFailure() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val client = CompanionClient(requireNotNull(Connection.parse(server.url("/").toString())), "paired-token")
+            for (code in listOf(404,503)) {
+                server.enqueue(MockResponse().setResponseCode(code).setBody("""{"error":"unavailable"}"""))
+                assertNull(AccountAgentRules.optionalGroups { client.accountGroups() })
+                assertEquals("/api/account-groups",server.takeRequest().path)
+            }
+            server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":"signed_out"}"""))
+            val denied = assertFailsWith<APIError.Status> { AccountAgentRules.optionalGroups { client.accountGroups() } }
+            assertEquals(401,denied.code)
+            assertEquals("/api/account-groups",server.takeRequest().path)
+            assertFailsWith<kotlinx.coroutines.CancellationException> {
+                AccountAgentRules.optionalGroups { throw kotlinx.coroutines.CancellationException() }
+            }
+        }
+    }
+
+    @Test fun groupTitleIsNeverFromUnverifiedOrPausedPresentation() {
+        val page = AccountGroupPage(group.copy(name="Current verified title"),emptyList())
+        assertNull(AccountAgentRules.verifiedGroupTitle(null,group,true))
+        assertNull(AccountAgentRules.verifiedGroupTitle(page,group,false))
+        assertNull(AccountAgentRules.verifiedGroupTitle(page.copy(group=page.group.copy(threadId=b)),group,true))
+        assertNull(AccountAgentRules.verifiedGroupTitle(page.copy(group=page.group.copy(durableGroupTurnState=false)),group,true))
+        assertEquals("Current verified title",AccountAgentRules.verifiedGroupTitle(page,group,true))
+    }
+
     @Test fun unknownOrLegacyCapabilitiesAndInvalidMembersAreNeverPromoted() {
-        val capabilities = AccountAgentCapabilities(1, emptyList(), true, true, listOf("member"), false)
+        val capabilities = AccountAgentCapabilities(1, emptyList(), true, true, listOf("member"), false, true)
         assertTrue(capabilities.supported)
+        assertTrue(capabilities.agentCreationSupported)
+        assertTrue(capabilities.groupStateSupported)
         assertFalse(capabilities.copy(contractVersion = 2).supported)
-        assertFalse(capabilities.copy(legacyFleetGroups = true).supported)
-        assertFalse(capabilities.copy(groupResponderModes = listOf("member", "council")).supported)
+        assertFalse(capabilities.copy(legacyFleetGroups = true).groupStateSupported)
+        assertFalse(capabilities.copy(groupResponderModes = listOf("member", "council")).groupStateSupported)
         assertTrue(AccountGroups(1,listOf(group),true,listOf("member"),false).supported)
         assertFalse(AccountGroups(1,listOf(group.copy(memberIds = listOf(a,a))),true,listOf("member"),false).supported)
         assertFalse(group.copy(defaultResponder = GroupResponder("council",a)).supported)

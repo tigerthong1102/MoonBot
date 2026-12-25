@@ -1,6 +1,7 @@
 package com.openmausbot.companion.core
 
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 
 /** Server-advertised standalone contract only. Never inferred from mobile login or legacy fleet. */
@@ -9,14 +10,17 @@ data class AccountAgentCapabilities(
     val contractVersion: Int,
     val bots: List<Bot>,
     val separateAgentCreation: Boolean,
-    val groupConversationSupported: Boolean,
-    val groupResponderModes: List<String>,
-    val legacyFleetGroups: Boolean,
+    val groupConversationSupported: Boolean = false,
+    val groupResponderModes: List<String> = emptyList(),
+    val legacyFleetGroups: Boolean = false,
     val durableGroupTurnState: Boolean = false,
 ) {
-    val supported: Boolean get() = contractVersion == 1 && groupConversationSupported &&
-        groupResponderModes == listOf("member") && !legacyFleetGroups &&
+    // Agent creation and dedicated group conversation are independent capabilities.
+    val supported: Boolean get() = contractVersion == 1 &&
         bots.all { AccountAgentRules.id(it.id) } && bots.map { it.id }.distinct().size == bots.size
+    val agentCreationSupported: Boolean get() = supported && separateAgentCreation
+    val groupStateSupported: Boolean get() = supported && groupConversationSupported &&
+        groupResponderModes == listOf("member") && !legacyFleetGroups && durableGroupTurnState
 }
 
 @Serializable
@@ -108,6 +112,17 @@ data class AccountAgentWorkspace(
 ) {
     fun matches(history: CompanionClient.MobileHistoryScope): Boolean =
         account == history.account && historyGeneration == history.historyGeneration
+
+    companion object {
+        fun discovered(scope: AccountWorkspaceScope, history: CompanionClient.MobileHistoryScope,
+                       agents: AccountAgentCapabilities, groups: AccountGroups?): AccountAgentWorkspace? {
+            if (!agents.supported || history.account.isBlank() || history.historyGeneration < 0) return null
+            val validGroups = groups?.takeIf { agents.groupStateSupported && it.supported &&
+                it.durableGroupTurnState && it.groups.all { group -> group.durableGroupTurnState } }
+            return AccountAgentWorkspace(scope,history.account,history.historyGeneration,agents,
+                validGroups?.groups.orEmpty(),validGroups != null)
+        }
+    }
 }
 
 data class AccountCreateAgent(val name: String, val requestId: String = UUID.randomUUID().toString())
@@ -154,5 +169,15 @@ object AccountAgentRules {
 
     fun senderName(message: AccountGroupMessage, group: AccountGroup): String? =
         message.from?.takeIf { it.botId in group.memberIds && it.name.isNotBlank() }?.name
+
+    /** Optional independent group discovery must not hide agents; revoked auth still fails the entire scope. */
+    suspend fun optionalGroups(fetch: suspend () -> AccountGroups): AccountGroups? =
+        try { fetch() }
+        catch (cancel: CancellationException) { throw cancel }
+        catch (error: APIError.Status) { if (error.isUnauthorized) throw error else null }
+        catch (_: Exception) { null }
+
+    fun verifiedGroupTitle(page: AccountGroupPage?, expected: AccountGroup, presentationAllowed: Boolean): String? =
+        page?.takeIf { presentationAllowed && it.matches(expected) }?.group?.name
 
 }

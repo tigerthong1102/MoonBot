@@ -306,13 +306,13 @@ fun RosterScreen(navigator: CompanionNavigator) {
                             }
                         }
                         if (discovered?.durableGroupTurnState == true && (discovered.groups.isNotEmpty() ||
-                                discovered.agents.bots.size >= 2 && discovered.agents.separateAgentCreation)) {
+                                discovered.agents.bots.size >= 2 && discovered.agents.agentCreationSupported)) {
                             item(key = "account-groups-header") {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = CompanionSpacing.section, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Text(stringResource(R.string.ui_groups), style = MaterialTheme.typography.titleSmall,
                                         modifier = Modifier.weight(1f))
-                                    if (discovered.agents.bots.size >= 2 && discovered.agents.separateAgentCreation) {
+                                    if (discovered.agents.bots.size >= 2 && discovered.agents.agentCreationSupported) {
                                         TextButton(onClick = { accountGroupSheet = true }) {
                                             Text(stringResource(R.string.ui_new_group))
                                         }
@@ -477,8 +477,8 @@ fun RosterScreen(navigator: CompanionNavigator) {
             },
             canCreateBot = !creatingBot,
             standalone = connection?.isMobileAccount == true,
-            standaloneAgentCreation = discovered?.agents?.separateAgentCreation == true,
-            onCreateAgent = { if (discovered?.agents?.separateAgentCreation == true) accountAgentSheet = true },
+            standaloneAgentCreation = discovered?.agents?.agentCreationSupported == true,
+            onCreateAgent = { if (discovered?.agents?.agentCreationSupported == true) accountAgentSheet = true },
             onCreateSection = {
                 haptics.play(TactileAction.START_NEW_SECTION)
                 showingNewSection = true
@@ -488,7 +488,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
         )
     }
 
-    if (accountAgentSheet && discovered?.agents?.separateAgentCreation == true) {
+    if (accountAgentSheet && discovered?.agents?.agentCreationSupported == true) {
         AccountAgentCreateSheet(discovered, onCreated = { bot ->
             accountAgentSheet = false
             accountRefresh++

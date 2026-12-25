@@ -211,11 +211,14 @@ struct AccountGroupChatView: View {
                         ForEach(model.messages) { message in
                             messageRow(message, group: group).id(message.id)
                         }
-                        if group.busy || model.sending {
+                        if model.pendingAwaitingLedger && !model.sending {
+                            HStack(spacing: CompanionSpacing.small) { ProgressView().controlSize(.small); Text("Awaiting settlement") }
+                                .font(CompanionType.detail).foregroundStyle(.secondary)
+                        } else if group.busy || model.sending {
                             HStack(spacing: CompanionSpacing.small) { ProgressView().controlSize(.small); Text("Working") }
                                 .font(CompanionType.detail).foregroundStyle(.secondary)
                         }
-                        if model.failedSend && model.pending != nil {
+                        if model.failedSend && model.pending != nil && !model.pendingAwaitingLedger && !model.sending && !group.busy {
                             Text("Send not confirmed. Retry without sending twice.", tableName: "AccountWorkspace")
                                 .font(CompanionType.detail).foregroundStyle(.secondary)
                         }
@@ -319,8 +322,7 @@ struct AccountGroupChatView: View {
                 .disabled(!membersVerified || model.pending != nil || model.sending || group.busy)
                 .accessibilityIdentifier("account-group-chat-responder")
                 Spacer()
-                if let own = model.confirmedOwnTurn, group.busy, group.busyBotId == own.responder,
-                   group.mobileTurnId == own.sendID.uuidString.lowercased() {
+                if model.canStop(session, scope: route.scope) {
                     Button { Task { await model.stop(session, scope: route.scope) } } label: { Text("Stop", tableName: "AccountWorkspace") }
                         .disabled(model.stopping || phase != .active)
                         .frame(minHeight: CompanionSpacing.tapTarget)
@@ -334,11 +336,13 @@ struct AccountGroupChatView: View {
                     .frame(minHeight: CompanionSpacing.tapTarget)
                     .disabled(model.pending != nil || model.sending)
                     .accessibilityIdentifier("account-group-draft")
-                Button { prepareSend() } label: { if model.pending == nil { Text("Send") } else { Text("Retry") } }
-                    .buttonStyle(.borderedProminent)
-                    .frame(minHeight: CompanionSpacing.tapTarget)
-                    .disabled(phase != .active || !membersVerified || !model.canPrepare(session, scope: route.scope))
-                    .accessibilityIdentifier("account-group-send")
+                if !model.pendingAwaitingLedger {
+                    Button { prepareSend() } label: { if model.pending == nil { Text("Send") } else { Text("Retry") } }
+                        .buttonStyle(.borderedProminent)
+                        .frame(minHeight: CompanionSpacing.tapTarget)
+                        .disabled(phase != .active || !membersVerified || !model.canPrepare(session, scope: route.scope))
+                        .accessibilityIdentifier("account-group-send")
+                }
             }
             ProductPrivacyCopy.chatDisclosure.font(CompanionType.detail).foregroundStyle(.secondary)
         }

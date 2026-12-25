@@ -178,8 +178,22 @@ final class AccountGroupConversation: ObservableObject {
     @Published private(set) var failedSend = false
     @Published private(set) var failedStop = false
     @Published private(set) var threadChanged = false
+    private struct OwnRowEvidence: Equatable {
+        let intent: AccountGroupTurnIntent
+        let present: Bool
+        let state: String?
+    }
+    @Published private var ownRowEvidence: OwnRowEvidence?
     private var readNonce = UUID()
     private var activeSend: UUID?
+
+    /// A present but nonterminal/unknown ledger row is not an invitation to
+    /// retry. Only a fresh latest page without the exact own row permits it.
+    var pendingAwaitingLedger: Bool {
+        guard let pending else { return false }
+        guard let evidence = ownRowEvidence, evidence.intent == pending else { return true }
+        return evidence.present
+    }
     init(groupID: String) { self.groupID = groupID }
 
     /// A new presentation or foreground session must perform a fresh owner-
@@ -191,7 +205,7 @@ final class AccountGroupConversation: ObservableObject {
 
     /// A read begun before a send/stop acknowledgement must never replace the
     /// server's newer turn state, nor block an immediate post-action refresh.
-    private func invalidatePendingRead() { readNonce = UUID(); loading = false }
+    private func invalidatePendingRead() { readNonce = UUID(); loading = false; ownRowEvidence = nil }
 
     private func exactUserRow(_ row: Message, for intent: AccountGroupTurnIntent) -> Bool {
         row.id == intent.sendID.uuidString.lowercased() && row.role == .user &&
@@ -212,6 +226,9 @@ final class AccountGroupConversation: ObservableObject {
         guard scope == session.accountWorkspaceScope, !loading else { return }
         let before = earlier && verified(session, scope) ? messages.first?.id : nil
         guard !earlier || before != nil else { return }
+        // An earlier page does not certify the latest own turn. The next
+        // latest-page read re-enables Stop or Retry only with fresh evidence.
+        if earlier { ownRowEvidence = nil }
         let nonce = UUID(); readNonce = nonce; loading = true
         defer { if readNonce == nonce { loading = false } }
         do {
@@ -223,7 +240,7 @@ final class AccountGroupConversation: ObservableObject {
             if changed {
                 // Erasure rotates the private server thread; old text or an
                 // unconfirmed turn must never be replayed into the new thread.
-                draft = ""; pending = nil; confirmedOwnTurn = nil; activeSend = nil; sending = false
+                draft = ""; pending = nil; confirmedOwnTurn = nil; ownRowEvidence = nil; activeSend = nil; sending = false
                 messages = []; responder = ""; threadChanged = true; failedSend = false; failedStop = false
             }
             group = page.group; verifiedScope = scope; failedRead = false
@@ -248,13 +265,23 @@ final class AccountGroupConversation: ObservableObject {
                 }
             }
             if !earlier {
+                if let own = pending ?? confirmedOwnTurn, own.threadID == page.group.threadId {
+                    let present = batch.contains { exactUserRow($0, for: own) }
+                    ownRowEvidence = .init(intent: own, present: present,
+                        state: present ? page.userTurnStates[own.sendID.uuidString.lowercased()] : nil)
+                } else { ownRowEvidence = nil }
                 // Admission while running is enough to identify our own Stop
                 // target, NOT a durable send receipt: the gateway can remove
                 // a no-charge failed running row. Preserve exact text and ID.
-                if let intent = pending, intent.threadID == page.group.threadId,
-                   batch.contains(where: { exactUserRow($0, for: intent) }) {
-                    confirmedOwnTurn = intent
-                    if !page.group.busy, page.isTerminalUserTurn(intent.sendID.uuidString.lowercased()) { acknowledge(intent) }
+                if let intent = pending, intent.threadID == page.group.threadId {
+                    if ownRowEvidence?.present == true {
+                        confirmedOwnTurn = intent; failedSend = false
+                        if !page.group.busy, page.isTerminalUserTurn(intent.sendID.uuidString.lowercased()) { acknowledge(intent) }
+                    } else if !page.group.busy, !sending || confirmedOwnTurn == intent {
+                        // The fresh page no longer contains our earlier row.
+                        // A retry preserves the immutable ID; never infer success.
+                        failedSend = true
+                    }
                 }
                 if let own = confirmedOwnTurn {
                     if page.group.busy, let turn = page.group.mobileTurnId, turn != own.sendID.uuidString.lowercased() {
@@ -268,7 +295,7 @@ final class AccountGroupConversation: ObservableObject {
                             // receipt) can disappear without a durable reply.
                             // Keep that exact immutable request and text for an
                             // explicit retry; only a durable idle row settles it.
-                            if pending == own && !ownsDurableRow { failedSend = true }
+                            if pending == own && !ownsDurableRow && ownRowEvidence?.present != true { failedSend = true }
                             confirmedOwnTurn = nil
                         }
                         // A late/empty idle snapshot is not proof that an
@@ -280,7 +307,7 @@ final class AccountGroupConversation: ObservableObject {
             if nonce == readNonce, scope == session.accountWorkspaceScope {
                 // Retain unsent text/request id, but withhold server history
                 // and all sends until the current thread is verified again.
-                failedRead = true; verifiedScope = nil
+                failedRead = true; verifiedScope = nil; ownRowEvidence = nil
             }
         }
     }
@@ -288,7 +315,7 @@ final class AccountGroupConversation: ObservableObject {
     func canPrepare(_ session: Session, scope: AccountWorkspaceScope) -> Bool {
         guard verified(session, scope), !sending, let group, !failedRead else { return false }
         if let pending {
-            return !group.busy && pending.groupID == group.id && pending.threadID == group.threadId && group.memberIds.contains(pending.responder)
+            return !group.busy && !pendingAwaitingLedger && pending.groupID == group.id && pending.threadID == group.threadId && group.memberIds.contains(pending.responder)
         }
         return !group.busy && group.memberIds.contains(responder) && AccountWorkspaceContract.validText(draft)
     }
@@ -302,7 +329,7 @@ final class AccountGroupConversation: ObservableObject {
         guard verified(session, scope), session.allowsAI, !sending, let group,
               group.id == intent.groupID, group.threadId == intent.threadID, group.memberIds.contains(intent.responder),
               AccountWorkspaceContract.validText(intent.text),
-              !group.busy, pending == nil ? (draft.utf8.elementsEqual(intent.text.utf8) && responder == intent.responder) : pending == intent else { return }
+              !group.busy, pending == nil ? (draft.utf8.elementsEqual(intent.text.utf8) && responder == intent.responder) : (pending == intent && !pendingAwaitingLedger) else { return }
         invalidatePendingRead()
         pending = intent; activeSend = intent.sendID; sending = true; failedSend = false; threadChanged = false
         defer { if activeSend == intent.sendID { activeSend = nil; sending = false } }
@@ -330,10 +357,17 @@ final class AccountGroupConversation: ObservableObject {
         }
     }
 
+    func canStop(_ session: Session, scope: AccountWorkspaceScope) -> Bool {
+        guard verified(session, scope), !failedRead, let group, group.busy,
+              let own = confirmedOwnTurn, own.groupID == group.id, own.threadID == group.threadId,
+              group.busyBotId == own.responder, group.mobileTurnId == own.sendID.uuidString.lowercased(),
+              let evidence = ownRowEvidence, evidence.intent == own, evidence.present,
+              let state = evidence.state, ["running", "stopping"].contains(state) else { return false }
+        return true
+    }
+
     func stop(_ session: Session, scope: AccountWorkspaceScope) async {
-        guard verified(session, scope), !stopping, let group, group.busy,
-              let pending = confirmedOwnTurn, pending.groupID == group.id, pending.threadID == group.threadId,
-              group.busyBotId == pending.responder, group.mobileTurnId == pending.sendID.uuidString.lowercased() else { return }
+        guard canStop(session, scope: scope), !stopping, let group, let pending = confirmedOwnTurn else { return }
         // v1 contract uses the client's canonical sendId as the server turn
         // identifier. Only our own explicitly observed server user-message
         // admission is eligible; the server rejects other/changed turns.

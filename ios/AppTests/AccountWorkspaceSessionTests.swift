@@ -61,6 +61,9 @@ private final class AccountWorkspaceFixture: URLProtocol {
     static func exposeIdlePersistedRow(state: String?) {
         lock.lock(); busy = false; overrideTurnState = state; omitTurnState = state == nil; lock.unlock()
     }
+    static func exposeBusyPersistedRow(state: String?) {
+        lock.lock(); busy = true; overrideTurnState = state; omitTurnState = state == nil; lock.unlock()
+    }
     static func releaseDelayedRead() -> Bool {
         lock.lock(); let held = heldRead; heldRead = nil; lock.unlock()
         guard let held else { return false }
@@ -324,7 +327,21 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         AccountWorkspaceFixture.setTurnField(1);await chat.refresh(session,scope:scope)
         await chat.stop(session,scope:scope)
         XCTAssertFalse(AccountWorkspaceFixture.captures().contains { $0.path.hasSuffix("/interrupt") })
-        AccountWorkspaceFixture.setTurnField(2);await chat.refresh(session,scope:scope)
+        AccountWorkspaceFixture.setTurnField(2)
+        for state in [nil, "future-state", "complete", "limited", "stopped", "interrupted"] as [String?] {
+            AccountWorkspaceFixture.exposeBusyPersistedRow(state:state);await chat.refresh(session,scope:scope)
+            XCTAssertFalse(chat.canStop(session,scope:scope),"Matching active descriptor alone is insufficient without running/stopping ledger evidence")
+            await chat.stop(session,scope:scope)
+            XCTAssertFalse(AccountWorkspaceFixture.captures().contains { $0.path.hasSuffix("/interrupt") })
+        }
+        AccountWorkspaceFixture.exposeBusyPersistedRow(state:"running");await chat.refresh(session,scope:scope)
+        XCTAssertTrue(chat.canStop(session,scope:scope))
+        AccountWorkspaceFixture.exposeBusyPersistedRow(state:"stopping");await chat.refresh(session,scope:scope)
+        XCTAssertTrue(chat.canStop(session,scope:scope))
+        chat.invalidatePresentation()
+        XCTAssertFalse(chat.canStop(session,scope:scope),"A previous presentation's row cannot authorize Stop")
+        await chat.refresh(session,scope:scope)
+        XCTAssertTrue(chat.canStop(session,scope:scope))
         await chat.stop(session,scope:scope)
         let stop=try XCTUnwrap(AccountWorkspaceFixture.captures().last(where:{ $0.path.hasSuffix("/interrupt") }))
         XCTAssertEqual(stop.body["turnId"] as? String,intent.sendID.uuidString.lowercased())
@@ -390,12 +407,19 @@ final class AccountWorkspaceSessionTests: XCTestCase {
             XCTAssertFalse(chat.group?.busy == true)
             XCTAssertEqual(chat.pending,intent,"Only an explicitly terminal ledger row is durable")
             XCTAssertEqual(chat.draft,intent.text)
+            XCTAssertTrue(chat.pendingAwaitingLedger)
+            XCTAssertFalse(chat.failedSend,"Present unresolved ledger row is waiting, not a failed send")
+            XCTAssertNil(chat.prepare(session,scope:scope),"Do not offer Retry while the exact own unresolved row still exists")
+            let requests = AccountWorkspaceFixture.captures().count
+            await chat.send(intent,session,scope:scope)
+            XCTAssertEqual(AccountWorkspaceFixture.captures().count,requests,"Direct model dispatch must enforce the same waiting guard")
         }
         AccountWorkspaceFixture.dropAcknowledgedRunningTurn()
         await chat.refresh(session,scope:scope)
         XCTAssertEqual(chat.pending,intent,"A successful duplicate-running receipt can still disappear without charge")
         XCTAssertEqual(chat.draft,intent.text)
         XCTAssertTrue(chat.failedSend)
+        XCTAssertFalse(chat.pendingAwaitingLedger,"A fresh page with the missing own row permits exact-id Retry")
         XCTAssertTrue(chat.messages.isEmpty)
         XCTAssertNil(chat.confirmedOwnTurn)
         let finalRetry=try XCTUnwrap(chat.prepare(session,scope:scope));XCTAssertEqual(finalRetry,intent)

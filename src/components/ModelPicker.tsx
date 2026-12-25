@@ -1,4 +1,5 @@
 import { modelGuidance, priceRefreshDelay } from "@/lib/model-guidance";
+import { parseLocalInjectId } from "../../shared/local-inject-id";
 import { effortLabel } from "./effort-label";
 import { used } from "@/lib/update-events";
 // Modified for StartupBot.
@@ -335,9 +336,10 @@ export function ModelPicker({
   };
 
   const pick = (instance: InstanceInfo, model: string, variant?: string) => {
-    // Claude can run a discovered local Ollama model without a cloud account. Do not exempt unverified catalogs or hand-typed ids.
-    const confirmedLocal = instance.driverKind === "claudeAgent" && model.startsWith("ollama::")
-      && instance.models.options.some((option) => option.id === model && option.custom && !option.unavailableInChat && !option.orgBlocked && !option.needsCliUpdate);
+    // Claude can run a confirmed loopback model without a cloud account. Never exempt synthetic, unverified or unknown options.
+    const confirmedLocal = instance.driverKind === "claudeAgent" && instance.snapshot.state === "available" && parseLocalInjectId(model) !== null
+      && state.instances.find((candidate) => candidate.instanceId === instance.instanceId)?.models.options.some((option) =>
+        option.id === model && option.custom && !option.unavailableInChat && !option.orgBlocked && !option.needsCliUpdate);
     if (bot.busy || instance.policy || instance.snapshot.unverified || instance.modelsUnconfirmed
       || instance.snapshot.authenticated === false && instance.access !== "custom" && !confirmedLocal
       || instance.models.otherModels?.some((item) => item.id === model)) return;

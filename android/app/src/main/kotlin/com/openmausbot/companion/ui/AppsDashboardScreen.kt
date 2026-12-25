@@ -50,7 +50,7 @@ internal fun AppsDashboardScreen(connectionId: String, onBack: () -> Unit) {
     var active by remember { mutableStateOf(false) }
     var refresh by remember { mutableStateOf(0) }
     val allowed = mayReadAppsDashboard(connection) && connection?.id == connectionId && status == Session.Status.Live &&
-        streamLive && session.hasActivePairedReadSession
+        streamLive && session.isCurrentPairedReadScope(connectionId, epoch, streamEpoch)
     val key = DashboardLoadKey(epoch, streamEpoch, refresh, active && allowed)
     var loadedKey by remember { mutableStateOf<DashboardLoadKey?>(null) }
     var saved by remember { mutableStateOf<DashboardSavedApps?>(null) }
@@ -67,17 +67,14 @@ internal fun AppsDashboardScreen(connectionId: String, onBack: () -> Unit) {
         saved = null
         sites = null
         openFailed = false
-        if (!key.active) return@LaunchedEffect
+        if (!key.active || !session.isCurrentPairedReadScope(connectionId, key.epoch, key.streamEpoch)) return@LaunchedEffect
         coroutineScope {
-            val local = async { session.dashboardSavedApps() }
-            val published = async { session.dashboardPublishedSites() }
+            val local = async { session.dashboardSavedApps(connectionId, key.epoch, key.streamEpoch) }
+            val published = async { session.dashboardPublishedSites(connectionId, key.epoch, key.streamEpoch) }
             val localResult = local.await()
             val publishedResult = published.await()
             if (!mayReadAppsDashboard(session.connection.value) ||
-                session.connection.value?.id != connectionId ||
-                session.clientEpoch.value != key.epoch ||
-                session.pairedReadStreamEpoch.value != key.streamEpoch ||
-                !session.hasActivePairedReadSession) return@coroutineScope
+                !session.isCurrentPairedReadScope(connectionId, key.epoch, key.streamEpoch)) return@coroutineScope
             saved = localResult
             sites = publishedResult
             loadedKey = key
@@ -141,10 +138,7 @@ internal fun AppsDashboardScreen(connectionId: String, onBack: () -> Unit) {
                                     TextButton(onClick = {
                                         if (!active || refresh != key.refresh || loadedKey != key ||
                                             sites?.apps?.any { it.id == site.id && it.safeOpenUrl == url } != true ||
-                                            session.clientEpoch.value != key.epoch ||
-                                            session.pairedReadStreamEpoch.value != key.streamEpoch ||
-                                            !session.hasActivePairedReadSession ||
-                                            session.connection.value?.id != connectionId ||
+                                            !session.isCurrentPairedReadScope(connectionId, key.epoch, key.streamEpoch) ||
                                             !mayReadAppsDashboard(session.connection.value)) return@TextButton
                                         openFailed = false
                                         try {

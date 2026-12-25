@@ -29,3 +29,16 @@ Use the intended signed test artifact and an isolated harness with two synthetic
 - Repeat in Vietnamese, English, Japanese, Persian RTL, narrow width and large text. A backend, string-catalog, unit or simulator pass is not a physical-device acceptance result.
 
 Only the read-only metadata slice is in scope. Executing a saved app on mobile, owner-browser grants, included-host link policy, public publishing and administrative mutations need separately reviewed native and server contracts.
+
+
+### Android paired-read scope
+
+Event-stream transport end, attempt restart, same-ID client/address replacement and disconnect invalidate the preceding paired proof before a new read or action. Only a genuine authenticated `Frame.Hello` on the exact current client/attempt establishes a new greeting epoch; publish the epoch and proof before `Status.Live`. Standalone account snapshot recovery must never establish paired proof. Renderer and opener check the same current-client/epoch/greeting scope instead of trusting independently collected StateFlow values.
+
+Core `SessionTest` regressions use an unconfined first-Live observer (catches transient old epoch), synchronous disconnect during epoch publication, blocked same-ID replacement before hello, and a real delayed MockWebServer `/api/local-apps` response across same-client retry. Existing disconnect and dashboard withdrawal fixtures remain. Run `./gradlew :core:test --tests '*SessionTest*'` and the existing app dashboard wiring tests on Android; sources/tests require exact hosted native qualification before merge.
+
+A current dashboard HTTP 401 must revoke its paired transport so a buffered/duplicate hello cannot restore it. A late 401 from a previous greeting must not revoke a genuinely fresh same-client hello. Both cases use real delayed HTTP fixtures; explicit reconnect requires a new authenticated greeting before any read.
+
+The Android dashboard passes its captured connection/client/greeting key into each GET. A suspended child from a previous UI effect cannot adopt a newly authenticated scope: after releasing that child, assert zero additional local/published GETs, then verify fresh-key GETs succeed.
+
+Swift uses the same rendered connection/revision/greeting key for both metadata GETs. On current 401 the paired stream generation and event task are revoked without deleting saved credentials; duplicate buffered SSE from that stream cannot make the dashboard live. URLProtocol fixtures check this, a new explicit same-client hello, late previous-greeting 401, and zero GET for previous rendered keys. Standalone account snapshot recovery is not paired proof.

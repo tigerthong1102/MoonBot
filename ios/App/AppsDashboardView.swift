@@ -28,6 +28,7 @@ struct AppsDashboardView: View {
     }
 
     var body: some View {
+        let renderedKey = key
         List {
             if !authorized {
                 Text("Apps could not be loaded", tableName: "AppsDashboard")
@@ -41,7 +42,7 @@ struct AppsDashboardView: View {
         }
         .navigationTitle(Text("Apps and sites", tableName: "AppsDashboard"))
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: key) { await load(key) }
+        .task(id: renderedKey) { await load(renderedKey) }
         .refreshable { refreshID = UUID() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -136,13 +137,13 @@ struct AppsDashboardView: View {
 
     @MainActor
     private func load(_ requested: LoadKey) async {
-        guard key == requested else { return }
+        guard !Task.isCancelled, key == requested else { return }
         saved = nil
         published = nil
         loadedKey = nil
-        guard requested.active else { return }
-        async let local = session.dashboardSavedApps()
-        async let sites = session.dashboardPublishedSites()
+        guard requested.active, let connectionID else { return }
+        async let local = session.dashboardSavedApps(connectionID: connectionID, revision: requested.revision, streamEpoch: requested.streamEpoch)
+        async let sites = session.dashboardPublishedSites(connectionID: connectionID, revision: requested.revision, streamEpoch: requested.streamEpoch)
         let results = await (local, sites)
         guard !Task.isCancelled, key == requested else { return }
         saved = results.0

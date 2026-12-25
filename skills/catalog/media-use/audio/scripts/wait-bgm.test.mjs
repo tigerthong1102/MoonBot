@@ -117,7 +117,7 @@ test("records locally made music as generated once it is ready", () => {
 });
 
 // A finished-but-missing track with no live renderer, so wait-bgm reports on the log at once.
-function waitWithLog(bgmLog, files = {}) {
+function waitWithLog(bgmLog, files = {}, nodeArgs = []) {
   const base = mkdtempSync(join(tmpdir(), "mu-wait-bgm-"));
   const dir = join(base, "project");
   mkdirSync(join(dir, "assets/bgm"), { recursive: true });
@@ -136,6 +136,7 @@ function waitWithLog(bgmLog, files = {}) {
   const run = spawnSync(
     process.execPath,
     [
+      ...nodeArgs,
       script,
       "--audio-meta",
       join(dir, "audio_meta.json"),
@@ -183,6 +184,17 @@ test("the engine's own crashed renderer log still reports the failure", () => {
   );
   assert.equal(status.status, "failed");
   assert.match(status.error_tail, /^RuntimeError: CUDA out of memory/);
+});
+
+test("a zero timeout checks the renderer once even when the clock advances between reads", () => {
+  const tickingClock = "let now = Date.now(); Date.now = () => ++now;";
+  const status = JSON.parse(waitWithLog(
+    () => "assets/bgm/bgm-1700000000000.log",
+    { "assets/bgm/bgm-1700000000000.log": (at) => writeFileSync(at, "RuntimeError: renderer stopped\n") },
+    ["--import", `data:text/javascript,${encodeURIComponent(tickingClock)}`],
+  ));
+  assert.equal(status.status, "failed");
+  assert.match(status.error_tail, /^RuntimeError: renderer stopped/);
 });
 
 function runWait(dir, meta) {

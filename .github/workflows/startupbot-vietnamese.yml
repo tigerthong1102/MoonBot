@@ -99,7 +99,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     # A cold Intel build took 40 minutes before the simulator suite started.
     # Allow the full UI matrix to finish without relaxing individual assertions.
-    timeout-minutes: 110
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Test native stop and stream replay

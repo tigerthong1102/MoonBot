@@ -515,7 +515,7 @@ final class ThreadNavigationUITests: XCTestCase {
         app.buttons["Cancel"].tap()
         XCTAssertEqual(input.value as? String, draft)
         app.tabBars.buttons["Connect"].tap()
-        XCTAssertTrue(app.buttons["hub-apps"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["connector-catalog-search"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Home"].tap()
         XCTAssertEqual(input.value as? String, draft)
     }
@@ -526,6 +526,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["updates-button"].exists, "Home no longer duplicates the activity control")
         let hub = app.tabBars.buttons["utility-hub-tab"]
         (hub.exists ? hub : app.tabBars.buttons["Connect"]).tap()
+        app.buttons["hub-utilities"].tap()
         let updates = app.buttons["updates-button"]
         XCTAssertTrue(updates.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(updates.frame.height, 44)

@@ -1123,6 +1123,7 @@ public struct ConnectorCard: Codable, Hashable, Identifiable, Sendable {
     public var blurb: String
     public var logo: String?
     public var domain: String?
+    public var categories: [String]?
     public var id: String { slug }
 }
 

@@ -3,6 +3,29 @@ import CompanionCore
 
 /// Only show destinations supported by the selected account. No provider or computer is connected on tap.
 struct ConnectionHub: View {
+    let showUpdates: () -> Void
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Connected Apps").font(CompanionType.title).accessibilityAddTraits(.isHeader)
+                Spacer()
+                NavigationLink {
+                    ConnectionUtilityHub(showUpdates: showUpdates)
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.body.weight(.medium))
+                        .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                }
+                .accessibilityLabel(Text("Settings"))
+                .accessibilityIdentifier("hub-utilities")
+            }
+            .padding(.horizontal, CompanionLayout.listInset)
+            ConnectedAppsView(embedded: true)
+        }
+    }
+}
+
+private struct ConnectionUtilityHub: View {
     @EnvironmentObject private var session: Session
     @Environment(\.locale) private var locale
     let showUpdates: () -> Void
@@ -10,18 +33,13 @@ struct ConnectionHub: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CompanionSpacing.section) {
-                if let id = session.connection?.id, session.isMobileAccount || session.canAdminister {
+                if let id = session.connection?.id, session.isMobileAccount {
                     ConnectionGroup(title: Text("Services")) {
-                        link(Text("Connected Apps"), "link", "apps",
-                             status: session.isMobileAccount ? Text("Computer only") : nil,
-                             last: !session.isMobileAccount) { HubAppsDestination(connectionID: id) }
-                        if session.isMobileAccount {
-                            DirectChatButton {
-                                ConnectionRouteRow(title: Text("Chat with your API key", tableName: "DirectChat"), icon: "key")
-                            }
-                            link(Text(verbatim: "OpenRouter"), "point.3.connected.trianglepath.dotted", "openrouter", last: true) {
-                                PersonalRouterView(connectionID: id)
-                            }
+                        DirectChatButton {
+                            ConnectionRouteRow(title: Text("Chat with your API key", tableName: "DirectChat"), icon: "key")
+                        }
+                        link(Text(verbatim: "OpenRouter"), "point.3.connected.trianglepath.dotted", "openrouter", last: true) {
+                            PersonalRouterView(connectionID: id)
                         }
                     }
                 }
@@ -31,7 +49,7 @@ struct ConnectionHub: View {
                         if session.isMobileAccount {
                             link(Text("Today and reminders"), "checklist", "today") { NativeTodayView(connectionID: id) }
                             link(Text("Scheduled AI"), "calendar.badge.clock", "schedules") { ManagedAiSchedulesView(connectionID: id) }
-                            link(Text("On-device AI Twin", tableName: "PhoneTwin"), "iphone", "local-twin") { PhoneTwinChatView() }
+                            link(Text("AI Twin"), "sparkles", "local-twin") { PhoneTwinChatView() }
                         } else {
                             link(Text("Threads & Routines"), "calendar.badge.clock", "routines") { TasksRoutinesView(connectionID: id) }
                             link(Text("AI Twin"), "sparkles", "workspace-twin") { AiTwinView() }
@@ -67,6 +85,8 @@ struct ConnectionHub: View {
             .frame(maxWidth: CompanionLayout.rosterWidth)
             .frame(maxWidth: .infinity)
         }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func link<Destination: View>(_ title: Text, _ icon: String, _ id: String,
@@ -158,39 +178,5 @@ private struct ConnectionRouteRow: View {
 
     private func statusView(_ value: Text) -> some View {
         value.font(CompanionType.detail).foregroundStyle(.secondary).monospacedDigit()
-    }
-}
-
-/// A phone account can choose a trusted computer, but must never hit its admin connector API.
-private struct HubAppsDestination: View {
-    @EnvironmentObject private var session: Session
-    let connectionID: String
-
-    var body: some View {
-        if session.connection?.id == connectionID, !session.isMobileAccount, session.canAdminister {
-            ConnectedAppsView().id(connectionID)
-        } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: CompanionSpacing.section) {
-                    VStack(alignment: .leading, spacing: CompanionSpacing.small) {
-                        Label("Computer only", systemImage: "laptopcomputer")
-                            .font(CompanionType.title)
-                        Text("You choose which trusted computer this device connects to.")
-                            .font(CompanionType.content).foregroundStyle(.secondary)
-                    }
-                    ConnectionGroup(title: Text("Workspace")) {
-                        NavigationLink { ConnectedComputersView() } label: {
-                            ConnectionRouteRow(title: Text("Computers"), icon: "laptopcomputer", last: true)
-                        }
-                        .accessibilityIdentifier("hub-apps-choose-computer")
-                    }
-                }
-                .buttonStyle(ConnectionPressStyle())
-                .frame(maxWidth: CompanionLayout.rosterWidth, alignment: .leading).frame(maxWidth: .infinity)
-                .padding(.horizontal, CompanionLayout.listInset).padding(.vertical, CompanionSpacing.row)
-            }
-            .navigationTitle("Connected Apps")
-            .navigationBarTitleDisplayMode(.inline)
-        }
     }
 }

@@ -32,23 +32,25 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertTrue(tabs.buttons["AI Agents"].waitForExistence(timeout: 8))
         XCTAssertFalse(tabs.buttons["Search"].exists)
         tabs.buttons["Connect"].tap()
-        let apps = app.buttons["hub-apps"]
-        XCTAssertTrue(apps.waitForExistence(timeout: 5))
-        XCTAssertTrue(apps.label.contains("Computer only"))
-        XCTAssertGreaterThanOrEqual(apps.frame.height, 44)
-        XCTAssertLessThanOrEqual(apps.frame.height, 56)
-        XCTAssertGreaterThan(apps.frame.width, app.frame.width * 0.75)
-        capture("Phone Connect hub", app)
-        apps.tap()
+        let catalog = app.textFields["connector-catalog-search"]
+        XCTAssertTrue(catalog.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "catalog-connect-")).firstMatch.exists)
+        capture("Native app catalogue - phone only", app)
+        catalog.tap()
+        catalog.typeText("Google Sheets")
+        let sheet = app.descendants(matching: .any).matching(identifier: "catalog-card-googlesheets").firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue((sheet.value as? String ?? sheet.label).contains("Computer only"))
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "catalog-card-notion").firstMatch.exists)
+        XCTAssertGreaterThanOrEqual(sheet.frame.height, 44)
         let chooser = app.buttons["hub-apps-choose-computer"]
         XCTAssertTrue(chooser.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(chooser.frame.height, 44)
-        capture("Phone Connected apps chooser", app)
         chooser.tap()
         XCTAssertTrue(app.navigationBars["Computers"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(chooser.waitForExistence(timeout: 5))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(catalog.waitForExistence(timeout: 5))
+        if app.buttons["Clear"].isHittable { app.buttons["Clear"].tap() }
         let search = app.buttons["open-roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -57,7 +59,7 @@ final class UtilityHubUITests: XCTestCase {
         field.typeText("@pep")
         XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Pepper").firstMatch.waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
-        XCTAssertTrue(apps.waitForExistence(timeout: 5))
+        XCTAssertTrue(catalog.waitForExistence(timeout: 5))
         XCTAssertTrue(tabs.buttons["Connect"].isSelected)
         XCTAssertFalse(field.exists)
     }
@@ -67,12 +69,7 @@ final class UtilityHubUITests: XCTestCase {
         let tab = app.tabBars.buttons["Connect"]
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
-        let apps = app.buttons["hub-apps"]
-        XCTAssertTrue(apps.waitForExistence(timeout: 5))
-        XCTAssertFalse(apps.label.contains("Computer only"))
-        capture("Paired Connect hub", app)
-        apps.tap()
-        XCTAssertTrue(app.navigationBars["Connected apps"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["connector-catalog-search"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Refresh"].exists)
         let retry = app.buttons["retry-connected-apps"]
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
@@ -92,6 +89,7 @@ final class UtilityHubUITests: XCTestCase {
         let tab = app.tabBars.buttons["Connect"]
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
+        app.buttons["hub-utilities"].tap()
         app.buttons["direct-chat-open"].tap()
         XCTAssertTrue(app.buttons["direct-chat-save"].waitForExistence(timeout: 5))
         app.buttons["Close"].tap()
@@ -108,6 +106,7 @@ final class UtilityHubUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), "Wrong destination: " + id)
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(tab.isSelected)
     }
 
@@ -120,6 +119,7 @@ final class UtilityHubUITests: XCTestCase {
         func choose(_ mode: String) {
             let tab = app.tabBars.buttons["Connect"]
             XCTAssertTrue(tab.waitForExistence(timeout: 8)); tab.tap()
+            app.buttons["hub-utilities"].tap()
             let settings = app.buttons["hub-settings"]
             for _ in 0..<4 {
                 if settings.exists && settings.isHittable { break }
@@ -169,12 +169,16 @@ final class UtilityHubUITests: XCTestCase {
         tab.tap()
         XCTAssertTrue(app.staticTexts["AI Agents"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Kết nối"].tap()
-        let apps = app.buttons["hub-apps"]
-        XCTAssertTrue(apps.waitForExistence(timeout: 5))
-        XCTAssertTrue(apps.label.contains("Chỉ trên máy tính"))
-        XCTAssertGreaterThanOrEqual(apps.frame.height, 44)
-        XCTAssertGreaterThan(apps.frame.minX, 0)
-        XCTAssertLessThan(apps.frame.maxX, app.frame.maxX)
+        let search = app.textFields["connector-catalog-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Google Sheets")
+        let sheet = app.descendants(matching: .any).matching(identifier: "catalog-card-googlesheets").firstMatch
+        if !sheet.isHittable { app.swipeUp() }
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(sheet.frame.height, 44)
+        XCTAssertGreaterThan(sheet.frame.minX, 0)
+        XCTAssertLessThanOrEqual(sheet.frame.maxX, app.frame.maxX)
         capture("Vietnamese Connect hub at accessibility size", app)
     }
 }

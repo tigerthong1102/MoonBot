@@ -6,22 +6,159 @@ import UIKit
 /// A paired phone may list connectors and start authorization; connector revocation remains desktop-only.
 struct ConnectedAppsView: View {
     @EnvironmentObject private var session: Session
+    var embedded = false
 
     var body: some View {
         Group {
             if let scope = session.connectorScope {
                 ScopedConnectedAppsView(scope: scope).id(scope)
             } else {
-                List {
-                    VStack(alignment: .leading, spacing: CompanionSpacing.small) {
-                        Label("Couldn't load", systemImage: "link").font(CompanionType.title)
-                        Text("Connect to your computer").font(CompanionType.content).foregroundStyle(.secondary)
-                    }.padding(.vertical, CompanionSpacing.small)
-                }
+                ConnectorDiscoveryView()
             }
         }
-        .navigationTitle("Connected Apps")
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(ConnectorNavigation(embedded: embedded))
+    }
+}
+
+private struct ConnectorNavigation: ViewModifier {
+    let embedded: Bool
+    func body(content: Content) -> some View {
+        if embedded { content }
+        else { content.navigationTitle("Connected Apps").navigationBarTitleDisplayMode(.inline) }
+    }
+}
+
+// The built-in directory is the exact browser/desktop curated catalogue, not a source of account authority.
+enum ConnectorDirectory {
+    static let featured: [ConnectorCard] = {
+        guard let url = Bundle.main.url(forResource: "featured-apps", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([ConnectorCard].self, from: data)) ?? []
+    }()
+
+    static let order = ["Productivity", "Developer tools", "Communication", "Files",
+                        "Automation", "Sales and CRM", "Design", "Social", "Finance", "Other apps"]
+
+    static func groups(_ cards: [ConnectorCard], query: String) -> [(name: String, cards: [ConnectorCard])] {
+        let tokens = query.split(whereSeparator: \.isWhitespace)
+        let curated = Dictionary(uniqueKeysWithValues: featured.map { ($0.slug, $0.categories ?? []) })
+        var seen = Set<String>()
+        let filtered = cards.filter { card in
+            guard seen.insert(card.slug).inserted else { return false }
+            let keywords = [card.label, card.slug, card.blurb] + (card.categories ?? curated[card.slug] ?? [])
+            return tokens.allSatisfy { token in keywords.contains { $0.localizedStandardContains(String(token)) } }
+        }
+        let grouped = Dictionary(grouping: filtered) { card in
+            let categories = (card.categories ?? curated[card.slug] ?? []).filter { !$0.isEmpty }
+            return order.first(where: { categories.contains($0) }) ?? categories.first ?? "Other apps"
+        }
+        func rank(_ key: String) -> Int { order.firstIndex(of: key) ?? order.count }
+        return grouped.keys.sorted { lhs, rhs in
+            let a = rank(lhs), b = rank(rhs)
+            return a == b ? lhs.localizedStandardCompare(rhs) == .orderedAscending : a < b
+        }.map { ($0, grouped[$0] ?? []) }
+    }
+}
+
+private struct ConnectorMark: View {
+    let card: ConnectorCard
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 9).fill(Color(uiColor: .tertiarySystemFill))
+            if let image = UIImage(named: "connector-" + card.slug) {
+                Image(uiImage: image).resizable().scaledToFit().padding(7)
+            } else {
+                Text(verbatim: String(card.label.prefix(1)).uppercased())
+                    .font(.system(.body, design: .rounded, weight: .semibold)).foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 36, height: 36)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct ConnectorSearchField: View {
+    @Binding var query: String
+    var body: some View {
+        HStack(spacing: CompanionSpacing.small) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField("Search apps", text: $query)
+                .font(CompanionType.content)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("connector-catalog-search")
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                    .accessibilityLabel(Text("Clear"))
+            }
+        }
+        .padding(.horizontal, CompanionSpacing.row)
+        .frame(minHeight: CompanionSpacing.tapTarget)
+        .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 11))
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+        .listRowSeparator(.hidden)
+    }
+}
+
+private struct ConnectorDiscoveryView: View {
+    @EnvironmentObject private var session: Session
+    @State private var query = ""
+    var body: some View {
+        List {
+            ConnectorSearchField(query: $query)
+            Section {
+                VStack(alignment: .leading, spacing: CompanionSpacing.small) {
+                    Label(session.isMobileAccount ? LocalizedStringKey("Computer only") : LocalizedStringKey("Connection unknown"),
+                          systemImage: session.isMobileAccount ? "laptopcomputer" : "lock")
+                        .font(CompanionType.content.weight(.semibold))
+                    if session.isMobileAccount {
+                        NavigationLink { ConnectedComputersView() } label: {
+                            Text("Connect to your computer").font(CompanionType.content)
+                                .frame(minHeight: CompanionSpacing.tapTarget, alignment: .leading)
+                        }.accessibilityIdentifier("hub-apps-choose-computer")
+                    }
+                }
+            }
+            ForEach(ConnectorDirectory.groups(ConnectorDirectory.featured, query: query), id: \.name) { group in
+                Section {
+                    ForEach(group.cards) { card in
+                        HStack(spacing: CompanionSpacing.row) {
+                            ConnectorMark(card: card)
+                            Text(verbatim: card.label).font(CompanionType.content.weight(.medium))
+                            Spacer()
+                            Image(systemName: "lock").font(.footnote).foregroundStyle(.secondary).accessibilityHidden(true)
+                        }
+                        .frame(minHeight: CompanionSpacing.tapTarget)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityValue(Text(session.isMobileAccount ? LocalizedStringKey("Computer only") : LocalizedStringKey("Connection unknown")))
+                        .accessibilityIdentifier("catalog-card-" + card.slug)
+                    }
+                } header: { connectorCategory(group.name) }
+            }
+            if ConnectorDirectory.groups(ConnectorDirectory.featured, query: query).isEmpty {
+                Text("No matches", tableName: "ThreadShortcuts")
+            }
+        }
+        .modifier(ConnectorListStyle())
+    }
+}
+
+private func connectorCategory(_ name: String) -> some View {
+    Text(LocalizedStringKey(name), tableName: "ConnectorDirectory")
+        .font(CompanionType.detail.weight(.semibold)).textCase(nil)
+        .accessibilityAddTraits(.isHeader)
+}
+
+private struct ConnectorListStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content.listStyle(.insetGrouped)
+            .listSectionSpacing(CompanionSpacing.row)
+            .contentMargins(.top, CompanionSpacing.small, for: .scrollContent)
+            .environment(\.defaultMinListRowHeight, CompanionSpacing.tapTarget)
+            .scrollDismissesKeyboard(.interactively)
     }
 }
 
@@ -45,6 +182,7 @@ private struct ScopedConnectedAppsView: View {
     @State private var alias = ""
     @State private var loading = true
     @State private var refreshing = false
+    @State private var expanded = Set<String>()
 
     private var confirmedInventory: Bool {
         visible && session.connectorScope == scope && catalog?.configured == true
@@ -57,17 +195,23 @@ private struct ScopedConnectedAppsView: View {
         !Task.isCancelled && visible && presentation == token && session.connectorScope == scope
     }
 
-    private var cards: [ConnectorCard] {
-        let values = catalog?.cards ?? []
-        guard !query.isEmpty else { return values }
-        return values.filter {
-            $0.label.localizedCaseInsensitiveContains(query) ||
-                $0.slug.localizedCaseInsensitiveContains(query)
-        }
-    }
-
     var body: some View {
         List {
+            HStack(spacing: CompanionSpacing.small) {
+                ConnectorSearchField(query: $query)
+                Button {
+                    Task { await load() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Refresh"))
+                .disabled(refreshing)
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+            .listRowSeparator(.hidden)
             if !loading, catalog == nil {
                 VStack(alignment: .leading, spacing: CompanionSpacing.small) {
                     Label("Couldn't load", systemImage: "link").font(CompanionType.title)
@@ -114,26 +258,17 @@ private struct ScopedConnectedAppsView: View {
                 }
             }
 
-            if !cards.isEmpty {
+            let groups = ConnectorDirectory.groups(catalog?.cards ?? ConnectorDirectory.featured, query: query)
+            ForEach(groups, id: \.name) { group in
                 Section {
-                    ForEach(cards) { card in connectorRow(card) }
-                } header: {
-                    Text("Services").font(CompanionType.detail.weight(.semibold)).textCase(nil)
-                }
-            } else if !loading, catalog?.configured == true {
-                VStack(alignment: .leading, spacing: CompanionSpacing.small) {
-                    Text("No matches", tableName: "ThreadShortcuts").font(CompanionType.title)
-                    if !query.isEmpty {
-                        Button("Clear") { query = "" }
-                            .frame(minHeight: CompanionSpacing.tapTarget)
-                    }
-                }
+                    ForEach(group.cards) { card in connectorRow(card) }
+                } header: { connectorCategory(group.name) }
+            }
+            if groups.isEmpty, !loading {
+                Text("No matches", tableName: "ThreadShortcuts").font(CompanionType.title)
             }
         }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(CompanionSpacing.row)
-        .contentMargins(.top, CompanionSpacing.small, for: .scrollContent)
-        .environment(\.defaultMinListRowHeight, CompanionSpacing.tapTarget)
+        .modifier(ConnectorListStyle())
         .onAppear { visible = true; ProductAnalytics.log(.connectors) }
         .onDisappear {
             visible = false
@@ -146,15 +281,7 @@ private struct ScopedConnectedAppsView: View {
             credentialStoreUnreadable = false
             loading = true
             refreshing = false
-        }
-        .searchable(text: $query, prompt: "Search apps")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("Refresh", systemImage: "arrow.clockwise") {
-                    Task { await load() }
-                }
-                .disabled(refreshing)
-            }
+            expanded = []
         }
         .overlay { if loading && catalog == nil { ProgressView() } }
         .task { await load() }
@@ -188,18 +315,54 @@ private struct ScopedConnectedAppsView: View {
         let isConnected = status?.connected == true
         let isPending = status?.pending == true
 
-        DisclosureGroup {
+        VStack(alignment: .leading, spacing: CompanionSpacing.tight) {
+            HStack(spacing: CompanionSpacing.row) {
+                Button {
+                    if expanded.contains(card.slug) { expanded.remove(card.slug) }
+                    else { expanded.insert(card.slug) }
+                } label: {
+                    HStack(spacing: CompanionSpacing.row) {
+                        ConnectorMark(card: card)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(verbatim: card.label).font(CompanionType.content.weight(.medium)).foregroundStyle(.primary)
+                            Group {
+                                if !confirmedInventory { Text("Connection unknown") }
+                                else if isPending { Text("Connecting…") }
+                                else if isConnected { Text("Connected").foregroundStyle(.green) }
+                                else { Text("Not connected") }
+                            }.font(CompanionType.detail).foregroundStyle(.secondary)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(minHeight: CompanionSpacing.tapTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("catalog-card-" + card.slug)
+                if confirmedInventory && !isConnected && !isPending && accounts.isEmpty {
+                    Button {
+                        startAuthorization(card, alias: nil)
+                    } label: {
+                        Text("Connect").font(CompanionType.detail.weight(.semibold))
+                            .frame(minWidth: 62, minHeight: CompanionSpacing.tapTarget)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(!canAuthorize)
+                    .accessibilityIdentifier("catalog-connect-" + card.slug)
+                } else {
+                    Image(systemName: expanded.contains(card.slug) ? "chevron.up" : "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
+            }
+            if expanded.contains(card.slug) {
             if !card.blurb.isEmpty {
                 Text(verbatim: card.blurb).font(CompanionType.detail).foregroundStyle(.secondary)
             }
-            if statuses == nil {
+            if !confirmedInventory {
                 Label("Connection unknown", systemImage: "questionmark.circle")
                     .foregroundStyle(.secondary)
             } else if accounts.isEmpty, !isConnected, !isPending {
-                Button("Connect \(card.label)", systemImage: "plus.circle") {
-                    startAuthorization(card, alias: nil)
-                }
-                .disabled(!canAuthorize)
+                Text("Not connected").foregroundStyle(.secondary)
             } else if accounts.isEmpty {
                 let statusLabel: LocalizedStringKey = isPending ? "Connecting…" : "Connected"
                 let statusSymbol = isPending ? "clock" : "checkmark.circle.fill"
@@ -232,21 +395,13 @@ private struct ScopedConnectedAppsView: View {
                     alias = ""
                     aliasCard = AliasIntent(scope: scope, card: card)
                 }
+                .buttonStyle(.bordered)
+                .frame(minHeight: CompanionSpacing.tapTarget)
                 .disabled(!canAuthorize || accounts.count >= 5)
             }
-        } label: {
-            VStack(alignment: .leading, spacing: CompanionSpacing.tight) {
-                Text(verbatim: card.label).font(CompanionType.content.weight(.medium)).foregroundStyle(.primary)
-                Group {
-                    if credentialStoreUnreadable || statuses == nil { Text("Connection unknown") }
-                    else if isPending { Text("Connecting…") }
-                    else if isConnected { Text("Connected") }
-                    else { Text("Not connected") }
-                }
-                .font(CompanionType.detail).foregroundStyle(.secondary)
             }
-            .padding(.vertical, CompanionSpacing.tight)
         }
+        .padding(.vertical, 2)
     }
 
     private func load(statusOnly: Bool = false) async {
@@ -279,7 +434,8 @@ private struct ScopedConnectedAppsView: View {
         }
         credentialStoreUnreadable = !response.isAuthoritative
         // Never turn unreadable credentials into a fabricated disconnection.
-        if response.isAuthoritative { statuses = response.services }
+        if response.isAuthoritative && response.configured { statuses = response.services }
+        else if response.isAuthoritative { statuses = nil; aliasCard = nil; alias = "" }
         else { aliasCard = nil; alias = "" }
     }
 

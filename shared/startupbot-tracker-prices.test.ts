@@ -1,4 +1,4 @@
-import {test} from "node:test";
+import {test} from "vitest";
 import assert from "node:assert/strict";
 import {createHash,generateKeyPairSync,sign} from "node:crypto";
 import {createTrackerPriceStore,trackerOfferKey,trackerShard,trackerBrowserRoute,TRACKER_PRODUCTION_KEY,approvedTrackerFlatRate} from "./startupbot-tracker-prices.ts";

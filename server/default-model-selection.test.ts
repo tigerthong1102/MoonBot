@@ -3,7 +3,7 @@ import ts from "@typescript/typescript6";
 import { describe, expect, it, vi } from "vitest";
 
 import type { EngineAccess, ModelCatalog, ModelSelection, ProviderSnapshot } from "./contracts.ts";
-import { readyToRun, selectDefaultModelSelection, withInstanceConfig, withNewBotEffort, withInitialEffort, type SelectableInstance } from "./default-model-selection.ts";
+import { readyToRun, selectDefaultModelSelection, withInstanceConfig, withNewBotEffort, type SelectableInstance } from "./default-model-selection.ts";
 import { ManagedDesktopPolicy } from "./managed-policy.ts";
 
 const codex = {
@@ -24,19 +24,6 @@ const claude = {
 };
 
 describe("new bot default model selection", () => {
-  it("reads the current workspace effort without eagerly evaluating or replacing provider callbacks", () => {
-    let effort: "high" | null | undefined;
-    const read = vi.fn(() => effort);
-    const company = vi.fn(() => false);
-    const context = withInitialEffort({ company }, read);
-    expect(read).not.toHaveBeenCalled();
-    expect(context.company).toBe(company);
-    expect(context.initialEffort).toBeUndefined();
-    effort = "high";
-    expect(selectDefaultModelSelection([codex], undefined, context)).toEqual({ instanceId: "codex", model: "codex-default", effort: "high" });
-    effort = null;
-    expect(selectDefaultModelSelection([codex], undefined, context)).toEqual({ instanceId: "codex", model: "codex-default" });
-  });
   it("accepts a configured API-key provider", () => {
     const instance = { ...codex, instanceId: "mistral", driverKind: "mistral", access: "api" as const };
     const preferred = { instanceId: "mistral", model: "selected-model" };
@@ -143,15 +130,22 @@ describe("new bot default model selection", () => {
       .toEqual({ instanceId: "", model: "" });
   });
 
-  it("preserves provider-default reasoning instead of applying Medium after a deliberate reset", () => {
+  it("leaves automatic account discovery and migration at provider-default even when Medium is advertised", () => {
     const engine = { ...codex, capabilities: { effortLevels: ["low", "medium", "high"] as const } };
-    expect(selectDefaultModelSelection([engine])).toEqual({ instanceId: engine.instanceId, model: engine.models.default, effort: "medium" });
-    expect(selectDefaultModelSelection([engine], undefined, { initialEffort: null })).toEqual({ instanceId: engine.instanceId, model: engine.models.default });
+    const selection = { instanceId: engine.instanceId, model: engine.models.default };
+    expect(selectDefaultModelSelection([engine])).toEqual(selection);
     const variantEngine = { ...engine, capabilities: { modelVariants: true }, models: { ...engine.models, options: [{ id: engine.models.default, label: "Default", variants: [{ id: "medium", label: "Medium" }] }] } };
-    expect(selectDefaultModelSelection([variantEngine])).toMatchObject({ variant: "medium" });
-    expect(selectDefaultModelSelection([variantEngine], undefined, { initialEffort: null })).toEqual({ instanceId: engine.instanceId, model: engine.models.default });
-    const saved = { instanceId: engine.instanceId, model: engine.models.default, effort: "low" as const };
-    expect(selectDefaultModelSelection([engine], saved, { initialEffort: null })).toEqual(saved);
+    expect(selectDefaultModelSelection([variantEngine])).toEqual(selection);
+    expect(withNewBotEffort(selection, "medium", engine.capabilities.effortLevels)).toEqual({ ...selection, effort: "medium" });
+    expect(withNewBotEffort(selection, undefined, engine.capabilities.effortLevels)).toEqual(selection);
+    const saved = { ...selection, effort: "low" as const };
+    expect(selectDefaultModelSelection([engine], saved)).toEqual(saved);
+  });
+
+  it("does not invent a default for an authoritative empty default marker", () => {
+    const engine = { ...codex, models: { default: "", defaultIsAuthoritative: true as const, options: [{ id: "unknown-release-date", label: "Unknown" }] } };
+    expect(selectDefaultModelSelection([engine])).toEqual({ instanceId: "", model: "" });
+    expect(selectDefaultModelSelection([engine, claude])).toEqual({ instanceId: claude.instanceId, model: claude.models.default });
   });
 
   it("uses the first nonempty model when a configured catalog has no default", () => {
@@ -300,7 +294,7 @@ describe("new bot default model selection wiring in index.ts", () => {
     expect(start).toBeGreaterThan(0); expect(end).toBeGreaterThan(start);
     return source.slice(start + 1, end + close.length - 1);
   };
-  const code = ts.transpileModule(`${extract("function policyModelRefusal(")}\n${extract("function selectableInstances<")}\n${extract("async function defaultSelection(")}\n${extract("const selectionContext = withInitialEffort({", "\n}, () => cfg.newBots === undefined ? undefined : cfg.newBots.effort ?? null);\n")}`,
+  const code = ts.transpileModule(`${extract("function policyModelRefusal(")}\n${extract("function selectableInstances<")}\n${extract("async function defaultSelection(")}\n${extract("const selectionContext = {", "\n};\n")}`,
     { compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText;
   const companyRouter = {
     instanceId: "company.fixture.openrouter", driverKind: "openai-compat",
@@ -309,7 +303,7 @@ describe("new bot default model selection wiring in index.ts", () => {
   };
   const companyClaude = { ...claude, instanceId: "company.fixture.anthropic", models: { default: "company-claude", options: [{ id: "company-claude", label: "Company" }] } };
   const signedOut = { ...claude, snapshot: { state: "available", authenticated: false } satisfies ProviderSnapshot };
-  function server(instances: unknown[], { enrolled = false, companyModelsOnly = false, saved, credit = null, configs = {}, answered, newBots }: { enrolled?: boolean; companyModelsOnly?: boolean; saved?: ModelSelection; credit?: string | null; configs?: Record<string, { enabled?: boolean; access?: EngineAccess }>; answered?: (instance: SelectableInstance) => boolean | undefined; newBots?: { effort?: import("./contracts.ts").EffortLevel } } = {}) {
+  function server(instances: unknown[], { enrolled = false, companyModelsOnly = false, saved, credit = null, configs = {}, answered }: { enrolled?: boolean; companyModelsOnly?: boolean; saved?: ModelSelection; credit?: string | null; configs?: Record<string, { enabled?: boolean; access?: EngineAccess }>; answered?: (instance: SelectableInstance) => boolean | undefined } = {}) {
     const managedPolicy = new ManagedDesktopPolicy();
     if (companyModelsOnly) managedPolicy.apply({ organizationId: "11111111-1111-4111-8111-111111111111", organizationName: "Fixture Company", expiresAt: Date.now() + 60_000,
       version: 1, companyModelsOnly: true, allowedEngines: "all", mcp: { allowCustom: true, allowlist: [] },
@@ -317,24 +311,12 @@ describe("new bot default model selection wiring in index.ts", () => {
     const managedDesktop = { owns: (instanceId: string) => enrolled && instanceId.startsWith("company.") };
     const cloudCredit = credit ? { owns: (instanceId: string) => instanceId === credit } : null;
     const describe = vi.fn(async () => instances);
-    const defaultSelection = new Function("hostedModels", "cfg", "registry", "managedDesktop", "managedPolicy", "BUILT_IN_DRIVERS", "selectDefaultModelSelection", "cloudCredit", "providerConfigs", "heldKeys", "withInstanceConfig", "testedAi", "withInitialEffort",
-      `${code}; return defaultSelection;`)(undefined, { defaultModelSelection: saved, ...(newBots === undefined ? {} : { newBots }) }, { describe }, managedDesktop, managedPolicy,
+    const defaultSelection = new Function("hostedModels", "cfg", "registry", "managedDesktop", "managedPolicy", "BUILT_IN_DRIVERS", "selectDefaultModelSelection", "cloudCredit", "providerConfigs", "heldKeys", "withInstanceConfig", "testedAi",
+      `${code}; return defaultSelection;`)(undefined, { defaultModelSelection: saved }, { describe }, managedDesktop, managedPolicy,
       [{ driverKind: "claudeAgent", metadata: { displayName: "Claude" } }], selectDefaultModelSelection, cloudCredit, () => configs, null, withInstanceConfig,
-      { answered: answered ?? (() => undefined) }, withInitialEffort) as (saved?: ModelSelection | null, instances?: readonly SelectableInstance[]) => Promise<ModelSelection>;
+      { answered: answered ?? (() => undefined) }) as (saved?: ModelSelection | null, instances?: readonly SelectableInstance[]) => Promise<ModelSelection>;
     return { defaultSelection, describe, close: () => managedPolicy.close() };
   }
-
-  it("distinguishes a virgin workspace from a persisted provider-default reset in the actual server context", async () => {
-    const engine = { ...codex, capabilities: { effortLevels: ["low", "medium", "high"] as const } };
-    const virgin = server([engine]);
-    const reset = server([engine], { newBots: {} });
-    const explicit = server([engine], { newBots: { effort: "high" } });
-    try {
-      expect(await virgin.defaultSelection()).toEqual({ instanceId: engine.instanceId, model: engine.models.default, effort: "medium" });
-      expect(await reset.defaultSelection()).toEqual({ instanceId: engine.instanceId, model: engine.models.default });
-      expect(await explicit.defaultSelection()).toMatchObject({ effort: "high" });
-    } finally { virgin.close(); reset.close(); explicit.close(); }
-  });
 
   it("honors a disabled configured provider in both automatic and saved selection", async () => {
     const fixture = server([claude, codex], { configs: { claude: { enabled: false } } });

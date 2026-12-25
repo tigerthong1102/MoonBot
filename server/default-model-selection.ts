@@ -13,17 +13,10 @@ export interface SelectableInstance {
 }
 
 export interface DefaultSelectionContext {
-  /** Undefined is the initial workspace preference; null deliberately uses the provider default. */
-  initialEffort?: EffortLevel | null;
   company?: (instanceId: string) => boolean;
   refusal?: (instance: SelectableInstance) => string | undefined;
   /** What this AI's test message showed: true it answered, false it didn't, undefined not tested (server/tested-ai.ts). */
   answered?: (instance: SelectableInstance) => boolean | undefined;
-}
-
-/** Read the current workspace preference lazily; config can change after server startup. */
-export function withInitialEffort<T extends DefaultSelectionContext>(context: T, current: () => EffortLevel | null | undefined) {
-  return { ...context, get initialEffort() { return current(); } };
 }
 
 /** The shared ranking (shared/ai-ranking.ts), with an AI that answered its test ahead of one that didn't or wasn't tested.
@@ -97,16 +90,7 @@ export function selectDefaultModelSelection(
     ? best(ready.filter((instance) => !company(instance.instanceId)), context)
     : undefined;
   const pick = personal ?? best(ready, context) ?? best(available, context);
-  if (!pick) return { instanceId: "", model: "" };
-  const model = defaultModel(pick);
-  const fresh: ModelSelection = { instanceId: pick.instanceId, model };
-  const level = context.initialEffort === undefined ? "medium" : context.initialEffort;
-  if (level === null) return fresh;
-  if (pick.capabilities?.modelVariants) {
-    return pick.models.options.find(item=>item.id===model)?.variants?.some(item=>item.id===level)
-      ? { ...fresh, variant: level } : fresh;
-  }
-  return offeredEffortLevels(pick, model).includes(level) ? { ...fresh, effort: level } : fresh;
+  return { instanceId: pick?.instanceId ?? "", model: pick ? defaultModel(pick) : "" };
 }
 
 /** An explicit effort or variant wins; an engine without the level sends none rather than failing turn 1. */

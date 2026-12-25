@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { it, expect } from "vitest";
 import { parse } from "yaml";
 import { electronBatches, runElectronTests } from "./ci-electron-tests.mjs";
+import { interpolate } from "./testing/github-expression.ts";
 import { inventory } from "./ci-discovery.mjs";
 import { canRecordPr, testedMerge } from "./ci-pr-base.mjs";
 import { nativeRequired } from "./ci-native.mjs";
@@ -64,7 +65,46 @@ it("executes the native verdict including intentional and unexpected skips", () 
   expect(check("true", "success")).toBe(0);
   expect(check("false", "skipped")).toBe(0);
   expect(check("", "skipped")).toBe(1);
-  for (const state of ["cancelled", "skipped", "failure", "neutral"]) expect(check("true", "success", state)).toBe(1);
+  for (const state of ["cancelled", "skipped", "failure", "neutral", "abandoned", "timed_out"]) expect(check("true", "success", state)).toBe(1);
+});
+
+it("keeps one hosted ARM iOS lane and the validated simulator on either image", () => {
+  const { jobs: { ios } } = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
+  for (const [event_name, run_attempt, expected] of [["pull_request", "1", "macos-15"], ["pull_request", "2", "macos-26"],
+    ["merge_group", "1", "macos-15"], ["merge_group", "2", "macos-26"],
+    ["schedule", "1", "macos-26"], ["workflow_dispatch", "1", "macos-26"]]) {
+    expect(interpolate(ios["runs-on"], { github: { event_name, run_attempt } })).toBe(expected);
+  }
+  expect(ios.strategy).toBeUndefined();
+  expect(ios["timeout-minutes"]).toBe(130);
+  expect(ios.env.DEVELOPER_DIR).toBe("/Applications/Xcode_26.2.app/Contents/Developer");
+  const verify = ios.steps.findIndex(step => step.name === "Verify hosted iOS toolchain");
+  const swift = ios.steps.findIndex(step => step.run?.includes("swift test"));
+  const simulator = ios.steps.findIndex(step => step.run?.includes("xcodebuild test-without-building"));
+  expect(verify).toBeGreaterThanOrEqual(0);
+  expect(swift).toBeGreaterThan(verify);
+  expect(simulator).toBeGreaterThan(swift);
+  for (const fragment of ["runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2",
+    "device=com.apple.CoreSimulator.SimDeviceType.iPhone-16e", 'simctl create StartupBot-Vietnamese "$device" "$runtime"',
+    'simctl bootstatus "$simulator" -b', "build_for_testing.py", "-parallel-testing-enabled NO"]) {
+    expect(ios.steps[simulator].run).toContain(fragment);
+  }
+});
+
+it.skipIf(process.platform === "win32")("rejects a missing or incompatible iOS toolchain before any build", () => {
+  const { jobs: { ios } } = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
+  const guard = ios.steps.find(step => step.name === "Verify hosted iOS toolchain").run;
+  const env = { RUNNER_ENVIRONMENT: "github-hosted", ARCH: "arm64", XCODE: "Xcode 26.2\nBuild version 17C52", OS_SDK: "26.2", SIM_SDK: "26.2", XCRUN_RC: "0" };
+  const stubs = [
+    'uname() { test "$*" = "-m" && echo "$ARCH"; }',
+    'xcodebuild() { test "$*" = "-version" && printf "%s\\n" "$XCODE"; }',
+    'xcrun() { case "$*" in "--sdk iphoneos --show-sdk-version") echo "$OS_SDK";; "--sdk iphonesimulator --show-sdk-version") echo "$SIM_SDK";; *) return 2;; esac; return "$XCRUN_RC"; }',
+  ].join("\n");
+  const exec = changes => spawnSync("/bin/bash", ["-euc", stubs + "\n" + guard], { env: { ...env, ...changes } }).status;
+  expect(exec({})).toBe(0);
+  for (const mismatch of [{ RUNNER_ENVIRONMENT: "self-hosted" }, { ARCH: "x86_64" },
+    { XCODE: "Xcode 26.2\nBuild version 17C99" }, { XCODE: "Xcode 26.3\nBuild version 17C529" },
+    { OS_SDK: "26.1" }, { SIM_SDK: "" }, { XCRUN_RC: "1" }]) expect(exec(mismatch)).toBe(1);
 });
 
 it("requires each expected job once, even when the aggregate is green", async () => {

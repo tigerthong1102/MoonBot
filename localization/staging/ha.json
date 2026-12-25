@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Ku kafa tawagarku ta AI",
     "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Ba mu iya tabbatar da cewa an aika da lambar ba. Ku duba imel ɗinku kafin ku nemi wata lamba.",
     "native.accountChat.allowAndSend": "A ba da izini kuma a aika",
     "native.accountChat.chatDisclosure": "Domin samun amsa, StartupBot yana aika saƙonninku da tarihin hirarku na baya-bayan nan ga masu samar da ayyukan AI na ɓangare na uku. Amfani da AI na iya cin kiredit. Kuna iya janye izinin a sashen Sirri.",
-    "native.accountChat.notNow": "Ba yanzu ba"
+    "native.accountChat.notNow": "Ba yanzu ba",
+    "common.cancel": "A soke",
+    "rail.makeHome": "A zaɓi {name} a matsayin babbar uwar garke",
+    "rail.makeHomeSub": "Duk bot ɗin da ke kan wannan kwamfuta za su koma kan {name} tare da tattaunawarsu, abubuwan da suka haddace da ayyukansu na atomatik. Za su daina aiki a nan.",
+    "rail.makeHomeDataStays": "Teburan da bot ɗinku suka loda a sashen “Bayanai” za su kasance a kan wannan kwamfuta. Bot ɗin da ke kan {name} ba za su iya buɗe su ba.",
+    "rail.makeHomeFailed": "Ba a fara matsar da bot ɗinku ba. Ku ɗan jira, sannan ku sake gwadawa.",
+    "servers.makeHomeSharing": "Bayan an gama tantancewa, wannan kwamfuta za ta fara raba albarkatunta ta atomatik sai dai idan an dakatar da rabawa na ɗan lokaci. Yayin da manhajar nan take a haɗe, bot ɗin da ke can za su iya amfani da Chrome da haɗin intanet na wannan kwamfuta. Za su iya karantawa da gyara fayiloli a babban fayil ɗinku na gida da manyan fayilolin ayyukansu. Idan tsarin kwamfutar ya ba da izini, za su iya ganin allonku da sarrafa manhajoji.",
+    "servers.makeHomeAfter": "Wannan kwamfuta za ta ɓace daga jerin da ke gefe. Don ku sake buɗe kwafin da ke kan wannan kwamfuta yadda yake kafin a matsar da bot ɗin, ku cire haɗin da aka adana na {name} daga jerin. Canje-canjen da za a yi daga baya ba za su koma kan wannan kwafin ba.",
+    "servers.makeHomeConfirm": "A matsar da bot ɗina"
   },
   "mobile": {
     "mobile_email": "Imel",

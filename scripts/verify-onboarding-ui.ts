@@ -38,8 +38,10 @@ const screenshot = (name: string) => ui("screenshot", "--out", resolve(evidence,
 const openSettings = async () => {
   await click("Onboarding fixture");
   await click("Settings");
-  await delay(400);
-  if ((await snapshot()).includes('switch "Advanced mode" [checked=false')) await click("Advanced mode");
+  const advanced = () => evaluate("document.querySelector('[data-settings-advanced-switch]')?.getAttribute('aria-checked') ?? null");
+  await poll(async () => ["true", "false"].includes(await advanced()), true, "Advanced mode switch available");
+  if (await advanced() === "false") await click("Advanced mode");
+  await poll(advanced, "true", "Advanced settings enabled");
   if (!(await snapshot()).includes("Replay app tour")) await click("This browser Saved in this browser");
   await textVisible("Replay app tour");
 };

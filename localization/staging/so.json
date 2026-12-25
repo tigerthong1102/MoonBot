@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Dhis kooxdaada AI",
     "native.accountChat.deviceLogin": "Isdiiwaangeli ama soo gal",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Ma aannu xaqiijin karin in koodhka la diray. Eeg iimaylkaaga ka hor intaadan codsan koodh kale.",
     "native.accountChat.allowAndSend": "Oggolow oo dir",
     "native.accountChat.chatDisclosure": "Si aad jawaabo u hesho, StartupBot waxay farriimahaaga iyo taariikhda dhow ee wada sheekaysigaaga u dirtaa bixiyeyaasha adeegyada sirdoonka macmalka ah (AI) ee dhinac saddexaad. Adeegsiga AI wuxuu kaa qaadi karaa dhibcaha isticmaalka (credits). Oggolaanshahan waxaad kala noqon kartaa qaybta “Asturnaanta”.",
-    "native.accountChat.notNow": "Hadda maya"
+    "native.accountChat.notNow": "Hadda maya",
+    "common.cancel": "Baaji",
+    "rail.makeHome": "Ka dhig {name} adeegahayga ugu weyn",
+    "rail.makeHomeSub": "Dhammaan botayaasha kombiyuutarkan waxay u guuri doonaan {name} iyagoo wata wada sheekeysigooda, xusuustooda iyo hawlahooda joogtada ah. Halkan mar dambe kama shaqayn doonaan.",
+    "rail.makeHomeDataStays": "Jadwallada xogta ee botayaashaadu ku shubeen qaybta “Xogta” waxay ku hadhi doonaan kombiyuutarkan. Botayaasha ku jira {name} ma furi karaan.",
+    "rail.makeHomeFailed": "Wareejinta botayaashaada ma bilaaban. Wax yar ka dib mar kale isku day.",
+    "servers.makeHomeSharing": "Xaqiijinta ka dib, kombiyuutarkani si toos ah ayuu u bilaabayaa wadaagista haddii aan si ku meel gaar ah loo hakinin. Inta uu abkani ku xiran yahay, botayaasha halkaas jooga waxay isticmaali karaan Chrome iyo xiriirka internetka ee kombiyuutarkan. Waxay akhrin karaan waxna ka beddeli karaan faylasha ku jira galkaaga gaarka ah iyo galalka mashaariicdooda. Haddii nidaamku oggolaado, waxay arki karaan shaashaddaada oo ay maamuli karaan ababka.",
+    "servers.makeHomeAfter": "Kombiyuutarkani wuu ka baxayaa liiska dhinaca. Si aad nuqulka ku jira kombiyuutarkan dib ugu furto sidii uu ahaa ka hor wareejinta, liiska dhinaca ka saar xiriirka la kaydiyey ee {name}. Isbeddellada dambe dib looguma soo gudbin doono nuqulkaas.",
+    "servers.makeHomeConfirm": "Wareeji botayaashayda"
   },
   "mobile": {
     "mobile_email": "Iimayl",

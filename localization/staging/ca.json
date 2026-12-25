@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Crea el teu equip d’IA",
     "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "No hem pogut confirmar que s’hagi enviat el codi. Consulta el correu electrònic abans de demanar un altre codi.",
     "native.accountChat.allowAndSend": "Permet i envia",
     "native.accountChat.chatDisclosure": "Per obtenir respostes, StartupBot envia els teus missatges i l’historial recent del xat a proveïdors externs d’IA. Fer servir la IA pot consumir crèdits. Pots retirar aquest permís a «Privadesa».",
-    "native.accountChat.notNow": "Ara no"
+    "native.accountChat.notNow": "Ara no",
+    "common.cancel": "Cancel·la",
+    "rail.makeHome": "Tria {name} com a servidor principal",
+    "rail.makeHomeSub": "Tots els bots d’aquest ordinador es traslladaran a {name} amb les converses, la memòria i les rutines. Deixaran d’executar-se aquí.",
+    "rail.makeHomeDataStays": "Les taules que els teus bots han carregat a la secció «Dades» es quedaran en aquest ordinador. Els bots que s’executin a {name} no les podran obrir.",
+    "rail.makeHomeFailed": "No s’ha iniciat el trasllat dels teus bots. Torna-ho a provar d’aquí a un moment.",
+    "servers.makeHomeSharing": "La compartició s’activarà automàticament després de la verificació, tret que estigui en pausa. Mentre aquesta aplicació estigui connectada, els bots que s’executin allà podran fer servir Chrome i la connexió a internet d’aquest ordinador. Podran llegir i editar fitxers de la teva carpeta personal i de les carpetes dels seus projectes. Amb permís del sistema, podran veure la teva pantalla i controlar aplicacions.",
+    "servers.makeHomeAfter": "Aquest ordinador desapareixerà de la barra lateral. Per tornar a obrir la còpia local tal com era abans del trasllat, elimina de la barra lateral la connexió desada amb {name}. Els canvis posteriors no se sincronitzaran amb aquesta còpia.",
+    "servers.makeHomeConfirm": "Trasllada els meus bots"
   },
   "mobile": {
     "mobile_legacy_code": "Només pots fer servir un codi enviat per correu electrònic si el compte no té contrasenya.",

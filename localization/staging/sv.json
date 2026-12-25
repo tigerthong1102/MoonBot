@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Vi kunde inte bekräfta att koden skickades. Kontrollera din e-post innan du begär en ny kod.",
     "native.accountChat.allowAndSend": "Tillåt och skicka",
     "native.accountChat.chatDisclosure": "För att ge dig svar skickar StartupBot dina meddelanden och din senaste chatthistorik till externa AI-leverantörer. Det kan kosta krediter att använda AI. Du kan återkalla ditt samtycke under ”Integritet”.",
-    "native.accountChat.notNow": "Inte nu"
+    "native.accountChat.notNow": "Inte nu",
+    "common.cancel": "Avbryt",
+    "rail.makeHome": "Välj {name} som min huvudserver",
+    "rail.makeHomeSub": "Alla botar på den här datorn flyttas till {name} med sina chattar, sitt minne och sina rutiner. De körs inte längre här.",
+    "rail.makeHomeDataStays": "Tabeller som dina botar har läst in under ”Data” finns kvar på den här datorn. Botarna på {name} kan inte öppna dem.",
+    "rail.makeHomeFailed": "Flytten av dina botar startade inte. Försök igen om en stund.",
+    "servers.makeHomeSharing": "Om delning inte är pausad aktiveras den automatiskt efter verifieringen. Så länge den här appen är ansluten kan botarna där använda Chrome och den här datorns internetanslutning. De kan läsa och redigera filer i din hemmapp och i sina projektmappar. Med behörighet från systemet kan de se din skärm och styra appar.",
+    "servers.makeHomeAfter": "Den här datorn försvinner från sidofältet. Om du vill öppna den lokala kopian igen som den var före flytten tar du bort den sparade anslutningen till {name} från sidofältet. Senare ändringar synkroniseras inte till den kopian.",
+    "servers.makeHomeConfirm": "Flytta mina botar"
   },
   "mobile": {
     "mobile_legacy_code": "En kod som skickas via e-post kan bara användas för konton utan lösenord.",

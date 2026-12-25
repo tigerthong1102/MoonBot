@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Zostavte si vlastný tím AI agentov",
     "native.accountChat.deviceLogin": "Vytvoriť konto alebo sa prihlásiť",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Nepodarilo sa nám potvrdiť odoslanie kódu. Skôr než požiadate o ďalší kód, skontrolujte si e-mail.",
     "native.accountChat.allowAndSend": "Povoliť a odoslať",
     "native.accountChat.chatDisclosure": "Aby vám StartupBot mohol odpovedať, odosiela vaše správy a nedávnu históriu chatu externým poskytovateľom služieb umelej inteligencie (AI). Používanie AI vás môže stáť kredity. Povolenie môžete odvolať v časti „Ochrana súkromia“.",
-    "native.accountChat.notNow": "Teraz nie"
+    "native.accountChat.notNow": "Teraz nie",
+    "common.cancel": "Zrušiť",
+    "rail.makeHome": "Nastaviť {name} ako hlavný server",
+    "rail.makeHomeSub": "Všetky boty z tohto počítača sa presunú na zariadenie {name} spolu s konverzáciami, pamäťou a rutinami. Tu už nebudú bežať.",
+    "rail.makeHomeDataStays": "Tabuľky, ktoré vaše boty načítali v časti „Údaje“, zostanú v tomto počítači. Boty na zariadení {name} ich nebudú môcť otvoriť.",
+    "rail.makeHomeFailed": "Presun vašich botov sa nespustil. Skúste to znova o chvíľu.",
+    "servers.makeHomeSharing": "Po overení sa zdieľanie automaticky zapne, ak nie je pozastavené. Kým je táto aplikácia pripojená, boty na cieľovom zariadení môžu používať prehliadač Chrome a internetové pripojenie tohto počítača. Môžu čítať a upravovať súbory vo vašom domovskom priečinku a v priečinkoch svojich projektov. S povolením systému môžu vidieť vašu obrazovku a ovládať aplikácie.",
+    "servers.makeHomeAfter": "Tento počítač zmizne z bočného panela. Ak chcete znova otvoriť lokálnu kópiu v stave pred presunom, odstráňte z bočného panela uložené pripojenie k zariadeniu {name}. Neskoršie zmeny sa do tejto kópie nebudú synchronizovať.",
+    "servers.makeHomeConfirm": "Presunúť moje boty"
   },
   "mobile": {
     "mobile_legacy_code": "Kód odoslaný e-mailom môžete použiť len pre kontá bez hesla.",

@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
     "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "ኮዱ መላኩን ማረጋገጥ አልቻልንም። ሌላ ኮድ ከመጠየቅዎ በፊት ኢሜይልዎን ይመልከቱ።",
     "native.accountChat.allowAndSend": "ይፍቀዱና ይላኩ",
     "native.accountChat.chatDisclosure": "መልስ ለማግኘት StartupBot መልዕክቶችዎንና የቅርብ ጊዜ የውይይት ታሪክዎን ለሦስተኛ ወገን የሰው ሰራሽ ብልህነት (AI) አገልግሎት አቅራቢዎች ይልካል። AI ሲጠቀሙ ክሬዲት ሊቀነስብዎ ይችላል። ይህን ፈቃድ በ«ግላዊነት» ውስጥ መሻር ይችላሉ።",
-    "native.accountChat.notNow": "አሁን አይደለም"
+    "native.accountChat.notNow": "አሁን አይደለም",
+    "common.cancel": "ይቅር",
+    "rail.makeHome": "«{name}»ን ዋና ሰርቨሬ ማድረግ",
+    "rail.makeHomeSub": "በዚህ ኮምፒውተር ላይ ያሉ ቦቶች በሙሉ ከውይይቶቻቸው፣ ከማህደረ ትውስታቸውና ከመደበኛ ሥራዎቻቸው ጋር ወደ {name} ይዛወራሉ። እዚህ መሥራታቸውን ያቆማሉ።",
+    "rail.makeHomeDataStays": "ቦቶችዎ በ«ውሂብ» ክፍል ውስጥ የጫኗቸው ሰንጠረዦች በዚህ ኮምፒውተር ላይ ይቀራሉ። በ{name} ላይ ያሉ ቦቶች ሊከፍቷቸው አይችሉም።",
+    "rail.makeHomeFailed": "የቦቶችዎ ዝውውር አልተጀመረም። ትንሽ ቆይተው እንደገና ይሞክሩ።",
+    "servers.makeHomeSharing": "ማጋራት ለጊዜው ካልተቋረጠ፣ ማረጋገጡ ሲጠናቀቅ ይህ ኮምፒውተር በራሱ ማጋራት ይጀምራል። ይህ መተግበሪያ ተገናኝቶ እያለ፣ እዚያ ያሉ ቦቶች Chrome እና የዚህን ኮምፒውተር የበይነመረብ ግንኙነት መጠቀም ይችላሉ። በተጠቃሚ መለያዎ ዋና አቃፊ እና በቦቶቹ የፕሮጀክት አቃፊዎች ውስጥ ያሉ ፋይሎችን ማንበብና ማርትዕ ይችላሉ። ስርዓቱ ከፈቀደላቸው፣ ማያ ገጽዎን ማየትና መተግበሪያዎችን መቆጣጠር ይችላሉ።",
+    "servers.makeHomeAfter": "ይህ ኮምፒውተር ከጎን አሞሌው ይጠፋል። በዚህ ኮምፒውተር ላይ ያለውን ቅጂ ከዝውውሩ በፊት በነበረበት ሁኔታ እንደገና ለመክፈት፣ ወደ {name} የሚወስደውን የተቀመጠ ግንኙነት ከጎን አሞሌው ያስወግዱ። ከዚያ በኋላ የሚደረጉ ለውጦች ወደዚያ ቅጂ አይተላለፉም።",
+    "servers.makeHomeConfirm": "ቦቶቼን ማዛወር"
   },
   "mobile": {
     "mobile_email": "ኢሜይል",

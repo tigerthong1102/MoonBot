@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Oʻz AI jamoangizni tuzing",
     "native.accountChat.deviceLogin": "Roʻyxatdan oʻtish yoki kirish",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Kod yuborilganini tasdiqlay olmadik. Boshqa kod soʻrashdan oldin elektron pochtangizni tekshiring.",
     "native.accountChat.allowAndSend": "Ruxsat berish va yuborish",
     "native.accountChat.chatDisclosure": "Sizga javob berish uchun StartupBot xabarlaringizni va suhbatlaringiz tarixining soʻnggi qismini uchinchi tomon sunʼiy intellekt (AI) xizmatlari provayderlariga yuboradi. AI ishlatganda kreditlar sarflanishi mumkin. Bu ruxsatni «Maxfiylik» boʻlimida bekor qilishingiz mumkin.",
-    "native.accountChat.notNow": "Hozir emas"
+    "native.accountChat.notNow": "Hozir emas",
+    "common.cancel": "Bekor qilish",
+    "rail.makeHome": "«{name}» serverini asosiy qilib belgilash",
+    "rail.makeHomeSub": "Bu kompyuterdagi barcha botlar suhbatlari, xotirasi va muntazam vazifalari bilan birga «{name}» serveriga koʻchadi. Ular bu yerda ishlashdan toʻxtaydi.",
+    "rail.makeHomeDataStays": "Botlaringiz «Maʼlumotlar» boʻlimiga yuklagan jadvallar shu kompyuterda qoladi. «{name}» serveridagi botlar ularni ocha olmaydi.",
+    "rail.makeHomeFailed": "Botlaringizni koʻchirish boshlanmadi. Birozdan keyin qayta urinib koʻring.",
+    "servers.makeHomeSharing": "Ulashish vaqtincha toʻxtatilmagan boʻlsa, tasdiqlashdan keyin bu kompyuter oʻz resurslarini avtomatik ravishda ulasha boshlaydi. Ilova ulangan paytda oʻsha serverdagi botlar Chrome brauzeri va bu kompyuterning internet aloqasidan foydalanishi mumkin. Ular shaxsiy jildingiz va oʻz loyihalari jildlaridagi fayllarni oʻqishi va tahrirlashi mumkin. Tizim ruxsat bersa, ular ekraningizni koʻrishi va ilovalarni boshqarishi mumkin.",
+    "servers.makeHomeAfter": "Bu kompyuter yon paneldan yoʻqoladi. Shu kompyuterdagi nusxani koʻchirishdan oldingi holatida qayta ochish uchun «{name}» serveri uchun saqlangan ulanishni yon paneldan olib tashlang. Keyingi oʻzgarishlar bu nusxaga oʻtkazilmaydi.",
+    "servers.makeHomeConfirm": "Botlarimni koʻchirish"
   },
   "mobile": {
     "mobile_email": "Elektron pochta",

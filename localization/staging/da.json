@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "035bc72d6d4994b051ee708669f6b9feae7b009d1adcf70cb08a4acbeea710b0",
   "desktop": {
     "brand.slogan": "Sammensæt dit eget AI-team",
     "native.accountChat.deviceLogin": "Opret en konto eller log ind",
@@ -80,7 +80,15 @@
     "native.accountChat.deliveryUnconfirmed": "Vi kunne ikke bekræfte, at koden blev sendt. Tjek din e-mail, før du beder om en ny kode.",
     "native.accountChat.allowAndSend": "Tillad og send",
     "native.accountChat.chatDisclosure": "For at få svar sender StartupBot dine beskeder og din seneste chathistorik til eksterne AI-udbydere. Det kan koste kreditter at bruge AI. Du kan trække tilladelsen tilbage under »Privatliv«.",
-    "native.accountChat.notNow": "Ikke nu"
+    "native.accountChat.notNow": "Ikke nu",
+    "common.cancel": "Annuller",
+    "rail.makeHome": "Vælg {name} som min primære server",
+    "rail.makeHomeSub": "Alle bots på denne computer flyttes til {name} sammen med deres samtaler, gemte oplysninger og rutiner. De kører ikke længere her.",
+    "rail.makeHomeDataStays": "De tabeller, som dine bots har indlæst under »Data«, bliver på denne computer. Dine bots på {name} kan ikke åbne dem.",
+    "rail.makeHomeFailed": "Flytningen af dine bots kom ikke i gang. Prøv igen om lidt.",
+    "servers.makeHomeSharing": "Deling slås automatisk til efter verificeringen, medmindre deling er sat på pause. Så længe denne app er forbundet, kan bots på serveren bruge Chrome og denne computers internetforbindelse. De kan læse og redigere filer i din hjemmemappe og i deres projektmapper. Med tilladelse fra systemet kan de se din skærm og styre apps.",
+    "servers.makeHomeAfter": "Denne computer forsvinder fra sidepanelet. Fjern den gemte forbindelse til {name} fra sidepanelet for at åbne den lokale kopi igen, som den var før flytningen. Senere ændringer synkroniseres ikke til denne kopi.",
+    "servers.makeHomeConfirm": "Flyt mine bots"
   },
   "mobile": {
     "mobile_legacy_code": "Du kan kun bruge en kode sendt via e-mail, hvis din konto ikke har en adgangskode.",

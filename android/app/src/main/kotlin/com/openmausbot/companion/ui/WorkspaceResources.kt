@@ -9,6 +9,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.openmausbot.companion.R
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.WorkspaceSkills
@@ -32,7 +34,7 @@ internal fun WorkspaceResourcesButton(session: Session) {
     var credentials by remember(scope, vault) { mutableStateOf<WorkspaceVaultIndex?>(null) }
     var loading by remember(scope) { mutableStateOf(false) }
     if (scope == null || !session.allowsWorkspaceResources(scope)) return
-    TextButton(onClick = { open = true }) { Text("Workspace resources") }
+    TextButton(onClick = { open = true }) { Text(stringResource(R.string.workspace_resources)) }
     if (!open) return
     LaunchedEffect(scope, open, selected, vault, selected?.let { id -> state.bots.any { it.id == id } }) {
         loading = true
@@ -57,22 +59,23 @@ internal fun WorkspaceResourcesButton(session: Session) {
     }
     AlertDialog(
         onDismissRequest = { open = false; selected = null; vault = false; skills = null; memory = null; credentials = null },
-        title = { Text("Workspace resources") },
+        title = { Text(stringResource(R.string.workspace_resources)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (selected != null && session.allowsWorkspaceResources(scope, selected)) {
-                    Text("Skills")
-                    skills?.skills?.forEach { Text(it.name + if (it.enabled) " • Enabled" else " • Disabled", Modifier.padding(vertical = 4.dp)) }
-                    if (skills == null) Text(if (loading) "Loading…" else "Unable to load")
-                    Text("Memory")
-                    memory?.index?.let { Text("Lines: "+it.lines+" / "+it.maxLines); Text("Bytes: "+it.bytes+" / "+it.maxBytes) }
-                    if (memory == null) Text(if (loading) "Loading…" else "Unable to load")
+                    Text(stringResource(R.string.workspace_resource_skills))
+                    if (skills?.skills?.isEmpty() == true) Text(stringResource(R.string.workspace_resource_no_skills))
+                    skills?.skills?.forEach { Text(stringResource(R.string.workspace_resource_skill_status, it.name, stringResource(if (it.enabled) R.string.workspace_resource_enabled else R.string.workspace_resource_disabled)), Modifier.padding(vertical = 4.dp)) }
+                    if (skills == null) Text(stringResource(if (loading) R.string.workspace_resource_loading else R.string.workspace_resource_unavailable))
+                    Text(stringResource(R.string.workspace_resource_memory))
+                    memory?.index?.let { Text(stringResource(R.string.workspace_resource_line_count, it.lines, it.maxLines)); Text(stringResource(R.string.workspace_resource_byte_count, it.bytes, it.maxBytes)) }
+                    if (memory == null) Text(stringResource(if (loading) R.string.workspace_resource_loading else R.string.workspace_resource_unavailable))
                 } else if (vault) {
-                    credentials?.let { Text("Saved secrets: "+it.secrets.size); Text("Saved logins: "+it.logins.size) }
-                    if (credentials == null) Text(if (loading) "Loading…" else "Unable to load")
+                    credentials?.let { Text(stringResource(R.string.workspace_resource_secret_count, it.secrets.size)); Text(stringResource(R.string.workspace_resource_login_count, it.logins.size)) }
+                    if (credentials == null) Text(stringResource(if (loading) R.string.workspace_resource_loading else R.string.workspace_resource_unavailable))
                 } else {
                     state.bots.forEach { bot -> TextButton(onClick = { selected = bot.id }) { Text(bot.name) } }
-                    TextButton(onClick = { vault = true }) { Text("Vault") }
+                    TextButton(onClick = { vault = true }) { Text(stringResource(R.string.workspace_resource_vault)) }
                     Text("Use chat attachments on this device. Manage workspace files on the connected computer.")
                 }
             }
@@ -80,6 +83,6 @@ internal fun WorkspaceResourcesButton(session: Session) {
         confirmButton = { TextButton(onClick = {
             if (selected != null || vault) { selected = null; vault = false; skills = null; memory = null; credentials = null }
             else open = false
-        }) { Text(if (selected != null || vault) "Back" else "Close") } }
+        }) { Text(stringResource(if (selected != null || vault) R.string.ui_back else R.string.ui_close)) } }
     )
 }

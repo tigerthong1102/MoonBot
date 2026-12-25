@@ -40,15 +40,15 @@ private struct WorkspaceBotResourcesView: View {
                     if let skills {
                         if skills.skills.isEmpty { Text("No skills") }
                         ForEach(Array(skills.skills.enumerated()), id: \.offset) { _, skill in
-                            HStack { Text(skill.name); Spacer(); Image(systemName: skill.enabled ? "checkmark.circle" : "circle").accessibilityLabel(skill.enabled ? "Enabled" : "Disabled") }
+                            HStack { Text(skill.name); Spacer(); Image(systemName: skill.enabled ? "checkmark.circle" : "circle").accessibilityLabel(Text(skill.enabled ? LocalizedStringKey("Enabled") : LocalizedStringKey("Disabled"))) }
                         }
-                    } else { Text(loading ? "Loading…" : "Unable to load") }
+                    } else { Text(loading ? LocalizedStringKey("Loading…") : LocalizedStringKey("Unable to load")) }
                 }
                 Section("Memory") {
                     if let memory {
                         LabeledContent("Lines", value: "\(memory.index.lines) / \(memory.index.maxLines)")
                         LabeledContent("Bytes", value: "\(memory.index.bytes) / \(memory.index.maxBytes)")
-                    } else { Text(loading ? "Loading…" : "Unable to load") }
+                    } else { Text(loading ? LocalizedStringKey("Loading…") : LocalizedStringKey("Unable to load")) }
                 }
                 Button("Refresh") { Task { await refresh() } }.disabled(loading)
             }
@@ -81,7 +81,7 @@ private struct WorkspaceVaultSummaryView: View {
                 if let index {
                     LabeledContent("Saved secrets", value: String(index.secrets.count))
                     LabeledContent("Saved logins", value: String(index.logins.count))
-                } else { Text(loading ? "Loading…" : "Unable to load") }
+                } else { Text(loading ? LocalizedStringKey("Loading…") : LocalizedStringKey("Unable to load")) }
                 Button("Refresh") { Task { await refresh() } }.disabled(loading)
             }
         }.navigationTitle("Vault").task { await refresh() }

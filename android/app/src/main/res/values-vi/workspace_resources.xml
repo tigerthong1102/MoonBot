@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">Tài nguyên làm việc</string>
+    <string name="workspace_resource_skills">Kỹ năng</string>
+    <string name="workspace_resource_enabled">Đang bật</string>
+    <string name="workspace_resource_disabled">Đã tắt</string>
+    <string name="workspace_resource_loading">Đang tải…</string>
+    <string name="workspace_resource_unavailable">Không thể tải</string>
+    <string name="workspace_resource_no_skills">Chưa có kỹ năng</string>
+    <string name="workspace_resource_memory">Bộ nhớ</string>
+    <string name="workspace_resource_vault">Kho bảo mật</string>
+    <string name="workspace_resource_files_help">Đính kèm tệp trong cuộc trò chuyện trên thiết bị này. Quản lý tệp làm việc trên máy tính đã kết nối.</string>
+    <string name="workspace_resource_line_count">Số dòng: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">Số byte: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">Khóa bí mật đã lưu: %1$d</string>
+    <string name="workspace_resource_login_count">Thông tin đăng nhập đã lưu: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

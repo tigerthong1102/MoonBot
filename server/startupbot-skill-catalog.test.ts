@@ -1,23 +1,13 @@
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { installLibrarySkill, readSkillLibraryIndex, setLibrarySkillReviewState, skillLibraryEvents } from "./skill-library.ts";
 import { installStartupBotSkillCatalog } from "./startupbot-skill-catalog.ts";
 
 const catalogSize = (JSON.parse(readFileSync("skills/catalog/index.json", "utf8")) as unknown[]).length;
-
-const auditSnapshot: Record<string, string> = JSON.parse(readFileSync("server/testing/fixtures/skill-audit-before.json", "utf8"));
-
-function restoreAuditSnapshot(name: string, destination: string) {
-  for (const [path, contents] of Object.entries(auditSnapshot)) {
-    if (!path.startsWith(`${name}/`)) continue;
-    const output = join(destination, path.slice(name.length + 1));
-    mkdirSync(dirname(output), { recursive: true });
-    writeFileSync(output, Buffer.from(contents, "base64"));
-  }
-}
+import { auditSnapshot, restoreAuditSnapshot } from "./testing/skill-audit-snapshot.ts";
 
 it("upgrades verified audit snapshots while preserving approvals and customized folders", () => {
   const root = mkdtempSync(join(tmpdir(), "startupbot-skill-audit-upgrade-"));

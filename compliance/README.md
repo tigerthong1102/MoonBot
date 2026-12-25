@@ -302,3 +302,34 @@ products. Use the LICENSE or LICENSE.txt files at the linked revisions in
 third_party/ios/swift-package-credits.txt, grouping identical texts only.
 ZIPFoundation has a separate notice. A repository license does not establish
 the terms of every binary SDK. Recheck binary terms when updating the lock.
+
+## Routine version PR
+
+Fetch origin/main. In a clean release branch at that commit, identify the last published
+source by a verified tag or full commit and check the next build number in App Store Connect.
+Run the planner first without changes and then with the same arguments and --write.
+
+```sh
+python3 -B compliance/prepare_version.py "$VERSION" "$IOS_BUILD" --published "$PRIOR"
+python3 -B compliance/prepare_version.py "$VERSION" "$IOS_BUILD" --published "$PRIOR" --write
+git diff --check
+git diff
+```
+
+Only package.json, android/app/build.gradle.kts, ios/project.yml and
+server/data-format-released.json may differ. Keep the four changes in one commit.
+The planner retains the published read and write levels. Plan a storage migration separately.
+For the initial transition the published 1.0.2 source supersedes the 1.0.1 source record;
+the planner and guard reject an older publication baseline or an iOS build at or below 26.
+The planner also checks the iOS version and build in the verified prior source.
+
+After committing, run the source guard from the trusted base and the proposed checkout,
+the compliance suite, package version tests, data compatibility tests and normal CI.
+Use one PR. Recheck the merged SHA before packaging. If main moved, recalculate the plan.
+Do not mix in fixes, lockfiles, workflow edits, binaries or signing configuration.
+
+Each pinned product manifest has a versionAnchor. Restoring that literal in the current
+base must reproduce the reviewed SHA-256. A future independent dependency review must
+pin the new bytes and their actual version together. The exception applies only to the
+final product tree. Intermediate changes, imports, exclusions, licenses and releaseProducts
+keep their normal controls. Independent artifact decisions on main remain mandatory.

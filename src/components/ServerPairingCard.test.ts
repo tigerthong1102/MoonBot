@@ -115,7 +115,7 @@ describe("pairing devices from a hosted server's settings", () => {
   });
 
   it("says under the code that secrets go on the web when the server has no phone key, and nothing otherwise", () => {
-    expect(phoneSecretNote({ phoneSecrets: false })).toBe("This phone can chat and approve here, but secrets must be entered on the web or computer.");
+    expect(phoneSecretNote({ phoneSecrets: false })).toBe("You can chat and approve requests on this phone. To enter passwords or keys, use the web or desktop app.");
     expect(phoneSecretNote({ phoneSecrets: true })).toBeNull();
     expect(phoneSecretNote({})).toBeNull();
   });

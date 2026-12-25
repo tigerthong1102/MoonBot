@@ -1,0 +1,295 @@
+import Foundation
+import SwiftUI
+import CompanionCore
+
+struct AccountWorkspaceIdentity: Hashable {
+    let connectionID: String
+    let clientRevision: UUID
+    let historyRevision: UUID
+}
+
+struct AccountWorkspaceScope: Hashable, Identifiable {
+    var id: Self { self }
+    let identity: AccountWorkspaceIdentity
+    let liveRevision: UUID
+}
+
+struct AccountGroupRoute: Hashable {
+    let scope: AccountWorkspaceScope
+    let id: String
+}
+
+struct AccountAgentIntent: Equatable {
+    let name: String
+    let requestID: UUID
+}
+
+struct AccountGroupIntent: Equatable {
+    let name: String
+    let members: [String]
+    let responder: String
+    let requestID: UUID
+}
+
+struct AccountGroupTurnIntent: Equatable {
+    let groupID: String
+    let threadID: String
+    let text: String
+    let responder: String
+    let sendID: UUID
+}
+
+/// No capability or group data gets displayed from a prior live session.
+/// Unconfirmed creation requests remain available for an exact-id retry while
+/// the authenticated account identity is unchanged; nothing is saved to disk.
+@MainActor
+final class AccountAgentDirectory: ObservableObject {
+    struct Snapshot {
+        let scope: AccountWorkspaceScope
+        let agents: AccountAgentRoster
+        let groups: AccountGroupRoster?
+    }
+    @Published private(set) var snapshot: Snapshot?
+    @Published private(set) var pendingAgent: AccountAgentIntent?
+    @Published private(set) var pendingGroup: AccountGroupIntent?
+    private var owner: AccountWorkspaceIdentity?
+    private var refreshNonce = UUID()
+    private var conversations: [String: AccountGroupConversation] = [:]
+    private var creatingAgent = false
+    private var creatingGroup = false
+
+    /// Clear only when v1 explicitly rejected before creating anything. Other
+    /// failures (including lost response, conflict and server outage) retain
+    /// the immutable request UUID for retry rather than duplicate creation.
+    private func definitelyRejected(_ error: Error, codes: Set<String>) -> Bool {
+        guard let failure = error as? APIError, case let .status(code, message) = failure, [400, 404, 409].contains(code),
+              let message else { return false }
+        return codes.contains(message)
+    }
+
+    func updateIdentity(_ identity: AccountWorkspaceIdentity?) {
+        guard owner != identity else { return }
+        owner = identity; snapshot = nil; pendingAgent = nil; pendingGroup = nil
+        conversations.removeAll(); refreshNonce = UUID()
+        creatingAgent = false; creatingGroup = false
+    }
+
+    func current(_ session: Session) -> Snapshot? {
+        guard let snapshot, snapshot.scope == session.accountWorkspaceScope else { return nil }
+        return snapshot
+    }
+
+    func refresh(_ session: Session, scope: AccountWorkspaceScope?) async {
+        updateIdentity(session.accountWorkspaceIdentity)
+        guard let scope, scope == session.accountWorkspaceScope else { snapshot = nil; return }
+        // Clear on scope transition; a refresh in the same scope can keep the
+        // last certified directory until its new authenticated response returns.
+        if snapshot?.scope != scope { snapshot = nil }
+        let nonce = UUID(); refreshNonce = nonce
+        do {
+            let agents = try await session.accountWorkspaceRequest(scope) { try await $0.accountAgentRoster() }
+            guard !Task.isCancelled, nonce == refreshNonce, scope == session.accountWorkspaceScope else { return }
+            var groups: AccountGroupRoster?
+            if agents.supportsGroups {
+                groups = try? await session.accountWorkspaceRequest(scope) { try await $0.accountGroupRoster() }
+            }
+            guard !Task.isCancelled, nonce == refreshNonce, scope == session.accountWorkspaceScope else { return }
+            snapshot = .init(scope: scope, agents: agents, groups: groups)
+        } catch {
+            if nonce == refreshNonce, scope == session.accountWorkspaceScope { snapshot = nil }
+        }
+    }
+
+    func conversation(_ groupID: String) -> AccountGroupConversation {
+        if let existing = conversations[groupID] { return existing }
+        let next = AccountGroupConversation(groupID: groupID)
+        conversations[groupID] = next
+        return next
+    }
+
+    func createAgent(name raw: String, _ session: Session, scope: AccountWorkspaceScope) async throws -> Bot {
+        guard !creatingAgent, current(session)?.agents.separateAgentCreation == true, scope == session.accountWorkspaceScope,
+              let name = AccountWorkspaceContract.validName(raw) else { throw CancellationError() }
+        let attempt = pendingAgent ?? .init(name: name, requestID: UUID())
+        guard attempt.name == name else { throw CancellationError() }
+        pendingAgent = attempt; creatingAgent = true
+        defer { if owner == scope.identity { creatingAgent = false } }
+        do {
+            let result = try await session.accountWorkspaceRequest(scope) { try await $0.createAccountAgent(name: attempt.name, requestID: attempt.requestID) }
+            try session.acceptAccountAgent(result, scope: scope)
+            guard owner == scope.identity, pendingAgent == attempt else { throw CancellationError() }
+            pendingAgent = nil
+            // Prevent a late pre-creation inventory from overwriting the next refresh.
+            refreshNonce = UUID()
+            return result
+        } catch {
+            if owner == scope.identity, pendingAgent == attempt,
+               definitelyRejected(error, codes: ["invalid_agent", "invalid_name", "chief_unverified", "agent_limit"]) { pendingAgent = nil }
+            if scope == session.accountWorkspaceScope, let failure = error as? APIError, case .status(404, _) = failure {
+                snapshot = nil; refreshNonce = UUID()
+            }
+            throw error
+        }
+    }
+
+    func createGroup(name raw: String, members: [String], responder: String, _ session: Session,
+                     scope: AccountWorkspaceScope) async throws -> AccountGroupDescriptor {
+        guard !creatingGroup, let certified = current(session), certified.groups?.supported == true,
+              scope == session.accountWorkspaceScope, let name = AccountWorkspaceContract.validName(raw),
+              (2...12).contains(members.count), Set(members).count == members.count, members.contains(responder),
+              pendingGroup != nil || Set(members).isSubset(of: Set(certified.agents.bots.filter { $0.hidden != true }.map(\.id))) else { throw CancellationError() }
+        let attempt = pendingGroup ?? .init(name: name, members: members, responder: responder, requestID: UUID())
+        guard attempt.name == name, attempt.members == members, attempt.responder == responder else { throw CancellationError() }
+        pendingGroup = attempt; creatingGroup = true
+        defer { if owner == scope.identity { creatingGroup = false } }
+        do {
+            let result = try await session.accountWorkspaceRequest(scope) {
+                try await $0.createAccountGroup(name: attempt.name, members: attempt.members, responder: attempt.responder,
+                                                  requestID: attempt.requestID)
+            }
+            guard owner == scope.identity, pendingGroup == attempt else { throw CancellationError() }
+            pendingGroup = nil; refreshNonce = UUID()
+            return result
+        } catch {
+            if owner == scope.identity, pendingGroup == attempt,
+               definitelyRejected(error, codes: ["invalid_group", "invalid_name", "invalid_responder", "group_limit", "not_found"]) { pendingGroup = nil }
+            throw error
+        }
+    }
+}
+
+/// Text and request IDs are held only in memory for the current account. A
+/// fresh scoped read is required before displaying or sending after reconnect.
+@MainActor
+final class AccountGroupConversation: ObservableObject {
+    let groupID: String
+    @Published var draft = ""
+    @Published var responder = ""
+    @Published private(set) var group: AccountGroupDescriptor?
+    @Published private(set) var messages: [Message] = []
+    @Published private(set) var hasMore = false
+    @Published private(set) var verifiedScope: AccountWorkspaceScope?
+    @Published private(set) var pending: AccountGroupTurnIntent?
+    @Published private(set) var confirmedOwnTurn: AccountGroupTurnIntent?
+    @Published private(set) var loading = false
+    @Published private(set) var sending = false
+    @Published private(set) var stopping = false
+    @Published private(set) var failedRead = false
+    @Published private(set) var failedSend = false
+    @Published private(set) var failedStop = false
+    @Published private(set) var threadChanged = false
+    private var readNonce = UUID()
+    private var activeSend: UUID?
+    init(groupID: String) { self.groupID = groupID }
+
+    private func verified(_ session: Session, _ scope: AccountWorkspaceScope) -> Bool {
+        scope == session.accountWorkspaceScope && verifiedScope == scope && group?.id == groupID
+    }
+
+    func refresh(_ session: Session, scope: AccountWorkspaceScope, earlier: Bool = false) async {
+        guard scope == session.accountWorkspaceScope, !loading else { return }
+        let before = earlier && verified(session, scope) ? messages.first?.id : nil
+        guard !earlier || before != nil else { return }
+        let nonce = UUID(); readNonce = nonce; loading = true
+        defer { if readNonce == nonce { loading = false } }
+        do {
+            let page = try await session.accountWorkspaceRequest(scope) { try await $0.accountGroupMessages(groupID: groupID, before: before) }
+            guard !Task.isCancelled, nonce == readNonce, scope == session.accountWorkspaceScope else { return }
+            let changed = group.map { $0.threadId != page.group.threadId } == true
+            let sameThread = group?.threadId == page.group.threadId
+            let priorVerifiedScope = verifiedScope
+            if changed {
+                // Erasure rotates the private server thread; old text or an
+                // unconfirmed turn must never be replayed into the new thread.
+                draft = ""; pending = nil; confirmedOwnTurn = nil; activeSend = nil; sending = false
+                messages = []; responder = ""; threadChanged = true; failedSend = false; failedStop = false
+            }
+            group = page.group; verifiedScope = scope; failedRead = false
+            if !page.group.memberIds.contains(responder) { responder = page.group.defaultResponder.botId ?? "" }
+            let batch = page.messages.filter { $0.kind == .text }
+            // Preserve explicitly paged older rows; refresh replaces the latest
+            // page, never trusting a stale page from a rotated thread.
+            if earlier && !changed {
+                var seen = Set<String>()
+                messages = (batch + messages).filter { seen.insert($0.id).inserted }
+                hasMore = page.hasMore
+            } else {
+                let previous = sameThread && priorVerifiedScope == scope ? messages : []
+                if let first = batch.first, let overlap = previous.firstIndex(where: { $0.id == first.id }) {
+                    let retained = Array(previous.prefix(overlap))
+                    var seen = Set<String>()
+                    messages = (retained + batch).filter { seen.insert($0.id).inserted }
+                    if retained.isEmpty { hasMore = page.hasMore }
+                } else {
+                    var seen = Set<String>()
+                    messages = batch.filter { seen.insert($0.id).inserted }; hasMore = page.hasMore
+                }
+            }
+            // The server's user message id is the canonical turn/send id. A
+            // matching admission is stronger evidence than a lost HTTP reply.
+            if !earlier, let intent = pending, intent.threadID == page.group.threadId,
+               batch.contains(where: { $0.id == intent.sendID.uuidString.lowercased() && $0.role == .user &&
+                   $0.text?.utf8.elementsEqual(intent.text.utf8) == true }) {
+                if draft.utf8.elementsEqual(intent.text.utf8) { draft = "" }
+                confirmedOwnTurn = intent; pending = nil; failedSend = false
+            }
+            if !page.group.busy { confirmedOwnTurn = nil }
+        } catch {
+            if nonce == readNonce, scope == session.accountWorkspaceScope {
+                // Retain unsent text/request id, but withhold server history
+                // and all sends until the current thread is verified again.
+                failedRead = true; verifiedScope = nil
+            }
+        }
+    }
+
+    func canPrepare(_ session: Session, scope: AccountWorkspaceScope) -> Bool {
+        guard verified(session, scope), !sending, let group, !failedRead else { return false }
+        if let pending {
+            return pending.groupID == group.id && pending.threadID == group.threadId && group.memberIds.contains(pending.responder)
+        }
+        return !group.busy && group.memberIds.contains(responder) && AccountWorkspaceContract.validText(draft)
+    }
+
+    func prepare(_ session: Session, scope: AccountWorkspaceScope) -> AccountGroupTurnIntent? {
+        guard canPrepare(session, scope: scope), let group else { return nil }
+        return pending ?? .init(groupID: group.id, threadID: group.threadId, text: draft, responder: responder, sendID: UUID())
+    }
+
+    func send(_ intent: AccountGroupTurnIntent, _ session: Session, scope: AccountWorkspaceScope) async {
+        guard verified(session, scope), session.allowsAI, !sending, let group,
+              group.id == intent.groupID, group.threadId == intent.threadID, group.memberIds.contains(intent.responder),
+              AccountWorkspaceContract.validText(intent.text),
+              pending == nil ? (!group.busy && draft.utf8.elementsEqual(intent.text.utf8) && responder == intent.responder) : pending == intent else { return }
+        pending = intent; activeSend = intent.sendID; sending = true; failedSend = false; threadChanged = false
+        defer { if activeSend == intent.sendID { activeSend = nil; sending = false } }
+        do {
+            _ = try await session.accountWorkspaceRequest(scope, requiresAI: true) {
+                try await $0.sendAccountGroupMessage(group: group, text: intent.text, responder: intent.responder, sendID: intent.sendID)
+            }
+            guard scope == session.accountWorkspaceScope, pending == intent, self.group?.threadId == intent.threadID else { return }
+            if draft.utf8.elementsEqual(intent.text.utf8) { draft = "" }
+            confirmedOwnTurn = intent; pending = nil; failedSend = false
+            await refresh(session, scope: scope)
+        } catch {
+            guard scope.identity == session.accountWorkspaceIdentity, pending == intent else { return }
+            failedSend = true
+            if scope == session.accountWorkspaceScope { await refresh(session, scope: scope) }
+        }
+    }
+
+    func stop(_ session: Session, scope: AccountWorkspaceScope) async {
+        guard verified(session, scope), !stopping, let group, group.busy,
+              let pending = confirmedOwnTurn, pending.groupID == group.id, pending.threadID == group.threadId,
+              group.busyBotId == pending.responder, group.mobileTurnId == pending.sendID.uuidString.lowercased() else { return }
+        // v1 contract uses the client's canonical sendId as the server turn
+        // identifier. Only our own explicitly observed server user-message
+        // admission is eligible; the server rejects other/changed turns.
+        stopping = true; failedStop = false
+        defer { stopping = false }
+        do {
+            try await session.accountWorkspaceRequest(scope) { try await $0.stopAccountGroupMessage(group: group, sendID: pending.sendID) }
+            await refresh(session, scope: scope)
+        } catch { if scope == session.accountWorkspaceScope { failedStop = true } }
+    }
+}

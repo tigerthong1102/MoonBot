@@ -41,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,6 +76,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Bot
+import com.openmausbot.companion.core.AccountAgentWorkspace
+import com.openmausbot.companion.core.AccountGroup
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.ChatSummary
 import com.openmausbot.companion.core.Room
@@ -98,6 +101,35 @@ fun RosterScreen(navigator: CompanionNavigator) {
     val connection by session.connection.collectAsState()
     val status by session.status.collectAsState()
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
+    val clientEpoch by session.clientEpoch.collectAsState()
+    val liveEpoch by session.workspaceLiveEpoch.collectAsState()
+    val restoreState by session.restoreState.collectAsState()
+    val accountScope = remember(connection, status, clientEpoch, liveEpoch, restoreState) { session.accountWorkspaceScope }
+    var accountWorkspace by remember(accountScope) { mutableStateOf<AccountAgentWorkspace?>(null) }
+    var accountRefresh by remember(accountScope) { mutableStateOf(0) }
+    var accountAgentSheet by remember(accountScope) { mutableStateOf(false) }
+    var accountGroupSheet by remember(accountScope) { mutableStateOf(false) }
+    var openedAccountGroup by remember(accountScope) { mutableStateOf<Pair<AccountAgentWorkspace, AccountGroup>?>(null) }
+
+    LaunchedEffect(accountScope, accountRefresh) {
+        val bound = accountScope ?: return@LaunchedEffect
+        val result = session.discoverAccountWorkspace(bound)
+        accountWorkspace = result
+        if (result == null) {
+            accountAgentSheet = false
+            accountGroupSheet = false
+        }
+    }
+    val discovered = accountWorkspace?.takeIf { session.permitsAccountWorkspace(it) }
+    openedAccountGroup?.let { (workspace, group) ->
+        if (session.permitsAccountWorkspace(workspace)) {
+            AccountGroupChatScreen(workspace, group) {
+                openedAccountGroup = null
+                accountRefresh++
+            }
+            return
+        }
+    }
 
     var bar by rememberSaveable(stateSaver = RosterBarSaver) { mutableStateOf(RosterBar()) }
     var hits by remember { mutableStateOf<List<SearchHit>>(emptyList()) }
@@ -213,6 +245,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                     scope.launch {
                         refreshing = true
                         session.refresh()
+                        accountRefresh++
                         refreshing = false
                     }
                 },
@@ -268,6 +301,34 @@ fun RosterScreen(navigator: CompanionNavigator) {
                             }
                             itemsIndexed(pinned, key = { _, summary -> "pinned-${summary.id}" }) { index, summary ->
                                 entry(summary, index == pinned.lastIndex)
+                            }
+                        }
+                        if (discovered != null && (discovered.groups.isNotEmpty() ||
+                                discovered.agents.bots.size >= 2 && discovered.agents.separateAgentCreation)) {
+                            item(key = "account-groups-header") {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = CompanionSpacing.section, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(R.string.ui_groups), style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.weight(1f))
+                                    if (discovered.agents.bots.size >= 2 && discovered.agents.separateAgentCreation) {
+                                        TextButton(onClick = { accountGroupSheet = true }) {
+                                            Text(stringResource(R.string.ui_new_group))
+                                        }
+                                    }
+                                }
+                            }
+                            items(discovered.groups, key = { "account-group-${it.id}" }) { group ->
+                                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                                    if (session.permitsAccountWorkspace(discovered)) openedAccountGroup = discovered to group
+                                }.padding(horizontal = CompanionSpacing.section, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(group.name, style = MaterialTheme.typography.titleMedium)
+                                        Text(stringResource(R.string.account_group_count, group.memberIds.size),
+                                            style = MaterialTheme.typography.bodySmall, color = secondaryTint)
+                                    }
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = secondaryTint)
+                                }
                             }
                         }
                         if (connection?.isMobileAccount != true) item(key = "channels") {
@@ -398,7 +459,9 @@ fun RosterScreen(navigator: CompanionNavigator) {
                 bar = bar.openSearch()
             },
             onCreateBot = {
-                if (!creatingBot) {
+                if (discovered?.agents?.separateAgentCreation == true) {
+                    accountAgentSheet = true
+                } else if (!creatingBot) {
                     creatingBot = true
                     scope.launch {
                         try {
@@ -414,6 +477,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
             },
             canCreateBot = !creatingBot,
             standalone = connection?.isMobileAccount == true,
+            standaloneAgentCreation = discovered?.agents?.separateAgentCreation == true,
             onCreateSection = {
                 haptics.play(TactileAction.START_NEW_SECTION)
                 showingNewSection = true
@@ -421,6 +485,22 @@ fun RosterScreen(navigator: CompanionNavigator) {
             canCreateSection = remember(state) { SectionRules.selectable(state).isNotEmpty() },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+    }
+
+    if (accountAgentSheet && discovered?.agents?.separateAgentCreation == true) {
+        AccountAgentCreateSheet(discovered, onCreated = { bot ->
+            accountAgentSheet = false
+            accountRefresh++
+            navigator.open(Chat.BotChat(bot))
+        }, onDismiss = { accountAgentSheet = false })
+    }
+
+    if (accountGroupSheet && discovered != null) {
+        AccountGroupCreateSheet(discovered, onCreated = { group ->
+            accountGroupSheet = false
+            openedAccountGroup = discovered to group
+            accountRefresh++
+        }, onDismiss = { accountGroupSheet = false })
     }
 
     if (showingUpdates) {
@@ -817,6 +897,7 @@ private fun RosterBottomBar(
     onCreateBot: () -> Unit,
     canCreateBot: Boolean,
     standalone: Boolean,
+    standaloneAgentCreation: Boolean,
     onCreateSection: () -> Unit,
     canCreateSection: Boolean,
     modifier: Modifier = Modifier,
@@ -913,7 +994,7 @@ private fun RosterBottomBar(
             )
             ChromeButton(
                 icon = Icons.Filled.Create,
-                contentDescription = stringResource(if (standalone) R.string.ui_new_thread else R.string.ui_new_bot),
+                contentDescription = stringResource(if (standaloneAgentCreation) R.string.account_agent_new else if (standalone) R.string.ui_new_thread else R.string.ui_new_bot),
                 onClick = onCreateBot,
                 enabled = canCreateBot,
                 size = MIN_TOUCH_TARGET,

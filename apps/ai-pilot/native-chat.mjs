@@ -247,7 +247,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     const active = visibleTurn(owner,threadId);
     return {id:row.id,name:row.name,createdAt:row.created,memberIds,threadId,
       defaultResponder:{kind:"member",botId:responder},conversationSupported:true,
-      responderModes:["member"],busy:Boolean(active),...(active?.sender?{busyBotId:active.sender.botId}: {})};
+      responderModes:["member"],busy:Boolean(active),...(active?.sender?{busyBotId:active.sender.botId,mobileTurnId:active.id}: {})};
   }
   function requireGroupRun(owner,thread,run) {
     const group = groupForThread(owner,thread);

@@ -1,0 +1,19 @@
+<resources>
+    <string name="account_agent_new">Tạo AI Agent</string>
+    <string name="account_agent_name">Tên agent</string>
+    <string name="account_group_name">Tên nhóm</string>
+    <string name="account_group_member_help">Chọn 2–12 AI Agents trong tài khoản của bạn.</string>
+    <string name="account_group_default_responder">Agent trả lời mặc định</string>
+    <string name="account_group_managed">Nhóm dùng AI của StartupBot · Mỗi lượt một agent trả lời</string>
+    <string name="account_group_unavailable">Không thể mở cuộc trò chuyện này. Quay lại danh sách nhóm và thử lại.</string>
+    <string name="account_group_earlier">Tin nhắn trước đó</string>
+    <string name="account_group_you">Bạn</string>
+    <string name="account_group_unknown_sender">Không rõ agent</string>
+    <string name="account_group_working">%1$s đang trả lời…</string>
+    <string name="account_group_busy">Nhóm đang trả lời…</string>
+    <string name="account_group_stop">Dừng lượt trả lời của tôi</string>
+    <string name="account_group_responder">Agent trả lời</string>
+    <string name="account_group_message">Tin nhắn</string>
+    <string name="account_operation_retry">Chưa xác nhận được yêu cầu. Thử lại sẽ dùng cùng mã yêu cầu.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+</resources>

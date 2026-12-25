@@ -1803,6 +1803,78 @@ public struct CompanionClient: Sendable {
         return try await send(try makeRequest("PATCH", "/api/groups/\(room.id)", body: body), as: RoomResponse.self).group
     }
 
+    private func requireAccountWorkspace() throws {
+        guard connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true,
+              token?.hasPrefix("sb_mobile_") == true else { throw APIError.badURL }
+        try connection.requireServerTransport()
+    }
+
+    public func accountAgentRoster() async throws -> AccountAgentRoster {
+        try requireAccountWorkspace()
+        let result = try await send(makeRequest("GET", "/api/account-agents"), as: AccountAgentRoster.self)
+        guard result.supported, result.bots.allSatisfy({ AccountWorkspaceContract.validID($0.id) }),
+              Set(result.bots.map(\.id)).count == result.bots.count else { throw APIError.badURL }
+        return result
+    }
+
+    public func createAccountAgent(name: String, requestID: UUID) async throws -> Bot {
+        try requireAccountWorkspace()
+        guard let name = AccountWorkspaceContract.validName(name) else { throw APIError.badURL }
+        let result = try await send(makeRequest("POST", "/api/account-agents",
+            body: ["name": name, "requestId": requestID.uuidString.lowercased()]), as: AccountAgentCreateReceipt.self).bot
+        guard AccountWorkspaceContract.validID(result.id), AccountWorkspaceContract.validID(result.threadId),
+              result.name == name, result.chiefOfStaff != true else { throw APIError.badURL }
+        return result
+    }
+
+    public func accountGroupRoster() async throws -> AccountGroupRoster {
+        try requireAccountWorkspace()
+        let result = try await send(makeRequest("GET", "/api/account-groups"), as: AccountGroupRoster.self)
+        guard result.supported else { throw APIError.badURL }
+        return result
+    }
+
+    public func createAccountGroup(name: String, members: [String], responder: String, requestID: UUID) async throws -> AccountGroupDescriptor {
+        try requireAccountWorkspace()
+        guard let name = AccountWorkspaceContract.validName(name), (2...12).contains(members.count),
+              Set(members).count == members.count, members.allSatisfy(AccountWorkspaceContract.validID),
+              members.contains(responder) else { throw APIError.badURL }
+        let body: [String: Any] = ["name": name, "memberIds": members, "defaultResponderId": responder,
+                                    "requestId": requestID.uuidString.lowercased()]
+        let result = try await send(makeRequest("POST", "/api/account-groups", body: body), as: AccountGroupCreateReceipt.self).group
+        guard result.supported, result.name == name, result.memberIds == members,
+              result.defaultResponder.botId == responder else { throw APIError.badURL }
+        return result
+    }
+
+    public func accountGroupMessages(groupID: String, before: String? = nil) async throws -> AccountGroupPage {
+        try requireAccountWorkspace()
+        guard AccountWorkspaceContract.validID(groupID), before.map({ !$0.isEmpty && $0.utf8.count <= 256 }) != false else { throw APIError.badURL }
+        var query = [URLQueryItem(name: "limit", value: "50")]
+        if let before { query.append(URLQueryItem(name: "before", value: before)) }
+        let result = try await send(makeRequest("GET", "/api/account-groups/\(groupID)/messages", query: query), as: AccountGroupPage.self)
+        guard result.group.supported, result.group.id == groupID else { throw APIError.badURL }
+        return result
+    }
+
+    public func sendAccountGroupMessage(group: AccountGroupDescriptor, text: String, responder: String,
+                                        sendID: UUID) async throws -> AccountGroupSendReceipt {
+        try requireAccountWorkspace()
+        guard group.supported, AccountWorkspaceContract.validText(text), group.memberIds.contains(responder) else { throw APIError.badURL }
+        let body = ["threadId": group.threadId, "text": text, "sendId": sendID.uuidString.lowercased(), "responderId": responder]
+        let result = try await send(makeRequest("POST", "/api/account-groups/\(group.id)/messages", body: body), as: AccountGroupSendReceipt.self)
+        guard result.ok, result.threadId == group.threadId else { throw APIError.badURL }
+        return result
+    }
+
+    public func stopAccountGroupMessage(group: AccountGroupDescriptor, sendID: UUID) async throws {
+        try requireAccountWorkspace()
+        guard group.supported, group.busy, group.mobileTurnId == sendID.uuidString.lowercased() else { throw APIError.badURL }
+        let result = try await send(makeRequest("POST", "/api/account-groups/\(group.id)/interrupt",
+            body: ["threadId": group.threadId, "turnId": sendID.uuidString.lowercased()]), as: AccountGroupStopReceipt.self)
+        guard result.ok else { throw APIError.badURL }
+    }
+
     public func createRoom(name: String?, memberIds: [String]) async throws -> Room {
         var body: [String: Any] = ["memberIds": memberIds]
         if let name, !name.trimmingCharacters(in: .whitespaces).isEmpty { body["name"] = name }

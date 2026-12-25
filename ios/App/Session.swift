@@ -47,6 +47,16 @@ final class Session: ObservableObject {
     var isMobileAccount: Bool { connection?.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true }
     var canAdminister: Bool { connection?.canAdminister ?? false }
     @Published private(set) var workspaceLiveRevision = UUID()
+    @Published private(set) var accountWorkspaceHistoryRevision = UUID()
+    var accountWorkspaceIdentity: AccountWorkspaceIdentity? {
+        guard isMobileAccount, status != .unauthorized, status != .unpaired,
+              let connection, let client, client.connection.id == connection.id else { return nil }
+        return .init(connectionID: connection.id, clientRevision: clientRevision, historyRevision: accountWorkspaceHistoryRevision)
+    }
+    var accountWorkspaceScope: AccountWorkspaceScope? {
+        guard status == .live, let identity = accountWorkspaceIdentity else { return nil }
+        return .init(identity: identity, liveRevision: workspaceLiveRevision)
+    }
     var workspaceResourceScope: WorkspaceResourceScope? {
         guard status == .live, !isMobileAccount, canAdminister, let connection,
               let client, client.connection.id == connection.id else { return nil }
@@ -758,6 +768,30 @@ final class Session: ObservableObject {
         }
     }
 
+    func accountWorkspaceRequest<T>(_ scope: AccountWorkspaceScope, requiresAI: Bool = false,
+                                    operation: (CompanionClient) async throws -> T) async throws -> T {
+        guard accountWorkspaceScope == scope, (!requiresAI || allowsAI), let client else { throw CancellationError() }
+        try Task.checkCancellation()
+        let generation = runtimeGeneration
+        do {
+            let result = try await operation(client)
+            try requireCurrent(client, generation: generation)
+            try Task.checkCancellation()
+            guard accountWorkspaceScope == scope, (!requiresAI || allowsAI) else { throw CancellationError() }
+            return result
+        } catch let error as APIError where error.isUnauthorized {
+            if accountWorkspaceScope == scope { rejectCurrentSession(scope.identity.clientRevision) }
+            throw error
+        }
+    }
+
+    func acceptAccountAgent(_ bot: Bot, scope: AccountWorkspaceScope) throws {
+        guard accountWorkspaceScope == scope, bot.chiefOfStaff != true,
+              AccountWorkspaceContract.validID(bot.id),
+              state.bots.first(where: { $0.id == bot.id })?.chiefOfStaff != true else { throw CancellationError() }
+        state.apply(.bot(bot))
+    }
+
     func mobileAccountRequest<T>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {
         guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
         let generation = runtimeGeneration
@@ -828,6 +862,7 @@ final class Session: ObservableObject {
                     try self.requireCurrent(client, generation: generation)
                     guard revision == self.clientRevision else { return }
                     self.localDrafts?.removeHistory(account: scope.account, generation: scope.historyGeneration)
+                    self.accountWorkspaceHistoryRevision = UUID()
                     await self.refresh()
                 }
             }

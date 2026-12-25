@@ -1,0 +1,266 @@
+#if DEBUG && targetEnvironment(simulator)
+import Foundation
+import XCTest
+import CompanionCore
+@testable import StartupBot
+
+private final class AccountWorkspaceFixture: URLProtocol {
+    static let chief = "11111111-1111-4111-8111-111111111111"
+    static let agent = "22222222-2222-4222-8222-222222222222"
+    static let group = "33333333-3333-4333-8333-333333333333"
+    static let thread = "44444444-4444-4444-8444-444444444444"
+    static let rotatedThread = "55555555-5555-4555-8555-555555555555"
+    static let createdAgent = "66666666-6666-4666-8666-666666666666"
+    struct Capture {
+        let method: String
+        let path: String
+        let body: [String: Any]
+        let authorized: Bool
+    }
+    private static let lock = NSLock()
+    private static var calls: [Capture] = []
+    private static var oldGateway = false
+    private static var deferRoster = false
+    private static var deferred: AccountWorkspaceFixture?
+    private static var rotate = false
+    private static var agentFailures = 0
+    private static var groupFailures = 0
+    private static var sendFailures = 0
+    private static var admitted: [String: Any]?
+    private static var busy = false
+    private static var admitUnconfirmed = false
+    private static var turnField = 0
+    static func reset(old: Bool = false, deferredRoster: Bool = false, failOnce: Bool = false, admitOnFailure: Bool = false) {
+        lock.lock(); defer { lock.unlock() }
+        calls = []; oldGateway = old; deferRoster = deferredRoster; deferred = nil; rotate = false
+        agentFailures = failOnce ? 1 : 0; groupFailures = failOnce ? 1 : 0; sendFailures = failOnce ? 1 : 0; admitted = nil
+        busy = false; admitUnconfirmed = admitOnFailure; turnField = 0
+    }
+    static func captures() -> [Capture] { lock.lock(); defer { lock.unlock() }; return calls }
+    static func rotateThread() { lock.lock(); rotate = true; admitted = nil; busy = false; lock.unlock() }
+    static func setTurnField(_ mode: Int) { lock.lock(); turnField = mode; lock.unlock() }
+    static func releaseRoster() -> Bool {
+        lock.lock(); let pending = deferred; deferred = nil; deferRoster = false; lock.unlock()
+        guard let pending else { return false }
+        pending.respond(200, payload: agents()); return true
+    }
+    private static func bot(_ id: String, _ name: String, chief: Bool = false) -> [String: Any] {
+        ["id":id,"threadId":id,"name":name,"title":chief ? "CEO" : "","description":"","notifications":false,
+         "color":"cyan","unread":false,"createdAt":1,"chiefOfStaff":chief,
+         "modelSelection":["instanceId":"managed-fixture","model":"fixture"]]
+    }
+    private static func agents() -> [String: Any] {
+        ["contractVersion":1,"bots":[bot(chief,"Ken",chief:true),bot(agent,"Research")],"separateAgentCreation":true,
+         "groupConversationSupported":true,"groupResponderModes":["member"],"legacyFleetGroups":false]
+    }
+    private static func descriptor() -> [String: Any] {
+        var result: [String: Any] = ["id":group,"name":"Fixture group","createdAt":1,"memberIds":[chief,agent],"threadId":rotate ? rotatedThread : thread,
+         "defaultResponder":["kind":"member","botId":chief],"conversationSupported":true,"responderModes":["member"],"busy":busy]
+        if busy {
+            result["busyBotId"] = admitted?["responderId"]
+            if turnField == 1 { result["mobileTurnId"] = "77777777-7777-4777-8777-777777777777" }
+            else if turnField == 2 { result["mobileTurnId"] = admitted?["sendId"] }
+        }
+        return result
+    }
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let url = request.url, url.host == "account-workspace-fixture.example.invalid" else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL)); return
+        }
+        let method = request.httpMethod ?? "?"
+        let raw: Data? = {
+            if let body = request.httpBody { return body }
+            guard let stream = request.httpBodyStream else { return nil }
+            stream.open(); defer { stream.close() }
+            var data = Data(); var buffer = [UInt8](repeating: 0, count: 1024)
+            while stream.hasBytesAvailable {
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                if count <= 0 { break }
+                data.append(buffer, count: count)
+            }
+            return data
+        }()
+        let body = raw.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        let authorized = request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Bearer sb_mobile_fixture_") == true
+        Self.lock.lock()
+        Self.calls.append(.init(method:method,path:url.path,body:body,authorized:authorized))
+        guard authorized else { Self.lock.unlock(); respond(401,payload:["error":"signed_out"]); return }
+        var status = 200; var payload: [String: Any] = [:]
+        switch (method,url.path) {
+        case ("GET","/api/account-agents"):
+            if Self.oldGateway { status=404; payload=["error":"not_found"] }
+            else if Self.deferRoster { Self.deferred = self; Self.lock.unlock(); return }
+            else { payload=Self.agents() }
+        case ("POST","/api/account-agents"):
+            if Self.agentFailures > 0 { Self.agentFailures -= 1;status=500;payload=["error":"fixture_failure"] }
+            else { status=201;payload=["bot":Self.bot(Self.createdAgent, body["name"] as? String ?? "") ] }
+        case ("POST","/api/bots"):
+            status=201;payload=["bot":Self.bot(Self.chief,"Ken",chief:true)]
+        case ("GET","/api/account-groups"):
+            payload=["contractVersion":1,"groups":[Self.descriptor()],"conversationSupported":true,"responderModes":["member"],"legacyFleetGroups":false]
+        case ("POST","/api/account-groups"):
+            if Self.groupFailures > 0 { Self.groupFailures -= 1;status=500;payload=["error":"fixture_failure"] }
+            else { status=201;payload=["group":Self.descriptor()] }
+        case ("GET","/api/account-groups/\(Self.group)/messages"):
+            var rows: [[String: Any]] = []
+            if let admitted=Self.admitted, let id=admitted["sendId"] as? String, let text=admitted["text"] as? String {
+                rows=[ ["id":id,"role":"user","kind":"text","at":1,"text":text] ]
+                if !Self.busy { rows.append(["id":id+"-answer","role":"bot","kind":"text","at":1,"text":"Fixture reply",
+                        "from":["botId":Self.agent,"name":"Research","color":"cyan"]]) }
+            }
+            payload=["group":Self.descriptor(),"messages":rows,"hasMore":false]
+        case ("POST","/api/account-groups/\(Self.group)/messages"):
+            if Self.admitUnconfirmed { Self.admitted=body;Self.busy=true;status=500;payload=["error":"fixture_lost_response"] }
+            else if Self.sendFailures > 0 { Self.sendFailures -= 1;status=500;payload=["error":"fixture_failure"] }
+            else { Self.admitted=body;payload=["ok":true,"threadId":body["threadId"] ?? ""] }
+        case ("POST","/api/account-groups/\(Self.group)/interrupt"):
+            if Self.busy && Self.turnField == 2 && body["turnId"] as? String == Self.admitted?["sendId"] as? String && body["threadId"] as? String == Self.thread {
+                Self.busy=false;payload=["ok":true]
+            } else { status=409;payload=["error":"turn_changed"] }
+        default: status=404;payload=["error":"not_found"]
+        }
+        Self.lock.unlock(); respond(status,payload:payload)
+    }
+    private func respond(_ status: Int, payload: [String: Any]) {
+        let response = HTTPURLResponse(url: request.url!,statusCode:status,httpVersion:"HTTP/1.1",headerFields:["Content-Type":"application/json"])!
+        let body = try! JSONSerialization.data(withJSONObject: payload)
+        client?.urlProtocol(self,didReceive:response,cacheStoragePolicy:.notAllowed)
+        client?.urlProtocol(self,didLoad:body);client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+@MainActor
+final class AccountWorkspaceSessionTests: XCTestCase {
+    private let origin="https://account-workspace-fixture.example.invalid"
+    private func newClient() throws -> (Connection, URLSession, CompanionClient) {
+        let cfg=URLSessionConfiguration.ephemeral;cfg.protocolClasses=[AccountWorkspaceFixture.self]
+        let transport=URLSession(configuration:cfg)
+        var connection=try XCTUnwrap(Connection.parse(origin));connection.id=UUID().uuidString
+        connection.serverEnvironmentId="startupbot-mobile:"+origin
+        return (connection,transport,CompanionClient(connection:connection,token:"sb_mobile_fixture_synthetic",session:transport))
+    }
+    func testOldGatewayKeepsLegacyNewThreadAndDoesNotAdvertiseOrWriteNewRoutes() async throws {
+        AccountWorkspaceFixture.reset(old:true)
+        let (connection,transport,client)=try newClient()
+        defer { transport.invalidateAndCancel(); AccountSharingPreference.forget(connection.id) }
+        let session=Session(fixtureClient:client,fixtureToken:"sb_mobile_fixture_synthetic")
+        let directory=AccountAgentDirectory();let scope=try XCTUnwrap(session.accountWorkspaceScope)
+        await directory.refresh(session,scope:scope)
+        XCTAssertNil(directory.current(session))
+        do { _ = try await directory.createAgent(name:"Research",session,scope:scope);XCTFail("Unsupported mutation") }
+        catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertEqual(AccountWorkspaceFixture.captures().map(\.path),["/api/account-agents"])
+        let legacy = await session.createBot()
+        XCTAssertEqual(legacy?.name,"Ken")
+        XCTAssertEqual(AccountWorkspaceFixture.captures().last?.path,"/api/bots")
+    }
+    func testScopedCreationAndGroupChatRetryConsentAndThreadRotation() async throws {
+        AccountWorkspaceFixture.reset(failOnce:true)
+        let (connection,transport,client)=try newClient()
+        defer { transport.invalidateAndCancel(); AccountSharingPreference.forget(connection.id) }
+        let session=Session(fixtureClient:client,fixtureToken:"sb_mobile_fixture_synthetic")
+        let scope=try XCTUnwrap(session.accountWorkspaceScope);let directory=AccountAgentDirectory()
+        await directory.refresh(session,scope:scope)
+        XCTAssertEqual(directory.current(session)?.agents.separateAgentCreation,true)
+        XCTAssertEqual(directory.current(session)?.groups?.groups.first?.id,AccountWorkspaceFixture.group)
+        do { _ = try await directory.createAgent(name:"New Research",session,scope:scope);XCTFail("Expected uncertain response") } catch {}
+        let agentIntent=try XCTUnwrap(directory.pendingAgent)
+        let bot=try await directory.createAgent(name:"New Research",session,scope:scope)
+        XCTAssertEqual(bot.id,AccountWorkspaceFixture.createdAgent);XCTAssertNil(directory.pendingAgent)
+        let agentWrites=AccountWorkspaceFixture.captures().filter { $0.method=="POST" && $0.path=="/api/account-agents" }
+        XCTAssertEqual(agentWrites.count,2)
+        XCTAssertTrue(agentWrites.allSatisfy { $0.body["requestId"] as? String == agentIntent.requestID.uuidString.lowercased() })
+        let members=[AccountWorkspaceFixture.chief,AccountWorkspaceFixture.agent]
+        do { _ = try await directory.createGroup(name:"Fixture group",members:members,responder:members[0],session,scope:scope);XCTFail("Expected uncertain response") } catch {}
+        let groupIntent=try XCTUnwrap(directory.pendingGroup)
+        let group=try await directory.createGroup(name:"Fixture group",members:members,responder:members[0],session,scope:scope)
+        XCTAssertNil(directory.pendingGroup)
+        let groupWrites=AccountWorkspaceFixture.captures().filter { $0.method=="POST" && $0.path=="/api/account-groups" }
+        XCTAssertEqual(groupWrites.count,2)
+        XCTAssertTrue(groupWrites.allSatisfy { $0.body["requestId"] as? String == groupIntent.requestID.uuidString.lowercased() && $0.body["memberIds"] as? [String] == members })
+        let chat=directory.conversation(group.id)
+        await chat.refresh(session,scope:scope)
+        chat.draft="Synthetic test message";chat.responder=members[1]
+        let intent=try XCTUnwrap(chat.prepare(session,scope:scope));XCTAssertFalse(session.allowsAI)
+        let prior=AccountWorkspaceFixture.captures().count
+        await chat.send(intent,session,scope:scope)
+        XCTAssertEqual(AccountWorkspaceFixture.captures().count,prior,"A denied AI sharing scope cannot POST")
+        session.allowAI(true,for:scope.identity.clientRevision)
+        await chat.send(intent,session,scope:scope)
+        XCTAssertEqual(chat.pending,intent);XCTAssertEqual(chat.draft,intent.text)
+        let retry=try XCTUnwrap(chat.prepare(session,scope:scope));XCTAssertEqual(retry,intent)
+        await chat.send(retry,session,scope:scope)
+        XCTAssertNil(chat.pending);XCTAssertTrue(chat.draft.isEmpty)
+        XCTAssertEqual(chat.messages.last?.from?.botId,members[1])
+        XCTAssertEqual(chat.messages.last?.text,"Fixture reply")
+        let sends=AccountWorkspaceFixture.captures().filter { $0.method=="POST" && $0.path.hasSuffix("/messages") }
+        XCTAssertEqual(sends.count,2)
+        XCTAssertTrue(sends.allSatisfy { $0.body["sendId"] as? String == intent.sendID.uuidString.lowercased() &&
+            $0.body["threadId"] as? String == group.threadId && $0.body["responderId"] as? String == members[1] &&
+            $0.body["text"] as? String == intent.text })
+        XCTAssertTrue(AccountWorkspaceFixture.captures().allSatisfy(\.authorized))
+        XCTAssertFalse(AccountWorkspaceFixture.captures().contains { $0.path.hasPrefix("/api/threads/") })
+        chat.draft="Must not replay into a rotated history"
+        AccountWorkspaceFixture.rotateThread();await chat.refresh(session,scope:scope)
+        XCTAssertEqual(chat.group?.threadId,AccountWorkspaceFixture.rotatedThread)
+        XCTAssertTrue(chat.draft.isEmpty);XCTAssertTrue(chat.messages.isEmpty);XCTAssertTrue(chat.threadChanged)
+        let before=AccountWorkspaceFixture.captures().count
+        await chat.send(intent,session,scope:scope);await chat.stop(session,scope:scope)
+        XCTAssertEqual(AccountWorkspaceFixture.captures().count,before,"Stale intent or unknown turn must not write")
+    }
+    func testStopRequiresOwnAdmittedTurnAndAuthoritativeMatchingActiveID() async throws {
+        AccountWorkspaceFixture.reset(admitOnFailure:true)
+        let (connection,transport,client)=try newClient()
+        defer { transport.invalidateAndCancel();AccountSharingPreference.forget(connection.id) }
+        let session=Session(fixtureClient:client,fixtureToken:"sb_mobile_fixture_synthetic")
+        let scope=try XCTUnwrap(session.accountWorkspaceScope);let directory=AccountAgentDirectory()
+        await directory.refresh(session,scope:scope)
+        let chat=directory.conversation(AccountWorkspaceFixture.group)
+        await chat.refresh(session,scope:scope)
+        chat.draft="Synthetic admitted turn";chat.responder=AccountWorkspaceFixture.agent
+        let intent=try XCTUnwrap(chat.prepare(session,scope:scope))
+        session.allowAI(true,for:scope.identity.clientRevision)
+        await chat.send(intent,session,scope:scope)
+        XCTAssertNil(chat.pending,"Authenticated history admission resolves a lost response")
+        XCTAssertEqual(chat.confirmedOwnTurn,intent)
+        XCTAssertTrue(chat.group?.busy == true)
+        XCTAssertNil(chat.group?.mobileTurnId)
+        await chat.stop(session,scope:scope)
+        XCTAssertFalse(AccountWorkspaceFixture.captures().contains { $0.path.hasSuffix("/interrupt") })
+        AccountWorkspaceFixture.setTurnField(1);await chat.refresh(session,scope:scope)
+        await chat.stop(session,scope:scope)
+        XCTAssertFalse(AccountWorkspaceFixture.captures().contains { $0.path.hasSuffix("/interrupt") })
+        AccountWorkspaceFixture.setTurnField(2);await chat.refresh(session,scope:scope)
+        await chat.stop(session,scope:scope)
+        let stop=try XCTUnwrap(AccountWorkspaceFixture.captures().last(where:{ $0.path.hasSuffix("/interrupt") }))
+        XCTAssertEqual(stop.body["turnId"] as? String,intent.sendID.uuidString.lowercased())
+        XCTAssertEqual(stop.body["threadId"] as? String,intent.threadID)
+        XCTAssertFalse(chat.group?.busy == true)
+        XCTAssertNil(chat.confirmedOwnTurn)
+    }
+    func testSameIDReplacementDiscardsOldCapabilityAndCannotDispatchOldIntent() async throws {
+        AccountWorkspaceFixture.reset(deferredRoster:true)
+        let (connection,transport,client)=try newClient()
+        defer { transport.invalidateAndCancel();AccountSharingPreference.forget(connection.id) }
+        let session=Session(fixtureClient:client,fixtureToken:"sb_mobile_fixture_synthetic")
+        let directory=AccountAgentDirectory();let old=try XCTUnwrap(session.accountWorkspaceScope)
+        let waiting=Task { await directory.refresh(session,scope:old) }
+        for _ in 0..<100 {
+            if !AccountWorkspaceFixture.captures().isEmpty { break }
+            try await Task.sleep(for:.milliseconds(20))
+        }
+        XCTAssertEqual(AccountWorkspaceFixture.captures().count,1)
+        session.replaceFixtureClient(CompanionClient(connection:connection,token:"sb_mobile_fixture_replaced",session:transport),restartRuntime:false,fixtureToken:"sb_mobile_fixture_replaced")
+        let fresh=try XCTUnwrap(session.accountWorkspaceScope);XCTAssertNotEqual(old,fresh)
+        XCTAssertTrue(AccountWorkspaceFixture.releaseRoster());await waiting.value
+        XCTAssertNil(directory.current(session))
+        do { _ = try await directory.createAgent(name:"Stale",session,scope:old);XCTFail("Old scope must not POST") } catch {}
+        XCTAssertEqual(AccountWorkspaceFixture.captures().count,1)
+        await directory.refresh(session,scope:fresh)
+        XCTAssertEqual(directory.current(session)?.agents.separateAgentCreation,true)
+    }
+}
+#endif

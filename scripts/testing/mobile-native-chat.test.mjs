@@ -1977,7 +1977,8 @@ it("interrupts only the actual observed group turn and retains the supplier hold
   const pending=request(alice,path+"/messages",send);
   await ready.promise;
   try {
-    expect((await (await request(alice,path+"/messages")).json()).group).toMatchObject({busy:true,busyBotId:member.id});
+    expect((await (await request(alice,path+"/messages")).json()).group).toMatchObject({busy:true,busyBotId:member.id,mobileTurnId:send.sendId});
+    expect((await request(bob,path+"/messages")).status).toBe(404);
     const stop={threadId:group.threadId,turnId:send.sendId};
     expect((await request(bob,path+"/interrupt",stop)).status).toBe(404);
     expect((await request(alice,path+"/interrupt",{...stop,turnId:randomUUID()})).status).toBe(409);
@@ -1985,7 +1986,9 @@ it("interrupts only the actual observed group turn and retains the supplier hold
     expect((await request(alice,path+"/interrupt",stop)).status).toBe(200);
     expect((await pending).status).toBe(200);
     expect(fixture.ledger.db.prepare("SELECT state FROM requests WHERE owner=? AND id=?").get("group-stop-alice",send.sendId).state).toBe("held");
-    expect((await (await request(alice,path+"/messages")).json()).group.busy).toBe(false);
+    const idle=(await (await request(alice,path+"/messages")).json()).group;
+    expect(idle.busy).toBe(false);
+    expect(idle).not.toHaveProperty("mobileTurnId");
     expect((await request(alice,path+"/messages",send)).status).toBe(200);
     expect(fixture.generations).toHaveLength(1);
   }finally{await pending.catch(()=>{})}

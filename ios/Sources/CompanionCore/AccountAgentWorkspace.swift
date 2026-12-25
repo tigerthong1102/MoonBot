@@ -1,0 +1,83 @@
+import Foundation
+
+/// The phone's native account workspace is intentionally distinct from a
+/// paired computer's fleet. Unsupported or unknown contracts fail closed.
+public struct AccountAgentRoster: Decodable, Sendable {
+    public let contractVersion: Int
+    public let bots: [Bot]
+    public let separateAgentCreation: Bool
+    public let groupConversationSupported: Bool
+    public let groupResponderModes: [String]
+    public let legacyFleetGroups: Bool
+
+    public var supported: Bool { contractVersion == 1 && !legacyFleetGroups }
+    public var supportsGroups: Bool { supported && groupConversationSupported && groupResponderModes == ["member"] }
+}
+
+public struct AccountGroupDescriptor: Codable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    public let createdAt: Double
+    public let memberIds: [String]
+    public let threadId: String
+    public let defaultResponder: GroupResponder
+    public let conversationSupported: Bool
+    public let responderModes: [String]
+    public let busy: Bool
+    public let busyBotId: String?
+    /// New gateway field: only an authoritative active turn may be stopped.
+    public let mobileTurnId: String?
+
+    public var supported: Bool {
+        AccountWorkspaceContract.validID(id) && AccountWorkspaceContract.validID(threadId) &&
+        AccountWorkspaceContract.validName(name) != nil && conversationSupported && responderModes == ["member"] &&
+        (2...12).contains(memberIds.count) && Set(memberIds).count == memberIds.count &&
+        memberIds.allSatisfy(AccountWorkspaceContract.validID) && defaultResponder.kind == "member" &&
+        defaultResponder.botId.map(memberIds.contains) == true && busyBotId.map(memberIds.contains) != false &&
+        mobileTurnId.map(AccountWorkspaceContract.validID) != false
+    }
+}
+
+public struct AccountGroupRoster: Decodable, Sendable {
+    public let contractVersion: Int
+    public let groups: [AccountGroupDescriptor]
+    public let conversationSupported: Bool
+    public let responderModes: [String]
+    public let legacyFleetGroups: Bool
+    public var supported: Bool {
+        contractVersion == 1 && !legacyFleetGroups && conversationSupported && responderModes == ["member"] &&
+        groups.allSatisfy(\.supported) && Set(groups.map(\.id)).count == groups.count
+    }
+}
+
+public struct AccountGroupPage: Decodable, Sendable {
+    public let group: AccountGroupDescriptor
+    public let messages: [Message]
+    public let activeLeafId: String?
+    public let hasMore: Bool
+}
+
+public struct AccountAgentCreateReceipt: Decodable, Sendable { public let bot: Bot }
+public struct AccountGroupCreateReceipt: Decodable, Sendable { public let group: AccountGroupDescriptor }
+public struct AccountGroupSendReceipt: Decodable, Sendable { public let ok: Bool; public let threadId: String }
+public struct AccountGroupStopReceipt: Decodable, Sendable { public let ok: Bool }
+
+public enum AccountWorkspaceContract {
+    public static func validID(_ value: String) -> Bool {
+        guard let uuid = UUID(uuidString: value) else { return false }
+        return uuid.uuidString.lowercased() == value
+    }
+    /// Mirrors the gateway's trimmed, <=80 Unicode UTF-16 code-unit name and
+    /// control / directional-override rejection. No interpolation into paths.
+    public static func validName(_ value: String) -> String? {
+        let name = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...80).contains(name.utf16.count), !name.unicodeScalars.contains(where: { scalar in
+            scalar.properties.generalCategory == .control || (0x202a...0x202e).contains(scalar.value) ||
+                (0x2066...0x2069).contains(scalar.value)
+        }) else { return nil }
+        return name
+    }
+    public static func validText(_ value: String) -> Bool {
+        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && value.utf8.count <= 8192
+    }
+}

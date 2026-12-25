@@ -808,6 +808,94 @@ class Session(
         return requestCurrent(origin, quietly = true, request = operation)
     }
 
+    val accountWorkspaceScope: AccountWorkspaceScope?
+        get() {
+            if (_status.value != Status.Live) return null
+            val twin = phoneTwinScope ?: return null
+            val connection = _connection.value ?: return null
+            return AccountWorkspaceScope(connection.id, twin.owner, twin.clientEpoch, _workspaceLiveEpoch.value)
+        }
+
+    fun permitsAccountWorkspace(workspace: AccountAgentWorkspace): Boolean = accountWorkspaceScope == workspace.scope
+
+    suspend fun discoverAccountWorkspace(scope: AccountWorkspaceScope): AccountAgentWorkspace? {
+        val origin = mobileClient(scope.connectionId) ?: return null
+        if (accountWorkspaceScope != scope) return null
+        return requestCurrent(origin, quietly = true) {
+            val history = it.mobileHistoryScope()
+            if (accountWorkspaceScope != scope || history.account.isBlank() || history.historyGeneration < 0) return@requestCurrent null
+            val capabilities = it.accountAgentCapabilities()
+            if (accountWorkspaceScope != scope || !capabilities.supported) return@requestCurrent null
+            val groups = it.accountGroups()
+            if (accountWorkspaceScope != scope || !groups.supported) return@requestCurrent null
+            val workspace = AccountAgentWorkspace(scope, history.account, history.historyGeneration, capabilities, groups.groups)
+            if (workspace.matches(it.mobileHistoryScope())) workspace else null
+        }?.takeIf { permitsAccountWorkspace(it) }
+    }
+
+    private suspend fun <T> accountWorkspaceRequest(
+        workspace: AccountAgentWorkspace, mutation: Boolean = false,
+        operation: suspend (CompanionClient) -> T?,
+    ): T? {
+        val origin = mobileClient(workspace.scope.connectionId) ?: return null
+        if (!permitsAccountWorkspace(workspace)) return null
+        return requestCurrent(origin, quietly = true) {
+            if (!permitsAccountWorkspace(workspace)) return@requestCurrent null
+            if (mutation && !workspace.matches(it.mobileHistoryScope())) return@requestCurrent null
+            if (!permitsAccountWorkspace(workspace)) return@requestCurrent null
+            val result = operation(it) ?: return@requestCurrent null
+            if (permitsAccountWorkspace(workspace) && workspace.matches(it.mobileHistoryScope())) result else null
+        }?.takeIf { permitsAccountWorkspace(workspace) }
+    }
+
+    suspend fun createAccountAgent(workspace: AccountAgentWorkspace, input: AccountCreateAgent): Bot? {
+        if (!workspace.agents.separateAgentCreation || AccountAgentRules.name(input.name) != input.name) return null
+        return accountWorkspaceRequest(workspace, mutation = true) { client ->
+            val bot = client.createAccountAgent(input)
+            bot.takeIf { AccountAgentRules.id(it.id) && it.chiefOfStaff != true && it.name == input.name }
+        }?.also { bot ->
+            if (permitsAccountWorkspace(workspace)) _state.update { it.apply(Frame.Bot(bot)) }
+        }
+    }
+
+    suspend fun createAccountGroup(workspace: AccountAgentWorkspace, input: AccountCreateGroup): AccountGroup? {
+        if (!workspace.agents.groupConversationSupported || !AccountAgentRules.members(input.memberIds) ||
+            input.responderId !in input.memberIds || !workspace.agents.bots.map { it.id }.containsAll(input.memberIds)) return null
+        return accountWorkspaceRequest(workspace, mutation = true) { client ->
+            client.createAccountGroup(input).takeIf { it.supported && it.name == input.name &&
+                it.memberIds == input.memberIds && it.defaultResponder.botId == input.responderId }
+        }
+    }
+
+    suspend fun loadAccountGroup(workspace: AccountAgentWorkspace, group: AccountGroup, before: String? = null): AccountGroupPage? {
+        if (!group.supported) return null
+        return accountWorkspaceRequest(workspace) { client -> client.accountGroupPage(group.id, before).takeIf { it.matches(group) } }
+    }
+
+    suspend fun sendAccountGroup(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend): Boolean {
+        if (!group.supported || input.groupId != group.id || input.threadId != group.threadId ||
+            input.responderId !in group.memberIds || !AccountAgentRules.text(input.text)) return false
+        return accountWorkspaceRequest(workspace, mutation = true) { client ->
+            if (!mobileSharing.permits(client.connection)) return@accountWorkspaceRequest null
+            val current = client.accountGroupPage(group.id)
+            if (!current.matches(group) || input.responderId !in current.group.memberIds ||
+                !permitsAccountWorkspace(workspace) || !mobileSharing.permits(client.connection)) return@accountWorkspaceRequest null
+            // A retry already present in authenticated history is admitted; do not send a duplicate.
+            if (input.admitted(current)) return@accountWorkspaceRequest true
+            if (current.group.busy || !workspace.matches(client.mobileHistoryScope()) ||
+                !permitsAccountWorkspace(workspace) || !mobileSharing.permits(client.connection)) return@accountWorkspaceRequest null
+            client.sendAccountGroup(input)
+        } == true
+    }
+
+    suspend fun interruptAccountGroup(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend): Boolean =
+        accountWorkspaceRequest(workspace, mutation = true) { client ->
+            val current = client.accountGroupPage(group.id)
+            if (!current.matches(group) || !input.canStop(current) || !permitsAccountWorkspace(workspace) ||
+                !workspace.matches(client.mobileHistoryScope()) || !permitsAccountWorkspace(workspace)) return@accountWorkspaceRequest null
+            client.interruptAccountGroup(input)
+        } == true
+
     suspend fun mobileToday(connectionId: String, since: Long): TodaySnapshot? {
         val origin = mobileClient(connectionId) ?: return null
         return requestCurrent(origin, quietly = true) { client ->

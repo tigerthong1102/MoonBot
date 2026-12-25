@@ -380,6 +380,49 @@ class CompanionClient(
     suspend fun workspaceVaultIndex(): WorkspaceVaultIndex =
         send(makeRequest("GET", "/api/vault"))
 
+    suspend fun accountAgentCapabilities(): AccountAgentCapabilities =
+        send(makeRequest("GET", "/api/account-agents", query = listOf("messages" to "1")))
+
+    suspend fun accountGroups(): AccountGroups = send(makeRequest("GET", "/api/account-groups"))
+
+    suspend fun createAccountAgent(input: AccountCreateAgent): Bot {
+        require(AccountAgentRules.name(input.name) == input.name && AccountAgentRules.id(input.requestId))
+        return send<CreatedBot>(makeRequest("POST", "/api/account-agents",
+            body = jsonBody("name" to input.name, "requestId" to input.requestId))).bot
+    }
+
+    suspend fun createAccountGroup(input: AccountCreateGroup): AccountGroup {
+        require(AccountAgentRules.name(input.name) == input.name && AccountAgentRules.id(input.requestId) &&
+            AccountAgentRules.members(input.memberIds) && input.responderId in input.memberIds)
+        return send<AccountCreatedGroup>(makeRequest("POST", "/api/account-groups", body = buildJsonObject {
+            put("name", input.name)
+            put("requestId", input.requestId)
+            put("memberIds", JsonArray(input.memberIds.map(::JsonPrimitive)))
+            put("defaultResponderId", input.responderId)
+        })).group
+    }
+
+    suspend fun accountGroupPage(id: String, before: String? = null): AccountGroupPage {
+        require(AccountAgentRules.id(id))
+        return send(makeRequest("GET", "/api/account-groups/$id/messages", query =
+            listOfNotNull("limit" to "50", before?.let { "before" to it })))
+    }
+
+    suspend fun sendAccountGroup(input: AccountGroupSend): Boolean {
+        require(listOf(input.groupId, input.threadId, input.responderId, input.sendId).all(AccountAgentRules::id) &&
+            AccountAgentRules.text(input.text))
+        val receipt: AccountGroupReceipt = send(makeRequest("POST", "/api/account-groups/${input.groupId}/messages",
+            body = jsonBody("threadId" to input.threadId, "text" to input.text, "sendId" to input.sendId,
+                "responderId" to input.responderId)))
+        return receipt.ok && receipt.threadId == input.threadId
+    }
+
+    suspend fun interruptAccountGroup(input: AccountGroupSend): Boolean {
+        require(listOf(input.groupId, input.threadId, input.sendId).all(AccountAgentRules::id))
+        return send<AccountInterruptReceipt>(makeRequest("POST", "/api/account-groups/${input.groupId}/interrupt",
+            body = jsonBody("threadId" to input.threadId, "turnId" to input.sendId))).ok
+    }
+
     suspend fun createBot(language: String = Locale.getDefault().toLanguageTag()): Bot = send<CreatedBot>(makeRequest("POST", "/api/bots")
         .newBuilder().header("Accept-Language", language).build()).bot
 

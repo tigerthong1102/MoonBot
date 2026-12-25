@@ -32,6 +32,9 @@ struct ChatListView: View {
     @State private var searchOrigin: RosterTab?
     @State private var showingUpdates = false
     @State private var showingNewGroup = false
+    @StateObject private var accountDirectory = AccountAgentDirectory()
+    @State private var accountAgentSheet: AccountWorkspaceScope?
+    @State private var accountGroupSheet: AccountWorkspaceScope?
     @State private var creatingBot = false
     @State private var showingNewSection = false
     @State private var expandedBots = Set<String>()
@@ -104,6 +107,13 @@ struct ChatListView: View {
                 deviceRegion = Locale.current.region?.identifier
             }
             .task(id: chiefTabScope) { [scope = chiefTabScope] in await loadChiefTabAvatar(scope) }
+            .task(id: session.accountWorkspaceScope) { [scope = session.accountWorkspaceScope] in
+                await accountDirectory.refresh(session, scope: scope)
+            }
+            .onChange(of: session.accountWorkspaceIdentity) { _, identity in
+                accountDirectory.updateIdentity(identity)
+                accountAgentSheet = nil; accountGroupSheet = nil
+            }
             .onChange(of: tab) { _, _ in
                 homeComposerFocused = false
                 closeSearch()
@@ -114,6 +124,9 @@ struct ChatListView: View {
             .onChange(of: session.connection?.id) { _, _ in closeSearch() }
             .navigationDestination(for: Chat.self) { ChatView(chat: $0).id(session.localDrafts).id(session.localDrafts?.enabled == true ? session.clientRevision : nil) }
             .navigationDestination(for: HomeChatLaunch.self) { HomeChatDestination(launch: $0) }
+            .navigationDestination(for: AccountGroupRoute.self) { route in
+                AccountGroupChatView(directory: accountDirectory, model: accountDirectory.conversation(route.id), route: route)
+            }
             .onChange(of: homeDraft) { previous, next in
                 if next.isEmpty { homeDraftContext = nil }
                 else if previous.isEmpty { homeDraftContext = session.homeLaunchContext }
@@ -155,6 +168,20 @@ struct ChatListView: View {
                 NewGroupSheet { room in
                     showingNewGroup = false
                     path.append(Chat.room(room))
+                }
+            }
+            .sheet(item: $accountAgentSheet) { scope in
+                AccountAgentCreateSheet(directory: accountDirectory, scope: scope) { bot in
+                    guard scope == session.accountWorkspaceScope else { return }
+                    accountAgentSheet = nil
+                    path.append(Chat.bot(bot))
+                }
+            }
+            .sheet(item: $accountGroupSheet) { scope in
+                AccountGroupCreateSheet(directory: accountDirectory, scope: scope) { group in
+                    guard scope == session.accountWorkspaceScope else { return }
+                    accountGroupSheet = nil
+                    path.append(AccountGroupRoute(scope: scope, id: group.id))
                 }
             }
             .sheet(isPresented: $showingNewSection) {
@@ -285,7 +312,10 @@ struct ChatListView: View {
                         .padding(.bottom, 12)
                     }
                     .scrollDismissesKeyboard(.immediately)
-                    .refreshable { await session.refresh() }
+                    .refreshable {
+                        await session.refresh()
+                        if session.isMobileAccount { await accountDirectory.refresh(session, scope: session.accountWorkspaceScope) }
+                    }
                     .overlay {
                         if page != .home && rosterIsEmpty && (!query.isEmpty || session.status == .live) {
                             ContentUnavailableView(
@@ -507,6 +537,34 @@ struct ChatListView: View {
                 showsCreate: true
             )
         }
+        else if let certified = accountDirectory.current(session), let groups = certified.groups?.groups, !groups.isEmpty {
+            VStack(alignment: .leading, spacing: CompanionSpacing.tight) {
+                sectionLabel(Text("Groups"))
+                ForEach(groups) { group in
+                    NavigationLink(value: AccountGroupRoute(scope: certified.scope, id: group.id)) {
+                        HStack(spacing: CompanionSpacing.row) {
+                            Image(systemName: "person.2.fill")
+                                .font(.body.weight(.medium))
+                                .frame(width: CompanionSpacing.tapTarget)
+                                .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(verbatim: group.name).font(CompanionType.content.weight(.semibold)).foregroundStyle(.primary)
+                                let names = group.memberIds.compactMap { id in certified.agents.bots.first(where: { $0.id == id })?.name }
+                                if !names.isEmpty { Text(verbatim: names.joined(separator: " · ")).font(CompanionType.detail).foregroundStyle(Color.primary.opacity(0.68)).lineLimit(1) }
+                            }
+                            Spacer()
+                            if group.busy { ProgressView().controlSize(.small) }
+                            Image(systemName: "chevron.forward").font(CompanionType.detail).foregroundStyle(.secondary).accessibilityHidden(true)
+                        }
+                        .frame(minHeight: CompanionSpacing.primaryControl)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("account-group-" + group.id)
+                    .padding(.horizontal, CompanionLayout.listInset)
+                }
+            }
+        }
 
         if !session.state.botChats.isEmpty {
             channelsStrip(title: "Bot threads", rooms: session.state.botChats, showsCreate: false)
@@ -659,6 +717,19 @@ struct ChatListView: View {
                     // Phone-only POST /api/bots opens a new Ken conversation, not a new agent.
                     Button("New thread", systemImage: "square.and.pencil", action: createBot)
                         .disabled(creatingBot)
+                    if let certified = accountDirectory.current(session) {
+                        if certified.agents.separateAgentCreation {
+                            Button { accountAgentSheet = certified.scope } label: {
+                                Label { Text("New AI Agent", tableName: "AccountWorkspace") } icon: { Image(systemName: "person.crop.circle.badge.plus") }
+                            }
+                            .accessibilityIdentifier("account-agent-new")
+                        }
+                        if certified.groups?.supported == true {
+                            Button("New group", systemImage: "person.2") { accountGroupSheet = certified.scope }
+                                .disabled(certified.agents.bots.filter { $0.hidden != true }.count < 2 && accountDirectory.pendingGroup == nil)
+                                .accessibilityIdentifier("account-group-new")
+                        }
+                    }
                 } else {
                     Button("New bot", systemImage: "person.crop.circle.badge.plus", action: createBot)
                         .disabled(creatingBot)
@@ -767,7 +838,7 @@ struct ChatListView: View {
 
     private var rosterIsEmpty: Bool {
         if query.isEmpty {
-            return session.state.bots.allSatisfy { $0.hidden == true } && session.state.rooms.isEmpty
+            return session.state.bots.allSatisfy { $0.hidden == true } && session.state.rooms.isEmpty && (accountDirectory.current(session)?.groups?.groups.isEmpty != false)
         }
         return chats.isEmpty && searchHits.isEmpty && !searching
     }

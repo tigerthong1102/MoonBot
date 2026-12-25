@@ -62,6 +62,7 @@ import com.openmausbot.companion.core.ActivityDetail
 import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Session
+import com.openmausbot.companion.core.mayReadAppsDashboard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -180,6 +181,12 @@ fun SettingsScreen(
     var showingTwin by remember(connection?.id) { mutableStateOf(false) }
     if (showingTwin && connection != null && !mobileAccount) {
         key(connection?.id) { AiTwinScreen { showingTwin = false } }
+        return
+    }
+
+    var showingAppsDashboard by remember(connection?.id) { mutableStateOf(false) }
+    if (showingAppsDashboard && mayReadAppsDashboard(connection)) {
+        connection?.id?.let { id -> AppsDashboardScreen(connectionId = id) { showingAppsDashboard = false } }
         return
     }
 
@@ -373,6 +380,9 @@ fun SettingsScreen(
                             icon = R.drawable.ic_schedule,
                             onClick = openRoutines,
                         )
+                    }
+                    if (mayReadAppsDashboard(connection)) {
+                        SettingsButton(stringResource(R.string.apps_dashboard_title)) { showingAppsDashboard = true }
                     }
                     if (!mobileAccount) {
                         onOpenConnectedApps?.let { openConnectedApps ->

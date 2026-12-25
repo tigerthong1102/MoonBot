@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">앱 및 웹사이트</string>
+    <string name="apps_dashboard_saved">저장한 앱</string>
+    <string name="apps_dashboard_published">게시됨</string>
+    <string name="apps_dashboard_empty_local">아직 저장한 앱이 없습니다</string>
+    <string name="apps_dashboard_empty_sites">아직 게시된 항목이 없습니다</string>
+    <string name="apps_dashboard_error">앱을 불러오지 못했습니다</string>
+    <string name="apps_dashboard_use_on_computer">저장한 앱은 컴퓨터에서 사용하세요</string>
+    <string name="apps_dashboard_open_website">웹사이트 열기</string>
+    <string name="apps_dashboard_open_on_computer">컴퓨터에서 열기</string>
+    <string name="apps_dashboard_taken_down">게시 중단됨</string>
+    <string name="apps_dashboard_not_live">아직 온라인이 아닙니다</string>
+    <string name="apps_dashboard_refresh">새로 고침</string>
+</resources>

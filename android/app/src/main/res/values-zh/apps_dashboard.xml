@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">应用和网站</string>
+    <string name="apps_dashboard_saved">已保存的应用</string>
+    <string name="apps_dashboard_published">已发布</string>
+    <string name="apps_dashboard_empty_local">尚无已保存的应用</string>
+    <string name="apps_dashboard_empty_sites">尚未发布任何内容</string>
+    <string name="apps_dashboard_error">无法加载应用</string>
+    <string name="apps_dashboard_use_on_computer">请在电脑上使用已保存的应用</string>
+    <string name="apps_dashboard_open_website">打开网站</string>
+    <string name="apps_dashboard_open_on_computer">在电脑上打开</string>
+    <string name="apps_dashboard_taken_down">已下线</string>
+    <string name="apps_dashboard_not_live">尚未上线</string>
+    <string name="apps_dashboard_refresh">刷新</string>
+</resources>

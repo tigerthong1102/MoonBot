@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">แอปและเว็บไซต์</string>
+    <string name="apps_dashboard_saved">แอปที่บันทึกไว้</string>
+    <string name="apps_dashboard_published">เผยแพร่แล้ว</string>
+    <string name="apps_dashboard_empty_local">ยังไม่มีแอปที่บันทึกไว้</string>
+    <string name="apps_dashboard_empty_sites">ยังไม่มีสิ่งที่เผยแพร่</string>
+    <string name="apps_dashboard_error">โหลดแอปไม่ได้</string>
+    <string name="apps_dashboard_use_on_computer">ใช้แอปที่บันทึกไว้บนคอมพิวเตอร์ของคุณ</string>
+    <string name="apps_dashboard_open_website">เปิดเว็บไซต์</string>
+    <string name="apps_dashboard_open_on_computer">เปิดบนคอมพิวเตอร์ของคุณ</string>
+    <string name="apps_dashboard_taken_down">นำลงจากเว็บไซต์แล้ว</string>
+    <string name="apps_dashboard_not_live">ยังไม่ออนไลน์</string>
+    <string name="apps_dashboard_refresh">รีเฟรช</string>
+</resources>

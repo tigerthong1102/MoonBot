@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">Застосунки та сайти</string>
+    <string name="apps_dashboard_saved">Збережені застосунки</string>
+    <string name="apps_dashboard_published">Опубліковано</string>
+    <string name="apps_dashboard_empty_local">Поки немає збережених застосунків</string>
+    <string name="apps_dashboard_empty_sites">Поки нічого не опубліковано</string>
+    <string name="apps_dashboard_error">Не вдалося завантажити застосунки</string>
+    <string name="apps_dashboard_use_on_computer">Використовуйте збережені застосунки на своєму комп’ютері</string>
+    <string name="apps_dashboard_open_website">Відкрити сайт</string>
+    <string name="apps_dashboard_open_on_computer">Відкрити на своєму комп’ютері</string>
+    <string name="apps_dashboard_taken_down">Знято з публікації</string>
+    <string name="apps_dashboard_not_live">Ще не в мережі</string>
+    <string name="apps_dashboard_refresh">Оновити</string>
+</resources>

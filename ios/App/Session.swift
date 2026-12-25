@@ -2462,6 +2462,28 @@ final class Session: ObservableObject {
     }
 
 
+    var canReadAppsDashboard: Bool { connection?.mayReadAppsDashboard == true }
+
+    func dashboardSavedApps() async -> DashboardSavedApps? {
+        let requestGeneration = runtimeGeneration
+        guard canReadAppsDashboard, status == .live, let client else { return nil }
+        do { return try currentResult(try await client.dashboardSavedApps(), using: client, generation: requestGeneration) }
+        catch let error as APIError where error.isUnauthorized {
+            if isCurrent(client, generation: requestGeneration) { status = .unauthorized }
+            return nil
+        } catch { return nil }
+    }
+
+    func dashboardPublishedSites() async -> DashboardPublishedSites? {
+        let requestGeneration = runtimeGeneration
+        guard canReadAppsDashboard, status == .live, let client else { return nil }
+        do { return try currentResult(try await client.dashboardPublishedSites(), using: client, generation: requestGeneration) }
+        catch let error as APIError where error.isUnauthorized {
+            if isCurrent(client, generation: requestGeneration) { status = .unauthorized }
+            return nil
+        } catch { return nil }
+    }
+
     func loadConnectorCatalog() async -> ConnectorCatalog? {
         let requestGeneration = runtimeGeneration
         guard let client else { return nil }

@@ -1,0 +1,76 @@
+package com.openmausbot.companion.core
+
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class AppsDashboardTest {
+    private val page = "abcdefghijklmnopqrst"
+    private val site = "https://$page.mausbot.page/"
+
+    @Test
+    fun opensOnlyValidatedPublicSites() {
+        fun link(raw: String, access: String = "link", status: String? = null, source: String = "page", id: String = "page-$page") =
+            dashboardPublicUrl(raw, id, source, access, status)
+        assertEquals(site, link(site)?.toString())
+        val netlify = "https://studio.netlify.app/docs"
+        assertEquals(netlify, link(netlify, source = "netlify", access = "public")?.toString())
+        listOf("owner", "unknown", "netlify-team", "future").forEach { assertNull(link(site, access = it)) }
+        listOf("not_live", "taken_down", "future").forEach { assertNull(link(site, status = it)) }
+        assertNull(link(site, source = "included"))
+        assertNull(link(site, id = "page-zzzzzzzzzzzzzzzzzzzz"))
+        listOf("http://$page.mausbot.page", "https://$page.mausbot.page.attacker.invalid",
+            "https://user@$page.mausbot.page", "https://$page.mausbot.page:443", "https://$page.mausbot.page:/", "https://$page.mausbot.page/?token=example",
+            "https://$page.mausbot.page/#fragment", "https://$page.mausbot.page/%2F", "https://%61bcdefghijklmnopqrst.mausbot.page",
+            "https://$page.mausbot.page\\@attacker.invalid", "file:///tmp/test", "").forEach { assertNull(link(it), it) }
+        assertNull(link("https://netlify.app", source = "netlify", access = "public"))
+        assertNull(link("https://studio.netlify.app.evil.invalid", source = "netlify", access = "public"))
+    }
+
+    @Test
+    fun readsOnlyScopedMetadataUsingPairedCredential() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val connection = requireNotNull(Connection.parse(server.url("/").toString()))
+            val client = CompanionClient(connection, "paired-token")
+            server.enqueue(MockResponse().setBody("""{"apps":[{"id":"la_abcde","name":"Saved","bot":null,"manifest":{"description":"Report"},"canChange":true}]}"""))
+            assertEquals("Saved", client.dashboardSavedApps().apps.single().name)
+            server.enqueue(MockResponse().setBody("""{"apps":[{"id":"page-$page","title":"Site","bot":{"id":"bot","name":"Writer"},"source":"page","url":"$site","access":"owner","manageUrl":"https://private.invalid/","canDelete":true}],"included":{"used":9,"max":20}}"""))
+            val row = client.dashboardPublishedSites().apps.single()
+            assertEquals("Site", row.title)
+            assertNull(row.safeOpenUrl)
+            listOf("/api/local-apps", "/api/published-apps").forEach {
+                val request = server.takeRequest()
+                assertEquals(it, request.path)
+                assertEquals("GET", request.method)
+                assertEquals("no-cache, no-store", request.getHeader("Cache-Control"))
+                assertEquals("Bearer paired-token", request.getHeader("Authorization"))
+            }
+            assertEquals(2, server.requestCount)
+        } finally { server.shutdown() }
+    }
+
+    @Test
+    fun standaloneAndNonAdminNeverRequestDashboard() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val connection = requireNotNull(Connection.parse(server.url("/").toString()))
+            assertTrue(mayReadAppsDashboard(connection))
+            val account = connection.copy(serverEnvironmentId = "startupbot-mobile:account", serverScopes = listOf("admin"))
+            val member = connection.copy(serverEnvironmentId = "cloud:workspace", serverScopes = listOf("client"))
+            assertFalse(mayReadAppsDashboard(account))
+            assertFalse(mayReadAppsDashboard(member))
+            assertFailsWith<APIError.Transport> { CompanionClient(account, "account-token").dashboardPublishedSites() }
+            assertFailsWith<APIError.Transport> { CompanionClient(member, "member-token").dashboardSavedApps() }
+            assertEquals(0, server.requestCount)
+        } finally { server.shutdown() }
+    }
+}

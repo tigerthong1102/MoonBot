@@ -1,0 +1,31 @@
+# Native Apps and sites dashboard
+
+In a paired administrator/owner session on the phone, open **Settings → Workspace → Apps and sites**. Saved apps appear as read-only names and descriptions; use them on the paired computer. Published sites that have an eligible live HTTPS link can be opened explicitly in the system browser. Owner-only, team-login, unverified, unavailable and taken-down sites have no browser action; the phone does not retain their raw URL. Included hosting addresses are not assumed to be public link receipts.
+
+Standalone mobile and non-admin server connections do not offer this screen. The native client asks only the existing GET /api/local-apps and GET /api/published-apps routes with its existing paired credential and an uncached request. The server still filters the list to the owner's/visible conversations. The screen cannot rename, publish, unpublish, download or execute app HTML, invoke an app RPC, or use an admin link. Returning to the foreground or refreshing re-reads the list; switching/revoking a connection or losing its live state hides the old entries and invalidates an in-flight result. No list or link is persisted by the screen.
+
+## Isolated checks
+
+Run these against a clean checkout and the repository's isolated fixtures, not the user's workspace:
+
+```sh
+pnpm exec vitest run companion/test/routes.test.ts server/routes/local-apps.test.ts server/routes/published-apps.test.ts server/host/published-apps.test.ts
+pnpm i18n:verify
+swift test --package-path ios --filter AppsDashboardTests
+cd android
+./gradlew :core:test --tests '*AppsDashboardTest*'
+./gradlew :app:testDebugUnitTest --tests '*AppsDashboardWiringTest*'
+```
+
+The route tests exercise two member/owner identities, a saved app from another person and thread, shared published sites, a member's private records, and companion denial of admin mutations. Native core tests verify that only the two GET routes are requested, standalone and non-admin calls are rejected before transport, and private/unknown/invalid URLs are not exposed. Android UI fixture opens the real Settings entrypoint, uses two MockWebServer replies for local/public/owner-only metadata, shows only one open action and never displays the protected URL. The iOS navigation fixture verifies the paired Settings entry and failure state (the fixture has no harness client), and the absent entry in standalone mode. Run `StartupBotUITests/AppsDashboardUITests` in the existing Xcode simulator fixture build.
+
+## Signed acceptance
+
+Use the intended signed test artifact and an isolated harness with two synthetic accounts. Record build SHA, OS, language, and pairing mode. Do not use a live user's app list or publish anything externally.
+
+- On a paired owner's phone: save one synthetic app on the isolated host; fixtures provide a public link, owner-only link, stale/taken-down site and a different account's site. Check names, section counts, available browser action only for the public link; no management URLs or publish/delete controls.
+- Keep an outstanding list read while switching to another authorized test connection, then revoke the original test device. Its late response must not appear and its browser action must not be possible. Go offline, foreground/refresh, and verify the error is distinct from an authoritative empty list.
+- Verify standalone and non-admin settings have no dashboard; returning from pairing, rotation/background, and navigating Back never changes account or runs an app.
+- Repeat in Vietnamese, English, Japanese, Persian RTL, narrow width and large text. A backend, string-catalog, unit or simulator pass is not a physical-device acceptance result.
+
+Only the read-only metadata slice is in scope. Executing a saved app on mobile, owner-browser grants, included-host link policy, public publishing and administrative mutations need separately reviewed native and server contracts.

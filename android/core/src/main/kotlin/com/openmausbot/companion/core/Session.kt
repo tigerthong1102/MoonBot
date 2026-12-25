@@ -2042,6 +2042,18 @@ class Session(
     suspend fun switchVoiceProvider(provider: VoiceProvider): ConfigStatus? =
         requestCurrent { it.updateVoiceProvider(provider) }
 
+    suspend fun dashboardSavedApps(): DashboardSavedApps? {
+        val origin = client ?: return null
+        if (!mayReadAppsDashboard(origin.connection) || connection.value?.id != origin.connection.id || status.value != Status.Live) return null
+        return requestCurrent(origin = origin, quietly = true) { it.dashboardSavedApps() }
+    }
+
+    suspend fun dashboardPublishedSites(): DashboardPublishedSites? {
+        val origin = client ?: return null
+        if (!mayReadAppsDashboard(origin.connection) || connection.value?.id != origin.connection.id || status.value != Status.Live) return null
+        return requestCurrent(origin = origin, quietly = true) { it.dashboardPublishedSites() }
+    }
+
     suspend fun loadConnectorCatalog(): ConnectorCatalog? = requestCurrent { it.connectorCatalog() }
 
     suspend fun loadAllConnectorStatuses(): ConnectorStatuses? = requestCurrent { it.allConnectorStatuses() }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">アプリとサイト</string>
+    <string name="apps_dashboard_saved">保存済みアプリ</string>
+    <string name="apps_dashboard_published">公開済み</string>
+    <string name="apps_dashboard_empty_local">保存済みアプリはまだありません</string>
+    <string name="apps_dashboard_empty_sites">まだ公開されていません</string>
+    <string name="apps_dashboard_error">アプリを読み込めませんでした</string>
+    <string name="apps_dashboard_use_on_computer">保存済みアプリはコンピューターで使用できます</string>
+    <string name="apps_dashboard_open_website">ウェブサイトを開く</string>
+    <string name="apps_dashboard_open_on_computer">コンピューターで開く</string>
+    <string name="apps_dashboard_taken_down">公開停止</string>
+    <string name="apps_dashboard_not_live">まだオンラインではありません</string>
+    <string name="apps_dashboard_refresh">更新</string>
+</resources>

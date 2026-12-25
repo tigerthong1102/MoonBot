@@ -1438,6 +1438,22 @@ public struct CompanionClient: Sendable {
         try await send(try makeRequest("GET", "/api/config"), as: ConfigStatus.self)
     }
 
+    public func dashboardSavedApps() async throws -> DashboardSavedApps {
+        guard connection.mayReadAppsDashboard else { throw APIError.transport("Dashboard unavailable for this connection.") }
+        var request = try makeRequest("GET", "/api/local-apps")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        return try await send(request, as: DashboardSavedApps.self)
+    }
+
+    public func dashboardPublishedSites() async throws -> DashboardPublishedSites {
+        guard connection.mayReadAppsDashboard else { throw APIError.transport("Dashboard unavailable for this connection.") }
+        var request = try makeRequest("GET", "/api/published-apps")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        return try await send(request, as: DashboardPublishedSites.self)
+    }
+
     public func connectorCatalog() async throws -> ConnectorCatalog {
         try await send(try makeRequest("GET", "/api/connectors/catalog"), as: ConnectorCatalog.self)
     }

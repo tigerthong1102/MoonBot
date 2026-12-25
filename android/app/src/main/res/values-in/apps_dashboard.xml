@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">Aplikasi dan situs</string>
+    <string name="apps_dashboard_saved">Aplikasi tersimpan</string>
+    <string name="apps_dashboard_published">Dipublikasikan</string>
+    <string name="apps_dashboard_empty_local">Belum ada aplikasi tersimpan</string>
+    <string name="apps_dashboard_empty_sites">Belum ada yang dipublikasikan</string>
+    <string name="apps_dashboard_error">Aplikasi tidak dapat dimuat</string>
+    <string name="apps_dashboard_use_on_computer">Gunakan aplikasi tersimpan di komputer Anda</string>
+    <string name="apps_dashboard_open_website">Buka situs web</string>
+    <string name="apps_dashboard_open_on_computer">Buka di komputer Anda</string>
+    <string name="apps_dashboard_taken_down">Ditutup dari publikasi</string>
+    <string name="apps_dashboard_not_live">Belum online</string>
+    <string name="apps_dashboard_refresh">Segarkan</string>
+</resources>

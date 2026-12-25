@@ -28,10 +28,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -172,14 +176,22 @@ class AndroidThreadNavigationTest {
             json("""{"bot":${CompanionJson.encodeToString(Bot.serializer(), result)}}""")
         }
         mount(bot = opened) { AgentProfileSheet(opened, modelOnly = true, onDismiss = {}, onOpenOverview = {}) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("First model").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("First model").performClick()
-        compose.onNodeWithText("Second model").performClick()
-        compose.onNodeWithText("Apply model").performClick()
+        // The closed picker announces the field and its current model in one button.
+        fun trigger(name: String) = hasClickAction() and hasText(name, substring = true)
+        compose.waitUntil(5_000) { compose.onAllNodes(trigger("First model")).fetchSemanticsNodes().size == 1 }
+        compose.onNode(trigger("First model")).assertIsEnabled().performClick()
+        compose.onNodeWithText("First model").assertIsSelected()
+        compose.onNodeWithText("Second model").assertIsNotSelected().performClick()
+        compose.onNode(trigger("Second model")).assertIsDisplayed()
+        compose.onNodeWithText("Apply model").assertIsEnabled().performClick()
         compose.waitUntil(5_000) { requests.any { it.method == "PATCH" } }
         val patch = requests.single { it.method == "PATCH" }
         assertEquals("/api/bots/${opened.id}/tasks/first", patch.path)
-        assertTrue(patch.body.readUtf8().contains("fixture/second"))
+        val payload = org.json.JSONObject(patch.body.readUtf8())
+        val chosen = payload.getJSONObject("modelSelection")
+        assertEquals(selection.instanceId, chosen.getString("instanceId"))
+        assertEquals("fixture/second", chosen.getString("model"))
+        assertTrue(payload.getBoolean("requireAvailableModel"))
         assertTrue(requests.none { it.path == "/api/config" || it.path == "/api/voices" })
     }
 

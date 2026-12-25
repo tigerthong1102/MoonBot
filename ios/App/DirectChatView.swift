@@ -200,8 +200,8 @@ private struct DirectChatView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("direct-chat-send")
-                    .confirmationDialog(Text("Send this conversation?", tableName: "DirectChat"),
-                                        isPresented: $confirmSend, titleVisibility: .visible) {
+                    .alert(Text("Send this conversation?", tableName: "DirectChat"),
+                           isPresented: $confirmSend) {
                         Button("Send") { send() }
                         Button("Cancel", role: .cancel) {}
                     } message: { destination + Text(verbatim: "\n") + disclosure }

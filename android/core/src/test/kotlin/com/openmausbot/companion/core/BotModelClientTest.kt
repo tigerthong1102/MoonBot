@@ -271,6 +271,18 @@ class BotModelClientTest {
         assertEquals("xhigh", new.effort)
     }
 
+    @Test
+    fun decodesActualBooleanPlanFlagsInInstances() {
+        for (flag in listOf<Boolean?>(true, false, null)) {
+            val flags = flag?.let { ""","chatgptPlan":$it,"freeFallback":$it""" }.orEmpty()
+            val list = CompanionJson.decodeFromString<InstanceList>(
+                """{"instances":[{"instanceId":"codex","driverKind":"codex","snapshot":{"state":"available"$flags},"models":{"default":"gpt-5","options":[{"id":"gpt-5","label":"GPT-5"}]}}]}""",
+            )
+            assertEquals(flag, list.instances.single().snapshot.chatgptPlan)
+            assertEquals(flag, list.instances.single().snapshot.freeFallback)
+        }
+    }
+
     private fun json(body: String): MockResponse = MockResponse()
         .setResponseCode(200)
         .setHeader("Content-Type", "application/json")

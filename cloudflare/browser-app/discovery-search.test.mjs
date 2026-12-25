@@ -31,7 +31,7 @@ for(const p of catalog) test(p.id+" uses the current catalog without a billable 
   const key=(p.id==="openrouter"?"sk-or-":"sk-")+randomBytes(24).toString("hex");
   const info=await checkConnection({key,provider:p.id,autoModel:true});
   assert.equal(info.model,ids[0]);
-  assert.ok(seen.at(-1).endsWith(p.id==="openrouter"?"/models/user":"/models"));
+  assert.ok(seen.at(-1).endsWith(p.id==="openrouter"?"/models/user":p.id==="grok"?"/language-models":"/models"));
   assert.equal(chatModels(p,{data:[{id:ids[1]}]})[0],ids[1]);
 });
 test("mixed catalogs never surface non-chat models, invalid schemas or nested paths",()=>{

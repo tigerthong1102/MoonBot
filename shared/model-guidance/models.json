@@ -1,0 +1,65 @@
+{
+  "openai": {
+    "gpt-6-luna": "fast",
+    "gpt-6.2-sol": [
+      "analysis",
+      "code"
+    ],
+    "gpt-6.3-astra": "games"
+  },
+  "anthropic": {
+    "claude-opus-5-6": [
+      "debug",
+      "fix"
+    ],
+    "claude-sonnet-5-6": [
+      "fix",
+      "analysis"
+    ],
+    "claude-haiku-5-5": [
+      "classify",
+      "economy"
+    ]
+  },
+  "gemini": {
+    "gemini-4-neon": [
+      "docs",
+      "analysis"
+    ],
+    "gemini-4-carbon": [
+      "code",
+      "debug"
+    ]
+  },
+  "grok": {
+    "grok-4.7": [
+      "steps",
+      "analysis"
+    ]
+  },
+  "deepseek": {
+    "deepseek-flash": [
+      "economy",
+      "classify"
+    ]
+  },
+  "openrouter": {
+    "openai/gpt-6.3-astra": "games",
+    "anthropic/claude-opus-5.6": [
+      "debug",
+      "fix"
+    ],
+    "anthropic/claude-sonnet-5.6": [
+      "fix",
+      "analysis"
+    ],
+    "google/gemini-4-carbon": [
+      "code",
+      "debug"
+    ],
+    "x-ai/grok-4.7": [
+      "steps",
+      "analysis"
+    ]
+  }
+}

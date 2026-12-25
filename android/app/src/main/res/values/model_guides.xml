@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_fast">Fast · Low cost</string>
+    <string name="guide_analysis">Everyday analysis</string>
+    <string name="guide_games">Coding · Web games</string>
+    <string name="guide_debug">Complex debugging</string>
+    <string name="guide_fix">Code fixes</string>
+    <string name="guide_classify">Bulk classification</string>
+    <string name="guide_docs">Document analysis</string>
+    <string name="guide_code">Coding</string>
+    <string name="guide_steps">Multi-step tasks</string>
+    <string name="guide_economy">Low-cost text</string>
+    <string name="guide_effort_low">Low</string>
+    <string name="guide_effort_medium">Medium</string>
+    <string name="guide_effort_high">High</string>
+    <string name="guide_rate_input">Input</string>
+    <string name="guide_rate_output">Output</string>
+    <string name="guide_rate_unknown">Price unavailable</string>
+    <string name="guide_rate_non_api">Not API-billed</string>
+</resources>

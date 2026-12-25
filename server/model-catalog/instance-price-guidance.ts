@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { writeFileAtomic } from "../atomic.ts";
 import { createGuidancePriceStore, PRICE_EXPIRY_MS, type GuidancePriceSnapshot, type GuidanceRoute } from "../../shared/model-guidance-refresh.ts";
+import {approvedTrackerFlatRate,createTrackerPriceStore,trackerBrowserRoute,TRACKER_PRODUCTION_KEY} from "../../shared/startupbot-tracker-prices.ts";
 import checked from "../../shared/model-guidance/prices.json" with {type: "json"};
 import review from "../../shared/model-guidance/review.json" with {type: "json"};
 import type { TokenRates } from "../../shared/openrouter-catalog-price.ts";
@@ -58,6 +59,7 @@ export function instanceGuidancePrices(options: { dataDir: string; env?: NodeJS.
       write(route, state: GuidancePriceSnapshot) { const file = path(route); mkdirSync(dirname(file), { recursive: true }); writeFileAtomic(file, JSON.stringify(state)); },
     }
 });
+  const tracker = createTrackerPriceStore({publicKey:TRACKER_PRODUCTION_KEY,fetch:options.fetch,now,disabled:offline});
   const community = new ModelCatalogStore({ ...options, fetchDisabled: offline, readSnapshot: () => undefined, openCodeCachePath: null });
   let cachedCommunity: ModelCatalog | undefined, communityAttempt: number | undefined;
   function pump(route: GuidanceRoute) {
@@ -81,6 +83,8 @@ export function instanceGuidancePrices(options: { dataDir: string; env?: NodeJS.
       if (!usable.length) return instance;
       const allowed = new Set(usable);
       pump(route);
+      const trackerRoute=trackerBrowserRoute(route);
+      if(!offline) void tracker.refresh().catch(()=>{});
       let changed = false;
       const options = instance.models.options.map((o: unknown) => {
         if (!record(o) || !allowed.has(o) || typeof o.id !== "string") return o;
@@ -88,10 +92,10 @@ export function instanceGuidancePrices(options: { dataDir: string; env?: NodeJS.
         if (record(prior) && typeof prior.expiresAt === "number" && prior.expiresAt > now() &&
           typeof prior.inputUsdPerMillion === "number" && typeof prior.outputUsdPerMillion === "number" &&
           Number.isFinite(prior.inputUsdPerMillion) && Number.isFinite(prior.outputUsdPerMillion) && prior.inputUsdPerMillion >= 0 && prior.outputUsdPerMillion >= 0) return o;
-        const rate = feed.get(route, o.id) ?? (cachedCommunity && communityDisplayRate(cachedCommunity, route, o.id, now()));
+        const rate = feed.get(route, o.id) ?? (trackerRoute && tracker.get(trackerRoute,o.id,approvedTrackerFlatRate(trackerRoute,o.id,now()))) ?? (cachedCommunity && communityDisplayRate(cachedCommunity, route, o.id, now()));
         if (!rate) return o;
         changed = true;
-        return { ...o, tokenRates: rate };
+        return { ...o, tokenRates: rate, priceApplicable: true };
       });
       return changed ? { ...instance, models: { ...instance.models, options } } : instance;
     });

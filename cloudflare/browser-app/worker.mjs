@@ -13,6 +13,7 @@ import { webVoice } from "./voice.mjs";
 import { authorize, fail, readBody, json } from "./auth.mjs";
 import { answer, availableCatalog, firstChatEffort, provider, remaining } from "./providers.mjs";
 import {createGuidancePriceStore,isGuidanceRoute} from "../../shared/model-guidance-refresh.ts";
+import {approvedTrackerFlatRate,createTrackerPriceStore,trackerBrowserRoute,TRACKER_PRODUCTION_KEY} from "../../shared/startupbot-tracker-prices.ts";
 import { desktop, webInstance } from "./desktop.mjs";
 import catalog from "./catalog.generated.json" with { type: "json" };
 import { digest } from "./notes.mjs";
@@ -159,6 +160,7 @@ export class Workspace extends DurableObject {
 }
 // Public display prices are provider-wide, not tied to a credential. Never send account or model data to the pricing site.
 const publicPriceGuide=createGuidancePriceStore();
+const trackerPriceGuide=createTrackerPriceStore({publicKey:TRACKER_PRODUCTION_KEY});
 async function route(request,env,ctx) {
   const url = new URL(request.url), path = url.pathname;
   if (path === "/api/web/guest-mascot" && request.method==="GET") {
@@ -189,8 +191,10 @@ async function route(request,env,ctx) {
           const rates=new Map(models.prices);
           if (ctx?.waitUntil && isGuidanceRoute(c.id) && models.ids.length && env.OMB_DISABLE_MODEL_CATALOG_FETCH!=="1") {
             ctx.waitUntil(publicPriceGuide.refresh(c.id));
+            const trackerRoute=trackerBrowserRoute(c.id);
+            ctx.waitUntil(trackerPriceGuide.refresh());
             for (const id of models.ids) {
-              if (!rates.has(id)) { const price=publicPriceGuide.get(c.id,id); if (price) rates.set(id,price); }
+              if (!rates.has(id)) { const price=publicPriceGuide.get(c.id,id)??(trackerRoute && trackerPriceGuide.get(trackerRoute,id,approvedTrackerFlatRate(trackerRoute,id,Date.now()))); if (price) rates.set(id,price); }
             }
           }
           return webInstance(provider(c.id),c.model,models.ids,true,models.supported,models.images,rates,models);

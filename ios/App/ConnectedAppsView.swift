@@ -79,10 +79,14 @@ private struct ConnectorMark: View {
 
 private struct ConnectorSearchField: View {
     @Binding var query: String
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         HStack(spacing: CompanionSpacing.small) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("Search apps", text: $query)
+            TextField(text: $query,
+                      prompt: Text("Search apps").foregroundColor(scheme == .dark ? Color(white: 0.72) : Color(white: 0.32))) {
+                Text("Search apps")
+            }
                 .font(CompanionType.content)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -121,6 +125,7 @@ private struct ConnectorDiscoveryView: View {
                         .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("hub-apps-choose-computer")
+                    .listRowInsets(ConnectorListStyle.rowInsets)
                 } header: {
                     Text("Computer only").font(CompanionType.detail.weight(.semibold)).textCase(nil)
                 }
@@ -143,6 +148,7 @@ private struct ConnectorDiscoveryView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityValue(Text(session.isMobileAccount ? LocalizedStringKey("Computer only") : LocalizedStringKey("Connection unknown")))
                         .accessibilityIdentifier("catalog-card-" + card.slug)
+                        .listRowInsets(ConnectorListStyle.rowInsets)
                     }
                 } header: { connectorCategory(group.name) }
             }
@@ -161,6 +167,8 @@ private func connectorCategory(_ name: String) -> some View {
 }
 
 private struct ConnectorListStyle: ViewModifier {
+    static let rowInsets = EdgeInsets(top: 3, leading: CompanionSpacing.row, bottom: 3, trailing: CompanionSpacing.row)
+
     func body(content: Content) -> some View {
         content.listStyle(.insetGrouped)
             .listSectionSpacing(CompanionSpacing.row)
@@ -269,7 +277,9 @@ private struct ScopedConnectedAppsView: View {
             let groups = ConnectorDirectory.groups(catalog?.cards ?? ConnectorDirectory.featured, query: query)
             ForEach(groups, id: \.name) { group in
                 Section {
-                    ForEach(group.cards) { card in connectorRow(card) }
+                    ForEach(group.cards) { card in
+                        connectorRow(card).listRowInsets(ConnectorListStyle.rowInsets)
+                    }
                 } header: { connectorCategory(group.name) }
             }
             if groups.isEmpty, !loading {

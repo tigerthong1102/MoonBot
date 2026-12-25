@@ -1,5 +1,5 @@
 // Modified for StartupBot.
-import { openRouterTokenRates } from "../../shared/openrouter-catalog-price.ts";
+import { openRouterTokenRates, isStandardOpenRouterQuoteRoute } from "../../shared/openrouter-catalog-price.ts";
 import { desktopLocalHost } from "../desktop-local.ts";
 import { isIP } from "node:net";
 
@@ -442,7 +442,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
             id,
             label: openRouter ? freeLabel(label, row) : label,
             ...(contextWindow ? { contextWindow } : {}),
-            ...(tokenRates ? { tokenRates:{...tokenRates,expiresAt:Date.now()+86_400_000}, priceApplicable:true } : {}),
+            ...(tokenRates ? { tokenRates:{...tokenRates,expiresAt:Date.now()+86_400_000}, ...(isStandardOpenRouterQuoteRoute(config) && { priceApplicable:true }) } : {}),
             ...(takesEffort(id) ? { variants: EFFORT_CHOICES } : {}),
             ...(config.catalog === "openai" || glm ? {} : { custom: true }),
           });

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {availableCatalog,chatModels,provider} from "./providers.mjs";
 import {webInstance} from "./desktop.mjs";
-import {openRouterTokenRates,grokTokenRates} from "../../shared/openrouter-catalog-price.ts";
+import {openRouterTokenRates,grokTokenRates,isStandardOpenRouterQuoteRoute} from "../../shared/openrouter-catalog-price.ts";
 
 test("key-scoped chat catalog has no 170-model truncation; prices don't grant access or reasoning",async t=>{
   const rows=Array.from({length:260},(_,i)=>({id:"new-vendor/demo-"+i,created:1000+i,
@@ -25,6 +25,14 @@ test("native price applicability requires an authenticated, verified exact API c
   assert.equal(row(true,{verified:false,ids:[id]}).priceApplicable,undefined);
   assert.equal(row(true,undefined).priceApplicable,undefined);
   assert.equal(row(true,{verified:true,ids:[id]},"vendor/unlisted").priceApplicable,undefined);
+});
+
+test("OpenRouter native applicability excludes forced, custom, local and noncanonical routes", () => {
+  const url="https://openrouter.ai/api/v1";
+  assert.equal(isStandardOpenRouterQuoteRoute({url}),true);
+  assert.equal(isStandardOpenRouterQuoteRoute({url:url+"/"}),true);
+  for(const extra of [{local:true},{provider:"forced"},{customHeaders:{}},{managedModels:["vendor/demo"]}]) assert.equal(isStandardOpenRouterQuoteRoute({url,...extra}),false);
+  for(const bad of ["https://openrouter.ai/other","https://openrouter.ai/api/v1?q=x","https://openrouter.ai/api/v1#fragment","https://user@openrouter.ai/api/v1","https://evil.invalid/api/v1","not a URL"]) assert.equal(isStandardOpenRouterQuoteRoute({url:bad}),false);
 });
 
 test("bounded Anthropic pagination uses vendor origin and reveals late eligible models, not external instructions",async t=>{

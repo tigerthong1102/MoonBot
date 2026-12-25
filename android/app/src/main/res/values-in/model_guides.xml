@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_fast">Cepat · Hemat</string>
+    <string name="guide_analysis">Analisis harian</string>
+    <string name="guide_games">Kode · Gim web</string>
+    <string name="guide_debug">Debug kompleks</string>
+    <string name="guide_fix">Perbaikan kode</string>
+    <string name="guide_classify">Klasifikasi massal</string>
+    <string name="guide_docs">Analisis dokumen</string>
+    <string name="guide_code">Pemrograman</string>
+    <string name="guide_steps">Tugas bertahap</string>
+    <string name="guide_economy">Teks hemat biaya</string>
+    <string name="guide_effort_low">Rendah</string>
+    <string name="guide_effort_medium">Sedang</string>
+    <string name="guide_effort_high">Tinggi</string>
+    <string name="guide_rate_input">Masukan</string>
+    <string name="guide_rate_output">Keluaran</string>
+    <string name="guide_rate_unknown">Harga belum tersedia</string>
+    <string name="guide_rate_non_api">Bukan tarif API</string>
+</resources>

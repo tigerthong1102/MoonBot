@@ -671,13 +671,73 @@ public struct ProviderSnapshot: Codable, Hashable, Sendable {
     public var reason: String?
     public var authenticated: Bool?
     public var version: String?
+    public var billing: String? = nil
+    public var unverified: Bool? = nil
 
     public var isAvailable: Bool { state == "available" }
+}
+
+/// Display-only rates in USD per million text tokens from the server catalog.
+public struct ModelTokenRates: Codable, Hashable, Sendable {
+    public var inputUsdPerMillion: Double
+    public var outputUsdPerMillion: Double
+    public var expiresAt: Double?
+    public var maxContextExclusive: Int?
+    public var estimated: Bool?
+    public var maxInputUsdPerMillion: Double?
+    public var maxOutputUsdPerMillion: Double?
+
+    public func isFresh(at now: Date = Date()) -> Bool {
+        guard let expiresAt, expiresAt.isFinite,
+              expiresAt > now.timeIntervalSince1970 * 1000,
+              expiresAt - now.timeIntervalSince1970 * 1000 <= 7 * 24 * 60 * 60 * 1000,
+              inputUsdPerMillion.isFinite, outputUsdPerMillion.isFinite,
+              inputUsdPerMillion >= 0, outputUsdPerMillion >= 0,
+              inputUsdPerMillion <= 1_000_000, outputUsdPerMillion <= 1_000_000
+        else { return false }
+        if let maxContextExclusive, maxContextExclusive <= 0 || maxContextExclusive > 1_000_000_000 { return false }
+        if let maxInputUsdPerMillion {
+            guard maxInputUsdPerMillion.isFinite, maxInputUsdPerMillion <= 1_000_000, maxInputUsdPerMillion >= inputUsdPerMillion,
+                  let maxOutputUsdPerMillion, maxOutputUsdPerMillion.isFinite,
+                  maxOutputUsdPerMillion <= 1_000_000, maxOutputUsdPerMillion >= outputUsdPerMillion else { return false }
+        } else if maxOutputUsdPerMillion != nil { return false }
+        return true
+    }
 }
 
 public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var label: String
+    public var tokenRates: ModelTokenRates? = nil
+    public var priceApplicable: Bool? = nil
+    public var orgBlocked: Bool? = nil
+    public var needsCliUpdate: String? = nil
+    public var unavailableInChat: Bool? = nil
+    public var isBlockedForChat: Bool {
+        orgBlocked == true || needsCliUpdate != nil || unavailableInChat == true
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, label, tokenRates, priceApplicable, orgBlocked, needsCliUpdate, unavailableInChat }
+
+    public init(id: String, label: String, tokenRates: ModelTokenRates? = nil) {
+        self.id = id
+        self.label = label
+        self.tokenRates = tokenRates
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        label = try values.decode(String.self, forKey: .label)
+        tokenRates = try? values.decodeIfPresent(ModelTokenRates.self, forKey: .tokenRates)
+        priceApplicable = try? values.decodeIfPresent(Bool.self, forKey: .priceApplicable)
+        do { orgBlocked = try values.decodeIfPresent(Bool.self, forKey: .orgBlocked) }
+        catch { orgBlocked = true }
+        do { needsCliUpdate = try values.decodeIfPresent(String.self, forKey: .needsCliUpdate) }
+        catch { needsCliUpdate = "unknown" }
+        do { unavailableInChat = try values.decodeIfPresent(Bool.self, forKey: .unavailableInChat) }
+        catch { unavailableInChat = true }
+    }
 }
 
 public struct ModelCatalog: Codable, Hashable, Sendable {
@@ -709,6 +769,19 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
     public var snapshot: ProviderSnapshot
     public var models: ModelCatalog
     public var capabilities: InstanceCapabilities? = nil
+    public var access: String? = nil
+    public var modelsUnconfirmed: Bool? = nil
+
+    /// Retain a saved model identity, but never offer a stale/unverified account catalog as a new choice.
+    public var hasConfirmedModelCatalog: Bool {
+        snapshot.isAvailable && snapshot.unverified != true && modelsUnconfirmed != true
+    }
+
+    public func displayTokenRates(_ option: ModelOption?) -> ModelTokenRates? {
+        guard access == "api", hasConfirmedModelCatalog, snapshot.authenticated != false, snapshot.billing != "subscription",
+              let option, option.priceApplicable == true, !option.isBlockedForChat else { return nil }
+        return option.tokenRates
+    }
 
     public var id: String { instanceId }
 }

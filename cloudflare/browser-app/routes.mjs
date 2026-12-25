@@ -9,6 +9,9 @@ export function efforts(id,model) {
   if (typeof model!=="string") return [];
   if (id==="openrouter") return API_EFFORTS;
   if (id==="gemini" && /^gemini-(?:2\.5-(?:pro|flash-lite)|3-flash|3\.1-flash-lite)(?:-preview(?:-\d{2}-\d{2})?)?$/.test(model)) return API_EFFORTS;
+  if (id==="gemini" && ["gemini-4-neon","gemini-4-carbon","gemini-4-hydrogen","gemini-helium"].includes(model)) return API_EFFORTS;
+  if (id==="grok" && ["grok-4.7","grok-4.6","grok-4.5"].includes(model)) return [...API_EFFORTS,...(model==="grok-4.7"?["xhigh"]:[])];
+  if (id==="grok" && model==="grok-4.3") return ["none","low","medium"];
   if (id==="groq" && /^openai\/gpt-oss-(?:20|120)b$/.test(model)) return API_EFFORTS;
   if (id==="deepseek" && ["deepseek-flash","deepseek-v4-pro"].includes(model)) return ["low","high","max"];
   if (id==="anthropic") {

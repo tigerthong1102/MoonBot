@@ -27,7 +27,7 @@ test("OpenAI project without the default model requests confirmation",async t=>{
   const key="sk-"+"t".repeat(64);
   assert.deepEqual(await checkConnection({provider:"openai",key}),{suggest:nano});
   assert.equal((await checkConnection({provider:"openai",key,model:nano})).model,nano);
-  assert.deepEqual(chatModels(provider("openai"),{data:[nano,nano+"-2026-02-02","gpt-4o-audio","gpt-6.3-astra","text-embedding-3"].map(id=>({id}))}),["gpt-6.3-astra",nano]);
+  assert.deepEqual(chatModels(provider("openai"),{data:[nano,nano+"-2026-02-02","gpt-4o-audio","gpt-6.3-astra","text-embedding-3"].map(id=>({id}))}),["gpt-6.3-astra",nano,nano+"-2026-02-02"]);
 });
 test("A model follows the thread across reloads and stays scoped to its service",async t=>{
   const {run,calls,start}=fixture(t);

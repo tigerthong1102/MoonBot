@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_fast">快速 · 省錢</string>
+    <string name="guide_analysis">日常分析</string>
+    <string name="guide_games">程式設計 · 網頁遊戲</string>
+    <string name="guide_debug">複雜除錯</string>
+    <string name="guide_fix">程式碼修正</string>
+    <string name="guide_classify">批次分類</string>
+    <string name="guide_docs">文件分析</string>
+    <string name="guide_code">程式設計</string>
+    <string name="guide_steps">多步驟任務</string>
+    <string name="guide_economy">低成本文字處理</string>
+    <string name="guide_effort_low">低</string>
+    <string name="guide_effort_medium">中</string>
+    <string name="guide_effort_high">高</string>
+    <string name="guide_rate_input">輸入</string>
+    <string name="guide_rate_output">輸出</string>
+    <string name="guide_rate_unknown">暫無報價</string>
+    <string name="guide_rate_non_api">不按 API 計費</string>
+</resources>

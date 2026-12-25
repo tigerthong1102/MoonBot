@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_fast">Szybko · Tanio</string>
+    <string name="guide_analysis">Codzienna analiza</string>
+    <string name="guide_games">Kod · Gry przeglądarkowe</string>
+    <string name="guide_debug">Złożone debugowanie</string>
+    <string name="guide_fix">Poprawki kodu</string>
+    <string name="guide_classify">Klasyfikacja zbiorcza</string>
+    <string name="guide_docs">Analiza dokumentów</string>
+    <string name="guide_code">Programowanie</string>
+    <string name="guide_steps">Zadania wieloetapowe</string>
+    <string name="guide_economy">Tania analiza tekstu</string>
+    <string name="guide_effort_low">Niski</string>
+    <string name="guide_effort_medium">Średni</string>
+    <string name="guide_effort_high">Wysoki</string>
+    <string name="guide_rate_input">Wejście</string>
+    <string name="guide_rate_output">Wyjście</string>
+    <string name="guide_rate_unknown">Cena niedostępna</string>
+    <string name="guide_rate_non_api">Poza taryfą API</string>
+</resources>

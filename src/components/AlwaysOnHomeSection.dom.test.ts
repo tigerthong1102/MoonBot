@@ -205,7 +205,7 @@ describe("on the main computer", () => {
     flushSync(() => $<HTMLButtonElement>("[data-always-on-move]")!.click());
     const dialog = document.body.querySelector("[role=alertdialog]");
     expect(dialog?.querySelector("h2")?.textContent, "asks first, as Your computers does").toBe("Make Mac mini my home");
-    expect(dialog?.textContent).toContain("To go back, remove Mac mini from that list");
+    expect(dialog?.textContent).toContain("Remove the saved connection to Mac mini from the sidebar to reopen the local copy as it was before the move");
     expect(makeHome).not.toHaveBeenCalled();
     const yes = [...document.body.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].find((button) => button.textContent === "Move my bots")!;
     flushSync(() => yes.click());

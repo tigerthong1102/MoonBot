@@ -412,7 +412,7 @@ describe("the Devices page", () => {
     expect($("[data-device-details='place:vps'] [data-device-pair-again] [data-own-server-link]")).not.toBeNull();
     expect($<HTMLInputElement>("[data-own-server-link]")?.readOnly).toBe(true);
     await wait(450);
-    expect($("[data-connect-other-server]")?.textContent).toBe("This link reaches Garage NUC, not Hetzner box.");
+    expect($("[data-connect-other-server]")?.textContent).toBe("This address points to Garage NUC instead of Hetzner box.");
     expect(layers()).toBe(0);
     await click("[data-pair-again-cancel]");
     expect($("[data-device-pair-again]")).toBeNull();

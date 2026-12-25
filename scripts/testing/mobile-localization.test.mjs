@@ -84,6 +84,25 @@ it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, 
     "devices.computers.typeCodeOther", ...Object.keys(english).filter(key => /^connect\.(?!tailscale|found\.tailscale)/.test(key)));
   keys.push("rail.connect", "rail.connectTitle", "native.menu.connectOther", "native.dialog.connectFailed.detailOther", "settings.search", "chat.find.noResults", ...Object.keys(english).filter(key =>
     key.startsWith("settings.language.") || key.startsWith("settings.simple.language.")));
+  keys.push(
+    "lend.addLine", "lend.addTitle", "lend.browser", "lend.connecting", "lend.off", "lend.on",
+    "lend.paused", "lend.screen.blocked", "lend.screen.notRunning", "lend.screen.off",
+    "lend.screen.permissions", "lend.screen.starting", "lend.screen.unsupported", "lend.title",
+    "lend.why.cloud", "lend.why.notOwner", "lend.why.off", "lend.why.old", "lend.why.settings",
+    "lend.why.shared", "lend.why.team", "lend.why.unreachable", "rail.makeHome", "rail.makeHomeDataStays",
+    "rail.makeHomeFailed", "rail.makeHomeSub", "servers.behind", "servers.behind.copy",
+    "servers.behind.hide", "servers.computerAccess", "servers.computerAccessFor", "servers.copied",
+    "servers.copyAddress", "servers.copyAddressFor", "servers.current", "servers.desktopOnly",
+    "servers.editAddress", "servers.homeTag", "servers.intro", "servers.loadFailed", "servers.localHint",
+    "servers.makeHomeAfter", "servers.makeHomeConfirm", "servers.makeHomeSharing", "servers.pairAgain",
+    "servers.pairAgainOther", "servers.pairAgainTitle", "servers.removeName", "servers.share.choose",
+    "servers.share.for", "servers.share.off", "servers.share.on", "servers.share.paused",
+    "servers.share.title", "servers.state.cantReach", "servers.state.checking", "servers.state.insecure",
+    "servers.state.reconnecting", "servers.state.signedOut", "servers.switch", "servers.switchTo",
+    "servers.transport.https", "servers.transport.loopback", "servers.transport.privateHttp",
+    "servers.tryNow", "servers.yours.loadFailed", "servers.yours.loading", "servers.yours.subtitle",
+    "servers.yours.title",
+  );
   const aliases = Object.values(sharedKeys);
   expect(aliases).toContain("native.accountChat.deviceLogin");
   for (const row of registry.filter(item => item.shipping)) {

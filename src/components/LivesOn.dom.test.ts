@@ -154,7 +154,7 @@ it("dims a server it can't reach, with its state, and a click does nothing", asy
   await choose();
   const row = q<HTMLButtonElement>("[data-new-bot-place=mini]")!;
   expect(row.disabled).toBe(true);
-  expect(row.textContent).toMatch(/^Mac miniCan't reach · since 0?9:05/);
+  expect(row.textContent).toMatch(/^Mac miniUnreachable since 0?9:05/);
   await act(async () => row.click());
   expect(environments.newBotThere).not.toHaveBeenCalled();
   status = [online({ version: "0.1.150" })];
@@ -236,7 +236,7 @@ it("the bot says where it lives, and Change holds only the moves that exist; Mak
   expect(workspaces.makeHome).not.toHaveBeenCalled();
   const dialog = document.body.querySelector("[role=alertdialog]");
   expect(dialog?.querySelector("h2")?.textContent).toBe("Make Mac mini my home");
-  expect(dialog?.textContent).toContain("To go back, remove Mac mini from that list");
+  expect(dialog?.textContent).toContain("Remove the saved connection to Mac mini from the sidebar to reopen the local copy as it was before the move");
   const button = (label: string) => [...document.body.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].find((one) => one.textContent === label)!;
   await act(async () => button("Cancel").click());
   await settle();
@@ -277,7 +277,7 @@ it("a server out of reach stays in Change, dimmed with its state", async () => {
   await settle();
   const row = q<HTMLButtonElement>("[data-lives-on-row='home:mini']")!;
   expect(row.disabled).toBe(true);
-  expect(row.textContent).toBe("Make Mac mini my homeNeeds a new code");
+  expect(row.textContent).toBe("Make Mac mini my homeNew pairing code needed");
   cloudSendPage.botMoveState.mockResolvedValue({ available: true, moving: [] });
 });
 

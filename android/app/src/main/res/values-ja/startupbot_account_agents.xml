@@ -1,0 +1,19 @@
+<resources>
+    <string name="account_agent_new">AI Agent を作成</string>
+    <string name="account_agent_name">AI Agent の名前</string>
+    <string name="account_group_name">グループ名</string>
+    <string name="account_group_member_help">アカウント内の AI Agents から2〜12件を選択してください。</string>
+    <string name="account_group_default_responder">既定の応答者</string>
+    <string name="account_group_managed">マネージドグループ · 選択した AI Agent が毎回1つずつ応答</string>
+    <string name="account_group_unavailable">この会話は利用できません。グループ一覧に戻って再試行してください。</string>
+    <string name="account_group_earlier">以前のメッセージ</string>
+    <string name="account_group_you">あなた</string>
+    <string name="account_group_unknown_sender">不明な AI Agent</string>
+    <string name="account_group_working">%1$s が応答中…</string>
+    <string name="account_group_busy">グループが応答中…</string>
+    <string name="account_group_stop">自分のメッセージへの応答を停止</string>
+    <string name="account_group_responder">応答する AI Agent</string>
+    <string name="account_group_message">メッセージ</string>
+    <string name="account_operation_retry">リクエストを確認できませんでした。再試行時も同じリクエスト ID が使われます。</string>
+    <string name="account_group_count">AI Agents %1$d件</string>
+</resources>

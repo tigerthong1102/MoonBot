@@ -1,0 +1,19 @@
+<resources>
+    <string name="account_agent_new">สร้าง AI Agent ใหม่</string>
+    <string name="account_agent_name">ชื่อ AI Agent</string>
+    <string name="account_group_name">ชื่อกลุ่ม</string>
+    <string name="account_group_member_help">เลือก AI Agents 2–12 รายการจากบัญชีของคุณ</string>
+    <string name="account_group_default_responder">ผู้ตอบเริ่มต้น</string>
+    <string name="account_group_managed">กลุ่มที่มีการจัดการ · แต่ละรอบจะมี AI Agent ที่เลือกตอบเพียงตัวเดียว</string>
+    <string name="account_group_unavailable">ไม่สามารถเปิดการสนทนานี้ได้ กลับไปที่กลุ่มแล้วลองอีกครั้ง</string>
+    <string name="account_group_earlier">ข้อความก่อนหน้า</string>
+    <string name="account_group_you">คุณ</string>
+    <string name="account_group_unknown_sender">ไม่ทราบว่าเป็น AI Agent ใด</string>
+    <string name="account_group_working">%1$s กำลังตอบ…</string>
+    <string name="account_group_busy">กำลังสร้างคำตอบของกลุ่ม…</string>
+    <string name="account_group_stop">หยุดคำตอบสำหรับข้อความของฉัน</string>
+    <string name="account_group_responder">ผู้ตอบ</string>
+    <string name="account_group_message">ข้อความ</string>
+    <string name="account_operation_retry">ไม่สามารถยืนยันคำขอได้ หากลองอีกครั้ง จะใช้ ID คำขอเดิม</string>
+    <string name="account_group_count">AI Agents %1$d รายการ</string>
+</resources>

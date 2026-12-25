@@ -182,6 +182,28 @@ final class AccountGroupConversation: ObservableObject {
     private var activeSend: UUID?
     init(groupID: String) { self.groupID = groupID }
 
+    /// A new presentation or foreground session must perform a fresh owner-
+    /// scoped read. Keep unconfirmed outbound intents in memory, but do not
+    /// display cached server history or permit sends while verification is nil.
+    func invalidatePresentation() {
+        invalidatePendingRead(); failedRead = false; verifiedScope = nil
+    }
+
+    /// A read begun before a send/stop acknowledgement must never replace the
+    /// server's newer turn state, nor block an immediate post-action refresh.
+    private func invalidatePendingRead() { readNonce = UUID(); loading = false }
+
+    private func exactUserRow(_ row: Message, for intent: AccountGroupTurnIntent) -> Bool {
+        row.id == intent.sendID.uuidString.lowercased() && row.role == .user &&
+        row.text?.utf8.elementsEqual(intent.text.utf8) == true
+    }
+
+    private func acknowledge(_ intent: AccountGroupTurnIntent) {
+        if draft.utf8.elementsEqual(intent.text.utf8) { draft = "" }
+        if pending == intent { pending = nil }
+        confirmedOwnTurn = intent; failedSend = false
+    }
+
     private func verified(_ session: Session, _ scope: AccountWorkspaceScope) -> Bool {
         scope == session.accountWorkspaceScope && verifiedScope == scope && group?.id == groupID
     }
@@ -225,15 +247,31 @@ final class AccountGroupConversation: ObservableObject {
                     messages = batch.filter { seen.insert($0.id).inserted }; hasMore = page.hasMore
                 }
             }
-            // The server's user message id is the canonical turn/send id. A
-            // matching admission is stronger evidence than a lost HTTP reply.
-            if !earlier, let intent = pending, intent.threadID == page.group.threadId,
-               batch.contains(where: { $0.id == intent.sendID.uuidString.lowercased() && $0.role == .user &&
-                   $0.text?.utf8.elementsEqual(intent.text.utf8) == true }) {
-                if draft.utf8.elementsEqual(intent.text.utf8) { draft = "" }
-                confirmedOwnTurn = intent; pending = nil; failedSend = false
+            if !earlier {
+                // Admission while running is enough to identify our own Stop
+                // target, NOT a durable send receipt: the gateway can remove
+                // a no-charge failed running row. Preserve exact text and ID.
+                if let intent = pending, intent.threadID == page.group.threadId,
+                   batch.contains(where: { exactUserRow($0, for: intent) }) {
+                    confirmedOwnTurn = intent
+                    if !page.group.busy { acknowledge(intent) }
+                }
+                if let own = confirmedOwnTurn {
+                    if page.group.busy, let turn = page.group.mobileTurnId, turn != own.sendID.uuidString.lowercased() {
+                        // The authenticated server names a different current turn.
+                        confirmedOwnTurn = nil
+                    } else if !page.group.busy {
+                        if pending == own || batch.contains(where: { exactUserRow($0, for: own) }) {
+                            // A failed running row may have disappeared: retain
+                            // pending and the exact draft for an idempotent retry.
+                            // A durable idle row settles it and clears Stop.
+                            confirmedOwnTurn = nil
+                        }
+                        // A late/empty idle snapshot is not proof that an
+                        // acknowledged turn is finished; preserve its receipt.
+                    }
+                }
             }
-            if !page.group.busy { confirmedOwnTurn = nil }
         } catch {
             if nonce == readNonce, scope == session.accountWorkspaceScope {
                 // Retain unsent text/request id, but withhold server history
@@ -246,7 +284,7 @@ final class AccountGroupConversation: ObservableObject {
     func canPrepare(_ session: Session, scope: AccountWorkspaceScope) -> Bool {
         guard verified(session, scope), !sending, let group, !failedRead else { return false }
         if let pending {
-            return pending.groupID == group.id && pending.threadID == group.threadId && group.memberIds.contains(pending.responder)
+            return !group.busy && pending.groupID == group.id && pending.threadID == group.threadId && group.memberIds.contains(pending.responder)
         }
         return !group.busy && group.memberIds.contains(responder) && AccountWorkspaceContract.validText(draft)
     }
@@ -260,21 +298,26 @@ final class AccountGroupConversation: ObservableObject {
         guard verified(session, scope), session.allowsAI, !sending, let group,
               group.id == intent.groupID, group.threadId == intent.threadID, group.memberIds.contains(intent.responder),
               AccountWorkspaceContract.validText(intent.text),
-              pending == nil ? (!group.busy && draft.utf8.elementsEqual(intent.text.utf8) && responder == intent.responder) : pending == intent else { return }
+              !group.busy, pending == nil ? (draft.utf8.elementsEqual(intent.text.utf8) && responder == intent.responder) : pending == intent else { return }
+        invalidatePendingRead()
         pending = intent; activeSend = intent.sendID; sending = true; failedSend = false; threadChanged = false
         defer { if activeSend == intent.sendID { activeSend = nil; sending = false } }
         do {
             _ = try await session.accountWorkspaceRequest(scope, requiresAI: true) {
                 try await $0.sendAccountGroupMessage(group: group, text: intent.text, responder: intent.responder, sendID: intent.sendID)
             }
-            guard scope == session.accountWorkspaceScope, pending == intent, self.group?.threadId == intent.threadID else { return }
-            if draft.utf8.elementsEqual(intent.text.utf8) { draft = "" }
-            confirmedOwnTurn = intent; pending = nil; failedSend = false
+            guard scope == session.accountWorkspaceScope, activeSend == intent.sendID,
+                  self.group?.threadId == intent.threadID else { return }
+            acknowledge(intent)
+            invalidatePendingRead()
             await refresh(session, scope: scope)
         } catch {
             guard scope.identity == session.accountWorkspaceIdentity, pending == intent else { return }
             failedSend = true
-            if scope == session.accountWorkspaceScope { await refresh(session, scope: scope) }
+            if scope == session.accountWorkspaceScope {
+                invalidatePendingRead()
+                await refresh(session, scope: scope)
+            }
         }
     }
 
@@ -289,6 +332,8 @@ final class AccountGroupConversation: ObservableObject {
         defer { stopping = false }
         do {
             try await session.accountWorkspaceRequest(scope) { try await $0.stopAccountGroupMessage(group: group, sendID: pending.sendID) }
+            guard scope == session.accountWorkspaceScope else { return }
+            invalidatePendingRead()
             await refresh(session, scope: scope)
         } catch { if scope == session.accountWorkspaceScope { failedStop = true } }
     }

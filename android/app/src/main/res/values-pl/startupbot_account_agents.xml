@@ -1,0 +1,19 @@
+<resources>
+    <string name="account_agent_new">Nowy AI Agent</string>
+    <string name="account_agent_name">Nazwa AI Agent</string>
+    <string name="account_group_name">Nazwa grupy</string>
+    <string name="account_group_member_help">Wybierz od 2 do 12 AI Agents ze swojego konta.</string>
+    <string name="account_group_default_responder">Domyślny odpowiadający</string>
+    <string name="account_group_managed">Grupa zarządzana · W każdej turze odpowiada jeden wybrany AI Agent</string>
+    <string name="account_group_unavailable">Ta rozmowa jest niedostępna. Wróć do grup i spróbuj ponownie.</string>
+    <string name="account_group_earlier">Wcześniejsze wiadomości</string>
+    <string name="account_group_you">Ty</string>
+    <string name="account_group_unknown_sender">Nieznany AI Agent</string>
+    <string name="account_group_working">%1$s odpowiada…</string>
+    <string name="account_group_busy">Trwa przygotowywanie odpowiedzi w grupie…</string>
+    <string name="account_group_stop">Zatrzymaj odpowiedź na moją wiadomość</string>
+    <string name="account_group_responder">Odpowiedź od</string>
+    <string name="account_group_message">Wiadomość</string>
+    <string name="account_operation_retry">Nie udało się potwierdzić żądania. Ponowna próba użyje tego samego identyfikatora żądania.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+</resources>

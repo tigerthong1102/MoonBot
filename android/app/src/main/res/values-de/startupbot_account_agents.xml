@@ -1,0 +1,19 @@
+<resources>
+    <string name="account_agent_new">Neuer AI Agent</string>
+    <string name="account_agent_name">Name für AI Agent</string>
+    <string name="account_group_name">Gruppenname</string>
+    <string name="account_group_member_help">Wähle 2–12 AI Agents aus deinem Konto aus.</string>
+    <string name="account_group_default_responder">Standardmäßig antwortet</string>
+    <string name="account_group_managed">Verwaltete Gruppe · Pro Nachricht antwortet ein ausgewählter AI Agent</string>
+    <string name="account_group_unavailable">Diese Unterhaltung ist nicht verfügbar. Kehre zu den Gruppen zurück und versuche es erneut.</string>
+    <string name="account_group_earlier">Frühere Nachrichten</string>
+    <string name="account_group_you">Du</string>
+    <string name="account_group_unknown_sender">Unbekannter AI Agent</string>
+    <string name="account_group_working">%1$s antwortet…</string>
+    <string name="account_group_busy">Eine Gruppenantwort wird erstellt…</string>
+    <string name="account_group_stop">Antwort auf meine Nachricht stoppen</string>
+    <string name="account_group_responder">Antwort von</string>
+    <string name="account_group_message">Nachricht</string>
+    <string name="account_operation_retry">Die Anfrage konnte nicht bestätigt werden. Beim erneuten Versuch wird dieselbe Anfrage-ID verwendet.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+</resources>

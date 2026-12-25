@@ -174,8 +174,9 @@ struct AccountGroupChatView: View {
     @FocusState private var focused: Bool
     @State private var approval: AccountGroupTurnIntent?
     @State private var askingApproval = false
+    @State private var presentationReady = false
     private var active: Bool { route.scope == session.accountWorkspaceScope && route.id == model.groupID }
-    private var verified: Bool { active && model.verifiedScope == route.scope && model.group?.id == route.id }
+    private var verified: Bool { presentationReady && active && phase == .active && model.verifiedScope == route.scope && model.group?.id == route.id }
     private var agents: [Bot] { directory.current(session)?.agents.bots ?? [] }
     private var groupTitle: Text { verified ? Text(verbatim: model.group?.name ?? "") : Text("Groups") }
     private var membersVerified: Bool {
@@ -192,7 +193,7 @@ struct AccountGroupChatView: View {
                     } else if !verified {
                         if model.failedRead {
                             Text("Unable to load").foregroundStyle(.secondary)
-                            Button("Retry") { Task { await model.refresh(session, scope: route.scope) } }
+                            Button("Retry") { Task { await readCurrent() } }
                                 .frame(minHeight: CompanionSpacing.tapTarget)
                         } else { ProgressView("Loading…") }
                     } else if let group = model.group {
@@ -227,7 +228,7 @@ struct AccountGroupChatView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
-            .refreshable { await model.refresh(session, scope: route.scope) }
+            .refreshable { await readCurrent() }
             .onChange(of: model.messages.last?.id) { _, id in
                 if let id, verified { withAnimation { reader.scrollTo(id, anchor: .bottom) } }
             }
@@ -239,15 +240,27 @@ struct AccountGroupChatView: View {
         .toolbar(.visible, for: .navigationBar)
         .task(id: phase) {
             guard phase == .active, active else { return }
+            presentationReady = false; model.invalidatePresentation()
             while !Task.isCancelled, active, phase == .active {
-                await model.refresh(session, scope: route.scope)
+                await readCurrent()
                 let fast = model.group?.busy == true || model.sending || model.pending != nil
                 do { try await Task.sleep(for: .seconds(fast ? 2 : 10)) } catch { break }
             }
         }
-        .onChange(of: session.accountWorkspaceScope) { _, _ in approval = nil; askingApproval = false; focused = false }
-        .onChange(of: phase) { _, value in if value != .active { approval = nil; askingApproval = false } }
-        .onDisappear { approval = nil; askingApproval = false }
+        .onChange(of: session.accountWorkspaceScope) { _, _ in
+            approval = nil; askingApproval = false; focused = false
+            presentationReady = false; model.invalidatePresentation()
+        }
+        .onChange(of: phase) { _, value in
+            if value != .active {
+                approval = nil; askingApproval = false
+                presentationReady = false; model.invalidatePresentation()
+            }
+        }
+        .onDisappear {
+            approval = nil; askingApproval = false
+            presentationReady = false; model.invalidatePresentation()
+        }
         .alert(ProductPrivacyCopy.title, isPresented: $askingApproval) {
             Button { approval = nil } label: { ProductPrivacyCopy.decline }
             Button {
@@ -259,6 +272,13 @@ struct AccountGroupChatView: View {
             } label: { ProductPrivacyCopy.allowAndSend }
         } message: { ProductPrivacyCopy.chatDisclosure }
         .privacySensitive()
+    }
+
+    private func readCurrent() async {
+        guard active, phase == .active else { return }
+        await model.refresh(session, scope: route.scope)
+        guard !Task.isCancelled, active, phase == .active else { return }
+        presentationReady = model.verifiedScope == route.scope
     }
 
     private func messageRow(_ message: Message, group: AccountGroupDescriptor) -> some View {

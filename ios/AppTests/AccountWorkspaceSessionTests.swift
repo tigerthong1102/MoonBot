@@ -30,15 +30,39 @@ private final class AccountWorkspaceFixture: URLProtocol {
     private static var busy = false
     private static var admitUnconfirmed = false
     private static var turnField = 0
-    static func reset(old: Bool = false, deferredRoster: Bool = false, failOnce: Bool = false, admitOnFailure: Bool = false) {
+    private static var handshakeCount = 0
+    private static var handshakeLeakedBearer = false
+    private static var deferRunningSend = false
+    private static var runningOnSuccess = false
+    private static var heldSend: AccountWorkspaceFixture?
+    private static var holdNextRead = false
+    private static var heldRead: (AccountWorkspaceFixture, [String: Any])?
+    static func reset(old: Bool = false, deferredRoster: Bool = false, failOnce: Bool = false, admitOnFailure: Bool = false,
+                      delayedRunningFailure: Bool = false) {
         lock.lock(); defer { lock.unlock() }
         calls = []; oldGateway = old; deferRoster = deferredRoster; deferred = nil; rotate = false
         agentFailures = failOnce ? 1 : 0; groupFailures = failOnce ? 1 : 0; sendFailures = failOnce ? 1 : 0; admitted = nil
         busy = false; admitUnconfirmed = admitOnFailure; turnField = 0
+        handshakeCount = 0; handshakeLeakedBearer = false
+        deferRunningSend = delayedRunningFailure; runningOnSuccess = delayedRunningFailure; heldSend = nil
+        holdNextRead = false; heldRead = nil
     }
     static func captures() -> [Capture] { lock.lock(); defer { lock.unlock() }; return calls }
     static func rotateThread() { lock.lock(); rotate = true; admitted = nil; busy = false; lock.unlock() }
     static func setTurnField(_ mode: Int) { lock.lock(); turnField = mode; lock.unlock() }
+    static func identityChecks() -> (Int, Bool) { lock.lock(); defer { lock.unlock() }; return (handshakeCount, handshakeLeakedBearer) }
+    static func holdNextGroupRead() { lock.lock(); holdNextRead = true; lock.unlock() }
+    static func releaseDelayedRead() -> Bool {
+        lock.lock(); let held = heldRead; heldRead = nil; lock.unlock()
+        guard let held else { return false }
+        held.0.respond(200, payload: held.1); return true
+    }
+    static func failRunningSend() -> Bool {
+        lock.lock(); let held = heldSend; heldSend = nil; deferRunningSend = false
+        busy = false; admitted = nil; lock.unlock()
+        guard let held else { return false }
+        held.respond(503, payload: ["error":"fixture_retryable_no_charge"]); return true
+    }
     static func releaseRoster() -> Bool {
         lock.lock(); let pending = deferred; deferred = nil; deferRoster = false; lock.unlock()
         guard let pending else { return false }
@@ -70,6 +94,15 @@ private final class AccountWorkspaceFixture: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL)); return
         }
         let method = request.httpMethod ?? "?"
+        // The production client first verifies the exact issuer without a
+        // bearer. Keep this handshake genuine in the synthetic protocol.
+        if method == "GET", url.path == "/.well-known/openmausbot/environment" {
+            let leaked = request.value(forHTTPHeaderField: "Authorization") != nil
+            Self.lock.lock(); Self.handshakeCount += 1; Self.handshakeLeakedBearer = Self.handshakeLeakedBearer || leaked; Self.lock.unlock()
+            respond(leaked ? 401 : 200, payload: leaked ? ["error":"unexpected_auth"] :
+                ["environmentId":"startupbot-mobile:https://account-workspace-fixture.example.invalid","label":"Fixture"])
+            return
+        }
         let raw: Data? = {
             if let body = request.httpBody { return body }
             guard let stream = request.httpBodyStream else { return nil }
@@ -111,10 +144,16 @@ private final class AccountWorkspaceFixture: URLProtocol {
                         "from":["botId":Self.agent,"name":"Research","color":"cyan"]]) }
             }
             payload=["group":Self.descriptor(),"messages":rows,"hasMore":false]
+            if Self.holdNextRead { Self.holdNextRead = false; Self.heldRead = (self,payload); Self.lock.unlock(); return }
         case ("POST","/api/account-groups/\(Self.group)/messages"):
-            if Self.admitUnconfirmed { Self.admitted=body;Self.busy=true;status=500;payload=["error":"fixture_lost_response"] }
+            if Self.deferRunningSend { Self.admitted=body;Self.busy=true;Self.turnField=2;Self.heldSend=self;Self.lock.unlock();return }
+            else if Self.admitUnconfirmed { Self.admitted=body;Self.busy=true;status=500;payload=["error":"fixture_lost_response"] }
             else if Self.sendFailures > 0 { Self.sendFailures -= 1;status=500;payload=["error":"fixture_failure"] }
-            else { Self.admitted=body;payload=["ok":true,"threadId":body["threadId"] ?? ""] }
+            else {
+                Self.admitted=body
+                if Self.runningOnSuccess { Self.busy=true;Self.turnField=2 }
+                payload=["ok":true,"threadId":body["threadId"] ?? ""]
+            }
         case ("POST","/api/account-groups/\(Self.group)/interrupt"):
             if Self.busy && Self.turnField == 2 && body["turnId"] as? String == Self.admitted?["sendId"] as? String && body["threadId"] as? String == Self.thread {
                 Self.busy=false;payload=["ok":true]
@@ -202,8 +241,19 @@ final class AccountWorkspaceSessionTests: XCTestCase {
             $0.body["threadId"] as? String == group.threadId && $0.body["responderId"] as? String == members[1] &&
             $0.body["text"] as? String == intent.text })
         XCTAssertTrue(AccountWorkspaceFixture.captures().allSatisfy(\.authorized))
+        let checks = AccountWorkspaceFixture.identityChecks()
+        XCTAssertGreaterThanOrEqual(checks.0, AccountWorkspaceFixture.captures().count)
+        XCTAssertFalse(checks.1,"Bearer must not be sent to issuer identity discovery")
         XCTAssertFalse(AccountWorkspaceFixture.captures().contains { $0.path.hasPrefix("/api/threads/") })
+        chat.draft="Unsaved local group text"
+        chat.invalidatePresentation()
+        XCTAssertNil(chat.verifiedScope)
+        XCTAssertNil(chat.prepare(session,scope:scope),"A cached thread cannot send before a fresh owner-scoped read")
+        await chat.refresh(session,scope:scope)
+        XCTAssertEqual(chat.verifiedScope,scope)
+        XCTAssertEqual(chat.draft,"Unsaved local group text")
         chat.draft="Must not replay into a rotated history"
+        chat.invalidatePresentation()
         AccountWorkspaceFixture.rotateThread();await chat.refresh(session,scope:scope)
         XCTAssertEqual(chat.group?.threadId,AccountWorkspaceFixture.rotatedThread)
         XCTAssertTrue(chat.draft.isEmpty);XCTAssertTrue(chat.messages.isEmpty);XCTAssertTrue(chat.threadChanged)
@@ -224,7 +274,8 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         let intent=try XCTUnwrap(chat.prepare(session,scope:scope))
         session.allowAI(true,for:scope.identity.clientRevision)
         await chat.send(intent,session,scope:scope)
-        XCTAssertNil(chat.pending,"Authenticated history admission resolves a lost response")
+        XCTAssertEqual(chat.pending,intent,"A running history row is not a durable send receipt")
+        XCTAssertEqual(chat.draft,intent.text)
         XCTAssertEqual(chat.confirmedOwnTurn,intent)
         XCTAssertTrue(chat.group?.busy == true)
         XCTAssertNil(chat.group?.mobileTurnId)
@@ -240,6 +291,59 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertEqual(stop.body["threadId"] as? String,intent.threadID)
         XCTAssertFalse(chat.group?.busy == true)
         XCTAssertNil(chat.confirmedOwnTurn)
+        XCTAssertNil(chat.pending,"An authenticated nonbusy row settles the stopped turn")
+        XCTAssertTrue(chat.draft.isEmpty)
+    }
+    func testRunningRowThenRetryableFailureKeepsDraftAndLateIdleReadCannotEraseAcknowledgedTurn() async throws {
+        AccountWorkspaceFixture.reset(delayedRunningFailure:true)
+        let (connection,transport,client)=try newClient()
+        defer { transport.invalidateAndCancel();AccountSharingPreference.forget(connection.id) }
+        let session=Session(fixtureClient:client,fixtureToken:"sb_mobile_fixture_synthetic")
+        let scope=try XCTUnwrap(session.accountWorkspaceScope);let directory=AccountAgentDirectory()
+        await directory.refresh(session,scope:scope)
+        let chat=directory.conversation(AccountWorkspaceFixture.group)
+        await chat.refresh(session,scope:scope)
+        chat.draft="Synthetic request that can be retried";chat.responder=AccountWorkspaceFixture.agent
+        let intent=try XCTUnwrap(chat.prepare(session,scope:scope))
+        session.allowAI(true,for:scope.identity.clientRevision)
+        let running=Task { await chat.send(intent,session,scope:scope) }
+        for _ in 0..<100 {
+            if AccountWorkspaceFixture.captures().contains(where: { $0.method=="POST" && $0.path.hasSuffix("/messages") }) { break }
+            try await Task.sleep(for:.milliseconds(20))
+        }
+        await chat.refresh(session,scope:scope)
+        XCTAssertEqual(chat.confirmedOwnTurn,intent)
+        XCTAssertEqual(chat.pending,intent)
+        XCTAssertEqual(chat.draft,intent.text)
+        XCTAssertTrue(chat.group?.busy == true)
+        XCTAssertTrue(AccountWorkspaceFixture.failRunningSend())
+        await running.value
+        XCTAssertEqual(chat.pending,intent,"A retryable failed running row must not lose its immutable message/id")
+        XCTAssertEqual(chat.draft,intent.text)
+        XCTAssertTrue(chat.messages.isEmpty)
+        XCTAssertNil(chat.confirmedOwnTurn)
+        XCTAssertTrue(chat.failedSend)
+        let retry=try XCTUnwrap(chat.prepare(session,scope:scope));XCTAssertEqual(retry,intent)
+        // A GET captured idle before the retry is deliberately delayed until
+        // after the actual POST receipt and fresh active-state verification.
+        let readsBefore=AccountWorkspaceFixture.captures().filter { $0.method=="GET" && $0.path.hasSuffix("/messages") }.count
+        AccountWorkspaceFixture.holdNextGroupRead()
+        let oldRead=Task { await chat.refresh(session,scope:scope) }
+        for _ in 0..<100 {
+            if AccountWorkspaceFixture.captures().filter({ $0.method=="GET" && $0.path.hasSuffix("/messages") }).count > readsBefore { break }
+            try await Task.sleep(for:.milliseconds(20))
+        }
+        await chat.send(retry,session,scope:scope)
+        XCTAssertNil(chat.pending)
+        XCTAssertTrue(chat.draft.isEmpty)
+        XCTAssertEqual(chat.confirmedOwnTurn,intent)
+        XCTAssertEqual(chat.group?.mobileTurnId,intent.sendID.uuidString.lowercased())
+        XCTAssertTrue(AccountWorkspaceFixture.releaseDelayedRead());await oldRead.value
+        XCTAssertTrue(chat.group?.busy == true,"Late idle response must not overwrite the newer active state")
+        XCTAssertEqual(chat.confirmedOwnTurn,intent)
+        let writes=AccountWorkspaceFixture.captures().filter { $0.method=="POST" && $0.path.hasSuffix("/messages") }
+        XCTAssertEqual(writes.count,2)
+        XCTAssertTrue(writes.allSatisfy { $0.body["sendId"] as? String == intent.sendID.uuidString.lowercased() && $0.body["text"] as? String == intent.text })
     }
     func testSameIDReplacementDiscardsOldCapabilityAndCannotDispatchOldIntent() async throws {
         AccountWorkspaceFixture.reset(deferredRoster:true)

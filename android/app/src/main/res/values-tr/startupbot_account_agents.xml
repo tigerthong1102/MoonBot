@@ -1,0 +1,19 @@
+<resources>
+    <string name="account_agent_new">Yeni AI Agent</string>
+    <string name="account_agent_name">AI Agent adı</string>
+    <string name="account_group_name">Grup adı</string>
+    <string name="account_group_member_help">Hesabınızdan 2–12 AI Agents seçin.</string>
+    <string name="account_group_default_responder">Varsayılan yanıtlayan</string>
+    <string name="account_group_managed">Yönetilen grup · Her turda seçilen bir AI Agent yanıt verir</string>
+    <string name="account_group_unavailable">Bu konuşma kullanılamıyor. Gruplara dönüp tekrar deneyin.</string>
+    <string name="account_group_earlier">Önceki mesajlar</string>
+    <string name="account_group_you">Siz</string>
+    <string name="account_group_unknown_sender">Bilinmeyen AI Agent</string>
+    <string name="account_group_working">%1$s yanıt veriyor…</string>
+    <string name="account_group_busy">Grup yanıtı hazırlanıyor…</string>
+    <string name="account_group_stop">Mesajıma verilen yanıtı durdur</string>
+    <string name="account_group_responder">Yanıtlayan</string>
+    <string name="account_group_message">Mesaj</string>
+    <string name="account_operation_retry">İstek doğrulanamadı. Yeniden denemede aynı istek kimliği kullanılacak.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+</resources>

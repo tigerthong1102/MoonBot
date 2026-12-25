@@ -1,0 +1,19 @@
+<resources>
+    <string name="account_agent_new">新增 AI Agent</string>
+    <string name="account_agent_name">AI Agent 名稱</string>
+    <string name="account_group_name">群組名稱</string>
+    <string name="account_group_member_help">從您的帳號中選擇 2–12 個 AI Agents。</string>
+    <string name="account_group_default_responder">預設回覆的 AI Agent</string>
+    <string name="account_group_managed">代管群組 · 每輪由一個選定的 AI Agent 回覆</string>
+    <string name="account_group_unavailable">此對話暫時無法使用。請返回群組清單後再試一次。</string>
+    <string name="account_group_earlier">較早的訊息</string>
+    <string name="account_group_you">你</string>
+    <string name="account_group_unknown_sender">未知 AI Agent</string>
+    <string name="account_group_working">%1$s 正在回覆…</string>
+    <string name="account_group_busy">群組回覆正在產生…</string>
+    <string name="account_group_stop">停止回覆我的訊息</string>
+    <string name="account_group_responder">回覆者</string>
+    <string name="account_group_message">訊息</string>
+    <string name="account_operation_retry">無法確認請求。重試時會使用同一個請求 ID。</string>
+    <string name="account_group_count">%1$d 個 AI Agents</string>
+</resources>

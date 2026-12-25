@@ -1,17 +1,17 @@
 <resources>
     <string name="account_agent_new">New AI Agent</string>
-    <string name="account_agent_name">Agent name</string>
+    <string name="account_agent_name">AI Agent name</string>
     <string name="account_group_name">Group name</string>
     <string name="account_group_member_help">Choose 2–12 AI Agents from your account.</string>
     <string name="account_group_default_responder">Default responder</string>
-    <string name="account_group_managed">Managed group · One selected agent replies at a time</string>
+    <string name="account_group_managed">Managed group · One selected AI Agent replies at a time</string>
     <string name="account_group_unavailable">This conversation is unavailable. Return to groups and try again.</string>
     <string name="account_group_earlier">Earlier messages</string>
     <string name="account_group_you">You</string>
-    <string name="account_group_unknown_sender">Unknown agent</string>
+    <string name="account_group_unknown_sender">Unknown AI Agent</string>
     <string name="account_group_working">%1$s is responding…</string>
     <string name="account_group_busy">A group reply is in progress…</string>
-    <string name="account_group_stop">Stop my reply</string>
+    <string name="account_group_stop">Stop the reply to my message</string>
     <string name="account_group_responder">Reply from</string>
     <string name="account_group_message">Message</string>
     <string name="account_operation_retry">Could not confirm the request. Retry uses the same request ID.</string>

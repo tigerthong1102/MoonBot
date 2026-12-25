@@ -1,0 +1,19 @@
+<resources>
+    <string name="account_agent_new">AI Agent baru</string>
+    <string name="account_agent_name">Nama AI Agent</string>
+    <string name="account_group_name">Nama grup</string>
+    <string name="account_group_member_help">Pilih 2–12 AI Agents dari akun Anda.</string>
+    <string name="account_group_default_responder">Penjawab default</string>
+    <string name="account_group_managed">Grup terkelola · Satu AI Agent terpilih menjawab pada setiap giliran</string>
+    <string name="account_group_unavailable">Percakapan ini tidak tersedia. Kembali ke daftar grup dan coba lagi.</string>
+    <string name="account_group_earlier">Pesan sebelumnya</string>
+    <string name="account_group_you">Anda</string>
+    <string name="account_group_unknown_sender">AI Agent tidak dikenal</string>
+    <string name="account_group_working">%1$s sedang menjawab…</string>
+    <string name="account_group_busy">Balasan grup sedang dibuat…</string>
+    <string name="account_group_stop">Hentikan balasan untuk pesan saya</string>
+    <string name="account_group_responder">Balasan dari</string>
+    <string name="account_group_message">Pesan</string>
+    <string name="account_operation_retry">Permintaan tidak dapat dikonfirmasi. Percobaan ulang menggunakan ID permintaan yang sama.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+</resources>

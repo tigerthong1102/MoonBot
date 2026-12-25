@@ -441,6 +441,7 @@ data class Bot(
     val activeLeafId: String? = null,
     val hasMore: Boolean? = null,
     val projects: List<BotProject>? = null,
+    val mainThreadId: String? = null,
 )
 
 /** Project only task-local controls; the original fleet record stays profile-global. */
@@ -1231,6 +1232,12 @@ internal data class ActiveBranchResponse(val activeLeafId: String)
 
 @Serializable
 internal data class BotResponse(val bot: Bot)
+
+@Serializable
+internal data class ThreadFolderMoveReceipt(val task: Task, val bot: BotRef) {
+    @Serializable data class Task(val threadId: String, val projectId: String? = null)
+    @Serializable data class BotRef(val id: String)
+}
 
 @Serializable
 internal data class RoomResponse(val group: Room)

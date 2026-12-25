@@ -131,7 +131,20 @@ class Session(
         }
     private var token: String? = null
     private var rotation = CandidateRotation(emptyList())
+    private val _pairedReadStreamLive = MutableStateFlow(false)
+    val pairedReadStreamLive = _pairedReadStreamLive.asStateFlow()
+    private val _pairedReadStreamEpoch = MutableStateFlow(0L)
+    val pairedReadStreamEpoch = _pairedReadStreamEpoch.asStateFlow()
+    val hasActivePairedReadSession: Boolean get() {
+        val active = _connection.value ?: return false
+        return _status.value == Status.Live && _pairedReadStreamLive.value && !active.isMobileAccount &&
+            streamJob?.isActive == true && client?.connection?.id == active.id
+    }
     private var streamJob: Job? = null
+        set(value) {
+            field = value
+            if (value == null) _pairedReadStreamLive.value = false
+        }
     private var endpointRefreshJob: Job? = null
     private var streamGeneration = 0
     private var reconnectDelaySeconds: Long = 0
@@ -950,6 +963,9 @@ class Session(
             confirmation = null
             currentCoroutineContext().ensureActive()
             _status.value = Status.Live
+            val paired = _connection.value?.isMobileAccount == false
+            if (paired) _pairedReadStreamEpoch.update { it + 1 }
+            _pairedReadStreamLive.value = paired
         }
         var fresh = forceSnapshot
         var firstAttempt = true
@@ -1899,6 +1915,39 @@ class Session(
                     }
                 }
             }
+        }
+    }
+
+    suspend fun moveThreadFolder(task: BotTask, botId: String, projectId: String?, expected: ThreadFolderMoveScope): Boolean {
+        val active = _connection.value ?: return false
+        val origin = client ?: return false
+        val currentScope = { ThreadFolderMoveScope(_connection.value?.id, _clientEpoch.value, _pairedReadStreamEpoch.value) }
+        if (active.isMobileAccount || !hasActivePairedReadSession || !expected.authorizes(currentScope())) return false
+        val bot = _state.value.bots.firstOrNull { it.id == botId } ?: return false
+        if (!ThreadFolderMovePolicy.accepts(bot, task, projectId)) return false
+        val scopeIsCurrent = { client === origin && hasActivePairedReadSession && expected.authorizes(currentScope()) }
+        return try {
+            val allowed = acceptCurrent(origin) {
+                val latest = _state.value.bots.firstOrNull { row -> row.id == botId }
+                scopeIsCurrent() && latest != null && ThreadFolderMovePolicy.accepts(latest, task, projectId)
+            }
+            if (!allowed || !scopeIsCurrent()) return false
+            val committed = origin.moveTaskFolder(botId, task.threadId, projectId)
+            if (!acceptCurrent(origin) { committed && scopeIsCurrent() }) return false
+            refresh(origin)
+            client === origin && _connection.value?.id == expected.connectionId && _clientEpoch.value == expected.epoch
+        } catch (error: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            false
+        } catch (error: Exception) {
+            gate.withLock {
+                if (scopeIsCurrent()) {
+                    if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                    else _actionError.value = error.message
+                }
+            }
+            currentCoroutineContext().ensureActive()
+            false
         }
     }
 

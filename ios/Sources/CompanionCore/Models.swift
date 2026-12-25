@@ -358,6 +358,7 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     public var mascotBody: String?
     public var tasks: [BotTask]?
     public var projects: [BotProject]?
+    public var mainThreadId: String? = nil
     public var messages: [Message]?
     public var activeLeafId: String?
     /// Paged responses only: there is more transcript above what you got.
@@ -1212,6 +1213,16 @@ struct ActiveBranchResponse: Codable, Sendable {
 
 struct BotResponse: Codable, Sendable {
     var bot: Bot
+}
+
+struct ThreadFolderMoveReceipt: Decodable, Sendable {
+    struct Task: Decodable, Sendable {
+        let threadId: String
+        let projectId: String?
+    }
+    struct Bot: Decodable, Sendable { let id: String }
+    let task: Task
+    let bot: Bot
 }
 struct SidebarSectionResponse: Codable, Sendable {
     var section: String

@@ -50,8 +50,15 @@ async function catalogRows(p,call) {
       // Never infer an alias from an ID (nor a compatibility/price pair from another account).
       for (const row of rows) {
         data.push(row);
-        if (typeof row?.id==="string" && Array.isArray(row.aliases))
-          for (const alias of row.aliases.slice(0,64)) if (typeof alias==="string" && /^[a-z0-9][a-z0-9._-]{0,127}$/i.test(alias)) data.push({...row,id:alias});
+        if (typeof row?.id==="string" && Array.isArray(row.aliases)) {
+          // Only collapse aliases emitted by this exact row; conflicts between independent rows
+          // still fail closed in availableCatalog.
+          const emitted=new Set([row.id]);
+          for (const alias of row.aliases.slice(0,64)) {
+            if (typeof alias!=="string" || !/^[a-z0-9][a-z0-9._-]{0,127}$/i.test(alias) || emitted.has(alias)) continue;
+            emitted.add(alias); data.push({...row,id:alias});
+          }
+        }
       }
     } else data=data.concat(rows);
     if (p.id!=="anthropic" || page.has_more!==true) break;
@@ -109,9 +116,10 @@ export async function checkConnection(data) {
   }
   return {id:p.id,model,key};
 }
+const batchOnly = (id,model) => id==="openrouter" && typeof model==="string" && /:batch$/i.test(model);
 export async function answer({id,model,key,effort},instructions,messages,report=()=>{},onRejected,search=false,receipt,signal) {
   const p=provider(id);
-  if (!p || !key || (search && id!=="openai")) return null;
+  if (!p || !key || batchOnly(id,model) || (search && id!=="openai")) return null;
   if (["qwen","minimax","glm"].includes(id) && !textFamilies[id].test(model)) return null;
   const call=connection(p,key,signal);
   const levels = effort === undefined ? [] : efforts(id,model);
@@ -177,6 +185,7 @@ export function chatModels(p, payload, automatic=false) {
   for (const item of payload.data) {
     if (typeof item?.id!=="string") continue;
     const id=item.id.replace(/^models\//,"");
+    if (batchOnly(p.id,id)) continue;
     if (id==="kimi-k2.5" || id==="gemini-2.5-flash" || id==="deepseek-v4-flash") continue;
     if (/(?:codex|computer-use|deep-research|search-api|transcri|healthcare|instruct-search|robotics)/i.test(id)) continue;
     const inputs=item.architecture?.input_modalities ?? item.input_modalities;
@@ -201,8 +210,8 @@ async function cachedSlot(id,key) {
 export async function firstChatEffort(info) {
   const p=provider(info?.id);
   if (!p || !info.key || !info.model) return;
-  let cached=recent.get(await cachedSlot(p.id,info.key));
-  if (cached?.pending) cached=await cached.pending;
+  const cached=recent.get(await cachedSlot(p.id,info.key));
+  if (cached?.pending) return;
   if(cached && (!cached.verified || !cached.ids.includes(info.model))) return;
   const levels=cached && cached.until>Date.now() ? cached.supported.get(info.model) : undefined;
   return (levels ?? (p.id==="openrouter" ? [] : efforts(p.id,info.model))).includes("medium") ? "medium" : undefined;

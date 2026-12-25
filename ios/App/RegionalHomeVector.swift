@@ -132,11 +132,16 @@ struct RegionalHomeCatalog: Decodable {
 enum RegionalHomeVector {
     static let size: CGFloat = 32
 
+    private static let paletteColorSpace = CGColorSpace(name: CGColorSpace.sRGB)
+
     static func color(_ hex: String) -> CGColor? {
-        guard hex.utf8.count == 6, let value = UInt32(hex, radix: 16) else { return nil }
-        return CGColor(red: CGFloat((value >> 16) & 255) / 255,
-                       green: CGFloat((value >> 8) & 255) / 255,
-                       blue: CGFloat(value & 255) / 255, alpha: 1)
+        // Catalog hex values are sRGB, not Core Graphics' Generic RGB profile.
+        guard hex.utf8.count == 6, let value = UInt32(hex, radix: 16),
+              let space = paletteColorSpace else { return nil }
+        return CGColor(colorSpace: space, components: [
+            CGFloat((value >> 16) & 255) / 255, CGFloat((value >> 8) & 255) / 255,
+            CGFloat(value & 255) / 255, 1
+        ])
     }
 
     /// The catalog uses a small bounded path grammar: no scripts, remote URLs,

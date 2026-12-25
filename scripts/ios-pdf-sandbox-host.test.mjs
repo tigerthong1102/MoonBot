@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import test from 'node:test';
+import { test } from 'vitest';
 import vm from 'node:vm';
 
 const source = readFileSync(new URL('../ios/Sources/CompanionCore/PdfSandbox/host.js', import.meta.url), 'utf8');

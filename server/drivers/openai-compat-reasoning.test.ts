@@ -79,6 +79,16 @@ describe("reasoning effort on an API key", () => {
     } finally { await instance.dispose(); }
   });
 
+  it("withholds the catalog price on a forced route and preserves required reasoning parameters", async () => {
+    const chats = server([{ id: "acme/thinker", supported_parameters:["tools","reasoning"], reasoning_efforts:["low","medium","high"], pricing:{prompt:"0.000001",completion:"0.000002"} }]);
+    const instance=await create({ url:"https://openrouter.ai/api/v1",provider:"forced-provider" });
+    try {
+      expect(instance.models.options.find(row=>row.id==="acme/thinker")?.tokenRates).toBeUndefined();
+      await turn(instance,"acme/thinker","high");
+      expect(chats[0].provider).toEqual({require_parameters:true,order:["forced-provider"],allow_fallbacks:false});
+    } finally { await instance.dispose(); }
+  });
+
   it("offers a compatible server the advertised control and sends its nested field", async () => {
     const chats = server([{ id: "gpt-5.2", supported_parameters: ["reasoning"] }]);
     const instance = await create({ url: "https://llm.example.test/v1" });

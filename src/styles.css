@@ -2118,6 +2118,7 @@ body {
   line-height: 20px;
   font-weight: 500;
 }
+[data-settings-look] [data-server-row] .ui-button,
 [data-settings-look] [data-settings-page-open="devices"] .ui-button {
   height: auto;
   max-width: 100%;
@@ -2126,10 +2127,12 @@ body {
   overflow-wrap: anywhere;
 }
 @media (width < 640px) {
+  [data-settings-look] [data-server-row] button,
   [data-settings-look] [data-settings-page-open="devices"] .ui-button {
     min-height: 44px;
     min-width: 44px;
   }
+  [data-settings-look] :is([data-lend-add], [data-lend-switch]) [data-switch],
   [data-settings-look] [data-switch][data-network-share] {
     width: 44px;
     height: 44px;
@@ -2138,6 +2141,7 @@ body {
     background-clip: padding-box;
     box-shadow: none;
   }
+  [data-settings-look] :is([data-lend-add], [data-lend-switch]) [data-switch][aria-checked="false"]::before,
   [data-settings-look] [data-network-share][aria-checked="false"]::before {
     content: "";
     position: absolute;

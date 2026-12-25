@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {availableCatalog,chatModels,provider} from "./providers.mjs";
+import {answer,availableCatalog,chatModels,firstChatEffort,provider} from "./providers.mjs";
 import {webInstance} from "./desktop.mjs";
 import {openRouterTokenRates,grokTokenRates,isStandardOpenRouterQuoteRoute} from "../../shared/openrouter-catalog-price.ts";
 
@@ -145,4 +145,58 @@ test("transport-specific eligibility and official gateway sentinel/decimal bound
   assert.ok(openRouterTokenRates({prompt:"1e-99",completion:"0"}).inputUsdPerMillion>0);
   assert.equal(grokTokenRates({prompt_text_token_price:1e-308,completion_text_token_price:1}),undefined);
   assert.equal(grokTokenRates({prompt_text_token_price:-0,completion_text_token_price:1}),undefined);
+});
+
+test("OpenRouter batch-only candidates never rank or dispatch even when saved",async t=>{
+  const row=(id,created)=>({id,created,architecture:{input_modalities:["text"],output_modalities:["text"]}});
+  const rows=[row("vendor/chat",1),row("vendor/job:batch",200),row("openai/gpt-6.3-astra:BATCH",300)];
+  const p=provider("openrouter");
+  assert.deepEqual(chatModels(p,{data:rows}),["vendor/chat"]);
+  assert.deepEqual(chatModels(p,{data:rows},true),["vendor/chat"]);
+  let posts=0;
+  t.mock.method(globalThis,"fetch",async(_u,init)=>{
+    if(init.method==="POST")posts++;
+    return Response.json({data:rows});
+  });
+  const info={id:"openrouter",key:"sk-or-batch-guard-fixture",model:"vendor/job:batch"};
+  const c=await availableCatalog(info,true);
+  assert.equal(c.defaultModel,"vendor/chat");
+  for(const model of ["vendor/job:batch","openai/gpt-6.3-astra:BATCH"]) {
+    assert.equal(await answer({...info,model},"",[{role:"user",text:"synthetic"}]),null);
+  }
+  assert.equal(posts,0);
+});
+
+test("Grok collapses duplicate own aliases but retains cross-row conflicts",async t=>{
+  const row=(id,aliases,price)=>({id,aliases,input_modalities:["text"],output_modalities:["text"],prompt_text_token_price:price,completion_text_token_price:price*2});
+  t.mock.method(globalThis,"fetch",async()=>Response.json({models:[
+    row("grok-first",["grok-first","grok-friendly","grok-friendly","grok-conflict"],12500),
+    row("grok-second",["grok-second","grok-conflict"],25000)
+  ]}));
+  const c=await availableCatalog({id:"grok",model:"grok-first",key:"xai-duplicate-alias-fixture"},true);
+  assert.deepEqual(new Set(c.ids),new Set(["grok-first","grok-friendly","grok-second"]));
+  assert.equal(c.prices.get("grok-first").inputUsdPerMillion,1.25);
+  assert.equal(c.prices.get("grok-friendly").inputUsdPerMillion,1.25);
+  assert.equal(c.prices.has("grok-conflict"),false);
+  assert.equal(c.supported.has("grok-conflict"),false);
+  assert.equal(c.images.has("grok-conflict"),false);
+});
+
+test("firstChatEffort does not block an ordinary read on a held catalog lookup",async t=>{
+  let release,start;
+  const held=new Promise(resolve=>{release=resolve;});
+  const started=new Promise(resolve=>{start=resolve;});
+  t.mock.method(globalThis,"fetch",async()=>{start();return held;});
+  const info={id:"openai",model:"gpt-6.3-astra",key:"sk-held-effort-fixture"};
+  const reading=availableCatalog(info,true);
+  await started;
+  let timer;
+  try {
+    const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve("timeout"),1000);});
+    assert.equal(await Promise.race([firstChatEffort(info),timeout]),undefined);
+  } finally {
+    clearTimeout(timer);
+    release(Response.json({data:[{id:info.model}]}));
+    await reading;
+  }
 });

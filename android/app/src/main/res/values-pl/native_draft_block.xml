@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">Szkic</string>
+    <string name="draft_block_edited">Edytowano</string>
+    <string name="draft_block_use">Użyj w wiadomości</string>
+    <string name="draft_block_save_failed">Nie udało się zapisać szkicu.</string>
+</resources>

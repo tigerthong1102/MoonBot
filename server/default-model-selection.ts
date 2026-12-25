@@ -21,6 +21,11 @@ export interface DefaultSelectionContext {
   answered?: (instance: SelectableInstance) => boolean | undefined;
 }
 
+/** Read the current workspace preference lazily; config can change after server startup. */
+export function withInitialEffort<T extends DefaultSelectionContext>(context: T, current: () => EffortLevel | null | undefined) {
+  return { ...context, get initialEffort() { return current(); } };
+}
+
 /** The shared ranking (shared/ai-ranking.ts), with an AI that answered its test ahead of one that didn't or wasn't tested.
  * OpenCode's free backup comes in only once every other AI didn't answer. */
 const best = (instances: readonly SelectableInstance[], context: DefaultSelectionContext) => {

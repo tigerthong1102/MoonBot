@@ -282,6 +282,17 @@ describe("the way into local models", () => {
     }));
   });
 
+  it("does not exempt a signed-out Claude's unverified arbitrary custom model from authentication", () => {
+    const remote = { id: "remote-not-ollama", label: "Other remote model", custom: true };
+    fixture.instances = [claude({ state: "available", authenticated: false }, [...official, remote])];
+    const onClaude = bot("claude", "claude-opus-5-5");
+    const entry = open(onClaude).nodes.find((node) => node.props["data-model-local-entry"])!;
+    (entry.props.onClick as () => void)();
+    const row = render(onClaude).nodes.find((node) => (node.props.option as { id?: string } | undefined)?.id === remote.id) as ReactElement<{ onPick: () => void }>;
+    row.props.onPick();
+    expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "setModel" }));
+  });
+
   it("is offered by Claude whenever its CLI is present, and by other engines once they list a local model", () => {
     expect(offersLocalModels(signedIn(), 0)).toBe(true);
     expect(offersLocalModels(signedOut(), 0)).toBe(true);

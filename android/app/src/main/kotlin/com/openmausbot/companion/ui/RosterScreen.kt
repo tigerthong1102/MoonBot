@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -303,7 +305,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                                 entry(summary, index == pinned.lastIndex)
                             }
                         }
-                        if (discovered != null && (discovered.groups.isNotEmpty() ||
+                        if (discovered?.durableGroupTurnState == true && (discovered.groups.isNotEmpty() ||
                                 discovered.agents.bots.size >= 2 && discovered.agents.separateAgentCreation)) {
                             item(key = "account-groups-header") {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = CompanionSpacing.section, vertical = 4.dp),
@@ -459,9 +461,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                 bar = bar.openSearch()
             },
             onCreateBot = {
-                if (discovered?.agents?.separateAgentCreation == true) {
-                    accountAgentSheet = true
-                } else if (!creatingBot) {
+                if (!creatingBot) {
                     creatingBot = true
                     scope.launch {
                         try {
@@ -478,6 +478,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
             canCreateBot = !creatingBot,
             standalone = connection?.isMobileAccount == true,
             standaloneAgentCreation = discovered?.agents?.separateAgentCreation == true,
+            onCreateAgent = { if (discovered?.agents?.separateAgentCreation == true) accountAgentSheet = true },
             onCreateSection = {
                 haptics.play(TactileAction.START_NEW_SECTION)
                 showingNewSection = true
@@ -495,7 +496,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
         }, onDismiss = { accountAgentSheet = false })
     }
 
-    if (accountGroupSheet && discovered != null) {
+    if (accountGroupSheet && discovered?.durableGroupTurnState == true) {
         AccountGroupCreateSheet(discovered, onCreated = { group ->
             accountGroupSheet = false
             openedAccountGroup = discovered to group
@@ -898,6 +899,7 @@ private fun RosterBottomBar(
     canCreateBot: Boolean,
     standalone: Boolean,
     standaloneAgentCreation: Boolean,
+    onCreateAgent: () -> Unit,
     onCreateSection: () -> Unit,
     canCreateSection: Boolean,
     modifier: Modifier = Modifier,
@@ -992,9 +994,26 @@ private fun RosterBottomBar(
                 enabled = canCreateSection,
                 size = MIN_TOUCH_TARGET,
             )
-            ChromeButton(
+            if (standaloneAgentCreation) {
+                var showCreateMenu by remember { mutableStateOf(false) }
+                Box {
+                    ChromeButton(
+                        icon = Icons.Filled.Create,
+                        contentDescription = stringResource(R.string.ui_create),
+                        onClick = { showCreateMenu = true },
+                        enabled = canCreateBot,
+                        size = MIN_TOUCH_TARGET,
+                    )
+                    DropdownMenu(expanded = showCreateMenu, onDismissRequest = { showCreateMenu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.ui_new_thread)) },
+                            onClick = { showCreateMenu = false; onCreateBot() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.account_agent_new)) },
+                            onClick = { showCreateMenu = false; onCreateAgent() })
+                    }
+                }
+            } else ChromeButton(
                 icon = Icons.Filled.Create,
-                contentDescription = stringResource(if (standaloneAgentCreation) R.string.account_agent_new else if (standalone) R.string.ui_new_thread else R.string.ui_new_bot),
+                contentDescription = stringResource(if (standalone) R.string.ui_new_thread else R.string.ui_new_bot),
                 onClick = onCreateBot,
                 enabled = canCreateBot,
                 size = MIN_TOUCH_TARGET,

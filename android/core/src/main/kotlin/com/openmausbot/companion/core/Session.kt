@@ -143,6 +143,7 @@ class Session(
             }
         }
     private var token: String? = null
+    private val accountIntents = AccountOperationIntents()
 
     /** Device unlock is necessary but insufficient: local Twin access needs an active account. */
     val phoneTwinScope: PhoneTwinScope?
@@ -315,6 +316,7 @@ class Session(
             throw error
         }
 
+        accountIntents.keepOnlyOwner(PhoneTwinOwner.from(stored))
         stopActiveRuntimeLocked()
         registry = updatedRegistry
         _connections.value = registry.connections
@@ -511,6 +513,7 @@ class Session(
                 }
                 when (val stored = tokenStore.read(id)) {
                     is TokenStore.ReadResult.Found -> {
+                        accountIntents.keepOnlyOwner(PhoneTwinOwner.from(saved))
                         stopActiveRuntimeLocked()
                         registry = registry.select(id) ?: registry
                         _connections.value = registry.connections
@@ -621,6 +624,7 @@ class Session(
             registry = updated
             _connections.value = updated.connections
             if (wasActive) {
+                accountIntents.clear()
                 stopActiveRuntimeLocked()
                 if (signOut) {
                     attachmentSendIds.clear()
@@ -776,6 +780,7 @@ class Session(
     }
 
     private fun configureActiveConnectionLocked(saved: Connection, storedToken: String) {
+        accountIntents.keepOnlyOwner(PhoneTwinOwner.from(saved))
         _connection.value = saved
         token = storedToken
         // A restored pairing walks the desktop's advertised priority, and it walks
@@ -828,10 +833,43 @@ class Session(
             if (accountWorkspaceScope != scope || !capabilities.supported) return@requestCurrent null
             val groups = it.accountGroups()
             if (accountWorkspaceScope != scope || !groups.supported) return@requestCurrent null
-            val workspace = AccountAgentWorkspace(scope, history.account, history.historyGeneration, capabilities, groups.groups)
+            val workspace = AccountAgentWorkspace(scope, history.account, history.historyGeneration, capabilities, groups.groups,
+                capabilities.durableGroupTurnState && groups.durableGroupTurnState && groups.groups.all { it.durableGroupTurnState })
             if (workspace.matches(it.mobileHistoryScope())) workspace else null
-        }?.takeIf { permitsAccountWorkspace(it) }
+        }?.takeIf { permitsAccountWorkspace(it) }?.also { accountIntents.activate(it) }
     }
+
+    fun retainedAccountAgent(workspace: AccountAgentWorkspace): AccountCreateAgent? =
+        accountIntents.agent(workspace).takeIf { permitsAccountWorkspace(workspace) }
+
+    fun retainedAccountGroup(workspace: AccountAgentWorkspace): AccountCreateGroup? =
+        accountIntents.group(workspace).takeIf { permitsAccountWorkspace(workspace) }
+
+    fun beginAccountAgent(workspace: AccountAgentWorkspace, name: String): AccountCreateAgent? =
+        if (permitsAccountWorkspace(workspace) && workspace.agents.separateAgentCreation) accountIntents.beginAgent(workspace,name) else null
+
+    fun beginAccountGroup(workspace: AccountAgentWorkspace, name: String, members: List<String>, responder: String): AccountCreateGroup? {
+        if (!permitsAccountWorkspace(workspace) || !workspace.durableGroupTurnState || !workspace.agents.groupConversationSupported) return null
+        if (accountIntents.group(workspace) == null && !workspace.agents.bots.map { it.id }.containsAll(members)) return null
+        return accountIntents.beginGroup(workspace,name,members,responder)
+    }
+
+    fun retainedAccountGroupChat(workspace: AccountAgentWorkspace, group: AccountGroup): AccountGroupIntent? =
+        if (permitsAccountWorkspace(workspace)) accountIntents.chat(workspace,group) else null
+
+    /** Caller must still own the current presentation/read nonce before publishing a verified page. */
+    fun observeAccountGroup(workspace: AccountAgentWorkspace, page: AccountGroupPage): AccountGroupIntent? =
+        if (permitsAccountWorkspace(workspace) && workspace.durableGroupTurnState) accountIntents.observe(workspace,page) else null
+
+    fun editAccountGroupDraft(workspace: AccountAgentWorkspace, group: AccountGroup, draft: String, responder: String): AccountGroupIntent? =
+        if (permitsAccountWorkspace(workspace) && workspace.durableGroupTurnState) accountIntents.edit(workspace,group,draft,responder) else null
+
+    fun beginAccountGroupSend(workspace: AccountAgentWorkspace, group: AccountGroup, text: String, responder: String): AccountGroupSend? =
+        if (permitsAccountWorkspace(workspace) && workspace.durableGroupTurnState) accountIntents.beginSend(workspace,group,text,responder) else null
+
+    private fun definiteCreationRejection(error: APIError.Status): Boolean =
+        (error.code == 400 && error.serverMessage in setOf("invalid_agent","invalid_group","invalid_name","invalid_responder")) ||
+        (error.code == 409 && error.serverMessage in setOf("agent_limit","group_limit","request_conflict"))
 
     private suspend fun <T> accountWorkspaceRequest(
         workspace: AccountAgentWorkspace, mutation: Boolean = false,
@@ -849,32 +887,51 @@ class Session(
     }
 
     suspend fun createAccountAgent(workspace: AccountAgentWorkspace, input: AccountCreateAgent): Bot? {
-        if (!workspace.agents.separateAgentCreation || AccountAgentRules.name(input.name) != input.name) return null
+        if (!workspace.agents.separateAgentCreation || AccountAgentRules.name(input.name) != input.name ||
+            retainedAccountAgent(workspace) != input) return null
         return accountWorkspaceRequest(workspace, mutation = true) { client ->
-            val bot = client.createAccountAgent(input)
-            bot.takeIf { AccountAgentRules.id(it.id) && it.chiefOfStaff != true && it.name == input.name }
+            val bot = try { client.createAccountAgent(input) } catch (error: APIError.Status) {
+                if (permitsAccountWorkspace(workspace) && definiteCreationRejection(error)) accountIntents.finishAgent(workspace,input)
+                throw error
+            }
+            bot.takeIf { AccountAgentRules.validCreatedAgent(it, input, workspace.agents.bots + _state.value.bots) }
         }?.also { bot ->
-            if (permitsAccountWorkspace(workspace)) _state.update { it.apply(Frame.Bot(bot)) }
+            if (permitsAccountWorkspace(workspace)) {
+                accountIntents.finishAgent(workspace,input)
+                _state.update { it.apply(Frame.Bot(bot)) }
+            }
         }
     }
 
     suspend fun createAccountGroup(workspace: AccountAgentWorkspace, input: AccountCreateGroup): AccountGroup? {
-        if (!workspace.agents.groupConversationSupported || !AccountAgentRules.members(input.memberIds) ||
-            input.responderId !in input.memberIds || !workspace.agents.bots.map { it.id }.containsAll(input.memberIds)) return null
+        if (!workspace.durableGroupTurnState || !workspace.agents.groupConversationSupported || !AccountAgentRules.members(input.memberIds) ||
+            input.responderId !in input.memberIds || retainedAccountGroup(workspace) != input) return null
         return accountWorkspaceRequest(workspace, mutation = true) { client ->
-            client.createAccountGroup(input).takeIf { it.supported && it.name == input.name &&
+            val group = try { client.createAccountGroup(input) } catch (error: APIError.Status) {
+                if (permitsAccountWorkspace(workspace) && definiteCreationRejection(error)) accountIntents.finishGroup(workspace,input)
+                throw error
+            }
+            group.takeIf { it.supported && it.durableGroupTurnState && it.name == input.name &&
                 it.memberIds == input.memberIds && it.defaultResponder.botId == input.responderId }
-        }
+        }?.also { if (permitsAccountWorkspace(workspace)) accountIntents.finishGroup(workspace,input) }
     }
 
     suspend fun loadAccountGroup(workspace: AccountAgentWorkspace, group: AccountGroup, before: String? = null): AccountGroupPage? {
-        if (!group.supported) return null
-        return accountWorkspaceRequest(workspace) { client -> client.accountGroupPage(group.id, before).takeIf { it.matches(group) } }
+        if (!workspace.durableGroupTurnState || !group.supported || !group.durableGroupTurnState) return null
+        val page = accountWorkspaceRequest(workspace) { client -> client.accountGroupPage(group.id, before) } ?: return null
+        if (!permitsAccountWorkspace(workspace)) return null
+        if (!page.matches(group)) {
+            if (page.group.supported && page.group.id == group.id && page.group.threadId != group.threadId)
+                accountIntents.clearRotatedThread(workspace,group.id,group.threadId)
+            return null
+        }
+        return page
     }
 
     suspend fun sendAccountGroup(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend): Boolean {
-        if (!group.supported || input.groupId != group.id || input.threadId != group.threadId ||
-            input.responderId !in group.memberIds || !AccountAgentRules.text(input.text)) return false
+        if (!workspace.durableGroupTurnState || !group.supported || !group.durableGroupTurnState || input.groupId != group.id || input.threadId != group.threadId ||
+            input.responderId !in group.memberIds || !AccountAgentRules.text(input.text) ||
+            retainedAccountGroupChat(workspace,group)?.attempt != input) return false
         return accountWorkspaceRequest(workspace, mutation = true) { client ->
             if (!mobileSharing.permits(client.connection)) return@accountWorkspaceRequest null
             val current = client.accountGroupPage(group.id)
@@ -884,12 +941,17 @@ class Session(
             if (input.admitted(current)) return@accountWorkspaceRequest true
             if (current.group.busy || !workspace.matches(client.mobileHistoryScope()) ||
                 !permitsAccountWorkspace(workspace) || !mobileSharing.permits(client.connection)) return@accountWorkspaceRequest null
-            client.sendAccountGroup(input)
+            try { client.sendAccountGroup(input) } catch (error: APIError.Status) {
+                if (permitsAccountWorkspace(workspace) && error.code == 400 && error.serverMessage == "invalid_message")
+                    accountIntents.rejectSend(workspace,group,input)
+                throw error
+            }
         } == true
     }
 
     suspend fun interruptAccountGroup(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend): Boolean =
         accountWorkspaceRequest(workspace, mutation = true) { client ->
+            if (!workspace.durableGroupTurnState || retainedAccountGroupChat(workspace,group)?.attempt != input) return@accountWorkspaceRequest null
             val current = client.accountGroupPage(group.id)
             if (!current.matches(group) || !input.canStop(current) || !permitsAccountWorkspace(workspace) ||
                 !workspace.matches(client.mobileHistoryScope()) || !permitsAccountWorkspace(workspace)) return@accountWorkspaceRequest null
@@ -927,7 +989,10 @@ class Session(
         val origin = client ?: return null
         val snapshot = requestCurrent(origin) { it.mobileHistoryScope() } ?: return null
         return {
-            requestCurrent(origin) { it.eraseMobileHistory(snapshot, language) }?.let { refresh(origin) }
+            requestCurrent(origin) { it.eraseMobileHistory(snapshot, language) }?.let {
+                if (client === origin) accountIntents.clear()
+                refresh(origin)
+            }
         }
     }
 

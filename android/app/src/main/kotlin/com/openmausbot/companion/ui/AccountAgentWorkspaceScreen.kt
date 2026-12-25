@@ -1,6 +1,7 @@
 package com.openmausbot.companion.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.*
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -39,27 +41,32 @@ import kotlinx.coroutines.launch
 internal fun AccountAgentCreateSheet(workspace: AccountAgentWorkspace, onCreated: (Bot) -> Unit, onDismiss: () -> Unit) {
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
-    var name by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf("") }
-    var attempt by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf<AccountCreateAgent?>(null) }
+    val retained = remember(workspace.scope, workspace.historyGeneration) { session.retainedAccountAgent(workspace) }
+    var name by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained?.name.orEmpty()) }
+    var attempt by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained) }
     var running by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(retained != null) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.account_agent_new), style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(name, { name = it }, enabled = attempt == null && !running,
                 label = { Text(stringResource(R.string.account_agent_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            if (failed) Text(stringResource(R.string.account_operation_retry), color = MaterialTheme.colorScheme.error)
+            if (failed) Text(stringResource(if (attempt != null) R.string.account_operation_retry else R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
             Button(enabled = !running && AccountAgentRules.name(name) != null && session.permitsAccountWorkspace(workspace), onClick = {
                 val validName = AccountAgentRules.name(name) ?: return@Button
-                val input = attempt ?: AccountCreateAgent(validName).also { attempt = it }
+                val input = session.beginAccountAgent(workspace,validName) ?: return@Button
+                attempt = input
                 running = true
                 scope.launch {
                     try {
                         val bot = session.createAccountAgent(workspace, input)
                         if (bot != null && session.permitsAccountWorkspace(workspace)) onCreated(bot) else failed = true
-                    } finally { running = false }
+                    } finally {
+                        if (session.permitsAccountWorkspace(workspace)) attempt = session.retainedAccountAgent(workspace)
+                        running = false
+                    }
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (failed) R.string.ui_retry else R.string.ui_create)) }
+            }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (attempt != null) R.string.ui_retry else R.string.ui_create)) }
         }
     }
 }
@@ -70,12 +77,13 @@ internal fun AccountGroupCreateSheet(workspace: AccountAgentWorkspace, onCreated
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
     val bots = workspace.agents.bots
-    var name by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf("") }
-    var members by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(emptyList<String>()) }
-    var responder by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf<String?>(null) }
-    var attempt by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf<AccountCreateGroup?>(null) }
+    val retained = remember(workspace.scope, workspace.historyGeneration) { session.retainedAccountGroup(workspace) }
+    var name by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained?.name.orEmpty()) }
+    var members by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained?.memberIds.orEmpty()) }
+    var responder by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained?.responderId) }
+    var attempt by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained) }
     var running by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(retained != null) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.ui_new_group), style = MaterialTheme.typography.titleLarge)
@@ -99,21 +107,25 @@ internal fun AccountGroupCreateSheet(workspace: AccountAgentWorkspace, onCreated
                         onClick = { responder = bot.id }, label = { Text(bot.name) })
                 }
             }
-            if (failed) Text(stringResource(R.string.account_operation_retry), color = MaterialTheme.colorScheme.error)
+            if (failed) Text(stringResource(if (attempt != null) R.string.account_operation_retry else R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
             Button(enabled = !running && AccountAgentRules.name(name) != null &&
                 AccountAgentRules.members(members) && responder in members && session.permitsAccountWorkspace(workspace),
                 onClick = {
                     val validName = AccountAgentRules.name(name) ?: return@Button
                     val chosen = responder ?: return@Button
-                    val input = attempt ?: AccountCreateGroup(validName, members.toList(), chosen).also { attempt = it }
+                    val input = session.beginAccountGroup(workspace,validName,members,chosen) ?: return@Button
+                    attempt = input
                     running = true
                     scope.launch {
                         try {
                             val group = session.createAccountGroup(workspace, input)
                             if (group != null && session.permitsAccountWorkspace(workspace)) onCreated(group) else failed = true
-                        } finally { running = false }
+                        } finally {
+                            if (session.permitsAccountWorkspace(workspace)) attempt = session.retainedAccountGroup(workspace)
+                            running = false
+                        }
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (failed) R.string.ui_retry else R.string.ui_create)) }
+                }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (attempt != null) R.string.ui_retry else R.string.ui_create)) }
             Spacer(Modifier.size(12.dp))
         }
     }
@@ -126,7 +138,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     var page by remember(workspace.scope, workspace.historyGeneration, initial.threadId) { mutableStateOf<AccountGroupPage?>(null) }
-    var earlier by remember(workspace.scope, workspace.historyGeneration, initial.threadId) { mutableStateOf(emptyList<Message>()) }
+    var earlier by remember(workspace.scope, workspace.historyGeneration, initial.threadId) { mutableStateOf(emptyList<AccountGroupMessage>()) }
     var hasEarlier by remember { mutableStateOf(false) }
     var draft by remember(workspace.scope, workspace.historyGeneration, initial.threadId) { mutableStateOf("") }
     var responder by remember(workspace.scope, workspace.historyGeneration, initial.threadId) { mutableStateOf(initial.defaultResponder.botId.orEmpty()) }
@@ -139,34 +151,80 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
     var refreshTick by remember { mutableStateOf(0) }
     var showPrivacy by remember(workspace.scope, workspace.historyGeneration, initial.threadId, draft, responder) { mutableStateOf(false) }
     val sharing by session.mobileSharing.choice.collectAsState()
+    val presentationGate = remember(workspace.scope, workspace.historyGeneration, initial.threadId) { AccountGroupPresentationGate() }
+    var presentation by remember(presentationGate) { mutableStateOf<Long?>(null) }
+    var sendJob by remember(presentationGate) { mutableStateOf<Job?>(null) }
+    var stopJob by remember(presentationGate) { mutableStateOf<Job?>(null) }
+    var earlierJob by remember(presentationGate) { mutableStateOf<Job?>(null) }
+
+    fun canPublish(captured: Long?): Boolean =
+        presentationGate.permits(captured) && session.permitsAccountWorkspace(workspace)
+
+    LifecycleResumeEffect(presentationGate) {
+        // Start with a blank history even for the same account and thread; it may
+        // have been erased or replaced on another device while we were away.
+        page = null
+        earlier = emptyList()
+        hasEarlier = false
+        loaded = false
+        presentation = presentationGate.begin()
+        onPauseOrDispose {
+            presentationGate.end()
+            presentation = null
+            page = null
+            earlier = emptyList()
+            hasEarlier = false
+            loaded = false
+            showPrivacy = false
+            sendJob?.cancel()
+            stopJob?.cancel()
+            earlierJob?.cancel()
+            sendJob = null
+            stopJob = null
+            earlierJob = null
+            sending = false
+            stopping = false
+            loadingEarlier = false
+            // A possibly admitted send keeps its immutable attempt ID for
+            // reconciliation, but neither draft nor history is shown until a fresh read.
+        }
+    }
 
     BackHandler(onBack = onBack)
-    LaunchedEffect(workspace.scope, workspace.historyGeneration, initial.threadId, refreshTick) {
-        while (session.permitsAccountWorkspace(workspace)) {
+    LaunchedEffect(workspace.scope, workspace.historyGeneration, initial.threadId, refreshTick, presentation) {
+        val captured = presentation ?: return@LaunchedEffect
+        val readNonce = refreshTick
+        while (canPublish(captured) && refreshTick == readNonce) {
             val fresh = session.loadAccountGroup(workspace, initial)
+            if (!canPublish(captured) || refreshTick != readNonce) break
             loaded = true
-            if (!session.permitsAccountWorkspace(workspace)) break
             if (fresh == null) {
                 // Never show old content after an unavailable or changed history scope.
                 page = null
                 earlier = emptyList()
                 hasEarlier = false
             } else {
-                page = fresh
-                if (earlier.isEmpty()) hasEarlier = fresh.hasMore
-                if (responder !in fresh.group.memberIds) responder = fresh.group.defaultResponder.botId.orEmpty()
-                val pending = attempt
-                if (pending != null && pending.admitted(fresh)) {
-                    draft = ""
-                    failed = false
-                    if (!fresh.group.busy) attempt = null
+                val retained = session.observeAccountGroup(workspace,fresh)
+                if (retained == null) {
+                    page = null
+                    earlier = emptyList()
+                    hasEarlier = false
+                } else {
+                    page = fresh
+                    if (earlier.isEmpty()) hasEarlier = fresh.hasMore
+                    val previous = attempt
+                    draft = if (retained.admitted) "" else retained.draft
+                    responder = retained.responder
+                    attempt = retained.attempt
+                    if (retained.admitted || previous?.admitted(fresh) == true) failed = false
                 }
             }
             delay(if (page?.group?.busy == true || attempt != null || sending) 2_000 else 10_000)
         }
     }
 
-    val current = page
+    val presented = presentation
+    val current = page?.takeIf { canPublish(presented) }
     val messages = if (current == null) emptyList() else (earlier + current.messages).distinctBy { it.id }
     LaunchedEffect(messages.lastOrNull()?.id) {
         if (messages.isNotEmpty() && !loadingEarlier && earlier.isEmpty()) list.animateScrollToItem(messages.size)
@@ -174,24 +232,32 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
 
     fun submit(allowAndSend: Boolean = false) {
         val loadedPage = page ?: return
-        if (!session.permitsAccountWorkspace(workspace) || sending || loadedPage.group.busy) return
-        val input = attempt ?: AccountGroupSend(initial.id, initial.threadId, draft.trim(), responder)
-        if (!AccountAgentRules.text(input.text) || input.responderId !in loadedPage.group.memberIds) return
+        if (!canPublish(presented) || sending || loadedPage.group.busy) return
+        val text = attempt?.text ?: draft.trim()
+        val selected = attempt?.responderId ?: responder
+        if (!AccountAgentRules.text(text) || selected !in loadedPage.group.memberIds) return
         val choice = sharing ?: return
         if (choice.connectionId != workspace.scope.connectionId || choice !== session.mobileSharing.choice.value) return
         if (!choice.allowed) {
             if (!allowAndSend) { showPrivacy = true; return }
             if (!session.mobileSharing.set(choice, true)) return
         }
+        val input = session.beginAccountGroupSend(workspace,loadedPage.group,text,selected) ?: return
         attempt = input
         sending = true
         failed = false
         refreshTick++
-        scope.launch {
+        sendJob = scope.launch {
             try {
+                if (!canPublish(presented)) return@launch
                 val ok = session.sendAccountGroup(workspace, initial, input)
-                if (session.permitsAccountWorkspace(workspace)) failed = !ok
-            } finally { sending = false; refreshTick++ }
+                if (canPublish(presented)) {
+                    failed = !ok
+                    attempt = session.retainedAccountGroupChat(workspace,loadedPage.group)?.attempt
+                }
+            } finally {
+                if (canPublish(presented)) { sending = false; refreshTick++ }
+            }
         }
     }
 
@@ -212,16 +278,19 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
             LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item(key = "earlier") {
                     if (hasEarlier && messages.isNotEmpty()) TextButton(enabled = !loadingEarlier, onClick = {
+                        if (!canPublish(presented)) return@TextButton
                         val before = messages.first().id
+                        val readNonce = refreshTick
                         loadingEarlier = true
-                        scope.launch {
+                        earlierJob = scope.launch {
                             try {
+                                if (!canPublish(presented)) return@launch
                                 val older = session.loadAccountGroup(workspace, initial, before)
-                                if (older != null && session.permitsAccountWorkspace(workspace) && page != null) {
+                                if (older != null && canPublish(presented) && refreshTick == readNonce && page != null) {
                                     earlier = (older.messages + earlier).distinctBy { it.id }
                                     hasEarlier = older.hasMore
                                 }
-                            } finally { loadingEarlier = false }
+                            } finally { if (canPublish(presented)) loadingEarlier = false }
                         }
                     }) { Text(stringResource(R.string.account_group_earlier)) }
                 }
@@ -229,7 +298,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
                     val user = message.role == Message.Role.USER
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (user) Alignment.End else Alignment.Start) {
                         Text(if (user) stringResource(R.string.account_group_you)
-                            else message.from?.name ?: stringResource(R.string.account_group_unknown_sender),
+                            else AccountAgentRules.senderName(message,current.group) ?: stringResource(R.string.account_group_unknown_sender),
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         message.text?.let { text ->
                             Text(text, Modifier.background(if (user) MaterialTheme.colorScheme.primaryContainer
@@ -247,10 +316,17 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
             val pending = attempt
             if (pending != null && pending.canStop(current)) {
                 TextButton(enabled = !stopping, onClick = {
+                    if (!canPublish(presented)) return@TextButton
                     stopping = true
-                    scope.launch {
-                        try { failed = !session.interruptAccountGroup(workspace, initial, pending) }
-                        finally { stopping = false; refreshTick++ }
+                    refreshTick++
+                    stopJob = scope.launch {
+                        try {
+                            if (!canPublish(presented)) return@launch
+                            val ok = session.interruptAccountGroup(workspace, initial, pending)
+                            if (canPublish(presented)) failed = !ok
+                        } finally {
+                            if (canPublish(presented)) { stopping = false; refreshTick++ }
+                        }
                     }
                 }) { Text(stringResource(R.string.account_group_stop)) }
             }
@@ -260,12 +336,17 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
                     val name = workspace.agents.bots.firstOrNull { it.id == id }?.name
                         ?: stringResource(R.string.account_group_unknown_sender)
                     FilterChip(selected = responder == id, enabled = pending == null && !sending && !current.group.busy,
-                        onClick = { responder = id }, label = { Text(name) })
+                        onClick = {
+                            if (canPublish(presented)) session.editAccountGroupDraft(workspace,current.group,draft,id)?.let { responder = it.responder }
+                        }, label = { Text(name) })
                 }
             }
-            if (failed) Text(stringResource(R.string.account_operation_retry), color = MaterialTheme.colorScheme.error)
+            if (failed || (pending != null && !current.group.busy && !sending))
+                Text(stringResource(if (pending != null) R.string.account_operation_retry else R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(draft, { if (it.toByteArray(Charsets.UTF_8).size <= 8192) draft = it },
+                OutlinedTextField(draft, {
+                    if (canPublish(presented)) session.editAccountGroupDraft(workspace,current.group,it,responder)?.let { saved -> draft = saved.draft }
+                },
                     enabled = pending == null && !sending, label = { Text(stringResource(R.string.account_group_message)) },
                     modifier = Modifier.weight(1f), maxLines = 4)
                 Button(enabled = !sending && !current.group.busy && (pending != null || AccountAgentRules.text(draft.trim())),
@@ -273,7 +354,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
             }
         }
     }
-    if (showPrivacy && session.permitsAccountWorkspace(workspace)) PrivacyDialog(fromComposer = true,
+    if (showPrivacy && canPublish(presented)) PrivacyDialog(fromComposer = true,
         allowAndSend = { if (showPrivacy) { showPrivacy = false; submit(allowAndSend = true) } },
         close = { showPrivacy = false })
 }

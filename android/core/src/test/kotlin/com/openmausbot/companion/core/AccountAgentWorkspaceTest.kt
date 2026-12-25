@@ -14,8 +14,135 @@ class AccountAgentWorkspaceTest {
     private val thread = "00000000-0000-4000-8000-000000000004"
     private val turn = "00000000-0000-4000-8000-000000000005"
     private val group = AccountGroup(groupId, "Team", 1.0, listOf(a,b), thread, GroupResponder("member",a),
-        true, listOf("member"), true, a, turn)
-    private fun user(id: String, text: String = "Hello") = Message(id, Message.Role.USER, Message.Kind.TEXT, 1.0, text = text)
+        true, listOf("member"), true, a, turn, true)
+    private fun user(id: String, text: String = "Hello", state: String? = "running") =
+        AccountGroupMessage(id, Message.Role.USER, Message.Kind.TEXT, 1.0, text = text, mobileTurnState = state)
+
+    private fun workspace(epoch: Long = 1, generation: Long = 1, accountId: Char = 'a',
+                          issuer: String = "https://account.example.com"): AccountAgentWorkspace {
+        val conn = requireNotNull(Connection.parse(issuer)).copy(
+            id = "mobile-" + accountId.toString().repeat(64), serverEnvironmentId = "startupbot-mobile:$issuer",
+        )
+        val owner = requireNotNull(PhoneTwinOwner.from(conn))
+        val scope = AccountWorkspaceScope(conn.id,owner,epoch,epoch)
+        return AccountAgentWorkspace(scope,"account-$accountId",generation,
+            AccountAgentCapabilities(1,emptyList(),true,true,listOf("member"),false,true),listOf(group),true)
+    }
+
+    @Test fun ambiguousCreateReopensWithExactIdAndClearsAcrossOwners() {
+        val store = AccountOperationIntents()
+        val first = workspace()
+        store.activate(first)
+        val agent = requireNotNull(store.beginAgent(first,"Helper"))
+        val createdGroup = requireNotNull(store.beginGroup(first,"Team",listOf(a,b),a))
+        // A lost HTTP response, sheet dismissal, and a same-account reconnect.
+        val reopened = workspace(epoch = 2)
+        store.activate(reopened)
+        assertEquals(agent,store.agent(reopened))
+        assertEquals(createdGroup,store.group(reopened))
+        assertEquals(agent,store.beginAgent(reopened,"Helper"))
+        assertEquals(createdGroup,store.beginGroup(reopened,"Team",listOf(a,b),a))
+        assertNull(store.beginAgent(reopened,"Different"))
+        assertNull(store.beginGroup(reopened,"Team",listOf(b,a),b))
+        store.finishAgent(reopened,agent)
+        store.finishGroup(reopened,createdGroup)
+        assertNotEquals(agent.requestId,requireNotNull(store.beginAgent(reopened,"Helper")).requestId)
+        assertNotEquals(createdGroup.requestId,requireNotNull(store.beginGroup(reopened,"Team",listOf(a,b),a)).requestId)
+        assertNull(store.agent(workspace(accountId = 'b')))
+        store.activate(workspace(issuer = "https://other.example.com"))
+        assertNull(store.agent(workspace(issuer = "https://other.example.com")))
+        assertNull(store.group(workspace(issuer = "https://other.example.com")))
+        assertNull(store.agent(reopened))
+    }
+
+    @Test fun ambiguousSendReopensWithDraftAndExactIdThenReconcilesFreshHistory() {
+        val store = AccountOperationIntents()
+        val first = workspace()
+        store.activate(first)
+        val idle = group.copy(busy=false,busyBotId=null,mobileTurnId=null)
+        requireNotNull(store.observe(first,AccountGroupPage(idle,emptyList())))
+        requireNotNull(store.edit(first,idle,"Hello",a))
+        val send = requireNotNull(store.beginSend(first,idle,"Hello",a))
+        val reopened = workspace(epoch=2)
+        store.activate(reopened)
+        // No response was received and remote history has not shown admission yet.
+        val retry = requireNotNull(store.observe(reopened,AccountGroupPage(idle,emptyList())))
+        assertEquals("Hello",retry.draft)
+        assertEquals(send,retry.attempt)
+        assertEquals(send,store.beginSend(reopened,idle,"Hello",a))
+        assertNull(store.beginSend(reopened,idle,"Different",a))
+        assertNull(store.edit(reopened,idle,"Different",b))
+        val active = group.copy(mobileTurnId=send.sendId)
+        val admitted = AccountGroupPage(active,listOf(user(send.sendId)))
+        val confirmed = requireNotNull(store.observe(reopened,admitted))
+        assertEquals("Hello",confirmed.draft)
+        assertTrue(confirmed.admitted)
+        assertTrue(requireNotNull(confirmed.attempt).canStop(admitted))
+        // A duplicate POST can return 200 while running; the provider may then
+        // return a retryable 503 and remove the transient row. Neither admission
+        // nor acknowledgement settles the original intent.
+        val disappeared = requireNotNull(store.observe(reopened,AccountGroupPage(idle,emptyList())))
+        assertEquals("Hello",disappeared.draft)
+        assertEquals(send,disappeared.attempt)
+        assertFalse(disappeared.admitted)
+        assertEquals(send,store.beginSend(reopened,idle,"Hello",a))
+        val runningAgain = requireNotNull(store.observe(reopened,admitted))
+        assertEquals(send,runningAgain.attempt)
+        // Process-local busy is not ledger state: after a restart an idle
+        // descriptor may still contain running/stopping, missing, or unknown data.
+        for (ledger in listOf("running","stopping",null,"future_state")) {
+            val staleIdle = AccountGroupPage(idle,listOf(user(send.sendId,state=ledger)))
+            assertEquals(send,requireNotNull(store.observe(reopened,staleIdle)).attempt)
+            assertEquals("Hello",requireNotNull(store.observe(reopened,staleIdle)).draft)
+        }
+        val completed = requireNotNull(store.observe(reopened,AccountGroupPage(idle,listOf(user(send.sendId,state="complete")))))
+        assertNull(completed.attempt)
+        assertEquals("",completed.draft)
+        requireNotNull(store.edit(reopened,idle,"Hello",a))
+        val explicitNew = requireNotNull(store.beginSend(reopened,idle,"Hello",a))
+        assertNotEquals(send.sendId,explicitNew.sendId)
+        store.clearRotatedThread(reopened,idle.id,idle.threadId)
+        assertNull(store.chat(reopened,idle))
+        val newThread=idle.copy(threadId=b)
+        assertNull(requireNotNull(store.observe(reopened,AccountGroupPage(newThread,emptyList()))).attempt)
+        val erased=workspace(epoch=2,generation=2)
+        store.activate(erased)
+        assertNull(store.chat(erased,newThread))
+        assertNull(store.chat(reopened,newThread))
+        store.keepOnlyOwner(null)
+        assertNull(store.agent(erased))
+    }
+
+    @Test fun rejectsChiefReplacementAndUnverifiedSender() {
+        fun bot(id: String, thread: String, chief: Boolean) = Bot(
+            id=id,threadId=thread,name="Helper",title="",description="",notifications=false,
+            color="cyan",unread=false,modelSelection=ModelSelection("instance","model"),createdAt=1.0,chiefOfStaff=chief,
+        )
+        val chief = bot(a,thread,true)
+        val input = AccountCreateAgent("Helper")
+        assertTrue(AccountAgentRules.validCreatedAgent(bot(b,b,false),input,listOf(chief)))
+        assertFalse(AccountAgentRules.validCreatedAgent(bot(a,b,false),input,listOf(chief)))
+        assertFalse(AccountAgentRules.validCreatedAgent(bot(b,thread,false),input,listOf(chief)))
+        assertFalse(AccountAgentRules.validCreatedAgent(bot(b,"../bad",false),input,listOf(chief)))
+        val sent = AccountGroupMessage("answer",Message.Role.BOT,Message.Kind.TEXT,1.0,text="Hello",from=Sender(a,"Actual member","cyan"))
+        assertEquals("Actual member",AccountAgentRules.senderName(sent,group))
+        assertNull(AccountAgentRules.senderName(sent.copy(from=Sender(turn,"Fake Chief","cyan")),group))
+    }
+
+    @Test fun eachForegroundMustUseFreshHistoryAndRejectLatePriorPresentation() {
+        val gate = AccountGroupPresentationGate()
+        assertFalse(gate.permits(null))
+        val first = gate.begin()
+        assertTrue(gate.permits(first))
+        gate.end()
+        assertFalse(gate.permits(first))
+        val second = gate.begin()
+        assertNotEquals(first, second)
+        assertFalse(gate.permits(first), "late previous history, paging, send or interrupt completion")
+        assertTrue(gate.permits(second))
+        gate.end()
+        assertFalse(gate.permits(second))
+    }
 
     @Test fun unknownOrLegacyCapabilitiesAndInvalidMembersAreNeverPromoted() {
         val capabilities = AccountAgentCapabilities(1, emptyList(), true, true, listOf("member"), false)
@@ -28,6 +155,7 @@ class AccountAgentWorkspaceTest {
         assertFalse(group.copy(defaultResponder = GroupResponder("council",a)).supported)
         assertFalse(group.copy(threadId = "../other").supported)
         assertFalse(AccountGroupPage(group.copy(threadId = turn),emptyList()).matches(group))
+        assertFalse(AccountGroupPage(group.copy(durableGroupTurnState = false),emptyList()).matches(group))
         assertNull(AccountAgentRules.name("bad\u202ename"))
         assertFalse(AccountAgentRules.text("é".repeat(4097)))
     }
@@ -41,13 +169,64 @@ class AccountAgentWorkspaceTest {
         assertFalse(input.canStop(own.copy(group = group.copy(busyBotId = b))))
         assertFalse(input.canStop(own.copy(group = group.copy(mobileTurnId = null))))
         assertFalse(input.canStop(own.copy(group = group.copy(mobileTurnId = b))))
+        assertFalse(input.canStop(own.copy(messages = listOf(user(turn,state=null)))))
+        assertFalse(input.canStop(own.copy(messages = listOf(user(turn,state="complete")))))
+        assertFalse(input.canStop(own.copy(group = group.copy(durableGroupTurnState = false))))
         assertFalse(input.canStop(own.copy(messages = own.messages + user(a))))
         assertFalse(input.canStop(own.copy(messages = listOf(user(turn,"Different")))))
         assertFalse(input.canStop(own.copy(group = group.copy(threadId = b))))
         val sender = Sender(b, "Selected member", "cyan")
-        val answer = Message(turn+"-answer",Message.Role.BOT,Message.Kind.TEXT,2.0,text="From B",from=sender)
+        val answer = AccountGroupMessage(turn+"-answer",Message.Role.BOT,Message.Kind.TEXT,2.0,text="From B",from=sender)
         assertEquals(b,answer.from?.botId)
         assertEquals("Selected member",answer.from?.name)
+    }
+
+    @Test fun runningAcknowledgementAndRetryableFailureKeepSameIdUntilDurableIdlePage() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val client = CompanionClient(requireNotNull(Connection.parse(server.url("/").toString())), "paired-token")
+            val store = AccountOperationIntents()
+            val workspace = workspace()
+            store.activate(workspace)
+            val idle = group.copy(busy=false,busyBotId=null,mobileTurnId=null)
+            requireNotNull(store.observe(workspace,AccountGroupPage(idle,emptyList())))
+            requireNotNull(store.edit(workspace,idle,"Hello",a))
+            val input = requireNotNull(store.beginSend(workspace,idle,"Hello",a))
+            fun json(text: String, code: Int=200) = MockResponse().setResponseCode(code)
+                .setHeader("Content-Type","application/json").setBody(text)
+            fun assertSendId() {
+                val request = server.takeRequest()
+                assertEquals("/api/account-groups/$groupId/messages",request.path)
+                assertEquals(input.sendId,CompanionJson.parseToJsonElement(request.body.readUtf8()).jsonObject["sendId"]?.jsonPrimitive?.content)
+            }
+            suspend fun observe(page: AccountGroupPage): AccountGroupIntent {
+                server.enqueue(json(CompanionJson.encodeToString(AccountGroupPage.serializer(),page)))
+                val remote = client.accountGroupPage(groupId)
+                assertEquals("/api/account-groups/$groupId/messages?limit=50",server.takeRequest().path)
+                return requireNotNull(store.observe(workspace,remote))
+            }
+            // Duplicate 200 while running does not prove durable settlement.
+            server.enqueue(json("""{"ok":true,"threadId":"$thread"}"""))
+            assertTrue(client.sendAccountGroup(input))
+            assertSendId()
+            val active = group.copy(mobileTurnId=input.sendId)
+            val running = AccountGroupPage(active,listOf(user(input.sendId)))
+            assertEquals(input,observe(running).attempt)
+            val absent = AccountGroupPage(idle,emptyList())
+            assertEquals(input,observe(absent).attempt)
+            assertEquals(input,store.beginSend(workspace,idle,"Hello",a))
+            server.enqueue(json("""{"error":"provider_unavailable"}""",503))
+            assertFailsWith<APIError.Status> { client.sendAccountGroup(input) }
+            assertSendId()
+            assertEquals(input,observe(absent).attempt)
+            // A subsequent explicit retry uses the identical UUID.
+            server.enqueue(json("""{"ok":true,"threadId":"$thread"}"""))
+            assertTrue(client.sendAccountGroup(requireNotNull(store.beginSend(workspace,idle,"Hello",a))))
+            assertSendId()
+            assertEquals(input,observe(AccountGroupPage(idle,listOf(user(input.sendId,state="running")))).attempt)
+            assertEquals(input,observe(AccountGroupPage(idle,listOf(user(input.sendId,state=null)))).attempt)
+            assertNull(observe(AccountGroupPage(idle,listOf(user(input.sendId,state="complete")))).attempt)
+        }
     }
 
     @Test fun exactDedicatedRoutesReuseIdsAndNeverUseLegacyGroups() = runBlocking {
@@ -56,8 +235,10 @@ class AccountAgentWorkspaceTest {
             val client = CompanionClient(requireNotNull(Connection.parse(server.url("/").toString())), "paired-token")
             fun json(text:String) = MockResponse().setHeader("Content-Type","application/json").setBody(text)
             val encodedGroup = CompanionJson.encodeToString(AccountGroup.serializer(),group)
-            server.enqueue(json("""{"contractVersion":1,"groups":[$encodedGroup],"conversationSupported":true,"responderModes":["member"],"legacyFleetGroups":false}"""))
-            assertTrue(client.accountGroups().supported)
+            server.enqueue(json("""{"contractVersion":1,"groups":[$encodedGroup],"conversationSupported":true,"responderModes":["member"],"legacyFleetGroups":false,"durableGroupTurnState":true}"""))
+            val capability = client.accountGroups()
+            assertTrue(capability.supported)
+            assertTrue(capability.durableGroupTurnState)
             assertEquals("/api/account-groups",server.takeRequest().path)
             val input = AccountCreateGroup("Team",listOf(a,b),a,turn)
             server.enqueue(json("""{"group":$encodedGroup}"""))

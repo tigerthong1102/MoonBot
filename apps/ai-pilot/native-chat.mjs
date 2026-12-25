@@ -247,7 +247,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     const active = visibleTurn(owner,threadId);
     return {id:row.id,name:row.name,createdAt:row.created,memberIds,threadId,
       defaultResponder:{kind:"member",botId:responder},conversationSupported:true,
-      responderModes:["member"],busy:Boolean(active),...(active?.sender?{busyBotId:active.sender.botId,mobileTurnId:active.id}: {})};
+      responderModes:["member"],durableGroupTurnState:true,busy:Boolean(active),...(active?.sender?{busyBotId:active.sender.botId,mobileTurnId:active.id}: {})};
   }
   function requireGroupRun(owner,thread,run) {
     const group = groupForThread(owner,thread);
@@ -333,7 +333,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         }
         json(200,{contractVersion:1,bots:Array.from(groups,([id,threads])=>bot(owner,id,threads,limit,session,groups.size===1)),
           separateAgentCreation:!!chief(owner) || (groups.size===1 && Array.from(groups).every(([id,tasks])=>tasks.some(t=>t.id===id))),
-          groupConversationSupported:true,groupResponderModes:["member"],legacyFleetGroups:false});
+          groupConversationSupported:true,groupResponderModes:["member"],durableGroupTurnState:true,legacyFleetGroups:false});
         return;
       }
       if (!body || Object.keys(body).some(k=>!["name","requestId"].includes(k)) || !requestUUID(body.requestId))
@@ -360,7 +360,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     if (path === "/api/account-groups" && (get || post)) {
       if (get) {
         const rows = db.prepare("SELECT id,name,created FROM mobile_account_groups WHERE owner=? ORDER BY created,id").all(owner);
-        json(200,{contractVersion:1,groups:rows.map(row=>accountGroup(owner,row)),conversationSupported:true,responderModes:["member"],legacyFleetGroups:false});
+        json(200,{contractVersion:1,groups:rows.map(row=>accountGroup(owner,row)),conversationSupported:true,responderModes:["member"],durableGroupTurnState:true,legacyFleetGroups:false});
         return;
       }
       if (!body || Object.keys(body).some(k=>!["name","memberIds","requestId","defaultResponderId"].includes(k)) ||
@@ -401,7 +401,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         return exportTranscript(owner,{id:thread,title:room.name},session,query.get("format")??"markdown",res);
       }
       if (get && action==="messages") {
-        json(200,{group:room,...threadPage(owner,thread,session,limit,query.get("before"),query.get("around"))});
+        json(200,{group:room,...threadPage(owner,thread,session,limit,query.get("before"),query.get("around"),id)});
         return;
       }
       if (!post || action==="export") throw new Fault(404,"not_found");

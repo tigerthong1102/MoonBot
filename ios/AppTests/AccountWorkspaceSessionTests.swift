@@ -20,6 +20,7 @@ private final class AccountWorkspaceFixture: URLProtocol {
     private static let lock = NSLock()
     private static var calls: [Capture] = []
     private static var oldGateway = false
+    private static var legacyGroupContract = false
     private static var deferRoster = false
     private static var deferred: AccountWorkspaceFixture?
     private static var rotate = false
@@ -36,22 +37,30 @@ private final class AccountWorkspaceFixture: URLProtocol {
     private static var runningOnSuccess = false
     private static var heldSend: AccountWorkspaceFixture?
     private static var holdNextRead = false
+    private static var omitTurnState = false
+    private static var overrideTurnState: String?
     private static var heldRead: (AccountWorkspaceFixture, [String: Any])?
     static func reset(old: Bool = false, deferredRoster: Bool = false, failOnce: Bool = false, admitOnFailure: Bool = false,
-                      delayedRunningFailure: Bool = false) {
+                      delayedRunningFailure: Bool = false, oldGroup: Bool = false) {
         lock.lock(); defer { lock.unlock() }
-        calls = []; oldGateway = old; deferRoster = deferredRoster; deferred = nil; rotate = false
+        calls = []; oldGateway = old; legacyGroupContract = oldGroup; deferRoster = deferredRoster; deferred = nil; rotate = false
         agentFailures = failOnce ? 1 : 0; groupFailures = failOnce ? 1 : 0; sendFailures = failOnce ? 1 : 0; admitted = nil
         busy = false; admitUnconfirmed = admitOnFailure; turnField = 0
         handshakeCount = 0; handshakeLeakedBearer = false
         deferRunningSend = delayedRunningFailure; runningOnSuccess = delayedRunningFailure; heldSend = nil
-        holdNextRead = false; heldRead = nil
+        holdNextRead = false; heldRead = nil; omitTurnState = false; overrideTurnState = nil
     }
     static func captures() -> [Capture] { lock.lock(); defer { lock.unlock() }; return calls }
     static func rotateThread() { lock.lock(); rotate = true; admitted = nil; busy = false; lock.unlock() }
     static func setTurnField(_ mode: Int) { lock.lock(); turnField = mode; lock.unlock() }
+    static func dropAcknowledgedRunningTurn() {
+        lock.lock(); busy = false; admitted = nil; runningOnSuccess = false; turnField = 0; omitTurnState = false; overrideTurnState = nil; lock.unlock()
+    }
     static func identityChecks() -> (Int, Bool) { lock.lock(); defer { lock.unlock() }; return (handshakeCount, handshakeLeakedBearer) }
     static func holdNextGroupRead() { lock.lock(); holdNextRead = true; lock.unlock() }
+    static func exposeIdlePersistedRow(state: String?) {
+        lock.lock(); busy = false; overrideTurnState = state; omitTurnState = state == nil; lock.unlock()
+    }
     static func releaseDelayedRead() -> Bool {
         lock.lock(); let held = heldRead; heldRead = nil; lock.unlock()
         guard let held else { return false }
@@ -74,12 +83,14 @@ private final class AccountWorkspaceFixture: URLProtocol {
          "modelSelection":["instanceId":"managed-fixture","model":"fixture"]]
     }
     private static func agents() -> [String: Any] {
-        ["contractVersion":1,"bots":[bot(chief,"Ken",chief:true),bot(agent,"Research")],"separateAgentCreation":true,
+        var result: [String: Any] = ["contractVersion":1,"bots":[bot(chief,"Ken",chief:true),bot(agent,"Research")],"separateAgentCreation":true,
          "groupConversationSupported":true,"groupResponderModes":["member"],"legacyFleetGroups":false]
+        if !legacyGroupContract { result["durableGroupTurnState"] = true }
+        return result
     }
     private static func descriptor() -> [String: Any] {
         var result: [String: Any] = ["id":group,"name":"Fixture group","createdAt":1,"memberIds":[chief,agent],"threadId":rotate ? rotatedThread : thread,
-         "defaultResponder":["kind":"member","botId":chief],"conversationSupported":true,"responderModes":["member"],"busy":busy]
+         "defaultResponder":["kind":"member","botId":chief],"conversationSupported":true,"responderModes":["member"],"durableGroupTurnState":true,"busy":busy]
         if busy {
             result["busyBotId"] = admitted?["responderId"]
             if turnField == 1 { result["mobileTurnId"] = "77777777-7777-4777-8777-777777777777" }
@@ -132,15 +143,18 @@ private final class AccountWorkspaceFixture: URLProtocol {
         case ("POST","/api/bots"):
             status=201;payload=["bot":Self.bot(Self.chief,"Ken",chief:true)]
         case ("GET","/api/account-groups"):
-            payload=["contractVersion":1,"groups":[Self.descriptor()],"conversationSupported":true,"responderModes":["member"],"legacyFleetGroups":false]
+            payload=["contractVersion":1,"groups":[Self.descriptor()],"conversationSupported":true,"responderModes":["member"],"legacyFleetGroups":false,"durableGroupTurnState":true]
         case ("POST","/api/account-groups"):
             if Self.groupFailures > 0 { Self.groupFailures -= 1;status=500;payload=["error":"fixture_failure"] }
             else { status=201;payload=["group":Self.descriptor()] }
         case ("GET","/api/account-groups/\(Self.group)/messages"):
             var rows: [[String: Any]] = []
             if let admitted=Self.admitted, let id=admitted["sendId"] as? String, let text=admitted["text"] as? String {
-                rows=[ ["id":id,"role":"user","kind":"text","at":1,"text":text] ]
-                if !Self.busy { rows.append(["id":id+"-answer","role":"bot","kind":"text","at":1,"text":"Fixture reply",
+                var user: [String: Any] = ["id":id,"role":"user","kind":"text","at":1,"text":text]
+                if !Self.omitTurnState { user["mobileTurnState"] = Self.overrideTurnState ?? (Self.busy ? "running" : "complete") }
+                rows=[user]
+                let replyAvailable = !Self.busy && !Self.omitTurnState && (Self.overrideTurnState == nil || Self.overrideTurnState == "complete")
+                if replyAvailable { rows.append(["id":id+"-answer","role":"bot","kind":"text","at":1,"text":"Fixture reply",
                         "from":["botId":Self.agent,"name":"Research","color":"cyan"]]) }
             }
             payload=["group":Self.descriptor(),"messages":rows,"hasMore":false]
@@ -156,7 +170,7 @@ private final class AccountWorkspaceFixture: URLProtocol {
             }
         case ("POST","/api/account-groups/\(Self.group)/interrupt"):
             if Self.busy && Self.turnField == 2 && body["turnId"] as? String == Self.admitted?["sendId"] as? String && body["threadId"] as? String == Self.thread {
-                Self.busy=false;payload=["ok":true]
+                Self.busy=false;Self.overrideTurnState="stopped";payload=["ok":true]
             } else { status=409;payload=["error":"turn_changed"] }
         default: status=404;payload=["error":"not_found"]
         }
@@ -195,6 +209,32 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         let legacy = await session.createBot()
         XCTAssertEqual(legacy?.name,"Ken")
         XCTAssertEqual(AccountWorkspaceFixture.captures().last?.path,"/api/bots")
+    }
+    func testOnlyExplicitLedgerTerminalStatesAreDurable() throws {
+        let id="88888888-8888-4888-8888-888888888888"
+        let descriptor: [String: Any] = ["id":AccountWorkspaceFixture.group,"name":"Fixture group","createdAt":1,
+            "memberIds":[AccountWorkspaceFixture.chief,AccountWorkspaceFixture.agent],"threadId":AccountWorkspaceFixture.thread,
+            "defaultResponder":["kind":"member","botId":AccountWorkspaceFixture.chief],"conversationSupported":true,
+            "responderModes":["member"],"durableGroupTurnState":true,"busy":false]
+        for state in ["complete","limited","stopped","interrupted","running","stopping","future-state",nil] as [String?] {
+            var row: [String: Any] = ["id":id,"role":"user","kind":"text","at":1,"text":"Fixture"]
+            row["mobileTurnState"] = state
+            let raw = try JSONSerialization.data(withJSONObject:["group":descriptor,"messages":[row],"hasMore":false])
+            let page = try JSONDecoder().decode(AccountGroupPage.self,from:raw)
+            XCTAssertEqual(page.isTerminalUserTurn(id),state.map { ["complete","limited","stopped","interrupted"].contains($0) } == true)
+            XCTAssertFalse(page.isTerminalUserTurn("different"))
+        }
+    }
+    func testOlderAgentContractCannotAdvertiseGroupConversationWithoutDurableStateCapability() async throws {
+        AccountWorkspaceFixture.reset(oldGroup:true)
+        let (connection,transport,client)=try newClient()
+        defer { transport.invalidateAndCancel(); AccountSharingPreference.forget(connection.id) }
+        let session=Session(fixtureClient:client,fixtureToken:"sb_mobile_fixture_synthetic")
+        let directory=AccountAgentDirectory();let scope=try XCTUnwrap(session.accountWorkspaceScope)
+        await directory.refresh(session,scope:scope)
+        XCTAssertEqual(directory.current(session)?.agents.separateAgentCreation,true)
+        XCTAssertNil(directory.current(session)?.groups)
+        XCTAssertEqual(AccountWorkspaceFixture.captures().map(\.path),["/api/account-agents"],"Do not discover or advertise the unsafe older group contract")
     }
     func testScopedCreationAndGroupChatRetryConsentAndThreadRotation() async throws {
         AccountWorkspaceFixture.reset(failOnce:true)
@@ -334,15 +374,37 @@ final class AccountWorkspaceSessionTests: XCTestCase {
             try await Task.sleep(for:.milliseconds(20))
         }
         await chat.send(retry,session,scope:scope)
-        XCTAssertNil(chat.pending)
-        XCTAssertTrue(chat.draft.isEmpty)
+        XCTAssertEqual(chat.pending,intent,"HTTP 200 with an active own turn is not a durable send receipt")
+        XCTAssertEqual(chat.draft,intent.text)
         XCTAssertEqual(chat.confirmedOwnTurn,intent)
         XCTAssertEqual(chat.group?.mobileTurnId,intent.sendID.uuidString.lowercased())
         XCTAssertTrue(AccountWorkspaceFixture.releaseDelayedRead());await oldRead.value
         XCTAssertTrue(chat.group?.busy == true,"Late idle response must not overwrite the newer active state")
         XCTAssertEqual(chat.confirmedOwnTurn,intent)
+        XCTAssertNil(chat.prepare(session,scope:scope),"Do not retry an acknowledged but still running turn")
+        // A restarted gateway can report no live turn while a persisted row
+        // is still running. Missing/unknown states also cannot settle it.
+        for state in ["running", "stopping", "future-state", nil] as [String?] {
+            AccountWorkspaceFixture.exposeIdlePersistedRow(state:state)
+            await chat.refresh(session,scope:scope)
+            XCTAssertFalse(chat.group?.busy == true)
+            XCTAssertEqual(chat.pending,intent,"Only an explicitly terminal ledger row is durable")
+            XCTAssertEqual(chat.draft,intent.text)
+        }
+        AccountWorkspaceFixture.dropAcknowledgedRunningTurn()
+        await chat.refresh(session,scope:scope)
+        XCTAssertEqual(chat.pending,intent,"A successful duplicate-running receipt can still disappear without charge")
+        XCTAssertEqual(chat.draft,intent.text)
+        XCTAssertTrue(chat.failedSend)
+        XCTAssertTrue(chat.messages.isEmpty)
+        XCTAssertNil(chat.confirmedOwnTurn)
+        let finalRetry=try XCTUnwrap(chat.prepare(session,scope:scope));XCTAssertEqual(finalRetry,intent)
+        await chat.send(finalRetry,session,scope:scope)
+        XCTAssertNil(chat.pending,"Only durable idle exact history settles the pending group message")
+        XCTAssertTrue(chat.draft.isEmpty)
+        XCTAssertEqual(chat.messages.last?.text,"Fixture reply")
         let writes=AccountWorkspaceFixture.captures().filter { $0.method=="POST" && $0.path.hasSuffix("/messages") }
-        XCTAssertEqual(writes.count,2)
+        XCTAssertEqual(writes.count,3)
         XCTAssertTrue(writes.allSatisfy { $0.body["sendId"] as? String == intent.sendID.uuidString.lowercased() && $0.body["text"] as? String == intent.text })
     }
     func testSameIDReplacementDiscardsOldCapabilityAndCannotDispatchOldIntent() async throws {

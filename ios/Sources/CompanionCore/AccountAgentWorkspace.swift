@@ -9,9 +9,10 @@ public struct AccountAgentRoster: Decodable, Sendable {
     public let groupConversationSupported: Bool
     public let groupResponderModes: [String]
     public let legacyFleetGroups: Bool
+    public let durableGroupTurnState: Bool?
 
     public var supported: Bool { contractVersion == 1 && !legacyFleetGroups }
-    public var supportsGroups: Bool { supported && groupConversationSupported && groupResponderModes == ["member"] }
+    public var supportsGroups: Bool { supported && groupConversationSupported && groupResponderModes == ["member"] && durableGroupTurnState == true }
 }
 
 public struct AccountGroupDescriptor: Codable, Hashable, Identifiable, Sendable {
@@ -23,6 +24,7 @@ public struct AccountGroupDescriptor: Codable, Hashable, Identifiable, Sendable 
     public let defaultResponder: GroupResponder
     public let conversationSupported: Bool
     public let responderModes: [String]
+    public let durableGroupTurnState: Bool?
     public let busy: Bool
     public let busyBotId: String?
     /// New gateway field: only an authoritative active turn may be stopped.
@@ -30,7 +32,7 @@ public struct AccountGroupDescriptor: Codable, Hashable, Identifiable, Sendable 
 
     public var supported: Bool {
         AccountWorkspaceContract.validID(id) && AccountWorkspaceContract.validID(threadId) &&
-        AccountWorkspaceContract.validName(name) != nil && conversationSupported && responderModes == ["member"] &&
+        AccountWorkspaceContract.validName(name) != nil && conversationSupported && responderModes == ["member"] && durableGroupTurnState == true &&
         (2...12).contains(memberIds.count) && Set(memberIds).count == memberIds.count &&
         memberIds.allSatisfy(AccountWorkspaceContract.validID) && defaultResponder.kind == "member" &&
         defaultResponder.botId.map(memberIds.contains) == true && busyBotId.map(memberIds.contains) != false &&
@@ -44,8 +46,9 @@ public struct AccountGroupRoster: Decodable, Sendable {
     public let conversationSupported: Bool
     public let responderModes: [String]
     public let legacyFleetGroups: Bool
+    public let durableGroupTurnState: Bool?
     public var supported: Bool {
-        contractVersion == 1 && !legacyFleetGroups && conversationSupported && responderModes == ["member"] &&
+        contractVersion == 1 && !legacyFleetGroups && conversationSupported && responderModes == ["member"] && durableGroupTurnState == true &&
         groups.allSatisfy(\.supported) && Set(groups.map(\.id)).count == groups.count
     }
 }
@@ -55,6 +58,42 @@ public struct AccountGroupPage: Decodable, Sendable {
     public let messages: [Message]
     public let activeLeafId: String?
     public let hasMore: Bool
+    /// Optional authenticated ledger state on group user rows. An absent or
+    /// unknown value is deliberately not a durable receipt, even when the live
+    /// in-memory gateway no longer reports a busy turn.
+    public let userTurnStates: [String: String]
+
+    private enum CodingKeys: String, CodingKey { case group, messages, activeLeafId, hasMore }
+    private struct Wire: Decodable {
+        let message: Message
+        let mobileTurnState: String?
+        private enum CodingKeys: String, CodingKey { case mobileTurnState }
+        init(from decoder: Decoder) throws {
+            message = try Message(from: decoder)
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            mobileTurnState = try? values.decodeIfPresent(String.self, forKey: .mobileTurnState)
+        }
+    }
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        group = try values.decode(AccountGroupDescriptor.self, forKey: .group)
+        activeLeafId = try values.decodeIfPresent(String.self, forKey: .activeLeafId)
+        hasMore = try values.decode(Bool.self, forKey: .hasMore)
+        let rows = try values.decode([Wire].self, forKey: .messages)
+        let decoded = rows.map(\.message)
+        guard Set(decoded.map(\.id)).count == decoded.count else {
+            throw DecodingError.dataCorruptedError(forKey: .messages, in: values, debugDescription: "Duplicate group message identity")
+        }
+        messages = decoded
+        userTurnStates = Dictionary(uniqueKeysWithValues: rows.compactMap { row -> (String, String)? in
+            guard row.message.role == .user, let state = row.mobileTurnState else { return nil }
+            return (row.message.id, state)
+        })
+    }
+
+    public func isTerminalUserTurn(_ id: String) -> Bool {
+        ["complete", "limited", "stopped", "interrupted"].contains(userTurnStates[id] ?? "")
+    }
 }
 
 public struct AccountAgentCreateReceipt: Decodable, Sendable { public let bot: Bot }

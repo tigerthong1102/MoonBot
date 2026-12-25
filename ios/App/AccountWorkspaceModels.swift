@@ -254,17 +254,21 @@ final class AccountGroupConversation: ObservableObject {
                 if let intent = pending, intent.threadID == page.group.threadId,
                    batch.contains(where: { exactUserRow($0, for: intent) }) {
                     confirmedOwnTurn = intent
-                    if !page.group.busy { acknowledge(intent) }
+                    if !page.group.busy, page.isTerminalUserTurn(intent.sendID.uuidString.lowercased()) { acknowledge(intent) }
                 }
                 if let own = confirmedOwnTurn {
                     if page.group.busy, let turn = page.group.mobileTurnId, turn != own.sendID.uuidString.lowercased() {
                         // The authenticated server names a different current turn.
                         confirmedOwnTurn = nil
                     } else if !page.group.busy {
-                        if pending == own || batch.contains(where: { exactUserRow($0, for: own) }) {
-                            // A failed running row may have disappeared: retain
-                            // pending and the exact draft for an idempotent retry.
-                            // A durable idle row settles it and clears Stop.
+                        let ownsDurableRow = page.isTerminalUserTurn(own.sendID.uuidString.lowercased()) &&
+                            batch.contains(where: { exactUserRow($0, for: own) })
+                        if pending == own || ownsDurableRow {
+                            // A failed running row (including a duplicate 200
+                            // receipt) can disappear without a durable reply.
+                            // Keep that exact immutable request and text for an
+                            // explicit retry; only a durable idle row settles it.
+                            if pending == own && !ownsDurableRow { failedSend = true }
                             confirmedOwnTurn = nil
                         }
                         // A late/empty idle snapshot is not proof that an
@@ -308,7 +312,12 @@ final class AccountGroupConversation: ObservableObject {
             }
             guard scope == session.accountWorkspaceScope, activeSend == intent.sendID,
                   self.group?.threadId == intent.threadID else { return }
-            acknowledge(intent)
+            // An idempotent duplicate can answer HTTP 200 while the supplier
+            // is still running and later remove its failed, no-charge row.
+            // Keep the immutable pending request and draft until a fresh,
+            // non-busy exact own history row with explicit terminal ledger
+            // state proves durable admission.
+            confirmedOwnTurn = intent; failedSend = false
             invalidatePendingRead()
             await refresh(session, scope: scope)
         } catch {

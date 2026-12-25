@@ -2059,3 +2059,64 @@ it("does not leak late group deltas after interruption even when supplier finish
     expect(fixture.generations).toHaveLength(1);
   }finally{provider?.finish();await pending?.catch(()=>{});await feed.close()}
 },15000);
+
+it("projects only exact owner group ledger state and never mistakes restart-idle for completed", async () => {
+  const alice=await signIn("durable-alice"),bob=await signIn("durable-bob");
+  const owner="durable-alice";
+  fixture.grant(owner);
+  const ken=(await (await request(alice,"/api/bots")).json()).bots[0];
+  const member=(await (await request(alice,"/api/account-agents",{name:"Research",requestId:randomUUID()})).json()).bot;
+  const create=async name=>(await (await request(alice,"/api/account-groups",{name,memberIds:[ken.id,member.id],requestId:randomUUID()})).json()).group;
+  const group=await create("Team"),other=await create("Other"),path="/api/account-groups/"+group.id;
+  const page=async ()=>(await (await request(alice,path+"/messages")).json());
+  const state=async id=>(await page()).messages.find(m=>m.role==="user" && m.id===id)?.mobileTurnState;
+  expect((await page()).group.durableGroupTurnState).toBe(true);
+  expect((await (await request(alice,"/api/account-agents")).json()).durableGroupTurnState).toBe(true);
+  expect((await (await request(alice,"/api/account-groups")).json()).durableGroupTurnState).toBe(true);
+  const send=async text=>{
+    const msg={threadId:group.threadId,sendId:randomUUID(),text};
+    return {response:await request(alice,path+"/messages",msg),id:msg.sendId};
+  };
+  const complete=await send("Complete question");
+  expect(complete.response.status).toBe(200);expect(await state(complete.id)).toBe("complete");
+  fixture.behavior.finish="length";
+  const limited=await send("Limited question");
+  expect(limited.response.status).toBe(200);expect(await state(limited.id)).toBe("limited");
+  fixture.behavior.finish="stop";fixture.behavior.disconnect=true;
+  const broken=await send("Interrupted question");
+  expect(fixture.ledger.db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?").get(owner,broken.id).state).toBe("interrupted");
+  expect(await state(broken.id)).toBe("interrupted");fixture.behavior.disconnect=false;
+  fixture.behavior.ignoreProviderAbort=true;fixture.behavior.delay=12000;
+  const ready=Promise.withResolvers();fixture.behavior.onProviderStream=ready.resolve;
+  const stopped={threadId:group.threadId,sendId:randomUUID(),text:"Stopped question"};
+  const pending=request(alice,path+"/messages",stopped),provider=await ready.promise;
+  try {
+    expect(await state(stopped.sendId)).toBe("running");
+    expect((await request(alice,path+"/interrupt",{threadId:group.threadId,turnId:stopped.sendId})).status).toBe(200);
+    expect(await state(stopped.sendId)).toBe("stopping");
+  } finally {provider.finish();expect((await pending).status).toBe(200)}
+  expect(await state(stopped.sendId)).toBe("stopped");
+  fixture.behavior.delay=5;fixture.behavior.onProviderStream=undefined;fixture.behavior.ignoreProviderAbort=false;
+  // A crash may leave a fresh durable running row while the next process has no
+  // in-memory controller. Seed that disk state, then actually restart the gateway.
+  const crashId=randomUUID(),mismatchedId=randomUUID(),unknownId=randomUUID(),db=fixture.ledger.db;
+  const insert=db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES(?,?,?,?,?,?)");
+  const bind=db.prepare("INSERT INTO mobile_account_group_turns VALUES(?,?,?,?,?)");
+  insert.run(owner,group.threadId,crashId,"Persisted pending","running",Date.now());
+  bind.run(owner,crashId,group.id,member.id,"Research");
+  insert.run(owner,group.threadId,mismatchedId,"Wrong group binding","complete",Date.now());
+  bind.run(owner,mismatchedId,other.id,member.id,"Research");
+  insert.run(owner,group.threadId,unknownId,"Unknown state","unexpected",Date.now());
+  bind.run(owner,unknownId,group.id,member.id,"Research");
+  await fixture.reopen();
+  expect((await page()).group.busy).toBe(false);
+  expect(await state(crashId)).toBe("running");
+  expect(await state(mismatchedId)).toBeUndefined();
+  expect(await state(unknownId)).toBeUndefined();
+  expect((await request(bob,path+"/messages")).status).toBe(404);
+  fixture.ledger.db.prepare("UPDATE mobile_turns SET created=? WHERE owner=? AND id=?").run(Date.now()-6*60000,owner,crashId);
+  expect(await state(crashId)).toBe("interrupted");
+  const solo=await request(alice,"/api/bots/"+member.id+"/messages",{threadId:member.threadId,sendId:randomUUID(),text:"Solo message"});
+  expect(solo.status).toBe(200);
+  expect((await (await request(alice,"/api/threads/"+member.threadId+"/messages")).json()).messages.every(m=>m.mobileTurnState===undefined)).toBe(true);
+});

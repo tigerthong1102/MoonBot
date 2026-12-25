@@ -12,6 +12,7 @@ data class AccountAgentCapabilities(
     val groupConversationSupported: Boolean,
     val groupResponderModes: List<String>,
     val legacyFleetGroups: Boolean,
+    val durableGroupTurnState: Boolean = false,
 ) {
     val supported: Boolean get() = contractVersion == 1 && groupConversationSupported &&
         groupResponderModes == listOf("member") && !legacyFleetGroups &&
@@ -25,6 +26,7 @@ data class AccountGroups(
     val conversationSupported: Boolean,
     val responderModes: List<String>,
     val legacyFleetGroups: Boolean,
+    val durableGroupTurnState: Boolean = false,
 ) {
     val supported: Boolean get() = contractVersion == 1 && conversationSupported &&
         responderModes == listOf("member") && !legacyFleetGroups &&
@@ -44,6 +46,7 @@ data class AccountGroup(
     val busy: Boolean,
     val busyBotId: String? = null,
     val mobileTurnId: String? = null,
+    val durableGroupTurnState: Boolean = false,
 ) {
     val supported: Boolean get() = AccountAgentRules.id(id) && AccountAgentRules.id(threadId) &&
         AccountAgentRules.name(name) == name && AccountAgentRules.members(memberIds) && conversationSupported &&
@@ -52,15 +55,27 @@ data class AccountGroup(
         (mobileTurnId == null || busy && AccountAgentRules.id(mobileTurnId))
 }
 
+/** Dedicated native group message; the optional persisted ledger state is never inferred from legacy chat fields. */
+@Serializable
+data class AccountGroupMessage(
+    val id: String,
+    val role: Message.Role,
+    val kind: Message.Kind,
+    val at: Double,
+    val text: String? = null,
+    val from: Sender? = null,
+    val mobileTurnState: String? = null,
+)
+
 @Serializable
 data class AccountGroupPage(
     val group: AccountGroup,
-    val messages: List<Message>,
+    val messages: List<AccountGroupMessage>,
     val activeLeafId: String? = null,
     val hasMore: Boolean = false,
 ) {
-    fun matches(expected: AccountGroup): Boolean = group.supported &&
-        group.id == expected.id && group.threadId == expected.threadId
+    fun matches(expected: AccountGroup): Boolean = group.supported && group.durableGroupTurnState &&
+        expected.durableGroupTurnState && group.id == expected.id && group.threadId == expected.threadId
 }
 
 @Serializable
@@ -69,6 +84,16 @@ internal data class AccountCreatedGroup(val group: AccountGroup)
 internal data class AccountGroupReceipt(val ok: Boolean, val threadId: String)
 @Serializable
 internal data class AccountInterruptReceipt(val ok: Boolean)
+
+/** A fresh authenticated history read is required after every presentation or foreground transition. */
+class AccountGroupPresentationGate {
+    private var revision = 0L
+    private var active: Long? = null
+
+    fun begin(): Long = (++revision).also { active = it }
+    fun end() { active = null }
+    fun permits(captured: Long?): Boolean = captured != null && active == captured
+}
 
 /** Live session scope; a disconnect/reconnect or credential rotation invalidates pending operations. */
 data class AccountWorkspaceScope(val connectionId: String, val owner: PhoneTwinOwner, val clientEpoch: Long, val liveEpoch: Long)
@@ -79,6 +104,7 @@ data class AccountAgentWorkspace(
     val historyGeneration: Long,
     val agents: AccountAgentCapabilities,
     val groups: List<AccountGroup>,
+    val durableGroupTurnState: Boolean = false,
 ) {
     fun matches(history: CompanionClient.MobileHistoryScope): Boolean =
         account == history.account && historyGeneration == history.historyGeneration
@@ -93,12 +119,19 @@ data class AccountGroupSend(
     val groupId: String, val threadId: String, val text: String, val responderId: String,
     val sendId: String = UUID.randomUUID().toString(),
 ) {
-    fun admitted(page: AccountGroupPage): Boolean = page.group.id == groupId && page.group.threadId == threadId &&
-        page.messages.any { it.role == Message.Role.USER && it.id == sendId && it.text == text }
+    private fun ownRow(page: AccountGroupPage): AccountGroupMessage? =
+        if (!page.group.durableGroupTurnState || page.group.id != groupId || page.group.threadId != threadId) null else
+            page.messages.singleOrNull { it.role == Message.Role.USER && it.id == sendId }?.takeIf { it.text == text }
 
-    /** Only our own admitted, newest turn can be interrupted; never another device's run. */
-    fun canStop(page: AccountGroupPage): Boolean = admitted(page) && page.group.busy &&
-        page.group.busyBotId == responderId && page.group.mobileTurnId == sendId &&
+    fun admitted(page: AccountGroupPage): Boolean = ownRow(page) != null
+
+    /** Gateway process-local busy state cannot prove durable ledger settlement. */
+    fun terminal(page: AccountGroupPage): Boolean =
+        ownRow(page)?.mobileTurnState in setOf("complete","limited","stopped","interrupted")
+
+    /** Only our own admitted, newest live ledger turn can be interrupted; never another device's run. */
+    fun canStop(page: AccountGroupPage): Boolean = ownRow(page)?.mobileTurnState in setOf("running","stopping") &&
+        page.group.busy && page.group.busyBotId == responderId && page.group.mobileTurnId == sendId &&
         page.messages.lastOrNull { it.role == Message.Role.USER }?.id == sendId
 }
 
@@ -109,4 +142,12 @@ object AccountAgentRules {
     fun name(value: String): String? = value.trim().takeIf { it.isNotEmpty() && it.length <= 80 && !forbidden.containsMatchIn(it) }
     fun members(ids: List<String>): Boolean = ids.size in 2..12 && ids.distinct().size == ids.size && ids.all(::id)
     fun text(value: String): Boolean = value.isNotBlank() && value.toByteArray(Charsets.UTF_8).size <= 8192
+    fun validCreatedAgent(bot: Bot, input: AccountCreateAgent, known: List<Bot>): Boolean =
+        id(bot.id) && id(bot.threadId) && bot.chiefOfStaff == false && bot.name == input.name &&
+            known.none { it.chiefOfStaff == true && (it.id == bot.id || it.id == bot.threadId ||
+                it.threadId == bot.threadId || it.tasks.orEmpty().any { task -> task.threadId == bot.threadId }) }
+
+    fun senderName(message: AccountGroupMessage, group: AccountGroup): String? =
+        message.from?.takeIf { it.botId in group.memberIds && it.name.isNotBlank() }?.name
+
 }

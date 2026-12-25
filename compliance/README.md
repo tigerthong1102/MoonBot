@@ -319,7 +319,9 @@ git diff
 Only package.json, android/app/build.gradle.kts, ios/project.yml and
 server/data-format-released.json may differ. Keep the four changes in one commit.
 The planner retains the published read and write levels. Plan a storage migration separately.
-For the initial transition the published desktop 1.0.2 record supersedes the 1.0.1 source record.
+For the initial transition the published 1.0.2 source supersedes the 1.0.1 source record;
+the planner and guard reject an older publication baseline or an iOS build at or below 26.
+The planner also checks the iOS version and build in the verified prior source.
 
 After committing, run the source guard from the trusted base and the proposed checkout,
 the compliance suite, package version tests, data compatibility tests and normal CI.

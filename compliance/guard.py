@@ -103,8 +103,10 @@ def version_plan(before, new, build, published, policy):
         return tuple(map(int, value.split(b'.')))
 
     old = field(before['package.json'], PRODUCT_MANIFESTS['package.json'], VERSION)
-    # The desktop 1.0.2 builds shipped before their version reached main.
-    require(published == old or (old, published) == (b'1.0.1', b'1.0.2'), 'Unexpected previous version')
+    # Published 1.0.2 (iOS build 26) precedes its version on main.
+    # Never reuse that release even if an older publication ref is supplied.
+    expected_published = b'1.0.2' if old == b'1.0.1' else old
+    require(published == expected_published, 'Unexpected previous version')
     require(number(published) < number(new), 'Expected a newer release')
     result = {}
     for path, template in PRODUCT_MANIFESTS.items():
@@ -122,7 +124,8 @@ def version_plan(before, new, build, published, policy):
     project = before[IOS_PROJECT]
     require(field(project, IOS_VERSION, VERSION) == old, 'iOS version differs')
     prior_build = field(project, IOS_BUILD, BUILD)
-    require(BUILD.fullmatch(build) and int(build) > int(prior_build), 'Increase iOS build')
+    minimum_build = max(int(prior_build), 26 if old == b'1.0.1' else 0)
+    require(BUILD.fullmatch(build) and int(build) > minimum_build, 'Increase iOS build')
     result[IOS_PROJECT] = project.replace(IOS_VERSION % old, IOS_VERSION % new).replace(
         IOS_BUILD % prior_build, IOS_BUILD % build)
 

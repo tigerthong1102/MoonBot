@@ -1,7 +1,8 @@
 """Prepare a single routine version PR on a clean branch cut from origin/main."""
 import argparse
 import json
-from guard import FORMAT_RECORD, ROOT, VERSION_FILES, Guard, git, require, tree, version_plan
+from guard import (BUILD, FORMAT_RECORD, IOS_BUILD, IOS_PROJECT, IOS_VERSION, ROOT, VERSION,
+                   VERSION_FILES, Guard, field, git, require, tree, version_plan)
 
 
 def prepare(version, build, published, write):
@@ -14,6 +15,11 @@ def prepare(version, build, published, write):
     require(all(data == git(ROOT, 'cat-file', 'blob', entries[p][1]) for p, data in before.items()), 'Checkout bytes differ')
     ref = git(ROOT, 'rev-parse', '--verify', '--end-of-options', published + '^{commit}').decode().strip()
     prior = json.loads(git(ROOT, 'show', ref + ':' + FORMAT_RECORD))
+    prior_project = git(ROOT, 'show', ref + ':' + IOS_PROJECT)
+    require(field(prior_project, IOS_VERSION, VERSION) == prior['version'].encode(),
+            'Previous release versions differ')
+    require(BUILD.fullmatch(build.encode()) and int(build) > int(field(prior_project, IOS_BUILD, BUILD)),
+            'Increase iOS build beyond verified previous release')
     current = json.loads(before[FORMAT_RECORD])
     require(all(current[k] == prior[k] for k in ('reads', 'writes')), 'Review the data format transition separately')
     plan = version_plan(before, version.encode(), build.encode(), prior['version'].encode(), Guard().policy)

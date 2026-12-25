@@ -76,12 +76,12 @@ class VersionOnly(unittest.TestCase):
         for version, build in [(b'1.0.01', b'27'), (b'1.0.0', b'27'), (b'1.0.100', b'27'),
                                (b'1.0.3-beta', b'27'), (b'1.0.3', b'18'), (b'1.0.3', b'27\n')]:
             with self.assertRaises(ValueError):
-                version_plan(self.before, version, build, b'1.0.1', self.guard.policy)
+                version_plan(self.before, version, build, b'1.0.2', self.guard.policy)
         for key in ('sha256', 'category', 'evidence', 'versionAnchor'):
             policy = json.loads(json.dumps(self.guard.policy))
             del policy['reviews']['package.json'][key]
             with self.assertRaises(ValueError):
-                version_plan(self.before, b'1.0.3', b'27', b'1.0.1', policy)
+                version_plan(self.before, b'1.0.3', b'27', b'1.0.2', policy)
 
     def test_reverted_dependency_still_fails_history(self):
         self.commit({'package.json': self.before['package.json'] + b'new dependency'})
@@ -97,7 +97,7 @@ class VersionOnly(unittest.TestCase):
         ]:
             files = {**self.before, path: self.before[path].replace(old, replacement)}
             with self.subTest(path=path), self.assertRaises(ValueError):
-                version_plan(files, b'1.0.3', b'27', b'1.0.1', self.guard.policy)
+                version_plan(files, b'1.0.3', b'27', b'1.0.2', self.guard.policy)
         with self.assertRaises(ValueError):
             version_plan(self.before, b'1.0.5', b'28', b'1.0.4', self.guard.policy)
 
@@ -122,15 +122,25 @@ class VersionOnly(unittest.TestCase):
 
     def test_planner_dry_run_and_write_require_clean_current_release_branch(self):
         git(self.repo, 'branch', '-M', 'main')
+        git(self.repo, 'switch', '-qc', 'published/fixture')
+        published = self.commit({
+            FORMAT_RECORD: b'{"version":"1.0.2","writes":1,"reads":2}',
+            IOS_PROJECT: b'    MARKETING_VERSION: "1.0.2"\n    CURRENT_PROJECT_VERSION: "26"\n',
+        })
+        git(self.repo, 'switch', 'main')
         git(self.repo, 'update-ref', 'refs/remotes/origin/main', self.base)
-        def run(write):
+        def run(write, prior=published, build='27'):
             with patch.object(prepare_version, 'ROOT', self.repo), patch.object(
                     prepare_version, 'Guard', return_value=self.guard), patch('builtins.print'):
-                prepare_version.prepare('1.0.3', '27', self.base, write)
+                prepare_version.prepare('1.0.3', build, prior, write)
 
         with self.assertRaisesRegex(ValueError, 'dedicated'):
             run(True)
         git(self.repo, 'switch', '-qc', 'release/fixture')
+        with self.assertRaisesRegex(ValueError, 'Unexpected previous version'):
+            run(False, prior=self.base)
+        with self.assertRaisesRegex(ValueError, 'Increase iOS build'):
+            run(False, build='26')
         run(False)
         self.assertFalse(git(self.repo, 'status', '--porcelain'))
         (self.repo / 'unrelated.txt').write_text('do not overwrite')
@@ -139,11 +149,20 @@ class VersionOnly(unittest.TestCase):
         self.assertFalse(git(self.repo, 'diff'))
         (self.repo / 'unrelated.txt').unlink()
         run(True)
-        expected = version_plan(self.before, b'1.0.3', b'27', b'1.0.1', self.guard.policy)
+        expected = version_plan(self.before, b'1.0.3', b'27', b'1.0.2', self.guard.policy)
         self.assertEqual(expected, {p: (self.repo / p).read_bytes() for p in VERSION_FILES})
         self.commit(expected)
         with self.assertRaisesRegex(ValueError, 'origin/main'):
             run(True)
+
+    def test_known_publication_cannot_be_reused(self):
+        for version, build, published in [
+            (b'1.0.2', b'27', b'1.0.1'),
+            (b'1.0.3', b'27', b'1.0.1'),
+            (b'1.0.3', b'26', b'1.0.2'),
+        ]:
+            with self.subTest(version=version, build=build, published=published), self.assertRaises(ValueError):
+                version_plan(self.before, version, build, published, self.guard.policy)
 
     def test_unknown_format_fields_cannot_be_dropped(self):
         for fields in [{'future': 1}, {'published': {'future': 1}}]:

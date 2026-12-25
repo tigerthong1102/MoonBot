@@ -11,7 +11,14 @@ struct HomeChats: View {
     var body: some View {
         let snapshot = store.snapshot(session.state, includeRooms: !session.isMobileAccount,
                                       now: now.timeIntervalSince1970 * 1_000)
-        let entries = snapshot.recentChats
+        let entries = snapshot.recentChats.filter { entry in
+            // The empty canonical mobile Chief thread already has the primary Home composer.
+            guard session.isMobileAccount, let chief = session.homeChief,
+                  entry.thread == chief.id, chief.threadId == chief.id,
+                  case let .bot(bot) = entry.parent, bot.id == chief.id,
+                  session.state.messages[entry.thread] != nil else { return true }
+            return !session.state.visibleTranscript(forThread: entry.thread).isEmpty
+        }
         HStack {
             if entries.count > 1 {
                 Text("Recent chats", tableName: "ThreadShortcuts")
@@ -48,6 +55,12 @@ private struct HomeChatRow: View {
     var body: some View {
         if let chat = entry.parent.projected(in: session.state, forThread: entry.thread) {
             let date = Date(timeIntervalSince1970: entry.lastActivity / 1_000)
+            let displayTitle: String = {
+                if case let .bot(bot) = chat {
+                    return HomeChatLaunch.displayThreadTitle(entry.title, threadID: entry.thread, bot: bot, mobile: session.isMobileAccount)
+                }
+                return entry.title
+            }()
             let preview = session.state.messages[entry.thread] == nil ? "" :
                 rosterPreview(session.state.visibleTranscript(forThread: entry.thread), detail: activity)
             NavigationLink(value: chat) {
@@ -55,7 +68,7 @@ private struct HomeChatRow: View {
                     ChatAvatarView(chat: chat, size: 44).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(verbatim: entry.title).font(.body.weight(.semibold))
+                            Text(verbatim: displayTitle).font(.body.weight(.semibold))
                                 .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                             Spacer(minLength: 6)
                             if entry.lastActivity > 0 && !textSize.isAccessibilitySize {
@@ -64,7 +77,7 @@ private struct HomeChatRow: View {
                             }
                         }
                         HStack(spacing: 6) {
-                            if entry.title != chat.name {
+                            if displayTitle != chat.name {
                                 Text(verbatim: chat.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                             }
                             if chat.unread {

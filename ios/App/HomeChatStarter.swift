@@ -72,6 +72,17 @@ struct HomeChatLaunch: Hashable {
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
+    static func legacyRootDisplayTitle(_ title: String, threadID: String, botID: String,
+                                       botName: String, botTitle: String, isChief: Bool, mobile: Bool) -> String {
+        guard mobile, isChief, threadID == botID, title == "StartupBot", botName == "Ken", botTitle == "CEO" else { return title }
+        return botName
+    }
+
+    static func displayThreadTitle(_ title: String, threadID: String, bot: Bot, mobile: Bool) -> String {
+        legacyRootDisplayTitle(title, threadID: threadID, botID: bot.id, botName: bot.name,
+                               botTitle: bot.title, isChief: bot.chiefOfStaff == true, mobile: mobile)
+    }
+
     static func requiresReview(draft: String, bound: Context?, current: Context?) -> Bool {
         !draft.isEmpty && bound != current
     }
@@ -143,18 +154,22 @@ struct HomeChatStarter: View {
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
                         }
-                        if let selected = chief.tasks?.first(where: { $0.threadId == chief.threadId }),
-                           selected.localizedDisplayTitle != chief.name {
-                            Text(verbatim: selected.localizedDisplayTitle)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                        if let selected = chief.tasks?.first(where: { $0.threadId == chief.threadId }) {
+                            let title = HomeChatLaunch.displayThreadTitle(selected.localizedDisplayTitle, threadID: selected.threadId,
+                                                                         bot: chief, mobile: session.isMobileAccount)
+                            if title != chief.name {
+                                Text(verbatim: title)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
                         }
                     }
                     Spacer(minLength: 4)
                     NavigationLink(value: chat) {
                         Image(systemName: "bubble.left")
                             .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Chat")
@@ -175,10 +190,12 @@ struct HomeChatStarter: View {
                     } label: {
                         Image(systemName: "arrow.clockwise")
                             .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(session.status == .connecting || session.status == .unauthorized)
                     .accessibilityLabel("Retry")
+                    .accessibilityIdentifier("home-chat-retry")
                 }
             }
             HStack(alignment: .bottom, spacing: 8) {
@@ -197,6 +214,7 @@ struct HomeChatStarter: View {
                         .frame(width: 34, height: 34)
                         .background(Circle().fill(canLaunch ? Color.accentColor : Color.secondary.opacity(0.13)))
                         .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(!canLaunch)
@@ -221,6 +239,8 @@ struct HomeChatStarter: View {
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20))
         .padding(.horizontal, CompanionLayout.listInset)
         .padding(.vertical, CompanionLayout.rowGap)
+        // A semantic container keeps its own identifier off the editable field and buttons.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-chat-starter")
         .onAppear { launching = false }
     }

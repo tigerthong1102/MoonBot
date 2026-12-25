@@ -78,6 +78,22 @@ final class LocalChatDraftTests: XCTestCase {
     }
 
     @MainActor
+    func testOnlyAuthoritativeLegacyMobileRootUsesKenDisplayTitle() {
+        typealias Launch = HomeChatLaunch
+        func title(_ value: String = "StartupBot", thread: String = "root", name: String = "Ken",
+                   role: String = "CEO", chief: Bool = true, mobile: Bool = true) -> String {
+            Launch.legacyRootDisplayTitle(value, threadID: thread, botID: "root", botName: name,
+                                         botTitle: role, isChief: chief, mobile: mobile)
+        }
+        XCTAssertEqual(title(), "Ken")
+        XCTAssertEqual(title("My tasks"), "My tasks")
+        XCTAssertEqual(title(thread: "child"), "StartupBot")
+        XCTAssertEqual(title(name: "My assistant"), "StartupBot")
+        XCTAssertEqual(title(role: "", chief: false), "StartupBot")
+        XCTAssertEqual(title(mobile: false), "StartupBot")
+    }
+
+    @MainActor
     func testPermissionContinuesOnlyTheOriginalSendOnce() throws {
         typealias Approval = ChatView.SendApproval
         let revision = UUID()

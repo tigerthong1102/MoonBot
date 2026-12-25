@@ -386,7 +386,11 @@ final class ThreadNavigationUITests: XCTestCase {
         for empty in [false, true] {
             let app = launchPreview(standalone: true, computerHelp: true, home: true, quietHome: true, emptyHome: empty)
             if empty {
-                XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "home-chat-starter").firstMatch.waitForExistence(timeout: 5))
+                let starter = app.descendants(matching: .any).matching(identifier: "home-chat-starter")
+                XCTAssertTrue(starter.firstMatch.waitForExistence(timeout: 5))
+                XCTAssertEqual(starter.count, 1)
+                XCTAssertTrue(app.textFields["home-chat-input"].exists)
+                XCTAssertTrue(app.buttons["home-chat-send"].exists)
             } else {
                 XCTAssertTrue(app.buttons["home-thread.preview-help"].waitForExistence(timeout: 5))
             }
@@ -412,6 +416,34 @@ final class ThreadNavigationUITests: XCTestCase {
             XCTAssertTrue(app.buttons["Unlock chat"].waitForExistence(timeout: 5))
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testMissingChiefKeepsHomeDraftAndExposesDistinctAccessibleControls() {
+        let app = launchPreview(standalone: true, home: true)
+        let input = app.textFields["home-chat-input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        let send = app.buttons["home-chat-send"]
+        let retry = app.buttons["home-chat-retry"]
+        for control in [send, retry] {
+            XCTAssertTrue(control.exists)
+            XCTAssertGreaterThanOrEqual(control.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        }
+        XCTAssertFalse(send.isEnabled)
+        let draft = "Offline QA draft 42"
+        input.tap()
+        input.typeText(draft)
+        XCTAssertEqual(input.value as? String, draft)
+        XCTAssertFalse(send.isEnabled, "An unassigned Chief must not receive this draft")
+        app.buttons["open-roster-search"].tap()
+        XCTAssertTrue(app.textFields["roster-search"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertEqual(input.value as? String, draft)
+        app.tabBars.buttons["Connect"].tap()
+        XCTAssertTrue(app.buttons["hub-apps"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertEqual(input.value as? String, draft)
     }
 
     @MainActor

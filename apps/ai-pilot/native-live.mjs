@@ -9,9 +9,9 @@ export function nativeLive(historyGeneration) {
     const group = subscribers.get(owner);
     if (group) group.revision++;
   }
-  function startTurn(owner, thread, id, controller, instance, generation) {
+  function startTurn(owner, thread, id, controller, instance, generation, sender) {
     const active = turns.get(owner) ?? new Map();
-    const turn = { id, instance, controller, generation, text:"" };
+    const turn = { id, instance, controller, generation, text:"",sender };
     turns.set(owner,active);
     active.set(thread,turn);
     changed(owner);
@@ -59,7 +59,7 @@ export function nativeLive(historyGeneration) {
           if (turn.generation !== historyGeneration(owner) || turn.controller.signal.aborted || active.get(thread) !== turn) continue;
           const offset = offsets.get(thread) ?? 0;
           const delta = turn.text.slice(offset);
-          write({kind:"runtime",event:{type:"content.delta",threadId:thread,mobileTurnId:turn.id,streamKind:"assistant_text",delta}});
+          write({kind:"runtime",event:{type:"content.delta",threadId:thread,mobileTurnId:turn.id,streamKind:"assistant_text",delta,...(turn.sender?{from:turn.sender}:{})}});
           offsets.set(thread,turn.text.length);
         }
       } catch { close(); }

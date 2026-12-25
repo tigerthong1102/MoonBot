@@ -18,7 +18,7 @@ export function mobileTranscript(db, owner, {thread,before,photo}) {
   if (before && !db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND (?=0 OR answer<>'')")
     .get(owner,thread,before.replace(/-answer$/, ""),Number(before.endsWith("-answer")))) return null;
   const page=nativeHistory(db).threadPage(owner,thread,{hash:""},20,before);
-  for (const row of page.messages) if (row.role==="bot") row.from={name:mobileBotName(item.title)};
+  for (const row of page.messages) if (row.role==="bot" && !row.from) row.from={name:mobileBotName(item.title)};
   const result=transcriptPage(page.messages,page.hasMore);
   const pin=db.prepare("SELECT provider FROM mobile_byok_threads WHERE owner=? AND thread=?").get(owner,thread);
   return pin ? {...result,personal:true} : result;

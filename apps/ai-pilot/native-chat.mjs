@@ -17,6 +17,29 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
   const live = nativeLive(historyGeneration);
   const { changed, startTurn } = live;
   db.exec(`
+    CREATE TABLE IF NOT EXISTS mobile_account_agents(
+      owner TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('chief','agent')),
+      created INTEGER NOT NULL,request_id TEXT,PRIMARY KEY(owner,id),UNIQUE(owner,request_id));
+    CREATE UNIQUE INDEX IF NOT EXISTS mobile_account_one_chief ON mobile_account_agents(owner) WHERE role='chief';
+    CREATE TABLE IF NOT EXISTS mobile_account_groups(
+      owner TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,created INTEGER NOT NULL,request_id TEXT NOT NULL,
+      PRIMARY KEY(owner,id),UNIQUE(owner,request_id));
+    CREATE TABLE IF NOT EXISTS mobile_account_group_members(
+      owner TEXT NOT NULL,group_id TEXT NOT NULL,agent_id TEXT NOT NULL,position INTEGER NOT NULL,
+      PRIMARY KEY(owner,group_id,agent_id),UNIQUE(owner,group_id,position),
+      FOREIGN KEY(owner,group_id) REFERENCES mobile_account_groups(owner,id) ON DELETE CASCADE,
+      FOREIGN KEY(owner,agent_id) REFERENCES mobile_account_agents(owner,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS mobile_account_group_defaults(
+      owner TEXT NOT NULL,group_id TEXT NOT NULL,responder_id TEXT NOT NULL,PRIMARY KEY(owner,group_id),
+      FOREIGN KEY(owner,group_id,responder_id) REFERENCES mobile_account_group_members(owner,group_id,agent_id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS mobile_account_group_threads(
+      owner TEXT NOT NULL,group_id TEXT NOT NULL,thread TEXT NOT NULL,PRIMARY KEY(owner,group_id),UNIQUE(owner,thread),
+      FOREIGN KEY(owner,group_id) REFERENCES mobile_account_groups(owner,id) ON DELETE CASCADE,
+      FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS mobile_account_group_turns(
+      owner TEXT NOT NULL,id TEXT NOT NULL,group_id TEXT NOT NULL,responder_id TEXT NOT NULL,responder_name TEXT NOT NULL,
+      PRIMARY KEY(owner,id),FOREIGN KEY(owner,id) REFERENCES mobile_turns(owner,id) ON DELETE CASCADE,
+      FOREIGN KEY(owner,group_id) REFERENCES mobile_account_groups(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_thread_instances(owner TEXT NOT NULL,thread TEXT NOT NULL,instance TEXT NOT NULL UNIQUE,
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_task_groups(owner TEXT NOT NULL,thread TEXT NOT NULL,bot TEXT NOT NULL,
@@ -97,13 +120,24 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
   const requestStop = db.prepare(`UPDATE mobile_turns SET state='stopping' WHERE owner=? AND thread=? AND id=? AND state IN ('running','stopping')
     AND EXISTS (SELECT 1 FROM mobile_native_turn_instances i WHERE i.owner=mobile_turns.owner AND i.id=mobile_turns.id AND i.instance=?)`);
   const assign = db.prepare("INSERT INTO mobile_native_task_groups VALUES (?,?,?)");
+  const profile = (owner,id) => db.prepare("SELECT id,name,role,created,request_id FROM mobile_account_agents WHERE owner=? AND id=?").get(owner,id);
+  const chief = owner => db.prepare("SELECT id,name,role,created FROM mobile_account_agents WHERE owner=? AND role='chief'").get(owner);
+  const profiles = owner => db.prepare("SELECT id,name,role,created FROM mobile_account_agents WHERE owner=? ORDER BY created,id").all(owner);
+  const requestUUID = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+  function validName(value) {
+    if (typeof value !== "string" || !value.trim() || value.trim().length > 80 ||
+        /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value)) throw new Fault(400,"invalid_name");
+    return value.trim();
+  }
   function roster(owner) {
     const groups = new Map();
     const parent = new Map(db.prepare("SELECT thread,bot FROM mobile_native_task_groups WHERE owner=?").all(owner).map(row => [row.thread,row.bot]));
     const preferences = new Map(db.prepare("SELECT thread,value FROM mobile_native_task_preferences WHERE owner=?").all(owner).map(row => [row.thread,JSON.parse(row.value)]));
-    const threads = lists.all(owner);
+    // Group threads have their own authority, never assign them to a bot or expose
+    // them as a normal agent conversation.
+    const threads = lists.all(owner).filter(t=>!groupForThread(owner,t.id));
     const knownBots = new Set(parent.values());
-    const home = parent.values().next().value ?? threads.at(-1)?.id;
+    const home = chief(owner)?.id ?? parent.values().next().value ?? threads.at(-1)?.id;
     for (const thread of threads) {
       thread.preferences = preferences.get(thread.id) ?? {};
       const until = thread.preferences.snoozedUntil;
@@ -112,6 +146,15 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       if (!parent.has(thread.id)) assign.run(owner,thread.id,id);
       if (!groups.has(id)) groups.set(id,[]);
       groups.get(id).push(thread);
+    }
+    // Explicit profiles survive a user's erase-conversation-history action.
+    // Reopen a real empty thread for them, never promote another agent to Chief.
+    for (const p of profiles(owner)) {
+      if (!groups.has(p.id)) {
+        const tasks = [];
+        addTask(owner,p.id,tasks,p.name);
+        groups.set(p.id,tasks);
+      }
     }
     return groups;
   }
@@ -154,6 +197,71 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     threads.unshift(thread);
     return thread;
   }
+  function ensureChief(owner,groups) {
+    const saved = chief(owner);
+    if (saved) return saved;
+    if (!groups.size) {
+      const tasks = [];
+      const root = addTask(owner,null,tasks);
+      groups.set(root.id,tasks);
+    }
+    if (groups.size !== 1) throw new Fault(409,"chief_unverified");
+    const [id,tasks] = groups.entries().next().value;
+    const root = tasks.find(t=>t.id===id);
+    if (!root) throw new Fault(409,"chief_unverified");
+    db.prepare("INSERT INTO mobile_account_agents VALUES(?,?,?,?,?,NULL)")
+      .run(owner,id,mobileBotName(root.title),"chief",root.updated);
+    return chief(owner);
+  }
+  function identityForThread(owner,thread) {
+    const id = membership.get(owner,thread)?.bot;
+    return id ? profile(owner,id) : null;
+  }
+  function groupForThread(owner,thread) {
+    return db.prepare("SELECT group_id AS id FROM mobile_account_group_threads WHERE owner=? AND thread=?").get(owner,thread);
+  }
+  function groupMembers(owner,id) {
+    return db.prepare("SELECT agent_id FROM mobile_account_group_members WHERE owner=? AND group_id=? ORDER BY position").all(owner,id).map(r=>r.agent_id);
+  }
+  function defaultResponder(owner,id,members) {
+    const saved = db.prepare("SELECT responder_id FROM mobile_account_group_defaults WHERE owner=? AND group_id=?").get(owner,id)?.responder_id;
+    if (saved && members.includes(saved)) return saved;
+    if (!members.length) throw new Fault(409,"group_unavailable");
+    db.prepare("INSERT OR REPLACE INTO mobile_account_group_defaults VALUES(?,?,?)").run(owner,id,members[0]);
+    return members[0];
+  }
+  function groupThread(owner,row,responder) {
+    let thread = db.prepare("SELECT thread FROM mobile_account_group_threads WHERE owner=? AND group_id=?").get(owner,row.id)?.thread;
+    if (!thread) {
+      const fresh = create(owner,row.name);
+      thread = fresh.id;
+      models.save.run(owner,thread,botDefault(owner,responder,models.readCatalog()));
+      db.prepare("INSERT INTO mobile_account_group_threads VALUES(?,?,?)").run(owner,row.id,thread);
+    }
+    return thread;
+  }
+  function accountGroup(owner,row) {
+    const memberIds = groupMembers(owner,row.id);
+    const responder = defaultResponder(owner,row.id,memberIds);
+    const threadId = groupThread(owner,row,responder);
+    const active = visibleTurn(owner,threadId);
+    return {id:row.id,name:row.name,createdAt:row.created,memberIds,threadId,
+      defaultResponder:{kind:"member",botId:responder},conversationSupported:true,
+      responderModes:["member"],busy:Boolean(active),...(active?.sender?{busyBotId:active.sender.botId}: {})};
+  }
+  function requireGroupRun(owner,thread,run) {
+    const group = groupForThread(owner,thread);
+    if (!group || !run || run.groupId!==group.id ||
+        !groupMembers(owner,group.id).includes(run.responderId)) throw new Fault(409,"group_changed");
+    const responder=profile(owner,run.responderId);
+    if (!responder) throw new Fault(404,"not_found");
+    return responder;
+  }
+  function recordGroupTurn(owner,thread,id,run) {
+    const responder=requireGroupRun(owner,thread,run);
+    db.prepare("INSERT INTO mobile_account_group_turns VALUES(?,?,?,?,?)").run(owner,id,run.groupId,responder.id,responder.name);
+    return {botId:responder.id,name:responder.name,color:"cyan"};
+  }
   const currentInstance = db.prepare(`SELECT 1 FROM mobile_turns t JOIN mobile_native_turn_instances i USING(owner,id)
     WHERE t.owner=? AND t.thread=? AND t.id=? AND t.state IN ('running','stopping') AND i.instance=?`);
   function visibleTurn(owner, thread) {
@@ -167,8 +275,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     const thread = threads.find(t => t.id === selected?.thread) ?? threads[0];
     const root = threads.find(t => t.id === id) ?? thread;
     const config = models.readCatalog();
-    const authoritativeChief = singleGroup && threads.some(t => t.id === id);
-    return { id, threadId:thread.id, name:authoritativeChief ? mobileBotName(root.title) : root.title, title:authoritativeChief ? MOBILE_TITLE : "", chiefOfStaff:authoritativeChief, description:"",
+    const saved = profile(owner,id);
+    const authoritativeChief = saved ? saved.role === "chief" : !chief(owner) && singleGroup && threads.some(t => t.id === id);
+    return { id, threadId:thread.id, name:saved?.name ?? (authoritativeChief ? mobileBotName(root.title) : root.title), title:authoritativeChief ? MOBILE_TITLE : "", chiefOfStaff:authoritativeChief, description:"",
       notifications:false, unread:false, color:"cyan", createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
       tasks:threads.map(t => {
         const turn = visibleTurn(owner,t.id);
@@ -214,10 +323,122 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       json(200,{hits:search(owner,query.get("q"),limit,roster(owner))});
       return;
     }
+    if (path === "/api/account-agents" && (get || post)) {
+      const groups = roster(owner);
+      if (get) {
+        if (!groups.size) {
+          const tasks = [];
+          const root = addTask(owner,null,tasks);
+          groups.set(root.id,tasks);
+        }
+        json(200,{contractVersion:1,bots:Array.from(groups,([id,threads])=>bot(owner,id,threads,limit,session,groups.size===1)),
+          separateAgentCreation:!!chief(owner) || (groups.size===1 && Array.from(groups).every(([id,tasks])=>tasks.some(t=>t.id===id))),
+          groupConversationSupported:true,groupResponderModes:["member"],legacyFleetGroups:false});
+        return;
+      }
+      if (!body || Object.keys(body).some(k=>!["name","requestId"].includes(k)) || !requestUUID(body.requestId))
+        throw new Fault(400,"invalid_agent");
+      const name = validName(body.name), requestId = body.requestId.toLowerCase();
+      const existing = db.prepare("SELECT id,name FROM mobile_account_agents WHERE owner=? AND request_id=?").get(owner,requestId);
+      if (existing) {
+        if (existing.name !== name) throw new Fault(409,"request_conflict");
+        json(200,{bot:bot(owner,existing.id,groups.get(existing.id),limit,session,false)});
+        return;
+      }
+      ensureChief(owner,groups);
+      if (profiles(owner).length >= 20) throw new Fault(409,"agent_limit");
+      const tasks = [];
+      const root = addTask(owner,null,tasks,name);
+      db.prepare("INSERT INTO mobile_account_agents VALUES(?,?,?,?,?,?)")
+        .run(owner,root.id,name,"agent",root.updated,requestId);
+      changed(owner);
+      json(201,{bot:bot(owner,root.id,tasks,limit,session,false)});
+      return;
+    }
+    // New account-group contract is independent of legacy fleet groups. It
+    // requires an explicit send ID and routes only one chosen member per turn.
+    if (path === "/api/account-groups" && (get || post)) {
+      if (get) {
+        const rows = db.prepare("SELECT id,name,created FROM mobile_account_groups WHERE owner=? ORDER BY created,id").all(owner);
+        json(200,{contractVersion:1,groups:rows.map(row=>accountGroup(owner,row)),conversationSupported:true,responderModes:["member"],legacyFleetGroups:false});
+        return;
+      }
+      if (!body || Object.keys(body).some(k=>!["name","memberIds","requestId","defaultResponderId"].includes(k)) ||
+          !requestUUID(body.requestId) || !Array.isArray(body.memberIds) ||
+          body.memberIds.length < 2 || body.memberIds.length > 12 ||
+          new Set(body.memberIds).size !== body.memberIds.length || !body.memberIds.every(requestUUID))
+        throw new Fault(400,"invalid_group");
+      const name = validName(body.name), requestId = body.requestId.toLowerCase();
+      const responder = body.defaultResponderId ?? body.memberIds[0];
+      if (!body.memberIds.includes(responder)) throw new Fault(400,"invalid_responder");
+      const existing = db.prepare("SELECT id,name,created FROM mobile_account_groups WHERE owner=? AND request_id=?").get(owner,requestId);
+      if (existing) {
+        const room = accountGroup(owner,existing);
+        if (room.name !== name || room.defaultResponder.botId!==responder || JSON.stringify(room.memberIds)!==JSON.stringify(body.memberIds))
+          throw new Fault(409,"request_conflict");
+        json(200,{group:room}); return;
+      }
+      if (!body.memberIds.every(id=>profile(owner,id))) throw new Fault(404,"not_found");
+      if (db.prepare("SELECT count(*) n FROM mobile_account_groups WHERE owner=?").get(owner).n>=30)
+        throw new Fault(409,"group_limit");
+      const row = {id:randomUUID(),name,created:Date.now()};
+      db.prepare("INSERT INTO mobile_account_groups VALUES(?,?,?,?,?)").run(owner,row.id,name,row.created,requestId);
+      const insert = db.prepare("INSERT INTO mobile_account_group_members VALUES(?,?,?,?)");
+      body.memberIds.forEach((id,i)=>insert.run(owner,row.id,id,i));
+      db.prepare("INSERT INTO mobile_account_group_defaults VALUES(?,?,?)").run(owner,row.id,responder);
+      const group=accountGroup(owner,row);
+      changed(owner);
+      json(201,{group});
+      return;
+    }
+    const groupRoute=/^\/api\/account-groups\/([\da-fA-F-]{36})\/(messages|interrupt|export)$/.exec(path);
+    if (groupRoute) {
+      const [,id,action]=groupRoute;
+      const row=db.prepare("SELECT id,name,created FROM mobile_account_groups WHERE owner=? AND id=?").get(owner,id);
+      if (!row) throw new Fault(404,"not_found");
+      const room=accountGroup(owner,row), thread=room.threadId;
+      if (get && action==="export") {
+        return exportTranscript(owner,{id:thread,title:room.name},session,query.get("format")??"markdown",res);
+      }
+      if (get && action==="messages") {
+        json(200,{group:room,...threadPage(owner,thread,session,limit,query.get("before"),query.get("around"))});
+        return;
+      }
+      if (!post || action==="export") throw new Fault(404,"not_found");
+      if (!body || body.threadId!==thread) throw new Fault(409,"group_changed");
+      if (action==="interrupt") {
+        if (!requestUUID(body.turnId) || Object.keys(body).some(k=>!["threadId","turnId"].includes(k))) throw new Fault(400,"invalid_request");
+        const turn=live.turn(owner,thread);
+        if (turn && turn.id===body.turnId) {
+          if (!requestStop.run(owner,thread,body.turnId,turn.instance).changes) throw new Fault(409,"turn_changed");
+          turn.controller.abort();
+        } else if (!db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND state IN ('stopping','stopped','complete','limited','interrupted')").get(owner,thread,body.turnId))
+          throw new Fault(409,"turn_changed");
+        json(200,{ok:true});return;
+      }
+      if (Object.keys(body).some(k=>!["threadId","text","sendId","responderId"].includes(k)) ||
+          !requestUUID(body.sendId) || typeof body.text!=="string" || !body.text.trim() || Buffer.byteLength(body.text)>8192)
+        throw new Fault(400,"invalid_message");
+      const responderId=body.responderId??room.defaultResponder.botId;
+      const run={groupId:id,responderId};
+      const responder=requireGroupRun(owner,thread,run);
+      const previous=db.prepare("SELECT thread,prompt,state FROM mobile_turns WHERE owner=? AND id=?").get(owner,body.sendId);
+      if (previous) {
+        const prior=db.prepare("SELECT group_id,responder_id FROM mobile_account_group_turns WHERE owner=? AND id=?").get(owner,body.sendId);
+        if (prior?.group_id===id && prior.responder_id===responderId && previous.thread===thread &&
+            previous.prompt===body.text && ["running","complete","limited","stopping","stopped"].includes(previous.state)) {
+          json(200,{ok:true,threadId:thread});return;
+        }
+        throw new Fault(409,"request_exists");
+      }
+      return {account:owner,thread,id:body.sendId,prompt:body.text,save:true,provider:"managed",
+        runtime:"text",model:botDefault(owner,responder.id,models.readCatalog()),groupRun:run};
+    }
     if (path === "/api/bots" && (post || get)) {
       const groups = roster(owner);
       if (post || !groups.size) {
-        const [home,threads] = groups.entries().next().value ?? [null,[]];
+        const saved = chief(owner)?.id;
+        const [home,threads] = saved && groups.has(saved) ? [saved,groups.get(saved)] : groups.entries().next().value ?? [null,[]];
         const thread = addTask(owner,home,threads);
         const id = home ?? thread.id;
         groups.set(id,threads);
@@ -230,6 +451,8 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     if (!match) throw new Fault(404,"not_found");
     const [,kind,id,action,taskId] = match;
     if (kind === "threads" && get && !taskId && (action === "messages" || action === "export")) {
+      // Standalone group reads have a dedicated authorization/descriptor contract.
+      if (groupForThread(owner,id)) throw new Fault(404,"not_found");
       const thread = lists.all(owner).find(t => t.id === id);
       if (!thread) throw new Fault(404,"not_found");
       if (action === "export") return exportTranscript(owner,thread,session,query.get("format") ?? "markdown",res);
@@ -237,6 +460,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       return;
     }
     if (kind === "threads" && post && action === "respond" && !taskId) {
+      if (groupForThread(owner,id)) throw new Fault(404,"not_found");
       const pending = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND owner=? AND thread=? AND expires>?")
         .get(session.hash,owner,id,Date.now());
       if (!pending || body.requestId !== choiceRequestId(pending) || body.behavior !== "answer") throw new Fault(409,"desktopUnconfirmed");
@@ -427,5 +651,5 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     });
     changed(owner);
   }
-  return { environment, route, roster, requireThreadScope, changed, startTurn, allowsDrafts, choose, received, offerTransfer, requireCurrentTransfer, offerWallet, clearChoice };
+  return { environment, route, roster, identityForThread, groupForThread, requireGroupRun, recordGroupTurn, requireThreadScope, changed, startTurn, allowsDrafts, choose, received, offerTransfer, requireCurrentTransfer, offerWallet, clearChoice };
 }

@@ -13,14 +13,23 @@ export function choiceRequestId(choice) {
 export function nativeHistory(db) {
   const latestTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? ORDER BY created DESC,id DESC LIMIT 1");
   const cursorTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? AND id=?");
+  const groupTurns = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_account_group_turns'").get();
   const precedingTurns = db.prepare(`SELECT t.id,t.prompt,t.answer,t.created,u.model,
+    ${groupTurns ? "gt.responder_id,gt.responder_name," : "NULL AS responder_id,NULL AS responder_name,"}
     t.state='computer_needed' AND NOT EXISTS (
       SELECT 1 FROM mobile_handoff_attempts a WHERE a.owner=t.owner AND a.source=t.id AND a.received=1
     ) AS computerNeeded FROM mobile_turns t
     LEFT JOIN mobile_byok_usage u ON u.owner=t.owner AND u.id=t.id AND u.provider='openai-direct'
+    ${groupTurns ? "LEFT JOIN mobile_account_group_turns gt ON gt.owner=t.owner AND gt.id=t.id" : ""}
     WHERE t.owner=? AND t.thread=? AND (t.created,t.id)<=(?,?)
     ORDER BY t.created DESC,t.id DESC LIMIT ?`);
+  // Account transcript readers may open a pre-migration snapshot.
+  const profileSender = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_account_agents'").get()
+    ? db.prepare(`SELECT a.id AS botId,a.name FROM mobile_native_task_groups g
+      JOIN mobile_account_agents a ON a.owner=g.owner AND a.id=g.bot WHERE g.owner=? AND g.thread=?`) : null;
   function threadPage(owner, thread, session, limit, before, around) {
+    const sender = profileSender?.get(owner,thread);
+    const from = sender ? {from:{...sender,color:"cyan"}} : {};
     const latest = latestTurn.get(owner,thread);
     let choice = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND owner=? AND thread=? AND expires>?").get(session.hash,owner,thread,Date.now());
     const options = choice && JSON.parse(choice.devices);
@@ -48,7 +57,8 @@ export function nativeHistory(db) {
       parentId = user.id;
       if (turn.answer) {
         parentId = turn.id + "-answer";
-        messages.push({ ...source,id:parentId, parentId:user.id, role:"bot", kind:"text", text:turn.answer, at:turn.created, computerNeeded:Boolean(turn.computerNeeded) });
+        const speaker=turn.responder_id?{from:{botId:turn.responder_id,name:turn.responder_name,color:"cyan"}}:from;
+        messages.push({ ...source,...speaker,id:parentId, parentId:user.id, role:"bot", kind:"text", text:turn.answer, at:turn.created, computerNeeded:Boolean(turn.computerNeeded) });
       }
     }
     if (choice && (!anchor || anchor === choiceId)) messages.push({ id:choiceId, parentId, role:"bot",kind:"options",at:choice.expires-120000,
@@ -69,7 +79,7 @@ export function nativeHistory(db) {
     const pattern = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"iu");
     const threads = new Map();
     for (const [botId,tasks] of groups) {
-      const name = mobileBotName((tasks.find(t => t.id === botId) ?? tasks[0]).title);
+      const name = profileSender?.get(owner,tasks[0].id)?.name ?? mobileBotName((tasks.find(t => t.id === botId) ?? tasks[0]).title);
       for (const task of tasks) threads.set(task.id,{botId,name,task:task.title});
     }
     const hits = [];
@@ -78,6 +88,9 @@ export function nativeHistory(db) {
       const rows = searchRows.all(owner,created,id);
       if (!rows.length) break;
       for (const row of rows) {
+        // Account group routes are separately discoverable; never provide a
+        // fake bot navigation target for a group thread to legacy clients.
+        if (groupTurns && db.prepare("SELECT 1 FROM mobile_account_group_threads WHERE owner=? AND thread=?").get(owner,row.thread)) continue;
         for (const [role,text,messageId] of [["bot",row.answer,row.id+"-answer"],["user",row.prompt,row.id]]) {
           const match = pattern.exec(text);
           if (!match) continue;
@@ -111,7 +124,7 @@ export function nativeHistory(db) {
     res.writeHead(200,{"cache-control":"no-store", "content-type":json ? "application/json" : "text/markdown; charset=utf-8",
       "content-disposition":'attachment; filename="'+filename+(json ? '.json"' : '.md"')});
     const content = json ? JSON.stringify({name:thread.title,threadId:thread.id,messages})
-      : ["# "+thread.title,...messages.map(m => "**"+(m.role === "user" ? "User" : MOBILE_ASSISTANT)+":**\n\n"+m.text)].join("\n\n");
+      : ["# "+thread.title,...messages.map(m => "**"+(m.role === "user" ? "User" : (m.from?.name ?? MOBILE_ASSISTANT).replace(/[^\p{L}\p{N} .'-]/gu," "))+":**\n\n"+m.text)].join("\n\n");
     res.end(content);
   }
   return { threadPage, search, exportTranscript };

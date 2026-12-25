@@ -156,7 +156,7 @@ export function installServerLending({ ipcMain, guard, sharing, dialogs, validat
     return true;
   });
 
-  const asking = new Set();
+  const asking = new Map();
   /** Still on that server: the person may have gone elsewhere while the server answered. */
   const showing = (win, env) => {
     if (win.isDestroyed() || active()?.id !== env.id) return false;
@@ -165,13 +165,19 @@ export function installServerLending({ ipcMain, guard, sharing, dialogs, validat
   return {
     /** The window finished loading a server: a server of the person's own the add form's switch was on for is lent; any
      * other server asks as before while the maintainer flag is on. */
-    async offer(win) {
+    offer: async function offer(win) {
       const env = active();
-      if (!env || asking.has(env.id) || win.isDestroyed() || !candidate(env)) return;
-      asking.add(env.id);
+      if (!env || win.isDestroyed() || !candidate(env)) return;
+      if (wish && now() - wish.at >= 10 * 60_000) wish = null;
+      const pending = wish?.origin === env.origin ? wish : null;
+      const running = asking.get(env.id);
+      if (running) {
+        if (pending && pending !== running.pending) running.next = { win, pending };
+        return;
+      }
+      const check = { pending, next: null };
+      asking.set(env.id, check);
       try {
-        if (wish && now() - wish.at >= 10 * 60_000) wish = null;
-        const pending = wish?.origin === env.origin ? wish : null;
         const info = await sharing().ownOffer(env);
         if (info !== false) {
           if (info && pending && pending === wish) {
@@ -190,7 +196,11 @@ export function installServerLending({ ipcMain, guard, sharing, dialogs, validat
         sharing().decline(env, seen);
         if (choice.response === 0) openSettings(env.id);
       } catch (error) { log(`computer sharing offer: ${error?.message ?? error}`); }
-      finally { asking.delete(env.id); }
+      finally {
+        asking.delete(env.id);
+        const next = check.next;
+        if (next && next.pending === wish && showing(next.win, env)) await offer(next.win);
+      }
     },
   };
 }

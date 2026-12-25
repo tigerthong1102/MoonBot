@@ -263,7 +263,7 @@ function mainLending({ response = 1, own = true, flag = false, offer, refusal = 
     state: id => records[id] ?? { enabled: false, folders: [], terminal: false, computer: false },
     ownServer: async () => (own ? info : null),
     ownRefusal: async () => (own ? null : refusal),
-    ownOffer: async () => (offer !== undefined ? offer : own ? info : false),
+    ownOffer: async () => (typeof offer === "function" ? offer() : offer !== undefined ? offer : own ? info : false),
     lendOwn: async (env, grant) => { calls.lent.push([env.id, grant]); records[env.id] = { enabled: true, own: true, ...grant }; return records[env.id]; },
     declineOwn: (env, seen) => { calls.declined.push([env.id, seen]); },
     revoke: env => { calls.revoked.push(env.id); records[env.id] = { ...records[env.id], enabled: false }; return records[env.id]; },
@@ -475,4 +475,27 @@ test("main wires the switch's senders as tested here: this app's own page, or th
   assert.equal(page({ sender: contents, senderFrame: { url: `${GARAGE}/frame` } }), null, "a frame inside the page");
   assert.equal(page({ sender: contents, senderFrame: Object.assign(mainFrame, { url: "https://evil.example/" }) }), null, "another origin");
   assert.equal(page({ sender: {}, senderFrame: mainFrame }), null, "another window");
+});
+
+test("overlapping page loads recheck a newer opt-in for that server only once", async () => {
+  for (const revoke of [false, true]) {
+    const gate = Promise.withResolvers();
+    let checks = 0;
+    const { handlers, calls, lending, win } = mainLending({ offer: () => ++checks === 1 ? gate.promise : {} });
+    const wish = handlers.get("lend:wish");
+    await wish({}, GARAGE, true, "first");
+    const original = lending.offer(win);
+    await wish({}, GARAGE, true, "next");
+    await lending.offer(win);
+    await lending.offer(win);
+    if (revoke) await wish({}, GARAGE, false, "next");
+    assert.equal(checks, 1);
+    assert.deepEqual(calls.lent, []);
+    gate.resolve({});
+    await original;
+    assert.equal(checks, revoke ? 1 : 2);
+    assert.equal(calls.lent.length, revoke ? 0 : 1);
+    await lending.offer(win);
+    assert.equal(calls.lent.length, revoke ? 0 : 1);
+  }
 });

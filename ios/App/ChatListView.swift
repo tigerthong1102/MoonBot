@@ -653,17 +653,28 @@ struct ChatListView: View {
 
     @ViewBuilder
     private var createButton: some View {
-        if session.isMobileAccount {
-            GlassButton(systemImage: "square.and.pencil", action: createBot)
-                .disabled(creatingBot)
-                .accessibilityLabel("New thread")
-        } else if session.canAdminister {
+        if session.isMobileAccount || session.canAdminister {
             Menu {
-                Button("New bot", systemImage: "square.and.pencil", action: createBot)
-                    .disabled(creatingBot)
-                Button("New group", systemImage: "person.2") { showingNewGroup = true }
-                Button("New section", systemImage: "folder.badge.plus", action: openNewSection)
+                if session.isMobileAccount {
+                    // Phone-only POST /api/bots opens a new Ken conversation, not a new agent.
+                    Button("New thread", systemImage: "square.and.pencil", action: createBot)
+                        .disabled(creatingBot)
+                } else {
+                    Button("New bot", systemImage: "person.crop.circle.badge.plus", action: createBot)
+                        .disabled(creatingBot)
+                    Button("New group", systemImage: "person.2") { showingNewGroup = true }
+                    Menu {
+                        ForEach(session.state.bots.filter { $0.hidden != true }) { bot in
+                            Button(bot.name) { createConversation(for: bot) }
+                                .disabled(creatingThreads.contains(bot.id))
+                        }
+                    } label: {
+                        Label("New thread", systemImage: "bubble.left")
+                    }
                     .disabled(!hasVisibleBots)
+                    Button("New section", systemImage: "folder.badge.plus", action: openNewSection)
+                        .disabled(!hasVisibleBots)
+                }
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 18, weight: .medium))
@@ -674,11 +685,24 @@ struct ChatListView: View {
             .buttonStyle(.plain)
             .glassCapsule()
             .accessibilityLabel("Create")
+            .accessibilityIdentifier("agents-create-menu")
         }
     }
 
     private var hasVisibleBots: Bool {
         session.state.bots.contains { $0.hidden != true }
+    }
+
+    private func createConversation(for bot: Bot) {
+        guard !creatingThreads.contains(bot.id) else { return }
+        creatingThreads.insert(bot.id)
+        Task {
+            defer { creatingThreads.remove(bot.id) }
+            if let created = await session.createTask(for: bot, title: nil) {
+                Haptics.success()
+                path.append(Chat.bot(created))
+            }
+        }
     }
 
     private func openNewSection() {

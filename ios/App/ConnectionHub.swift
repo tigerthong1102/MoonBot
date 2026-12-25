@@ -7,8 +7,17 @@ struct ConnectionHub: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Connected Apps").font(CompanionType.title).accessibilityAddTraits(.isHeader)
+                Text("Connect apps").font(CompanionType.title).accessibilityAddTraits(.isHeader)
                 Spacer()
+                NavigationLink {
+                    ConnectedAppsView()
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.body.weight(.semibold))
+                        .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                }
+                .accessibilityLabel(Text("Connect"))
+                .accessibilityIdentifier("hub-add-app")
                 NavigationLink {
                     ConnectionUtilityHub(showUpdates: showUpdates)
                 } label: {

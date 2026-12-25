@@ -461,6 +461,32 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testCanonicalChiefChatHeaderUsesKenAndKeepsCustomThreadRoutes() {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true,
+                                chiefEmpty: true, chiefLegacyTitle: true)
+        app.tabBars.buttons["AI Agents"].tap()
+        let ken = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Ken", "CEO")).firstMatch
+        XCTAssertTrue(ken.waitForExistence(timeout: 5))
+        ken.tap()
+        assertThread("Ken", in: app)
+        let header = app.buttons["thread-switcher"]
+        let back = app.buttons["chat-back"]
+        XCTAssertGreaterThanOrEqual(header.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(header.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(back.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(back.frame.width, 44)
+        XCTAssertFalse(app.staticTexts["StartupBot"].exists)
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        XCTAssertTrue(input.exists)
+        recordScreenshot("Canonical mobile Ken chat with compact header", in: app)
+        selectThread("fixture-custom-thread", title: "Custom project", in: app)
+        XCTAssertTrue(header.isHittable)
+        XCTAssertTrue(input.exists)
+        back.tap()
+        XCTAssertTrue(app.buttons["threads-toggle.fixture-chief"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testNativeAITabIconTracksOptionalChiefAvatarSelection() {
         let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
         let avatar = app.buttons["home-chief-avatar-edit"]
@@ -636,7 +662,7 @@ final class ThreadNavigationUITests: XCTestCase {
     #endif
 
     @MainActor
-    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false) -> XCUIApplication {
+    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.terminate()
@@ -652,6 +678,7 @@ final class ThreadNavigationUITests: XCTestCase {
         if quietHome { app.launchArguments.append("-quiet-home-preview") }
         if emptyHome { app.launchArguments.append("-empty-home-preview") }
         if chiefEmpty { app.launchArguments.append("-chief-empty-home-preview") }
+        if chiefLegacyTitle { app.launchArguments.append("-chief-legacy-thread-preview") }
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
         if let deletion {
             app.launchArguments.append("-deletion-preview")

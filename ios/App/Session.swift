@@ -323,7 +323,17 @@ final class Session: ObservableObject {
                 chief.avatarUrl = nil
                 chief.avatarCrop = .mascot
                 chief.mascotBody = nil
-                chief.tasks = nil
+                if arguments.contains("-chief-legacy-thread-preview"), var root = chief.tasks?.first {
+                    // DEBUG route fixture: same owner/id, canonical legacy root and custom thread.
+                    root.threadId = chief.id
+                    root.title = "StartupBot"
+                    var custom = root
+                    custom.threadId = "fixture-custom-thread"
+                    custom.title = "Custom project"
+                    chief.tasks = [root, custom]
+                } else {
+                    chief.tasks = nil
+                }
                 chief.messages = []
                 chief.activeLeafId = nil
                 initialFleet.bots = [chief]

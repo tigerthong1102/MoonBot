@@ -11,9 +11,9 @@ struct ConnectedAppsView: View {
     var body: some View {
         Group {
             if let scope = session.connectorScope {
-                ScopedConnectedAppsView(scope: scope).id(scope)
+                ScopedConnectedAppsView(scope: scope, linkedOnly: embedded).id(scope)
             } else {
-                ConnectorDiscoveryView()
+                ConnectorDiscoveryView(linkedOnly: embedded)
             }
         }
         .modifier(ConnectorNavigation(embedded: embedded))
@@ -24,7 +24,7 @@ private struct ConnectorNavigation: ViewModifier {
     let embedded: Bool
     func body(content: Content) -> some View {
         if embedded { content }
-        else { content.navigationTitle("Connected Apps").navigationBarTitleDisplayMode(.inline) }
+        else { content.navigationTitle("Connect apps").navigationBarTitleDisplayMode(.inline) }
     }
 }
 
@@ -108,11 +108,12 @@ private struct ConnectorSearchField: View {
 }
 
 private struct ConnectorDiscoveryView: View {
+    let linkedOnly: Bool
     @EnvironmentObject private var session: Session
     @State private var query = ""
     var body: some View {
         List {
-            ConnectorSearchField(query: $query)
+            if !linkedOnly { ConnectorSearchField(query: $query) }
             if session.isMobileAccount {
                 Section {
                     NavigationLink { ConnectedComputersView() } label: {
@@ -135,17 +136,27 @@ private struct ConnectorDiscoveryView: View {
                         .font(CompanionType.content.weight(.semibold))
                 }
             }
+            if !linkedOnly {
             ForEach(ConnectorDirectory.groups(ConnectorDirectory.featured, query: query), id: \.name) { group in
                 Section {
                     ForEach(group.cards) { card in
-                        HStack(spacing: CompanionSpacing.row) {
-                            ConnectorMark(card: card)
-                            Text(verbatim: card.label).font(CompanionType.content.weight(.medium))
-                            Spacer()
-                            Image(systemName: "lock").font(.footnote).foregroundStyle(.secondary).accessibilityHidden(true)
+                        NavigationLink {
+                            ConnectedComputersView()
+                        } label: {
+                            HStack(spacing: CompanionSpacing.row) {
+                                ConnectorMark(card: card)
+                                Text(verbatim: card.label).font(CompanionType.content.weight(.medium))
+                                Spacer()
+                                Image(systemName: "plus")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(Color.primary)
+                                    .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: CompanionSpacing.tapTarget)
+                            .contentShape(Rectangle())
                         }
-                        .frame(minHeight: CompanionSpacing.tapTarget)
-                        .accessibilityElement(children: .combine)
+                        .accessibilityHint(Text("Connect to your computer"))
                         .accessibilityValue(Text(session.isMobileAccount ? LocalizedStringKey("Computer only") : LocalizedStringKey("Connection unknown")))
                         .accessibilityIdentifier("catalog-card-" + card.slug)
                         .listRowInsets(ConnectorListStyle.rowInsets)
@@ -154,6 +165,7 @@ private struct ConnectorDiscoveryView: View {
             }
             if ConnectorDirectory.groups(ConnectorDirectory.featured, query: query).isEmpty {
                 Text("No matches", tableName: "ThreadShortcuts")
+            }
             }
         }
         .modifier(ConnectorListStyle())
@@ -185,6 +197,7 @@ private struct ScopedConnectedAppsView: View {
     }
 
     let scope: Session.ConnectorScope
+    let linkedOnly: Bool
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var scenePhase
     @State private var catalog: ConnectorCatalog?
@@ -267,14 +280,19 @@ private struct ScopedConnectedAppsView: View {
             if catalog?.configured == false, !credentialStoreUnreadable {
                 Section {
                     VStack(alignment: .leading, spacing: CompanionSpacing.small) {
-                        Label("Connected apps need setup", systemImage: "link.badge.plus").font(CompanionType.title)
+                        Label("App connections need setup", systemImage: "link.badge.plus").font(CompanionType.title)
                         Text("Configure Composio on your computer first. Provider credentials are never returned to this device.")
                             .font(CompanionType.content).foregroundStyle(.secondary)
                     }.padding(.vertical, CompanionSpacing.tight)
                 }
             }
 
-            let groups = ConnectorDirectory.groups(catalog?.cards ?? ConnectorDirectory.featured, query: query)
+            let candidates = catalog?.cards ?? ConnectorDirectory.featured
+            let cards = linkedOnly ? candidates.filter { card in
+                guard let status = statuses?[card.slug] else { return false }
+                return status.connected || status.pending == true || !(status.accounts ?? []).isEmpty
+            } : candidates
+            let groups = ConnectorDirectory.groups(cards, query: query)
             ForEach(groups, id: \.name) { group in
                 Section {
                     ForEach(group.cards) { card in
@@ -283,7 +301,11 @@ private struct ScopedConnectedAppsView: View {
                 } header: { connectorCategory(group.name) }
             }
             if groups.isEmpty, !loading {
-                Text("No matches", tableName: "ThreadShortcuts").font(CompanionType.title)
+                if linkedOnly && query.isEmpty {
+                    if !confirmedInventory { Label("Connection unknown", systemImage: "questionmark.circle") }
+                } else {
+                    Text("No matches", tableName: "ThreadShortcuts").font(CompanionType.title)
+                }
             }
         }
         .modifier(ConnectorListStyle())
@@ -360,11 +382,14 @@ private struct ScopedConnectedAppsView: View {
                     Button {
                         startAuthorization(card, alias: nil)
                     } label: {
-                        Text("Connect").font(CompanionType.detail.weight(.semibold))
-                            .frame(minWidth: 62, minHeight: CompanionSpacing.tapTarget)
+                        Image(systemName: "plus")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.primary)
+                            .frame(minWidth: CompanionSpacing.tapTarget, minHeight: CompanionSpacing.tapTarget)
                     }
                     .buttonStyle(.bordered)
                     .disabled(!canAuthorize)
+                    .accessibilityLabel(Text("Connect"))
                     .accessibilityIdentifier("catalog-connect-" + card.slug)
                 } else {
                     Image(systemName: expanded.contains(card.slug) ? "chevron.up" : "chevron.down")

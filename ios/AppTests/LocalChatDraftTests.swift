@@ -94,6 +94,29 @@ final class LocalChatDraftTests: XCTestCase {
     }
 
     @MainActor
+    func testChatHeaderUsesSameCanonicalTitleWithoutChangingRoutes() throws {
+        let json = """
+        {"id":"root","threadId":"root","name":"Ken","title":"CEO","description":"","notifications":false,"color":"blue","unread":false,"chiefOfStaff":true,"modelSelection":{"instanceId":"test","model":"test"},"createdAt":0,"tasks":[{"threadId":"root","title":"StartupBot","createdAt":0},{"threadId":"child","title":"StartupBot","createdAt":0},{"threadId":"custom","title":"Custom project","createdAt":0}]}
+        """
+        let bot = try JSONDecoder().decode(Bot.self, from: Data(json.utf8))
+        let root = Chat.bot(bot)
+        XCTAssertEqual(ChatView.displayedThreadTitle(root, mobile: true), "Ken")
+        XCTAssertEqual(root.threadTitle, "StartupBot")
+        XCTAssertEqual(root.threadId, "root")
+        XCTAssertEqual(ChatView.displayedThreadTitle(root, mobile: false), "StartupBot")
+        let child = Chat.bot(try XCTUnwrap(bot.projected(forThread: "child")))
+        XCTAssertEqual(ChatView.displayedThreadTitle(child, mobile: true), "StartupBot")
+        let custom = Chat.bot(try XCTUnwrap(bot.projected(forThread: "custom")))
+        XCTAssertEqual(ChatView.displayedThreadTitle(custom, mobile: true), "Custom project")
+        var renamed = bot
+        renamed.name = "Custom assistant"
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(renamed), mobile: true), "StartupBot")
+        var ambiguous = bot
+        ambiguous.chiefOfStaff = false
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(ambiguous), mobile: true), "StartupBot")
+    }
+
+    @MainActor
     func testPermissionContinuesOnlyTheOriginalSendOnce() throws {
         typealias Approval = ChatView.SendApproval
         let revision = UUID()

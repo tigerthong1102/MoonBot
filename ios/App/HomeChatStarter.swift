@@ -297,7 +297,8 @@ struct HomeChiefWelcome: View {
                             .multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader)
                         Text("Build your team of AI Agents", tableName: "ChiefAvatar")
-                            .font(.title3)
+                            .font(CompanionType.content)
+                            .fixedSize(horizontal: false, vertical: true)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }

@@ -257,13 +257,13 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Xây dựng đội ngũ AI Agents của bạn"
+            "value": "Hãy xây dựng đội ngũ AI Agents của bạn"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stelle dein Team aus AI Agents zusammen"
+            "value": "Bau dein Team aus AI Agents auf"
           }
         },
         "es": {
@@ -287,7 +287,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "あなたのAI Agentsチームを作ろう"
+            "value": "自分だけのAI Agentsチームを作ろう"
           }
         },
         "zh-Hans": {
@@ -299,7 +299,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "組建你的 AI Agents 團隊"
+            "value": "打造你的 AI Agents 團隊"
           }
         },
         "uk": {
@@ -335,7 +335,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "나만의 AI Agents 팀을 구성하세요"
+            "value": "나만의 AI Agents 팀을 만드세요"
           }
         },
         "id": {

@@ -96,6 +96,19 @@ class Session(
 
     private val _status = MutableStateFlow<Status>(Status.Unpaired)
     val status: StateFlow<Status> = _status.asStateFlow()
+    private val _workspaceLiveEpoch = MutableStateFlow(0L)
+    val workspaceLiveEpoch = _workspaceLiveEpoch.asStateFlow()
+
+    /** A disconnect invalidates resource access even when the same client reconnects. */
+    @Synchronized
+    private fun setSessionStatus(next: Status, expected: Status? = null) {
+        if (expected != null && _status.value != expected) return
+        if (_status.value != next && (_status.value == Status.Live || next == Status.Live)) {
+            _workspaceLiveEpoch.value++
+        }
+        _status.value = next
+    }
+
 
     private val _restoreState = MutableStateFlow<RestoreState>(RestoreState.Pending)
     val restoreState: StateFlow<RestoreState> = _restoreState.asStateFlow()
@@ -438,7 +451,7 @@ class Session(
 
     private fun markRestoreInconclusive(error: Throwable) {
         _restoreState.value = RestoreState.Pending
-        _status.value = Status.Offline(storeFailureMessage(error))
+        setSessionStatus(Status.Offline(storeFailureMessage(error)))
     }
 
     private fun storeFailureMessage(error: Throwable): String =
@@ -614,7 +627,7 @@ class Session(
                     emptyInviteQueueIfUnchanged(invite)
                 }
                 _connection.value = null
-                _status.value = Status.Unpaired
+                setSessionStatus(Status.Unpaired)
                 _restoreState.value = RestoreState.Unpaired
                 restoreSelectedConnectionLocked()
             }
@@ -730,7 +743,7 @@ class Session(
             if (saved == null) {
                 _connection.value = null
                 _restoreState.value = RestoreState.Unpaired
-                _status.value = Status.Unpaired
+                setSessionStatus(Status.Unpaired)
                 return
             }
             val stored = try {
@@ -744,9 +757,9 @@ class Session(
                 is TokenStore.ReadResult.Unavailable -> {
                     _connection.value = saved
                     _restoreState.value = RestoreState.Pending
-                    _status.value = Status.Offline(
+                    setSessionStatus(Status.Offline(
                         if (stored.locked) "Unlock this phone to reach your computer." else stored.message,
-                    )
+                    ))
                     return
                 }
                 TokenStore.ReadResult.Missing -> {
@@ -774,7 +787,7 @@ class Session(
         mobileSharing.activate(saved, storedToken)
         client = clientFactory(first, storedToken)
         _restoreState.value = RestoreState.Ready
-        _status.value = Status.Connecting
+        setSessionStatus(Status.Connecting)
     }
 
     private suspend fun persistActiveConnectionLocked(updated: Connection) {
@@ -845,7 +858,7 @@ class Session(
             reconnectDelaySeconds = 0
             streamGeneration += 1
             val generation = streamGeneration
-            _status.value = Status.Connecting
+            setSessionStatus(Status.Connecting)
             val job = scope.launch {
                 try {
                     runStream(forceSnapshot = true)
@@ -961,14 +974,14 @@ class Session(
             confirmation?.cancelAndJoin()
             confirmation = null
             currentCoroutineContext().ensureActive()
-            _status.value = Status.Live
+            setSessionStatus(Status.Live)
         }
         var fresh = forceSnapshot
         var firstAttempt = true
         while (isActive) {
             val activeClient = client ?: return@coroutineScope
             val account = activeClient.connection.isMobileAccount
-            if (firstAttempt || !account) _status.value = Status.Connecting
+            if (firstAttempt || !account) setSessionStatus(Status.Connecting)
             firstAttempt = false
             var receivedHello = false
             var liveSince: kotlin.time.TimeMark? = null
@@ -977,7 +990,7 @@ class Session(
                     // Fail closed before sending the bearer if the address serves a new workspace.
                     if (activeClient.environment().environmentId != expected) {
                         confirmation?.cancel()
-                        _status.value = Status.Unauthorized
+                        setSessionStatus(Status.Unauthorized)
                         return@coroutineScope
                     }
                 }
@@ -1017,7 +1030,7 @@ class Session(
                 val apiError = error as? APIError
                 if (apiError?.isUnauthorized == true) {
                     confirmation?.cancel()
-                    _status.value = Status.Unauthorized
+                    setSessionStatus(Status.Unauthorized)
                     return@coroutineScope
                 }
                 error
@@ -1030,12 +1043,12 @@ class Session(
                     gate.withLock {
                         currentCoroutineContext().ensureActive()
                         if (client === activeClient) {
-                            _status.compareAndSet(Status.Live, Status.Offline("Lost the connection."))
+                            setSessionStatus(Status.Offline("Lost the connection."), expected = Status.Live)
                         }
                     }
                 }
             } else if (!account || _status.value !is Status.Offline) {
-                _status.value = Status.Offline(failure?.let { failureMessage(it) } ?: "Lost the connection.")
+                setSessionStatus(Status.Offline(failure?.let { failureMessage(it) } ?: "Lost the connection."))
             }
             if (account && (liveSince?.elapsedNow()?.inWholeSeconds ?: 0) >= 15) {
                 reconnectDelaySeconds = 0
@@ -1266,7 +1279,7 @@ class Session(
             throw error
         } catch (error: APIError) {
             if (client !== activeClient) return false
-            if (error.isUnauthorized) _status.value = Status.Unauthorized
+            if (error.isUnauthorized) setSessionStatus(Status.Unauthorized)
             _actionError.value = error.message
             return false
         }
@@ -1279,7 +1292,7 @@ class Session(
         } catch (error: CancellationException) {
             throw error
         } catch (error: APIError) {
-            if (error.isUnauthorized) _status.value = Status.Unauthorized
+            if (error.isUnauthorized) setSessionStatus(Status.Unauthorized)
             ClaudeUpdateResult.Failed(error.message ?: "Claude Code could not be updated.")
         }
     }
@@ -1387,7 +1400,7 @@ class Session(
             if (error.isUnauthorized) {
                 gate.withLock {
                     if (client === activeClient) {
-                        _status.value = Status.Unauthorized
+                        setSessionStatus(Status.Unauthorized)
                     }
                 }
             }
@@ -1444,7 +1457,7 @@ class Session(
         } catch (error: Exception) {
             gate.withLock {
                 if (client === activeClient) {
-                    if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                    if ((error as? APIError)?.isUnauthorized == true) setSessionStatus(Status.Unauthorized)
                     if (reportError) _actionError.value = error.message
                 }
             }
@@ -1466,7 +1479,7 @@ class Session(
         } catch (error: Exception) {
             gate.withLock {
                 if (client !== first) throw error
-                if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                if ((error as? APIError)?.isUnauthorized == true) setSessionStatus(Status.Unauthorized)
                 advanceRouteLocked(error)
                 client?.takeIf { it !== first } ?: throw error
             }
@@ -1613,7 +1626,7 @@ class Session(
         } catch (error: Throwable) {
             gate.withLock {
                 if (client === activeClient) {
-                    if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                    if ((error as? APIError)?.isUnauthorized == true) setSessionStatus(Status.Unauthorized)
                     _actionError.value = error.message
                 }
             }
@@ -1652,7 +1665,7 @@ class Session(
                 gate.withLock {
                     // Only the live computer's 401 may mark this session revoked.
                     if (client === activeClient) {
-                        _status.value = Status.Unauthorized
+                        setSessionStatus(Status.Unauthorized)
                     }
                 }
             }
@@ -2062,17 +2075,38 @@ class Session(
 
     suspend fun loadRoutines(): RoutinesResponse = requestCurrent { it.routines() } ?: RoutinesResponse(emptyList(), emptyList())
 
-    suspend fun loadWorkspaceSkills(botId: String): WorkspaceSkills? =
-        if (connection.value?.isMobileAccount != false || state.value.bots.none { it.id == botId }) null
-        else requestCurrent(quietly = true) { it.workspaceSkills(botId) }
+    val workspaceResourceScope: WorkspaceResourceScope?
+        get() {
+            if (_status.value != Status.Live || _restoreState.value != RestoreState.Ready) return null
+            val bound = _connection.value?.takeIf {
+                !it.isMobileAccount && (!it.pairedWithServer || it.serverScopes?.contains("admin") == true)
+            } ?: return null
+            if (client?.connection?.id != bound.id) return null
+            return WorkspaceResourceScope(bound.id, _clientEpoch.value, _workspaceLiveEpoch.value)
+        }
 
-    suspend fun loadWorkspaceMemoryCapacity(botId: String): WorkspaceMemoryCapacity? =
-        if (connection.value?.isMobileAccount != false || state.value.bots.none { it.id == botId }) null
-        else requestCurrent(quietly = true) { it.workspaceMemoryCapacity(botId) }
+    fun allowsWorkspaceResources(scope: WorkspaceResourceScope, botId: String? = null): Boolean =
+        scope.permits(workspaceResourceScope, botId, state.value.bots.map { it.id }.toSet())
 
-    suspend fun loadWorkspaceVaultIndex(): WorkspaceVaultIndex? =
-        if (connection.value?.isMobileAccount != false) null
-        else requestCurrent(quietly = true) { it.workspaceVaultIndex() }
+    private suspend fun <T> workspaceResourceRequest(
+        scope: WorkspaceResourceScope, botId: String? = null, operation: suspend (CompanionClient) -> T,
+    ): T? {
+        val origin = client ?: return null
+        if (!allowsWorkspaceResources(scope, botId)) return null
+        return requestCurrent(origin = origin, quietly = true) {
+            if (!allowsWorkspaceResources(scope, botId)) throw CancellationException("Workspace scope changed")
+            operation(it)
+        }?.takeIf { allowsWorkspaceResources(scope, botId) }
+    }
+
+    suspend fun loadWorkspaceSkills(botId: String, scope: WorkspaceResourceScope): WorkspaceSkills? =
+        workspaceResourceRequest(scope, botId) { it.workspaceSkills(botId) }
+
+    suspend fun loadWorkspaceMemoryCapacity(botId: String, scope: WorkspaceResourceScope): WorkspaceMemoryCapacity? =
+        workspaceResourceRequest(scope, botId) { it.workspaceMemoryCapacity(botId) }
+
+    suspend fun loadWorkspaceVaultIndex(scope: WorkspaceResourceScope): WorkspaceVaultIndex? =
+        workspaceResourceRequest(scope) { it.workspaceVaultIndex() }
 
     suspend fun loadOverview(botId: String): BotOverview? = requestCurrent { it.overview(botId) }
 
@@ -2158,7 +2192,7 @@ class Session(
         } catch (error: Exception) {
             gate.withLock {
                 if (client === origin) {
-                    if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                    if ((error as? APIError)?.isUnauthorized == true) setSessionStatus(Status.Unauthorized)
                     if (!quietly) _actionError.value = error.message
                 }
             }
@@ -2177,7 +2211,7 @@ class Session(
             gate.withLock {
                 if (client !== activeClient) return@withLock
                 if (error is APIError && error.isUnauthorized) {
-                    _status.value = Status.Unauthorized
+                    setSessionStatus(Status.Unauthorized)
                 } else if (!quietly) {
                     _actionError.value = error.message
                 }

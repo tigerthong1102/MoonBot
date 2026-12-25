@@ -46,8 +46,16 @@ final class Session: ObservableObject {
     @Published private(set) var connections: [Connection] = []
     var isMobileAccount: Bool { connection?.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true }
     var canAdminister: Bool { connection?.canAdminister ?? false }
+    @Published private(set) var workspaceLiveRevision = UUID()
+    var workspaceResourceScope: WorkspaceResourceScope? {
+        guard status == .live, !isMobileAccount, canAdminister, let connection,
+              let client, client.connection.id == connection.id else { return nil }
+        return .init(connectionID: connection.id, clientRevision: clientRevision, liveRevision: workspaceLiveRevision)
+    }
+
     @Published private(set) var status: Status = .unpaired {
         didSet {
+            if status != oldValue { workspaceLiveRevision = UUID() }
             cancelAccountOutageCheck()
             if status == .unauthorized {
                 stopSteeringRead()
@@ -2299,22 +2307,34 @@ final class Session: ObservableObject {
         return try? currentResult(try await client.config(), using: client, generation: requestGeneration)
     }
 
-    func workspaceSkills(botID: String) async -> WorkspaceSkills? {
-        guard !isMobileAccount, let client, state.bots.contains(where: { $0.id == botID }) else { return nil }
-        let generation = runtimeGeneration
-        return try? currentResult(try await client.workspaceSkills(botID: botID), using: client, generation: generation)
+    func allowsWorkspaceResources(_ scope: WorkspaceResourceScope, botID: String? = nil) -> Bool {
+        scope.permits(current: workspaceResourceScope, botID: botID, visibleBotIDs: Set(state.bots.map(\.id)))
     }
 
-    func workspaceMemoryCapacity(botID: String) async -> WorkspaceMemoryCapacity? {
-        guard !isMobileAccount, let client, state.bots.contains(where: { $0.id == botID }) else { return nil }
+    private func workspaceResourceRequest<T>(_ scope: WorkspaceResourceScope, botID: String? = nil,
+                                             operation: (CompanionClient) async throws -> T) async -> T? {
+        guard !Task.isCancelled, allowsWorkspaceResources(scope, botID: botID), let client else { return nil }
         let generation = runtimeGeneration
-        return try? currentResult(try await client.workspaceMemoryCapacity(botID: botID), using: client, generation: generation)
+        do {
+            let result = try currentResult(try await operation(client), using: client, generation: generation)
+            guard allowsWorkspaceResources(scope, botID: botID) else { return nil }
+            return result
+        } catch let error as APIError where error.isUnauthorized {
+            if allowsWorkspaceResources(scope) { rejectCurrentSession(scope.clientRevision) }
+            return nil
+        } catch { return nil }
     }
 
-    func workspaceVaultIndex() async -> WorkspaceVaultIndex? {
-        guard !isMobileAccount, let client else { return nil }
-        let generation = runtimeGeneration
-        return try? currentResult(try await client.workspaceVaultIndex(), using: client, generation: generation)
+    func workspaceSkills(botID: String, scope: WorkspaceResourceScope) async -> WorkspaceSkills? {
+        await workspaceResourceRequest(scope, botID: botID) { try await $0.workspaceSkills(botID: botID) }
+    }
+
+    func workspaceMemoryCapacity(botID: String, scope: WorkspaceResourceScope) async -> WorkspaceMemoryCapacity? {
+        await workspaceResourceRequest(scope, botID: botID) { try await $0.workspaceMemoryCapacity(botID: botID) }
+    }
+
+    func workspaceVaultIndex(scope: WorkspaceResourceScope) async -> WorkspaceVaultIndex? {
+        await workspaceResourceRequest(scope) { try await $0.workspaceVaultIndex() }
     }
 
     func botOverview(for bot: Bot) async -> BotOverview? {

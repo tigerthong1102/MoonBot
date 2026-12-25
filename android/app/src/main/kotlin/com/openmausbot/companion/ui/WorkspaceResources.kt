@@ -19,26 +19,39 @@ import com.openmausbot.companion.core.WorkspaceVaultIndex
 internal fun WorkspaceResourcesButton(session: Session) {
     val connection by session.connection.collectAsState()
     val state by session.state.collectAsState()
-    val boundId = connection?.id
-    var open by remember(boundId) { mutableStateOf(false) }
-    var selected by remember(boundId) { mutableStateOf<String?>(null) }
-    var vault by remember(boundId) { mutableStateOf(false) }
-    var skills by remember(boundId, selected) { mutableStateOf<WorkspaceSkills?>(null) }
-    var memory by remember(boundId, selected) { mutableStateOf<WorkspaceMemoryCapacity?>(null) }
-    var credentials by remember(boundId, vault) { mutableStateOf<WorkspaceVaultIndex?>(null) }
-    var loading by remember(boundId) { mutableStateOf(false) }
-    if (boundId == null || connection?.isMobileAccount != false) return
+    val status by session.status.collectAsState()
+    val epoch by session.clientEpoch.collectAsState()
+    val liveEpoch by session.workspaceLiveEpoch.collectAsState()
+    val restoreState by session.restoreState.collectAsState()
+    val scope = remember(connection, status, epoch, liveEpoch, restoreState) { session.workspaceResourceScope }
+    var open by remember(scope) { mutableStateOf(false) }
+    var selected by remember(scope) { mutableStateOf<String?>(null) }
+    var vault by remember(scope) { mutableStateOf(false) }
+    var skills by remember(scope, selected) { mutableStateOf<WorkspaceSkills?>(null) }
+    var memory by remember(scope, selected) { mutableStateOf<WorkspaceMemoryCapacity?>(null) }
+    var credentials by remember(scope, vault) { mutableStateOf<WorkspaceVaultIndex?>(null) }
+    var loading by remember(scope) { mutableStateOf(false) }
+    if (scope == null || !session.allowsWorkspaceResources(scope)) return
     TextButton(onClick = { open = true }) { Text("Workspace resources") }
     if (!open) return
-    LaunchedEffect(boundId, open, selected, vault) {
+    LaunchedEffect(scope, open, selected, vault, selected?.let { id -> state.bots.any { it.id == id } }) {
         loading = true
         try {
             val botId = selected
             if (botId != null) {
-                skills = session.loadWorkspaceSkills(botId)
-                memory = session.loadWorkspaceMemoryCapacity(botId)
+                if (!session.allowsWorkspaceResources(scope, botId)) {
+                    skills = null; memory = null; selected = null
+                    return@LaunchedEffect
+                }
+                val nextSkills = session.loadWorkspaceSkills(botId, scope)
+                val nextMemory = session.loadWorkspaceMemoryCapacity(botId, scope)
+                if (session.allowsWorkspaceResources(scope, botId) && selected == botId && open) {
+                    skills = nextSkills
+                    memory = nextMemory
+                }
             } else if (vault) {
-                credentials = session.loadWorkspaceVaultIndex()
+                val next = session.loadWorkspaceVaultIndex(scope)
+                if (session.allowsWorkspaceResources(scope) && vault && open) credentials = next
             }
         } finally { loading = false }
     }
@@ -47,7 +60,7 @@ internal fun WorkspaceResourcesButton(session: Session) {
         title = { Text("Workspace resources") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (selected != null) {
+                if (selected != null && session.allowsWorkspaceResources(scope, selected)) {
                     Text("Skills")
                     skills?.skills?.forEach { Text(it.name + if (it.enabled) " • Enabled" else " • Disabled", Modifier.padding(vertical = 4.dp)) }
                     if (skills == null) Text(if (loading) "Loading…" else "Unable to load")

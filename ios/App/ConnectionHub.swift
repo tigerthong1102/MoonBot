@@ -60,8 +60,10 @@ private struct ConnectionUtilityHub: View {
                             link(Text("Scheduled AI"), "calendar.badge.clock", "schedules") { ManagedAiSchedulesView(connectionID: id) }
                             link(Text("AI Twin"), "sparkles", "local-twin") { PhoneTwinChatView() }
                         } else {
-                            link(Text("Workspace resources"), "folder", "resources") {
-                                WorkspaceResourcesView(connectionID: id)
+                            if let scope = session.workspaceResourceScope {
+                                link(Text("Workspace resources"), "folder", "resources") {
+                                    WorkspaceResourcesView(scope: scope)
+                                }
                             }
                             link(Text("Threads & Routines"), "calendar.badge.clock", "routines") { TasksRoutinesView(connectionID: id) }
                             link(Text("AI Twin"), "sparkles", "workspace-twin") { AiTwinView() }

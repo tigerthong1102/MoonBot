@@ -265,6 +265,7 @@ struct HomeChatStarter: View {
 
 struct HomeChiefWelcome: View {
     @EnvironmentObject private var session: Session
+    @Environment(\.colorScheme) private var scheme
     @State private var editingAvatar = false
     var compact = false
 
@@ -299,7 +300,7 @@ struct HomeChiefWelcome: View {
                         Text("Build your team of AI Agents", tableName: "ChiefAvatar")
                             .font(CompanionType.content)
                             .fixedSize(horizontal: false, vertical: true)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(scheme == .dark ? Color.secondary : Color(white: 0.42))
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)

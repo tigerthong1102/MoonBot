@@ -4,17 +4,17 @@ import CompanionCore
 
 struct WorkspaceResourcesView: View {
     @EnvironmentObject private var session: Session
-    let connectionID: String
+    let scope: WorkspaceResourceScope
     var body: some View {
         List {
-            if !session.isMobileAccount && session.connection?.id == connectionID {
+            if session.allowsWorkspaceResources(scope) {
                 Section("AI Agents") {
                     ForEach(session.state.bots) { bot in
-                        NavigationLink(bot.name) { WorkspaceBotResourcesView(bot: bot, connectionID: connectionID) }
+                        NavigationLink(bot.name) { WorkspaceBotResourcesView(bot: bot, scope: scope) }
                     }
                 }
                 Section("Vault") {
-                    NavigationLink("Saved credentials") { WorkspaceVaultSummaryView(connectionID: connectionID) }
+                    NavigationLink("Saved credentials") { WorkspaceVaultSummaryView(scope: scope) }
                 }
                 Section("Files") {
                     Text("Use chat attachments on this device. Manage your workspace files on the connected computer.").foregroundStyle(.secondary)
@@ -29,13 +29,13 @@ struct WorkspaceResourcesView: View {
 private struct WorkspaceBotResourcesView: View {
     @EnvironmentObject private var session: Session
     let bot: Bot
-    let connectionID: String
+    let scope: WorkspaceResourceScope
     @State private var skills: WorkspaceSkills?
     @State private var memory: WorkspaceMemoryCapacity?
     @State private var loading = false
     var body: some View {
         List {
-            if session.connection?.id == connectionID && !session.isMobileAccount {
+            if session.allowsWorkspaceResources(scope, botID: bot.id) {
                 Section("Skills") {
                     if let skills {
                         if skills.skills.isEmpty { Text("No skills") }
@@ -53,28 +53,31 @@ private struct WorkspaceBotResourcesView: View {
                 Button("Refresh") { Task { await refresh() } }.disabled(loading)
             }
         }.navigationTitle(bot.name).task { await refresh() }
-        .onChange(of: session.connection?.id) { _, _ in skills = nil; memory = nil }
+        .onChange(of: session.workspaceResourceScope) { _, _ in skills = nil; memory = nil }
+        .onChange(of: session.state.bots.map(\.id)) { _, _ in
+            if !session.allowsWorkspaceResources(scope, botID: bot.id) { skills = nil; memory = nil }
+        }
     }
     private func refresh() async {
-        guard !loading, session.connection?.id == connectionID, !session.isMobileAccount else { return }
+        guard !loading, session.allowsWorkspaceResources(scope, botID: bot.id) else { return }
         loading = true
         defer { loading = false }
-        async let s = session.workspaceSkills(botID: bot.id)
-        async let m = session.workspaceMemoryCapacity(botID: bot.id)
+        async let s = session.workspaceSkills(botID: bot.id, scope: scope)
+        async let m = session.workspaceMemoryCapacity(botID: bot.id, scope: scope)
         let (nextSkills, nextMemory) = await (s, m)
-        guard !Task.isCancelled, session.connection?.id == connectionID else { return }
+        guard !Task.isCancelled, session.allowsWorkspaceResources(scope, botID: bot.id) else { return }
         skills = nextSkills; memory = nextMemory
     }
 }
 
 private struct WorkspaceVaultSummaryView: View {
     @EnvironmentObject private var session: Session
-    let connectionID: String
+    let scope: WorkspaceResourceScope
     @State private var index: WorkspaceVaultIndex?
     @State private var loading = false
     var body: some View {
         List {
-            if session.connection?.id == connectionID && !session.isMobileAccount {
+            if session.allowsWorkspaceResources(scope) {
                 if let index {
                     LabeledContent("Saved secrets", value: String(index.secrets.count))
                     LabeledContent("Saved logins", value: String(index.logins.count))
@@ -82,14 +85,14 @@ private struct WorkspaceVaultSummaryView: View {
                 Button("Refresh") { Task { await refresh() } }.disabled(loading)
             }
         }.navigationTitle("Vault").task { await refresh() }
-        .onChange(of: session.connection?.id) { _, _ in index = nil }
+        .onChange(of: session.workspaceResourceScope) { _, _ in index = nil }
     }
     private func refresh() async {
-        guard !loading, session.connection?.id == connectionID, !session.isMobileAccount else { return }
+        guard !loading, session.allowsWorkspaceResources(scope) else { return }
         loading = true
         defer { loading = false }
-        let result = await session.workspaceVaultIndex()
-        guard !Task.isCancelled, session.connection?.id == connectionID else { return }
+        let result = await session.workspaceVaultIndex(scope: scope)
+        guard !Task.isCancelled, session.allowsWorkspaceResources(scope) else { return }
         index = result
     }
 }

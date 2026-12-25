@@ -37,3 +37,13 @@ export function grokTokenRates(item: Record<string,unknown>): TokenRates | undef
   if (limit !== undefined && (typeof limit!=="number" || !Number.isSafeInteger(limit) || limit<0)) return;
   return {inputUsdPerMillion,outputUsdPerMillion,...(typeof limit==="number" && limit>0 && {maxContextExclusive:limit})};
 }
+
+/** A catalog estimate can only be attached to a standard, unforced OpenRouter API route. */
+export function isStandardOpenRouterQuoteRoute(config: { url: string; local?: boolean; provider?: string; customHeaders?: unknown; managedModels?: unknown }): boolean {
+  if (config.local || config.provider || config.customHeaders || config.managedModels) return false;
+  try {
+    const url = new URL(config.url);
+    return url.origin === "https://openrouter.ai" && ["/api/v1", "/api/v1/"].includes(url.pathname) &&
+      !url.username && !url.password && !url.search && !url.hash;
+  } catch { return false; }
+}

@@ -51,8 +51,8 @@ internal class PickerModelGuidance(private val context: Context, locale: Locale)
         val missing = listOf(context.getString(R.string.guide_rate_unknown))
         if (route == null || instance.access != "api" || (instance.url == null && (instance.instanceId != route || instance.codexEndpoint != null || instance.claudeEndpoint != null)) || instance.customHeaders != null || instance.managed != null ||
             instance.policy != null || instance.trialCredit != null || instance.claudeBedrock != null ||
-            instance.managedModels != null || instance.placeholderKey || instance.snapshot.chatgptPlan != null ||
-            instance.snapshot.freeFallback != null) return missing
+            instance.managedModels != null || instance.placeholderKey || instance.snapshot.chatgptPlan == true ||
+            instance.snapshot.freeFallback == true) return missing
         val now = clock.longValue
         val live = option.tokenRates?.takeIf { q -> (q.expiresAt ?: 0) > now && valid(q.inputUsdPerMillion) && valid(q.outputUsdPerMillion) &&
             (q.maxContextExclusive?.let { it > 0 } != false) &&

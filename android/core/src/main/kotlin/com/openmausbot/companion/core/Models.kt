@@ -744,8 +744,8 @@ data class ProviderSnapshot(
     val authenticated: Boolean? = null,
     val version: String? = null,
     val billing: String? = null,
-    val chatgptPlan: String? = null,
-    val freeFallback: JsonElement? = null,
+    val chatgptPlan: Boolean? = null,
+    val freeFallback: Boolean? = null,
     val unverified: Boolean = false,
 ) {
     val isAvailable: Boolean get() = state == "available"

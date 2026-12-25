@@ -111,6 +111,57 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertTrue(tab.isSelected)
     }
 
+    #if targetEnvironment(simulator)
+    /// Verify the applied mode (not a picker checkmark); no fixed screenshot or wall-clock timing.
+    func testAppearanceChoicesPersistWhenTheSignedInPhoneRelaunches() throws {
+        let app = launch(standalone: true)
+        let picker = app.descendants(matching: .any).matching(identifier: "settings-appearance-theme").firstMatch
+
+        func choose(_ mode: String) {
+            let tab = app.tabBars.buttons["Connect"]
+            XCTAssertTrue(tab.waitForExistence(timeout: 8)); tab.tap()
+            let settings = app.buttons["hub-settings"]
+            for _ in 0..<4 {
+                if settings.exists && settings.isHittable { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(settings.isHittable); settings.tap()
+            for _ in 0..<10 {
+                if picker.exists && picker.isHittable { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(picker.isHittable); picker.tap()
+            let option = app.buttons[mode]
+            XCTAssertTrue(option.waitForExistence(timeout: 5)); option.tap()
+        }
+
+        func relaunchAndMeasureHome() throws -> Double {
+            app.terminate(); app.launch()
+            XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 8))
+            let image = try XCTUnwrap(app.screenshot().image.cgImage)
+            var pixels = [UInt8](repeating: 0, count: 16 * 16 * 4)
+            return try pixels.withUnsafeMutableBytes { storage in
+                let context = try XCTUnwrap(CGContext(data: storage.baseAddress, width: 16, height: 16,
+                    bitsPerComponent: 8, bytesPerRow: 64, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.interpolationQuality = .high
+                context.draw(image, in: CGRect(x: 0, y: 0, width: 16, height: 16))
+                let rgb = storage.bindMemory(to: UInt8.self)
+                let sum = stride(from: 0, to: rgb.count, by: 4).reduce(0) {
+                    $0 + Int(rgb[$1]) + Int(rgb[$1 + 1]) + Int(rgb[$1 + 2])
+                }
+                return Double(sum) / (255 * 16 * 16 * 3)
+            }
+        }
+
+        choose("Dark")
+        XCTAssertLessThan(try relaunchAndMeasureHome(), 0.35)
+        choose("Light")
+        XCTAssertGreaterThan(try relaunchAndMeasureHome(), 0.65)
+        choose("System") // restore the OS preference, whether this simulator is light or dark
+    }
+    #endif
+
     func testAIAgentsNameIsStableInVietnamese() {
         let app = launch(standalone: true, language: "vi")
         let tab = app.tabBars.buttons["AI Agents"]

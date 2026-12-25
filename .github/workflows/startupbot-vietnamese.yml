@@ -94,11 +94,12 @@ jobs:
   ios:
     needs: scope
     if: needs.scope.outputs.required == 'true'
-    runs-on: macos-26-intel
+    # Match the Apple Silicon architecture used by iOS devices and the local validated Mac.
+    # Keep the existing Xcode/SDK version, full suite, and native gate unchanged.
+    runs-on: macos-26
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
-    # A cold Intel build took 40 minutes before the simulator suite started.
-    # Allow the full UI matrix to finish without relaxing individual assertions.
+    # Leave the cap unchanged until real hosted ARM timing and pass evidence exist.
     timeout-minutes: 130
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -111,6 +112,9 @@ jobs:
       - name: Generate the app and test it on an iPhone simulator
         working-directory: ios
         run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          phase_started=$SECONDS
           sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
           runtime="com.apple.CoreSimulator.SimRuntime.iOS-${sdk//./-}"
           device=$(xcrun simctl list devices available -j | python3 -c '
@@ -141,8 +145,13 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE'
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
-          python3 -B build_for_testing.py "${settings[@]}"
+          echo "::notice::iOS simulator and project preparation: $((SECONDS - phase_started)) seconds"
+          phase_started=$SECONDS
+          python3 -u -B build_for_testing.py "${settings[@]}" -showBuildTimingSummary
+          echo "::notice::iOS build-for-testing: $((SECONDS - phase_started)) seconds"
+          phase_started=$SECONDS
           xcodebuild test-without-building "${settings[@]}" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/StartupBot.xcresult"
+          echo "::notice::iOS full simulator tests: $((SECONDS - phase_started)) seconds"
       - name: Preserve failed simulator results
         if: failure() && !cancelled()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

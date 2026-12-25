@@ -346,7 +346,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
     };
 
     const takesEffort = (id: string) => config.catalog === "openai" && OPENAI_REASONING.test(id);
-    const apiEffort = (model: string, variant: string | undefined) => {
+    const apiEffort = (model: string, variant: string | undefined): { reasoning?: { effort: string }; reasoning_effort?: string; provider?: { require_parameters: true } } => {
       const selected = reasoningFor(model);
       const listed = catalog.options.find((option) => option.id === model)?.variants;
       // An OpenAI or OpenRouter level the model no longer lists is left out, as before, so a saved level never fails the turn.

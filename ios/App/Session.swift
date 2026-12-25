@@ -143,6 +143,17 @@ final class Session: ObservableObject {
         return LocalChatDrafts(connection: connection.id, origin: origin.absoluteString, session: token)
     }
 
+    /// Retain signed-in access when temporarily offline, while rejecting revoked, missing or replaced sessions.
+    var phoneTwinScope: PhoneTwinScope? {
+        switch status {
+        case .live, .offline: break
+        case .unpaired, .connecting, .unauthorized: return nil
+        }
+        guard isMobileAccount, let connection, let client, client.connection.id == connection.id,
+              let token, token.hasPrefix("sb_mobile_"), let owner = PhoneTwinOwner(connection: connection) else { return nil }
+        return PhoneTwinScope(owner: owner, clientRevision: clientRevision)
+    }
+
     /// The device token, kept in memory so the client can be rebuilt when the
     /// dial moves to another stored host. The keychain remains the only place
     /// it is persisted.

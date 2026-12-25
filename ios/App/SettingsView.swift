@@ -148,12 +148,14 @@ struct SettingsView: View {
                     }
                 }
 
-                NavigationLink { PhoneTwinChatView() } label: {
-                    Label { Text("On-device AI Twin", tableName: "PhoneTwin") } icon: {
-                        SettingsIcon(symbol: "iphone", color: .teal)
+                if session.isMobileAccount {
+                    NavigationLink { PhoneTwinChatView() } label: {
+                        Label { Text("AI Twin") } icon: {
+                            SettingsIcon(symbol: "sparkles", color: .teal)
+                        }
                     }
+                    .accessibilityIdentifier("settings-local-twin")
                 }
-                .accessibilityIdentifier("settings-local-twin")
 
                 NavigationLink {
                     QuickRepliesEditor()

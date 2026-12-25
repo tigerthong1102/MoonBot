@@ -95,7 +95,7 @@ final class UtilityHubUITests: XCTestCase {
         app.buttons["Close"].tap()
         let destinations = [
             ("hub-openrouter", "OpenRouter"), ("hub-today", "Today and reminders"),
-            ("hub-schedules", "Scheduled AI"), ("hub-local-twin", "On-device AI Twin"),
+            ("hub-schedules", "Scheduled AI"), ("hub-local-twin", "AI Twin"),
             ("hub-computers", "Computers"), ("hub-usage", "Balance and usage"), ("hub-settings", "Settings")
         ]
         for (id, title) in destinations {

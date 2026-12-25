@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {answer,availableCatalog,chatModels,firstChatEffort,provider} from "./providers.mjs";
+import {answer,availableCatalog,chatModels,checkConnection,firstChatEffort,provider} from "./providers.mjs";
 import {webInstance} from "./desktop.mjs";
 import {openRouterTokenRates,grokTokenRates,isStandardOpenRouterQuoteRoute} from "../../shared/openrouter-catalog-price.ts";
 
@@ -180,6 +180,11 @@ test("Grok collapses duplicate own aliases but retains cross-row conflicts",asyn
   assert.equal(c.prices.has("grok-conflict"),false);
   assert.equal(c.supported.has("grok-conflict"),false);
   assert.equal(c.images.has("grok-conflict"),false);
+  const accepted=await checkConnection({provider:"grok",model:"grok-first",key:"xai-duplicate-alias-fixture",autoModel:false});
+  assert.equal(accepted.model,"grok-first");
+  const rejected=await checkConnection({provider:"grok",model:"grok-conflict",key:"xai-duplicate-alias-fixture",autoModel:false});
+  assert.ok(rejected.error || rejected.suggest);
+  assert.notEqual(rejected.model,"grok-conflict");
 });
 
 test("firstChatEffort does not block an ordinary read on a held catalog lookup",async t=>{

@@ -290,6 +290,10 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
     const facts = new Map<string, OllamaModel>();
     let textOnly = new Set<string>();
     const reasoningMetadata = new Map<string, ReasoningChoices>();
+    // An observed account-specific duplicate is an explicit negative discovery, not an unknown
+    // manual model. Keep it quarantined across inconclusive refreshes until a compatible single
+    // row actually confirms that same ID; a saved bot may not have a provider-level pin.
+    const routerDuplicateQuarantine = new Set<string>();
     const reasoningFor = (model: string) => reasoningChoices({
       model, catalog, metadata: reasoningMetadata, configured: config.reasoningEfforts,
       manual: config.catalog !== "openai" && !openRouter && !isOllamaServer(config),
@@ -358,8 +362,11 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       if (directCatalog) { catalog = NO_MODELS; return; }
       if (!openRouter) return;
       const pin = blockedPin();
-      catalog = pin ? { default: "", options: [], otherModels: [pin] }
-        : config.model ? { default: config.model, options: [{ id: config.model, label: config.model, custom: true }] } : NO_MODELS;
+      const held = new Map([...routerDuplicateQuarantine].map(id => [id, { id, label: id, custom: true }]));
+      if (pin && !held.has(pin.id)) held.set(pin.id, { ...pin, custom: true });
+      const blocked = config.model && unavailable(config.model, id => held.has(id));
+      const next = config.model && !blocked ? { default: config.model, options: [{ id: config.model, label: config.model, custom: true }] } : NO_MODELS;
+      catalog = held.size ? { ...next, defaultIsAuthoritative: true, otherModels: [...held.values()] } : next;
       textOnly.clear();
       reasoningMetadata.clear();
     };
@@ -436,6 +443,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
             if (ids.has(id)) conflicts.add(id);
             else ids.add(id);
           }
+          for (const id of conflicts) routerDuplicateQuarantine.add(id);
           rows = rows.filter(row => {
             const id = typeof row?.id === "string" ? inventoryId(row.id) : "";
             if (!conflicts.has(id)) return true;
@@ -490,7 +498,15 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         }
         const free = openRouter && (await freeTier()) !== false;
         if (request !== generation) return;
-        if (openRouter) textOnly = new Set(textOnlyModels(rows));
+        if (openRouter) {
+          // Only these options came from a single chat-compatible discovery row. A missing ID,
+          // failed catalog, inventory-only row, or manual pin insertion cannot clear quarantine.
+          for (const option of options) routerDuplicateQuarantine.delete(option.id);
+          for (const id of routerDuplicateQuarantine) {
+            if (!otherModels.has(id)) otherModels.set(id, { id, label: id, custom: true });
+          }
+          textOnly = new Set(textOnlyModels(rows));
+        }
         reasoningMetadata.clear();
         rememberReasoning(reasoningMetadata, rows, (id) => gemini ? geminiChatModelId(id) : id);
         // An aggregate boolean reports parameter support, not the levels available on this key/route.
@@ -526,7 +542,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
 
     const origin = onThisNetwork(config.url) ? config.url.replace(/\/v1$/, "") : null;
     const servedModel = async (model: string, requestTokens: number) => {
-      if (!model.trim() || batchOnly(model) || (config.catalog === "openai" && !isOpenAIChatModel(model)) || unavailable(model, (id) => Boolean(catalog.otherModels?.some((item) => item.id === id)))) {
+      if (!model.trim() || batchOnly(model) || (config.catalog === "openai" && !isOpenAIChatModel(model)) || unavailable(model, (id) => routerDuplicateQuarantine.has(id) || Boolean(catalog.otherModels?.some((item) => item.id === id)))) {
         throw new Error("No compatible model selected. Choose a chat model from this connection.");
       }
       if (directCatalog || !origin || !await isOllama(origin)) return model;

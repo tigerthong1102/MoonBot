@@ -11,11 +11,11 @@ import { OpenAICompatDriver } from "./openai-compat.ts";
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 /** Serves `rows` as the model list, records what each chat asked for. */
-function server(rows: unknown[]) {
+function server(rows: unknown[], modelResponse?: () => Response) {
   const chats: Array<Record<string, unknown>> = [];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (url, init) => {
     const path = new URL(String(url)).pathname;
-    if (path.endsWith("/models") || path.endsWith("/models/user")) return json({ data: rows });
+    if (path.endsWith("/models") || path.endsWith("/models/user")) return modelResponse?.() ?? json({ data: rows });
     if (path.endsWith("/chat/completions")) {
       chats.push(JSON.parse(String(init!.body)) as Record<string, unknown>);
       return new Response(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "Hi." }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });
@@ -129,6 +129,45 @@ describe("reasoning effort on an API key", () => {
       expect(p.models.options[0].tokenRates).toMatchObject({inputUsdPerMillion:0,outputUsdPerMillion:0});
       expect(await turn(p,id,"high")).toMatchObject({ok:true});
       expect(chats[0].reasoning).toBeUndefined();
+    } finally { await p.dispose(); }
+  });
+
+  it("retains duplicate-model quarantine for saved bots through failed and incomplete refreshes until a single compatible row confirms it", async () => {
+    const id = "acme/thinker";
+    const plain = { id, supported_parameters:["tools"], pricing:{prompt:"0.000001",completion:"0.000002"} };
+    const conflicted = { ...plain, supported_parameters:["tools","reasoning"], reasoning_efforts:["low","high"], pricing:{prompt:"0.000009",completion:"0.000010"} };
+    const sibling = { ...plain, id:"acme/other" };
+    let response = () => json({data:[plain,conflicted]});
+    const chats = server([], () => response());
+    // A bot may have its own saved model, without a configured provider-level model pin.
+    const p = await create({url:"https://openrouter.ai/api/v1"});
+    try {
+      expect(p.models.options).toEqual([]);
+      const incomplete = [
+        () => json({ error:"temporary" },503),
+        () => json({}),
+        () => json({data:[]}),
+        () => json({data:[sibling]}),
+        () => json({data:[sibling,{...plain,architecture:{output_modalities:["image"]}}]}),
+      ];
+      for (const next of incomplete) {
+        response = next;
+        await p.refreshModels?.();
+        expect(p.models.otherModels?.map(o=>o.id)).toContain(id);
+        expect(p.models.options.some(o=>o.id===id)).toBe(false);
+        expect(await turn(p,id,"high")).toMatchObject({ok:false});
+      }
+      expect(chats).toHaveLength(0);
+      // Do not globally deny an intentional custom ID never observed in a conflicting catalog.
+      expect(await turn(p,"acme/manual-never-listed")).toMatchObject({ok:true});
+      expect(chats).toHaveLength(1);
+      response = () => json({data:[plain]});
+      await p.refreshModels?.();
+      expect(p.models.otherModels?.some(o=>o.id===id) ?? false).toBe(false);
+      expect(p.models.options.find(o=>o.id===id)).toMatchObject({tokenRates:{inputUsdPerMillion:1,outputUsdPerMillion:2}});
+      expect(await turn(p,id,"high")).toMatchObject({ok:true});
+      expect(chats).toHaveLength(2);
+      expect(chats.at(-1)?.reasoning).toBeUndefined();
     } finally { await p.dispose(); }
   });
 

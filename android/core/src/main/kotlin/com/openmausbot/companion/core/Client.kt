@@ -371,6 +371,15 @@ class CompanionClient(
     suspend fun overview(botId: String): BotOverview =
         send(makeRequest("GET", "/api/bots/${segment(botId)}/overview"))
 
+    suspend fun workspaceSkills(botId: String): WorkspaceSkills =
+        send(makeRequest("GET", "/api/bots/$botId/skills"))
+
+    suspend fun workspaceMemoryCapacity(botId: String): WorkspaceMemoryCapacity =
+        send(makeRequest("GET", "/api/bots/$botId/memory/capacity"))
+
+    suspend fun workspaceVaultIndex(): WorkspaceVaultIndex =
+        send(makeRequest("GET", "/api/vault"))
+
     suspend fun createBot(language: String = Locale.getDefault().toLanguageTag()): Bot = send<CreatedBot>(makeRequest("POST", "/api/bots")
         .newBuilder().header("Accept-Language", language).build()).bot
 

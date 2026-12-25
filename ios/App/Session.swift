@@ -2299,6 +2299,24 @@ final class Session: ObservableObject {
         return try? currentResult(try await client.config(), using: client, generation: requestGeneration)
     }
 
+    func workspaceSkills(botID: String) async -> WorkspaceSkills? {
+        guard !isMobileAccount, let client, state.bots.contains(where: { $0.id == botID }) else { return nil }
+        let generation = runtimeGeneration
+        return try? currentResult(try await client.workspaceSkills(botID: botID), using: client, generation: generation)
+    }
+
+    func workspaceMemoryCapacity(botID: String) async -> WorkspaceMemoryCapacity? {
+        guard !isMobileAccount, let client, state.bots.contains(where: { $0.id == botID }) else { return nil }
+        let generation = runtimeGeneration
+        return try? currentResult(try await client.workspaceMemoryCapacity(botID: botID), using: client, generation: generation)
+    }
+
+    func workspaceVaultIndex() async -> WorkspaceVaultIndex? {
+        guard !isMobileAccount, let client else { return nil }
+        let generation = runtimeGeneration
+        return try? currentResult(try await client.workspaceVaultIndex(), using: client, generation: generation)
+    }
+
     func botOverview(for bot: Bot) async -> BotOverview? {
         let requestGeneration = runtimeGeneration
         guard let client else { return nil }

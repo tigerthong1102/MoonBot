@@ -1588,6 +1588,18 @@ public struct CompanionClient: Sendable {
         return try await send(try makeRequest("GET", "/api/bots/\(botId)/overview"), as: BotOverview.self)
     }
 
+    public func workspaceSkills(botID: String) async throws -> WorkspaceSkills {
+        try await send(makeRequest("GET", "/api/bots/\(botID)/skills"), as: WorkspaceSkills.self)
+    }
+
+    public func workspaceMemoryCapacity(botID: String) async throws -> WorkspaceMemoryCapacity {
+        try await send(makeRequest("GET", "/api/bots/\(botID)/memory/capacity"), as: WorkspaceMemoryCapacity.self)
+    }
+
+    public func workspaceVaultIndex() async throws -> WorkspaceVaultIndex {
+        try await send(makeRequest("GET", "/api/vault"), as: WorkspaceVaultIndex.self)
+    }
+
     public func createBot(language: String? = nil) async throws -> Bot {
         var request = try makeRequest("POST", "/api/bots")
         if let language { request.setValue(language, forHTTPHeaderField: "Accept-Language") }

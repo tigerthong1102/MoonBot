@@ -28,6 +28,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +45,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.ConnectedAppsRules
@@ -51,17 +55,31 @@ import com.openmausbot.companion.core.ConnectorCard
 import com.openmausbot.companion.core.ConnectorCatalog
 import com.openmausbot.companion.core.ConnectorStatus
 import com.openmausbot.companion.core.ConnectorStatuses
+import com.openmausbot.companion.core.Session
 import kotlinx.coroutines.launch
 
 /** Mobile connector authorization must use the system browser; provider credentials remain on the paired computer. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConnectedAppsScreen(onBack: () -> Unit) {
+    val session = LocalCompanion.current.session
+    val epoch by session.clientEpoch.collectAsState()
+    key(epoch) { ScopedConnectedAppsScreen(onBack, epoch) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScopedConnectedAppsScreen(onBack: () -> Unit, epoch: Long) {
     androidx.compose.runtime.LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.Connectors) }
     val environment = LocalCompanion.current
     val session = environment.session
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val connectionID = remember { session.connection.value?.id }
+    val sessionStatus by session.status.collectAsState()
+    var presentationRevision by remember { mutableStateOf(0L) }
+    var authorizing by remember { mutableStateOf(false) }
 
     var catalog by remember { mutableStateOf<ConnectorCatalog?>(null) }
     var inventory by remember { mutableStateOf(ConnectedAppsInventory()) }
@@ -73,26 +91,46 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
     }
     var alias by rememberSaveable { mutableStateOf("") }
 
-    suspend fun refresh(showProgress: Boolean = false) {
-        if (showProgress) refreshing = true
+    fun currentScope(): Boolean {
+        val selected = session.connection.value ?: return false
+        return selected.id == connectionID && session.clientEpoch.value == epoch &&
+            !selected.isMobileAccount && (!selected.pairedWithServer || selected.serverScopes?.contains("admin") == true)
+    }
+
+    fun mayAuthorize(slug: String): Boolean =
+        currentScope() && session.status.value == Session.Status.Live &&
+            lifecycle.currentState == Lifecycle.State.RESUMED &&
+            ConnectedAppsPolicy.canAuthorize(inventory, catalog, refreshing || loading) &&
+            catalog?.cards?.any { it.slug == slug } == true
+
+    suspend fun refresh() {
+        if (refreshing) return
+        refreshing = true
         try {
-            session.loadAllConnectorStatuses()?.let { response ->
-                inventory = ConnectedAppsPolicy.accept(inventory, response)
-            }
+            val response = session.loadAllConnectorStatuses()
+            if (session.clientEpoch.value != epoch) return
+            inventory = if (response != null) ConnectedAppsPolicy.accept(inventory, response)
+                else inventory.copy(credentialStoreUnreadable = true)
         } finally {
-            if (showProgress) refreshing = false
+            refreshing = false
         }
     }
 
     fun authorize(slug: String, accountAlias: String?) {
+        if (authorizing || !mayAuthorize(slug)) return
+        authorizing = true
+        val presentation = presentationRevision
         scope.launch {
-            val url = session.authorizeConnector(slug, accountAlias) ?: return@launch
             try {
+                val url = session.authorizeConnector(slug, accountAlias) ?: return@launch
+                if (presentation != presentationRevision || !mayAuthorize(slug)) return@launch
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toASCIIString())))
             } catch (_: ActivityNotFoundException) {
-                session.actionError = "This phone has no browser available to open the authorization page."
+                if (currentScope()) session.actionError = "This phone has no browser available to open the authorization page."
             } catch (_: SecurityException) {
-                session.actionError = "The authorization page could not be opened. Check your browser restrictions and try again."
+                if (currentScope()) session.actionError = "The authorization page could not be opened. Check your browser restrictions and try again."
+            } finally {
+                authorizing = false
             }
         }
     }
@@ -111,7 +149,11 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
     var entered by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         if (entered) scope.launch { refresh() } else entered = true
-        onPauseOrDispose {}
+        onPauseOrDispose {
+            presentationRevision++
+            aliasTarget = null
+            alias = ""
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -125,7 +167,7 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
             HeaderBackButton(onBack)
             Text(stringResource(R.string.ui_connected_apps), fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             TextButton(
-                onClick = { scope.launch { refresh(showProgress = true) } },
+                onClick = { scope.launch { refresh() } },
                 enabled = !refreshing,
             ) { Text(if (refreshing) stringResource(R.string.ui_refreshing) else stringResource(R.string.ui_refresh)) }
         }
@@ -133,7 +175,7 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
 
         PullToRefreshBox(
             isRefreshing = refreshing,
-            onRefresh = { scope.launch { refresh(showProgress = true) } },
+            onRefresh = { scope.launch { refresh() } },
             modifier = Modifier.fillMaxSize(),
         ) {
             Column(
@@ -175,8 +217,8 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
                     ConnectorCardView(
                         card = card,
                         status = inventory.statuses?.get(card.slug),
-                        hasAuthoritativeInventory = inventory.statuses != null,
-                        configured = catalog?.configured == true,
+                        hasAuthoritativeInventory = inventory.statuses != null && !inventory.credentialStoreUnreadable,
+                        configured = sessionStatus == Session.Status.Live && !authorizing && mayAuthorize(card.slug),
                         onConnect = { authorize(card.slug, ConnectedAppsRules.firstAccountAlias) },
                         onAddAccount = {
                             alias = ""
@@ -221,7 +263,7 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(
-                    enabled = normalized != null,
+                    enabled = normalized != null && !authorizing && mayAuthorize(target.slug),
                     onClick = {
                         aliasTarget = null
                         authorize(target.slug, normalized)
@@ -299,7 +341,7 @@ private fun ConnectorCardView(
                     accounts.forEach { account -> ConnectorAccountRow(account) }
                     TextButton(
                         onClick = onAddAccount,
-                        enabled = ConnectedAppsRules.canAddAnotherAccount(accounts),
+                        enabled = configured && ConnectedAppsRules.canAddAnotherAccount(accounts),
                     ) { Text(stringResource(R.string.ui_add_another_account)) }
                 }
             }
@@ -327,10 +369,13 @@ data class ConnectedAppsInventory(
 object ConnectedAppsPolicy {
     fun accept(previous: ConnectedAppsInventory, response: ConnectorStatuses): ConnectedAppsInventory =
         if (response.isAuthoritative) {
-            ConnectedAppsInventory(statuses = response.services)
+            ConnectedAppsInventory(statuses = response.services.takeIf { response.configured })
         } else {
             previous.copy(credentialStoreUnreadable = true)
         }
+
+    fun canAuthorize(inventory: ConnectedAppsInventory, catalog: ConnectorCatalog?, refreshing: Boolean): Boolean =
+        !refreshing && catalog?.configured == true && inventory.statuses != null && !inventory.credentialStoreUnreadable
 
     fun statusLabel(status: String): String =
         status.replace('_', ' ').split(' ').joinToString(" ") { word ->

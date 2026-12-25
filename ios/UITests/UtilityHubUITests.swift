@@ -32,6 +32,14 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertTrue(tabs.buttons["AI Agents"].waitForExistence(timeout: 8))
         XCTAssertFalse(tabs.buttons["Search"].exists)
         tabs.buttons["Connect"].tap()
+        let add = app.buttons["hub-add-app"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(add.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        XCTAssertFalse(app.textFields["connector-catalog-search"].exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "catalog-card-googlesheets").firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Connected"].exists, "Discovery does not prove a connected account")
+        add.tap()
         let catalog = app.textFields["connector-catalog-search"]
         XCTAssertTrue(catalog.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "catalog-connect-")).firstMatch.exists)
@@ -46,11 +54,15 @@ final class UtilityHubUITests: XCTestCase {
         let chooser = app.buttons["hub-apps-choose-computer"]
         XCTAssertTrue(chooser.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(chooser.frame.height, 44)
-        chooser.tap()
+        // The actual card's + must navigate to setup, not start OAuth or report connected.
+        sheet.tap()
         XCTAssertTrue(app.navigationBars["Computers"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(catalog.waitForExistence(timeout: 5))
         if app.buttons["Clear"].isHittable { app.buttons["Clear"].tap() }
+        app.navigationBars["Connect apps"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertFalse(catalog.exists)
         let search = app.buttons["open-roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -59,7 +71,8 @@ final class UtilityHubUITests: XCTestCase {
         field.typeText("@pep")
         XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Pepper").firstMatch.waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
-        XCTAssertTrue(catalog.waitForExistence(timeout: 5))
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertFalse(catalog.exists)
         XCTAssertTrue(tabs.buttons["Connect"].isSelected)
         XCTAssertFalse(field.exists)
     }
@@ -69,6 +82,12 @@ final class UtilityHubUITests: XCTestCase {
         let tab = app.tabBars.buttons["Connect"]
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
+        let add = app.buttons["hub-add-app"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(add.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "catalog-card-googlesheets").firstMatch.exists)
+        add.tap()
         XCTAssertTrue(app.textFields["connector-catalog-search"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Refresh"].exists)
         let retry = app.buttons["retry-connected-apps"]
@@ -82,6 +101,33 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
         capture("Paired catalog unavailable", app)
         XCTAssertFalse(app.buttons["hub-apps-choose-computer"].exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "catalog-connect-")).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Connected"].exists)
+    }
+
+    func testAgentsCreateMenuShowsOnlySupportedActionsWithoutCreatingObjects() {
+        let standalone = launch(standalone: true)
+        standalone.tabBars.buttons["AI Agents"].tap()
+        let add = standalone.buttons["agents-create-menu"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(add.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        add.tap()
+        XCTAssertTrue(standalone.buttons["New thread"].waitForExistence(timeout: 5))
+        XCTAssertFalse(standalone.buttons["New bot"].exists)
+        XCTAssertFalse(standalone.buttons["New group"].exists)
+        standalone.terminate()
+
+        let paired = launch(standalone: false)
+        paired.tabBars.buttons["AI Agents"].tap()
+        let pairedAdd = paired.buttons["agents-create-menu"]
+        XCTAssertTrue(pairedAdd.waitForExistence(timeout: 5))
+        pairedAdd.tap()
+        XCTAssertTrue(paired.buttons["New bot"].waitForExistence(timeout: 5))
+        XCTAssertTrue(paired.buttons["New group"].exists)
+        XCTAssertTrue(paired.buttons["New thread"].exists)
+        paired.buttons["New thread"].tap() // opens agent picker; never selects a create action
+        XCTAssertTrue(paired.buttons["Pepper"].waitForExistence(timeout: 5))
     }
 
     func testPhoneUtilitiesOpenTheRealDestinationsWithoutChangingTheAccount() {
@@ -169,6 +215,11 @@ final class UtilityHubUITests: XCTestCase {
         tab.tap()
         XCTAssertTrue(app.staticTexts["AI Agents"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Kết nối"].tap()
+        let add = app.buttons["hub-add-app"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(add.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        add.tap()
         let search = app.textFields["connector-catalog-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()

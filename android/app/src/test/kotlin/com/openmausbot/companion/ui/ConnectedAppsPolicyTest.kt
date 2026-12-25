@@ -70,6 +70,20 @@ class ConnectedAppsPolicyTest {
     }
 
     @Test
+    fun `only a configured fresh inventory authorizes an app`() {
+        val catalog = ConnectorCatalog(configured = true, cards = emptyList())
+        val known = ConnectedAppsInventory(statuses = emptyMap())
+        assertTrue(ConnectedAppsPolicy.canAuthorize(known, catalog, refreshing = false))
+        assertFalse(ConnectedAppsPolicy.canAuthorize(known, catalog, refreshing = true))
+        assertFalse(ConnectedAppsPolicy.canAuthorize(known.copy(credentialStoreUnreadable = true), catalog, refreshing = false))
+        assertFalse(ConnectedAppsPolicy.canAuthorize(ConnectedAppsInventory(), catalog, refreshing = false))
+        assertFalse(ConnectedAppsPolicy.canAuthorize(known, catalog.copy(configured = false), refreshing = false))
+        val unconfigured = ConnectedAppsPolicy.accept(known,
+            ConnectorStatuses(configured = false, services = emptyMap(), credentialStore = "ok"))
+        assertFalse(ConnectedAppsPolicy.canAuthorize(unconfigured, catalog, refreshing = false))
+    }
+
+    @Test
     fun `a wire status is read as words, not as a protocol token`() {
         assertEquals("Active", ConnectedAppsPolicy.statusLabel("ACTIVE"))
         assertEquals("Initiated", ConnectedAppsPolicy.statusLabel("initiated"))

@@ -365,6 +365,10 @@ fun SettingsScreen(
                 }
             }
 
+            if (connection != null && !mobileAccount) {
+                key(connection?.id) { WorkspaceResourcesButton(session) }
+            }
+
             if (onOpenRoutines != null || (!mobileAccount && (onOpenConnectedApps != null || onOpenVoice != null))) {
                 SettingsSection(stringResource(R.string.ui_workspace)) {
                     if (connection != null && !mobileAccount) {

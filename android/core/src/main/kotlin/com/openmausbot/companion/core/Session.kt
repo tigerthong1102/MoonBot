@@ -2062,6 +2062,18 @@ class Session(
 
     suspend fun loadRoutines(): RoutinesResponse = requestCurrent { it.routines() } ?: RoutinesResponse(emptyList(), emptyList())
 
+    suspend fun loadWorkspaceSkills(botId: String): WorkspaceSkills? =
+        if (connection.value?.isMobileAccount != false || state.value.bots.none { it.id == botId }) null
+        else requestCurrent(quietly = true) { it.workspaceSkills(botId) }
+
+    suspend fun loadWorkspaceMemoryCapacity(botId: String): WorkspaceMemoryCapacity? =
+        if (connection.value?.isMobileAccount != false || state.value.bots.none { it.id == botId }) null
+        else requestCurrent(quietly = true) { it.workspaceMemoryCapacity(botId) }
+
+    suspend fun loadWorkspaceVaultIndex(): WorkspaceVaultIndex? =
+        if (connection.value?.isMobileAccount != false) null
+        else requestCurrent(quietly = true) { it.workspaceVaultIndex() }
+
     suspend fun loadOverview(botId: String): BotOverview? = requestCurrent { it.overview(botId) }
 
     suspend fun loadRoutineRunAvailability(): RoutineRunAvailability? = requestCurrent { origin ->

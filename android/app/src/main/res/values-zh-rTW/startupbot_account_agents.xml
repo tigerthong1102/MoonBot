@@ -16,4 +16,11 @@
     <string name="account_group_message">訊息</string>
     <string name="account_operation_retry">無法確認請求。重試時會使用同一個請求 ID。</string>
     <string name="account_group_count">%1$d 個 AI Agents</string>
+    <string name="account_group_consent_future">關閉群組分享會阻止後續群組請求。已傳送給 AI 服務供應商的資訊無法撤回。</string>
+    <string name="account_group_consent_allow">允許</string>
+    <string name="account_group_consent_revoke">關閉群組分享</string>
+    <string name="account_group_consent_changed">權限已變更。傳送前請重新確認。</string>
+    <string name="account_group_consent_disclosure">群組聊天會將您的訊息與近期群組記錄傳送給 OpenRouter 及其模型供應商，以產生回覆。使用時可能消耗額度。您可在此撤銷群組分享。</string>
+    <string name="account_group_consent_state_on">群組分享已開啟。</string>
+    <string name="account_group_consent_state_off">群組分享已關閉。</string>
 </resources>

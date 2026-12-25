@@ -16,4 +16,11 @@
     <string name="account_group_message">Pesan</string>
     <string name="account_operation_retry">Permintaan tidak dapat dikonfirmasi. Percobaan ulang menggunakan ID permintaan yang sama.</string>
     <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Menonaktifkan berbagi data grup mencegah permintaan grup berikutnya. Informasi yang sudah dikirim ke penyedia AI tidak dapat ditarik kembali.</string>
+    <string name="account_group_consent_allow">Izinkan</string>
+    <string name="account_group_consent_revoke">Nonaktifkan untuk grup</string>
+    <string name="account_group_consent_changed">Izin telah berubah. Tinjau kembali sebelum mengirim.</string>
+    <string name="account_group_consent_disclosure">Chat grup mengirim pesan Anda dan riwayat grup terbaru ke OpenRouter dan penyedia modelnya untuk mendapatkan balasan. Penggunaan dapat menghabiskan kredit. Anda dapat mencabut izin berbagi grup di sini.</string>
+    <string name="account_group_consent_state_on">Berbagi grup diaktifkan.</string>
+    <string name="account_group_consent_state_off">Berbagi grup dinonaktifkan.</string>
 </resources>

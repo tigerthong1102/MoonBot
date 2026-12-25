@@ -1298,6 +1298,714 @@
           }
         }
       }
+    },
+    "Group AI sharing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group AI sharing"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chia sẻ AI trong nhóm"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhamento de IA no grupo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KI-Freigabe für Gruppen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uso compartido de IA en grupos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partage IA du groupe"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "समूह में AI साझाकरण"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループのAI共有"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群聊 AI 共享"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群組 AI 分享"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обмін даними групи з ШІ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grup AI paylaşımı"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Udostępnianie grupy AI"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ ИИ к данным группы"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condivisione IA del gruppo"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그룹 AI 공유"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berbagi AI dalam grup"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การแชร์ข้อมูลกลุ่มกับ AI"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اشتراک‌گذاری گروه با هوش مصنوعی"
+          }
+        }
+      }
+    },
+    "Revoke group sharing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revoke group sharing"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thu hồi chia sẻ nhóm"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revogar compartilhamento do grupo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppenfreigabe widerrufen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revocar uso compartido del grupo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Révoquer le partage du groupe"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "समूह साझाकरण वापस लें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループ共有を取り消す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销群聊共享"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤銷群組分享"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкликати дозвіл групи"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grup paylaşımını iptal et"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cofnij zgodę grupy"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отозвать разрешение группы"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revoca condivisione del gruppo"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그룹 공유 철회"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cabut izin berbagi grup"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เพิกถอนการแชร์ข้อมูลกลุ่ม"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لغو اشتراک‌گذاری گروه"
+          }
+        }
+      }
+    },
+    "Group chat sends your message and recent group history to OpenRouter and its model provider for a reply. Usage may consume credits. You can revoke group sharing here.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group chat sends your message and recent group history to OpenRouter and its model provider for a reply. Usage may consume credits. You can revoke group sharing here."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trò chuyện nhóm gửi tin nhắn của bạn và lịch sử nhóm gần đây đến OpenRouter và nhà cung cấp mô hình để trả lời. Việc sử dụng có thể tiêu tốn tín dụng. Bạn có thể thu hồi quyền chia sẻ nhóm tại đây."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O chat em grupo envia sua mensagem e o histórico recente do grupo ao OpenRouter e ao provedor do modelo para obter uma resposta. O uso pode consumir créditos. Você pode revogar o compartilhamento do grupo aqui."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Gruppenchat sendet deine Nachricht und den jüngsten Gruppenverlauf an OpenRouter und den jeweiligen Modellanbieter, um eine Antwort zu erhalten. Die Nutzung kann Guthaben verbrauchen. Du kannst die Gruppenfreigabe hier widerrufen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El chat de grupo envía tu mensaje y el historial reciente del grupo a OpenRouter y a su proveedor de modelos para obtener una respuesta. El uso puede consumir créditos. Puedes revocar aquí el permiso del grupo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le chat de groupe envoie votre message et l’historique récent du groupe à OpenRouter et à son fournisseur de modèles pour obtenir une réponse. L’utilisation peut consommer des crédits. Vous pouvez révoquer le partage du groupe ici."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जवाब पाने के लिए समूह चैट आपका संदेश और समूह की हाल की चैट का इतिहास OpenRouter और उसके मॉडल प्रदाता को भेजती है। उपयोग करने पर क्रेडिट खर्च हो सकते हैं। आप यहाँ समूह साझाकरण वापस ले सकते हैं।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループチャットでは、返信を生成するためにメッセージと最近のグループ履歴をOpenRouterおよびモデル提供元に送信します。利用によりクレジットが消費される場合があります。グループ共有はここで取り消せます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群聊会将您的消息和近期群聊记录发送给 OpenRouter 及其模型供应商以生成回复。使用时可能消耗额度。您可以在此撤销群聊共享。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群組聊天會將您的訊息與近期群組記錄傳送給 OpenRouter 及其模型供應商，以產生回覆。使用時可能消耗額度。您可在此撤銷群組分享。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для отримання відповіді груповий чат надсилає ваше повідомлення та недавню історію групи до OpenRouter і його постачальника моделей. Використання може витрачати кредити. Тут можна відкликати дозвіл групи."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grup sohbeti, yanıt üretmek için mesajınızı ve yakın zamandaki grup geçmişini OpenRouter'a ve model sağlayıcısına gönderir. Kullanım kredi tüketebilir. Grup paylaşımını buradan iptal edebilirsiniz."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czat grupowy wysyła Twoją wiadomość i najnowszą historię grupy do OpenRouter oraz dostawcy modelu w celu uzyskania odpowiedzi. Korzystanie może zużywać kredyty. Tutaj możesz cofnąć zgodę grupy."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для получения ответа групповой чат отправляет ваше сообщение и недавнюю историю группы в OpenRouter и поставщику модели. Использование может расходовать кредиты. Здесь можно отозвать разрешение группы."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La chat di gruppo invia il tuo messaggio e la cronologia recente del gruppo a OpenRouter e al fornitore del modello per ottenere una risposta. L'utilizzo può consumare crediti. Puoi revocare qui la condivisione del gruppo."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그룹 채팅은 답변을 위해 사용자의 메시지와 최근 그룹 대화 기록을 OpenRouter 및 모델 제공업체에 전송합니다. 사용 시 크레딧이 소모될 수 있습니다. 여기에서 그룹 공유를 철회할 수 있습니다."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat grup mengirim pesan Anda dan riwayat grup terbaru ke OpenRouter dan penyedia modelnya untuk mendapatkan balasan. Penggunaan dapat menghabiskan kredit. Anda dapat mencabut izin berbagi grup di sini."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แชทกลุ่มจะส่งข้อความของคุณและประวัติการสนทนากลุ่มล่าสุดไปยัง OpenRouter และผู้ให้บริการโมเดลเพื่อสร้างคำตอบ การใช้งานอาจใช้เครดิต คุณสามารถเพิกถอนการแชร์ข้อมูลกลุ่มได้ที่นี่"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "گفت‌وگوی گروهی برای دریافت پاسخ، پیام شما و سابقه اخیر گروه را به OpenRouter و ارائه‌دهنده مدل آن ارسال می‌کند. استفاده ممکن است اعتبار مصرف کند. می‌توانید اشتراک‌گذاری گروه را در اینجا لغو کنید."
+          }
+        }
+      }
+    },
+    "Stop sharing future group messages with AI providers? Already admitted replies may still complete.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop sharing future group messages with AI providers? Already admitted replies may still complete."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ngừng chia sẻ các tin nhắn nhóm sau này với nhà cung cấp AI? Những lượt trả lời đã được tiếp nhận có thể vẫn hoàn tất."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar de compartilhar futuras mensagens do grupo com os provedores de IA? Respostas já aceitas podem ser concluídas."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Künftige Gruppennachrichten nicht mehr mit KI-Anbietern teilen? Bereits angenommene Antwortanfragen können noch abgeschlossen werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Dejar de compartir mensajes futuros del grupo con proveedores de IA? Las respuestas ya admitidas aún pueden completarse."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne plus partager les futurs messages du groupe avec les fournisseurs d’IA ? Les réponses déjà acceptées peuvent encore se terminer."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "क्या आगे के समूह संदेश AI प्रदाताओं के साथ साझा करना बंद करें? पहले से स्वीकार किए गए जवाब पूरे हो सकते हैं।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今後のグループメッセージをAI提供元と共有しないようにしますか？すでに受け付けた返信リクエストは完了する場合があります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止向 AI 供应商共享未来的群聊消息？已受理的回复请求仍可能完成。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止向 AI 供應商分享未來的群組訊息？已受理的回覆要求仍可能完成。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Припинити надсилати майбутні повідомлення групи постачальникам ШІ? Уже прийняті запити на відповідь можуть бути завершені."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gelecekteki grup mesajları AI sağlayıcılarıyla paylaşılmasın mı? Daha önce kabul edilen yanıt istekleri tamamlanabilir."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatrzymać udostępnianie przyszłych wiadomości grupy dostawcom AI? Już przyjęte prośby o odpowiedź mogą zostać ukończone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перестать передавать будущие сообщения группы поставщикам ИИ? Уже принятые запросы на ответ могут завершиться."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrompere la condivisione dei futuri messaggi del gruppo con i fornitori di IA? Le risposte già accettate potrebbero essere completate."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앞으로 그룹 메시지를 AI 제공업체에 공유하지 않을까요? 이미 접수된 답변 요청은 완료될 수 있습니다."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hentikan berbagi pesan grup berikutnya dengan penyedia AI? Permintaan balasan yang sudah diterima mungkin tetap selesai."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "หยุดแชร์ข้อความกลุ่มในอนาคตกับผู้ให้บริการ AI หรือไม่ คำขอคำตอบที่รับไว้แล้วอาจยังดำเนินการจนเสร็จ"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اشتراک‌گذاری پیام‌های آینده گروه با ارائه‌دهندگان هوش مصنوعی متوقف شود؟ درخواست‌های پاسخ که قبلاً پذیرفته شده‌اند ممکن است همچنان تکمیل شوند."
+          }
+        }
+      }
+    },
+    "Unable to verify group sharing. Choose again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to verify group sharing. Choose again."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể xác minh quyền chia sẻ nhóm. Vui lòng chọn lại."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível verificar o compartilhamento do grupo. Escolha novamente."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Gruppenfreigabe konnte nicht überprüft werden. Bitte erneut auswählen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo verificar el permiso del grupo. Vuelve a elegir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de vérifier le partage du groupe. Veuillez choisir à nouveau."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "समूह साझाकरण की पुष्टि नहीं हो सकी। फिर से चुनें।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループ共有を確認できませんでした。もう一度選択してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法验证群聊共享权限，请重新选择。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法驗證群組分享權限，請重新選擇。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося перевірити дозвіл групи. Виберіть знову."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grup paylaşımı doğrulanamadı. Tekrar seçim yapın."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się zweryfikować zgody grupy. Wybierz ponownie."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось проверить разрешение группы. Выберите снова."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile verificare la condivisione del gruppo. Scegli di nuovo."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그룹 공유 권한을 확인할 수 없습니다. 다시 선택하세요."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izin berbagi grup tidak dapat diverifikasi. Pilih lagi."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่สามารถตรวจสอบสิทธิ์การแชร์ข้อมูลกลุ่มได้ โปรดเลือกอีกครั้ง"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "امکان تأیید اشتراک‌گذاری گروه وجود نداشت. دوباره انتخاب کنید."
+          }
+        }
+      }
+    },
+    "Group sharing is off.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group sharing is off."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã tắt chia sẻ nhóm."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O compartilhamento do grupo está desativado."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Gruppenfreigabe ist deaktiviert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El uso compartido del grupo está desactivado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le partage du groupe est désactivé."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "समूह साझाकरण बंद है।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループ共有はオフになっています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群聊共享已关闭。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群組分享已關閉。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обмін даними групи вимкнено."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grup paylaşımı kapalı."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Udostępnianie grupy jest wyłączone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ к данным группы отключён."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La condivisione del gruppo è disattivata."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그룹 공유가 꺼져 있습니다."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berbagi grup dinonaktifkan."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปิดการแชร์ข้อมูลกลุ่มแล้ว"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اشتراک‌گذاری گروه غیرفعال است."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

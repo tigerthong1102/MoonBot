@@ -16,4 +16,11 @@
     <string name="account_group_message">Wiadomość</string>
     <string name="account_operation_retry">Nie udało się potwierdzić żądania. Ponowna próba użyje tego samego identyfikatora żądania.</string>
     <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Wyłączenie udostępniania w grupach blokuje przyszłe żądania grupowe. Nie można wycofać informacji już wysłanych do dostawcy AI.</string>
+    <string name="account_group_consent_allow">Zezwól</string>
+    <string name="account_group_consent_revoke">Wyłącz dla grup</string>
+    <string name="account_group_consent_changed">Uprawnienie się zmieniło. Sprawdź je ponownie przed wysłaniem.</string>
+    <string name="account_group_consent_disclosure">Czat grupowy wysyła Twoją wiadomość i najnowszą historię grupy do OpenRouter oraz dostawcy modelu w celu uzyskania odpowiedzi. Korzystanie może zużywać kredyty. Tutaj możesz cofnąć zgodę grupy.</string>
+    <string name="account_group_consent_state_on">Udostępnianie grupy jest włączone.</string>
+    <string name="account_group_consent_state_off">Udostępnianie grupy jest wyłączone.</string>
 </resources>

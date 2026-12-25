@@ -16,4 +16,11 @@
     <string name="account_group_message">संदेश</string>
     <string name="account_operation_retry">अनुरोध की पुष्टि नहीं हो सकी। दोबारा कोशिश करने पर वही अनुरोध ID इस्तेमाल होगी।</string>
     <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">समूह साझाकरण बंद करने पर आगे के समूह अनुरोध नहीं भेजे जाएंगे। AI प्रदाता को पहले भेजी गई जानकारी वापस नहीं ली जा सकती।</string>
+    <string name="account_group_consent_allow">अनुमति दें</string>
+    <string name="account_group_consent_revoke">समूहों के लिए बंद करें</string>
+    <string name="account_group_consent_changed">अनुमति बदल गई है। भेजने से पहले फिर से जाँचें।</string>
+    <string name="account_group_consent_disclosure">जवाब पाने के लिए समूह चैट आपका संदेश और समूह की हाल की चैट का इतिहास OpenRouter और उसके मॉडल प्रदाता को भेजती है। उपयोग करने पर क्रेडिट खर्च हो सकते हैं। आप यहाँ समूह साझाकरण वापस ले सकते हैं।</string>
+    <string name="account_group_consent_state_on">समूह साझाकरण चालू है।</string>
+    <string name="account_group_consent_state_off">समूह साझाकरण बंद है।</string>
 </resources>

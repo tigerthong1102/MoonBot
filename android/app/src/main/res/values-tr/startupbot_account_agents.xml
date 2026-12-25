@@ -16,4 +16,11 @@
     <string name="account_group_message">Mesaj</string>
     <string name="account_operation_retry">İstek doğrulanamadı. Yeniden denemede aynı istek kimliği kullanılacak.</string>
     <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Grup paylaşımını kapatmak gelecekteki grup isteklerini engeller. Yapay zekâ sağlayıcısına gönderilmiş bilgiler geri alınamaz.</string>
+    <string name="account_group_consent_allow">İzin ver</string>
+    <string name="account_group_consent_revoke">Gruplar için kapat</string>
+    <string name="account_group_consent_changed">İzin değişti. Göndermeden önce yeniden gözden geçirin.</string>
+    <string name="account_group_consent_disclosure">Grup sohbeti, yanıt üretmek için mesajınızı ve yakın zamandaki grup geçmişini OpenRouter\'a ve model sağlayıcısına gönderir. Kullanım kredi tüketebilir. Grup paylaşımını buradan iptal edebilirsiniz.</string>
+    <string name="account_group_consent_state_on">Grup paylaşımı açık.</string>
+    <string name="account_group_consent_state_off">Grup paylaşımı kapalı.</string>
 </resources>

@@ -16,4 +16,11 @@
     <string name="account_group_message">メッセージ</string>
     <string name="account_operation_retry">リクエストを確認できませんでした。再試行時も同じリクエスト ID が使われます。</string>
     <string name="account_group_count">AI Agents %1$d件</string>
+    <string name="account_group_consent_future">グループ共有をオフにすると、今後のグループリクエストが停止します。すでに AI プロバイダーに送信された情報は取り消せません。</string>
+    <string name="account_group_consent_allow">許可する</string>
+    <string name="account_group_consent_revoke">グループ共有をオフ</string>
+    <string name="account_group_consent_changed">許可が変更されました。送信前にもう一度確認してください。</string>
+    <string name="account_group_consent_disclosure">グループチャットでは、返信を生成するためにメッセージと最近のグループ履歴をOpenRouterおよびモデル提供元に送信します。利用によりクレジットが消費される場合があります。グループ共有はここで取り消せます。</string>
+    <string name="account_group_consent_state_on">グループ共有はオンになっています。</string>
+    <string name="account_group_consent_state_off">グループ共有はオフになっています。</string>
 </resources>

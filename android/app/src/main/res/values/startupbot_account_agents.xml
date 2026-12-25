@@ -16,4 +16,11 @@
     <string name="account_group_message">Message</string>
     <string name="account_operation_retry">Could not confirm the request. Retry uses the same request ID.</string>
     <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Turning off group sharing prevents future group requests. It cannot recall information already sent to an AI provider.</string>
+    <string name="account_group_consent_allow">Allow</string>
+    <string name="account_group_consent_revoke">Turn off for groups</string>
+    <string name="account_group_consent_changed">The permission changed. Review it again before sending.</string>
+    <string name="account_group_consent_disclosure">Group chat sends your message and recent group history to OpenRouter and its model provider for a reply. Usage may consume credits. You can revoke group sharing here.</string>
+    <string name="account_group_consent_state_on">Group sharing is on.</string>
+    <string name="account_group_consent_state_off">Group sharing is off.</string>
 </resources>

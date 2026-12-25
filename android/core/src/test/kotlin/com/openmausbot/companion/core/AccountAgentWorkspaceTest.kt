@@ -13,8 +13,9 @@ class AccountAgentWorkspaceTest {
     private val groupId = "00000000-0000-4000-8000-000000000003"
     private val thread = "00000000-0000-4000-8000-000000000004"
     private val turn = "00000000-0000-4000-8000-000000000005"
+    private val consentGrant = AccountGroupConsentGrant(AccountGroupConsent.VERSION,a)
     private val group = AccountGroup(groupId, "Team", 1.0, listOf(a,b), thread, GroupResponder("member",a),
-        true, listOf("member"), true, a, turn, true)
+        true, listOf("member"), true, a, turn, true, AccountGroupConsent.VERSION)
     private fun user(id: String, text: String = "Hello", state: String? = "running") =
         AccountGroupMessage(id, Message.Role.USER, Message.Kind.TEXT, 1.0, text = text, mobileTurnState = state)
 
@@ -26,7 +27,7 @@ class AccountAgentWorkspaceTest {
         val owner = requireNotNull(PhoneTwinOwner.from(conn))
         val scope = AccountWorkspaceScope(conn.id,owner,epoch,epoch)
         return AccountAgentWorkspace(scope,"account-$accountId",generation,
-            AccountAgentCapabilities(1,emptyList(),true,true,listOf("member"),false,true),listOf(group),true)
+            AccountAgentCapabilities(1,emptyList(),true,true,listOf("member"),false,true,AccountGroupConsent.VERSION),listOf(group),true)
     }
 
     @Test fun ambiguousCreateReopensWithExactIdAndClearsAcrossOwners() {
@@ -55,6 +56,32 @@ class AccountAgentWorkspaceTest {
         assertNull(store.agent(reopened))
     }
 
+    @Test fun preparedDraftRemainsEditableUntilActualDispatch() {
+        val store = AccountOperationIntents()
+        val first = workspace()
+        val idle = group.copy(busy=false,busyBotId=null,mobileTurnId=null)
+        store.activate(first)
+        store.observe(first,AccountGroupPage(idle,emptyList()))
+        store.edit(first,idle,"Hello",a)
+        val initial = requireNotNull(store.beginSend(first,idle,"Hello",a))
+        assertNull(store.chat(first,idle)?.attempt)
+        assertEquals(initial,store.chat(first,idle)?.prepared)
+        // Cancel/disclosure dismissal performs no mutation. Same draft keeps UUID.
+        assertEquals(initial,store.beginSend(first,idle,"Hello",a))
+        assertNotNull(store.edit(first,idle,"Hello",a))
+        assertEquals(initial,store.beginSend(first,idle,"Hello",a))
+        assertNotNull(store.edit(first,idle,"Changed",b))
+        assertNull(store.chat(first,idle)?.prepared)
+        assertFalse(store.markDispatch(first,idle,initial))
+        val changed = requireNotNull(store.beginSend(first,idle,"Changed",b))
+        assertNotEquals(initial.sendId,changed.sendId)
+        assertTrue(store.markDispatch(first,idle,changed))
+        assertEquals(changed,store.chat(first,idle)?.attempt)
+        assertNull(store.edit(first,idle,"No",a))
+        // Ambiguous network result never returns to editable prepared state.
+        assertEquals(changed,store.observe(first,AccountGroupPage(idle,emptyList()))?.attempt)
+    }
+
     @Test fun ambiguousSendReopensWithDraftAndExactIdThenReconcilesFreshHistory() {
         val store = AccountOperationIntents()
         val first = workspace()
@@ -63,6 +90,7 @@ class AccountAgentWorkspaceTest {
         requireNotNull(store.observe(first,AccountGroupPage(idle,emptyList())))
         requireNotNull(store.edit(first,idle,"Hello",a))
         val send = requireNotNull(store.beginSend(first,idle,"Hello",a))
+        assertTrue(store.markDispatch(first,idle,send))
         val reopened = workspace(epoch=2)
         store.activate(reopened)
         // No response was received and remote history has not shown admission yet.
@@ -163,12 +191,12 @@ class AccountAgentWorkspaceTest {
         assertTrue(missing.agents.agentCreationSupported)
         assertFalse(missing.durableGroupTurnState)
         assertTrue(missing.groups.isEmpty())
-        val malformedGroup = AccountGroups(1,listOf(group.copy(durableGroupTurnState=false)),true,listOf("member"),false,true)
+        val malformedGroup = AccountGroups(1,listOf(group.copy(durableGroupTurnState=false)),true,listOf("member"),false,true,AccountGroupConsent.VERSION)
         val partial = requireNotNull(AccountAgentWorkspace.discovered(base.scope,history,advertised,malformedGroup))
         assertTrue(partial.agents.agentCreationSupported)
         assertTrue(partial.groups.isEmpty())
         assertFalse(partial.durableGroupTurnState)
-        val valid = AccountGroups(1,listOf(group),true,listOf("member"),false,true)
+        val valid = AccountGroups(1,listOf(group),true,listOf("member"),false,true,AccountGroupConsent.VERSION)
         val both = requireNotNull(AccountAgentWorkspace.discovered(base.scope,history,advertised,valid))
         assertTrue(both.durableGroupTurnState)
         assertEquals(listOf(group),both.groups)
@@ -203,15 +231,20 @@ class AccountAgentWorkspaceTest {
     }
 
     @Test fun unknownOrLegacyCapabilitiesAndInvalidMembersAreNeverPromoted() {
-        val capabilities = AccountAgentCapabilities(1, emptyList(), true, true, listOf("member"), false, true)
+        val capabilities = AccountAgentCapabilities(1, emptyList(), true, true, listOf("member"), false, true, AccountGroupConsent.VERSION)
         assertTrue(capabilities.supported)
         assertTrue(capabilities.agentCreationSupported)
         assertTrue(capabilities.groupStateSupported)
         assertFalse(capabilities.copy(contractVersion = 2).supported)
+        assertFalse(capabilities.copy(groupConsentVersion = null).groupStateSupported)
+        assertFalse(capabilities.copy(groupConsentVersion = "group-managed-ai-v1").groupStateSupported)
+        assertTrue(capabilities.copy(groupConsentVersion = null).agentCreationSupported)
+        assertFalse(group.copy(groupConsentVersion = null).supported)
+        assertFalse(AccountGroups(1,listOf(group),true,listOf("member"),false,true).supported)
         assertFalse(capabilities.copy(legacyFleetGroups = true).groupStateSupported)
         assertFalse(capabilities.copy(groupResponderModes = listOf("member", "council")).groupStateSupported)
-        assertTrue(AccountGroups(1,listOf(group),true,listOf("member"),false).supported)
-        assertFalse(AccountGroups(1,listOf(group.copy(memberIds = listOf(a,a))),true,listOf("member"),false).supported)
+        assertTrue(AccountGroups(1,listOf(group),true,listOf("member"),false,groupConsentVersion=AccountGroupConsent.VERSION).supported)
+        assertFalse(AccountGroups(1,listOf(group.copy(memberIds = listOf(a,a))),true,listOf("member"),false,groupConsentVersion=AccountGroupConsent.VERSION).supported)
         assertFalse(group.copy(defaultResponder = GroupResponder("council",a)).supported)
         assertFalse(group.copy(threadId = "../other").supported)
         assertFalse(AccountGroupPage(group.copy(threadId = turn),emptyList()).matches(group))
@@ -252,6 +285,7 @@ class AccountAgentWorkspaceTest {
             requireNotNull(store.observe(workspace,AccountGroupPage(idle,emptyList())))
             requireNotNull(store.edit(workspace,idle,"Hello",a))
             val input = requireNotNull(store.beginSend(workspace,idle,"Hello",a))
+            assertTrue(store.markDispatch(workspace,idle,input))
             fun json(text: String, code: Int=200) = MockResponse().setResponseCode(code)
                 .setHeader("Content-Type","application/json").setBody(text)
             fun assertSendId() {
@@ -267,7 +301,7 @@ class AccountAgentWorkspaceTest {
             }
             // Duplicate 200 while running does not prove durable settlement.
             server.enqueue(json("""{"ok":true,"threadId":"$thread"}"""))
-            assertTrue(client.sendAccountGroup(input))
+            assertTrue(client.sendAccountGroup(input,consentGrant))
             assertSendId()
             val active = group.copy(mobileTurnId=input.sendId)
             val running = AccountGroupPage(active,listOf(user(input.sendId)))
@@ -276,12 +310,12 @@ class AccountAgentWorkspaceTest {
             assertEquals(input,observe(absent).attempt)
             assertEquals(input,store.beginSend(workspace,idle,"Hello",a))
             server.enqueue(json("""{"error":"provider_unavailable"}""",503))
-            assertFailsWith<APIError.Status> { client.sendAccountGroup(input) }
+            assertFailsWith<APIError.Status> { client.sendAccountGroup(input,consentGrant) }
             assertSendId()
             assertEquals(input,observe(absent).attempt)
             // A subsequent explicit retry uses the identical UUID.
             server.enqueue(json("""{"ok":true,"threadId":"$thread"}"""))
-            assertTrue(client.sendAccountGroup(requireNotNull(store.beginSend(workspace,idle,"Hello",a))))
+            assertTrue(client.sendAccountGroup(requireNotNull(store.beginSend(workspace,idle,"Hello",a)),consentGrant))
             assertSendId()
             assertEquals(input,observe(AccountGroupPage(idle,listOf(user(input.sendId,state="running")))).attempt)
             assertEquals(input,observe(AccountGroupPage(idle,listOf(user(input.sendId,state=null)))).attempt)
@@ -295,7 +329,7 @@ class AccountAgentWorkspaceTest {
             val client = CompanionClient(requireNotNull(Connection.parse(server.url("/").toString())), "paired-token")
             fun json(text:String) = MockResponse().setHeader("Content-Type","application/json").setBody(text)
             val encodedGroup = CompanionJson.encodeToString(AccountGroup.serializer(),group)
-            server.enqueue(json("""{"contractVersion":1,"groups":[$encodedGroup],"conversationSupported":true,"responderModes":["member"],"legacyFleetGroups":false,"durableGroupTurnState":true}"""))
+            server.enqueue(json("""{"contractVersion":1,"groups":[$encodedGroup],"conversationSupported":true,"responderModes":["member"],"legacyFleetGroups":false,"durableGroupTurnState":true,"groupConsentVersion":"${AccountGroupConsent.VERSION}"}"""))
             val capability = client.accountGroups()
             assertTrue(capability.supported)
             assertTrue(capability.durableGroupTurnState)
@@ -309,7 +343,7 @@ class AccountAgentWorkspaceTest {
             val send = AccountGroupSend(groupId,thread,"Hello",a,turn)
             repeat(2) {
                 server.enqueue(json("""{"ok":true,"threadId":"$thread"}"""))
-                assertTrue(client.sendAccountGroup(send))
+                assertTrue(client.sendAccountGroup(send,consentGrant))
                 val request=server.takeRequest()
                 assertEquals("/api/account-groups/$groupId/messages",request.path)
                 assertEquals("Bearer paired-token",request.getHeader("Authorization"))
@@ -317,6 +351,10 @@ class AccountAgentWorkspaceTest {
                 assertEquals(turn,body["sendId"]?.jsonPrimitive?.content)
                 assertEquals(thread,body["threadId"]?.jsonPrimitive?.content)
                 assertEquals(a,body["responderId"]?.jsonPrimitive?.content)
+                val grant = body.getValue("consent").jsonObject
+                assertEquals(setOf("version","grantId"),grant.keys)
+                assertEquals(AccountGroupConsent.VERSION,grant["version"]?.jsonPrimitive?.content)
+                assertEquals(a,grant["grantId"]?.jsonPrimitive?.content)
             }
             server.enqueue(json("""{"ok":true}"""))
             assertTrue(client.interruptAccountGroup(send))

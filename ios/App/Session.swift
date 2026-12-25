@@ -905,6 +905,17 @@ final class Session: ObservableObject {
     }
 
     func disconnect() {
+        // Background transport teardown is a real live-scope boundary. Keep
+        // the account and draft, but invalidate prior consent/admin intent
+        // synchronously; the next verified stream must establish a new epoch.
+        streamGeneration += 1
+        if status == .live || status == .connecting {
+            status = .offline(AppLanguage.message("Lost the connection."))
+        }
+        cancelAccountOutageCheck()
+        stopSnapshotRecovery()
+        stopSteeringRead()
+        pendingConnectorAuthorization = nil
         resetCredentialEntry()
         previewTask?.cancel()
         previewTask = nil
@@ -1080,6 +1091,7 @@ final class Session: ObservableObject {
                 log.notice("stream ended without an error")
                 streamInterrupted(nil, client: client, revision: revision)
             } catch let error as APIError where error.isUnauthorized {
+                guard !Task.isCancelled else { return }
                 log.error("stream refused: unauthorized")
                 rejectCurrentSession(revision)
                 return
@@ -2590,13 +2602,16 @@ final class Session: ObservableObject {
     struct ConnectorScope: Hashable {
         let connectionID: String
         let clientRevision: UUID
+        let liveRevision: UUID
     }
 
-    /// An ID can be paired again with a different credential. Both values, admin capability and
-    /// the live state must still match when using inventory or handing a URL to the browser.
+    /// An ID can be paired again with a different credential, or reconnect
+    /// with the same one. Both identities and the verified live epoch must
+    /// match when using inventory or handing an OAuth URL to the browser.
     var connectorScope: ConnectorScope? {
-        guard status == .live, !isMobileAccount, canAdminister, let id = connection?.id else { return nil }
-        return ConnectorScope(connectionID: id, clientRevision: clientRevision)
+        guard status == .live, !isMobileAccount, canAdminister, let id = connection?.id,
+              client?.connection.id == id else { return nil }
+        return ConnectorScope(connectionID: id, clientRevision: clientRevision, liveRevision: workspaceLiveRevision)
     }
 
     private var pendingConnectorAuthorization: (scope: ConnectorScope, nonce: UUID)?

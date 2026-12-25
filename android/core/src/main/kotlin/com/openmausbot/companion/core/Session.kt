@@ -927,20 +927,87 @@ class Session(
         return page
     }
 
-    suspend fun sendAccountGroup(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend): Boolean {
+    /** Read the exact server revision before showing a disclosure or attempting a send. */
+    suspend fun captureAccountGroupConsent(workspace: AccountAgentWorkspace): AccountGroupConsentCapture? {
+        if (!workspace.durableGroupTurnState || !workspace.agents.groupStateSupported) return null
+        val choice = mobileSharing.choice.value?.takeIf { it.connectionId == workspace.scope.connectionId } ?: return null
+        val state = accountWorkspaceRequest(workspace) { client -> client.accountGroupConsent() } ?: return null
+        return AccountGroupConsentCapture(workspace,state,choice).takeIf {
+            permitsAccountWorkspace(workspace) && it.matches(workspace,mobileSharing.choice.value)
+        }
+    }
+
+    /**
+     * A separate explicit UI switch may change ordinary account sharing. Keep
+     * the original server revision for the later group decision; no GET or CAS
+     * is performed here and the old local capture is consumed.
+     */
+    fun changeGeneralSharingForGroup(workspace: AccountAgentWorkspace, captured: AccountGroupConsentCapture,
+                                     enabled: Boolean): AccountGroupConsentCapture? {
+        if (!workspace.agents.groupStateSupported || !permitsAccountWorkspace(workspace) ||
+            !captured.matches(workspace,mobileSharing.choice.value) || !captured.claimDecision()) return null
+        if (!mobileSharing.set(captured.sharingChoice,enabled)) return null
+        val choice = mobileSharing.choice.value ?: return null
+        return AccountGroupConsentCapture(workspace,captured.state,choice).takeIf {
+            permitsAccountWorkspace(workspace) && it.matches(workspace,mobileSharing.choice.value)
+        }
+    }
+
+    /**
+     * This is called only by an explicit user decision and uses the captured revision, not a new GET.
+     * A conflict refreshes state for display only. Never replay the old acceptance or revoke.
+     */
+    suspend fun decideAccountGroupConsent(workspace: AccountAgentWorkspace, captured: AccountGroupConsentCapture,
+                                          accepted: Boolean): AccountGroupConsentDecision {
+        if (!workspace.agents.groupStateSupported || !permitsAccountWorkspace(workspace) ||
+            (accepted && !captured.generalSharingAllowed) ||
+            !captured.matches(workspace,mobileSharing.choice.value) || !captured.claimDecision())
+            return AccountGroupConsentDecision.Unavailable
+        val decision = accountWorkspaceRequest(workspace, mutation = true) { client ->
+            if (!captured.matches(workspace,mobileSharing.choice.value)) return@accountWorkspaceRequest null
+            try {
+                val state = client.decideAccountGroupConsent(captured.state,accepted)
+                val valid = state.matches(workspace.account) && state.revision != captured.state.revision &&
+                    state.accepted == accepted && (!accepted || state.grantId != captured.state.grantId)
+                if (valid) AccountGroupConsentDecision.Applied(AccountGroupConsentCapture(workspace,state,captured.sharingChoice))
+                else null
+            } catch (error: APIError.Status) {
+                if (error.code != 409) throw error
+                // GET only, after the conflict. Its fresh revision is never used to replay this decision.
+                val fresh = client.accountGroupConsent().takeIf { it.matches(workspace.account) }
+                AccountGroupConsentDecision.Changed(fresh)
+            }
+        } ?: return AccountGroupConsentDecision.Unavailable
+        if (!permitsAccountWorkspace(workspace) || !captured.matches(workspace,mobileSharing.choice.value))
+            return AccountGroupConsentDecision.Unavailable
+        // Group consent never changes ordinary AI sharing. The separately
+        // disclosed local privacy switch is the only way to enable that gate.
+        return decision
+    }
+
+    suspend fun sendAccountGroup(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend,
+                                 consent: AccountGroupConsentCapture): Boolean {
+        val grant = consent.state.grant(workspace.account) ?: return false
+        if (!workspace.agents.groupStateSupported || !consent.canDispatch() ||
+            !consent.sharingChoice.allowed || !consent.matches(workspace,mobileSharing.choice.value)) return false
         if (!workspace.durableGroupTurnState || !group.supported || !group.durableGroupTurnState || input.groupId != group.id || input.threadId != group.threadId ||
             input.responderId !in group.memberIds || !AccountAgentRules.text(input.text) ||
-            retainedAccountGroupChat(workspace,group)?.attempt != input) return false
+            retainedAccountGroupChat(workspace,group)?.sendCandidate != input) return false
         return accountWorkspaceRequest(workspace, mutation = true) { client ->
-            if (!mobileSharing.permits(client.connection)) return@accountWorkspaceRequest null
+            if (!mobileSharing.permits(client.connection) ||
+                !consent.matches(workspace,mobileSharing.choice.value)) return@accountWorkspaceRequest null
             val current = client.accountGroupPage(group.id)
             if (!current.matches(group) || input.responderId !in current.group.memberIds ||
-                !permitsAccountWorkspace(workspace) || !mobileSharing.permits(client.connection)) return@accountWorkspaceRequest null
+                !permitsAccountWorkspace(workspace) || !mobileSharing.permits(client.connection) ||
+                !consent.matches(workspace,mobileSharing.choice.value)) return@accountWorkspaceRequest null
             // A retry already present in authenticated history is admitted; do not send a duplicate.
-            if (input.admitted(current)) return@accountWorkspaceRequest true
+            if (input.admitted(current)) return@accountWorkspaceRequest accountIntents.markDispatch(workspace,group,input)
             if (current.group.busy || !workspace.matches(client.mobileHistoryScope()) ||
-                !permitsAccountWorkspace(workspace) || !mobileSharing.permits(client.connection)) return@accountWorkspaceRequest null
-            try { client.sendAccountGroup(input) } catch (error: APIError.Status) {
+                !permitsAccountWorkspace(workspace) || !mobileSharing.permits(client.connection) ||
+                !consent.matches(workspace,mobileSharing.choice.value) || !consent.claimDecision() ||
+                !accountIntents.markDispatch(workspace,group,input))
+                return@accountWorkspaceRequest null
+            try { client.sendAccountGroup(input,grant) } catch (error: APIError.Status) {
                 if (permitsAccountWorkspace(workspace) && error.code == 400 && error.serverMessage == "invalid_message")
                     accountIntents.rejectSend(workspace,group,input)
                 throw error
@@ -1081,6 +1148,9 @@ class Session(
     }
 
     fun disconnect() {
+        // Invalidate live workspace/consent scopes synchronously, before the
+        // cancelled stream coroutine can finish.
+        setSessionStatus(Status.Offline("Disconnected."), expected = Status.Live)
         streamJob?.cancel()
         streamJob = null
         endpointRefreshJob?.cancel()

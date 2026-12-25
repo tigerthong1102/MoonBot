@@ -14,13 +14,15 @@ data class AccountAgentCapabilities(
     val groupResponderModes: List<String> = emptyList(),
     val legacyFleetGroups: Boolean = false,
     val durableGroupTurnState: Boolean = false,
+    val groupConsentVersion: String? = null,
 ) {
     // Agent creation and dedicated group conversation are independent capabilities.
     val supported: Boolean get() = contractVersion == 1 &&
         bots.all { AccountAgentRules.id(it.id) } && bots.map { it.id }.distinct().size == bots.size
     val agentCreationSupported: Boolean get() = supported && separateAgentCreation
     val groupStateSupported: Boolean get() = supported && groupConversationSupported &&
-        groupResponderModes == listOf("member") && !legacyFleetGroups && durableGroupTurnState
+        groupResponderModes == listOf("member") && !legacyFleetGroups && durableGroupTurnState &&
+        groupConsentVersion == AccountGroupConsent.VERSION
 }
 
 @Serializable
@@ -31,10 +33,11 @@ data class AccountGroups(
     val responderModes: List<String>,
     val legacyFleetGroups: Boolean,
     val durableGroupTurnState: Boolean = false,
+    val groupConsentVersion: String? = null,
 ) {
     val supported: Boolean get() = contractVersion == 1 && conversationSupported &&
         responderModes == listOf("member") && !legacyFleetGroups &&
-        groups.all { it.supported } && groups.map { it.id }.distinct().size == groups.size
+        groupConsentVersion == AccountGroupConsent.VERSION && groups.all { it.supported } && groups.map { it.id }.distinct().size == groups.size
 }
 
 @Serializable
@@ -51,12 +54,65 @@ data class AccountGroup(
     val busyBotId: String? = null,
     val mobileTurnId: String? = null,
     val durableGroupTurnState: Boolean = false,
+    val groupConsentVersion: String? = null,
 ) {
     val supported: Boolean get() = AccountAgentRules.id(id) && AccountAgentRules.id(threadId) &&
         AccountAgentRules.name(name) == name && AccountAgentRules.members(memberIds) && conversationSupported &&
+        groupConsentVersion == AccountGroupConsent.VERSION &&
         responderModes == listOf("member") && defaultResponder.kind == "member" &&
         defaultResponder.botId in memberIds && (busyBotId == null || busyBotId in memberIds) &&
         (mobileTurnId == null || busy && AccountAgentRules.id(mobileTurnId))
+}
+
+/** The authenticated, session-owned server decision. No unversioned or malformed grant is actionable. */
+@Serializable
+data class AccountGroupConsent(
+    val account: String,
+    val version: String,
+    val revision: String,
+    val accepted: Boolean,
+    val grantId: String? = null,
+) {
+    fun matches(expectedAccount: String): Boolean =
+        account == expectedAccount && account.isNotBlank() && version == VERSION &&
+            AccountAgentRules.id(revision) &&
+            if (accepted) grantId?.let(AccountAgentRules::id) == true else grantId == null
+
+    fun grant(expectedAccount: String): AccountGroupConsentGrant? =
+        if (matches(expectedAccount) && accepted) AccountGroupConsentGrant(version, requireNotNull(grantId)) else null
+
+    companion object { const val VERSION = "group-managed-ai-v2" }
+}
+
+@Serializable
+data class AccountGroupConsentGrant(val version: String, val grantId: String) {
+    fun valid(): Boolean = version == AccountGroupConsent.VERSION && AccountAgentRules.id(grantId)
+}
+
+/**
+ * Volatile capability for one exact live account/workspace and authenticated revision.
+ * A displayed decision may be consumed only once; never re-read and replay approval.
+ */
+class AccountGroupConsentCapture internal constructor(
+    val workspace: AccountAgentWorkspace,
+    val state: AccountGroupConsent,
+    internal val sharingChoice: MobileChatSharing.Choice,
+) {
+    private val consumed = java.util.concurrent.atomic.AtomicBoolean(false)
+    fun matches(current: AccountAgentWorkspace, choice: MobileChatSharing.Choice?): Boolean =
+        workspace.scope == current.scope && workspace.account == current.account &&
+            workspace.historyGeneration == current.historyGeneration && current.durableGroupTurnState &&
+            state.matches(current.account) && choice === sharingChoice
+    val generalSharingAllowed: Boolean get() = sharingChoice.allowed
+    val readyToSend: Boolean get() = generalSharingAllowed && state.grant(workspace.account) != null && canDispatch()
+    internal fun claimDecision(): Boolean = consumed.compareAndSet(false, true)
+    internal fun canDispatch(): Boolean = !consumed.get()
+}
+
+sealed interface AccountGroupConsentDecision {
+    data class Applied(val capture: AccountGroupConsentCapture) : AccountGroupConsentDecision
+    data class Changed(val current: AccountGroupConsent?) : AccountGroupConsentDecision
+    data object Unavailable : AccountGroupConsentDecision
 }
 
 /** Dedicated native group message; the optional persisted ledger state is never inferred from legacy chat fields. */

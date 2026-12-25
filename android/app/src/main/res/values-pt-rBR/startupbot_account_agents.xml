@@ -16,4 +16,11 @@
     <string name="account_group_message">Mensagem</string>
     <string name="account_operation_retry">Não foi possível confirmar a solicitação. A nova tentativa usa o mesmo ID de solicitação.</string>
     <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Desativar o compartilhamento em grupos impede novas solicitações de grupo. Não é possível recuperar informações já enviadas a um provedor de IA.</string>
+    <string name="account_group_consent_allow">Permitir</string>
+    <string name="account_group_consent_revoke">Desativar para grupos</string>
+    <string name="account_group_consent_changed">A permissão mudou. Revise-a antes de enviar.</string>
+    <string name="account_group_consent_disclosure">O chat em grupo envia sua mensagem e o histórico recente do grupo ao OpenRouter e ao provedor do modelo para obter uma resposta. O uso pode consumir créditos. Você pode revogar o compartilhamento do grupo aqui.</string>
+    <string name="account_group_consent_state_on">O compartilhamento do grupo está ativado.</string>
+    <string name="account_group_consent_state_off">O compartilhamento do grupo está desativado.</string>
 </resources>

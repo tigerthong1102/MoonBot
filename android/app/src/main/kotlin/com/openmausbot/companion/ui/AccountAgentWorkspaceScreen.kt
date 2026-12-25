@@ -3,6 +3,7 @@ package com.openmausbot.companion.ui
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -131,6 +133,12 @@ internal fun AccountGroupCreateSheet(workspace: AccountAgentWorkspace, onCreated
     }
 }
 
+private data class GroupPrivacyPrompt(
+    val capture: AccountGroupConsentCapture,
+    val input: AccountGroupSend?,
+    val presentation: Long,
+)
+
 /** Standalone managed member-only groups are not legacy Rooms; never use a legacy send/header or council route. */
 @Composable
 internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: AccountGroup, onBack: () -> Unit) {
@@ -149,8 +157,8 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
     var failed by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableStateOf(0) }
-    var showPrivacy by remember(workspace.scope, workspace.historyGeneration, initial.threadId, draft, responder) { mutableStateOf(false) }
-    val sharing by session.mobileSharing.choice.collectAsState()
+    var privacyPrompt by remember(workspace.scope, workspace.historyGeneration, initial.threadId) { mutableStateOf<GroupPrivacyPrompt?>(null) }
+    var consentChanged by remember(workspace.scope, workspace.historyGeneration, initial.threadId) { mutableStateOf(false) }
     val presentationGate = remember(workspace.scope, workspace.historyGeneration, initial.threadId) { AccountGroupPresentationGate() }
     var presentation by remember(presentationGate) { mutableStateOf<Long?>(null) }
     var sendJob by remember(presentationGate) { mutableStateOf<Job?>(null) }
@@ -175,7 +183,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
             earlier = emptyList()
             hasEarlier = false
             loaded = false
-            showPrivacy = false
+            privacyPrompt = null
             sendJob?.cancel()
             stopJob?.cancel()
             earlierJob?.cancel()
@@ -230,35 +238,83 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
         if (messages.isNotEmpty() && !loadingEarlier && earlier.isEmpty()) list.animateScrollToItem(messages.size)
     }
 
-    fun submit(allowAndSend: Boolean = false) {
+    suspend fun dispatch(input: AccountGroupSend, captured: AccountGroupConsentCapture, nonce: Long) {
+        if (!canPublish(nonce) || page?.matches(initial) != true ||
+            session.retainedAccountGroupChat(workspace,initial)?.sendCandidate != input) return
+        val ok = session.sendAccountGroup(workspace, initial, input, captured)
+        if (canPublish(nonce)) {
+            failed = !ok
+            attempt = session.retainedAccountGroupChat(workspace,initial)?.attempt
+        }
+    }
+
+    fun submit() {
         val loadedPage = page ?: return
-        if (!canPublish(presented) || sending || loadedPage.group.busy ||
+        val nonce = presented ?: return
+        if (!canPublish(nonce) || sending || privacyPrompt != null || loadedPage.group.busy ||
             attempt?.awaitingLedger(loadedPage) == true) return
         val text = attempt?.text ?: draft.trim()
         val selected = attempt?.responderId ?: responder
         if (!AccountAgentRules.text(text) || selected !in loadedPage.group.memberIds) return
-        val choice = sharing ?: return
-        if (choice.connectionId != workspace.scope.connectionId || choice !== session.mobileSharing.choice.value) return
-        if (!choice.allowed) {
-            if (!allowAndSend) { showPrivacy = true; return }
-            if (!session.mobileSharing.set(choice, true)) return
-        }
+        // Freeze the exact draft and UUID before the consent GET. A failed or stale
+        // consent decision never modifies this immutable intent or dispatches it.
         val input = session.beginAccountGroupSend(workspace,loadedPage.group,text,selected) ?: return
-        attempt = input
         sending = true
         failed = false
+        consentChanged = false
         refreshTick++
         sendJob = scope.launch {
             try {
-                if (!canPublish(presented)) return@launch
-                val ok = session.sendAccountGroup(workspace, initial, input)
-                if (canPublish(presented)) {
-                    failed = !ok
-                    attempt = session.retainedAccountGroupChat(workspace,loadedPage.group)?.attempt
+                val captured = session.captureAccountGroupConsent(workspace)
+                if (!canPublish(nonce) || page?.matches(initial) != true ||
+                    session.retainedAccountGroupChat(workspace,initial)?.sendCandidate != input) return@launch
+                when {
+                    captured == null -> failed = true
+                    captured.readyToSend -> dispatch(input,captured,nonce)
+                    else -> privacyPrompt = GroupPrivacyPrompt(captured,input,nonce)
                 }
             } finally {
-                if (canPublish(presented)) { sending = false; refreshTick++ }
+                if (canPublish(nonce)) { sending = false; refreshTick++ }
             }
+        }
+    }
+
+    fun openGroupPrivacy() {
+        val nonce = presented ?: return
+        if (!canPublish(nonce) || page?.matches(initial) != true || sending || privacyPrompt != null) return
+        sending = true
+        consentChanged = false
+        sendJob = scope.launch {
+            try {
+                val captured = session.captureAccountGroupConsent(workspace)
+                if (canPublish(nonce) && page?.matches(initial) == true) {
+                    if (captured == null) failed = true
+                    else privacyPrompt = GroupPrivacyPrompt(captured,null,nonce)
+                }
+            } finally { if (canPublish(nonce)) sending = false }
+        }
+    }
+
+    fun decidePrivacy(prompt: GroupPrivacyPrompt, accepted: Boolean) {
+        val nonce = prompt.presentation
+        if (privacyPrompt !== prompt || !canPublish(nonce) || page?.matches(initial) != true || sending) return
+        privacyPrompt = null
+        sending = true
+        consentChanged = false
+        failed = false
+        sendJob = scope.launch {
+            try {
+                when (val decision = session.decideAccountGroupConsent(workspace,prompt.capture,accepted)) {
+                    is AccountGroupConsentDecision.Applied -> {
+                        // Only this explicit Allow-and-send may dispatch. A management
+                        // approval, revoke, failed CAS, or refreshed state never sends.
+                        if (accepted && prompt.input != null && canPublish(nonce))
+                            dispatch(prompt.input,decision.capture,nonce)
+                    }
+                    is AccountGroupConsentDecision.Changed -> if (canPublish(nonce)) consentChanged = true
+                    AccountGroupConsentDecision.Unavailable -> if (canPublish(nonce)) failed = true
+                }
+            } finally { if (canPublish(nonce)) { sending = false; refreshTick++ } }
         }
     }
 
@@ -270,6 +326,8 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
                 Text(verifiedTitle ?: stringResource(R.string.ui_groups), style = MaterialTheme.typography.titleLarge)
                 if (verifiedTitle != null) Text(stringResource(R.string.account_group_managed), style = MaterialTheme.typography.bodySmall)
             }
+            if (current != null) TextButton(enabled = !sending && privacyPrompt == null,
+                onClick = { openGroupPrivacy() }) { Text(stringResource(R.string.startupbot_privacy_title)) }
         }
         if (!session.permitsAccountWorkspace(workspace) || (loaded && current == null)) {
             Text(stringResource(R.string.account_group_unavailable), color = MaterialTheme.colorScheme.error)
@@ -338,29 +396,73 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
                 items(current.group.memberIds, key = { it }) { id ->
                     val name = workspace.agents.bots.firstOrNull { it.id == id }?.name
                         ?: stringResource(R.string.account_group_unknown_sender)
-                    FilterChip(selected = responder == id, enabled = pending == null && !sending && !current.group.busy,
+                    FilterChip(selected = responder == id, enabled = pending == null && !sending && privacyPrompt == null && !current.group.busy,
                         onClick = {
-                            if (canPublish(presented)) session.editAccountGroupDraft(workspace,current.group,draft,id)?.let { responder = it.responder }
+                            if (canPublish(presented)) session.editAccountGroupDraft(workspace,current.group,draft,id)?.let { responder = it.responder; failed = false; consentChanged = false }
                         }, label = { Text(name) })
                 }
             }
-            if (!waitingForLedger && (failed || (pending != null && !current.group.busy && !sending)))
+            if (consentChanged)
+                Text(stringResource(R.string.account_group_consent_changed), color = MaterialTheme.colorScheme.error)
+            else if (!waitingForLedger && (failed || (pending != null && !current.group.busy && !sending && privacyPrompt == null)))
                 Text(stringResource(if (pending != null) R.string.account_operation_retry else R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
             else if (waitingForLedger && !current.group.busy && !pending.ledgerRunning(current))
                 Text(stringResource(R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(draft, {
-                    if (canPublish(presented)) session.editAccountGroupDraft(workspace,current.group,it,responder)?.let { saved -> draft = saved.draft }
+                    if (canPublish(presented)) session.editAccountGroupDraft(workspace,current.group,it,responder)?.let { saved -> draft = saved.draft; failed = false; consentChanged = false }
                 },
-                    enabled = pending == null && !sending, label = { Text(stringResource(R.string.account_group_message)) },
+                    enabled = pending == null && !sending && privacyPrompt == null, label = { Text(stringResource(R.string.account_group_message)) },
                     modifier = Modifier.weight(1f), maxLines = 4)
-                if (!waitingForLedger) Button(enabled = !sending && !current.group.busy && (pending != null || AccountAgentRules.text(draft.trim())),
+                if (!waitingForLedger) Button(enabled = !sending && privacyPrompt == null && !current.group.busy && (pending != null || AccountAgentRules.text(draft.trim())),
                     onClick = { submit() }) { Text(stringResource(if (pending != null) R.string.ui_retry else R.string.ui_send)) }
             }
         }
     }
-    if (showPrivacy && canPublish(presented)) PrivacyDialog(fromComposer = true,
-        allowAndSend = { if (showPrivacy) { showPrivacy = false; submit(allowAndSend = true) } },
-        canChangeSharing = { showPrivacy && canPublish(presented) && page?.matches(initial) == true },
-        close = { showPrivacy = false })
+    privacyPrompt?.takeIf { canPublish(it.presentation) && page?.matches(initial) == true }?.let { prompt ->
+        AlertDialog(
+            onDismissRequest = { if (privacyPrompt === prompt) privacyPrompt = null },
+            title = { Text(stringResource(R.string.startupbot_privacy_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.account_group_consent_disclosure))
+                    Text(stringResource(if (prompt.capture.state.accepted) R.string.account_group_consent_state_on else R.string.account_group_consent_state_off), style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.startupbot_chat_disclosure))
+                    Row(Modifier.fillMaxWidth().toggleable(
+                        value = prompt.capture.generalSharingAllowed,
+                        enabled = !sending,
+                        role = androidx.compose.ui.semantics.Role.Switch,
+                        onValueChange = { enabled ->
+                            // The explicit ordinary-sharing switch is separate from
+                            // group CAS. Retain the exact pre-disclosure revision.
+                            if (privacyPrompt === prompt && canPublish(prompt.presentation)) {
+                                val changed = session.changeGeneralSharingForGroup(workspace,prompt.capture,enabled)
+                                privacyPrompt = changed?.let { prompt.copy(capture=it) }
+                                if (changed == null) failed = true
+                            }
+                        },
+                    ), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.startupbot_sharing), modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(checked = prompt.capture.generalSharingAllowed, onCheckedChange = null)
+                    }
+                    Text(stringResource(R.string.account_group_consent_future))
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !sending && prompt.capture.generalSharingAllowed, onClick = { decidePrivacy(prompt,true) }) {
+                    Text(stringResource(if (prompt.input != null) R.string.startupbot_allow_and_send else R.string.account_group_consent_allow))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { if (privacyPrompt === prompt) privacyPrompt = null }) {
+                        Text(stringResource(R.string.ui_cancel))
+                    }
+                    if (prompt.capture.state.accepted) TextButton(enabled = !sending, onClick = { decidePrivacy(prompt,false) }) {
+                        Text(stringResource(R.string.account_group_consent_revoke))
+                    }
+                }
+            },
+        )
+    }
 }

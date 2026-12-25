@@ -566,6 +566,7 @@ public struct CompanionClient: Sendable {
 
     private func perform(_ request: URLRequest, maximumBytes: Int = 64 * 1024 * 1024) async throws -> (Data, URLResponse) {
         try await validateServerIdentity()
+        try Task.checkCancellation()
         return try await performUnchecked(request, maximumBytes: maximumBytes)
     }
 
@@ -1857,11 +1858,30 @@ public struct CompanionClient: Sendable {
         return result
     }
 
-    public func sendAccountGroupMessage(group: AccountGroupDescriptor, text: String, responder: String,
-                                        sendID: UUID) async throws -> AccountGroupSendReceipt {
+    public func accountGroupConsent(account: String) async throws -> AccountGroupConsentReceipt {
         try requireAccountWorkspace()
-        guard group.supported, AccountWorkspaceContract.validText(text), group.memberIds.contains(responder) else { throw APIError.badURL }
-        let body = ["threadId": group.threadId, "text": text, "sendId": sendID.uuidString.lowercased(), "responderId": responder]
+        let result = try await send(makeRequest("GET", "/api/account-group-consent"), as: AccountGroupConsentReceipt.self)
+        guard result.valid(for: account) else { throw APIError.badURL }
+        return result
+    }
+
+    public func setAccountGroupConsent(_ prior: AccountGroupConsentReceipt, accepted: Bool) async throws -> AccountGroupConsentReceipt {
+        try requireAccountWorkspace()
+        guard prior.valid(for: prior.account) else { throw APIError.badURL }
+        let body: [String: Any] = ["account": prior.account, "version": prior.version, "revision": prior.revision, "accepted": accepted]
+        let result = try await send(makeRequest("POST", "/api/account-group-consent", body: body), as: AccountGroupConsentReceipt.self)
+        guard result.valid(for: prior.account), result.accepted == accepted, result.revision != prior.revision,
+              !accepted || result.grantId != prior.grantId else { throw APIError.badURL }
+        return result
+    }
+
+    public func sendAccountGroupMessage(group: AccountGroupDescriptor, text: String, responder: String,
+                                        sendID: UUID, consent: AccountGroupConsentReceipt) async throws -> AccountGroupSendReceipt {
+        try requireAccountWorkspace()
+        guard group.supported, AccountWorkspaceContract.validText(text), group.memberIds.contains(responder),
+              consent.valid(for: consent.account), consent.accepted, let grant = consent.grantId else { throw APIError.badURL }
+        let body: [String: Any] = ["threadId": group.threadId, "text": text, "sendId": sendID.uuidString.lowercased(), "responderId": responder,
+                                   "consent": ["version": consent.version, "grantId": grant]]
         let result = try await send(makeRequest("POST", "/api/account-groups/\(group.id)/messages", body: body), as: AccountGroupSendReceipt.self)
         guard result.ok, result.threadId == group.threadId else { throw APIError.badURL }
         return result

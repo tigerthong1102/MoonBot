@@ -19,6 +19,34 @@ struct AccountGroupRoute: Hashable {
     let id: String
 }
 
+/// A receipt is never global or persisted. It belongs to the exact current
+/// connection/client/history/live scope and comes from the verified account.
+struct ScopedAccountGroupConsent: Equatable {
+    let scope: AccountWorkspaceScope
+    let receipt: AccountGroupConsentReceipt
+}
+
+extension Session {
+    func readGroupConsent(_ scope: AccountWorkspaceScope) async throws -> ScopedAccountGroupConsent {
+        let account = try await accountWorkspaceRequest(scope) { try await $0.mobileHistoryScope() }.account
+        try Task.checkCancellation()
+        let receipt = try await accountWorkspaceRequest(scope) { try await $0.accountGroupConsent(account: account) }
+        return .init(scope: scope, receipt: receipt)
+    }
+
+    func decideGroupConsent(_ prior: ScopedAccountGroupConsent, accepted: Bool,
+                            scope: AccountWorkspaceScope) async throws -> ScopedAccountGroupConsent {
+        guard prior.scope == scope, scope == accountWorkspaceScope else { throw CancellationError() }
+        try Task.checkCancellation()
+        // Consume only the revision displayed before user confirmation. Never
+        // refresh it and replay the user's prior answer after a CAS conflict.
+        let receipt = try await accountWorkspaceRequest(scope) {
+            try await $0.setAccountGroupConsent(prior.receipt, accepted: accepted)
+        }
+        return .init(scope: scope, receipt: receipt)
+    }
+}
+
 struct AccountAgentIntent: Equatable {
     let name: String
     let requestID: UUID
@@ -186,6 +214,7 @@ final class AccountGroupConversation: ObservableObject {
     @Published private var ownRowEvidence: OwnRowEvidence?
     private var readNonce = UUID()
     private var activeSend: UUID?
+    private var preparedConsentIntent: AccountGroupTurnIntent?
 
     /// A present but nonterminal/unknown ledger row is not an invitation to
     /// retry. Only a fresh latest page without the exact own row permits it.
@@ -215,7 +244,7 @@ final class AccountGroupConversation: ObservableObject {
     private func acknowledge(_ intent: AccountGroupTurnIntent) {
         if draft.utf8.elementsEqual(intent.text.utf8) { draft = "" }
         if pending == intent { pending = nil }
-        confirmedOwnTurn = intent; failedSend = false
+        confirmedOwnTurn = intent; failedSend = false; preparedConsentIntent = nil
     }
 
     private func verified(_ session: Session, _ scope: AccountWorkspaceScope) -> Bool {
@@ -240,7 +269,7 @@ final class AccountGroupConversation: ObservableObject {
             if changed {
                 // Erasure rotates the private server thread; old text or an
                 // unconfirmed turn must never be replayed into the new thread.
-                draft = ""; pending = nil; confirmedOwnTurn = nil; ownRowEvidence = nil; activeSend = nil; sending = false
+                draft = ""; pending = nil; confirmedOwnTurn = nil; ownRowEvidence = nil; activeSend = nil; preparedConsentIntent = nil; sending = false
                 messages = []; responder = ""; threadChanged = true; failedSend = false; failedStop = false
             }
             group = page.group; verifiedScope = scope; failedRead = false
@@ -322,11 +351,28 @@ final class AccountGroupConversation: ObservableObject {
 
     func prepare(_ session: Session, scope: AccountWorkspaceScope) -> AccountGroupTurnIntent? {
         guard canPrepare(session, scope: scope), let group else { return nil }
-        return pending ?? .init(groupID: group.id, threadID: group.threadId, text: draft, responder: responder, sendID: UUID())
+        if let pending { return pending }
+        // Failed consent verification or a CAS conflict has not sent the
+        // message. Preserve the candidate ID for this same text and responder.
+        if let preparedConsentIntent, matches(preparedConsentIntent, session, scope: scope) { return preparedConsentIntent }
+        let intent = AccountGroupTurnIntent(groupID: group.id, threadID: group.threadId, text: draft, responder: responder, sendID: UUID())
+        preparedConsentIntent = intent
+        return intent
     }
 
-    func send(_ intent: AccountGroupTurnIntent, _ session: Session, scope: AccountWorkspaceScope) async {
-        guard verified(session, scope), session.allowsAI, !sending, let group,
+    func matches(_ intent: AccountGroupTurnIntent, _ session: Session, scope: AccountWorkspaceScope) -> Bool {
+        guard canPrepare(session, scope: scope), let group,
+              intent.groupID == group.id, intent.threadID == group.threadId,
+              group.memberIds.contains(intent.responder) else { return false }
+        if let pending { return pending == intent }
+        return responder == intent.responder && draft.utf8.elementsEqual(intent.text.utf8)
+    }
+
+    func send(_ intent: AccountGroupTurnIntent, _ session: Session, scope: AccountWorkspaceScope,
+              consent: ScopedAccountGroupConsent?) async {
+        guard let consent, consent.scope == scope, consent.receipt.accepted,
+              consent.receipt.valid(for: consent.receipt.account),
+              verified(session, scope), session.allowsAI, !sending, let group,
               group.id == intent.groupID, group.threadId == intent.threadID, group.memberIds.contains(intent.responder),
               AccountWorkspaceContract.validText(intent.text),
               !group.busy, pending == nil ? (draft.utf8.elementsEqual(intent.text.utf8) && responder == intent.responder) : (pending == intent && !pendingAwaitingLedger) else { return }
@@ -335,7 +381,7 @@ final class AccountGroupConversation: ObservableObject {
         defer { if activeSend == intent.sendID { activeSend = nil; sending = false } }
         do {
             _ = try await session.accountWorkspaceRequest(scope, requiresAI: true) {
-                try await $0.sendAccountGroupMessage(group: group, text: intent.text, responder: intent.responder, sendID: intent.sendID)
+                try await $0.sendAccountGroupMessage(group: group, text: intent.text, responder: intent.responder, sendID: intent.sendID, consent: consent.receipt)
             }
             guard scope == session.accountWorkspaceScope, activeSend == intent.sendID,
                   self.group?.threadId == intent.threadID else { return }

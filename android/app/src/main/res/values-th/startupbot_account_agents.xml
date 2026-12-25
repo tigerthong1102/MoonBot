@@ -16,4 +16,11 @@
     <string name="account_group_message">ข้อความ</string>
     <string name="account_operation_retry">ไม่สามารถยืนยันคำขอได้ หากลองอีกครั้ง จะใช้ ID คำขอเดิม</string>
     <string name="account_group_count">AI Agents %1$d รายการ</string>
+    <string name="account_group_consent_future">การปิดการแชร์ในกลุ่มจะป้องกันคำขอของกลุ่มในอนาคต แต่ไม่สามารถเรียกคืนข้อมูลที่ส่งไปยังผู้ให้บริการ AI แล้วได้</string>
+    <string name="account_group_consent_allow">อนุญาต</string>
+    <string name="account_group_consent_revoke">ปิดการแชร์ในกลุ่ม</string>
+    <string name="account_group_consent_changed">สิทธิ์มีการเปลี่ยนแปลง โปรดตรวจสอบอีกครั้งก่อนส่ง</string>
+    <string name="account_group_consent_disclosure">แชทกลุ่มจะส่งข้อความของคุณและประวัติการสนทนากลุ่มล่าสุดไปยัง OpenRouter และผู้ให้บริการโมเดลเพื่อสร้างคำตอบ การใช้งานอาจใช้เครดิต คุณสามารถเพิกถอนการแชร์ข้อมูลกลุ่มได้ที่นี่</string>
+    <string name="account_group_consent_state_on">เปิดการแชร์ข้อมูลกลุ่มแล้ว</string>
+    <string name="account_group_consent_state_off">ปิดการแชร์ข้อมูลกลุ่มแล้ว</string>
 </resources>

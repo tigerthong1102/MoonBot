@@ -10,9 +10,10 @@ public struct AccountAgentRoster: Decodable, Sendable {
     public let groupResponderModes: [String]
     public let legacyFleetGroups: Bool
     public let durableGroupTurnState: Bool?
+    public let groupConsentVersion: String?
 
     public var supported: Bool { contractVersion == 1 && !legacyFleetGroups }
-    public var supportsGroups: Bool { supported && groupConversationSupported && groupResponderModes == ["member"] && durableGroupTurnState == true }
+    public var supportsGroups: Bool { supported && groupConversationSupported && groupResponderModes == ["member"] && durableGroupTurnState == true && groupConsentVersion == AccountWorkspaceContract.groupConsentVersion }
 }
 
 public struct AccountGroupDescriptor: Codable, Hashable, Identifiable, Sendable {
@@ -25,6 +26,7 @@ public struct AccountGroupDescriptor: Codable, Hashable, Identifiable, Sendable 
     public let conversationSupported: Bool
     public let responderModes: [String]
     public let durableGroupTurnState: Bool?
+    public let groupConsentVersion: String?
     public let busy: Bool
     public let busyBotId: String?
     /// New gateway field: only an authoritative active turn may be stopped.
@@ -32,7 +34,7 @@ public struct AccountGroupDescriptor: Codable, Hashable, Identifiable, Sendable 
 
     public var supported: Bool {
         AccountWorkspaceContract.validID(id) && AccountWorkspaceContract.validID(threadId) &&
-        AccountWorkspaceContract.validName(name) != nil && conversationSupported && responderModes == ["member"] && durableGroupTurnState == true &&
+        AccountWorkspaceContract.validName(name) != nil && conversationSupported && responderModes == ["member"] && durableGroupTurnState == true && groupConsentVersion == AccountWorkspaceContract.groupConsentVersion &&
         (2...12).contains(memberIds.count) && Set(memberIds).count == memberIds.count &&
         memberIds.allSatisfy(AccountWorkspaceContract.validID) && defaultResponder.kind == "member" &&
         defaultResponder.botId.map(memberIds.contains) == true && busyBotId.map(memberIds.contains) != false &&
@@ -47,8 +49,9 @@ public struct AccountGroupRoster: Decodable, Sendable {
     public let responderModes: [String]
     public let legacyFleetGroups: Bool
     public let durableGroupTurnState: Bool?
+    public let groupConsentVersion: String?
     public var supported: Bool {
-        contractVersion == 1 && !legacyFleetGroups && conversationSupported && responderModes == ["member"] && durableGroupTurnState == true &&
+        contractVersion == 1 && !legacyFleetGroups && conversationSupported && responderModes == ["member"] && durableGroupTurnState == true && groupConsentVersion == AccountWorkspaceContract.groupConsentVersion &&
         groups.allSatisfy(\.supported) && Set(groups.map(\.id)).count == groups.count
     }
 }
@@ -98,10 +101,27 @@ public struct AccountGroupPage: Decodable, Sendable {
 
 public struct AccountAgentCreateReceipt: Decodable, Sendable { public let bot: Bot }
 public struct AccountGroupCreateReceipt: Decodable, Sendable { public let group: AccountGroupDescriptor }
+/// Versioned consent is tied to the current authenticated gateway session.
+/// Revision is a compare-and-swap token, not a new permission or credential.
+public struct AccountGroupConsentReceipt: Decodable, Sendable, Equatable {
+    public let account: String
+    public let version: String
+    public let revision: String
+    public let accepted: Bool
+    public let grantId: String?
+
+    public func valid(for account: String) -> Bool {
+        !account.isEmpty && self.account == account &&
+        version == AccountWorkspaceContract.groupConsentVersion &&
+        AccountWorkspaceContract.validID(revision) &&
+        (accepted ? grantId.map(AccountWorkspaceContract.validID) == true : grantId == nil)
+    }
+}
 public struct AccountGroupSendReceipt: Decodable, Sendable { public let ok: Bool; public let threadId: String }
 public struct AccountGroupStopReceipt: Decodable, Sendable { public let ok: Bool }
 
 public enum AccountWorkspaceContract {
+    public static let groupConsentVersion = "group-managed-ai-v2"
     public static func validID(_ value: String) -> Bool {
         guard let uuid = UUID(uuidString: value) else { return false }
         return uuid.uuidString.lowercased() == value

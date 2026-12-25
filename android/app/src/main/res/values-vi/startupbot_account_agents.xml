@@ -16,4 +16,11 @@
     <string name="account_group_message">Tin nhắn</string>
     <string name="account_operation_retry">Chưa xác nhận được yêu cầu. Thử lại sẽ dùng cùng mã yêu cầu.</string>
     <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Tắt chia sẻ nhóm sẽ ngăn các yêu cầu nhóm sau này. Không thể thu hồi thông tin đã gửi tới nhà cung cấp AI.</string>
+    <string name="account_group_consent_allow">Cho phép</string>
+    <string name="account_group_consent_revoke">Tắt chia sẻ nhóm</string>
+    <string name="account_group_consent_changed">Quyền đã thay đổi. Hãy xem lại trước khi gửi.</string>
+    <string name="account_group_consent_disclosure">Trò chuyện nhóm gửi tin nhắn của bạn và lịch sử nhóm gần đây đến OpenRouter và nhà cung cấp mô hình để trả lời. Việc sử dụng có thể tiêu tốn tín dụng. Bạn có thể thu hồi quyền chia sẻ nhóm tại đây.</string>
+    <string name="account_group_consent_state_on">Đã bật chia sẻ nhóm.</string>
+    <string name="account_group_consent_state_off">Đã tắt chia sẻ nhóm.</string>
 </resources>

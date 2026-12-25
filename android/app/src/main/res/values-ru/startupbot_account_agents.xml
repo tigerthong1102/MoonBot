@@ -16,4 +16,11 @@
     <string name="account_group_message">Сообщение</string>
     <string name="account_operation_retry">Не удалось подтвердить запрос. При повторной попытке используется тот же идентификатор запроса.</string>
     <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Отключение общего доступа для групп блокирует будущие групповые запросы. Нельзя отозвать информацию, уже отправленную поставщику ИИ.</string>
+    <string name="account_group_consent_allow">Разрешить</string>
+    <string name="account_group_consent_revoke">Отключить для групп</string>
+    <string name="account_group_consent_changed">Разрешение изменилось. Проверьте его перед отправкой.</string>
+    <string name="account_group_consent_disclosure">Для получения ответа групповой чат отправляет ваше сообщение и недавнюю историю группы в OpenRouter и поставщику модели. Использование может расходовать кредиты. Здесь можно отозвать разрешение группы.</string>
+    <string name="account_group_consent_state_on">Доступ к данным группы включён.</string>
+    <string name="account_group_consent_state_off">Доступ к данным группы отключён.</string>
 </resources>

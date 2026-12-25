@@ -5,6 +5,7 @@ import CompanionCore
 @testable import StartupBot
 
 private final class AccountWorkspaceFixture: URLProtocol {
+    static let consentAccount = "qa-native-account"
     static let chief = "11111111-1111-4111-8111-111111111111"
     static let agent = "22222222-2222-4222-8222-222222222222"
     static let group = "33333333-3333-4333-8333-333333333333"
@@ -21,6 +22,12 @@ private final class AccountWorkspaceFixture: URLProtocol {
     private static var calls: [Capture] = []
     private static var oldGateway = false
     private static var legacyGroupContract = false
+    private static var legacyConsentContract = false
+    private static var consentRevision = UUID().uuidString.lowercased()
+    private static var consentGrant: String?
+    private static var wrongConsentAccount = false
+    private static var holdConsentRead = false
+    private static var heldConsentRead: (AccountWorkspaceFixture, [String: Any])?
     private static var deferRoster = false
     private static var deferred: AccountWorkspaceFixture?
     private static var rotate = false
@@ -41,14 +48,29 @@ private final class AccountWorkspaceFixture: URLProtocol {
     private static var overrideTurnState: String?
     private static var heldRead: (AccountWorkspaceFixture, [String: Any])?
     static func reset(old: Bool = false, deferredRoster: Bool = false, failOnce: Bool = false, admitOnFailure: Bool = false,
-                      delayedRunningFailure: Bool = false, oldGroup: Bool = false) {
+                      delayedRunningFailure: Bool = false, oldGroup: Bool = false, oldConsent: Bool = false) {
         lock.lock(); defer { lock.unlock() }
-        calls = []; oldGateway = old; legacyGroupContract = oldGroup; deferRoster = deferredRoster; deferred = nil; rotate = false
+        calls = []; oldGateway = old; legacyGroupContract = oldGroup; legacyConsentContract = oldConsent;
+        consentRevision = UUID().uuidString.lowercased(); consentGrant = nil; wrongConsentAccount = false
+        holdConsentRead = false; heldConsentRead = nil; deferRoster = deferredRoster; deferred = nil; rotate = false
         agentFailures = failOnce ? 1 : 0; groupFailures = failOnce ? 1 : 0; sendFailures = failOnce ? 1 : 0; admitted = nil
         busy = false; admitUnconfirmed = admitOnFailure; turnField = 0
         handshakeCount = 0; handshakeLeakedBearer = false
         deferRunningSend = delayedRunningFailure; runningOnSuccess = delayedRunningFailure; heldSend = nil
         holdNextRead = false; heldRead = nil; omitTurnState = false; overrideTurnState = nil
+    }
+    static func setWrongConsentAccount() { lock.lock(); wrongConsentAccount = true; lock.unlock() }
+    static func delayConsentRead() { lock.lock(); holdConsentRead = true; lock.unlock() }
+    static func releaseConsentRead() -> Bool {
+        lock.lock(); let held = heldConsentRead; heldConsentRead = nil; lock.unlock()
+        guard let held else { return false }
+        held.0.respond(200, payload: held.1); return true
+    }
+    private static func consent() -> [String: Any] {
+        var result: [String: Any] = ["account":wrongConsentAccount ? "different-account" : consentAccount,
+            "version":"group-managed-ai-v2","revision":consentRevision,"accepted":consentGrant != nil]
+        result["grantId"] = consentGrant
+        return result
     }
     static func captures() -> [Capture] { lock.lock(); defer { lock.unlock() }; return calls }
     static func rotateThread() { lock.lock(); rotate = true; admitted = nil; busy = false; lock.unlock() }
@@ -89,11 +111,12 @@ private final class AccountWorkspaceFixture: URLProtocol {
         var result: [String: Any] = ["contractVersion":1,"bots":[bot(chief,"Ken",chief:true),bot(agent,"Research")],"separateAgentCreation":true,
          "groupConversationSupported":true,"groupResponderModes":["member"],"legacyFleetGroups":false]
         if !legacyGroupContract { result["durableGroupTurnState"] = true }
+        if !legacyConsentContract { result["groupConsentVersion"] = "group-managed-ai-v2" }
         return result
     }
     private static func descriptor() -> [String: Any] {
         var result: [String: Any] = ["id":group,"name":"Fixture group","createdAt":1,"memberIds":[chief,agent],"threadId":rotate ? rotatedThread : thread,
-         "defaultResponder":["kind":"member","botId":chief],"conversationSupported":true,"responderModes":["member"],"durableGroupTurnState":true,"busy":busy]
+         "defaultResponder":["kind":"member","botId":chief],"conversationSupported":true,"responderModes":["member"],"durableGroupTurnState":true,"groupConsentVersion":"group-managed-ai-v2","busy":busy]
         if busy {
             result["busyBotId"] = admitted?["responderId"]
             if turnField == 1 { result["mobileTurnId"] = "77777777-7777-4777-8777-777777777777" }
@@ -134,6 +157,14 @@ private final class AccountWorkspaceFixture: URLProtocol {
         Self.lock.lock()
         Self.calls.append(.init(method:method,path:url.path,body:body,authorized:authorized))
         guard authorized else { Self.lock.unlock(); respond(401,payload:["error":"signed_out"]); return }
+        if method=="GET",url.path=="/api/events" {
+            Self.lock.unlock()
+            let response=HTTPURLResponse(url:url,statusCode:200,httpVersion:"HTTP/1.1",headerFields:["Content-Type":"text/event-stream"])!
+            client?.urlProtocol(self,didReceive:response,cacheStoragePolicy:.notAllowed)
+            let hello = #"data: {"kind":"hello","cursor":"abc12345:0","resumed":true}"# + "\n\n"
+            client?.urlProtocol(self,didLoad:Data(hello.utf8))
+            return
+        }
         var status = 200; var payload: [String: Any] = [:]
         switch (method,url.path) {
         case ("GET","/api/account-agents"):
@@ -146,7 +177,7 @@ private final class AccountWorkspaceFixture: URLProtocol {
         case ("POST","/api/bots"):
             status=201;payload=["bot":Self.bot(Self.chief,"Ken",chief:true)]
         case ("GET","/api/account-groups"):
-            payload=["contractVersion":1,"groups":[Self.descriptor()],"conversationSupported":true,"responderModes":["member"],"legacyFleetGroups":false,"durableGroupTurnState":true]
+            payload=["contractVersion":1,"groups":[Self.descriptor()],"conversationSupported":true,"responderModes":["member"],"legacyFleetGroups":false,"durableGroupTurnState":true,"groupConsentVersion":"group-managed-ai-v2"]
         case ("POST","/api/account-groups"):
             if Self.groupFailures > 0 { Self.groupFailures -= 1;status=500;payload=["error":"fixture_failure"] }
             else { status=201;payload=["group":Self.descriptor()] }
@@ -162,7 +193,26 @@ private final class AccountWorkspaceFixture: URLProtocol {
             }
             payload=["group":Self.descriptor(),"messages":rows,"hasMore":false]
             if Self.holdNextRead { Self.holdNextRead = false; Self.heldRead = (self,payload); Self.lock.unlock(); return }
+        case ("GET","/api/mobile-history"):
+            payload=["account":Self.consentAccount,"historyGeneration":0]
+        case ("GET","/api/account-group-consent"):
+            payload=Self.consent()
+            if Self.holdConsentRead { Self.holdConsentRead = false; Self.heldConsentRead = (self,payload); Self.lock.unlock(); return }
+        case ("POST","/api/account-group-consent"):
+            if body["account"] as? String != Self.consentAccount || body["version"] as? String != "group-managed-ai-v2" {
+                status=400;payload=["error":"invalid_group_consent"]
+            } else if body["revision"] as? String != Self.consentRevision {
+                status=409;payload=["error":"group_consent_changed"]
+            } else if let accepted=body["accepted"] as? Bool {
+                Self.consentRevision=UUID().uuidString.lowercased()
+                Self.consentGrant=accepted ? UUID().uuidString.lowercased() : nil
+                payload=Self.consent()
+            } else { status=400;payload=["error":"invalid_group_consent"] }
         case ("POST","/api/account-groups/\(Self.group)/messages"):
+            let consent=body["consent"] as? [String: Any]
+            guard let grant=Self.consentGrant, consent?["version"] as? String == "group-managed-ai-v2", consent?["grantId"] as? String == grant else {
+                Self.lock.unlock();respond(403,payload:["error":"group_consent_required"]);return
+            }
             if Self.deferRunningSend { Self.admitted=body;Self.busy=true;Self.turnField=2;Self.heldSend=self;Self.lock.unlock();return }
             else if Self.admitUnconfirmed { Self.admitted=body;Self.busy=true;status=500;payload=["error":"fixture_lost_response"] }
             else if Self.sendFailures > 0 { Self.sendFailures -= 1;status=500;payload=["error":"fixture_failure"] }
@@ -198,6 +248,11 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         connection.serverEnvironmentId="startupbot-mobile:"+origin
         return (connection,transport,CompanionClient(connection:connection,token:"sb_mobile_fixture_synthetic",session:transport))
     }
+    private func acceptGroupConsent(_ session: Session, _ scope: AccountWorkspaceScope) async throws -> ScopedAccountGroupConsent {
+        let snapshot = try await session.readGroupConsent(scope)
+        return try await session.decideGroupConsent(snapshot, accepted: true, scope: scope)
+    }
+
     func testOldGatewayKeepsLegacyNewThreadAndDoesNotAdvertiseOrWriteNewRoutes() async throws {
         AccountWorkspaceFixture.reset(old:true)
         let (connection,transport,client)=try newClient()
@@ -268,13 +323,22 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         chat.draft="Synthetic test message";chat.responder=members[1]
         let intent=try XCTUnwrap(chat.prepare(session,scope:scope));XCTAssertFalse(session.allowsAI)
         let prior=AccountWorkspaceFixture.captures().count
-        await chat.send(intent,session,scope:scope)
+        await chat.send(intent,session,scope:scope,consent:nil)
         XCTAssertEqual(AccountWorkspaceFixture.captures().count,prior,"A denied AI sharing scope cannot POST")
         session.allowAI(true,for:scope.identity.clientRevision)
-        await chat.send(intent,session,scope:scope)
+        await chat.send(intent,session,scope:scope,consent:nil)
+        XCTAssertEqual(AccountWorkspaceFixture.captures().count,prior,"Ordinary local AI consent alone cannot POST a group message")
+        session.allowAI(false,for:scope.identity.clientRevision)
+        let consent = try await acceptGroupConsent(session,scope)
+        XCTAssertFalse(session.allowsAI,"Granting group sharing alone cannot implicitly enable general AI permission")
+        let afterConsent=AccountWorkspaceFixture.captures().count
+        await chat.send(intent,session,scope:scope,consent:consent)
+        XCTAssertEqual(AccountWorkspaceFixture.captures().count,afterConsent)
+        session.allowAI(true,for:scope.identity.clientRevision)
+        await chat.send(intent,session,scope:scope,consent:consent)
         XCTAssertEqual(chat.pending,intent);XCTAssertEqual(chat.draft,intent.text)
         let retry=try XCTUnwrap(chat.prepare(session,scope:scope));XCTAssertEqual(retry,intent)
-        await chat.send(retry,session,scope:scope)
+        await chat.send(retry,session,scope:scope,consent:consent)
         XCTAssertNil(chat.pending);XCTAssertTrue(chat.draft.isEmpty)
         XCTAssertEqual(chat.messages.last?.from?.botId,members[1])
         XCTAssertEqual(chat.messages.last?.text,"Fixture reply")
@@ -282,7 +346,9 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertEqual(sends.count,2)
         XCTAssertTrue(sends.allSatisfy { $0.body["sendId"] as? String == intent.sendID.uuidString.lowercased() &&
             $0.body["threadId"] as? String == group.threadId && $0.body["responderId"] as? String == members[1] &&
-            $0.body["text"] as? String == intent.text })
+            $0.body["text"] as? String == intent.text &&
+            ($0.body["consent"] as? [String: String])?["version"] == "group-managed-ai-v2" &&
+            ($0.body["consent"] as? [String: String])?["grantId"] == consent.receipt.grantId })
         XCTAssertTrue(AccountWorkspaceFixture.captures().allSatisfy(\.authorized))
         let checks = AccountWorkspaceFixture.identityChecks()
         XCTAssertGreaterThanOrEqual(checks.0, AccountWorkspaceFixture.captures().count)
@@ -301,7 +367,7 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertEqual(chat.group?.threadId,AccountWorkspaceFixture.rotatedThread)
         XCTAssertTrue(chat.draft.isEmpty);XCTAssertTrue(chat.messages.isEmpty);XCTAssertTrue(chat.threadChanged)
         let before=AccountWorkspaceFixture.captures().count
-        await chat.send(intent,session,scope:scope);await chat.stop(session,scope:scope)
+        await chat.send(intent,session,scope:scope,consent:consent);await chat.stop(session,scope:scope)
         XCTAssertEqual(AccountWorkspaceFixture.captures().count,before,"Stale intent or unknown turn must not write")
     }
     func testStopRequiresOwnAdmittedTurnAndAuthoritativeMatchingActiveID() async throws {
@@ -316,7 +382,8 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         chat.draft="Synthetic admitted turn";chat.responder=AccountWorkspaceFixture.agent
         let intent=try XCTUnwrap(chat.prepare(session,scope:scope))
         session.allowAI(true,for:scope.identity.clientRevision)
-        await chat.send(intent,session,scope:scope)
+        let consent = try await acceptGroupConsent(session,scope)
+        await chat.send(intent,session,scope:scope,consent:consent)
         XCTAssertEqual(chat.pending,intent,"A running history row is not a durable send receipt")
         XCTAssertEqual(chat.draft,intent.text)
         XCTAssertEqual(chat.confirmedOwnTurn,intent)
@@ -363,7 +430,8 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         chat.draft="Synthetic request that can be retried";chat.responder=AccountWorkspaceFixture.agent
         let intent=try XCTUnwrap(chat.prepare(session,scope:scope))
         session.allowAI(true,for:scope.identity.clientRevision)
-        let running=Task { await chat.send(intent,session,scope:scope) }
+        let consent = try await acceptGroupConsent(session,scope)
+        let running=Task { await chat.send(intent,session,scope:scope,consent:consent) }
         for _ in 0..<100 {
             if AccountWorkspaceFixture.captures().contains(where: { $0.method=="POST" && $0.path.hasSuffix("/messages") }) { break }
             try await Task.sleep(for:.milliseconds(20))
@@ -390,7 +458,7 @@ final class AccountWorkspaceSessionTests: XCTestCase {
             if AccountWorkspaceFixture.captures().filter({ $0.method=="GET" && $0.path.hasSuffix("/messages") }).count > readsBefore { break }
             try await Task.sleep(for:.milliseconds(20))
         }
-        await chat.send(retry,session,scope:scope)
+        await chat.send(retry,session,scope:scope,consent:consent)
         XCTAssertEqual(chat.pending,intent,"HTTP 200 with an active own turn is not a durable send receipt")
         XCTAssertEqual(chat.draft,intent.text)
         XCTAssertEqual(chat.confirmedOwnTurn,intent)
@@ -411,7 +479,7 @@ final class AccountWorkspaceSessionTests: XCTestCase {
             XCTAssertFalse(chat.failedSend,"Present unresolved ledger row is waiting, not a failed send")
             XCTAssertNil(chat.prepare(session,scope:scope),"Do not offer Retry while the exact own unresolved row still exists")
             let requests = AccountWorkspaceFixture.captures().count
-            await chat.send(intent,session,scope:scope)
+            await chat.send(intent,session,scope:scope,consent:consent)
             XCTAssertEqual(AccountWorkspaceFixture.captures().count,requests,"Direct model dispatch must enforce the same waiting guard")
         }
         AccountWorkspaceFixture.dropAcknowledgedRunningTurn()
@@ -423,7 +491,7 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertTrue(chat.messages.isEmpty)
         XCTAssertNil(chat.confirmedOwnTurn)
         let finalRetry=try XCTUnwrap(chat.prepare(session,scope:scope));XCTAssertEqual(finalRetry,intent)
-        await chat.send(finalRetry,session,scope:scope)
+        await chat.send(finalRetry,session,scope:scope,consent:consent)
         XCTAssertNil(chat.pending,"Only durable idle exact history settles the pending group message")
         XCTAssertTrue(chat.draft.isEmpty)
         XCTAssertEqual(chat.messages.last?.text,"Fixture reply")
@@ -431,6 +499,152 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertEqual(writes.count,3)
         XCTAssertTrue(writes.allSatisfy { $0.body["sendId"] as? String == intent.sendID.uuidString.lowercased() && $0.body["text"] as? String == intent.text })
     }
+    func testMissingConsentVersionKeepsGroupUnsupportedEvenWithDurableLedger() async throws {
+        AccountWorkspaceFixture.reset(oldConsent:true)
+        let (connection,transport,client)=try newClient()
+        defer { transport.invalidateAndCancel(); AccountSharingPreference.forget(connection.id) }
+        let session=Session(fixtureClient:client,fixtureToken:"sb_mobile_fixture_synthetic")
+        let directory=AccountAgentDirectory();let scope=try XCTUnwrap(session.accountWorkspaceScope)
+        await directory.refresh(session,scope:scope)
+        XCTAssertEqual(directory.current(session)?.agents.durableGroupTurnState,true)
+        XCTAssertNil(directory.current(session)?.groups)
+        XCTAssertEqual(AccountWorkspaceFixture.captures().map(\.path),["/api/account-agents"])
+    }
+
+    func testConsentCASDeclineRotationAndExactDraftWithoutAutomaticReplay() async throws {
+        AccountWorkspaceFixture.reset()
+        let (connection,transport,client)=try newClient()
+        defer { transport.invalidateAndCancel(); AccountSharingPreference.forget(connection.id) }
+        let session=Session(fixtureClient:client,fixtureToken:"sb_mobile_fixture_synthetic")
+        let directory=AccountAgentDirectory();let scope=try XCTUnwrap(session.accountWorkspaceScope)
+        await directory.refresh(session,scope:scope)
+        let chat=directory.conversation(AccountWorkspaceFixture.group)
+        await chat.refresh(session,scope:scope)
+        chat.draft="Keep this exact synthetic draft";chat.responder=AccountWorkspaceFixture.agent
+        let intent=try XCTUnwrap(chat.prepare(session,scope:scope))
+        let before=try await session.readGroupConsent(scope)
+        XCTAssertFalse(before.receipt.accepted)
+        let declined=try await session.decideGroupConsent(before,accepted:false,scope:scope)
+        XCTAssertNotEqual(before.receipt.revision,declined.receipt.revision)
+        XCTAssertNil(declined.receipt.grantId)
+        session.allowAI(true,for:scope.identity.clientRevision)
+        await chat.send(intent,session,scope:scope,consent:declined)
+        do {
+            _ = try await session.decideGroupConsent(before,accepted:true,scope:scope)
+            XCTFail("Stale approval must not resurrect a declined grant")
+        } catch let error as APIError {
+            guard case .status(409,_) = error else { return XCTFail("Expected CAS conflict") }
+        }
+        XCTAssertEqual(chat.prepare(session,scope:scope),intent,"Consent conflict preserves the unsent immutable request")
+        let calls=AccountWorkspaceFixture.captures()
+        let mutations=calls.filter { $0.method=="POST" && $0.path=="/api/account-group-consent" }
+        XCTAssertEqual(mutations.count,2,"Do not automatically replay a stale approval")
+        XCTAssertEqual(mutations[0].body["revision"] as? String,before.receipt.revision)
+        XCTAssertEqual(mutations[1].body["revision"] as? String,before.receipt.revision)
+        XCTAssertFalse(calls.contains{ $0.method=="POST" && $0.path.hasSuffix("/messages") })
+        let fresh=try await session.readGroupConsent(scope)
+        XCTAssertFalse(fresh.receipt.accepted)
+        let accepted=try await session.decideGroupConsent(fresh,accepted:true,scope:scope)
+        XCTAssertTrue(accepted.receipt.accepted)
+        do {
+            _ = try await session.decideGroupConsent(declined,accepted:false,scope:scope)
+            XCTFail("Stale revoke must not clear a rotated grant")
+        } catch let error as APIError {
+            guard case .status(409,_) = error else { return XCTFail("Expected CAS conflict") }
+        }
+        let current=try await session.readGroupConsent(scope)
+        XCTAssertEqual(current,accepted)
+        let revoked=try await session.decideGroupConsent(current,accepted:false,scope:scope)
+        XCTAssertFalse(revoked.receipt.accepted)
+        // A previously obtained grant is unusable after the server-side
+        // revocation. Simulated race response is 403, draft and ID stay exact.
+        await chat.send(intent,session,scope:scope,consent:accepted)
+        XCTAssertEqual(chat.pending,intent);XCTAssertEqual(chat.draft,intent.text)
+        XCTAssertTrue(chat.failedSend)
+        let newState=try await session.readGroupConsent(scope)
+        XCTAssertFalse(newState.receipt.accepted)
+        let regrant=try await session.decideGroupConsent(newState,accepted:true,scope:scope)
+        XCTAssertNotEqual(regrant.receipt.grantId,accepted.receipt.grantId)
+        await chat.send(intent,session,scope:scope,consent:regrant)
+        XCTAssertNil(chat.pending);XCTAssertTrue(chat.draft.isEmpty)
+        let sends=AccountWorkspaceFixture.captures().filter { $0.method=="POST" && $0.path.hasSuffix("/messages") }
+        XCTAssertEqual(sends.count,2)
+        XCTAssertTrue(sends.allSatisfy {$0.body["sendId"] as? String==intent.sendID.uuidString.lowercased()})
+        XCTAssertEqual((sends.last?.body["consent"] as? [String: String])?["grantId"],regrant.receipt.grantId)
+    }
+
+    func testConsentAccountMismatchAndDelayedOldScopeCannotBeUsed() async throws {
+        AccountWorkspaceFixture.reset()
+        let (connection,transport,client)=try newClient()
+        defer { transport.invalidateAndCancel(); AccountSharingPreference.forget(connection.id) }
+        let session=Session(fixtureClient:client,fixtureToken:"sb_mobile_fixture_synthetic")
+        let old=try XCTUnwrap(session.accountWorkspaceScope)
+        AccountWorkspaceFixture.setWrongConsentAccount()
+        do { _ = try await session.readGroupConsent(old); XCTFail("Wrong account") }
+        catch { XCTAssertTrue(error is APIError) }
+        XCTAssertFalse(AccountWorkspaceFixture.captures().contains { $0.method=="POST" })
+        AccountWorkspaceFixture.reset()
+        let prior=try await session.readGroupConsent(old)
+        AccountWorkspaceFixture.delayConsentRead()
+        let pending=Task { try await session.readGroupConsent(old) }
+        for _ in 0..<100 {
+            if AccountWorkspaceFixture.captures().filter({$0.path=="/api/account-group-consent"}).count>=2 { break }
+            try await Task.sleep(for:.milliseconds(20))
+        }
+        session.replaceFixtureClient(CompanionClient(connection:connection,token:"sb_mobile_fixture_replaced",session:transport),restartRuntime:false,fixtureToken:"sb_mobile_fixture_replaced")
+        let fresh=try XCTUnwrap(session.accountWorkspaceScope)
+        XCTAssertNotEqual(old,fresh)
+        XCTAssertTrue(AccountWorkspaceFixture.releaseConsentRead())
+        do { _ = try await pending.value; XCTFail("Late receipt from previous scope") } catch {}
+        do { _ = try await session.decideGroupConsent(prior,accepted:true,scope:fresh); XCTFail("Old revision cannot be posted by new client") }
+        catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertFalse(AccountWorkspaceFixture.captures().contains { $0.method=="POST" })
+    }
+
+    func testDisconnectInvalidatesGroupConsentBeforeSameClientActualReconnect() async throws {
+        AccountWorkspaceFixture.reset()
+        let (connection,transport,client)=try newClient()
+        let session=Session(fixtureClient:client,fixtureToken:"sb_mobile_fixture_synthetic",streamingSession:transport)
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel();AccountSharingPreference.forget(connection.id)
+        }
+        let old=try XCTUnwrap(session.accountWorkspaceScope)
+        let directory=AccountAgentDirectory();await directory.refresh(session,scope:old)
+        let chat=directory.conversation(AccountWorkspaceFixture.group)
+        await chat.refresh(session,scope:old)
+        chat.draft="Keep the exact disconnected draft";chat.responder=AccountWorkspaceFixture.agent
+        let intent=try XCTUnwrap(chat.prepare(session,scope:old))
+        session.allowAI(true,for:old.identity.clientRevision)
+        let consent=try await acceptGroupConsent(session,old)
+        let before=AccountWorkspaceFixture.captures().filter{$0.method=="POST"}.count
+        session.disconnect()
+        XCTAssertNil(session.accountWorkspaceScope,"Disconnect revokes live scope synchronously")
+        XCTAssertEqual(chat.draft,intent.text)
+        do { _ = try await session.readGroupConsent(old); XCTFail("Disconnected scope cannot GET consent") }
+        catch { XCTAssertTrue(error is CancellationError) }
+        do { _ = try await session.decideGroupConsent(consent,accepted:false,scope:old); XCTFail("Disconnected scope cannot POST consent") }
+        catch { XCTAssertTrue(error is CancellationError) }
+        await chat.send(intent,session,scope:old,consent:consent)
+        XCTAssertEqual(AccountWorkspaceFixture.captures().filter{$0.method=="POST"}.count,before)
+        session.connect()
+        for _ in 0..<100 where session.accountWorkspaceScope == nil { try await Task.sleep(for:.milliseconds(20)) }
+        let fresh=try XCTUnwrap(session.accountWorkspaceScope)
+        XCTAssertEqual(fresh.identity,old.identity,"Same client and account, new live epoch")
+        XCTAssertNotEqual(fresh.liveRevision,old.liveRevision)
+        await chat.refresh(session,scope:fresh)
+        XCTAssertEqual(chat.draft,intent.text);XCTAssertEqual(chat.prepare(session,scope:fresh),intent)
+        await chat.send(intent,session,scope:fresh,consent:consent)
+        do { _ = try await session.decideGroupConsent(consent,accepted:false,scope:fresh); XCTFail("Old receipt cannot bind the new live epoch") }
+        catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertEqual(AccountWorkspaceFixture.captures().filter{$0.method=="POST"}.count,before)
+        let freshConsent=try await session.readGroupConsent(fresh)
+        XCTAssertEqual(freshConsent.receipt.grantId,consent.receipt.grantId,"Fresh verified GET, not a cached old receipt")
+        await chat.send(intent,session,scope:fresh,consent:freshConsent)
+        XCTAssertNil(chat.pending);XCTAssertTrue(chat.draft.isEmpty)
+        XCTAssertEqual(AccountWorkspaceFixture.captures().filter{$0.method=="POST"}.count,before+1)
+    }
+
     func testSameIDReplacementDiscardsOldCapabilityAndCannotDispatchOldIntent() async throws {
         AccountWorkspaceFixture.reset(deferredRoster:true)
         let (connection,transport,client)=try newClient()

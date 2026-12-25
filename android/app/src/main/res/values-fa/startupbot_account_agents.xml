@@ -16,4 +16,11 @@
     <string name="account_group_message">پیام</string>
     <string name="account_operation_retry">تأیید درخواست ممکن نبود. تلاش دوباره با همان شناسهٔ درخواست انجام می‌شود.</string>
     <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">خاموش کردن اشتراک‌گذاری گروه از درخواست‌های بعدی گروه جلوگیری می‌کند. اطلاعاتی که قبلاً به ارائه‌دهندهٔ هوش مصنوعی ارسال شده‌اند قابل بازپس‌گیری نیستند.</string>
+    <string name="account_group_consent_allow">اجازه دادن</string>
+    <string name="account_group_consent_revoke">خاموش کردن برای گروه‌ها</string>
+    <string name="account_group_consent_changed">مجوز تغییر کرده است. پیش از ارسال دوباره آن را بررسی کنید.</string>
+    <string name="account_group_consent_disclosure">گفت‌وگوی گروهی برای دریافت پاسخ، پیام شما و سابقه اخیر گروه را به OpenRouter و ارائه‌دهنده مدل آن ارسال می‌کند. استفاده ممکن است اعتبار مصرف کند. می‌توانید اشتراک‌گذاری گروه را در اینجا لغو کنید.</string>
+    <string name="account_group_consent_state_on">اشتراک‌گذاری گروه فعال است.</string>
+    <string name="account_group_consent_state_off">اشتراک‌گذاری گروه غیرفعال است.</string>
 </resources>

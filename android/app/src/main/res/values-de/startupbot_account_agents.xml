@@ -16,4 +16,11 @@
     <string name="account_group_message">Nachricht</string>
     <string name="account_operation_retry">Die Anfrage konnte nicht bestätigt werden. Beim erneuten Versuch wird dieselbe Anfrage-ID verwendet.</string>
     <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Wenn du die Freigabe für Gruppen deaktivierst, werden künftige Gruppenanfragen verhindert. Bereits an einen KI-Anbieter gesendete Informationen lassen sich nicht zurückholen.</string>
+    <string name="account_group_consent_allow">Erlauben</string>
+    <string name="account_group_consent_revoke">Für Gruppen deaktivieren</string>
+    <string name="account_group_consent_changed">Die Berechtigung hat sich geändert. Prüfe sie vor dem Senden erneut.</string>
+    <string name="account_group_consent_disclosure">Der Gruppenchat sendet deine Nachricht und den jüngsten Gruppenverlauf an OpenRouter und den jeweiligen Modellanbieter, um eine Antwort zu erhalten. Die Nutzung kann Guthaben verbrauchen. Du kannst die Gruppenfreigabe hier widerrufen.</string>
+    <string name="account_group_consent_state_on">Die Gruppenfreigabe ist aktiviert.</string>
+    <string name="account_group_consent_state_off">Die Gruppenfreigabe ist deaktiviert.</string>
 </resources>

@@ -7,7 +7,10 @@ data class AccountGroupIntent(
     val responder: String,
     val attempt: AccountGroupSend? = null,
     val admitted: Boolean = false,
-)
+    val prepared: AccountGroupSend? = null,
+) {
+    val sendCandidate: AccountGroupSend? get() = attempt ?: prepared
+}
 
 internal class AccountOperationIntents {
     private data class Identity(val owner: PhoneTwinOwner, val account: String, val generation: Long)
@@ -76,7 +79,7 @@ internal class AccountOperationIntents {
                 state.copy(admitted = pending.canStop(page))
             }
         } else if (state.responder !in room.memberIds) {
-            state = state.copy(responder = room.defaultResponder.botId.orEmpty())
+            state = state.copy(responder = room.defaultResponder.botId.orEmpty(), prepared = null)
         }
         chats[room.id] = state
         return state
@@ -88,18 +91,27 @@ internal class AccountOperationIntents {
     fun edit(workspace: AccountAgentWorkspace, group: AccountGroup, draft: String, responder: String): AccountGroupIntent? {
         val current = chat(workspace,group) ?: return null
         if (current.attempt != null || responder !in group.memberIds || draft.toByteArray(Charsets.UTF_8).size > 8192) return null
-        return current.copy(draft = draft,responder = responder).also { chats[group.id] = it }
+        return current.copy(draft = draft,responder = responder,
+            prepared = current.prepared?.takeIf { it.text == draft.trim() && it.responderId == responder }).also { chats[group.id] = it }
     }
 
     fun beginSend(workspace: AccountAgentWorkspace, group: AccountGroup, text: String, responder: String): AccountGroupSend? {
         val current = chat(workspace,group) ?: return null
-        val existing = current.attempt
+        val existing = current.sendCandidate
         if (existing != null) return existing.takeIf { it.text == text && it.responderId == responder }
         if (!AccountAgentRules.text(text) || responder !in group.memberIds ||
             current.draft.trim() != text || current.responder != responder) return null
         val input = AccountGroupSend(group.id,group.threadId,text,responder)
-        chats[group.id] = current.copy(attempt = input, admitted = false)
+        chats[group.id] = current.copy(prepared = input, admitted = false)
         return input
+    }
+
+    /** Promote only immediately before a network dispatch or verified admission. */
+    fun markDispatch(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend): Boolean {
+        val current = chat(workspace,group) ?: return false
+        if (current.sendCandidate != input) return false
+        if (current.attempt == null) chats[group.id] = current.copy(attempt = input, prepared = null)
+        return true
     }
 
     fun rejectSend(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend) {

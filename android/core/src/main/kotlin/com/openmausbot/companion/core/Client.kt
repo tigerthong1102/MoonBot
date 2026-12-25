@@ -408,12 +408,30 @@ class CompanionClient(
             listOfNotNull("limit" to "50", before?.let { "before" to it })))
     }
 
-    suspend fun sendAccountGroup(input: AccountGroupSend): Boolean {
+    suspend fun accountGroupConsent(): AccountGroupConsent =
+        send(makeRequest("GET", "/api/account-group-consent"))
+
+    suspend fun decideAccountGroupConsent(expected: AccountGroupConsent, accepted: Boolean): AccountGroupConsent {
+        require(expected.matches(expected.account))
+        return send(makeRequest("POST", "/api/account-group-consent", body = buildJsonObject {
+            put("account", expected.account)
+            put("version", expected.version)
+            put("revision", expected.revision)
+            put("accepted", accepted)
+        }))
+    }
+
+    suspend fun sendAccountGroup(input: AccountGroupSend, consent: AccountGroupConsentGrant): Boolean {
         require(listOf(input.groupId, input.threadId, input.responderId, input.sendId).all(AccountAgentRules::id) &&
-            AccountAgentRules.text(input.text))
+            AccountAgentRules.text(input.text) && consent.valid())
         val receipt: AccountGroupReceipt = send(makeRequest("POST", "/api/account-groups/${input.groupId}/messages",
-            body = jsonBody("threadId" to input.threadId, "text" to input.text, "sendId" to input.sendId,
-                "responderId" to input.responderId)))
+            body = buildJsonObject {
+                put("threadId", input.threadId)
+                put("text", input.text)
+                put("sendId", input.sendId)
+                put("responderId", input.responderId)
+                put("consent", CompanionJson.encodeToJsonElement(AccountGroupConsentGrant.serializer(), consent))
+            }))
         return receipt.ok && receipt.threadId == input.threadId
     }
 

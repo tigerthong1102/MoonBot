@@ -168,12 +168,33 @@ struct AccountGroupCreateSheet: View {
 struct AccountGroupChatView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var phase
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var directory: AccountAgentDirectory
     @ObservedObject var model: AccountGroupConversation
     let route: AccountGroupRoute
     @FocusState private var focused: Bool
-    @State private var approval: AccountGroupTurnIntent?
+    private struct ConsentPrompt {
+        let intent: AccountGroupTurnIntent?  // nil = revoke for this session
+        let snapshot: ScopedAccountGroupConsent
+        let enableGeneralSharing: Bool
+    }
+    @State private var approval: ConsentPrompt?
     @State private var askingApproval = false
+    @State private var consentWorking = false
+    @State private var consentNotice: ConsentNotice?
+    @State private var consentTask: Task<Void, Never>?
+    @State private var consentNonce = UUID()
+    private enum ConsentNotice { case failed, revoked }
+    // Keep 13pt privacy text and its link readable on the actual light/dark
+    // regular-material background. Same StartupBot blue family, distinct
+    // luminance per appearance; the label target remains 48pt.
+    private var consentLabelColor: Color {
+        scheme == .dark ? Color(.sRGB, red: 0.76, green: 0.76, blue: 0.76, opacity: 1) : Color(.sRGB, red: 0.42, green: 0.42, blue: 0.42, opacity: 1)
+    }
+    private var consentActionColor: Color {
+        scheme == .dark ? Color(.sRGB, red: 0.38, green: 0.68, blue: 1, opacity: 1)
+            : Color(.sRGB, red: 0, green: 0.32, blue: 0.72, opacity: 1)
+    }
     @State private var presentationReady = false
     private var active: Bool { route.scope == session.accountWorkspaceScope && route.id == model.groupID }
     private var verified: Bool { presentationReady && active && phase == .active && model.verifiedScope == route.scope && model.group?.id == route.id }
@@ -251,29 +272,40 @@ struct AccountGroupChatView: View {
             }
         }
         .onChange(of: session.accountWorkspaceScope) { _, _ in
-            approval = nil; askingApproval = false; focused = false
+            invalidateConsent(); focused = false
             presentationReady = false; model.invalidatePresentation()
         }
         .onChange(of: phase) { _, value in
             if value != .active {
-                approval = nil; askingApproval = false
+                invalidateConsent()
                 presentationReady = false; model.invalidatePresentation()
             }
         }
         .onDisappear {
-            approval = nil; askingApproval = false
+            invalidateConsent()
             presentationReady = false; model.invalidatePresentation()
         }
         .alert(ProductPrivacyCopy.title, isPresented: $askingApproval) {
-            Button { approval = nil } label: { ProductPrivacyCopy.decline }
-            Button {
-                guard let intent = approval, active, verified, phase == .active,
-                      intent.text.utf8.elementsEqual(model.draft.utf8), model.responder == intent.responder else { approval = nil; return }
-                approval = nil
-                session.allowAI(true, for: route.scope.identity.clientRevision)
-                if session.allowsAI { send(intent) }
-            } label: { ProductPrivacyCopy.allowAndSend }
-        } message: { ProductPrivacyCopy.chatDisclosure }
+            if approval?.intent != nil {
+                Button { decideConsent(false) } label: { ProductPrivacyCopy.decline }
+                Button { decideConsent(true) } label: { ProductPrivacyCopy.allowAndSend }
+            } else {
+                Button("Cancel", role: .cancel) { approval = nil }
+                Button(role: .destructive) { decideConsent(false) } label: { Text("Revoke group sharing", tableName: "AccountWorkspace") }
+            }
+        } message: {
+            if approval?.intent != nil {
+                let groupDisclosure = Text("Group chat sends your message and recent group history to OpenRouter and its model provider for a reply. Usage may consume credits. You can revoke group sharing here.", tableName: "AccountWorkspace")
+                // A narrow group grant must never silently turn on the existing
+                // broader app-local AI permission. First-use consent describes
+                // both scopes when Enable is part of this exact decision.
+                if approval?.enableGeneralSharing == true {
+                    ProductPrivacyCopy.disclosure + Text(verbatim: "\n\n") + groupDisclosure
+                } else { groupDisclosure }
+            } else {
+                Text("Stop sharing future group messages with AI providers? Already admitted replies may still complete.", tableName: "AccountWorkspace")
+            }
+        }
         .privacySensitive()
     }
 
@@ -340,24 +372,113 @@ struct AccountGroupChatView: View {
                     Button { prepareSend() } label: { if model.pending == nil { Text("Send") } else { Text("Retry") } }
                         .buttonStyle(.borderedProminent)
                         .frame(minHeight: CompanionSpacing.tapTarget)
-                        .disabled(phase != .active || !membersVerified || !model.canPrepare(session, scope: route.scope))
+                        .disabled(phase != .active || consentWorking || askingApproval || !membersVerified || !model.canPrepare(session, scope: route.scope))
                         .accessibilityIdentifier("account-group-send")
                 }
             }
-            ProductPrivacyCopy.chatDisclosure.font(CompanionType.detail).foregroundStyle(.secondary)
+            HStack(alignment: .center, spacing: CompanionSpacing.small) {
+                Text("Group AI sharing", tableName: "AccountWorkspace").font(CompanionType.detail).foregroundStyle(consentLabelColor)
+                Spacer(minLength: CompanionSpacing.small)
+                if consentWorking { ProgressView().controlSize(.small) }
+                Button { prepareRevoke() } label: {
+                    Text("Revoke group sharing", tableName: "AccountWorkspace")
+                        .font(CompanionType.detail)
+                        .frame(minWidth: CompanionSpacing.tapTarget, minHeight: CompanionSpacing.tapTarget)
+                        .contentShape(Rectangle())
+                }
+                    .tint(consentActionColor)
+                    .disabled(consentWorking || askingApproval)
+                    .accessibilityIdentifier("account-group-revoke-consent")
+            }
+            if let consentNotice {
+                if consentNotice == .failed {
+                    Text("Unable to verify group sharing. Choose again.", tableName: "AccountWorkspace")
+                        .font(CompanionType.detail).foregroundStyle(consentLabelColor)
+                        .accessibilityIdentifier("account-group-consent-failed")
+                } else {
+                    Text("Group sharing is off.", tableName: "AccountWorkspace")
+                        .font(CompanionType.detail).foregroundStyle(consentLabelColor)
+                }
+            }
         }
         .padding(.horizontal, CompanionLayout.listInset)
         .padding(.vertical, CompanionSpacing.small)
         .background(.regularMaterial)
     }
-    private func prepareSend() {
-        guard phase == .active, membersVerified, let intent = model.prepare(session, scope: route.scope) else { return }
-        if session.allowsAI { send(intent) }
-        else { approval = intent; askingApproval = true }
+    private func invalidateConsent() {
+        consentTask?.cancel(); consentTask = nil; consentNonce = UUID()
+        approval = nil; askingApproval = false; consentWorking = false; consentNotice = nil
     }
-    private func send(_ intent: AccountGroupTurnIntent) {
-        guard active, verified, phase == .active, membersVerified, session.allowsAI else { return }
-        focused = false
-        Task { await model.send(intent, session, scope: route.scope) }
+
+    private func currentConsent(_ nonce: UUID) -> Bool {
+        !Task.isCancelled && consentNonce == nonce && active && verified && phase == .active
+    }
+
+    private func performConsent(_ operation: @escaping @MainActor (UUID) async throws -> Void) {
+        guard !consentWorking, active, verified, phase == .active else { return }
+        let nonce = UUID(); consentNonce = nonce
+        consentWorking = true; consentNotice = nil
+        consentTask = Task { @MainActor in
+            defer { if consentNonce == nonce { consentWorking = false; consentTask = nil } }
+            do { try await operation(nonce) }
+            catch {
+                // In particular 409 is NOT a fresh approval. Leave the draft
+                // and ID intact and require another deliberate user action.
+                if currentConsent(nonce) { consentNotice = .failed }
+            }
+        }
+    }
+
+    private func prepareSend() {
+        guard phase == .active, membersVerified, !askingApproval,
+              let intent = model.prepare(session, scope: route.scope) else { return }
+        performConsent { nonce in
+            let snapshot = try await session.readGroupConsent(route.scope)
+            guard currentConsent(nonce), membersVerified, model.matches(intent, session, scope: route.scope) else { return }
+            if snapshot.receipt.accepted && session.allowsAI {
+                focused = false
+                await model.send(intent, session, scope: route.scope, consent: snapshot)
+            } else {
+                approval = .init(intent: intent, snapshot: snapshot, enableGeneralSharing: !session.allowsAI)
+                askingApproval = true
+            }
+        }
+    }
+
+    private func prepareRevoke() {
+        guard !askingApproval else { return }
+        performConsent { nonce in
+            let snapshot = try await session.readGroupConsent(route.scope)
+            guard currentConsent(nonce) else { return }
+            guard snapshot.receipt.accepted else { consentNotice = .revoked; return }
+            approval = .init(intent: nil, snapshot: snapshot, enableGeneralSharing: false)
+            askingApproval = true
+        }
+    }
+
+    private func decideConsent(_ accepted: Bool) {
+        guard let prompt = approval else { return }
+        approval = nil
+        performConsent { nonce in
+            guard currentConsent(nonce) else { return }
+            if accepted {
+                guard let intent = prompt.intent, membersVerified,
+                      model.matches(intent, session, scope: route.scope),
+                      session.allowsAI || prompt.enableGeneralSharing else { return }
+            }
+            let result = try await session.decideGroupConsent(prompt.snapshot, accepted: accepted, scope: route.scope)
+            guard currentConsent(nonce) else { return }
+            if !accepted {
+                consentNotice = .revoked
+                return
+            }
+            guard let intent = prompt.intent, membersVerified, model.matches(intent, session, scope: route.scope) else { return }
+            if prompt.enableGeneralSharing {
+                session.allowAI(true, for: route.scope.identity.clientRevision)
+            }
+            guard session.allowsAI else { return }
+            focused = false
+            await model.send(intent, session, scope: route.scope, consent: result)
+        }
     }
 }

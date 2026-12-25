@@ -64,6 +64,47 @@ final class DeferredResponseProtocol: URLProtocol {
     }
 }
 
+/// Real Session reconnect uses the same authorized client. Hold the first
+/// synthetic OAuth response across an actual SSE hello on the new live epoch.
+private final class ReconnectAdminProtocol: URLProtocol {
+    private static let lock=NSLock()
+    private static var requests=0
+    private static var delayed: ReconnectAdminProtocol?
+    static func reset() { lock.lock();requests=0;delayed=nil;lock.unlock() }
+    static func writes() -> Int { lock.lock();defer { lock.unlock() };return requests }
+    static func releaseOld() -> Bool {
+        lock.lock();let old=delayed;delayed=nil;lock.unlock()
+        guard let old else { return false }
+        old.respond(200,#"{"url":"https://fixture.invalid/old-authorization"}"#);return true
+    }
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let url=request.url,url.host=="127.0.0.1" else {
+            client?.urlProtocol(self,didFailWithError:URLError(.unsupportedURL));return
+        }
+        if request.httpMethod=="GET",url.path=="/api/events" {
+            let response=HTTPURLResponse(url:url,statusCode:200,httpVersion:"HTTP/1.1",headerFields:["Content-Type":"text/event-stream"])!
+            client?.urlProtocol(self,didReceive:response,cacheStoragePolicy:.notAllowed)
+            let hello = #"data: {"kind":"hello","cursor":"abc12345:0","resumed":true}"# + "\n\n"
+            client?.urlProtocol(self,didLoad:Data(hello.utf8))
+            return
+        }
+        if request.httpMethod=="POST",url.path=="/api/connectors/fixture/authorize" {
+            Self.lock.lock();Self.requests += 1
+            if Self.requests==1 { Self.delayed=self;Self.lock.unlock();return }
+            Self.lock.unlock();respond(200,#"{"url":"https://fixture.invalid/new-authorization"}"#);return
+        }
+        respond(404,#"{"error":"fixture_not_found"}"#)
+    }
+    private func respond(_ status:Int,_ body:String) {
+        let response=HTTPURLResponse(url:request.url!,statusCode:status,httpVersion:"HTTP/1.1",headerFields:["Content-Type":"application/json"])!
+        client?.urlProtocol(self,didReceive:response,cacheStoragePolicy:.notAllowed)
+        client?.urlProtocol(self,didLoad:Data(body.utf8));client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
 final class SessionRequestTests: XCTestCase {
     @MainActor
     func testOversizedMobileMessagesKeepDraftAndCapacityUntilValidSend() async throws {
@@ -384,6 +425,43 @@ final class SessionRequestTests: XCTestCase {
         var result: URL?
         await session.openConnectorAuthorization("fixture", alias: nil, in: scope, whilePresented: { true }) { result = $0 }
         return result
+    }
+
+    @MainActor
+    func testConnectorAuthorizationCannotOpenAcrossSameClientDisconnectAndActualReconnect() async throws {
+        ReconnectAdminProtocol.reset()
+        let config=URLSessionConfiguration.ephemeral;config.protocolClasses=[ReconnectAdminProtocol.self]
+        let transport=URLSession(configuration:config)
+        let connection=Connection(id:"same",name:"Fixture",host:"127.0.0.1",port:19991)
+        let client=CompanionClient(connection:connection,token:"fixture-admin-only",session:transport)
+        let session=Session(fixtureClient:client,streamingSession:transport)
+        addTeardownBlock { await session.disconnectFixtureAndWait();transport.invalidateAndCancel();ReconnectAdminProtocol.reset() }
+        let old=try XCTUnwrap(session.connectorScope)
+        var opened: [URL] = []
+        let pending=Task { @MainActor in
+            await session.openConnectorAuthorization("fixture",alias:"old alias",in:old,whilePresented:{ true }) { opened.append($0) }
+        }
+        for _ in 0..<100 where ReconnectAdminProtocol.writes()==0 { try await Task.sleep(for:.milliseconds(20)) }
+        XCTAssertEqual(ReconnectAdminProtocol.writes(),1)
+        session.disconnect()
+        XCTAssertNil(session.connectorScope)
+        XCTAssertNil(session.workspaceResourceScope)
+        await session.openConnectorAuthorization("fixture",alias:"disconnected alias",in:old,whilePresented:{ true }) { opened.append($0) }
+        XCTAssertEqual(ReconnectAdminProtocol.writes(),1)
+        session.connect()
+        for _ in 0..<100 where session.connectorScope == nil { try await Task.sleep(for:.milliseconds(20)) }
+        let current=try XCTUnwrap(session.connectorScope)
+        XCTAssertEqual(current.clientRevision,old.clientRevision,"Same existing credential, new certified live epoch")
+        XCTAssertEqual(current.connectionID,old.connectionID)
+        XCTAssertNotEqual(current.liveRevision,old.liveRevision)
+        await session.openConnectorAuthorization("fixture",alias:"stale alias",in:old,whilePresented:{ true }) { opened.append($0) }
+        XCTAssertEqual(ReconnectAdminProtocol.writes(),1)
+        XCTAssertTrue(ReconnectAdminProtocol.releaseOld())
+        await pending.value
+        XCTAssertTrue(opened.isEmpty,"Late old OAuth URL must not open on the restored live epoch")
+        await session.openConnectorAuthorization("fixture",alias:"current alias",in:current,whilePresented:{ true }) { opened.append($0) }
+        XCTAssertEqual(ReconnectAdminProtocol.writes(),2)
+        XCTAssertEqual(opened.map(\.absoluteString),["https://fixture.invalid/new-authorization"])
     }
 
     @MainActor

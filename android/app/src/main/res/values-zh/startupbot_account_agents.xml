@@ -16,4 +16,11 @@
     <string name="account_group_message">消息</string>
     <string name="account_operation_retry">无法确认请求。重试时将使用同一个请求 ID。</string>
     <string name="account_group_count">%1$d 个 AI Agents</string>
+    <string name="account_group_consent_future">关闭群组共享会阻止后续群组请求。已发送给 AI 服务提供方的信息无法撤回。</string>
+    <string name="account_group_consent_allow">允许</string>
+    <string name="account_group_consent_revoke">关闭群组共享</string>
+    <string name="account_group_consent_changed">权限已变更。发送前请重新确认。</string>
+    <string name="account_group_consent_disclosure">群聊会将您的消息和近期群聊记录发送给 OpenRouter 及其模型供应商以生成回复。使用时可能消耗额度。您可以在此撤销群聊共享。</string>
+    <string name="account_group_consent_state_on">群聊共享已开启。</string>
+    <string name="account_group_consent_state_off">群聊共享已关闭。</string>
 </resources>

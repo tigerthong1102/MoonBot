@@ -120,20 +120,89 @@ class Session(
         val epoch: Long, val profile: CompanionClient.UpdateProfile, val match: (String) -> String?,
     )
     @Volatile var questionConsent: QuestionConsent? = null
+    private val pairedReadLock = Any()
+    private class StreamAttempt(val origin: CompanionClient, val generation: Int, val clientEpoch: Long) {
+        // Written/read only with pairedReadLock. A 401 on this authenticated attempt cannot be
+        // undone by a duplicate/buffered hello from its still-open transport.
+        var revoked = false
+    }
+    private data class PairedReadProof(val attempt: StreamAttempt, val greetingEpoch: Long)
+    // These markers are only accessed with pairedReadLock held. Cancelling/replacing a runtime can
+    // happen synchronously (disconnect), outside the suspend gate used to publish a genuine greeting.
+    private var activeStreamAttempt: StreamAttempt? = null
+    private var pairedReadProof: PairedReadProof? = null
+    private val _pairedReadStreamLive = MutableStateFlow(false)
+    val pairedReadStreamLive = _pairedReadStreamLive.asStateFlow()
+    private val _pairedReadStreamEpoch = MutableStateFlow(0L)
+    val pairedReadStreamEpoch = _pairedReadStreamEpoch.asStateFlow()
     private val _clientEpoch = MutableStateFlow(0L)
     val clientEpoch = _clientEpoch.asStateFlow()
-    private var client: CompanionClient? = null
+
+    private fun invalidatePairedReadLocked(endAttempt: Boolean = false) {
+        pairedReadProof = null
+        if (endAttempt) activeStreamAttempt = null
+        _pairedReadStreamLive.value = false
+    }
+
+    @Volatile private var client: CompanionClient? = null
         set(value) {
-            if (field !== value) {
-                field = value
-                _clientEpoch.value++
+            synchronized(pairedReadLock) {
+                if (field !== value) {
+                    field = value
+                    invalidatePairedReadLocked(endAttempt = true)
+                    _clientEpoch.value++
+                }
             }
         }
     private var token: String? = null
     private var rotation = CandidateRotation(emptyList())
-    private var streamJob: Job? = null
+    @Volatile private var streamJob: Job? = null
+        set(value) {
+            synchronized(pairedReadLock) {
+                if (field !== value) {
+                    field = value
+                    invalidatePairedReadLocked(endAttempt = true)
+                }
+            }
+        }
     private var endpointRefreshJob: Job? = null
-    private var streamGeneration = 0
+    @Volatile private var streamGeneration = 0
+
+    private fun attemptIsCurrentLocked(attempt: StreamAttempt): Boolean =
+        activeStreamAttempt === attempt && !attempt.revoked && attempt.origin === client && attempt.generation == streamGeneration &&
+            attempt.clientEpoch == _clientEpoch.value && streamJob?.isActive == true
+
+    private fun pairedScopeMatchesLocked(connectionId: String? = null, expectedClient: Long? = null, expectedGreeting: Long? = null): Boolean {
+        val active = _connection.value ?: return false
+        val proof = pairedReadProof ?: return false
+        return attemptIsCurrentLocked(proof.attempt) && proof.attempt.origin.connection.id == active.id &&
+            !active.isMobileAccount && !proof.attempt.origin.connection.isMobileAccount && _status.value == Status.Live &&
+            _pairedReadStreamLive.value && proof.greetingEpoch == _pairedReadStreamEpoch.value &&
+            (connectionId == null || active.id == connectionId) && (expectedClient == null || proof.attempt.clientEpoch == expectedClient) &&
+            (expectedGreeting == null || proof.greetingEpoch == expectedGreeting)
+    }
+
+    val hasActivePairedReadSession: Boolean get() = synchronized(pairedReadLock) { pairedScopeMatchesLocked() }
+
+    /** Read/display/action scope from one authenticated current-client greeting, not independently collected flows. */
+    fun isCurrentPairedReadScope(connectionId: String, clientEpoch: Long, streamEpoch: Long): Boolean =
+        synchronized(pairedReadLock) { pairedScopeMatchesLocked(connectionId, clientEpoch, streamEpoch) }
+
+    private fun markUnauthorized(expected: StreamAttempt? = null) {
+        synchronized(pairedReadLock) {
+            if (expected == null || attemptIsCurrentLocked(expected)) {
+                val origin = client
+                val job = streamJob
+                val generation = streamGeneration
+                activeStreamAttempt?.takeUnless { it.origin.connection.isMobileAccount }?.revoked = true
+                invalidatePairedReadLocked()
+                // Do not publish an old status after a synchronous replacement during invalidation.
+                if (client === origin && streamJob === job && streamGeneration == generation) {
+                    _status.value = Status.Unauthorized
+                }
+            }
+        }
+    }
     private var reconnectDelaySeconds: Long = 0
     private var screenWatchers = 0
     private val gate = Mutex()
@@ -250,6 +319,7 @@ class Session(
             id = result.connectionId, name = result.environment.label,
             serverEnvironmentId = result.environment.environmentId,
             serverScopes = listOf("chat"),
+            companionDeviceId = null,
         )
         gate.withLock {
             commitConnectionLocked(stored, result.token, false)
@@ -328,6 +398,7 @@ class Session(
                 name = paired.environment.label.ifEmpty { invited.name },
                 serverEnvironmentId = paired.environment.environmentId,
                 serverScopes = paired.session.scopes,
+                companionDeviceId = null,
             ) to paired.token
         }
         val outcome = pairFn(invited, credential, deviceName, requestId)
@@ -335,6 +406,9 @@ class Session(
         var stored = outcome.connection.copy(
             allowedRouteKinds = invited.allowedRouteKinds,
             allowedLocalRouteURLs = invited.allowedLocalRouteURLs,
+            serverEnvironmentId = null,
+            serverScopes = null,
+            companionDeviceId = paired.device.id,
         )
         if (paired.serverName.isNotEmpty()) stored = stored.copy(name = paired.serverName)
         stored = stored.applyingPairingAdvertisement(paired.hosts, paired.endpoints)
@@ -672,7 +746,7 @@ class Session(
                 val generation = streamGeneration
                 streamJob = scope.launch {
                     try {
-                        runStream()
+                        runStream(generation)
                     } finally {
                         gate.withLock {
                             if (streamGeneration == generation) {
@@ -836,7 +910,7 @@ class Session(
             _status.value = Status.Connecting
             val job = scope.launch {
                 try {
-                    runStream(forceSnapshot = true)
+                    runStream(generation, forceSnapshot = true)
                 } finally {
                     gate.withLock {
                         if (streamGeneration == generation) {
@@ -891,7 +965,7 @@ class Session(
         val generation = streamGeneration
         val job = scope.launch {
             try {
-                runStream()
+                runStream(generation)
             } finally {
                 gate.withLock {
                     if (streamGeneration == generation) {
@@ -943,21 +1017,71 @@ class Session(
         }
     }
 
-    private suspend fun runStream(forceSnapshot: Boolean = false) = coroutineScope {
+    private suspend fun runStream(generation: Int, forceSnapshot: Boolean = false) = coroutineScope {
         var confirmation: Job? = null
-        suspend fun available() {
-            confirmation?.cancelAndJoin()
-            confirmation = null
-            currentCoroutineContext().ensureActive()
-            _status.value = Status.Live
-        }
         var fresh = forceSnapshot
         var firstAttempt = true
         while (isActive) {
-            val activeClient = client ?: return@coroutineScope
+            // The launcher owns gate until streamJob is installed. Each attempt starts with no
+            // paired proof, including clean retries on exactly the same CompanionClient.
+            val attempt = gate.withLock {
+                currentCoroutineContext().ensureActive()
+                synchronized(pairedReadLock) {
+                    val origin = client
+                    if (origin == null || generation != streamGeneration || streamJob?.isActive != true) null
+                    else {
+                        invalidatePairedReadLocked(endAttempt = true)
+                        // An unconfined StateFlow observer can synchronously disconnect while a
+                        // previous scope is invalidated. Do not start an attempt after that.
+                        if (client !== origin || generation != streamGeneration || streamJob?.isActive != true) null
+                        else StreamAttempt(origin, generation, _clientEpoch.value).also {
+                            activeStreamAttempt = it
+                            if (firstAttempt || !origin.connection.isMobileAccount) _status.value = Status.Connecting
+                        }
+                    }
+                }
+            } ?: return@coroutineScope
+            currentCoroutineContext().ensureActive()
+            val activeClient = attempt.origin
             val account = activeClient.connection.isMobileAccount
-            if (firstAttempt || !account) _status.value = Status.Connecting
             firstAttempt = false
+            suspend fun available(fromHello: Boolean) {
+                confirmation?.cancelAndJoin()
+                confirmation = null
+                currentCoroutineContext().ensureActive()
+                gate.withLock {
+                    currentCoroutineContext().ensureActive()
+                    synchronized(pairedReadLock) {
+                        fun requireCurrent() {
+                            if (!attemptIsCurrentLocked(attempt) || _connection.value?.id != activeClient.connection.id) {
+                                throw CancellationException("The originating stream changed")
+                            }
+                        }
+                        requireCurrent()
+                        if (fromHello && !account) {
+                            // Even a duplicate hello is a new read scope. Invalidate before advancing the
+                            // epoch, then publish the coherent proof/flag. Status.Live is published last.
+                            invalidatePairedReadLocked()
+                            requireCurrent()
+                            val next = _pairedReadStreamEpoch.value + 1
+                            _pairedReadStreamEpoch.value = next
+                            requireCurrent()
+                            val proof = PairedReadProof(attempt, next)
+                            pairedReadProof = proof
+                            _pairedReadStreamLive.value = true
+                            requireCurrent()
+                            // A synchronous observer can revoke the scope during a flow publication.
+                            if (pairedReadProof !== proof) throw CancellationException("The paired read scope was revoked")
+                        } else {
+                            // Account snapshot recovery is not proof of a current paired event-stream hello.
+                            if (!account) throw CancellationException("Paired stream hello required")
+                            invalidatePairedReadLocked()
+                            requireCurrent()
+                        }
+                        _status.value = Status.Live
+                    }
+                }
+            }
             var receivedHello = false
             var liveSince: kotlin.time.TimeMark? = null
             val failure = try {
@@ -965,14 +1089,19 @@ class Session(
                     // Fail closed before sending the bearer if the address serves a new workspace.
                     if (activeClient.environment().environmentId != expected) {
                         confirmation?.cancel()
-                        _status.value = Status.Unauthorized
+                        markUnauthorized(attempt)
                         return@coroutineScope
                     }
                 }
                 val since = if (fresh) null else _state.value.cursor
-                collectUpdates(activeClient, since, ::available) { frame ->
+                collectUpdates(activeClient, since, { available(fromHello = false) }) { frame ->
                     currentCoroutineContext().ensureActive()
-                    if (!account) reconnectDelaySeconds = 0
+                    if (!account) {
+                        synchronized(pairedReadLock) {
+                            if (!attemptIsCurrentLocked(attempt)) throw CancellationException("The paired stream was revoked or changed")
+                        }
+                        reconnectDelaySeconds = 0
+                    }
 
                     when (val payload = frame.frame) {
                         is Frame.Hello -> {
@@ -982,7 +1111,7 @@ class Session(
                             }
                             fresh = false
                             if (liveSince == null) liveSince = kotlin.time.TimeSource.Monotonic.markNow()
-                            available()
+                            available(fromHello = true)
                             promoteWorkingRoute()
                             refreshConnectionMetadata(activeClient)
                         }
@@ -1005,25 +1134,37 @@ class Session(
                 val apiError = error as? APIError
                 if (apiError?.isUnauthorized == true) {
                     confirmation?.cancel()
-                    _status.value = Status.Unauthorized
+                    markUnauthorized(attempt)
                     return@coroutineScope
                 }
                 error
+            } finally {
+                // A cancelled/older attempt cannot erase the proof of a replacement stream.
+                synchronized(pairedReadLock) {
+                    if (activeStreamAttempt === attempt) invalidatePairedReadLocked(endAttempt = true)
+                }
             }
 
             currentCoroutineContext().ensureActive()
+            // If the stream ended after another call's 401, keep Unauthorized and require a
+            // genuinely new attempt instead of implicitly reviving the revoked transport.
+            if (synchronized(pairedReadLock) { attempt.revoked }) return@coroutineScope
             if (account && _status.value == Status.Live) {
                 if (confirmation == null) confirmation = launch {
                     delay(4_000)
                     gate.withLock {
                         currentCoroutineContext().ensureActive()
-                        if (client === activeClient) {
+                        if (client === activeClient && streamGeneration == generation) {
                             _status.compareAndSet(Status.Live, Status.Offline("Lost the connection."))
                         }
                     }
                 }
             } else if (!account || _status.value !is Status.Offline) {
-                _status.value = Status.Offline(failure?.let { failureMessage(it) } ?: "Lost the connection.")
+                val message = failure?.let { failureMessage(it) } ?: "Lost the connection."
+                currentCoroutineContext().ensureActive()
+                synchronized(pairedReadLock) {
+                    if (streamGeneration == generation && streamJob?.isActive == true) _status.value = Status.Offline(message)
+                }
             }
             if (account && (liveSince?.elapsedNow()?.inWholeSeconds ?: 0) >= 15) {
                 reconnectDelaySeconds = 0
@@ -1199,6 +1340,8 @@ class Session(
         val updated = current.resettingRoutePolicy(endpoint)
         scope.launch {
             gate.withLock {
+                // The persisted connection can change (same ID) before its replacement client is built.
+                synchronized(pairedReadLock) { invalidatePairedReadLocked(endAttempt = true) }
                 persistActiveConnectionLocked(updated)
                 rotation = CandidateRotation(liveRoutes(updated, endpoint))
                 val activeToken = token
@@ -1219,6 +1362,7 @@ class Session(
             ?: return false
         val updated = current.resettingRoutePolicy(endpoint)
         gate.withLock {
+            synchronized(pairedReadLock) { invalidatePairedReadLocked(endAttempt = true) }
             persistActiveConnectionLocked(updated)
             rotation = CandidateRotation(liveRoutes(updated, endpoint))
             val activeToken = token
@@ -1254,7 +1398,7 @@ class Session(
             throw error
         } catch (error: APIError) {
             if (client !== activeClient) return false
-            if (error.isUnauthorized) _status.value = Status.Unauthorized
+            if (error.isUnauthorized) markUnauthorized()
             _actionError.value = error.message
             return false
         }
@@ -1267,7 +1411,7 @@ class Session(
         } catch (error: CancellationException) {
             throw error
         } catch (error: APIError) {
-            if (error.isUnauthorized) _status.value = Status.Unauthorized
+            if (error.isUnauthorized) markUnauthorized()
             ClaudeUpdateResult.Failed(error.message ?: "Claude Code could not be updated.")
         }
     }
@@ -1375,7 +1519,7 @@ class Session(
             if (error.isUnauthorized) {
                 gate.withLock {
                     if (client === activeClient) {
-                        _status.value = Status.Unauthorized
+                        markUnauthorized()
                     }
                 }
             }
@@ -1432,7 +1576,7 @@ class Session(
         } catch (error: Exception) {
             gate.withLock {
                 if (client === activeClient) {
-                    if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                    if ((error as? APIError)?.isUnauthorized == true) markUnauthorized()
                     if (reportError) _actionError.value = error.message
                 }
             }
@@ -1454,7 +1598,7 @@ class Session(
         } catch (error: Exception) {
             gate.withLock {
                 if (client !== first) throw error
-                if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                if ((error as? APIError)?.isUnauthorized == true) markUnauthorized()
                 advanceRouteLocked(error)
                 client?.takeIf { it !== first } ?: throw error
             }
@@ -1601,7 +1745,7 @@ class Session(
         } catch (error: Throwable) {
             gate.withLock {
                 if (client === activeClient) {
-                    if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                    if ((error as? APIError)?.isUnauthorized == true) markUnauthorized()
                     _actionError.value = error.message
                 }
             }
@@ -1640,7 +1784,7 @@ class Session(
                 gate.withLock {
                     // Only the live computer's 401 may mark this session revoked.
                     if (client === activeClient) {
-                        _status.value = Status.Unauthorized
+                        markUnauthorized()
                     }
                 }
             }
@@ -2042,6 +2186,44 @@ class Session(
     suspend fun switchVoiceProvider(provider: VoiceProvider): ConfigStatus? =
         requestCurrent { it.updateVoiceProvider(provider) }
 
+    suspend fun dashboardSavedApps(
+        connectionId: String? = _connection.value?.id,
+        epoch: Long = clientEpoch.value,
+        streamEpoch: Long = pairedReadStreamEpoch.value,
+    ): DashboardSavedApps? = dashboardRead(connectionId, epoch, streamEpoch) { it.dashboardSavedApps() }
+
+    suspend fun dashboardPublishedSites(
+        connectionId: String? = _connection.value?.id,
+        epoch: Long = clientEpoch.value,
+        streamEpoch: Long = pairedReadStreamEpoch.value,
+    ): DashboardPublishedSites? = dashboardRead(connectionId, epoch, streamEpoch) { it.dashboardPublishedSites() }
+
+    // A UI effect passes its rendered scope explicitly: a child starting after a reconnection
+    // must not capture the replacement scope, even if it would later discard that GET's result.
+    private suspend fun <T> dashboardRead(
+        connectionId: String?, epoch: Long, streamEpoch: Long, request: suspend (CompanionClient) -> T,
+    ): T? {
+        val origin = client ?: return null
+        if (connectionId == null || origin.connection.id != connectionId) return null
+        fun current() = client === origin && isCurrentPairedReadScope(connectionId, epoch, streamEpoch) &&
+            mayReadAppsDashboard(_connection.value)
+        if (!mayReadAppsDashboard(origin.connection) || !current()) return null
+        return try {
+            if (!acceptCurrent(origin) { current() }) return null
+            val result = request(origin)
+            currentCoroutineContext().ensureActive()
+            gate.withLock { result.takeIf { current() } }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            gate.withLock {
+                if (current() && (error as? APIError)?.isUnauthorized == true) markUnauthorized()
+            }
+            currentCoroutineContext().ensureActive()
+            null
+        }
+    }
+
     suspend fun loadConnectorCatalog(): ConnectorCatalog? = requestCurrent { it.connectorCatalog() }
 
     suspend fun loadAllConnectorStatuses(): ConnectorStatuses? = requestCurrent { it.allConnectorStatuses() }
@@ -2134,7 +2316,7 @@ class Session(
         } catch (error: Exception) {
             gate.withLock {
                 if (client === origin) {
-                    if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                    if ((error as? APIError)?.isUnauthorized == true) markUnauthorized()
                     if (!quietly) _actionError.value = error.message
                 }
             }
@@ -2153,7 +2335,7 @@ class Session(
             gate.withLock {
                 if (client !== activeClient) return@withLock
                 if (error is APIError && error.isUnauthorized) {
-                    _status.value = Status.Unauthorized
+                    markUnauthorized()
                 } else if (!quietly) {
                     _actionError.value = error.message
                 }

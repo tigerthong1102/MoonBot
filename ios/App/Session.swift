@@ -95,6 +95,7 @@ final class Session: ObservableObject {
 
     private var client: CompanionClient? {
         didSet {
+            pairedReadStreamLive = false
             stopSteeringRead()
             if oldValue?.connection.id != client?.connection.id { steeringInstanceIds = [] }
             mobileSendIDs = .init()
@@ -153,8 +154,34 @@ final class Session: ObservableObject {
     private var snapshotTask: Task<Void, Never>?
     private var steeringTask: Task<Void, Never>?
     private var accountOutageCheck: Task<Void, Never>?
+    @Published private(set) var pairedReadStreamLive = false
+    @Published private(set) var pairedReadStreamEpoch: UInt64 = 0
+    var hasActivePairedReadSession: Bool {
+        guard status == .live, pairedReadStreamLive, streamTask?.isCancelled == false,
+              let connection, !isMobileAccount else { return false }
+        return client?.connection.id == connection.id
+    }
+
+    func isCurrentPairedReadScope(connectionID: String, revision: UUID, streamEpoch: UInt64) -> Bool {
+        connection?.id == connectionID && clientRevision == revision &&
+            pairedReadStreamEpoch == streamEpoch && hasActivePairedReadSession
+    }
+
+    // Dashboard's existing 401 policy is status-only. End exactly this paired transport so
+    // a buffered greeting cannot revive it, without expanding the credential-clearing policy.
+    private func revokeCurrentPairedReadScope(connectionID: String, revision: UUID, streamEpoch: UInt64) {
+        guard isCurrentPairedReadScope(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch) else { return }
+        streamGeneration += 1
+        streamTask?.cancel()
+        streamTask = nil
+        endpointRefreshTask?.cancel()
+        endpointRefreshTask = nil
+        status = .unauthorized
+    }
+
     private var streamTask: Task<Void, Never>? {
         didSet {
+            pairedReadStreamLive = false
             stopSteeringRead()
             stopSnapshotRecovery()
             cancelAccountOutageCheck()
@@ -257,7 +284,7 @@ final class Session: ObservableObject {
            let data = try? Data(contentsOf: url),
            let fleet = try? JSONDecoder().decode(Fleet.self, from: data) {
             let standalone = arguments.contains("-standalone-threads-preview")
-            let preview = Connection(
+            var preview = Connection(
                 id: "preview-current",
                 name: standalone ? "Fixture account" : "MacBook Pro",
                 host: standalone ? "mobile.example.invalid" : "preview.tailnet.ts.net",
@@ -265,6 +292,10 @@ final class Session: ObservableObject {
                 activeEndpoint: standalone ? Connection.parse("https://mobile.example.invalid")?.activeEndpoint : nil,
                 serverEnvironmentId: standalone ? "startupbot-mobile:https://mobile.example.invalid" : nil
             )
+            if !standalone && arguments.contains("-apps-dashboard-preview") {
+                preview.companionDeviceId = "fixture-device"
+                preview = preview.forNewPairing()
+            }
             connection = preview
 #if MOBILE_CHAT_FIXTURE && targetEnvironment(simulator)
             if standalone && arguments.contains("-deletion-preview") {
@@ -390,6 +421,8 @@ final class Session: ObservableObject {
         let paired = outcome.response
         var stored = outcome.connection
         if !paired.serverName.isEmpty { stored.name = paired.serverName }
+        stored.serverEnvironmentId = nil
+        stored.serverScopes = nil
         stored.companionDeviceId = paired.device.id
         // Redeeming a pairing invitation cannot widen its explicit route consent.
         stored.applyPairingAdvertisement(hosts: paired.hosts, endpoints: paired.endpoints)
@@ -430,6 +463,7 @@ final class Session: ObservableObject {
         stored.name = result.environment.label
         stored.serverEnvironmentId = result.environment.environmentId
         stored.serverScopes = ["chat"]
+        stored.companionDeviceId = nil
         stored.id = result.connectionId
         try commitPairing(stored, token: result.token)
         // No suspension between committing the authenticated client and recording this choice.
@@ -935,12 +969,14 @@ final class Session: ObservableObject {
         while !Task.isCancelled {
             guard let client else { return }
             let revision = clientRevision
+            let generation = streamGeneration
+            pairedReadStreamLive = false
             if snapshotTask == nil { status = .connecting }
             var liveSince: ContinuousClock.Instant?
             // A replacement server must not receive a saved bearer credential.
             if let expected = client.connection.serverEnvironmentId {
                 let live = try? await client.environment()
-                if Task.isCancelled { return }
+                guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
                 if let live, live.environmentId != expected {
                     log.error("server identity changed: \(expected, privacy: .public) is now \(live.environmentId, privacy: .public)")
                     stopSnapshotRecovery()
@@ -954,7 +990,7 @@ final class Session: ObservableObject {
                 let feed = try client.events(since: since, screens: screenWatchers > 0, streamingSession: streamingSession)
                 recoverAccount(using: client, revision: revision)
                 for try await frame in feed {
-                    if Task.isCancelled { return }
+                    guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
                     if !isMobileAccount { reconnectDelay = 0 }
 
                     if case let .hello(cursor, resumed) = frame.frame {
@@ -962,10 +998,19 @@ final class Session: ObservableObject {
                         log.info("stream live, resumed=\(resumed, privacy: .public)")
                         if !resumed {
                             try await hydrate(using: client)
+                            guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
                             state.resetCursor(cursor, replayMobileText: isMobileAccount)
                         }
                         needsSnapshot = false
                         if liveSince == nil { liveSince = .now }
+                        if !isMobileAccount {
+                            pairedReadStreamLive = false
+                            guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
+                            pairedReadStreamEpoch &+= 1
+                            guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
+                            pairedReadStreamLive = true
+                        }
+                        guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
                         status = .live
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
@@ -981,18 +1026,22 @@ final class Session: ObservableObject {
                     NotificationCoordinator.shared.setBadge(state.unreadCount)
                     state.advance(to: frame.seq)
                 }
-                if Task.isCancelled { return }
+                guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
+                pairedReadStreamLive = false
                 log.notice("stream ended without an error")
                 streamInterrupted(nil, client: client, revision: revision)
             } catch let error as APIError where error.isUnauthorized {
+                guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
+                pairedReadStreamLive = false
                 log.error("stream refused: unauthorized")
                 rejectCurrentSession(revision)
                 return
             } catch {
-                if Task.isCancelled || error is CancellationError {
+                if Task.isCancelled || error is CancellationError || generation != streamGeneration || revision != clientRevision {
                     log.info("stream closed by us")
                     return
                 }
+                pairedReadStreamLive = false
                 log.error("stream failed")
                 streamInterrupted(error, client: client, revision: revision)
             }
@@ -2461,6 +2510,45 @@ final class Session: ObservableObject {
         }
     }
 
+
+    var canReadAppsDashboard: Bool { connection?.mayReadAppsDashboard == true }
+
+    func dashboardSavedApps() async -> DashboardSavedApps? {
+        guard let connectionID = connection?.id else { return nil }
+        return await dashboardSavedApps(connectionID: connectionID, revision: clientRevision, streamEpoch: pairedReadStreamEpoch)
+    }
+
+    func dashboardSavedApps(connectionID: String, revision: UUID, streamEpoch: UInt64) async -> DashboardSavedApps? {
+        await dashboardRead(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch) { try await $0.dashboardSavedApps() }
+    }
+
+    func dashboardPublishedSites() async -> DashboardPublishedSites? {
+        guard let connectionID = connection?.id else { return nil }
+        return await dashboardPublishedSites(connectionID: connectionID, revision: clientRevision, streamEpoch: pairedReadStreamEpoch)
+    }
+
+    func dashboardPublishedSites(connectionID: String, revision: UUID, streamEpoch: UInt64) async -> DashboardPublishedSites? {
+        await dashboardRead(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch) { try await $0.dashboardPublishedSites() }
+    }
+
+    private func dashboardRead<Value>(connectionID: String, revision: UUID, streamEpoch: UInt64,
+                                      _ request: (CompanionClient) async throws -> Value) async -> Value? {
+        let requestGeneration = runtimeGeneration
+        guard !Task.isCancelled, canReadAppsDashboard,
+              isCurrentPairedReadScope(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch),
+              let client else { return nil }
+        do {
+            let result = try await request(client)
+            guard canReadAppsDashboard,
+                  isCurrentPairedReadScope(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch) else { return nil }
+            return try currentResult(result, using: client, generation: requestGeneration)
+        } catch let error as APIError where error.isUnauthorized {
+            if isCurrent(client, generation: requestGeneration) {
+                revokeCurrentPairedReadScope(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch)
+            }
+            return nil
+        } catch { return nil }
+    }
 
     func loadConnectorCatalog() async -> ConnectorCatalog? {
         let requestGeneration = runtimeGeneration

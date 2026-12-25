@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">App e siti</string>
+    <string name="apps_dashboard_saved">App salvate</string>
+    <string name="apps_dashboard_published">Pubblicati</string>
+    <string name="apps_dashboard_empty_local">Nessuna app salvata</string>
+    <string name="apps_dashboard_empty_sites">Non è stato pubblicato ancora nulla</string>
+    <string name="apps_dashboard_error">Impossibile caricare le app</string>
+    <string name="apps_dashboard_use_on_computer">Usa le app salvate sul tuo computer</string>
+    <string name="apps_dashboard_open_website">Apri sito web</string>
+    <string name="apps_dashboard_open_on_computer">Apri sul tuo computer</string>
+    <string name="apps_dashboard_taken_down">Ritirato</string>
+    <string name="apps_dashboard_not_live">Non ancora online</string>
+    <string name="apps_dashboard_refresh">Aggiorna</string>
+    <string name="apps_dashboard_saved_item">App salvata</string>
+    <string name="apps_dashboard_published_item">Sito pubblicato</string>
+</resources>

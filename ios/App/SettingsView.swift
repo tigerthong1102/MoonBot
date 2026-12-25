@@ -218,6 +218,19 @@ struct SettingsView: View {
                         }
                     }
 
+                    if session.canReadAppsDashboard {
+                        NavigationLink {
+                            AppsDashboardView(connectionID: session.connection?.id).id(session.connection?.id)
+                        } label: {
+                            Label {
+                                Text("Apps and sites", tableName: "AppsDashboard")
+                            } icon: {
+                                SettingsIcon(symbol: "square.grid.2x2", color: .blue)
+                            }
+                        }
+                        .accessibilityIdentifier("settings-apps-dashboard")
+                    }
+
                     if !session.isMobileAccount && session.canAdminister {
                         NavigationLink {
                             ConnectedAppsView()

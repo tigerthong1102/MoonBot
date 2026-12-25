@@ -118,7 +118,7 @@ export function reasoningCatalog(catalog: ModelCatalog, selection: (id: string) 
   }) };
 }
 
-export function reasoningBody(selected: ReasoningChoices | undefined, variant: string | undefined): Record<string, unknown> | undefined {
+export function reasoningBody(selected: ReasoningChoices | undefined, variant: string | undefined): { reasoning: { effort: string } } | { reasoning_effort: string } | undefined {
   if (!selected || !variant) return undefined;
   if (!selected.choices.some((choice) => choice.id === variant)) {
     throw new Error("Selected reasoning effort is unavailable for this model. Refresh models and choose a supported effort or use the provider default.");

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_fast">เร็ว · ประหยัด</string>
+    <string name="guide_analysis">วิเคราะห์ทั่วไป</string>
+    <string name="guide_games">เขียนโค้ด · เกมบนเว็บ</string>
+    <string name="guide_debug">แก้บั๊กซับซ้อน</string>
+    <string name="guide_fix">แก้ไขโค้ด</string>
+    <string name="guide_classify">จัดหมวดหมู่จำนวนมาก</string>
+    <string name="guide_docs">วิเคราะห์เอกสาร</string>
+    <string name="guide_code">เขียนโค้ด</string>
+    <string name="guide_steps">งานหลายขั้นตอน</string>
+    <string name="guide_economy">ประมวลผลข้อความราคาประหยัด</string>
+    <string name="guide_effort_low">ต่ำ</string>
+    <string name="guide_effort_medium">ปานกลาง</string>
+    <string name="guide_effort_high">สูง</string>
+    <string name="guide_rate_input">อินพุต</string>
+    <string name="guide_rate_output">เอาต์พุต</string>
+    <string name="guide_rate_unknown">ไม่มีข้อมูลราคา</string>
+    <string name="guide_rate_non_api">ไม่คิดตามราคา API</string>
+</resources>

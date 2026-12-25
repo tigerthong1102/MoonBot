@@ -107,6 +107,10 @@ export function restore(sql, transaction, snapshot, owner) {
 const decoded = row => row ? JSON.parse(row.data) : null;
 const clean = (s,n) => typeof s === "string" && s.trim().length <= n ? s.trim() : "";
 export function store(sql, transaction, owner, notify, selection=defaultModel, allowed=[selection.model], catalog={skills:[],files:[]}, temporary=false, runningTurns=new Map(), newBotEfforts=null, language=undefined, vision=[]) {
+  // This capability hint is server-authenticated and is only consumed once, when the workspace is created.
+  // Do not change an existing Ken, including one whose owner deliberately retained the provider default.
+  const firstUse=selection.firstUseEffort==="medium";
+  if ("firstUseEffort" in selection) { selection={...selection}; delete selection.firstUseEffort; }
   const canSee=(id,model)=>vision.find(([service,name])=>id===service && name===model)?.[2] ?? imageInput(id,model);
   setup(sql);
   const first = (...args) => sql(...args)[0];
@@ -132,7 +136,8 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
   const agents = () => sql("SELECT data FROM agents ORDER BY rowid").map(decodeAgent);
   if (!first("SELECT owner FROM meta WHERE id=1")) transaction(()=>{
     sql("INSERT INTO meta VALUES(1,0,?,?)",owner,"{}");
-    save({...bot(DEFAULT_BOT_NAME,[],language),title:CEO_TITLE,color:DEFAULT_BOT_COLOR,chiefOfStaff:true,defaultBot:{}});
+    save({...bot(DEFAULT_BOT_NAME,[],language),title:CEO_TITLE,color:DEFAULT_BOT_COLOR,chiefOfStaff:true,defaultBot:{},
+      ...(firstUse && {webPicks:{[selection.instanceId]:{...selection,effort:"medium"}}})});
   });
   if (first("SELECT owner FROM meta WHERE id=1").owner !== owner) throw new Error("Invalid workspace");
   const cursor = () => "web:"+first("SELECT revision FROM meta").revision;
@@ -558,7 +563,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       if (prefs().sections?.includes(data.section)) a.section=data.section;
       const invalid=choose(a,null,data) || saveRoutes(a,data);
       if (invalid) return invalid;
-      const choice=active(a), level=prefs().newBotEffort;
+      const choice=active(a), options=prefs(), level=Object.hasOwn(options,"newBotEffort") ? options.newBotEffort : newBotEfforts?.includes("medium") ? "medium" : undefined;
       if (!choice.effort && level && (newBotEfforts ?? catalogEfforts(choice.instanceId,choice.model)).includes(level)) {
         (a.webPicks??={})[selection.instanceId]={instanceId:choice.instanceId,model:choice.model,effort:level};
       }
@@ -585,7 +590,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       }
       if (data.newBots!==undefined) {
         const level=data.newBots?.effort;
-        if (level===null) delete prefs.newBotEffort;
+        if (level===null) prefs.newBotEffort=null;
         else if (["none","low","medium","high","xhigh","max"].includes(level)) prefs.newBotEffort=level;
         else return fail(422,"Choose a supported effort");
       }

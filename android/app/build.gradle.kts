@@ -46,7 +46,7 @@ private val releaseKeystore: java.io.File? = when {
     }
 }
 
-private val appVersionName = "1.0.1"
+private val appVersionName = "1.0.3"
 
 private val appVersionCode = run {
     val parts = appVersionName.split(".").map { it.toIntOrNull() ?: -1 }

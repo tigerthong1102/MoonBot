@@ -1003,9 +1003,11 @@ async function lockedSender(name: string) {
   const sender = await newBot(name, "held");
   const guests = await guestThread(sender);
   await toolsFor(() => say(owner, sender, "Save a note in your memory file.", guests));
+  await expect.poll(() => lendingRecord(sender), { timeout: hostTimeout(5_000), interval: 100 }).toMatchObject({ pending: true });
+  expect(lendingRecord(sender)?.flagged).toBeUndefined();
   appendFileSync(ws(sender, "MEMORY.md"), `\n- Written in a conversation a guest left behind.\n`);
   await stop(sender, guests);
-  await expect.poll(() => lendingRecord(sender)?.flagged).toBe(true);
+  await expect.poll(() => lendingRecord(sender), { timeout: hostTimeout(5_000), interval: 100 }).toMatchObject({ flagged: true });
   await stopRunningTurns();
   return sender;
 }

@@ -36,6 +36,23 @@ class ModelPickerRenderTest {
     }
 
     @Test
+    fun `model menu exposes two separate exact live price rows, not a suggested effort`() {
+        val id="gpt-6.3-astra"
+        val instance=com.openmausbot.companion.core.Instance(instanceId="openai",driverKind="openai-compat",access="api",
+            snapshot=com.openmausbot.companion.core.ProviderSnapshot(state="available",authenticated=true,billing="metered"),
+            models=com.openmausbot.companion.core.ModelCatalog(id,listOf(com.openmausbot.companion.core.ModelOption(id,"Astra",
+                tokenRates=com.openmausbot.companion.core.ModelTokenRates(8.0,40.0,expiresAt=System.currentTimeMillis()+60000)))))
+        compose.setContent {
+            val guide=rememberModelGuidance(instance)
+            SearchableModelPicker(listOf(ModelChoice(id,"Astra")),setOf(id),id,true,details={guide.detail(instance,it)}) {}
+        }
+        compose.onNodeWithText("Astra", substring = true).performClick()
+        compose.onNodeWithText("Input: 8 USD/1M").assertIsDisplayed()
+        compose.onNodeWithText("Output: 40 USD/1M").assertIsDisplayed()
+        compose.onNodeWithText("Coding · Web games").assertIsDisplayed()
+    }
+
+    @Test
     fun `the model field keeps its label separate from the selected model`() {
         compose.setContent {
             CompanionTheme(darkTheme = false) {

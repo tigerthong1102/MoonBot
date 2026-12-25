@@ -130,6 +130,24 @@ describe("new bot default model selection", () => {
       .toEqual({ instanceId: "", model: "" });
   });
 
+  it("leaves automatic account discovery and migration at provider-default even when Medium is advertised", () => {
+    const engine = { ...codex, capabilities: { effortLevels: ["low", "medium", "high"] as const } };
+    const selection = { instanceId: engine.instanceId, model: engine.models.default };
+    expect(selectDefaultModelSelection([engine])).toEqual(selection);
+    const variantEngine = { ...engine, capabilities: { modelVariants: true }, models: { ...engine.models, options: [{ id: engine.models.default, label: "Default", variants: [{ id: "medium", label: "Medium" }] }] } };
+    expect(selectDefaultModelSelection([variantEngine])).toEqual(selection);
+    expect(withNewBotEffort(selection, "medium", engine.capabilities.effortLevels)).toEqual({ ...selection, effort: "medium" });
+    expect(withNewBotEffort(selection, undefined, engine.capabilities.effortLevels)).toEqual(selection);
+    const saved = { ...selection, effort: "low" as const };
+    expect(selectDefaultModelSelection([engine], saved)).toEqual(saved);
+  });
+
+  it("does not invent a default for an authoritative empty default marker", () => {
+    const engine = { ...codex, models: { default: "", defaultIsAuthoritative: true as const, options: [{ id: "unknown-release-date", label: "Unknown" }] } };
+    expect(selectDefaultModelSelection([engine])).toEqual({ instanceId: "", model: "" });
+    expect(selectDefaultModelSelection([engine, claude])).toEqual({ instanceId: claude.instanceId, model: claude.models.default });
+  });
+
   it("uses the first nonempty model when a configured catalog has no default", () => {
     const models = { default: "", options: [{ id: "", label: "Empty" }, { id: " ", label: "Blank" }, { id: "usable-model", label: "Usable" }] };
     expect(selectDefaultModelSelection([{ ...claude, models }, codex]))

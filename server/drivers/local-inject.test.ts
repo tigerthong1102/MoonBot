@@ -1,3 +1,4 @@
+import { LOCAL_INJECT_HOST_IDS, parseLocalInjectId } from "../../shared/local-inject-id.ts";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -35,6 +36,11 @@ afterEach(() => {
 });
 
 describe("inject ids", () => {
+  it("shares exactly the loopback host ids with the model picker", () => {
+    expect(LOCAL_HOSTS.map((host) => host.id)).toEqual([...LOCAL_INJECT_HOST_IDS]);
+    for (const host of LOCAL_HOSTS) expect(parseLocalInjectId(encodeInjectId(host.id, "qwen:4b"))).toEqual({ host: host.id, model: "qwen:4b" });
+    for (const id of ["remote::qwen", "ollama::", "http://127.0.0.1::qwen", "ollama::bad name"]) expect(parseLocalInjectId(id)).toBeNull();
+  });
   it("round-trips a host and API id", () => {
     expect(decodeInjectId(encodeInjectId("omlx", "GLM-5.2-fp8"))).toEqual({
       host: "omlx",

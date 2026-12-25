@@ -596,7 +596,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         ...withEffort(thinkingEffort(fact(pickedName(model))?.thinking, variant)),
         ...apiEffort(selectedModel ?? model, variant),
         ...(config.provider && isOpenRouterUrl(config.url)
-          ? { provider: { ...(apiEffort(selectedModel ?? model, variant).provider ?? {}), order: [config.provider], allow_fallbacks: false } }
+          ? { provider: { ...apiEffort(selectedModel ?? model, variant).provider, order: [config.provider], allow_fallbacks: false } }
           : {}),
         ...(isOpenRouterUrl(config.url) && isClaudeModel(model) ? openRouterPromptCache(threadId) : {}),
         ...(onThisNetwork(config.url) ? { chat_template_kwargs: KEEP_EARLIER_THINKING } : {}),

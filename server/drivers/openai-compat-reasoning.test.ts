@@ -178,6 +178,9 @@ describe("reasoning effort on an API key", () => {
       expect(instance.models.options.find(row=>row.id==="acme/thinker")?.tokenRates).toBeUndefined();
       await turn(instance,"acme/thinker","high");
       expect(chats[0].provider).toEqual({require_parameters:true,order:["forced-provider"],allow_fallbacks:false});
+      await turn(instance,"acme/thinker");
+      expect(chats[1].provider).toEqual({order:["forced-provider"],allow_fallbacks:false});
+      expect(chats[1].reasoning).toBeUndefined();
     } finally { await instance.dispose(); }
   });
 

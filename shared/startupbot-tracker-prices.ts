@@ -16,8 +16,16 @@ const exact = (v: unknown, required: string[], optional: string[] = []): v is Re
 const sha = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{64}$/.test(s);
 const date = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s) &&
   Number.isFinite(Date.parse(s)) && new Date(s).toISOString() === s;
-const safeId = (s: unknown): s is string => typeof s === "string" && s.length > 0 && s.length <= 230 &&
-  !/[\s"'\\`<>\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(s) &&
+// Reject every C0/C1 control code unit, including DEL, before using an ID in signed-shard keys.
+function hasControlCodeUnit(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code <= 31 || (code >= 127 && code <= 159)) return true;
+  }
+  return false;
+}
+const safeId = (s: unknown): s is string => typeof s === "string" && s.length > 0 && s.length <= 230 && !hasControlCodeUnit(s) &&
+  !/[\s"'\\`<>\u202a-\u202e\u2066-\u2069]/u.test(s) &&
   !["__proto__","constructor","prototype"].includes(s) && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
 const safeRoute = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(s) &&
   !["constructor","prototype"].includes(s);

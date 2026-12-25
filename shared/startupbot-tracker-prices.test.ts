@@ -82,6 +82,36 @@ test("malformed offer and tier uncertainty never inferred as free or flatten",as
   const f=fixture({entries:{[key]:entry}});const s=createTrackerPriceStore({publicKey,highWater:floor(),fetch:f.fetcher,now:()=>t});await s.refresh([wanted]);assert.equal(s.get(wanted.route,wanted.id),undefined);
  }
 });
+test("signed tracker IDs reject C0, DEL, C1, bidi and malformed UTF-16 without rejecting neighboring valid characters",async()=>{
+ // The fixture serves fixed public buckets. Put the candidate and a known-good sentinel into
+ // the same requested bucket so a missing or rejected shard cannot masquerade as ID validation.
+ const sentinelKey=trackerOfferKey(wanted.route,wanted.id);
+ const bucket=trackerShard(sentinelKey);
+ const sameBucket=(char:string)=>{
+  for(let i=0;i<4096;i++){
+   const id="test-"+char+"-id-"+i;
+   if(trackerShard(trackerOfferKey(wanted.route,id))===bucket)return id;
+  }
+  throw Error("bucket fixture not found");
+ };
+ const rejected=[
+  ...Array.from({length:32},(_,n)=>n),
+  ...Array.from({length:33},(_,n)=>127+n),
+  32,160,0x202a,0x202b,0x202c,0x202d,0x202e,0x2066,0x2067,0x2068,0x2069,0xd800,0xdfff,
+ ].map(n=>({char:String.fromCharCode(n),allowed:false}));
+ const accepted=["!","~",String.fromCharCode(161),String.fromCodePoint(0x1f600)].map(char=>({char,allowed:true}));
+ for(const {char,allowed} of [...rejected,...accepted]){
+  const model={route:wanted.route,id:sameBucket(char)};
+  const key=trackerOfferKey(model.route,model.id);
+  const f=fixture({entries:{[sentinelKey]:offer(wanted),[key]:offer(model)}});
+  const store=createTrackerPriceStore({publicKey,highWater:floor(),fetch:f.fetcher,now:()=>t});
+  await store.refresh([wanted]);
+  const label=Array.from(char).map(c=>c.codePointAt(0)?.toString(16)).join("-");
+  assert.equal(Boolean(store.get(wanted.route,wanted.id)),allowed,label+" sentinel");
+  // Even a syntactically sound custom ID must not invent a provider-approved rate.
+  assert.equal(store.get(model.route,model.id),undefined,label+" independent rate allowlist");
+ }
+});
 test("route mapping and independent flat reference allowlist",()=>{
  assert.equal(trackerBrowserRoute("gemini"),"google");assert.equal(trackerBrowserRoute("grok"),"xai");assert.equal(trackerBrowserRoute("constructor"),undefined);
  assert.equal(approvedTrackerFlatRate("anthropic","custom-secret-id",t),undefined);

@@ -2807,7 +2807,7 @@
   "settings.mcpCalls.error": "Không thể lưu giới hạn thời gian. Thử lại.",
   "settings.mcpCalls.range": "Nhập một số nguyên từ 1 đến 60.",
   "settings.language.title": "Ngôn ngữ",
-  "settings.language.subtitle": "Ứng dụng sẽ theo ngôn ngữ hệ thống trừ khi bạn chọn một ngôn ngữ tại đây. Cho đến nay chỉ một phần giao diện được dịch — phần chưa dịch sẽ giữ nguyên bằng tiếng Anh.",
+  "settings.language.subtitle": "Nếu bạn không chọn ngôn ngữ ở đây, ứng dụng sẽ dùng ngôn ngữ hệ thống. Hiện chỉ một phần giao diện được dịch. Phần chưa dịch vẫn hiển thị bằng tiếng Anh.",
   "settings.language.system": "Hệ thống",
   "settings.language.aria": "Ngôn ngữ ứng dụng",
   "settings.language.error": "Không thể lưu ngôn ngữ.",

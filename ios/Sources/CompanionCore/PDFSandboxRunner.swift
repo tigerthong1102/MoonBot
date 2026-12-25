@@ -52,10 +52,11 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
     private var web: WKWebView?
     private var pending: CheckedContinuation<Output, Error>?
     private var timer: Task<Void, Never>?
+    private var deadline: ContinuousClock.Instant?
     private var stopTimer: Task<Void, Never>?
     private var finishing = false
-    private var dispatched = false
-    private var workerReady = false
+    private enum Phase { case loading, startingWorker, processing }
+    private var phase = Phase.loading
     private var pixels = Data()
 
     private init(data: Data, page: Int?) { self.data = data; self.page = page }
@@ -85,9 +86,9 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
                 let view = WKWebView(frame: .zero, configuration: config)
                 view.navigationDelegate = self
                 web = view
-                // WebKit and WASM startup can be slow on a cold device. Once
-                // ready, the worker has a separate, shorter processing limit.
-                armTimer(nanoseconds: 60_000_000_000)
+                // Cold WebKit and trusted WASM initialization can exceed one minute.
+                // No PDF bytes enter the page until the separate processing deadline is armed.
+                armTimer(nanoseconds: 120_000_000_000)
                 view.load(URLRequest(url: URL(string: "startupbotpdf://bundle/index.html")!))
             }
         } onCancel: {
@@ -97,6 +98,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
 
     private func armTimer(nanoseconds: UInt64) {
         timer?.cancel()
+        deadline = ContinuousClock.now.advanced(by: .nanoseconds(Int64(nanoseconds)))
         timer = Task { [weak self] in
             try? await Task.sleep(nanoseconds: nanoseconds)
             guard !Task.isCancelled else { return }
@@ -104,11 +106,18 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
         }
     }
 
+    private func checkDeadline() -> Bool {
+        guard let deadline, ContinuousClock.now < deadline else {
+            finish(.failure(MobilePDFPage.Problem.limit)); return false
+        }
+        return true
+    }
+
     private func finish(_ result: Result<Output, Error>) {
         guard pending != nil, !finishing else { return }
         finishing = true
         timer?.cancel(); timer = nil
-        guard dispatched, let view = web else { complete(result); return }
+        guard phase != .loading, let view = web else { complete(result); return }
         // Do not start another parser until WebKit confirms the worker was
         // terminated. If the page cannot acknowledge termination, fail closed.
         stopTimer = Task { [weak self] in
@@ -117,7 +126,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
             PDFSandboxGate.poison()
             self.complete(result)
         }
-        view.evaluateJavaScript("window.stop && window.stop()") { [weak self] _, error in
+        view.evaluateJavaScript("window.stop()") { [weak self] _, error in
             guard let self, self.pending != nil else { return }
             if error != nil { PDFSandboxGate.poison() }
             self.complete(result)
@@ -138,28 +147,50 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard pending != nil else { return }
+        guard pending != nil, !finishing, webView === web, phase == .loading else { return }
+        guard checkDeadline() else { return }
+        phase = .startingWorker
+        webView.evaluateJavaScript("window.prepare()") { [weak self] _, error in
+            if error != nil { self?.finish(.failure(MobilePDFPage.Problem.invalid)) }
+        }
+    }
+
+    private func dispatchPDF(_ view: WKWebView) {
         let object: [String: Any] = ["pdf": data.base64EncodedString(), "page": page as Any? ?? NSNull()]
         guard let json = try? JSONSerialization.data(withJSONObject: object),
               let argument = String(data: json, encoding: .utf8) else {
             finish(.failure(MobilePDFPage.Problem.invalid)); return
         }
-        dispatched = true
-        webView.evaluateJavaScript("window.run(\(argument))") { [weak self] _, error in
+        phase = .processing
+        armTimer(nanoseconds: 20_000_000_000)
+        view.evaluateJavaScript("window.run(\(argument))") { [weak self] _, error in
             if error != nil { self?.finish(.failure(MobilePDFPage.Problem.invalid)) }
         }
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard pending != nil, !finishing, let payload = message.body as? [String: Any] else { return }
-        if payload["ready"] as? Bool == true {
-            guard !workerReady else { finish(.failure(MobilePDFPage.Problem.invalid)); return }
-            workerReady = true
-            armTimer(nanoseconds: 20_000_000_000)
+        guard pending != nil, !finishing, let view = web,
+              message.webView === view, message.frameInfo.isMainFrame else { return }
+        guard checkDeadline() else { return }
+        guard let payload = message.body as? [String: Any] else {
+            finish(.failure(MobilePDFPage.Problem.invalid)); return
+        }
+        if payload["ready"] != nil {
+            guard phase == .startingWorker, payload.count == 1, payload["ready"] as? Bool == true else {
+                finish(.failure(MobilePDFPage.Problem.invalid)); return
+            }
+            dispatchPDF(view)
             return
         }
+        if let error = payload["error"] as? String {
+            let issue: MobilePDFPage.Problem = error == "limit" ? .limit : (error == "unsupportedPage" ? .unsupportedPage : .invalid)
+            finish(.failure(issue)); return
+        }
+        guard phase == .processing else {
+            finish(.failure(MobilePDFPage.Problem.invalid)); return
+        }
         if let encoded = payload["pixels"] as? String {
-            guard workerReady, page != nil, payload["offset"] as? Int == pixels.count,
+            guard page != nil, payload["offset"] as? Int == pixels.count,
                   encoded.utf8.count <= 256 * 1024,
                   let chunk = Data(base64Encoded: encoded), !chunk.isEmpty,
                   chunk.count <= 192 * 1024, chunk.count.isMultiple(of: 4),
@@ -168,10 +199,6 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
             }
             pixels.append(chunk)
             return
-        }
-        if let error = payload["error"] as? String {
-            let issue: MobilePDFPage.Problem = error == "limit" ? .limit : (error == "unsupportedPage" ? .unsupportedPage : .invalid)
-            finish(.failure(issue)); return
         }
         guard let count = payload["count"] as? Int, (1...50).contains(count) else {
             finish(.failure(MobilePDFPage.Problem.invalid)); return

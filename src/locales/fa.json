@@ -6001,5 +6001,6 @@
   "phone.code.e2e.copied": "پیوند کپی شد. آن را در تلفنتان باز کنید.",
   "phone.code.pairingCode": "کد جفت‌سازی",
   "phone.code.typeIntro": "برنامهٔ ⁦{app}⁩ را در تلفنتان باز کنید و این کد جفت‌سازی را وارد کنید.",
-  "phone.code.typeThis": "این کد را در برنامهٔ ⁦{app}⁩ روی تلفنتان وارد کنید."
+  "phone.code.typeThis": "این کد را در برنامهٔ ⁦{app}⁩ روی تلفنتان وارد کنید.",
+  "settings.language.error": "ذخیرهٔ زبان انتخابی ممکن نشد."
 }

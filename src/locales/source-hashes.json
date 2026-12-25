@@ -22406,7 +22406,8 @@
       "phone.code.typeIntro": "e679d03da24ac2d3183933f6112fcfb2d36abd1137c41a8851a310a36c21e5cc",
       "remote.serverPairing.chatOnlyShort": "c6ef682a69f100d9cfbeb5a24e712da0e324ec1b4e64cb881ac1e6964cf90880",
       "remote.serverPairing.portalShort": "005ef1c289fd95285586e1968e555bc4cedf0eda8ae3955c668cf9217b4950bc",
-      "phone.code.typeThis": "0becac325ced55589167370b929dab0863d35446247e6ef183a8524fb3433d2a"
+      "phone.code.typeThis": "0becac325ced55589167370b929dab0863d35446247e6ef183a8524fb3433d2a",
+      "settings.language.error": "95e18cf068736e23739e36dca9a067d29ea6590c59dabd8127c706264c19a21a"
     },
     "fr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",

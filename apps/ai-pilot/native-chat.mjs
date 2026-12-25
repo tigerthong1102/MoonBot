@@ -162,12 +162,13 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
   }
   const latestDirect = db.prepare(`SELECT u.model FROM mobile_turns t JOIN mobile_byok_usage u USING(owner,id)
     WHERE t.owner=? AND t.thread=? AND u.provider='openai-direct' ORDER BY t.created DESC,t.rowid DESC LIMIT 1`);
-  function bot(owner, id, threads, limit, session) {
+  function bot(owner, id, threads, limit, session, singleGroup = false) {
     const selected = db.prepare("SELECT thread FROM mobile_native_selection WHERE owner=? AND bot=?").get(owner,id);
     const thread = threads.find(t => t.id === selected?.thread) ?? threads[0];
     const root = threads.find(t => t.id === id) ?? thread;
     const config = models.readCatalog();
-    return { id, threadId:thread.id, name:mobileBotName(root.title), title:MOBILE_TITLE, description:"",
+    const authoritativeChief = singleGroup && threads.some(t => t.id === id);
+    return { id, threadId:thread.id, name:authoritativeChief ? mobileBotName(root.title) : root.title, title:authoritativeChief ? MOBILE_TITLE : "", chiefOfStaff:authoritativeChief, description:"",
       notifications:false, unread:false, color:"cyan", createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
       tasks:threads.map(t => {
         const turn = visibleTurn(owner,t.id);
@@ -220,9 +221,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         const thread = addTask(owner,home,threads);
         const id = home ?? thread.id;
         groups.set(id,threads);
-        if (post) { changed(owner); json(201,{bot:bot(owner,id,threads,limit,session)}); return; }
+        if (post) { changed(owner); json(201,{bot:bot(owner,id,threads,limit,session,groups.size === 1)}); return; }
       }
-      json(200,{ bots:Array.from(groups, ([id,threads]) => bot(owner,id,threads,limit,session)), groups:[] });
+      json(200,{ bots:Array.from(groups, ([id,threads]) => bot(owner,id,threads,limit,session,groups.size === 1)), groups:[] });
       return;
     }
     const match = threadRoute.exec(path);
@@ -274,14 +275,15 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         prompt:session.open("native-choice:"+pending.id,pending.prompt)};
       return {account:owner,thread:id,id:pending.id,save:true,runtime:"desktop",target,choiceRevision:body.requestId,prompt:session.open("native-choice:"+pending.id,pending.prompt)};
     }
-    const threads = kind === "bots" && roster(owner).get(id);
+    const ownerGroups = kind === "bots" ? roster(owner) : null;
+    const threads = ownerGroups?.get(id);
     if (!threads) throw new Fault(404,"not_found");
     if (action === "model" && !taskId && req.method === "PATCH") {
       models.validate(body,models.readCatalog());
       db.prepare("INSERT INTO mobile_bot_models VALUES (?,?,?) ON CONFLICT(owner,bot) DO UPDATE SET model=excluded.model")
         .run(owner,id,body.model);
       changed(owner);
-      json(200,{bot:bot(owner,id,threads,limit,session)});
+      json(200,{bot:bot(owner,id,threads,limit,session,ownerGroups.size === 1)});
       return;
     }
     if (action === "tasks" && taskId && ["DELETE","PATCH"].includes(req.method)) {
@@ -301,7 +303,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         patchTask(owner,task,body);
       }
       changed(owner);
-      json(200,{bot:bot(owner,id,threads,limit,session)});
+      json(200,{bot:bot(owner,id,threads,limit,session,ownerGroups.size === 1)});
       return;
     }
     if (!post) throw new Fault(404,"not_found");
@@ -314,7 +316,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         addTask(owner,id,threads,title);
       }
       changed(owner);
-      json(200,{bot:bot(owner,id,threads,limit,session)});
+      json(200,{bot:bot(owner,id,threads,limit,session,ownerGroups.size === 1)});
       return;
     }
     if (taskId) throw new Fault(404,"not_found");

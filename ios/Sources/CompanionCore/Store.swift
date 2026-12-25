@@ -110,6 +110,15 @@ public struct CompanionState: Sendable {
         }
     }
 
+    public var homeChatChief: Bot? {
+        let candidates = bots.filter {
+            $0.hidden != true && $0.chiefOfStaff == true && Self.sectionName($0.section) == nil
+        }
+        guard candidates.count == 1,
+              let chief = candidates.first, !chief.id.isEmpty, !chief.threadId.isEmpty else { return nil }
+        return chief
+    }
+
     public var unsectionedBots: [Bot] {
         bots.filter {
             $0.hidden != true

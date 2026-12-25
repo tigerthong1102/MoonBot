@@ -7,7 +7,8 @@ private struct SearchRequest: Equatable {
     let clearRevisions: [String: Int]
 }
 
-private enum RosterTab { case home, bots, messages, search }
+private enum RosterTab { case home, bots, messages, connect }
+private enum RosterPage { case home, bots, search }
 
 struct ChatListView: View {
     @EnvironmentObject private var session: Session
@@ -16,10 +17,12 @@ struct ChatListView: View {
     private var findingBot: Bool { searchTerm.hasPrefix("@") }
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @State private var path = NavigationPath()
+    @State private var homeDraft = ""
+    @State private var homeDraftContext: HomeChatLaunch.Context?
     @State private var searchHits: [SearchHit] = []
     @State private var searching = false
     @State private var tab = RosterTab.home
-    @State private var beforeSearch = RosterTab.home
+    @State private var searchOrigin: RosterTab?
     @State private var showingUpdates = false
     @State private var showingNewGroup = false
     @State private var creatingBot = false
@@ -33,36 +36,54 @@ struct ChatListView: View {
     var body: some View {
         NavigationStack(path: $path) {
             TabView(selection: $tab) {
-                roster(.home)
+                searchablePage(.home) { roster(.home) }
                     .tabItem {
                         Label { Text("Home", tableName: "ThreadShortcuts") } icon: { Image(systemName: "house") }
                     }
                     .tag(RosterTab.home)
-                roster(.bots)
-                    .tabItem { Label("Bots", systemImage: "square.grid.2x2") }
+                searchablePage(.bots) { roster(.bots) }
+                    .tabItem { Label { Text(verbatim: "AI Agents") } icon: { Image(systemName: "square.grid.2x2") } }
                     .tag(RosterTab.bots)
                 if let origin = PersonalInboxView.origin {
-                    PersonalInboxView(origin: origin)
-                        .background { ChatPaperView() }
+                    searchablePage(.messages) {
+                        VStack(spacing: 0) {
+                            sectionHeader(Text("Messages"))
+                            PersonalInboxView(origin: origin).background { ChatPaperView() }
+                        }
+                    }
                         .tabItem { Label("Messages", image: "MessagesCrest") }
                         .tag(RosterTab.messages)
                 }
-                roster(.search)
-                    .tabItem { Label("Search", systemImage: "magnifyingglass") }
-                    .tag(RosterTab.search)
+                searchablePage(.connect) {
+                    VStack(spacing: 0) {
+                        sectionHeader(Text("Connect"))
+                        ConnectionHub {
+                            Haptics.selection()
+                            showingUpdates = true
+                        }
+                        .id(session.connection?.id)
+                    }
+                }
+                .tabItem {
+                    Label("Connect", systemImage: "point.3.connected.trianglepath.dotted")
+                        .accessibilityIdentifier("utility-hub-tab")
+                }
+                .tag(RosterTab.connect)
             }
             .toolbar(.hidden, for: .navigationBar)
-            .onChange(of: tab) { old, new in
-                if new == .search {
-                    beforeSearch = old
-                    searchFocused = true
-                } else if old == .search {
-                    searchFocused = false
-                    query = ""
-                    searchHits = []
-                }
-            }
+            .onChange(of: tab) { _, _ in closeSearch() }
+            .onChange(of: session.connection?.id) { _, _ in closeSearch() }
             .navigationDestination(for: Chat.self) { ChatView(chat: $0).id(session.localDrafts).id(session.localDrafts?.enabled == true ? session.clientRevision : nil) }
+            .navigationDestination(for: HomeChatLaunch.self) { HomeChatDestination(launch: $0) }
+            .onChange(of: homeDraft) { previous, next in
+                if next.isEmpty { homeDraftContext = nil }
+                else if previous.isEmpty { homeDraftContext = session.homeLaunchContext }
+            }
+            .onChange(of: session.clientRevision) { _, _ in homeDraft = ""; homeDraftContext = nil }
+            .onChange(of: session.connection?.id) { _, _ in homeDraft = ""; homeDraftContext = nil }
+            .onChange(of: session.status) { _, status in
+                if status == .unauthorized || status == .unpaired { homeDraft = ""; homeDraftContext = nil }
+            }
             .onChange(of: session.notificationChat) { _, chat in
                 guard let chat else { return }
                 path.append(chat)
@@ -127,7 +148,7 @@ struct ChatListView: View {
         }
     }
 
-    private func roster(_ page: RosterTab) -> some View {
+    private func roster(_ page: RosterPage) -> some View {
         GeometryReader { geo in
             VStack(spacing: 0) {
                 if page == .search { searchBar } else { header(page) }
@@ -137,6 +158,9 @@ struct ChatListView: View {
 
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
+                        if page == .home {
+                            HomeChatStarter(draft: $homeDraft, draftContext: $homeDraftContext) { path.append($0) }
+                        }
                         if page != .search || query.isEmpty {
                             if awaitingWorkspace {
                                 if session.status == .connecting {
@@ -147,13 +171,7 @@ struct ChatListView: View {
                                 }
                             } else {
                                 if page == .home, let connection = session.connection {
-                                    if session.isMobileAccount {
-                                        DirectChatButton().buttonStyle(.bordered).padding(.horizontal, 16)
-                                    }
-                                    HomeChats(store: ThreadShortcuts(connection), activity: activity) {
-                                        Haptics.selection()
-                                        showingUpdates = true
-                                    }
+                                    HomeChats(store: ThreadShortcuts(connection), activity: activity)
                                 } else {
                                     rosterSections
                                 }
@@ -228,16 +246,12 @@ struct ChatListView: View {
         }
     }
 
-    private func header(_ page: RosterTab) -> some View {
-        let updatesID = session.isMobileAccount && session.status != .unauthorized ? session.connection?.id : nil
-        let showsCreate = session.canAdminister || session.isMobileAccount
+    private func header(_ page: RosterPage) -> some View {
         return HStack(spacing: 8) {
-            if let id = updatesID {
-                UpdatesShortcut(connectionID: id).id(id)
-            }
             RosterShortcuts { path.append($0) }
+            searchButton
             VStack(spacing: 2) {
-                Text(page == .home ? "StartupBot" : "Bots")
+                (page == .home ? Text("StartupBot") : Text(verbatim: "AI Agents"))
                     .font(CompanionType.title)
                     .lineLimit(1)
                 if !session.isMobileAccount {
@@ -248,7 +262,6 @@ struct ChatListView: View {
                         .accessibilityIdentifier("paired-computer-status")
                 }
             }
-            .padding(.leading, showsCreate && updatesID == nil ? 52 : 0)
             .frame(maxWidth: .infinity)
             createButton
             NavigationLink { SettingsView() } label: {
@@ -264,6 +277,50 @@ struct ChatListView: View {
         .padding(.horizontal, CompanionSpacing.row)
         .padding(.top, CompanionSpacing.tight)
         .padding(.bottom, CompanionSpacing.row)
+    }
+
+    @ViewBuilder
+    private func searchablePage<Content: View>(_ page: RosterTab, @ViewBuilder content: () -> Content) -> some View {
+        let active = searchOrigin == page
+        ZStack {
+            // Preserve an Inbox web draft while the person searches their threads.
+            content()
+                .opacity(active ? 0 : 1)
+                .allowsHitTesting(!active)
+                .accessibilityHidden(active)
+            if active {
+                roster(.search)
+                    .onAppear { searchFocused = true }
+            }
+        }
+    }
+
+    private var searchButton: some View {
+        GlassButton(systemImage: "magnifyingglass") {
+            Haptics.selection()
+            searchOrigin = tab
+        }
+        .accessibilityLabel("Search threads")
+        .accessibilityIdentifier("open-roster-search")
+    }
+
+    private func closeSearch() {
+        searchFocused = false
+        searchOrigin = nil
+        query = ""
+        searchHits = []
+        searching = false
+    }
+
+    private func sectionHeader(_ title: Text) -> some View {
+        HStack {
+            title.font(CompanionType.title).accessibilityAddTraits(.isHeader)
+            Spacer()
+            searchButton
+        }
+        .padding(.horizontal, CompanionLayout.listInset)
+        .padding(.vertical, CompanionSpacing.tight)
+        .frame(maxWidth: CompanionLayout.rosterWidth)
     }
 
     private var offerStandalone: Bool {
@@ -483,7 +540,7 @@ struct ChatListView: View {
             .frame(minHeight: 48)
             .glassCapsule()
 
-            Button { tab = beforeSearch } label: {
+            Button(action: closeSearch) {
                 Text("Cancel").padding(.horizontal, 12)
                     .frame(minHeight: 48)
                     .contentShape(Capsule())

@@ -1,18 +1,18 @@
 import SwiftUI
 
-struct DirectChatButton: View {
+struct DirectChatButton<Content: View>: View {
+    let content: Content
+
+    init(@ViewBuilder label: () -> Content) {
+        content = label()
+    }
+
     @EnvironmentObject private var session: Session
     @State private var presented = false
 
     var body: some View {
         Button { presented = true } label: {
-            Label {
-                Text("Connect AI", tableName: "DirectChat")
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "key")
-            }
-            .frame(maxWidth: .infinity)
+            content
         }
         .accessibilityIdentifier("direct-chat-open")
         .sheet(isPresented: $presented) {
@@ -20,6 +20,22 @@ struct DirectChatButton: View {
                 .id(session.connection?.id)
         }
         .onChange(of: session.connection?.id) { _, _ in presented = false }
+    }
+}
+
+extension DirectChatButton where Content == DirectChatLabel {
+    init() { self.init { DirectChatLabel() } }
+}
+
+struct DirectChatLabel: View {
+    var body: some View {
+        Label {
+            Text("Chat with your API key", tableName: "DirectChat")
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "key")
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 

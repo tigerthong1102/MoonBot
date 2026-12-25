@@ -7,7 +7,6 @@ struct HomeChats: View {
     @State private var now = Date.now
     let store: ThreadShortcuts
     let activity: ActivityDetail
-    let showUpdates: () -> Void
 
     var body: some View {
         let snapshot = store.snapshot(session.state, includeRooms: !session.isMobileAccount,
@@ -19,22 +18,8 @@ struct HomeChats: View {
                     .font(.title3.bold())
                     .accessibilityAddTraits(.isHeader)
             }
-            if !session.state.updates.isEmpty {
-                Spacer()
-                Button(action: showUpdates) {
-                    Image(systemName: "bell.badge")
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(Color.accentColor, Color.primary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Updates")
-                .accessibilityIdentifier("updates-button")
-            }
         }
-        .padding(.leading, CompanionLayout.listInset)
-        .padding(.trailing, 10)
+        .padding(.horizontal, CompanionLayout.listInset)
         .onChange(of: scenePhase) { if scenePhase == .active { now = .now } }
         .task(id: snapshot.nextSnooze) {
             guard let wake = snapshot.nextSnooze else { return }
@@ -46,11 +31,6 @@ struct HomeChats: View {
                 try Task.checkCancellation()
                 now = .now
             } catch { return }
-        }
-        if entries.isEmpty {
-            ContentUnavailableView {
-                Label { Text("No threads yet", tableName: "ThreadShortcuts") } icon: { Image(systemName: "text.bubble") }
-            }
         }
         ForEach(entries) { entry in
             HomeChatRow(entry: entry, activity: activity, last: entry.id == entries.last?.id)

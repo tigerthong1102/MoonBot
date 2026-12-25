@@ -27,6 +27,23 @@ struct ConnectedAppsView: View {
 
     var body: some View {
         List {
+            if !loading, catalog == nil {
+                VStack(spacing: 8) {
+                    Label("Couldn't load", systemImage: "link")
+                        .font(.headline)
+                    Button {
+                        Task { await load() }
+                    } label: {
+                        Text("Retry")
+                            .frame(minWidth: 64, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("retry-connected-apps")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            }
             if credentialStoreUnreadable {
                 Section {
                     Label("Accounts could not be re-checked", systemImage: "exclamationmark.triangle")

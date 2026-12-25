@@ -41,6 +41,7 @@ struct SettingsView: View {
                     NavigationLink { ConnectedComputersView() } label: {
                         Label("Computers", systemImage: "laptopcomputer")
                     }
+                    .accessibilityIdentifier("settings-computers")
                 }
             } else {
             Section("Computer") {
@@ -152,6 +153,7 @@ struct SettingsView: View {
                         SettingsIcon(symbol: "iphone", color: .teal)
                     }
                 }
+                .accessibilityIdentifier("settings-local-twin")
 
                 NavigationLink {
                     QuickRepliesEditor()

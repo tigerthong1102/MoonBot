@@ -1738,3 +1738,60 @@ it("shows recovery guidance without resubmitting a native turn when the provider
   expect(await reply.json()).toEqual({ error: "Response interrupted. Check the conversation before sending again." });
   expect(fixture.ledger.db.prepare("SELECT count(*) AS n FROM requests WHERE owner=? AND id=?").get("alice", turn.sendId).n).toBe(1);
 });
+
+it("marks only one verified canonical native mobile Chief; ambiguous and missing roots fail closed", async () => {
+  const names = ["chief-legacy","chief-custom","chief-fresh","chief-multi","chief-orphan"];
+  const tokens = Object.fromEntries(await Promise.all(names.map(async name => [name, await signIn(name)])));
+  const db = fixture.ledger.db;
+  const old = randomUUID(), custom = randomUUID(), multi1 = randomUUID(), multi2 = randomUUID();
+  const orphan = randomUUID(), absentRoot = randomUUID();
+  const seed = (owner, id, title) => db.prepare("INSERT INTO mobile_threads(owner,id,title,updated) VALUES(?,?,?,?)").run(owner,id,title,100);
+  const group = (owner, id, bot) => db.prepare("INSERT INTO mobile_native_task_groups VALUES(?,?,?)").run(owner,id,bot);
+  seed(names[0],old,"StartupBot");
+  seed(names[1],custom,"My Custom CEO");
+  seed(names[3],multi1,"StartupBot"); seed(names[3],multi2,"Another bot");
+  group(names[3],multi1,multi1); group(names[3],multi2,multi2);
+  seed(names[4],orphan,"Surviving task"); group(names[4],orphan,absentRoot);
+  const rows = owner => db.prepare("SELECT id,title,updated FROM mobile_threads WHERE owner=? ORDER BY id").all(owner);
+  const before = new Map(names.map(name => [name,rows(name)]));
+  const fleets = new Map();
+  for (const owner of names) {
+    const read = async () => {
+      const response = await request(tokens[owner],"/api/bots");
+      expect(response.status).toBe(200);
+      return (await response.json()).bots;
+    };
+    const bots = await read();
+    expect(bots).toHaveLength(owner===names[3]?2:1);
+    expect((await read()).map(b=>[b.id,b.threadId,b.name,b.chiefOfStaff])).toEqual(bots.map(b=>[b.id,b.threadId,b.name,b.chiefOfStaff]));
+    expect(bots.map(b=>b.chiefOfStaff)).toEqual(Array(bots.length).fill(![names[3],names[4]].includes(owner)));
+    if (owner!==names[2]) expect(rows(owner)).toEqual(before.get(owner));
+    fleets.set(owner,bots);
+  }
+  expect(fleets.get(names[0])[0]).toMatchObject({id:old,threadId:old,name:"Ken",title:"CEO",chiefOfStaff:true});
+  expect(fleets.get(names[1])[0]).toMatchObject({id:custom,threadId:custom,name:"My Custom CEO",chiefOfStaff:true});
+  expect(fleets.get(names[2])[0]).toMatchObject({name:"Ken",title:"CEO",chiefOfStaff:true});
+  // Labels and role carry authority too: don't present ambiguous groups as Ken/CEO.
+  expect(fleets.get(names[3]).map(b=>[b.name,b.title]).sort()).toEqual([["Another bot",""],["StartupBot",""]]);
+  expect(fleets.get(names[4])[0]).toMatchObject({id:absentRoot,name:"Surviving task",title:"",chiefOfStaff:false});
+  expect(rows(names[2])).toHaveLength(1);
+  expect((await request(tokens[names[1]],"/api/threads/"+old+"/messages")).status).toBe(404);
+  expect((await request("invalid-session","/api/bots")).status).toBe(401);
+  const create = await request(tokens[names[2]],"/api/bots",{});
+  expect(create.status).toBe(201);
+  const bot = (await create.json()).bot;
+  const root = fleets.get(names[2])[0].id;
+  expect(bot).toMatchObject({id:root,chiefOfStaff:true});
+  const change = async (method,thread,body) => fetch(fixture.url+"/api/bots/"+root+"/tasks/"+thread,{method,headers:{authorization:"Bearer "+tokens[names[2]],"content-type":"application/json"},body:body && JSON.stringify(body)});
+  const rename = await change("PATCH",bot.threadId,{title:"Renamed task"});
+  expect(rename.status).toBe(200);
+  expect((await rename.json()).bot.chiefOfStaff).toBe(true);
+  const removeRoot = await change("DELETE",root);
+  expect(removeRoot.status).toBe(200);
+  expect((await removeRoot.json()).bot).toMatchObject({name:"Renamed task",title:"",chiefOfStaff:false});
+  expect((await (await request(tokens[names[2]],"/api/bots")).json()).bots[0].chiefOfStaff).toBe(false);
+  const multiCreate = await request(tokens[names[3]],"/api/bots",{});
+  expect(multiCreate.status).toBe(201);
+  expect((await multiCreate.json()).bot).toMatchObject({title:"",chiefOfStaff:false});
+  expect(fixture.generations).toHaveLength(0);
+});

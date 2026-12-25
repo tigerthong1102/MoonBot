@@ -1,0 +1,88 @@
+import XCTest
+
+@MainActor
+final class UtilityHubUITests: XCTestCase {
+    private func launch(standalone: Bool, language: String = "en") -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO", "-store-preview", "-threads-preview",
+            "-AppleLanguages", "(\(language))", "-AppleLocale", language,
+            "-companion.prefs.language", language, "-companion.prefs.islandIntro", "never",
+            "-companion.onboarding.welcomeSeen", "YES", "-companion.onboarding.notificationsSeen", "YES"
+        ]
+        if standalone { app.launchArguments.append("-standalone-threads-preview") }
+        if language == "vi" {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]
+        }
+        app.launch()
+        return app
+    }
+
+    private func capture(_ name: String, _ app: XCUIApplication) {
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = name
+        image.lifetime = .keepAlways
+        add(image)
+    }
+
+    func testPhoneAccountAppPathAndSearchReturnToTheHub() {
+        let app = launch(standalone: true)
+        let tabs = app.tabBars.firstMatch
+        XCTAssertTrue(tabs.buttons["AI Agents"].waitForExistence(timeout: 8))
+        XCTAssertFalse(tabs.buttons["Search"].exists)
+        tabs.buttons["Connect"].tap()
+        let apps = app.buttons["hub-apps"]
+        XCTAssertTrue(apps.waitForExistence(timeout: 5))
+        XCTAssertTrue(apps.label.contains("Computer only"))
+        XCTAssertGreaterThanOrEqual(apps.frame.height, 44)
+        capture("Phone Connect hub", app)
+        apps.tap()
+        XCTAssertTrue(app.buttons["hub-apps-choose-computer"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let search = app.buttons["open-roster-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        let field = app.textFields["roster-search"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("@pep")
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Pepper").firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(apps.waitForExistence(timeout: 5))
+        XCTAssertTrue(tabs.buttons["Connect"].isSelected)
+        XCTAssertFalse(field.exists)
+    }
+
+    func testPairedAdminOpensNativeAppCatalogWithoutPairingAgain() {
+        let app = launch(standalone: false)
+        let tab = app.tabBars.buttons["Connect"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        let apps = app.buttons["hub-apps"]
+        XCTAssertTrue(apps.waitForExistence(timeout: 5))
+        XCTAssertFalse(apps.label.contains("Computer only"))
+        apps.tap()
+        XCTAssertTrue(app.navigationBars["Connected apps"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Refresh"].exists)
+        let retry = app.buttons["retry-connected-apps"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(retry.frame.height, 44)
+        retry.tap()
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["hub-apps-choose-computer"].exists)
+    }
+
+    func testAIAgentsNameIsStableInVietnamese() {
+        let app = launch(standalone: true, language: "vi")
+        let tab = app.tabBars.buttons["AI Agents"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        XCTAssertTrue(app.staticTexts["AI Agents"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Kết nối"].tap()
+        let apps = app.buttons["hub-apps"]
+        XCTAssertTrue(apps.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(apps.frame.maxX, app.frame.maxX)
+        capture("Vietnamese Connect hub at accessibility size", app)
+    }
+}

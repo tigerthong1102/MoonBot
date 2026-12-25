@@ -10,6 +10,7 @@ import AVFoundation
 struct ChatView: View {
     @AppStorage("reading.width") private var readingWidth = ReadingWidth.standard
     let chat: Chat
+    let homeLaunch: HomeChatLaunch?
     @State private var selectedThreadId: String
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
@@ -169,9 +170,22 @@ struct ChatView: View {
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.quickReplies) private var quickReplies = ""
 
-    init(chat: Chat) {
+    init(chat: Chat, homeLaunch: HomeChatLaunch? = nil) {
         self.chat = chat
+        self.homeLaunch = homeLaunch
         _selectedThreadId = State(initialValue: chat.threadId)
+    }
+
+    private func finishHomeLaunch(_ request: DraftRequest) {
+        guard let launch = homeLaunch, !Task.isCancelled, request == draftRequest,
+              request.active, session.status == .live, session.matches(launch),
+              threadId == launch.context.threadID, !selectedThreadWasRemoved,
+              request.store == nil || (verifiedDraft == request && draftScope != nil && !draftUnavailable),
+              let incoming = launch.payload.take() else { return }
+        let merged = HomeChatLaunch.combinedDraft(existing: draft, incoming: incoming)
+        launch.payload.stage(merged.text)
+        replaceComposerText(merged.text)
+        if merged.send, !launch.reviewOnly, !draftUnavailable, canSend { submit() }
     }
 
     static let liveBubbleId = "companion.live"
@@ -416,7 +430,10 @@ struct ChatView: View {
     private var threadContent: some View {
         chatContent
         .onChange(of: draftRequest.key) { _, key in temporaryText.retainSession(of: key) }
-        .task(id: draftRequest) { [request = draftRequest] in await restoreDraft(request) }
+        .task(id: draftRequest) { [request = draftRequest] in
+            await restoreDraft(request)
+            finishHomeLaunch(request)
+        }
         .onChange(of: draft) { _, _ in persistDraft(draft) }
         .task(id: threadId) {
             if selectedThreadWasRemoved { dismiss(); return }
@@ -1095,6 +1112,10 @@ struct ChatView: View {
                 else { threadDrafts[chatAtSend.threadId]?.error = failure }
                 session.actionError = nil
                 return
+            }
+            if let launch = homeLaunch, request.revision == launch.context.revision,
+               chatAtSend.threadId == launch.context.threadID, let submittedDraft {
+                launch.payload.acknowledgeSend(submitted: submittedDraft, ordinary: explicitText == nil && modeAtSend == .off)
             }
             ProductAnalytics.log(.message)
             if threadId != chatAtSend.threadId {

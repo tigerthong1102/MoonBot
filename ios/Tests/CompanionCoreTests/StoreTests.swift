@@ -24,6 +24,41 @@ final class StoreTests: XCTestCase {
     }
 
 
+    func testHomeChatIdentifiesOnlyOneActualVisibleUnsectionedChief() throws {
+        var state = CompanionState()
+        var chief = try XCTUnwrap(fleet().bots.first)
+        chief.id = "real-chief"
+        chief.threadId = "real-chief-thread"
+        chief.name = "Owner renamed chief"
+        chief.hidden = false
+        chief.chiefOfStaff = true
+        chief.section = nil
+        var sameNameImpostor = chief
+        sameNameImpostor.id = "other"
+        sameNameImpostor.threadId = "other-thread"
+        sameNameImpostor.name = "Ken CEO"
+        sameNameImpostor.chiefOfStaff = false
+        var hidden = chief
+        hidden.id = "hidden"
+        hidden.hidden = true
+        var departmental = chief
+        departmental.id = "section-chief"
+        departmental.section = "Operations"
+        state.bots = [sameNameImpostor, departmental, hidden]
+        XCTAssertNil(state.homeChatChief)
+        state.bots.append(chief)
+        XCTAssertEqual(state.homeChatChief?.id, chief.id)
+        XCTAssertEqual(state.homeChatChief?.threadId, chief.threadId)
+        var duplicate = chief
+        duplicate.id = "duplicate"
+        state.bots.append(duplicate)
+        XCTAssertNil(state.homeChatChief)
+        state.bots.removeLast()
+        chief.threadId = ""
+        state.bots[state.bots.count - 1] = chief
+        XCTAssertNil(state.homeChatChief)
+    }
+
     func testMobileReconnectReplaysOnlyTheCurrentTurnPrefix() throws {
         var bot = try XCTUnwrap(fleet().bots.first)
         let thread = bot.threadId

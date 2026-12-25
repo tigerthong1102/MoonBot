@@ -12,11 +12,11 @@ final class ThreadNavigationUITests: XCTestCase {
         assertThread("Triage Gmail", in: app)
         app.buttons["Back"].tap()
         XCTAssertTrue(recent.waitForExistence(timeout: 5))
-        app.tabBars.buttons["Bots"].tap()
+        app.tabBars.buttons["AI Agents"].tap()
         XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Home"].tap()
         XCTAssertTrue(recent.waitForExistence(timeout: 5))
-        app.tabBars.buttons["Search"].tap()
+        app.buttons["open-roster-search"].tap()
         let field = app.textFields["roster-search"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
@@ -135,7 +135,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testSearchSeparatesBotNamesFromContent() {
         let app = launchPreview()
-        app.tabBars.buttons["Search"].tap()
+        app.buttons["open-roster-search"].tap()
         let search = app.textFields["roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertEqual(search.placeholderValue, "Search · @ for bots")
@@ -155,7 +155,7 @@ final class ThreadNavigationUITests: XCTestCase {
     func testHomeSearchFindsSiblingTitlesAndFolders() {
         let app = launchPreview()
         app.buttons["threads-toggle.preview-pepper"].tap()
-        app.tabBars.buttons["Search"].tap()
+        app.buttons["open-roster-search"].tap()
         let search = app.textFields["roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -167,7 +167,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["thread.preview-weekend"].exists)
 
         app.buttons["Cancel"].tap()
-        app.tabBars.buttons["Search"].tap()
+        app.buttons["open-roster-search"].tap()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         search.typeText("Email")
@@ -300,7 +300,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testStandaloneRosterAndComposerOnlyOfferAccountActions() {
         let app = launchPreview(standalone: true)
-        XCTAssertTrue(app.staticTexts["Bots"].exists)
+        XCTAssertTrue(app.staticTexts["AI Agents"].exists)
         XCTAssertFalse(app.staticTexts["paired-computer-status"].exists)
         recordScreenshot("Account threads without a computer status", in: app)
         XCTAssertTrue(app.buttons["New thread"].exists)
@@ -386,7 +386,7 @@ final class ThreadNavigationUITests: XCTestCase {
         for empty in [false, true] {
             let app = launchPreview(standalone: true, computerHelp: true, home: true, quietHome: true, emptyHome: empty)
             if empty {
-                XCTAssertTrue(app.staticTexts["No threads yet"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "home-chat-starter").firstMatch.waitForExistence(timeout: 5))
             } else {
                 XCTAssertTrue(app.buttons["home-thread.preview-help"].waitForExistence(timeout: 5))
             }
@@ -397,9 +397,19 @@ final class ThreadNavigationUITests: XCTestCase {
             XCTAssertFalse(app.buttons["updates-button"].exists)
             app.buttons["Settings"].tap()
             XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-            XCTAssertTrue(app.staticTexts["Computers"].exists)
-            app.swipeUp()
-            XCTAssertTrue(app.staticTexts["On-device AI Twin"].exists)
+            let computers = app.descendants(matching: .any).matching(identifier: "settings-computers").firstMatch
+            XCTAssertTrue(computers.waitForExistence(timeout: 5))
+            computers.tap()
+            XCTAssertTrue(app.navigationBars["Computers"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.firstMatch.tap()
+            let twin = app.descendants(matching: .any).matching(identifier: "settings-local-twin").firstMatch
+            for _ in 0..<8 {
+                if twin.exists && twin.isHittable { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(twin.isHittable)
+            twin.tap()
+            XCTAssertTrue(app.buttons["Unlock chat"].waitForExistence(timeout: 5))
             app.terminate()
         }
     }
@@ -407,6 +417,9 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testUpdatesKeepSiblingThreadsSeparate() {
         let app = launchPreview(home: true)
+        XCTAssertFalse(app.buttons["updates-button"].exists, "Home no longer duplicates the activity control")
+        let hub = app.tabBars.buttons["utility-hub-tab"]
+        (hub.exists ? hub : app.tabBars.buttons["Connect"]).tap()
         let updates = app.buttons["updates-button"]
         XCTAssertTrue(updates.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(updates.frame.height, 44)
@@ -536,7 +549,7 @@ final class ThreadNavigationUITests: XCTestCase {
             if deletion { app.launchArguments.append("-deletion-available") }
         }
         app.launch()
-        let bots = app.tabBars.buttons["Bots"]
+        let bots = app.tabBars.buttons["AI Agents"]
         XCTAssertTrue(bots.waitForExistence(timeout: 10))
         if !home {
             bots.tap()

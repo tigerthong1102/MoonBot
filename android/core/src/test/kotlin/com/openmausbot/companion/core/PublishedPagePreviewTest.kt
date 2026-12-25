@@ -39,6 +39,11 @@ class PublishedPagePreviewTest {
         assertTrue(transcriptRows(listOf(intermediate, last), ActivityDetail.REDUCED).first() is TranscriptRow.Single)
         val unknown = message(""","publishedPage":"unrecognized receipt" """)
         assertEquals(PublishedPagePreview.State.UNAVAILABLE, unknown.publishedPage?.state)
+        val hit = SearchHit("t", "m", 1.0, Message.Role.BOT, Message.Kind.TEXT, "clipped marker", 0, 0, name = "Fixture", onActivePath = true)
+        assertEquals("Private note", hit.displayedPublishedPageSnippet(owner))
+        assertEquals("", hit.copy(snippet = "/api/published-pages/private").displayedPublishedPageSnippet(null))
+        assertEquals("", hit.copy(snippet = "?omb_page_code=fixture").displayedPublishedPageSnippet(null))
+        assertEquals("Ordinary snippet", hit.copy(snippet = "Ordinary snippet").displayedPublishedPageSnippet(null))
         assertNull(message().publishedPage)
         assertEquals("private-fixture-marker", message().text)
     }

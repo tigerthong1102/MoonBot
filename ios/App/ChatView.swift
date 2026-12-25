@@ -1759,7 +1759,12 @@ struct MessageRow: View {
     var body: some View {
         VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 6) {
             if let receipt = message.publishedPage {
-                PublishedPageReceiptView(receipt: receipt, allowsLinks: message.role == .bot && session.connection != nil && !session.isMobileAccount)
+                let revision = session.clientRevision
+                let streamEpoch = session.pairedReadStreamEpoch
+                let connectionID = session.connection?.id
+                PublishedPageReceiptView(receipt: receipt) {
+                    session.livePublishedPageURL(receipt, threadID: chat.threadId, messageID: message.id, connectionID: connectionID, revision: revision, streamEpoch: streamEpoch)
+                }
             } else {
                 content
             }

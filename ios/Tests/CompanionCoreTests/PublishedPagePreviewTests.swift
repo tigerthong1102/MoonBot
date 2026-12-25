@@ -39,6 +39,16 @@ final class PublishedPagePreviewTests: XCTestCase {
         let unknown = try message(receipt: "unrecognized receipt")
         XCTAssertEqual(unknown.publishedPage?.state, .unavailable)
         XCTAssertEqual(unknown.selectableText, "")
-        XCTAssertEqual(try message(receipt: nil).selectableText, fallback)
+        let plain = try message(receipt: nil)
+        XCTAssertEqual(plain.selectableText, fallback)
+        func hit(_ snippet: String) throws -> SearchHit {
+            let json: [String: Any] = ["threadId": "t", "messageId": "m", "at": 1, "kind": "text", "role": "bot", "name": "Fixture",
+                "snippet": snippet, "matchStart": 0, "matchLength": 0, "onActivePath": true]
+            return try JSONDecoder().decode(SearchHit.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+        XCTAssertEqual(try hit("clipped marker").displayedPublishedPageSnippet(knownMessage: owner), "Private note")
+        XCTAssertEqual(try hit("/api/published-pages/private").displayedPublishedPageSnippet(knownMessage: nil), "")
+        XCTAssertEqual(try hit("?omb_page_code=fixture").displayedPublishedPageSnippet(knownMessage: nil), "")
+        XCTAssertEqual(try hit("Ordinary snippet").displayedPublishedPageSnippet(knownMessage: nil), "Ordinary snippet")
     }
 }

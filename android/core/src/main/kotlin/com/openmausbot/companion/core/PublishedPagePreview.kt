@@ -27,7 +27,7 @@ object PublishedPagePreviewCodec : KSerializer<PublishedPagePreview> {
         val fields = (decoder as JsonDecoder).decodeJsonElement() as? JsonObject
         fun text(name: String) = (fields?.get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
         val title = text("title").orEmpty().trim().take(256).takeUnless {
-            it.contains("://") || it.contains("/api/published-pages/", ignoreCase = true)
+            it.contains("://") || containsOwnerPageAddress(it)
         }.orEmpty()
         val visibility = if (fields?.containsKey("visibility") == true) text("visibility") else "public"
         val ownerOnly = visibility == "owner"
@@ -69,4 +69,23 @@ object PublishedPagePreviewCodec : KSerializer<PublishedPagePreview> {
             }
         })
     }
+}
+
+/** A saved pairing alone never authorizes a link. Call when rendering *and* at the moment of the tap. */
+fun Session.livePublishedPageUrl(receipt: PublishedPagePreview, threadId: String, messageId: String, connectionId: String?, epoch: Long, streamEpoch: Long): String? {
+    val active = connection.value ?: return null
+    if (!hasActivePairedReadSession || active.isMobileAccount || active.id != connectionId || clientEpoch.value != epoch || pairedReadStreamEpoch.value != streamEpoch) return null
+    val current = state.value.messages[threadId]?.firstOrNull { it.id == messageId } ?: return null
+    return receipt.publicUrl.takeIf { current.role == Message.Role.BOT && current.publishedPage == receipt }
+}
+
+/** Older harnesses have only a raw snippet. Preserve ordinary search on those versions. */
+fun SearchHit.displayedPublishedPageSnippet(knownMessage: Message?): String {
+    if (knownMessage != null && knownMessage.id == messageId) knownMessage.publishedPage?.let { return it.title }
+    return if (containsOwnerPageAddress(snippet)) "" else snippet
+}
+
+
+private fun containsOwnerPageAddress(text: String): Boolean = listOf("/api/published-pages/", "/api/owner-page-files/", "omb_page_code=").any {
+    text.contains(it, ignoreCase = true)
 }

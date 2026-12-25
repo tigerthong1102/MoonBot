@@ -153,8 +153,16 @@ final class Session: ObservableObject {
     private var snapshotTask: Task<Void, Never>?
     private var steeringTask: Task<Void, Never>?
     private var accountOutageCheck: Task<Void, Never>?
+    @Published private(set) var pairedReadStreamLive = false
+    @Published private(set) var pairedReadStreamEpoch: UInt64 = 0
+    var hasActivePairedReadSession: Bool {
+        guard status == .live, pairedReadStreamLive, streamTask?.isCancelled == false,
+              let connection, !isMobileAccount else { return false }
+        return client?.connection.id == connection.id
+    }
     private var streamTask: Task<Void, Never>? {
         didSet {
+            pairedReadStreamLive = false
             stopSteeringRead()
             stopSnapshotRecovery()
             cancelAccountOutageCheck()
@@ -967,6 +975,8 @@ final class Session: ObservableObject {
                         needsSnapshot = false
                         if liveSince == nil { liveSince = .now }
                         status = .live
+                        if !isMobileAccount { pairedReadStreamEpoch &+= 1 }
+                        pairedReadStreamLive = !isMobileAccount
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
                         // their explicit security priority next launch.

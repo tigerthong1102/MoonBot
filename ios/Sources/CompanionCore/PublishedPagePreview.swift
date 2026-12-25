@@ -16,7 +16,7 @@ public struct PublishedPagePreview: Codable, Equatable, Hashable, Sendable {
         func string(_ key: Keys) -> String? { try? fields?.decode(String.self, forKey: key) }
         let label = string(.title)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let safeTitle = String(label.prefix(256))
-        title = safeTitle.contains("://") || safeTitle.lowercased().contains("/api/published-pages/") ? "" : safeTitle
+        title = safeTitle.contains("://") || Self.containsOwnerAddress(safeTitle) ? "" : safeTitle
         let visibility = fields?.contains(.visibility) == true ? string(.visibility) : "public"
         ownerOnly = visibility == "owner"
         let uncertain = fields?.contains(.uncertain) == true ? try? fields?.decode(Bool.self, forKey: .uncertain) : false
@@ -32,6 +32,11 @@ public struct PublishedPagePreview: Codable, Equatable, Hashable, Sendable {
         default: state = .unavailable
         }
         publicURL = link
+    }
+
+    fileprivate static func containsOwnerAddress(_ text: String) -> Bool {
+        let value = text.lowercased()
+        return value.contains("/api/published-pages/") || value.contains("/api/owner-page-files/") || value.contains("omb_page_code=")
     }
 
     private static func canonicalPublicURL(id: String?, candidate: String?) -> URL? {
@@ -51,5 +56,13 @@ public struct PublishedPagePreview: Codable, Equatable, Hashable, Sendable {
             try fields.encode(String(id), forKey: .pageId)
             try fields.encode(url.absoluteString, forKey: .url)
         }
+    }
+}
+
+extension SearchHit {
+    /// Older harnesses may return a raw fallback instead of a projected receipt snippet.
+    public func displayedPublishedPageSnippet(knownMessage: Message?) -> String {
+        if knownMessage?.id == messageId, let receipt = knownMessage?.publishedPage { return receipt.title }
+        return PublishedPagePreview.containsOwnerAddress(snippet) ? "" : snippet
     }
 }

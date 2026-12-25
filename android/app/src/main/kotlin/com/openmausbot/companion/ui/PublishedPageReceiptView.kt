@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PublishedPageReceiptView(receipt: PublishedPagePreview, allowsLinks: Boolean) {
+internal fun PublishedPageReceiptView(receipt: PublishedPagePreview, visibleUrl: String?, currentPublicUrl: () -> String?) {
     val clipboard = LocalClipboard.current
     val opener = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -46,17 +46,23 @@ internal fun PublishedPageReceiptView(receipt: PublishedPagePreview, allowsLinks
         Text(title, style = MaterialTheme.typography.titleSmall)
         Text(stringResource(status), style = MaterialTheme.typography.bodySmall)
         if (receipt.ownerOnly && receipt.state != PublishedPagePreview.State.LIVE) Text(stringResource(R.string.published_page_private))
-        val url = receipt.publicUrl
-        if (allowsLinks && url != null) {
+        val url = visibleUrl
+        if (url != null && url == receipt.publicUrl) {
             Text(url, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr))
             FlowRow {
                 TextButton(onClick = {
-                    scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("StartupBot", url))); copied = true }
+                    scope.launch {
+                        if (url != currentPublicUrl()) return@launch
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("StartupBot", url)))
+                        copied = true
+                    }
                 }, modifier = Modifier.testTag("publishedPage.copy")) {
                     Text(stringResource(if (copied) R.string.published_page_copied else R.string.published_page_copy))
                 }
                 TextButton(onClick = {
-                    try { opener.openUri(url); failedToOpen = false } catch (_: IllegalArgumentException) { failedToOpen = true }
+                    if (url == currentPublicUrl()) {
+                        try { opener.openUri(url); failedToOpen = false } catch (_: IllegalArgumentException) { failedToOpen = true }
+                    }
                 }, modifier = Modifier.testTag("publishedPage.open")) { Text(stringResource(R.string.published_page_open)) }
             }
             if (failedToOpen) Text(stringResource(R.string.published_page_unavailable), style = MaterialTheme.typography.bodySmall)

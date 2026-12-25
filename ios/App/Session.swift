@@ -153,8 +153,16 @@ final class Session: ObservableObject {
     private var snapshotTask: Task<Void, Never>?
     private var steeringTask: Task<Void, Never>?
     private var accountOutageCheck: Task<Void, Never>?
+    @Published private(set) var pairedReadStreamLive = false
+    @Published private(set) var pairedReadStreamEpoch: UInt64 = 0
+    var hasActivePairedReadSession: Bool {
+        guard status == .live, pairedReadStreamLive, streamTask?.isCancelled == false,
+              let connection, !isMobileAccount else { return false }
+        return client?.connection.id == connection.id
+    }
     private var streamTask: Task<Void, Never>? {
         didSet {
+            pairedReadStreamLive = false
             stopSteeringRead()
             stopSnapshotRecovery()
             cancelAccountOutageCheck()
@@ -967,6 +975,8 @@ final class Session: ObservableObject {
                         needsSnapshot = false
                         if liveSince == nil { liveSince = .now }
                         status = .live
+                        if !isMobileAccount { pairedReadStreamEpoch &+= 1 }
+                        pairedReadStreamLive = !isMobileAccount
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
                         // their explicit security priority next launch.
@@ -2032,6 +2042,36 @@ final class Session: ObservableObject {
             let updated = try currentResult(try await switchBotTask(using: client, botId: bot.id, threadId: task.threadId), using: client, generation: requestGeneration)
             return updated
         } catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return nil }
+    }
+
+    var canMoveThreadFolder: Bool { hasActivePairedReadSession }
+
+    func moveThreadFolder(_ task: BotTask, botId: String, projectId: String?,
+                          scope: ThreadFolderMoveScope) async -> Bool {
+        let generation = runtimeGeneration
+        guard canMoveThreadFolder,
+              scope.authorizes(ThreadFolderMoveScope(connectionId: connection?.id, revision: clientRevision, streamEpoch: pairedReadStreamEpoch)),
+              let client, let bot = state.bot(botId),
+              ThreadFolderMovePolicy.accepts(bot: bot, task: task, projectId: projectId) else { return false }
+        do {
+            let committed = try await client.moveTaskFolder(botId: botId, threadId: task.threadId, projectId: projectId)
+            try requireCurrent(client, generation: generation)
+            guard committed, scope.authorizes(ThreadFolderMoveScope(connectionId: connection?.id,
+                revision: clientRevision, streamEpoch: pairedReadStreamEpoch)) else { return false }
+            await refresh()
+            try requireCurrent(client, generation: generation)
+            return scope.revision == clientRevision
+        } catch let error as APIError where error.isUnauthorized {
+            if isCurrent(client, generation: generation), canMoveThreadFolder,
+               scope.authorizes(ThreadFolderMoveScope(connectionId: connection?.id,
+                   revision: clientRevision, streamEpoch: pairedReadStreamEpoch)) { status = .unauthorized }
+            return false
+        } catch {
+            if isCurrent(client, generation: generation), canMoveThreadFolder,
+               scope.authorizes(ThreadFolderMoveScope(connectionId: connection?.id,
+                   revision: clientRevision, streamEpoch: pairedReadStreamEpoch)) { actionError = error.localizedDescription }
+            return false
+        }
     }
 
     @discardableResult

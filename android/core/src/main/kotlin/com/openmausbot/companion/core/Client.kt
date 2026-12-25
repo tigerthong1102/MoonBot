@@ -693,6 +693,19 @@ class CompanionClient(
         makeRequest("POST", "/api/bots/${segment(botId)}/tasks/${segment(threadId)}"),
     ).bot
 
+    suspend fun moveTaskFolder(botId: String, threadId: String, projectId: String?): Boolean {
+        if (connection.isMobileAccount || token.isNullOrEmpty() || token.startsWith("sb_mobile_")) throw APIError.BadUrl
+        val valid = Regex("[A-Za-z0-9_-]+")
+        if (!valid.matches(botId) || !valid.matches(threadId) || (projectId != null && !valid.matches(projectId))) {
+            throw APIError.BadUrl
+        }
+        val receipt = send<ThreadFolderMoveReceipt>(makeRequest(
+            "PATCH", "/api/bots/${segment(botId)}/tasks/${segment(threadId)}",
+            body = buildJsonObject { put("projectId", projectId?.let { JsonPrimitive(it) } ?: JsonNull) },
+        ))
+        return receipt.bot.id == botId && receipt.task.threadId == threadId && receipt.task.projectId == projectId
+    }
+
     suspend fun renameTask(botId: String, threadId: String, title: String) {
         sendUnit(makeRequest(
             "PATCH",

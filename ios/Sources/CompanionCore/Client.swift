@@ -2055,6 +2055,23 @@ public struct CompanionClient: Sendable {
         try await send(try makeRequest("POST", "/api/bots/\(botId)/tasks/\(threadId)"), as: BotResponse.self).bot
     }
 
+    public func moveTaskFolder(botId: String, threadId: String, projectId: String?) async throws -> Bool {
+        guard let token, !token.isEmpty, !token.hasPrefix("sb_mobile_"),
+              connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") != true else { throw APIError.badURL }
+        let valid = { (id: String) in
+            !id.isEmpty && id.utf8.allSatisfy {
+                ($0 >= 48 && $0 <= 57) || ($0 >= 65 && $0 <= 90) ||
+                ($0 >= 97 && $0 <= 122) || $0 == 45 || $0 == 95
+            }
+        }
+        guard valid(botId), valid(threadId), projectId.map(valid) != false else { throw APIError.badURL }
+        let value: Any = projectId.map { $0 as Any } ?? NSNull()
+        let receipt = try await send(
+            try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: ["projectId": value]),
+            as: ThreadFolderMoveReceipt.self)
+        return receipt.bot.id == botId && receipt.task.threadId == threadId && receipt.task.projectId == projectId
+    }
+
     public func renameTask(botId: String, threadId: String, title: String) async throws {
         try await send(try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: ["title": title]))
     }

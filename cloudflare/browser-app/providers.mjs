@@ -73,7 +73,15 @@ async function catalogRows(p,call) {
 async function discover(p,call) {
   // User-scoped OpenRouter results respect routing and privacy restrictions.
   const payload=await catalogRows(p,call);
-  return payload.data ? {ids:chatModels(p,payload),automatic:chatModels(p,payload,true)} : {status:payload.status};
+  if (!payload.data) return {status:payload.status};
+  // Discovery must apply the same cross-row ambiguity rule as the authenticated picker.
+  const seen=new Set(), conflicts=new Set();
+  for(const row of payload.data) {
+    const id=typeof row?.id==="string" ? row.id.replace(/^models\//,"") : undefined;
+    if(id===undefined) continue;
+    if(seen.has(id)) conflicts.add(id); else seen.add(id);
+  }
+  return {ids:chatModels(p,payload).filter(id=>!conflicts.has(id)),automatic:chatModels(p,payload,true).filter(id=>!conflicts.has(id))};
 }
 
 export async function checkConnection(data) {

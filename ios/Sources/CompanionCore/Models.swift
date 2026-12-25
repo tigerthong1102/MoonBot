@@ -163,6 +163,102 @@ public struct CommChip: Codable, Hashable, Sendable {
     public var withColor: String
 }
 
+public struct DraftBlockCardData: Codable, Hashable, Sendable {
+    public let botId: String
+    public let title: String?
+    public let text: String
+    public let editedAt: Double?
+
+    public func editable(by directBotId: String?, pairedAndLive: Bool) -> Bool {
+        pairedAndLive && directBotId == botId
+    }
+
+    public static let textLimit = 100_000
+    public static func accepts(_ text: String) -> Bool {
+        text.utf16.count <= textLimit && text.unicodeScalars.contains { scalar in
+            switch scalar.value {
+            case 0x09...0x0d, 0x20, 0xa0, 0x1680, 0x2000...0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
+                return false
+            default: return true
+            }
+        }
+    }
+}
+
+public struct DraftBlockEditorIdentity: Hashable, Sendable {
+    public let connectionID: String?
+    public let generation: Int
+
+    public init(connectionID: String?, generation: Int) {
+        self.connectionID = connectionID
+        self.generation = generation
+    }
+}
+
+public struct DraftBlockRequestScope: Equatable, Sendable {
+    public let connectionID: String?
+    public let revision: UUID
+
+    public init(connectionID: String?, revision: UUID) {
+        self.connectionID = connectionID
+        self.revision = revision
+    }
+
+    public func authorizes(_ current: Self) -> Bool {
+        connectionID != nil && self == current
+    }
+}
+
+public struct DraftBlockSaveReceipt: Codable, Hashable, Sendable {
+    public let ok: Bool
+    public let draftBlock: DraftBlockCardData?
+}
+
+public struct DraftBlockEditState: Equatable, Sendable {
+    public private(set) var saved: String
+    public private(set) var editedAt: Double?
+    public var text: String
+    private var legacyPending: String?
+
+    public init(_ initial: String, editedAt: Double? = nil) {
+        saved = initial
+        text = initial
+        self.editedAt = editedAt
+        legacyPending = nil
+    }
+
+    public mutating func observe(_ current: String, editedAt revision: Double? = nil) {
+        if let editedAt, (revision ?? -.infinity) < editedAt { return }
+        let changed = current != saved || revision != editedAt
+        if text == saved || (changed && legacyPending == text) { text = current }
+        if changed { legacyPending = nil }
+        saved = current
+        editedAt = revision
+    }
+
+    public mutating func beginSave() { legacyPending = nil }
+
+    public mutating func confirmLegacy(submitted: String, baseline: Self) {
+        guard text == submitted else { return }
+        if saved != baseline.saved || editedAt != baseline.editedAt { text = saved }
+        else { legacyPending = submitted }
+    }
+
+    public mutating func confirm(submitted: String, receipt: DraftBlockCardData) {
+        legacyPending = nil
+        let unchanged = text == submitted
+        if let revision = receipt.editedAt,
+           editedAt == revision, saved != receipt.text {
+            // A patch with the same timestamp has already arrived. Keep its authoritative value.
+        } else {
+            observe(receipt.text, editedAt: receipt.editedAt)
+        }
+        if unchanged { text = saved }
+    }
+
+    public mutating func cancel() { legacyPending = nil; text = saved }
+}
+
 public struct Message: Codable, Hashable, Identifiable, Sendable {
     public enum Kind: String, Codable, Sendable {
         case text, options, activity, screen, secret, digest
@@ -228,6 +324,7 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// when the real line finally lands.
     public var queueId: String?
     public var computerNeeded: Bool?
+    public var draftBlock: DraftBlockCardData? = nil
 
     public var selectableText: String {
         guard kind != .digest else { return "" }

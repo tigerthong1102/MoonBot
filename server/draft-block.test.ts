@@ -81,6 +81,21 @@ describe("saving a draft block", () => {
     expect(sent.status).toBe(404);
   });
 
+  it("keeps each draft's edit revision increasing through same-millisecond writes and a clock rollback", async () => {
+    const { store, route } = setup();
+    const save = (text: string) => request({ threadId: "t1", messageId: "m1", text });
+    const first = save("First");
+    await route(first.context);
+    expect(first.sent.body).toMatchObject({ draftBlock: { text: "First", editedAt: 42 } });
+    const second = save("Second");
+    await route(second.context);
+    expect(second.sent.body).toMatchObject({ draftBlock: { text: "Second", editedAt: 43 } });
+    const rollback = createDraftBlockRoutes({ store, sees: () => true, inRoom: () => false, mayChat: () => true, now: () => 10 });
+    const third = save("Third");
+    await rollback(third.context);
+    expect(third.sent.body).toMatchObject({ draftBlock: { text: "Third", editedAt: 44 } });
+  });
+
   it("refuses an empty save", async () => {
     const { route } = setup();
     const { context, sent } = request({ threadId: "t1", messageId: "m1", text: " " });

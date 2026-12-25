@@ -2030,6 +2030,12 @@ public struct CompanionClient: Sendable {
         ).message
     }
 
+    public func saveDraftBlock(threadId: String, messageId: String, text: String) async throws -> DraftBlockSaveReceipt {
+        try await send(try makeRequest("POST", "/api/draft-block", body: [
+            "threadId": threadId, "messageId": messageId, "text": text,
+        ]), as: DraftBlockSaveReceipt.self)
+    }
+
     public func edit(botId: String, messageId: String, text: String, threadId: String? = nil) async throws {
         var body = ["text": text]
         if let threadId { body["threadId"] = threadId }

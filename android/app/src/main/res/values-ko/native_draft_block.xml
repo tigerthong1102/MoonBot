@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">초안</string>
+    <string name="draft_block_edited">수정됨</string>
+    <string name="draft_block_use">메시지에 사용</string>
+    <string name="draft_block_save_failed">초안을 저장하지 못했어요.</string>
+</resources>

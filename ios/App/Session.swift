@@ -2432,6 +2432,28 @@ final class Session: ObservableObject {
         } catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription } }
     }
 
+    var canSaveDraftBlock: Bool {
+        client != nil && !isMobileAccount && status == .live
+    }
+
+    var draftBlockEditorIdentity: DraftBlockEditorIdentity {
+        DraftBlockEditorIdentity(connectionID: connection?.id, generation: runtimeGeneration)
+    }
+
+    func saveDraftBlock(threadId: String, messageId: String, text: String, scope: DraftBlockRequestScope) async throws -> DraftBlockSaveReceipt {
+        guard scope.authorizes(DraftBlockRequestScope(connectionID: connection?.id, revision: clientRevision)),
+              canSaveDraftBlock, let client, DraftBlockCardData.accepts(text) else { throw CancellationError() }
+        let generation = runtimeGeneration
+        do {
+            let receipt = try await client.saveDraftBlock(threadId: threadId, messageId: messageId, text: text)
+            return try currentResult(receipt, using: client, generation: generation)
+        } catch let error as APIError where error.isUnauthorized {
+            guard isCurrent(client, generation: generation) else { throw CancellationError() }
+            status = .unauthorized
+            throw error
+        }
+    }
+
     func edit(_ message: Message, for bot: Bot, text: String) async {
         guard allowsAI else { return }
         await perform { try await $0.edit(botId: bot.id, messageId: message.id, text: text, threadId: bot.threadId) }

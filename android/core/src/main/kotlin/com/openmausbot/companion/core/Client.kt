@@ -657,6 +657,12 @@ class CompanionClient(
             body = jsonBody("emoji" to emoji),
         )).message
 
+    suspend fun saveDraftBlock(threadId: String, messageId: String, text: String): DraftBlockSaveReceipt =
+        send(makeRequest(
+            "POST", "/api/draft-block",
+            body = jsonBody("threadId" to threadId, "messageId" to messageId, "text" to text),
+        ))
+
     suspend fun edit(
         botId: String,
         messageId: String,

@@ -126,7 +126,7 @@ const started = Date.now();
 let lastFailure = "";
 let lastTail = "";
 
-while (Date.now() - started <= timeoutMs) {
+do {
   if (existsSync(bgmAbsPath)) {
     const size = statSync(bgmAbsPath).size;
     writeStatus({
@@ -166,7 +166,7 @@ while (Date.now() - started <= timeoutMs) {
 
   if (timeoutMs === 0) break;
   await sleep(Math.min(intervalMs, Math.max(0, timeoutMs - (Date.now() - started))));
-}
+} while (Date.now() - started <= timeoutMs);
 
 const status = writeStatus({
   ...base,

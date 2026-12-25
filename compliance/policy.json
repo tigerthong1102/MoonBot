@@ -146,6 +146,7 @@
     "android/app/build.gradle.kts": {
       "category": "C",
       "sha256": "b0c865dccf377e602c626e0df0c552eb6399975b7d4b91f9ff0d16d9f2e2e10c",
+      "versionAnchor": "1.0.1",
       "evidence": "PR #666 merged locally with the Direct APK build from #662. Keeps both HostTestBuilder and URI imports, billing and Inbox origins, Analytics and ZXing. Adds Firebase Cloud Messaging 26.0.3. All 150 external release runtime inputs match the mobile SDK inventory. See Android notices for credits. Service terms remain separate."
     },
     "third_party/android/zxing-NOTICE.txt": {
@@ -891,6 +892,7 @@
     "package.json": {
       "category": "C",
       "sha256": "067b04138a90e2160a2f3e7a8b67842cb371ca7de47473d63fd4f5084617ad1a",
+      "versionAnchor": "1.0.1",
       "evidence": "TryCua 0.84.0 at 726aaefa9ac39c8f6323d3f0aad142f61cc09a5e. First-party manifest. Only the exact MIT @trycua/cua-driver version changes from 0.63.3. No new scripts or dependency names."
     },
     "pnpm-lock.yaml": {

@@ -33,3 +33,10 @@ name, a type, an extracted function, one shared helper. A rule ("never X",
 rule that guards correctness; fix the code.
 
 More specific `AGENTS.md` files override this note within their directories.
+
+## StartupBot version PRs
+
+Use one PR per routine product version. Follow [the release procedure](compliance/README.md#routine-version-pr)
+and run the version planner on a clean branch from current main. Keep the manifest pins, dependencies,
+data format, CI and release approvals unchanged. Require full CI and independent review. Build final
+artifacts from the merged commit. Signing, store and public distribution gates still apply.

@@ -7,6 +7,8 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { imeComposing } from "@/lib/send-key";
 import { type Bot } from "@/state/store";
+import type { BusinessOffer } from "@/lib/business-offers";
+import { BusinessOffers } from "./BusinessOffers";
 import { BusinessBlueprintForm } from "./BusinessBlueprintForm";
 import { Select } from "../Select";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -38,7 +40,7 @@ export function NewAutomation({ initialText = "", preferredBotId, onClose, onSet
   const bots = state.bots.filter((bot) => !bot.hidden);
   const [text, setText] = useState(initialText);
   const [botId, setBotId] = useState(() => defaultBot(bots, state.selectedId, preferredBotId)?.id ?? "");
-  const [catalog, setCatalog] = useState(false);
+  const [catalog, setCatalog] = useState<boolean | BusinessOffer>(false);
   const [yourself, setYourself] = useState(false);
   const [kind, setKind] = useState<SetUpKind>("schedule");
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -68,7 +70,7 @@ export function NewAutomation({ initialText = "", preferredBotId, onClose, onSet
           <h2 className="text-[17px] font-semibold text-ink">{title}</h2>
           <button type="button" onClick={onClose} aria-label={t("automations.newBox.cancel")} className="rounded-full p-1.5 text-ink-secondary hover:bg-raised hover:text-ink"><X size={16} /></button>
         </div>
-        {catalog && bot ? <BusinessBlueprintForm bot={bot} onBack={() => setCatalog(false)} onClose={onClose} /> : yourself ? (
+        {catalog && bot ? <BusinessBlueprintForm key={bot.id} bot={bot} offer={typeof catalog === "object" ? catalog : undefined} onBack={() => setCatalog(false)} onClose={onClose} /> : yourself ? (
           <>
             <div role="radiogroup" aria-label={t("automations.newBox.when")} className="mt-4 space-y-2">
               {choice("schedule", t("automations.newBox.onSchedule"), CalendarClock)}
@@ -94,6 +96,7 @@ export function NewAutomation({ initialText = "", preferredBotId, onClose, onSet
                 </Select>
               </label>
             )}
+            {bot && !text.trim() && <BusinessOffers key={bot.id} bot={bot} choose={setCatalog} />}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
               <button type="button" disabled={!bot} onClick={() => setCatalog(true)} className="ui-button">{t("blueprint.catalog")}</button>
               <button type="button" onClick={() => setYourself(true)} className="rounded-lg px-2 py-1.5 text-[13px] text-ink-secondary underline-offset-2 hover:text-ink hover:underline">{t("automations.newBox.yourself")}</button>

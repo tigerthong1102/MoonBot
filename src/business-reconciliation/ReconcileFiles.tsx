@@ -5,30 +5,37 @@ import { readFileTable } from "./files";
 import { htmlReport, type Report } from "./report";
 import { errorText, ReconcileError, type Translate } from "./messages";
 import { libraryKey } from "../components/knowledge/source-cache";
-import { loadSavedReview, savedReviews, saveChanges, type ReviewFile, type SavedReview } from "./review-store";
+import { sha256Hex } from "../lib/sha256";
+import { checkpointChanges, reviewCheckpoint, loadSavedReview, savedReviews, saveChanges, type ReviewFile, type SavedReview } from "./review-store";
 import { openReview, type ReviewChange } from "./review";
 import { ReviewTable } from "./ReviewTable";
 import "./reconcile.css";
 
-type Input = { source?: Source; name?: string; error?: string; busy?: boolean };
+type Input = { hash?: string; source?: Source; name?: string; error?: string; busy?: boolean };
 type Pair = [Input, Input];
 const sides = ["reconcile.left", "reconcile.right"] as const;
 
 type Dropdown = "select" | ComponentType<Omit<SelectHTMLAttributes<HTMLSelectElement>, "size">>;
 
-export default function ReconcileFiles({ close, dropdown: Dropdown, t, threadId }: { t: Translate; threadId?: string; close?: () => void; dropdown: Dropdown }) {
+type Options = { t: Translate; threadId?: string; close?: () => void; dropdown: Dropdown };
+
+export default function ReconcileFiles(props: Options) {
+  return <ReconcileSession key={props.threadId} {...props} />;
+}
+
+function ReconcileSession({ close, dropdown: Dropdown, t, threadId }: Options) {
   const [inputs, setInputs] = useState<Pair>([{}, {}]);
   const versions = useRef([0, 0]);
   const [company, setCompany] = useState(""), [period, setPeriod] = useState("");
   const reviewFile = useRef<HTMLInputElement>(null);
-  const [review, setReview] = useState<{ version: number; changes: ReviewChange[] }>({ version: 0, changes: [] });
+  const [review, setReview] = useState<{ version: number; changes: ReviewChange[]; checkpoint?: string }>({ version: 0, changes: [] });
   const fileVersion = useRef(0);
   const [owner, setOwner] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedReview[]>([]);
   function showSaved(file: ReviewFile) {
     versions.current = versions.current.map(v => v + 1);
     setInputs([{}, {}]); setCompany(file.report.company); setPeriod(file.report.period);
-    setReport(file.report); setReview(prev => ({ version: prev.version + 1, changes: file.changes })); setError("");
+    setReport(file.report); setReview(prev => ({ version: prev.version + 1, changes: file.changes, checkpoint: file.checkpoint })); setError("");
   }
   useEffect(() => {
     let active = true;
@@ -44,10 +51,14 @@ export default function ReconcileFiles({ close, dropdown: Dropdown, t, threadId 
     }).catch(() => { if (active) setError(t("reconcile.review.localFailed")); });
     return () => { active = false; };
   }, [threadId, t]);
-  async function remember(report: Report, changes: ReviewChange[]) {
-    const key = owner ?? (threadId ? await libraryKey(threadId) : "standalone");
-    if (!key) throw new Error("storage unavailable");
-    const next = await saveChanges(key, report, changes);
+  async function storageOwner() {
+    const key = threadId ? await libraryKey(threadId) : "standalone";
+    if (!key || (owner && owner !== key)) throw new Error("storage unavailable");
+    return key;
+  }
+  async function remember(report: Report, changes: ReviewChange[], checkpoint?: string) {
+    const key = await storageOwner();
+    const next = await saveChanges(key, report, changes, checkpoint);
     setSaved(await savedReviews(key));
     return next;
   }
@@ -78,19 +89,31 @@ export default function ReconcileFiles({ close, dropdown: Dropdown, t, threadId 
     if (!file) return;
     try {
       const data = await readFileTable(file);
-      if (version === versions.current[i]) update(i, { name: file.name, source: { data, mapping: guess(data.headers), separator: "." } });
+      if (version !== versions.current[i]) return;
+      const hash = await sha256Hex(await file.arrayBuffer());
+      if (version === versions.current[i]) update(i, { name: file.name, hash, source: { data, mapping: guess(data.headers), separator: "." } });
     } catch (e) {
       if (version === versions.current[i]) update(i, { error: errorText(e, t) });
     }
   }
-  function run() {
+  async function run() {
     clearReport();
+    const token = fileVersion.current;
     try {
       const a = inputs[0].source, b = inputs[1].source;
       if (!a || !b || !company.trim() || !period.trim()) throw new ReconcileError("reconcile.scopeRequired");
       const grant = authorizeExportReconciliation(a, b, { company: company.trim(), period: period.trim() });
-      setReport(runBusinessOperation(grant));
-    } catch (e) { setError(errorText(e, t)); }
+      const result = runBusinessOperation(grant);
+      if (result.exceptions.length && inputs[0].hash && inputs[1].hash) {
+        const checkpoint = await reviewCheckpoint(a, b, inputs[0].hash, inputs[1].hash);
+        let changes: ReviewChange[] = [];
+        try { changes = await checkpointChanges(await storageOwner(), result, checkpoint); }
+        catch { if (token === fileVersion.current) setError(t("reconcile.review.localFailed")); }
+        if (token !== fileVersion.current) return;
+        setReview(previous => ({ version: previous.version + 1, changes, checkpoint }));
+      }
+      setReport(result);
+    } catch (e) { if (token === fileVersion.current) setError(errorText(e, t)); }
   }
   function demo() {
     versions.current = versions.current.map(v => v + 1);
@@ -143,7 +166,7 @@ export default function ReconcileFiles({ close, dropdown: Dropdown, t, threadId 
     {error && <p role="alert">{error}</p>}
     {report && <section aria-label={t("reconcile.results")}><h2>{t("reconcile.count", { count: report.exceptions.length })}</h2>
       <p>{report.company} · {report.period}<br/>{t("reconcile.fileTotal", { amount: report.left, rows: report.leftCount })} · {t("reconcile.referenceTotal", { amount: report.right, rows: report.rightCount })}<br/>{t("reconcile.difference")}: <b>{report.difference}</b></p>
-      {report.exceptions.length > 0 && <ReviewTable key={review.version} initialChanges={review.changes} persist={changes => remember(report, changes)} report={report} t={t} dropdown={Dropdown} />}
+      {report.exceptions.length > 0 && <ReviewTable key={review.version} initialChanges={review.changes} persist={changes => remember(report, changes, review.checkpoint)} report={report} t={t} dropdown={Dropdown} />}
       <button className="ui-button ui-button-md" onClick={download}>{t("reconcile.download")}</button></section>}
   </section>;
 }

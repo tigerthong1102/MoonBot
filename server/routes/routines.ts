@@ -51,6 +51,17 @@ export interface RoutineRouteDeps {
   recordOwnerStartedRun(runId: string): void;
 }
 
+function businessOfferMatch(input: unknown) {
+  const proposed = input as Partial<Routine> | null;
+  const schedule = proposed?.schedule;
+  if (proposed?.enabled !== false || schedule?.type !== "cron" ||
+    !["read-gmail", "read-outlook", "read-calendar"].includes(proposed.access ?? "")) return null;
+  return (routine: Routine) => routine.schedule.type === "cron" && routine.access === proposed.access &&
+    routine.botId === proposed.botId && routine.name === proposed.name && routine.prompt === proposed.prompt &&
+    routine.schedule.expression === schedule.expression && routine.schedule.timeZone === schedule.timeZone &&
+    (proposed.resultsThreadId ?? undefined) === routine.resultsThreadId;
+}
+
 export function createRoutineRoutes(deps: RoutineRouteDeps): RouteHandler {
   return async ({ req, res, url, path, method, auth, json, readBody }: RouteContext) => {
     const visible = deps.visibleFor(auth);
@@ -74,6 +85,14 @@ export function createRoutineRoutes(deps: RoutineRouteDeps): RouteHandler {
       const body = await readBody(req as IncomingMessage);
       const refused = routineBodyRefusal(body);
       if (refused) return json(res, refused.status, { error: refused.error });
+      if (body && typeof body === "object" && "fromBusinessOffer" in body && body.fromBusinessOffer === true) {
+        const matches = businessOfferMatch(body);
+        if (deps.cloudTeam || !deps.ownerOrAdmin(auth) || !matches) {
+          return json(res, 400, { error: "Invalid business template suggestion" });
+        }
+        const existing = routines.listRoutines().find(item => routineVisible(item, visible) && matches(item));
+        if (existing) return json(res, 409, { code: "business_offer_exists", error: "This report is already scheduled." });
+      }
       const writer = auth.kind === "session" ? deps.actorKey(auth) : deps.cloudNobodyKey;
       const routine = deps.withRoutineWriter(writer, () => routines.create(deps.teamRoutines.justMe(auth, body) as never));
       if (deps.cloudRoutineAuthors && deps.cloudOwnerSession(auth)) deps.cloudRoutineAuthors.record(routine.id, routine);

@@ -1,3 +1,4 @@
+import { normalizeCronSchedule } from "../../shared/routine-schedule";
 import type { RoutineInput } from "./routines";
 import { intlLocale, t } from "./i18n";
 
@@ -22,12 +23,15 @@ export function buildBusinessRoutine(fields: BlueprintFields, botId: string, res
   const { template, source, recurrence, time, timeZone, days } = fields;
   const clock = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
   if (!clock || !Object.hasOwn(weekdayPresets, recurrence) || ![1, 7, 30].includes(days) ||
-      !botId || !(templateSources[template] as readonly string[]).includes(source)) throw new Error(t("blueprint.invalid"));
-  try { new Intl.DateTimeFormat(undefined, { timeZone }).format(0); } catch { throw new Error(t("blueprint.invalid")); }
+      !botId || !Object.hasOwn(templateSources, template) || !(templateSources[template] as readonly string[]).includes(source)) throw new Error(t("blueprint.invalid"));
+  let schedule;
+  try {
+    schedule = normalizeCronSchedule({ type: "cron", expression: `${Number(clock[2])} ${Number(clock[1])} * * ${weekdayPresets[recurrence]}`, timeZone });
+  } catch { throw new Error(t("blueprint.invalid")); }
   return {
     botId, resultsThreadId, enabled: false, name: t(`blueprint.${template}`),
     prompt: t(`blueprint.prompt.${template}`, { source, days }), access: access[source],
-    schedule: { type: "cron", expression: `${Number(clock[2])} ${Number(clock[1])} * * ${weekdayPresets[recurrence]}`, timeZone },
+    schedule,
   };
 }
 

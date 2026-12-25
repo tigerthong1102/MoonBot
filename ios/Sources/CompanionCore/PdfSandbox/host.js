@@ -1,15 +1,24 @@
 'use strict';
 let worker = null;
-window.run = request => {
-  if (worker) return;
+let phase = 'idle';
+const post = data => window.webkit.messageHandlers.result.postMessage(data);
+const reject = () => { window.stop(); post({ error: 'invalid' }); };
+window.prepare = () => {
+  if (phase !== 'idle') throw new Error('Worker already started');
+  phase = 'starting';
   worker = new Worker('worker.js');
-  worker.onerror = () => window.webkit.messageHandlers.result.postMessage({ error: 'invalid' });
+  worker.onerror = () => { if (phase !== 'stopped') reject(); };
   worker.onmessage = ({ data }) => {
-    if (data.ready) {
-      window.webkit.messageHandlers.result.postMessage({ ready: true });
-      worker.postMessage(request);
+    if (phase === 'stopped') return;
+    if (!data || typeof data !== 'object') { reject(); return; }
+    if ('ready' in data) {
+      if (phase !== 'starting' || data.ready !== true || Object.keys(data).length !== 1) { reject(); return; }
+      phase = 'ready';
+      post({ ready: true });
       return;
     }
+    if (typeof data.error === 'string') { window.stop(); post({ error: data.error }); return; }
+    if (phase !== 'processing') { reject(); return; }
     if (data.bgra) {
       // Canvas readback can stall WebKit's GPU process. Transfer bounded
       // chunks of the already verified bitmap without rendering it again.
@@ -35,4 +44,12 @@ window.run = request => {
     window.webkit.messageHandlers.result.postMessage(data);
   };
 };
-window.stop = () => { if (worker) { worker.terminate(); worker = null; } };
+window.run = request => {
+  if (phase !== 'ready') throw new Error('Worker not ready');
+  phase = 'processing';
+  worker.postMessage(request);
+};
+window.stop = () => {
+  phase = 'stopped';
+  if (worker) { worker.terminate(); worker = null; }
+};

@@ -7,6 +7,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Frame
 import com.openmausbot.companion.core.Session
@@ -70,14 +74,19 @@ class AppsDashboardWiringTest {
             flow { emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1)); awaitCancellation() }
         }
         scene = fixture
+        val owner = ResumableOwner()
         compose.setContent {
-            CompositionLocalProvider(LocalCompanion provides fixture.environment) {
+            CompositionLocalProvider(LocalCompanion provides fixture.environment, LocalLifecycleOwner provides owner) {
                 CompanionTheme(darkTheme = false) {
                     SettingsScreen(onBack = {}, onOpenRoutines = {})
                 }
             }
         }
-        compose.waitUntil(5_000) { fixture.session.status.value == Session.Status.Live }
+        compose.waitUntil(5_000) { fixture.session.connection.value != null }
+        assertEquals(0, fixture.streamStarts.get(), "mounting Settings must not dial")
+        // The real app starts its paired stream outside Settings. This fixture mounts Settings directly.
+        compose.runOnIdle { fixture.session.connect() }
+        compose.waitUntil(5_000) { fixture.session.hasActivePairedReadSession }
         compose.onNodeWithText("Apps and sites").performScrollTo().performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Fixture public site").fetchSemanticsNodes().isNotEmpty()
@@ -112,5 +121,9 @@ class AppsDashboardWiringTest {
         if (action != "switch") compose.onNodeWithText("Apps could not be loaded").assertExists()
         assertEquals(0, compose.onAllNodesWithText("Fixture public site").fetchSemanticsNodes().size)
         assertEquals(0, compose.onAllNodesWithText("Open website").fetchSemanticsNodes().size)
+    }
+    private class ResumableOwner : LifecycleOwner {
+        private val registry = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
+        override val lifecycle: Lifecycle get() = registry
     }
 }

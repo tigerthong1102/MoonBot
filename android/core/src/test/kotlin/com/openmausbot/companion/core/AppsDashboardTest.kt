@@ -16,6 +16,20 @@ class AppsDashboardTest {
     private val site = "https://$page.mausbot.page/"
 
     @Test
+    fun metadataReadCannotFollowACompanionRedirect() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val connection = requireNotNull(Connection.parse(server.url("/").toString())).copy(companionDeviceId = "fixture-device").forNewPairing()
+            val client = CompanionClient(connection, "paired-token")
+            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", server.url("/api/other-private-route")))
+            server.enqueue(MockResponse().setBody("""{"apps":[]}"""))
+            assertFailsWith<APIError.Status> { client.dashboardSavedApps() }
+            assertEquals(1, server.requestCount)
+            assertEquals("/api/local-apps", server.takeRequest().path)
+        }
+    }
+
+    @Test
     fun opensOnlyValidatedPublicSites() {
         fun link(raw: String, access: String = "link", status: String? = null, source: String = "page", id: String = "page-$page") =
             dashboardPublicUrl(raw, id, source, access, status)

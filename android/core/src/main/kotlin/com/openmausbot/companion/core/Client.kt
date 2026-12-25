@@ -140,6 +140,9 @@ class CompanionClient(
         .writeTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
+    // Metadata-only paired GETs must not become a different request at a redirect target.
+    private val pairedMetadataClient = actionClient.newBuilder().followRedirects(false).followSslRedirects(false).build()
+
     private val uploadClient = baseClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
@@ -311,13 +314,13 @@ class CompanionClient(
 
     suspend fun dashboardSavedApps(): DashboardSavedApps {
         if (!mayReadAppsDashboard(connection) || token.isNullOrEmpty() || token.startsWith("sb_mobile_")) throw APIError.Transport("Dashboard unavailable for this connection.")
-        val wire: DashboardSavedAppsWire = send(makeRequest("GET", "/api/local-apps").newBuilder().header("Cache-Control", "no-cache, no-store").build())
+        val wire: DashboardSavedAppsWire = send(makeRequest("GET", "/api/local-apps").newBuilder().header("Cache-Control", "no-cache, no-store").build(), pairedMetadataClient)
         return DashboardSavedApps(wire.apps.map { it.visible() })
     }
 
     suspend fun dashboardPublishedSites(): DashboardPublishedSites {
         if (!mayReadAppsDashboard(connection) || token.isNullOrEmpty() || token.startsWith("sb_mobile_")) throw APIError.Transport("Dashboard unavailable for this connection.")
-        val wire: DashboardPublishedSitesWire = send(makeRequest("GET", "/api/published-apps").newBuilder().header("Cache-Control", "no-cache, no-store").build())
+        val wire: DashboardPublishedSitesWire = send(makeRequest("GET", "/api/published-apps").newBuilder().header("Cache-Control", "no-cache, no-store").build(), pairedMetadataClient)
         return DashboardPublishedSites(wire.apps.map { it.visible() })
     }
 

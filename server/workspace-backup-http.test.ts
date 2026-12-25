@@ -279,6 +279,28 @@ it("keeps a validated stage after rejecting a malformed or oversized upload", as
   expect(archive.commit).toHaveBeenCalledWith(dataDir, preview.id);
 });
 
+it("reports password limits before processing and preserves localized archive errors", async () => {
+  for (const password of ["short", "字".repeat(342), "a".repeat(1025)]) {
+    for (const route of ["export", "preview"]) {
+      const response = await post("/api/workspace-backup/" + route, { id: randomUUID(), password });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual(userError("serverError.workspaceBackup.passwordLimits"));
+    }
+  }
+  expect(archive.create).not.toHaveBeenCalled();
+  expect(archive.stage).not.toHaveBeenCalled();
+  const password = "字".repeat(341) + "a";
+  const expired = await post("/api/workspace-backup/preview", { id: randomUUID(), password });
+  expect(expired.status).toBe(404);
+  expect(await expired.json()).toEqual(userError("serverError.workspaceBackup.expired"));
+  const uploaded = await fetch(`${url}/api/workspace-backup/upload`, { method: "POST", headers: { authorization: `Bearer ${admin.token}` }, body: "fixture bytes" }).then(response => response.json()) as { id: string };
+  archive.stage.mockRejectedValueOnce(userErrorThrown("serverError.workspaceBackup.previewFailed"));
+  const response = await post("/api/workspace-backup/preview", { id: uploaded.id, password });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual(userError("serverError.workspaceBackup.previewFailed"));
+  expect(archive.commit).not.toHaveBeenCalled();
+});
+
 it("accepts drafts between 1 and 2 MiB and enforces the preference cap in UTF-8 bytes", async () => {
   const clientState = { "omb-drafts": "a".repeat(1536 * 1024) };
   expect((await post("/api/workspace-backup/export", { password: PASSWORD, clientState })).status).toBe(200);

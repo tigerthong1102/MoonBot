@@ -43,3 +43,7 @@ export interface WorkspaceBackupPrivateMetadata {
   summary: WorkspaceBackupSummary;
   clientState: WorkspaceBackupClientState;
 }
+
+export function validWorkspaceBackupPassword(value: string): boolean {
+  return typeof value === "string" && value.length >= 12 && value.length <= 1024 && new TextEncoder().encode(value).length <= 1024;
+}

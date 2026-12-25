@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { backupExclusions, backupWarnings } from "../shared/workspace-backup-notes.ts";
 import { lstatSync, readdirSync, readlinkSync, realpathSync, type Stats } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseStoredConfig } from "./config.ts";
@@ -39,17 +40,8 @@ export const EXCLUDED = new Set([ // exported so a test can add a name that a la
   "backup-stage",
 ]);
 
-export const EXCLUSION_NOTES = [
-  "Device pairing, server identity, live leases and runtime files (existing destination identities are preserved).",
-  "Saved credentials, provider and MCP connections, managed provider login homes and browser login profiles are not transferred. Destination connections are preserved; reconnect on a new device.",
-  "Downloaded tools and caches (they can be installed again), and recorded browser step screenshots (export them from a conversation to keep them).",
-  "Installed dependency folders (node_modules, Python virtual environments), Python bytecode caches, browser profiles, symbolic links inside conversation work folders, and links in bot folders to missing or external targets. Reinstall or recreate them in the project.",
-  "External project folders, CLI login homes, browser session homes, OS keychains, companion devices and other servers.",
-  "VM/container disk layers and remote cloud data; durable files inside this workspace are included.",
-  "Private bot configuration drafts, their test questions and paused workflow runs stay on the original server.",
-  "Waits bots set up: they end within a week, so ask the bot again after restoring.",
-];
-export const RESTORE_WARNING = "Restoring pauses routines, webhooks and calendar calls, ends every wait, and does not resume pending delegations, queued chat messages or queued runs. Definitions and historical receipts are retained; review before enabling them again.";
+export const EXCLUSION_NOTES = Object.values(backupExclusions);
+export const RESTORE_WARNING = backupWarnings.restore;
 
 // Connection sections stay on the destination whole: a restored URL must never redirect an API key kept from that device.
 const PORTABLE_CONFIG_KEYS = [

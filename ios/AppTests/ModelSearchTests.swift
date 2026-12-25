@@ -15,6 +15,27 @@ final class ModelSearchTests: XCTestCase {
         XCTAssertEqual(models.chatChoices(includeDefault: true), ["chat", "external"])
     }
 
+    func testUnconfirmedProviderOrModelListDoesNotOfferChoicesOrPrices() throws {
+        let model = #"{"default":"chat","options":[{"id":"chat","label":"Chat","priceApplicable":true,"tokenRates":{"inputUsdPerMillion":1,"outputUsdPerMillion":2,"expiresAt":2000}}]}"#
+        let snapshot = #""snapshot":{"state":"available","authenticated":true,"billing":"metered"}"#
+        let baseline = #"{"instanceId":"openai","driverKind":"codex","access":"api","# + snapshot + #","models":"# + model + "}"
+        let cases = [
+            baseline.replacingOccurrences(of: #""state":"available""#, with: #""state":"available","unverified":true"#),
+            baseline.replacingOccurrences(of: #""driverKind":"codex""#, with: #""driverKind":"codex","modelsUnconfirmed":true"#)
+        ]
+        for payload in cases {
+            let instance = try JSONDecoder().decode(Instance.self, from: Data(payload.utf8))
+            XCTAssertFalse(instance.hasConfirmedModelCatalog)
+            XCTAssertEqual(instance.models.default, "chat") // keep the person's existing identity, not a new choice
+            XCTAssertTrue(instance.chatChoices(includeDefault: true).isEmpty)
+            XCTAssertNil(instance.displayTokenRates(instance.models.options.first))
+        }
+        let verified = try JSONDecoder().decode(Instance.self, from: Data(baseline.utf8))
+        XCTAssertTrue(verified.hasConfirmedModelCatalog)
+        XCTAssertEqual(verified.chatChoices(includeDefault: true), ["chat"])
+        XCTAssertNotNil(verified.displayTokenRates(verified.models.options.first))
+    }
+
     func testFullProviderCatalogSearch() {
         let models = (1...512).map { ModelChoice(id: "provider/route-\($0)", label: "Model \($0)") }
         XCTAssertEqual(models.filter { $0.matches(" ") }.count, 512)

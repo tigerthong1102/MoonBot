@@ -2636,7 +2636,7 @@ async function defaultSelection(saved: ModelSelection | null = cfg.defaultModelS
   return selectDefaultModelSelection(selectableInstances<SelectableInstance>(instances ?? await registry.describe()), saved ?? undefined, selectionContext);
 }
 const selectionContext = {
-  get initialEffort() { return cfg.newBots?.effort; },
+  get initialEffort() { return cfg.newBots === undefined ? undefined : cfg.newBots.effort ?? null; },
   company: (instanceId: string) => managedDesktop.owns(instanceId) || cloudCredit?.owns(instanceId) === true,
   refusal: (instance: SelectableInstance) => policyModelRefusal(instance) ?? heldKeys?.refusal(instance.instanceId),
   answered: (instance: SelectableInstance) => testedAi.answered(instance), // what its test message showed (server/tested-ai.ts)

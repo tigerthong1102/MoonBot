@@ -57,6 +57,17 @@ test("no lookups for managed, custom, subscription, non-default, signed-out, loc
   { ...direct, instanceId: "codex-account-2" }, { ...direct, driverKind: "ollama" }, { ...direct, models: { default: "no", options: [] } }];
   assert.deepEqual(decorate(routes), routes); await Promise.resolve(); assert.equal(calls, 0);
 });
+test("unverified availability and unconfirmed catalogs never attach or retain picker rates", async () => {
+  let calls = 0;
+  const decorate = instanceGuidancePrices({ dataDir: tmpdir(), env: {}, fetch: async () => { calls++; return new Response(openaiDoc); } });
+  const quoted = { ...direct, models: { default: models.default, options: [{ id: models.default, priceApplicable: true, tokenRates: { inputUsdPerMillion: 1, outputUsdPerMillion: 2, expiresAt: start + PRICE_EXPIRY_MS } }] } };
+  for (const instance of [{ ...quoted, snapshot: { ...quoted.snapshot, unverified: true } }, { ...quoted, modelsUnconfirmed: true }]) {
+    const [result] = decorate([instance]) as typeof quoted[];
+    assert.deepEqual(result.models.options, [{ id: models.default }]);
+    assert.deepEqual(instance.models.options, quoted.models.options);
+  }
+  await Promise.resolve(); assert.equal(calls, 0);
+});
 test("already cached models.dev can only corroborate an exact, independently checked flat direct rate; never prolong official review or guess missing/zero", () => {
   const point = { id: "claude-sonnet-5-6", cost: { input: 2, output: 10 } };
   const data = (models: Record<string, unknown>, id = "anthropic", date = start) => ({

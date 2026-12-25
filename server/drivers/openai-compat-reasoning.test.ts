@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ProviderInstance } from "../contracts.ts";
+import { selectDefaultModelSelection } from "../default-model-selection.ts";
 import { recordEvents } from "../testing/events.ts";
 import { OpenAICompatDriver } from "./openai-compat.ts";
 
@@ -77,6 +78,58 @@ describe("reasoning effort on an API key", () => {
       expect(chats.map((chat) => chat.reasoning)).toEqual([{ effort: "high" }, { effort: "max" }, undefined, undefined]);
       expect(chats.every((chat) => chat.reasoning_effort === undefined)).toBe(true);
     } finally { await instance.dispose(); }
+  });
+
+  it("keeps invalid-timestamp catalog entries manual-only instead of undoing the empty automatic default", async () => {
+    server([{ id: "gpt-6.3-astra", created: 0 }, { id: "gpt-6.2-sol", created: "invalid" }]);
+    const p = await create({ url: "https://api.openai.com/v1", catalog: "openai" });
+    try {
+      expect(p.models.default).toBe("");
+      expect(p.models.options.map(option => option.id)).toContain("gpt-6.3-astra");
+      const available = { instanceId: "openai", driverKind: "openai-compat", access: "api" as const, snapshot: { state: "available" as const, authenticated: true }, models: p.models };
+      expect(selectDefaultModelSelection([available])).toEqual({ instanceId: "", model: "" });
+      expect(selectDefaultModelSelection([available], { instanceId: "openai", model: "gpt-6.3-astra" })).toEqual({ instanceId: "openai", model: "gpt-6.3-astra" });
+    } finally { await p.dispose(); }
+  });
+
+  it.each([false, true])("quarantines ambiguous OpenRouter duplicate IDs regardless of row order (reversed=%s)", async reverse => {
+    const low = { id:"acme/duplicate:free", supported_parameters:["tools"], pricing:{prompt:"0",completion:"0"} };
+    const high = { id:low.id, supported_parameters:["tools","reasoning"], reasoning_efforts:["low","medium","high"], pricing:{prompt:"0.000009",completion:"0.000010"} };
+    const other = { id:"acme/unique:free",supported_parameters:["tools"], pricing:{prompt:"0",completion:"0"} };
+    const chats = server([...(reverse?[high,low]:[low,high]),other]);
+    const p = await create({ url: "https://openrouter.ai/api/v1", model: low.id });
+    try {
+      expect(p.models.options.map(option=>option.id)).toEqual([other.id]);
+      expect(p.models.default).toBe("");
+      expect(p.models.otherModels?.map(option=>option.id)).toContain(low.id);
+      expect(await turn(p, low.id, "medium")).toMatchObject({ ok:false });
+      expect(chats).toHaveLength(0);
+      expect(await turn(p, other.id)).toMatchObject({ ok:true });
+    } finally { await p.dispose(); }
+  });
+
+  it("never picks an ambiguous-only free catalog, and confirms the single-row replacement without stale metadata", async () => {
+    const id = "acme/ambiguous:free";
+    const rows = [
+      { id, supported_parameters:["tools","reasoning"], reasoning_efforts:["medium"], pricing:{prompt:"0",completion:"0"} },
+      { id, supported_parameters:["reasoning"], reasoning_efforts:["high"], pricing:{prompt:"0.000008",completion:"0.000009"} },
+    ];
+    const chats = server(rows);
+    const p = await create({ url: "https://openrouter.ai/api/v1" });
+    const selectable = () => ({ instanceId:"router", driverKind:"openai-compat", access:"api" as const, snapshot:{state:"available" as const,authenticated:true}, models:p.models });
+    try {
+      expect(p.models.options).toEqual([]);
+      expect(p.models.otherModels).toEqual([{id,label:id,custom:true}]);
+      expect(selectDefaultModelSelection([selectable()])).toEqual({instanceId:"",model:""});
+      // A fresh account catalog can confirm the model again, without retaining either conflicting row.
+      rows.splice(0,rows.length,{ id,supported_parameters:["tools"],reasoning_efforts:[],pricing:{prompt:"0",completion:"0"} });
+      await p.refreshModels?.();
+      expect(selectDefaultModelSelection([selectable()])).toEqual({ instanceId:"router", model:id });
+      expect(p.models.options[0].variants).toBeUndefined();
+      expect(p.models.options[0].tokenRates).toMatchObject({inputUsdPerMillion:0,outputUsdPerMillion:0});
+      expect(await turn(p,id,"high")).toMatchObject({ok:true});
+      expect(chats[0].reasoning).toBeUndefined();
+    } finally { await p.dispose(); }
   });
 
   it("withholds the catalog price on a forced route and preserves required reasoning parameters", async () => {

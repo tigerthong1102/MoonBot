@@ -672,6 +672,7 @@ public struct ProviderSnapshot: Codable, Hashable, Sendable {
     public var authenticated: Bool?
     public var version: String?
     public var billing: String? = nil
+    public var unverified: Bool? = nil
 
     public var isAvailable: Bool { state == "available" }
 }
@@ -769,9 +770,15 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
     public var models: ModelCatalog
     public var capabilities: InstanceCapabilities? = nil
     public var access: String? = nil
+    public var modelsUnconfirmed: Bool? = nil
+
+    /// Retain a saved model identity, but never offer a stale/unverified account catalog as a new choice.
+    public var hasConfirmedModelCatalog: Bool {
+        snapshot.isAvailable && snapshot.unverified != true && modelsUnconfirmed != true
+    }
 
     public func displayTokenRates(_ option: ModelOption?) -> ModelTokenRates? {
-        guard access == "api", snapshot.isAvailable, snapshot.authenticated != false, snapshot.billing != "subscription",
+        guard access == "api", hasConfirmedModelCatalog, snapshot.authenticated != false, snapshot.billing != "subscription",
               let option, option.priceApplicable == true, !option.isBlockedForChat else { return nil }
         return option.tokenRates
     }

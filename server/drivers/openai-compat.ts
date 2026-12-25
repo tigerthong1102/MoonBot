@@ -282,7 +282,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
     const batchCatalog = savedBatch ? { default: "", options: [], otherModels: [{ id: savedBatch, label: savedBatch, custom: true }] } : undefined;
     if (batchCatalog) catalog = batchCatalog;
     // The first turn can time out waiting for /key. Never expose a paid seed while that check is pending.
-    const pendingTier = openRouter && !config.model ? { ...seeded, default: "" } : undefined;
+    const pendingTier = openRouter && !config.model ? { ...seeded, default: "", defaultIsAuthoritative: true as const } : undefined;
     if (pendingTier) catalog = pendingTier;
     const gemini = isGeminiOrigin(config.url);
     const freeTier = () => openRouter ? openRouterFreeTier(apiKey, config.url) : Promise.resolve(null);
@@ -423,7 +423,28 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
           const created=(row: Row) => typeof row.created==="number" && Number.isSafeInteger(row.created) && row.created>0 && row.created<=Math.floor(Date.now()/1000) ? row.created : 0;
           rows = rows.slice().sort((a, b) => created(b)-created(a) || (String(a.id)<String(b.id)?-1:String(a.id)>String(b.id)?1:0));
         }
-        const seen = new Set<string>();
+        // OpenRouter's variants and prices describe the same account row. Ambiguous IDs must not
+        // mix a first row's price/availability with a later row's effort or free-tool capability.
+        // Keep them as non-runnable inventory, including an intentional configured pin, until a
+        // later unambiguous account response confirms that ID again.
+        const conflicts = new Set<string>();
+        if (openRouter) {
+          const ids = new Set<string>();
+          for (const row of rows) {
+            const id = typeof row?.id === "string" ? inventoryId(row.id) : "";
+            if (!id || isContextName(id)) continue;
+            if (ids.has(id)) conflicts.add(id);
+            else ids.add(id);
+          }
+          rows = rows.filter(row => {
+            const id = typeof row?.id === "string" ? inventoryId(row.id) : "";
+            if (!conflicts.has(id)) return true;
+            // Do not promote even a conflicting duplicate's display label from either row.
+            otherModels.set(id, { id, label: id, custom: true });
+            return false;
+          });
+        }
+        const seen = new Set<string>(conflicts);
         const options: ModelCatalog["options"] = [];
         for (const row of rows) {
           const rawId = typeof row?.id === "string" ? row.id : "";
@@ -490,6 +511,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
             ? ordered.find(option=>{const row=rows.find(item=>item.id===option.id);
                 return !row || row.created===undefined || (typeof row.created==="number" && Number.isSafeInteger(row.created) && row.created>0 && row.created<=Math.floor(Date.now()/1000));})?.id
             : ordered[0]?.id) ?? "",
+          ...(openRouter || config.catalog === "openai" || blocked ? { defaultIsAuthoritative: true as const } : {}),
           options: ordered,
           ...(otherModels.size ? { otherModels: [...otherModels.values()] } : {}),
         };

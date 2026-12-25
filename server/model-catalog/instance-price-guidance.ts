@@ -18,7 +18,7 @@ const native: Record<string, GuidanceRoute> = { codex: "openai", claudeAgent: "a
 function routeFor(instance: Record<string, unknown>): GuidanceRoute | undefined {
   const s = instance.snapshot;
   if (instance.access !== "api" || !record(s) || s.state !== "available" || s.authenticated === false ||
-    s.billing === "subscription" || s.chatgptPlan || s.freeFallback || instance.policy || instance.managed ||
+    s.unverified === true || instance.modelsUnconfirmed === true || s.billing === "subscription" || s.chatgptPlan || s.freeFallback || instance.policy || instance.managed ||
     instance.trialCredit || instance.claudeBedrock || instance.managedModels || instance.placeholderKey || instance.customHeaders) return;
   if (instance.url !== undefined) {
     if (typeof instance.url !== "string") return;
@@ -77,6 +77,18 @@ export function instanceGuidancePrices(options: { dataDir: string; env?: NodeJS.
     if (!Array.isArray(instances)) return instances;
     return instances.map((instance: unknown) => {
       if (!record(instance) || !record(instance.models) || !Array.isArray(instance.models.options)) return instance;
+      // A cached provider option may already contain rates. Do not transmit those as applicable
+      // while the provider check or its account-specific model list is unconfirmed.
+      if ((record(instance.snapshot) && instance.snapshot.unverified === true) || instance.modelsUnconfirmed === true) {
+        let changed = false;
+        const options = instance.models.options.map((option: unknown) => {
+          if (!record(option) || (!Object.hasOwn(option, "tokenRates") && !Object.hasOwn(option, "priceApplicable"))) return option;
+          const { tokenRates: _rates, priceApplicable: _applicable, ...safe } = option;
+          changed = true;
+          return safe;
+        });
+        return changed ? { ...instance, models: { ...instance.models, options } } : instance;
+      }
       const route = routeFor(instance);
       if (!route) return instance;
       const usable = instance.models.options.filter(o => record(o) && typeof o.id === "string" && Object.hasOwn(checked[route], o.id) && !o.orgBlocked && !o.needsCliUpdate && !o.unavailableInChat && !o.local);

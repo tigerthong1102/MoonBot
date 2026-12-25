@@ -583,6 +583,8 @@ export interface ModelCatalog {
   otherModels?: Array<{ id: string; label: string; custom?: boolean }>;
   hermesCompatibility?: import("../shared/hermes-compatibility.ts").HermesCompatibility;
   default: string;
+  /** An empty default is intentional: discovered chat models may still be chosen explicitly, but never as a guessed automatic default. */
+  defaultIsAuthoritative?: true;
   options: Array<{
     id: string;
     label: string;

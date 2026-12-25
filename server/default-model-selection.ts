@@ -13,7 +13,8 @@ export interface SelectableInstance {
 }
 
 export interface DefaultSelectionContext {
-  initialEffort?: EffortLevel;
+  /** Undefined is the initial workspace preference; null deliberately uses the provider default. */
+  initialEffort?: EffortLevel | null;
   company?: (instanceId: string) => boolean;
   refusal?: (instance: SelectableInstance) => string | undefined;
   /** What this AI's test message showed: true it answered, false it didn't, undefined not tested (server/tested-ai.ts). */
@@ -56,7 +57,7 @@ export function readyToRun(instance: SelectableInstance, context: DefaultSelecti
 
 const defaultModel = (instance: SelectableInstance) => instance.models.default.trim()
   ? instance.models.default
-  : instance.models.options.find((model) => model.id.trim())?.id ?? "";
+  : instance.models.defaultIsAuthoritative ? "" : instance.models.options.find((model) => model.id.trim())?.id ?? "";
 
 /** A saved choice is intentional: an unavailable provider sends new bots to setup, never silently to another provider. On
  * an enrolled desktop a working personal engine beats a Company one, so billing stays the person's choice. */
@@ -94,7 +95,8 @@ export function selectDefaultModelSelection(
   if (!pick) return { instanceId: "", model: "" };
   const model = defaultModel(pick);
   const fresh: ModelSelection = { instanceId: pick.instanceId, model };
-  const level = context.initialEffort ?? "medium";
+  const level = context.initialEffort === undefined ? "medium" : context.initialEffort;
+  if (level === null) return fresh;
   if (pick.capabilities?.modelVariants) {
     return pick.models.options.find(item=>item.id===model)?.variants?.some(item=>item.id===level)
       ? { ...fresh, variant: level } : fresh;

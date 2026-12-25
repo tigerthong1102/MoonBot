@@ -54,15 +54,15 @@ struct AgentProfileView: View {
     private var selectedInstance: Instance? {
         instances.first { $0.instanceId == selectedInstanceID }
     }
-    private var availableInstances: [Instance] { instances.filter(\.snapshot.isAvailable) }
+    private var availableInstances: [Instance] { instances.filter(\.hasConfirmedModelCatalog) }
     private var instanceChoices: [Instance] {
         guard let currentInstance = instances.first(where: { $0.instanceId == savedModel.instanceId }),
-              !currentInstance.snapshot.isAvailable
+              !currentInstance.hasConfirmedModelCatalog
         else { return availableInstances }
         return [currentInstance] + availableInstances
     }
     private var selectedModelChoices: [ModelChoice] {
-        guard let instance = selectedInstance else {
+        guard let instance = selectedInstance, instance.hasConfirmedModelCatalog else {
             return selectedModelID.isEmpty ? [] : [ModelChoice(id: selectedModelID, label: selectedModelID)]
         }
         var seen = Set<String>()
@@ -85,8 +85,9 @@ struct AgentProfileView: View {
         return choices
     }
     private var effortLevels: [String] {
+        guard let instance = selectedInstance, instance.hasConfirmedModelCatalog else { return [] }
         var seen = Set<String>()
-        return (selectedInstance?.capabilities?.effortLevels ?? []).filter {
+        return (instance.capabilities?.effortLevels ?? []).filter {
             !$0.isEmpty && seen.insert($0).inserted
         }
     }
@@ -95,9 +96,9 @@ struct AgentProfileView: View {
     }
     private var canApplyModel: Bool {
         guard modelsLoaded, current.busy != true,
-              let selectedInstance, selectedInstance.snapshot.isAvailable
+              let selectedInstance, selectedInstance.hasConfirmedModelCatalog
         else { return false }
-        let modelIsOffered = selectedInstance.models.chatChoices(includeDefault: !session.isMobileAccount).contains(selectedModelID)
+        let modelIsOffered = selectedInstance.chatChoices(includeDefault: !session.isMobileAccount).contains(selectedModelID)
         let effortIsOffered = selectedEffort.map(effortLevels.contains) ?? true
         return modelIsOffered && effortIsOffered && modelDraft != savedModel
     }
@@ -128,7 +129,7 @@ struct AgentProfileView: View {
                                     ForEach(instanceChoices) { instance in
                                         Text(instanceLabel(instance))
                                             .tag(instance.instanceId)
-                                            .disabled(!instance.snapshot.isAvailable)
+                                            .disabled(!instance.hasConfirmedModelCatalog)
                                     }
                                 }
                                 .onChange(of: selectedInstanceID) { _, instanceID in
@@ -137,7 +138,7 @@ struct AgentProfileView: View {
                             }
 
                             let choices = selectedModelChoices
-                            let offered = selectedInstance?.models.chatChoices(includeDefault: !session.isMobileAccount) ?? []
+                            let offered = selectedInstance?.chatChoices(includeDefault: !session.isMobileAccount) ?? []
                             Group {
                                 NavigationLink {
                                     ModelSearchList(choices: choices, offered: offered, selected: $selectedModelID)
@@ -149,7 +150,7 @@ struct AgentProfileView: View {
                                 }
                                 .disabled(choices.isEmpty)
                             }
-                            .disabled(selectedInstance?.snapshot.isAvailable != true)
+                            .disabled(selectedInstance?.hasConfirmedModelCatalog != true)
 
                             if !effortLevels.isEmpty {
                                 Picker("Reasoning effort", selection: $selectedEffort) {
@@ -164,7 +165,7 @@ struct AgentProfileView: View {
                                 Label("Stop this bot before changing its model.", systemImage: "hourglass")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
-                            } else if selectedInstance?.snapshot.isAvailable != true {
+                            } else if selectedInstance?.hasConfirmedModelCatalog != true {
                                 Label("Choose an available provider to change this bot's model.", systemImage: "info.circle")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
@@ -426,7 +427,7 @@ struct AgentProfileView: View {
     private func instanceLabel(_ instance: Instance) -> String {
         let base = instance.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = base.flatMap { $0.isEmpty ? nil : $0 } ?? instance.instanceId
-        return instance.snapshot.isAvailable ? name : "\(name) (Unavailable)"
+        return instance.hasConfirmedModelCatalog ? name : "\(name) (Unavailable)"
     }
 
     private func effortLabel(_ effort: String) -> String {
@@ -533,6 +534,12 @@ struct AgentProfileView: View {
         voice = bot.voice ?? ""
         speakReplies = bot.speakReplies == true
         baseline = ProfileFormSnapshot(bot: bot)
+    }
+}
+
+extension Instance {
+    func chatChoices(includeDefault: Bool) -> Set<String> {
+        hasConfirmedModelCatalog ? models.chatChoices(includeDefault: includeDefault) : []
     }
 }
 

@@ -168,6 +168,7 @@ struct ReadingSettings: View {
     var body: some View {
         Section {
             AppearanceSettingsRow()
+            RegionalHomeIconSettingsRow()
             Picker(selection: $size) {
                 Text("reading_default", tableName: "Reading").tag(ReadingSize.system)
                 Text("reading_large", tableName: "Reading").tag(ReadingSize.large)

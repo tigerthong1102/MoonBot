@@ -120,7 +120,7 @@ extension Session {
 struct HomeChatStarter: View {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var phase
-    @FocusState private var focused: Bool
+    let focused: FocusState<Bool>.Binding
     @State private var launching = false
     @Binding var draft: String
     @Binding var draftContext: HomeChatLaunch.Context?
@@ -168,12 +168,24 @@ struct HomeChatStarter: View {
             }
 
             HStack(alignment: .bottom, spacing: CompanionSpacing.small) {
-                TextField("Message", text: $draft, axis: .vertical)
+                if focused.wrappedValue {
+                    Button { focused.wrappedValue = false } label: {
+                        Image(systemName: "keyboard.chevron.compact.down")
+                            .font(.body.weight(.medium))
+                            .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Hide keyboard", tableName: "ChiefAvatar"))
+                    .accessibilityIdentifier("home-chat-hide-keyboard")
+                }
+                TextField(session.homeChief.map { AppLanguage.message("Ask \($0.name)") }
+                          ?? AppLanguage.message("Message"), text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .font(.body)
                     .padding(.vertical, 12)
                     .frame(minHeight: CompanionSpacing.tapTarget)
-                    .focused($focused)
+                    .focused(focused)
                     .submitLabel(.send)
                     .onSubmit { launch() }
                     .accessibilityIdentifier("home-chat-input")
@@ -234,7 +246,7 @@ struct HomeChatStarter: View {
         }
         draftContext = context
         launching = true
-        focused = false
+        focused.wrappedValue = false
         open(HomeChatLaunch(chat: .bot(chief), context: context, reviewOnly: reviewOnly, payload: payload))
     }
 }
@@ -267,9 +279,12 @@ struct HomeChiefWelcome: View {
                     }
                 } else {
                     VStack(spacing: CompanionSpacing.row) {
-                        avatar(chief, size: 89)
-                        identity(chief, centered: true)
-                        Text("How can I help?", tableName: "ChiefAvatar")
+                        avatar(chief, size: 76)
+                        Text(verbatim: chief.name)
+                            .font(.title2.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("Build your team of AI Agents", tableName: "ChiefAvatar")
                             .font(.title3)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)

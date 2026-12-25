@@ -424,7 +424,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let welcome = app.descendants(matching: .any).matching(identifier: "home-chief-welcome").firstMatch
         XCTAssertTrue(welcome.waitForExistence(timeout: 6))
         XCTAssertTrue(app.staticTexts["Ken"].exists)
-        XCTAssertTrue(app.staticTexts["CEO"].exists)
+        XCTAssertTrue(app.staticTexts["Build your team of AI Agents"].exists)
         XCTAssertFalse(app.staticTexts["StartupBot"].exists)
         XCTAssertFalse(app.buttons["home-thread.fixture-chief"].exists)
         let input = app.textFields["home-chat-input"]
@@ -444,6 +444,19 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(send.frame.height, 44)
         XCTAssertEqual(input.value as? String, "Synthetic unsent draft")
         recordScreenshot("Chief Home with keyboard and bottom composer", in: app)
+        let hide = app.buttons["home-chat-hide-keyboard"]
+        XCTAssertTrue(hide.exists)
+        XCTAssertGreaterThanOrEqual(hide.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(hide.frame.height, 44)
+        hide.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(input.value as? String, "Synthetic unsent draft")
+        input.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.staticTexts["Build your team of AI Agents"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(input.value as? String, "Synthetic unsent draft")
+        XCTAssertTrue(app.tabBars.buttons["AI Agents"].isHittable)
     }
 
     @MainActor

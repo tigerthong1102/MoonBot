@@ -29,6 +29,7 @@ struct AppearanceSettingsRow: View {
         } label: {
             Label { Text("appearance_title", tableName: "Appearance") } icon: { Image(systemName: "circle.lefthalf.filled") }
         }
+        .accessibilityValue(Text(LocalizedStringKey("appearance_" + CompanionAppearance.resolved(saved).rawValue), tableName: "Appearance"))
         .accessibilityIdentifier("settings-appearance-theme")
     }
 }

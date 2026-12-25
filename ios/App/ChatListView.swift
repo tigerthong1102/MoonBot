@@ -13,6 +13,10 @@ private enum RosterPage { case home, bots, search }
 
 struct ChatListView: View {
     @EnvironmentObject private var session: Session
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage(RegionalHomeCatalog.regionKey) private var homeIconRegion = RegionalHomeCatalog.automatic
+    @AppStorage(RegionalHomeCatalog.paletteKey) private var homeIconPalette = RegionalHomeCatalog.defaultPalette
+    @State private var deviceRegion = Locale.current.region?.identifier
     @ObservedObject private var chiefAvatarPreferences = ChiefAvatarPreferences.shared
     @State private var chiefTabAvatar: ChiefTabAvatarSnapshot?
     @State private var query = ""
@@ -35,13 +39,16 @@ struct ChatListView: View {
     @State private var creatingThreads = Set<String>()
     @State private var managingThreads: Chat?
     @FocusState private var searchFocused: Bool
+    @FocusState private var homeComposerFocused: Bool
 
     var body: some View {
         NavigationStack(path: $path) {
             TabView(selection: $tab) {
                 searchablePage(.home) { roster(.home) }
                     .tabItem {
-                        Label { Text("Home", tableName: "ThreadShortcuts") } icon: { Image(systemName: "house.fill") }
+                        Label { Text("Home", tableName: "ThreadShortcuts") } icon: {
+                            Image(uiImage: regionalHomeTabImage).renderingMode(.original)
+                        }
                             .labelStyle(.iconOnly)
                             .accessibilityLabel(Text("Home", tableName: "ThreadShortcuts"))
                             .accessibilityIdentifier("home-tab")
@@ -83,7 +90,9 @@ struct ChatListView: View {
                     }
                 }
                 .tabItem {
-                    Label("Connect", systemImage: "square.grid.2x2")
+                    Label { Text("Connect") } icon: {
+                        Image(uiImage: RegionalHomeIconRenderer.link).renderingMode(.template)
+                    }
                         .labelStyle(.iconOnly)
                         .accessibilityLabel("Connect")
                         .accessibilityIdentifier("utility-hub-tab")
@@ -91,8 +100,17 @@ struct ChatListView: View {
                 .tag(RosterTab.connect)
             }
             .toolbar(.hidden, for: .navigationBar)
+            .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
+                deviceRegion = Locale.current.region?.identifier
+            }
             .task(id: chiefTabScope) { [scope = chiefTabScope] in await loadChiefTabAvatar(scope) }
-            .onChange(of: tab) { _, _ in closeSearch() }
+            .onChange(of: tab) { _, _ in
+                homeComposerFocused = false
+                closeSearch()
+            }
+            .onChange(of: searchOrigin) { _, next in
+                if next != nil { homeComposerFocused = false }
+            }
             .onChange(of: session.connection?.id) { _, _ in closeSearch() }
             .navigationDestination(for: Chat.self) { ChatView(chat: $0).id(session.localDrafts).id(session.localDrafts?.enabled == true ? session.clientRevision : nil) }
             .navigationDestination(for: HomeChatLaunch.self) { HomeChatDestination(launch: $0) }
@@ -167,6 +185,12 @@ struct ChatListView: View {
                 searchHits = hits
             }
         }
+    }
+
+    private var regionalHomeTabImage: UIImage {
+        let catalog = RegionalHomeCatalog.bundled
+        return RegionalHomeIconRenderer.home(catalog.design(override: homeIconRegion, deviceRegion: deviceRegion),
+                                             palette: catalog.palette(homeIconPalette), dark: colorScheme == .dark)
     }
 
     private var chiefTabScope: AvatarImageScope? {
@@ -311,8 +335,10 @@ struct ChatListView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded { homeComposerFocused = false })
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HomeChatStarter(draft: $homeDraft, draftContext: $homeDraftContext) { path.append($0) }
+            HomeChatStarter(focused: $homeComposerFocused, draft: $homeDraft, draftContext: $homeDraftContext) { path.append($0) }
         }
     }
 

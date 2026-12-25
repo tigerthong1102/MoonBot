@@ -17,6 +17,7 @@ import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { computerName, createLocal, placeInitials, suggestedLocalName } from "@/lib/places";
+import { randomUuid } from "@/lib/random-uuid";
 import { lazyScreen } from "./lazy-screens";
 import { BackLink, FIELD, Heading, PRIMARY_WIDE } from "./cloud-buy/parts";
 import { Layer, useIsTopLayer } from "./Layer";
@@ -141,7 +142,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     setFailure(null); setFailureKind(null);
     const wish = window.ogb?.lendComputer?.wish;
     const target = !start?.locked && found?.origin;
-    const attempt = target && lendOrigin === target ? crypto.randomUUID() : undefined;
+    const attempt = target && lendOrigin === target ? randomUuid() : undefined;
     const input = found?.origin && parsed.ok && parsed.candidates.length > 1
       ? pairingPageUrl(found.origin, code.trim() ? null : parsed.code ?? parsed.credential)
       : address.trim();

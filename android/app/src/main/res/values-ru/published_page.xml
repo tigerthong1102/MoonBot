@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">Опубликованная страница</string>
+    <string name="published_page_private">Только вы</string>
+    <string name="published_page_public">Все, у кого есть ссылка</string>
+    <string name="published_page_pending">Публикация не подтверждена</string>
+    <string name="published_page_removed">Страница снята с публикации</string>
+    <string name="published_page_limit">Достигнут лимит страниц</string>
+    <string name="published_page_unavailable">Ссылка недоступна</string>
+    <string name="published_page_copy">Скопировать ссылку</string>
+    <string name="published_page_open">Открыть</string>
+    <string name="published_page_copied">Скопировано</string>
+</resources>

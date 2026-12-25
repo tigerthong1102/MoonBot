@@ -243,6 +243,7 @@ data class Message(
     val turnTerminal: Boolean? = null,
     val computerNeeded: Boolean? = null,
     val kenDecision: String? = null,
+    val publishedPage: PublishedPagePreview? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
     enum class Kind { TEXT, OPTIONS, ACTIVITY, SCREEN, DIGEST, COMPACTION, UNKNOWN }

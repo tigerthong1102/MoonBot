@@ -228,8 +228,10 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// when the real line finally lands.
     public var queueId: String?
     public var computerNeeded: Bool?
+    public var publishedPage: PublishedPagePreview?
 
     public var selectableText: String {
+        if let publishedPage { return publishedPage.title }
         guard kind != .digest else { return "" }
         return AttachedMessageContent.parse(text ?? "").text
     }

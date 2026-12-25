@@ -152,15 +152,20 @@ fun MessageRow(
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            MessageContent(
-                chat = chat,
-                message = message,
-                endsRun = endsRun,
-                haptics = haptics,
-                openLink = openLink,
-                openAttachment = openAttachment,
-                openThread = openThread,
-            )
+            val published = message.publishedPage
+            if (published != null) {
+                PublishedPageReceiptView(published, allowsLinks = !mine && connection?.isMobileAccount == false)
+            } else {
+                MessageContent(
+                    chat = chat,
+                    message = message,
+                    endsRun = endsRun,
+                    haptics = haptics,
+                    openLink = openLink,
+                    openAttachment = openAttachment,
+                    openThread = openThread,
+                )
+            }
 
             if (connection?.isMobileAccount == true && message.needsComputerHelp(stringResource(R.string.mobile_computer_needed))) {
                 ComputerHelp(message.id)

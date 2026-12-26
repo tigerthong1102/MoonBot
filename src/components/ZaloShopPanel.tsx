@@ -96,7 +96,7 @@ export default function ZaloShopPanel({web, intent, review, close}: {web:boolean
   },[web,intent,review]);
   return createPortal(<>
     <div ref={host} data-zalo-shop="" />
-    {failed && <div className="ui-scrim fixed inset-0 z-[100] grid place-items-center p-4">
+    {failed && <div className="ui-scrim fixed inset-0 z-[90] grid place-items-center p-4">
       <div role="alertdialog" aria-modal="true" aria-labelledby="zalo-error" className="ui-modal p-5">
         <p id="zalo-error">{t("zaloConnect.failed")}</p>
         <button type="button" className="ui-button mt-3" onClick={close}>{t("common.close")}</button>

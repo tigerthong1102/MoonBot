@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">เชื่อมต่อแอปหรือปลั๊กอิน</string>
+    <string name="mobile_connect_app_id">รหัสแอป</string>
+    <string name="mobile_connect_company_code">รหัสบริษัท</string>
+    <string name="mobile_connect_access_code">รหัสการเชื่อมต่อ</string>
+    <string name="mobile_connect_test">ทดสอบการเชื่อมต่อ</string>
+    <string name="mobile_connect_disclosure">ส่งรหัสไปยัง MISA ครั้งเดียวเพื่อยืนยันสิทธิ์เข้าถึง โดยไม่บันทึกรหัสหรือโทเค็น</string>
+    <string name="mobile_connect_verified">ยืนยันสิทธิ์เข้าถึงแล้ว ไม่มีการบันทึกข้อมูล</string>
+    <string name="mobile_connect_failed">ยืนยันสิทธิ์เข้าถึงไม่ได้ โปรดตรวจสอบรหัสแล้วลองอีกครั้ง</string>
+    <string name="mobile_connect_productivity">ประสิทธิภาพการทำงาน</string>
+    <string name="mobile_connect_developer_tools">เครื่องมือสำหรับนักพัฒนา</string>
+    <string name="mobile_connect_communication">การสื่อสาร</string>
+    <string name="mobile_connect_files">ไฟล์</string>
+    <string name="mobile_connect_sales_and_crm">การขายและ CRM</string>
+    <string name="mobile_connect_design">การออกแบบ</string>
+    <string name="mobile_connect_social">โซเชียล</string>
+    <string name="mobile_connect_marketing">การตลาด</string>
+    <string name="mobile_connect_analytics">การวิเคราะห์</string>
+    <string name="mobile_connect_automation">ระบบอัตโนมัติ</string>
+    <string name="mobile_connect_other_apps">อื่น ๆ</string>
+    <string name="mobile_connect_finance">การเงิน</string>
+    <string name="mobile_connect_computer_only">เฉพาะบนคอมพิวเตอร์</string>
+    <string name="mobile_connect_needs_pairing">ต้องจับคู่</string>
+    <string name="mobile_connect_not_connected">ไม่ได้เชื่อมต่อ</string>
+    <string name="mobile_connect_connect_to_your_computer">เชื่อมต่อกับคอมพิวเตอร์ของคุณ</string>
+</resources>

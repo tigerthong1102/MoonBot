@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,13 +42,19 @@ internal fun BotAvatar(
     val path = bot.avatarUrl
     val store = LocalCompanion.current.avatars
 
-    val identity = remember(path, crop) { BotAvatarRules.identity(path, crop) }
+    val session = LocalCompanion.current.session
+    val identity = if (path != null && crop != AvatarCrop.MASCOT) {
+        val epoch by session.clientEpoch.collectAsState()
+        val status by session.status.collectAsState()
+        remember(epoch, status, bot.id, path, crop) { session.avatarCacheKey(bot) }
+    } else null
     var image by remember(identity) { mutableStateOf<Bitmap?>(null) }
     var failed by remember(identity) { mutableStateOf(false) }
 
     LaunchedEffect(identity) {
-        if (crop == AvatarCrop.MASCOT || path == null) return@LaunchedEffect
+        if (identity == null || session.avatarCacheKey(bot) != identity) return@LaunchedEffect
         val decoded = store.bitmapFor(bot)
+        if (session.avatarCacheKey(bot) != identity) return@LaunchedEffect
         if (decoded == null) {
             failed = true
             return@LaunchedEffect
@@ -61,7 +68,7 @@ internal fun BotAvatar(
         modifier.semantics { this.contentDescription = contentDescription }
     }
 
-    val painted = image
+    val painted = image?.takeIf { identity != null && session.avatarCacheKey(bot) == identity }
     if (painted != null && AvatarImageRules.usesImage(crop, path, failed)) {
         val bitmap = remember(painted) { painted.asImageBitmap() }
         Image(

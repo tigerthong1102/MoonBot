@@ -1,0 +1,26 @@
+<resources>
+    <string name="account_agent_new">New AI Agent</string>
+    <string name="account_agent_name">AI Agent name</string>
+    <string name="account_group_name">Group name</string>
+    <string name="account_group_member_help">Choose 2–12 AI Agents from your account.</string>
+    <string name="account_group_default_responder">Default responder</string>
+    <string name="account_group_managed">Managed group · One selected AI Agent replies at a time</string>
+    <string name="account_group_unavailable">This conversation is unavailable. Return to groups and try again.</string>
+    <string name="account_group_earlier">Earlier messages</string>
+    <string name="account_group_you">You</string>
+    <string name="account_group_unknown_sender">Unknown AI Agent</string>
+    <string name="account_group_working">%1$s is responding…</string>
+    <string name="account_group_busy">A group reply is in progress…</string>
+    <string name="account_group_stop">Stop the reply to my message</string>
+    <string name="account_group_responder">Reply from</string>
+    <string name="account_group_message">Message</string>
+    <string name="account_operation_retry">Could not confirm the request. Retry uses the same request ID.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Turning sharing off blocks future AI requests for this group in this session. It cannot recall information already sent to an AI provider.</string>
+    <string name="account_group_consent_allow">Allow</string>
+    <string name="account_group_consent_revoke">Turn off for this group</string>
+    <string name="account_group_consent_changed">The permission changed. Review it again before sending.</string>
+    <string name="account_group_consent_disclosure">Group chat sends your message and recent group history to OpenRouter and its model provider for a reply. Usage may consume credits. You can revoke group sharing here.</string>
+    <string name="account_group_consent_state_on">Group sharing is on.</string>
+    <string name="account_group_consent_state_off">Group sharing is off.</string>
+</resources>

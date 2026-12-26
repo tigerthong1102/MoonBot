@@ -3,113 +3,559 @@ import CompanionCore
 import SwiftUI
 import UIKit
 
-/// A paired phone may list connectors and start authorization; connector revocation remains desktop-only.
+/// A paired admin can remove one explicitly selected account on supported hosts.
 struct ConnectedAppsView: View {
     @EnvironmentObject private var session: Session
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var catalog: ConnectorCatalog?
-    @State private var statuses: [String: ConnectorStatus]?
-    @State private var credentialStoreUnreadable = false
-    @State private var query = ""
-    @State private var aliasCard: ConnectorCard?
-    @State private var alias = ""
-    @State private var loading = true
-    @State private var refreshing = false
+    var embedded = false
+    @State private var direct: ConnectorChatOwner?
 
-    private var cards: [ConnectorCard] {
-        let values = catalog?.cards ?? []
-        guard !query.isEmpty else { return values }
-        return values.filter {
-            $0.label.localizedCaseInsensitiveContains(query) ||
-                $0.slug.localizedCaseInsensitiveContains(query)
+    private var owner: ConnectorChatOwner? {
+        ConnectorChatOwner(connectionID: session.connection?.id, revision: session.clientRevision, status: session.status)
+    }
+
+    private func openDirect(_ scope: Session.ConnectorScope) {
+        guard session.apiEntryScope == scope else { return }
+        direct = owner
+    }
+
+    var body: some View {
+        // Keep the presentation above the live inventory. A transient stream
+        // outage can replace that whole subtree while the user is typing.
+        VStack(spacing: 0) {
+            if let scope = session.connectorScope {
+                ScopedConnectedAppsView(scope: scope, linkedOnly: embedded, openDirect: openDirect).id(scope)
+            } else {
+                ConnectorDiscoveryView(linkedOnly: embedded, openDirect: openDirect)
+            }
+        }
+        .modifier(ConnectorNavigation(embedded: embedded))
+        .sheet(item: $direct) { presented in
+            if presented == owner {
+                DirectChatView(store: DirectKeychain(connectionID: presented.connectionID))
+            }
+        }
+        .onChange(of: owner) { _, current in
+            if direct != current { direct = nil }
+        }
+    }
+}
+
+struct ConnectorChatOwner: Identifiable, Equatable {
+    let connectionID: String
+    let id: UUID
+
+    init?(connectionID: String?, revision: UUID, status: Session.Status) {
+        guard let connectionID, status != .unauthorized, status != .unpaired else { return nil }
+        self.connectionID = connectionID
+        id = revision
+    }
+}
+
+private struct ConnectorNavigation: ViewModifier {
+    let embedded: Bool
+    func body(content: Content) -> some View {
+        if embedded { content }
+        else { content.navigationTitle("Connect apps").navigationBarTitleDisplayMode(.inline) }
+    }
+}
+
+// The built-in directory is the exact browser/desktop curated catalogue, not a source of account authority.
+enum ConnectorDirectory {
+    static let featured: [ConnectorCard] = {
+        guard let url = Bundle.main.url(forResource: "featured-apps", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([ConnectorCard].self, from: data)) ?? []
+    }()
+
+    static let order = ["Productivity", "Developer tools", "Communication", "Files",
+                        "Automation", "Sales and CRM", "Design", "Social", "Finance", "Other apps"]
+
+    static func groups(_ cards: [ConnectorCard], query: String, locale: Locale = AppLanguage.currentLocale) -> [(name: String, cards: [ConnectorCard])] {
+        let tokens = query.split(whereSeparator: \.isWhitespace)
+        let curated = Dictionary(uniqueKeysWithValues: featured.map { ($0.slug, $0.categories ?? []) })
+        let labels = tokens.isEmpty ? [:] : Dictionary(uniqueKeysWithValues: order.map { name in
+            (name, String(localized: LocalizedStringResource(String.LocalizationValue(name), table: "ConnectorDirectory", locale: locale)))
+        })
+        func categories(_ card: ConnectorCard) -> [String] {
+            let supplied = (card.categories ?? []).filter { !$0.isEmpty }
+            return supplied.isEmpty ? (curated[card.slug] ?? []).filter { !$0.isEmpty } : supplied
+        }
+        var seen = Set<String>()
+        let filtered = cards.filter { card in
+            guard seen.insert(card.slug).inserted else { return false }
+            let tags = categories(card)
+            let names = tags.isEmpty ? ["Other apps"] : tags
+            let keywords = [card.label, card.slug, card.blurb] + names + names.compactMap { labels[$0] }
+            return tokens.allSatisfy { token in keywords.contains { $0.localizedStandardContains(String(token)) } }
+        }
+        let grouped = Dictionary(grouping: filtered) { card in
+            let tags = categories(card)
+            return order.first(where: { tags.contains($0) }) ?? tags.first ?? "Other apps"
+        }
+        func rank(_ key: String) -> Int { order.firstIndex(of: key) ?? order.count }
+        return grouped.keys.sorted { lhs, rhs in
+            let a = rank(lhs), b = rank(rhs)
+            return a == b ? lhs.localizedStandardCompare(rhs) == .orderedAscending : a < b
+        }.map { ($0, grouped[$0] ?? []) }
+    }
+}
+
+private struct ConnectorMark: View {
+    let card: ConnectorCard
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 9).fill(Color(uiColor: .tertiarySystemFill))
+            if let image = UIImage(named: "connector-" + card.slug) {
+                Image(uiImage: image).resizable().scaledToFit().padding(7)
+            } else {
+                Text(verbatim: String(card.label.prefix(1)).uppercased())
+                    .font(.system(.body, design: .rounded, weight: .semibold)).foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 36, height: 36)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct ConnectorSearchField: View {
+    @Binding var query: String
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        HStack(spacing: CompanionSpacing.small) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField(text: $query,
+                      prompt: Text("Search apps").foregroundColor(scheme == .dark ? Color(white: 0.72) : Color(white: 0.32))) {
+                Text("Search apps")
+            }
+                .font(CompanionType.content)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("connector-catalog-search")
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                    .accessibilityLabel(Text("Clear"))
+            }
+        }
+        .padding(.horizontal, CompanionSpacing.row)
+        .frame(minHeight: CompanionSpacing.tapTarget)
+        .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 11))
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+        .listRowSeparator(.hidden)
+    }
+}
+
+private struct ConnectorDiscoveryView: View {
+    let linkedOnly: Bool
+    let openDirect: (Session.ConnectorScope) -> Void
+    @EnvironmentObject private var session: Session
+    @State private var query = ""
+    @State private var reconnecting = false
+
+    private var canReconnect: Bool {
+        !session.isMobileAccount && session.canAdminister && session.connection != nil &&
+            session.status != .unauthorized && session.status != .unpaired && session.connectorScope == nil
+    }
+
+    private func reconnect() {
+        guard canReconnect, !reconnecting else { return }
+        reconnecting = true
+        Task {
+            defer { reconnecting = false }
+            guard canReconnect else { return }
+            await session.refresh()
         }
     }
 
     var body: some View {
         List {
+            if !linkedOnly {
+                HStack(spacing: CompanionSpacing.small) {
+                    ConnectorSearchField(query: $query)
+                    if canReconnect {
+                        Button(action: reconnect) {
+                            Image(systemName: "arrow.clockwise")
+                                .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Refresh"))
+                        .disabled(reconnecting || session.status == .connecting)
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+            }
+            if !linkedOnly { ConnectorAPIRows(query: query, openDirect: openDirect) }
+            if session.isMobileAccount {
+                Section {
+                    NavigationLink { ConnectedComputersView() } label: {
+                        HStack(spacing: CompanionSpacing.row) {
+                            Image(systemName: "laptopcomputer").accessibilityHidden(true)
+                            Text("Connect to your computer").font(CompanionType.content)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("hub-apps-choose-computer")
+                    .listRowInsets(ConnectorListStyle.rowInsets)
+                } header: {
+                    Text("Computer only").font(CompanionType.detail.weight(.semibold)).textCase(nil)
+                }
+            } else {
+                Section {
+                    Label("Connection unknown", systemImage: "questionmark.circle")
+                        .font(CompanionType.content.weight(.semibold))
+                    if canReconnect {
+                        Button(action: reconnect) {
+                            Text("Retry").frame(minWidth: 64, minHeight: CompanionSpacing.tapTarget)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(reconnecting || session.status == .connecting)
+                        .accessibilityIdentifier("retry-connected-apps")
+                    }
+                }
+            }
+            if !linkedOnly {
+            ForEach(ConnectorDirectory.groups(ConnectorDirectory.featured, query: query), id: \.name) { group in
+                Section {
+                    ForEach(group.cards) { card in
+                        NavigationLink {
+                            ConnectedComputersView()
+                        } label: {
+                            HStack(spacing: CompanionSpacing.row) {
+                                ConnectorMark(card: card)
+                                Text(verbatim: card.label).font(CompanionType.content.weight(.medium))
+                                Spacer()
+                                Image(systemName: "plus")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(Color.primary)
+                                    .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: CompanionSpacing.tapTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityHint(Text("Connect to your computer"))
+                        .accessibilityValue(Text(session.isMobileAccount ? LocalizedStringKey("Computer only") : LocalizedStringKey("Connection unknown")))
+                        .accessibilityIdentifier("catalog-card-" + card.slug)
+                        .listRowInsets(ConnectorListStyle.rowInsets)
+                    }
+                } header: { connectorCategory(group.name) }
+            }
+            if ConnectorDirectory.groups(ConnectorDirectory.featured, query: query).isEmpty,
+               session.apiEntryScope == nil || !ConnectorAPIMatches(query).any {
+                Text("No matches", tableName: "ThreadShortcuts")
+            }
+            }
+        }
+        .modifier(ConnectorListStyle())
+    }
+}
+
+private func connectorCategory(_ name: String) -> some View {
+    Text(LocalizedStringKey(name), tableName: "ConnectorDirectory")
+        .font(CompanionType.detail.weight(.semibold)).textCase(nil)
+        .accessibilityAddTraits(.isHeader)
+}
+
+private struct ConnectorListStyle: ViewModifier {
+    static let rowInsets = EdgeInsets(top: 3, leading: CompanionSpacing.row, bottom: 3, trailing: CompanionSpacing.row)
+
+    func body(content: Content) -> some View {
+        content.listStyle(.insetGrouped)
+            .listSectionSpacing(CompanionSpacing.row)
+            .contentMargins(.top, CompanionSpacing.small, for: .scrollContent)
+            .environment(\.defaultMinListRowHeight, CompanionSpacing.tapTarget)
+            .scrollDismissesKeyboard(.interactively)
+    }
+}
+
+enum ConnectorAuthorizationPolicy {
+    // Only the operation that owns the inventory can start its confirmation read.
+    static func canRefresh(active: UUID?, confirming: UUID? = nil, refreshing: Bool) -> Bool {
+        !refreshing && active == confirming
+    }
+
+    static func permits(_ card: ConnectorCard, additional: Bool, catalog: ConnectorCatalog?,
+                        statuses: [String: ConnectorStatus]?) -> Bool {
+        guard let catalog, catalog.configured, let statuses,
+              catalog.cards.filter({ $0.slug == card.slug }) == [card] else { return false }
+        let status = statuses[card.slug]
+        guard status?.pending != true else { return false }
+        let accounts = status?.accounts ?? []
+        return additional ? (1..<5).contains(accounts.count) : accounts.isEmpty && status?.connected != true
+    }
+}
+
+// The presentation expires on pause, but a dispatched DELETE may still finish.
+// Retain only its target and receipt in the view keyed by the live account scope.
+struct ConnectorRemovalReadback {
+    let nonce = UUID()
+    let slug: String
+    let accountID: String
+    var acknowledged: Bool?
+    var confirming: UUID? { acknowledged == nil ? nil : nonce }
+
+    func confirmed(by inventory: ConnectorStatuses?) -> Bool {
+        acknowledged == true && inventory?.confirmsDisconnect(slug: slug, accountID: accountID) == true
+    }
+}
+
+private struct ScopedConnectedAppsView: View {
+    struct AliasIntent {
+        let scope: Session.ConnectorScope
+        let card: ConnectorCard
+    }
+
+    struct RemovalIntent {
+        let card: ConnectorCard
+        let account: ConnectorAccount
+        let presentation: UUID
+    }
+
+    let scope: Session.ConnectorScope
+    let linkedOnly: Bool
+    let openDirect: (Session.ConnectorScope) -> Void
+    @EnvironmentObject private var session: Session
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var catalog: ConnectorCatalog?
+    @State private var inventory: ConnectorStatuses?
+    @State private var removing: RemovalIntent?
+    private var statuses: [String: ConnectorStatus]? { inventory?.services }
+    @State private var credentialStoreUnreadable = false
+    @State private var query = ""
+    @State private var aliasCard: AliasIntent?
+    @State private var presentation = UUID()
+    @State private var visible = true
+    @State private var authorization: UUID?
+    @State private var readback: ConnectorRemovalReadback?
+    private var mutation: UUID? { readback?.nonce ?? authorization }
+    @State private var alias = ""
+    @State private var loading = true
+    @State private var refreshing = false
+    @State private var expanded = Set<String>()
+
+    private var confirmedInventory: Bool {
+        visible && scenePhase == .active && session.connectorScope == scope && catalog?.configured == true
+            && statuses != nil && !credentialStoreUnreadable && !refreshing
+    }
+
+    private var canAuthorize: Bool { confirmedInventory && mutation == nil }
+
+    private func isCurrent(_ token: UUID) -> Bool {
+        !Task.isCancelled && visible && scenePhase == .active && presentation == token && session.connectorScope == scope
+    }
+
+    private func permits(_ card: ConnectorCard, additional: Bool) -> Bool {
+        confirmedInventory && ConnectorAuthorizationPolicy.permits(card, additional: additional, catalog: catalog, statuses: statuses)
+    }
+
+    private func retireInventory() {
+        presentation = UUID()
+        removing = nil
+        authorization = nil
+        aliasCard = nil
+        alias = ""
+        inventory = nil
+        credentialStoreUnreadable = false
+        refreshing = false
+    }
+
+    var body: some View {
+        List {
+            HStack(spacing: CompanionSpacing.small) {
+                ConnectorSearchField(query: $query)
+                Button {
+                    Task { await load() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Refresh"))
+                .disabled(refreshing || mutation != nil)
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+            .listRowSeparator(.hidden)
+            if !linkedOnly { ConnectorAPIRows(query: query, openDirect: openDirect) }
+            if !loading, catalog == nil {
+                VStack(alignment: .leading, spacing: CompanionSpacing.small) {
+                    Label("Couldn't load", systemImage: "link").font(CompanionType.title)
+                    if let name = session.connection?.name, !name.isEmpty {
+                        Text(verbatim: name).font(CompanionType.detail).foregroundStyle(.secondary)
+                    }
+                    Button {
+                        Task { await load() }
+                    } label: {
+                        Text("Retry")
+                            .font(CompanionType.content.weight(.medium))
+                            .frame(minWidth: 64, minHeight: CompanionSpacing.tapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(refreshing || mutation != nil)
+                    .accessibilityIdentifier("retry-connected-apps")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, CompanionSpacing.small)
+            }
             if credentialStoreUnreadable {
                 Section {
                     Label("Accounts could not be re-checked", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
-                    if statuses == nil {
-                        Text("Your computer could not open its credential store, so it cannot say which accounts are connected. Nothing has been disconnected — restarting StartupBot on your computer usually clears this.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text("Showing what was connected last time. Your computer could not open its credential store just now, so these could not be re-checked. Nothing has been disconnected — restarting StartupBot on your computer usually clears this.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text("Could not confirm this action. Refresh and check the source before trying again.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 
             if catalog?.configured == false, !credentialStoreUnreadable {
                 Section {
-                    ContentUnavailableView(
-                        "Connected apps need setup",
-                        systemImage: "link.badge.plus",
-                        description: Text("Configure Composio on your computer first. Provider credentials are never returned to this device.")
-                    )
+                    VStack(alignment: .leading, spacing: CompanionSpacing.small) {
+                        Label("App connections need setup", systemImage: "link.badge.plus").font(CompanionType.title)
+                        Text("Configure Composio on your computer first. Provider credentials are never returned to this device.")
+                            .font(CompanionType.content).foregroundStyle(.secondary)
+                    }.padding(.vertical, CompanionSpacing.tight)
                 }
             }
 
-            ForEach(cards) { card in
-                connectorSection(card)
+            let candidates = catalog?.cards ?? ConnectorDirectory.featured
+            let cards = linkedOnly ? candidates.filter { card in
+                guard let status = statuses?[card.slug] else { return false }
+                return status.connected || status.pending == true || !(status.accounts ?? []).isEmpty
+            } : candidates
+            let groups = ConnectorDirectory.groups(cards, query: query)
+            ForEach(groups, id: \.name) { group in
+                Section {
+                    ForEach(group.cards) { card in
+                        connectorRow(card).listRowInsets(ConnectorListStyle.rowInsets)
+                    }
+                } header: { connectorCategory(group.name) }
             }
-        }
-        .onAppear { ProductAnalytics.log(.connectors) }
-        .navigationTitle("Connected Apps")
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "Search apps")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("Refresh", systemImage: "arrow.clockwise") {
-                    Task { await refreshStatuses(showProgress: true) }
+            if groups.isEmpty, !loading, linkedOnly || session.apiEntryScope == nil || !ConnectorAPIMatches(query).any {
+                if linkedOnly && query.isEmpty {
+                    if !confirmedInventory { Label("Connection unknown", systemImage: "questionmark.circle") }
+                } else {
+                    Text("No matches", tableName: "ThreadShortcuts").font(CompanionType.title)
                 }
-                .disabled(refreshing)
             }
         }
-        .overlay { if loading { ProgressView() } }
+        .modifier(ConnectorListStyle())
+        .onAppear { visible = true; ProductAnalytics.log(.connectors) }
+        .onDisappear {
+            visible = false
+            retireInventory()
+            catalog = nil
+            loading = true
+            expanded = []
+        }
+        .overlay { if loading && catalog == nil { ProgressView() } }
         .task { await load() }
-        .refreshable { await refreshStatuses() }
+        .refreshable { await load() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await refreshStatuses() } }
+            if phase == .active {
+                Task { await load(statusOnly: catalog != nil) }
+            } else {
+                retireInventory()
+            }
+        }
+        .alert("Remove", isPresented: Binding(
+            get: { removing != nil && visible && session.connectorScope == scope },
+            set: { if !$0 { removing = nil } }
+        ), presenting: removing) { intent in
+            Button("Cancel", role: .cancel) { removing = nil }
+            Button("Remove", role: .destructive) {
+                removing = nil
+                removeAccount(intent)
+            }
+            .disabled(!canAuthorize || !permitsRemoval(intent))
+        } message: { intent in
+            Text(verbatim: [intent.card.label, intent.account.nonemptyAlias, intent.account.id]
+                .compactMap { $0 }.joined(separator: "\n"))
         }
         .alert("Account alias", isPresented: Binding(
-            get: { aliasCard != nil },
+            get: { visible && session.connectorScope == scope && aliasCard?.scope == scope },
             set: { if !$0 { aliasCard = nil } }
         )) {
             TextField("Work, Personal, Client…", text: $alias)
                 .textInputAutocapitalization(.words)
             Button("Cancel", role: .cancel) { aliasCard = nil }
             Button("Continue") {
-                guard let card = aliasCard else { return }
+                guard let intent = aliasCard, intent.scope == scope, session.connectorScope == scope else { return }
                 let value = String(alias.trimmingCharacters(in: .whitespacesAndNewlines).prefix(64))
                 aliasCard = nil
-                Task { await authorize(card, alias: value) }
+                startAuthorization(intent.card, alias: value)
             }
-            .disabled(alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(!canAuthorize || aliasCard.map { permits($0.card, additional: true) } != true ||
+                      alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         } message: {
-            Text("An alias makes the account explicit when an agent uses more than one \(aliasCard?.label ?? "app") account.")
+            Text("An alias makes the account explicit when an agent uses more than one \(aliasCard?.card.label ?? "app") account.")
         }
     }
 
     @ViewBuilder
-    private func connectorSection(_ card: ConnectorCard) -> some View {
+    private func connectorRow(_ card: ConnectorCard) -> some View {
         let status = statuses?[card.slug]
         let accounts = status?.accounts ?? []
         let isConnected = status?.connected == true
         let isPending = status?.pending == true
 
-        Section {
-            if statuses == nil {
+        VStack(alignment: .leading, spacing: CompanionSpacing.tight) {
+            HStack(spacing: CompanionSpacing.row) {
+                Button {
+                    if expanded.contains(card.slug) { expanded.remove(card.slug) }
+                    else { expanded.insert(card.slug) }
+                } label: {
+                    HStack(spacing: CompanionSpacing.row) {
+                        ConnectorMark(card: card)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(verbatim: card.label).font(CompanionType.content.weight(.medium)).foregroundStyle(.primary)
+                            Group {
+                                if !confirmedInventory { Text("Connection unknown") }
+                                else if isPending { Text("Connecting…") }
+                                else if isConnected { Text("Connected").foregroundStyle(.green) }
+                                else { Text("Not connected") }
+                            }.font(CompanionType.detail).foregroundStyle(.secondary)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(minHeight: CompanionSpacing.tapTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("catalog-card-" + card.slug)
+                if permits(card, additional: false) {
+                    Button {
+                        startAuthorization(card, alias: nil)
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.primary)
+                            .frame(minWidth: CompanionSpacing.tapTarget, minHeight: CompanionSpacing.tapTarget)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(!canAuthorize)
+                    .accessibilityLabel(Text("Connect"))
+                    .accessibilityIdentifier("catalog-connect-" + card.slug)
+                } else {
+                    Image(systemName: expanded.contains(card.slug) ? "chevron.up" : "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
+            }
+            if expanded.contains(card.slug) {
+            if !card.blurb.isEmpty {
+                Text(verbatim: card.blurb).font(CompanionType.detail).foregroundStyle(.secondary)
+            }
+            if !confirmedInventory {
                 Label("Connection unknown", systemImage: "questionmark.circle")
                     .foregroundStyle(.secondary)
             } else if accounts.isEmpty, !isConnected, !isPending {
-                Button("Connect \(card.label)", systemImage: "plus.circle") {
-                    Task { await authorize(card, alias: nil) }
-                }
-                .disabled(catalog?.configured != true)
+                Text("Not connected").foregroundStyle(.secondary)
             } else if accounts.isEmpty {
                 let statusLabel: LocalizedStringKey = isPending ? "Connecting…" : "Connected"
                 let statusSymbol = isPending ? "clock" : "checkmark.circle.fill"
@@ -135,50 +581,133 @@ struct ConnectedAppsView: View {
                         Spacer()
                         Image(systemName: account.isActive ? "checkmark.circle.fill" : "clock")
                             .foregroundStyle(account.isActive ? .green : .secondary)
+                        let intent = RemovalIntent(card: card, account: account, presentation: presentation)
+                        if permitsRemoval(intent) {
+                            Button(role: .destructive) { removing = intent } label: {
+                                Image(systemName: "minus.circle")
+                                    .frame(minWidth: CompanionSpacing.tapTarget, minHeight: CompanionSpacing.tapTarget)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Color.red)
+                            .disabled(!canAuthorize)
+                            .accessibilityLabel(Text("Remove"))
+                            .accessibilityValue(Text(verbatim: [card.label, account.nonemptyAlias, account.id]
+                                .compactMap { $0 }.joined(separator: ", ")))
+                            .accessibilityIdentifier("connector-disconnect-" + card.slug)
+                        }
                     }
                 }
 
                 Button("Add another account", systemImage: "person.crop.circle.badge.plus") {
                     alias = ""
-                    aliasCard = card
+                    aliasCard = AliasIntent(scope: scope, card: card)
                 }
-                .disabled(accounts.count >= 5)
+                .buttonStyle(.bordered)
+                .frame(minHeight: CompanionSpacing.tapTarget)
+                .disabled(!canAuthorize || !permits(card, additional: true))
             }
-        } header: {
-            HStack {
-                Text(card.label)
-                Spacer()
-                if isPending { Text("Connecting…") }
             }
-        } footer: {
-            Text(card.blurb)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func permitsRemoval(_ intent: RemovalIntent) -> Bool {
+        confirmedInventory && presentation == intent.presentation &&
+            catalog?.cards.filter({ $0.slug == intent.card.slug }) == [intent.card] &&
+            inventory?.permitsDisconnect(slug: intent.card.slug, account: intent.account) == true
+    }
+
+    private func removeAccount(_ intent: RemovalIntent) {
+        guard canAuthorize, permitsRemoval(intent) else { return }
+        let pending = ConnectorRemovalReadback(slug: intent.card.slug, accountID: intent.account.id)
+        readback = pending
+        Task { @MainActor in
+            let acknowledged = await session.disconnectConnectorAccount(intent.card, account: intent.account, in: scope) {
+                isCurrent(intent.presentation) && readback?.nonce == pending.nonce && permitsRemoval(intent)
+            }
+            guard session.connectorScope == scope, readback?.nonce == pending.nonce else { return }
+            readback?.acknowledged = acknowledged == true
+            // If inactive, the next onAppear or resume will perform this read. Never resend.
+            await load(statusOnly: catalog != nil)
         }
     }
 
-    private func load() async {
-        loading = true
-        defer { loading = false }
-        catalog = await session.loadConnectorCatalog()
-        await refreshStatuses()
-    }
-
-    private func refreshStatuses(showProgress: Bool = false) async {
-        if showProgress { refreshing = true }
-        defer { if showProgress { refreshing = false } }
-        guard let response = await session.loadAllConnectorStatuses() else { return }
-        credentialStoreUnreadable = !response.isAuthoritative
-        // An unreadable credential store is not evidence that an account has disconnected.
-        guard response.isAuthoritative else { return }
-        statuses = response.services
-    }
-
-    private func authorize(_ card: ConnectorCard, alias: String?) async {
-        guard let url = await session.authorizeConnector(card.slug, alias: alias) else { return }
-        guard await UIApplication.shared.open(url) else {
-            session.actionError = AppLanguage.message("The authorization page could not be opened. Try again after checking your browser restrictions.")
+    private func load(statusOnly: Bool = false) async {
+        let pending = readback
+        guard isCurrent(presentation),
+              ConnectorAuthorizationPolicy.canRefresh(active: mutation, confirming: pending?.confirming, refreshing: refreshing)
+        else { return }
+        // A refreshed status can change which operation is allowed even when the slug is identical.
+        retireInventory()
+        let token = presentation
+        refreshing = true
+        defer {
+            if presentation == token {
+                refreshing = false
+                loading = false
+                if let pending, isCurrent(token), readback?.nonce == pending.nonce {
+                    readback = nil
+                    if !pending.confirmed(by: inventory) {
+                        inventory = nil
+                        if session.actionError == nil {
+                            session.actionError = AppLanguage.message("Could not confirm this action. Refresh and check the source before trying again.")
+                        }
+                    }
+                }
+            }
+        }
+        if !statusOnly {
+            let fetched = await session.loadConnectorCatalog(in: scope)
+            guard isCurrent(token) else { return }
+            catalog = fetched
+        }
+        guard catalog != nil else {
+            inventory = nil
+            credentialStoreUnreadable = false
             return
         }
+        let response = await session.loadAllConnectorStatuses(in: scope)
+        guard isCurrent(token) else { return }
+        guard let response else {
+            aliasCard = nil; alias = ""
+            inventory = nil
+            credentialStoreUnreadable = false
+            return
+        }
+        credentialStoreUnreadable = !response.isAuthoritative || (response.configured && !response.confirmedInventory)
+        guard response.confirmedInventory else {
+            inventory = nil
+            aliasCard = nil
+            alias = ""
+            return
+        }
+        inventory = response
     }
+
+    private func startAuthorization(_ card: ConnectorCard, alias: String?) {
+        guard canAuthorize, permits(card, additional: alias != nil) else { return }
+        let token = presentation
+        let nonce = UUID()
+        authorization = nonce
+        Task { @MainActor in
+            defer { if authorization == nonce { authorization = nil } }
+            await session.openConnectorAuthorization(card.slug, alias: alias, in: scope, whilePresented: {
+                isCurrent(token) && authorization == nonce && permits(card, additional: alias != nil)
+            }, open: { url in
+                // Start synchronously on the main actor after the final scope/presentation check.
+                UIApplication.shared.open(url, options: [:]) { opened in
+                    guard !opened else { return }
+                    Task { @MainActor in
+                        if isCurrent(token) {
+                            session.actionError = AppLanguage.message("The authorization page could not be opened. Try again after checking your browser restrictions.")
+                        }
+                    }
+                }
+            })
+        }
+    }
+
 }
 
 private extension ConnectorAccount {

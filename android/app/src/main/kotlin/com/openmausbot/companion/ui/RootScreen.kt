@@ -130,9 +130,11 @@ fun CompanionRoot(
     val tapCoordinator = remember { NotificationTapCoordinator() }
     val resolution by tapCoordinator.resolution.collectAsState()
     var bondGeneration by rememberSaveable { mutableIntStateOf(0) }
+    val homeDrafts: HomeDraftModel = viewModel()
 
     LaunchedEffect(status) {
         if (NotificationTapCoordinator.leavesBond(status)) {
+            homeDrafts.clear()
             tapCoordinator.discardResolved()
             bondGeneration += 1
         }
@@ -232,6 +234,7 @@ fun CompanionRoot(
                             PairedScreen(
                                 resolution = resolution,
                                 bondGeneration = bondGeneration,
+                                homeDrafts = homeDrafts,
                                 onCommit = { held, navigator ->
                                     tapCoordinator.commit(held, navigator, session.connection.value?.id, onPendingTargetConsumed)
                                 },
@@ -294,9 +297,16 @@ internal fun notificationAuthorization(
 private fun PairedScreen(
     resolution: NotificationTapCoordinator.Resolution?,
     bondGeneration: Int,
+    homeDrafts: HomeDraftModel,
     onCommit: (NotificationTapCoordinator.Resolution, CompanionNavigator) -> Unit,
 ) {
     val navigator = rememberCompanionNavigator(bondGeneration)
+    val session = LocalCompanion.current.session
+    val hubState by session.state.collectAsState()
+    val hubConnection by session.connection.collectAsState()
+    val hubEpoch by session.clientEpoch.collectAsState()
+    val owner = hubState.homeOwner(hubConnection?.id, hubEpoch)
+    var hubTab by rememberSaveable(bondGeneration, hubEpoch) { mutableStateOf(HubTab.HOME) }
 
     LaunchedEffect(resolution?.generation) {
         val held = resolution ?: return@LaunchedEffect
@@ -306,7 +316,11 @@ private fun PairedScreen(
     BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
 
     when (val destination = navigator.current) {
-        Destination.Roster -> RosterScreen(navigator)
+        Destination.Roster -> key(hubEpoch) {
+            MobileHub(navigator, hubTab, { hubTab = it }, homeDrafts, bondGeneration, owner, hubState) {
+                hubTab == HubTab.HOME
+            }
+        }
         Destination.Settings -> SettingsScreen(
             onBack = navigator::pop,
             onOpenRoutines = { navigator.push(Destination.Routines) },

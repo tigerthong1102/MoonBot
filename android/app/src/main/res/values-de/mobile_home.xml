@@ -1,0 +1,12 @@
+<resources>
+    <string name="hub_home_icon">Startsymbol</string>
+    <string name="hub_home_neutral">Neutral</string>
+    <string name="hub_home_region">Region auswählen</string>
+    <string name="hub_home_local">Das Erscheinungsbild des Startsymbols bleibt auf diesem Gerät.</string>
+    <string name="hub_home_style">Architekturstil</string>
+    <string name="hub_home_auto_style">Automatischer Stil</string>
+    <string name="hub_home_title">Start</string>
+    <string name="hub_home_slogan">Bau dein Team aus AI Agents auf</string>
+    <string name="hub_home_ask">Ken fragen</string>
+    <string name="hub_home_connect">Verbinden</string>
+</resources>

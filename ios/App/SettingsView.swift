@@ -41,6 +41,7 @@ struct SettingsView: View {
                     NavigationLink { ConnectedComputersView() } label: {
                         Label("Computers", systemImage: "laptopcomputer")
                     }
+                    .accessibilityIdentifier("settings-computers")
                 }
             } else {
             Section("Computer") {
@@ -147,10 +148,13 @@ struct SettingsView: View {
                     }
                 }
 
-                NavigationLink { PhoneTwinChatView() } label: {
-                    Label { Text("On-device AI Twin", tableName: "PhoneTwin") } icon: {
-                        SettingsIcon(symbol: "iphone", color: .teal)
+                if session.isMobileAccount {
+                    NavigationLink { PhoneTwinChatView() } label: {
+                        Label { Text("AI Twin") } icon: {
+                            SettingsIcon(symbol: "sparkles", color: .teal)
+                        }
                     }
+                    .accessibilityIdentifier("settings-local-twin")
                 }
 
                 NavigationLink {
@@ -252,7 +256,7 @@ struct SettingsView: View {
                             ConnectedAppsView()
                         } label: {
                             Label {
-                                Text("Connected Apps")
+                                Text("Connect apps")
                             } icon: {
                                 SettingsIcon(symbol: "link", color: .blue)
                             }

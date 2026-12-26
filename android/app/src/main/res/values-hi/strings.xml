@@ -61,8 +61,8 @@
     <string name="ui_connect_a_computer">कंप्यूटर कनेक्ट करें</string>
     <string name="ui_connect_another_computer">एक और कंप्यूटर कनेक्ट करें</string>
     <string name="ui_connected">जुड़ा हुआ</string>
-    <string name="ui_connected_apps">जुड़े हुए ऐप</string>
-    <string name="ui_connected_apps_need_setup">जुड़े हुए ऐप सेट अप करें</string>
+    <string name="ui_connected_apps">ऐप जोड़ें</string>
+    <string name="ui_connected_apps_need_setup">ऐप कनेक्शन सेट अप करना बाकी है</string>
     <string name="ui_connecting">कनेक्ट हो रहा है…</string>
     <string name="ui_connection">कनेक्शन</string>
     <string name="ui_connection_unknown">कनेक्शन की स्थिति अज्ञात है</string>
@@ -140,7 +140,7 @@
     <string name="ui_next">आगे</string>
     <string name="ui_next_version">अगला संस्करण</string>
     <string name="ui_no_bots_yet">अभी कोई बॉट नहीं</string>
-    <string name="ui_no_connected_apps_are_available_from_this_computer">इस कंप्यूटर से कोई जुड़ा हुआ ऐप उपलब्ध नहीं है।</string>
+    <string name="ui_no_connected_apps_are_available_from_this_computer">इस कंप्यूटर से जोड़ने के लिए कोई ऐप उपलब्ध नहीं है।</string>
     <string name="ui_no_limit">कोई सीमा नहीं</string>
     <string name="ui_no_thread_matches">“%1$s” से मेल खाता कोई थ्रेड नहीं मिला।</string>
     <string name="ui_not_here">यहाँ नहीं</string>

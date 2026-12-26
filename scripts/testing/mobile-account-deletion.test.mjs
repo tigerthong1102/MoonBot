@@ -282,3 +282,45 @@ test("native deletion preflight is private, read-only and rechecks issuer and lo
    await denied(post(),401);
  } finally {await f.close()}
 });
+
+test("account closure purges agent, group and membership profiles and blocks re-enrolment",async()=>{
+ const f=await startMobileFixture();
+ try {
+   f.settings.accountDeletionReview=true;
+   const auth=async name=>{
+     const email=name+"@example.test";
+     await f.call("/code",null,{email});
+     return (await (await f.call("/login",null,{email,otp:"12345678",client:"companion"})).json()).token;
+   };
+   const a=await auth("alice"), b=await auth("bob");
+   const req=(token,path,body)=>fetch(f.url+path,{method:body?"POST":"GET",
+     headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:body&&JSON.stringify(body)});
+   async function populate(token,owner){
+     f.grant(owner);f.readyManagedKey(owner);
+     const chief=(await (await req(token,"/api/bots")).json()).bots[0];
+     const {bot}=await (await req(token,"/api/account-agents",{name:"Research",requestId:crypto.randomUUID()})).json();
+     const room=await req(token,"/api/account-groups",{name:"Team",memberIds:[chief.id,bot.id],requestId:crypto.randomUUID()});
+     expect(room.status).toBe(201);
+     const {group}=await room.json();
+     const consentPath="/api/account-groups/"+group.id+"/consent";
+     const initial=(await (await req(token,consentPath)).json());
+     const grant=await req(token,consentPath,{account:owner,version:initial.version,revision:initial.revision,accepted:true});
+     expect(grant.status).toBe(200);
+     const receipt=await grant.json(),consent={version:receipt.version,grantId:receipt.grantId};
+     expect((await req(token,"/api/account-groups/"+group.id+"/messages",{
+       threadId:group.threadId,text:"Fixture group conversation",sendId:crypto.randomUUID(),consent})).status).toBe(200);
+   }
+   await populate(a,"alice");await populate(b,"bob");
+   const {receipt}=await (await req(a,"/api/account-deletion/start",{account:"alice"})).json();
+   expect((await req(a,"/api/account-deletion/confirm",{account:"alice",receipt,otp:"12345678",
+     confirm:"erase-personal-gateway-data-and-request-account-review"})).status).toBe(202);
+   for(const table of ["mobile_account_agents","mobile_account_groups","mobile_account_group_members",
+        "mobile_account_group_threads","mobile_account_group_defaults","mobile_account_group_turns","mobile_account_group_scoped_consent"]){
+     expect(f.ledger.db.prepare("SELECT count(*) n FROM "+table+" WHERE owner='alice'").get().n).toBe(0);
+     expect(f.ledger.db.prepare("SELECT count(*) n FROM "+table+" WHERE owner='bob'").get().n).toBeGreaterThan(0);
+   }
+   expect((await req(a,"/api/account-agents")).status).toBe(401);
+   await f.call("/code",null,{email:"alice@example.test"});
+   expect((await f.call("/login",null,{email:"alice@example.test",otp:"12345678",client:"companion"})).status).toBe(403);
+ }finally{await f.close()}
+});

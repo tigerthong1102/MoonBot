@@ -61,8 +61,8 @@
     <string name="ui_connect_a_computer">Collega un computer</string>
     <string name="ui_connect_another_computer">Collega un altro computer</string>
     <string name="ui_connected">Collegato</string>
-    <string name="ui_connected_apps">App collegate</string>
-    <string name="ui_connected_apps_need_setup">App collegate da configurare</string>
+    <string name="ui_connected_apps">Collega le app</string>
+    <string name="ui_connected_apps_need_setup">Occorre configurare i collegamenti alle app</string>
     <string name="ui_connecting">Connessione…</string>
     <string name="ui_connection">Connessione</string>
     <string name="ui_connection_unknown">Connessione sconosciuta</string>
@@ -140,7 +140,7 @@
     <string name="ui_next">Avanti</string>
     <string name="ui_next_version">Versione successiva</string>
     <string name="ui_no_bots_yet">Ancora nessun bot</string>
-    <string name="ui_no_connected_apps_are_available_from_this_computer">Nessuna app collegata disponibile da questo computer.</string>
+    <string name="ui_no_connected_apps_are_available_from_this_computer">Non ci sono app da collegare da questo computer.</string>
     <string name="ui_no_limit">Nessun limite</string>
     <string name="ui_no_thread_matches">Nessuna conversazione corrisponde a «%1$s».</string>
     <string name="ui_not_here">Non qui</string>

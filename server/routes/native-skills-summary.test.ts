@@ -30,7 +30,13 @@ it("rejects non-owner/hosted/invisible/hidden/moved bots and arbitrary query/met
   expect((await invoke(deps, { kind: "loopback", scopes: ["admin", "client"] })).reply?.[0]).toBe(403);
   expect((await invoke(deps, { kind: "loopback", scopes: ["client"], trust: "service", companionDevice: "forged" })).reply?.[0]).toBe(403);
   expect((await invoke(deps, { kind: "loopback", scopes: ["client"], companionDevice: "client-only" })).reply?.[0]).toBe(403);
-  const account = { kind: "session", scopes: ["admin", "client"], via: "bearer", session: {} } as RequestAuth;
+  const account: RequestAuth = {
+    kind: "session", scopes: ["admin", "client"], via: "bearer",
+    session: {
+      id: "fixture-session", label: "Signed-in owner", tokenHash: "0".repeat(64),
+      scopes: ["admin", "client"], createdAt: 1, lastSeenAt: 2, expiresAt: Number.MAX_SAFE_INTEGER,
+    },
+  };
   expect((await invoke(deps, account)).reply?.[0]).toBe(403);
   expect((await invoke({ ...deps, localAvailable: false })).reply?.[0]).toBe(403);
   expect((await invoke({ ...deps, visibleBot: () => false })).reply?.[0]).toBe(404);

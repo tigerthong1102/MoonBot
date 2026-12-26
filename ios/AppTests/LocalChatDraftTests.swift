@@ -5,6 +5,133 @@ import CompanionCore
 
 final class LocalChatDraftTests: XCTestCase {
     @MainActor
+    func testHomeHandoffDoesNotSurviveClearingAccountHistoryWithReusedIdentifiers() {
+        let revision = UUID()
+        let history = UUID()
+        let context = HomeChatLaunch.Context(connectionID: "account", revision: revision,
+                                             botID: "chief", threadID: "thread", clearRevision: nil,
+                                             historyRevision: history)
+        XCTAssertTrue(context.matches(connectionID: "account", revision: revision,
+                                      botID: "chief", threadID: "thread", clearRevision: nil, historyRevision: history))
+        XCTAssertFalse(context.matches(connectionID: "account", revision: revision,
+                                       botID: "chief", threadID: "thread", clearRevision: nil, historyRevision: UUID()))
+        XCTAssertFalse(context.matches(connectionID: "account", revision: revision,
+                                       botID: "chief", threadID: "thread", clearRevision: nil))
+    }
+
+    @MainActor
+    func testHomeHandoffRequiresOriginalConnectionChiefThreadRevisionAndHistory() {
+        let revision = UUID()
+        let context = HomeChatLaunch.Context(connectionID: "account-a", revision: revision,
+                                             botID: "chief-a", threadID: "thread-a", clearRevision: 1)
+        XCTAssertTrue(context.matches(connectionID: "account-a", revision: revision,
+                                      botID: "chief-a", threadID: "thread-a", clearRevision: 1))
+        XCTAssertFalse(context.matches(connectionID: "account-b", revision: revision,
+                                       botID: "chief-a", threadID: "thread-a", clearRevision: 1))
+        XCTAssertFalse(context.matches(connectionID: "account-a", revision: UUID(),
+                                       botID: "chief-a", threadID: "thread-a", clearRevision: 1))
+        XCTAssertFalse(context.matches(connectionID: "account-a", revision: revision,
+                                       botID: "chief-b", threadID: "thread-a", clearRevision: 1))
+        XCTAssertFalse(context.matches(connectionID: "account-a", revision: revision,
+                                       botID: "chief-a", threadID: "thread-b", clearRevision: 1))
+        XCTAssertFalse(context.matches(connectionID: "account-a", revision: revision,
+                                       botID: "chief-a", threadID: "thread-a", clearRevision: 2))
+        XCTAssertFalse(context.matches(connectionID: "account-a", revision: revision,
+                                       botID: nil, threadID: nil, clearRevision: 1))
+    }
+
+    @MainActor
+    func testHomeHandoffConsumesTextOnceAndNeverAutomaticallySendsMergedDrafts() {
+        var consumed: [String] = []
+        let payload = HomeChatLaunch.Payload(text: "Xin chào Ken") { consumed.append($0) }
+        XCTAssertEqual(payload.take(), "Xin chào Ken")
+        XCTAssertNil(payload.take())
+        XCTAssertTrue(consumed.isEmpty)
+        payload.stage("Xin chào Ken")
+        payload.acknowledgeSend(submitted: "Xin chào Ken", ordinary: false)
+        payload.acknowledgeSend(submitted: "Different message", ordinary: true)
+        XCTAssertTrue(consumed.isEmpty)
+        payload.acknowledgeSend(submitted: "Xin chào Ken", ordinary: true)
+        payload.acknowledgeSend(submitted: "Xin chào Ken", ordinary: true)
+        XCTAssertEqual(consumed, ["Xin chào Ken"])
+        let abandoned = HomeChatLaunch.Payload(text: "private") { consumed.append($0) }
+        XCTAssertEqual(abandoned.take(), "private")
+        abandoned.discard()
+        abandoned.acknowledgeSend(submitted: "private", ordinary: true)
+        XCTAssertNil(abandoned.take())
+        XCTAssertEqual(consumed, ["Xin chào Ken"])
+        let fresh = HomeChatLaunch.combinedDraft(existing: "", incoming: "Xin chào Ken")
+        XCTAssertEqual(fresh.text, "Xin chào Ken")
+        XCTAssertTrue(fresh.send)
+        XCTAssertTrue(HomeChatLaunch.combinedDraft(existing: fresh.text, incoming: fresh.text).send)
+        let conflict = HomeChatLaunch.combinedDraft(existing: "Old draft", incoming: fresh.text)
+        XCTAssertEqual(conflict.text, "Old draft\n\nXin chào Ken")
+        XCTAssertFalse(conflict.send)
+        let merged = HomeChatLaunch.Payload(text: fresh.text) { consumed.append($0) }
+        XCTAssertEqual(merged.take(), fresh.text)
+        merged.stage(conflict.text)
+        merged.acknowledgeSend(submitted: "Old draft", ordinary: true)
+        XCTAssertEqual(consumed, [fresh.text])
+        merged.acknowledgeSend(submitted: conflict.text, ordinary: true)
+        XCTAssertEqual(consumed, [fresh.text, fresh.text])
+    }
+
+    @MainActor
+    func testHomeDraftRequiresReviewWhenChiefThreadOrHistoryChanges() {
+        let revision = UUID()
+        let original = HomeChatLaunch.Context(connectionID: "account", revision: revision,
+                                              botID: "chief", threadID: "thread-a", clearRevision: 1)
+        let next = HomeChatLaunch.Context(connectionID: "account", revision: revision,
+                                          botID: "chief", threadID: "thread-b", clearRevision: 1)
+        let cleared = HomeChatLaunch.Context(connectionID: "account", revision: revision,
+                                             botID: "chief", threadID: "thread-a", clearRevision: 2)
+        XCTAssertFalse(HomeChatLaunch.requiresReview(draft: "", bound: original, current: next))
+        XCTAssertFalse(HomeChatLaunch.requiresReview(draft: "draft", bound: original, current: original))
+        XCTAssertTrue(HomeChatLaunch.requiresReview(draft: "draft", bound: original, current: next))
+        XCTAssertTrue(HomeChatLaunch.requiresReview(draft: "draft", bound: original, current: cleared))
+        XCTAssertTrue(HomeChatLaunch.requiresReview(draft: "draft", bound: nil, current: original))
+    }
+
+    @MainActor
+    func testOnlyAuthoritativeLegacyMobileRootUsesKenDisplayTitle() {
+        typealias Launch = HomeChatLaunch
+        func title(_ value: String = "StartupBot", thread: String = "root", name: String = "Ken",
+                   role: String = "CEO", chief: Bool = true, mobile: Bool = true) -> String {
+            Launch.legacyRootDisplayTitle(value, threadID: thread, botID: "root", botName: name,
+                                         botTitle: role, isChief: chief, mobile: mobile)
+        }
+        XCTAssertEqual(title(), "Ken")
+        XCTAssertEqual(title("My tasks"), "My tasks")
+        XCTAssertEqual(title(thread: "child"), "StartupBot")
+        XCTAssertEqual(title(name: "My assistant"), "StartupBot")
+        XCTAssertEqual(title(role: "", chief: false), "StartupBot")
+        XCTAssertEqual(title(mobile: false), "StartupBot")
+    }
+
+    @MainActor
+    func testChatHeaderUsesSameCanonicalTitleWithoutChangingRoutes() throws {
+        let json = """
+        {"id":"root","threadId":"root","name":"Ken","title":"CEO","description":"","notifications":false,"color":"blue","unread":false,"chiefOfStaff":true,"modelSelection":{"instanceId":"test","model":"test"},"createdAt":0,"tasks":[{"threadId":"root","title":"StartupBot","createdAt":0},{"threadId":"child","title":"StartupBot","createdAt":0},{"threadId":"custom","title":"Custom project","createdAt":0}]}
+        """
+        let bot = try JSONDecoder().decode(Bot.self, from: Data(json.utf8))
+        let root = Chat.bot(bot)
+        XCTAssertEqual(ChatView.displayedThreadTitle(root, mobile: true), "Ken")
+        XCTAssertEqual(root.threadTitle, "StartupBot")
+        XCTAssertEqual(root.threadId, "root")
+        XCTAssertEqual(ChatView.displayedThreadTitle(root, mobile: false), "StartupBot")
+        let child = Chat.bot(try XCTUnwrap(bot.projected(forThread: "child")))
+        XCTAssertEqual(ChatView.displayedThreadTitle(child, mobile: true), "StartupBot")
+        let custom = Chat.bot(try XCTUnwrap(bot.projected(forThread: "custom")))
+        XCTAssertEqual(ChatView.displayedThreadTitle(custom, mobile: true), "Custom project")
+        var renamed = bot
+        renamed.name = "Custom assistant"
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(renamed), mobile: true), "StartupBot")
+        var ambiguous = bot
+        ambiguous.chiefOfStaff = false
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(ambiguous), mobile: true), "StartupBot")
+    }
+
+    @MainActor
     func testPermissionContinuesOnlyTheOriginalSendOnce() throws {
         typealias Approval = ChatView.SendApproval
         let revision = UUID()

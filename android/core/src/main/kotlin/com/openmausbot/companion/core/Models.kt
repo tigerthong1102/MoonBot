@@ -1021,6 +1021,18 @@ object ConnectedAppsRules {
     const val MAX_ACCOUNTS_PER_CONNECTOR = 5
     const val PRIMARY_ACCOUNT_LABEL = "Primary account"
 
+    private val toolkit = Regex("[A-Za-z0-9_-]{1,128}")
+    private val accountID = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
+    private val pendingStates = setOf("PENDING", "INITIALIZING", "INITIATED")
+
+    private fun pending(status: String?): Boolean = status != null && status.trim().uppercase() in pendingStates
+
+    internal fun changing(service: ConnectorStatus): Boolean =
+        service.pending == true || pending(service.status) || service.accounts.orEmpty().any { pending(it.status) }
+
+    internal fun validDisconnectTarget(slug: String, account: ConnectorAccount): Boolean =
+        toolkit.matches(slug) && accountID.matches(account.id) && account.status.isNotBlank() && !pending(account.status)
+
     val firstAccountAlias: String? = null
 
     fun additionalAccountAlias(input: String): String? =
@@ -1040,6 +1052,7 @@ data class ConnectorCard(
     val blurb: String,
     val logo: String? = null,
     val domain: String? = null,
+    val categories: List<String>? = null,
 ) {
     val id: String get() = slug
 }
@@ -1063,6 +1076,7 @@ data class ConnectorStatus(
     val pending: Boolean? = null,
     val status: String? = null,
     val accounts: List<ConnectorAccount>? = null,
+    val own: Boolean? = null,
 )
 
 @Serializable
@@ -1079,7 +1093,32 @@ data class ConnectorStatuses(
     val services: Map<String, ConnectorStatus>,
 
     val credentialStore: String? = null,
+    val inventoryComplete: Boolean? = null,
+    val accountDisconnectScope: String? = null,
+    val ownApps: Boolean? = null,
 ) {
+    /** A personal app on older hosts could revoke the entire service even on the account route. */
+    private fun supportsDisconnect(slug: String, account: ConnectorAccount): Boolean =
+        configured && credentialStore == "ok" && inventoryComplete == true &&
+            accountDisconnectScope == "account-v1" && ownApps != true && services.values.none { it.own == true } &&
+            ConnectedAppsRules.validDisconnectTarget(slug, account)
+
+    fun permitsDisconnect(slug: String, account: ConnectorAccount): Boolean {
+        if (!supportsDisconnect(slug, account)) return false
+        val service = services[slug] ?: return false
+        if (ConnectedAppsRules.changing(service) || service.accounts?.singleOrNull { it.id == account.id } != account) return false
+        return services.none { (other, state) -> other != slug && state.accounts?.any { it.id == account.id } == true }
+    }
+
+    /** A receipt alone cannot confirm that the account is gone from a still-authoritative inventory. */
+    fun confirmsDisconnect(slug: String, account: ConnectorAccount): Boolean {
+        if (!supportsDisconnect(slug, account) ||
+            services.values.any { service -> service.accounts?.any { it.id == account.id } == true }) return false
+        val service = services[slug] ?: return true
+        val rows = service.accounts ?: return false
+        return !ConnectedAppsRules.changing(service) && service.connected == rows.any { it.isActive }
+    }
+
     /** `credentialStore: "unavailable"` means the connected-account inventory is unknown, even if `services` is empty. */
     val isAuthoritative: Boolean
         get() = credentialStore != "unavailable"

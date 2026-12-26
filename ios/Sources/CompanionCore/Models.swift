@@ -1338,6 +1338,7 @@ public struct ConnectorCard: Codable, Hashable, Identifiable, Sendable {
     public var blurb: String
     public var logo: String?
     public var domain: String?
+    public var categories: [String]?
     public var id: String { slug }
 }
 
@@ -1354,6 +1355,7 @@ public struct ConnectorAccount: Codable, Hashable, Identifiable, Sendable {
 }
 
 public struct ConnectorStatus: Codable, Hashable, Sendable {
+    public var own: Bool?
     public var connected: Bool
     public var pending: Bool?
     public var status: String?
@@ -1374,6 +1376,43 @@ public struct ConnectorStatuses: Codable, Sendable {
     /// field. Read it through `isAuthoritative`; nothing should compare it
     /// directly.
     public var credentialStore: String?
+    public var inventoryComplete: Bool?
+    public var ownApps: Bool?
+    public var accountDisconnectScope: String?
+
+    /// Older hosts may interpret a single-account action as a service-wide change.
+    public var supportsAccountDisconnect: Bool {
+        confirmedInventory && accountDisconnectScope == "account-v1" && ownApps != true &&
+            !services.values.contains(where: { $0.own == true })
+    }
+
+    public func permitsDisconnect(slug: String, account: ConnectorAccount) -> Bool {
+        guard supportsAccountDisconnect, CompanionClient.validConnectorSlug(slug),
+              CompanionClient.validConnectorAccountID(account.id),
+              !services.contains(where: { $0.key != slug && $0.value.accounts?.contains(where: { $0.id == account.id }) == true }),
+              let service = services[slug], service.pending != true,
+              let rows = service.accounts, rows.filter({ $0.id == account.id }) == [account] else { return false }
+        let pending = ["PENDING", "INITIATED", "INITIALIZING"]
+        let state = account.status.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return !state.isEmpty && !pending.contains(state) &&
+            !pending.contains(service.status?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? "")
+    }
+
+    public func confirmsDisconnect(slug: String, accountID: String) -> Bool {
+        guard supportsAccountDisconnect, CompanionClient.validConnectorSlug(slug),
+              CompanionClient.validConnectorAccountID(accountID),
+              !services.values.contains(where: { $0.accounts?.contains(where: { $0.id == accountID }) == true }) else { return false }
+        guard let service = services[slug] else { return true }
+        guard service.pending != true, let rows = service.accounts,
+              !service.connected || rows.contains(where: { $0.isActive }) else { return false }
+        return !rows.contains { $0.id == accountID }
+    }
+
+    /// Legacy responses remain decodable. Mutations and current account labels
+    /// require positive confirmation of both store health and inventory scope.
+    public var confirmedInventory: Bool {
+        configured && credentialStore == "ok" && inventoryComplete == true
+    }
 
     /// `credentialStore: "unavailable"` means the connected-account inventory is unknown, including when `services` is empty.
     public var isAuthoritative: Bool {

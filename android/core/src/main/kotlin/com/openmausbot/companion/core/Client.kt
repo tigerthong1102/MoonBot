@@ -395,11 +395,45 @@ class CompanionClient(
         } catch (error: Exception) { throw APIError.Transport("Invalid data response.", error) }
     }
 
-    suspend fun connectorCatalog(): ConnectorCatalog =
-        send(makeRequest("GET", "/api/connectors/catalog"))
+    private fun requireConnectorAccess() {
+        if (connection.isMobileAccount || token.isNullOrBlank() || token.startsWith("sb_mobile_") ||
+            (connection.pairedWithServer && (!token.startsWith("omb_sess_") ||
+                connection.serverScopes?.contains("admin") != true))) throw APIError.BadUrl
+    }
 
-    suspend fun allConnectorStatuses(): ConnectorStatuses =
-        send(makeRequest("GET", "/api/connectors/connected"))
+    suspend fun connectorCatalog(confirm: suspend () -> Unit = {}): ConnectorCatalog {
+        requireConnectorAccess()
+        return send(makeRequest("GET", "/api/connectors/catalog").newBuilder()
+            .header("Cache-Control", "no-cache").build(), pairedMetadataClient, beforeDispatch = confirm)
+    }
+
+    suspend fun allConnectorStatuses(confirm: suspend () -> Unit = {}): ConnectorStatuses {
+        requireConnectorAccess()
+        return send(makeRequest("GET", "/api/connectors/connected").newBuilder()
+            .header("Cache-Control", "no-cache").build(), pairedMetadataClient, beforeDispatch = confirm)
+    }
+
+    /** Re-verify the displayed offer and the exact account after confirmation. Never delete a toolkit. */
+    internal suspend fun disconnectConnectorAccount(
+        card: ConnectorCard, account: ConnectorAccount, confirm: suspend () -> Unit,
+    ): Boolean {
+        requireConnectorAccess()
+        if (!ConnectedAppsRules.validDisconnectTarget(card.slug, account)) throw APIError.BadUrl
+        val catalog = connectorCatalog(confirm)
+        if (!catalog.configured || catalog.cards.singleOrNull { it.slug == card.slug } != card) return false
+        if (!allConnectorStatuses(confirm).permitsDisconnect(card.slug, account)) return false
+        // A response can be lost after the host has already committed. Even a 503 must not replay the DELETE.
+        val once = object : RequestBody() {
+            override fun contentType(): okhttp3.MediaType? = null
+            override fun contentLength(): Long = 0
+            override fun isOneShot(): Boolean = true
+            override fun writeTo(sink: okio.BufferedSink) = Unit
+        }
+        val path = "/api/connectors/${card.slug}/accounts/${account.id}"
+        val receipt = send<JsonObject>(makeRequest("DELETE", path, rawBody = once), nativeDataClient,
+            beforeDispatch = confirm)
+        return receipt["removed"] == JsonPrimitive(1)
+    }
 
     suspend fun image(threadId: String, messageId: String): ByteArray {
         val raw = perform(makeRequest("GET", "/api/threads/${segment(threadId)}/messages/${segment(messageId)}/image"))
@@ -441,9 +475,9 @@ class CompanionClient(
         )
     }
 
-    suspend fun avatar(path: String): ByteArray {
+    suspend fun avatar(path: String, confirm: suspend () -> Unit = {}): ByteArray {
         if (!validAvatarPath(path)) throw APIError.BadUrl
-        val raw = perform(makeRequest("GET", path))
+        val raw = perform(makeRequest("GET", path), pairedMetadataClient, beforeDispatch = confirm)
         check(raw)
         return raw.data
     }
@@ -474,6 +508,97 @@ class CompanionClient(
 
     suspend fun overview(botId: String): BotOverview =
         send(makeRequest("GET", "/api/bots/${segment(botId)}/overview"))
+
+    private fun workspaceMetadata(path: String): Request {
+        if (connection.isMobileAccount || token.isNullOrBlank() || token.startsWith("sb_mobile_") ||
+            (connection.pairedWithServer && (!token.startsWith("omb_sess_") ||
+                connection.serverScopes?.contains("admin") != true))) throw APIError.BadUrl
+        return makeRequest("GET", path).newBuilder().header("Cache-Control", "no-cache, no-store").build()
+    }
+
+    suspend fun workspaceSkills(botId: String, beforeDispatch: suspend () -> Unit = {}): WorkspaceSkills =
+        send(workspaceMetadata("/api/bots/${safeRouteId(botId)}/skills"), pairedMetadataClient, beforeDispatch = beforeDispatch)
+
+    suspend fun workspaceMemoryCapacity(botId: String, beforeDispatch: suspend () -> Unit = {}): WorkspaceMemoryCapacity =
+        send(workspaceMetadata("/api/bots/${safeRouteId(botId)}/memory/capacity"), pairedMetadataClient, beforeDispatch = beforeDispatch)
+
+    suspend fun workspaceVaultIndex(beforeDispatch: suspend () -> Unit = {}): WorkspaceVaultIndex =
+        send(workspaceMetadata("/api/vault"), pairedMetadataClient, beforeDispatch = beforeDispatch)
+
+    private suspend inline fun <reified T> accountRequest(
+        request: Request, noinline confirm: suspend () -> Unit,
+    ): T = send(request.newBuilder().header("Cache-Control", "no-cache, no-store").build(),
+        nativeDataClient, beforeDispatch = confirm)
+
+    suspend fun accountAgentCapabilities(confirm: suspend () -> Unit = {}): AccountAgentCapabilities =
+        accountRequest(makeRequest("GET", "/api/account-agents", query = listOf("messages" to "1")), confirm)
+
+    suspend fun accountGroups(confirm: suspend () -> Unit = {}): AccountGroups =
+        accountRequest(makeRequest("GET", "/api/account-groups"), confirm)
+
+    suspend fun createAccountAgent(input: AccountCreateAgent, confirm: suspend () -> Unit = {}): Bot {
+        require(AccountAgentRules.name(input.name) == input.name && AccountAgentRules.id(input.requestId))
+        return accountRequest<CreatedBot>(makeRequest("POST", "/api/account-agents",
+            body = jsonBody("name" to input.name, "requestId" to input.requestId)), confirm).bot
+    }
+
+    suspend fun createAccountGroup(input: AccountCreateGroup, confirm: suspend () -> Unit = {}): AccountGroup {
+        require(AccountAgentRules.name(input.name) == input.name && AccountAgentRules.id(input.requestId) &&
+            AccountAgentRules.members(input.memberIds) && input.responderId in input.memberIds)
+        return accountRequest<AccountCreatedGroup>(makeRequest("POST", "/api/account-groups", body = buildJsonObject {
+            put("name", input.name)
+            put("requestId", input.requestId)
+            put("memberIds", JsonArray(input.memberIds.map(::JsonPrimitive)))
+            put("defaultResponderId", input.responderId)
+        }), confirm).group
+    }
+
+    suspend fun accountGroupPage(
+        id: String, before: String? = null, around: String? = null, confirm: suspend () -> Unit = {},
+    ): AccountGroupPage {
+        require(AccountAgentRules.id(id) && (around == null || before == null && AccountAgentRules.id(around)))
+        return accountRequest(makeRequest("GET", "/api/account-groups/$id/messages", query =
+            listOfNotNull("limit" to if (around == null) "50" else "1", before?.let { "before" to it },
+                around?.let { "around" to it })), confirm)
+    }
+
+    suspend fun accountGroupConsent(groupId: String, confirm: suspend () -> Unit = {}): AccountGroupConsent {
+        require(AccountAgentRules.id(groupId))
+        return accountRequest<AccountGroupConsent>(makeRequest("GET", "/api/account-groups/$groupId/consent"), confirm)
+            .also { require(it.matches(it.account, groupId)) }
+    }
+
+    suspend fun decideAccountGroupConsent(groupId: String, expected: AccountGroupConsent, accepted: Boolean,
+                                           confirm: suspend () -> Unit = {}): AccountGroupConsent {
+        require(expected.matches(expected.account, groupId))
+        return accountRequest<AccountGroupConsent>(makeRequest("POST", "/api/account-groups/$groupId/consent", body = buildJsonObject {
+            put("account", expected.account)
+            put("version", expected.version)
+            put("revision", expected.revision)
+            put("accepted", accepted)
+        }), confirm).also { require(it.matches(expected.account, groupId)) }
+    }
+
+    suspend fun sendAccountGroup(input: AccountGroupSend, consent: AccountGroupConsentGrant,
+                                 confirm: suspend () -> Unit = {}): Boolean {
+        require(listOf(input.groupId, input.threadId, input.responderId, input.sendId).all(AccountAgentRules::id) &&
+            AccountAgentRules.text(input.text) && consent.valid())
+        val receipt: AccountGroupReceipt = accountRequest(makeRequest("POST", "/api/account-groups/${input.groupId}/messages",
+            body = buildJsonObject {
+                put("threadId", input.threadId)
+                put("text", input.text)
+                put("sendId", input.sendId)
+                put("responderId", input.responderId)
+                put("consent", CompanionJson.encodeToJsonElement(AccountGroupConsentGrant.serializer(), consent))
+            }), confirm)
+        return receipt.ok && receipt.threadId == input.threadId
+    }
+
+    suspend fun interruptAccountGroup(input: AccountGroupSend, confirm: suspend () -> Unit = {}): Boolean {
+        require(listOf(input.groupId, input.threadId, input.sendId).all(AccountAgentRules::id))
+        return accountRequest<AccountInterruptReceipt>(makeRequest("POST", "/api/account-groups/${input.groupId}/interrupt",
+            body = jsonBody("threadId" to input.threadId, "turnId" to input.sendId)), confirm).ok
+    }
 
     suspend fun createBot(language: String = Locale.getDefault().toLanguageTag()): Bot = send<CreatedBot>(makeRequest("POST", "/api/bots")
         .newBuilder().header("Accept-Language", language).build()).bot
@@ -509,7 +634,13 @@ class CompanionClient(
         ).bot
     }
 
-    suspend fun uploadImage(data: ByteArray, mime: String, uploadId: String? = null): String {
+    private val guardedUploadClient by lazy {
+        uploadClient.newBuilder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
+    }
+
+    suspend fun uploadImage(
+        data: ByteArray, mime: String, uploadId: String? = null, beforeDispatch: (suspend () -> Unit)? = null,
+    ): String {
         if (!validUploadId(uploadId)) throw APIError.BadUrl
         val normalized = mime.lowercase()
         if (normalized !in AVATAR_MIME_TYPES || data.size > AVATAR_MAX_BYTES) {
@@ -522,7 +653,8 @@ class CompanionClient(
                 query = uploadId?.let { listOf("uploadId" to it) }.orEmpty(),
                 rawBody = data.toRequestBody(normalized.toMediaType()),
             ),
-            uploadClient,
+            if (beforeDispatch == null) uploadClient else guardedUploadClient,
+            beforeDispatch = { beforeDispatch?.invoke() },
         )
         if (!validUploadedPath(saved.path)) {
             throw APIError.Transport("The uploaded image could not be used.")
@@ -537,7 +669,10 @@ class CompanionClient(
         return "/api/attachments/$name"
     }
 
-    suspend fun uploadFile(data: ByteArray, name: String, mime: String, uploadId: String? = null): UploadedFile {
+    suspend fun uploadFile(
+        data: ByteArray, name: String, mime: String, uploadId: String? = null,
+        beforeDispatch: (suspend () -> Unit)? = null,
+    ): UploadedFile {
         if (!validUploadId(uploadId)) throw APIError.BadUrl
         val displayName = name.substringAfterLast('/').substringAfterLast('\\').trim()
         val normalized = mime.lowercase()
@@ -555,7 +690,8 @@ class CompanionClient(
                 },
                 rawBody = data.toRequestBody(normalized.toMediaType()),
             ),
-            uploadClient,
+            if (beforeDispatch == null) uploadClient else guardedUploadClient,
+            beforeDispatch = { beforeDispatch?.invoke() },
         )
         val returnedName = saved.name.trim()
         if (!validUploadedPath(saved.path) || !validUploadedName(returnedName)) {
@@ -760,7 +896,9 @@ class CompanionClient(
         }
     }
 
-    suspend fun send(text: String, to: MessageDestination, sendId: String): SendReceipt {
+    suspend fun send(
+        text: String, to: MessageDestination, sendId: String, beforeDispatch: (suspend () -> Unit)? = null,
+    ): SendReceipt {
         val route = when (to) {
             is MessageDestination.Bot -> "/api/bots/${safeRouteId(to.id)}/messages"
             is MessageDestination.Room -> "/api/groups/${safeRouteId(to.id)}/messages"
@@ -774,7 +912,7 @@ class CompanionClient(
                 put("threadId", to.threadId)
                 put("sendId", sendId)
             },
-        ))
+        ), beforeDispatch)
     }
 
     // Quotes and notes must never follow another origin or be replayed by the transport.
@@ -819,16 +957,18 @@ class CompanionClient(
         sendUnit(makeRequest("POST", "/api/bots/${segment(botId)}/always-allow", body = jsonBody("allowKey" to key, "threadId" to threadId)))
     }
 
-    suspend fun authorizeConnector(slug: String, alias: String?): URI {
+    suspend fun authorizeConnector(slug: String, alias: String?, confirm: suspend () -> Unit = {}): URI {
+        requireConnectorAccess()
         if (!validConnectorSlug(slug)) throw APIError.BadUrl
         val body = ConnectedAppsRules.trimmedAlias(alias)?.let { jsonBody("alias" to it) }
         val response = send<ConnectorAuthorizationResponse>(makeRequest(
             "POST",
             "/api/connectors/$slug/authorize",
             body = body,
-        ))
+        ), nativeDataClient, beforeDispatch = confirm)
         val url = runCatching { URI(response.url) }.getOrNull()
-        if (url == null || !url.scheme.equals("https", ignoreCase = true) || url.host.isNullOrEmpty()) {
+        if (url == null || !url.scheme.equals("https", ignoreCase = true) || url.host.isNullOrEmpty() ||
+            url.rawUserInfo != null || (url.port != -1 && url.port !in 1..65535)) {
             throw APIError.BadUrl
         }
         return url
@@ -1299,7 +1439,8 @@ class CompanionClient(
         return send(makeRequest("GET", "/api/account-history", query = query))
     }
 
-    suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))
+    suspend fun mobileHistoryScope(confirm: suspend () -> Unit = {}): MobileHistoryScope =
+        accountRequest(makeRequest("GET", "/api/mobile-history"), confirm)
 
     suspend fun setDraftPrompts(scope: MobileHistoryScope, enabled: Boolean): MobileHistoryScope =
         send(makeRequest("POST", "/api/mobile-history/draft-prompts", body = buildJsonObject {
@@ -1462,17 +1603,24 @@ class CompanionClient(
         check(raw)
     }
 
-    private suspend fun sendForReceipt(request: Request): SendReceipt {
+    private suspend fun sendForReceipt(
+        request: Request, beforeDispatch: (suspend () -> Unit)? = null,
+    ): SendReceipt {
+        val base = if (beforeDispatch == null) actionClient else nativeDataClient
         val client = if (token?.startsWith("sb_mobile_") == true) {
-            actionClient.newBuilder().callTimeout(120, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
-        } else actionClient
-        val raw = perform(request, client)
+            base.newBuilder().callTimeout(120, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
+        } else base
+        val raw = perform(request, client, beforeDispatch = { beforeDispatch?.invoke() })
         check(raw)
         return try {
-            CompanionJson
-                .decodeFromString<SendReceiptBody>(raw.data.toString(Charsets.UTF_8))
-                .receipt()
-        } catch (_: SerializationException) {
+            val data = raw.data.toString(Charsets.UTF_8)
+            if (beforeDispatch != null) {
+                val body = CompanionJson.decodeFromString<JsonObject>(data)
+                if (body["ok"] != JsonPrimitive(true)) throw APIError.Transport("Unconfirmed message receipt.")
+            }
+            CompanionJson.decodeFromString<SendReceiptBody>(data).receipt()
+        } catch (error: SerializationException) {
+            if (beforeDispatch != null) throw APIError.Transport("Unconfirmed message receipt.", error)
             SendReceipt.Sent(threadId = null, steered = false)
         }
     }

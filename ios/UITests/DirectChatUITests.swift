@@ -50,5 +50,20 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertEqual(app.textFields["direct-chat-model"].placeholderValue, "claude-haiku-4-5")
         XCTAssertTrue(app.secureTextFields["direct-chat-key"].exists)
         XCTAssertTrue(app.textFields["direct-chat-model"].exists)
+
+        // An example is only a placeholder. Supplying a key alone cannot pick a paid model.
+        let key = app.secureTextFields["direct-chat-key"]
+        let model = app.textFields["direct-chat-model"]
+        let save = app.buttons["direct-chat-save"]
+        key.tap()
+        key.typeText("short")
+        XCTAssertFalse(save.isEnabled)
+        model.tap()
+        model.typeText("claude-haiku-4-5")
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(app.staticTexts["Check your API key and model ID."].waitForExistence(timeout: 5))
+        XCTAssertTrue(key.exists)
+        XCTAssertTrue(model.exists)
     }
 }

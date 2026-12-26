@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">ऐप या प्लगइन कनेक्ट करें</string>
+    <string name="mobile_connect_app_id">ऐप आईडी</string>
+    <string name="mobile_connect_company_code">कंपनी कोड</string>
+    <string name="mobile_connect_access_code">कनेक्शन कोड</string>
+    <string name="mobile_connect_test">कनेक्शन जाँचें</string>
+    <string name="mobile_connect_disclosure">ऐक्सेस की पुष्टि के लिए कोड एक बार MISA को भेजे जाएँगे। कोड और टोकन सेव नहीं होंगे।</string>
+    <string name="mobile_connect_verified">ऐक्सेस की पुष्टि हो गई। कुछ भी सेव नहीं किया गया।</string>
+    <string name="mobile_connect_failed">ऐक्सेस की पुष्टि नहीं हो सकी। कोड जाँचकर दोबारा कोशिश करें।</string>
+    <string name="mobile_connect_productivity">उत्पादकता</string>
+    <string name="mobile_connect_developer_tools">डेवलपर टूल</string>
+    <string name="mobile_connect_communication">संचार</string>
+    <string name="mobile_connect_files">फ़ाइलें</string>
+    <string name="mobile_connect_sales_and_crm">बिक्री और CRM</string>
+    <string name="mobile_connect_design">डिज़ाइन</string>
+    <string name="mobile_connect_social">सोशल</string>
+    <string name="mobile_connect_marketing">मार्केटिंग</string>
+    <string name="mobile_connect_analytics">विश्लेषण</string>
+    <string name="mobile_connect_automation">स्वचालन</string>
+    <string name="mobile_connect_other_apps">अन्य ऐप्स</string>
+    <string name="mobile_connect_finance">वित्त</string>
+    <string name="mobile_connect_computer_only">सिर्फ़ कंप्यूटर पर</string>
+    <string name="mobile_connect_needs_pairing">पेयर करना होगा</string>
+    <string name="mobile_connect_not_connected">कनेक्ट नहीं है</string>
+    <string name="mobile_connect_connect_to_your_computer">अपने कंप्यूटर से कनेक्ट करें</string>
+</resources>

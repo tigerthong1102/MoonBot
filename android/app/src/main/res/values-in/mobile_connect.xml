@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">Hubungkan aplikasi atau plugin</string>
+    <string name="mobile_connect_app_id">ID aplikasi</string>
+    <string name="mobile_connect_company_code">Kode perusahaan</string>
+    <string name="mobile_connect_access_code">Kode koneksi</string>
+    <string name="mobile_connect_test">Uji koneksi</string>
+    <string name="mobile_connect_disclosure">Kode dikirim sekali ke MISA untuk memverifikasi akses. Kode dan token tidak disimpan.</string>
+    <string name="mobile_connect_verified">Akses terverifikasi. Tidak ada yang disimpan.</string>
+    <string name="mobile_connect_failed">Akses tidak dapat diverifikasi. Periksa kode lalu coba lagi.</string>
+    <string name="mobile_connect_productivity">Produktivitas</string>
+    <string name="mobile_connect_developer_tools">Alat pengembang</string>
+    <string name="mobile_connect_communication">Komunikasi</string>
+    <string name="mobile_connect_files">File</string>
+    <string name="mobile_connect_sales_and_crm">Penjualan dan CRM</string>
+    <string name="mobile_connect_design">Desain</string>
+    <string name="mobile_connect_social">Sosial</string>
+    <string name="mobile_connect_marketing">Pemasaran</string>
+    <string name="mobile_connect_analytics">Analitik</string>
+    <string name="mobile_connect_automation">Otomatisasi</string>
+    <string name="mobile_connect_other_apps">Lainnya</string>
+    <string name="mobile_connect_finance">Keuangan</string>
+    <string name="mobile_connect_computer_only">Hanya di komputer</string>
+    <string name="mobile_connect_needs_pairing">Perlu disandingkan</string>
+    <string name="mobile_connect_not_connected">Tidak terhubung</string>
+    <string name="mobile_connect_connect_to_your_computer">Hubungkan ke komputer Anda</string>
+</resources>

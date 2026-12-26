@@ -88,6 +88,8 @@ const VAULT_ITEM = (collection: string) =>
 
 // Keep these bounded, paired JSON responses private until the caller is checked again.
 const PAIRED_REPLIES: ReadonlyArray<{ method: string; path: RegExp }> = [
+  // Search hits contain conversation text. Recheck the device before releasing the response.
+  { method: "GET", path: /^\/api\/search$/ },
   // Cached-only, sanitized diagnostics. The harness requires a paired owner/admin.
   { method: "GET", path: /^\/api\/provider-diagnostics$/ },
   { method: "POST", path: /^\/api\/bots\/[\w-]+\/messages\/file-comment$/ }, // one scoped native file review; harness must verify its snapshot
@@ -275,7 +277,6 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "POST", path: /^\/api\/threads\/[\w-]+\/messages\/[\w-]+\/reactions$/ },
   { method: "GET", path: /^\/api\/threads\/[\w-]+\/export$/ },
   { method: "POST", path: /^\/api\/threads\/[\w-]+\/respond$/ },
-  { method: "GET", path: /^\/api\/search$/ },
 
   // Upload is image-only and capped by the harness; GET is a single generated
   // filename, never a path.

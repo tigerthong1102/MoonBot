@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createCipheriv, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,13 +6,13 @@ import { join } from "node:path";
 import { Ledger, catalog } from "../../apps/ai-pilot/ledger.mjs";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 
-export async function startMobileFixture({ mobileOrigin = "https://mobile.example.test", mobileReminderEditing = false, openLedger = file => new Ledger(file) } = {}) {
+export async function startMobileFixture({ mobileOrigin = "https://mobile.example.test", mobileReminderEditing = false, accountWorkspaceMetadataPreview = true, accountWorkspaceConversationEnabled = true, openLedger = file => new Ledger(file) } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "startupbot-mobile-"));
   const file = join(dir, "pilot.sqlite");
   let ledger = openLedger(file);
   const config = catalog(new URL("../../apps/ai-pilot/catalog.example.json", import.meta.url));
   config.managedLimits = { enabled:true, dailyMicros:1000000, monthlyMicros:2000000, requestsPerMinute:10, concurrent:2 };
-  const settings = { origin:"http://127.0.0.1", accountOrigin:"https://account.example.test", mobileOrigin, mobileReminderEditing,
+  const settings = { origin:"http://127.0.0.1", accountOrigin:"https://account.example.test", mobileOrigin, mobileReminderEditing, accountWorkspaceMetadataPreview, accountWorkspaceConversationEnabled,
     catalog:join(dir, "catalog.json"), masterKey:randomBytes(32).toString("base64"), managementKey:"fixture-only" };
   const save = () => writeFileSync(settings.catalog, JSON.stringify(config));
   save();
@@ -23,6 +23,15 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     ledger.issue(id);
     const order = ledger.order(id, "topup", config, randomUUID());
     ledger.grant(order, { id:randomUUID(), payment:randomUUID(), start:Date.now() - 1, end:null });
+  }
+  // Seed a pre-existing *synthetic* encrypted owner credential for group
+  // fixtures, never provision as a side effect of the group send under test.
+  function readyManagedKey(owner) {
+    const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",Buffer.from(settings.masterKey,"base64"),iv);
+    const sealed=Buffer.concat([iv,cipher.update("fixture-ready-"+owner,"utf8"),cipher.final(),cipher.getAuthTag()]).toString("base64");
+    if(!ledger.db.prepare("UPDATE users SET keyState='ready',keyName=?,keyHash=?,secret=? WHERE id=? AND keyState IS NULL")
+      .run("fixture-ready-"+owner,"fixture-hash-"+owner,sealed,owner).changes)
+      throw Error("fixture ready key requires an existing unprovisioned owner");
   }
   const http = async (raw, init) => {
     const url = new URL(raw), body = init.body ? JSON.parse(init.body) : {};
@@ -200,5 +209,5 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     await stop();
     rmSync(dir, { recursive:true, force:true });
   }
-  return { dir, file, get ledger() { return ledger; }, config, settings, http, save, tokens, generations, behavior, grant, get server() { return server; }, get url() { return url; }, call, login, reopen, close };
+  return { dir, file, get ledger() { return ledger; }, config, settings, http, save, tokens, generations, behavior, grant, readyManagedKey, get server() { return server; }, get url() { return url; }, call, login, reopen, close };
 }

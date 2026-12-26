@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">Ресурсы рабочего пространства</string>
+    <string name="workspace_resource_skills">Навыки</string>
+    <string name="workspace_resource_enabled">Включено</string>
+    <string name="workspace_resource_disabled">Отключено</string>
+    <string name="workspace_resource_loading">Загрузка…</string>
+    <string name="workspace_resource_unavailable">Не удалось загрузить</string>
+    <string name="workspace_resource_no_skills">Нет навыков</string>
+    <string name="workspace_resource_memory">Память</string>
+    <string name="workspace_resource_vault">Хранилище</string>
+    <string name="workspace_resource_files_help">Используйте вложения чата на этом устройстве. Управляйте файлами рабочего пространства на подключённом компьютере.</string>
+    <string name="workspace_resource_line_count">Строки: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">Байты: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">Сохранённые секреты: %1$d</string>
+    <string name="workspace_resource_login_count">Сохранённые данные входа: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

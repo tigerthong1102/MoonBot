@@ -16,6 +16,10 @@ class ChatComposerDraft(
 ) {
     var council by mutableStateOf(RoomCouncilMode.OFF)
 
+    // Distinguish editing back to identical text from the original pending draft.
+    var editRevision: Long = 0L
+        private set
+
     var text: String by mutableStateOf("")
         private set
 
@@ -40,6 +44,7 @@ class ChatComposerDraft(
     }
 
     fun publish(next: String, nextProvenance: DraftProvenance) {
+        editRevision++
         text = next
         saveableValue = nextProvenance.typedSnapshot
         contaminated = nextProvenance.contaminated
@@ -59,8 +64,9 @@ class ChatComposerDraft(
         publish(merged, Dictation.afterDictation(current))
     }
 
-    fun onSendResult(acknowledged: Boolean, capturedText: String): Boolean {
-        if (!acknowledged || text != capturedText) return false
+    fun onSendResult(acknowledged: Boolean, capturedText: String, expectedRevision: Long? = null): Boolean {
+        if (!acknowledged || text != capturedText ||
+            (expectedRevision != null && expectedRevision != editRevision)) return false
         onSend()
         return true
     }

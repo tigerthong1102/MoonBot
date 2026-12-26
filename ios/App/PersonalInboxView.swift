@@ -144,6 +144,7 @@ struct InboxWebPage: UIViewRepresentable {
     let origin: URL
     let completion: (Bool) -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("reading.width") private var width = ReadingWidth.standard
     @AppStorage("reading.paper") private var paper = ChatPaper.standard
@@ -157,6 +158,9 @@ struct InboxWebPage: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "startupbotVoice")
         configuration.userContentController.add(context.coordinator, name: "startupbotVoiceCaption")
         let view = WKWebView(frame: .zero, configuration: configuration)
+        let skin = CompanionAppearance.inboxSkin(for: colorScheme)
+        view.overrideUserInterfaceStyle = colorScheme == .dark ? .dark : .light
+        context.coordinator.setSkin(skin)
         if paper != .standard {
             view.isOpaque = false
             view.backgroundColor = .clear
@@ -169,6 +173,7 @@ struct InboxWebPage: UIViewRepresentable {
         address.queryItems = [
             URLQueryItem(name: "mobile", value: "ios"),
             URLQueryItem(name: "lang", value: locale.identifier),
+            URLQueryItem(name: "skin", value: skin),
             URLQueryItem(name: "readingSize", value: ReadingSize.web(typeSize)),
             URLQueryItem(name: "readingWidth", value: width.rawValue),
             URLQueryItem(name: "readingPaper", value: paper == .standard ? "" : "on"),
@@ -177,7 +182,10 @@ struct InboxWebPage: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: WKWebView, context: Context) {}
+    func updateUIView(_ view: WKWebView, context: Context) {
+        view.overrideUserInterfaceStyle = colorScheme == .dark ? .dark : .light
+        context.coordinator.setSkin(CompanionAppearance.inboxSkin(for: colorScheme))
+    }
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
         coordinator.view = nil
@@ -203,6 +211,21 @@ struct InboxWebPage: UIViewRepresentable {
         private var downloads: [ObjectIdentifier: URL] = [:]
 
         var readinessCheck: UUID?
+        private var skin: String?
+
+        func setSkin(_ value: String) {
+            guard skin != value, ["daylight", "midnight"].contains(value) else { return }
+            skin = value
+            applySkin()
+        }
+
+        private func applySkin() {
+            guard let skin, let view, trusted(view.url) else { return }
+            // Both values are fixed internal constants; never interpolate page/user text.
+            view.evaluateJavaScript(skin == "midnight"
+                ? "document.documentElement.dataset.skin='midnight'"
+                : "document.documentElement.dataset.skin='daylight'")
+        }
         let completion: (Bool) -> Void
 
         init(origin: URL, completion: @escaping (Bool) -> Void) {
@@ -292,6 +315,7 @@ struct InboxWebPage: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             guard trusted(webView.url) else { completion(false); return }
+            applySkin()
             // A successful HTTP response may still have an empty body or a missing script.
             let id = UUID()
             readinessCheck = id

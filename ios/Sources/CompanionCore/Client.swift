@@ -1544,15 +1544,18 @@ public struct CompanionClient: Sendable {
         return try JSONDecoder().decode(T.self, from: data)
     }
 
-    public func connectorCatalog() async throws -> ConnectorCatalog {
-        try await send(try makeRequest("GET", "/api/connectors/catalog"), as: ConnectorCatalog.self)
+    public func connectorCatalog(beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> ConnectorCatalog {
+        var request = try makeRequest("GET", "/api/connectors/catalog")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        return try await send(request, as: ConnectorCatalog.self, beforeDispatch: beforeDispatch)
     }
 
-    public func allConnectorStatuses() async throws -> ConnectorStatuses {
-        try await send(
-            try makeRequest("GET", "/api/connectors/connected"),
-            as: ConnectorStatuses.self
-        )
+    public func allConnectorStatuses(beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> ConnectorStatuses {
+        var request = try makeRequest("GET", "/api/connectors/connected")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        return try await send(request, as: ConnectorStatuses.self, beforeDispatch: beforeDispatch)
     }
 
     public func image(threadId: String, messageId: String) async throws -> Data {
@@ -1741,6 +1744,31 @@ public struct CompanionClient: Sendable {
     public func overview(botId: String) async throws -> BotOverview {
         guard Self.validRouteID(botId) else { throw APIError.badURL }
         return try await send(try makeRequest("GET", "/api/bots/\(botId)/overview"), as: BotOverview.self)
+    }
+
+    private func workspaceRequest(_ path: String) throws -> URLRequest {
+        guard connection.mayReadAppsDashboard, let token, !token.isEmpty,
+              !token.hasPrefix("sb_mobile_"), !connection.pairedWithServer || token.hasPrefix("omb_sess_") else {
+            throw APIError.transport("Workspace resources unavailable for this connection.")
+        }
+        var request = try makeRequest("GET", path)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        return request
+    }
+
+    public func workspaceSkills(botID: String, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> WorkspaceSkills {
+        guard Self.validRouteID(botID) else { throw APIError.badURL }
+        return try await send(workspaceRequest("/api/bots/\(botID)/skills"), as: WorkspaceSkills.self, beforeDispatch: beforeDispatch)
+    }
+
+    public func workspaceMemoryCapacity(botID: String, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> WorkspaceMemoryCapacity {
+        guard Self.validRouteID(botID) else { throw APIError.badURL }
+        return try await send(workspaceRequest("/api/bots/\(botID)/memory/capacity"), as: WorkspaceMemoryCapacity.self, beforeDispatch: beforeDispatch)
+    }
+
+    public func workspaceVaultIndex(beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> WorkspaceVaultIndex {
+        try await send(workspaceRequest("/api/vault"), as: WorkspaceVaultIndex.self, beforeDispatch: beforeDispatch)
     }
 
     public func createBot(language: String? = nil) async throws -> Bot {
@@ -1992,6 +2020,112 @@ public struct CompanionClient: Sendable {
         return try await send(try makeRequest("PATCH", "/api/groups/\(room.id)", body: body), as: RoomResponse.self).group
     }
 
+    private func requireAccountWorkspace() throws {
+        guard connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true,
+              token?.hasPrefix("sb_mobile_") == true else { throw APIError.badURL }
+        try connection.requireServerTransport()
+    }
+
+    public func accountAgentRoster(beforeDispatch: @Sendable () async throws -> Void) async throws -> AccountAgentRoster {
+        try requireAccountWorkspace()
+        let result = try await send(makeRequest("GET", "/api/account-agents"), as: AccountAgentRoster.self, beforeDispatch: beforeDispatch)
+        guard result.supported, result.bots.allSatisfy({ AccountWorkspaceContract.validID($0.id) }),
+              Set(result.bots.map(\.id)).count == result.bots.count else { throw APIError.badURL }
+        return result
+    }
+
+    public func createAccountAgent(name: String, requestID: UUID,
+                                   beforeDispatch: @Sendable () async throws -> Void) async throws -> Bot {
+        try requireAccountWorkspace()
+        guard let name = AccountWorkspaceContract.validName(name) else { throw APIError.badURL }
+        let result = try await send(makeRequest("POST", "/api/account-agents",
+            body: ["name": name, "requestId": requestID.uuidString.lowercased()]), as: AccountAgentCreateReceipt.self, beforeDispatch: beforeDispatch).bot
+        guard AccountWorkspaceContract.validID(result.id), AccountWorkspaceContract.validID(result.threadId),
+              result.name == name, result.chiefOfStaff != true else { throw APIError.badURL }
+        return result
+    }
+
+    public func accountGroupRoster(beforeDispatch: @Sendable () async throws -> Void) async throws -> AccountGroupRoster {
+        try requireAccountWorkspace()
+        let result = try await send(makeRequest("GET", "/api/account-groups"), as: AccountGroupRoster.self, beforeDispatch: beforeDispatch)
+        guard result.supported else { throw APIError.badURL }
+        return result
+    }
+
+    public func createAccountGroup(name: String, members: [String], responder: String, requestID: UUID,
+                                   beforeDispatch: @Sendable () async throws -> Void) async throws -> AccountGroupDescriptor {
+        try requireAccountWorkspace()
+        guard let name = AccountWorkspaceContract.validName(name), (2...12).contains(members.count),
+              Set(members).count == members.count, members.allSatisfy(AccountWorkspaceContract.validID),
+              members.contains(responder) else { throw APIError.badURL }
+        let body: [String: Any] = ["name": name, "memberIds": members, "defaultResponderId": responder,
+                                    "requestId": requestID.uuidString.lowercased()]
+        let result = try await send(makeRequest("POST", "/api/account-groups", body: body), as: AccountGroupCreateReceipt.self, beforeDispatch: beforeDispatch).group
+        guard result.supported, result.name == name, result.memberIds == members,
+              result.defaultResponder.botId == responder else { throw APIError.badURL }
+        return result
+    }
+
+    public func accountGroupMessages(groupID: String, before: String? = nil, around: String? = nil,
+                                     beforeDispatch: @Sendable () async throws -> Void) async throws -> AccountGroupPage {
+        try requireAccountWorkspace()
+        guard AccountWorkspaceContract.validID(groupID), before.map({ !$0.isEmpty && $0.utf8.count <= 256 }) != false else { throw APIError.badURL }
+        var query = [URLQueryItem(name: "limit", value: around == nil ? "50" : "1")]
+        if let around {
+            guard before == nil, AccountWorkspaceContract.validID(around) else { throw APIError.badURL }
+            query.append(URLQueryItem(name: "around", value: around))
+        }
+        if let before { query.append(URLQueryItem(name: "before", value: before)) }
+        let result = try await send(makeRequest("GET", "/api/account-groups/\(groupID)/messages", query: query), as: AccountGroupPage.self, beforeDispatch: beforeDispatch)
+        guard result.group.supported, result.group.id == groupID else { throw APIError.badURL }
+        return result
+    }
+
+    public func accountGroupConsent(account: String, groupID: String,
+                                    beforeDispatch: @Sendable () async throws -> Void) async throws -> AccountGroupConsentReceipt {
+        try requireAccountWorkspace()
+        guard !account.isEmpty, AccountWorkspaceContract.validID(groupID) else { throw APIError.badURL }
+        var request = try makeRequest("GET", "/api/account-groups/\(groupID)/consent")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let result = try await send(request, as: AccountGroupConsentReceipt.self, beforeDispatch: beforeDispatch)
+        guard result.valid(for: account, groupID: groupID) else { throw APIError.badURL }
+        return result
+    }
+
+    public func setAccountGroupConsent(_ prior: AccountGroupConsentReceipt, accepted: Bool, groupID: String,
+                                       beforeDispatch: @Sendable () async throws -> Void) async throws -> AccountGroupConsentReceipt {
+        try requireAccountWorkspace()
+        guard prior.valid(for: prior.account, groupID: groupID) else { throw APIError.badURL }
+        let body: [String: Any] = ["account": prior.account, "version": prior.version, "revision": prior.revision, "accepted": accepted]
+        let result = try await send(makeRequest("POST", "/api/account-groups/\(groupID)/consent", body: body), as: AccountGroupConsentReceipt.self, beforeDispatch: beforeDispatch)
+        guard result.valid(for: prior.account, groupID: groupID), result.accepted == accepted, result.revision != prior.revision,
+              !accepted || result.grantId != prior.grantId else { throw APIError.badURL }
+        return result
+    }
+
+    public func sendAccountGroupMessage(group: AccountGroupDescriptor, text: String, responder: String,
+                                        sendID: UUID, consent: AccountGroupConsentReceipt,
+                                        beforeDispatch: @Sendable () async throws -> Void) async throws -> AccountGroupSendReceipt {
+        try requireAccountWorkspace()
+        guard group.supported, AccountWorkspaceContract.validText(text), group.memberIds.contains(responder),
+              consent.valid(for: consent.account, groupID: group.id), consent.accepted, let grant = consent.grantId else { throw APIError.badURL }
+        let body: [String: Any] = ["threadId": group.threadId, "text": text, "sendId": sendID.uuidString.lowercased(), "responderId": responder,
+                                   "consent": ["version": consent.version, "grantId": grant]]
+        let result = try await send(makeRequest("POST", "/api/account-groups/\(group.id)/messages", body: body), as: AccountGroupSendReceipt.self, beforeDispatch: beforeDispatch)
+        guard result.ok, result.threadId == group.threadId else { throw APIError.badURL }
+        return result
+    }
+
+    public func stopAccountGroupMessage(group: AccountGroupDescriptor, sendID: UUID,
+                                        beforeDispatch: @Sendable () async throws -> Void) async throws {
+        try requireAccountWorkspace()
+        guard group.supported, group.busy, group.mobileTurnId == sendID.uuidString.lowercased() else { throw APIError.badURL }
+        let result = try await send(makeRequest("POST", "/api/account-groups/\(group.id)/interrupt",
+            body: ["threadId": group.threadId, "turnId": sendID.uuidString.lowercased()]), as: AccountGroupStopReceipt.self, beforeDispatch: beforeDispatch)
+        guard result.ok else { throw APIError.badURL }
+    }
+
     public func createRoom(name: String?, memberIds: [String]) async throws -> Room {
         var body: [String: Any] = ["memberIds": memberIds]
         if let name, !name.trimmingCharacters(in: .whitespaces).isEmpty { body["name"] = name }
@@ -2189,9 +2323,31 @@ public struct CompanionClient: Sendable {
         try await send(try makeRequest("POST", "/api/bots/\(botId)/always-allow", body: body))
     }
 
-    /// Starts one more account authorization for a toolkit. Revocation is
-    /// intentionally absent: the paired-device boundary keeps that on the Mac.
-    public func authorizeConnector(slug: String, alias: String?) async throws -> URL {
+    private struct ConnectorRemoval: Decodable { let removed: Int }
+
+    static func validConnectorAccountID(_ value: String) -> Bool {
+        (1...128).contains(value.utf8.count) && !value.hasPrefix("-") && !value.hasPrefix("_") && validConnectorSlug(value)
+    }
+
+    /// A confirmed single-account request never falls back to removing the service.
+    public func disconnectConnectorAccount(card: ConnectorCard, account: ConnectorAccount,
+                                           beforeDispatch: @Sendable () async throws -> Void) async throws -> Bool {
+        let slug = card.slug
+        guard let token, !token.isEmpty, !token.hasPrefix("sb_mobile_"), connection.canAdminister,
+              !connection.pairedWithServer || token.hasPrefix("omb_sess_"),
+              connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") != true,
+              Self.validConnectorSlug(slug), Self.validConnectorAccountID(account.id) else { throw APIError.badURL }
+        let fresh = try await allConnectorStatuses(beforeDispatch: beforeDispatch)
+        guard fresh.permitsDisconnect(slug: slug, account: account) else { return false }
+        let catalog = try await connectorCatalog(beforeDispatch: beforeDispatch)
+        guard catalog.configured, catalog.cards.filter({ $0.slug == slug }) == [card] else { return false }
+        let request = try makeRequest("DELETE", "/api/connectors/\(slug)/accounts/\(account.id)")
+        let receipt = try await send(request, as: ConnectorRemoval.self, beforeDispatch: beforeDispatch)
+        return receipt.removed == 1
+    }
+
+    /// Starts one more account authorization for a toolkit.
+    public func authorizeConnector(slug: String, alias: String?, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> URL {
         guard Self.validConnectorSlug(slug) else { throw APIError.badURL }
         let trimmed = alias?.trimmingCharacters(in: .whitespacesAndNewlines)
         let body: [String: String]?
@@ -2202,18 +2358,19 @@ public struct CompanionClient: Sendable {
         }
         let response = try await send(
             try makeRequest("POST", "/api/connectors/\(slug)/authorize", body: body),
-            as: ConnectorAuthorizationResponse.self
+            as: ConnectorAuthorizationResponse.self, beforeDispatch: beforeDispatch
         )
         guard let url = URL(string: response.url),
-              url.scheme == "https",
-              url.host != nil
+              url.scheme == "https", url.host?.isEmpty == false,
+              url.user == nil, url.password == nil,
+              url.port.map({ (1...65535).contains($0) }) ?? true
         else { throw APIError.badURL }
         return url
     }
 
     /// Matches the companion's `[\w-]+` toolkit route component. JavaScript
     /// `\w` is ASCII here; Unicode letters must not become a confusing 404.
-    private static func validConnectorSlug(_ value: String) -> Bool {
+    static func validConnectorSlug(_ value: String) -> Bool {
         !value.isEmpty && value.utf8.allSatisfy {
             (48...57).contains($0) || (65...90).contains($0) ||
                 (97...122).contains($0) || $0 == 95 || $0 == 45

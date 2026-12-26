@@ -1,0 +1,12 @@
+<resources>
+    <string name="hub_home_icon">ไอคอนหน้าหลัก</string>
+    <string name="hub_home_neutral">กลาง</string>
+    <string name="hub_home_region">เลือกภูมิภาค</string>
+    <string name="hub_home_local">รูปลักษณ์ไอคอนหน้าหลักจะอยู่บนอุปกรณ์นี้เท่านั้น</string>
+    <string name="hub_home_style">รูปแบบสถาปัตยกรรม</string>
+    <string name="hub_home_auto_style">เลือกรูปแบบอัตโนมัติ</string>
+    <string name="hub_home_title">หน้าหลัก</string>
+    <string name="hub_home_slogan">สร้างทีม AI Agents ของคุณ</string>
+    <string name="hub_home_ask">ถาม Ken</string>
+    <string name="hub_home_connect">เชื่อมต่อ</string>
+</resources>

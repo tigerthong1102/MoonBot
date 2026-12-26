@@ -4,6 +4,7 @@ package com.openmausbot.companion.storage
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.ConnectionStore
 import com.openmausbot.companion.core.TokenStore
+import com.openmausbot.companion.ui.HomePreferences
 import com.openmausbot.companion.ui.PermissionPreferences
 import java.io.File
 import kotlin.test.Test
@@ -67,6 +68,25 @@ class PersistenceContractTest {
         assertTrue(transfer.contains("""path="$tokenFile""""), "device-transfer missing $tokenFile")
     }
 
+
+    @Test
+    fun installationSeedAndHomeChoicesStayOutOfAllBackupAndTransferModes() {
+        val file = HomePreferences.NAME + ".xml"
+        fun verify(xml: String, section: String) {
+            val document = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(readXml(xml).byteInputStream())
+            val children = document.getElementsByTagName(section).item(0).childNodes
+            assertTrue((0 until children.length).any { index ->
+                val child = children.item(index)
+                child.nodeName == "exclude" &&
+                    child.attributes.getNamedItem("domain")?.nodeValue == "sharedpref" &&
+                    child.attributes.getNamedItem("path")?.nodeValue == file
+            }, "$section must exclude $file")
+        }
+        verify("backup_rules.xml", "full-backup-content")
+        verify("data_extraction_rules.xml", "cloud-backup")
+        verify("data_extraction_rules.xml", "device-transfer")
+    }
 
     @Test
     fun backupAndTransferXmlExcludePermissionPrefsFile() {

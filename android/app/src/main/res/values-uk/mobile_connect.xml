@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">Підключити застосунок або плагін</string>
+    <string name="mobile_connect_app_id">ID застосунку</string>
+    <string name="mobile_connect_company_code">Код компанії</string>
+    <string name="mobile_connect_access_code">Код підключення</string>
+    <string name="mobile_connect_test">Перевірити підключення</string>
+    <string name="mobile_connect_disclosure">Коди буде надіслано до MISA один раз для перевірки доступу. Коди й токени не зберігаються.</string>
+    <string name="mobile_connect_verified">Доступ підтверджено. Дані не збережено.</string>
+    <string name="mobile_connect_failed">Не вдалося перевірити доступ. Перевірте коди й повторіть спробу.</string>
+    <string name="mobile_connect_productivity">Продуктивність</string>
+    <string name="mobile_connect_developer_tools">Інструменти розробника</string>
+    <string name="mobile_connect_communication">Спілкування</string>
+    <string name="mobile_connect_files">Файли</string>
+    <string name="mobile_connect_sales_and_crm">Продажі та CRM</string>
+    <string name="mobile_connect_design">Дизайн</string>
+    <string name="mobile_connect_social">Соцмережі</string>
+    <string name="mobile_connect_marketing">Маркетинг</string>
+    <string name="mobile_connect_analytics">Аналітика</string>
+    <string name="mobile_connect_automation">Автоматизація</string>
+    <string name="mobile_connect_other_apps">Інше</string>
+    <string name="mobile_connect_finance">Фінанси</string>
+    <string name="mobile_connect_computer_only">Лише на комп’ютері</string>
+    <string name="mobile_connect_needs_pairing">Потрібно створити пару</string>
+    <string name="mobile_connect_not_connected">Не підключено</string>
+    <string name="mobile_connect_connect_to_your_computer">Підключитися до свого комп’ютера</string>
+</resources>

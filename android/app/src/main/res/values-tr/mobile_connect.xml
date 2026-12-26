@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">Uygulama veya eklenti bağla</string>
+    <string name="mobile_connect_app_id">Uygulama kimliği</string>
+    <string name="mobile_connect_company_code">Şirket kodu</string>
+    <string name="mobile_connect_access_code">Bağlantı kodu</string>
+    <string name="mobile_connect_test">Bağlantıyı test et</string>
+    <string name="mobile_connect_disclosure">Erişimi doğrulamak için kodlar bir kez MISA’ya gönderilir. Kodlar ve belirteçler kaydedilmez.</string>
+    <string name="mobile_connect_verified">Erişim doğrulandı. Hiçbir şey kaydedilmedi.</string>
+    <string name="mobile_connect_failed">Erişim doğrulanamadı. Kodları kontrol edip tekrar deneyin.</string>
+    <string name="mobile_connect_productivity">Üretkenlik</string>
+    <string name="mobile_connect_developer_tools">Geliştirici araçları</string>
+    <string name="mobile_connect_communication">İletişim</string>
+    <string name="mobile_connect_files">Dosyalar</string>
+    <string name="mobile_connect_sales_and_crm">Satış ve CRM</string>
+    <string name="mobile_connect_design">Tasarım</string>
+    <string name="mobile_connect_social">Sosyal medya</string>
+    <string name="mobile_connect_marketing">Pazarlama</string>
+    <string name="mobile_connect_analytics">Analiz</string>
+    <string name="mobile_connect_automation">Otomasyon</string>
+    <string name="mobile_connect_other_apps">Diğer</string>
+    <string name="mobile_connect_finance">Finans</string>
+    <string name="mobile_connect_computer_only">Yalnızca bilgisayarda</string>
+    <string name="mobile_connect_needs_pairing">Eşleştirme gerekli</string>
+    <string name="mobile_connect_not_connected">Bağlı değil</string>
+    <string name="mobile_connect_connect_to_your_computer">Bilgisayarınıza bağlanın</string>
+</resources>

@@ -7,36 +7,43 @@ struct HomeChats: View {
     @State private var now = Date.now
     let store: ThreadShortcuts
     let activity: ActivityDetail
-    let showUpdates: () -> Void
 
     var body: some View {
         let snapshot = store.snapshot(session.state, includeRooms: !session.isMobileAccount,
                                       now: now.timeIntervalSince1970 * 1_000)
-        let entries = snapshot.recentChats
-        HStack {
-            Group {
-                if entries.count == 1 {
-                    Text("Continue")
+        let entries = snapshot.recentChats.filter { entry in
+            // The empty canonical mobile Chief thread already has the primary Home composer.
+            guard session.isMobileAccount, let chief = session.homeChief,
+                  entry.thread == chief.id, chief.threadId == chief.id,
+                  case let .bot(bot) = entry.parent, bot.id == chief.id,
+                  session.state.messages[entry.thread] != nil else { return true }
+            return !session.state.visibleTranscript(forThread: entry.thread).isEmpty
+        }
+        GeometryReader { geometry in
+            ScrollView {
+                if entries.isEmpty {
+                    HomeChiefWelcome()
+                        .frame(minHeight: geometry.size.height)
                 } else {
-                    Text("Recent chats", tableName: "ThreadShortcuts")
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        HomeChiefWelcome(compact: true)
+                        if entries.count > 1 {
+                            Text("Recent chats", tableName: "ThreadShortcuts")
+                                .font(.title3.bold())
+                                .accessibilityAddTraits(.isHeader)
+                                .padding(.horizontal, CompanionLayout.listInset)
+                                .padding(.vertical, CompanionSpacing.small)
+                        }
+                        ForEach(entries) { entry in
+                            HomeChatRow(entry: entry, activity: activity, last: entry.id == entries.last?.id)
+                        }
+                    }
+                    .padding(.bottom, CompanionSpacing.row)
                 }
             }
-            .font(.title3.bold())
-            .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Button(action: showUpdates) {
-                Image(systemName: session.state.updates.isEmpty ? "bell" : "bell.badge")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color.accentColor, Color.primary)
-                    .frame(width: 48, height: 48)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Updates")
-            .accessibilityIdentifier("updates-button")
+            .scrollDismissesKeyboard(.interactively)
+            .refreshable { await session.refresh() }
         }
-        .padding(.leading, CompanionLayout.listInset)
-        .padding(.trailing, 10)
         .onChange(of: scenePhase) { if scenePhase == .active { now = .now } }
         .task(id: snapshot.nextSnooze) {
             guard let wake = snapshot.nextSnooze else { return }
@@ -49,47 +56,6 @@ struct HomeChats: View {
                 now = .now
             } catch { return }
         }
-        if entries.isEmpty {
-            ContentUnavailableView {
-                Label { Text("No threads yet", tableName: "ThreadShortcuts") } icon: { Image(systemName: "text.bubble") }
-            }
-        }
-        ForEach(entries) { entry in
-            HomeChatRow(entry: entry, activity: activity, last: entry.id == entries.last?.id)
-        }
-        if entries.count <= 1 {
-            VStack(alignment: .leading, spacing: CompanionLayout.rowGap) {
-                Text("Shortcuts", tableName: "ThreadShortcuts")
-                    .font(.title3.bold())
-                    .accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
-                    NavigationLink { ConnectedComputersView() } label: {
-                        shortcut(Text("Computers"), icon: "laptopcomputer")
-                    }
-                    .accessibilityIdentifier("computers-shortcut")
-                    Divider().padding(.leading, 16 + 26 + CompanionLayout.rowGap)
-                    NavigationLink { PhoneTwinChatView() } label: {
-                        shortcut(Text("On-device AI Twin", tableName: "PhoneTwin"), icon: "iphone")
-                    }
-                }
-                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20))
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, CompanionLayout.listInset)
-            .padding(.top, CompanionLayout.listInset)
-        }
-    }
-
-    private func shortcut(_ title: Text, icon: String) -> some View {
-        HStack(spacing: CompanionLayout.rowGap) {
-            Image(systemName: icon).frame(width: 26)
-            title
-            Spacer()
-            Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-        }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 56)
-        .contentShape(Rectangle())
     }
 }
 
@@ -103,6 +69,12 @@ private struct HomeChatRow: View {
     var body: some View {
         if let chat = entry.parent.projected(in: session.state, forThread: entry.thread) {
             let date = Date(timeIntervalSince1970: entry.lastActivity / 1_000)
+            let displayTitle: String = {
+                if case let .bot(bot) = chat {
+                    return HomeChatLaunch.displayThreadTitle(entry.title, threadID: entry.thread, bot: bot, mobile: session.isMobileAccount)
+                }
+                return entry.title
+            }()
             let preview = session.state.messages[entry.thread] == nil ? "" :
                 rosterPreview(session.state.visibleTranscript(forThread: entry.thread), detail: activity)
             NavigationLink(value: chat) {
@@ -110,7 +82,7 @@ private struct HomeChatRow: View {
                     ChatAvatarView(chat: chat, size: 44).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(verbatim: entry.title).font(.body.weight(.semibold))
+                            Text(verbatim: displayTitle).font(.body.weight(.semibold))
                                 .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                             Spacer(minLength: 6)
                             if entry.lastActivity > 0 && !textSize.isAccessibilitySize {
@@ -119,7 +91,7 @@ private struct HomeChatRow: View {
                             }
                         }
                         HStack(spacing: 6) {
-                            if entry.title != chat.name {
+                            if displayTitle != chat.name {
                                 Text(verbatim: chat.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                             }
                             if chat.unread {

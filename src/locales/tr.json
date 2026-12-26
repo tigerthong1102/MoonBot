@@ -1,4 +1,6 @@
 {
+  "imessage.prepare": "Mesajlar’da iMessage ayarlarını ve tek alıcılı boş bir sohbeti açık bırakın. Her iki numarayı + ve ülke koduyla girin.",
+  "imessage.existing": "Bu sohbet zaten var. Mesajlar’da teslim durumunu kontrol edip son sohbetleri açın.",
   "imessage.accessReady": "Mesajlar’a erişilebiliyor. Mesaj içeriği okunmadı.",
   "line.accepted": "Photon son yanıtı kabul etti. Teslimat doğrulanmadı.",
   "line.delivered": "Photon son yanıtın teslim edildiğini doğruladı.",

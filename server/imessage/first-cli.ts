@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { userInfo } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import { messagingOwnerHome } from "./owner-workspace.ts";
@@ -13,7 +14,7 @@ const message = z.strictObject({
 }).refine(m => m.from !== m.to);
 const review = z.strictObject({ digest: z.string().length(64), expires: z.number().int() });
 
-// Two local owner commands, one review per exact payload and Apple account.
+// Desktop-only transaction. The CLI cannot submit or obtain a send capability.
 // A permanent claim survives timeouts and restarts. No text or address is logged.
 export async function firstMessage(args: string[], data: unknown, dir: string,
     call: (input: FirstRequest) => Promise<string>) {
@@ -50,6 +51,20 @@ export async function firstMessage(args: string[], data: unknown, dir: string,
   return { state: "uncertain", review: token };
 }
 
+// Called exclusively from the private desktop-owner route. Approval never leaves this process.
+export async function desktopFirstMessage(data: unknown, vi: boolean, signal: AbortSignal, allowed: () => boolean,
+    dispatch = submitFirstRequest, dir = join(userInfo().homedir, "Library", "Application Support", "StartupBot", "iMessage Reviews")) {
+  const input = message.parse(data);
+  const call = (request: FirstRequest) => {
+    signal.throwIfAborted();
+    if (!allowed()) throw new Error("permission_changed");
+    return dispatch(request, signal);
+  };
+  const preview = await firstMessage(["review"], input, dir, call);
+  if (await call({ ...input, mode: "confirm", vi }) !== "confirmed") return "cancelled";
+  return (await firstMessage(["send", "--review", preview.review], input, dir, call)).state;
+}
+
 export function firstMessageRefusal(error: unknown): string {
   if (error instanceof Error && error.message === "mac_route_existing") {
     return "First contact blocked because a conversation already exists. Check Messages for prior delivery. " +
@@ -64,8 +79,12 @@ export function firstMessageRefusal(error: unknown): string {
 
 export async function runFirstMessageCli(args: string[]) {
   if (args.length === 1 && args[0] === "--help") {
-    console.log("startupbot imessage review | send --review UUID\nRead one JSON message with from, to and text on stdin. See docs/verification/texting.md.");
+    console.log("startupbot imessage review\nRead-only check of one JSON message with from, to and text on stdin. Confirm in the desktop app.");
     return 0;
+  }
+  if (args.length !== 1 || args[0] !== "review") {
+    console.error("The CLI cannot send. On the owner’s Mac, use Settings → Account → Texting → iMessage → New conversation and confirm in macOS.");
+    return 2;
   }
   const home = process.platform === "darwin" && messagingOwnerHome(process.env);
   if (!home || process.stdin.isTTY) {
@@ -81,9 +100,10 @@ export async function runFirstMessageCli(args: string[]) {
       chunks.push(chunk);
     }
     const input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-    const result = await firstMessage(args, input, join(home, "Library", "Application Support", "StartupBot", "iMessage Reviews"), submitFirstRequest);
-    console.log(JSON.stringify(result));
-    return result.state === "uncertain" ? 1 : 0;
+    const draft = message.parse(input);
+    await submitFirstRequest({ ...draft, mode: "review" });
+    console.log("Ready for desktop review. In StartupBot, open Settings → Account → Texting → iMessage → New conversation. Nothing was sent.");
+    return 0;
   } catch (error) {
     console.error(firstMessageRefusal(error));
     return 1;

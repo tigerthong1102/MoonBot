@@ -1,4 +1,6 @@
 {
+  "imessage.prepare": "Dans Messages, laissez ouverts les réglages iMessage et une conversation vide avec un seul destinataire. Saisissez les deux numéros avec + et l’indicatif du pays.",
+  "imessage.existing": "Une conversation existe déjà. Vérifiez la remise dans Messages et affichez les discussions récentes.",
   "imessage.accessReady": "Messages est accessible. Aucun contenu de message n’a été lu.",
   "line.accepted": "Photon a accepté la dernière réponse. Remise non confirmée.",
   "line.delivered": "Photon a confirmé la remise de la dernière réponse.",

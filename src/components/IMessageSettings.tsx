@@ -22,6 +22,8 @@ export function IMessageSettings({ bot }: Props) {
   const [history, setHistory] = useState<IMessageLine[]>([]);
   const [filter, setFilter] = useState("");
   const [query, setQuery] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [draft, setDraft] = useState("");
   const [preview, setPreview] = useState<IMessagePreview>();
   const [groupConsent, setGroupConsent] = useState(false);
@@ -64,6 +66,7 @@ export function IMessageSettings({ bot }: Props) {
   useEffect(() => () => request.current?.abort(), []);
 
   function clear() {
+    setFrom(""); setTo("");
     setSelected(undefined);
     setHistory([]);
     setPreview(undefined);
@@ -76,7 +79,7 @@ export function IMessageSettings({ bot }: Props) {
     setTermsAccepted(value);
     if (!value) { clear(); setReview(undefined); }
   }
-  async function perform(action: "review" | "history" | "preview" | "send" | "start" | "stop", chat = selected) {
+  async function perform(action: "first" | "review" | "history" | "preview" | "send" | "start" | "stop", chat = selected) {
     if (request.current || (action !== "stop" && !termsAccepted)) return;
     const abort = new AbortController();
     request.current = abort;
@@ -84,7 +87,8 @@ export function IMessageSettings({ bot }: Props) {
     setFailed(false);
     setNotice("");
     const key = chat?.key;
-    const data = action === "review" ? { accept: TEXTING_TERMS } : action === "start" ? { key, consent: true, token: review?.offer?.token,
+    const data = action === "first" ? { consent: true, accept: TEXTING_TERMS, from, to, text: draft } :
+      action === "review" ? { accept: TEXTING_TERMS } : action === "start" ? { key, consent: true, token: review?.offer?.token,
       ...(chat?.group && groupConsent ? { groupConsent: true } : {}) } :
       action === "send" ? { key, consent: true, accept: TEXTING_TERMS, token: preview?.token, text: preview?.text } :
       action === "preview" ? { key, text: draft } : action === "history" ? { key } : {};
@@ -103,7 +107,8 @@ export function IMessageSettings({ bot }: Props) {
         setSelected(chat);
         setHistory(result.lines);
       } else if (action === "preview") setPreview(result);
-      else if (action === "send") {
+      else if (action === "send" || action === "first") {
+        if (action === "first") { clear(); setReview(undefined); }
         if (result.result === "submitted") setDraft("");
         setNotice(t(result.result === "submitted" ? "imessage.submitted" : "imessage.cancelled"));
       } else {
@@ -115,9 +120,10 @@ export function IMessageSettings({ bot }: Props) {
     } catch (error) {
       if (abort.signal.aborted) return;
       const code = error instanceof ApiError ? error.body?.error : undefined;
-      const uncertain = code === "uncertain" || (action === "send" && !code);
+      const uncertain = code === "uncertain" || ((action === "first" || action === "send") && !code);
       if (error instanceof ApiError && error.status === 403) return denyAccess();
-      setNotice(t(code === "automation" ? "imessage.automation" : code === "messages_access" ? "imessage.access" :
+      if (action === "first") { clear(); setReview(undefined); }
+      setNotice(t(code === "existing" ? "imessage.existing" : code === "automation" ? "imessage.automation" : code === "messages_access" ? "imessage.access" :
         uncertain ? "imessage.uncertain" : "imessage.error"));
       if (uncertain) setDraft("");
       setPreview(undefined);
@@ -154,6 +160,25 @@ export function IMessageSettings({ bot }: Props) {
         {session && <IMessageTermsConsent accepted={termsAccepted} onAccept={acceptTerms} disabled={busy} />}
         <button type="button" className="ui-button self-start" disabled={busy || !termsAccepted} onClick={() => void perform("review")}>
           {t(review ? "organization.refresh" : "imessage.review")}</button>
+        {!session && termsAccepted && <details>
+          <summary className="cursor-pointer">{t("personalInbox.newConversation")}</summary>
+          <fieldset className="mt-2 flex flex-col gap-2" disabled={busy}>
+            <p>{t("imessage.prepare")}</p>
+            <SettingsField label={t("activity.from")}>
+              <input type="tel" dir="ltr" autoComplete="off" className={SETTINGS_INPUT} value={from} onChange={e => setFrom(e.target.value)} />
+            </SettingsField>
+            <SettingsField label={t("activity.to")}>
+              <input type="tel" dir="ltr" autoComplete="off" className={SETTINGS_INPUT} value={to} onChange={e => setTo(e.target.value)} />
+            </SettingsField>
+            <SettingsField label={t("imessage.draft")}>
+              <textarea className={SETTINGS_INPUT + " h-auto py-2"} rows={3} maxLength={IMESSAGE_LENGTH} value={draft}
+                autoComplete="off" spellCheck={false} onChange={e => setDraft(e.target.value)} />
+            </SettingsField>
+            <button type="button" className="ui-button self-start" disabled={!draft.trim() || from === to ||
+              ![from, to].every(value => /^\+[1-9]\d{7,14}$/.test(value))}
+              onClick={() => void perform("first")}>{t("imessage.confirm")}</button>
+          </fieldset>
+        </details>}
         {review && <SettingsField label={t("imessage.find")}>
           <input className={SETTINGS_INPUT} type="search" spellCheck={false} autoComplete="off" value={filter} onChange={e => setFilter(e.target.value)} />
         </SettingsField>}

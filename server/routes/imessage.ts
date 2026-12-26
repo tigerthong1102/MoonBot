@@ -1,4 +1,5 @@
 import { smsReceivers } from "../imessage/sms-session.ts";
+import { desktopFirstMessage } from "../imessage/first-cli.ts";
 import { createLineRoutes } from "./imessage-line.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -31,6 +32,8 @@ const request = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("unlink") }),
   z.strictObject({ action: z.literal("review"), accept: z.literal(TEXTING_TERMS) }),
   z.strictObject({ action: z.literal("stop") }),
+  z.strictObject({ action: z.literal("first"), accept: z.literal(TEXTING_TERMS), consent: z.literal(true),
+    from: z.string(), to: z.string(), text: z.string().refine(validText) }),
   z.strictObject({ action: z.literal("history"), key }),
   z.strictObject({ action: z.literal("preview"), key, text: z.string().refine(validText) }),
   z.strictObject({ action: z.literal("send"), key, token: z.uuid(), text: z.string().refine(validText), consent: z.literal(true), accept: z.literal(TEXTING_TERMS) }),
@@ -38,7 +41,7 @@ const request = z.discriminatedUnion("action", [
 ]);
 
 export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boolean), instance: (id: string) => ProviderInstance | undefined | null,
-    inbox: Inbox = messagesInbox(), messages = appleMessages, managedDesktop?: () => boolean, sms = smsReceivers()): RouteHandler {
+    inbox: Inbox = messagesInbox(), messages = appleMessages, managedDesktop?: () => boolean, sms = smsReceivers(), first = desktopFirstMessage): RouteHandler {
   const texting = createTexting(inbox, messages);
   const links = createMessageLink(inbox);
   // Consent can be withdrawn from another task while the original request is still arriving.
@@ -170,6 +173,17 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
         const key = links.verify(bot, thread, input.id, input.code);
         return key ? json(res, 200, { ...state(), key }) : fail(409, "not_linked");
       }
+      if (input.action === "first") {
+        if (res.destroyed || texting.occupied() || hosted.occupied()) return fail(409, "already_active");
+        pending = { bot, abort };
+        scope = offer = preview = undefined;
+        res.once("close", cancel);
+        phase = "automation";
+        const { from, to, text } = input;
+        const result = await first({ from, to, text }, vi, abort.signal, allowed);
+        if (result === "cancelled" || result === "submitted") return json(res, 200, { result });
+        return fail(502, "uncertain");
+      }
       if (input.action === "review") {
         scope = offer = preview = undefined;
         const cursor = inbox.watermark();
@@ -248,7 +262,8 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
         },
       }, current.cursor);
       return json(res, 200, state());
-    } catch {
+    } catch (error) {
+      if (input.action === "first" && error instanceof Error && error.message === "mac_route_existing") phase = "existing";
       if (input.action === "link") links.cancel(bot);
       if (!res.destroyed) return fail(phase === "review_again" ? 409 : 502, phase);
     } finally {

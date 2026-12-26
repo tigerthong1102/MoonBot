@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { afterEach, expect, it, vi } from "vitest";
-import { firstMessage, firstMessageRefusal } from "./first-cli.ts";
+import { desktopFirstMessage, firstMessage, firstMessageRefusal, runFirstMessageCli } from "./first-cli.ts";
 import { messagingOwnerHome } from "./owner-workspace.ts";
 import { firstMessageProgram, type FirstRequest } from "./first-message.ts";
 
@@ -29,6 +29,34 @@ it("does not access the real account from a custom workspace or test environment
   expect(messagingOwnerHome({}, owner, () => { throw new Error("No account"); })).toBeUndefined();
   for (const env of [{ OMB_DATA_DIR: "/isolated" }, { NODE_ENV: "test" }, { OMB_BENCH: "1" }, { VITEST: "1" }]) {
     expect(messagingOwnerHome(env, owner, owner)).toBeUndefined();
+  }
+});
+it("refuses CLI dispatch even with a real review ID before reading stdin", async () => {
+  const f = fixture(), token = await f.review();
+  const output = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await runFirstMessageCli(["send", "--review", token])).toBe(2);
+    expect(output).toHaveBeenCalledWith(expect.stringContaining("cannot send"));
+    expect(readdirSync(f.dir)).toEqual([token]);
+  } finally { output.mockRestore(); }
+});
+it("requires fresh native owner approval and rechecks authorization before dispatch", async () => {
+  for (const choice of ["cancel", "revoked", "confirmed"]) {
+    const f = fixture();
+    let allowed = true;
+    const dispatch = vi.fn(async (req: FirstRequest) => {
+      if (req.mode === "review") return JSON.stringify({ account: "owner" });
+      if (req.mode === "confirm") {
+        expect(req).toEqual({ ...payload, mode: "confirm", vi: false });
+        allowed = choice !== "revoked";
+        return choice === "cancel" ? "cancel" : "confirmed";
+      }
+      return f.transport(req);
+    });
+    const start = desktopFirstMessage(payload, false, new AbortController().signal, () => allowed, dispatch, f.dir);
+    if (choice === "revoked") await expect(start).rejects.toThrow("permission_changed");
+    else expect(await start).toBe(choice === "cancel" ? "cancelled" : "submitted");
+    expect(f.transport).toHaveBeenCalledTimes(choice === "confirmed" ? 1 : 0);
   }
 });
 it("binds the local review to one exact route, account and body", async () => {

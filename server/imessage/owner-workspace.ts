@@ -3,6 +3,7 @@ import { homedir, userInfo } from "node:os";
 import { inBotShell } from "../headless/bot-shell.ts";
 import { testRunSignal } from "../data-dir.ts";
 
+// Environment checks only restrict read-only diagnostics. Never use them to authorize sends.
 // Native Messages always targets the logged-in account, even with a custom HOME.
 export function messagingOwnerHome(env: NodeJS.ProcessEnv, home = homedir, account = () => userInfo().homedir) {
   if (inBotShell(env) || testRunSignal(env) || env.SSH_CONNECTION || env.SSH_CLIENT ||

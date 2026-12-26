@@ -1,4 +1,6 @@
 {
+  "imessage.prepare": "Di Pesan, biarkan pengaturan iMessage dan obrolan kosong dengan satu penerima tetap terbuka. Masukkan kedua nomor dengan + dan kode negara.",
+  "imessage.existing": "Percakapan sudah ada. Periksa pengiriman di Pesan dan tampilkan obrolan terbaru.",
   "imessage.accessReady": "Pesan dapat diakses. Isi pesan tidak dibaca.",
   "line.accepted": "Photon menerima balasan terakhir. Pengiriman belum dikonfirmasi.",
   "line.delivered": "Photon mengonfirmasi balasan terakhir telah sampai.",

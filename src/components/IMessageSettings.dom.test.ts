@@ -174,3 +174,37 @@ it("checks Messages access only on request and never fetches conversations in th
     expect(actions).toEqual([{ action: "sms-access" }, { action: "sms-access" }]);
   } finally { await act(async () => root.unmount()); }
 });
+
+it("requires desktop terms and an explicit confirmation for first contact and clears the draft on cancellation", async () => {
+  await loadLocale("en");
+  const host = document.createElement("div"), root = createRoot(host);
+  const posted: unknown[] = [];
+  vi.mocked(api).mockImplementation(async (_, init) => {
+    if (!init?.body) return {};
+    posted.push(JSON.parse(String(init.body)));
+    return { result: "cancelled" };
+  });
+  const fill = async (field: HTMLInputElement | HTMLTextAreaElement, value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  try {
+    await act(async () => root.render(createElement(IMessageSettings, { bot: { id: "bot", threadId: "thread", name: "Mai" } })));
+    await act(async () => [...host.querySelectorAll("button")].find(b => b.textContent?.includes("iMessage"))!.click());
+    expect(host.querySelector("details fieldset")).toBeNull();
+    await act(async () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    const form = host.querySelector("details fieldset")!;
+    const inputs = form.querySelectorAll("input");
+    const button = form.querySelector("button")!;
+    expect(button.disabled).toBe(true);
+    await fill(inputs[0]!, "+12025550100");
+    await fill(inputs[1]!, "+12025550101");
+    await fill(form.querySelector("textarea")!, "Hello");
+    expect(posted).toHaveLength(0);
+    expect(button.disabled).toBe(false);
+    await act(async () => button.click());
+    expect(posted).toEqual([{ action: "first", consent: true, accept: "texting-v3", from: "+12025550100", to: "+12025550101", text: "Hello" }]);
+    expect(host.textContent).toContain("No message was sent");
+    expect(host.querySelector("details textarea")).toHaveProperty("value", "");
+  } finally { await act(async () => root.unmount()); }
+});

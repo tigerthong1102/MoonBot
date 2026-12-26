@@ -1,4 +1,6 @@
 {
+  "imessage.prepare": "在“信息”中保持 iMessage 设置和只有一位收件人的空白对话处于打开状态。输入两个号码，均以 + 和国家或地区代码开头。",
+  "imessage.existing": "对话已存在。请在“信息”中确认送达状态，然后查看最近的聊天。",
   "imessage.accessReady": "可以访问“信息”。未读取任何信息内容。",
   "line.accepted": "Photon 已接受上一条回复。尚未确认送达。",
   "line.delivered": "Photon 已确认上一条回复送达。",

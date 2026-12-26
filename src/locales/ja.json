@@ -1,4 +1,6 @@
 {
+  "imessage.prepare": "「メッセージ」でiMessageの設定と宛先が1人だけの空のチャットを開いたまま、両方の番号を＋と国番号から入力してください。",
+  "imessage.existing": "すでに会話があります。「メッセージ」で配信状況を確認し、最近のチャットを表示してください。",
   "imessage.accessReady": "アクセスできます。メッセージの内容は読み取っていません。",
   "line.accepted": "Photon が直近の返信を受け付けました。配信は未確認です。",
   "line.delivered": "Photon が直近の返信の配信を確認しました。",

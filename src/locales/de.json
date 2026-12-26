@@ -1,4 +1,6 @@
 {
+  "imessage.prepare": "Lass in Nachrichten die iMessage-Einstellungen und einen leeren Chat mit einer Person geöffnet. Gib beide Nummern mit + und Landesvorwahl ein.",
+  "imessage.existing": "Es gibt bereits einen Chat. Prüfe die Zustellung in Nachrichten und öffne die letzten Chats.",
   "imessage.accessReady": "Zugriff möglich. Keine Nachrichteninhalte gelesen.",
   "line.accepted": "Photon hat die letzte Antwort angenommen. Zustellung unbestätigt.",
   "line.delivered": "Photon hat die Zustellung der letzten Antwort bestätigt.",

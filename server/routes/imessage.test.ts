@@ -79,6 +79,17 @@ function fixture(desktop: boolean | (() => boolean) = true, sms?: ReturnType<typ
 afterEach(() => { vi.useRealTimers(); });
 
 describe("desktop iMessage owner", () => {
+  it("refuses first contact from every client without the private desktop capability", async () => {
+    const f = fixture();
+    const draft = { action: "first", from: "+12025550100", to: "+12025550101", text: "Hello", consent: true, accept: "texting-v3" };
+    for (const auth of [{ ...owner, desktopOwner: undefined }, { ...owner, trust: "service" as const }, { ...owner, companionDevice: "phone" }]) {
+      expect((await f.call(draft, auth)).status).toBe(403);
+    }
+    expect((await f.call({ ...draft, consent: false })).status).toBe(400);
+    expect((await f.call({ ...draft, accept: "old" })).status).toBe(400);
+    f.accessible.mockReturnValue(false);
+    expect((await f.call(draft)).status).toBe(403);
+  });
   it("does not open Messages for status, remote clients, a service, a shell or an arbitrary target", async () => {
     const f = fixture();
     await f.call({}, owner, "GET");

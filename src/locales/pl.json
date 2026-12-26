@@ -1,4 +1,6 @@
 {
+  "imessage.prepare": "W Wiadomościach pozostaw otwarte ustawienia iMessage i pustą rozmowę z jednym odbiorcą. Wpisz oba numery ze znakiem + i numerem kierunkowym kraju.",
+  "imessage.existing": "Rozmowa już istnieje. Sprawdź doręczenie w Wiadomościach i wyświetl ostatnie rozmowy.",
   "imessage.accessReady": "Dostęp jest możliwy. Nie odczytano treści wiadomości.",
   "line.accepted": "Photon przyjął ostatnią odpowiedź. Brak potwierdzenia dostarczenia.",
   "line.delivered": "Photon potwierdził dostarczenie ostatniej odpowiedzi.",

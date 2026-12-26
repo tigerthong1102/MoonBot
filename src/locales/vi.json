@@ -1,4 +1,6 @@
 {
+  "imessage.prepare": "Trong Tin nhắn, để mở phần cài đặt iMessage và một cuộc trò chuyện trống với một người nhận. Nhập cả hai số kèm dấu + và mã quốc gia.",
+  "imessage.existing": "Đã có cuộc trò chuyện. Kiểm tra trạng thái giao trong Tin nhắn rồi mở danh sách trò chuyện gần đây.",
   "imessage.accessReady": "Có thể truy cập Tin nhắn. Chưa đọc nội dung tin nào.",
   "line.accepted": "Photon đã nhận yêu cầu gửi phản hồi gần nhất. Chưa xác nhận đã giao.",
   "line.delivered": "Photon xác nhận đã giao phản hồi gần nhất.",

@@ -1,4 +1,6 @@
 {
+  "imessage.prepare": "In Messages, leave iMessage settings and an empty chat with one recipient open. Enter both numbers with + and the country code.",
+  "imessage.existing": "A conversation already exists. Check delivery in Messages and choose Show recent chats.",
   "imessage.accessReady": "Messages is readable. No message content was read.",
   "line.accepted": "Last reply accepted by Photon. Delivery unconfirmed.",
   "line.delivered": "Photon confirmed delivery of the last reply.",

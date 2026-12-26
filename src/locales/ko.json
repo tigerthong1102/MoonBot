@@ -1,4 +1,6 @@
 {
+  "imessage.prepare": "메시지에서 iMessage 설정과 수신자가 한 명인 빈 대화를 열어 두세요. 두 번호 모두 +와 국가 코드를 포함해 입력하세요.",
+  "imessage.existing": "이미 대화가 있습니다. 메시지에서 전송 상태를 확인하고 최근 채팅을 여세요.",
   "imessage.accessReady": "메시지에 접근할 수 있습니다. 메시지 내용은 읽지 않았습니다.",
   "line.accepted": "Photon이 마지막 답장을 접수했습니다. 전달은 확인되지 않았습니다.",
   "line.delivered": "Photon이 마지막 답장의 전달을 확인했습니다.",

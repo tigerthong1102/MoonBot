@@ -72,6 +72,22 @@ function run() {
   validate()
   verifyUI()
   if (input.mode === 'review') return JSON.stringify({ account:id })
+  if (input.mode === 'confirm') {
+    const ui = Application.currentApplication()
+    ui.includeStandardAdditions = true
+    try {
+      ui.activate()
+      const send = input.vi ? 'Gửi' : 'Send'
+      const cancel = input.vi ? 'Hủy' : 'Cancel'
+      const answer = ui.displayDialog(input.from + ' → ' + input.to + '\n\n' + input.text, {
+        withTitle: 'StartupBot · iMessage', buttons: [cancel, send], defaultButton: cancel, cancelButton: cancel, givingUpAfter: 60
+      })
+      if (answer.gaveUp || answer.buttonReturned !== send) return 'cancel'
+    } catch (_) { return 'cancel' }
+    validate()
+    verifyUI()
+    return 'confirmed'
+  }
   if (input.mode !== 'send' || input.account !== id || !input.text || Date.now() >= input.expires) throw Error('expired')
   validate()
   verifyUI()
@@ -82,14 +98,14 @@ function run() {
 `;
 
 export type DirectMessage = { from: string; to: string; text: string };
-export type FirstRequest = DirectMessage & ({ mode: "review" } | { mode: "send"; account: string; expires: number });
+export type FirstRequest = DirectMessage & ({ mode: "review" } | { mode: "confirm"; vi: boolean } | { mode: "send"; account: string; expires: number });
 
-export function submitFirstRequest(input: FirstRequest): Promise<string> {
+export function submitFirstRequest(input: FirstRequest, signal?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     const failed = () => reject(new Error("mac_route_unavailable"));
     if (process.platform !== "darwin") return failed();
     const child = execFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", firstMessageProgram],
-      { timeout: 80_000, maxBuffer: 4096, env: { PATH: "/usr/bin:/bin" } },
+      { signal, timeout: 80_000, maxBuffer: 4096, env: { PATH: "/usr/bin:/bin" } },
       (error, stdout, stderr) => {
         if (!error) return resolve(stdout.trim());
         // Never surface native diagnostics, which may contain account identifiers or message text.

@@ -59,8 +59,12 @@ final class TextingUITests: XCTestCase {
         XCTAssertEqual(sender.value as? String, "2025550100")
         let bot = app.textFields["texting.bot"]
         bot.tap()
-        app.typeText("bot@example.invalid")
-        XCTAssertEqual(bot.value as? String, "bot@example.invalid")
+        app.typeText("+12025550101")
+        XCTAssertEqual(bot.value as? String, "+12025550101")
+        let code = app.textFields["texting.code"]
+        code.tap()
+        app.typeText("123456789")
+        XCTAssertEqual(code.value as? String, "123456789")
         let done = app.buttons["Done"]
         if done.exists && done.isHittable { done.tap() }
         let request = app.buttons["texting.request"]
@@ -74,7 +78,7 @@ final class TextingUITests: XCTestCase {
         request.tap()
 
         let unavailable = app.staticTexts["texting.notice"]
-        let body = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR value == %@", "START", "START")).firstMatch
+        let body = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR value == %@", "SB-123456789", "SB-123456789")).firstMatch
         if unavailable.waitForExistence(timeout: 6) {
             XCTAssertEqual(unavailable.label, "Messages is unavailable on this device. Use an iPhone with iMessage enabled.")
         } else {

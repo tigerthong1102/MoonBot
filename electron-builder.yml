@@ -153,7 +153,7 @@ mac:
   category: public.app-category.productivity
   hardenedRuntime: true
   gatekeeperAssess: false
-  entitlements: build/entitlements.mac.main.plist
+  entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   # the dictation helper is a signed background app — Windows and Linux never see it
   extraResources:
@@ -178,7 +178,6 @@ mac:
     - from: dist-native/duckdb/darwin-${arch}/node_modules
       to: duckdb/node_modules
   extendInfo:
-    NSAppleEventsUsageDescription: StartupBot uses Messages to send the iMessages you approve and respond in chats you authorize.
     NSMicrophoneUsageDescription: StartupBot uses the microphone to dictate text and record voice messages.
     NSSpeechRecognitionUsageDescription: StartupBot transcribes your voice on-device to type messages for you.
     NSAccessibilityUsageDescription: StartupBot uses Accessibility when you let a bot control this Mac.

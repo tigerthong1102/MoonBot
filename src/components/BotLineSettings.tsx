@@ -50,7 +50,10 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
       reading = true;
       try {
         const result = await api<LineState>(path, { signal: abort.signal, background: true });
-        if (rev === seq.current && !abort.signal.aborted) setState(result);
+        if (rev === seq.current && !abort.signal.aborted) {
+          setState(result);
+          setNotice(previous => previous === t("imessage.ownerOnly") ? "" : previous);
+        }
       } catch (error) {
         if (rev === seq.current && !abort.signal.aborted) {
           setState(undefined); clearSender();
@@ -107,7 +110,11 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
         <p>{t("line.setup")}</p>
         <a href="https://photon.codes/docs/beta/get-started/imessage" className="self-start underline" target="_blank" rel="noreferrer">{t("line.connect")}</a>
       </>}
-      {state?.configured && <>
+      {state?.busy && <>
+        <p role="status">{t("line.busy")}</p>
+        <button type="button" className="ui-button self-start" disabled={busy} onClick={() => void act("unlink")}>{t("imessage.unlink")}</button>
+      </>}
+      {state?.configured && !state.busy && <>
         <p className="text-ink-secondary">{t("line.notice")} <a className="underline" href="https://photon.codes/docs/beta/plans-and-billing/plans"
           target="_blank" rel="noreferrer">{t("line.pricing")}</a></p>
         {state.order && <p role="status">{t(state.order === "pending" ? "line.pending" : "line.failed")}</p>}

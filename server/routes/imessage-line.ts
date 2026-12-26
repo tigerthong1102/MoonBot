@@ -77,6 +77,10 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
     function state(): LineState {
       if (!service) return { configured: false };
       const row = service.registry.get(bot);
+      // A second task can revoke an active grant but must not inherit its identity or history.
+      if (slot.thread !== thread && (slot.line || slot.session || slot.verified || slot.proof || slot.offer)) {
+        return { configured: true, busy: true };
+      }
       const proof = slot.thread === thread ? slot.proof : undefined;
       const offer = slot.thread === thread ? slot.offer : undefined;
       return { configured: true, canOrder: canOrder && !row?.operation, kind: row?.kind ?? (inventory || pool ? "dedicated" : undefined),

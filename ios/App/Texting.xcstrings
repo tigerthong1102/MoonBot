@@ -709,124 +709,6 @@
         }
       }
     },
-    "Check the address and send only as a blue iMessage. Verify on the Mac, then enable replies for this chat. Start group questions with @StartupBot.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prüfe die Adresse und sende die Nachricht nur als blaue iMessage. Bestätige sie auf dem Mac und aktiviere dann Antworten für diesen Chat. Beginne Fragen in Gruppen mit @StartupBot."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check the address and send only as a blue iMessage. Verify on the Mac, then enable replies for this chat. Start group questions with @StartupBot."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comprueba la dirección y envía el mensaje solo si aparece en azul como iMessage. Confírmalo en el Mac y activa las respuestas para este chat. En los grupos, empieza tus preguntas con @StartupBot."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نشانی را بررسی کنید و پیام را فقط به‌صورت iMessage آبی بفرستید. در مک تأیید کنید و سپس پاسخ‌گویی در این گفتگو را فعال کنید. در گروه، پرسش‌ها را با @StartupBot شروع کنید."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifiez l’adresse et n’envoyez le message que s’il s’affiche en bleu dans iMessage. Confirmez sur le Mac, puis activez les réponses pour cette discussion. Dans un groupe, commencez vos questions par @StartupBot."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "पता जाँचें और मैसेज तभी भेजें जब वह नीले iMessage के रूप में दिखे। Mac पर पुष्टि करें, फिर इस चैट के लिए जवाब चालू करें। ग्रुप में सवाल की शुरुआत @StartupBot से करें।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Periksa alamatnya dan kirim hanya jika pesan berwarna biru di iMessage. Verifikasi di Mac, lalu aktifkan balasan untuk percakapan ini. Di grup, awali pertanyaan dengan @StartupBot."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controlla l’indirizzo e invia il messaggio solo se è un iMessage blu. Conferma sul Mac, poi abilita le risposte per questa chat. Nei gruppi, inizia le domande con @StartupBot."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "宛先を確認し、青いiMessageとしてのみ送信してください。Macで確認してから、このチャットへの返信を有効にします。グループでの質問は @StartupBot で始めてください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "주소를 확인하고 파란색 iMessage일 때만 보내세요. Mac에서 인증한 뒤 이 대화의 답장을 켜세요. 그룹에서 질문할 때는 @StartupBot 으로 시작하세요."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sprawdź adres i wyślij wiadomość tylko wtedy, gdy jest oznaczona na niebiesko jako iMessage. Potwierdź na Macu i włącz odpowiedzi na tym czacie. W grupie zaczynaj pytania od @StartupBot."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confira o endereço e envie a mensagem apenas se ela aparecer em azul como iMessage. Confirme no Mac e ative as respostas nessa conversa. Em grupos, comece as perguntas com @StartupBot."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверьте адрес и отправляйте сообщение только в виде синего iMessage. Подтвердите на Mac и включите ответы для этого чата. В группе начинайте вопросы с @StartupBot."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ตรวจสอบที่อยู่และส่งเมื่อข้อความแสดงเป็น iMessage สีน้ำเงินเท่านั้น ยืนยันบน Mac แล้วเปิดใช้การตอบกลับสำหรับแชทนี้ ในกลุ่มให้ขึ้นต้นคำถามด้วย @StartupBot"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adresi kontrol edin ve mesajı yalnızca mavi bir iMessage olarak gönderin. Mac’te doğrulayın, ardından bu sohbet için yanıtları açın. Gruplarda sorulara @StartupBot ile başlayın."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перевірте адресу й надсилайте повідомлення лише як синє iMessage. Підтвердьте на Mac і ввімкніть відповіді для цього чату. У групі починайте запитання з @StartupBot."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kiểm tra địa chỉ và chỉ gửi khi iMessage hiện màu xanh dương. Xác minh trên Mac rồi bật trả lời cho cuộc trò chuyện này. Trong nhóm, hãy bắt đầu câu hỏi bằng @StartupBot."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请核对地址，仅在信息显示为蓝色 iMessage 时发送。在 Mac 上完成验证后，为此对话开启回复。在群聊中提问时，请以 @StartupBot 开头。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請核對位址，只在訊息顯示為藍色 iMessage 時傳送。在 Mac 上完成驗證後，開啟這段對話的回覆功能。在群組提問時，請以 @StartupBot 開頭。"
-          }
-        }
-      }
-    },
     "Contact": {
       "localizations": {
         "de": {
@@ -2361,124 +2243,6 @@
         }
       }
     },
-    "Choose the address you use in Messages. Send START to the bot as a blue iMessage, then approve Send code on the Mac and enter the code there.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle die Adresse, die du in „Nachrichten“ verwendest. Sende START als blaue iMessage an den Bot. Bestätige dann auf dem Mac „Code senden“ und gib dort den Code ein."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose the address you use in Messages. Send START to the bot as a blue iMessage, then approve Send code on the Mac and enter the code there."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige la dirección que usas en Mensajes. Envía START al bot como un iMessage azul. Después, confirma «Enviar código» en el Mac e introduce allí el código."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نشانی مورد استفاده در برنامهٔ پیام‌ها را انتخاب کنید. START را در قالب iMessage آبی برای ربات بفرستید. سپس در مک «ارسال کد» را تأیید کنید و کد را همان‌جا وارد کنید."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisissez l’adresse que vous utilisez dans Messages. Envoyez START au bot sous forme d’iMessage bleu. Sur le Mac, confirmez « Envoyer le code », puis saisissez-y le code."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "वह पता चुनें जिसका इस्तेमाल आप मैसेज ऐप में करते हैं। बॉट को नीले iMessage में START भेजें। फिर Mac पर “कोड भेजें” की पुष्टि करें और वहीं कोड दर्ज करें।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pilih alamat yang Anda gunakan di aplikasi Pesan. Kirim START ke bot sebagai iMessage berwarna biru. Lalu setujui “Kirim kode” di Mac dan masukkan kodenya di sana."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scegli l’indirizzo che usi in Messaggi. Invia START al bot come iMessage blu. Sul Mac, conferma «Invia codice» e inserisci lì il codice ricevuto."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「メッセージ」で使用しているアドレスを選び、青いiMessageでボットに START と送信してください。Macで「コードを送信」を承認し、届いたコードをMacに入力します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "메시지 앱에서 사용하는 주소를 선택하세요. 봇에게 파란색 iMessage로 START를 보낸 뒤 Mac에서 ‘코드 보내기’를 승인하고 받은 코드를 입력하세요."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wybierz adres używany w aplikacji Wiadomości. Wyślij do bota START jako niebieską wiadomość iMessage. Następnie zatwierdź „Wyślij kod” na Macu i wpisz tam otrzymany kod."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolha o endereço que você usa no app Mensagens. Envie START ao bot como uma iMessage azul. Depois, confirme “Enviar código” no Mac e digite o código nele."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите адрес, который используете в «Сообщениях». Отправьте боту START в синем сообщении iMessage. Затем подтвердите отправку кода на Mac и введите код там же."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "เลือกที่อยู่ที่คุณใช้ในแอปข้อความ ส่ง START ถึงบอทเป็น iMessage สีน้ำเงิน จากนั้นยืนยันการส่งรหัสบน Mac แล้วป้อนรหัสที่ได้รับบน Mac"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mesajlar’da kullandığınız adresi seçin. Bota mavi bir iMessage olarak START gönderin. Ardından Mac’te “Kod gönder” işlemini onaylayın ve kodu oraya girin."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Виберіть адресу, якою користуєтеся в «Повідомленнях». Надішліть боту START як синє повідомлення iMessage. На Mac підтвердьте дію «Надіслати код» і введіть там отриманий код."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chọn địa chỉ bạn dùng trong Tin nhắn. Gửi START cho bot qua iMessage màu xanh dương. Trên Mac, xác nhận Gửi mã rồi nhập mã nhận được."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择你在“信息”中使用的地址，以蓝色 iMessage 向机器人发送 START。然后在 Mac 上确认“发送验证码”，并在 Mac 上输入收到的验证码。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "選擇你在「訊息」中使用的位址，以藍色 iMessage 傳送 START 給機器人。接著在 Mac 上確認「傳送驗證碼」，並在 Mac 上輸入收到的驗證碼。"
-          }
-        }
-      }
-    },
     "Terms": {
       "localizations": {
         "de": {
@@ -2951,124 +2715,6 @@
         }
       }
     },
-    "Request code in Messages": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Code in „Nachrichten“ anfordern"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Request code in Messages"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solicitar un código en Mensajes"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "درخواست کد در برنامهٔ پیام‌ها"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demander un code dans Messages"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "मैसेज ऐप में कोड माँगें"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Minta kode di aplikasi Pesan"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Richiedi il codice in Messaggi"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「メッセージ」でコードをリクエスト"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "메시지 앱에서 코드 요청"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Poproś o kod w aplikacji Wiadomości"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solicitar código no app Mensagens"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запросить код в «Сообщениях»"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ขอรหัสในแอปข้อความ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mesajlar’da kod iste"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запросити код у «Повідомленнях»"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yêu cầu mã trong Tin nhắn"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在“信息”中请求验证码"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在「訊息」中要求驗證碼"
-          }
-        }
-      }
-    },
     "Scan the Mac’s QR code instead": {
       "localizations": {
         "de": {
@@ -3301,124 +2947,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "寄件或機器人位址與你輸入的不符。"
-          }
-        }
-      }
-    },
-    "started": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle auf dem Mac „Code senden“, prüfe die Adresse und gib dann den Code ein, den du auf deinem iPhone erhältst."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On the Mac, choose Send code, check the address, then enter the code you receive on your iPhone."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En el Mac, elige «Enviar código», comprueba la dirección e introduce el código que recibas en el iPhone."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "در مک «ارسال کد» را انتخاب کنید، نشانی را بررسی کنید و کدی را که در آیفون دریافت می‌کنید وارد کنید."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sur le Mac, choisissez « Envoyer le code », vérifiez l’adresse, puis saisissez le code reçu sur votre iPhone."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac पर “कोड भेजें” चुनें, पता जाँचें और फिर अपने iPhone पर मिला कोड दर्ज करें।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Di Mac, pilih “Kirim kode”, periksa alamatnya, lalu masukkan kode yang diterima di iPhone Anda."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sul Mac, scegli «Invia codice», controlla l’indirizzo e inserisci il codice ricevuto sull’iPhone."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Macで「コードを送信」を選び、アドレスを確認してから、iPhoneに届いたコードを入力してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac에서 ‘코드 보내기’를 선택하고 주소를 확인한 뒤 iPhone으로 받은 코드를 입력하세요."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Na Macu wybierz „Wyślij kod”, sprawdź adres i wpisz kod otrzymany na iPhonie."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Mac, escolha “Enviar código”, confira o endereço e digite o código que você recebeu no iPhone."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "На Mac выберите «Отправить код», проверьте адрес и введите код, полученный на iPhone."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "เลือก “ส่งรหัส” บน Mac ตรวจสอบที่อยู่ แล้วป้อนรหัสที่ได้รับทาง iPhone"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac’te “Kod gönder”i seçin, adresi kontrol edin ve iPhone’unuza gelen kodu girin."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "На Mac виберіть «Надіслати код», перевірте адресу та введіть код, отриманий на iPhone."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trên Mac, chọn Gửi mã, kiểm tra địa chỉ, rồi nhập mã bạn nhận được trên iPhone."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 Mac 上选择“发送验证码”，核对地址，然后输入 iPhone 收到的验证码。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 Mac 上選擇「傳送驗證碼」，核對位址，然後輸入 iPhone 收到的驗證碼。"
           }
         }
       }
@@ -4013,124 +3541,6 @@
         }
       }
     },
-    "Use the phone number or Apple ID email option to request a code.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fordere einen Code mit deiner Telefonnummer oder der E-Mail-Adresse deiner Apple-ID an."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use the phone number or Apple ID email option to request a code."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa tu número de teléfono o el correo de tu ID de Apple para solicitar un código."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "برای درخواست کد، گزینهٔ شماره تلفن یا ایمیل Apple ID را انتخاب کنید."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utilisez votre numéro de téléphone ou l’adresse e-mail de votre identifiant Apple pour demander un code."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कोड माँगने के लिए फ़ोन नंबर या Apple ID के ईमेल का विकल्प चुनें।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gunakan opsi nomor telepon atau email ID Apple untuk meminta kode."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa l’opzione numero di telefono o email dell’ID Apple per richiedere un codice."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "電話番号またはApple IDのメールアドレスを選んでコードをリクエストしてください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "전화번호 또는 Apple ID 이메일 옵션을 사용해 코드를 요청하세요."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aby poprosić o kod, wybierz numer telefonu lub adres e-mail Apple ID."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use a opção de número de telefone ou de e-mail do ID Apple para solicitar um código."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Чтобы запросить код, выберите номер телефона или электронную почту Apple ID."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "เลือกหมายเลขโทรศัพท์หรืออีเมล Apple ID เพื่อขอรหัส"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kod istemek için telefon numarası veya Apple Kimliği e-posta seçeneğini kullanın."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Щоб запросити код, виберіть номер телефону або електронну пошту Apple ID."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hãy dùng tùy chọn số điện thoại hoặc email Apple ID để yêu cầu mã."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请选择电话号码或 Apple ID 电子邮件地址选项以请求验证码。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "選擇電話號碼或 Apple ID 電子郵件地址來要求驗證碼。"
-          }
-        }
-      }
-    },
     "Scan the code with the iPhone Camera app, or copy the address from the bot’s Mac.": {
       "localizations": {
         "de": {
@@ -4481,6 +3891,360 @@
           "stringUnit": {
             "state": "translated",
             "value": "開啟郵件 App，並輸入這裡顯示的信箱地址。"
+          }
+        }
+      }
+    },
+    "Pairing code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopplungscode"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing code"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de enlace"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کد اتصال"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code de jumelage"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पेयरिंग कोड"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kode pemasangan"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codice di abbinamento"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリングコード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페어링 코드"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kod parowania"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de emparelhamento"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код привязки"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รหัสจับคู่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eşleştirme kodu"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код прив’язки"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mã ghép đôi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配對碼"
+          }
+        }
+      }
+    },
+    "Enter the nine digits after SB- shown on the Mac. Send only as a blue iMessage.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib die neun Ziffern nach SB- vom Mac ein. Sende den Code nur als blaue iMessage."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the nine digits after SB- shown on the Mac. Send only as a blue iMessage."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduce los nueve dígitos que siguen a SB- en el Mac. Envía solo un iMessage azul."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نه رقم بعد از SB- را از روی مک وارد کنید. فقط به صورت iMessage آبی بفرستید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez les neuf chiffres après SB- affichés sur le Mac. Envoyez uniquement un iMessage bleu."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac पर SB- के बाद के नौ अंक डालें। केवल नीले iMessage से भेजें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masukkan sembilan angka setelah SB- di Mac. Kirim hanya sebagai iMessage biru."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci le nove cifre dopo SB- mostrate sul Mac. Invia solo come iMessage blu."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macに表示されたSB-の後の9桁を入力し、青いiMessageでのみ送信してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac에 표시된 SB- 뒤의 숫자 9자리를 입력하세요. 파란색 iMessage로만 보내세요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wpisz dziewięć cyfr po SB- z Maca. Wyślij tylko jako niebieską wiadomość iMessage."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite os nove dígitos após SB- exibidos no Mac. Envie apenas como iMessage azul."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите девять цифр после SB- на экране Mac. Отправляйте только синим сообщением iMessage."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กรอกตัวเลขเก้าหลักหลัง SB- บน Mac แล้วส่งเป็น iMessage สีน้ำเงินเท่านั้น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac’te SB- sonrasında görünen dokuz rakamı girin. Yalnızca mavi iMessage olarak gönderin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введіть дев’ять цифр після SB- на екрані Mac. Надсилайте лише синє повідомлення iMessage."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập chín chữ số sau SB- trên Mac. Chỉ gửi bằng iMessage màu xanh dương."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入 Mac 上 SB- 后面的九位数字。仅以蓝色 iMessage 发送。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸入 Mac 上 SB- 後面的九位數字。僅以藍色 iMessage 傳送。"
+          }
+        }
+      }
+    },
+    "Check the address and send only as a blue iMessage. Verify on the Mac, then enable replies for this chat.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe die Adresse und sende die Nachricht nur als blaue iMessage. Bestätige sie auf dem Mac und aktiviere dann Antworten für diesen Chat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the address and send only as a blue iMessage. Verify on the Mac, then enable replies for this chat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba la dirección y envía el mensaje solo si aparece en azul como iMessage. Confírmalo en el Mac y activa las respuestas para este chat."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نشانی را بررسی کنید و پیام را فقط به‌صورت iMessage آبی بفرستید. در مک تأیید کنید و سپس پاسخ‌گویی در این گفتگو را فعال کنید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez l’adresse et n’envoyez le message que s’il s’affiche en bleu dans iMessage. Confirmez sur le Mac, puis activez les réponses pour cette discussion."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पता जाँचें और मैसेज तभी भेजें जब वह नीले iMessage के रूप में दिखे। Mac पर पुष्टि करें, फिर इस चैट के लिए जवाब चालू करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa alamatnya dan kirim hanya jika pesan berwarna biru di iMessage. Verifikasi di Mac, lalu aktifkan balasan untuk percakapan ini."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla l’indirizzo e invia il messaggio solo se è un iMessage blu. Conferma sul Mac, poi abilita le risposte per questa chat."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "宛先を確認し、青いiMessageとしてのみ送信してください。Macで確認してから、このチャットへの返信を有効にします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주소를 확인하고 파란색 iMessage일 때만 보내세요. Mac에서 인증한 뒤 이 대화의 답장을 켜세요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź adres i wyślij wiadomość tylko wtedy, gdy jest oznaczona na niebiesko jako iMessage. Potwierdź na Macu i włącz odpowiedzi na tym czacie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confira o endereço e envie a mensagem apenas se ela aparecer em azul como iMessage. Confirme no Mac e ative as respostas nessa conversa."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте адрес и отправляйте сообщение только в виде синего iMessage. Подтвердите на Mac и включите ответы для этого чата."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตรวจสอบที่อยู่และส่งเมื่อข้อความแสดงเป็น iMessage สีน้ำเงินเท่านั้น ยืนยันบน Mac แล้วเปิดใช้การตอบกลับสำหรับแชทนี้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresi kontrol edin ve mesajı yalnızca mavi bir iMessage olarak gönderin. Mac’te doğrulayın, ardından bu sohbet için yanıtları açın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевірте адресу й надсилайте повідомлення лише як синє iMessage. Підтвердьте на Mac і ввімкніть відповіді для цього чату."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiểm tra địa chỉ và chỉ gửi khi iMessage hiện màu xanh dương. Xác minh trên Mac rồi bật trả lời cho cuộc trò chuyện này."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请核对地址，仅在信息显示为蓝色 iMessage 时发送。在 Mac 上完成验证后，为此对话开启回复。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請核對位址，只在訊息顯示為藍色 iMessage 時傳送。在 Mac 上完成驗證後，開啟這段對話的回覆功能。"
           }
         }
       }

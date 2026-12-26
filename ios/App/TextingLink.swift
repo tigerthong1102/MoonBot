@@ -73,6 +73,14 @@ struct TextingLinkInput {
     var sender = ""
     var destination: String
     var accepted = false
+    var digits = ""
+
+    // The desktop verifies the sender, exact challenge and expiry. A manual
+    // draft may never opt into a carrier fallback or supply arbitrary content.
+    var manualMessage: TextingMessage? {
+        guard let recipient, recipient.hasPrefix("+"), digits.wholeMatch(of: #/[0-9]{9}/#) != nil else { return nil }
+        return .manual(recipient, "SB-" + digits)
+    }
 
     init(locale: Locale, region: String? = Locale.current.region?.identifier, destination: String = "") {
         countryCode = region == "VN" || locale.language.languageCode?.identifier == "vi" ? "+84" : "+1"
@@ -105,6 +113,7 @@ struct TextingLinkInput {
     mutating func switchAddressType() {
         useEmail.toggle()
         sender = ""
+        digits = ""
         accepted = false
     }
 }
@@ -119,20 +128,20 @@ enum TextingPolicy: String {
 }
 
 enum TextingMessage: Equatable {
-    case start(String)
+    case manual(String, String)
     case verify(TextingChallenge)
     case chat(String)
 
     var recipient: String {
         switch self {
-        case let .start(address), let .chat(address): address
+        case let .manual(address, _), let .chat(address): address
         case let .verify(challenge): challenge.destination
         }
     }
 
     var body: String {
         switch self {
-        case .start: "START"
+        case let .manual(_, code): code
         case let .verify(challenge): challenge.code
         case .chat: ""
         }

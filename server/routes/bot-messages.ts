@@ -47,7 +47,7 @@ import { engineSessionOutdated, startFresh } from "../fresh-start.ts";
 import { parseMentionPicks } from "../../shared/room-mentions.ts";
 import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
 import { refusalBody, refusalText, userError } from "../user-errors.ts";
-import { createIMessageRoutes } from "./imessage.ts";
+import { createLineRoutes } from "./imessage-line.ts";
 import { createZaloModelAnalysis } from "./zalo-model-analysis.ts";
 import { createKnowledgeAnswers, type KnowledgeAnswerDeps } from "./knowledge-answers.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -208,7 +208,10 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
   const pinnedClientThread = pinnedClientThreadGuard(store);
   const sourceDeps = deps.knowledge && { ...deps.knowledge, store, refusal: directSendRefusal, busy: threadBusy, sender: messageSender };
   const knowledge = sourceDeps && createKnowledgeAnswers(sourceDeps);
-  const imessage = sourceDeps && createIMessageRoutes({ ...sourceDeps, refusal: (id, thread) => directSendRefusal(id, thread, true, false) }, () => DESKTOP_MANAGED && !CLOUD_HOME && process.platform === "darwin" && deps.textingAllowed?.() === true, id => registry.get(id), undefined, undefined, () => DESKTOP_MANAGED && !CLOUD_HOME && deps.textingAllowed?.() === true);
+  // Never grant a bot-capable process access to the owner's Messages account.
+  const imessage = sourceDeps && createLineRoutes({
+    ...sourceDeps, refusal: (id, thread) => directSendRefusal(id, thread, true, false),
+  }, () => DESKTOP_MANAGED && !CLOUD_HOME && deps.textingAllowed?.() === true, id => registry.get(id), () => false);
   const zaloAnalysis = sourceDeps && createZaloModelAnalysis(sourceDeps, DESKTOP_MANAGED && !CLOUD_HOME, id => deps.registry.get(id));
   /** Security: a bot's own shell must never approve its own card, so a local request counts only from the desktop app, or
    * from a browser while every bot is idle. */
@@ -220,7 +223,11 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
   const appMessageRate = new AppMessageRate();
   const route: RouteHandler = async (ctx) => {
     const { req, res, path, method, auth, json, readBody } = ctx;
-    if (imessage && (path.endsWith("/imessage") || path.endsWith("/imessage-line"))) return imessage(ctx);
+    if (/^\/api\/bots\/[\w-]+\/imessage$/.test(path)) {
+      res.setHeader("Cache-Control", "private, no-store");
+      return json(res, 403, { error: "local_broker_required" });
+    }
+    if (imessage && path.endsWith("/imessage-line")) return imessage.route(ctx);
     if (path.endsWith("/zalo-model-analysis") && zaloAnalysis) return zaloAnalysis(ctx);
     if ((path.endsWith("/knowledge-answers") || path.endsWith("/knowledge-answers/verified") || path.endsWith("/knowledge-answers/verified/prepare")) && knowledge) return knowledge(ctx);
     let m: RegExpMatchArray | null = null;

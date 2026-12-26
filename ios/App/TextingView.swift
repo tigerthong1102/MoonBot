@@ -62,7 +62,7 @@ struct TextingView: View {
                         compose(.verify(request))
                     } label: { Text("Review verification message", tableName: "Texting") }
                 } footer: {
-                    Text("Check the address and send only as a blue iMessage. Verify on the Mac, then enable replies for this chat. Start group questions with @StartupBot.", tableName: "Texting")
+                    Text("Check the address and send only as a blue iMessage. Verify on the Mac, then enable replies for this chat.", tableName: "Texting")
                 }
             }
             if let notice {
@@ -113,11 +113,11 @@ struct TextingView: View {
         .sheet(item: $sheet) { destination in
             switch destination {
             case .link:
-                TextingLinkForm(input: $input, onCancel: { sheet = nil }, onRequest: { address in
-                    compose(.start(address))
+                TextingLinkForm(input: $input, onCancel: { sheet = nil }, onRequest: { message in
+                    compose(message)
                 }, onScan: { sheet = .challengeCode })
             case .challengeCode:
-                PairingScannerSheet(validationTable: "Texting", scannerUnavailableHelp: Text("Use the phone number or Apple ID email option to request a code.", tableName: "Texting")) { value in
+                PairingScannerSheet(validationTable: "Texting", scannerUnavailableHelp: Text("Enter the nine digits after SB- shown on the Mac. Send only as a blue iMessage.", tableName: "Texting")) { value in
                     guard let parsed = TextingChallenge.parse(value) else { return "Invalid or expired iMessage code" }
                     guard input.permits(parsed) else { return "Address mismatch" }
                     request = parsed
@@ -144,10 +144,8 @@ struct TextingView: View {
                     if result == .failed { notice = "failed" }
                     guard result == .sent else { return }
                     switch message {
-                    case .start:
-                        contact = message.recipient
-                        notice = "started"
-                    case .verify:
+                    case .manual, .verify:
+                        input.digits = ""
                         contact = message.recipient
                         request = nil
                         notice = "submitted"
@@ -177,10 +175,10 @@ private struct TextingLinkForm: View {
     @Environment(\.locale) private var locale
     @Binding var input: TextingLinkInput
     let onCancel: () -> Void
-    let onRequest: (String) -> Void
+    let onRequest: (TextingMessage) -> Void
     let onScan: () -> Void
     @FocusState private var field: Field?
-    private enum Field { case country, sender, bot }
+    private enum Field { case country, sender, bot, code }
 
     var body: some View {
         NavigationStack {
@@ -206,8 +204,12 @@ private struct TextingLinkForm: View {
                             .accessibilityIdentifier("texting.sender")
                     }
                     TextField(text: $input.destination) { Text("Bot’s iMessage address", tableName: "Texting") }
-                        .keyboardType(.emailAddress).focused($field, equals: .bot)
+                        .keyboardType(.phonePad).focused($field, equals: .bot)
                         .accessibilityIdentifier("texting.bot")
+                    TextField(text: $input.digits) { Text(verbatim: "SB-•••••••••") }
+                        .keyboardType(.numberPad).focused($field, equals: .code)
+                        .accessibilityLabel(Text("Pairing code", tableName: "Texting"))
+                        .accessibilityIdentifier("texting.code")
                     Button {
                         field = nil
                         input.switchAddressType()
@@ -217,7 +219,7 @@ private struct TextingLinkForm: View {
                     }
                     .accessibilityIdentifier("texting.switch")
                 } footer: {
-                    Text("Choose the address you use in Messages. Send START to the bot as a blue iMessage, then approve Send code on the Mac and enter the code there.", tableName: "Texting")
+                    Text("Enter the nine digits after SB- shown on the Mac. Send only as a blue iMessage.", tableName: "Texting")
                 }
                 Section {
                     Link(destination: TextingPolicy.terms.url(locale: locale)) { Text("Terms", tableName: "Texting") }
@@ -233,11 +235,11 @@ private struct TextingLinkForm: View {
                 }
                 Section {
                     Button {
-                        if let address = input.recipient { onRequest(address) }
+                        if let message = input.manualMessage { onRequest(message) }
                     } label: {
-                        Text("Request code in Messages", tableName: "Texting")
+                        Text("Review verification message", tableName: "Texting")
                     }
-                    .disabled(input.recipient == nil)
+                    .disabled(input.manualMessage == nil)
                     .accessibilityIdentifier("texting.request")
                     Button(action: onScan) { Text("Scan the Mac’s QR code instead", tableName: "Texting") }
                         .disabled(!input.accepted)

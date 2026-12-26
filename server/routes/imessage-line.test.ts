@@ -282,3 +282,14 @@ it("honors a late STOP from preflight without replying to a later question", asy
   expect(f.generateText).not.toHaveBeenCalled();
   expect(f.client.reply).not.toHaveBeenCalled();
 }, 10000);
+
+it("isolates linked senders and live status across tasks while preserving owner revocation", async () => {
+  const f = await fixture();
+  await f.arm();
+  const other = f.newTask();
+  expect((await f.call(undefined, other)).data).toEqual({ configured: true, busy: true });
+  expect((await f.call({ action: "review", ...terms }, other)).code).toBe(409);
+  expect((await f.call({ action: "unlink" }, other)).code).toBe(200);
+  expect(f.ended()).toBe(true);
+  expect(f.client.reply).not.toHaveBeenCalled();
+});

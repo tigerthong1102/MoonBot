@@ -18,8 +18,6 @@ import { AiTwinSettings } from "../../AiTwinSettings";
 import { useCloudUsageSettings } from "../../CloudUsageMeter";
 import { BotLineSettings } from "../../BotLineSettings";
 import { BotAddressSettings } from "../../BotAddressSettings";
-import { IMessageSettings } from "../../IMessageSettings";
-import { SmsInboxSettings } from "../../SmsInboxSettings";
 import { OrganizationSettings } from "../../OrganizationSettings";
 import { useSheetOffered } from "../../AccountMenu";
 import { PlacesTogetherSwitch } from "../../PlacesTogetherSwitch";
@@ -65,8 +63,6 @@ export function AccountPage() {
     {bot && ctx.desktop && ctx.here && !ctx.team && !ctx.client && !ctx.cloud && (
       <SettingsGroup block="texting" label={t("texting.title")}>
         <SettingsRows>
-          {window.ogb?.platform === "darwin" && <IMessageSettings key={bot.id + ":" + bot.threadId} bot={bot} />}
-          {window.ogb?.platform === "darwin" && <SmsInboxSettings key={"sms:" + bot.id + ":" + bot.threadId} bot={bot} />}
           <BotLineSettings key={"line:" + bot.id + ":" + bot.threadId} bot={bot} />
           <BotAddressSettings key={bot.id} bot={bot} />
         </SettingsRows>

@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { afterEach, expect, it, vi } from "vitest";
-import { desktopFirstMessage, firstMessage, firstMessageRefusal, runFirstMessageCli } from "./first-cli.ts";
+import { desktopFirstMessage, firstMessage } from "./first-cli.ts";
+import { firstMessageRefusal, runFirstMessageCli, runTextingCli } from "../texting-cli.ts";
 import { messagingOwnerHome } from "./owner-workspace.ts";
 import { firstMessageProgram, type FirstRequest } from "./first-message.ts";
 
@@ -151,8 +152,8 @@ it("guides existing conversations to a verified preview without creating a revie
   const { dir } = fixture();
   const call = vi.fn(async () => { throw new Error("mac_route_existing"); });
   const message = await firstMessage(["review"], payload, dir, call).catch(firstMessageRefusal);
-  expect(message).toContain("Settings → Your account, then Texting → iMessage");
-  expect(message).toContain("Show recent chats");
+  expect(message).toContain("Settings → Your account → Texting");
+  expect(message).toContain("Check Messages for prior delivery");
   expect(message).toContain("Verify the existing conversation and recipients");
   expect(message).not.toContain("mac_route_");
   expect(message).not.toContain(payload.to);
@@ -160,4 +161,15 @@ it("guides existing conversations to a verified preview without creating a revie
   expect(call).toHaveBeenCalledTimes(1);
   expect(call).toHaveBeenCalledWith({ ...payload, mode: "review" });
   expect(readdirSync(dir)).toEqual([]);
+});
+
+it("never requests Messages or disk access for a local review or status check", () => {
+  const output = vi.spyOn(console, "error").mockImplementation(() => {});
+  const status = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    expect(runFirstMessageCli(["review"])).toBe(2);
+    expect(output).toHaveBeenCalledWith(expect.stringContaining("Do not resend"));
+    expect(runTextingCli(["messages-access"])).toBe(1);
+    expect(JSON.parse(status.mock.calls[0]![0])).toMatchObject({ contentRead: false, access: "unavailable" });
+  } finally { output.mockRestore(); status.mockRestore(); }
 });

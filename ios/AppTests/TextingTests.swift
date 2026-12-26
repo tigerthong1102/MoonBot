@@ -52,6 +52,24 @@ final class TextingTests: XCTestCase {
         XCTAssertNil(input.source)
     }
 
+    func testManualCodeRequiresConsentAndCannotAddCarrierConsentOrCustomText() {
+        var input = TextingLinkInput(locale: Locale(identifier: "en"), region: "US", destination: "+12025550101")
+        input.sender = "2025550100"
+        input.digits = "123456789"
+        XCTAssertNil(input.manualMessage)
+        input.accepted = true
+        XCTAssertEqual(input.manualMessage?.recipient, "+12025550101")
+        XCTAssertEqual(input.manualMessage?.body, "SB-123456789")
+        for invalid in ["", "12345678", "123456789 ALLOW SMS", "1234567890", "123456789\n", "START"] {
+            input.digits = invalid
+            XCTAssertNil(input.manualMessage)
+        }
+        input.digits = "123456789"
+        input.switchAddressType()
+        XCTAssertTrue(input.digits.isEmpty)
+        XCTAssertNil(input.manualMessage)
+    }
+
     func testInternationalNumbersAndContactDrafts() {
         var input = TextingLinkInput(locale: Locale(identifier: "en"), region: "VN")
         XCTAssertEqual(input.countryCode, "+84")
@@ -64,8 +82,6 @@ final class TextingTests: XCTestCase {
         input.sender = "5550100"
         XCTAssertNil(input.source)
         let address = "bot@example.test"
-        XCTAssertEqual(TextingMessage.start(address).recipient, address)
-        XCTAssertEqual(TextingMessage.start(address).body, "START")
         XCTAssertEqual(TextingMessage.chat(address).recipient, address)
         XCTAssertEqual(TextingMessage.chat(address).body, "")
         XCTAssertEqual(TextingLinkInput(locale: Locale(identifier: "en"), region: "US").countryCode, "+1")

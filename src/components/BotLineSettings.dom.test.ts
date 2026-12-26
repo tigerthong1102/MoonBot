@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { api } from "@/state/api";
+import { api, ApiError } from "@/state/api";
 import { TEXTING_TERMS } from "../../shared/imessage";
 import { LINE_CONSENT } from "../../shared/imessage-service";
 import { BotLineSettings } from "./BotLineSettings";
@@ -93,6 +93,20 @@ it.each(["accepted", "delivered"])("distinguishes the last Photon receipt %s wit
     await act(async () => host.querySelector("button")!.click());
     expect(host.textContent).toContain(lastReply === "accepted" ? "Delivery unconfirmed" : "Photon confirmed delivery");
     expect(host.textContent).not.toContain(lastReply === "accepted" ? "Photon confirmed delivery" : "Delivery unconfirmed");
+    expect(vi.mocked(api).mock.calls.every(([, init]) => !init?.body)).toBe(true);
+  } finally { await act(async () => root.unmount()); }
+});
+
+it.each(["desktop_owner_required", "unavailable"])("explains a denied hosted session without disclosing identity or actions (%s)", async error => {
+  const host = document.createElement("div"), root = createRoot(host);
+  vi.mocked(api).mockReset().mockRejectedValue(new ApiError("Private diagnostic", 403, { error }));
+  try {
+    await act(async () => root.render(createElement(BotLineSettings, { bot: { id: "bot", threadId: "t", name: "Test" } })));
+    await act(async () => host.querySelector("button")!.click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Only the bot owner");
+    expect(host.textContent).toContain("select a bot you own");
+    expect(host.textContent).not.toContain("Private diagnostic");
+    expect(host.querySelectorAll("input, textarea, a, section button")).toHaveLength(0);
     expect(vi.mocked(api).mock.calls.every(([, init]) => !init?.body)).toBe(true);
   } finally { await act(async () => root.unmount()); }
 });

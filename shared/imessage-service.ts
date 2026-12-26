@@ -1,6 +1,7 @@
 export const LINE_CONSENT = "photon-1";
 export type LineState = {
   configured: boolean;
+  busy?: boolean;
   canOrder?: boolean;
   kind?: "shared" | "dedicated";
   number?: string;

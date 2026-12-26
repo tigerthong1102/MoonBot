@@ -35,8 +35,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,9 +56,10 @@ import kotlinx.coroutines.launch
 
 private const val MISA_NAME = "MISA AMIS Kế toán"
 
-internal fun matchesMisa(query: String): Boolean {
-    val words = Normalizer.normalize(query, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-    return words.trim().split(Regex("\\s+")).all { "MISA AMIS Ke toan Accounting API".contains(it, ignoreCase = true) }
+internal fun matchesMisa(query: String, financeLabel: String): Boolean {
+    fun folded(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    val names = folded("$MISA_NAME Accounting API Finance $financeLabel")
+    return folded(query).trim().split(Regex("\\s+")).all { names.contains(it, ignoreCase = true) }
 }
 
 @Composable
@@ -72,8 +71,6 @@ internal fun MisaConnectorRow(session: Session, epoch: Long, live: Long) {
         session.workspaceLiveEpoch.value == live && session.restoreState.value == Session.RestoreState.Ready &&
         session.connection.value != null
 
-    Text("API", color = secondaryTint, fontWeight = FontWeight.SemiBold,
-        style = MaterialTheme.typography.labelMedium, modifier = Modifier.semantics { heading() })
     val action = stringResource(R.string.mobile_connect_test)
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("catalog-misa-api")

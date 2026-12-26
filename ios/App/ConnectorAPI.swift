@@ -43,6 +43,16 @@ enum AccountingAccess {
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
         config.timeoutIntervalForResource = 20
+        #if DEBUG && MOBILE_CHAT_FIXTURE && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-store-preview") {
+            // Never send credentials from a simulator preview to the vendor.
+            guard let body = request.httpBody,
+                  let fields = try? JSONDecoder().decode([String: String].self, from: body),
+                  fields == ["app_id": "sample", "org_company_code": "demo", "access_code": "synthetic"]
+            else { return false }
+            config.protocolClasses = [AccountingPreviewProtocol.self]
+        }
+        #endif
         // Share the direct provider transport's redirect rejection only.
         let session = URLSession(configuration: config, delegate: DirectChatTransport(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
@@ -60,18 +70,63 @@ enum AccountingAccess {
     }
 }
 
+#if DEBUG && MOBILE_CHAT_FIXTURE && targetEnvironment(simulator)
+private final class AccountingPreviewProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        guard let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        let ok = ProcessInfo.processInfo.arguments.contains("--startupbot-test-accounting-success")
+        let body = ok
+            ? #"{"Success":true,"Data":"{\"access_token\":\"fixture\",\"expired_time_ticks\":4102444800000000000}"}"#
+            : #"{"Success":false,"Data":""}"#
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+#endif
+
 struct ConnectorAPIMatches {
     let accounting: Bool
     let direct: Bool
     var any: Bool { accounting || direct }
 
-    init(_ query: String) {
+    init(_ query: String, locale: Locale = AppLanguage.currentLocale) {
         let tokens = query.split(whereSeparator: { $0.isWhitespace })
         func matches(_ names: String) -> Bool {
             tokens.allSatisfy { names.localizedStandardContains(String($0)) }
         }
-        accounting = matches("MISA AMIS Kế toán Accounting API")
+        let finance = String(localized: LocalizedStringResource("Finance", table: "ConnectorDirectory", locale: locale))
+        accounting = matches("MISA AMIS Kế toán Accounting API Finance " + finance)
         direct = DirectProvider.allCases.contains { matches($0.rawValue + " API") }
+    }
+}
+
+struct AccountingConnectorRow: View {
+    let scope: Session.ConnectorScope
+
+    var body: some View {
+        NavigationLink {
+            AccountingCheck(scope: scope)
+        } label: {
+            HStack(spacing: CompanionSpacing.row) {
+                VStack(alignment: .leading) {
+                    Text(verbatim: "MISA AMIS Kế toán")
+                    Text("Test connection", tableName: "ConnectAPI").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "plus").accessibilityHidden(true)
+            }
+            .frame(minHeight: CompanionSpacing.tapTarget)
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("catalog-misa-api")
     }
 }
 
@@ -80,33 +135,16 @@ struct ConnectorAPIRows: View {
     let query: String
     let openDirect: (Session.ConnectorScope) -> Void
     var body: some View {
-        let matches = ConnectorAPIMatches(query)
-        if let scope = session.apiEntryScope, matches.any {
+        if let scope = session.apiEntryScope, ConnectorAPIMatches(query).direct {
             Section {
-                if matches.accounting {
-                    NavigationLink {
-                        AccountingCheck(scope: scope)
-                    } label: {
-                        Label {
-                            VStack(alignment: .leading) {
-                                Text(verbatim: "MISA AMIS Kế toán")
-                                Text("Test connection", tableName: "ConnectAPI").font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: { Image(systemName: "plus.circle") }
-                            .frame(minHeight: CompanionSpacing.tapTarget)
-                    }
-                    .accessibilityIdentifier("catalog-misa-api")
+                Button { openDirect(scope) } label: {
+                    Label {
+                        Text("Chat with your API key", tableName: "DirectChat")
+                    } icon: { Image(systemName: "plus.circle") }
+                        .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-                if matches.direct {
-                    Button { openDirect(scope) } label: {
-                        Label {
-                            Text("Chat with your API key", tableName: "DirectChat")
-                        } icon: { Image(systemName: "plus.circle") }
-                            .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityIdentifier("direct-chat-open")
-                }
+                .accessibilityIdentifier("direct-chat-open")
             } header: { Text(verbatim: "API") }
         }
     }

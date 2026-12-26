@@ -70,7 +70,12 @@ enum ConnectorDirectory {
     static let order = ["Productivity", "Developer tools", "Communication", "Files",
                         "Automation", "Sales and CRM", "Design", "Social", "Finance", "Other apps"]
 
-    static func groups(_ cards: [ConnectorCard], query: String, locale: Locale = AppLanguage.currentLocale) -> [(name: String, cards: [ConnectorCard])] {
+    static func accountingFirst(region: String? = Locale.autoupdatingCurrent.region?.identifier) -> Bool {
+        region?.uppercased() == "VN"
+    }
+
+    static func groups(_ cards: [ConnectorCard], query: String, locale: Locale = AppLanguage.currentLocale,
+                       includeAccounting: Bool = false) -> [(name: String, cards: [ConnectorCard])] {
         let tokens = query.split(whereSeparator: \.isWhitespace)
         let curated = Dictionary(uniqueKeysWithValues: featured.map { ($0.slug, $0.categories ?? []) })
         let labels = tokens.isEmpty ? [:] : Dictionary(uniqueKeysWithValues: order.map { name in
@@ -88,10 +93,11 @@ enum ConnectorDirectory {
             let keywords = [card.label, card.slug, card.blurb] + names + names.compactMap { labels[$0] }
             return tokens.allSatisfy { token in keywords.contains { $0.localizedStandardContains(String(token)) } }
         }
-        let grouped = Dictionary(grouping: filtered) { card in
+        var grouped = Dictionary(grouping: filtered) { card in
             let tags = categories(card)
             return order.first(where: { tags.contains($0) }) ?? tags.first ?? "Other apps"
         }
+        if includeAccounting, grouped["Finance"] == nil { grouped["Finance"] = [] }
         func rank(_ key: String) -> Int { order.firstIndex(of: key) ?? order.count }
         return grouped.keys.sorted { lhs, rhs in
             let a = rank(lhs), b = rank(rhs)
@@ -220,8 +226,14 @@ private struct ConnectorDiscoveryView: View {
                 }
             }
             if !linkedOnly {
-            ForEach(ConnectorDirectory.groups(ConnectorDirectory.featured, query: query), id: \.name) { group in
+            let accounting = ConnectorAPIMatches(query).accounting ? session.apiEntryScope : nil
+            let groups = ConnectorDirectory.groups(ConnectorDirectory.featured, query: query, includeAccounting: accounting != nil)
+            let accountingFirst = ConnectorDirectory.accountingFirst()
+            ForEach(groups, id: \.name) { group in
                 Section {
+                    if group.name == "Finance", accountingFirst, let accounting {
+                        AccountingConnectorRow(scope: accounting).listRowInsets(ConnectorListStyle.rowInsets)
+                    }
                     ForEach(group.cards) { card in
                         NavigationLink {
                             ConnectedComputersView()
@@ -244,9 +256,12 @@ private struct ConnectorDiscoveryView: View {
                         .accessibilityIdentifier("catalog-card-" + card.slug)
                         .listRowInsets(ConnectorListStyle.rowInsets)
                     }
+                    if group.name == "Finance", !accountingFirst, let accounting {
+                        AccountingConnectorRow(scope: accounting).listRowInsets(ConnectorListStyle.rowInsets)
+                    }
                 } header: { connectorCategory(group.name) }
             }
-            if ConnectorDirectory.groups(ConnectorDirectory.featured, query: query).isEmpty,
+            if groups.isEmpty,
                session.apiEntryScope == nil || !ConnectorAPIMatches(query).any {
                 Text("No matches", tableName: "ThreadShortcuts")
             }
@@ -429,11 +444,19 @@ private struct ScopedConnectedAppsView: View {
                 guard let status = statuses?[card.slug] else { return false }
                 return status.connected || status.pending == true || !(status.accounts ?? []).isEmpty
             } : candidates
-            let groups = ConnectorDirectory.groups(cards, query: query)
+            let accounting = !linkedOnly && ConnectorAPIMatches(query).accounting ? session.apiEntryScope : nil
+            let groups = ConnectorDirectory.groups(cards, query: query, includeAccounting: accounting != nil)
+            let accountingFirst = ConnectorDirectory.accountingFirst()
             ForEach(groups, id: \.name) { group in
                 Section {
+                    if group.name == "Finance", accountingFirst, let accounting {
+                        AccountingConnectorRow(scope: accounting).listRowInsets(ConnectorListStyle.rowInsets)
+                    }
                     ForEach(group.cards) { card in
                         connectorRow(card).listRowInsets(ConnectorListStyle.rowInsets)
+                    }
+                    if group.name == "Finance", !accountingFirst, let accounting {
+                        AccountingConnectorRow(scope: accounting).listRowInsets(ConnectorListStyle.rowInsets)
                     }
                 } header: { connectorCategory(group.name) }
             }

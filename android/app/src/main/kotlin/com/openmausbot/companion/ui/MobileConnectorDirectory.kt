@@ -47,6 +47,11 @@ internal object MobileConnectorDirectory {
         return categories.keys.mapNotNull { section -> grouped[section]?.let { section to it } }.toMap()
     }
 
+    fun sectionOrder(available: Set<String>, includeAccounting: Boolean): List<String> =
+        categories.keys.filter { it in available || (includeAccounting && it == "Finance") }
+
+    fun accountingFirst(region: String?): Boolean = region.equals("VN", ignoreCase = true)
+
     fun mark(slug: String): Int? = when (slug) {
         "airtable" -> R.drawable.connector_airtable
         "asana" -> R.drawable.connector_asana

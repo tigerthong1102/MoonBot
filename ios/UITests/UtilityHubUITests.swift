@@ -2,15 +2,16 @@ import XCTest
 
 @MainActor
 final class UtilityHubUITests: XCTestCase {
-    private func launch(standalone: Bool, language: String = "en") -> XCUIApplication {
+    private func launch(standalone: Bool, language: String = "en", locale: String? = nil, arguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = [
             "-startupbot.ga4.optIn", "NO", "-store-preview", "-threads-preview",
-            "-AppleLanguages", "(\(language))", "-AppleLocale", language,
+            "-AppleLanguages", "(\(language))", "-AppleLocale", locale ?? language,
             "-companion.prefs.language", language, "-companion.prefs.islandIntro", "never",
             "-companion.onboarding.welcomeSeen", "YES", "-companion.onboarding.notificationsSeen", "YES"
         ]
+        app.launchArguments += arguments
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
         if language == "vi" {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]
@@ -77,6 +78,64 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertFalse(field.exists)
     }
 
+    #if DEBUG && MOBILE_CHAT_FIXTURE && targetEnvironment(simulator)
+    func testVietnamRanksMisaFirstAndClearsVerifiedFields() {
+        checkAccountingPreview(vietnam: true)
+    }
+
+    func testOtherRegionsKeepMisaAfterStripeAndClearRejectedFields() {
+        checkAccountingPreview(vietnam: false)
+    }
+
+    private func checkAccountingPreview(vietnam: Bool) {
+        let app = launch(standalone: true, locale: vietnam ? "en_VN" : "en_US",
+                         arguments: vietnam ? ["--startupbot-test-accounting-success"] : [])
+        let tab = app.tabBars.buttons["Connect"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        let add = app.buttons["hub-add-app"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        let misa = app.buttons["catalog-misa-api"]
+        XCTAssertFalse(misa.exists)
+        add.tap()
+        let search = app.textFields["connector-catalog-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Finance")
+        let stripe = app.descendants(matching: .any).matching(identifier: "catalog-card-stripe").firstMatch
+        XCTAssertTrue(misa.waitForExistence(timeout: 5))
+        XCTAssertTrue(stripe.waitForExistence(timeout: 5))
+        if vietnam { XCTAssertLessThan(misa.frame.midY, stripe.frame.midY) }
+        else { XCTAssertGreaterThan(misa.frame.midY, stripe.frame.midY) }
+        capture(vietnam ? "Finance VN" : "Finance US", app)
+        misa.tap()
+        let submit = app.buttons["misa-test"]
+        XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        let fields = [("misa-app", "sample"), ("misa-company", "demo"), ("misa-code", "synthetic")]
+        for (name, value) in fields {
+            let input = app.secureTextFields[name]
+            XCTAssertFalse(submit.isEnabled)
+            input.tap()
+            input.typeText(value)
+        }
+        XCTAssertTrue(submit.isEnabled)
+        submit.tap()
+        let message = vietnam ? "Access verified. Nothing was saved." : "Could not verify access. Check the codes and try again."
+        XCTAssertTrue(app.staticTexts[message].waitForExistence(timeout: 5))
+        XCTAssertFalse(submit.isEnabled)
+        for (name, _) in fields {
+            let input = app.secureTextFields[name]
+            XCTAssertEqual(input.value as? String ?? "", input.placeholderValue ?? "")
+        }
+        capture(vietnam ? "Verified and cleared" : "Rejected and cleared", app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(misa.waitForExistence(timeout: 5))
+        app.navigationBars["Connect apps"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertFalse(misa.exists)
+    }
+    #endif
+
     func testAddAppOpensMaskedAccountingFieldsWithoutSubmittingOrSaving() {
         let app = launch(standalone: true)
         let tab = app.tabBars.buttons["Connect"]
@@ -86,9 +145,14 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Connect an app or plugin"].exists)
         add.tap()
+        let search = app.textFields["connector-catalog-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["direct-chat-open"].exists)
+        XCTAssertFalse(app.secureTextFields["misa-code"].exists)
+        search.tap()
+        search.typeText("MISA")
         let misa = app.buttons["catalog-misa-api"]
         XCTAssertTrue(misa.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["direct-chat-open"].exists)
         misa.tap()
         let code = app.secureTextFields["misa-code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))

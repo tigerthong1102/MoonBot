@@ -239,7 +239,11 @@ private fun ScopedConnectDirectory(
     val known = bound != null && bound == session.workspaceResourceScope &&
         ConnectedAppsPolicy.canAuthorize(inventory, catalog, refreshing)
     val liveEpoch by session.workspaceLiveEpoch.collectAsState()
-    val api = apiEpoch?.takeIf { matchesMisa(query) }
+    val api = apiEpoch?.takeIf { matchesMisa(query, labels.getValue("Finance")) }
+    val sections = MobileConnectorDirectory.sectionOrder(groups.keys, api != null)
+    val accountingFirst = MobileConnectorDirectory.accountingFirst(
+        android.content.res.Resources.getSystem().configuration.locales[0]?.country,
+    )
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val list = rememberLazyListState()
@@ -293,9 +297,6 @@ private fun ScopedConnectDirectory(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = CompanionSpacing.row, vertical = CompanionSpacing.small),
             ) {
-                if (api != null) {
-                    item(key = "api-misa") { MisaConnectorRow(session, api, liveEpoch) }
-                }
                 item(key = "notice") {
                     if (api != null && groups.isEmpty()) return@item
                     when {
@@ -316,11 +317,15 @@ private fun ScopedConnectDirectory(
                         color = secondaryTint,
                     )
                 }
-                for ((category, cards) in groups) {
+                for (category in sections) {
+                    val cards = groups[category].orEmpty()
                     item(key = "category-$category") {
                         Text(labels.getValue(category), fontWeight = FontWeight.SemiBold, color = secondaryTint,
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.padding(vertical = CompanionSpacing.small).semantics { heading() })
+                    }
+                    if (category == "Finance" && accountingFirst && api != null) {
+                        item(key = "api-misa") { MisaConnectorRow(session, api, liveEpoch) }
                     }
                     items(cards, key = { "app-${it.slug}" }) { card ->
                         val status = if (known) inventory.statuses?.get(card.slug) else null
@@ -344,6 +349,9 @@ private fun ScopedConnectDirectory(
                                 }
                             },
                         )
+                    }
+                    if (category == "Finance" && !accountingFirst && api != null) {
+                        item(key = "api-misa") { MisaConnectorRow(session, api, liveEpoch) }
                     }
                 }
             }

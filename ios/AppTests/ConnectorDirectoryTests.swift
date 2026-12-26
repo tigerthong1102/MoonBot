@@ -36,6 +36,21 @@ final class ConnectorDirectoryTests: XCTestCase {
         XCTAssertNil(ConnectorChatOwner(connectionID: nil, revision: revision, status: .unpaired))
     }
 
+    func testOnlyAccountingMovesWithinFinanceInVietnam() {
+        let cards = ConnectorDirectory.featured
+        let regular = ConnectorDirectory.groups(cards, query: "")
+        let available = ConnectorDirectory.groups(cards, query: "", includeAccounting: true)
+        XCTAssertEqual(regular.map(\.name), available.map(\.name))
+        XCTAssertEqual(regular.flatMap { $0.cards.map(\.slug) }, available.flatMap { $0.cards.map(\.slug) })
+        XCTAssertTrue(ConnectorDirectory.accountingFirst(region: "VN"))
+        XCTAssertFalse(ConnectorDirectory.accountingFirst(region: "US"))
+        XCTAssertFalse(ConnectorDirectory.accountingFirst(region: nil))
+        XCTAssertTrue(ConnectorDirectory.groups([], query: "").isEmpty)
+        XCTAssertEqual(ConnectorDirectory.groups([], query: "MISA", includeAccounting: true).map(\.name), ["Finance"])
+        XCTAssertTrue(ConnectorAPIMatches("Finance").accounting)
+        XCTAssertTrue(ConnectorAPIMatches("Tài chính", locale: Locale(identifier: "vi")).accounting)
+    }
+
     func testAPISearchMatchesOnlyTheRequestedProvider() {
         XCTAssertTrue(ConnectorAPIMatches("api").any)
         XCTAssertTrue(ConnectorAPIMatches("misa ke toan").accounting)

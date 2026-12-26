@@ -50,6 +50,22 @@ function fixture() {
 }
 
 describe("Mac Messages · synthetic WAL", () => {
+  it("wakes on WAL changes without touching any UI or sending twice", async () => {
+    const { texting, direct, binding, add, send, db } = fixture();
+    texting.start(direct, "account", binding);
+    const samples: number[] = [];
+    for (let n = 1; n <= 5; n++) {
+      const start = performance.now();
+      add(1, "Latency sample " + n);
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(n), { interval: 10, timeout: 3000 });
+      samples.push(Math.round(performance.now() - start));
+    }
+    texting.stop();
+    await texting.poll();
+    expect(send).toHaveBeenCalledTimes(5);
+    expect(db.prepare("SELECT SUM(is_read) AS n FROM message").get()?.n).toBe(0);
+    console.log("Local WAL -> fake model -> synthetic send (ms)", samples);
+  }, 20000);
   it("lists exact peers, reads local history and computes response time without marking read", () => {
     const { direct, group, inbox, db, add } = fixture();
     expect(group.chat).toMatchObject({ name: "Hẹn ăn trưa", group: true, members: [bo, anna], unread: true });

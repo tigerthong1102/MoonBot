@@ -520,6 +520,9 @@ export async function sendMessage(account: EmailAccount, guard: EmailGuard, inpu
   if (!server) throw new EmailError("refused", `No outgoing server is set for ${account.address}.`);
   const envelope = composed.getEnvelope();
   const raw = await composed.build();
+  if (server.host.toLowerCase() === "smtp.agentmail.to" && (envelope.to.length > 50 || raw.length > 10_000_000)) {
+    throw new EmailError("too-big", "AgentMail accepts at most 50 recipients and 10 MB per message, including MIME encoding.");
+  }
   let sent: { accepted?: unknown[]; rejected?: unknown[]; messageId?: string };
   let transport: Awaited<ReturnType<typeof smtpTransport>> | undefined;
   try {

@@ -16,6 +16,7 @@ import { CloudAccountSettings } from "../../CloudAccountSettings";
 import { BrowserTwin } from "../../BrowserTwin";
 import { AiTwinSettings } from "../../AiTwinSettings";
 import { useCloudUsageSettings } from "../../CloudUsageMeter";
+import { BotLineSettings } from "../../BotLineSettings";
 import { BotAddressSettings } from "../../BotAddressSettings";
 import { IMessageSettings } from "../../IMessageSettings";
 import { OrganizationSettings } from "../../OrganizationSettings";
@@ -64,6 +65,7 @@ export function AccountPage() {
       <SettingsGroup block="texting" label={t("texting.title")}>
         <SettingsRows>
           {window.ogb?.platform === "darwin" && <IMessageSettings key={bot.id + ":" + bot.threadId} bot={bot} />}
+          <BotLineSettings key={"line:" + bot.id + ":" + bot.threadId} bot={bot} />
           <BotAddressSettings key={bot.id} bot={bot} />
         </SettingsRows>
       </SettingsGroup>

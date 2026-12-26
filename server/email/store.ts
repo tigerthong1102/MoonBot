@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
+import { AGENTMAIL_CONSENT } from "../../shared/email.ts";
 import { TEXTING_TERMS } from "../../shared/imessage.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
@@ -41,6 +42,10 @@ const fileSchema = z.object({
   disconnected: z.array(z.string().min(1)).optional(),
   dedicated: z.array(z.object({ botId: z.string().min(1), id: z.uuid().optional(), acceptedTerms: z.string().max(100).optional(), account: accountSchema })).max(MAX_EMAIL_ACCOUNTS).optional(),
   mailRuns: z.array(z.object({ botId: z.string(), id: z.uuid(), at: z.number() })).optional(),
+  agentMail: z.array(z.object({
+    botId: z.string().min(1), id: z.uuid(), domain: z.string().max(253), address: z.string().max(254),
+    accepted: z.string().max(100), acceptedTerms: z.string().max(100), acceptedAt: z.number(),
+  })).max(MAX_EMAIL_ACCOUNTS).optional(),
 });
 
 export type EmailServer = z.infer<typeof serverSchema>;
@@ -164,29 +169,65 @@ export class EmailStore {
 
   disconnected(botId: string): boolean { return this.read().disconnected?.includes(botId) === true; }
 
+  managed(botId: string) { return this.read().agentMail?.find(entry => entry.botId === botId); }
+
+  managedConnected(botId: string): boolean {
+    const claim = this.managed(botId);
+    return Boolean(claim && this.dedicated(botId)?.address === claim.address);
+  }
+
+  private hasRoomFor(botId: string): boolean {
+    const { dedicated, agentMail } = this.read();
+    const bots = new Set([...(dedicated ?? []), ...(agentMail ?? [])].map(entry => entry.botId));
+    return bots.has(botId) || bots.size < MAX_EMAIL_ACCOUNTS;
+  }
+
+  canClaimManaged(botId: string): boolean {
+    return !this.dedicated(botId) && !this.unreadableWarned && this.hasRoomFor(botId);
+  }
+
+  // Save the provider's idempotency identity before making the first remote request.
+  reserveManaged(botId: string, domain: string, accept: typeof TEXTING_TERMS, consent: typeof AGENTMAIL_CONSENT) {
+    const data = this.read();
+    if (!this.canClaimManaged(botId) || accept !== TEXTING_TERMS || consent !== AGENTMAIL_CONSENT) return;
+    const previous = this.managed(botId);
+    if (previous && previous.domain !== domain) return;
+    const id = previous?.id ?? randomUUID();
+    const address = previous?.address ?? "bot-" + id.replaceAll("-", "").slice(0, 20) + "@" + domain;
+    if (this.list().some(account => overlaps(account, address)) || this.reserved(address, id)) return;
+    const claim = { botId, id, domain, address, accepted: consent, acceptedTerms: accept, acceptedAt: Date.now() };
+    this.write({ agentMail: [...(data.agentMail ?? []).filter(entry => entry.botId !== botId), claim],
+      disconnected: [...new Set([...(data.disconnected ?? []), botId])] });
+    return claim;
+  }
+
   forBot(botId: string): readonly EmailAccount[] {
     const own = this.dedicated(botId);
     return own ? [own] : this.disconnected(botId) ? [] : this.list();
   }
 
-  reserved(mailbox: string | EmailAccount): boolean {
-    return this.read().dedicated?.some(entry => overlaps(entry.account, mailbox)) ?? false;
+  reserved(mailbox: string | EmailAccount, managedId?: string): boolean {
+    const { dedicated, agentMail } = this.read();
+    return Boolean(dedicated?.some(entry => overlaps(entry.account, mailbox)) || agentMail?.some(entry =>
+      entry.id !== managedId && (typeof mailbox === "string" ? same(mailbox, entry.address) : overlaps(mailbox, entry.address))));
   }
 
-  assign(botId: string, account: EmailAccount, acceptedTerms: typeof TEXTING_TERMS): boolean {
+  assign(botId: string, account: EmailAccount, acceptedTerms: typeof TEXTING_TERMS, managedId?: string): boolean {
     const entries = this.read().dedicated ?? [];
-    if (acceptedTerms !== TEXTING_TERMS || this.list().some(shared => overlaps(shared, account)) || this.reserved(account) || this.dedicated(botId) || entries.length >= MAX_EMAIL_ACCOUNTS) return false;
+    const managed = this.managed(botId);
+    if (managedId && (managed?.id !== managedId || managed.address !== account.address)) return false;
+    if (acceptedTerms !== TEXTING_TERMS || this.list().some(shared => overlaps(shared, account)) || this.reserved(account, managedId) || this.dedicated(botId) || !this.hasRoomFor(botId)) return false;
     this.write({ dedicated: [...entries, { botId, id: randomUUID(), acceptedTerms, account }], disconnected: this.read().disconnected?.filter(id => id !== botId) });
     return true;
   }
 
   forget(botId: string, action: "disconnect" | "shared" | "delete" = "delete"): void {
     const data = this.read();
-    if (!this.dedicated(botId) && !this.disconnected(botId) && !(action === "delete" && data.mailRuns?.some(run => run.botId === botId))) return;
+    if (action !== "disconnect" && !this.dedicated(botId) && !this.disconnected(botId) && !this.managed(botId) && !(action === "delete" && data.mailRuns?.some(run => run.botId === botId))) return;
     const disconnected = (data.disconnected ?? []).filter(id => id !== botId);
     if (action === "disconnect") disconnected.push(botId);
     this.write({ dedicated: data.dedicated?.filter(entry => entry.botId !== botId), disconnected,
-      ...(action === "delete" && { mailRuns: data.mailRuns?.filter(run => run.botId !== botId) }) });
+      ...(action === "delete" && { mailRuns: data.mailRuns?.filter(run => run.botId !== botId), agentMail: data.agentMail?.filter(entry => entry.botId !== botId) }) });
   }
 
   canStartMailRun(botId: string): boolean {
@@ -226,7 +267,7 @@ export class EmailStore {
   remove(address: string): boolean {
     const kept = this.list().filter((account) => !same(account.address, address));
     if (kept.length === this.list().length) return false;
-    if (kept.length || this.read().dedicated?.length || this.read().disconnected?.length || this.read().mailRuns?.length) this.write({ accounts: kept });
+    if (kept.length || this.read().dedicated?.length || this.read().disconnected?.length || this.read().mailRuns?.length || this.read().agentMail?.length) this.write({ accounts: kept });
     else { this.cache = EMPTY; this.maskRevision++; rmSync(this.file, { force: true }); }
     return true;
   }

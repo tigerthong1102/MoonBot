@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { activeLocale, loadLocale, setLocale } from "@/lib/i18n";
 import { api } from "@/state/api";
 import { TEXTING_TERMS } from "../../shared/imessage";
+import { AGENTMAIL_CONSENT } from "../../shared/email";
 import { BotAddressSettings } from "./BotAddressSettings";
 
 vi.mock("@/state/api", async load => ({ ...await load<object>(), api: vi.fn() }));
@@ -43,6 +44,44 @@ it.each(["en", "vi"])("requires separate mailbox consent and links the %s policy
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ address, password: "synthetic-credential", accept: TEXTING_TERMS });
     expect(host.textContent).toContain(address);
     expect(host.querySelector('input[type="password"]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    setLocale(oldLocale);
+  }
+});
+
+it.each(["en", "vi"])("creates a hosted address only after confirming both disclosures in %s", async locale => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const oldLocale = activeLocale();
+  await loadLocale(locale);
+  const host = document.createElement("div"), root = createRoot(host);
+  document.body.append(host);
+  const status = { allowed: true, sending: true, routines: [], managed: { available: true, known: false, connected: false, domain: "mail.example.test" } };
+  vi.mocked(api).mockImplementation(async (_path, init) => init?.method === "POST"
+    ? { ok: true, value: { ...status, address: "hosted@mail.example.test", managed: { ...status.managed, connected: true, known: true } } } : status);
+  try {
+    await act(async () => root.render(createElement(BotAddressSettings, { bot: { id: "alpha", name: "Alpha" } })));
+    await act(async () => host.querySelector("button")!.click());
+    const boxes = host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    const create = [...host.querySelectorAll("button")].find(button => button.textContent.includes("mail.example.test"))!;
+    expect(create.disabled).toBe(true);
+    expect(host.querySelector('a[href="https://www.agentmail.to/pricing"]')).not.toBeNull();
+    await act(async () => boxes[1]!.click());
+    expect(create.disabled).toBe(true);
+    await act(async () => boxes[0]!.click());
+    expect(create.disabled).toBe(false);
+    expect(vi.mocked(api).mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([]);
+    await act(async () => create.click());
+    const post = vi.mocked(api).mock.calls.filter(([, init]) => init?.method === "POST");
+    expect(post).toHaveLength(1);
+    expect(post[0]?.[0]).toBe("/api/email/bot-address/alpha");
+    expect(JSON.parse(String(post[0]?.[1]?.body))).toEqual({ provider: "agentmail", domain: "mail.example.test", accept: TEXTING_TERMS, consent: AGENTMAIL_CONSENT });
+    expect(host.textContent).toContain("hosted@mail.example.test");
+    await act(async () => root.render(createElement(BotAddressSettings, { bot: { id: "beta", name: "Beta" } })));
+    expect(host.textContent).not.toContain("hosted@mail.example.test");
+    await act(async () => host.querySelector("button")!.click());
+    expect([...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].every(input => !input.checked)).toBe(true);
   } finally {
     await act(async () => root.unmount());
     host.remove();

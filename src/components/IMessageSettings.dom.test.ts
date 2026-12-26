@@ -36,7 +36,7 @@ it("shows the exact audience before an explicit start, then exposes a stop witho
     expect([...host.querySelectorAll("button")].find(b => b.textContent?.includes("Show recent chats"))?.disabled).toBe(true);
     await act(async () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
     await click("Show recent chats");
-    expect(posted[0]).toEqual({ action: "review", accept: "texting-v1" });
+    expect(posted[0]).toEqual({ action: "review", accept: "texting-v2" });
     await click("Weekend");
     expect(host.textContent).toContain("other@example.test");
     expect(host.textContent).toContain("@StartupBot");
@@ -94,7 +94,7 @@ it.each([["vi", "+84", "0912345678", "+84912345678"], ["en", "+39", "0212345678"
       expect(posted).toHaveLength(0);
       await act(async () => consent().click());
       await act(async () => button(t("imessage.sendCode")).click());
-      expect(posted[0]).toEqual({ action: "link", accept: "texting-v1", address, destination, sendCode: true });
+      expect(posted[0]).toEqual({ action: "link", accept: "texting-v2", address, destination, sendCode: true });
       expect(host.textContent).toContain(address);
       expect(host.textContent).not.toContain("SB-");
       expect(button(t("imessage.verify")).disabled).toBe(true);
@@ -106,7 +106,7 @@ it.each([["vi", "+84", "0912345678", "+84912345678"], ["en", "+39", "0212345678"
       await fill(host.querySelector<HTMLInputElement>('input[type="email"]')!, "+tag@example.test");
       await act(async () => consent().click());
       await act(async () => button(t("imessage.qr")).click());
-      expect(posted[2]).toEqual({ action: "link", accept: "texting-v1", address: "+tag@example.test", destination, sendCode: false });
+      expect(posted[2]).toEqual({ action: "link", accept: "texting-v2", address: "+tag@example.test", destination, sendCode: false });
       expect(host.querySelector("svg")).not.toBeNull();
       expect(host.textContent).toContain("SB-123456789");
       await act(async () => button(t("imessage.verify")).click());

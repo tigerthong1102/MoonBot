@@ -1,0 +1,207 @@
+import { randomInt, randomUUID } from "node:crypto";
+import { z } from "zod";
+import { normalizeIMessageAddress, TEXTING_TERMS, isIMessageStop } from "../../shared/imessage.ts";
+import { LINE_CONSENT, type LineState } from "../../shared/imessage-service.ts";
+import { sameModelSelection } from "../../shared/thread-model.ts";
+import type { ProviderInstance } from "../contracts.ts";
+import { configuredLines, type LineService } from "../imessage/managed.ts";
+import { belongsTo, lineSession, type VerifiedPeer } from "../imessage/line-session.ts";
+import type { PhotonLine } from "../imessage/photon.ts";
+import type { KnowledgeAnswerDeps } from "./knowledge-answers.ts";
+import { PASS, type RouteHandler } from "./pass.ts";
+
+type Deps = Pick<KnowledgeAnswerDeps, "store" | "accessible" | "unavailable" | "writer" | "busy" | "refusal">;
+const terms = { accept: z.literal(TEXTING_TERMS), provider: z.literal(LINE_CONSENT) };
+const schema = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("pair"), ...terms, peer: z.string().max(254),
+    kind: z.enum(["shared", "dedicated"]), purchase: z.boolean(), fallback: z.boolean() }),
+  z.strictObject({ action: z.literal("verify"), ...terms }),
+  z.strictObject({ action: z.literal("review"), ...terms }),
+  z.strictObject({ action: z.literal("start"), ...terms, token: z.uuid(), consent: z.literal(true) }),
+  z.strictObject({ action: z.literal("stop") }),
+  z.strictObject({ action: z.literal("unlink") }),
+]);
+type Writer = Exclude<ReturnType<Deps["writer"]>, null | { code: string }>;
+type Choice = { writer: Writer; instance: ProviderInstance; provider: string };
+type Slot = {
+  thread: string; line?: PhotonLine;
+  proof?: { peer: string; phrase: string; since: number; expires: number; fallback: boolean };
+  verified?: VerifiedPeer & { since: number };
+  offer?: { token: string; selected: Choice; expires: number };
+  session?: ReturnType<typeof lineSession>;
+  stopped?: LineState["stopped"];
+  pending?: AbortController;
+  lastAttempt?: number;
+};
+
+export function createLineRoutes(deps: Deps, personal: () => boolean, instance: (id: string) => ProviderInstance | null | undefined,
+    localBusy: () => boolean, configure: () => LineService | undefined = configuredLines) {
+  const slots = new Map<string, Slot>();
+  const occupied = () => [...slots.values()].some(s => s.session);
+  function clear(bot: string) {
+    const slot = slots.get(bot);
+    slot?.pending?.abort();
+    slot?.session?.stop();
+    slots.delete(bot);
+  }
+  deps.store.onChange(event => { if (event.type === "bot.deleted") clear(event.botId); });
+  const route: RouteHandler = async ({ auth, path, req, res, method, url, readBody, json }) => {
+    const match = /^\/api\/bots\/([\w-]+)\/imessage-line$/.exec(path);
+    if (!match) return PASS;
+    res.setHeader("Cache-Control", "private, no-store");
+    const fail = (code: number, error = "unavailable") => json(res, code, { error });
+    if (auth.kind !== "loopback" || !auth.desktopOwner || auth.companionDevice || auth.trust === "service") return fail(403);
+    const bot = match[1]!, thread = url.searchParams.get("thread") ?? "";
+    const task = deps.store.taskByThread(bot, thread);
+    function allowed() {
+      return Boolean(task && deps.store.taskByThread(bot, thread) === task && personal() &&
+        deps.accessible(auth, bot, thread) && !deps.unavailable(bot));
+    }
+    let service: LineService | undefined;
+    if (allowed()) {
+      try { service = configure(); } catch { return fail(503); }
+    }
+    const current = slots.get(bot);
+    const slot: Slot = current ?? { thread };
+    const inventory = service?.inventory.get(bot);
+    const canOrder = Boolean(service && service.orderFor === bot && !inventory);
+    function state(): LineState {
+      if (!service) return { configured: false };
+      const row = service.registry.get(bot);
+      const proof = slot.thread === thread ? slot.proof : undefined;
+      const offer = slot.thread === thread ? slot.offer : undefined;
+      return { configured: true, canOrder: canOrder && !row?.operation, kind: row?.kind ?? (inventory ? "dedicated" : undefined),
+        number: slot.line?.number, order: row?.status === "ready" ? undefined : row?.status,
+        pairing: proof && proof.expires > Date.now() ? { peer: proof.peer, phrase: proof.phrase, expires: proof.expires } : undefined,
+        linked: slot.verified?.peer, stopped: slot.stopped, session: slot.session?.status,
+        offer: offer && offer.expires > Date.now() ? { token: offer.token, provider: offer.selected.provider,
+          model: offer.selected.writer.selection.model } : undefined };
+    }
+    if (method === "GET") return allowed() ? json(res, 200, state()) : fail(403);
+    if (method !== "POST") return fail(405);
+    if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) return fail(415);
+    const raw = await readBody(req, 4096);
+    const parsed = schema.safeParse(raw);
+    if (raw && typeof raw === "object") for (const name of Object.keys(raw)) delete raw[name];
+    if (!parsed.success) return fail(400, "invalid");
+    const data = parsed.data;
+    if (data.action === "stop" || data.action === "unlink") {
+      if (data.action === "unlink") clear(bot);
+      else { slot.pending?.abort(); slot.session?.stop(); slot.proof = slot.offer = undefined; }
+      return json(res, 200, { configured: Boolean(service) });
+    }
+    if (!service || !allowed()) return fail(403);
+    const { client, registry } = service;
+    if (slot.pending || slot.session || (current && slot.thread !== thread)) return fail(409, "busy");
+    slots.set(bot, slot);
+    const ctrl = new AbortController();
+    const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(55_000)]);
+    const alive = () => allowed() && slots.get(bot) === slot;
+    function guard() {
+      signal.throwIfAborted();
+      if (!alive() || res.destroyed) throw new Error("revoked");
+    }
+    function choice(): Choice | undefined {
+      const record = deps.store.bot(bot);
+      if (!record || !alive() || deps.busy(bot, thread) || deps.refusal(bot, thread)) return;
+      const writer = deps.writer(auth, record, thread);
+      if (!writer || "code" in writer) return;
+      const selected = instance(writer.selection.instanceId);
+      if (!selected) return;
+      const origin = selected.isolatedTextOrigin;
+      return { writer, instance: selected, provider: (selected.displayName || selected.instanceId) + (origin ? " (" + origin + ")" : "") };
+    }
+    const cancel = () => ctrl.abort();
+    slot.pending = ctrl;
+    res.once("close", cancel);
+    try {
+      guard();
+      if (data.action === "pair") {
+        const peer = normalizeIMessageAddress(data.peer);
+        if (!peer || slot.verified || (inventory && data.kind !== "dedicated")) return fail(400, "invalid");
+        const fallback = data.kind === "dedicated" && peer.startsWith("+");
+        if (data.fallback !== fallback) return fail(400, "invalid");
+        const row = registry.get(bot);
+        const order = data.kind === "dedicated" && !inventory && !row?.operation;
+        if (data.purchase !== order || (order && !canOrder)) return fail(403, "billing");
+        if (slot.lastAttempt && Date.now() - slot.lastAttempt < 10_000) return fail(429, "wait");
+        slot.lastAttempt = Date.now();
+        slot.proof = slot.offer = slot.line = undefined;
+        const saved = registry.reserve(bot, data.kind, peer);
+        let line: PhotonLine | undefined;
+        if (data.kind === "shared") {
+          line = await client.assignShared(peer, signal);
+        } else if (inventory && !saved.operation) {
+          line = (await client.listLines(signal)).find(l => l.kind === "dedicated" && l.number === inventory);
+        } else {
+          const result = saved.operation ? await client.getOperation(saved.operation, signal)
+            : await client.provisionDedicated(registry.key(bot), signal);
+          registry.record(bot, result);
+          guard();
+          if (result.state !== "succeeded") return json(res, 200, state());
+          line = result.line;
+        }
+        guard();
+        if (!line || line.number === peer || !await client.isAssigned(line, signal)) return fail(409, "changed");
+        guard();
+        registry.bind(bot, line);
+        slot.line = line;
+        const since = Date.now();
+        slot.proof = { peer, since, expires: since + 300_000, fallback,
+          phrase: "SB-" + randomInt(100_000_000, 1_000_000_000) + (fallback ? " ALLOW SMS" : "") };
+        slot.stopped = undefined;
+      } else if (data.action === "verify") {
+        const { proof, line } = slot;
+        if (!line || !proof || Date.now() >= proof.expires || !await client.isAssigned(line, signal)) return fail(409, "changed");
+        const items = (await client.incoming(line, proof.since, signal, { peer: proof.peer })).filter(m => belongsTo(m, proof.peer, proof.since));
+        guard();
+        if (items.some(m => isIMessageStop(m.text))) { slot.proof = undefined; return fail(409, "changed"); }
+        const message = items.find(m => m.text.trim() === proof.phrase);
+        if (!message || !message.spaceId || proof.expires <= Date.now()) return fail(409, "not_linked");
+        slot.verified = { line, since: proof.since, peer: proof.peer, space: message.spaceId, fallback: proof.fallback };
+        slot.proof = undefined;
+      } else {
+        const binding = slot.verified;
+        if (!binding || occupied() || localBusy()) return fail(409, "busy");
+        const selected = choice();
+        if (!selected) return fail(409, "model");
+        if (data.action === "review") {
+          slot.offer = { selected: { ...selected, writer: { ...selected.writer, selection: { ...selected.writer.selection } } },
+            expires: Date.now() + 120_000, token: randomUUID() };
+        } else {
+          const offer = slot.offer;
+          slot.offer = undefined;
+          if (!offer || offer.token !== data.token || offer.expires <= Date.now()) return fail(409, "changed");
+          const prior = offer.selected;
+          function activeWriter() {
+            const now = choice();
+            if (now && now.instance === prior.instance && now.provider === prior.provider &&
+                sameModelSelection(now.writer.selection, prior.writer.selection)) return now.writer;
+          }
+          if (!await client.isAssigned(binding.line, signal)) return fail(409, "changed");
+          const pending = await client.incoming(binding.line, binding.since, signal, { peer: binding.peer, spaceId: binding.space });
+          guard();
+          if (pending.some(m => m.spaceId === binding.space && belongsTo(m, binding.peer, binding.since) && isIMessageStop(m.text))) {
+            slot.verified = undefined;
+            return fail(409, "changed");
+          }
+          if (occupied() || localBusy() || !activeWriter() || Date.now() >= offer.expires) return fail(409, "changed");
+          slot.stopped = undefined;
+          slot.session = lineSession(client, binding, prior.writer.selection.model, prior.provider,
+            () => Boolean(activeWriter() && slot.verified === binding), async (prompt, abort, check) => {
+              const writer = activeWriter();
+              if (!writer) throw new Error("changed");
+              return writer.generateText(prompt, { signal: abort, timeoutMs: 65_000, started: check, beforeRequest: check });
+            }, reason => { slot.session = undefined; slot.stopped = reason; slot.verified = undefined; });
+        }
+      }
+      return json(res, 200, state());
+    } catch {
+      if (!res.destroyed) return fail(502, "provider");
+    } finally {
+      res.off("close", cancel);
+      slot.pending = undefined;
+    }
+  };
+  return { route, occupied };
+}

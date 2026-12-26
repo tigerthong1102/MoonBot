@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Mail } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import type { EmailConnectRequest } from "../../shared/email";
+import { AGENTMAIL_CONSENT, type EmailConnectRequest } from "../../shared/email";
 import { TEXTING_TERMS } from "../../shared/imessage";
 import { activeLocale, t } from "@/lib/i18n";
 import { api } from "@/state/api";
@@ -10,13 +10,20 @@ import { EmailConnectForm } from "./EmailCard";
 import { SettingsFoldRow, SettingsMark } from "./SettingsPrimitives";
 
 type Option = { id: string; name: string; revision: string };
-type Status = { disconnected?: boolean; address?: string; sending: boolean; allowed: boolean; routines: Option[]; active?: string; until?: number };
+type Status = { disconnected?: boolean; address?: string; sending: boolean; allowed: boolean; routines: Option[]; active?: string; until?: number;
+  managed?: { available: boolean; connected: boolean; known: boolean; domain?: string } };
 type Action = { useShared: true } | { routine: null } | { routine: string; revision: string };
 
 export function BotAddressSettings({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
+  return <AddressPanel key={bot.id} bot={bot} />;
+}
+
+function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>();
   const [accepted, setAccepted] = useState(false);
+  const [providerAccepted, setProviderAccepted] = useState(false);
+  const [claimFailed, setClaimFailed] = useState(false);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const id = useId();
@@ -24,6 +31,7 @@ export function BotAddressSettings({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
   const sequence = useRef(0);
   const path = "/api/email/bot-address/" + encodeURIComponent(bot.id);
   const legal = "https://startupbot.ai/" + (activeLocale() === "vi" ? "vi" : "en") + "/";
+  const domain = status?.managed?.domain;
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
     if (!open || !status?.active || !status.until) return;
@@ -53,26 +61,34 @@ export function BotAddressSettings({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
     setError(false);
     try {
       const result = await api<Status>(path, { method, ...(action && { body: JSON.stringify(action) }), signal: controller.signal });
-      if (!controller.signal.aborted) { setStatus(result); if (method === "DELETE") setAccepted(false); }
+      if (!controller.signal.aborted) {
+        setStatus(result);
+        if (method === "DELETE") { setAccepted(false); setProviderAccepted(false); }
+      }
     } catch { if (!controller.signal.aborted) setError(true); }
     finally { pending.current = null; if (!controller.signal.aborted) setBusy(false); }
   }
-  async function connect(fields: EmailConnectRequest) {
+  async function connect(fields: EmailConnectRequest | { provider: "agentmail"; domain: string; consent: typeof AGENTMAIL_CONSENT }) {
     const refusal = { error: t("botAddress.failed") };
     if (pending.current || !accepted || !status?.allowed) return refusal;
+    if ("provider" in fields && (!providerAccepted || !status.managed?.available || fields.domain !== status.managed.domain)) return refusal;
     const controller = new AbortController();
     pending.current = controller;
     sequence.current++;
     setBusy(true);
     setError(false);
+    setClaimFailed(false);
     try {
       const result = await api<{ ok: true; value: Status } | { ok: false; needsServer?: boolean }>(path, {
         method: "POST", body: JSON.stringify({ ...fields, accept: TEXTING_TERMS }), signal: controller.signal, timeoutMs: 150_000,
       });
-      if (!result.ok) return { ...refusal, needsServer: result.needsServer };
-      if (!controller.signal.aborted) { setStatus(result.value); setAccepted(false); }
+      if (!result.ok) {
+        if ("provider" in fields && !controller.signal.aborted) setClaimFailed(true);
+        return { ...refusal, needsServer: result.needsServer };
+      }
+      if (!controller.signal.aborted) { setStatus(result.value); setAccepted(false); setProviderAccepted(false); }
       return null;
-    } catch { return refusal; }
+    } catch { if ("provider" in fields && !controller.signal.aborted) setClaimFailed(true); return refusal; }
     finally { pending.current = null; if (!controller.signal.aborted) setBusy(false); }
   }
 
@@ -81,7 +97,7 @@ export function BotAddressSettings({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
     onToggle={() => {
       if (busy) return;
       if (!open) void update("GET");
-      setOpen(!open); setStatus(undefined); setAccepted(false); setError(false);
+      setOpen(!open); setStatus(undefined); setAccepted(false); setProviderAccepted(false); setError(false); setClaimFailed(false);
     }}>
     {open && <div className="flex flex-col gap-3 px-4 pb-4 text-[13px] text-ink">
       <p>{t("botAddress.scope", { bot: bot.name })}</p>
@@ -96,6 +112,7 @@ export function BotAddressSettings({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
         <p dir="ltr" className="select-text break-words font-medium">{status.address}</p>
         <QRCodeSVG value={"mailto:" + encodeURIComponent(status.address).replace("%40", "@")} marginSize={4} size={144} level="M" className="rounded-lg" aria-hidden="true" />
         {!status.sending && <p>{t("botAddress.readOnly")}</p>}
+        {status.managed?.connected && <p>{t("botAddress.managedDetails")}</p>}
         {status.active && status.until ? <>
           <p role="status">{t("botAddress.active", { name: status.routines.find(r => r.id === status.active)?.name ?? "",
             time: new Date(status.until).toLocaleTimeString(activeLocale()) })}</p>
@@ -113,6 +130,18 @@ export function BotAddressSettings({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
           <span>{t("imessage.agree")} <a className="underline" href={legal + "terms/#texting"} target="_blank" rel="noopener noreferrer">{t("imessage.terms")}</a>
             {t("imessage.read")} <a className="underline" href={legal + "privacy/#texting"} target="_blank" rel="noopener noreferrer">{t("imessage.privacy")}</a>.</span>
         </label>
+        {status.managed?.available && domain ? <>
+          <p>{t("botAddress.managedDetails")} <a className="underline" target="_blank" rel="noopener noreferrer" href="https://www.agentmail.to/pricing">{t("botAddress.managedPricing")}</a></p>
+          <label className="flex items-start gap-2">
+            <input type="checkbox" checked={providerAccepted} disabled={busy} onChange={event => setProviderAccepted(event.target.checked)} />
+            <span>{t("botAddress.managedAccept")}</span>
+          </label>
+          <button className="ui-button self-start" type="button" disabled={busy || !accepted || !providerAccepted}
+            onClick={() => void connect({ provider: "agentmail", domain, consent: AGENTMAIL_CONSENT })}>
+            {t(status.managed.known ? "botAddress.managedReconnect" : "botAddress.managedCreate", { domain })}</button>
+          {claimFailed && <p role="alert">{t("botAddress.managedFailed")}</p>}
+        </> : <p>{t("botAddress.managedUnavailable")}</p>}
+        <p className="font-medium">{t("botAddress.managedManual")}</p>
         <fieldset className="min-w-0" disabled={!accepted || busy}><EmailConnectForm submit={connect} /></fieldset>
       </>}
       {(status?.address || error) && <button type="button" disabled={busy} className="ui-button self-start"

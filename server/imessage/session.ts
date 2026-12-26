@@ -11,7 +11,7 @@ type Binding = {
 type Armed = {
   target: Target; account: string; binding: Binding; status: IMessageSession;
   since: number; cursor: number; seen: Set<string>; history: string[];
-  abort: AbortController; timer?: ReturnType<typeof setInterval>;
+  abort: AbortController; timer?: ReturnType<typeof setInterval>; wake?: ReturnType<typeof setTimeout>;
 };
 
 export function validText(text: string) {
@@ -46,6 +46,7 @@ export function createTexting(inbox: Inbox, messages: Messages) {
     stopped = reason;
     old?.abort.abort();
     clearInterval(old?.timer);
+    clearTimeout(old?.wake);
   }
   function start(target: Target, account: string, binding: Binding, reviewedCursor?: number) {
     if (active || running || !binding.valid()) throw new Error("changed");
@@ -59,6 +60,14 @@ export function createTexting(inbox: Inbox, messages: Messages) {
     stopped = undefined;
     slot.timer = setInterval(() => void poll(), 4000);
     slot.timer.unref();
+    inbox.listen?.(() => {
+      if (slot !== active || slot.wake) return;
+      slot.wake = setTimeout(() => {
+        slot.wake = undefined;
+        if (active === slot) void poll();
+      }, 75);
+      slot.wake.unref();
+    }, slot.abort.signal);
   }
   function snapshot(s: Armed) {
     if (s !== active || !s.binding.valid()) throw new Error("changed");

@@ -234,6 +234,7 @@ export function createEmailHost(deps: EmailHostDeps) {
         if (!bot) return { ok: false, text: "This bot no longer exists.", rule: "bot" };
         if (!allowedHere() || service.status().state === "unavailable" || !visible(bot.id) || serverTurnedOff(bot.toolsOff, "email")) return { ok: false, text: "Email is disabled for this bot.", rule: "bot" };
         if (!sameAssignment(bot.id, origin)) return { ok: false, text: "The mailbox that started this routine is no longer connected.", rule: "dedicated-mailbox" };
+        if (name === "EMAIL_SAVE_DRAFT" && service.store.managedConnected(bot.id)) return { ok: false, text: "AgentMail does not support saving drafts over IMAP.", rule: "mail-provider" };
         return emailAccess(bot, name);
       };
       if (request.method === "tools/list") {

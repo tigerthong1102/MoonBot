@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { AGENTMAIL_CONSENT } from "../../shared/email.ts";
 import type { EmailConnectRequest } from "../../shared/email.ts";
 import { TEXTING_TERMS } from "../../shared/imessage.ts";
+import { claimAgentMail, serverAgentMail, type AgentMailProvider } from "../email/agentmail.ts";
 import { nextInboxArrival, type InboxUidCursor } from "../email/client.ts";
 import type { EmailService } from "../email/service.ts";
 import { BOT_MAIL_DELIVERY_PREFIX, BOT_MAIL_HOUR_MS } from "../email/store.ts";
@@ -13,6 +15,7 @@ export interface AddressDeps {
   exists(bot: string): boolean;
   webhooks: Pick<WebhookManager, "list" | "currentSecret" | "receive">;
   nextArrival?: typeof nextInboxArrival;
+  agentMail?: AgentMailProvider | null;
 }
 
 type Connect = EmailConnectRequest & { accept: typeof TEXTING_TERMS };
@@ -21,6 +24,10 @@ const watchInput = z.union([
   z.strictObject({ routine: z.null() }),
   z.strictObject({ useShared: z.literal(true) }),
 ]);
+const claimInput = z.strictObject({
+  provider: z.literal("agentmail"), accept: z.literal(TEXTING_TERMS),
+  consent: z.literal(AGENTMAIL_CONSENT), domain: z.string().min(1).max(253),
+});
 
 function revision(w: WebhookTrigger) {
   return createHash("sha256").update(JSON.stringify([w.id, w.botId, w.endpointId, w.name, w.prompt, w.runOn, w.delivery,
@@ -30,7 +37,8 @@ function revision(w: WebhookTrigger) {
 export function botAddresses(service: EmailService, deps: AddressDeps, schema: z.ZodType<Connect>) {
   type Watch = { id: string; until: number; ready: boolean; valid(): boolean; stop(): void };
   const watches = new Map<string, Watch>();
-  const connecting = new Map<string, symbol>();
+  const connecting = new Map<string, AbortController>();
+  const provider = deps.agentMail === undefined ? serverAgentMail : deps.agentMail;
   const nextArrival = deps.nextArrival ?? nextInboxArrival;
   const eligible = (bot: string) => deps.webhooks.list().filter(w => w.botId === bot && w.enabled &&
     !w.groupId && w.delivery !== "post" && w.runOn === "maus" && w.eventTypes?.includes("email.received"));
@@ -116,20 +124,48 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       return {
         address: mailbox?.address, disconnected: service.store.disconnected(bot), sending: Boolean(mailbox?.smtp && !mailbox.sendingProblem),
         allowed, ...(watch?.ready && { active: watch.id, until: watch.until }),
+        managed: { available: Boolean(provider && allowed), connected: service.store.managedConnected(bot),
+          known: Boolean(service.store.managed(bot)), domain: service.store.managed(bot)?.domain ?? provider?.domain },
         routines: allowed && mailbox ? eligible(bot).map(w => ({ id: w.id, name: w.name, revision: revision(w) })) : [],
       };
     };
     if (method === "GET") return json(res, 200, status());
     if (method === "DELETE") {
-      connecting.delete(bot);
+      connecting.get(bot)?.abort();
       watches.get(bot)?.stop();
       service.store.forget(bot, "disconnect");
       return json(res, 200, status());
     }
     if (method !== "POST" && method !== "PUT") return fail(405);
     if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) return fail(415);
+    if (method === "POST") {
+      if (!deps.permitted(bot)) return fail(403);
+      if (connecting.has(bot)) return fail(409);
+      const operation = new AbortController();
+      connecting.set(bot, operation);
+      const valid = () => !operation.signal.aborted && !res.destroyed && deps.exists(bot) && deps.permitted(bot);
+      try {
+        const raw = await readBody(req, 20_480);
+        const parsed = z.union([claimInput, schema]).safeParse(raw);
+        if (raw && typeof raw === "object") for (const key of Object.keys(raw)) delete raw[key];
+        if (!parsed.success) return fail(400);
+        if (!valid()) return fail(409);
+        const input = parsed.data;
+        if ("provider" in input) {
+          if (!provider) return fail(503);
+          const ok = await claimAgentMail(service, provider, bot, input.domain, input.accept, input.consent, valid);
+          return ok ? json(res, 200, { ok: true, value: status() }) : fail(409);
+        }
+        const result = await service.connect(input, undefined, { botId: bot, acceptedTerms: input.accept, valid });
+        return result.ok ? json(res, 200, { ok: true, value: status() }) : json(res, 200, { ok: false, needsServer: result.needsServer });
+      } catch (error) {
+        const code = (error as { status?: unknown } | null)?.status;
+        return fail(code === 400 || code === 413 ? code : valid() ? 502 : 409);
+      }
+      finally { connecting.delete(bot); }
+    }
     const raw = await readBody(req, 20_480);
-    const data = method === "POST" ? schema.safeParse(raw) : watchInput.safeParse(raw);
+    const data = watchInput.safeParse(raw);
     if (raw && typeof raw === "object") for (const key of Object.keys(raw)) delete raw[key];
     if (!data.success || !deps.exists(bot)) return fail(400);
     const input = data.data;
@@ -143,19 +179,8 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
     }
     if (!deps.permitted(bot)) return fail(403);
     if (connecting.has(bot)) return fail(409);
-    if ("useShared" in input) {
-      if (!service.store.disconnected(bot)) return fail(409);
-      service.store.forget(bot, "shared");
-      return json(res, 200, status());
-    }
-    const claim = Symbol();
-    connecting.set(bot, claim);
-    try {
-      const result = await service.connect(input, undefined, {
-        botId: bot, acceptedTerms: input.accept, valid: () => connecting.get(bot) === claim && !res.destroyed && deps.exists(bot) && deps.permitted(bot),
-      });
-      return result.ok ? json(res, 200, { ok: true, value: status() }) : json(res, 200, { ok: false, needsServer: result.needsServer });
-    } catch { return fail(502); }
-    finally { if (connecting.get(bot) === claim) connecting.delete(bot); }
+    if (!service.store.disconnected(bot)) return fail(409);
+    service.store.forget(bot, "shared");
+    return json(res, 200, status());
   };
 }

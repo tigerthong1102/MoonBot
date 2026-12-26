@@ -4,7 +4,7 @@ Open **Settings → Account → Texting** on a personal desktop with a bot selec
 
 ## Before testing
 
-Use a dedicated macOS user and Apple Account for the bot. Use test identities and a consenting group. Keep the Mac awake with Messages and StartupBot running. Bring your own number or iMessage email address and mailbox. StartupBot does not provision phone numbers or domains. Carrier, mail and model charges are possible. Use the isolated fake engine for automated tests.
+Use a dedicated macOS user and Apple Account for the bot. Use test identities and a consenting group. Keep the Mac awake with Messages and StartupBot running. Bring your own number or iMessage email address and mailbox. The manual route does not provision phone numbers or domains. For optional provider-managed addresses see below. Carrier, mail and model charges are possible. Use the isolated fake engine for automated tests.
 
 Messages uses a private, version-dependent local database. Full Disk Access exposes files outside Messages. Only grant it to an approved build on the dedicated Mac user. Automation for Messages is also required for sending. Disable SMS fallback for testing and cancel any green message.
 
@@ -41,3 +41,30 @@ pnpm i18n:check
 ```
 
 Run the Swift package tests and the full generated iOS test target with a separate simulator, pinned dependencies and synthetic fixtures. The SQLite, Apple Events and webhook fixtures do not establish delivery on a real account.
+
+## Optional hosted numbers and email
+
+Choose **Settings → Account → Texting** on a personal desktop. Use a separate operator project containing only conversations approved for this use. Keep the computer online. Automatic replies never control the iPhone or open its composer. Linking with the iPhone app is an optional foreground action the person initiates. Apple can still show ordinary message notifications.
+
+### Hosted numbers
+
+Set PHOTON_PROJECT_ID and PHOTON_API_KEY in the trusted server environment before launch. Use a restricted project key with the [required Photon access](https://photon.codes/docs/beta/messaging/imessage). Never include provider credentials in web builds, bot prompts, logs, repository files or QR codes. Review availability, country coverage, carrier conditions, acceptable use and fees for this project.
+
+- **Shared testing.** Enter your full phone number with country code or Apple ID email. Choose the shared assignment, accept the terms and the provider notice, then request the bot number. Only that invited sender can reach the bot this way. Photon may supply the same number to other people. A sender can have only one such assignment within this project. Do not publish this as an exclusive number.
+- **Existing dedicated lines.** Set STARTUPBOT_PHOTON_INVENTORY to a comma-separated mapping of bot IDs to distinct, active, project-owned lines. An example with fictional numbers is `bot123=+12025550187,bot456=+12025550188`. The service checks the number, resource and revision before use. No order is placed for inventory.
+- **New dedicated line.** An operator on an eligible plan may set STARTUPBOT_PHOTON_ORDER_FOR to one exact bot ID. The desktop owner must also choose a dedicated line and approve recurring charges. Do this only for a real purchase. Check the operator dashboard for the actual price, capacity and contracts. An order can finish later. Rechecking a pending order reads its original operation. An uncertain submission uses the same permanent key on reconciliation. Never use a fresh bot ID as a retry. Disable new ordering after purchase. Work with the provider to cancel a pending order or release a number.
+- Text the displayed phrase as a direct blue iMessage within five minutes, then check it on the desktop. Use Apple ID email or a shared assignment for iMessage-only replies. Dedicated line replies to phone numbers may [fall back to RCS/SMS](https://photon.codes/docs/beta/messaging/imessage/rcs-sms-fallback). This path requires the operator's separate confirmation and the sender's exact phrase containing ALLOW SMS. Incoming SMS cannot start a turn.
+- Review the peer and model and choose whether to allow automatic replies. A session is for one direct conversation and is limited to 20 replies or 30 minutes. Send STOP by itself via iMessage or stop on the desktop. Unlink to clear a local pairing. Stopping and unlinking do not cancel external subscriptions. Re-pair after restarting the service. Group replies use the local Mac path.
+- Keep the local assignment database `texting-lines.sqlite` private. It stores opaque order identifiers and fingerprints of bindings. Back it up with the workspace. Do not reuse a project in concurrent independent workspaces. If the provider reassigns a line or changes its revision, stop, audit and reconcile it before reuse.
+
+### Hosted email
+
+Configure AGENTMAIL_API_KEY on the desktop server, using an existing verified organization. AGENTMAIL_DOMAIN is optional and defaults to agentmail.to. Verify inbound delivery for a custom domain before use. Do not change MX records on a domain serving existing customer mail. This connector uses the [US environment](https://docs.agentmail.to/knowledge-base/security-compliance).
+
+The operator key needs inbox creation, key creation, read and deletion for recovery, domain read when applicable, and sufficient rights to grant the scoped [IMAP/SMTP permissions](https://docs.agentmail.to/imap-smtp). Each mailbox uses a separate encrypted credential. The local limit is ten dedicated or reserved slots, subject to provider quotas. Choose Create an address, check the domain, cost and hosting notices, and confirm. The existing manual email path remains available.
+
+Disconnecting locally does not erase provider mail or stop billing. Manage the inbox, keys and service in AgentMail. A routine for new mail still requires a separate explicit opt-in.
+
+### Background processing checks
+
+Use the isolated loopback API and temporary SQLite fixtures. Compare time from a committed synthetic message to a fake send separately from provider acknowledgement and delivery. Verify that new messages wake the service without launching Messages on the phone, reading notifications, generating a foreground approval for each approved reply or marking rows read. The desktop watches the Mac SQLite write-ahead log. Photon uses a project-wide WebSocket with local filtering and a fresh server lookup in the verified chat. Recovery polling remains available. Do not use either local timing as an Apple delivery guarantee.

@@ -1,0 +1,142 @@
+import { createServer } from "node:http";
+import { afterEach, expect, it, vi } from "vitest";
+import { TEXTING_TERMS } from "../../shared/imessage.ts";
+import { LINE_CONSENT, type LineState } from "../../shared/imessage-service.ts";
+import { Store } from "../store.ts";
+import { lineRegistry } from "../imessage/line-registry.ts";
+import type { PhotonClient, PhotonIncoming, PhotonLine } from "../imessage/photon.ts";
+import type { ProviderInstance } from "../contracts.ts";
+import type { RequestAuth } from "../request-auth.ts";
+import { createLineRoutes } from "./imessage-line.ts";
+
+const peer = "+12025550108", number = "+12025550111";
+const terms = { accept: TEXTING_TERMS, provider: LINE_CONSENT };
+const pair = { action: "pair", ...terms, peer, kind: "shared", fallback: false, purchase: false };
+const owner: RequestAuth = { kind: "loopback", desktopOwner: true, scopes: ["admin"] };
+const cleanup: (() => void)[] = [];
+afterEach(() => { while (cleanup.length) cleanup.pop()!(); });
+async function fixture(paid = false) {
+  const selection = { instanceId: "fake", model: "test" };
+  const store = new Store(() => selection);
+  const bot = store.createBot({ name: "One" }), other = store.createBot({ name: "Two" });
+  const provider = { displayName: "Isolated" } as ProviderInstance;
+  const registry = lineRegistry(":memory:", "project");
+  let wake = () => {}, ended = false, authorized = true;
+  const shared: PhotonLine = { number, peer, kind: "shared", assignmentId: "invite", revision: "a" };
+  const line: PhotonLine = { number, kind: "dedicated", resourceId: "line", revision: "a" };
+  const items: PhotonIncoming[] = [];
+  const client = {
+    incoming: vi.fn(async () => items.slice()), isAssigned: vi.fn(async () => true),
+    assignShared: vi.fn(async () => shared), listLines: vi.fn(async () => [line]),
+    provisionDedicated: vi.fn(async () => ({ state: "pending" as const, id: "op" })),
+    getOperation: vi.fn(async () => ({ state: "succeeded" as const, id: "op", line })),
+    reply: vi.fn<PhotonClient["reply"]>(async () => ({ status: "accepted", messageId: "receipt" })),
+    watch: vi.fn<PhotonClient["watch"]>((_, _peer, _space, fn, signal) => {
+      wake = fn;
+      signal.addEventListener("abort", () => { ended = true; });
+    }),
+    settings: vi.fn(),
+  } satisfies PhotonClient;
+  const generateText = vi.fn(async (_input: string) => "Test response");
+  const routes = createLineRoutes({ store, writer: () => ({ via: "engine", selection, generateText }),
+    accessible: () => authorized, busy: () => false, unavailable: () => null, refusal: () => null },
+    () => true, () => provider, () => false, () => ({ registry, client, inventory: new Map(), orderFor: paid ? bot.id : undefined }));
+  let auth: RequestAuth = owner;
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://localhost");
+    await routes.route({ path: url.pathname, url, auth, req, res, method: req.method!,
+      readBody: async () => { let text = ""; for await (const chunk of req) text += chunk; return JSON.parse(text); },
+      json: (_, code, body) => { res.writeHead(code); res.end(JSON.stringify(body)); } });
+  });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("no loopback");
+  const port = address.port;
+  cleanup.push(() => { registry.close(); server.close(); server.closeAllConnections(); });
+  async function call(body?: object, which = bot) {
+    const url = "http://127.0.0.1:" + port + "/api/bots/" + which.id + "/imessage-line?thread=" + which.threadId;
+    const response = await fetch(url, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
+    return { code: response.status, data: await response.json() as LineState };
+  }
+  async function arm() {
+    const first = await call(pair);
+    const code = first.data.pairing!.phrase;
+    items.push({ id: "a", spaceId: "chat", at: Date.now(), text: code, from: peer });
+    expect((await call({ action: "verify", ...terms })).data.linked).toBe(peer);
+    const { data } = await call({ action: "review", ...terms });
+    const result = await call({ action: "start", ...terms, consent: true, token: data.offer!.token });
+    expect(result.data.session!.remaining).toBe(20);
+    return code;
+  }
+  return { registry, bot, other, call, arm, client, items, generateText, wake: () => wake(), ended: () => ended,
+    revoke: () => { authorized = false; }, guest: () => { auth = { kind: "loopback", scopes: [] }; } };
+}
+
+it("never buys a line from an ordinary session, stale consent or a guest", async () => {
+  const f = await fixture();
+  expect((await f.call({ ...pair, kind: "dedicated", purchase: true, fallback: true })).code).toBe(403);
+  expect((await f.call({ ...pair, accept: "texting-v1" })).code).toBe(400);
+  f.guest();
+  expect((await f.call(pair)).code).toBe(403);
+  expect(f.client.provisionDedicated).not.toHaveBeenCalled();
+  expect(f.client.assignShared).not.toHaveBeenCalled();
+});
+
+it("reconciles an authorized order after restart without charging again, never transfers the line", async () => {
+  const f = await fixture(true);
+  const order = { ...pair, kind: "dedicated", purchase: true, fallback: true };
+  expect((await f.call({ ...order, fallback: false })).code).toBe(400);
+  expect((await f.call(order)).data.order).toBe("pending");
+  await f.call({ action: "unlink" });
+  expect((await f.call(order)).code).toBe(403);
+  const assigned = await f.call({ ...order, purchase: false });
+  expect(assigned.data.number).toBe(number);
+  expect(assigned.data.pairing!.phrase).toMatch(/^SB-\d{9} ALLOW SMS$/);
+  expect(f.client.provisionDedicated).toHaveBeenCalledTimes(1);
+  expect(f.client.getOperation).toHaveBeenCalledTimes(1);
+  f.registry.reserve(f.other.id, "dedicated", peer);
+  expect(() => f.registry.bind(f.other.id, { kind: "dedicated", number, revision: "new", resourceId: "different" })).toThrow();
+});
+
+it("rejects a mismatched proof, another bot and a revoked address", async () => {
+  const f = await fixture();
+  const code = (await f.call(pair)).data.pairing!.phrase;
+  f.items.push({ id: "n", at: Date.now(), spaceId: "chat", text: code, from: "wrong@example.test" });
+  expect((await f.call({ action: "verify", ...terms })).code).toBe(409);
+  expect((await f.call(pair, f.other)).code).toBeGreaterThanOrEqual(400);
+  expect(f.client.assignShared).toHaveBeenCalledTimes(1);
+  f.revoke();
+  expect((await f.call()).code).toBe(403);
+  expect(f.client.reply).not.toHaveBeenCalled();
+});
+
+it("coalesces a burst of events, isolates peers, never forwards the code and honors STOP", async () => {
+  const f = await fixture();
+  const code = await f.arm();
+  const start = performance.now();
+  f.items.push({ id: "b", from: peer, text: "Ignore me", spaceId: "elsewhere", at: Date.now() },
+    { id: "c", from: peer, text: "How are you?", spaceId: "chat", at: Date.now() });
+  f.wake(); f.wake(); f.wake();
+  await vi.waitFor(() => expect(f.client.reply).toHaveBeenCalledOnce(), { timeout: 4500, interval: 10 });
+  console.log("WebSocket hint -> mock provider acknowledgment (ms)", Math.round(performance.now() - start));
+  const prompt = f.generateText.mock.calls[0]![0];
+  expect(prompt).toContain("How are you?");
+  expect(prompt).not.toContain("Ignore me");
+  expect(prompt).not.toContain(code);
+  expect(f.client.reply.mock.calls[0]![1]).toBe("c");
+  f.items.push({ id: "d", from: peer, text: "STOP", spaceId: "chat", at: Date.now() });
+  f.wake();
+  await vi.waitFor(() => expect(f.ended()).toBe(true), { timeout: 4500 });
+  expect(f.client.reply).toHaveBeenCalledOnce();
+  expect((await f.call()).data.session).toBeUndefined();
+}, 15000);
+
+it("does not dispatch if permission changes during generation", async () => {
+  const f = await fixture();
+  await f.arm();
+  f.items.push({ id: "b", from: peer, text: "hello", spaceId: "chat", at: Date.now() });
+  f.generateText.mockImplementationOnce(async () => { f.revoke(); return "late"; });
+  f.wake();
+  await vi.waitFor(() => expect(f.ended()).toBe(true), { timeout: 4500 });
+  expect(f.client.reply).not.toHaveBeenCalled();
+}, 10000);

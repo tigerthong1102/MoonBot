@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { watch, watchFile, unwatchFile } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -6,7 +7,7 @@ import { containsIMessageCode, isIMessageStop, normalizeIMessageAddress, type IM
 
 export type Target = { chat: IMessageChat; guid: string; id: number; account?: string };
 export type Incoming = IMessageLine & { guid: string; row: number; destination: string | null; account?: string };
-export type Inbox = ReturnType<typeof messagesInbox>;
+export type Inbox = Omit<ReturnType<typeof messagesInbox>, "listen"> & { listen?: (wake: () => void, signal: AbortSignal) => void };
 type Row = Record<string, string | number | bigint | null | Uint8Array>;
 const appleEpoch = Date.UTC(2001, 0, 1);
 const instant = (value: unknown) => appleEpoch + Number(value);
@@ -103,6 +104,18 @@ export function messagesInbox(file = join(homedir(), "Library/Messages/chat.db")
     } finally { db.close(); }
   }
   return {
+    listen(wake: () => void, signal: AbortSignal) {
+      // macOS can coalesce directory changes until SQLite closes its WAL. Follow the file itself,
+      // and also detect replacements/checkpoints without holding chat.db or its journal open.
+      const wal = file + "-wal";
+      const changed = () => { if (!signal.aborted) wake(); };
+      try {
+        const changes = watch(wal, { persistent: false, signal }, changed);
+        changes.on("error", () => changes.close());
+      } catch { /* The WAL need not exist at session start. */ }
+      watchFile(wal, { persistent: false, interval: 180 }, changed);
+      signal.addEventListener("abort", () => unwatchFile(wal, changed), { once: true });
+    },
     watermark: () => read(lastMessageRow),
     recent: () => read(db => {
       const ids = db.prepare(`SELECT DISTINCT chat_id FROM (SELECT chat_id FROM chat_message_join ORDER BY message_id DESC LIMIT 2500)

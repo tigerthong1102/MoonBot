@@ -1,0 +1,13 @@
+export const LINE_CONSENT = "photon-1";
+export type LineState = {
+  configured: boolean;
+  canOrder?: boolean;
+  kind?: "shared" | "dedicated";
+  number?: string;
+  order?: "pending" | "failed" | "uncertain";
+  pairing?: { peer: string; phrase: string; expires: number };
+  linked?: string;
+  offer?: { token: string; provider: string; model: string };
+  session?: { peer: string; until: number; remaining: number; provider: string; model: string };
+  stopped?: "changed" | "ended" | "uncertain";
+};

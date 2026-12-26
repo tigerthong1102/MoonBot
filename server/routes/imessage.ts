@@ -1,8 +1,9 @@
+import { createLineRoutes } from "./imessage-line.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { TEXTING_TERMS, IMESSAGE_MINUTES, IMESSAGE_TURNS, type IMessagePreview, type IMessageReview } from "../../shared/imessage.ts";
 import { sameModelSelection } from "../../shared/thread-model.ts";
-import { messagesInbox, type Target } from "../imessage/inbox.ts";
+import { messagesInbox, type Inbox, type Target } from "../imessage/inbox.ts";
 import { createMessageLink } from "../imessage/link.ts";
 import { appleMessages } from "../imessage/messages.ts";
 import { createTexting, validText } from "../imessage/session.ts";
@@ -30,7 +31,7 @@ const request = z.discriminatedUnion("action", [
 ]);
 
 export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boolean), instance: (id: string) => ProviderInstance | undefined | null,
-    inbox = messagesInbox(), messages = appleMessages): RouteHandler {
+    inbox: Inbox = messagesInbox(), messages = appleMessages, managedDesktop?: () => boolean): RouteHandler {
   const texting = createTexting(inbox, messages);
   const links = createMessageLink(inbox);
   const personal = () => typeof desktop === "function" ? desktop() : desktop;
@@ -46,8 +47,11 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
   let offer: { token: string; instance: ProviderInstance; provider: string; selection: Destination["writer"]["selection"] } | undefined;
   let preview: (IMessagePreview & { expires: number }) | undefined;
   let pending: { bot: string; abort: AbortController } | undefined;
+  const hosted = createLineRoutes(deps, managedDesktop ?? personal, instance, () => Boolean(pending) || texting.occupied());
   const sends: number[] = [];
-  return async ({ path, url, req, res, auth, method, readBody, json }) => {
+  return async ctx => {
+    const { path, url, req, res, auth, method, readBody, json } = ctx;
+    if (path.endsWith("/imessage-line")) return hosted.route(ctx);
     const match = /^\/api\/bots\/([\w-]+)\/imessage$/.exec(path);
     if (!match) return PASS;
     res.setHeader("Cache-Control", "private, no-store");
@@ -91,7 +95,7 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
     const vi = /^vi(?:[-,;]|$)/i.test(req.headers["accept-language"] ?? "");
     try {
       if (input.action === "link" || input.action === "verify") {
-        if (texting.occupied()) return fail(409, "already_active");
+        if (texting.occupied() || hosted.occupied()) return fail(409, "already_active");
         scope = offer = preview = undefined;
         if (input.action === "link") {
           if (input.sendCode) {
@@ -151,7 +155,7 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
       if (!item || current?.bot !== bot || current.thread !== thread || !valid()) return fail(409, "review_again");
       phase = "review_again";
       if (input.action === "history") return json(res, 200, { lines: inbox.history(item) });
-      if (texting.occupied()) return fail(409, "already_active");
+      if (texting.occupied() || hosted.occupied()) return fail(409, "already_active");
       const target = inbox.verify(item);
       if (input.action === "preview") {
         const result: IMessagePreview = { token: randomUUID(), chat: target.chat, text: input.text };

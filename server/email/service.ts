@@ -8,7 +8,8 @@ import { boxRefusal } from "../bot-box/egress-gate.ts";
 import { resolveTarget } from "../browser/egress/gate.ts";
 import { secretForms } from "../vault-store.ts";
 import { HELD_SECRET_MASK } from "../redact.ts";
-import { EmailError, LASTING_SENDING_FAULTS, openGuard, pinned, sendingError, sendMessage, SendingError, testMailbox, testSending, type EmailGuard, type SendingFault } from "./client.ts";
+import { scrubAgentMail } from "./agentmail.ts";
+import { EmailError, LASTING_SENDING_FAULTS, nextInboxArrival, openGuard, pinned, sendingError, sendMessage, SendingError, testMailbox, testSending, type EmailGuard, type SendingFault } from "./client.ts";
 import { discoverMailServers, liveDiscoverDeps, smtpBeside, type DiscoverDeps, type MailCandidates } from "./discover.ts";
 import { EmailStore, MAX_EMAIL_ACCOUNTS, parseEmailAccount, type EmailAccount, type EmailServer } from "./store.ts";
 
@@ -28,7 +29,7 @@ export interface EmailServiceDeps {
   /** Test seams. */
   discover?: DiscoverDeps;
   guard?: EmailGuard;
-  test?: { mailbox: typeof testMailbox; sending: typeof testSending; send?: typeof sendMessage };
+  test?: { mailbox: typeof testMailbox; sending: typeof testSending; send?: typeof sendMessage; arrival?: typeof nextInboxArrival };
   now?(): number;
 }
 
@@ -102,7 +103,7 @@ type Sending = { smtp: EmailServer; login: Login } | { problem: string; tried?: 
 export function createEmailService(deps: EmailServiceDeps) {
   const store = new EmailStore(deps.dataDir);
   /** Masks every saved password, in every form it might be written, in whatever a bot or a transcript can read. */
-  const scrub = (text: string) => store.secretValues().flatMap(secretForms).reduce((safe, form) => (safe.includes(form) ? safe.split(form).join(HELD_SECRET_MASK) : safe), text);
+  const scrub = (text: string) => store.secretValues().flatMap(secretForms).reduce((safe, form) => (safe.includes(form) ? safe.split(form).join(HELD_SECRET_MASK) : safe), scrubAgentMail(text));
   const guard = deps.guard ?? (deps.publicOnly ? publicGuard : openGuard);
   const live = { mailbox: testMailbox, sending: testSending, send: sendMessage, ...deps.test };
   const allowed = async (url: URL) => {
@@ -200,6 +201,15 @@ export function createEmailService(deps: EmailServiceDeps) {
     store,
     guard,
     status,
+    async verifyManaged(account: EmailAccount & { smtp: EmailServer }, valid: () => boolean) {
+      const verify = () => { if (!valid() || deps.refusal) throw new EmailError("refused", "Mailbox setup stopped."); };
+      const guarded: EmailGuard = async server => { verify(); const target = await guard(server); verify(); return target; };
+      verify();
+      await (deps.test?.arrival ?? nextInboxArrival)(account, guarded);
+      verify();
+      await live.sending({ username: account.username, password: account.password }, account.smtp, guarded);
+      verify();
+    },
     scrub, redactionRevision: () => store.redactionRevision(),
     mounted: (botId?: string) => !deps.refusal && (botId ? store.forBot(botId) : store.list()).length > 0,
     slug: EMAIL_SLUG,

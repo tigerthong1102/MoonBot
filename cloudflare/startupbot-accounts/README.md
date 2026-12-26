@@ -112,8 +112,8 @@ expires topic counters and replaces the internal editorial briefing. See the
 The desktop and web profile menus and native mobile settings let users invite
 a friend to try StartupBot. Each message links to a
 public download page. It creates no account, team membership, room invitation,
-plan or marketing subscription. The service uses a safe account
-name for the subject when available, otherwise the verified email. The user
+plan or marketing subscription. The subject identifies the sender by their
+verified email address because anyone can choose a profile name at signup. The user
 sees the address that will appear in the email and receive replies. Without a shared account, the app
 offers a draft for the user's mail client and a public link to copy. It never
 opens a draft as a retry for a failed or uncertain service request.
@@ -121,8 +121,9 @@ opens a draft as a retry for a failed or uncertain service request.
 All clients use the same offline invitation catalog in
 `shared/friend-invites/invitations.json`. After editing this file, copy it to
 `android/app/src/main/assets/invitations.json`. The shared tests compare
-the two files byte for byte. The recipient language controls the
-preview, public link, email, opt-out page and short share message. It does
+the two files byte for byte. Invitations default to the current app language. The globe
+lets the sender change the recipient language for this invitation. It controls
+the preview, public link, email, opt-out page and short share message. It does
 not change the app language. The 69 editions follow the localization registry.
 The suggested messengers are per-language shortcuts. Android shows compatible
 installed targets. iOS and supported browsers let the user choose an app from

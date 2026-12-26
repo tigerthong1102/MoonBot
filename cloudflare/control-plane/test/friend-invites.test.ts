@@ -2,7 +2,6 @@ import { env } from "cloudflare:workers";
 import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { beforeAll, beforeEach, expect, it } from "vitest";
 import worker from "../../startupbot-accounts";
-import { inviter } from "../../startupbot-accounts/friend-invites";
 import { createAuth } from "../src/auth";
 import { issueSession } from "../src/standalone-session";
 import { digest } from "../src/standalone-crypto";
@@ -60,22 +59,25 @@ it("delivers separate localized invitations in both directions without account o
       expect(part).not.toMatch(/Private Name|\/account#|\/rooms|password|token=/i);
     }
   }
-  expect(outbox[0].subject).toBe("Bạn Hà Nguyễn mời bạn tham gia StartupBot");
+  expect(outbox[0].subject).toBe(`Bạn ${alice} mời bạn tham gia StartupBot`);
   expect(outbox[1].subject).toBe(bob + " invited you to join StartupBot");
 });
 
-it("uses only a suitable account label and falls back to the verified address", () => {
-  expect(inviter({ username: "Ha_7", nickname: "Hà", name: "Alice" }, alice)).toBe("Ha_7");
-  expect(inviter({ nickname: "Hà" }, alice)).toBe("Hà");
-  for (const name of ["a\r\nBcc: bob", "spoof\u202e", "a".repeat(49), "https://test.com", bob, " ", "<me>"]) {
-    expect(inviter({ name }, alice)).toBe(alice);
-  }
+it("never presents a self-asserted profile name as a verified sender", async () => {
+  const { authorization } = await login(alice, "Payroll");
+  const response = await request(route, { authorization }, JSON.stringify(invite));
+  expect(response.status).toBe(202);
+  expect(outbox).toHaveLength(1);
+  expect(outbox[0].subject).toBe(`Bạn ${alice} mời bạn tham gia StartupBot`);
+  expect(outbox[0]).toHaveProperty("replyTo", alice);
+  expect(JSON.stringify(outbox[0])).not.toContain("Payroll");
 });
 
 it("renders Pashto with RTL mail and an RTL opt-out page", async () => {
   const { cookie } = await login(alice);
   expect((await request(route, { cookie }, JSON.stringify({ ...invite, lang: "ps-AF" }))).status).toBe(202);
   const message = outbox[0];
+  expect(message.subject).toContain(`\u2068${alice}\u2069`);
   expect(message.html).toContain('lang="ps" dir="rtl"');
   expect(message.text).toContain("https://startupbot.ai/ps/download/");
   const url = new URL(message.text.split("\n").at(-1)!);

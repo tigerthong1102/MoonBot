@@ -80,9 +80,10 @@ async function exchange(account, sender, to, lang) {
   const message = await receive(to);
   assert.equal(message.replyTo.value[0].address, sender);
   assert.equal(message.from.value[0].address, from);
-  assert.equal(message.subject, lang === "vi" ? "Bạn Hà Nguyễn mời bạn tham gia StartupBot" : sender + " invited you to join StartupBot");
+  assert.equal(message.subject, lang === "vi" ? `Bạn ${sender} mời bạn tham gia StartupBot` : sender + " invited you to join StartupBot");
   for (const part of [message.text, message.html]) {
     assert.ok(part.includes(sender));
+    assert.ok(!part.includes("Payroll"));
     assert.ok(part.includes(`https://startupbot.ai/${lang}/download/`));
   }
   await smtp.sendMail({ from: to, to: message.replyTo.value[0].address, subject: "Re: " + message.subject,
@@ -111,7 +112,7 @@ try {
       await db.batch(statements(readFileSync(path + file, "utf8")).map(sql => db.prepare(sql)));
     }
   }
-  const first = await signup(worker, alice, "Hà Nguyễn");
+  const first = await signup(worker, alice, "Payroll");
   await exchange(first, alice, bob, "vi");
   await exchange(await signup(worker, bob), bob, alice, "en");
   assert.equal(mailbox.signIns.length, 6);

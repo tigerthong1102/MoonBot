@@ -8,28 +8,19 @@ const hour = 60 * 60 * 1000;
 const stopPath = "/friend-invites/stop";
 const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-// The only variable header content comes from this authenticated account.
-export function inviter(user: { name?: string | null; username?: string; nickname?: string }, email: string) {
-  for (const value of [user.username, user.nickname, user.name]) {
-    if (typeof value !== "string" || /[\p{C}\p{Zl}\p{Zp}]/u.test(value)) continue;
-    const label = value.normalize("NFC").trim().replace(/ +/g, " ");
-    if (/^[\p{L}\p{N}][\p{L}\p{N}\p{M} _’'-]{0,47}$/u.test(label)) return label;
-  }
-  return email;
-}
-
-async function invitation(env: Env, sender: string, label: string, to: string, recipient: string, language: string) {
+// The signup profile is self-asserted. Only a verified mailbox can identify the sender.
+async function invitation(env: Env, sender: string, to: string, recipient: string, language: string) {
   const { id: lang, tag, dir, strings } = inviteEdition(language);
-  const subject = strings.subject.replace("{sender}", () => dir === "rtl" ? "\u2068" + label + "\u2069" : label);
+  const subject = strings.subject.replace("{sender}", () => dir === "rtl" ? "\u2068" + sender + "\u2069" : sender);
   const { body, download: action, stop } = strings;
   const url = friendDownloadUrl(lang);
   const signature = await digest(env, "friend-stop", recipient);
   const fragment = new URLSearchParams({ recipient, signature });
   const unsubscribe = `${env.BETTER_AUTH_URL}${stopPath}?lang=${lang}#${fragment}`;
-  const text = [subject, sender, body, action + "\n" + url, stop + "\n" + unsubscribe].join("\n\n");
+  const text = [subject, body, action + "\n" + url, stop + "\n" + unsubscribe].join("\n\n");
   const html = `<!doctype html><html lang="${tag}" dir="${dir}"><body>
     <main style="max-width:520px;margin:auto;padding:24px;font:16px/1.6 system-ui,sans-serif">
-    <strong>StartupBot</strong><h1 style="font-size:22px">${escape(subject)}</h1><p dir="ltr">${escape(sender)}</p>
+    <strong>StartupBot</strong><h1 style="font-size:22px">${escape(subject)}</h1>
     <p>${escape(body)}</p><p><a href="${url}" style="display:inline-block;padding:10px 20px;border-radius:24px;color:white;background:#18263b">${escape(action)}</a></p>
     <p style="font-size:13px"><a href="${escape(unsubscribe)}">${escape(stop)}</a></p>
     </main></body></html>`;
@@ -59,7 +50,7 @@ export async function inviteFriend(req: Request, env: Env, auth: ControlPlaneAut
   const stopped = await env.DB.prepare("SELECT 1 FROM sb_friend_invite_stops WHERE recipient=?").bind(recipient).first();
   if (!stopped) {
     try {
-      await env.EMAIL.send(await invitation(env, sender, inviter(session.user, sender), email, recipient, lang));
+      await env.EMAIL.send(await invitation(env, sender, email, recipient, lang));
     } catch {
       // Keep the reservation when the provider may already have accepted the message.
       return errorResponse(503, "invite_unavailable");

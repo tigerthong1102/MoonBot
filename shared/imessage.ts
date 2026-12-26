@@ -1,4 +1,4 @@
-export const TEXTING_TERMS = "texting-v2";
+export const TEXTING_TERMS = "texting-v3";
 export const IMESSAGE_TURNS = 20;
 export const IMESSAGE_MINUTES = 30;
 export const IMESSAGE_LENGTH = 1600;

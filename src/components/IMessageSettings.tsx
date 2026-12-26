@@ -128,7 +128,7 @@ export function IMessageSettings({ bot }: Props) {
       clear(); setReview(undefined); setFilter(""); setTermsAccepted(false); setOpen(!open);
     }}>
     {open && denied && <p role="status" className="px-4 pb-4 text-[13px]">{t("imessage.error")}</p>}
-    {open && !denied && <section className="flex flex-col gap-3 px-4 pb-4 text-[13px] text-ink">
+    {open && !denied && <section className="flex flex-col gap-3 px-4 pb-4 pt-3 text-[13px] leading-[18px] text-ink">
       <p className="text-ink-secondary">{t("imessage.setup")}</p>
       {!session && !selected && !busy && <IMessageLinkForm path={path} links={state.links ?? []}
         accepted={termsAccepted} onAccept={acceptTerms}

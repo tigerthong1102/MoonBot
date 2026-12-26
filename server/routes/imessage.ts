@@ -1,3 +1,4 @@
+import { smsReceivers } from "../imessage/sms-session.ts";
 import { createLineRoutes } from "./imessage-line.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -18,7 +19,12 @@ function providerLabel(instance: ProviderInstance) {
   return instance.isolatedTextOrigin ? name + " (" + instance.isolatedTextOrigin + ")" : name;
 }
 const key = z.string().regex(/^[0-9a-f]{64}$/);
+const smsPhone = z.string().regex(/^\+[1-9]\d{7,14}$/);
 const request = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("sms-open"), destination: smsPhone, senders: z.array(smsPhone).min(1).max(12),
+    consent: z.literal(true), accept: z.literal(TEXTING_TERMS) }),
+  z.strictObject({ action: z.literal("sms-check") }),
+  z.strictObject({ action: z.literal("sms-close") }),
   z.strictObject({ action: z.literal("link"), accept: z.literal(TEXTING_TERMS), sendCode: z.boolean(), address: z.string().max(254), destination: z.string().max(254) }),
   z.strictObject({ action: z.literal("verify"), id: z.uuid(), code: z.string().regex(/^SB-\d{9}$/).optional() }),
   z.strictObject({ action: z.literal("unlink") }),
@@ -31,12 +37,13 @@ const request = z.discriminatedUnion("action", [
 ]);
 
 export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boolean), instance: (id: string) => ProviderInstance | undefined | null,
-    inbox: Inbox = messagesInbox(), messages = appleMessages, managedDesktop?: () => boolean): RouteHandler {
+    inbox: Inbox = messagesInbox(), messages = appleMessages, managedDesktop?: () => boolean, sms = smsReceivers()): RouteHandler {
   const texting = createTexting(inbox, messages);
   const links = createMessageLink(inbox);
   const personal = () => typeof desktop === "function" ? desktop() : desktop;
   deps.store.onChange(change => {
     if (change.type !== "bot.deleted") return;
+    sms.close(change.botId);
     links.unlink(change.botId);
     if (pending?.bot === change.botId) pending.abort.abort();
     if (scope?.bot === change.botId) scope = offer = preview = undefined;
@@ -71,6 +78,18 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
     if (body && typeof body === "object") for (const field of Object.keys(body)) delete body[field];
     if (!parsed.success) return fail(400, "invalid_request");
     const input = parsed.data;
+    if (input.action === "sms-close") {
+      if (!readable()) return fail(403, "unavailable");
+      sms.close(bot);
+      return json(res, 200, { sms: null });
+    }
+    if (input.action === "sms-open" || input.action === "sms-check") {
+      if (!allowed()) return fail(403, "unavailable");
+      try {
+        const snapshot = input.action === "sms-open" ? sms.open(bot, input.destination, input.senders, allowed) : sms.check(bot);
+        return json(res, 200, { sms: snapshot });
+      } catch { return fail(409, "sms_unavailable"); }
+    }
     if (input.action === "stop" || input.action === "unlink") {
       if (pending?.bot === bot) pending.abort.abort();
       if (texting.state(bot).session) texting.stop();

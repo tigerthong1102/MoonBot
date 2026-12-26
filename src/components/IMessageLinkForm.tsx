@@ -3,6 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { activeLocale, t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { TEXTING_TERMS, botContact, normalizeIMessageAddress, type IMessageChallenge, type IMessageLink, type IMessageState } from "../../shared/imessage";
+import { TextingPhoneField, defaultTextingPhoneDraft, textingPhoneNumber } from "./TextingPhoneField";
 import { SETTINGS_INPUT, SettingsField } from "./SettingsPrimitives";
 
 type Consent = { accepted: boolean; onAccept(value: boolean): void };
@@ -21,11 +22,10 @@ export function IMessageLinkForm({ path, links, onUpdate, accepted, onAccept }: 
 }) {
   const vi = activeLocale() === "vi";
   const [apple, setApple] = useState(false);
-  const [country, setCountry] = useState(vi ? "+84" : "+1");
+  const [phone, setPhone] = useState(() => defaultTextingPhoneDraft());
   const [value, setValue] = useState("");
   const [code, setCode] = useState("");
-  const local = value.trim();
-  const address = apple || local.startsWith("+") ? local : country.trim() + (country.trim() === "+84" ? local.replace(/^0/, "") : local);
+  const address = apple ? value.trim() : textingPhoneNumber(phone) ?? "";
   const [destination, setDestination] = useState(links[0]?.destination ?? "");
   const [challenge, setChallenge] = useState<IMessageChallenge>();
   const [busy, setBusy] = useState(false);
@@ -41,7 +41,7 @@ export function IMessageLinkForm({ path, links, onUpdate, accepted, onAccept }: 
   }, [challenge]);
   const linkedDestination = links[0]?.destination;
   useEffect(() => { if (linkedDestination) setDestination(linkedDestination); }, [linkedDestination]);
-  const normalized = value.trim() ? normalizeIMessageAddress(address) : null;
+  const normalized = normalizeIMessageAddress(address);
   const contact = botContact(destination);
   async function run(action: "link" | "verify" | "unlink", sendCode = false) {
     if (abort.current) return;
@@ -59,7 +59,7 @@ export function IMessageLinkForm({ path, links, onUpdate, accepted, onAccept }: 
       if (action === "link") { setChallenge(result); setCode(""); }
       else {
         setChallenge(undefined);
-        setValue(""); setCode("");
+        setValue(""); setPhone(defaultTextingPhoneDraft()); setCode("");
         if (action === "unlink") setDestination("");
         onUpdate(result);
       }
@@ -77,7 +77,7 @@ export function IMessageLinkForm({ path, links, onUpdate, accepted, onAccept }: 
   }
   const blocked = busy || !accepted || !contact || !normalized || apple !== normalized.includes("@") ||
     normalized === normalizeIMessageAddress(destination) || links.some(link => link.address === normalized);
-  return <div className="flex flex-col gap-2">
+  return <div className="flex flex-col gap-3">
     {links.length > 0 && <>
       <p>{t("imessage.linked")} <bdi>{links.map(item => item.address).join(", ")}</bdi></p>
       <button className="ui-button self-start" type="button" disabled={busy} onClick={() => void run("unlink")}>{t("imessage.unlink")}</button>
@@ -100,28 +100,31 @@ export function IMessageLinkForm({ path, links, onUpdate, accepted, onAccept }: 
         <button type="button" className="ui-button" disabled={busy || (!challenge.code && code.length !== 9)} onClick={() => void run("verify")}>{t("imessage.verify")}</button>
       </div>
     </> : <>
+      <h3 className="text-[14px] font-medium">{t("imessage.link")}</h3>
       <SettingsField label={t("imessage.destination")}>
         <input dir="ltr" className={SETTINGS_INPUT} maxLength={254} autoComplete="off" spellCheck={false} value={destination}
           disabled={busy || links.length > 0} onChange={e => { setDestination(e.target.value); onAccept(false); }} />
       </SettingsField>
-      <SettingsField label={t(apple ? "imessage.apple" : "imessage.number")} hint={t("imessage.format")}>
-        <div className="flex min-w-0 gap-2" dir="ltr">
-          {!apple && <input className={SETTINGS_INPUT + " max-w-20"} value={country} maxLength={4} type="tel"
-            aria-label={t("imessage.country")} disabled={busy} onChange={e => { setCountry(e.target.value); onAccept(false); }} />}
-          <input className={SETTINGS_INPUT + " min-w-0"} maxLength={254} autoComplete="off" spellCheck={false} value={value}
-            aria-label={t("imessage.address")} type={apple ? "email" : "tel"} disabled={busy} onChange={e => { setValue(e.target.value); onAccept(false); }} />
-        </div>
-      </SettingsField>
+      {apple ? <SettingsField label={t("imessage.apple")} hint={t("imessage.format")}>
+        <input className={SETTINGS_INPUT + " min-w-0"} maxLength={254} autoComplete="off" spellCheck={false} value={value}
+          aria-label={t("imessage.address")} type="email" dir="ltr" disabled={busy} onChange={e => { setValue(e.target.value); onAccept(false); }} />
+      </SettingsField> : <>
+        <TextingPhoneField label={t("imessage.number")} countryLabel={t("imessage.country")} draft={phone} disabled={busy}
+          onChange={next => { setPhone(next); onAccept(false); }} />
+        {normalized && <p className="text-ink-secondary tabular-nums"><bdi dir="ltr">{normalized}</bdi></p>}
+      </>}
       <button type="button" className="self-start underline" disabled={busy}
-        onClick={() => { setApple(!apple); setValue(""); onAccept(false); setNotice(""); }}>
+        onClick={() => { setApple(!apple); setValue(""); setPhone(defaultTextingPhoneDraft()); onAccept(false); setNotice(""); }}>
         {t(apple ? "imessage.usePhone" : "imessage.useEmail")}</button>
-      <p>{t("imessage.startFromPhone")}</p>
-      <p>{t("imessage.fees")}</p>
+      <p className="rounded-lg bg-inset px-3 py-2">{t("imessage.startFromPhone")}</p>
+      <p className="text-ink-secondary">{t("imessage.fees")}</p>
       <IMessageTermsConsent accepted={accepted} onAccept={onAccept} disabled={busy} />
-      <button type="button" className="ui-button self-start" disabled={blocked}
-        onClick={() => void run("link", true)}>{t("imessage.sendCode")}</button>
-      <button type="button" className="self-start underline" disabled={blocked}
-        onClick={() => void run("link")}>{t("imessage.qr")}</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="ui-button ui-button-primary" disabled={blocked}
+          onClick={() => void run("link", true)}>{t("imessage.sendCode")}</button>
+        <button type="button" className="ui-button" disabled={blocked}
+          onClick={() => void run("link")}>{t("imessage.qr")}</button>
+      </div>
     </>}
     {contact && !challenge && links.length > 0 && <figure className="flex flex-wrap items-center gap-3">
       <QRCodeSVG value={contact} size={144} level="M" marginSize={4} aria-hidden="true" className="rounded-lg" />

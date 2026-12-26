@@ -79,3 +79,14 @@ For a new one-to-one conversation, the local StartupBot CLI can submit one owner
 4. Submitted means Messages accepted the command. Check the matching outgoing message and delivery status. If the outcome is uncertain, do not create another review or repeat the send. Restore any test-specific settings and remove private test files. StartupBot stores review digests and single-use claims under the user's Application Support folder. Never use a different review to replay an earlier submission.
 
 Existing chats use the desktop preview and send flow. Ordinary linked replies continue to use background events without needing these two windows.
+
+### Receive international SMS on a personal Mac
+
+In **Settings → Account → Texting**, open the SMS inbox for the selected bot. This uses the SMS line on the operator's iPhone. It is independent of the hosted iMessage line. [Text Message Forwarding or Messages in iCloud](https://support.apple.com/en-us/102545) needs to make the texts available on the Mac. Use a dedicated Mac user and grant access to Messages only to a trusted desktop build. Carriers determine which countries can reach the receiving number and what they charge.
+
+1. Enter the receiving number and up to 12 exact, consenting senders. Check the full international numbers before starting. For shared calling codes and special national prefixes, paste the complete number beginning with +. A country picker is not a coverage guarantee.
+2. Give each sender their own JOIN phrase privately. They send it once within five minutes by ordinary SMS to the specified line. Verify the sender appears as ready. Send a short English test message. An iMessage or RCS message cannot complete this step.
+3. Check that only new direct texts reach the local inbox. The most recent 50 eligible texts are held in memory for up to 30 minutes. Codes, suspect secrets, attachments, groups, ambiguous receiving lines and outgoing echoes are excluded. Filtering cannot detect every secret. Do not send sensitive information. SMS is unsuitable for authenticating users or authorizing actions.
+4. Send STOP from one invited number and verify that its messages disappear while the other senders remain. Stop the session on the desktop to clear all of it. Apple Messages and backups can retain their own copies. No SMS replies, remote access, AI calls or model tools are enabled by this inbox.
+
+For a real carrier test, record the sending and receiving countries, carrier, device versions and arrival timestamps separately. Report forwarding failure if Messages omits the destination number. Never guess the receiving SIM. Use synthetic fixtures for automated tests. Keep the user's phone free while receiving.

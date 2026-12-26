@@ -1,6 +1,5 @@
 package com.openmausbot.companion.core
 
-/** Bounded to a single session. No custom answers or text typed by the user. */
 class QuestionSelections {
     data class Key(val epoch: Long, val thread: String, val message: String, val at: Double)
     private data class Entry(val id: String, val request: QuestionRequestCardData, val picks: List<List<Int>>)

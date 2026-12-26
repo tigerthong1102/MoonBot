@@ -1,6 +1,5 @@
 import Foundation
 
-/// Session-local option positions only. A restored form still requires an explicit submission.
 public struct QuestionSelections: Sendable {
     public struct Key: Hashable, Sendable {
         let revision: UUID

@@ -4,7 +4,6 @@ import type { SuggestionRow } from "../../shared/suggested-reply";
 
 const withheld = /[\p{Cc}\p{Cf}@=<>\u2028\u2029]|\p{N}{4}|[\w-]{24}|https?:|«redacted|••••/iu;
 
-/** Read only the visible personal conversation. No separate prompt history is stored. */
 export function completePrompt(rows: readonly SuggestionRow[], draft: string): string | null {
   if (draft.length > 158 || draft.trim().length < 4 || !/^\p{L}/u.test(draft) || withheld.test(draft)) return null;
   const prefix = draft.toLowerCase();

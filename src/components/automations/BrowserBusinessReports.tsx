@@ -1,7 +1,7 @@
 import { api } from "@/state/api";
 import type { Routine } from "@/lib/routines";
 import { CronSchedulePreview } from "../routines/CronScheduleFields";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import type { BusinessOffer } from "@/lib/business-offers";
 import { useStoreSelector } from "@/state/store-select";
@@ -47,8 +47,6 @@ export function BrowserBusinessReports() {
 
 function PausedReports({ botId, removed }: { botId: string; removed(): void }) {
   const [reports, setReports] = useState<Routine[]>([]);
-  const [confirm, ask] = useState("");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     let current = true;
@@ -57,28 +55,68 @@ function PausedReports({ botId, removed }: { botId: string; removed(): void }) {
     }).catch(() => { if (current) setError(t("routines.unreadable")); });
     return () => { current = false; };
   }, [botId]);
-  async function discard(id: string) {
-    if (busy || confirm !== id) return;
-    setBusy(true);
-    setError("");
-    try {
-      await api("/api/routines/" + encodeURIComponent(id), { method: "DELETE" });
-      setReports(items => items.filter(r => r.id !== id));
-      ask("");
-      removed();
-    } catch { setError(t("settings.profile.saveError")); }
-    finally { setBusy(false); }
-  }
   return <>
     {error && <p role="alert" className="text-warning">{error}</p>}
-    {reports.map(report => <details key={report.id} className="space-y-2 rounded-lg bg-raised p-3">
-      <summary className="cursor-pointer break-words">{report.name} · {t("common.saved")}</summary>
+    {reports.map(report => <PausedReport key={report.id} report={report} removed={() => {
+      setReports(items => items.filter(item => item.id !== report.id));
+      removed();
+    }} />)}
+  </>;
+}
+
+const UNDO_MS = 6_000;
+
+function deleteReport(id: string) {
+  return api("/api/routines/" + encodeURIComponent(id), { method: "DELETE" });
+}
+
+function PausedReport({ report, removed }: { report: Routine; removed(): void }) {
+  const [state, setState] = useState<"saved" | "undo" | "deleting" | "failed">("saved");
+  const timer = useRef<number | null>(null);
+  const summary = useRef<HTMLElement>(null);
+  const restoring = useRef(false);
+  const id = report.id;
+  useEffect(() => {
+    if (state === "saved" && restoring.current) {
+      restoring.current = false;
+      summary.current?.focus();
+    }
+  }, [state]);
+  useEffect(() => () => {
+    if (timer.current === null) return;
+    window.clearTimeout(timer.current);
+    timer.current = null;
+    void deleteReport(id).catch(() => undefined);
+  }, [id]);
+
+  function discard() {
+    if (timer.current !== null || state === "deleting") return;
+    setState("undo");
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      setState("deleting");
+      void deleteReport(id).then(removed, () => setState("failed"));
+    }, UNDO_MS);
+  }
+  function undo() {
+    if (timer.current === null) return;
+    window.clearTimeout(timer.current);
+    timer.current = null;
+    restoring.current = true;
+    setState("saved");
+  }
+  const hidden = state === "undo" || state === "deleting";
+  return <>
+    {hidden && <div role="status" className="flex flex-wrap items-center gap-2">
+      <span className="min-w-0 break-words">{report.name} · {state === "undo" ? t("approval.status.routineDeleted") : t("task.bulk.deleting")}</span>
+      {state === "undo" && <button type="button" className="ui-button" autoFocus onClick={undo}>{t("common.undo")}</button>}
+    </div>}
+    {state === "failed" && <p role="alert" className="text-warning">{t("localApps.removeFailed", { name: report.name })}</p>}
+    <details hidden={hidden} className="space-y-2 rounded-lg bg-raised p-3">
+      <summary ref={summary} className="cursor-pointer break-words">{report.name} · {t("common.saved")}</summary>
       <p className="break-words">{report.prompt}</p>
       {report.schedule.type === "cron" && <CronSchedulePreview schedule={report.schedule} paused />}
-      {confirm === report.id ? <div className="flex flex-wrap gap-2">
-        <button type="button" className="ui-button" disabled={busy} onClick={() => ask("")}>{t("common.cancel")}</button>
-        <button type="button" className="ui-button text-danger" disabled={busy} onClick={() => void discard(report.id)}>{t("common.delete")} · {report.name}</button>
-      </div> : <button type="button" className="ui-button" disabled={busy} onClick={() => ask(report.id)}>{t("common.delete")}</button>}
-    </details>)}
+      <button type="button" className="ui-button" onClick={discard}>{t("common.delete")}</button>
+    </details>
   </>;
 }

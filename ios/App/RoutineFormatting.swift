@@ -44,7 +44,6 @@ extension RoutineSchedule {
             guard let at else { return AppLanguage.message("One time · date unavailable") }
             return RoutineFormatting.date(at, locale: locale)
         case .unknown:
-            // Keep non-editable calendar schedules read-only even when the preset is recognizable.
             if let parts = expression?.components(separatedBy: " "), parts.count == 5,
                let minute = Int(parts[0]), (0...59).contains(minute), let hour = Int(parts[1]), (0...23).contains(hour),
                parts[2] == "*", parts[3] == "*", let timeZone, TimeZone(identifier: timeZone) != nil,

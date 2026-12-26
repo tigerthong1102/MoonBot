@@ -92,7 +92,6 @@ type QuestionProps = {
   typedPast?: boolean;
 };
 
-// A snapshot may recreate every object. Bound progress to this store, live message and exact form revision.
 type Progress = { revision: string; picks: number[][] };
 const progress = new WeakMap<ReturnType<typeof useStoreDispatch>, Map<string, Progress>>();
 

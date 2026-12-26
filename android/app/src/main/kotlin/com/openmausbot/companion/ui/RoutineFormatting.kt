@@ -68,7 +68,6 @@ internal class RoutineFormatting(
                 return "${cadence(minutes)} · $start"
             }
             RoutineSchedule.Kind.UNKNOWN -> {
-                // Only display the three report presets. Never enable editing of an unknown schedule.
                 val fallback = context.getString(R.string.ui_newer_schedule)
                 val parts = schedule.expression?.split(" ") ?: return fallback
                 if (parts.size != 5 || parts[2] != "*" || parts[3] != "*") return fallback

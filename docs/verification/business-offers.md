@@ -46,8 +46,11 @@ In a local browser workspace with production measurement blocked, open
 Automations from the sidebar. Verify the sample, the file reconciliation
 dialog, and the suggestion for a single connected account. The hosted worker
 rechecks the signed-in account, the bot and its grants on every save. A
-paused draft belongs to that account workspace. Refresh to inspect it and
-confirm deletion explicitly. Check that access from a different session,
+paused draft belongs to that account workspace. Refresh to inspect it. Delete
+it and select Undo within six seconds. Verify that no DELETE is sent and the
+draft remains after refresh. Delete again and wait for the suggestion to
+return. Leaving the list commits a pending deletion. Check that a failed
+request restores the draft with an error. Check that access from a different session,
 a different source, or a removed thread fails. The browser stores no offer
 secret or account identifier on the draft and runs no scheduler. Personal
 desktop workspaces and hosted accounts are separate stores. A browser
@@ -93,7 +96,7 @@ Run the targeted suites from the repository root.
 ```sh
 pnpm i18n:verify
 pnpm exec vitest run server/business-offer.test.ts src/components/automations/BusinessBlueprintForm.test.ts \
-  server/business-offer.e2e.test.ts src/lib/business-offers.test.ts \
+  src/components/automations/BrowserBusinessReports.test.ts server/business-offer.e2e.test.ts src/lib/business-offers.test.ts \
   src/lib/business-automations.test.ts src/components/automations/automations.test.ts \
   server/routine-incidents.test.ts server/drivers/acp/hermes-picker.test.ts \
   server/drivers/acp/hermes.test.ts src/business-reconciliation/

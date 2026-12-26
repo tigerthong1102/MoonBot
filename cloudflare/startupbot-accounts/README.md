@@ -125,14 +125,12 @@ All clients use the same offline invitation catalog in
 `android/app/src/main/assets/invitations.json`. The shared tests compare
 the two files byte for byte. Invitations default to the current app language. The globe
 lets the sender change the recipient language for this invitation. It controls
-the public link, email, opt-out page and short share message. It does
-not change the app language. The 69 editions follow the localization registry.
-The suggested messengers are per-language shortcuts. Android shows compatible
-installed targets. iOS and supported browsers let the user choose an app from
-the system share sheet. For chat apps without direct web sharing, desktop
-copies the public invitation for pasting and can open Zalo or Messenger.
-SMS uses the phone's composer. No contact list, number or destination is
-sent to the invitation service by these sharing actions.
+the public link, email and opt-out page without changing the app language.
+All 69 editions show the complete personal URL and emphasize the code.
+Copy link puts only that URL on the clipboard. The system share sheet on
+iOS, Android and supporting browsers lets the sender choose a destination,
+including messaging apps. StartupBot does not receive contact lists, phone
+numbers or the destination. The referral report stays on the account page.
 
 Apply standalone migrations 0028, 0029 and 0030 in order after 0027 before enabling the account Worker.
 Keep the issuer and signing secret stable. Confirm the configured sender can

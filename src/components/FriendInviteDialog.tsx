@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ChartNoAxesColumn, Check, Globe, Link2, X } from "lucide-react";
+import { Globe, X } from "lucide-react";
 import { friendAddress, friendLink, friendInviteResult, inviteEdition, inviteLanguages, type FriendInviteResult } from "../../shared/friend-invite";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
-import { openExternalLink } from "@/lib/app-links";
-import { useCopyFeedback } from "@/lib/copy-text";
 import { activeLocale, isolateLtr, t as translate } from "@/lib/i18n";
 import { serverFetch } from "@/lib/relay-server";
 import { InviteSharing } from "./InviteSharing";
@@ -80,10 +78,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
         </header>
         <div className="flex flex-col gap-4 px-5 py-6 [overflow-wrap:anywhere] sm:px-8">
           <h2 id="invite-friend-title" className="text-[20px] font-semibold tracking-[-0.01em] text-balance">{t.title}</h2>
-          {!sender ? <>
-            <p role="status">{t.signedOut}</p>
-            <ReferralDashboard />
-          </> : accepted ? <>
+          {!sender ? <p role="status">{t.signedOut}</p> : accepted ? <>
             <p role="status" className="text-[14px] text-ink-secondary">{t.accepted.replace("{email}", () => isolateLtr(address.trim()))}</p>
             <button ref={done} type="button" onClick={close} className="ui-button ui-button-primary ui-button-pill ui-button-lg min-w-20 self-center">{t.done}</button>
           </> : <form className="flex flex-col gap-3" noValidate onSubmit={e => { e.preventDefault(); void send(); }}>
@@ -143,29 +138,5 @@ function Sharing({ lang, sender }: { lang: string; sender: string | null }) {
   </>;
   if (!code) return null;
   const link = friendLink(lang, code);
-  return <>
-    <div className="flex flex-wrap items-center justify-center gap-x-1">
-      <CopyLink key={"copy-" + link} link={link} />
-      <ReferralDashboard />
-    </div>
-    <InviteSharing key={"share-" + link} lang={lang} link={link} />
-  </>;
-}
-
-function ReferralDashboard() {
-  const ui = inviteEdition(activeLocale());
-  const url = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account#referrals=" + ui.id;
-  return <button type="button" className="ui-button ui-button-ghost ui-button-pill max-w-full self-center whitespace-normal"
-    onClick={() => void openExternalLink(url)}>
-    <ChartNoAxesColumn size={16} aria-hidden="true" />{ui.strings.dashboard}
-  </button>;
-}
-
-function CopyLink({ link }: { link: string }) {
-  const { state, copy } = useCopyFeedback(link);
-  const t = inviteEdition(activeLocale()).strings;
-  return <button type="button" onClick={copy} className="ui-button ui-button-ghost ui-button-pill max-w-full self-center whitespace-normal">
-    {state === "copied" ? <Check size={16} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
-    <span aria-live="polite">{state === "copied" ? t.copied : state === "failed" ? t.copyFailed : t.copy}</span>
-  </button>;
+  return <InviteSharing key={link} link={link} code={code} />;
 }

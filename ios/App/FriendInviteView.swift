@@ -1,5 +1,4 @@
 import CompanionCore
-import MessageUI
 import SwiftUI
 
 struct FriendSpark: Shape {
@@ -24,7 +23,7 @@ struct FriendSpark: Shape {
 
 struct FriendInvitation: Decodable, Identifiable {
     let id, tag, native, dir: String
-    let aliases, apps: [String]
+    let aliases: [String]
     let strings: [String: String]
 
     static let all: [Self] = {
@@ -50,7 +49,6 @@ struct FriendInvitation: Decodable, Identifiable {
         guard let code, code.range(of: #"\A[a-f0-9]{24}\z"#, options: .regularExpression) != nil else { return "" }
         return "https://app.startupbot.ai/invite/\(code)/\(id)"
     }
-    func message(_ code: String?) -> String { self["draftSubject"] + "\n" + link(code) }
 
     static func recipient(selection: String?, ui: Self) -> Self {
         selection.flatMap(resolve) ?? ui
@@ -75,7 +73,6 @@ struct FriendInviteView: View {
     @State private var selected: String?
     @State private var notice = ""
     @State private var response = ""
-    @State private var showSMS = false
     @State private var sending = false
     @State private var loading = true
     @State private var attempt = 0
@@ -113,14 +110,13 @@ struct FriendInviteView: View {
                     Button { dismiss() } label: { Text(verbatim: ui["done"]) }.buttonStyle(.borderedProminent)
                 } else if connectionID == nil {
                     Text(verbatim: ui["signedOut"])
-                    dashboard
                 } else {
                     emailForm
                     Divider()
                     if failedLookup {
                         Text(verbatim: ui["lookupFailed"])
                         Button("Retry") { loading = true; attempt += 1 }
-                    } else if !loading, referral != nil { shareOptions; dashboard }
+                    } else if !loading, referral != nil { shareOptions }
                 }
             }.multilineTextAlignment(.center).padding()
         }
@@ -135,10 +131,6 @@ struct FriendInviteView: View {
             sender = profile.sender
             referral = code
         }
-        .sheet(isPresented: $showSMS) { InviteSMS(message: letter.message(referral)) { failed in
-            showSMS = false
-            if failed { notice = ui["shareFailed"] }
-        } }
     }
 
     private var languageMenu: some View {
@@ -189,34 +181,36 @@ struct FriendInviteView: View {
         }
     }
 
-    @ViewBuilder private var dashboard: some View {
-        if let url = URL(string: "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account#referrals=" + ui.id) {
-            Link(destination: url) {
-                Label { Text(verbatim: ui["dashboard"]) } icon: { Image(systemName: "chart.bar") }
+    @ViewBuilder private var shareOptions: some View {
+        if let referral, !letter.link(referral).isEmpty, let url = URL(string: letter.link(referral)) {
+            VStack(spacing: 12) {
+                Text(displayLink(url.absoluteString, code: referral))
+                    .font(.system(.footnote, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                    .environment(\.layoutDirection, .leftToRight)
+                Button {
+                    UIPasteboard.general.string = url.absoluteString
+                    notice = ui["copied"]
+                } label: {
+                    Label { Text(verbatim: ui["copy"]) } icon: { Image(systemName: "link") }
+                }.buttonStyle(.borderedProminent)
+                ShareLink(item: url) {
+                    Label { Text(verbatim: ui["share"]) } icon: { Image(systemName: "square.and.arrow.up") }
+                }.buttonStyle(.bordered)
+                if !notice.isEmpty { Text(verbatim: notice).font(.footnote) }
             }
         }
     }
 
-    private var shareOptions: some View {
-        VStack(spacing: 12) {
-            if MFMessageComposeViewController.canSendText() {
-                Button { showSMS = true } label: {
-                    Label { Text(verbatim: "SMS") } icon: { Image(systemName: "message") }
-                }
-            }
-            ShareLink(item: letter.message(referral)) {
-                Label { Text(verbatim: ui["share"]) } icon: { Image(systemName: "square.and.arrow.up") }
-            }
-            Text(verbatim: ui["choose"].replacingOccurrences(of: "{app}", with: letter.apps.joined(separator: " / ")))
-                .font(.footnote).foregroundStyle(.secondary)
-            Button {
-                UIPasteboard.general.string = letter.link(referral)
-                notice = ui["copied"]
-            } label: {
-                Label { Text(verbatim: ui["copy"]) } icon: { Image(systemName: "link") }
-            }
-            if !notice.isEmpty { Text(verbatim: notice).font(.footnote) }
-        }.buttonStyle(.bordered)
+    private func displayLink(_ link: String, code: String) -> AttributedString {
+        var text = AttributedString(link)
+        if let range = text.range(of: code) {
+            text[range].inlinePresentationIntent = .stronglyEmphasized
+        }
+        return text
     }
 
     @MainActor private func send() async {
@@ -236,26 +230,4 @@ struct FriendInviteView: View {
             }
         } catch { response = "failed" }
     }
-}
-
-private struct InviteSMS: UIViewControllerRepresentable {
-    let message: String
-    let complete: (Bool) -> Void
-
-    final class Coordinator: NSObject, MFMessageComposeViewControllerDelegate {
-        let complete: (Bool) -> Void
-        init(_ complete: @escaping (Bool) -> Void) { self.complete = complete }
-        func messageComposeViewController(_ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) {
-            complete(result == .failed)
-        }
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(complete) }
-    func makeUIViewController(context: Context) -> MFMessageComposeViewController {
-        let controller = MFMessageComposeViewController()
-        controller.messageComposeDelegate = context.coordinator
-        controller.body = message
-        return controller
-    }
-    func updateUIViewController(_ controller: MFMessageComposeViewController, context: Context) {}
 }

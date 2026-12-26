@@ -2,7 +2,7 @@ import XCTest
 @testable import StartupBot
 
 final class FriendInvitationTests: XCTestCase {
-    func testAllLanguagesShareOnlyThePublicLinkAndShortInvitation() throws {
+    func testAllLanguagesShareOnlyThePublicReferralLink() throws {
         XCTAssertEqual(Set(FriendInvitation.all.map(\.id)).count, 69)
         for row in FriendInvitation.all {
             XCTAssertEqual(FriendInvitation.resolve(row.tag)?.id, row.id)
@@ -12,13 +12,14 @@ final class FriendInvitationTests: XCTestCase {
             XCTAssertFalse(row["dashboard"].isEmpty)
             XCTAssertTrue(row.link(nil).isEmpty)
             let code = "1234567890abcdef01234567"
-            XCTAssertTrue(row.message(code).hasSuffix("https://app.startupbot.ai/invite/\(code)/\(row.id)"))
+            XCTAssertEqual(row.link(code), "https://app.startupbot.ai/invite/\(code)/\(row.id)")
             XCTAssertTrue(row.link(code + "?x").isEmpty)
-            XCTAssertFalse(row.message(code).contains("@"))
-            XCTAssertFalse(row.message(code).contains("{"))
+            XCTAssertFalse(row.link(code).contains("@"))
+            XCTAssertFalse(row.link(code).contains("{"))
         }
         let vi = try XCTUnwrap(FriendInvitation.resolve("vi_VN"))
-        XCTAssertEqual(vi.apps.first, "Zalo")
+        XCTAssertEqual(vi["copy"], "Sao chép liên kết")
+        XCTAssertEqual(FriendInvitation.resolve("en")?["copy"], "Copy link")
         XCTAssertEqual(vi["subject"], "Bạn {sender} mời bạn tham gia StartupBot")
         XCTAssertEqual(FriendInvitation.resolve("zh-Hant-TW")?.id, "zh-tw")
         XCTAssertEqual(FriendInvitation.resolve("ps")?.dir, "rtl")

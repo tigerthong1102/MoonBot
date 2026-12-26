@@ -3,12 +3,12 @@ package com.openmausbot.companion.ui
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -28,7 +28,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
@@ -42,14 +47,12 @@ internal class Invitation(private val data: JSONObject) {
     val id = data.getString("id")
     val label = data.getString("native")
     val rtl = data.getString("dir") == "rtl"
-    val apps = data.getJSONArray("apps").let { list -> List(list.length()) { list.getString(it) } }
     private val aliases = data.getJSONArray("aliases")
     operator fun get(key: String): String = data.getJSONObject("strings").getString(key)
     fun matches(code: String) = id == code || data.getString("tag").equals(code, true) ||
         (0 until aliases.length()).any { aliases.getString(it) == code }
     fun link(code: String?) = if (code != null && code.matches(Regex("[a-f0-9]{24}")))
         "https://app.startupbot.ai/invite/$code/$id" else ""
-    fun message(code: String?) = get("draftSubject") + "\n" + link(code)
 
     companion object {
         private val email = Regex("""(?=.{1,64}@)[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}""")
@@ -70,19 +73,10 @@ internal class Invitation(private val data: JSONObject) {
     }
 }
 
-internal val invitationPackages = mapOf(
-    "Zalo" to "com.zing.zalo", "Messenger" to "com.facebook.orca", "WhatsApp" to "com.whatsapp",
-    "LINE" to "jp.naver.line.android", "KakaoTalk" to "com.kakao.talk", "Weibo" to "com.sina.weibo",
-    "WeChat" to "com.tencent.mm",
-)
-
-internal fun Invitation.shareIntent(app: String? = null, code: String) = Intent(Intent.ACTION_SEND).apply {
+internal fun Invitation.shareIntent(code: String) = Intent(Intent.ACTION_SEND).apply {
     type = "text/plain"
-    putExtra(Intent.EXTRA_TEXT, message(code))
-    if (app != null) setPackage(invitationPackages.getValue(app))
+    putExtra(Intent.EXTRA_TEXT, link(code))
 }
-
-internal fun Invitation.smsIntent(code: String) = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).putExtra("sms_body", message(code))
 
 @Composable
 internal fun InviteFriendsButton(session: Session, connectionId: String?) {
@@ -188,7 +182,6 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                     Text(identify("accepted", email))
                 } else if (connectionId == null) {
                     Text(ui["signedOut"])
-                    ReferralDashboard(ui)
                 } else {
                     Row(
                         Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -222,7 +215,6 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                         TextButton(onClick = { loading = true; attempt++ }) { Text(context.getString(R.string.ui_retry)) }
                     } else if (!loading) {
                         referral?.let { ShareInvitation(letter, ui, it) }
-                        ReferralDashboard(ui)
                     }
                 }
             }
@@ -258,45 +250,37 @@ private fun openInvitation(context: Context, intent: Intent): Boolean = try {
 }
 
 @Composable
-private fun ReferralDashboard(ui: Invitation) {
-    val context = LocalContext.current
-    val url = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account#referrals=" + ui.id
-    var failed by remember { mutableStateOf(false) }
-    TextButton(onClick = { failed = !openInvitation(context, Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
-        Text(ui["dashboard"])
-    }
-    if (failed) Text(ui["shareFailed"])
-}
-
-@Composable
 private fun ShareInvitation(letter: Invitation, ui: Invitation, code: String) {
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var feedback by remember(letter) { mutableStateOf("") }
-    val installed = remember(letter) {
-        (letter.apps + invitationPackages.keys).distinct()
-            .filter { letter.shareIntent(it, code).resolveActivity(context.packageManager) != null }
-    }
-    fun launch(intent: Intent) {
-        feedback = if (openInvitation(context, intent)) "" else ui["shareFailed"]
+    val link = letter.link(code)
+    if (link.isEmpty()) return
+    SelectionContainer {
+        Text(
+            buildAnnotatedString {
+                append(link)
+                val start = link.indexOf(code)
+                addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, start + code.length)
+            },
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        )
     }
     FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        installed.forEach { app ->
-            TextButton(onClick = { launch(letter.shareIntent(app, code)) }) { Text(app) }
-        }
-        if (letter.smsIntent(code).resolveActivity(context.packageManager) != null) {
-            TextButton(onClick = { launch(letter.smsIntent(code)) }) { Text("SMS") }
-        }
-        TextButton(onClick = { launch(Intent.createChooser(letter.shareIntent(code = code), ui["share"])) }) { Text(ui["share"]) }
-        TextButton(onClick = {
+        Button(onClick = {
             scope.launch {
                 try {
-                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(ui["copy"], letter.link(code))))
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(ui["copy"], link)))
                     feedback = ui["copied"]
                 } catch (_: SecurityException) { feedback = ui["copyFailed"] }
             }
         }) { Text(ui["copy"]) }
+        TextButton(onClick = {
+            val chooser = Intent.createChooser(letter.shareIntent(code), ui["share"])
+            feedback = if (openInvitation(context, chooser)) "" else ui["shareFailed"]
+        }) { Text(ui["share"]) }
     }
     if (feedback.isNotEmpty()) Text(feedback, style = MaterialTheme.typography.bodySmall)
 }

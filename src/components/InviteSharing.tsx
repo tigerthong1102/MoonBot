@@ -1,63 +1,37 @@
 import { useState } from "react";
-import { Copy, Share2 } from "lucide-react";
-import { openExternalLink } from "@/lib/app-links";
-import { copyText } from "@/lib/copy-text";
-import { activeLocale, isolateLtr } from "@/lib/i18n";
+import { Check, Link2, Share2 } from "lucide-react";
+import { useCopyFeedback } from "@/lib/copy-text";
+import { activeLocale } from "@/lib/i18n";
 import { inviteEdition } from "../../shared/friend-invite";
 
-const chats = new Map([
-  ["Zalo", "https://chat.zalo.me/"],
-  ["Messenger", "https://www.facebook.com/messages/"],
-]);
-
-export function InviteSharing({ lang, link }: { lang: string; link: string }) {
-  const [note, setNote] = useState("");
+export function InviteSharing({ link, code }: { link: string; code: string }) {
+  const { state, copy } = useCopyFeedback(link);
+  const [failed, setFailed] = useState(false);
   const ui = inviteEdition(activeLocale()).strings;
-  const letter = inviteEdition(lang);
-  const text = letter.strings.draftSubject + "\n" + link;
-  const shareable = typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ text }));
-  const apps = [...new Set([...letter.apps, "WhatsApp"])];
-  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
-  const useSheet = (app: string) => shareable && (mobile || !chats.has(app));
-  if (shareable && mobile) apps.push("SMS");
-  const label = (template: string, app: string) => template.replace("{app}", () => isolateLtr(app));
-
-  async function share(app?: string) {
-    setNote("");
+  const canShare = typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ url: link }));
+  const offset = link.indexOf(code);
+  const button = "ui-button ui-button-pill min-h-10 max-w-full whitespace-normal";
+  async function share() {
+    setFailed(false);
     try {
-      if (app === "WhatsApp" || app === "LINE") {
-        const base = app === "LINE" ? "https://line.me/R/share?text=" : "https://wa.me/?text=";
-        await openExternalLink(base + encodeURIComponent(text));
-      } else if (shareable && (!app || useSheet(app))) {
-        if (app) setNote(label(ui.choose, app));
-        await navigator.share({ text });
-        setNote("");
-      } else if (app) {
-        if (await copyText(text) !== "copied") return setNote(ui.copyFailed);
-        setNote(label(ui.paste, app));
-        const chat = chats.get(app);
-        if (chat) await openExternalLink(chat);
-      }
+      await navigator.share({ url: link });
     } catch (error) {
-      setNote(error instanceof Error && error.name === "AbortError" ? "" : ui.shareFailed);
+      if (!(error instanceof Error && error.name === "AbortError")) setFailed(true);
     }
   }
-
-  return <div className="flex flex-col gap-1 border-t border-hairline pt-3">
-    <div className="flex flex-wrap items-center justify-center gap-1">
-      {apps.map(app => {
-        const viaMenu = app !== "WhatsApp" && app !== "LINE";
-        return <button key={app} type="button" onClick={() => void share(app)}
-          title={viaMenu && useSheet(app) ? label(ui.choose, app) : undefined}
-          className="ui-button ui-button-ghost ui-button-pill">
-          {viaMenu && (useSheet(app) ? <Share2 size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />)}
-          <bdi>{app}</bdi>
-        </button>;
-      })}
-      {shareable && <button type="button" className="ui-button ui-button-ghost ui-button-pill max-w-full whitespace-normal" onClick={() => void share()}>
-        <Share2 size={15} aria-hidden="true" />{ui.share}
+  return <div className="flex min-w-0 flex-col gap-3 border-t border-hairline pt-4">
+    <code dir="ltr" className="select-all rounded-lg bg-inset px-3 py-2.5 text-left font-mono text-[13px] leading-5 text-ink-secondary [overflow-wrap:anywhere]">
+      {link.slice(0, offset)}<wbr /><strong className="font-semibold text-ink">{code}</strong>{link.slice(offset + code.length)}
+    </code>
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      <button type="button" className={button + " ui-button-primary"} onClick={() => { setFailed(false); copy(); }}>
+        {state === "copied" ? <Check size={16} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
+        <span aria-live="polite">{state === "copied" ? ui.copied : state === "failed" ? ui.copyFailed : ui.copy}</span>
+      </button>
+      {canShare && <button type="button" className={button + " ui-button-ghost"} onClick={() => void share()}>
+        <Share2 size={16} aria-hidden="true" />{ui.share}
       </button>}
     </div>
-    {note && <p role="status" className="text-[13px] text-ink-secondary">{note}</p>}
+    {failed && <p role="status" className="text-[13px] text-ink-secondary">{ui.shareFailed}</p>}
   </div>;
 }

@@ -2156,9 +2156,14 @@ class Session(
         }
     }
 
-    suspend fun pageReviewCandidate(source: PageReviewSource): PageReviewCandidate? =
-        withLocalPageReview(source) { it.pageReviewCandidate(source.thread, source.message, source.publishing) }
-            ?.takeIf { it.doc == source.hint.doc && it.rev == source.hint.rev }
+    suspend fun pageReviewCandidate(source: PageReviewSource, replacingExpired: String? = null): PageReviewCandidate? {
+        fun current() = replacingExpired == null || synchronized(pairedReadLock) {
+            reviewRequests.canRenew(source, replacingExpired)
+        }
+        if (!current()) return null
+        return withLocalPageReview(source) { it.pageReviewCandidate(source.thread, source.message, source.publishing) }
+            ?.takeIf { it.doc == source.hint.doc && it.rev == source.hint.rev && current() }
+    }
 
     // The session owns accepted actions so that recycling a transcript row cannot cancel readback.
     fun performPageReview(source: PageReviewSource, action: PageReviewAction) {

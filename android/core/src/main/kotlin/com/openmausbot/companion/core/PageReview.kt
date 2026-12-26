@@ -42,7 +42,7 @@ data class PageReviewSource(
 )
 
 sealed interface PageReviewAction {
-    data class Submit(val page: PageReviewCandidate, val visibility: String) : PageReviewAction
+    data class Submit(val page: PageReviewCandidate, val visibility: String, val replacingExpired: String? = null) : PageReviewAction
     data class Check(val id: String) : PageReviewAction
 }
 
@@ -62,23 +62,38 @@ internal class PageReviewRequests {
 
     fun clear() { records.value = emptyMap() }
 
+    // Only an authenticated receipt can release this source. Local time never decides.
+    fun canRenew(source: PageReviewSource, expiredId: String): Boolean {
+        val request = records.value[source] ?: return false
+        val receipt = request.receipt ?: return false
+        return !request.busy && !request.failed && receipt.id == expiredId && receipt.state == "expired"
+    }
+
     fun begin(source: PageReviewSource, action: PageReviewAction): PageReviewRequest? {
         val previous = records.value[source]
         if (previous?.busy == true) return null
         val request = when (action) {
             is PageReviewAction.Check -> {
-                if (previous == null || previous.receipt?.id != action.id) return null
-                previous
+                val current = previous ?: return null
+                val receipt = current.receipt ?: return null
+                if (receipt.id != action.id || receipt.state !in setOf("pending", "reviewing", "executing")) return null
+                current
             }
             is PageReviewAction.Submit -> {
                 val page = action.page
                 if (!page.isValid || page.rev != source.hint.rev || page.doc != source.hint.doc ||
                     action.visibility !in setOf("owner", "public") ||
                     (source.publishing && (action.visibility != "owner" || !page.hasPrivateManifest))) return null
-                // A lost response may mean the host already accepted this exact request.
-                if (previous != null && (previous.receipt != null || previous.visibility != action.visibility ||
-                        previous.manifest != page.manifest)) return null
-                previous ?: PageReviewRequest(UUID.randomUUID(), action.visibility, page.manifest)
+                if (action.replacingExpired != null) {
+                    if (!canRenew(source, action.replacingExpired)) return null
+                } else if (previous != null) {
+                    // A lost response may mean the host already accepted this exact request.
+                    if (previous.receipt != null || previous.visibility != action.visibility ||
+                        previous.manifest != page.manifest) return null
+                }
+                if (action.replacingExpired != null || previous == null)
+                    PageReviewRequest(UUID.randomUUID(), action.visibility, page.manifest)
+                else previous
             }
         }
         val attempt = request.copy(busy = true, failed = false)

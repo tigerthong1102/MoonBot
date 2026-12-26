@@ -68,4 +68,48 @@ class PageReviewHintTest {
         requests.finish(target, retry, receipt)
         assertTrue(requests.state.value.isEmpty())
     }
+
+    @Test fun onlyMatchingServerExpiryAllowsExplicitReplacement() {
+        for (publishing in listOf(false, true)) {
+            val target = source.copy(publishing = publishing)
+            val page = candidate.copy(manifest = if (publishing) doc else null)
+            val id = java.util.UUID.randomUUID().toString()
+            val receipt = MobilePageReviewReceipt(id, 2, "owner", "pending", 1L)
+            val send = PageReviewAction.Submit(page, "owner")
+            val fresh = page.copy(title = "Fresh", manifest = if (publishing) "b".repeat(64) else null)
+            val replace = PageReviewAction.Submit(fresh, if (publishing) "owner" else "public", id)
+            val read = PageReviewAction.Check(id)
+            val closed = listOf("declined", "revoked", "stale") +
+                if (publishing) listOf("published", "uncertain", "failed") else listOf("reviewed")
+            for (state in closed + "expired") {
+                val requests = PageReviewRequests()
+                val first = assertNotNull(requests.begin(target, send))
+                assertNull(requests.begin(target, replace))
+                requests.finish(target, first, null)
+                assertNull(requests.begin(target, replace), "Unknown delivery cannot start a new request")
+                val retry = assertNotNull(requests.begin(target, send))
+                requests.finish(target, retry, receipt)
+                assertNull(requests.begin(target, replace), "Local time cannot expire a pending receipt")
+                val wrong = assertNotNull(requests.begin(target, read))
+                requests.finish(target, wrong, receipt.copy(state = "expired", id = java.util.UUID.randomUUID().toString()))
+                assertNull(requests.begin(target, replace))
+                val check = assertNotNull(requests.begin(target, read))
+                requests.finish(target, check, receipt.copy(state = state))
+                assertNull(requests.begin(target, read))
+                assertNull(requests.begin(target, send))
+                if (state != "expired") {
+                    assertNull(requests.begin(target, replace))
+                    continue
+                }
+                assertTrue(requests.canRenew(target, id))
+                assertNull(requests.begin(target, replace.copy(replacingExpired = java.util.UUID.randomUUID().toString())))
+                val next = assertNotNull(requests.begin(target, replace))
+                assertNotEquals(first.requestId, next.requestId)
+                assertEquals(fresh.manifest, next.manifest)
+                assertNull(requests.begin(target, replace))
+                requests.finish(target, check, receipt.copy(state = "expired"))
+                assertEquals(next, requests.state.value[target])
+            }
+        }
+    }
 }

@@ -262,11 +262,13 @@ final class Session: ObservableObject {
         } catch { return nil }
     }
 
-    func pageReviewCandidate(_ source: PageReviewSource) async -> PageReviewCandidate? {
+    func pageReviewCandidate(_ source: PageReviewSource, replacingExpired id: UUID? = nil) async -> PageReviewCandidate? {
+        if let id, !pageReviewRequests.canRenew(source, expired: id) { return nil }
         let page = await withLocalPageReview(source) {
             try await $0.pageReviewCandidate(thread: source.thread, message: source.message, publishing: source.publishing)
         }
         guard let page, page.doc == source.hint.doc, page.rev == source.hint.rev else { return nil }
+        if let id, !pageReviewRequests.canRenew(source, expired: id) { return nil }
         return page
     }
 
@@ -277,7 +279,7 @@ final class Session: ObservableObject {
             switch action {
             case let .check(id):
                 return try await client.pageReviewReceipt(id, publishing: source.publishing)
-            case let .submit(page, visibility):
+            case let .submit(page, visibility, _):
                 return try await client.requestPageReview(thread: source.thread, message: source.message,
                     id: attempt.requestID, doc: page.doc, rev: page.rev, visibility: visibility,
                     manifest: page.manifest, publishing: source.publishing)

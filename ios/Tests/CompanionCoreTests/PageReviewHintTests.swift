@@ -76,4 +76,52 @@ extension PageReviewHintTests {
         records.finish(pending, for: target, receipt: published)
         XCTAssertNil(records[target], "A delayed result cannot restore an invalidated request")
     }
+
+    func testOnlyMatchingServerExpiryAllowsExplicitReplacement() throws {
+        let doc = String(repeating: "a", count: 64)
+        let fields: [String: Any] = ["v": 1, "source": "html", "doc": doc, "rev": 2, "bytes": 40]
+        let hint = try JSONDecoder().decode(PageReviewHint.self, from: JSONSerialization.data(withJSONObject: fields))
+        for publishing in [false, true] {
+            let source = PageReviewSource(connectionID: "mac", revision: UUID(), stream: 1, botID: "bot",
+                                          thread: "thread", message: "message", hint: hint, publishing: publishing)
+            let page = PageReviewCandidate(rev: 2, doc: doc, title: "First", manifest: publishing ? doc : nil)
+            let id = UUID()
+            func receipt(_ state: String, target: UUID) -> MobilePageReviewReceipt {
+                MobilePageReviewReceipt(id: target, rev: 2, visibility: .owner, state: state, expiresAt: 1)
+            }
+            let send = PageReviewAction.submit(page, .owner)
+            let fresh = PageReviewCandidate(rev: 2, doc: doc, title: "Fresh",
+                                             manifest: publishing ? String(repeating: "b", count: 64) : nil)
+            let replace = PageReviewAction.submit(fresh, publishing ? .owner : .shared, replacingExpired: id)
+            var requests = PageReviewRequests()
+            let first = try XCTUnwrap(requests.begin(send, for: source))
+            XCTAssertNil(requests.begin(replace, for: source))
+            requests.finish(first, for: source, receipt: nil)
+            XCTAssertNil(requests.begin(replace, for: source), "Unknown delivery cannot start a new request")
+            let retry = try XCTUnwrap(requests.begin(send, for: source))
+            requests.finish(retry, for: source, receipt: receipt("pending", target: id))
+            XCTAssertNil(requests.begin(replace, for: source), "Local time cannot expire a pending receipt")
+            let read = try XCTUnwrap(requests.begin(.check(id), for: source))
+            requests.finish(read, for: source, receipt: receipt("expired", target: UUID()))
+            XCTAssertNil(requests.begin(replace, for: source))
+            let check = try XCTUnwrap(requests.begin(.check(id), for: source))
+            let closed = ["declined", "revoked", "stale"] + (publishing ? ["published", "uncertain", "failed"] : ["reviewed"])
+            for state in closed {
+                var terminal = requests
+                terminal.finish(check, for: source, receipt: receipt(state, target: id))
+                XCTAssertNil(terminal.begin(.check(id), for: source))
+                XCTAssertNil(terminal.begin(replace, for: source))
+            }
+            requests.finish(check, for: source, receipt: receipt("expired", target: id))
+            XCTAssertTrue(requests.canRenew(source, expired: id))
+            XCTAssertNil(requests.begin(send, for: source))
+            XCTAssertNil(requests.begin(.submit(fresh, .owner, replacingExpired: UUID()), for: source))
+            let next = try XCTUnwrap(requests.begin(replace, for: source))
+            XCTAssertNotEqual(next.requestID, first.requestID)
+            XCTAssertEqual(next.manifest, fresh.manifest)
+            XCTAssertNil(requests.begin(replace, for: source))
+            requests.finish(check, for: source, receipt: receipt("expired", target: id))
+            XCTAssertEqual(requests[source], next)
+        }
+    }
 }

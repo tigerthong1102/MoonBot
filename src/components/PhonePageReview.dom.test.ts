@@ -2,7 +2,7 @@
 import {act,createElement} from "react";
 import {createRoot} from "react-dom/client";
 import {afterEach,it,expect,vi} from "vitest";
-import {api} from "@/state/api";
+import {api, ApiError} from "@/state/api";
 import {PhonePageReview} from "./PhonePageReview";
 vi.mock("@/state/api",async load=>({...await load<object>(),api:vi.fn()}));
 vi.mock("@/state/store-ref",()=>({useStoreRef:()=>({state:()=>({bots:[],transcriptGeneration:{}}),dispatch:vi.fn()})}));
@@ -116,4 +116,37 @@ it.each([false, true])("refreshes an offline phone's grant only from host proof 
     expect(path).toBe(base + "/devices/phone");
     expect(init?.method ?? "GET").toBe("GET");
   }
+});
+
+it.each([false, true])("rechecks failed reconnect proof once on a later poll (publishing=%s)", async publishing => {
+  const el = document.createElement("div");
+  document.body.append(el);
+  const root = createRoot(el);
+  cleanup = () => { act(() => root.unmount()); el.remove(); };
+  const render = async (presence: string[]) => {
+    await act(async () => root.render(createElement(PhonePageReview, {device: "phone", publishing, presence})));
+    return el.querySelector<HTMLButtonElement>('[role="switch"]');
+  };
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.mocked(api).mockReset();
+  const pending = Promise.withResolvers<{enabled: boolean; connected: boolean}>();
+  vi.mocked(api)
+    .mockResolvedValueOnce({enabled: false, connected: false})
+    .mockImplementationOnce(() => pending.promise)
+    .mockResolvedValueOnce({enabled: false, connected: true})
+    .mockResolvedValueOnce({enabled: false, connected: false})
+    .mockRejectedValue(new Error("proof unavailable"));
+  expect((await render([]))?.disabled).toBe(true);
+  expect(await render(["phone"])).toBeNull();
+  expect(await render(["phone"])).toBeNull();
+  expect(api).toHaveBeenCalledTimes(2);
+  await act(async () => pending.reject(publishing ? new ApiError("temporarily unavailable", 404) : new Error("connection lost")));
+  expect(el.querySelector('[role="switch"]')).toBeNull();
+  expect((await render(["phone"]))?.disabled).toBe(false);
+  expect((await render(["phone", "other"]))?.disabled).toBe(false);
+  expect(api).toHaveBeenCalledTimes(3);
+  expect((await render([]))?.disabled).toBe(true);
+  for (let i = 0; i < 4; i++) expect(await render(["phone"])).toBeNull();
+  expect(api).toHaveBeenCalledTimes(6);
+  for (const [, init] of vi.mocked(api).mock.calls) expect(init?.method ?? "GET").toBe("GET");
 });

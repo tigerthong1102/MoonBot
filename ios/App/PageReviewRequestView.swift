@@ -30,6 +30,7 @@ private struct PageReviewControls: View {
     @State private var probing = false
     @State private var probeFailed = false
     @State private var choosing = false
+    @State private var replacingExpired: UUID?
 
     private var publishing: Bool { source.publishing }
     private var request: PageReviewRequest? { session.pageReviewRequests[source] }
@@ -44,28 +45,16 @@ private struct PageReviewControls: View {
                     Button {
                         Task { await session.performPageReview(.check(receipt.id), for: source) }
                     } label: { Text(checkLabel, tableName: "PageReview") }
+                } else if receipt.state == "expired" {
+                    Button {
+                        Task { await probe(showFailure: true, replacing: receipt.id) }
+                    } label: { Text(requestLabel, tableName: "PageReview") }
                 }
             } else if let page, request == nil || request?.manifest == page.manifest {
-                // An uncertain POST can be repeated only via explicit confirmation of its original audience.
-                Button { choosing = true } label: { Text(requestLabel, tableName: "PageReview") }
-                    .confirmationDialog(Text(requestLabel, tableName: "PageReview"),
-                                        isPresented: $choosing, titleVisibility: .visible) {
-                        if request == nil || request?.visibility == .owner {
-                            Button {
-                                Task { await session.performPageReview(.submit(page, .owner), for: source) }
-                            } label: { Text("page_review_owner", tableName: "PageReview") }
-                        }
-                        if !publishing && (request == nil || request?.visibility == .shared) {
-                            Button {
-                                Task { await session.performPageReview(.submit(page, .shared), for: source) }
-                            } label: { Text("page_review_public", tableName: "PageReview") }
-                        }
-                    } message: {
-                        let version = NSLocalizedString("page_review_version", tableName: "PageReview", comment: "")
-                        let note = NSLocalizedString(publishing ? "private_publish_note" : "page_review_note",
-                                                     tableName: "PageReview", comment: "")
-                        Text(verbatim: [page.title, String(format: version, page.rev), note].joined(separator: "\n"))
-                    }
+                Button {
+                    replacingExpired = nil
+                    choosing = true
+                } label: { Text(requestLabel, tableName: "PageReview") }
             } else if probed {
                 Button { Task { await probe(showFailure: true) } } label: { Text(checkLabel, tableName: "PageReview") }
             }
@@ -73,20 +62,44 @@ private struct PageReviewControls: View {
                 Text("page_review_unavailable", tableName: "PageReview").font(.footnote)
             }
         }
+        .confirmationDialog(Text(requestLabel, tableName: "PageReview"),
+                            isPresented: $choosing, titleVisibility: .visible, presenting: page) { candidate in
+            // A fresh request needs a new audience decision. An uncertain POST retains its audience.
+            let expired = replacingExpired
+            if expired != nil || request == nil || request?.visibility == .owner {
+                Button {
+                    Task { await session.performPageReview(.submit(candidate, .owner, replacingExpired: expired), for: source) }
+                } label: { Text("page_review_owner", tableName: "PageReview") }
+            }
+            if !publishing && (expired != nil || request == nil || request?.visibility == .shared) {
+                Button {
+                    Task { await session.performPageReview(.submit(candidate, .shared, replacingExpired: expired), for: source) }
+                } label: { Text("page_review_public", tableName: "PageReview") }
+            }
+        } message: { candidate in
+            let version = NSLocalizedString("page_review_version", tableName: "PageReview", comment: "")
+            let note = NSLocalizedString(publishing ? "private_publish_note" : "page_review_note",
+                                         tableName: "PageReview", comment: "")
+            Text(verbatim: [candidate.title, String(format: version, candidate.rev), note].joined(separator: "\n"))
+        }
         .disabled(probing || request?.busy == true)
         .accessibilityIdentifier(publishing ? "transcript.privatePublish" : "transcript.pageReview")
         .task { await probe(showFailure: false) }
     }
 
-    private func probe(showFailure: Bool) async {
-        guard !probing, request?.receipt == nil else { return }
+    private func probe(showFailure: Bool, replacing id: UUID? = nil) async {
+        guard !probing, request?.receipt?.id == id else { return }
         probing = true
         defer { probing = false }
-        let candidate = await session.pageReviewCandidate(source)
+        let candidate = await session.pageReviewCandidate(source, replacingExpired: id)
         guard !Task.isCancelled else { return }
         probed = true
         page = candidate
-        probeFailed = showFailure && (candidate == nil || (request != nil && request?.manifest != candidate?.manifest))
+        probeFailed = showFailure && (candidate == nil || (id == nil && request != nil && request?.manifest != candidate?.manifest))
+        if let id, candidate != nil {
+            replacingExpired = id
+            choosing = true
+        }
     }
 
     private func statusLabel(_ state: String) -> LocalizedStringKey {

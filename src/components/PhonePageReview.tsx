@@ -32,8 +32,10 @@ export function PhonePageReview({device,publishing=false,presence}:{device:strin
   const [cards,setCards]=useState<Card[]|null>(null),[busy,setBusy]=useState(false),[failed,setFailed]=useState(false),[done,setDone]=useState<Card|null>(null);
   const [preview,setPreview]=useState<{id:string;manifest:string;html:string}|null>(null),[result,setResult]=useState<string|null>(null),[scopeEpoch,setScopeEpoch]=useState(0);
   const life=useRef<AbortController|null>(null),previewGeneration=useRef(0),base=publishing?"/api/local/private-page-publication":prefix,path=base+"/devices/"+encodeURIComponent(device);
+  const reconnectProof = useRef<"pending" | "retry" | null>(null);
   useEffect(()=>{
     const clear=()=>{
+      reconnectProof.current = null;
       previewGeneration.current++;
       life.current?.abort();
       setGrant(undefined);
@@ -54,12 +56,27 @@ export function PhonePageReview({device,publishing=false,presence}:{device:strin
     const online=presence.includes(device),wasOnline=lastPresence.current?.includes(device);
     lastPresence.current=presence;
     // Presence can precede Hello. Only the host's proof may enable the switch.
-    if(online!==(grant?.connected??wasOnline))setScopeEpoch(n=>n+1);
+    if (online !== (grant?.connected ?? wasOnline)) {
+      reconnectProof.current = online && grant ? "pending" : null;
+      setScopeEpoch(n => n + 1);
+    } else if (online && reconnectProof.current === "retry") {
+      // A failed read during reconnect must not hide a known device's controls
+      // permanently. Use one subsequent presence poll, never replay a write.
+      reconnectProof.current = null;
+      setScopeEpoch(n => n + 1);
+    }
   },[device,presence,busy,grant?.connected]);
   useEffect(()=>{const c=new AbortController();life.current=c;setGrant(undefined);setBusy(false);setCards(null);setFailed(false);setDone(null);setPreview(null);setResult(null);
     void api<{enabled:boolean;connected:boolean}>(path,{signal:c.signal,background:true}).then(x=>{
-      if(!c.signal.aborted&&typeof x.enabled==="boolean")setGrant({enabled:x.enabled,connected:x.connected===true,scope:c.signal});
-    }).catch(e=>{if(!c.signal.aborted&&!(e instanceof ApiError&&e.status===404))setFailed(true);});return()=>c.abort();
+      if (c.signal.aborted) return;
+      reconnectProof.current = null;
+      if (typeof x.enabled === "boolean") setGrant({enabled:x.enabled,connected:x.connected===true,scope:c.signal});
+    }).catch(e => {
+      if (c.signal.aborted) return;
+      if (reconnectProof.current === "pending") reconnectProof.current = "retry";
+      if (!(e instanceof ApiError && e.status === 404)) setFailed(true);
+    });
+    return () => c.abort();
   },[path,scopeEpoch]);
   async function action(job:(signal:AbortSignal)=>Promise<void>){const c=life.current;if(busy||!c||c.signal.aborted)return;setBusy(true);setFailed(false);try{await job(c.signal);}catch{if(!c.signal.aborted)setFailed(true);}finally{if(!c.signal.aborted)setBusy(false);}}
   const refresh=async(signal:AbortSignal)=>{const list=await api<{requests:Card[]}>(base,{signal,background:true});if(!signal.aborted)setCards(list.requests.filter(c=>c.device===device));};

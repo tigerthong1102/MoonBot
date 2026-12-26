@@ -52,7 +52,7 @@ public struct PageReviewSource: Hashable, Sendable {
 }
 
 public enum PageReviewAction: Sendable {
-    case submit(PageReviewCandidate, PageReviewVisibility)
+    case submit(PageReviewCandidate, PageReviewVisibility, replacingExpired: UUID? = nil)
     case check(UUID)
 }
 
@@ -71,18 +71,29 @@ public struct PageReviewRequests: Sendable {
     public init() {}
     public subscript(source: PageReviewSource) -> PageReviewRequest? { records[source] }
 
+    // Only an authenticated receipt can release this source. Local time never decides.
+    public func canRenew(_ source: PageReviewSource, expired id: UUID) -> Bool {
+        guard let request = records[source], !request.busy, !request.failed,
+              let receipt = request.receipt else { return false }
+        return receipt.id == id && receipt.state == "expired"
+    }
+
     public mutating func begin(_ action: PageReviewAction, for source: PageReviewSource) -> PageReviewRequest? {
         let previous = records[source]
         guard previous?.busy != true else { return nil }
         var request: PageReviewRequest
         switch action {
         case let .check(id):
-            guard let previous, previous.receipt?.id == id else { return nil }
+            guard let previous, let receipt = previous.receipt, receipt.id == id,
+                  ["pending", "reviewing", "executing"].contains(receipt.state) else { return nil }
             request = previous
-        case let .submit(page, visibility):
+        case let .submit(page, visibility, replacingExpired):
             guard page.isValid, page.rev == source.hint.rev, page.doc == source.hint.doc,
                   !source.publishing || (visibility == .owner && page.hasPrivateManifest) else { return nil }
-            if let previous {
+            if let id = replacingExpired {
+                guard canRenew(source, expired: id) else { return nil }
+                request = PageReviewRequest(requestID: UUID(), visibility: visibility, manifest: page.manifest)
+            } else if let previous {
                 // The first response may have been lost after the Mac enqueued the request.
                 guard previous.receipt == nil, previous.visibility == visibility,
                       previous.manifest == page.manifest else { return nil }

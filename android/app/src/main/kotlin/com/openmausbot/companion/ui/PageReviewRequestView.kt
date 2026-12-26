@@ -36,16 +36,23 @@ private fun PageReviewControls(session: Session, source: PageReviewSource) {
     var probing by remember { mutableStateOf(false) }
     var probeFailed by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
+    var replacingExpired by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf("owner") }
 
-    suspend fun probe(showFailure: Boolean) {
-        if (probing || receipt != null) return
+    suspend fun probe(showFailure: Boolean, replacing: String? = null) {
+        if (probing || receipt?.id != replacing) return
         probing = true
         try {
-            val candidate = session.pageReviewCandidate(source)
+            val candidate = session.pageReviewCandidate(source, replacing)
             page = candidate
-            probeFailed = showFailure && (candidate == null || (request != null && request.manifest != candidate.manifest))
+            probeFailed = showFailure && (candidate == null ||
+                (replacing == null && request != null && request.manifest != candidate.manifest))
             probed = true
+            if (replacing != null && candidate != null) {
+                replacingExpired = replacing
+                selected = ""
+                choosing = true
+            }
         } finally {
             probing = false
         }
@@ -70,9 +77,12 @@ private fun PageReviewControls(session: Session, source: PageReviewSource) {
                 TextButton(enabled = enabled, onClick = {
                     session.performPageReview(source, PageReviewAction.Check(receipt.id))
                 }) { Text(check) }
+            } else if (receipt.state == "expired") {
+                TextButton(enabled = enabled, onClick = { scope.launch { probe(true, receipt.id) } }) { Text(label) }
             }
         } else if (candidate != null && (request == null || request.manifest == candidate.manifest)) {
             TextButton(enabled = enabled, onClick = {
+                replacingExpired = null
                 selected = request?.visibility ?: "owner"
                 choosing = true
             }) { Text(label) }
@@ -81,7 +91,8 @@ private fun PageReviewControls(session: Session, source: PageReviewSource) {
         }
         if (probeFailed || request?.failed == true) Text(stringResource(R.string.page_review_unavailable))
     }
-    if (choosing && candidate != null && receipt == null) {
+    val expired = replacingExpired
+    if (choosing && candidate != null && receipt?.id == expired) {
         AlertDialog(
             onDismissRequest = { choosing = false },
             title = { Text(label) },
@@ -92,7 +103,7 @@ private fun PageReviewControls(session: Session, source: PageReviewSource) {
                     Text(stringResource(if (publishing) R.string.private_publish_note else R.string.page_review_note))
                     // A retry may only confirm the same audience, using the original key.
                     val choices = when {
-                        request != null -> listOf(request.visibility)
+                        expired == null && request != null -> listOf(request.visibility)
                         publishing -> listOf("owner")
                         else -> listOf("owner", "public")
                     }
@@ -105,9 +116,9 @@ private fun PageReviewControls(session: Session, source: PageReviewSource) {
                 }
             },
             confirmButton = {
-                TextButton(enabled = enabled, onClick = {
+                TextButton(enabled = enabled && selected.isNotEmpty(), onClick = {
                     choosing = false
-                    session.performPageReview(source, PageReviewAction.Submit(candidate, selected))
+                    session.performPageReview(source, PageReviewAction.Submit(candidate, selected, expired))
                 }) { Text(label) }
             },
             dismissButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(android.R.string.cancel)) } },

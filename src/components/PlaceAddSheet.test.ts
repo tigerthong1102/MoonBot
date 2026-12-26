@@ -153,3 +153,24 @@ it("keeps an embedded code on the verified origin and revokes only this failed a
     vi.useRealTimers();
   }
 });
+
+it.each([undefined, "1.0"])("isolates the detected host in a right-to-left connection form with version %s", async (version) => {
+  const address = "https://studio.example.invalid";
+  const label = "12-West-3";
+  const probe = vi.fn(async () => ({ outcome: "found", origin: address, label, version, transport: "https" }));
+  Object.assign(window, { ogb: { workspaces: { probe } } });
+  host.dir = "rtl";
+  vi.useFakeTimers();
+  try {
+    root = createRoot(host);
+    await act(async () => { root!.render(createElement(OwnServerLink, {
+      start: { address, locked: true, title: "Studio" }, onBack: null, onConnected: vi.fn(),
+    })); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(450); });
+    const isolated = host.querySelector("[data-connect-found] bdi");
+    expect(isolated?.textContent).toBe(version ? label + " · StartupBot " + version : label);
+    expect(host.querySelector("[data-own-server-connect]")?.textContent).toContain(label);
+  } finally {
+    vi.useRealTimers();
+  }
+});

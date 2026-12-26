@@ -83,7 +83,7 @@ export function drawAudit(root,s,request) {
   for (const t of s.turns) {
     const item=add(root,"article","");
     add(item,"small",time(t.created)+" · "+t.id);
-    add(item,"strong",t.prompt);
+    add(item,"strong",t.prompt==="Cần xử lý ngoài ca"?tr(t.prompt,"Shift full, review request"):t.prompt);
     add(item,"small",t.answer);
   }
   if (s.before) add(root,"button",tr("Xem hoạt động trước","Earlier activity"),()=>request("audit",{before:s.before}));

@@ -1,7 +1,7 @@
 import {shopText as tr} from "./zalo-language.js";
 
 const labels={open:tr("Mới","New"),working:tr("Đang xử lý","In progress"),waiting:tr("Chờ khách","Awaiting reply"),closed:tr("Đã xong","Closed")};
-const topics={booking:tr("Đặt lịch","Appointment"),price:tr("Báo giá","Pricing"),support:tr("Hỗ trợ","Support"),payment:tr("Thanh toán","Payment"),message:tr("Tư vấn","Enquiry")};
+const topics={capacity:tr("Cần xử lý ngoài ca","Shift full, review request"),booking:tr("Đặt lịch","Appointment"),price:tr("Báo giá","Pricing"),support:tr("Hỗ trợ","Support"),payment:tr("Thanh toán","Payment"),message:tr("Tư vấn","Enquiry")};
 const authors={customer:tr("Khách","Customer"),owner:tr("Bạn","You"),ken:"Ken"};
 export function inboxDesk(main,right,s,request,{group,node,button},target){
   if(!Array.isArray(s.tickets)){

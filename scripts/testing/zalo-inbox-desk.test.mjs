@@ -1,5 +1,6 @@
 import {it,expect,beforeEach,afterEach,vi} from "vitest";
 import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
+import {shopEvents} from "../../apps/ai-pilot/zalo-shop-events.mjs";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
 
 let fixture;
@@ -81,4 +82,23 @@ it("pages concurrent inbox messages without leaking identifiers or duplicating t
   }
   expect(ids.size).toBe(68);
   expect(bot.sent).toHaveLength(0);
+});
+
+it.each([true,"manual"])("flags a full shift in the owner inbox and respects automatic replies in mode %s",mode=>{
+  const row={endpoint:"shop",data:{roles:{},book:{shop:{automatic:true,products:[]},notes:[],orders:Array.from({length:1000},()=>({phase:"done"}))}}};
+  let ticket;
+  const store={save:vi.fn(),enqueue:vi.fn(),publish:vi.fn(),cancelPending:vi.fn(),
+    inbox:{find:()=>ticket,put:(_row,item)=>{ticket=item;}}};
+  const events=shopEvents(store,()=>100,mode);
+  for(let i=0;i<2;i++)events.inbound(row,{senderId:"a",conversationId:"private",timestamp:100+i,
+    text:"Đồng ý cho bot xử lý đơn: Please deliver 1 bowl to 12 River Road"});
+  expect(row.data.book.orders).toHaveLength(1000);
+  expect(ticket).toMatchObject({topic:"capacity",state:"open"});
+  expect(store.publish).toHaveBeenLastCalledWith(row,"Cần xử lý ngoài ca",ticket.id);
+  expect(store.enqueue).toHaveBeenCalledTimes(mode===true?1:0);
+  if(mode===true){
+    const [target,text]=store.enqueue.mock.calls[0].slice(3,5);
+    expect(target).toBe("private");
+    expect(text).toContain("has not been confirmed");
+  }
 });

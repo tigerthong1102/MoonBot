@@ -98,14 +98,14 @@ export function shopEvents(store,clock,desk=false) {
       store.save(row);return true;
     }
     const active=latest && !["done","cancelled"].includes(latest.phase);
-    if(desk && !info && needsOwnerReply(store,row,customer,text,active)) {
+    const shiftFull=!active && book.orders.length>=1000;
+    if(desk && !info && needsOwnerReply(store,row,customer,text,active,shiftFull)) {
       captureTicket(store,row,customer,e,admitted,clock(),desk===true);
       return true;
     }
-    if (book.orders.length>=1000 && (!latest || ["done","cancelled"].includes(latest.phase))) {
-      if(desk){captureTicket(store,row,customer,e,admitted,clock(),desk===true);return true;}
-      store.enqueue(row,"full","customer",e.conversationId,"Ca này đã đủ đơn. Cửa hàng chưa xác nhận đơn mới của bạn. Vui lòng chờ cửa hàng phản hồi.",undefined,false,contactDeadline(row,customer));
-      captureTicket(store,row,customer,e,admitted,clock(),false);return true;
+    if (shiftFull) {
+      captureTicket(store,row,customer,e,admitted,clock(),!desk || desk===true,{overflow:true});
+      return true;
     }
     const intake=profile==="marketing" && (!latest || ["done","cancelled"].includes(latest.phase));
     const alreadyHeld=latest?.hold;

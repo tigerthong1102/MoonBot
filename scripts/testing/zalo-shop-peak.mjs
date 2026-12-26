@@ -12,11 +12,12 @@ const count=1000;
 const shop={products:[{name:"Cơm gà",price:45000,limit:count}],fee:15000};
 const {f,activate,bot,event,hook,command}=await shopFixture({shop,limit:2100});
 const selfService=process.argv.includes("--self-service");
+if(process.argv.includes("--inbox"))f.settings.zaloInboxDesk=true;
 if (selfService) {
   f.settings.zaloShop.shops=[];
   f.settings.zaloShop.selfServiceLimit=2100;
   await f.reopen();
-}
+} else if (f.settings.zaloInboxDesk) await f.reopen();
 const start=performance.now(),elapsed=()=>Math.round(performance.now()-start);
 let incoming=0;
 f.server.on("request",req=>{
@@ -105,6 +106,12 @@ try{
   assert.match(bot.sent.at(-1).text,/chưa xác nhận đơn mới/);
   const audit=await command("audit",{},done);
   assert.equal(audit.turns[0].prompt,"Cần xử lý ngoài ca");
+  const ticket=(await command("sync")).tickets[0];
+  assert.equal(ticket.topic,"capacity");
+  assert.equal(ticket.id,audit.turns[0].answer);
+  assert.equal(ticket.messages[0].text,"1 cơm gà tự lấy");
+  assert.equal((await command("attention")).count,1);
+  assert.ok(!JSON.stringify(audit.turns[0]).includes("cơm gà"));
   console.log("all events processed",elapsed(),"ms");
   await f.reopen();
   const restored=await command("sync");

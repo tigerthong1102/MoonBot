@@ -12,7 +12,7 @@ function topic(text){
   if(/(?:^| )(gia|bao gia|price|quote|pricing)(?: |$)/.test(value))return "price";
   return "message";
 }
-export function needsOwnerReply(store,row,customer,text,active){
+export function needsOwnerReply(store,row,customer,text,active,shiftFull){
   // Do not treat the word "hồi" in a product name as an enquiry. Keep changes,
   // payment claims and safety instructions on the order for reconciliation.
   if(active){
@@ -24,25 +24,29 @@ export function needsOwnerReply(store,row,customer,text,active){
      /^(?:how|when|is there|where|does|could you|what)\b/.test(text))return true;
   if(row.data.book.shop.products.some(p=>text.includes(normalizeOrderText(p.name))))return false;
   const item=store.inbox.find(row,customer);
+  if(shiftFull && item?.topic==="capacity" && topic(text)==="message")return false;
   return !!item && item.state!=="closed" && !/^(?:ok|cam on|da|vang|thanks|thank you)[.! ]*$/.test(text);
 }
-export function captureTicket(store,row,customer,e,text,now,automatic){
+export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=false}={}){
   const item=store.inbox.find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[]};
-  const category=topic(text),previous=item.updated;
+  const category=overflow?"capacity":topic(text),previous=item.updated;
   const english=englishRequest(text);
   const message=english?
     {support:"I have flagged your request for review. Please share the order reference if available.",payment:"Your payment question is with the owner. Receipt of funds has not been confirmed.",booking:"What date and time would suit you? The owner will confirm availability.",price:"Which product or service and quantity do you need? The owner will confirm the price.",message:"I’m Ken, the automated assistant. I’ve received your message for the owner."}:
     {support:"Ken đã chuyển yêu cầu để chủ cửa hàng kiểm tra. Nếu có mã đơn, bạn gửi thêm mã giúp mình nhé.",payment:"Ken đã chuyển yêu cầu thanh toán để chủ cửa hàng kiểm tra. Tin nhắn này chưa xác nhận tiền về.",booking:"Bạn muốn hẹn vào ngày và giờ nào? Chủ cửa hàng sẽ xác nhận lịch với bạn.",price:"Bạn cần báo giá sản phẩm hay dịch vụ nào, số lượng bao nhiêu? Chủ cửa hàng sẽ xác nhận giá với bạn.",message:"Mình là Ken, trợ lý tự động. Mình đã nhận tin và chuyển cho chủ cửa hàng."};
   item.messages.push({from:"customer",text,at:e.timestamp});
   if(automatic&&(!previous||now-previous>=60000||item.state==="closed"||item.topic!==category)){
-    const reply=message[category];
+    const reply=overflow?(english
+      ?"This shift is full. Your order has not been confirmed. The shop will review your request."
+      :"Ca này đã đủ đơn. Cửa hàng chưa xác nhận đơn mới của bạn. Vui lòng chờ cửa hàng phản hồi."):message[category];
     store.enqueue(row,item.id,"customer",e.conversationId,reply,undefined,english,contactDeadline(row,customer));
     item.messages.push({from:"ken",text:reply,at:now});
   }
   item.messages=item.messages.slice(-24);
   item.state="open";item.updated=now;item.topic=category;item.version++;
   store.inbox.put(row,item);
-  store.publish(row,item.id,"Đã tiếp nhận tin nhắn riêng.");
+  if(overflow)store.publish(row,"Cần xử lý ngoài ca",item.id);
+  else store.publish(row,item.id,"Đã tiếp nhận tin nhắn riêng.");
   store.save(row);
 }
 export function updateTicket(store,row,b,now){

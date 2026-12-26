@@ -23,9 +23,9 @@ export function ReviewTable({ report, t, initialChanges, persist, dropdown: Drop
   async function record() {
     if (!documentId || saving) return;
     const next = [...changes, { document: documentId, at: new Date().toISOString(), assignee: assignee.trim(), status }];
-    setChanges(next); setSaving(true);
+    setSaving(true);
     try { setChanges(await persist(next)); setFailed(false); }
-    catch { setFailed(true); }
+    catch { setChanges(next); setFailed(true); }
     finally { setSaving(false); }
   }
   function save() {
@@ -49,7 +49,7 @@ export function ReviewTable({ report, t, initialChanges, persist, dropdown: Drop
       <span>{page + 1} / {Math.ceil(report.exceptions.length / pageSize)}</span>
       <button type="button" className="ui-button ui-button-sm" disabled={(page + 1) * pageSize >= report.exceptions.length} onClick={() => setPage(page + 1)}>{t("reconcile.review.next")}</button>
     </div>}
-    {documentId !== null && <fieldset><legend>{documentId}</legend>
+    {documentId !== null && <fieldset aria-busy={saving} disabled={saving}><legend>{documentId}</legend>
       {selected?.leftSource && <p>{t("reconcile.left")} · {sourceRows(selected.leftSource)}</p>}
       {selected?.rightSource && <p>{t("reconcile.right")} · {sourceRows(selected.rightSource)}</p>}
       <label>{t("reconcile.review.owner")}<input maxLength={200} value={assignee} onChange={e => setAssignee(e.target.value)} /></label>
@@ -62,7 +62,7 @@ export function ReviewTable({ report, t, initialChanges, persist, dropdown: Drop
     </fieldset>}
     {failed && <p role="alert">{t("reconcile.review.localFailed")}</p>}
     <div className="reconcile-actions">
-      <button type="button" className="ui-button ui-button-md" onClick={save}>{t("reconcile.review.save")}</button>
+      <button type="button" className="ui-button ui-button-md" disabled={saving} onClick={save}>{t("reconcile.review.save")}</button>
     </div>
   </>;
 }

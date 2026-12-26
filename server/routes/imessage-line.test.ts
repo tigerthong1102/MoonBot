@@ -8,7 +8,7 @@ import { lineRegistry } from "../imessage/line-registry.ts";
 import type { PhotonClient, PhotonIncoming, PhotonLine } from "../imessage/photon.ts";
 import type { ProviderInstance } from "../contracts.ts";
 import type { RequestAuth } from "../request-auth.ts";
-import { createLineRoutes } from "./imessage-line.ts";
+import { createDesktopTexting, createLineRoutes } from "./imessage-line.ts";
 
 const peer = "+12025550108", number = "+12025550111";
 const terms = { accept: TEXTING_TERMS, provider: LINE_CONSENT };
@@ -40,9 +40,10 @@ async function fixture(paid = false, pool?: ReadonlySet<string>) {
     settings: vi.fn(),
   } satisfies PhotonClient;
   const generateText = vi.fn(async (_input: string) => "Test response");
-  const routes = createLineRoutes({ store, writer: () => ({ via: "engine", selection, generateText }),
-    accessible: () => authorized, busy: () => false, unavailable: () => null, refusal: () => null },
-    () => true, () => provider, () => false, () => ({ registry, client, pool, inventory: new Map(), orderFor: paid ? bot.id : undefined }));
+  const deps = { store, writer: () => ({ via: "engine" as const, selection, generateText }),
+    accessible: () => authorized, busy: () => false, unavailable: () => null, refusal: () => null };
+  const desktop = createDesktopTexting(deps, () => true, () => provider, () => null);
+  const routes = createLineRoutes(deps, () => true, () => provider, () => false, () => ({ registry, client, pool, inventory: new Map(), orderFor: paid ? bot.id : undefined }));
   let auth: RequestAuth = owner;
   let nextRead: (() => Promise<void>) | undefined;
   function deferBody() {
@@ -54,7 +55,8 @@ async function fixture(paid = false, pool?: ReadonlySet<string>) {
   }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://localhost");
-    await routes.route({ path: url.pathname, url, auth, req, res, method: req.method!,
+    const route = url.pathname.endsWith("/imessage") ? desktop : routes.route;
+    await route({ path: url.pathname, url, auth, req, res, method: req.method!,
       readBody: async () => {
         const pause = nextRead;
         nextRead = undefined;
@@ -70,8 +72,8 @@ async function fixture(paid = false, pool?: ReadonlySet<string>) {
   if (!address || typeof address === "string") throw new Error("no loopback");
   const port = address.port;
   cleanup.push(() => { registry.close(); server.close(); server.closeAllConnections(); });
-  async function call(body?: object, which = bot) {
-    const url = "http://127.0.0.1:" + port + "/api/bots/" + which.id + "/imessage-line?thread=" + which.threadId;
+  async function call(body?: object, which = bot, channel = "imessage-line") {
+    const url = "http://127.0.0.1:" + port + "/api/bots/" + which.id + "/" + channel + "?thread=" + which.threadId;
     const response = await fetch(url, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
     return { code: response.status, data: await response.json() as LineState };
   }
@@ -291,5 +293,15 @@ it("isolates linked senders and live status across tasks while preserving owner 
   expect((await f.call({ action: "review", ...terms }, other)).code).toBe(409);
   expect((await f.call({ action: "unlink" }, other)).code).toBe(200);
   expect(f.ended()).toBe(true);
+  expect(f.client.reply).not.toHaveBeenCalled();
+});
+
+it("blocks local Messages before reading a request body, even for the desktop owner", async () => {
+  const f = await fixture();
+  f.deferBody();
+  for (const action of [undefined, "first", "send", "sms-access", "sms-open"]) {
+    const result = await f.call(action ? { action } : undefined, f.bot, "imessage");
+    expect(result).toEqual({ code: 403, data: { error: "local_broker_required" } });
+  }
   expect(f.client.reply).not.toHaveBeenCalled();
 });

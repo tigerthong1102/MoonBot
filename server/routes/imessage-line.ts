@@ -34,6 +34,18 @@ type Slot = {
   lastAttempt?: number;
 };
 
+// Production entry point. A bot-capable process must never read the personal
+// Messages database or control Messages, even for an authenticated desktop owner.
+export function createDesktopTexting(deps: Deps, personal: () => boolean,
+    instance: (id: string) => ProviderInstance | null | undefined, refusal: Deps["refusal"]): RouteHandler {
+  const hosted = createLineRoutes({ ...deps, refusal }, personal, instance, () => false);
+  return async ctx => {
+    if (!/^\/api\/bots\/[\w-]+\/imessage$/.test(ctx.path)) return hosted.route(ctx);
+    ctx.res.setHeader("Cache-Control", "private, no-store");
+    return ctx.json(ctx.res, 403, { error: "local_broker_required" });
+  };
+}
+
 export function createLineRoutes(deps: Deps, personal: () => boolean, instance: (id: string) => ProviderInstance | null | undefined,
     localBusy: () => boolean, configure: () => LineService | undefined = configuredLines) {
   const slots = new Map<string, Slot>();

@@ -142,6 +142,7 @@ shared/settings-places.ts text eol=lf
 /public/animals/catalog.json text eol=lf
 /public/animals/*.png binary
 /public/animals/UNICODE-LICENSE.txt text eol=lf
+/third_party/bundle-licenses/lazy-val-1.0.5.txt text eol=lf
 /shared/animal-library/words.json text eol=lf
 /third_party/ios/swift-package-credits.txt text eol=lf
 /ios/Package.resolved text eol=lf

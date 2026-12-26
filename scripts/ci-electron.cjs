@@ -2,6 +2,7 @@ const { spawnSync } = require("node:child_process");
 const { setTimeout: wait } = require("node:timers/promises");
 
 const probe = `require("node:fs").accessSync(require("electron"))`;
+const gatewayTimeout = /^HTTPError: Response code 504 \(Gateway Timeout\) for https:\/\/github\.com\/electron\/electron\/releases\/download\/v[\w.-]+\/electron-v[\w.-]+\.zip\r?$/m;
 const resolveRuntime = () => spawnSync(process.execPath, ["--input-type=commonjs", "-e", probe], {
   encoding: "utf8", timeout: 180_000,
 });
@@ -15,7 +16,7 @@ async function prepareElectron(run = resolveRuntime, sleep = wait, log = console
     if (signal) throw new Error(`Electron setup interrupted by ${signal}`);
     if (status === 0) return;
     const interrupted = stdout.includes("Downloading Electron binary...") &&
-      /^TypeError: (fetch failed|terminated)\r?$/m.test(stderr) &&
+      (/^TypeError: (fetch failed|terminated)\r?$/m.test(stderr) || gatewayTimeout.test(stderr)) &&
       !/checksum|integrity|certificate/i.test(stderr);
     if (!interrupted || attempt >= 3) throw new Error(`Electron setup failed (exit ${status}, attempt ${attempt})`);
     const delay = attempt * 5000;

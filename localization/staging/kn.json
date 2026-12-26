@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "ನಿಮ್ಮ AI ತಂಡವನ್ನು ಕಟ್ಟಿಕೊಳ್ಳಿ",
     "native.accountChat.deviceLogin": "ಖಾತೆ ತೆರೆಯಿರಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "ಈ ಸಾಧನವನ್ನು ಯಾವ ವಿಶ್ವಾಸಾರ್ಹ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಬೇಕೆಂದು ನೀವೇ ನಿರ್ಧರಿಸುತ್ತೀರಿ.",
     "ios_account_intro": "ಇಲ್ಲಿ ಚಾಟ್ ಮಾಡಲು ನಿಮ್ಮ ಇಮೇಲ್ ಬಳಸಿ ಸೈನ್ ಇನ್ ಮಾಡಿ. ನಂತರ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಬಹುದು.",
     "ios_account_other": "ಬೇರೆ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ",
-    "ios_account_sign_in": "ನಿಮ್ಮ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ"
+    "ios_account_sign_in": "ನಿಮ್ಮ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    "mobile_connect_title": "ಆ್ಯಪ್ ಅಥವಾ ಪ್ಲಗಿನ್ ಸಂಪರ್ಕಿಸಿ",
+    "mobile_connect_app_id": "ಆ್ಯಪ್ ಐಡಿ",
+    "mobile_connect_company_code": "ಕಂಪನಿ ಕೋಡ್",
+    "mobile_connect_access_code": "ಸಂಪರ್ಕ ಕೋಡ್",
+    "mobile_connect_test": "ಸಂಪರ್ಕವನ್ನು ಪರೀಕ್ಷಿಸಿ",
+    "mobile_connect_disclosure": "ಪ್ರವೇಶ ಅನುಮತಿಯನ್ನು ದೃಢೀಕರಿಸಲು ಮಾತ್ರ ಈ ಕೋಡ್‌ಗಳನ್ನು MISAಗೆ ಒಮ್ಮೆ ಕಳುಹಿಸಲಾಗುತ್ತದೆ. ಯಾವುದೇ ಕೋಡ್‌ಗಳು ಅಥವಾ ಟೋಕನ್‌ಗಳನ್ನು ಉಳಿಸಲಾಗುವುದಿಲ್ಲ.",
+    "mobile_connect_verified": "ಪ್ರವೇಶ ಅನುಮತಿ ದೃಢಪಟ್ಟಿದೆ. ಏನನ್ನೂ ಉಳಿಸಿಲ್ಲ.",
+    "mobile_connect_failed": "ಪ್ರವೇಶ ಅನುಮತಿಯನ್ನು ದೃಢೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಕೋಡ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "mobile_connect_productivity": "ಉತ್ಪಾದಕತೆ",
+    "mobile_connect_developer_tools": "ಡೆವಲಪರ್ ಪರಿಕರಗಳು",
+    "mobile_connect_communication": "ಸಂವಹನ",
+    "mobile_connect_files": "ಫೈಲ್‌ಗಳು",
+    "mobile_connect_sales_and_crm": "ಮಾರಾಟ ಮತ್ತು CRM",
+    "mobile_connect_design": "ವಿನ್ಯಾಸ",
+    "mobile_connect_social": "ಸಾಮಾಜಿಕ ಜಾಲತಾಣಗಳು",
+    "mobile_connect_marketing": "ಮಾರ್ಕೆಟಿಂಗ್",
+    "mobile_connect_analytics": "ಡೇಟಾ ವಿಶ್ಲೇಷಣೆ",
+    "mobile_connect_automation": "ಸ್ವಯಂಚಾಲನೆ",
+    "mobile_connect_other_apps": "ಇತರ ಆ್ಯಪ್‌ಗಳು",
+    "mobile_connect_finance": "ಹಣಕಾಸು",
+    "mobile_connect_computer_only": "ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಮಾತ್ರ",
+    "mobile_connect_needs_pairing": "ಜೋಡಣೆ ಅಗತ್ಯವಿದೆ",
+    "mobile_connect_not_connected": "ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ",
+    "mobile_connect_connect_to_your_computer": "ನಿಮ್ಮ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಿ"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "Саставите свој тим агената вештачке интелигенције",
     "native.accountChat.deviceLogin": "Регистрација или пријава",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "Ви бирате с којим поузданим рачунаром ћете повезати овај уређај.",
     "ios_account_intro": "Пријавите се имејл адресом да бисте овде разговарали. Касније можете да се повежете са рачунаром.",
     "ios_account_other": "Пријава на други налог",
-    "ios_account_sign_in": "Пријава на свој налог"
+    "ios_account_sign_in": "Пријава на свој налог",
+    "mobile_connect_title": "Повежи апликацију или додатак",
+    "mobile_connect_app_id": "ID апликације",
+    "mobile_connect_company_code": "Код компаније",
+    "mobile_connect_access_code": "Код за повезивање",
+    "mobile_connect_test": "Тестирај везу",
+    "mobile_connect_disclosure": "Ови кодови се шаљу систему MISA само једном, искључиво ради провере приступа. Кодови и токени се не чувају.",
+    "mobile_connect_verified": "Приступ је потврђен. Ништа није сачувано.",
+    "mobile_connect_failed": "Није могуће потврдити приступ. Проверите кодове и покушајте поново.",
+    "mobile_connect_productivity": "Продуктивност",
+    "mobile_connect_developer_tools": "Алати за програмере",
+    "mobile_connect_communication": "Комуникација",
+    "mobile_connect_files": "Датотеке",
+    "mobile_connect_sales_and_crm": "Продаја и CRM",
+    "mobile_connect_design": "Дизајн",
+    "mobile_connect_social": "Друштвене мреже",
+    "mobile_connect_marketing": "Маркетинг",
+    "mobile_connect_analytics": "Аналитика",
+    "mobile_connect_automation": "Аутоматизација",
+    "mobile_connect_other_apps": "Остале апликације",
+    "mobile_connect_finance": "Финансије",
+    "mobile_connect_computer_only": "Само на рачунару",
+    "mobile_connect_needs_pairing": "Потребно је упаривање",
+    "mobile_connect_not_connected": "Није повезано",
+    "mobile_connect_connect_to_your_computer": "Повежи се са својим рачунаром"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "შექმენით თქვენი AI გუნდი",
     "native.accountChat.deviceLogin": "რეგისტრაცია ან შესვლა",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "თქვენ ირჩევთ, რომელ სანდო კომპიუტერს დაუკავშირდეს ეს მოწყობილობა.",
     "ios_account_intro": "აქ სასაუბროდ ელფოსტით შედით ანგარიშში. კომპიუტერთან დაკავშირება მოგვიანებით შეგიძლიათ.",
     "ios_account_other": "სხვა ანგარიშში შესვლა",
-    "ios_account_sign_in": "თქვენს ანგარიშში შესვლა"
+    "ios_account_sign_in": "თქვენს ანგარიშში შესვლა",
+    "mobile_connect_title": "აპის ან დანამატის დაკავშირება",
+    "mobile_connect_app_id": "აპის ID",
+    "mobile_connect_company_code": "კომპანიის კოდი",
+    "mobile_connect_access_code": "დაკავშირების კოდი",
+    "mobile_connect_test": "კავშირის შემოწმება",
+    "mobile_connect_disclosure": "ამ კოდებს MISA-ს ერთხელ გავუგზავნით მხოლოდ წვდომის შესამოწმებლად. კოდებსა და ტოკენებს არ ვინახავთ.",
+    "mobile_connect_verified": "წვდომა დადასტურდა. არაფერი შენახულა.",
+    "mobile_connect_failed": "წვდომის დადასტურება ვერ მოხერხდა. შეამოწმეთ კოდები და ხელახლა სცადეთ.",
+    "mobile_connect_productivity": "პროდუქტიულობა",
+    "mobile_connect_developer_tools": "დეველოპერების ხელსაწყოები",
+    "mobile_connect_communication": "კომუნიკაცია",
+    "mobile_connect_files": "ფაილები",
+    "mobile_connect_sales_and_crm": "გაყიდვები და CRM",
+    "mobile_connect_design": "დიზაინი",
+    "mobile_connect_social": "სოციალური ქსელები",
+    "mobile_connect_marketing": "მარკეტინგი",
+    "mobile_connect_analytics": "ანალიტიკა",
+    "mobile_connect_automation": "ავტომატიზაცია",
+    "mobile_connect_other_apps": "სხვა აპები",
+    "mobile_connect_finance": "ფინანსები",
+    "mobile_connect_computer_only": "მხოლოდ კომპიუტერზე",
+    "mobile_connect_needs_pairing": "საჭიროა დაწყვილება",
+    "mobile_connect_not_connected": "არ არის დაკავშირებული",
+    "mobile_connect_connect_to_your_computer": "თქვენს კომპიუტერთან დაკავშირება"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "בנו את צוות ה־AI שלכם",
     "native.accountChat.deviceLogin": "יצירת חשבון או כניסה לחשבון",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "אתם בוחרים לאיזה מחשב מהימן לחבר את המכשיר הזה.",
     "ios_account_intro": "כדי לשוחח כאן, היכנסו עם כתובת הדוא״ל שלכם. אפשר להתחבר למחשב בהמשך.",
     "ios_account_other": "כניסה לחשבון אחר",
-    "ios_account_sign_in": "כניסה לחשבון שלכם"
+    "ios_account_sign_in": "כניסה לחשבון שלכם",
+    "mobile_connect_title": "חיבור אפליקציה או תוסף",
+    "mobile_connect_app_id": "מזהה האפליקציה",
+    "mobile_connect_company_code": "קוד החברה",
+    "mobile_connect_access_code": "קוד חיבור",
+    "mobile_connect_test": "בדיקת החיבור",
+    "mobile_connect_disclosure": "הקודים האלה יישלחו ל־MISA פעם אחת, רק לצורך אימות הגישה. לא יישמרו קודים או אסימוני גישה.",
+    "mobile_connect_verified": "הגישה אומתה. דבר לא נשמר.",
+    "mobile_connect_failed": "לא ניתן היה לאמת את הגישה. בדקו את הקודים ונסו שוב.",
+    "mobile_connect_productivity": "פרודוקטיביות",
+    "mobile_connect_developer_tools": "כלי פיתוח",
+    "mobile_connect_communication": "תקשורת",
+    "mobile_connect_files": "קבצים",
+    "mobile_connect_sales_and_crm": "מכירות ו־CRM",
+    "mobile_connect_design": "עיצוב",
+    "mobile_connect_social": "רשתות חברתיות",
+    "mobile_connect_marketing": "שיווק",
+    "mobile_connect_analytics": "ניתוח נתונים",
+    "mobile_connect_automation": "אוטומציה",
+    "mobile_connect_other_apps": "אפליקציות נוספות",
+    "mobile_connect_finance": "כספים",
+    "mobile_connect_computer_only": "במחשב בלבד",
+    "mobile_connect_needs_pairing": "נדרש צימוד",
+    "mobile_connect_not_connected": "אין חיבור",
+    "mobile_connect_connect_to_your_computer": "חיבור למחשב שלכם"
   }
 }

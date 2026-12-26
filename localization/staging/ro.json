@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "Creează-ți propria echipă de agenți AI",
     "native.accountChat.deviceLogin": "Creează un cont sau conectează-te",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "Tu alegi la ce computer de încredere conectezi acest dispozitiv.",
     "ios_account_intro": "Conectează-te cu adresa de e-mail ca să discuți aici. Poți conecta un computer mai târziu.",
     "ios_account_other": "Conectează-te la alt cont",
-    "ios_account_sign_in": "Conectează-te la contul tău"
+    "ios_account_sign_in": "Conectează-te la contul tău",
+    "mobile_connect_title": "Conectează o aplicație sau un plugin",
+    "mobile_connect_app_id": "ID-ul aplicației",
+    "mobile_connect_company_code": "Codul companiei",
+    "mobile_connect_access_code": "Cod de conectare",
+    "mobile_connect_test": "Testează conexiunea",
+    "mobile_connect_disclosure": "Trimitem aceste coduri către MISA o singură dată, doar pentru a verifica accesul. Nu salvăm nici coduri, nici tokenuri.",
+    "mobile_connect_verified": "Acces verificat. Nu s-a salvat nimic.",
+    "mobile_connect_failed": "Nu am putut verifica accesul. Verifică toate codurile și încearcă din nou.",
+    "mobile_connect_productivity": "Productivitate",
+    "mobile_connect_developer_tools": "Instrumente pentru dezvoltatori",
+    "mobile_connect_communication": "Comunicare",
+    "mobile_connect_files": "Fișiere",
+    "mobile_connect_sales_and_crm": "Vânzări și CRM",
+    "mobile_connect_design": "Design",
+    "mobile_connect_social": "Rețele sociale",
+    "mobile_connect_marketing": "Marketing",
+    "mobile_connect_analytics": "Analiza datelor",
+    "mobile_connect_automation": "Automatizare",
+    "mobile_connect_other_apps": "Alte aplicații",
+    "mobile_connect_finance": "Finanțe",
+    "mobile_connect_computer_only": "Doar pe computer",
+    "mobile_connect_needs_pairing": "Necesită asociere",
+    "mobile_connect_not_connected": "Neconectat",
+    "mobile_connect_connect_to_your_computer": "Conectează-te la computerul tău"
   }
 }

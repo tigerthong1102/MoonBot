@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "Unda timu yako ya AI",
     "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "Unachagua mwenyewe kompyuta unayoiamini ambayo kifaa hiki kitaunganishwa nayo.",
     "ios_account_intro": "Ingia kwa barua pepe yako ili uzungumze hapa. Unaweza kuunganisha kifaa hiki na kompyuta baadaye.",
     "ios_account_other": "Ingia kwenye akaunti nyingine",
-    "ios_account_sign_in": "Ingia kwenye akaunti yako"
+    "ios_account_sign_in": "Ingia kwenye akaunti yako",
+    "mobile_connect_title": "Unganisha programu au programu-jalizi",
+    "mobile_connect_app_id": "Kitambulisho cha programu",
+    "mobile_connect_company_code": "Msimbo wa kampuni",
+    "mobile_connect_access_code": "Msimbo wa kuunganisha",
+    "mobile_connect_test": "Jaribu muunganisho",
+    "mobile_connect_disclosure": "Tutatuma misimbo hii kwa MISA mara moja tu kwa ajili ya kuthibitisha ruhusa yako ya kufikia huduma. Hatutahifadhi misimbo wala tokeni.",
+    "mobile_connect_verified": "Tumethibitisha kuwa una ruhusa ya kufikia huduma. Hatukuhifadhi chochote.",
+    "mobile_connect_failed": "Hatukuweza kuthibitisha ruhusa yako ya kufikia huduma. Kagua misimbo na ujaribu tena.",
+    "mobile_connect_productivity": "Tija",
+    "mobile_connect_developer_tools": "Zana za wasanidi programu",
+    "mobile_connect_communication": "Mawasiliano",
+    "mobile_connect_files": "Faili",
+    "mobile_connect_sales_and_crm": "Mauzo na CRM",
+    "mobile_connect_design": "Usanifu",
+    "mobile_connect_social": "Mitandao ya kijamii",
+    "mobile_connect_marketing": "Masoko",
+    "mobile_connect_analytics": "Uchanganuzi",
+    "mobile_connect_automation": "Uendeshaji otomatiki",
+    "mobile_connect_other_apps": "Programu nyingine",
+    "mobile_connect_finance": "Fedha",
+    "mobile_connect_computer_only": "Kwa kompyuta pekee",
+    "mobile_connect_needs_pairing": "Inahitaji kuoanishwa",
+    "mobile_connect_not_connected": "Haijaunganishwa",
+    "mobile_connect_connect_to_your_computer": "Unganisha simu na kompyuta yako"
   }
 }

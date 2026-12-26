@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "உங்கள் AI குழுவை உருவாக்குங்கள்",
     "native.accountChat.deviceLogin": "பதிவு செய்யவும் அல்லது உள்நுழையவும்",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "இந்தச் சாதனத்தை எந்த நம்பகமான கணினியுடன் இணைப்பது என்பதை நீங்களே முடிவு செய்கிறீர்கள்.",
     "ios_account_intro": "இங்கே அரட்டையடிக்க உங்கள் மின்னஞ்சல் முகவரியுடன் உள்நுழையவும். பின்னர் கணினியுடன் இணைக்கலாம்.",
     "ios_account_other": "வேறொரு கணக்கில் உள்நுழையவும்",
-    "ios_account_sign_in": "உங்கள் கணக்கில் உள்நுழையவும்"
+    "ios_account_sign_in": "உங்கள் கணக்கில் உள்நுழையவும்",
+    "mobile_connect_title": "செயலி அல்லது சொருகியை இணைக்கவும்",
+    "mobile_connect_app_id": "செயலி ஐடி",
+    "mobile_connect_company_code": "நிறுவனக் குறியீடு",
+    "mobile_connect_access_code": "இணைப்புக் குறியீடு",
+    "mobile_connect_test": "இணைப்பைச் சோதிக்கவும்",
+    "mobile_connect_disclosure": "உங்கள் அணுகல் அனுமதியைச் சரிபார்க்க மட்டுமே இந்தக் குறியீடுகள் MISA-க்கு ஒரே முறை அனுப்பப்படும். குறியீடுகளோ டோக்கன்களோ சேமிக்கப்படாது.",
+    "mobile_connect_verified": "அணுகல் அனுமதி உறுதிசெய்யப்பட்டது. எதுவும் சேமிக்கப்படவில்லை.",
+    "mobile_connect_failed": "அணுகல் அனுமதியை உறுதிசெய்ய முடியவில்லை. குறியீடுகளைச் சரிபார்த்து மீண்டும் முயலவும்.",
+    "mobile_connect_productivity": "உற்பத்தித்திறன்",
+    "mobile_connect_developer_tools": "மென்பொருள் உருவாக்குநர் கருவிகள்",
+    "mobile_connect_communication": "தகவல்தொடர்பு",
+    "mobile_connect_files": "கோப்புகள்",
+    "mobile_connect_sales_and_crm": "விற்பனை மற்றும் CRM",
+    "mobile_connect_design": "வடிவமைப்பு",
+    "mobile_connect_social": "சமூக ஊடகங்கள்",
+    "mobile_connect_marketing": "சந்தைப்படுத்தல்",
+    "mobile_connect_analytics": "பகுப்பாய்வு",
+    "mobile_connect_automation": "தானியக்கம்",
+    "mobile_connect_other_apps": "பிற செயலிகள்",
+    "mobile_connect_finance": "நிதி",
+    "mobile_connect_computer_only": "கணினியில் மட்டும்",
+    "mobile_connect_needs_pairing": "சாதனங்களை இணைசேர்க்க வேண்டும்",
+    "mobile_connect_not_connected": "இணைக்கப்படவில்லை",
+    "mobile_connect_connect_to_your_computer": "உங்கள் கணினியுடன் இணைக்கவும்"
   }
 }

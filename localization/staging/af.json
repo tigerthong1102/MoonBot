@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "Bou jou KI-span",
     "native.accountChat.deviceLogin": "Registreer of meld aan",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "Jy kies self aan watter vertroude rekenaar hierdie toestel koppel.",
     "ios_account_intro": "Meld met jou e-posadres aan om hier te gesels. Jy kan later aan ’n rekenaar koppel.",
     "ios_account_other": "Meld by ’n ander gebruikersrekening aan",
-    "ios_account_sign_in": "Meld by jou gebruikersrekening aan"
+    "ios_account_sign_in": "Meld by jou gebruikersrekening aan",
+    "mobile_connect_title": "Koppel ’n toepassing of inprop",
+    "mobile_connect_app_id": "Toepassings-ID",
+    "mobile_connect_company_code": "Maatskappykode",
+    "mobile_connect_access_code": "Verbindingskode",
+    "mobile_connect_test": "Toets verbinding",
+    "mobile_connect_disclosure": "Hierdie kodes word een keer aan MISA gestuur net om jou toegang te bevestig. Geen kodes of toegangstekens word gestoor nie.",
+    "mobile_connect_verified": "Toegang is bevestig. Niks is gestoor nie.",
+    "mobile_connect_failed": "Kon nie jou toegang bevestig nie. Gaan die kodes na en probeer weer.",
+    "mobile_connect_productivity": "Produktiwiteit",
+    "mobile_connect_developer_tools": "Ontwikkelaarnutsgoed",
+    "mobile_connect_communication": "Kommunikasie",
+    "mobile_connect_files": "Lêers",
+    "mobile_connect_sales_and_crm": "Verkope en CRM",
+    "mobile_connect_design": "Ontwerp",
+    "mobile_connect_social": "Sosiale media",
+    "mobile_connect_marketing": "Bemarking",
+    "mobile_connect_analytics": "Dataontleding",
+    "mobile_connect_automation": "Outomatisering",
+    "mobile_connect_other_apps": "Ander toepassings",
+    "mobile_connect_finance": "Finansies",
+    "mobile_connect_computer_only": "Net op ’n rekenaar",
+    "mobile_connect_needs_pairing": "Moet saamgebind word",
+    "mobile_connect_not_connected": "Nie gekoppel nie",
+    "mobile_connect_connect_to_your_computer": "Koppel aan jou rekenaar"
   }
 }

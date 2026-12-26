@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "તમારી AI ટીમ બનાવો",
     "native.accountChat.deviceLogin": "નોંધણી કરો અથવા સાઇન ઇન કરો",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "આ ડિવાઇસ કયા વિશ્વસનીય કમ્પ્યુટર સાથે કનેક્ટ કરવું તે તમે નક્કી કરો છો.",
     "ios_account_intro": "અહીં ચૅટ કરવા માટે તમારા ઇમેઇલથી સાઇન ઇન કરો. તમે પછીથી કમ્પ્યુટર સાથે કનેક્ટ થઈ શકો છો.",
     "ios_account_other": "બીજા એકાઉન્ટમાં સાઇન ઇન કરો",
-    "ios_account_sign_in": "તમારા એકાઉન્ટમાં સાઇન ઇન કરો"
+    "ios_account_sign_in": "તમારા એકાઉન્ટમાં સાઇન ઇન કરો",
+    "mobile_connect_title": "ઍપ અથવા પ્લગિન કનેક્ટ કરો",
+    "mobile_connect_app_id": "ઍપ આઈડી",
+    "mobile_connect_company_code": "કંપનીનો કોડ",
+    "mobile_connect_access_code": "કનેક્શન કોડ",
+    "mobile_connect_test": "કનેક્શન તપાસો",
+    "mobile_connect_disclosure": "માત્ર ઍક્સેસની ચકાસણી માટે આ બધા કોડ એક જ વાર MISAને મોકલવામાં આવશે. કોઈ કોડ કે ટોકન સાચવવામાં આવશે નહીં.",
+    "mobile_connect_verified": "ઍક્સેસની ચકાસણી થઈ ગઈ છે. કંઈ સાચવવામાં આવ્યું નથી.",
+    "mobile_connect_failed": "ઍક્સેસની ચકાસણી થઈ શકી નથી. કોડ તપાસો અને ફરી પ્રયાસ કરો.",
+    "mobile_connect_productivity": "ઉત્પાદકતા",
+    "mobile_connect_developer_tools": "ડેવલપર માટેનાં સાધનો",
+    "mobile_connect_communication": "સંદેશાવ્યવહાર",
+    "mobile_connect_files": "ફાઇલો",
+    "mobile_connect_sales_and_crm": "વેચાણ અને CRM",
+    "mobile_connect_design": "ડિઝાઇન",
+    "mobile_connect_social": "સોશિયલ મીડિયા",
+    "mobile_connect_marketing": "માર્કેટિંગ",
+    "mobile_connect_analytics": "ડેટાનું વિશ્લેષણ",
+    "mobile_connect_automation": "ઑટોમેશન",
+    "mobile_connect_other_apps": "અન્ય ઍપ",
+    "mobile_connect_finance": "નાણાં",
+    "mobile_connect_computer_only": "ફક્ત કમ્પ્યુટર પર",
+    "mobile_connect_needs_pairing": "પેર કરવું જરૂરી છે",
+    "mobile_connect_not_connected": "કનેક્ટ નથી",
+    "mobile_connect_connect_to_your_computer": "તમારા કમ્પ્યુટર સાથે કનેક્ટ કરો"
   }
 }

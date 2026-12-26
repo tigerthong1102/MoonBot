@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "আপনার এআই দল গড়ুন",
     "native.accountChat.deviceLogin": "অ্যাকাউন্ট খুলুন বা সাইন ইন করুন",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "এই ডিভাইসটি কোন বিশ্বস্ত কম্পিউটারের সঙ্গে যুক্ত হবে, তা আপনিই ঠিক করেন।",
     "ios_account_intro": "এখানে চ্যাট করতে আপনার ইমেল দিয়ে সাইন ইন করুন। পরে কম্পিউটারের সঙ্গে যুক্ত হতে পারবেন।",
     "ios_account_other": "অন্য অ্যাকাউন্টে সাইন ইন করুন",
-    "ios_account_sign_in": "আপনার অ্যাকাউন্টে সাইন ইন করুন"
+    "ios_account_sign_in": "আপনার অ্যাকাউন্টে সাইন ইন করুন",
+    "mobile_connect_title": "অ্যাপ বা প্লাগইন সংযুক্ত করুন",
+    "mobile_connect_app_id": "অ্যাপ আইডি",
+    "mobile_connect_company_code": "কোম্পানির কোড",
+    "mobile_connect_access_code": "সংযোগের কোড",
+    "mobile_connect_test": "সংযোগ পরীক্ষা করুন",
+    "mobile_connect_disclosure": "শুধু অ্যাক্সেস যাচাইয়ের জন্য এই কোডগুলো একবার MISA-তে পাঠানো হবে। কোনো কোড বা টোকেন সংরক্ষণ করা হবে না।",
+    "mobile_connect_verified": "অ্যাক্সেস যাচাই করা হয়েছে। কিছুই সংরক্ষণ করা হয়নি।",
+    "mobile_connect_failed": "অ্যাক্সেস যাচাই করা যায়নি। কোডগুলো দেখে আবার চেষ্টা করুন।",
+    "mobile_connect_productivity": "উৎপাদনশীলতা",
+    "mobile_connect_developer_tools": "ডেভেলপার টুল",
+    "mobile_connect_communication": "যোগাযোগ",
+    "mobile_connect_files": "ফাইল",
+    "mobile_connect_sales_and_crm": "বিক্রয় ও CRM",
+    "mobile_connect_design": "ডিজাইন",
+    "mobile_connect_social": "সামাজিক যোগাযোগমাধ্যম",
+    "mobile_connect_marketing": "বিপণন",
+    "mobile_connect_analytics": "ডেটা বিশ্লেষণ",
+    "mobile_connect_automation": "অটোমেশন",
+    "mobile_connect_other_apps": "অন্যান্য অ্যাপ",
+    "mobile_connect_finance": "অর্থব্যবস্থা",
+    "mobile_connect_computer_only": "শুধু কম্পিউটারে",
+    "mobile_connect_needs_pairing": "পেয়ার করতে হবে",
+    "mobile_connect_not_connected": "সংযুক্ত নয়",
+    "mobile_connect_connect_to_your_computer": "আপনার কম্পিউটারে সংযোগ করুন"
   }
 }

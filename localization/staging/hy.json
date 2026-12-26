@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "Ստեղծեք ձեր ԱԲ թիմը",
     "native.accountChat.deviceLogin": "Գրանցվել կամ մուտք գործել",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "Դուք եք ընտրում, թե որ վստահելի համակարգչին միանա այս սարքը։",
     "ios_account_intro": "Այստեղ զրուցելու համար մուտք գործեք ձեր էլ․ հասցեով։ Համակարգչին կարող եք միանալ ավելի ուշ։",
     "ios_account_other": "Մուտք գործել այլ օգտահաշիվ",
-    "ios_account_sign_in": "Մուտք գործել ձեր օգտահաշիվ"
+    "ios_account_sign_in": "Մուտք գործել ձեր օգտահաշիվ",
+    "mobile_connect_title": "Միացնել հավելված կամ հավելում",
+    "mobile_connect_app_id": "Հավելվածի ID",
+    "mobile_connect_company_code": "Ընկերության կոդ",
+    "mobile_connect_access_code": "Միացման կոդ",
+    "mobile_connect_test": "Ստուգել կապը",
+    "mobile_connect_disclosure": "Այս կոդերը մեկ անգամ կուղարկենք MISA-ին՝ միայն մուտքի իրավունքը ստուգելու համար։ Կոդեր կամ թոքեններ չենք պահպանում։",
+    "mobile_connect_verified": "Մուտքի իրավունքը հաստատվել է։ Ոչինչ չի պահպանվել։",
+    "mobile_connect_failed": "Չհաջողվեց հաստատել մուտքի իրավունքը։ Ստուգեք կոդերը և կրկին փորձեք։",
+    "mobile_connect_productivity": "Արտադրողականություն",
+    "mobile_connect_developer_tools": "Գործիքներ ծրագրավորողների համար",
+    "mobile_connect_communication": "Հաղորդակցություն",
+    "mobile_connect_files": "Ֆայլեր",
+    "mobile_connect_sales_and_crm": "Վաճառք և CRM",
+    "mobile_connect_design": "Դիզայն",
+    "mobile_connect_social": "Սոցիալական ցանցեր",
+    "mobile_connect_marketing": "Մարքեթինգ",
+    "mobile_connect_analytics": "Տվյալների վերլուծություն",
+    "mobile_connect_automation": "Ավտոմատացում",
+    "mobile_connect_other_apps": "Այլ հավելվածներ",
+    "mobile_connect_finance": "Ֆինանսներ",
+    "mobile_connect_computer_only": "Միայն համակարգչով",
+    "mobile_connect_needs_pairing": "Պահանջվում է զուգակցում",
+    "mobile_connect_not_connected": "Միացած չէ",
+    "mobile_connect_connect_to_your_computer": "Միանալ ձեր համակարգչին"
   }
 }

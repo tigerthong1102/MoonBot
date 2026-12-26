@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "د مصنوعي ځیرکتیا خپله ډله جوړه کړئ",
     "native.accountChat.deviceLogin": "کارن حساب جوړ کړئ یا ننوځئ",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "تاسو پخپله ټاکئ چې دا وسیله له کوم باوري کمپیوټر سره ونښلوئ.",
     "ios_account_intro": "دلته د خبرو اترو لپاره په خپل برېښنالیک ننوځئ. وروسته له کمپیوټر سره نښلېدای شئ.",
     "ios_account_other": "بل کارن حساب ته ننوځئ",
-    "ios_account_sign_in": "خپل کارن حساب ته ننوځئ"
+    "ios_account_sign_in": "خپل کارن حساب ته ننوځئ",
+    "mobile_connect_title": "یو اپ یا پلګ‌ان ونښلوئ",
+    "mobile_connect_app_id": "د اپ ⁦ID⁩",
+    "mobile_connect_company_code": "د شرکت کوډ",
+    "mobile_connect_access_code": "د نښلېدو کوډ",
+    "mobile_connect_test": "اړیکه وازمویئ",
+    "mobile_connect_disclosure": "یوازې د لاسرسي د تایید لپاره دا کوډونه یو ځل ⁦MISA⁩ ته ولېږئ. هېڅ کوډ یا ټوکن نه ساتل کېږي.",
+    "mobile_connect_verified": "لاسرسی تایید شو. هېڅ شی ونه ساتل شو.",
+    "mobile_connect_failed": "لاسرسی تایید نه شو. کوډونه وګورئ او بیا هڅه وکړئ.",
+    "mobile_connect_productivity": "د کار اغېزمنتیا",
+    "mobile_connect_developer_tools": "د پروګرام جوړوونکو وسیلې",
+    "mobile_connect_communication": "اړیکې",
+    "mobile_connect_files": "دوتنې",
+    "mobile_connect_sales_and_crm": "پلور او ⁦CRM⁩",
+    "mobile_connect_design": "ډیزاین",
+    "mobile_connect_social": "ټولنیزې رسنۍ",
+    "mobile_connect_marketing": "بازارموندنه",
+    "mobile_connect_analytics": "د معلوماتو شننه",
+    "mobile_connect_automation": "د کارونو اتومات کول",
+    "mobile_connect_other_apps": "نور اپونه",
+    "mobile_connect_finance": "مالي چارې",
+    "mobile_connect_computer_only": "یوازې په کمپیوټر کې",
+    "mobile_connect_needs_pairing": "جوړه کولو ته اړتیا ده",
+    "mobile_connect_not_connected": "اړیکه نه ده ټینګه",
+    "mobile_connect_connect_to_your_computer": "له خپل کمپیوټر سره ونښلېږئ"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "Stel je eigen AI-team samen",
     "native.accountChat.deviceLogin": "Account aanmaken of inloggen",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "Je kiest zelf met welke vertrouwde computer je dit apparaat verbindt.",
     "ios_account_intro": "Log in met je e-mailadres om hier te chatten. Je kunt later verbinding maken met een computer.",
     "ios_account_other": "Inloggen met een ander account",
-    "ios_account_sign_in": "Inloggen met je account"
+    "ios_account_sign_in": "Inloggen met je account",
+    "mobile_connect_title": "Een app of plug-in verbinden",
+    "mobile_connect_app_id": "App-ID",
+    "mobile_connect_company_code": "Bedrijfscode",
+    "mobile_connect_access_code": "Verbindingscode",
+    "mobile_connect_test": "Verbinding testen",
+    "mobile_connect_disclosure": "Stuur deze codes eenmalig naar MISA om je toegang te controleren. Er worden geen codes of tokens opgeslagen.",
+    "mobile_connect_verified": "Toegang bevestigd. Er is niets opgeslagen.",
+    "mobile_connect_failed": "Je toegang kon niet worden bevestigd. Controleer de codes en probeer het opnieuw.",
+    "mobile_connect_productivity": "Productiviteit",
+    "mobile_connect_developer_tools": "Ontwikkelaarstools",
+    "mobile_connect_communication": "Communicatie",
+    "mobile_connect_files": "Bestanden",
+    "mobile_connect_sales_and_crm": "Verkoop en CRM",
+    "mobile_connect_design": "Ontwerp",
+    "mobile_connect_social": "Sociale media",
+    "mobile_connect_marketing": "Marketing",
+    "mobile_connect_analytics": "Gegevensanalyse",
+    "mobile_connect_automation": "Automatisering",
+    "mobile_connect_other_apps": "Andere apps",
+    "mobile_connect_finance": "Financiën",
+    "mobile_connect_computer_only": "Alleen op de computer",
+    "mobile_connect_needs_pairing": "Koppeling vereist",
+    "mobile_connect_not_connected": "Niet verbonden",
+    "mobile_connect_connect_to_your_computer": "Verbinden met je computer"
   }
 }

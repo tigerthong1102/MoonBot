@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "ඔබේ AI කණ්ඩායම ගොඩනඟන්න",
     "native.accountChat.deviceLogin": "ලියාපදිංචි වන්න හෝ ඇතුළු වන්න",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "මේ උපාංගය සම්බන්ධ කිරීමට ඔබ විශ්වාස කරන පරිගණකයක් තෝරාගන්නේ ඔබයි.",
     "ios_account_intro": "මෙහි කතාබස් කිරීමට ඔබේ ඊමේල් ලිපිනයෙන් ඇතුළු වන්න. පසුව පරිගණකයකට සම්බන්ධ විය හැකියි.",
     "ios_account_other": "වෙනත් ගිණුමකට ඇතුළු වන්න",
-    "ios_account_sign_in": "ඔබේ ගිණුමට ඇතුළු වන්න"
+    "ios_account_sign_in": "ඔබේ ගිණුමට ඇතුළු වන්න",
+    "mobile_connect_title": "යෙදුමක් හෝ ප්ලගිනයක් සම්බන්ධ කරන්න",
+    "mobile_connect_app_id": "යෙදුම් හැඳුනුම",
+    "mobile_connect_company_code": "සමාගම් කේතය",
+    "mobile_connect_access_code": "සම්බන්ධතා කේතය",
+    "mobile_connect_test": "සම්බන්ධතාව පරීක්ෂා කරන්න",
+    "mobile_connect_disclosure": "ප්‍රවේශය තහවුරු කිරීමට පමණක් මෙම කේත එක් වරක් MISA වෙත යවනු ලැබේ. කිසිදු කේතයක් හෝ ටෝකනයක් සුරැකෙන්නේ නැත.",
+    "mobile_connect_verified": "ප්‍රවේශය තහවුරු කළා. කිසිවක් සුරැකුවේ නැත.",
+    "mobile_connect_failed": "ප්‍රවේශය තහවුරු කිරීමට නොහැකි විය. කේත පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
+    "mobile_connect_productivity": "ඵලදායිතාව",
+    "mobile_connect_developer_tools": "සංවර්ධක මෙවලම්",
+    "mobile_connect_communication": "සන්නිවේදනය",
+    "mobile_connect_files": "ගොනු",
+    "mobile_connect_sales_and_crm": "විකුණුම් සහ CRM",
+    "mobile_connect_design": "නිර්මාණකරණය",
+    "mobile_connect_social": "සමාජ මාධ්‍ය",
+    "mobile_connect_marketing": "අලෙවිකරණය",
+    "mobile_connect_analytics": "දත්ත විශ්ලේෂණය",
+    "mobile_connect_automation": "ස්වයංක්‍රීයකරණය",
+    "mobile_connect_other_apps": "වෙනත් යෙදුම්",
+    "mobile_connect_finance": "මූල්‍ය කටයුතු",
+    "mobile_connect_computer_only": "පරිගණකයේ පමණයි",
+    "mobile_connect_needs_pairing": "යුගල කිරීම අවශ්‍යයි",
+    "mobile_connect_not_connected": "සම්බන්ධ වී නැත",
+    "mobile_connect_connect_to_your_computer": "ඔබේ පරිගණකයට සම්බන්ධ වන්න"
   }
 }

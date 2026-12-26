@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
   "desktop": {
     "brand.slogan": "Өөрийн AI багаа бүрдүүлээрэй",
     "native.accountChat.deviceLogin": "Бүртгүүлэх эсвэл нэвтрэх",
@@ -229,6 +229,30 @@
     "ios_trusted_computer": "Энэ төхөөрөмжийг аль найдвартай компьютерт холбохоо Та өөрөө сонгоно.",
     "ios_account_intro": "Энд чатлахын тулд имэйл хаягаараа нэвтэрнэ үү. Та дараа нь компьютерт холбогдож болно.",
     "ios_account_other": "Өөр бүртгэлээр нэвтрэх",
-    "ios_account_sign_in": "Өөрийн бүртгэлээр нэвтрэх"
+    "ios_account_sign_in": "Өөрийн бүртгэлээр нэвтрэх",
+    "mobile_connect_title": "Апп эсвэл өргөтгөл холбох",
+    "mobile_connect_app_id": "Аппын ID",
+    "mobile_connect_company_code": "Компанийн код",
+    "mobile_connect_access_code": "Холболтын код",
+    "mobile_connect_test": "Холболт шалгах",
+    "mobile_connect_disclosure": "Хандах эрхийг шалгахын тулд эдгээр кодыг MISA руу нэг удаа илгээнэ. Код, токен хадгалахгүй.",
+    "mobile_connect_verified": "Хандах эрх баталгаажлаа. Юу ч хадгалаагүй.",
+    "mobile_connect_failed": "Хандах эрхийг баталгаажуулж чадсангүй. Кодуудаа шалгаад дахин оролдоно уу.",
+    "mobile_connect_productivity": "Бүтээмж",
+    "mobile_connect_developer_tools": "Хөгжүүлэгчийн хэрэгслүүд",
+    "mobile_connect_communication": "Харилцаа холбоо",
+    "mobile_connect_files": "Файлууд",
+    "mobile_connect_sales_and_crm": "Борлуулалт ба CRM",
+    "mobile_connect_design": "Дизайн",
+    "mobile_connect_social": "Нийгмийн сүлжээ",
+    "mobile_connect_marketing": "Маркетинг",
+    "mobile_connect_analytics": "Өгөгдлийн шинжилгээ",
+    "mobile_connect_automation": "Автоматжуулалт",
+    "mobile_connect_other_apps": "Бусад апп",
+    "mobile_connect_finance": "Санхүү",
+    "mobile_connect_computer_only": "Зөвхөн компьютер дээр",
+    "mobile_connect_needs_pairing": "Хослуулах шаардлагатай",
+    "mobile_connect_not_connected": "Холбогдоогүй",
+    "mobile_connect_connect_to_your_computer": "Өөрийн компьютерт холбогдох"
   }
 }

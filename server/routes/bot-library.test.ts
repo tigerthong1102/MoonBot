@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { BotLibrary, BotFileInventory } from "../../shared/bot-library.ts";
+import { BOT_LIBRARY_MAX, type BotLibrary, type BotFileInventory } from "../../shared/bot-library.ts";
 import type { BotLibraryRows } from "../bot-library.ts";
 import { json, readBody } from "../harness/http.ts";
 import type { PublishedPageRecord } from "../pages/store.ts";
@@ -26,7 +26,7 @@ const BOT = { id: "scout", threadId: "open", tasks: [{ threadId: "open" }, { thr
 const PAGE: PublishedPageRecord = { pageId: "aaaaaaaaaaaaaaaaaaaa", url: "https://aaaaaaaaaaaaaaaaaaaa.mausbot.page/", title: "Menu", botId: "scout", source: "/w/menu",
   cards: [{ threadId: "rui-private", messageId: "p1" }], createdAt: 1, updatedAt: 1 };
 
-async function fixture(seen: { bot: boolean; botHidden?: boolean; hidden: readonly string[]; viewer?: RequestAuth; fileRows?: ReturnType<BotLibraryRows["inventoryReplies"]> }) {
+async function fixture(seen: { bot: boolean; botHidden?: boolean; hidden: readonly string[]; viewer?: RequestAuth; pages?: readonly PublishedPageRecord[]; fileRows?: ReturnType<BotLibraryRows["inventoryReplies"]> }) {
   const viewer = seen.viewer ?? ADA;
   const fileAsked: string[][] = [];
   const folderAsked: string[] = [];
@@ -51,7 +51,7 @@ async function fixture(seen: { bot: boolean; botHidden?: boolean; hidden: readon
       expect(auth).toBe(viewer);
       return { bot: () => seen.bot, thread: (threadId: string) => !seen.hidden.includes(threadId) };
     },
-    pages: () => [PAGE],
+    pages: () => seen.pages ?? [PAGE],
     rows,
     folder: (botId, threadId) => { folderAsked.push(threadId); return join(root, botId === BOT.id ? threadId : "wrong bot"); },
   })];
@@ -83,6 +83,47 @@ describe("GET /api/bots/:id/library", () => {
     expect(asked).toEqual([["open", "archived", "rui-private"]]);
     expect(answer.body.apps.map((app) => app.threadId)).toEqual(["open", "archived", "rui-private"]);
     expect(answer.body.pages.map((page) => page.title)).toEqual(["Menu"]);
+  });
+
+  it("keeps private publication metadata out of a visible conversation's client library before limiting pages", async () => {
+    const privatePages = Array.from({ length: BOT_LIBRARY_MAX }, (_, i): PublishedPageRecord => {
+      const pageId = i.toString(16).padStart(32, "0");
+      return {
+        ...PAGE, pageId, visibility: "owner", title: "Private publication", updatedAt: i + 10,
+        source: `app:rui-private/private-card-${i}`, cards: [{ threadId: "rui-private", messageId: `private-card-${i}` }],
+        url: `http://127.0.0.1:4096/api/published-pages/${pageId}/`,
+      };
+    });
+    const explicitPublic: PublishedPageRecord = {
+      ...PAGE, pageId: "bbbbbbbbbbbbbbbbbbbb", url: "https://bbbbbbbbbbbbbbbbbbbb.mausbot.page/",
+      title: "Second public page", visibility: "public", updatedAt: 2,
+    };
+    const guest = { kind: "session", via: "bearer", scopes: ["client"], session: { id: "guest" } } as unknown as RequestAuth;
+    const service: RequestAuth = { kind: "loopback", trust: "service", scopes: ["admin", "client"] };
+    for (const viewer of [ADA, guest, service]) {
+      const { call } = await fixture({ bot: true, hidden: [], viewer, pages: [...privatePages, explicitPublic, PAGE] });
+      const answer = await call("GET", "/api/bots/scout/library");
+      expect(answer.status).toBe(200);
+      expect(answer.body.pages.map(page => page.url)).toEqual([explicitPublic.url, PAGE.url]);
+      expect(answer.body.apps.some(app => app.threadId === "rui-private")).toBe(true);
+      expect(JSON.stringify(answer.body)).not.toMatch(/Private publication|private-card-|published-pages/);
+    }
+  });
+
+  it("retains owner-only links for owners and admins within their visible conversations", async () => {
+    const owner: RequestAuth = { kind: "loopback", desktopOwner: true, desktopViewer: true, scopes: ["admin", "client"] };
+    const admin = { kind: "session", via: "cookie", scopes: ["client", "admin"], session: { id: "admin" } } as unknown as RequestAuth;
+    const pageId = "c".repeat(32);
+    const page: PublishedPageRecord = {
+      ...PAGE, pageId, visibility: "owner", title: "Private publication", updatedAt: 3,
+      url: `http://127.0.0.1:4096/api/published-pages/${pageId}/`,
+    };
+    for (const viewer of [owner, admin]) {
+      const shown = await fixture({ bot: true, hidden: [], viewer, pages: [PAGE, page] });
+      expect((await shown.call("GET", "/api/bots/scout/library")).body.pages.map(p => p.url)).toEqual([page.url, PAGE.url]);
+      const hidden = await fixture({ bot: true, hidden: ["rui-private"], viewer, pages: [PAGE, page] });
+      expect((await hidden.call("GET", "/api/bots/scout/library")).body.pages).toEqual([]);
+    }
   });
 
   it("lists the files in each of the bot's conversation folders, by path", async () => {

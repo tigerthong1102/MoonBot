@@ -1831,6 +1831,129 @@ class SessionTest {
         }
     }
 
+    private enum class ScopedOperation(val path: String) {
+        COMMENT("/api/bots/writer/messages/file-comment"),
+        FILE("/api/threads/t1/messages/m1/file"),
+        SKILLS("/api/bots/writer/skills-summary"),
+    }
+
+    private enum class ScopeChange { DELETE_BOT, NEW_GREETING, REPLACE_CLIENT, HIDE_AND_RETURN }
+
+    @Test
+    fun unauthorizedStillRevokesCurrentGreetingAfterBotDeletion() = runBlocking {
+        for (operation in ScopedOperation.entries) exerciseScopedReply(operation, ScopeChange.DELETE_BOT)
+    }
+
+    @Test
+    fun lateFileCommentUnauthorizedCannotRevokeReplacement() = runBlocking {
+        exerciseScopedReply(ScopedOperation.COMMENT, ScopeChange.NEW_GREETING)
+        exerciseScopedReply(ScopedOperation.COMMENT, ScopeChange.REPLACE_CLIENT)
+    }
+
+    @Test
+    fun fileCommentCanRetryAfterSourceBranchReturns() = runBlocking {
+        exerciseScopedReply(ScopedOperation.COMMENT, ScopeChange.HIDE_AND_RETURN)
+    }
+
+    private suspend fun exerciseScopedReply(operation: ScopedOperation, change: ScopeChange) {
+        val server = MockWebServer()
+        val started = CompletableDeferred<Unit>()
+        val release = java.util.concurrent.CountDownLatch(1)
+        val calls = java.util.concurrent.CopyOnWriteArrayList<String>()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                if (request.path != operation.path) return MockResponse().setResponseCode(404)
+                calls.add(request.body.readUtf8())
+                if (calls.size == 1) {
+                    started.complete(Unit)
+                    if (!release.await(10, java.util.concurrent.TimeUnit.SECONDS)) return MockResponse().setResponseCode(504)
+                }
+                if (change != ScopeChange.HIDE_AND_RETURN) return MockResponse().setResponseCode(401)
+                return MockResponse().setHeader("Content-Type", "application/json")
+                    .setBody("""{"ok":true,"threadId":"t1","queued":true,"queueId":"q1"}""")
+            }
+        }
+        server.start()
+        val jobs = CoroutineScope(Job() + kotlinx.coroutines.Dispatchers.Default)
+        try {
+            val saved = requireNotNull(Connection.parse(server.url("/").toString()))
+                .copy(companionDeviceId = "fixture-device").forNewPairing()
+            val writer = CompanionJson.decodeFromString<Bot>("""
+                {"id":"writer","threadId":"t1","name":"Writer","title":"","description":"",
+                 "notifications":false,"color":"blue","unread":false,"modelSelection":{"instanceId":"fixture","model":"fake"},
+                 "createdAt":1,"activeLeafId":"m1","messages":[{"id":"m1","role":"bot","kind":"text","at":1,"text":"article.md"},
+                 {"id":"other","role":"bot","kind":"text","at":2,"text":"Other branch"}]}
+            """.trimIndent())
+            val frames = MutableSharedFlow<StreamFrame>()
+            val session = Session(scope = jobs, connectionStore = FakeConnectionStore(saved),
+                tokenStore = FakeTokenStore().apply { this.saved[saved.id] = "paired-token" },
+                onboardingStore = InMemoryOnboardingStore(), deviceNameProvider = { "Fixture" },
+                eventsFn = { _, _, _ -> flow {
+                    emit(StreamFrame(Frame.Hello("paired:1", false), 1))
+                    frames.collect { emit(it) }
+                } },
+                hydrateFn = { _, _ -> Fleet(listOf(writer), emptyList()) }, instancesFn = { emptyList() },
+                metadataFn = { throw APIError.Status(404) })
+            session.awaitRestored()
+            session.connect()
+            withTimeout(5_000) { frames.subscriptionCount.first { it == 1 } }
+            val target = assertNotNull(NativeFileReviewTarget.create("writer", "t1", "m1", "/workspace/article.md"))
+            val file = assertNotNull(NativeFileReviewSnapshot.create(target, "First line".toByteArray(), "article.md", "text/markdown"))
+            val review = assertNotNull(file.stage(0, 5, "Edit", "0123456789abcdef"))
+            val source = assertNotNull(session.nativeFileReviewScope(target))
+            val skills = assertNotNull(session.installedSkillsScope("writer"))
+            val pending = jobs.async {
+                when (operation) {
+                    ScopedOperation.COMMENT -> session.sendNativeFileReview(review, source)
+                    ScopedOperation.FILE -> session.loadNativeFileReview(source) != null
+                    ScopedOperation.SKILLS -> session.loadInstalledSkills(skills) != null
+                }
+            }
+            withTimeout(5_000) { started.await() }
+            when (change) {
+                ScopeChange.DELETE_BOT -> {
+                    frames.emit(StreamFrame(Frame.BotDeleted("writer"), 2))
+                    withTimeout(5_000) { session.state.first { it.bot("writer") == null } }
+                }
+                ScopeChange.HIDE_AND_RETURN -> {
+                    frames.emit(StreamFrame(Frame.Thread("t1", "other"), 2))
+                    withTimeout(5_000) { session.state.first { it.activeLeafIds["t1"] == "other" } }
+                    assertFalse(session.nativeFileReviewIsCurrent(source))
+                }
+                ScopeChange.NEW_GREETING, ScopeChange.REPLACE_CLIENT -> {
+                    if (change == ScopeChange.NEW_GREETING) {
+                        frames.emit(StreamFrame(Frame.Hello("paired:2", true), 2))
+                    } else {
+                        assertTrue(session.updateAddressAndAwait(server.url("/").toString()))
+                    }
+                    withTimeout(5_000) { session.pairedReadStreamEpoch.first { it > source.streamEpoch } }
+                    withTimeout(5_000) { session.status.first { it == Session.Status.Live } }
+                    assertEquals(change == ScopeChange.NEW_GREETING, session.clientEpoch.value == source.clientEpoch)
+                }
+            }
+            assertTrue(session.hasActivePairedReadSession)
+            release.countDown()
+            assertFalse(withTimeout(5_000) { pending.await() })
+            assertEquals(if (change == ScopeChange.DELETE_BOT) Session.Status.Unauthorized else Session.Status.Live, session.status.value)
+            assertEquals(change != ScopeChange.DELETE_BOT, session.hasActivePairedReadSession)
+            assertEquals(1, calls.size)
+            if (change == ScopeChange.HIDE_AND_RETURN) {
+                assertTrue(session.state.value.pendingQueued["t1"].isNullOrEmpty())
+                frames.emit(StreamFrame(Frame.Thread("t1", "m1"), 3))
+                withTimeout(5_000) { session.state.first { it.activeLeafIds["t1"] == "m1" } }
+                assertEquals(1, session.nativeFileReviewAttempts(review, source))
+                val reopened = assertNotNull(file.stage(0, 5, "Edit", "1234567890abcdef"))
+                assertTrue(withTimeout(5_000) { session.sendNativeFileReview(reopened, source) })
+                assertEquals(2, calls.size)
+                assertEquals(calls.first(), calls.last(), "The same review must reuse its original send ID")
+            }
+        } finally {
+            release.countDown()
+            jobs.cancel()
+            server.shutdown()
+        }
+    }
+
     @Test
     fun nativeDataRequiresRenderedBotAndFencesOldAndCurrentUnauthorizedReplies() = runBlocking {
         for (oldCode in listOf(200,401)) {

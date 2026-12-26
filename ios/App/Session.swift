@@ -1746,6 +1746,11 @@ final class Session: ObservableObject {
         nativeFileReviewScope(target: scope.target) == scope
     }
 
+    // A branch change hides the file but does not invalidate the authenticated request or its retry ID.
+    private func fileReviewSessionIsCurrent(_ scope: NativeFileReviewScope) -> Bool {
+        isCurrentPairedReadScope(connectionID: scope.connectionId, revision: scope.revision, streamEpoch: scope.streamEpoch)
+    }
+
     func loadNativeFileReview(_ scope: NativeFileReviewScope) async -> NativeFileReviewSnapshot? {
         guard nativeFileReviewIsCurrent(scope), let client else { return nil }
         do {
@@ -1753,7 +1758,7 @@ final class Session: ObservableObject {
             guard !Task.isCancelled, nativeFileReviewIsCurrent(scope) else { return nil }
             return snapshot
         } catch {
-            if !Task.isCancelled, nativeFileReviewIsCurrent(scope), (error as? APIError)?.isUnauthorized == true {
+            if !Task.isCancelled, fileReviewSessionIsCurrent(scope), (error as? APIError)?.isUnauthorized == true {
                 rejectCurrentSession(scope.revision)
             }
             return nil
@@ -1774,7 +1779,7 @@ final class Session: ObservableObject {
               let exact = review.reusingSendID(previous?.id ?? review.sendId) else { return false }
         nativeReviewAttempts[digest] = NativeReviewAttempt(id: exact.sendId, count: (previous?.count ?? 0) + 1, inFlight: true)
         defer {
-            if nativeFileReviewIsCurrent(scope), nativeReviewAttempts[digest]?.id == exact.sendId {
+            if fileReviewSessionIsCurrent(scope), nativeReviewAttempts[digest]?.id == exact.sendId {
                 nativeReviewAttempts[digest]?.inFlight = false
             }
         }
@@ -1786,7 +1791,7 @@ final class Session: ObservableObject {
             record(receipt, text: "", fallbackThreadId: scope.target.threadId, botQueueRevision: queueRevision)
             return true
         } catch {
-            if !Task.isCancelled, nativeFileReviewIsCurrent(scope), (error as? APIError)?.isUnauthorized == true {
+            if !Task.isCancelled, fileReviewSessionIsCurrent(scope), (error as? APIError)?.isUnauthorized == true {
                 rejectCurrentSession(scope.revision)
             }
             return false
@@ -2656,7 +2661,8 @@ final class Session: ObservableObject {
             guard !Task.isCancelled, installedSkillsIsCurrent(scope) else { return nil }
             return summary
         } catch {
-            if !Task.isCancelled, installedSkillsIsCurrent(scope), (error as? APIError)?.isUnauthorized == true {
+            if !Task.isCancelled, (error as? APIError)?.isUnauthorized == true,
+               isCurrentPairedReadScope(connectionID: scope.connectionId, revision: scope.revision, streamEpoch: scope.streamEpoch) {
                 rejectCurrentSession(scope.revision)
             }
             return nil
@@ -3094,8 +3100,8 @@ final class Session: ObservableObject {
         guard !Task.isCancelled, let active = connection, allows(active),
               isCurrentPairedReadScope(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch),
               let client, allows(client.connection) else { return nil }
-        func current() -> Bool {
-            !Task.isCancelled && self.connection.map(allows) == true &&
+        func sameSession() -> Bool {
+            !Task.isCancelled &&
               isCurrentPairedReadScope(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch) && isCurrent(client, generation: requestGeneration)
         }
         do {
@@ -3104,9 +3110,9 @@ final class Session: ObservableObject {
                 try await self.requirePairedInventoryScope(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch,
                     client: client, generation: requestGeneration, allows: allows)
             }
-            return current() ? result : nil
+            return sameSession() && self.connection.map(allows) == true ? result : nil
         } catch let error as APIError where error.isUnauthorized {
-            if current() { revokeCurrentPairedReadScope(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch) }
+            if sameSession() { revokeCurrentPairedReadScope(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch) }
             return nil
         } catch { return nil }
     }

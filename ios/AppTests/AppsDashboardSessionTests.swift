@@ -8,6 +8,8 @@ private final class DashboardSessionProtocol: URLProtocol, @unchecked Sendable {
     static let fleet = #"{"bots":[],"groups":[]}"#
     private static let lock = NSLock()
     private static var held: DashboardSessionProtocol?
+    private static var heldScoped: DashboardSessionProtocol?
+    private static var scopedCount = 0
     private static var stream: DashboardSessionProtocol?
     private static var counts = (events: 0, saved: 0, published: 0)
 
@@ -33,6 +35,8 @@ private final class DashboardSessionProtocol: URLProtocol, @unchecked Sendable {
         freshFleet = fresh
         waitingFleet = nil
         held = nil
+        heldScoped = nil
+        scopedCount = 0
         stream = nil
         counts = (0, 0, 0)
     }
@@ -106,6 +110,19 @@ private final class DashboardSessionProtocol: URLProtocol, @unchecked Sendable {
         return held != nil
     }
 
+    static var scopedRequest: (path: String?, count: Int) {
+        lock.lock(); defer { lock.unlock() }
+        return (heldScoped?.request.url?.path, scopedCount)
+    }
+
+    static func finishScoped(_ status: Int) {
+        lock.lock()
+        let pending = heldScoped
+        heldScoped = nil
+        lock.unlock()
+        pending?.reply(status, body: #"{"ok":true,"threadId":"t1","queued":true,"queueId":"q1"}"#)
+    }
+
     static func finishList(status: Int) {
         lock.lock()
         let pending = held
@@ -121,6 +138,7 @@ private final class DashboardSessionProtocol: URLProtocol, @unchecked Sendable {
         Self.lock.lock(); defer { Self.lock.unlock() }
         if Self.stream === self { Self.stream = nil }
         if Self.held === self { Self.held = nil }
+        if Self.heldScoped === self { Self.heldScoped = nil }
         if Self.waitingFleet === self { Self.waitingFleet = nil }
         if Self.waitingSwitch === self { Self.waitingSwitch = nil }
     }
@@ -164,6 +182,13 @@ private final class DashboardSessionProtocol: URLProtocol, @unchecked Sendable {
         case "/api/draft-block":
             XCTAssertEqual(request.httpMethod, "POST")
             reply(200, body: #"{"ok":true,"draftBlock":{"botId":"writer","text":"After","editedAt":12}}"#)
+        case "/api/bots/writer/skills-summary", "/api/bots/writer/data-summary",
+             "/api/threads/t1/messages/m1/file", "/api/bots/writer/messages/file-comment":
+            XCTAssertEqual(request.httpMethod, url.path.hasSuffix("-summary") ? "GET" : "POST")
+            Self.lock.lock()
+            Self.heldScoped = self
+            Self.scopedCount += 1
+            Self.lock.unlock()
         case "/api/companion/endpoints":
             reply(404, body: #"{"error":"No endpoint discovery in this fixture"}"#)
         case "/api/instances":
@@ -450,6 +475,104 @@ final class AppsDashboardSessionTests: XCTestCase {
             XCTAssertEqual(session.state.rooms.first?.threadId, "r1")
             XCTAssertEqual(session.status, .unauthorized)
         }
+    }
+
+    private enum ScopedOperation: String, CaseIterable {
+        case comment = "/api/bots/writer/messages/file-comment"
+        case file = "/api/threads/t1/messages/m1/file"
+        case skills = "/api/bots/writer/skills-summary"
+        case data = "/api/bots/writer/data-summary"
+    }
+
+    private enum ScopeChange { case deleteBot, newGreeting, replaceClient, hideAndReturn }
+
+    func testUnauthorizedStillRevokesCurrentGreetingAfterBotDeletion() async throws {
+        for operation in ScopedOperation.allCases {
+            try await exerciseScopedReply(operation, change: .deleteBot)
+        }
+    }
+
+    func testLateFileCommentUnauthorizedCannotRevokeReplacement() async throws {
+        try await exerciseScopedReply(.comment, change: .newGreeting)
+        try await exerciseScopedReply(.comment, change: .replaceClient)
+    }
+
+    func testFileCommentCanRetryAfterSourceBranchReturns() async throws {
+        try await exerciseScopedReply(.comment, change: .hideAndReturn)
+    }
+
+    private func exerciseScopedReply(_ operation: ScopedOperation, change: ScopeChange) async throws {
+        let snapshot = #"""
+        {"bots":[{"id":"writer","threadId":"t1","name":"Writer","title":"","description":"",
+        "notifications":false,"color":"blue","unread":false,"modelSelection":{"instanceId":"fixture","model":"fake"},
+        "createdAt":1,"activeLeafId":"m1","messages":[{"id":"m1","role":"bot","kind":"text","at":1,"text":"article.md"},
+        {"id":"other","role":"bot","kind":"text","at":2,"text":"Other branch"}]}],"groups":[]}
+        """#
+        DashboardSessionProtocol.resetFixture(then: snapshot)
+        let (session, transport, connection) = try makeFixture(snapshot: snapshot)
+        defer { DashboardSessionProtocol.finishScoped(499); transport.invalidateAndCancel() }
+        addTeardownBlock { await session.disconnectFixtureAndWait() }
+        session.connect()
+        try await waitUntil("authenticate the file owner") { session.hasActivePairedReadSession }
+        let revision = session.clientRevision
+        let epoch = session.pairedReadStreamEpoch
+        session.allowAI(true, for: revision)
+        let target = try XCTUnwrap(NativeFileReviewTarget(botId: "writer", threadId: "t1", messageId: "m1", path: "/workspace/article.md"))
+        let file = try XCTUnwrap(NativeFileReviewSnapshot(target: target, data: Data("First line".utf8),
+                                                         filename: "article.md", contentType: "text/markdown"))
+        let review = try XCTUnwrap(file.stage(start: 0, end: 5, note: "Edit"))
+        let source = try XCTUnwrap(session.nativeFileReviewScope(target: target))
+        let skills = try XCTUnwrap(session.installedSkillsScope(botId: "writer"))
+        let data = try XCTUnwrap(session.nativeDataScope(botID: "writer"))
+        let pending = Task {
+            switch operation {
+            case .comment: return await session.sendNativeFileReview(review, scope: source)
+            case .file: return await session.loadNativeFileReview(source) != nil
+            case .skills: return await session.loadInstalledSkills(skills) != nil
+            case .data: return await session.nativeDataSummary(data) != nil
+            }
+        }
+        defer { pending.cancel() }
+        try await waitUntil("hold the scoped request") { DashboardSessionProtocol.scopedRequest.path == operation.rawValue }
+        switch change {
+        case .deleteBot:
+            DashboardSessionProtocol.sendEvent(#"{"kind":"bot.deleted","botId":"writer"}"#)
+            try await waitUntil("delete the source bot") { session.state.bot("writer") == nil }
+        case .hideAndReturn:
+            DashboardSessionProtocol.sendEvent(#"{"kind":"thread","threadId":"t1","activeLeafId":"other"}"#)
+            try await waitUntil("hide the reviewed row") { !session.nativeFileReviewIsCurrent(source) }
+        case .newGreeting, .replaceClient:
+            await session.disconnectFixtureAndWait()
+            if change == .replaceClient {
+                session.replaceFixtureClient(CompanionClient(connection: connection, token: "replacement", session: transport))
+            }
+            session.connect()
+            try await waitUntil("authenticate the replacement") {
+                session.hasActivePairedReadSession && session.pairedReadStreamEpoch > epoch
+            }
+            XCTAssertEqual(session.clientRevision == revision, change == .newGreeting)
+        }
+        XCTAssertTrue(session.hasActivePairedReadSession)
+        DashboardSessionProtocol.finishScoped(change == .hideAndReturn ? 200 : 401)
+        let accepted = await pending.value
+        XCTAssertFalse(accepted)
+        XCTAssertEqual(session.status, change == .deleteBot ? .unauthorized : .live)
+        XCTAssertEqual(session.hasActivePairedReadSession, change != .deleteBot)
+        XCTAssertEqual(DashboardSessionProtocol.scopedRequest.count, 1)
+        if change == .hideAndReturn {
+            XCTAssertTrue(session.state.pendingQueued["t1"]?.isEmpty ?? true)
+            DashboardSessionProtocol.sendEvent(#"{"kind":"thread","threadId":"t1","activeLeafId":"m1"}"#)
+            try await waitUntil("restore the reviewed row") { session.nativeFileReviewIsCurrent(source) }
+            XCTAssertEqual(session.nativeFileReviewAttempts(review, scope: source), 1)
+            let retry = Task { await session.sendNativeFileReview(review, scope: source) }
+            defer { retry.cancel() }
+            try await waitUntil("dispatch the manual retry") { DashboardSessionProtocol.scopedRequest.path == operation.rawValue }
+            DashboardSessionProtocol.finishScoped(200)
+            let retried = await retry.value
+            XCTAssertTrue(retried)
+            XCTAssertEqual(DashboardSessionProtocol.scopedRequest.count, 2)
+        }
+        await session.disconnectFixtureAndWait()
     }
 
     private func makeFixture(snapshot: String = DashboardSessionProtocol.fleet) throws -> (Session, URLSession, Connection) {

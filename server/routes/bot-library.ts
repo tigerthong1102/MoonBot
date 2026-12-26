@@ -6,7 +6,7 @@ import type { VisibleSet } from "../bot-visibility.ts";
 import { listFolderFiles } from "../bot-folder-files.ts";
 import { collectBotFileInventory, collectBotLibrary, type BotLibraryRows } from "../bot-library.ts";
 import type { PublishedPageRecord } from "../pages/store.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import { TASK_WORKSPACES_DIR } from "../workspace.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -37,7 +37,11 @@ export function createBotLibraryRoutes(deps: BotLibraryRouteDeps): RouteHandler 
       return json(res, 200, collectBotFileInventory({ threadIds, ...(deps.rows ? { rows: deps.rows } : {}) }));
     }
     const folder = deps.folder ?? ((botId: string, threadId: string) => join(TASK_WORKSPACES_DIR, botId, threadId));
-    const library = collectBotLibrary({ botId: bot.id, threadIds, pages: deps.pages(), ...(deps.rows ? { rows: deps.rows } : {}) });
+    // Match the owner page route before sorting, deduplication and the per-library limit.
+    // A visible source conversation alone does not grant access to its private publication.
+    const pages = deps.pages();
+    const visiblePages = ownerOrAdmin(auth) ? pages : pages.filter(page => page.visibility === undefined || page.visibility === "public");
+    const library = collectBotLibrary({ botId: bot.id, threadIds, pages: visiblePages, ...(deps.rows ? { rows: deps.rows } : {}) });
     return json(res, 200, { ...library, folderFiles: await listFolderFiles(threadIds.map((threadId) => ({ threadId, dir: folder(bot.id, threadId) }))) } satisfies BotLibrary);
   };
 }

@@ -1771,6 +1771,10 @@ class Session(
 
     fun nativeFileReviewIsCurrent(scope: NativeFileReviewScope): Boolean = nativeFileReviewScope(scope.target) == scope
 
+    // A branch change hides the file but does not invalidate the authenticated request or its retry ID.
+    private fun fileReviewSessionMatchesLocked(origin: CompanionClient, scope: NativeFileReviewScope): Boolean =
+        client === origin && pairedScopeMatchesLocked(scope.connectionId, scope.clientEpoch, scope.streamEpoch)
+
     suspend fun loadNativeFileReview(scope: NativeFileReviewScope): NativeFileReviewSnapshot? {
         val origin = client ?: return null
         return try {
@@ -1782,7 +1786,7 @@ class Session(
         } catch (error: Exception) {
             gate.withLock {
                 currentCoroutineContext().ensureActive()
-                if ((error as? APIError)?.isUnauthorized == true) revokePairedReadScopeIfCurrent { client === origin && nativeFileReviewIsCurrent(scope) }
+                if ((error as? APIError)?.isUnauthorized == true) revokePairedReadScopeIfCurrent { fileReviewSessionMatchesLocked(origin, scope) }
             }
             null
         }
@@ -1827,7 +1831,7 @@ class Session(
         } catch (error: Exception) {
             gate.withLock {
                 currentCoroutineContext().ensureActive()
-                if ((error as? APIError)?.isUnauthorized == true) revokePairedReadScopeIfCurrent { client === origin && nativeFileReviewIsCurrent(scope) }
+                if ((error as? APIError)?.isUnauthorized == true) revokePairedReadScopeIfCurrent { fileReviewSessionMatchesLocked(origin, scope) }
             }
             false
         } finally {
@@ -1836,7 +1840,7 @@ class Session(
                 gate.withLock {
                     synchronized(pairedReadLock) {
                         val entry = nativeReviewAttempts.value[digest]
-                        if (client === origin && nativeFileReviewIsCurrent(scope) && entry != null && entry.id == reserved) {
+                        if (fileReviewSessionMatchesLocked(origin, scope) && entry != null && entry.id == reserved) {
                             nativeReviewAttempts.update { it + (digest to entry.copy(inFlight = false)) }
                         }
                     }
@@ -2696,7 +2700,9 @@ class Session(
         } catch (error: Exception) {
             gate.withLock {
                 currentCoroutineContext().ensureActive()
-                if ((error as? APIError)?.isUnauthorized == true) revokePairedReadScopeIfCurrent { client === origin && installedSkillsIsCurrent(scope) }
+                if ((error as? APIError)?.isUnauthorized == true) revokePairedReadScopeIfCurrent {
+                    client === origin && pairedScopeMatchesLocked(scope.connectionId, scope.clientEpoch, scope.streamEpoch)
+                }
             }
             null
         }

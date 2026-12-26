@@ -6,7 +6,7 @@ const fields=(row,names)=>names.filter(k=>row[k]!=null).map(k=>"<"+k+">"+text(ro
 const keys=["finished","goods","fees","gross","verified","opening","issued","recovered","unsettled","advances","cod","refund","received","adjustment","returned","net"];
 export function exportXml(data) {
   const tr=documentText(data);
-  const lines=['<?xml version="1.0" encoding="UTF-8"?>','<startupbot version="1" currency="VND" timezone="Asia/Ho_Chi_Minh">',
+  const lines=['<?xml version="1.0" encoding="UTF-8"?>','<ledger version="1" currency="VND" timezone="Asia/Ho_Chi_Minh">',
     fields(data,["period","label","asOf"]),"<totals>"+fields(data.totals,keys)+"</totals>"];
   const d=data.design;
   if(d)lines.push("<presentation>",fields(d,["title","note","color","align"]),
@@ -31,6 +31,6 @@ export function exportXml(data) {
     for(const c of a.closed) lines.push("<shift>"+fields(c,["time","count","gross","fees","verified","estimated"])+"</shift>");
     lines.push("</account>");
   }
-  lines.push("</startupbot>");
+  lines.push("</ledger>");
   return new TextEncoder().encode(lines.join("\n"));
 }

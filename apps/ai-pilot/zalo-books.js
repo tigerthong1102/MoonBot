@@ -94,7 +94,7 @@ function excel(X,tables,design,tr) {
 export function exportPrices(X,shop,language="vi") {
   const tr=documentText({language});
   const header=[tr("Tên hàng","Item"),tr("Đơn giá","Unit price"),tr("Tồn đầu ca","Opening stock"),tr("Đơn vị","Unit")];
-  return excel(X,[[tr("Bang gia","Prices"),[header,...(shop?.products?.map(p=>[p.name,p.price,p.limit,unitLabel(p.unit,1,tr)||""]) || [[tr("Cơm chiên","Fried rice"),50000,100,tr("suất","portion")],[tr("Xoài cát","Mango"),48000,50,"kg"]])]]],null,tr);
+  return excel(X,[[tr("Bang gia","Prices"),[header,...(shop?(shop.products??[]).map(p=>[p.name,p.price,p.limit,unitLabel(p.unit,1,tr)||""]): [[tr("Cơm chiên","Fried rice"),50000,100,tr("suất","portion")],[tr("Xoài cát","Mango"),48000,50,"kg"]])]]],null,tr);
 }
 const escape=s=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 function slipWord(rows,tr){
@@ -140,7 +140,7 @@ export function exportLedger(X,data,kind) {
   const metrics=Object.entries(cashNames).filter(([k])=>Number.isSafeInteger(totals[k]));
   const period=data.label || tr("Toàn bộ thời gian","All time");
   const note=data.receipt?tr("Thời gian trên phiếu là thời điểm xuất.","The timestamp is the export time."):accounts.some(a=>a.legacy)?tr("Ngày ghi nhận từ sổ cũ là ước tính.","Dates on migrated records are estimates."):"";
-  const lines=[tr("StartupBot · Sổ vận hành","StartupBot · Business ledger"),period,data.asOf,totals.finished+tr(" đơn hoàn tất"," completed orders"),...metrics.map(([k,name])=>name+" · "+format(totals[k])),
+  const lines=[tr("Sổ vận hành","Business ledger"),period,data.asOf,totals.finished+tr(" đơn hoàn tất"," completed orders"),...metrics.map(([k,name])=>name+" · "+format(totals[k])),
     data.receipt?tr("Phiếu đối chiếu theo dữ liệu đang xem.","For reconciliation against the displayed data."):tr("Tiền thu do chủ xác nhận. Đối chiếu sao kê riêng. Chi tiết gồm cả nợ chuyển kỳ.","Receipts are confirmed by the owner. Check bank statements separately. Details include older balances."),...(note?[note]:[])];
   const summary=[[tr("Tài khoản","Account"),tr("Đơn xong","Completed orders"),...metrics.map(([,name])=>name)]];
   const rows=[[tr("Tài khoản","Account"),tr("Mã đơn","Order ID"),tr("Trạng thái","Status"),tr("Giá trị đơn","Order value"),tr("Phí giao","Delivery fees"),tr("Đã nhận trước","Deposit"),tr("Đã thu thêm","Additional payments"),tr("Còn thu đơn xong","Outstanding on completed orders"),tr("Cần kiểm tra hoàn","Check refund"),data.receipt?tr("Thời điểm xuất","Exported"):tr("Hoàn tất hoặc ghi sổ","Completed or posted"),tr("Ca","Shift"),tr("Mã khách nội bộ","Customer reference"),tr("Cập nhật","Updated")]];
@@ -167,5 +167,5 @@ export function exportLedger(X,data,kind) {
   if (kind==="docx") return word(X,output,null,d,tr);
   if (kind==="txt") return new TextEncoder().encode("\ufeff"+output.join("\r\n"));
   return excel(X,[...(d?[[tr("Mau","Template"),custom]]:[]),[tr("Tong hop","Summary"),summary],[tr("Chi tiet don","Orders"),rows],[tr("Mat hang","Items"),items],[tr("Ca da chot","Closed shifts"),shifts],
-    [tr("Doi soat","Reconciliation"),[["StartupBot",data.asOf],[tr("Kỳ báo cáo","Reporting period"),period],...(note?[[tr("Ghi nhận","Notes"),note]]:[]),[tr("Số đơn hoàn tất","Completed orders"),totals.finished],...metrics.map(([k,label])=>[label,totals[k]])]]],d,tr);
+    [tr("Doi soat","Reconciliation"),[[tr("Ngày lập","Prepared on"),data.asOf],[tr("Kỳ báo cáo","Reporting period"),period],...(note?[[tr("Ghi nhận","Notes"),note]]:[]),[tr("Số đơn hoàn tất","Completed orders"),totals.finished],...metrics.map(([k,label])=>[label,totals[k]])]]],d,tr);
 }

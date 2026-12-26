@@ -86,3 +86,14 @@ it("spells VND precisely and never claims unsupported tax or payment status",()=
   expect(new TextDecoder().decode(exportLedger(X,data,"txt"))).toContain("Kho B");
   data.totals.goods=5;expect(()=>slipItems(data)).toThrow();
 });
+
+it("leaves the seller blank when the only name available belongs to the bot",()=>{
+  const sale={phase:"done",id:"DH009",fee:0,total:72000,items:[{name:"Xoài",unit:"kg",count:1.5,price:48000}]};
+  const slip=orderReceipt({slot:"main",name:"StartupBot"},sale);
+  expect(slip.slip.seller.name).toBe("");
+  expect(new TextDecoder().decode(exportXml(slip))).not.toMatch(/startupbot/i);
+  expect(new TextDecoder().decode(exportLedger(X,slip,"txt"))).not.toMatch(/startupbot/i);
+  const saved=orderReceipt({slot:"main",name:"StartupBot",seller},sale);
+  expect(saved.slip.seller.name).toBe(seller.name);
+  expect(saved.accounts[0].name).toBe(seller.name);
+});

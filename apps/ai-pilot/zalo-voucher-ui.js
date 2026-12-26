@@ -50,7 +50,7 @@ export function sellerPanel(parent,s,request) {
 export function slipOptions(parent,s,o) {
   const seller=o.seller || s.seller;
   add(parent,"p",seller?sellerType(seller)+" · "+seller.name+" · "+seller.address+(seller.tax?tr(" · MST "," · Tax ID ")+seller.tax:""):
-    tr("Phiếu dùng tên cửa hàng. Vào Sổ ca → Mẫu phiếu để thêm tên đăng ký, địa chỉ và mã số thuế.","The slip uses the shop name. Add the registered name, address and tax ID under Shift → Slip template."));
+    tr("Phiếu chưa có thông tin bên bán. Vào Sổ ca → Mẫu phiếu để thêm tên đăng ký, địa chỉ và mã số thuế.","Seller details are blank. Add the registered name, address and tax ID under Shift → Slip template."));
   const type=choice(parent,tr("Loại phiếu","Slip type"),[["sale",tr("Phiếu bán hàng","Sales slip")],["delivery",tr("Phiếu giao hàng","Delivery slip")]]);
   const panel=add(parent,"details");add(panel,"summary",tr("Thêm thông tin bên mua","Add buyer details"));
   add(panel,"small",tr("Chỉ ghi vào tệp bạn đang tạo. Đóng mục này để bỏ thông tin bên mua.","These details only appear in this file. Close the section to omit them."));

@@ -6,14 +6,13 @@ export async function exportPdf(pdf,data,renderGlyph) {
   const tr=documentText(data);
   const money=n=>n.toLocaleString(tr("vi-VN","en-US"))+" ₫";
   const phases={missing:tr("Thiếu thông tin","Missing details"),review:tr("Cần duyệt","Needs review"),quote:tr("Chờ chốt","Awaiting confirmation"),kitchen:tr("Chuẩn bị","Preparing"),shipping:tr("Chờ giao hoặc lấy","Ready for handoff"),done:tr("Hoàn tất","Completed"),cancelled:tr("Đã hủy","Cancelled")};
-  const doc=await pdf.PDFDocument.create();
+  const doc=await pdf.PDFDocument.create({updateMetadata:false});
   const raster=renderGlyph ?? await interRaster();
   const [normal,bold]=[400,600].map(weight=>printFont(pdf,doc,raster,weight));
   const design=data.design,logo=design?.logo?await doc.embedPng(design.logo):null;
   const ink=pdf.rgb(.10,.13,.18),soft=pdf.rgb(.30,.35,.42),rule=pdf.rgb(.82,.85,.87),accent=design?pdf.rgb(...design.color.slice(1).match(/../g).map(x=>parseInt(x,16)/255)):pdf.rgb(.02,.34,.31);
   const end=553,left=42,width=end-left;
-  doc.setTitle("StartupBot · "+data.label);
-  doc.setCreator("StartupBot");
+  doc.setTitle(data.design?.title || data.label);
   let page,y;
   function write(text,x,top,size=10,font=normal,color=ink,right=false,max=width) {
     const value=clean(text);
@@ -29,7 +28,6 @@ export async function exportPdf(pdf,data,renderGlyph) {
     if(doc.getPageCount()>=250) throw Error("narrow_period");
     page=doc.addPage([595,842]);
     if(logo)page.drawImage(logo,{x:({left:42,center:257,right:473})[design.align],y:792,width:80,height:32});
-    else write(data.slip?"StartupBot · "+data.slip.sellerType:"StartupBot",left,43,13,bold,accent);
     if(!logo || design.align==="left")write((data.slip?data.slip.number:data.label)+"   /   VND",end,43,10,bold,soft,true,245);
     line(57);y=86;
   }
@@ -179,7 +177,8 @@ export async function exportPdf(pdf,data,renderGlyph) {
   if(!data.receipt && design?.note)paragraph(design.note,10,bold,ink);
   const pages=doc.getPages();
   for(const [i,p] of pages.entries()) {
-    page=p;line(789);write(data.receipt?"StartupBot · "+data.slip.number+tr(" · Bản in "," · Printed ")+data.asOf:tr("StartupBot · Sổ kinh doanh","StartupBot · Business ledger"),left,807,9,normal,soft);
+    page=p;line(789);
+    if(data.receipt)write(data.slip.number+tr(" · Bản in "," · Printed ")+data.asOf,left,807,9,normal,soft,false,width-70);
     write((i+1)+" / "+pages.length,end,807,9,bold,soft,true);
   }
   normal.finish();bold.finish();

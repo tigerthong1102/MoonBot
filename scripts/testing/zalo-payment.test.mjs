@@ -1,6 +1,6 @@
 import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
-import {paymentPhoto,paymentSettings,renderTransfer,qrPng} from "../../apps/ai-pilot/zalo-payment.mjs";
+import {paymentPhoto,paymentSettings,previewTransfer,renderTransfer,qrPng} from "../../apps/ai-pilot/zalo-payment.mjs";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
 
 // Offline only. BIN 000000, account TESTONLY. Fixtures have independently calculated CRCs.
@@ -15,6 +15,16 @@ beforeEach(()=>{
 });
 afterEach(async()=>{
   try{await test?.f.close();}finally{test=undefined;vi.unstubAllEnvs();}
+});
+it("validates native camera results just like uploaded QR bitmaps",()=>{
+  expect(previewTransfer(undefined,valid)).toBe(bits);
+  expect(previewTransfer(bits)).toBe(bits);
+  for(const text of ["https://example.invalid",valid.slice(0,-1)+"A",prefix+"5405100005802VN6304B65A",prefix+"62060802AB5802VN63040D76"]){
+    expect(()=>previewTransfer(undefined,text)).toThrow();
+  }
+  const damaged=Buffer.from(bits,"base64");
+  damaged.fill(255,48*90,48*220);
+  expect(()=>previewTransfer(damaged.toString("base64"))).toThrow();
 });
 it("validates static transfers, strips unrelated pixels and refuses unverified, fixed or prefilled codes",()=>{
   const extra=Buffer.from(bits,"base64");extra[0]=0;

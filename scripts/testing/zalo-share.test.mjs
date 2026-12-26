@@ -4,7 +4,10 @@ import {it,expect} from "vitest";
 import {exportPdf} from "../../apps/ai-pilot/zalo-pdf.js";
 import {exportXml} from "../../apps/ai-pilot/zalo-xml.js";
 import {zaloReportCommand,zaloFinanceCommand} from "../../shared/zalo-command.mjs";
-import {emptyTotals} from "../../apps/ai-pilot/zalo-finance.mjs";
+import * as X from "xlsx";
+import {exportLedger,exportPrices} from "../../apps/ai-pilot/zalo-books.js";
+import {reportText} from "../../apps/ai-pilot/zalo-share-ui.js";
+import {emptyTotals,financeText} from "../../apps/ai-pilot/zalo-finance.mjs";
 
 const load=createRequire(import.meta.url);
 const totals={...emptyTotals(),finished:1,gross:115000,goods:100000,fees:15000,unsettled:75000,received:40000,net:40000};
@@ -29,14 +32,40 @@ it("escapes XML values, preserves exact VND and omits customer identity, address
   expect(xml).toContain("Bếp &amp; Kho");
   expect(xml).toContain("<goods>100000</goods>");
   expect(xml).toContain("<due>75000</due>");
-  expect(xml).not.toMatch(/private|Đường Riêng|do-not-share/);
+  expect(xml).toMatch(/<ledger version="1"[^>]*>[\s\S]*<\/ledger>$/);
+  expect(xml).not.toMatch(/private|Đường Riêng|do-not-share|startupbot/i);
 });
 it("embeds searchable Vietnamese glyphs and creates a paginated PDF",async()=>{
   const pdf=load("pdf-lib");
   const {sampleGlyph}=await import("./zalo-print-fixture.mjs");
   const orders=Array.from({length:18},(_,i)=>({...order,id:"DH"+(i+1)}));
   const bytes=await exportPdf(pdf,{...data,accounts:[{...account,orders}]},sampleGlyph);
-  const doc=await pdf.PDFDocument.load(bytes);
+  const doc=await pdf.PDFDocument.load(bytes,{updateMetadata:false});
   expect(doc.getPageCount()).toBeGreaterThan(1);
-  expect(doc.getTitle()).toBe("StartupBot · Tháng 12/2025");
+  expect(doc.getTitle()).toBe("Tháng 12/2025");
+  expect(doc.getCreator()).toBeUndefined();
+  expect(doc.getProducer()).toBeUndefined();
 },90000);
+
+it.each(["vi","en"])("leaves the vendor out of reports, file properties and shared text (%s)",language=>{
+  const report={...data,language};
+  const decode=bytes=>new TextDecoder().decode(bytes);
+  for(const value of [financeText(report),reportText(report),decode(exportLedger(X,report,"txt")),decode(exportXml(report))]){
+    expect(value).not.toMatch(/startupbot|giờ việt nam/i);
+  }
+  const textInArchive=bytes=>X.CFB.read(new Uint8Array(bytes),{type:"array"}).FileIndex
+    .filter(f=>f.name.endsWith(".xml")).map(f=>decode(f.content)).join("\n");
+  for(const ext of ["docx","xlsx"]){
+    const text=textInArchive(exportLedger(X,report,ext));
+    expect(text).toContain("Bếp &amp; Kho");
+    expect(text).not.toMatch(/startupbot/i);
+  }
+  const prices=textInArchive(exportPrices(X,{},language));
+  expect(prices).not.toMatch(/startupbot|cơm chiên|fried rice|xoài cát|mango/i);
+  expect(prices).toContain(language==="vi"?"Đơn giá":"Unit price");
+});
+it("preserves the seller’s own wording, including a matching brand name",()=>{
+  const report={...data,accounts:[{...account,name:"StartupBot Design"}]};
+  expect(new TextDecoder().decode(exportLedger(X,report,"txt"))).toContain("StartupBot Design");
+  expect(new TextDecoder().decode(exportXml(report))).toContain("<name>StartupBot Design</name>");
+});

@@ -44,7 +44,7 @@ export function orderReceipt(s,o,details) {
   const language=tr("vi","en");
   const slip=vietnameseSlip(s,o,details,language);
   return {language,receipt:true,period:"order",label:slip.title+" "+o.id,slip,asOf,totals:summary,
-    accounts:[{slot:s.slot,name:s.name,summary,orders:[order],closed:[]}]};
+    accounts:[{slot:s.slot,name:slip.seller.name,summary,orders:[order],closed:[]}]};
 }
 
 const localReport=data=>({...data,language:tr("vi","en"),label:periodLabel(data)});
@@ -107,7 +107,8 @@ export function fileTools({api,owner,request,announce,active}) {
         const types={pdf:"application/pdf",xml:"application/xml",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
           docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",txt:"text/plain;charset=utf-8"};
         const suffix=s?.period?"-"+s.period+(s.book?"-"+s.book.slice(0,8):""):"";
-        const name="StartupBot-"+(order?ledger.slip.number:prices?tr("Bang-gia","Prices"):tr("So-van-hanh","Ledger")+suffix)+"."+ext;
+        const priceName=shop?tr("Bang-gia","Prices"):tr("Bang-gia-mau","Sample-prices");
+        const name=(order?ledger.slip.number:prices?priceName:tr("So-van-hanh","Ledger")+suffix)+"."+ext;
         const file=new File([bytes],name,{type:types[ext]});
         const save=()=>{
           if(!current()) return;

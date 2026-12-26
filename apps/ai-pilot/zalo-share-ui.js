@@ -33,7 +33,7 @@ function button(row,kind,title,click) {
 }
 export function reportText(s) {
   const t=s.totals,store=s.book?s.accounts[0].name:tr("Tất cả cửa hàng","All shops");
-  return ["StartupBot · "+periodLabel(s),store+(s.asOf?" · "+s.asOf:""),
+  return [periodLabel(s),store+(s.asOf?" · "+s.asOf:""),
     t.finished+tr(" đơn hoàn tất"," completed orders"),tr("Tiền hàng ","Goods ")+money(t.goods)+tr(" · Phí giao "," · Delivery ")+money(t.fees),
     tr("Tổng đơn ","Order value ")+money(t.gross),tr("Đã nhận trong kỳ ","Received this period ")+money(t.received)+tr(" · Đã hoàn "," · Refunded ")+money(t.returned),
     ...(t.adjustment?[tr("Điều chỉnh ","Adjustment ")+money(t.adjustment)]:[]),tr("Thu ròng ","Net receipts ")+money(t.net),

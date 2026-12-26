@@ -123,6 +123,7 @@ Một chủ có thể có nhiều vị trí `slot`. Không trùng cặp chủ v�
 - Mở **Doanh thu và công nợ** hoặc **Chia sẻ phiếu** trên đơn. Dùng **Sao chép**, **Soạn để chuyển tiếp** để sửa nội dung hoặc dán thêm, rồi **Chia sẻ**. Thao tác này không chỉnh số liệu gốc. Thiết bị không hỗ trợ bảng chia sẻ sẽ chuyển sang sao chép. Người dùng chọn ứng dụng và người nhận.
 - Chọn **Xuất báo cáo kỳ này** hoặc **Lưu phiếu** trên đơn đã hoàn tất. Các định dạng gồm Excel, PDF, XML, Word và TXT. Có thể ra lệnh “Ken, xuất sổ Zalo tháng 12/2025 ra PDF” hoặc “Xuất sổ Zalo ra XML”. Cách gõ “XLM” được hiểu là XML dữ liệu. Đây không phải tệp macro.
 - Kiểm tra đúng tài khoản, kỳ, số còn phải thu và nội dung trước khi chuyển tiếp. Người nhận có thể lưu bản sao. Thay đổi sổ hoặc tắt QR không thu hồi bản đã tải hay tin đã gửi. Chỉ chia sẻ số liệu kinh doanh và phiếu cho người có quyền xem.
+- Tệp xuất và nội dung chia sẻ không tự chèn tên, logo hay chữ ký của ứng dụng. Nếu chưa thiết lập mẫu phiếu, thông tin bên bán để trống. Mẫu đã lưu vẫn giữ tên và logo bạn chọn. Tệp XML dùng thẻ gốc `<ledger>`.
 - PDF dùng phông Inter đóng gói cục bộ. Giấy phép đi kèm tại `/mobile/report-font-license.txt`. Nếu kỳ quá dài, chia nhỏ hoặc dùng Excel.
 
 ## Phiếu hộ kinh doanh và doanh nghiệp

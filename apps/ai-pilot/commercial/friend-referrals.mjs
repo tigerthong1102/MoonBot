@@ -55,7 +55,10 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
 
   function invitationPolicy() {
     const terms = policy();
-    return terms.basisPoints === 1000 && !terms.renewals && terms.periods === 1 &&
+    // Keep legacy enrollment boundaries. The checkout affiliate rules do
+    // not impose a delay on earned friend commissions.
+    const eligible = terms.fraudReview ? terms.holdDays >= 30 : terms.holdDays === 0;
+    return eligible && terms.basisPoints === 1000 && !terms.renewals && terms.periods === 1 &&
       terms.eligiblePlans.length ? terms : null;
   }
 

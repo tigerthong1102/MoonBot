@@ -323,7 +323,11 @@ are never reassigned. Each payment can yield only one commission.
 To enroll new buyers in live Dodo, use the existing private referrals switch
 and publish a reviewed policy above version 1 with 1000 basis points, one
 paid period, no renewals and
-an explicit list of eligible AI plans. Until then, the private conversion
+an explicit list of eligible AI plans. Use zero hold days and no manual review
+for immediate enrollment, or retain a compatible legacy policy with fraud
+review and at least 30 hold days for separate checkout affiliates. Other
+legacy policies stay outside this program. Neither eligible configuration
+delays a verified friend commission. Until then, the private conversion
 view tracks verified links and paid periods without promising a commission.
 The example ten-buyer, USD 10 credit milestone is a disabled preview. It
 counts distinct approved or paid buyers and excludes held or reversed amounts.

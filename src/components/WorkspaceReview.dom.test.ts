@@ -2,7 +2,7 @@
 import { createElement, act } from "react";
 import { createRoot } from "react-dom/client";
 import { it, expect, vi } from "vitest";
-import { emptyReview, changeReview, REVIEW_PATH } from "../../shared/workspace-review";
+import { emptyReview, changeReview, REVIEW_PATH, type WorkspaceReview } from "../../shared/workspace-review";
 import { ReviewShelf } from "./WorkspaceReview";
 
 const call = vi.hoisted(() => vi.fn());
@@ -15,7 +15,7 @@ it("never uploads a local pin or a draft on open, keeps failed edits and applies
   const root = createRoot(dom);
   const note = { id: crypto.randomUUID(), text: "<script>unsafe</script>", done: false };
   const pin = { key: "folder:f", label: "Folder" };
-  let remote = { ...emptyReview(), notes: [note] };
+  let remote: WorkspaceReview = { ...emptyReview(), notes: [note] };
   const apply = vi.fn(() => true);
   let loseReply = false;
   call.mockImplementation(async (path, init) => {

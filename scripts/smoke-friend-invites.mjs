@@ -124,11 +124,27 @@ async function exchange(account, sender, to, lang, code) {
   return code;
 }
 
+const reportingKey = randomBytes(32).toString("hex");
+const billingOrigin = "https://billing-fixture.startupbot.ai";
+let billingLedger;
+let redirectReport = false;
+let reportCalls = 0;
+async function reportService(request) {
+  reportCalls++;
+  assert.equal(request.url, billingOrigin + "/internal/friend-report");
+  assert.equal(request.method, "POST");
+  checkReportKey(Object.fromEntries(request.headers),reportingKey);
+  if (redirectReport) return Response.redirect("https://different.invalid/",302);
+  return Response.json(referralReport(billingLedger, await request.json()));
+}
+
 let worker;
 try {
   worker = new Miniflare(convertV4MiniflareOptions({
     host: "127.0.0.1", cf: false, modules: true, script, compatibilityDate: "2026-08-18", compatibilityFlags: ["nodejs_compat"],
-    bindings: { STARTUPBOT_REFERRAL_SERVICE_KEY: serviceKey, BETTER_AUTH_URL: origin, EMAIL_FROM: from, BETTER_AUTH_SECRET: randomBytes(32).toString("hex"), STARTUPBOT_REQUIRE_PASSWORD: "on" },
+    outboundService: reportService,
+    bindings: { STARTUPBOT_FRIEND_REPORT_KEY: reportingKey, STARTUPBOT_FRIEND_REPORT_ORIGIN: billingOrigin,
+      STARTUPBOT_REFERRAL_SERVICE_KEY: serviceKey, BETTER_AUTH_URL: origin, EMAIL_FROM: from, BETTER_AUTH_SECRET: randomBytes(32).toString("hex"), STARTUPBOT_REQUIRE_PASSWORD: "on" },
     d1Databases: ["DB"], serviceBindings: { MAILBOX: transport },
   }));
   const db = await worker.getD1Database("DB");
@@ -148,12 +164,23 @@ try {
     assert.ok(!part.includes(bob));
     assert.ok(part.includes("/account#referrals=vi"));
   }
-  const report = await worker.dispatchFetch(origin + "/v1/referrals", {
-    method:"POST", headers:{ origin, cookie:first.cookie, "content-type":"application/json", "x-startupbot-web":"1" },
-    body:JSON.stringify({action:"report", account:first.user.id, lang:"vi"}),
-  });
-  assert.equal(report.status, 200);
-  const dashboard = await report.json();
+  const s = periods(new Ledger(":memory:"), "sandbox");
+  billingLedger = s;
+  const readReport = async () => {
+    const report = await worker.dispatchFetch(origin + "/v1/referrals", {
+      method:"POST", headers:{ origin, cookie:first.cookie, "content-type":"application/json", "x-startupbot-web":"1" },
+      body:JSON.stringify({action:"report", account:first.user.id, lang:"vi"}),
+    });
+    assert.equal(report.status, 200);
+    return report.json();
+  };
+  const dashboard = await readReport();
+  assert.equal(dashboard.rows[0].plan, "free");
+  assert.equal(dashboard.rows[0].commission, "noCommission");
+  redirectReport = true;
+  assert.equal((await readReport()).rows[0].plan, null);
+  assert.equal(reportCalls, 2, "must never forward the report key on redirects");
+  redirectReport = false;
   assert.equal(dashboard.totals.joins, 1);
   assert.equal(dashboard.rows[0].masked,"•••@example.test");
   assert.ok(!JSON.stringify(dashboard).includes(bob));
@@ -163,8 +190,7 @@ try {
   const joins = await db.prepare("SELECT j.code,c.code AS buyer,matchedMail FROM sb_friend_joins j JOIN sb_friend_codes c ON c.owner=j.buyer").all();
   assert.deepEqual(joins.results, [{ code:ref, buyer:reverse, matchedMail:1 }]);
   console.log("Verified recipient attributed once to the sender, distinct codes");
-  const s = periods(new Ledger(":memory:"), "sandbox");
-  try {
+  {
     const buyer = second.user.id;
     for (const { user, referral } of [first, second]) {
       s.ledger.issue(user.id);
@@ -190,17 +216,25 @@ try {
     s.run("UPDATE ai_contracts SET state='active' WHERE owner=?", buyer);
     assert.deepEqual(referralReport(s,filter), { paid:1,rows:[{ plan:"plus", commission:"pending" }] });
     assert.deepEqual(referralReport(s,{code:reverse,members:[reverse]}), {paid:0,rows:[{plan:"free",commission:"noCommission"}]});
+    const active = await readReport();
+    assert.equal(active.totals.paid,1);
+    assert.equal(active.rows[0].plan,"plus");
+    assert.equal(active.rows[0].commission,"pending");
     assert.equal(row.amount, 190);
     assert.equal(row.eligible, 1900);
     assert.equal(s.get("SELECT count(*) n FROM ai_payouts").n, 0);
     s.freeze("fixture", "refund");
     assert.deepEqual(referralReport(s,filter), {paid:0,rows:[{plan:"free",commission:"held"}]});
+    const frozen = await readReport();
+    assert.equal(frozen.totals.paid,0);
+    assert.equal(frozen.rows[0].commission,"held");
     assert.equal(s.referrals.queue({ state: "withheld" }).rows.length, 1);
     console.log("Synthetic AI purchase attributed, 10% held, refund withheld, no payout");
-  } finally { s.db.close(); }
+  }
   assert.equal(mailbox.signIns.length, 7);
   assert.ok(mailbox.signIns.every(login => login.ok));
 } finally {
+  billingLedger?.db.close();
   smtp.close();
   mailbox.close();
   await worker?.dispose();

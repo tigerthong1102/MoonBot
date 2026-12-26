@@ -17,7 +17,7 @@ async function billing(env: InviteEnv, code: string, members: string[]) {
   if (!origin || !/^https:\/\/[a-z0-9-]+\.startupbot\.ai$/.test(origin) || !key || key.length < 32) return null;
   try {
     const response = await fetch(origin + "/internal/friend-report", {
-      method:"POST", redirect:"error", signal:AbortSignal.timeout(4000),
+      method:"POST", redirect:"manual", signal:AbortSignal.timeout(4000),
       headers:{"content-type":"application/json","x-startupbot-friend-report":key},
       body:JSON.stringify({ code, members }),
     });

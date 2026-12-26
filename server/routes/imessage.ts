@@ -162,7 +162,7 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
           sends.push(Date.now());
           try {
             const reminder = vi ? "5 phút. Vui lòng giữ kín mã này." : "5 min. Do not share this code.";
-            await messages.send(item, account, "StartupBot · " + challenge.code + " · " + reminder, abort.signal);
+            await messages.send(item, account, challenge.code + " · " + reminder, abort.signal);
           } catch {
             links.cancel(bot);
             return fail(502, "uncertain");

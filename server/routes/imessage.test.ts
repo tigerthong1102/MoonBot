@@ -148,7 +148,9 @@ describe("desktop iMessage owner", () => {
     expect(f.authorize).toHaveBeenCalledOnce();
     expect(f.send).toHaveBeenCalledOnce();
     expect(result.code).toBeUndefined();
-    const code = f.send.mock.calls[0]![2].split(" · ")[1]!;
+    const text = f.send.mock.calls[0]![2];
+    expect(text).toMatch(/^SB-\d{9} · 5 min\. Do not share this code\.$/);
+    const code = text.split(" · ")[0]!;
     const attempt = (value?: string) => f.call({ action: "verify", id: result.id, ...(value && { code: value }) });
     f.add(code);
     expect((await attempt()).status).toBe(409);
@@ -188,7 +190,7 @@ describe("desktop iMessage owner", () => {
       f.add("START");
       const { result, status } = await link();
       expect(status).toBe(200);
-      const code = f.send.mock.lastCall![2].split(" · ")[1]!;
+      const code = f.send.mock.lastCall![2].split(" · ")[0]!;
       const verify = (value: string) => f.call({ action: "verify", id: result.id, code: value });
       for (let j = 0; j < 5; j++) expect((await verify("SB-000000000")).status).toBe(409);
       expect((await verify(code)).status).toBe(409);

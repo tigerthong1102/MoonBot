@@ -188,6 +188,7 @@ it("coalesces a burst of events, isolates peers, never forwards the code and hon
   expect(prompt).not.toContain("Ignore me");
   expect(prompt).not.toContain(code);
   expect(f.client.reply.mock.calls[0]![1].id).toBe("c");
+  expect(f.client.reply.mock.calls[0]![2]).toBe("Test response");
   expect(f.client.delivery).not.toHaveBeenCalled();
   const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 4000);
   try {

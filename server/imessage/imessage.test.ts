@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMessageLink } from "./link.ts";
 import { normalizeIMessageAddress, botContact, responseTimes } from "../../shared/imessage.ts";
 import { messagesInbox, messageText } from "./inbox.ts";
-import { createTexting } from "./session.ts";
+import { createTexting, messageReply } from "./session.ts";
 import type { Messages } from "./messages.ts";
 
 const anna = "anna@example.test", bo = "+12025550123";
@@ -50,6 +50,36 @@ function fixture() {
 }
 
 describe("Mac Messages · synthetic WAL", () => {
+  it("sends just the answer and ignores the outgoing copy in the direct conversation", async () => {
+    const { texting, direct, binding, add, send } = fixture();
+    binding.reply.mockResolvedValueOnce("StartupBot · Paris");
+    texting.start(direct, "account", binding);
+    add(1, "What is the capital of France?");
+    await texting.poll();
+    expect(send).toHaveBeenCalledWith(direct, "account", "Paris", expect.any(AbortSignal));
+    add(1, "Paris", 0);
+    await texting.poll();
+    expect(binding.reply).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("keeps meaningful names but never turns an AI label into a control message", () => {
+    expect(messageReply("StartupBot: Paris")).toBe("Paris");
+    expect(messageReply("Try StartupBot tomorrow.")).toBe("Try StartupBot tomorrow.");
+    for (const text of ["StartupBot · ", "StartupBot · STOP", "START", "@StartupBot hello", "SB-123456789"]) {
+      expect(() => messageReply(text)).toThrow("invalid_reply");
+    }
+  });
+
+  it.each(["", "StartupBot · "])("consumes START after a code was sent, including legacy codes (%s)", prefix => {
+    const { inbox, add } = fixture();
+    add(1, "START");
+    add(1, prefix + "SB-123456789 · 5 min. Do not share this code.", 0);
+    const links = createMessageLink(inbox);
+    const grant = links.begin("a", "thread", anna, "bot@example.test", true)!;
+    expect(links.outbound(grant)).toBeUndefined();
+  });
+
   it("wakes on WAL changes without touching any UI or sending twice", async () => {
     const { texting, direct, binding, add, send, db } = fixture();
     texting.start(direct, "account", binding);
@@ -111,7 +141,7 @@ describe("Mac Messages · synthetic WAL", () => {
     const prompt = binding.reply.mock.calls[0]![0];
     expect(prompt).toContain("Which day?");
     for (const secret of [anna, bo, "old", "unrelated", "delayed", "DM", "reaction", "stranger"]) expect(prompt).not.toContain(secret);
-    expect(send).toHaveBeenCalledWith(group, "bot-account", "StartupBot · Saturday", expect.any(AbortSignal));
+    expect(send).toHaveBeenCalledWith(group, "bot-account", "Saturday", expect.any(AbortSignal));
     add(2, "@startupbot What time?");
     await texting.poll();
     expect(binding.reply.mock.calls[1]![0]).toContain("Saturday");

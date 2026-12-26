@@ -43,7 +43,7 @@ export function createMessageLink(inbox: Inbox) {
       });
       if (!candidate || isIMessageStop(candidate.text)) continue;
       if (grant.sendCode && !grant.contact && (usedStarts.has(candidate.guid) ||
-          lines.some(line => line.from === null && line.row > candidate.row && /^StartupBot · SB-\d{9} · /.test(line.text)))) continue;
+          lines.some(line => line.from === null && line.row > candidate.row && /^(?:StartupBot · )?SB-\d{9} · /.test(line.text)))) continue;
       matches.push({ target: { ...target, account: candidate.account }, line: candidate });
     }
     if (matches.length === 1) return matches[0];

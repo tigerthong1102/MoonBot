@@ -30,7 +30,7 @@ final class TextingUITests: XCTestCase {
         XCTAssertFalse(request.isEnabled)
         reveal(consent, in: app, towardsTop: true)
         XCTAssertEqual(consent.value as? String, "0")
-        consent.tap()
+        acceptTerms(consent)
         reveal(scan, in: app)
         XCTAssertTrue(scan.isEnabled)
         XCTAssertFalse(request.isEnabled)
@@ -68,7 +68,7 @@ final class TextingUITests: XCTestCase {
         XCTAssertFalse(request.isEnabled)
         let consent = app.switches.matching(identifier: "texting.consent").firstMatch
         reveal(consent, in: app, towardsTop: true)
-        consent.tap()
+        acceptTerms(consent)
         reveal(request, in: app)
         XCTAssertTrue(request.isEnabled)
         request.tap()
@@ -80,6 +80,15 @@ final class TextingUITests: XCTestCase {
         } else {
             XCTAssertTrue(body.waitForExistence(timeout: 6))
         }
+    }
+
+    private func acceptTerms(_ consent: XCUIElement) {
+        // SwiftUI can expose the whole Form row as a switch. Its center is the
+        // disclosure text. Both tested languages put the control on the right.
+        XCTAssertEqual(consent.value as? String, "0")
+        let x = consent.frame.width > 100 ? 0.86 : 0.5
+        consent.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
+        XCTAssertEqual(consent.value as? String, "1")
     }
 
     private func openTexting(language: String) -> XCUIApplication {

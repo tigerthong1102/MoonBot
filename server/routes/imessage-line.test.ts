@@ -232,16 +232,29 @@ it("does not revive an approved session when its start request finishes after un
   expect(f.client.watch).not.toHaveBeenCalled();
   expect(f.client.reply).not.toHaveBeenCalled();
 });
-it("rejects an outstanding paid request after an unlink before any resource is reserved", async () => {
+it.each(["same", "other"])("revokes a pending paid request from the %s task of this bot", async task => {
   const f = await fixture(true);
+  const source = task === "same" ? f.bot : f.newTask();
   const pause = f.deferBody();
   const late = f.call({ ...pair, kind: "dedicated", purchase: true, fallback: true });
   await pause.started;
-  try { expect((await f.call({ action: "unlink" })).code).toBe(200); }
+  try { expect((await f.call({ action: "unlink" }, source)).code).toBe(200); }
   finally { pause.release(); }
   expect((await late).code).toBe(409);
   expect(f.registry.get(f.bot.id)).toBeUndefined();
   expect(f.client.provisionDedicated).not.toHaveBeenCalled();
+});
+it("unlinks the current binding even when its request started before a concurrent pairing", async () => {
+  const f = await fixture();
+  const pause = f.deferBody();
+  const delayed = f.call({ action: "unlink" }, f.newTask());
+  await pause.started;
+  try { expect((await f.call(pair)).data.pairing?.peer).toBe(peer); }
+  finally { pause.release(); }
+  expect((await delayed).code).toBe(200);
+  const status = (await f.call()).data;
+  expect(status.pairing).toBeUndefined();
+  expect(status.number).toBeUndefined();
 });
 it("honors a late STOP from preflight without replying to a later question", async () => {
   const f = await fixture();

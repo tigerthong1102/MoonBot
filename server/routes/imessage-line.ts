@@ -37,7 +37,7 @@ type Slot = {
 export function createLineRoutes(deps: Deps, personal: () => boolean, instance: (id: string) => ProviderInstance | null | undefined,
     localBusy: () => boolean, configure: () => LineService | undefined = configuredLines) {
   const slots = new Map<string, Slot>();
-  const revocations = new WeakMap<object, symbol>();
+  const revocations = new Map<string, symbol>();
   const occupied = () => [...slots.values()].some(s => s.session);
   function clear(bot: string) {
     const slot = slots.get(bot);
@@ -46,7 +46,12 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
     if (slot) slot.verified = slot.offer = slot.proof = slot.line = undefined;
     slots.delete(bot);
   }
-  deps.store.onChange(event => { if (event.type === "bot.deleted") clear(event.botId); });
+  deps.store.onChange(event => {
+    if (event.type === "bot.deleted") {
+      revocations.delete(event.botId);
+      clear(event.botId);
+    }
+  });
   const route: RouteHandler = async ({ auth, path, req, res, method, url, readBody, json }) => {
     const match = /^\/api\/bots\/([\w-]+)\/imessage-line$/.exec(path);
     if (!match) return PASS;
@@ -86,20 +91,21 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
     if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) return fail(415);
     // A slow request body must never resurrect a revoked session or a stale order.
     if (!task || !deps.accessible(auth, bot, thread)) return fail(403);
-    const generation = revocations.get(task);
+    const generation = revocations.get(bot);
     const raw = await readBody(req, 4096);
     const parsed = schema.safeParse(raw);
     if (raw && typeof raw === "object") for (const name of Object.keys(raw)) delete raw[name];
     if (!parsed.success) return fail(400, "invalid");
     if (deps.store.taskByThread(bot, thread) !== task || !deps.accessible(auth, bot, thread)) return fail(403);
-    if (current !== slots.get(bot) || generation !== revocations.get(task)) return fail(409, "changed");
     const data = parsed.data;
     if (data.action === "stop" || data.action === "unlink") {
-      revocations.set(task, Symbol());
+      revocations.set(bot, Symbol());
+      const live = slots.get(bot);
       if (data.action === "unlink") clear(bot);
-      else { slot.pending?.abort(); slot.session?.stop(); slot.proof = slot.offer = undefined; }
+      else if (live) { live.pending?.abort(); live.session?.stop(); live.proof = live.offer = undefined; }
       return json(res, 200, { configured: Boolean(service) });
     }
+    if (current !== slots.get(bot) || generation !== revocations.get(bot)) return fail(409, "changed");
     if (!service || !allowed()) return fail(403);
     const { client, registry } = service;
     if (slot.pending || slot.session) return fail(409, "busy");

@@ -15,6 +15,8 @@ class FriendInvitationTest {
         val rows = Invitation.load(RuntimeEnvironment.getApplication())
         assertEquals(69, rows.map { it.id }.toSet().size)
         for (row in rows) {
+            assertTrue(row["lookupFailed"].isNotBlank())
+            assertNotEquals(row["failed"], row["lookupFailed"])
             assertFalse(row.message.contains("@"))
             assertFalse(row.message.contains("{"))
             assertTrue(row.message.endsWith(row.download))

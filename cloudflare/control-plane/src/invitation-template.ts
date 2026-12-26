@@ -18,8 +18,6 @@ type Mail = {
   unsubscribe: string;
 };
 
-// Both invitation flows use the Messages layout. Each caller supplies its own
-// validated destination, display identity and scoped opt-out capability.
 export function renderInvitation({ email, language, subject, heading, hint, action, open, stop, unsubscribe }: Mail) {
   const metadata = languages.find(item => item.id === language)!;
   const { about, pitch } = invitations[language];

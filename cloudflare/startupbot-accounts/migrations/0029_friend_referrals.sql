@@ -1,4 +1,3 @@
--- Match verified pre-existing mailboxes without scanning the user table on signup.
 CREATE INDEX sb_friend_verified_mail ON "user"(
   CASE WHEN lower(substr(email,instr(email,'@')+1)) IN ('gmail.com','googlemail.com')
     THEN replace(lower(substr(email,1,min(instr(email||'+','+'),instr(email,'@'))-1)),'.','')||'@gmail.com'

@@ -34,7 +34,6 @@ export async function inviteBinding(env: Env, ref?: string) {
   return ref && codePattern.test(ref) ? digest(env, "friend-signup", ref) : null;
 }
 
-// These conditional writes run AFTER the guarded new-user insert, in the SAME D1 batch.
 // Missing/retired/duplicate codes must never deny someone an ordinary account.
 export async function joinWrites(env: Env, req: Request, userId: string, email: string,
   ref: string | undefined, revision: string | null) {

@@ -141,7 +141,7 @@ function Sharing({ lang, sender }: { lang: string; sender: string | null }) {
   }, [sender, attempt]);
   if (code === undefined) return null;
   if (sender && (!supported || !code || !/^[a-f0-9]{24}$/.test(code))) return <>
-    <p role="status" className="text-[13px] text-ink-secondary">{inviteEdition(activeLocale()).strings.failed}</p>
+    <p role="status" className="text-[13px] text-ink-secondary">{inviteEdition(activeLocale()).strings.lookupFailed}</p>
     <button type="button" className="ui-button ui-button-ghost ui-button-pill self-center"
       onClick={() => { setCode(undefined); retry(n => n + 1); }}>{translate("settings.profile.retry")}</button>
   </>;

@@ -59,7 +59,6 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
           get("SELECT 1 FROM orders WHERE owner=? AND sku<>'mobile_trial'", owner)) return;
       const terms = invitationPolicy();
       if (!terms) return;
-      // Reserve the single attribution slot shared with older checkout referrals.
       run("INSERT INTO opc_referrals VALUES(?,NULL,?,'ai-v1',?,?)", owner, joined, terms.version, terms.basisPoints);
       run("UPDATE ai_friend_profiles SET policy=? WHERE owner=?", terms.version, owner);
       audit("friend_attributed", owner, { policy: terms.version, review });
@@ -73,8 +72,6 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
     if (actor === buyer) throw new Fault(409, "commission_review");
   }
 
-  // Count distinct buyers only after independent review. A refund, dispute or
-  // retirement removes that conversion. This preview cannot issue a reward.
   function progress(owner) {
     const { members } = get(`SELECT count(DISTINCT buyer) AS members FROM ai_friend_conversions
       WHERE inviter=? AND state IN ('approved','paid') AND amount>0`, owner);

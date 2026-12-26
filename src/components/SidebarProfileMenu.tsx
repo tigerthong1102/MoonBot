@@ -28,7 +28,7 @@ import {
   Hamburger,
   RefreshCw,
   Rocket,
-  Send,
+  createLucideIcon,
   Settings as SettingsIcon,
   Smartphone,
   UserPlus,
@@ -86,6 +86,12 @@ import {
   phonePairNowAction,
   type PhoneDestination,
 } from "@/lib/phone-pairing";
+
+const FriendSpark = createLucideIcon("FriendSpark", [
+  ["circle", { cx: "9", cy: "7.5", r: "3.75", key: "head" }],
+  ["path", { d: "M2.5 20.5c0-3.7 2.8-6.1 6.5-6.1s6.5 2.4 6.5 6.1", key: "shoulders" }],
+  ["path", { d: "M18.5 6.5Q19 10.25 22 11q-3 .75-3.5 4.5Q18 11.75 15 11q3-.75 3.5-4.5Z", key: "spark" }],
+]);
 
 export { profileInitials, profileLabel };
 export { useCloudPhoneDestination };
@@ -540,9 +546,8 @@ export function profileMenuItems({
     trailing: <ArrowUpRight size={12} aria-hidden="true" className="text-ink-tertiary" />, onSelect: invite } : null;
   const friends: SidebarMenuItem | null = inviteFriend ? {
     key: "invite-friends",
-    // Browser preview editions also have complete invitation copy in the shared catalog.
     label: import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? inviteEdition(activeLocale()).strings.menu : t("friendInvite.menu"),
-    icon: <Send size={16} aria-hidden="true" />, onSelect: inviteFriend,
+    icon: <FriendSpark size={16} aria-hidden="true" />, onSelect: inviteFriend,
   } : null;
   const settings: SidebarMenuItem = { key: "settings", label: t("sidebar.menu.settings"), icon: <SettingsIcon size={16} />, trailing: settingsKeyHint(), onSelect: onSettings };
   const support: SidebarMenuItem | null = sidebarShortcuts ? null : { key: "support", label: t("sidebar.menu.helpShort"), icon: <LifeBuoy size={16} />, submenu: help, onSelect: () => {} };

@@ -37,7 +37,7 @@ struct SettingsView: View {
                     }, revision: session.clientRevision)
                         .id(session.clientRevision)
                 } label: {
-                    Label { Text(verbatim: ui["menu"]) } icon: { Image(systemName: "paperplane") }
+                    Label { Text(verbatim: ui["menu"]) } icon: { FriendSpark().frame(width: 22, height: 22).accessibilityHidden(true) }
                 }.accessibilityIdentifier("invite-friends")
             }
             if let origin = PersonalInboxView.origin {

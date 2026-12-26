@@ -40,7 +40,8 @@
       "share": "Share",
       "shareFailed": "Can’t open the app. Copy the link instead.",
       "paste": "Invitation copied. Paste it into your chat in {app}.",
-      "choose": "Choose {app} in the share menu."
+      "choose": "Choose {app} in the share menu.",
+      "lookupFailed": "Couldn’t load your invitation link."
     }
   },
   {
@@ -83,7 +84,8 @@
       "share": "Teilen",
       "shareFailed": "Die App lässt sich nicht öffnen. Kopiere stattdessen den Link.",
       "paste": "Einladung kopiert. Füge sie in deinen Chat auf {app} ein.",
-      "choose": "Wähle im Teilen-Menü {app} aus."
+      "choose": "Wähle im Teilen-Menü {app} aus.",
+      "lookupFailed": "Dein Einladungslink konnte nicht geladen werden."
     }
   },
   {
@@ -126,7 +128,8 @@
       "share": "Compartir",
       "shareFailed": "No se puede abrir la aplicación. Copia el enlace en su lugar.",
       "paste": "Invitación copiada. Pégala en tu chat de {app}.",
-      "choose": "Elige {app} en el menú para compartir."
+      "choose": "Elige {app} en el menú para compartir.",
+      "lookupFailed": "No se pudo cargar tu enlace de invitación."
     }
   },
   {
@@ -170,7 +173,8 @@
       "share": "Partager",
       "shareFailed": "Impossible d’ouvrir l’application. Copiez plutôt le lien.",
       "paste": "Invitation copiée. Collez-la dans votre discussion sur {app}.",
-      "choose": "Choisissez {app} dans le menu de partage."
+      "choose": "Choisissez {app} dans le menu de partage.",
+      "lookupFailed": "Impossible de charger votre lien d’invitation."
     }
   },
   {
@@ -213,7 +217,8 @@
       "share": "शेयर करें",
       "shareFailed": "ऐप नहीं खुल रहा है। इसके बजाय लिंक कॉपी करें।",
       "paste": "न्योता कॉपी हो गया। इसे {app} पर अपनी चैट में पेस्ट करें।",
-      "choose": "शेयर मेन्यू में {app} चुनें।"
+      "choose": "शेयर मेन्यू में {app} चुनें।",
+      "lookupFailed": "आपके न्योते का लिंक लोड नहीं हो सका।"
     }
   },
   {
@@ -256,7 +261,8 @@
       "share": "共有",
       "shareFailed": "アプリを開けません。代わりにリンクをコピーしてください。",
       "paste": "招待文をコピーしました。{app} のチャットに貼り付けてください。",
-      "choose": "共有メニューで {app} を選んでください。"
+      "choose": "共有メニューで {app} を選んでください。",
+      "lookupFailed": "あなたの招待リンクを読み込めませんでした。"
     }
   },
   {
@@ -301,7 +307,8 @@
       "share": "Compartilhar",
       "shareFailed": "Não foi possível abrir o app. Copie o link como alternativa.",
       "paste": "Convite copiado. Cole-o na sua conversa no {app}.",
-      "choose": "Escolha {app} no menu de compartilhamento."
+      "choose": "Escolha {app} no menu de compartilhamento.",
+      "lookupFailed": "Não foi possível carregar seu link de convite."
     }
   },
   {
@@ -345,7 +352,8 @@
       "share": "分享",
       "shareFailed": "无法打开应用，请改为复制链接。",
       "paste": "已复制邀请内容，请将其粘贴到 {app} 的聊天窗口中。",
-      "choose": "请在分享菜单中选择 {app}。"
+      "choose": "请在分享菜单中选择 {app}。",
+      "lookupFailed": "无法加载你的邀请链接。"
     }
   },
   {
@@ -393,7 +401,8 @@
       "share": "分享",
       "shareFailed": "無法開啟應用程式，請改為複製連結。",
       "paste": "已複製邀請內容，請貼到 {app} 的聊天室。",
-      "choose": "請在分享選單中選擇 {app}。"
+      "choose": "請在分享選單中選擇 {app}。",
+      "lookupFailed": "無法載入你的邀請連結。"
     }
   },
   {
@@ -436,7 +445,8 @@
       "share": "Поділитися",
       "shareFailed": "Не вдалося відкрити застосунок. Натомість скопіюйте посилання.",
       "paste": "Запрошення скопійовано. Вставте його в чат у {app}.",
-      "choose": "У меню «Поділитися» виберіть {app}."
+      "choose": "У меню «Поділитися» виберіть {app}.",
+      "lookupFailed": "Не вдалося завантажити ваше посилання для запрошення."
     }
   },
   {
@@ -480,7 +490,8 @@
       "share": "Chia sẻ",
       "shareFailed": "Không thể mở ứng dụng. Thay vào đó, hãy sao chép liên kết.",
       "paste": "Đã sao chép lời mời. Hãy dán vào cuộc trò chuyện trên {app}.",
-      "choose": "Chọn {app} trong menu chia sẻ."
+      "choose": "Chọn {app} trong menu chia sẻ.",
+      "lookupFailed": "Không tải được liên kết mời của bạn."
     }
   },
   {
@@ -523,7 +534,8 @@
       "share": "Paylaş",
       "shareFailed": "Uygulama açılamadı. Bunun yerine bağlantıyı kopyala.",
       "paste": "Davet kopyalandı. {app} uygulamasındaki sohbetine yapıştır.",
-      "choose": "Paylaşım menüsünden {app} uygulamasını seç."
+      "choose": "Paylaşım menüsünden {app} uygulamasını seç.",
+      "lookupFailed": "Davet bağlantın yüklenemedi."
     }
   },
   {
@@ -566,7 +578,8 @@
       "share": "Udostępnij",
       "shareFailed": "Nie można otworzyć aplikacji. Zamiast tego skopiuj link.",
       "paste": "Skopiowano zaproszenie. Wklej je na czacie w aplikacji {app}.",
-      "choose": "W menu udostępniania wybierz {app}."
+      "choose": "W menu udostępniania wybierz {app}.",
+      "lookupFailed": "Nie udało się wczytać Twojego linku z zaproszeniem."
     }
   },
   {
@@ -609,7 +622,8 @@
       "share": "Поделиться",
       "shareFailed": "Не удалось открыть приложение. Вместо этого скопируйте ссылку.",
       "paste": "Приглашение скопировано. Вставьте его в чат в приложении {app}.",
-      "choose": "В меню «Поделиться» выберите {app}."
+      "choose": "В меню «Поделиться» выберите {app}.",
+      "lookupFailed": "Не удалось загрузить вашу пригласительную ссылку."
     }
   },
   {
@@ -652,7 +666,8 @@
       "share": "Condividi",
       "shareFailed": "Impossibile aprire l’app. Copia il link come alternativa.",
       "paste": "Invito copiato. Incollalo nella chat su {app}.",
-      "choose": "Scegli {app} nel menu di condivisione."
+      "choose": "Scegli {app} nel menu di condivisione.",
+      "lookupFailed": "Impossibile caricare il tuo link di invito."
     }
   },
   {
@@ -696,7 +711,8 @@
       "share": "공유",
       "shareFailed": "앱을 열 수 없습니다. 대신 링크를 복사하세요.",
       "paste": "초대 문구를 복사했습니다. {app} 채팅창에 붙여넣으세요.",
-      "choose": "공유 메뉴에서 {app} 앱을 선택하세요."
+      "choose": "공유 메뉴에서 {app} 앱을 선택하세요.",
+      "lookupFailed": "내 초대 링크를 불러오지 못했습니다."
     }
   },
   {
@@ -742,7 +758,8 @@
       "share": "Bagikan",
       "shareFailed": "Aplikasi tidak dapat dibuka. Salin tautannya sebagai gantinya.",
       "paste": "Undangan sudah disalin. Tempelkan ke obrolan Anda di {app}.",
-      "choose": "Pilih {app} di menu berbagi."
+      "choose": "Pilih {app} di menu berbagi.",
+      "lookupFailed": "Tautan undangan Anda tidak dapat dimuat."
     }
   },
   {
@@ -786,7 +803,8 @@
       "share": "แชร์",
       "shareFailed": "เปิดแอปไม่ได้ โปรดคัดลอกลิงก์แทน",
       "paste": "คัดลอกคำเชิญแล้ว วางคำเชิญในแชตของคุณบน {app}",
-      "choose": "เลือก {app} ในเมนูแชร์"
+      "choose": "เลือก {app} ในเมนูแชร์",
+      "lookupFailed": "โหลดลิงก์คำเชิญของคุณไม่ได้"
     }
   },
   {
@@ -829,7 +847,8 @@
       "share": "اشتراک‌گذاری",
       "shareFailed": "باز کردن برنامه ممکن نیست. به‌جای آن پیوند را کپی کنید.",
       "paste": "متن دعوت کپی شد. آن را در گفت‌وگوی خود در {app} جای‌گذاری کنید.",
-      "choose": "از منوی اشتراک‌گذاری، {app} را انتخاب کنید."
+      "choose": "از منوی اشتراک‌گذاری، {app} را انتخاب کنید.",
+      "lookupFailed": "بارگیری پیوند دعوت شما ممکن نشد."
     }
   },
   {
@@ -872,7 +891,8 @@
       "share": "مشاركة",
       "shareFailed": "يتعذّر فتح التطبيق. انسخ الرابط بدلًا من ذلك.",
       "paste": "تم نسخ الدعوة. ألصقها في محادثتك على {app}.",
-      "choose": "اختر {app} من قائمة المشاركة."
+      "choose": "اختر {app} من قائمة المشاركة.",
+      "lookupFailed": "تعذّر تحميل رابط الدعوة الخاص بك."
     }
   },
   {
@@ -915,7 +935,8 @@
       "share": "Kongsi",
       "shareFailed": "Aplikasi tidak dapat dibuka. Salin pautan sebagai ganti.",
       "paste": "Jemputan disalin. Tampalkannya dalam sembang anda di {app}.",
-      "choose": "Pilih {app} dalam menu perkongsian."
+      "choose": "Pilih {app} dalam menu perkongsian.",
+      "lookupFailed": "Pautan jemputan anda tidak dapat dimuatkan."
     }
   },
   {
@@ -961,7 +982,8 @@
       "share": "Ibahagi",
       "shareFailed": "Hindi mabuksan ang app. Kopyahin na lang ang link.",
       "paste": "Nakopya na ang imbitasyon. I-paste ito sa chat mo sa {app}.",
-      "choose": "Piliin ang {app} sa menu ng pagbabahagi."
+      "choose": "Piliin ang {app} sa menu ng pagbabahagi.",
+      "lookupFailed": "Hindi ma-load ang link ng imbitasyon mo."
     }
   },
   {
@@ -1004,7 +1026,8 @@
       "share": "শেয়ার করুন",
       "shareFailed": "অ্যাপটি খোলা যাচ্ছে না। এর বদলে লিঙ্কটি কপি করুন।",
       "paste": "আমন্ত্রণটি কপি করা হয়েছে। {app}-এ আপনার চ্যাটে এটি পেস্ট করুন।",
-      "choose": "শেয়ার মেনু থেকে {app} বেছে নিন।"
+      "choose": "শেয়ার মেনু থেকে {app} বেছে নিন।",
+      "lookupFailed": "আপনার আমন্ত্রণের লিঙ্ক লোড করা যায়নি।"
     }
   },
   {
@@ -1047,7 +1070,8 @@
       "share": "شیئر کریں",
       "shareFailed": "ایپ نہیں کھل رہی۔ اس کے بجائے لنک کاپی کریں۔",
       "paste": "دعوت نامہ کاپی ہو گیا ہے۔ اسے {app} پر اپنی چیٹ میں پیسٹ کریں۔",
-      "choose": "شیئر مینو سے {app} منتخب کریں۔"
+      "choose": "شیئر مینو سے {app} منتخب کریں۔",
+      "lookupFailed": "آپ کی دعوت کا لنک لوڈ نہیں ہو سکا۔"
     }
   },
   {
@@ -1090,7 +1114,8 @@
       "share": "Delen",
       "shareFailed": "Kan de app niet openen. Kopieer in plaats daarvan de link.",
       "paste": "Uitnodiging gekopieerd. Plak deze in je chat op {app}.",
-      "choose": "Kies {app} in het deelmenu."
+      "choose": "Kies {app} in het deelmenu.",
+      "lookupFailed": "We konden je uitnodigingslink niet laden."
     }
   },
   {
@@ -1135,7 +1160,8 @@
       "share": "שיתוף",
       "shareFailed": "לא ניתן לפתוח את האפליקציה. אפשר להעתיק את הקישור במקום זאת.",
       "paste": "ההזמנה הועתקה. יש להדביק אותה בצ׳אט שלך ב־{app}.",
-      "choose": "יש לבחור את {app} בתפריט השיתוף."
+      "choose": "יש לבחור את {app} בתפריט השיתוף.",
+      "lookupFailed": "לא ניתן היה לטעון את קישור ההזמנה שלך."
     }
   },
   {
@@ -1178,7 +1204,8 @@
       "share": "Distribuie",
       "shareFailed": "Aplicația nu poate fi deschisă. Copiază linkul în schimb.",
       "paste": "Invitația a fost copiată. Lipește-o în conversația ta din {app}.",
-      "choose": "Alege {app} din meniul de distribuire."
+      "choose": "Alege {app} din meniul de distribuire.",
+      "lookupFailed": "Nu am putut încărca linkul tău de invitație."
     }
   },
   {
@@ -1221,7 +1248,8 @@
       "share": "Sdílet",
       "shareFailed": "Aplikaci nelze otevřít. Místo toho zkopírujte odkaz.",
       "paste": "Pozvánka byla zkopírována. Vložte ji do chatu v aplikaci {app}.",
-      "choose": "V nabídce sdílení vyberte {app}."
+      "choose": "V nabídce sdílení vyberte {app}.",
+      "lookupFailed": "Nepodařilo se načíst váš zvací odkaz."
     }
   },
   {
@@ -1264,7 +1292,8 @@
       "share": "Dela",
       "shareFailed": "Det går inte att öppna appen. Kopiera länken i stället.",
       "paste": "Inbjudan har kopierats. Klistra in den i din chatt på {app}.",
-      "choose": "Välj {app} i delningsmenyn."
+      "choose": "Välj {app} i delningsmenyn.",
+      "lookupFailed": "Det gick inte att läsa in din inbjudningslänk."
     }
   },
   {
@@ -1307,7 +1336,8 @@
       "share": "ចែករំលែក",
       "shareFailed": "មិនអាចបើកកម្មវិធីបានទេ។ សូមចម្លងតំណជំនួសវិញ។",
       "paste": "បានចម្លងសារអញ្ជើញហើយ។ សូមបិទភ្ជាប់វាក្នុងការជជែករបស់អ្នកនៅលើ {app}។",
-      "choose": "សូមជ្រើសរើស {app} ក្នុងម៉ឺនុយចែករំលែក។"
+      "choose": "សូមជ្រើសរើស {app} ក្នុងម៉ឺនុយចែករំលែក។",
+      "lookupFailed": "មិនអាចផ្ទុកតំណអញ្ជើញរបស់អ្នកបានទេ។"
     }
   },
   {
@@ -1350,7 +1380,8 @@
       "share": "ແຊຣ໌",
       "shareFailed": "ເປີດແອັບບໍ່ໄດ້. ກະລຸນາສຳເນົາລິ້ງແທນ.",
       "paste": "ສຳເນົາຄຳເຊີນແລ້ວ. ວາງຄຳເຊີນໃສ່ແຊັດຂອງທ່ານໃນ {app}.",
-      "choose": "ເລືອກ {app} ໃນເມນູແຊຣ໌."
+      "choose": "ເລືອກ {app} ໃນເມນູແຊຣ໌.",
+      "lookupFailed": "ໂຫຼດລິ້ງຄຳເຊີນຂອງທ່ານບໍ່ໄດ້."
     }
   },
   {
@@ -1393,7 +1424,8 @@
       "share": "မျှဝေမည်",
       "shareFailed": "အက်ပ်ကို ဖွင့်၍မရပါ။ ယင်းအစား လင့်ခ်ကို ကူးယူပါ။",
       "paste": "ဖိတ်စာကို ကူးယူပြီးပါပြီ။ {app} ရှိ သင့်ချတ်ထဲတွင် ကူးထည့်ပါ။",
-      "choose": "မျှဝေရန် မီနူးတွင် {app} ကို ရွေးပါ။"
+      "choose": "မျှဝေရန် မီနူးတွင် {app} ကို ရွေးပါ။",
+      "lookupFailed": "သင့်ရဲ့ ဖိတ်ခေါ်လင့်ခ်ကို ရယူလို့ မရခဲ့ပါဘူး။"
     }
   },
   {
@@ -1436,7 +1468,8 @@
       "share": "பகிர்",
       "shareFailed": "செயலியைத் திறக்க முடியவில்லை. அதற்குப் பதிலாக இணைப்பை நகலெடுக்கவும்.",
       "paste": "அழைப்பு நகலெடுக்கப்பட்டது. அதை {app} செயலியில் உங்கள் அரட்டையில் ஒட்டவும்.",
-      "choose": "பகிர்வு மெனுவில் {app} என்பதைத் தேர்ந்தெடுக்கவும்."
+      "choose": "பகிர்வு மெனுவில் {app} என்பதைத் தேர்ந்தெடுக்கவும்.",
+      "lookupFailed": "உங்கள் அழைப்பு இணைப்பை ஏற்ற முடியவில்லை."
     }
   },
   {
@@ -1479,7 +1512,8 @@
       "share": "షేర్ చేయండి",
       "shareFailed": "యాప్ తెరవడం సాధ్యం కాలేదు. బదులుగా లింక్ కాపీ చేయండి.",
       "paste": "ఆహ్వానం కాపీ అయింది. దాన్ని {app}లోని మీ చాట్‌లో పేస్ట్ చేయండి.",
-      "choose": "షేర్ మెనూలో {app} యాప్‌ను ఎంచుకోండి."
+      "choose": "షేర్ మెనూలో {app} యాప్‌ను ఎంచుకోండి.",
+      "lookupFailed": "మీ ఆహ్వాన లింక్‌ను లోడ్ చేయలేకపోయాం."
     }
   },
   {
@@ -1522,7 +1556,8 @@
       "share": "शेअर करा",
       "shareFailed": "ॲप उघडता येत नाही. त्याऐवजी लिंक कॉपी करा.",
       "paste": "आमंत्रण कॉपी केले आहे. ते {app} मधील तुमच्या चॅटमध्ये पेस्ट करा.",
-      "choose": "शेअर मेनूमधून {app} निवडा."
+      "choose": "शेअर मेनूमधून {app} निवडा.",
+      "lookupFailed": "तुमच्या आमंत्रणाची लिंक लोड करता आली नाही."
     }
   },
   {
@@ -1565,7 +1600,8 @@
       "share": "શેર કરો",
       "shareFailed": "ઍપ ખોલી શકાતી નથી. તેના બદલે લિંક કૉપિ કરો.",
       "paste": "આમંત્રણ કૉપિ થઈ ગયું છે. તેને {app} પરની તમારી ચૅટમાં પેસ્ટ કરો.",
-      "choose": "શેર મેનૂમાંથી {app} પસંદ કરો."
+      "choose": "શેર મેનૂમાંથી {app} પસંદ કરો.",
+      "lookupFailed": "તમારા આમંત્રણની લિંક લોડ કરી શકાઈ નહીં."
     }
   },
   {
@@ -1608,7 +1644,8 @@
       "share": "ਸਾਂਝਾ ਕਰੋ",
       "shareFailed": "ਐਪ ਨਹੀਂ ਖੁੱਲ੍ਹ ਰਹੀ। ਇਸ ਦੀ ਥਾਂ ਲਿੰਕ ਕਾਪੀ ਕਰੋ।",
       "paste": "ਸੱਦਾ ਕਾਪੀ ਹੋ ਗਿਆ ਹੈ। ਇਸ ਨੂੰ {app} ’ਤੇ ਆਪਣੀ ਚੈਟ ਵਿੱਚ ਪੇਸਟ ਕਰੋ।",
-      "choose": "ਸਾਂਝਾ ਕਰਨ ਵਾਲੇ ਮੀਨੂ ਵਿੱਚੋਂ {app} ਚੁਣੋ।"
+      "choose": "ਸਾਂਝਾ ਕਰਨ ਵਾਲੇ ਮੀਨੂ ਵਿੱਚੋਂ {app} ਚੁਣੋ।",
+      "lookupFailed": "ਤੁਹਾਡੇ ਸੱਦੇ ਦਾ ਲਿੰਕ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕਿਆ।"
     }
   },
   {
@@ -1651,7 +1688,8 @@
       "share": "सेयर गर्नुहोस्",
       "shareFailed": "एप खोल्न सकिएन। यसको सट्टा लिङ्क कपी गर्नुहोस्।",
       "paste": "निमन्त्रणा कपी गरियो। यसलाई {app} मा आफ्नो च्याटमा पेस्ट गर्नुहोस्।",
-      "choose": "सेयर मेनुबाट {app} छान्नुहोस्।"
+      "choose": "सेयर मेनुबाट {app} छान्नुहोस्।",
+      "lookupFailed": "तपाईंको निम्तोको लिङ्क लोड गर्न सकिएन।"
     }
   },
   {
@@ -1694,7 +1732,8 @@
       "share": "බෙදාගන්න",
       "shareFailed": "යෙදුම විවෘත කළ නොහැක. ඒ වෙනුවට සබැඳිය පිටපත් කරන්න.",
       "paste": "ආරාධනාව පිටපත් කළා. එය {app} හි ඔබේ කතාබහට අලවන්න.",
-      "choose": "බෙදාගැනීමේ මෙනුවෙන් {app} තෝරන්න."
+      "choose": "බෙදාගැනීමේ මෙනුවෙන් {app} තෝරන්න.",
+      "lookupFailed": "ඔබේ ආරාධනා සබැඳිය ලබා ගත නොහැකි විය."
     }
   },
   {
@@ -1737,7 +1776,8 @@
       "share": "Del",
       "shareFailed": "Appen kan ikke åbnes. Kopiér linket i stedet.",
       "paste": "Invitationen er kopieret. Indsæt den i din chat på {app}.",
-      "choose": "Vælg {app} i delingsmenuen."
+      "choose": "Vælg {app} i delingsmenuen.",
+      "lookupFailed": "Dit invitationslink kunne ikke indlæses."
     }
   },
   {
@@ -1783,7 +1823,8 @@
       "share": "Del",
       "shareFailed": "Kan ikke åpne appen. Kopier lenken i stedet.",
       "paste": "Invitasjonen er kopiert. Lim den inn i chatten din på {app}.",
-      "choose": "Velg {app} i delingsmenyen."
+      "choose": "Velg {app} i delingsmenyen.",
+      "lookupFailed": "Kunne ikke laste inn invitasjonslenken din."
     }
   },
   {
@@ -1826,7 +1867,8 @@
       "share": "Jaa",
       "shareFailed": "Sovellusta ei voi avata. Kopioi sen sijaan linkki.",
       "paste": "Kutsu on kopioitu. Liitä se keskusteluusi sovelluksessa {app}.",
-      "choose": "Valitse jakovalikosta {app}."
+      "choose": "Valitse jakovalikosta {app}.",
+      "lookupFailed": "Kutsulinkkiäsi ei voitu ladata."
     }
   },
   {
@@ -1869,7 +1911,8 @@
       "share": "Κοινοποίηση",
       "shareFailed": "Η εφαρμογή δεν ανοίγει. Εναλλακτικά, αντιγράψτε τον σύνδεσμο.",
       "paste": "Η πρόσκληση αντιγράφηκε. Επικολλήστε τη στη συνομιλία σας στην εφαρμογή {app}.",
-      "choose": "Επιλέξτε την εφαρμογή {app} από το μενού κοινοποίησης."
+      "choose": "Επιλέξτε την εφαρμογή {app} από το μενού κοινοποίησης.",
+      "lookupFailed": "Δεν ήταν δυνατή η φόρτωση του συνδέσμου πρόσκλησής σου."
     }
   },
   {
@@ -1912,7 +1955,8 @@
       "share": "Megosztás",
       "shareFailed": "Nem lehet megnyitni az alkalmazást. Másold ki inkább a linket.",
       "paste": "A meghívót a vágólapra másoltuk. Illeszd be a beszélgetésedbe a(z) {app} alkalmazásban.",
-      "choose": "A megosztási menüben válaszd a(z) {app} lehetőséget."
+      "choose": "A megosztási menüben válaszd a(z) {app} lehetőséget.",
+      "lookupFailed": "Nem sikerült betölteni a meghívódhoz tartozó hivatkozást."
     }
   },
   {
@@ -1955,7 +1999,8 @@
       "share": "Споделяне",
       "shareFailed": "Приложението не може да се отвори. Вместо това копирайте връзката.",
       "paste": "Поканата е копирана. Поставете я в чата си в {app}.",
-      "choose": "Изберете {app} от менюто за споделяне."
+      "choose": "Изберете {app} от менюто за споделяне.",
+      "lookupFailed": "Връзката ти за покана не можа да се зареди."
     }
   },
   {
@@ -1998,7 +2043,8 @@
       "share": "Podijeli",
       "shareFailed": "Aplikacija se ne može otvoriti. Umjesto toga kopirajte poveznicu.",
       "paste": "Pozivnica je kopirana. Zalijepite je u razgovor u aplikaciji {app}.",
-      "choose": "U izborniku za dijeljenje odaberite {app}."
+      "choose": "U izborniku za dijeljenje odaberite {app}.",
+      "lookupFailed": "Nismo uspjeli učitati tvoju poveznicu za pozivanje."
     }
   },
   {
@@ -2041,7 +2087,8 @@
       "share": "Подели",
       "shareFailed": "Није могуће отворити апликацију. Уместо тога копирајте линк.",
       "paste": "Позивница је копирана. Налепите је у ћаскање у апликацији {app}.",
-      "choose": "У менију за дељење изаберите {app}."
+      "choose": "У менију за дељење изаберите {app}.",
+      "lookupFailed": "Нисмо успели да учитамо ваш линк за позивање."
     }
   },
   {
@@ -2084,7 +2131,8 @@
       "share": "Zdieľať",
       "shareFailed": "Aplikáciu sa nepodarilo otvoriť. Namiesto toho skopírujte odkaz.",
       "paste": "Pozvánka bola skopírovaná. Prilepte ju do četu v aplikácii {app}.",
-      "choose": "V ponuke zdieľania vyberte {app}."
+      "choose": "V ponuke zdieľania vyberte {app}.",
+      "lookupFailed": "Nepodarilo sa načítať váš pozývací odkaz."
     }
   },
   {
@@ -2127,7 +2175,8 @@
       "share": "Deli",
       "shareFailed": "Aplikacije ni mogoče odpreti. Namesto tega kopirajte povezavo.",
       "paste": "Povabilo je kopirano. Prilepite ga v klepet v aplikaciji {app}.",
-      "choose": "V meniju za deljenje izberite {app}."
+      "choose": "V meniju za deljenje izberite {app}.",
+      "lookupFailed": "Vaše povezave za povabilo ni bilo mogoče naložiti."
     }
   },
   {
@@ -2170,7 +2219,8 @@
       "share": "Shiriki",
       "shareFailed": "Imeshindikana kufungua programu. Badala yake, nakili kiungo.",
       "paste": "Mwaliko umenakiliwa. Ubandike kwenye gumzo lako katika {app}.",
-      "choose": "Chagua {app} kwenye menyu ya kushiriki."
+      "choose": "Chagua {app} kwenye menyu ya kushiriki.",
+      "lookupFailed": "Hatukuweza kupata kiungo chako cha mwaliko."
     }
   },
   {
@@ -2213,7 +2263,8 @@
       "share": "Raba",
       "shareFailed": "An kasa buɗe manhajar. A maimakon haka, a kwafi mahaɗin.",
       "paste": "An kwafi gayyatar. A liƙa ta a cikin tattaunawarku a {app}.",
-      "choose": "A zaɓi {app} daga jerin zaɓuɓɓukan rabawa."
+      "choose": "A zaɓi {app} daga jerin zaɓuɓɓukan rabawa.",
+      "lookupFailed": "An kasa samo mahaɗin gayyatarku."
     }
   },
   {
@@ -2256,7 +2307,8 @@
       "share": "Ṣàjọpín",
       "shareFailed": "Kò ṣeé ṣí ohun èlò náà. Ṣe àdàkọ ìjápọ̀ náà dípò rẹ̀.",
       "paste": "A ti ṣe àdàkọ ìkésíni náà. Lẹ̀ ẹ́ mọ́ inú ìfọ̀rọ̀wérọ̀ rẹ lórí {app}.",
-      "choose": "Yan {app} nínú àkójọ àṣàyàn ìṣàjọpín."
+      "choose": "Yan {app} nínú àkójọ àṣàyàn ìṣàjọpín.",
+      "lookupFailed": "A kò lè gba ìjápọ̀ ìkésíni rẹ."
     }
   },
   {
@@ -2299,7 +2351,8 @@
       "share": "Kekọrịta",
       "shareFailed": "Enweghị ike imepe ngwa ahụ. Detuo njikọ ahụ kama.",
       "paste": "E detuola akwụkwọ ịkpọ òkù ahụ. Mado ya na nkata gị na {app}.",
-      "choose": "Họrọ {app} na menu nkekọrịta."
+      "choose": "Họrọ {app} na menu nkekọrịta.",
+      "lookupFailed": "E nweghị ike ịnweta njikọ òkù gị."
     }
   },
   {
@@ -2342,7 +2395,8 @@
       "share": "አጋራ",
       "shareFailed": "መተግበሪያውን መክፈት አልተቻለም። በምትኩ አገናኙን ይቅዱ።",
       "paste": "ግብዣው ተቀድቷል። በ{app} ላይ ባለው ውይይትዎ ውስጥ ይለጥፉት።",
-      "choose": "ከማጋሪያ ምናሌው ውስጥ {app}ን ይምረጡ።"
+      "choose": "ከማጋሪያ ምናሌው ውስጥ {app}ን ይምረጡ።",
+      "lookupFailed": "የግብዣ አገናኝዎን ማምጣት አልተቻለም።"
     }
   },
   {
@@ -2385,7 +2439,8 @@
       "share": "Yabelana",
       "shareFailed": "Uhlelo lokusebenza aluvuleki. Kunalokho, kopisha isixhumanisi.",
       "paste": "Isimemo sikopishiwe. Sinamathisele engxoxweni yakho ku-{app}.",
-      "choose": "Khetha i-{app} kumenyu yokwabelana."
+      "choose": "Khetha i-{app} kumenyu yokwabelana.",
+      "lookupFailed": "Asikwazanga ukuthola isixhumanisi sakho sesimemo."
     }
   },
   {
@@ -2428,7 +2483,8 @@
       "share": "Deel",
       "shareFailed": "Die toepassing kan nie oopgemaak word nie. Kopieer eerder die skakel.",
       "paste": "Uitnodiging gekopieer. Plak dit in jou klets in {app}.",
-      "choose": "Kies {app} in die deelkieslys."
+      "choose": "Kies {app} in die deelkieslys.",
+      "lookupFailed": "Kon nie jou uitnodigingskakel laai nie."
     }
   },
   {
@@ -2471,7 +2527,8 @@
       "share": "Wadaag",
       "shareFailed": "Lama furi karo abka. Beddelkeeda koobiyee xiriiriyaha.",
       "paste": "Casuumadda waa la koobiyeeyay. Ku dheji wada sheekaysigaaga ku jira {app}.",
-      "choose": "Ka dooro {app} liiska wadaagista."
+      "choose": "Ka dooro {app} liiska wadaagista.",
+      "lookupFailed": "Waa la heli waayay xiriiriyaha casuumaaddaada."
     }
   },
   {
@@ -2514,7 +2571,8 @@
       "share": "Sangiza",
       "shareFailed": "Porogaramu ntiyafungutse. Ahubwo koporora ihuza.",
       "paste": "Ubutumire bwakoporowe. Bwomeke mu kiganiro cyawe kuri {app}.",
-      "choose": "Hitamo {app} muri meni yo gusangiza."
+      "choose": "Hitamo {app} muri meni yo gusangiza.",
+      "lookupFailed": "Ntibyashobotse kubona ihuza ry’ubutumire bwawe."
     }
   },
   {
@@ -2557,7 +2615,8 @@
       "share": "Qoodi",
       "shareFailed": "Appii banuun hin danda'amne. Bakka isaa geessituu garagalchi.",
       "paste": "Ergaan affeerraa garagalfameera. Haasaa kee {app} irratti gaggeessitu keessatti maxxansi.",
-      "choose": "Baafata qooduu keessaa {app} filadhu."
+      "choose": "Baafata qooduu keessaa {app} filadhu.",
+      "lookupFailed": "Geessituu affeerraa kee argachuun hin danda’amne."
     }
   },
   {
@@ -2600,7 +2659,8 @@
       "share": "Бөлісу",
       "shareFailed": "Қолданбаны ашу мүмкін болмады. Оның орнына сілтемені көшіріп алыңыз.",
       "paste": "Шақыру көшірілді. Оны {app} қолданбасындағы чатыңызға қойыңыз.",
-      "choose": "Бөлісу мәзірінен {app} қолданбасын таңдаңыз."
+      "choose": "Бөлісу мәзірінен {app} қолданбасын таңдаңыз.",
+      "lookupFailed": "Шақыру сілтемеңізді жүктеу мүмкін болмады."
     }
   },
   {
@@ -2643,7 +2703,8 @@
       "share": "Ulashish",
       "shareFailed": "Ilovani ochib bo‘lmadi. Uning o‘rniga havoladan nusxa oling.",
       "paste": "Taklifnomadan nusxa olindi. Uni {app} ilovasidagi chatingizga joylang.",
-      "choose": "Ulashish menyusidan {app} ilovasini tanlang."
+      "choose": "Ulashish menyusidan {app} ilovasini tanlang.",
+      "lookupFailed": "Taklifnoma havolangizni yuklab bo‘lmadi."
     }
   },
   {
@@ -2686,7 +2747,8 @@
       "share": "Paylaş",
       "shareFailed": "Tətbiqi açmaq mümkün olmadı. Əvəzində keçidi kopyalayın.",
       "paste": "Dəvət kopyalandı. Onu {app} tətbiqindəki söhbətinizə yapışdırın.",
-      "choose": "Paylaşma menyusundan {app} tətbiqini seçin."
+      "choose": "Paylaşma menyusundan {app} tətbiqini seçin.",
+      "lookupFailed": "Dəvət keçidinizi yükləmək mümkün olmadı."
     }
   },
   {
@@ -2729,7 +2791,8 @@
       "share": "გაზიარება",
       "shareFailed": "აპი ვერ გაიხსნა. ამის ნაცვლად დააკოპირეთ ბმული.",
       "paste": "მოწვევა დაკოპირდა. ჩასვით ის {app}-ის ჩატში.",
-      "choose": "გაზიარების მენიუში აირჩიეთ {app}."
+      "choose": "გაზიარების მენიუში აირჩიეთ {app}.",
+      "lookupFailed": "თქვენი მოწვევის ბმულის ჩატვირთვა ვერ მოხერხდა."
     }
   },
   {
@@ -2772,7 +2835,8 @@
       "share": "Կիսվել",
       "shareFailed": "Չհաջողվեց բացել հավելվածը։ Փոխարենը պատճենեք հղումը։",
       "paste": "Հրավերը պատճենվել է։ Տեղադրեք այն {app} հավելվածի ձեր զրույցում։",
-      "choose": "«Կիսվել» ընտրացանկում ընտրեք {app}։"
+      "choose": "«Կիսվել» ընտրացանկում ընտրեք {app}։",
+      "lookupFailed": "Չհաջողվեց բեռնել ձեր հրավերի հղումը։"
     }
   },
   {
@@ -2815,7 +2879,8 @@
       "share": "Хуваалцах",
       "shareFailed": "Аппыг нээх боломжгүй байна. Оронд нь холбоосыг хуулна уу.",
       "paste": "Урилгыг хууллаа. {app} апп дахь чатдаа буулгана уу.",
-      "choose": "Хуваалцах цэснээс {app} аппыг сонгоно уу."
+      "choose": "Хуваалцах цэснээс {app} аппыг сонгоно уу.",
+      "lookupFailed": "Таны урилгын холбоосыг ачаалж чадсангүй."
     }
   },
   {
@@ -2858,7 +2923,8 @@
       "share": "ಹಂಚಿಕೊಳ್ಳಿ",
       "shareFailed": "ಅಪ್ಲಿಕೇಶನ್ ತೆರೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಬದಲಿಗೆ ಲಿಂಕ್ ನಕಲಿಸಿ.",
       "paste": "ಆಹ್ವಾನವನ್ನು ನಕಲಿಸಲಾಗಿದೆ. ಅದನ್ನು {app} ಅಪ್ಲಿಕೇಶನ್‌ನಲ್ಲಿರುವ ನಿಮ್ಮ ಚಾಟ್‌ನಲ್ಲಿ ಅಂಟಿಸಿ.",
-      "choose": "ಹಂಚಿಕೆ ಮೆನುವಿನಲ್ಲಿ {app} ಅನ್ನು ಆಯ್ಕೆಮಾಡಿ."
+      "choose": "ಹಂಚಿಕೆ ಮೆನುವಿನಲ್ಲಿ {app} ಅನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
+      "lookupFailed": "ನಿಮ್ಮ ಆಹ್ವಾನದ ಲಿಂಕ್ ಅನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
     }
   },
   {
@@ -2901,7 +2967,8 @@
       "share": "പങ്കിടുക",
       "shareFailed": "ആപ്പ് തുറക്കാനാകുന്നില്ല. പകരം ലിങ്ക് പകർത്തുക.",
       "paste": "ക്ഷണം പകർത്തി. അത് {app} ആപ്പിലെ നിങ്ങളുടെ ചാറ്റിൽ ഒട്ടിക്കുക.",
-      "choose": "പങ്കിടൽ മെനുവിൽ നിന്ന് {app} തിരഞ്ഞെടുക്കുക."
+      "choose": "പങ്കിടൽ മെനുവിൽ നിന്ന് {app} തിരഞ്ഞെടുക്കുക.",
+      "lookupFailed": "നിങ്ങളുടെ ക്ഷണ ലിങ്ക് ലോഡ് ചെയ്യാനായില്ല."
     }
   },
   {
@@ -2944,7 +3011,8 @@
       "share": "Comparteix",
       "shareFailed": "No es pot obrir l’aplicació. Copia l’enllaç com a alternativa.",
       "paste": "S’ha copiat la invitació. Enganxa-la al teu xat de {app}.",
-      "choose": "Tria {app} al menú per compartir."
+      "choose": "Tria {app} al menú per compartir.",
+      "lookupFailed": "No s’ha pogut carregar el teu enllaç d’invitació."
     }
   },
   {
@@ -2987,7 +3055,8 @@
       "share": "شریکول",
       "shareFailed": "اپ نه پرانیستل کېږي. پر ځای یې لینک کاپي کړئ.",
       "paste": "بلنه کاپي شوه. په {app} کې یې په خپل چټ کې پیسټ کړئ.",
-      "choose": "د شریکولو له مېنو څخه {app} وټاکئ."
+      "choose": "د شریکولو له مېنو څخه {app} وټاکئ.",
+      "lookupFailed": "موږ ونه شو کړای ستاسو د بلنې لینک ترلاسه کړو."
     }
   }
 ]

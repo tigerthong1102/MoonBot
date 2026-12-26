@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import registry from "./localization/registry.json";
-import { friendDownloadUrl, inviteEdition, inviteLanguages } from "./friend-invite";
+import registry from "../../shared/localization/registry.json";
+import { friendDownloadUrl, inviteEdition, inviteLanguages } from "../../shared/friend-invite";
 
 it("keeps the invitation pack aligned with all editions, including the unshipped app languages", () => {
   const en = inviteEdition("en").strings;
@@ -13,6 +13,7 @@ it("keeps the invitation pack aligned with all editions, including the unshipped
     expect(row).toMatchObject({ id, tag, native, dir, aliases });
     expect(Object.keys(row.strings)).toEqual(Object.keys(en));
     expect(row.apps.length).toBeGreaterThan(0);
+    expect(row.strings.lookupFailed).not.toBe(row.strings.failed);
     expect(friendDownloadUrl(id)).toBe(`https://startupbot.ai/${id === "zh" ? "zh-cn" : id}/download/`);
     for (const key of Object.keys(en) as (keyof typeof en)[]) {
       const text = row.strings[key];
@@ -26,15 +27,15 @@ it("keeps the invitation pack aligned with all editions, including the unshipped
 });
 
 it("bundles the exact reviewed invitation catalog in Android", () => {
-  const source = readFileSync(new URL("./friend-invites/invitations.json", import.meta.url));
-  const bundled = readFileSync(new URL("../android/app/src/main/assets/invitations.json", import.meta.url));
+  const source = readFileSync(new URL("../../shared/friend-invites/invitations.json", import.meta.url));
+  const bundled = readFileSync(new URL("../../android/app/src/main/assets/invitations.json", import.meta.url));
   expect(bundled.equals(source)).toBe(true);
 });
 
 it("uses the Messages recipient language label in all active and staged editions", () => {
   for (const { id, strings } of inviteLanguages) {
-    const active = new URL(`../src/locales/${id}.json`, import.meta.url);
-    const staged = new URL(`../localization/messages/${id}.json`, import.meta.url);
+    const active = new URL(`./${id}.json`, import.meta.url);
+    const staged = new URL(`../../localization/messages/${id}.json`, import.meta.url);
     const messages = existsSync(active)
       ? JSON.parse(readFileSync(active, "utf8"))
       : JSON.parse(readFileSync(staged, "utf8")).desktop;
@@ -43,8 +44,8 @@ it("uses the Messages recipient language label in all active and staged editions
 });
 
 it("uses all 69 Messages descriptions, signup actions and optional code labels", async () => {
-  const {default: copy} = await import("../cloudflare/control-plane/src/inbox-invitation-copy.json");
-  const {default: labels} = await import("../cloudflare/startupbot-accounts/referral-text.json");
+  const {default: copy} = await import("../../cloudflare/control-plane/src/inbox-invitation-copy.json");
+  const {default: labels} = await import("../../cloudflare/startupbot-accounts/referral-text.json");
   expect(Object.keys(labels)).toEqual(registry.map(row => row.id));
   for (const row of inviteLanguages) {
     const id = row.id as keyof typeof labels;

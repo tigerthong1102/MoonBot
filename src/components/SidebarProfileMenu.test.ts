@@ -342,6 +342,7 @@ describe("profileMenuItems", () => {
       const items = build({ simple, invite, inviteFriend });
       const at = items.findIndex(item => item.key === "invite-friends");
       expect(items[at].label).toBe("Invite friends");
+      expect(renderToStaticMarkup(items[at].icon)).toContain("lucide-friend-spark");
       expect(items[at + 1].key).toBe("settings");
       items[at].onSelect();
       expect(inviteFriend).toHaveBeenCalledOnce();

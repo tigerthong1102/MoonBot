@@ -2,6 +2,26 @@ import CompanionCore
 import MessageUI
 import SwiftUI
 
+struct FriendSpark: Shape {
+    func path(in rect: CGRect) -> Path {
+        var icon = Path()
+        icon.addEllipse(in: CGRect(x: 5.25, y: 3.75, width: 7.5, height: 7.5))
+        icon.move(to: CGPoint(x: 2.5, y: 20.5))
+        icon.addCurve(to: CGPoint(x: 9, y: 14.4), control1: CGPoint(x: 2.5, y: 16.8), control2: CGPoint(x: 5.3, y: 14.4))
+        icon.addCurve(to: CGPoint(x: 15.5, y: 20.5), control1: CGPoint(x: 12.7, y: 14.4), control2: CGPoint(x: 15.5, y: 16.8))
+        icon.move(to: CGPoint(x: 18.5, y: 6.5))
+        icon.addQuadCurve(to: CGPoint(x: 22, y: 11), control: CGPoint(x: 19, y: 10.25))
+        icon.addQuadCurve(to: CGPoint(x: 18.5, y: 15.5), control: CGPoint(x: 19, y: 11.75))
+        icon.addQuadCurve(to: CGPoint(x: 15, y: 11), control: CGPoint(x: 18, y: 11.75))
+        icon.addQuadCurve(to: CGPoint(x: 18.5, y: 6.5), control: CGPoint(x: 18, y: 10.25))
+        icon.closeSubpath()
+        let scale = min(rect.width, rect.height) / 24
+        return icon.strokedPath(StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round))
+            .applying(CGAffineTransform(translationX: rect.midX - 12 * scale, y: rect.midY - 12 * scale)
+                .scaledBy(x: scale, y: scale))
+    }
+}
+
 struct FriendInvitation: Decodable, Identifiable {
     let id, tag, native, dir: String
     let aliases, apps: [String]
@@ -84,7 +104,7 @@ struct FriendInviteView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                Image(systemName: "paperplane.fill").font(.largeTitle).foregroundStyle(.white)
+                Image("StartupBotLogo").resizable().scaledToFit().frame(width: 64, height: 64)
                     .frame(maxWidth: .infinity, minHeight: 92).background(.blue.gradient, in: RoundedRectangle(cornerRadius: 18))
                     .accessibilityHidden(true)
                     .overlay(alignment: direction == .rightToLeft ? .topTrailing : .topLeading) {
@@ -98,7 +118,7 @@ struct FriendInviteView: View {
                     emailForm
                     Divider()
                     if failedLookup {
-                        Text(verbatim: ui["failed"])
+                        Text(verbatim: ui["lookupFailed"])
                         Button("Retry") { loading = true; attempt += 1 }
                     } else if !loading { shareOptions }
                 }

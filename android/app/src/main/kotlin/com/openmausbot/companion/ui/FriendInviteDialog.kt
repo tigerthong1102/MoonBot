@@ -92,7 +92,7 @@ internal fun InviteFriendsButton(session: Session, connectionId: String?) {
     val rows = remember { Invitation.load(context) }
     val ui = Invitation.resolve(rows, LocalResources.current.configuration.locales[0].toLanguageTag())
     var opened by remember(connectionId) { mutableStateOf(false) }
-    SettingsButton(ui["menu"]) { opened = true }
+    SettingsButton(ui["menu"], icon = R.drawable.friend_spark) { opened = true }
     if (opened) InviteDialog(session, connectionId, rows, ui) { opened = false }
 }
 
@@ -223,7 +223,7 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                     else if (result.isNotEmpty()) Text(ui[result])
                     HorizontalDivider()
                     if (failedLookup) {
-                        Text(ui["failed"])
+                        Text(ui["lookupFailed"])
                         TextButton(onClick = { loading = true; attempt++ }) { Text(context.getString(R.string.ui_retry)) }
                     } else if (!loading) ShareInvitation(letter, ui, referral)
                 }

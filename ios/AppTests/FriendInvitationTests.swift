@@ -7,6 +7,8 @@ final class FriendInvitationTests: XCTestCase {
         for row in FriendInvitation.all {
             XCTAssertEqual(FriendInvitation.resolve(row.tag)?.id, row.id)
             XCTAssertFalse(row["draftSubject"].isEmpty)
+            XCTAssertFalse(row["lookupFailed"].isEmpty)
+            XCTAssertNotEqual(row["lookupFailed"], row["failed"])
             XCTAssertTrue(row.message.hasSuffix(row.download))
             let code = "1234567890abcdef01234567"
             XCTAssertTrue(row.message(code).hasSuffix("https://app.startupbot.ai/invite/\(code)/\(row.id)"))

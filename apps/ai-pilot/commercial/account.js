@@ -1152,8 +1152,6 @@ async function refresh(checkedUpgrade) {
   const ref = el("referral");
   ref.replaceChildren();
   ref.parentElement.hidden = a.environment === "live" && !a.code && !a.referrals.length;
-  // Keep old checkout referrals redeemable. Show only the account invitation
-  // link when the current billing policy accepts it.
   if (a.code) node(ref, "p", /^[a-f0-9]{24}$/.test(a.friendCode)
     ? "https://app.startupbot.ai/invite/" + a.friendCode + "/" + t("vi", "en")
     : location.origin + "/?ref=" + a.code);

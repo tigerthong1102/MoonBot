@@ -237,7 +237,10 @@ it("keeps signed-in shares unavailable until a failed code lookup succeeds on re
   const friendCode = vi.fn().mockRejectedValueOnce(Error("offline")).mockResolvedValue("ab".repeat(12));
   vi.stubGlobal("ogb", { personalAccount: { inviteFriend: send, friendCode }, openExternal });
   await show();
-  expect(document.body.textContent).not.toContain(inviteEdition("en").strings.copy);
+  const { strings } = inviteEdition("en");
+  expect(document.body.textContent).toContain(strings.lookupFailed);
+  expect(document.body.textContent).not.toContain(strings.failed);
+  expect(document.body.textContent).not.toContain(strings.copy);
   expect(document.querySelector("bdi")).toBeNull();
   await act(async () => button("Retry").click());
   expect(friendCode).toHaveBeenCalledTimes(2);

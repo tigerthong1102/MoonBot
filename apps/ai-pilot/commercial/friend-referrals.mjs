@@ -22,6 +22,7 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
         g.payment, c.eligible, c.amount, c.state, c.releaseAt, c.policy
       FROM ai_friend_profiles f LEFT JOIN ai_friend_profiles a ON a.code=f.invitedBy
       LEFT JOIN grants g ON g.owner=f.owner
+        AND EXISTS (SELECT 1 FROM ai_periods p WHERE p.grantId=g.id)
       LEFT JOIN ai_commissions c ON c.payment=g.payment AND c.policy=f.policy
       WHERE f.invitedBy IS NOT NULL;
   `);

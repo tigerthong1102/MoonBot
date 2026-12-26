@@ -96,7 +96,7 @@ export function commissions({ ledger, get, run, audit }) {
   function accrue(buyer, payment, plan) {
     requireValid(db.isTransaction);
     const row = get(
-      `SELECT r.policy,r.basisPoints,coalesce(k.owner,a.owner) AS owner FROM opc_referrals r
+      `SELECT r.policy,r.basisPoints,coalesce(k.owner,a.owner) AS owner,r.code IS NULL AS friend FROM opc_referrals r
       LEFT JOIN opc_referral_codes k ON k.code=r.code
       LEFT JOIN ai_friend_profiles f ON f.owner=r.buyer AND f.policy=r.policy AND r.code IS NULL
       LEFT JOIN ai_friend_profiles a ON a.code=f.invitedBy
@@ -106,7 +106,10 @@ export function commissions({ ledger, get, run, audit }) {
     if (!row) return;
     const terms = policy(row.policy);
     requireValid(row.owner !== buyer && row.basisPoints === terms.basisPoints);
-    const ordinal = get("SELECT count(*) AS n FROM grants WHERE owner=?", buyer).n;
+    // A free mobile trial creates a grant, but never a paid AI period.
+    const ordinal = row.friend
+      ? get("SELECT count(*) AS n FROM grants g JOIN ai_periods p ON p.grantId=g.id WHERE g.owner=?", buyer).n
+      : get("SELECT count(*) AS n FROM grants WHERE owner=?", buyer).n;
     if (!terms.eligiblePlans.includes(plan.id) || ordinal > terms.periods || (!terms.renewals && ordinal !== 1))
       return;
     const amount = commissionAmount(plan.amount, terms.basisPoints);

@@ -24,7 +24,7 @@ function fixture() {
     if (i === 0) {
       s.order(owner, "plus");
       s.run("UPDATE ai_customers SET customer=? WHERE owner=?", owner, owner);
-      s.run("UPDATE orders SET session=? WHERE owner=?", owner + i, owner);
+      s.run("UPDATE orders SET session=? WHERE owner=? AND sku='plus'", owner + i, owner);
     }
     return s.grant(s.contract(owner), {
       payment: owner + i,
@@ -227,6 +227,25 @@ test("friend attribution survives a late inviter, tracks the first payment once 
   s.freeze("a0", "refund");
   assert.equal(friends.progress("affiliate").qualified, 0);
   assert.equal(s.get("SELECT count(*) n FROM ai_payouts").n, 0);
+});
+
+test("an expired mobile trial never counts as a paid referral or consumes the first AI commission", () => {
+  const { s, pay } = fixture();
+  const { friends } = s.referrals;
+  s.ledger.tx(() => s.ledger.claimMobileTrialInTransaction("a", {
+    mobileTrial: { creditMicros: 1000, days: 1, maxAccounts: 5 },
+    managedLimits: { enabled: true }, version: 1, currency: "USD",
+  }));
+  s.run("UPDATE grants SET start=start-172800000,end=end-172800000 WHERE owner='a'");
+  assert.equal(s.get("SELECT count(*) n FROM grants WHERE owner='a'").n, 1);
+  friends.sync("affiliate", inviter, true);
+  friends.sync("a", referred, true);
+  assert.equal(s.get("SELECT payment FROM ai_friend_conversions WHERE buyer='a'").payment, null);
+  pay("a");
+  pay("a", 1);
+  assert.deepEqual(s.referrals.queue({ state: "pending" }).rows.map(row => [row.payment, row.affiliate, row.amount]),
+    [["a0", "affiliate", 190]]);
+  assert.equal(s.get("SELECT count(payment) n FROM ai_friend_conversions WHERE buyer='a'").n, 2);
 });
 
 test("a paused program, unsafe policy, self-referral or an earlier order cannot earn a friend commission", () => {

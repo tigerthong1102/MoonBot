@@ -92,13 +92,13 @@ type QuestionProps = {
   typedPast?: boolean;
 };
 
-// Keep only option indices on the live form, never free text or a global history keyed by request ID.
-const progress = new WeakMap<AskQuestion[], { thread: string; request: string; picks: number[][] }>();
+// A snapshot may recreate every object. Bound progress to this store, live message and exact form revision.
+type Progress = { revision: string; picks: number[][] };
+const progress = new WeakMap<ReturnType<typeof useStoreDispatch>, Map<string, Progress>>();
 
-function resumeChoices(questions: AskQuestion[], thread: string, request?: string) {
-  const saved = progress.get(questions);
+function resumeChoices(questions: AskQuestion[], saved: Progress | undefined, revision: string) {
   const values: Record<number, Draft> = {};
-  if (!saved || saved.thread !== thread || saved.request !== request) return values;
+  if (saved?.revision !== revision) return values;
   saved.picks.forEach((indexes, index) => {
     const labels = indexes.map(i => questions[index]?.options[i]?.label).filter(label => label !== undefined);
     if (labels.length) values[index] = { picked: labels, custom: "" };
@@ -109,28 +109,34 @@ function resumeChoices(questions: AskQuestion[], thread: string, request?: strin
 export function QuestionCard(props: QuestionProps) {
   const { message, threadId } = props;
   const card = message.card;
-  const key = JSON.stringify([threadId, message.id, card?.requestId, card?.questionRequest?.questions,
-    Boolean(card?.answered || card?.expired || card?.stopped)]);
-  return <QuestionForm key={key} {...props} />;
+  const identity = JSON.stringify([threadId, message.id, message.at]);
+  const revision = JSON.stringify([card?.requestId, card?.questionRequest,
+    Boolean(card && (decidedByBot(card) || card.answered || card.expired || card.stopped))]);
+  return <QuestionForm key={identity + revision} {...props} identity={identity} revision={revision} />;
 }
 
-function QuestionForm({ threadId, asker, message, typedPast = false }: QuestionProps) {
+function QuestionForm({ threadId, asker, message, typedPast = false, identity, revision }: QuestionProps & { identity: string; revision: string }) {
   const dispatch = useStoreDispatch();
   const origin = useInboxOrigin(message);
   const card = message.card;
   const questions = useMemo(() => (card ? cardQuestions(card) : []), [card]);
-  const [drafts, setLocal] = useState(() => resumeChoices(questions, threadId, card?.requestId));
+  const [drafts, setLocal] = useState(() => resumeChoices(questions, progress.get(dispatch)?.get(identity), revision));
   const [active, setActive] = useState(() => Math.max(0, questions.findIndex((_, index) => !drafts[index]?.picked.length)));
   const settled = !!card && (decidedByBot(card) || card.answered || card.expired || card.stopped);
   useEffect(() => {
-    if (settled) progress.delete(questions);
-  }, [questions, settled]);
+    const store = progress.get(dispatch);
+    if (settled || store?.get(identity)?.revision !== revision) store?.delete(identity);
+  }, [dispatch, identity, revision, settled]);
   function setDrafts(next: Record<number, Draft>) {
     setLocal(next);
     if (!card?.requestId || !card.questionRequest || questions.length < 2 || settled) return;
     const picks = questions.map((q, index) => (next[index]?.picked ?? []).map(label => q.options.findIndex(o => o.label === label)));
-    if (picks.some(row => row.length)) progress.set(questions, { thread: threadId, request: card.requestId, picks });
-    else progress.delete(questions);
+    const store = progress.get(dispatch) ?? new Map<string, Progress>();
+    store.delete(identity);
+    if (!picks.some(row => row.length)) return;
+    if (store.size >= 32) store.delete(store.keys().next().value!);
+    store.set(identity, { revision, picks });
+    progress.set(dispatch, store);
   }
   const [sent, setSent] = useState<{ answer: string; label?: string } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -162,6 +168,7 @@ function QuestionForm({ threadId, asker, message, typedPast = false }: QuestionP
     if (questions.some((question, index) => !question.optional && !answers[index]!.length)) return;
     const message = card.questionRequest ? formatQuestionAnswers(questions, answers) : cardAnswerFor(card, answers[0]![0]!);
     if (!message) return;
+    progress.get(dispatch)?.delete(identity);
     setFailed(false);
     setSent({ answer: message, ...(label ? { label } : {}) });
     returnFocusToComposer();

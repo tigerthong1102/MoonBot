@@ -429,7 +429,7 @@ export class RoutineManager {
     this.options.beforeHandoffRoutineCommit?.(request, [...this.routines, ...this.unloadedRoutines], this.runs);
   }
 
-  create(input: RoutineInput, request?: RoutineRequestCommitFor<"create"> & { delegatedFromMessageId?: string }): Routine {
+  create(input: RoutineInput, request?: RoutineRequestCommitFor<"create"> & { delegatedFromMessageId?: string }, businessReport?: Routine["businessReport"]): Routine {
     this.assertWritable();
     if (request) {
       const receipt = this.matchingRoutineRequestReceipt(request);
@@ -452,6 +452,7 @@ export class RoutineManager {
     const routine: Routine = {
       id: randomUUID(),
       ...clean,
+      ...(businessReport ? { businessReport } : {}),
       ...(request ? { useLentComputer: undefined } : {}),
       // Only a confirmed chat card supplies `request`: the calendar API cannot pick an arbitrary transcript.
       sourceThreadId: request?.threadId,
@@ -532,6 +533,7 @@ export class RoutineManager {
     let stopped: ReturnType<typeof cancelUnfinishedRuns> | undefined, clearedLent: RoutineRun[] = [];
     this.commitMutation(() => {
       if (routine.botId !== clean.botId || routine.target !== clean.target) delete routine.lastReportedThreadId;
+      if (routine.botId !== clean.botId || routine.access !== clean.access || routine.prompt !== clean.prompt || clean.target !== "bot" || destination.resultsThreadId !== routine.resultsThreadId) delete routine.businessReport;
       Object.assign(routine, clean, {
         resultsThreadId: destination.resultsThreadId,
         nextRunAt,

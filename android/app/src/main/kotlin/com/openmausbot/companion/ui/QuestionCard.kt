@@ -25,6 +25,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +45,7 @@ import com.openmausbot.companion.core.AskQuestion
 import com.openmausbot.companion.core.AskQuestionAnswer
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.Message
+import com.openmausbot.companion.core.QuestionSelections
 import kotlinx.coroutines.launch
 
 @Composable
@@ -50,19 +53,29 @@ internal fun QuestionCardView(chat: Chat, message: Message, haptics: Haptics) {
     val card = message.card ?: return
     val questions = card.questions
     if (questions.isEmpty()) return
-    if (card.questionRequest?.version != 1) {
+    val request = card.questionRequest
+    val session = LocalCompanion.current.session
+    val epoch by session.clientEpoch.collectAsState()
+    val key = QuestionSelections.Key(epoch, chat.threadId, message.id, message.at)
+    if (!card.isPending || request?.version != 1) SideEffect { session.questionSelections.clear(key) }
+    if (request?.version != 1) {
         Text(stringResource(R.string.ui_this_question_format_is_not_supported_open_it_on_your_computer))
         return
     }
 
-    val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
-    val picked = remember(message.id, card.requestId, card.questionRequest) { mutableStateMapOf<Int, Set<String>>() }
-    val custom = remember(message.id, card.requestId, card.questionRequest) { mutableStateMapOf<Int, String>() }
-    val other = remember(message.id, card.requestId, card.questionRequest) { mutableStateMapOf<Int, Boolean>() }
-    var active by remember(message.id, card.requestId, card.questionRequest) { mutableStateOf(0) }
-    var answering by remember(message.id, card.requestId, card.questionRequest) { mutableStateOf(false) }
-    var sent by remember(message.id, card.requestId, card.questionRequest) { mutableStateOf<String?>(null) }
+    val picked = remember(key, card.requestId, request, card.isPending) {
+        mutableStateMapOf<Int, Set<String>>().apply {
+            if (card.isPending) putAll(session.questionSelections.restore(key, card.requestId, request))
+        }
+    }
+    val custom = remember(key, card.requestId, request, card.isPending) { mutableStateMapOf<Int, String>() }
+    val other = remember(key, card.requestId, request, card.isPending) { mutableStateMapOf<Int, Boolean>() }
+    var active by remember(key, card.requestId, request, card.isPending) {
+        mutableStateOf(questions.indices.firstOrNull { picked[it].isNullOrEmpty() } ?: 0)
+    }
+    var answering by remember(key, card.requestId, request, card.isPending) { mutableStateOf(false) }
+    var sent by remember(key, card.requestId, request, card.isPending) { mutableStateOf<String?>(null) }
 
     fun answersFor(position: Int): List<String> {
         val chosen = picked[position].orEmpty().sorted().toMutableList()
@@ -76,16 +89,23 @@ internal fun QuestionCardView(chat: Chat, message: Message, haptics: Haptics) {
     val current = questions[index]
     val answeredCount = questions.indices.count { answersFor(it).isNotEmpty() }
     val complete = answeredCount == questions.size && custom.values.all { it.length <= 2_000 }
-    val settled = card.answered != null || sent != null
+    val settled = !card.isPending || sent != null
+    fun rememberChoices() {
+        if (session.clientEpoch.value == epoch && !settled && !answering) {
+            session.questionSelections.remember(key, card.requestId, request, picked)
+        }
+    }
 
     fun choose(label: String) {
-        if (settled) return
+        if (settled || answering) return
         if (current.allowsMultiple) {
             val chosen = picked[index].orEmpty()
             picked[index] = if (label in chosen) chosen - label else chosen + label
+            rememberChoices()
             return
         }
         picked[index] = setOf(label)
+        rememberChoices()
         other[index] = false
         questions.indices
             .firstOrNull { it != index && answersFor(it).isEmpty() }
@@ -93,20 +113,22 @@ internal fun QuestionCardView(chat: Chat, message: Message, haptics: Haptics) {
     }
 
     fun toggleOther() {
-        if (settled || !current.allowsCustom) return
+        if (settled || answering || !current.allowsCustom) return
         if (other[index] == true) {
             other[index] = false
             return
         }
         other[index] = true
         if (!current.allowsMultiple) picked[index] = emptySet()
+        rememberChoices()
     }
 
     fun send() {
         val requestId = card.requestId
-        if (settled || !complete || requestId == null) return
+        if (session.clientEpoch.value != epoch || settled || answering || !complete || requestId == null) return
         val answer = AskQuestionAnswer.format(questions, questions.indices.map(::answersFor))
         if (answer.isEmpty()) return
+        session.questionSelections.clear(key)
         answering = true
         scope.launch {
             // A question only ever answers with text; the harness rejects an

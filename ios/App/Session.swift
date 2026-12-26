@@ -92,13 +92,14 @@ final class Session: ObservableObject {
     private func restoreAccountSharing() {
         if savedSharing?.allowed == true { aiPermission = clientRevision }
     }
-
+    var questionSelections = QuestionSelections()
     private var client: CompanionClient? {
         didSet {
             stopSteeringRead()
             if oldValue?.connection.id != client?.connection.id { steeringInstanceIds = [] }
             mobileSendIDs = .init()
             clientRevision = UUID()
+            questionSelections = QuestionSelections()
             aiPermission = nil
         }
     }
@@ -2263,6 +2264,18 @@ final class Session: ObservableObject {
         }
     }
 
+
+    func reportOffers(bot: String, revision: UUID) async -> [BusinessReportOffer] {
+        guard !isMobileAccount, revision == clientRevision, let client else { return [] }
+        let offers = try? await client.reportOffers(bot: bot)
+        return clientRevision == revision && !Task.isCancelled ? offers ?? [] : []
+    }
+
+    func saveReport(_ draft: BusinessReportDraft, revision: UUID) async -> Bool {
+        guard !isMobileAccount, revision == clientRevision, let client, !Task.isCancelled else { return false }
+        let result = try? await client.saveReport(draft)
+        return revision == clientRevision && result?.enabled == false && result?.botId == draft.botID
+    }
 
     func loadRoutines() async -> (routines: [Routine], runs: [RoutineRun]) {
         let requestGeneration = runtimeGeneration

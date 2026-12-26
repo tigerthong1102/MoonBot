@@ -33,34 +33,37 @@ function unavailableInventory(fallback: Record<string, ConnectorStatus> = {}): C
   return { services: cachedConnectorStatus ?? readCachedInventory()?.services ?? fallback, authoritative: false };
 }
 
-export function preloadConnectedApps(force = false, background = false): Promise<ConnectorInventory> { // background: src/state/api.ts
-  if (!force && cachedConnectorStatus !== null && Date.now() - cachedConnectorStatusAt < CONNECTOR_STATUS_CACHE_MS) {
+export function preloadConnectedApps(force = false, background = false, isolated = false): Promise<ConnectorInventory> { // background: src/state/api.ts
+  if (!force && !isolated && cachedConnectorStatus !== null && Date.now() - cachedConnectorStatusAt < CONNECTOR_STATUS_CACHE_MS) {
     return Promise.resolve({
       services: cachedConnectorStatus,
       authoritative: cachedConnectorStatusAuthoritative,
     });
   }
-  if (connectorStatusRequest) return connectorStatusRequest;
+  if (!isolated && connectorStatusRequest) return connectorStatusRequest;
+  force ||= isolated;
   type ConnectedAnswer = { services?: Record<string, ConnectorStatus>; credentialStore?: string; inventoryComplete?: boolean; ownApps?: boolean };
-  connectorStatusRequest = unlessRefused<ConnectedAnswer | null>("/api/connectors/connected", () => api("/api/connectors/connected", force || background ? { ...(force ? { headers: { "cache-control": "no-cache" } } : {}), ...(background ? { background: true } : {}) } : undefined), null)
+  const request: Promise<ConnectorInventory> = unlessRefused<ConnectedAnswer | null>("/api/connectors/connected", () => api("/api/connectors/connected", force || background ? { ...(force ? { headers: { "cache-control": "no-cache" } } : {}), ...(background ? { background: true } : {}) } : undefined), null)
     .then((response): ConnectorInventory => {
       if (!response) return REFUSED_INVENTORY;
-      ownAppsHere = response.ownApps === true;
       const services: Record<string, ConnectorStatus> = response.services ?? {};
       if (response.credentialStore === "unavailable" || response.inventoryComplete === false) {
-        return unavailableInventory(services);
+        return isolated ? { services: {}, authoritative: false } : unavailableInventory(services);
       }
+      if (isolated) return { services, authoritative: true };
+      ownAppsHere = response.ownApps === true;
       cachedConnectorStatus = services;
       cachedConnectorStatusAt = Date.now();
       cachedConnectorStatusAuthoritative = true;
       writeCachedInventory(services, Date.now());
       return { services, authoritative: true };
     })
-    .catch(() => unavailableInventory())
+    .catch(() => isolated ? { services: {}, authoritative: false } : unavailableInventory())
     .finally(() => {
-      connectorStatusRequest = null;
+      if (connectorStatusRequest === request) connectorStatusRequest = null;
     });
-  return connectorStatusRequest;
+  if (!isolated) connectorStatusRequest = request;
+  return request;
 }
 
 /** The next read asks the server afresh: the Composio key changed, so the list held here is another account's. */

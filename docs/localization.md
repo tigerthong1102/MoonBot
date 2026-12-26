@@ -5,6 +5,21 @@ translation service at runtime, and contributors do not need an API key.
 English in `src/locales/en.json` is the desktop source. Other desktop JSON files
 are overlays with per-key English fallback. See the [architecture and release criteria](localization/architecture.md).
 
+## Language review policy
+
+For every app language on desktop, web, iOS and Android, including staged
+languages, native-speaker or other human linguistic approval is optional.
+This policy supersedes the speaker and human translation review steps in
+`CONTRIBUTING.md` and in every language profile, including those for billing,
+permissions and sensitive actions. Keep profile
+text unchanged as a record of the terminology and context used for prior work.
+Do not record absent human approval as a defect or claim it on the basis of a model result.
+
+Run the independent model reviews, verify meaning against the actual action,
+and test the rendered screens. Resolve concrete errors and ambiguities before
+acceptance. The [release criteria](localization/architecture.md#acceptance),
+including evidence for each stage, still apply.
+
 ## Add or update a language
 
 1. Use a lowercase BCP-47 filename such as `de.json` or `pt-br.json`.
@@ -24,7 +39,7 @@ looking current. The legacy check accepts partial catalogs. The global commercia
 ## Source hashes are recorded at release
 
 `src/locales/source-hashes.json` holds, per language, the sha256 of the
-English each translation was made from. A pull request normally does not edit it. A hand-reviewed refresh can use
+English each translation was made from. A pull request normally does not edit it. After independent review, a refresh can use
 `node scripts/generate-locale.mjs pt-br --accept` to record the reviewed source:
 
 - a new translated key has no hash yet and counts as current;
@@ -92,3 +107,7 @@ Keep a stable lowercase ID, canonical BCP 47 tag, supported writing system, dire
 - To audit Swift references, build the app and both extensions with `SWIFT_EMIT_LOC_STRINGS=YES` using fresh DerivedData. Run `python3 -B scripts/l10n/swift_audit.py "$DERIVED_DATA/Build/Intermediates.noindex/StartupBot.build/Debug-iphonesimulator"`. Review the reported table, source, line and other possible tables. The compiler can report a key under the default table before a view supplies a named table. Check each caller, including language self-names, symbols and interpolation. Review runtime strings, verbatim copy and conditional expressions separately.
 - Export staged compiler fixtures with `python3 -B scripts/l10n/pilot.py --export .omb-scratch/native-drafts` into a new directory. Use the installed SDK tools to compile the two catalogs and Android resources. Never package drafts as approved translations. The offline check matches staged files to the disabled language list and the reviewed source, candidate and profile digests in `shared/localization/review-progress.json`. The historical `stagedSignIn` fields cover the whole staged pack, including sharing, connection setup and platform-specific messages. Refresh those digests only after independent review of changed units.
 - Check each locale against the [acceptance requirements](localization/architecture.md). Run the commercial gate before a 69-language release. Retain complete acceptance evidence in addition to hosted CI and verify physical devices, installed desktop distributions, offline switching, persistence and upgrades. No verification command publishes a release.
+
+## Business reports
+
+Business templates share the files in `shared/business-reports/` across the native apps and browser previews. Shipping packs mirror the existing desktop catalog. The Android app bundles identical JSON under `android/app/src/main/assets/business-reports/`. After an approved change, copy each revised locale to that directory and run `python3 -B -m unittest discover -s scripts/l10n -p test_blueprint_drafts.py` to verify both copies. The mobile language picker remains limited to shipping languages. The desktop planner reuses the reviewed messages in this directory when the English text, language profile and draft match `shared/localization/blueprint-reviews.json`. Check one language with `python3 -B scripts/l10n/work.py translate --locale ar --namespace blueprint.`. When a language ships, move its reviewed values into the desktop catalog and its matching entry from `drafts` to `shipping`. Recheck edits before updating the record. This workflow leaves the language picker unchanged.

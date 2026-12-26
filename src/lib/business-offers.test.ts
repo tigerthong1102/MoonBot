@@ -60,6 +60,10 @@ describe("business templates from live connections", () => {
     const { name } = buildBusinessRoutine({ template: "invoices", source: "Gmail", recurrence: "weekdays", days: 7, timeZone: "UTC", time: "08:00" }, "bot");
     const covered = await businessOffers(inventory, "owner", "bot", undefined, [{ botId: "bot", access: "read-gmail", name }]);
     expect(covered.filter(item => item.source === "Gmail").map(item => item.template)).toEqual(["receivables"]);
+    const anotherLanguage = await businessOffers(inventory, "another-browser", "bot", undefined, [{
+      botId: "bot", access: "read-gmail", name: "Hóa đơn mới", businessReport: { template: "invoices", days: 7 },
+    }]);
+    expect(anotherLanguage.filter(item => item.source === "Gmail").map(item => item.template)).toEqual(["receivables"]);
   });
 
   it("previews the exact paused schedule across a weekend and daylight saving change", () => {

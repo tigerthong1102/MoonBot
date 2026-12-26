@@ -6,27 +6,30 @@ import { preloadConnectedApps } from "@/lib/connected-apps";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { sameFields, useStoreSelector } from "@/state/store-select";
+import { api } from "@/state/api";
 import { readSessionState } from "@/lib/session";
 
-export function BusinessOffers({ bot, choose }: { bot: Bot; choose(offer: BusinessOffer): void }) {
+export function BusinessOffers({ bot, choose, hosted = false }: { bot: Bot; hosted?: boolean; choose(offer: BusinessOffer): void }) {
   const { instances, config, routines, routinesLoadState } = useStoreSelector(state => ({
     instances: state.instances, config: state.config, routines: state.routines, routinesLoadState: state.routinesLoadState,
   }), sameFields);
   const [offers, setOffers] = useState<BusinessOffer[]>([]);
   const [error, setError] = useState(false);
   const driver = instances?.find(item => item.instanceId === bot.modelSelection?.instanceId)?.driverKind;
-  const enabled = supportsReadOnlyRoutine(driver) && !!config && !config.team && routinesLoadState === "ready";
+  const enabled = hosted || supportsReadOnlyRoutine(driver) && !!config && !config.team && routinesLoadState === "ready";
   useEffect(() => {
     let current = true;
     setOffers([]);
     if (!enabled) return;
-    void Promise.all([preloadConnectedApps(true, true), readSessionState(undefined, true).then(offerOwner)])
-      .then(([inventory, owner]) => businessOffers(inventory, owner, bot.id, bot.connectorScopes, routines))
-      .then(pendingOffers)
+    const lookup: Promise<BusinessOffer[]> = hosted
+      ? api("/api/connectors/reports?reportBot=" + encodeURIComponent(bot.id), { cache: "no-store" }).then(result => result.offers)
+      : Promise.all([preloadConnectedApps(true, true), readSessionState(undefined, true).then(offerOwner)])
+      .then(([inventory, owner]) => businessOffers(inventory, owner, bot.id, bot.connectorScopes, routines));
+    void lookup.then(pendingOffers)
       .then(items => { if (current) setOffers(items); })
       .catch(() => { if (current) setOffers([]); });
     return () => { current = false; };
-  }, [enabled, bot.id, bot.connectorScopes, routines]);
+  }, [enabled, hosted, bot.id, bot.connectorScopes, routines]);
   if (!enabled || !offers.length) return null;
   const dismiss = async (offer: BusinessOffer) => {
     try {
@@ -45,6 +48,6 @@ export function BusinessOffers({ bot, choose }: { bot: Bot; choose(offer: Busine
           aria-label={t("notice.dismiss") + " · " + label} onClick={() => void dismiss(offer)}><X size={15} aria-hidden="true" /></button>
       </div>;
     })}
-    {error && <p role="alert" className="text-[12px] text-warning">{t("updatesConsent.failed")}</p>}
+    {error && <p role="alert" className="text-[12px] text-warning">{t("settings.profile.saveError")}</p>}
   </section>;
 }

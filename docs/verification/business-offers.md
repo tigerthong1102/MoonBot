@@ -13,17 +13,45 @@ The manual template catalog remains available.
 The picker uses connection metadata. It never reads mailbox contents or calls
 a model. Dismissal stores a boolean under a digest of the owner, bot, app,
 account and template in this browser. A saved suggestion also leaves the picker.
-A matching report name and source on the bot suppress the corresponding choice.
+The saved template ID and source suppress the same suggestion after a language
+change. Older schedules without a template ID are matched by name and source.
 An unrelated report using the same mailbox remains eligible.
 
 A suggestion fixes the source and template. Check its period, cadence, local
 time, time zone and destination. The preview shows three occurrences. The sample
 uses local example data and shows the instruction that would be scheduled.
-Saving rechecks the connection and creates a paused schedule. A successful
+Saving locks the destination and starts a separate inventory read. The server
+also checks the current owner, bot, connection, app and account scope before
+creating a paused schedule. Only the template, period and whether a new chat
+was requested are added to the routine. It stores no offer or account key. A successful
 save grants no new access. The account is checked for suggestion eligibility.
 The routine uses the existing read-only app scope and execution-time permissions.
 It does not permanently bind a mailbox. Review those permissions before enabling
 a schedule after an account change.
+
+## Mobile and hosted clients
+
+On iPhone and Android open Threads & Routines, then Business templates. Check
+the sample without a connection. In a paired personal administrator session,
+select a bot, choose a suggested source, check the period and the three dates,
+and save. Check the same paused draft on the paired computer. Repeat after
+disabling app access, switching bot or disconnecting the account. A previous
+offer must never authorize a save. Existing mobile account credentials keep
+their current limits. The independent account can preview locally. A saved
+cron preset shows its wall time and named zone. Enabling it requires review
+on the computer. Verify that changing sessions discards pending selections
+for multi-question requests and that typed answers never return from the cache.
+
+In a local browser workspace with production measurement blocked, open
+Automations from the sidebar. Verify the sample, the file reconciliation
+dialog, and the suggestion for a single connected account. The hosted worker
+rechecks the signed-in account, the bot and its grants on every save. A
+paused draft belongs to that account workspace. Refresh to inspect it and
+confirm deletion explicitly. Check that access from a different session,
+a different source, or a removed thread fails. The browser stores no offer
+secret or account identifier on the draft and runs no scheduler. Personal
+desktop workspaces and hosted accounts are separate stores. A browser
+session does not authorize remote command execution on a computer.
 
 ## Verification
 
@@ -35,9 +63,14 @@ Keep outbound traffic blocked in the browser. Do not enable any real schedule.
 2. Select invoices. An invalid zone must block saving. Restore a named zone,
    inspect the preview through a weekend, choose a destination and save. Verify
    one paused record with no next run, and that receivables are still offered.
-   Disconnect the account between preview and save and confirm the save fails.
+   Keep an older inventory request pending and try to change the selected chat
+   during the new request and during the save. The visible and saved chats must
+   agree. Disconnect or replace the account, or revoke its scope between preview
+   and save. Each must prevent creation.
 3. Race two identical suggested creates. Expect one creation and one conflict.
-   A second time is a distinct schedule. Enabling at creation or asking for
+   Retry from a different browser in another language, or with extra whitespace.
+   The existing schedule still wins. A second time is a distinct schedule.
+   Enabling at creation or asking for
    write access must fail. Ordinary manual creates retain their existing rules.
 4. In file reconciliation, record a review for one document with two lines
    worth 1 and 9 against a single line worth 10. Replace the first file with
@@ -48,10 +81,19 @@ Keep outbound traffic blocked in the browser. Do not enable any real schedule.
    stale reminder. Check the legacy ACP model list and the configuration-only
    picker, including a UTF-8 label split across data events.
 
+6. In a multi-question card, select an option and enter custom text. Replace the
+   snapshot with an equivalent copy. Only option selections may survive a
+   remount. Change the request ID or options, or settle the request, and verify
+   the previous choice cannot be replayed.
+7. Check the report labels, demo and saved instructions for 1, 7 and 30 days.
+   Use the [localization workflow](../localization.md) for staged languages.
+
 Run the targeted suites from the repository root.
 
 ```sh
-pnpm exec vitest run server/business-offer.e2e.test.ts src/lib/business-offers.test.ts \
+pnpm i18n:verify
+pnpm exec vitest run server/business-offer.test.ts src/components/automations/BusinessBlueprintForm.test.ts \
+  server/business-offer.e2e.test.ts src/lib/business-offers.test.ts \
   src/lib/business-automations.test.ts src/components/automations/automations.test.ts \
   server/routine-incidents.test.ts server/drivers/acp/hermes-picker.test.ts \
   server/drivers/acp/hermes.test.ts src/business-reconciliation/

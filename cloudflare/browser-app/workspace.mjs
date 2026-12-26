@@ -1,3 +1,4 @@
+import {reportStore} from "./business-reports.mjs";
 import {splitBrowserDocuments} from "../../shared/browser-documents.ts";
 import {roomThreadSummaries} from "./room-feed.mjs";
 import {nextReaction,normalizeReaction} from "../../shared/reactions.ts";
@@ -572,7 +573,15 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       commit(()=>save(a));
       return json({bot:view(a)});
     }
+    if (method==="DELETE" && /^\/api\/routines\/[a-f0-9-]{36}$/.test(path)) {
+      const id=path.split("/").pop();
+      const draft=decoded(first("SELECT data FROM routines WHERE id=?",id));
+      if (!draft?.businessReport || draft.enabled!==false || !get(draft.botId)) return fail(404,"Unknown report");
+      commit(()=>sql("DELETE FROM routines WHERE id=?",id));
+      return json({deleted:true});
+    }
     if (read && path === "/api/routines") return json({routines:sql("SELECT data FROM routines").map(decoded),runs:[],runLimits:{runMinutes:180,goalMinutes:720}});
+    if (post && path === "/api/routines" && ["businessOfferKey","fromBusinessOffer","businessReport"].some(k=>k in data)) return fail(400,"Check the report source");
     if (post && path === "/api/routines" && data.enabled === false && get(data.botId)) {
       const routine = {id:uuid(),name:clean(data.name,150),botId:data.botId,prompt:clean(data.prompt,20000),schedule:data.schedule,enabled:false,createdAt:Date.now()};
       commit(()=>sql("INSERT INTO routines VALUES(?,?)",routine.id,JSON.stringify(routine)));
@@ -941,5 +950,5 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     }
     return fail(422,"This action needs the desktop app");
   }
-  return {cursor,readTranscript:query=>browserTranscript(sql,query,ancestors),handle,prefs:()=>JSON.parse(first("SELECT prefs FROM meta").prefs)};
+  return {cursor,reports:reportStore({owner,get,sql,commit}),readTranscript:query=>browserTranscript(sql,query,ancestors),handle,prefs:()=>JSON.parse(first("SELECT prefs FROM meta").prefs)};
 }

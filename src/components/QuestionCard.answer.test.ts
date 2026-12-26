@@ -186,7 +186,7 @@ describe("progress on a live batch of questions", () => {
     act(() => choice("Pro").click());
     type(host.querySelector("textarea")!, "unsent detail");
     act(() => root.render(null));
-    mount(message);
+    mount(structuredClone(message));
     const field = host.querySelector("textarea")!;
     expect(field.value).toBe("");
     expect(dispatch).not.toHaveBeenCalled();
@@ -211,6 +211,17 @@ describe("progress on a live batch of questions", () => {
     mount(card(questions));
     act(() => button("Choose a plan")!.click());
     expect(choice("Free").getAttribute("aria-checked")).toBe("false");
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("drops stale picks when the same request changes its options", () => {
+    const original = card([plan, checks]);
+    mount(original);
+    act(() => choice("Pro").click());
+    mount(card([{ ...plan, options: [{ label: "Free" }, { label: "Paid" }] }, checks]));
+    expect(choice("Paid").getAttribute("aria-checked")).toBe("false");
+    mount(structuredClone(original));
+    expect(choice("Pro").getAttribute("aria-checked")).toBe("false");
     expect(dispatch).not.toHaveBeenCalled();
   });
 

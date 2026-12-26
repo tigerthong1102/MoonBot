@@ -112,7 +112,7 @@ export class Workspace extends DurableObject {
         const record=await meter(id);
         return answer({id,model,key:keys.get(id)},prompt.instructions,[{role:"user",text:prompt.text}],
           undefined,undefined,false,(result,headers)=>record(capture(id,model,result,headers)));
-      });
+      },workspace.reports);
     }
     if(req.method==="GET" && url.pathname==="/api/web/meter"){
       const id=url.searchParams.get("provider");

@@ -100,7 +100,7 @@ export function shopEvents(store,clock,desk=false) {
     const active=latest && !["done","cancelled"].includes(latest.phase);
     if(!active && book.orders.length>=1000){
       if(isAcknowledgement(text)){store.save(row);return true;}
-      const overflow=fullShiftOrder(store,row,customer,text);
+      const overflow=fullShiftOrder(store,row,customer,admitted);
       captureTicket(store,row,customer,e,admitted,clock(),desk===true||(!desk&&overflow),{overflow});
       return true;
     }

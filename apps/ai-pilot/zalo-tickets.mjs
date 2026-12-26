@@ -16,16 +16,22 @@ export function isAcknowledgement(text){
   const words=text.replace(/[.,!…]+/gu," ").replace(/\s+/g," ").trim();
   return /^(?:(?:da|vang|ok|okay) )?(?:ok|okay|cam on|cam on nhieu|da|vang|thanks|thank you|👍[🏻-🏿]?)(?: (?:shop|ban|anh|chi|em|ken))?(?: (?:a|nha|nhe))?(?: 👍[🏻-🏿]?)?$/u.test(words);
 }
-export function fullShiftOrder(store,row,customer,text){
+function priceTerms(raw){
+  return normalizeOrderText(raw.normalize("NFC").replace(/(?<!\p{L})giá(?!\p{L})/giu,"price"));
+}
+export function fullShiftOrder(store,row,customer,raw){
+  const text=normalizeOrderText(raw);
   const category=topic(text);
   if(category==="support"||category==="payment"||category==="booking")return false;
   const products=row.data.book.shop.products.map(p=>normalizeOrderText(p.name)).filter(Boolean);
   const named=products.some(name=>text.includes(name));
   if(category==="price"){
     // Accent folding makes the place name Gia and the price word giá identical.
-    let enquiry=text.split(/\b(?:giao|ship|deliver|dia chi|address)\b/,1)[0];
-    for(const name of products)enquiry=enquiry.replaceAll(name," ");
-    if(topic(enquiry)==="price" || /\b(?:bao gia|xin gia|gia bao nhieu|price|quote|pricing)\b/.test(text))return false;
+    let enquiry=priceTerms(raw);
+    for(const p of row.data.book.shop.products)enquiry=enquiry.replaceAll(priceTerms(p.name)," ");
+    if(/\b(?:bao gia|xin gia|gia (?:bao nhieu|the nao|sao|may|ra sao|tinh|het|la)|price|quote|pricing)\b/.test(enquiry))return false;
+    const beforeAddress=enquiry.split(/\b(?:giao|ship|deliver|dia chi|address)\b/,1)[0];
+    if(topic(beforeAddress)==="price")return false;
   }
   if(named || /\b(?:dat|mua|tu lay|den lay|giao|ship|order|buy|deliver|pick ?up)\b/.test(text))return true;
   const item=store.inbox.find(row,customer);

@@ -2,6 +2,7 @@
   "imessage.prepare": "No Mensagens, deixe abertos os ajustes do iMessage e uma conversa vazia com um único destinatário. Digite os dois números com + e o código do país.",
   "imessage.existing": "A conversa já existe. Confira a entrega no Mensagens e veja as conversas recentes.",
   "imessage.accessReady": "O app Mensagens está acessível. Nenhum conteúdo foi lido.",
+  "line.awaitingFirst": "O Photon ainda aguarda a primeira iMessage deste endereço. No iPhone, confira o remetente de novas conversas em Ajustes → Apps → Mensagens → Enviar e Receber. Se já enviou o código, verifique novamente sem reenviá-lo.",
   "line.proofMissing": "O StartupBot ainda não recebeu o código correto. O status Entregue não confirma o emparelhamento. Confira o número ou e-mail de envio e o número do bot. Verifique de novo sem reenviar a mensagem.",
   "line.accepted": "O Photon aceitou a última resposta. Entrega não confirmada.",
   "line.delivered": "O Photon confirmou a entrega da última resposta.",

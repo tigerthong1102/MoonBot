@@ -5,7 +5,7 @@ import { LINE_CONSENT, type LineState } from "../../shared/imessage-service.ts";
 import { Store } from "../store.ts";
 import { parseDedicatedPool } from "../imessage/managed.ts";
 import { lineRegistry } from "../imessage/line-registry.ts";
-import type { PhotonClient, PhotonIncoming, PhotonLine } from "../imessage/photon.ts";
+import { PhotonError, type PhotonClient, type PhotonIncoming, type PhotonLine } from "../imessage/photon.ts";
 import type { ProviderInstance } from "../contracts.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createDesktopTexting, createLineRoutes } from "./imessage-line.ts";
@@ -131,6 +131,34 @@ it("can resume a pending order in another task of the same bot without repurchas
     expect(f.client.getOperation).toHaveBeenCalledTimes(1);
     expect(f.client.provisionDedicated).toHaveBeenCalledTimes(1);
   } finally { clock.mockRestore(); }
+});
+
+it("keeps a pending sender closed and verifies the same code only after exact inbound proof", async () => {
+  const f = await fixture();
+  const phrase = (await f.call(pair)).data.pairing!.phrase;
+  const verify = { action: "verify", ...terms };
+  f.client.incoming.mockRejectedValueOnce(new PhotonError("photon_opt_in_required"));
+  expect(await f.call(verify)).toEqual({ code: 409, data: { error: "awaiting_first_message" } });
+  expect((await f.call()).data.pairing!.phrase).toBe(phrase);
+  expect(await f.call(verify)).toEqual({ code: 409, data: { error: "not_linked" } });
+  expect((await f.call({ action: "review", ...terms })).code).toBe(409);
+  f.items.push({ id: "first", spaceId: "chat", at: Date.now(), from: peer, text: phrase });
+  expect((await f.call(verify)).data.linked).toBe(peer);
+  expect(f.client.assignShared).toHaveBeenCalledTimes(1);
+  expect(f.client.provisionDedicated).not.toHaveBeenCalled();
+  expect(f.client.reply).not.toHaveBeenCalled();
+  expect(f.generateText).not.toHaveBeenCalled();
+});
+
+it("does not expose pending sender status when ownership changes during verification", async () => {
+  const f = await fixture();
+  await f.call(pair);
+  f.client.incoming.mockImplementationOnce(async () => {
+    f.revoke();
+    throw new PhotonError("photon_opt_in_required");
+  });
+  expect(await f.call({ action: "verify", ...terms })).toEqual({ code: 403, data: { error: "unavailable" } });
+  expect(f.client.reply).not.toHaveBeenCalled();
 });
 
 it("rejects a mismatched proof, another bot and a revoked address", async () => {
@@ -268,6 +296,19 @@ it("unlinks the current binding even when its request started before a concurren
   expect(status.pairing).toBeUndefined();
   expect(status.number).toBeUndefined();
 });
+it("stops an active session if the shared assignment loses opt-in", async () => {
+  const f = await fixture();
+  await f.arm();
+  f.client.incoming.mockRejectedValueOnce(new PhotonError("photon_opt_in_required"));
+  f.wake();
+  await vi.waitFor(() => expect(f.ended()).toBe(true), { timeout: 4500 });
+  const state = (await f.call()).data;
+  expect(state.stopped).toBe("changed");
+  expect(state.linked).toBeUndefined();
+  expect(f.generateText).not.toHaveBeenCalled();
+  expect(f.client.reply).not.toHaveBeenCalled();
+}, 10000);
+
 it("honors a late STOP from preflight without replying to a later question", async () => {
   const f = await fixture();
   const first = (await f.call(pair)).data.pairing!;

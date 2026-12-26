@@ -6,7 +6,7 @@ import { sameModelSelection } from "../../shared/thread-model.ts";
 import type { ProviderInstance } from "../contracts.ts";
 import { configuredLines, type LineService } from "../imessage/managed.ts";
 import { belongsTo, lineSession, type VerifiedPeer } from "../imessage/line-session.ts";
-import type { PhotonLine } from "../imessage/photon.ts";
+import { PhotonError, type PhotonLine } from "../imessage/photon.ts";
 import type { KnowledgeAnswerDeps } from "./knowledge-answers.ts";
 import { PASS, type RouteHandler } from "./pass.ts";
 
@@ -193,7 +193,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
         slot.stopped = undefined;
       } else if (data.action === "verify") {
         const { proof, line } = slot;
-        if (!line || !proof || Date.now() >= proof.expires || !await client.isAssigned(line, signal)) return fail(409, "changed");
+        if (!line || !proof || Date.now() >= proof.expires) return fail(409, "changed");
         const items = (await client.incoming(line, proof.since, signal, { peer: proof.peer })).filter(m => belongsTo(m, proof.peer, proof.since));
         guard();
         if (items.some(m => isIMessageStop(m.text))) { slot.proof = undefined; return fail(409, "changed"); }
@@ -219,7 +219,6 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
             if (now && now.instance === prior.instance && now.provider === prior.provider &&
                 sameModelSelection(now.writer.selection, prior.writer.selection)) return now.writer;
           }
-          if (!await client.isAssigned(binding.line, signal)) return fail(409, "changed");
           const pending = await client.incoming(binding.line, binding.since, signal, { peer: binding.peer, spaceId: binding.space });
           guard();
           if (pending.some(m => m.spaceId === binding.space && belongsTo(m, binding.peer, binding.since) && isIMessageStop(m.text))) {
@@ -237,8 +236,16 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
         }
       }
       return json(res, 200, state());
-    } catch {
-      if (!res.destroyed) return fail(502, "provider");
+    } catch (err) {
+      if (res.destroyed) return;
+      if (!allowed()) return fail(403);
+      if (ctrl.signal.aborted || slots.get(bot) !== slot) return fail(409, "changed");
+      if (err instanceof PhotonError && data.action === "verify" && err.code === "photon_opt_in_required" &&
+          slot.line?.kind === "shared" && slot.proof && slot.proof.expires > Date.now()) {
+        return fail(409, "awaiting_first_message");
+      }
+      if (err instanceof PhotonError && err.code === "photon_line_changed") return fail(409, "changed");
+      return fail(502, "provider");
     } finally {
       res.off("close", cancel);
       slot.pending = undefined;

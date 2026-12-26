@@ -111,13 +111,16 @@ it.each(["desktop_owner_required", "unavailable"])("explains a denied hosted ses
   } finally { await act(async () => root.unmount()); }
 });
 
-it("keeps an unverified assignment closed even when Messages reports delivery", async () => {
+it.each([
+  ["awaiting_first_message", "Send & Receive"],
+  ["not_linked", "Delivered in Messages"],
+])("keeps an unverified assignment closed and shows recovery for %s", async (error, guidance) => {
   const host = document.createElement("div"), root = createRoot(host);
   const posted: string[] = [];
   vi.mocked(api).mockReset().mockImplementation(async (_, init) => {
     if (init?.body) {
       posted.push(JSON.parse(String(init.body)).action);
-      throw new ApiError("Private diagnostic", 409, { error: "not_linked" });
+      throw new ApiError("Private diagnostic", 409, { error });
     }
     return { configured: true, number: "+12025550101", kind: "shared",
       pairing: { peer: "owner@example.test", phrase: "SB-123456789", expires: Date.now() + 60000 } };
@@ -128,6 +131,7 @@ it("keeps an unverified assignment closed even when Messages reports delivery", 
     for (const box of host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) await act(async () => box.click());
     const verify = [...host.querySelectorAll("button")].find(b => b.textContent === "Verify my message")!;
     await act(async () => verify.click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(guidance);
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("without resending");
     expect(host.textContent).not.toContain("Private diagnostic");
     expect(host.textContent).not.toContain("Allow automatic replies");

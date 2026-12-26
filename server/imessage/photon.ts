@@ -15,7 +15,8 @@ export type { PhotonIncoming, PhotonReceipt, PhotonScope } from "./photon-messag
  * single invited handle, which must text first; several people/projects can receive the same pool number.
  * listLines returns project-owned dedicated numbers. isAssigned checks the recorded binding, including its revision.
  * A changed dedicated resource requires fresh ownership review. Poll from the grant time with overlap and deduplicate
- * IDs because Photon reads are eventually consistent. Keep pairing codes and message bodies out of logs.
+ * IDs because Photon reads are eventually consistent. Scoped incoming() validates the live assignment and
+ * rejects a pending opt-in before looking up any conversation. Keep pairing codes and message bodies out of logs.
  * A receipt reports submission or observed state; only delivered confirms delivery. Never auto-retry an uncertain send.
  * Dedicated replies to phone numbers can fall back to carrier messaging. The caller owns the separate owner and sender
  * consent checks before supplying allowFallback. The transport accepts only actual iMessage inbound for every mode.

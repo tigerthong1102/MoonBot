@@ -2,6 +2,7 @@
   "imessage.prepare": "En Mensajes, deja abiertos los ajustes de iMessage y un chat vacío con un solo destinatario. Escribe ambos números con + y el prefijo internacional.",
   "imessage.existing": "Ya existe una conversación. Comprueba la entrega en Mensajes y muestra los chats recientes.",
   "imessage.accessReady": "Hay acceso a Mensajes. No se leyó ningún mensaje.",
+  "line.awaitingFirst": "Photon aún espera el primer iMessage de esta dirección. En el iPhone, ve a Ajustes → Apps → Mensajes → Enviar y recibir y comprueba el remitente de las conversaciones nuevas. Si ya enviaste el código, vuelve a verificarlo sin reenviarlo.",
   "line.proofMissing": "StartupBot aún no ha recibido el código correcto. «Entregado» no confirma el enlace. Comprueba el número o correo del remitente y el número del bot. Vuelve a verificar sin reenviar el mensaje.",
   "line.accepted": "Photon aceptó la última respuesta. Entrega sin confirmar.",
   "line.delivered": "Photon confirmó la entrega de la última respuesta.",

@@ -205,6 +205,25 @@ describe("Photon iMessage Beta transport (offline)", () => {
     f.resource.state = "retired";
     expect(await f.client.isAssigned(f.line)).toBe(false);
   });
+  it("checks a fresh sender before fetching any conversation and never confuses a changed binding with pending", async () => {
+    const fresh = "+12025550178", f = fixture("shared", fresh);
+    const read = (peer = fresh) => f.client.incoming(f.line, since, undefined, { peer });
+    f.assignment.optIn.state = "pending";
+    await expect(read(mail)).rejects.toThrow("photon_line_changed");
+    expect(f.queries).toHaveLength(0);
+    await expect(read()).rejects.toThrow("photon_opt_in_required");
+    expect(f.queries).toHaveLength(1);
+    expect(f.queries[0]!.pathname).toMatch(/imessage\/assignments\//);
+    f.assignment.optIn.state = "received";
+    f.data.messages = [];
+    expect(await read()).toEqual([]);
+    f.inbound.content.text = "SB-123456789";
+    f.data.messages = [f.inbound, f.inbound];
+    expect(await read()).toEqual([{ ...f.expected, text: f.inbound.content.text }]);
+    f.assignment.releasedAt = time;
+    await expect(read()).rejects.toThrow("photon_line_changed");
+    expect(f.posts).toEqual([]);
+  });
   it("pins a renewed shared assignment, never emailing the invite or sending to an unconfirmed handle", async () => {
     const f = fixture("shared");
     f.data.assignments = [];

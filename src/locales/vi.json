@@ -2,6 +2,7 @@
   "imessage.prepare": "Trong Tin nhắn, để mở phần cài đặt iMessage và một cuộc trò chuyện trống với một người nhận. Nhập cả hai số kèm dấu + và mã quốc gia.",
   "imessage.existing": "Đã có cuộc trò chuyện. Kiểm tra trạng thái giao trong Tin nhắn rồi mở danh sách trò chuyện gần đây.",
   "imessage.accessReady": "Có thể truy cập Tin nhắn. Chưa đọc nội dung tin nào.",
+  "line.awaitingFirst": "Photon vẫn đang chờ iMessage đầu tiên từ địa chỉ này. Trên iPhone, vào Cài đặt → Ứng dụng → Tin nhắn → Gửi & nhận và kiểm tra địa chỉ dùng để bắt đầu cuộc hội thoại mới. Nếu đã gửi mã, hãy xác minh lại mà không gửi lại tin.",
   "line.proofMissing": "StartupBot chưa nhận được mã khớp. Trạng thái Đã chuyển trong Tin nhắn chưa xác nhận ghép đôi. Kiểm tra số hoặc email gửi và số của bot, rồi xác minh lại mà không gửi lại tin.",
   "line.accepted": "Photon đã nhận yêu cầu gửi phản hồi gần nhất. Chưa xác nhận đã giao.",
   "line.delivered": "Photon xác nhận đã giao phản hồi gần nhất.",

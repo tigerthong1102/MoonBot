@@ -2,6 +2,7 @@
   "imessage.prepare": "在「訊息」中保持 iMessage 設定和只有一位收件人的空白對話開啟。輸入兩個號碼，皆以 + 和國碼開頭。",
   "imessage.existing": "對話已存在。請在「訊息」中確認送達狀態，然後查看最近的聊天。",
   "imessage.accessReady": "可以存取「訊息」。未讀取任何訊息內容。",
+  "line.awaitingFirst": "Photon 仍在等候來自此地址的第一則 iMessage 訊息。在 iPhone 上，前往「設定」→「App」→「訊息」→「傳送與接收」，檢查開始新對話時使用的號碼或電子郵件地址。如果已傳送驗證碼，請再次驗證，無須重傳。",
   "line.proofMissing": "StartupBot 尚未收到相符的驗證碼。「已送達」不代表配對成功。請核對寄件者的電話號碼或電子郵件地址，以及機器人的號碼，然後重新驗證，無須重傳訊息。",
   "line.accepted": "Photon 已接受上一則回覆。尚未確認送達。",
   "line.delivered": "Photon 已確認上一則回覆送達。",

@@ -49,7 +49,7 @@ export function lineSession(client: PhotonClient, binding: VerifiedPeer, model: 
   }
   async function scan(signal: AbortSignal) {
     guard();
-    if (!await client.isAssigned(line, signal)) throw new Error("line_changed");
+    // The scoped read validates assignment, revision and opt-in in one provider request.
     const items = await client.incoming(line, stopSince, signal, { peer, spaceId: space });
     guard();
     const current = items.filter(m => belongsTo(m, peer, stopSince) && m.spaceId === space);

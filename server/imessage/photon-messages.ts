@@ -178,10 +178,12 @@ export function photonMessageOperations(http: PhotonHttp, lines: ReturnType<type
     async incoming(line: PhotonLine, sinceMs: number, signal?: AbortSignal, scope?: PhotonScope): Promise<PhotonIncoming[]> {
       const until = Date.now();
       if (!Number.isSafeInteger(sinceMs) || sinceMs < 0 || sinceMs > until) return rejectPhoton("photon_window_invalid");
-      const { optedAt } = await lines.current(line, signal);
-      if (optedAt === null) return [];
-      const since = Math.max(optedAt, sinceMs);
       if (scope && (normalizeIMessageAddress(scope.peer) !== scope.peer || (line.kind === "shared" && line.peer !== scope.peer))) return rejectPhoton("photon_line_changed");
+      // Validate the exact live binding before any history lookup. A scoped poll must
+      // distinguish a pending invitation from an empty verified conversation.
+      const { optedAt } = await lines.current(line, signal);
+      if (optedAt === null) return scope ? rejectPhoton("photon_opt_in_required") : [];
+      const since = Math.max(optedAt, sinceMs);
       const rows = line.kind === "shared" ? await sharedMessages(line, since, signal, scope?.spaceId) : await dedicatedMessages(line, since, until, signal, scope);
       const inspect = inspector(line, signal), byId = new Map<string, PhotonIncoming>();
       for (const row of rows) {

@@ -2,6 +2,7 @@
   "imessage.prepare": "Di Pesan, biarkan pengaturan iMessage dan obrolan kosong dengan satu penerima tetap terbuka. Masukkan kedua nomor dengan + dan kode negara.",
   "imessage.existing": "Percakapan sudah ada. Periksa pengiriman di Pesan dan tampilkan obrolan terbaru.",
   "imessage.accessReady": "Pesan dapat diakses. Isi pesan tidak dibaca.",
+  "line.awaitingFirst": "Photon masih menunggu iMessage pertama dari alamat ini. Di iPhone, buka Pengaturan → App → Pesan → Kirim & Terima dan periksa pengirim untuk percakapan baru. Jika kode sudah dikirim, verifikasi lagi tanpa mengirimnya ulang.",
   "line.proofMissing": "StartupBot belum menerima kode yang cocok. Status Terkirim belum mengonfirmasi pemasangan. Periksa nomor atau email pengirim dan nomor bot, lalu verifikasi lagi tanpa mengirim ulang pesan.",
   "line.accepted": "Photon menerima balasan terakhir. Pengiriman belum dikonfirmasi.",
   "line.delivered": "Photon mengonfirmasi balasan terakhir telah sampai.",

@@ -89,7 +89,8 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
       if (err instanceof ApiError && err.status === 403 && reason !== "billing") {
         setState(undefined); clearSender(); setNotice(t("imessage.ownerOnly")); return;
       }
-      setNotice(t(reason === "not_linked" ? "line.proofMissing" : reason === "model" ? "imessage.model" :
+      setNotice(t(action === "verify" && reason === "awaiting_first_message" ? "line.awaitingFirst" :
+        reason === "not_linked" ? "line.proofMissing" : reason === "model" ? "imessage.model" :
         reason === "inventory" ? "line.inventory" : reason === "busy" ? "line.busy" : reason === "wait" ? "line.wait" : "line.failed"));
       setPaid(false);
     } finally {

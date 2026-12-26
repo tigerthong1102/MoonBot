@@ -12,6 +12,14 @@ Use only a dedicated test project and consenting, owner-controlled addresses. Re
 4. Verify on the desktop. A different sender, destination, expired challenge or reused code must fail. Check the peer and model, then enable replies. Send a new English question. Confirm the model call, the single matching answer on the phone, and the delivery status separately. A provider acknowledgement alone does not prove delivery.
 5. Send STOP privately. Verify no further model calls or sends, including after a duplicate event. Stop on desktop, unlink and reconcile any uncertain receipt without resending.
 
+### When Messages says Delivered but the bot is still waiting
+
+Check the active sender under **Settings → Apps → Messages → Send & Receive** on the iPhone, including the address used to start new conversations. A blue bubble or Delivered receipt does not establish which address the provider received. The email address and phone number are separate identities, even on one iPhone.
+
+- **Waiting for the first iMessage** means Photon still reports a pending invitation for the exact shared assignment. No conversation history was queried. Confirm the sender and destination before continuing.
+- **No matching code** means verification found no eligible, unexpired proof. Use **Verify my message** again while the code is valid. This only checks for receipt. It never resends, orders a number or starts the model.
+- If the code expires, request a new one for the same sender and use it only with the displayed assignment. Never treat an old message or a successful WebSocket connection as proof. If receipt is still missing, check the provider's assignment status before changing plans.
+
 ## Privacy and availability
 
 The production service uses a managed bot number. It cannot use the owner's local Messages routes or forwarded SMS inbox. The main desktop executable must not have a Messages Automation entitlement. No Full Disk Access, Accessibility, Automation or screen control is required for hosted texting. The diagnostic `startupbot texting messages-access` returns unavailable with `contentRead: false` without probing personal history. Never grant Terminal or a test runner access. If broad access was granted just for this test, remove that grant in System Settings → Privacy & Security.

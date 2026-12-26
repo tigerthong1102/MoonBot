@@ -6,6 +6,9 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -15,12 +18,15 @@ class NativeAccountLoginTest {
     private val address = "new@example.invalid"
     private val grant = CompanionClient.MobileDevice(NativeAccountLogin.ISSUER, "012345ABCD", "a".repeat(64), false)
     private val paths = mutableListOf<String>()
+    private val invitations = mutableListOf<String?>()
 
     private fun login(reply: String = """{"ok":true}"""): NativeAccountLogin {
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             val path = request.url.encodedPath
             paths.add(path)
+            val payload = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+            invitations.add(Json.parseToJsonElement(payload).jsonObject["ref"]?.jsonPrimitive?.content)
             assertEquals(NativeAccountLogin.ISSUER + path, request.url.toString())
             assertEquals(NativeAccountLogin.ISSUER, request.header("Origin"))
             assertNull(request.header("Cookie"))
@@ -36,6 +42,16 @@ class NativeAccountLoginTest {
             response.body(body.toResponseBody()).build()
         }.build()
         return NativeAccountLogin(http)
+    }
+
+    @Test fun invitationFollowsEmailCodeOnly() = runBlocking {
+        val ref = "K7N3Q8TX52"
+        val api = login()
+        api.send(address, grant, "test-check", ref)
+        api.confirm(address, grant, "12345678", ref = ref)
+        api.confirm(address, grant, "", password = "test-password", check = "test-check", ref = ref)
+        api.send(address, grant, "test-check")
+        assertEquals(listOf(ref, ref, null, null), invitations)
     }
 
     @Test fun eitherProofMayRequireAFactor() = runBlocking {

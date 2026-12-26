@@ -21,6 +21,17 @@ main:has(.referrals) .intro p { overflow-wrap:anywhere }
 .ref-link code strong { color:var(--accent); white-space:nowrap; font-weight:700 }
 .ref-link code:focus-visible { outline:3px solid var(--focus); outline-offset:2px }
 .ref-link button { flex:0 1 auto; max-width:100%; min-width:min(34%,100%); min-height:47px; padding-inline:21px; border-radius:13px }
+.ref-mail { margin:0; display:grid; gap:8px; min-width:0 }
+.ref-mail input { flex:1 1 310px; min-width:0; min-height:47px; border-radius:12px }
+.ref-mail [role=status] { font-size:var(--detail); margin:0; overflow-wrap:anywhere }
+.ref-mail [role=status]:empty { display:none }
+.ref-mail button { color:var(--accent); background:var(--soft); border:1px solid var(--line) }
+.ref-mail button:disabled { opacity:0.65 }
+.ref-balance { padding:18px; border:1px solid var(--line); border-radius:16px; background:var(--panel); display:grid; gap:10px }
+.ref-balance div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 18px }
+.ref-balance bdi { font-variant-numeric:tabular-nums; font-weight:600 }
+.ref-balance div:first-child bdi { color:var(--confirmed); font-size:var(--title) }
+.ref-balance p { font-size:var(--detail); line-height:1.55 }
 .ref-toggle { display:flex; align-items:center; gap:10px; cursor:pointer; min-height:44px; margin-block:-8px }
 .ref-toggle input { margin:0; width:19px; min-height:19px; height:19px; flex-shrink:0; accent-color:var(--action) }
 .ref-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:21px 0 }
@@ -78,6 +89,47 @@ main:has(.referrals) .intro p { overflow-wrap:anywhere }
 `;
 
 export const referralPanel = String.raw`
+function mailInvite(invite, l, language, sender) {
+  const form = el("form",undefined,"ref-mail");
+  const address = el("input");
+  address.type = "email";
+  address.autocomplete = "off";
+  address.dir = "ltr";
+  address.required = true;
+  address.maxLength = 254;
+  address.id = "friend-email";
+  const label = el("label",l.email);
+  label.htmlFor = address.id;
+  const send = el("button",l.send);
+  send.type = "submit";
+  const result = el("p");
+  result.setAttribute("role","status");
+  const update = () => { send.disabled = !address.value.trim() || !address.validity.valid; };
+  address.oninput = () => { result.textContent = ""; update(); };
+  update();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (send.disabled || address.disabled) return;
+    const email = address.value.trim().toLowerCase();
+    if (sender === email) { result.textContent = l.self; return; }
+    send.disabled = address.disabled = true;
+    send.textContent = l.sending;
+    result.textContent = "";
+    try {
+      const response = await fetch("/v1/friend-invites",{
+        method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000),
+        headers:{"Content-Type":"application/json","X-StartupBot-Web":"1"},
+        body:JSON.stringify({sender,email,lang:language})
+      });
+      if (response.status === 202 && (await response.json()).accepted === true) {
+        result.textContent = l.accepted.replace("{email}", () => email);
+        address.value = "";
+      } else result.textContent = ({400:l.invalid,401:l.signedOut,403:l.signedOut,429:l.limit})[response.status] || l.failed;
+    } catch { result.textContent=l.failed; }
+    finally { address.disabled=false; send.textContent=l.send; update(); }
+  };
+  invite.append(add(form,label,add(el("div",undefined,"ref-link"),address,send),result));
+}
 async function referrals(panel, mode="report", code, offset=0) {
   const epoch = viewEpoch;
   const language = referralLocale || lang;
@@ -138,6 +190,7 @@ async function referrals(panel, mode="report", code, offset=0) {
       }, "primary");
       copy.setAttribute("aria-live","polite");
       invite.append(el("strong",l.link),add(el("div",undefined,"ref-link"),input,copy));
+      if (data.invite && !code && !directory) mailInvite(invite, data.invite, language, user.email.trim().toLowerCase());
       const toggle = el("input");
       toggle.type = "checkbox";
       toggle.checked = data.notify;
@@ -151,7 +204,22 @@ async function referrals(panel, mode="report", code, offset=0) {
       panel.append(invite);
     }
     const list = el("div",undefined,"ref-list");
-    panel.append(metrics,list);
+    panel.append(metrics);
+    const usd = cents => data.amounts?.[cents] ?? new Intl.NumberFormat(data.tag,{style:"currency",currency:"USD"}).format(cents / 100);
+    if (!directory && data.rewards) {
+      const {earnedCents,balanceCents,minimumCents} = data.rewards;
+      const block = el("section",undefined,"ref-balance");
+      const amount = (label,cents) => add(el("div"),el("span",label),el("bdi",usd(cents)));
+      block.append(amount(l.balance,balanceCents),amount(l.earned,earnedCents));
+      if (minimumCents) block.append(amount(l.firstMinimum,minimumCents));
+      block.append(el("p",l.noMinimum,"muted"));
+      if (!code && earnedCents>0) {
+        block.append(el("p",l.payoutRequirements,"muted"));
+        if (!security.twoFactorEnabled) block.append(button("2FA",()=>go("factor"),"secondary"));
+      }
+      panel.append(block);
+    }
+    panel.append(list);
     if (!data.rows.length) list.append(el("p",l.empty,"ref-empty muted"));
     else if (!directory) {
       const head = add(el("div",undefined,"ref-head"),...["who","plan","commission"].map(k=>el("span",l[k])));
@@ -169,7 +237,8 @@ async function referrals(panel, mode="report", code, offset=0) {
         const date = new Date(r.joined).toLocaleDateString(data.tag);
         item.append(add(cell("who",r.masked),el("small",l.date+" · "+date)),
           cell("plan",r.plan ? r.plan[0].toUpperCase()+r.plan.slice(1) : l.unavailable),
-          cell("commission",l[r.commission] || l.unavailable));
+          cell("commission",r.amountCents > 0 ? usd(r.amountCents) : l[r.commission] || l.unavailable));
+        if (r.commission === "settled") item.lastElementChild.append(el("small",l.settled));
       }
       list.append(item);
     }

@@ -194,7 +194,7 @@ test("rate changes only affect new attributions and cents are rounded down after
 const inviter = { code: "K7N3Q8TX52", invitedBy: null, joined: null, review: false };
 const referred = { code: "A94M8DHB83", invitedBy: inviter.code, joined: Date.now(), review: true };
 
-test("friend attribution survives a late inviter, tracks the first payment once and requires review", () => {
+test("friend attribution survives a late inviter, automatically credits the first payment once even for a flagged network", () => {
   const { s, pay, code } = fixture();
   const { friends } = s.referrals;
   friends.sync("a", referred, true);
@@ -205,24 +205,18 @@ test("friend attribution survives a late inviter, tracks the first payment once 
   const before = Date.now();
   pay("a");
   pay("a", 1);
-  const pending = () => s.referrals.queue({ state: "pending" }).rows;
-  assert.equal(pending().length, 1);
-  const row = pending()[0];
+  const credited = () => s.referrals.queue({ state: "approved" }).rows;
+  assert.equal(s.referrals.queue({ state: "pending" }).rows.length, 0);
+  assert.equal(credited().length, 1);
+  const row = credited()[0];
   assert.equal(row.amount, 190);
   assert.equal(row.eligible, 1900);
   assert.equal(row.reviewFlag, 1);
   assert.equal(row.affiliate, null);
-  assert.ok(row.releaseAt >= before + 30 * 86400000);
-  assert.throws(() => s.referrals.approve("admin", "a0", true));
-  s.run("UPDATE ai_commissions SET releaseAt=0");
-  assert.throws(() => s.referrals.approve("admin", "a0", true));
+  assert.ok(row.releaseAt >= before && row.releaseAt <= Date.now());
   friends.sync("affiliate", inviter, true);
-  assert.equal(pending()[0].affiliate, "affiliate");
-  assert.throws(() => s.referrals.approve("admin", "a0", true, row), /changed/);
-  assert.throws(() => s.referrals.approve("admin", "a0", false), /fraud/);
-  assert.throws(() => s.referrals.approve("a", "a0", true));
-  assert.throws(() => s.referrals.approve("affiliate", "a0", true));
-  s.referrals.approve("admin", "a0", true, pending()[0]);
+  assert.equal(credited()[0].affiliate, "affiliate");
+  assert.throws(() => s.referrals.approve("admin", "a0", true));
   assert.equal(friends.progress("affiliate").qualified, 1);
   s.freeze("a0", "refund");
   assert.equal(friends.progress("affiliate").qualified, 0);
@@ -243,7 +237,7 @@ test("an expired mobile trial never counts as a paid referral or consumes the fi
   assert.equal(s.get("SELECT payment FROM ai_friend_conversions WHERE buyer='a'").payment, null);
   pay("a");
   pay("a", 1);
-  assert.deepEqual(s.referrals.queue({ state: "pending" }).rows.map(row => [row.payment, row.affiliate, row.amount]),
+  assert.deepEqual(s.referrals.queue({ state: "approved" }).rows.map(row => [row.payment, row.affiliate, row.amount]),
     [["a0", "affiliate", 190]]);
   assert.equal(s.get("SELECT count(payment) n FROM ai_friend_conversions WHERE buyer='a'").n, 2);
 });
@@ -272,8 +266,7 @@ test("ten independently cleared buyers only reach a disabled milestone and a rev
     s.ledger.issue(buyer);
     friends.sync(buyer, { ...referred, code: String(i).repeat(24) }, true);
     pay(buyer);
-    s.run("UPDATE ai_commissions SET releaseAt=0 WHERE payment=?", buyer + "0");
-    s.referrals.approve("admin", buyer + "0", true);
+    assert.equal(s.get("SELECT state FROM ai_commissions WHERE payment=?", buyer + "0").state, "approved");
   }
   assert.deepEqual(friends.progress("affiliate"), {
     members: 10, qualified: 10, enabled: false, reached: true, creditCents: 1000,
@@ -289,8 +282,7 @@ test("retirement excludes approved but unpaid commissions from payout", () => {
     s.referrals.friends.sync("affiliate", inviter, true);
     s.referrals.friends.sync("a", referred, true);
     pay("a");
-    s.run("UPDATE ai_commissions SET releaseAt=0");
-    s.referrals.approve("admin", "a0", true);
+    assert.equal(s.get("SELECT state FROM ai_commissions WHERE payment='a0'").state, "approved");
     s.run("INSERT INTO account_deletions VALUES(?,?,?,?)", owner, "unique-id", "proof", Date.now());
     assert.equal(s.get("SELECT state FROM ai_commissions WHERE payment='a0'").state, "withheld");
   }
@@ -304,7 +296,7 @@ test("referral reports separate active Ultra, expired access and unrelated buyer
     const before = Date.now() - 60_000, end = before + 30 * 86_400_000;
     s.referrals.friends.sync("b", {code:member, invitedBy:code, joined:before-1, review:false}, true);
     const data = {code, members:[member]};
-    assert.deepEqual(referralReport(s,data), {paid:0,rows:[{plan:"free",commission:"noCommission"}]});
+    assert.deepEqual(referralReport(s,data), {paid:0,rows:[{plan:"free",commission:"noCommission",amountCents:0}],rewards:{earnedCents:0,balanceCents:0,minimumCents:20000}});
     s.order("b","ultra");
     s.run("UPDATE ai_customers SET customer='b' WHERE owner='b'");
     s.run("UPDATE orders SET session='ultra-payment' WHERE owner='b'");
@@ -314,7 +306,8 @@ test("referral reports separate active Ultra, expired access and unrelated buyer
     const report = referralReport(s,data);
     assert.equal(report.paid,1);
     assert.equal(report.rows[0].plan,"ultra");
-    assert.deepEqual(Object.keys(report.rows[0]).sort(),["commission","plan"]);
+    assert.deepEqual(report.rows[0],{plan:"ultra",commission:"approved",amountCents:1990});
+    assert.deepEqual(report.rewards,{earnedCents:1990,balanceCents:1990,minimumCents:20000});
     assert.equal(referralReport(s,{...data,code:"ca".repeat(12)}).rows[0].plan,"free");
     assert.equal(referralReport(s,data,end).paid,0);
     assert.equal(referralReport(s,data,end).rows[0].plan,"free");
@@ -327,4 +320,48 @@ test("referral reports separate active Ultra, expired access and unrelated buyer
     assert.throws(()=>checkReportKey(headers,"z".repeat(32)));
     assert.throws(()=>checkReportKey(headers,undefined));
   } finally { s.db.close(); }
+});
+
+test("the first friend payout requires USD 200 and verification, without changing legacy terms", async () => {
+  const { s, pay } = fixture();
+  try {
+    s.referrals.publish("admin", 1, { ...s.referrals.policy(), methods:["bank_transfer"], holdDays:0, fraudReview:false });
+    s.referrals.friends.sync("affiliate", inviter, true);
+    s.referrals.friends.sync("a", referred, true);
+    pay("a");
+    const payout = { payments:["a0"], method:"bank_transfer", reference:"request_01", amount:190 };
+    const minimum = () => s.referrals.statement("affiliate").referrals[0].minimumCents;
+    assert.equal(minimum(),20000);
+    assert.throws(() => s.referrals.record("admin", payout), /payout_amount/);
+    s.run("UPDATE ai_commissions SET eligible=200000, amount=20000 WHERE payment='a0'");
+    assert.throws(() => s.referrals.record("admin", { ...payout, amount:20000, kyc:true, aml:true, twoFactor:true }),
+      /payout_verification_required/);
+    assert.equal(s.get("SELECT count(*) n FROM ai_payouts").n,0);
+    // Simulate a reconciled external payout from earlier history.
+    s.run("INSERT INTO ai_payouts VALUES('settled_01','affiliate',2,20000,'bank_transfer','admin',?)",Date.now());
+    s.run("INSERT INTO ai_payout_items VALUES('a0','settled_01',20000)");
+    s.run("UPDATE ai_commissions SET state='paid' WHERE payment='a0'");
+    assert.equal(minimum(),0);
+    s.referrals.friends.sync("b", { ...referred, code:"B123456789" }, true);
+    pay("b");
+    assert.throws(() => s.referrals.record("admin", { ...payout, payments:["b0"] }), /payout_verification_required/);
+    s.freeze("a0","chargeback");
+    assert.throws(() => s.referrals.record("admin", { ...payout, payments:["b0"] }), /commission_recovery/);
+  } finally { s.db.close(); }
+});
+
+test("commission labels share the 69 dashboard editions, region aliases and English fallback", async () => {
+  const { referralLabels } = await import("../../../shared/friend-invites/rewards.mjs");
+  const { default: registry } = await import("../../../shared/localization/registry.json", {with:{type:"json"}});
+  assert.equal(registry.length, 69);
+  for (const {id,tag,dir} of registry) {
+    const labels = referralLabels(tag);
+    assert.equal(labels.tag,tag);
+    assert.equal(labels.dir,dir);
+    assert.equal(labels.commission==="Hoa hồng",id==="vi");
+    assert.match(labels.freeNote,/Free/);
+    assert.match(labels.payoutRequirements,/2FA/);
+  }
+  assert.equal(referralLabels("vi-VN").commission,"Hoa hồng");
+  assert.equal(referralLabels("not-a-locale").commission,"Commission");
 });

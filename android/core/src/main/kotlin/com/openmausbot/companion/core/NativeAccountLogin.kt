@@ -80,12 +80,12 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
 
     enum class Delivery { SENT, UNCONFIRMED }
 
-    suspend fun send(email: String, device: CompanionClient.MobileDevice, check: String): Delivery {
+    suspend fun send(email: String, device: CompanionClient.MobileDevice, check: String, ref: String = ""): Delivery {
         device.browserURL()
         val result = try {
-            post("/api/auth/mobile/send-code", mapOf(
-                "email" to email, "device" to device.code, "secret" to device.secret,
-            ), check)
+            val data = mutableMapOf("email" to email, "device" to device.code, "secret" to device.secret)
+            if (ref.isNotEmpty()) data["ref"] = ref
+            post("/api/auth/mobile/send-code", data, check)
         } catch (e: IOException) {
             if (lostResponse(e)) {
                 return Delivery.UNCONFIRMED
@@ -98,12 +98,14 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
 
     suspend fun confirm(
         email: String, device: CompanionClient.MobileDevice, otp: String,
-        password: String = "", factor: String = "", check: String? = null,
+        password: String = "", factor: String = "", check: String? = null, ref: String = "",
     ): Challenge {
         device.browserURL()
         val data = mutableMapOf("email" to email, "device" to device.code, "secret" to device.secret)
-        if (password.isEmpty()) data["otp"] = otp
-        else {
+        if (password.isEmpty()) {
+            data["otp"] = otp
+            if (ref.isNotEmpty()) data["ref"] = ref
+        } else {
             requireNotNull(check)
             data["password"] = password
         }

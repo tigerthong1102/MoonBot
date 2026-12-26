@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -185,6 +186,11 @@ internal fun MobileEmailLogin(
     val invalidEmailMessage = stringResource(R.string.mobile_invalid_email)
     val context = LocalContext.current
     var email by rememberSaveable { mutableStateOf("") }
+    var invitationCode by rememberSaveable(email) { mutableStateOf("") }
+    val editions = remember { Invitation.load(context) }
+    val invitation = Invitation.resolve(editions, LocalResources.current.configuration.locales[0].toLanguageTag())
+    val referral = invitationCode.trim().let { if (it.length == 10) it.uppercase() else it.lowercase() }
+    val validReferral = referral.isEmpty() || invitation.link(referral).isNotEmpty()
     var code by remember { mutableStateOf("") }
     var handoffAvailable by rememberSaveable { mutableStateOf(false) }
     val browser = LocalUriHandler.current
@@ -334,6 +340,20 @@ internal fun MobileEmailLogin(
                         Text(stringResource(R.string.mobile_use_existing_code), textAlign = TextAlign.Center)
                     }
                 }
+                if (device != null && !nativeSent && !passwordMode) {
+                    OutlinedTextField(invitationCode, { invitationCode = it; error = null },
+                        label = { Text(invitation["refLabel"], style = MaterialTheme.typography.bodySmall) },
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                        enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false,
+                            capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters))
+                    if (referral.isNotEmpty()) {
+                        Text(invitation["refNotice"], style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 if (device != null && (!nativeSent || passwordMode) && account.confirmation == null) {
                     if (account.failed) {
                         TextButton(onClick = { account.resetCheck() }) { Text(stringResource(R.string.mobile_native_retry)) }
@@ -374,7 +394,7 @@ internal fun MobileEmailLogin(
             val grant = device
             val canSubmit = when {
                 account.confirmation != null -> true
-                grant != null && !signingIn -> account.answer.isNotEmpty()
+                grant != null && !signingIn -> account.answer.isNotEmpty() && validReferral
                 passwordMode && (account.password.length !in 1..128 || account.answer.isEmpty()) -> false
                 account.needsFactor -> account.factor.isNotBlank()
                 passwordMode -> true
@@ -394,7 +414,7 @@ internal fun MobileEmailLogin(
                         } else {
                             val login = NativeAccountLogin()
                             if (!signingIn) {
-                                val delivery = login.send(email.trim(), grant, account.answer)
+                                val delivery = login.send(email.trim(), grant, account.answer, referral)
                                 if (delivery == NativeAccountLogin.Delivery.UNCONFIRMED) {
                                     error = context.getString(R.string.mobile_code_uncertain)
                                 }
@@ -404,7 +424,7 @@ internal fun MobileEmailLogin(
                             }
                             if (account.confirmation == null) {
                                 val next = login.confirm(email.trim(), grant, code.trim(), account.password, account.factor.trim(),
-                                    if (passwordMode) account.answer else null)
+                                    if (passwordMode) account.answer else null, referral)
                                 if (next == NativeAccountLogin.Challenge.AUTHENTICATOR) {
                                     account.needsFactor = true
                                     account.resetCheck()

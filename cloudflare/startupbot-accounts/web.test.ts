@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Script } from "node:vm";
 import { Window } from "happy-dom";
-import labels from "./referral-dashboard.json" with { type: "json" };
+import labels from "../../shared/friend-invites/referral-dashboard.json" with { type: "json" };
 import { accountPage } from "./web.ts";
 
 test("account pages have independent nonces and restrictive headers", async () => {
@@ -73,7 +73,7 @@ async function fixture(
     body: Record<string, string>,
   ) => { status?: number; data: unknown } | Promise<{ status?: number; data: unknown }>,
   fragment = "",
-  options: { savedDevice?: string; savedInvite?: string } = {},
+  options: { savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
 ) {
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
@@ -95,6 +95,20 @@ async function fixture(
     });
   }) as typeof window.fetch;
   const html = await accountPage().text();
+  if (options.web) {
+    const {address, replies} = options.web;
+    const port = { onmessage:null as null | ((event:object)=>void), postMessage:(value:string)=>replies.push(value), close(){} };
+    const peer = {};
+    Object.defineProperty(window,"MessageChannel",{value:class { port1=port; port2=peer; }});
+    Object.defineProperty(window,"opener",{writable:true,value:{
+      postMessage(message:string,target:string,ports:unknown[]) {
+        assert.equal(message,"startupbot.web.ready");
+        assert.equal(target,"https://app.startupbot.ai");
+        assert.equal(ports.length,1); assert.equal(ports[0],peer);
+        port.onmessage?.({data:{email:address,code:"AB1234CDEF"}});
+      },
+    }});
+  }
   if (options.savedInvite) window.sessionStorage.setItem("startupbot.pending-invitation", options.savedInvite);
   if (options.savedDevice) window.sessionStorage.setItem("startupbot.pending-device", options.savedDevice);
   const script = html.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1];
@@ -418,14 +432,15 @@ test("account security shows the current enrollment level and next step", async 
   }
 });
 
-test("an app.startupbot.ai referral pre-fills a removable code and never approves a device", async () => {
+test("an app.startupbot.ai referral locks the original code and never approves a device", async () => {
   const ref = "K7N3Q8TX52";
-  for (const keep of [true, false]) {
+  for (const edited of [ref, "", "T3ST543212"]) {
     const f = await fixture(() => ({ data: null }), "#ref=" + ref + "&lang=vi");
     try {
       const code = f.window.document.querySelector('input[name="ref"]');
       assert.ok(code instanceof f.window.HTMLInputElement);
       assert.equal(code.value, ref);
+      assert.equal(code.readOnly, true);
       assert.equal(code.required, false);
       assert.equal(code.checkValidity(), true);
       assert.match(f.window.document.body.textContent, /Mã mời/);
@@ -433,20 +448,20 @@ test("an app.startupbot.ai referral pre-fills a removable code and never approve
       assert.equal(f.calls[0].body.action, "visit");
       assert.equal(f.calls[0].body.code, ref);
       assert.match(f.window.document.body.textContent, /đã che một phần/);
-      await f.submit({ email: "guest@example.test", ref: keep ? ref : "" });
+      await f.submit({ email: "guest@example.test", ref: edited });
       const terms = f.window.document.querySelector('input[name="terms"]');
       assert.ok(terms instanceof f.window.HTMLInputElement);
       terms.click();
       await f.submit({ code: "12345678", password: "a long test password" });
       const requests = f.calls.filter(call => call.path.includes("otp"));
       assert.equal(requests.length, 2);
-      for (const call of requests) assert.equal(call.body.ref, keep ? ref : undefined);
+      for (const call of requests) assert.equal(call.body.ref, ref);
       assert.equal(f.calls.some(c => c.path.includes("device")), false);
     } finally { await f.close(); }
   }
 });
 
-test("signup reload restores only an unexpired invitation and forgets it on removal, exit or device linking", async () => {
+test("a locked invitation survives reload and sign-in navigation, never expiration or device linking", async () => {
   const ref = "34".repeat(12), key = "startupbot.pending-invitation";
   const guest = () => ({ data: null });
   const first = await fixture(guest, "#ref=" + ref + "&lang=vi");
@@ -454,16 +469,25 @@ test("signup reload restores only an unexpired invitation and forgets it on remo
   const savedInvite = first.window.sessionStorage.getItem(key)!;
   assert.ok(savedInvite && !savedInvite.includes("guest@"));
   await first.close();
-  for (const action of ["remove", "exit", "expired", "device"]) {
+  for (const action of ["reload", "return", "expired", "device"]) {
     const saved = action === "expired" ? JSON.stringify({ ref, expires: Date.now() - 1 }) : savedInvite;
     const f = await fixture(guest, action === "device" ? "#code=ABCDEF1234" : "", { savedInvite: saved });
     try {
       const input = f.window.document.querySelector('input[name="ref"]');
-      if (action === "remove" || action === "exit") {
+      if (action === "reload" || action === "return") {
         assert.ok(input instanceof f.window.HTMLInputElement);
         assert.equal(input.value, ref);
-        if (action === "exit") await f.click("Quay lại đăng nhập");
-        else { input.value = ""; input.dispatchEvent(new f.window.Event("input")); }
+        assert.equal(input.readOnly, true);
+        if (action === "return") {
+          await f.click("Quay lại đăng nhập");
+          await f.click("Tạo tài khoản");
+          const restored = f.window.document.querySelector('input[name="ref"]');
+          assert.ok(restored instanceof f.window.HTMLInputElement);
+          assert.equal(restored.readOnly, true);
+          assert.equal(restored.value, ref);
+        }
+        assert.ok(f.window.sessionStorage.getItem(key));
+        continue;
       } else assert.equal(input, null);
       assert.equal(f.window.sessionStorage.getItem(key), null);
     } finally { await f.close(); }
@@ -481,7 +505,8 @@ test("the personal report shows its own link, masked signups, plan and opt-out",
     return {data:{
       labels:{...labels.vi,copy:"Sao chép liên kết"}, link, dir:"ltr",tag:"vi",notify:true,
       totals:{joins:1,visits:9,paid:1},
-      rows:[{masked:"•••ng@example.test",joined:1700000000000,plan:"plus",commission:"pending"}],
+      rows:[{masked:"•••ng@example.test",joined:1700000000000,plan:"plus",commission:"approved",amountCents:190}],
+      rewards:{earnedCents:190,balanceCents:190,minimumCents:20000},
     }};
   }, "#referrals=vi");
   try {
@@ -491,10 +516,66 @@ test("the personal report shows its own link, masked signups, plan and opt-out",
     assert.deepEqual([...doc.querySelectorAll(".ref-metrics strong")].map(e=>e.textContent),["9","1","1"]);
     assert.match(doc.body.textContent,/•••ng@example.test/);
     assert.match(doc.body.textContent,/Plus/);
-    assert.match(doc.body.textContent,/Chờ xét duyệt/);
+    assert.doesNotMatch(doc.body.textContent,/Chờ xét duyệt/);
+    assert.match(doc.body.textContent,/1,90/);
+    assert.match(doc.body.textContent,/200,00/);
+    assert.match(doc.body.textContent,/2FA/);
     assert.doesNotMatch(doc.body.textContent,/Tất cả lượt giới thiệu/);
     doc.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
     assert.equal(f.calls.at(-1)?.body.action,"notify");
     assert.equal(f.calls.at(-1)?.body.enabled,false);
   } finally { await f.close(); }
+});
+
+test("direct signup leaves an editable invitation code optional and binds it to both steps", async () => {
+  for (const ref of ["", "k7n3q8tx52"]) {
+    const f = await fixture(() => ({data:null}));
+    try {
+      await f.click("Create account");
+      const input = f.window.document.querySelector('input[name="ref"]');
+      assert.ok(input instanceof f.window.HTMLInputElement);
+      assert.equal(input.required, false);
+      assert.equal(input.readOnly, false);
+      assert.equal(input.value, "");
+      await f.submit({email:"guest@example.test",ref});
+      const terms = f.window.document.querySelector('input[name="terms"]');
+      assert.ok(terms instanceof f.window.HTMLInputElement);
+      terms.click();
+      await f.submit({code:"12345678",password:"a long test password"});
+      const otp = f.calls.filter(c => c.path.includes("otp"));
+      assert.equal(otp.length,2);
+      for (const call of otp) assert.equal(call.body.ref,ref ? ref.toUpperCase() : undefined);
+    } finally { await f.close(); }
+  }
+});
+
+test("a web fragment on its own cannot approve any device or resume a stale device",async()=>{
+  const f = await fixture(path=>({data:path.endsWith("session") ? {user:{email:"owner@example.test"}} : {hasPassword:true}}),
+    "#web",{savedDevice:JSON.stringify({code:"AB1234CDEF",expires:Date.now()+100000})});
+  try {
+    assert.match(f.window.document.body.textContent,/Your account/);
+    assert.ok(!f.window.document.querySelector('input[name="match"]'));
+    assert.ok(!f.calls.some(c=>c.path.includes("device")));
+  } finally { await f.close(); }
+});
+
+test("web login requires the same email and an explicit confirmation over the app channel",async()=>{
+  for (const action of ["confirm","mismatch","cancel"]) {
+    const address = action==="mismatch" ? "other@example.test" : "owner@example.test";
+    const replies:string[] = [];
+    const f = await fixture(path=>({data:path.endsWith("session")
+      ? {user:{email:"owner@example.test"}} : {hasPassword:true}}),"#web",{web:{address,replies}});
+    try {
+      const text = f.window.document.body.textContent;
+      assert.doesNotMatch(text,/AB1234CDEF|Confirm device code/);
+      assert.ok(!f.window.document.querySelector('input[name="match"]'));
+      assert.ok(!f.calls.some(c=>c.path.includes("device")));
+      const proceed = "Continue to app.startupbot.ai";
+      assert.equal(text.includes(proceed),action!=="mismatch");
+      await f.click(action==="confirm" ? proceed : "Cancel");
+      assert.deepEqual(f.calls.filter(c=>c.path.includes("device")).map(c=>c.body),
+        action==="confirm" ? [{code:"AB1234CDEF"}] : []);
+      assert.deepEqual(replies,[action==="confirm" ? "approved" : "cancel"]);
+    } finally { await f.close(); }
+  }
 });

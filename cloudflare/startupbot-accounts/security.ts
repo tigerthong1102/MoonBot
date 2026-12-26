@@ -156,7 +156,7 @@ function credentials(env: Env, userId: string, hash: string, revision: string) {
 
 // This flow can approve only the original short-lived chat grant. It never
 // creates a full account session, a password, a trusted device or a plan.
-async function mobileCode(env: Env, ctx: ExecutionContext, body: Body, language: string, path: string) {
+async function mobileCode(req: Request, env: Env, ctx: ExecutionContext, body: Body, language: string, path: string) {
   const { email, device, secret, otp } = body;
   if (!email || !device || !secret) badRequest();
   const address = await digest(env, "device", email);
@@ -165,7 +165,9 @@ async function mobileCode(env: Env, ctx: ExecutionContext, body: Body, language:
   if (!await env.DB.prepare("SELECT 1 FROM sb_device WHERE " + match).bind(device, address, poll, Date.now()).first())
     return json({ error: "device_expired" }, 410);
   const account = await security(env, email);
-  const binding = await digest(env, "mobile-proof", device, poll, account?.revision ?? "");
+  const ref = !account && path !== "mobile/password" ? body.ref : undefined;
+  const invitation = await inviteBinding(env, ref);
+  const binding = await digest(env, "mobile-proof", device, poll, account?.revision ?? invitation ?? "");
   if (path === "mobile/send-code") {
     await challenge(env, ctx, "mobile", email, binding, true, language);
     return json({ success: true });
@@ -200,7 +202,9 @@ async function mobileCode(env: Env, ctx: ExecutionContext, body: Body, language:
       WHERE u.id=? AND u.email=? AND u.emailVerified=1 AND a.revision IS ?
         AND (a.totp IS NOT NULL OR NOT EXISTS (SELECT 1 FROM sb_require_mfa m WHERE m.userId=u.id)))`)
     .bind(userId, device, address, poll, Date.now(), userId, email, account?.revision ?? null));
-  await commit(env, writes);
+  const referral = !existing && invitation ? await joinWrites(env, req, userId, email, ref, invitation) : [];
+  await commit(env, writes, referral);
+  if (referral.length) ctx.waitUntil(notifyInviter(env, userId));
   return json({ ok: true });
 }
 
@@ -213,6 +217,7 @@ async function signup(req: Request, env: AccountEnv, auth: ControlPlaneAuth, bod
   if (await security(env, email)) invalid();
   const { internalAdapter } = await auth.$context;
   const existing = await internalAdapter.findUserByEmail(email);
+  if (!existing && row.revision !== await inviteBinding(env, body.ref)) invalid();
   if (!existing && !password && env.STARTUPBOT_REQUIRE_PASSWORD === "on") throw new HTTPError(400, "password_required");
   if (existing && !existing.user.emailVerified) invalid();
   const userId = existing?.user.id ?? crypto.randomUUID();
@@ -349,7 +354,7 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
     case "mobile/send-code":
     case "mobile/confirm":
     case "mobile/password":
-      return mobileCode(env, ctx, body, language, path);
+      return mobileCode(req, env, ctx, body, language, path);
     case "email-otp/send-verification-otp":
     case "email-otp/request-password-reset": {
       if (!email) badRequest();

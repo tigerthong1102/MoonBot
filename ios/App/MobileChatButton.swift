@@ -131,6 +131,8 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
 
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    @State private var invitationCode = ""
     @State private var email = ""
     @State private var form = MobileCodeForm()
     @State private var recovery = MobileCodeRecovery()
@@ -149,6 +151,11 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     @FocusState private var addressFocused: Bool
 
     private var address: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var invitation: FriendInvitation? { FriendInvitation.resolve(locale.identifier) }
+    private var referral: String {
+        let value = invitationCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.count == 10 ? value.uppercased() : value.lowercased()
+    }
     private var verifying: Bool { passwordMode || form.acceptsCode }
     private var canSubmit: Bool {
         if checking || submitting { return false }
@@ -156,6 +163,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         if confirmation != nil { return true }
         if needsFactor { return !factor.isEmpty }
         if passwordMode { return !password.isEmpty && password.utf16.count <= 128 }
+        if !referral.isEmpty && invitation?.link(referral).isEmpty != false { return false }
         return form.canSubmit(hasDeviceApproval: false)
     }
 
@@ -246,6 +254,17 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                     device = nil
                     error = nil
                 }
+                if !passwordMode, let ui = invitation {
+                    LoginField(label: Text(verbatim: ui["refLabel"]), value: $invitationCode)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("mobile-login-invitation")
+                        .autocorrectionDisabled().textInputAutocapitalization(.characters)
+                        .disabled(submitting)
+                    if !referral.isEmpty {
+                        Text(verbatim: ui["refNotice"])
+                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
         } else {
             Text("Sign up with email").font(CompanionType.content.weight(.medium))
@@ -259,7 +278,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 .focused($addressFocused)
                 .submitLabel(.continue)
                 .onSubmit { proceed() }
-                .onChange(of: email) { _, _ in error = nil }
+                .onChange(of: email) { _, _ in error = nil; invitationCode = "" }
                 .modifier(LoginFieldSurface(focused: addressFocused))
                 .contentShape(Rectangle())
                 .onTapGesture { addressFocused = true }
@@ -486,7 +505,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 }
                 let login = NativeAccountLogin()
                 if !verifying {
-                    let delivery = try await login.send(email: address, device: device, check: answer)
+                    let delivery = try await login.send(email: address, device: device, check: answer, ref: referral)
                     try Task.checkCancellation()
                     form.receivedCodeResponse(desktopHandoff: device.desktopHandoff)
                     if delivery == .unconfirmed {
@@ -497,7 +516,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 if confirmation == nil {
                     let next = try await login.confirm(email: address, device: device,
                         otp: form.emailCode,
-                        password: password, factor: factor, check: passwordMode ? answer : nil)
+                        password: password, factor: factor, check: passwordMode ? answer : nil, ref: referral)
                     if next == .authenticator {
                         needsFactor = true
                         return

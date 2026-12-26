@@ -5,22 +5,41 @@ import XCTest
 private final class LoginProtocol: URLProtocol {
     static let lock = NSLock()
     static var paths = [String]()
+    static var invitations = [String?]()
     static var profile = "user@example.invalid"
     static func reset(profile: String) {
         lock.lock()
         defer { lock.unlock() }
         paths.removeAll()
+        invitations.removeAll()
         Self.profile = profile
     }
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
+    private static func readBody(from request: URLRequest) -> Data? {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 1_024)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count >= 0 else { return nil }
+            if count == 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
     override func startLoading() {
         Self.lock.lock()
         defer { Self.lock.unlock() }
         let url = request.url!
         let issuer = NativeAccountLogin.issuer
         Self.paths.append(url.path)
+        let fields = (try? JSONSerialization.jsonObject(with: Self.readBody(from: request) ?? Data())) as? [String: Any]
+        Self.invitations.append(fields?["ref"] as? String)
         XCTAssertEqual(url.absoluteString, issuer + url.path)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Origin"), issuer)
         XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
@@ -64,6 +83,18 @@ final class NativeAccountLoginTests: XCTestCase {
     private func device() throws -> CompanionClient.MobileDevice {
         let raw = #"{"issuer":"\#(NativeAccountLogin.issuer)","code":"AA11BB22CC","secret":"\#(String(repeating: "a", count: 64))","desktopHandoff":false}"#
         return try JSONDecoder().decode(CompanionClient.MobileDevice.self, from: Data(raw.utf8))
+    }
+
+    func testInvitationFollowsEmailCodeOnly() async throws {
+        let api = login()
+        let email = "user@example.invalid"
+        let ref = "K7N3Q8TX52"
+        LoginProtocol.reset(profile: #"{"ok":true}"#)
+        _ = try await api.send(email: email, device: device(), check: "test-human", ref: ref)
+        _ = try await api.confirm(email: email, device: device(), otp: "12345678", ref: ref)
+        _ = try await api.confirm(email: email, device: device(), otp: "", password: "test-password", check: "test-human", ref: ref)
+        _ = try await api.send(email: email, device: device(), check: "test-human")
+        XCTAssertEqual(LoginProtocol.invitations, [ref, ref, nil, nil])
     }
 
     func testBothMethodsSupportAnAdditionalFactorAndReceiveNoAccountSession() async throws {

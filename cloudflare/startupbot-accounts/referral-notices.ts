@@ -1,4 +1,4 @@
-import copy from "./referral-dashboard.json";
+import copy from "../../shared/friend-invites/referral-dashboard.json";
 import { inviteEdition } from "../../shared/friend-invite";
 
 const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");

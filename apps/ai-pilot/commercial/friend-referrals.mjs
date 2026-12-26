@@ -1,6 +1,16 @@
 import { Fault } from "../ledger.mjs";
 
 const publicCode = value => typeof value === "string" && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(value);
+export const firstFriendWithdrawalCents = 20_000;
+
+export function friendMinimum(get, owner) {
+  // Only an actual recorded friend payout unlocks later withdrawals. A legacy
+  // affiliate payout, an approval or a refunded payment cannot unlock them.
+  return owner && get(`SELECT 1 FROM ai_payouts p JOIN ai_payout_items i ON i.reference=p.reference
+    JOIN ai_friend_rewards r ON r.payment=i.payment JOIN ai_commissions c ON c.payment=r.payment
+    WHERE p.affiliate=? AND c.state='paid' AND c.amount>0 LIMIT 1`, owner) ? 0 : firstFriendWithdrawalCents;
+}
+
 export const friendGiftPreview = Object.freeze({ enabled: false, members: 10, creditCents: 1000 });
 
 // Import only the verified issuer's /v1/me response for THIS session. No user IDs
@@ -20,6 +30,9 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
           AND (affiliate=NEW.owner OR payment IN (SELECT payment FROM grants WHERE owner=NEW.owner));
       DELETE FROM ai_friend_profiles WHERE owner=NEW.owner;
     END;
+    CREATE TABLE IF NOT EXISTS ai_friend_rewards(
+      payment TEXT PRIMARY KEY NOT NULL REFERENCES ai_commissions(payment));
+    CREATE INDEX IF NOT EXISTS ai_payout_owner ON ai_payouts(affiliate);
     CREATE VIEW IF NOT EXISTS ai_friend_conversions AS
       SELECT f.invitedBy, a.owner AS inviter, f.owner AS buyer, f.joined, f.review,
         g.payment, c.eligible, c.amount, c.state, c.releaseAt, c.policy
@@ -30,10 +43,20 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
       WHERE f.invitedBy IS NOT NULL;
   `);
 
+  // Persist the source separately from deletable profiles. Existing friend
+  // awards follow the same rules, without reviving a frozen or reversed sale.
+  ledger.tx(() => {
+    run("INSERT OR IGNORE INTO ai_friend_rewards SELECT payment FROM ai_friend_conversions WHERE state IS NOT NULL");
+    run(`UPDATE ai_commissions SET state='approved',releaseAt=?
+      WHERE state='pending' AND payout IS NULL AND amount>0 AND payment IN (
+        SELECT r.payment FROM ai_friend_rewards r JOIN grants g ON g.payment=r.payment
+        JOIN ai_periods p ON p.grantId=g.id WHERE p.frozen=0)`, Date.now());
+  });
+
   function invitationPolicy() {
     const terms = policy();
     return terms.basisPoints === 1000 && !terms.renewals && terms.periods === 1 &&
-      terms.fraudReview && terms.holdDays >= 30 && terms.eligiblePlans.length ? terms : null;
+      terms.eligiblePlans.length ? terms : null;
   }
 
   function sync(owner, profile, enabled) {

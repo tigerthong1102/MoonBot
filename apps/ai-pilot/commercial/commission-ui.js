@@ -55,6 +55,11 @@ export function commissionQueue(root, { node, action, bind, api, control, cents 
       if (row.affiliate && row.releaseAt <= now && row.amount > 0)
         action(card, t("Duyệt ", "Approve ") + row.payment, () => control("approve", row.payment, { expected: row }));
     }
+    if (state === "approved" && row.friendCode) {
+      node(card, "small", t("Đã ghi nhận hoa hồng. Chưa mở rút tiền qua KYC/AML.",
+        "Commission earned. KYC/AML verification for withdrawals is not available yet."));
+      return;
+    }
     if (state === "approved") {
       const label = node(card, "label", t("Chọn để ghi nhận đã chi ", "Select to record a payout "));
       const input = node(label, "input", "");

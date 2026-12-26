@@ -51,8 +51,9 @@ it("uses all 69 Messages descriptions, signup actions and optional code labels",
   for (const row of inviteLanguages) {
     const id = row.id as keyof typeof labels;
     expect(row.strings.body).toBe(copy[id].about);
+    expect(row.strings.refLabel, id).toBe(labels[id].refLabel);
     expect(labels[id].join).toContain("StartupBot");
-    expect(Object.keys(labels[id]).sort()).toEqual(["hint", "join", "refLabel"]);
+    expect(Object.keys(labels[id]).sort()).toEqual(["hint", "join", "lockedLabel", "refLabel"]);
     for (const text of Object.values(labels[id])) {
       expect(text.trim()).toBeTruthy();
       expect(text).not.toMatch(/[<>\p{Cc}\p{Bidi_Control}]/u);
@@ -61,10 +62,11 @@ it("uses all 69 Messages descriptions, signup actions and optional code labels",
 });
 
 it("uses the same dashboard labels and safe receipt placeholders across every edition", async () => {
-  const {default: reports} = await import("../../cloudflare/startupbot-accounts/referral-dashboard.json");
+  const {default: reports} = await import("../../shared/friend-invites/referral-dashboard.json");
   expect(Object.keys(reports)).toEqual(registry.map(row => row.id));
   for (const {id,strings} of inviteLanguages) {
     const report = reports[id as keyof typeof reports];
+    expect(strings.refNotice, id).toBe(report.notice);
     expect(report.dashboard, id).toEqual(strings.dashboard);
     expect(Object.keys(report).sort(), id).toEqual(Object.keys(reports.en).sort());
     for (const [key, value] of Object.entries(report)) {
@@ -74,5 +76,8 @@ it("uses the same dashboard labels and safe receipt placeholders across every ed
     }
     expect(report.subject, id).toContain("StartupBot");
     expect(report.freeNote, id).toContain("Free");
+    expect(report.freeNote, id).toContain("10");
+    expect(report).not.toHaveProperty("pending");
+    for (const term of ["2FA", "KYC", "AML"]) expect(report.payoutRequirements, id).toContain(term);
   }
 });

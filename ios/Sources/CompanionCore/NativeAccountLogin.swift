@@ -72,12 +72,12 @@ public struct NativeAccountLogin: Sendable {
 
     public enum Delivery: Sendable, Equatable { case sent, unconfirmed }
 
-    public func send(email: String, device: CompanionClient.MobileDevice, check: String) async throws -> Delivery {
+    public func send(email: String, device: CompanionClient.MobileDevice, check: String, ref: String = "") async throws -> Delivery {
         _ = try device.browserURL()
         do {
-            let result = try await post("/api/auth/mobile/send-code", [
-                "email": email, "device": device.code, "secret": device.secret
-            ], check: check)
+            var data = ["email": email, "device": device.code, "secret": device.secret]
+            if !ref.isEmpty { data["ref"] = ref }
+            let result = try await post("/api/auth/mobile/send-code", data, check: check)
             guard result.success == true else { throw Failure.unavailable }
             return .sent
         } catch let error as URLError where [.timedOut, .networkConnectionLost].contains(error.code) {
@@ -87,11 +87,14 @@ public struct NativeAccountLogin: Sendable {
     }
 
     public func confirm(email: String, device: CompanionClient.MobileDevice,
-                        otp: String, password: String = "", factor: String = "", check: String? = nil) async throws -> Challenge {
+                        otp: String, password: String = "", factor: String = "", check: String? = nil,
+                        ref: String = "") async throws -> Challenge {
         _ = try device.browserURL()
         var data = ["email": email, "device": device.code, "secret": device.secret]
-        if password.isEmpty { data["otp"] = otp }
-        else {
+        if password.isEmpty {
+            data["otp"] = otp
+            if !ref.isEmpty { data["ref"] = ref }
+        } else {
             guard check != nil else { throw Failure.unavailable }
             data["password"] = password
         }

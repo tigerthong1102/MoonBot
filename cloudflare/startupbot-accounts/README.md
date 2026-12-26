@@ -181,12 +181,23 @@ placement, replies and opt-out separately before enabling public delivery.
 
 Open **My referrals** from the web profile menu or the account page.
 The account page requires its own authenticated browser session. No login token or account
-identifier travels in dashboard links. A new signup sees a notice at the
-optional code field about sharing their masked address and current plan.
+identifier travels in dashboard links. The dashboard can also send a single invitation from the verified user's own report.
+Entering a referral code shows a notice about sharing the masked address and current plan.
 The app locale selects the inviter’s report and receipt language independently
 of the language selected for a friend. The account page supports the same 69
-editions for this report. The recipient can remove the code before requesting
-the OTP.
+editions for this report. Direct signup accepts an optional invitation code.
+Following a referral link opens signup with a read-only code. Reloading or
+switching between signup and sign-in retains that invitation for the current
+session (30 minutes in this tab). Successful login clears it. Browser and
+native OTP registration bind the chosen code to the challenge. Changing or
+omitting a bound code cannot complete a new registration. Existing accounts
+cannot be credited again. A link visit alone never creates a referral.
+
+Web sign-in from app.startupbot.ai uses a dedicated account window. Only the
+originating app window receives its reply port, and the user confirms the
+matching email before the app can complete sign-in. The account page never
+accepts a device grant from the web sign-in URL. Desktop device sign-in still
+requires the original device confirmation.
 
 The read-only report and mail preference use POST /v1/referrals and the
 issuer session. Only a configured STARTUPBOT_REFERRAL_ADMIN_ID matching a
@@ -195,7 +206,7 @@ can open **All referrals** and inspect another code. Configure the immutable
 issuer account ID privately. No client flag grants admin privileges.
 The directory shows accepted mail, link visits and verified signups by code.
 Select a code for active plan counts and the commission status of each join.
-Review suspicious traffic and payments in the existing billing admin queue.
+Signup anomalies do not delay earned commissions. The report shows the ledger amount in USD and the first withdrawal minimum. Withdrawals remain disabled until 2FA and KYC/AML checks can be enforced.
 
 The account page records a foreground invitation landing only on an explicit
 referral fragment, with a rate limit and browser tracking opt-outs. A restored
@@ -233,9 +244,8 @@ All 69 editions share the same https://app.startupbot.ai/{code} URL. The
 recipient's browser supplies the language. The sender's selection applies to
 email. Legacy /invite/{24-hex-code}/{language} paths stay valid. The web
 Worker redirects only to the account issuer, with the optional code in the
-fragment. A recipient may clear the code before requesting their email OTP.
-The signup tab keeps the code for up to 30 minutes across reloads. Clearing
-the field, leaving signup or signing in removes it.
+fragment. The read-only code survives reloads for up to 30 minutes in the signup tab.
+Signing in clears the invitation. Only direct signup offers an editable field.
 The issuer binds the code to that OTP and conditionally attributes the new
 user in the same batch that spends the OTP and creates the verified account.
 

@@ -612,6 +612,37 @@ it.each(["signup", "login"])("exchanges native %s for a revocable chat-only devi
   expect((await call("/v1/me", undefined, "", delegated)).status).toBe(401);
 });
 
+async function inviter() {
+  await env.DB.prepare(`INSERT INTO user(id,name,email,emailVerified,createdAt,updatedAt)
+    VALUES('ref-owner','','inviter@example.test',1,datetime('now'),datetime('now'))`).run();
+  const owner = await env.DB.prepare("SELECT code FROM sb_friend_codes WHERE owner='ref-owner'").first<{code:string}>();
+  return owner!.code;
+}
+
+async function expectReferral(ref: string, email: string) {
+  const row = await env.DB.prepare(`SELECT j.code, j.notice FROM sb_friend_joins j
+    JOIN user u ON u.id=j.buyer WHERE u.email=?`).bind(email).first();
+  expect(row).toEqual({ code: ref, notice: "accepted" });
+  expect(messages).toHaveLength(2);
+  expect(messages[1]).toContain("•••on@example.test");
+  expect(messages[1]).not.toContain(email);
+}
+
+it("binds web signup to the original invitation and sends just one masked receipt", async () => {
+  // Deleted mailboxes retain their anti-abuse claim. Use distinct identities per registration.
+  const email = "webperson@example.test";
+  const ref = await inviter();
+  expect((await call("email-otp/send-verification-otp", {email, type:"sign-in", ref})).status).toBe(200);
+  const proof = {email, otp:otp(), password};
+  for (const value of [undefined, "A123456780"]) {
+    expect((await call("sign-in/email-otp", {...proof, ref:value})).status).toBe(401);
+  }
+  expect(await env.DB.prepare("SELECT buyer FROM sb_friend_joins").first()).toBeNull();
+  expect((await call("sign-in/email-otp", {...proof, ref})).status).toBe(200);
+  expect((await call("sign-in/email-otp", {...proof, ref})).status).toBe(401);
+  await expectReferral(ref, email);
+});
+
 describe("native email sign-in", () => {
   async function start() {
     const response = await call("/v1/device/start", { email });
@@ -667,6 +698,20 @@ describe("native email sign-in", () => {
     expect((await browser()).status).toBe(200);
     expect((await checked("mobile/send-code", device)).status).toBe(429);
     expect(messages).toHaveLength(2);
+  });
+
+  it("credits the original invitation only after native verification, never on replay", async () => {
+    const ref = await inviter();
+    const grant = await start();
+    expect((await checked("mobile/send-code", { ...grant, ref })).status).toBe(200);
+    const proof = { ...grant, otp: otp() };
+    for (const value of [undefined, "A123456780"]) {
+      expect((await call("mobile/confirm", { ...proof, ref:value })).status).toBe(401);
+    }
+    expect(await env.DB.prepare("SELECT buyer FROM sb_friend_joins").first()).toBeNull();
+    expect((await call("mobile/confirm", { ...proof, ref })).status).toBe(200);
+    expect((await call("mobile/confirm", { ...proof, ref })).status).toBe(410);
+    await expectReferral(ref, email);
   });
 
   it("creates a verified chat account only after proof and grants one matching device", async () => {

@@ -1,16 +1,19 @@
+import { referralAmounts } from "../../shared/friend-invites/currency.mjs";
 import { friendLink, inviteEdition } from "../../shared/friend-invite";
 import type { ControlPlaneAuth } from "../control-plane/src/auth";
 import { errorResponse, json, readBoundedJSON } from "../control-plane/src/http";
 import { limit } from "./challenge";
 import { maskedMailbox, productionIssuer, referralProfile, type InviteEnv } from "./referrals";
-import copy from "./referral-dashboard.json";
+import copy from "../../shared/friend-invites/referral-dashboard.json";
 
 const valid = (s: unknown): s is string => typeof s === "string" && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(s);
 const plans = new Set(["free", "starter", "plus", "pro", "super", "max", "ultra"]);
-const commissions = new Set(["pending", "approved", "settled", "held", "noCommission", "unavailable"]);
+const commissions = new Set(["approved", "settled", "held", "noCommission", "unavailable"]);
 const pageSize = 20;
 type Member = { masked:string|null; joined:number; member:string };
-type Plan = {plan:string; commission:string};
+type Plan = {plan:string; commission:string; amountCents:number};
+type Rewards = {earnedCents:number; balanceCents:number; minimumCents:number};
+const money = (value:number) => Number.isSafeInteger(value) && value >= 0;
 
 async function billing(env: InviteEnv, code: string, members: string[]) {
   const { STARTUPBOT_FRIEND_REPORT_ORIGIN:origin, STARTUPBOT_FRIEND_REPORT_KEY:key } = env;
@@ -22,11 +25,16 @@ async function billing(env: InviteEnv, code: string, members: string[]) {
       body:JSON.stringify({ code, members }),
     });
     if (!response.ok) return null;
-    const data = await response.json<{paid:number; rows:Plan[]}>();
+    const data = await response.json<{paid:number; rows:Plan[]; rewards:Rewards}>();
+    const rewards = data.rewards;
+    if (!rewards || !money(rewards.earnedCents) || !money(rewards.balanceCents) ||
+        !money(rewards.minimumCents) || rewards.balanceCents > rewards.earnedCents) return null;
     if (!Number.isSafeInteger(data.paid) || data.paid < 0 || !Array.isArray(data.rows) ||
         data.rows.length !== members.length ||
-        data.rows.some(row => !plans.has(row.plan) || !commissions.has(row.commission))) return null;
-    return data;
+        data.rows.some(row => !plans.has(row.plan) || !commissions.has(row.commission) || !money(row.amountCents) ||
+          (["approved","settled"].includes(row.commission) !== (row.amountCents>0)))) return null;
+    const {earnedCents, balanceCents, minimumCents} = rewards;
+    return { paid:data.paid, rows:data.rows, rewards:{earnedCents, balanceCents, minimumCents} };
   } catch { return null; }
 }
 
@@ -97,15 +105,21 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
     JOIN sb_friend_codes c ON c.owner=j.buyer WHERE j.code=? ORDER BY j.joined DESC,j.rowid DESC LIMIT ? OFFSET ?`)
     .bind(code,pageSize+1,offset).all<Member>();
   const members = page.results.slice(0,pageSize);
-  const report = stats.joins ? await billing(env, code, members.map(r=>r.member)) : {paid:0,rows:[]};
+  const report = stats.joins ? await billing(env, code, members.map(r=>r.member)) : {paid:0,rows:[],rewards:null};
   const rows = members.map(({masked,joined},i) => ({
+    amountCents:report?.rows[i]?.amountCents ?? null,
     masked:masked || "•••", joined, plan:report?.rows[i]?.plan ?? null, commission:report?.rows[i]?.commission ?? null,
   }));
   const link = env.BETTER_AUTH_URL===productionIssuer ? friendLink(code)
     : env.BETTER_AUTH_URL + "/account#ref=" + code + "&lang=" + id;
-  return json({ rows, more:page.results.length>pageSize, admin, dir, tag,
+  const rewards = report?.rewards ?? null;
+  const amounts = referralAmounts(tag, [...rows.map(r=>r.amountCents), ...Object.values(rewards ?? {})]);
+  return json({ rows, more:page.results.length>pageSize, admin, dir, tag, rewards, amounts,
     totals:{joins:stats.joins,visits:stats.visits,paid:report?.paid ?? null},
-    ...(code===own && {link,notify:!!stats.notices}),
+    ...(code===own && {link,notify:!!stats.notices,invite:{
+      email:strings.email,send:strings.send,sending:strings.sending,invalid:strings.invalid,
+      accepted:strings.accepted,self:strings.self,failed:strings.failed,limit:strings.limit,signedOut:strings.signedOut,
+    }}),
     labels:{...copy[id as keyof typeof copy],copy:strings.copy,copied:strings.copied,copyFailed:strings.copyFailed},
   });
 }

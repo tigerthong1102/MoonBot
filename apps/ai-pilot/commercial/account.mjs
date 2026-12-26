@@ -12,6 +12,8 @@ import { createRequire } from "node:module";
 import { requireDraft } from "./draft-contract.mjs";
 import { checkoutGeneration, checkoutView, paymentReported } from "./unpaid-checkout.mjs";
 import { createServer } from "node:http";
+import { referralAmounts } from "../../../shared/friend-invites/currency.mjs";
+import { referralLabels } from "../../../shared/friend-invites/rewards.mjs";
 import { checkReportKey, referralReport } from "./referral-report.mjs";
 import { readFileSync } from "node:fs";
 import { ControlPlaneError, createControlPlaneClient, validDeviceGrant } from "../../../electron/control-plane-client.mjs";
@@ -542,11 +544,15 @@ function createAccount(
       if (path === "/account") {
         const contract = s.contract(owner);
         const managed = contract?.subscription && !s.restartable(contract);
+        const details = account(s, owner, billing, view);
+        const labels = referralLabels(body.referralLocale);
+        const amounts = referralAmounts(labels.tag, details.referrals.filter(r=>r.friend)
+          .flatMap(r=>[r.amount,r.recorded,r.minimumCents]));
         return json({
           environment: s.environment,
           accepting: accepting() && (!live || !!managed || config.owners.canCheckout(owner)),
           payos: vn?.view(owner),
-          ...account(s, owner, billing, view),
+          ...details,
           marketing: billing.provider === "dodo" ? s.promotions.available(owner) : undefined,
           billingBusiness: billing.provider === "dodo" && contract?.subscription?.startsWith("dodo:") &&
             /^bus_[A-Za-z0-9_-]{1,124}$/.test(config.dodo?.businessId) ? config.dodo.businessId : undefined,
@@ -556,6 +562,7 @@ function createAccount(
           modelTerms: live && owner !== config.admin ? { revision: managedTermsRevision, accepted: acceptedTerms(s, owner) } : undefined,
           scheduling: !!ai.recurring && owner !== config.admin,
 
+          referralLabels: {...labels, amounts},
           friendCode: owner !== config.admin && user.referral && acceptingReferrals() && s.referrals.friends.invitationPolicy()
             ? user.referral.code : undefined,
           code: acceptingReferrals() && (!live || owner !== config.admin) ? s.referrals.code(owner) : undefined,

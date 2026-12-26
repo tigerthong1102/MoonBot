@@ -164,7 +164,7 @@ export function adjustments(s) {
             : "paid"
           : held || commission === 0
             ? "withheld"
-            : c.state === "approved" && c.amount === commission
+            : s.get("SELECT 1 FROM ai_friend_rewards WHERE payment=?", t.id) || (c.state === "approved" && c.amount === commission)
               ? "approved"
               : "pending";
         s.run(
@@ -193,7 +193,7 @@ export function adjustments(s) {
       s.run("UPDATE ai_retained SET reviewedBy=? WHERE payment=?", operator, payment);
       s.run("UPDATE ai_periods SET frozen=0 WHERE grantId IN (SELECT id FROM grants WHERE payment=?)", payment);
       s.run(
-        "UPDATE ai_commissions SET state='pending' WHERE payment=? AND state='withheld' AND amount>0",
+        "UPDATE ai_commissions SET state=CASE WHEN payment IN (SELECT payment FROM ai_friend_rewards) THEN 'approved' ELSE 'pending' END WHERE payment=? AND state='withheld' AND amount>0",
         payment,
       );
       s.audit("preserve_paid_access", payment, { operator, evidence });

@@ -1,5 +1,6 @@
+import { browserSignIn } from "./browser-signin.ts";
 import brandMark from "../control-plane/src/inbox-logo.json" with { type: "json" };
-import dashboardText from "./referral-dashboard.json" with { type: "json" };
+import dashboardText from "../../shared/friend-invites/referral-dashboard.json" with { type: "json" };
 import { referralPanel, referralStyles } from "./referral-panel.ts";
 import referralText from "./referral-text.json" with { type: "json" };
 
@@ -159,6 +160,22 @@ input {
   min-height: var(--control);
   font-size: max(16px, var(--content));
 }
+.invitation-field {
+  color:var(--muted); font-size:var(--detail); font-weight:400; gap:6px;
+}
+.invitation-field input { min-height:44px; padding-block:9px; }
+.invitation-field input:not(:focus) { background:var(--bg); color:var(--muted) }
+.invitation-field input[readonly] {
+  font-weight:500; color:var(--muted); border-color:var(--line);
+  background:var(--bg); cursor:text;
+}
+.invitation-field:has([readonly]) span { display:flex; align-items:center; gap:7px }
+.invitation-field:has([readonly]) span::before {
+  content:""; box-sizing:border-box; flex:none; width:11px; height:9px; margin-top:3px;
+  border:1.4px solid currentColor; border-radius:2px;
+  box-shadow:0 -4px 0 -2px var(--panel), 0 -4px 0 -0.7px currentColor;
+}
+#invite-notice { font-size:var(--detail); line-height:1.5; margin-top:-7px }
 .terms {
   display: flex;
   align-items: center;
@@ -311,7 +328,7 @@ input:focus {
 const refCopy = JSON.stringify(Object.fromEntries(Object.entries(dashboardText)
   .map(([id, text]) => [id, [text.dashboard, text.notice]]))).replaceAll("<", "\\u003c");
 const refLabels = JSON.stringify(Object.fromEntries(Object.entries(referralText)
-  .map(([id, text]) => [id, text.refLabel]))).replaceAll("<", "\\u003c");
+  .map(([id, text]) => [id, [text.refLabel, text.lockedLabel]]))).replaceAll("<", "\\u003c");
 const script = String.raw`
 const root = document.getElementById("content"),
   status = document.getElementById("status"),
@@ -343,23 +360,26 @@ const normalizeRef = raw => {
   const value = (raw || "").trim();
   return value.length === 10 ? value.toUpperCase() : value.toLowerCase();
 };
-let ref = "";
+let ref = "", lockedRef = "";
 function rememberRef(value) {
   ref = validRef(value) ? value : "";
   try {
     if (!ref) sessionStorage.removeItem(pendingInvite);
     else sessionStorage.setItem(pendingInvite, JSON.stringify({
-      ref, locale: invitation.get("lang"), expires: Date.now() + 30 * 60 * 1000,
+      ref, locked: !!lockedRef, locale: invitation.get("lang"), expires: Date.now() + 30 * 60 * 1000,
     }));
   } catch {}
 }
 if (location.hash) {
-  rememberRef(invitation.has("code") ? "" : invitation.get("ref"));
+  const linked = invitation.get("ref");
+  lockedRef = !invitation.has("code") && validRef(linked) ? linked : "";
+  rememberRef(lockedRef);
 } else {
   try {
     const saved = JSON.parse(sessionStorage.getItem(pendingInvite) || "null");
     if (validRef(saved?.ref) && Number.isFinite(saved.expires) && saved.expires > Date.now()) {
       ref = saved.ref;
+      if (saved.locked !== false) lockedRef = ref;
       if (Object.hasOwn(refLabels, saved.locale)) invitation.set("lang", saved.locale);
     } else rememberRef("");
   } catch { rememberRef(""); }
@@ -394,6 +414,8 @@ try {
     } else if (saved) clearDevice();
   }
 } catch {}
+${browserSignIn}
+const webReady = beginWebLogin();
 if (location.hash)
   history.replaceState(null, "", location.pathname + location.search);
 const t = (en, vi) => (lang === "vi" ? vi : en);
@@ -419,7 +441,9 @@ function current(epoch) {
   if (epoch !== viewEpoch) throw staleOperation;
 }
 function go(next) {
-  if (next !== "signup" && next !== "signupCode") rememberRef("");
+  // Going back to sign-in is not permission to replace an invitation.
+  if (next === "signup" && lockedRef) rememberRef(lockedRef);
+  if (next !== "signup" && next !== "signupCode" && !lockedRef) rememberRef("");
   viewEpoch++;
   page = next;
   status.textContent = "";
@@ -517,7 +541,10 @@ function form(label, fn) {
   f.onsubmit = async (e) => {
     e.preventDefault();
     const epoch = ++viewEpoch;
+    if (submit.disabled) return;
     const data = Object.fromEntries(new FormData(f));
+    const invitationField = f.elements.namedItem("ref");
+    if (invitationField) invitationField.disabled = true;
     submit.disabled = true;
     status.textContent = "";
     try {
@@ -525,6 +552,7 @@ function form(label, fn) {
     } catch (err) {
       if (epoch === viewEpoch) showError(err);
     } finally {
+      if (invitationField) invitationField.disabled = false;
       submit.disabled = false;
     }
   };
@@ -611,12 +639,13 @@ async function signed() {
         "Phiên đã kết thúc. Hãy đăng nhập lại.",
       ),
     );
+  lockedRef = "";
   rememberRef("");
   const accountSecurity = await api("/api/auth/security");
   user = me.user;
   security = accountSecurity;
   setup = null;
-  const next = !security.hasPassword ? "password" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";
+  const next = !security.hasPassword ? "password" : webLogin ? "web" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";
   if (next === "deviceExpired") deviceExpired = false;
   returnPage = "";
   go(next);
@@ -706,7 +735,7 @@ function render() {
       t("Send email code", "Gửi mã qua email"),
       async (d) => {
         email = d.email;
-        rememberRef(signup ? normalizeRef(d.ref) : "");
+        rememberRef(lockedRef || (signup ? normalizeRef(d.ref) : ""));
         await api(
           signup || legacy
             ? "/api/auth/email-otp/send-verification-otp"
@@ -717,12 +746,20 @@ function render() {
       },
     );
     emailField(f);
-    if (signup && ref) {
+    if (signup) {
       const locale = invitation.get("lang");
-      const label = Object.hasOwn(refLabels, locale) ? refLabels[locale] : refLabels[lang];
+      const label = refLabels[Object.hasOwn(refLabels,locale) ? locale : lang][lockedRef ? 1 : 0];
       const referral = field(f, label, "ref", "text",
         { required: false, autocomplete: "off", maxlength: "24", pattern: "[A-Za-z][A-Za-z0-9]{8}[0-9]|[a-fA-F0-9]{24}", dir:"ltr" });
+      referral.parentElement.classList.add("invitation-field");
       referral.value = ref;
+      referral.readOnly = !!lockedRef;
+      if (lockedRef) referral.addEventListener("keydown", e => {
+        // Prevent Backspace from leaving the page on read-only inputs.
+        if (e.key === "Backspace" || e.key === "Delete") e.preventDefault();
+      });
+      referral.autocapitalize = "characters";
+      referral.spellcheck = false;
       const info = el("p",refCopy[Object.hasOwn(refCopy,locale) ? locale : lang][1],"muted");
       const tag = Object.hasOwn(refCopy,locale) ? locale : lang;
       for (const label of [referral.parentElement.firstElementChild,info]) {
@@ -730,8 +767,16 @@ function render() {
         label.dir="auto";
       }
       f.append(info);
-      referral.addEventListener("input",()=>{ info.hidden=!referral.value.trim(); });
-      referral.addEventListener("input", () => rememberRef(normalizeRef(referral.value)));
+      info.id = "invite-notice";
+      info.hidden = !ref;
+      if (ref) referral.setAttribute("aria-describedby",info.id);
+      if (!lockedRef) referral.addEventListener("input", () => {
+        const value = normalizeRef(referral.value);
+        info.hidden = !value;
+        if (value) referral.setAttribute("aria-describedby",info.id);
+        else referral.removeAttribute("aria-describedby");
+        rememberRef(value);
+      });
     }
     finish(p, f, end);
     links(p, [[t("Back to sign in", "Quay lại đăng nhập"), () => go("login")]]);
@@ -859,6 +904,8 @@ function render() {
         },
       ],
     ]);
+  } else if (page === "web") {
+    confirmWebLogin(p);
   } else if (page === "device") {
     p.append(el("h2", t("Confirm device code", "Xác nhận mã thiết bị")), el("p", user.email, "muted"));
     note(
@@ -1245,6 +1292,12 @@ async function loadManage(p, view) {
 }
 function showError(error) {
   if (error === staleOperation) return;
+  if (error.deviceExpired && webLogin) {
+    cancelWebLogin();
+    go("account");
+    status.textContent = t("Sign-in expired. Try again in the app.", "Yêu cầu đăng nhập đã hết hạn. Vui lòng thử lại trong ứng dụng.");
+    return;
+  }
   if (error.deviceExpired) {
     clearDevice();
     go("deviceExpired");
@@ -1277,6 +1330,7 @@ langButton.onclick = () => {
   viewEpoch++;
   referralLocale = "";
   lang = lang === "vi" ? "en" : "vi";
+  invitation.set("lang",lang);
   render();
   const forms = [...root.querySelectorAll("form")];
   for (const [index, fields] of values.entries()) {
@@ -1284,7 +1338,7 @@ langButton.onclick = () => {
     for (const [name, value] of fields) {
       const input = inputs.find(i => i.name === name);
       if (input) {
-        input.value = value;
+        input.value = name === "ref" && lockedRef ? lockedRef : value;
         input.updatePasswordGuidance?.();
       }
     }
@@ -1310,7 +1364,7 @@ async function init() {
   } catch {}
   render();
 }
-init();
+webReady.then(init, init);
 `;
 
 const html = (nonce: string) => `<!doctype html>

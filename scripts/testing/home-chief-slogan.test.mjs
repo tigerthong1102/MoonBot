@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import test from "node:test";
+import { test } from "vitest";
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const registry = json("../../shared/localization/registry.json");

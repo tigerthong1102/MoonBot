@@ -95,6 +95,7 @@ export const VITEST_SUBSETS = {
       "scripts/testing/bot-tools-ui.e2e.test.ts",
       "scripts/testing/department-access-ui.e2e.test.ts",
       "scripts/testing/department-reach-ui.e2e.test.ts",
+      "scripts/testing/home-chief-slogan.test.mjs",
       "scripts/testing/key-readback.e2e.test.ts",
       "scripts/testing/mobile-bootstrap.test.mjs",
       "scripts/testing/mobile-composer-retry.test.mjs",

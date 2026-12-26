@@ -218,7 +218,6 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                             }
                         }
                     }
-                    sender?.let { Text(identify("disclosure", it), style = MaterialTheme.typography.bodySmall) }
                     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                     else if (result.isNotEmpty()) Text(ui[result])
                     HorizontalDivider()

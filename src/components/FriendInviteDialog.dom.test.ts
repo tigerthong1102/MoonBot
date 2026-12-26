@@ -41,12 +41,14 @@ it("focuses the field, disables empty, invalid and self addresses and sends once
   await loadLocale("vi");
   const { input, submit, type } = await show();
   expect(document.activeElement).toBe(input);
+  expect(document.body.textContent).not.toContain(sender);
+  expect(document.getElementById("invite-friend-note")).toBeNull();
+  expect(input.hasAttribute("aria-describedby")).toBe(false);
   expect(submit.disabled).toBe(true);
   for (const address of ["not an address", "a@example.test,b@example.test", sender.toUpperCase()]) {
     type(address);
     expect(submit.disabled).toBe(true);
   }
-  expect(document.body.textContent).toContain(sender);
   type("Friend+1@example.test");
   expect(submit.disabled).toBe(false);
   let complete!: (status: number) => void;
@@ -67,6 +69,7 @@ it.each([401, 429, 503])("keeps the address after %i and never falls back to a s
   type("person@example.test");
   await act(async () => submit.click());
   expect(input.value).toBe("person@example.test");
+  expect(input.getAttribute("aria-describedby")).toBe("invite-friend-note");
   expect(document.querySelector('[role="status"]')!.textContent).toBeTruthy();
   expect(openExternal).not.toHaveBeenCalled();
   expect(submit.disabled).toBe(true);

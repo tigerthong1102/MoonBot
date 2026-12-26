@@ -13,6 +13,7 @@ it("keeps the invitation pack aligned with all editions, including the unshipped
     expect(row).toMatchObject({ id, tag, native, dir, aliases });
     expect(Object.keys(row.strings)).toEqual(Object.keys(en));
     expect(row.apps.length).toBeGreaterThan(0);
+    expect(row.strings).not.toHaveProperty("disclosure");
     expect(row.strings.lookupFailed).not.toBe(row.strings.failed);
     expect(friendDownloadUrl(id)).toBe(`https://startupbot.ai/${id === "zh" ? "zh-cn" : id}/download/`);
     for (const key of Object.keys(en) as (keyof typeof en)[]) {

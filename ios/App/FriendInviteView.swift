@@ -185,7 +185,6 @@ struct FriendInviteView: View {
                 .accessibilityIdentifier("friend-send")
                 .disabled(loading || failedLookup || sending || email.isEmpty || !validation.isEmpty || !response.isEmpty)
             }
-            if let sender { Text(verbatim: identifying("disclosure", sender)).font(.footnote).foregroundStyle(.secondary) }
             if !validation.isEmpty || !response.isEmpty {
                 Text(verbatim: validation.isEmpty ? ui[response] : validation).font(.footnote)
             }

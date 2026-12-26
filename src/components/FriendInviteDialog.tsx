@@ -92,7 +92,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
           </> : <form className="flex flex-col gap-3" noValidate onSubmit={e => { e.preventDefault(); void send(); }}>
             <div dir={ui.dir} className="flex items-center gap-2">
               <input ref={input} type="email" dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
-                aria-label={t.email} placeholder={t.email} aria-describedby={sender || error || result === "draft" ? "invite-friend-note" : undefined}
+                aria-label={t.email} placeholder={t.email} aria-describedby={error || result === "draft" ? "invite-friend-note" : undefined}
                 aria-invalid={Boolean(invalid || self)} value={address} readOnly={busy} onBlur={() => setTouched(true)}
                 onChange={e => { setAddress(e.target.value); setTouched(false); setResult(null); }}
                 className="min-h-11 min-w-0 flex-1 rounded-lg border border-hairline bg-inset px-3 text-[16px] placeholder:text-ink-tertiary focus:border-focus" />
@@ -104,10 +104,10 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
                 </>}
               </button>
             </div>
-            {(sender || error || result === "draft") && <div id="invite-friend-note" className="text-[13px] leading-5 text-ink-secondary">
-              {sender && <p>{t.disclosure.replace("{email}", () => isolateLtr(sender))}</p>}
-              <p role="status" className={error ? "text-danger" : undefined}>{error ?? (result === "draft" ? t.finish : null)}</p>
-            </div>}
+            {(error || result === "draft") && <p id="invite-friend-note" role="status"
+              className={"text-[13px] leading-5 " + (error ? "text-danger" : "text-ink-secondary")}>
+              {error ?? t.finish}
+            </p>}
             <Sharing key={sender} sender={sender} lang={letter.id} />
           </form>}
         </div>

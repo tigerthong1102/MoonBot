@@ -114,8 +114,8 @@ a friend to try StartupBot. Authenticated invitations use the Messages email
 template, logo, QR, product copy and platform links. The primary action opens
 a signup form via app.startupbot.ai. A link preview has no side effects. It creates no account, team membership, room invitation,
 plan or marketing subscription. The subject identifies the sender by their
-verified email address because anyone can choose a profile name at signup. The user
-sees the address that will appear in the email and receive replies. Without a shared account, the app
+verified email address because anyone can choose a profile name at signup.
+Replies go to that address. Without a shared account, the app
 offers a draft for the user's mail client and a public link to copy. It never
 opens a draft as a retry for a failed or uncertain service request.
 

@@ -2,7 +2,7 @@ import { closeSync, constants, lstatSync, openSync, realpathSync } from "node:fs
 import { isAbsolute, join } from "node:path";
 import { Ledger, Fault } from "../ledger.mjs";
 import { open, seal } from "../mobile-sessions.mjs";
-import { shopSettings } from "../zalo-shop.mjs";
+import { shopSettings } from "./zalo-shop-settings.mjs";
 import { requireState as check } from "./periods.mjs";
 
 const invalid="live_zalo_configuration";

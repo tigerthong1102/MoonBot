@@ -116,6 +116,7 @@ export function BusinessBlueprintForm({ bot, offer, onBack, onClose, hosted = fa
     {error && <p role="alert" className="text-warning">{error}</p>}
     <div className="flex flex-wrap items-center justify-between gap-2">
       <button type="button" disabled={busy} className="ui-button" onClick={onBack}>{t("automations.newBox.back")}</button>
+      <span role="status" aria-live="polite" aria-atomic="true" className="ms-auto text-[13px] text-ink-secondary">{busy ? t("common.saving") : ""}</span>
       {(!hosted || offer) && <button type="submit" disabled={busy || !supported || !preview} className="ui-button ui-button-pill ui-button-primary">{t("blueprint.install")}</button>}
     </div>
   </form>;

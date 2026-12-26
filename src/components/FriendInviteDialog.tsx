@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Globe, X } from "lucide-react";
 import { friendAddress, friendLink, friendInviteResult, inviteEdition, inviteLanguages, type FriendInviteResult } from "../../shared/friend-invite";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
@@ -23,6 +23,7 @@ async function submit(sender: string | null, email: string, lang: string) {
 export function FriendInviteDialog({ sender, close }: { sender: string | null; close: () => void }) {
   const dialog = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const emailId = useId();
   const done = useRef<HTMLButtonElement>(null);
   const pending = useRef(false);
   const [touched, setTouched] = useState(false);
@@ -83,12 +84,13 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
             <p role="status" className="text-[14px] text-ink-secondary">{t.accepted.replace("{email}", () => isolateLtr(address.trim()))}</p>
             <button ref={done} type="button" onClick={close} className="ui-button ui-button-primary ui-button-pill ui-button-lg min-h-11 min-w-20 self-center">{t.done}</button>
           </> : <form className="flex flex-col gap-3" noValidate onSubmit={e => { e.preventDefault(); void send(); }}>
+            <label htmlFor={emailId} dir={ui.dir} className="text-start text-[14px] font-medium text-ink">{t.email}</label>
             <div dir={ui.dir} className="flex items-center gap-2">
-              <input ref={input} type="email" dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
-                aria-label={t.email} placeholder={t.email} aria-describedby={error ? "invite-friend-note" : undefined}
+              <input id={emailId} ref={input} type="email" dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
+                aria-describedby={error ? "invite-friend-note" : undefined}
                 aria-invalid={Boolean(invalid || self)} value={address} readOnly={busy} onBlur={() => setTouched(true)}
                 onChange={e => { setAddress(e.target.value); setTouched(false); setResult(null); }}
-                className="min-h-11 min-w-0 flex-1 rounded-lg border border-hairline bg-inset px-3 text-[16px] placeholder:text-ink-tertiary focus:border-focus" />
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-ink-secondary bg-raised px-3 text-[16px] focus:border-focus" />
               <button type="submit" disabled={!email || !!self || !!result}
                 className="ui-button ui-button-primary ui-button-pill min-h-11 min-w-11 max-w-[42%] shrink-0 whitespace-normal sm:px-5">
                 {busy ? t.sending : t.send}

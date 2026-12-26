@@ -69,8 +69,6 @@ main:has(.referrals) .intro p { overflow-wrap:anywhere }
   .ref-link code { font-size:0.8125rem; padding-inline:10px }
   .ref-directory { grid-template-columns:1fr 1fr }
   .ref-directory > div:last-child { grid-column:1/-1 }
-}
-@media(max-width:440px) {
   .ref-metrics { display:flex; flex-direction:column; padding:3px 16px }
   .ref-metrics > div { flex-direction:row; align-items:center; padding:10px 0 }
   .ref-metrics > div+div { border-inline-start:0; border-top:1px solid var(--line) }

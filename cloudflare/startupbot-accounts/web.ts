@@ -61,6 +61,7 @@ a:focus-visible {
 header {
   max-width: 1120px;
   min-height:76px;
+  flex-wrap:wrap;
   margin: auto;
   padding: 13px 21px;
   display: flex;
@@ -80,6 +81,10 @@ header {
   width:42px;
   height:42px;
   border-radius:12px;
+}
+.lang {
+  margin-inline-start:auto;
+  white-space:nowrap;
 }
 .lang,
 .quiet {

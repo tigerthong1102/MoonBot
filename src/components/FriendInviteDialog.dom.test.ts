@@ -44,6 +44,7 @@ it("focuses the field, disables empty, invalid and self addresses and sends once
   expect(document.body.textContent).not.toContain(sender);
   expect(document.getElementById("invite-friend-note")).toBeNull();
   expect(input.hasAttribute("aria-describedby")).toBe(false);
+  expect(document.querySelector('label[for="' + input.id + '"]')?.textContent).toBe(inviteEdition("vi").strings.email);
   expect(submit.disabled).toBe(true);
   for (const address of ["not an address", "a@example.test,b@example.test", sender.toUpperCase()]) {
     type(address);

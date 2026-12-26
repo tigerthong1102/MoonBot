@@ -30,6 +30,8 @@ class FriendInvitationTest {
             }
         }
         val vi = Invitation.resolve(rows, "vi-VN")
+        assertEquals("Ngôn ngữ của người nhận", vi["language"])
+        assertEquals("Recipient’s language", Invitation.resolve(rows, "en")["language"])
         assertEquals("Zalo", vi.apps.first())
         assertEquals("com.zing.zalo", vi.shareIntent("Zalo").`package`)
         assertEquals("Bạn {sender} mời bạn tham gia StartupBot", vi["subject"])

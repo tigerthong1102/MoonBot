@@ -29,6 +29,10 @@ struct FriendInvitation: Decodable, Identifiable {
     var download: String { "https://startupbot.ai/" + (id == "zh" ? "zh-cn" : id) + "/download/" }
     var message: String { self["draftSubject"] + "\n" + download }
 
+    static func recipient(selection: String?, ui: Self) -> Self {
+        selection.flatMap(resolve) ?? ui
+    }
+
     static func valid(_ address: String) -> Bool {
         let pattern = #"\A(?=.{1,64}@)[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\z"#
         return address.utf8.count <= 254 && address.range(of: pattern, options: .regularExpression) != nil
@@ -44,7 +48,7 @@ struct FriendInviteView: View {
     let revision: UUID
     @State private var sender: String?
     @State private var address = ""
-    @State private var selected = ""
+    @State private var selected: String?
     @State private var notice = ""
     @State private var response = ""
     @State private var showSMS = false
@@ -52,7 +56,7 @@ struct FriendInviteView: View {
     @State private var loading = true
 
     private var letter: FriendInvitation {
-        FriendInvitation.all.first { $0.id == selected } ?? ui
+        FriendInvitation.recipient(selection: selected, ui: ui)
     }
     private var email: String { address.trimmingCharacters(in: .whitespaces).lowercased() }
     private var validation: String {
@@ -76,13 +80,6 @@ struct FriendInviteView: View {
                 } else {
                     Text(verbatim: letter["body"]).foregroundStyle(.secondary)
                         .environment(\.layoutDirection, letter.dir == "rtl" ? .rightToLeft : .leftToRight)
-                    HStack {
-                        Text(verbatim: ui["language"])
-                        Spacer()
-                        Picker(selection: Binding(get: { letter.id }, set: { selected = $0; notice = "" })) {
-                            ForEach(FriendInvitation.all) { row in Text(verbatim: row.native).tag(row.id) }
-                        } label: { Text(verbatim: ui["language"]) }.labelsHidden().disabled(sending)
-                    }
                     emailForm
                     Divider()
                     shareOptions
@@ -103,12 +100,29 @@ struct FriendInviteView: View {
 
     private var emailForm: some View {
         Group {
-            TextField(text: $address) { Text(verbatim: ui["email"]) }
-                .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .textFieldStyle(.roundedBorder).multilineTextAlignment(.leading)
-                .environment(\.layoutDirection, .leftToRight).disabled(sending)
-                .onChange(of: address) { response = "" }
-                .accessibilityIdentifier("friend-email")
+            HStack(spacing: 4) {
+                TextField(text: $address) { Text(verbatim: ui["email"]) }
+                    .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .textFieldStyle(.roundedBorder).multilineTextAlignment(.leading)
+                    .environment(\.layoutDirection, .leftToRight).disabled(sending)
+                    .onChange(of: address) { response = "" }
+                    .accessibilityIdentifier("friend-email")
+                Menu {
+                    Picker(selection: Binding(get: { letter.id }, set: {
+                        selected = $0
+                        notice = ""
+                        if response == "finish" { response = "" }
+                    })) {
+                        ForEach(FriendInvitation.all) { row in Text(verbatim: row.native).tag(row.id) }
+                    } label: { Text(verbatim: ui["language"]) }
+                } label: {
+                    Image(systemName: "globe").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(Text(verbatim: ui["language"]))
+                .accessibilityValue(Text(verbatim: letter.native))
+                .accessibilityIdentifier("friend-language")
+                .disabled(sending)
+            }
             if let sender { Text(verbatim: identifying("disclosure", sender)).font(.footnote).foregroundStyle(.secondary) }
             if !validation.isEmpty || !response.isEmpty {
                 Text(verbatim: validation.isEmpty ? ui[response] : validation).font(.footnote)

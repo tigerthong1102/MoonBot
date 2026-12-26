@@ -18,6 +18,14 @@ final class FriendInvitationTests: XCTestCase {
         XCTAssertEqual(FriendInvitation.resolve("ps")?.dir, "rtl")
     }
 
+    func testEmailUsesTheInterfaceLanguageUntilOverridden() throws {
+        let vi = try XCTUnwrap(FriendInvitation.resolve("vi"))
+        XCTAssertEqual(vi["language"], "Ngôn ngữ của người nhận")
+        XCTAssertEqual(FriendInvitation.recipient(selection: nil, ui: vi).id, "vi")
+        XCTAssertEqual(FriendInvitation.recipient(selection: "en", ui: vi).id, "en")
+        XCTAssertEqual(FriendInvitation.recipient(selection: "ko", ui: vi).id, "ko")
+    }
+
     func testOnlyOneRecipient() {
         XCTAssertTrue(FriendInvitation.valid("friend+1@example.test"))
         for bad in ["a@b", "a@example.test\nbcc:b@example.test", "a@example.test,b@example.test", "a..b@c.test"] {

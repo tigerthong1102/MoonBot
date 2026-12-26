@@ -104,6 +104,25 @@ function selectLanguage(id: string) {
 }
 const button = (label: string) => [...document.querySelectorAll("button")].find(b => b.textContent === label)!;
 
+it("uses the current app language and keeps an optional globe choice while typing", async () => {
+  await loadLocale("vi");
+  const { type, submit } = show();
+  const picker = document.querySelector<HTMLSelectElement>("select[name=recipientLanguage]")!;
+  expect(picker.value).toBe("vi");
+  expect(picker.getAttribute("aria-label")).toBe("Ngôn ngữ của người nhận");
+  expect(picker.closest("label")?.querySelector("svg")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("Ngôn ngữ của người nhận");
+  expect(document.querySelector("bdi")!.textContent).toBe("Zalo");
+  selectLanguage("ko");
+  type("partial@");
+  type("friend@example.test");
+  expect(picker.value).toBe("ko");
+  expect(submit.textContent).toBe("Gửi");
+  send.mockResolvedValueOnce(202);
+  await act(async () => submit.click());
+  expect(send).toHaveBeenCalledExactlyOnceWith(sender, "friend@example.test", "ko");
+});
+
 it("previews and sends in the selected language without switching the app", async () => {
   send.mockResolvedValueOnce(202);
   const { submit, type } = show();
@@ -139,7 +158,7 @@ it("uses the system share sheet without sending on cancellation", async () => {
   const share = vi.fn().mockRejectedValue(new DOMException("Canceled", "AbortError"));
   Object.defineProperty(navigator, "share", { value: share, configurable: true });
   try {
-    show();
+    show().type("friend@example.test");
     selectLanguage("ko");
     await act(async () => button("KakaoTalk").click());
     expect(share).toHaveBeenCalledExactlyOnceWith({ text: expect.stringContaining(friendDownloadUrl("ko")) });

@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,6 +13,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -87,7 +93,7 @@ internal fun InviteFriendsButton(session: Session, connectionId: String?) {
 private fun InviteDialog(session: Session, connectionId: String?, rows: List<Invitation>, ui: Invitation, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var letter by remember { mutableStateOf(ui) }
+    var letter by remember(ui) { mutableStateOf(ui) }
     var picking by remember { mutableStateOf(false) }
     var address by remember { mutableStateOf("") }
     var sender by remember { mutableStateOf<String?>(null) }
@@ -100,9 +106,10 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
         loading = false
     }
     val email = address.trim().lowercase()
+    val canMail = Invitation.valid(email)
     val error = when {
         email == sender -> ui["self"]
-        email.isNotEmpty() && !Invitation.valid(email) -> ui["invalid"]
+        email.isNotEmpty() && !canMail -> ui["invalid"]
         else -> ""
     }
     fun identify(key: String, value: String) = ui[key].replace("{email}", "\u2066$value\u2069")
@@ -148,22 +155,27 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                     CompositionLocalProvider(LocalLayoutDirection provides if (letter.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         Text(letter["body"])
                     }
-                    Box {
-                        TextButton(onClick = { picking = true }, enabled = !busy) { Text(ui["language"] + " · " + letter.label) }
-                        DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
-                            rows.forEach { row ->
-                                DropdownMenuItem(text = { Text(row.label) }, onClick = {
-                                    letter = row
-                                    picking = false
-                                    if (result == "finish") result = ""
-                                })
-                            }
-                        }
-                    }
                     OutlinedTextField(
                         value = address, onValueChange = { address = it; result = "" }, readOnly = busy,
                         label = { Text(ui["email"]) }, singleLine = true, isError = error.isNotEmpty(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        trailingIcon = {
+                            Box {
+                                IconButton(
+                                    onClick = { picking = true }, enabled = !busy,
+                                    modifier = Modifier.semantics { contentDescription = ui["language"] + ", " + letter.label },
+                                ) { LanguageGlobe() }
+                                DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                                    rows.forEach { row ->
+                                        DropdownMenuItem(text = { Text(row.label) }, onClick = {
+                                            letter = row
+                                            picking = false
+                                            if (result == "finish") result = ""
+                                        })
+                                    }
+                                }
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     sender?.let { Text(identify("disclosure", it), style = MaterialTheme.typography.bodySmall) }
@@ -183,6 +195,20 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
         },
         dismissButton = { if (result != "accepted") TextButton(onClick = close) { Text(ui["close"]) } },
     )
+}
+
+@Composable
+private fun LanguageGlobe() {
+    val color = LocalContentColor.current
+    Canvas(Modifier.size(22.dp)) {
+        val stroke = Stroke(1.6.dp.toPx())
+        val radius = (size.minDimension - stroke.width) / 2
+        drawCircle(color, radius, style = stroke)
+        val oval = Size(radius, 2 * radius)
+        drawOval(color, center - Offset(radius / 2, radius), oval, style = stroke)
+        val edge = Offset(radius, 0f)
+        drawLine(color, center - edge, center + edge, stroke.width)
+    }
 }
 
 private fun openInvitation(context: Context, intent: Intent): Boolean = try {

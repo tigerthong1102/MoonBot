@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Link2, X } from "lucide-react";
+import { Check, Globe, Link2, X } from "lucide-react";
 import { friendAddress, friendDownloadUrl, friendInviteResult, inviteEdition, inviteLanguages, type FriendInviteResult } from "../../shared/friend-invite";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { openExternalLink } from "@/lib/app-links";
@@ -7,7 +7,6 @@ import { useCopyFeedback } from "@/lib/copy-text";
 import { activeLocale, isolateLtr } from "@/lib/i18n";
 import { serverFetch } from "@/lib/relay-server";
 import { InviteSharing } from "./InviteSharing";
-import { Select } from "./Select";
 import { Layer } from "./Layer";
 
 async function submit(sender: string | null, email: string, lang: string) {
@@ -38,10 +37,10 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
   const [address, setAddress] = useState("");
   const [result, setResult] = useState<FriendInviteResult | "draft" | "sending" | null>(null);
   const ui = inviteEdition(activeLocale());
-  const [language, setLanguage] = useState(ui.id);
-  const letter = inviteEdition(language);
+  const [language, setLanguage] = useState<string | null>(null);
   const t = ui.strings;
   const email = friendAddress(address);
+  const letter = language ? inviteEdition(language) : ui;
   const self = email && email === sender;
   const busy = result === "sending";
   const accepted = result === "accepted";
@@ -84,18 +83,21 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
             <button ref={done} type="button" onClick={close} className="ui-button ui-button-primary ui-button-pill ui-button-lg min-w-20 self-center">{t.done}</button>
           </> : <form className="flex flex-col gap-3" noValidate onSubmit={e => { e.preventDefault(); void send(); }}>
             <p lang={letter.tag} dir={letter.dir} className="text-[14px] leading-5 text-pretty text-ink-secondary">{letter.strings.body}</p>
-            <input ref={input} type="email" dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
-              aria-label={t.email} placeholder={t.email} aria-describedby={sender || error || result === "draft" ? "invite-friend-note" : undefined}
-              aria-invalid={Boolean(invalid || self)} value={address} readOnly={busy} onBlur={() => setTouched(true)}
-              onChange={e => { setAddress(e.target.value); setTouched(false); setResult(null); }}
-              className="min-h-11 w-full rounded-lg border border-hairline bg-inset px-3 text-[16px] placeholder:text-ink-tertiary focus:border-focus" />
-            <label className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-secondary">
-              {t.language}
-              <Select native value={letter.id} disabled={busy} aria-label={t.language} className="max-w-full min-w-44 flex-1"
-                onChange={event => { setLanguage(event.target.value); if (result === "draft") setResult(null); }}>
-                {inviteLanguages.map(({ id, native, tag, dir }) => <option key={id} value={id} lang={tag} dir={dir}>{native}</option>)}
-              </Select>
-            </label>
+            <div className="flex items-center gap-1">
+              <input ref={input} type="email" dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
+                aria-label={t.email} placeholder={t.email} aria-describedby={sender || error || result === "draft" ? "invite-friend-note" : undefined}
+                aria-invalid={Boolean(invalid || self)} value={address} readOnly={busy} onBlur={() => setTouched(true)}
+                onChange={e => { setAddress(e.target.value); setTouched(false); setResult(null); }}
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-hairline bg-inset px-3 text-[16px] placeholder:text-ink-tertiary focus:border-focus" />
+              <label className="relative flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-raised focus-within:ring-2 focus-within:ring-focus">
+                <Globe size={20} aria-hidden="true" />
+                <select name="recipientLanguage" aria-label={t.language} title={letter.native}
+                  disabled={busy} value={letter.id} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  onChange={e => { setLanguage(e.target.value); if (result === "draft") setResult(null); }}>
+                  {inviteLanguages.map(({ id, native, tag, dir }) => <option key={id} value={id} lang={tag} dir={dir}>{native}</option>)}
+                </select>
+              </label>
+            </div>
             {(sender || error || result === "draft") && <div id="invite-friend-note" className="text-[13px] leading-5 text-ink-secondary">
               {sender && <p>{t.disclosure.replace("{email}", () => isolateLtr(sender))}</p>}
               <p role="status" className={error ? "text-danger" : undefined}>{error ?? (result === "draft" ? t.finish : null)}</p>

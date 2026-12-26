@@ -1,6 +1,7 @@
 // Modified for StartupBot.
 import { useEffect, useRef, useState } from "react";
 import { FriendInviteDialog } from "./FriendInviteDialog";
+import { inviteEdition } from "../../shared/friend-invite";
 import { BrowserLanguageDialog } from "./BrowserLanguage";
 import {
   ArrowUpRight,
@@ -538,7 +539,10 @@ export function profileMenuItems({
   const inviting: SidebarMenuItem | null = invite ? { key: "invite", label: t("sidebar.invitePeople"), icon: <UserPlus size={16} />,
     trailing: <ArrowUpRight size={12} aria-hidden="true" className="text-ink-tertiary" />, onSelect: invite } : null;
   const friends: SidebarMenuItem | null = inviteFriend ? {
-    key: "invite-friends", label: t("friendInvite.menu"), icon: <Send size={16} aria-hidden="true" />, onSelect: inviteFriend,
+    key: "invite-friends",
+    // Browser preview editions also have complete invitation copy in the shared catalog.
+    label: import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? inviteEdition(activeLocale()).strings.menu : t("friendInvite.menu"),
+    icon: <Send size={16} aria-hidden="true" />, onSelect: inviteFriend,
   } : null;
   const settings: SidebarMenuItem = { key: "settings", label: t("sidebar.menu.settings"), icon: <SettingsIcon size={16} />, trailing: settingsKeyHint(), onSelect: onSettings };
   const support: SidebarMenuItem | null = sidebarShortcuts ? null : { key: "support", label: t("sidebar.menu.helpShort"), icon: <LifeBuoy size={16} />, submenu: help, onSelect: () => {} };

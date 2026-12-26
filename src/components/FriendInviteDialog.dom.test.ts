@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, vi, it, expect } from "vitest";
+import { bindBrowserSession } from "@/lib/relay-server";
 import { FriendInviteDialog } from "./FriendInviteDialog";
 import { loadLocale, setLocale } from "@/lib/i18n";
 import { friendAddress, friendDownloadUrl, inviteEdition } from "../../shared/friend-invite";
@@ -18,6 +19,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   document.body.replaceChildren();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -152,6 +154,37 @@ it("sends in the selected language without showing the email body in the dialog"
   expect(submit.textContent).toBe("Send");
   await act(async () => submit.click());
   expect(send).toHaveBeenCalledExactlyOnceWith(sender, "friend@example.test", "ps");
+});
+
+it("uses the same browser session on app.startupbot.ai for the referral link and email", async () => {
+  const code = "abcdef012345abcdef012345";
+  const api = vi.fn()
+    .mockResolvedValueOnce(Response.json({ sender, code }))
+    .mockResolvedValueOnce(Response.json({ accepted: true }, { status: 202 }));
+  const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP", "1");
+  vi.stubGlobal("ogb", undefined);
+  vi.stubGlobal("fetch", api);
+  bindBrowserSession("friends-test");
+  try {
+    await loadLocale("vi");
+    const { type, submit } = show();
+    await act(async () => {});
+    await act(async () => button(inviteEdition("vi").strings.copy).click());
+    expect(copy).toHaveBeenCalledWith("https://app.startupbot.ai/invite/" + code + "/vi");
+    type("recipient@example.test");
+    await act(async () => submit.click());
+    expect(api).toHaveBeenCalledTimes(2);
+    for (const [url, init] of api.mock.calls) {
+      expect(url).toBe("/api/web/friend-invites");
+      expect(init.headers.get("x-startupbot-session")).toBe("friends-test");
+      expect(init.redirect).toBe("error");
+    }
+    expect(api.mock.calls[1][1].method).toBe("POST");
+    expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({ sender, email: "recipient@example.test", lang: "vi" });
+    expect(document.querySelector('[role="status"]')!.textContent).toContain("recipient@example.test");
+    expect(send).not.toHaveBeenCalled();
+  } finally { bindBrowserSession(""); }
 });
 
 it("copies only the verified public referral link in the selected language", async () => {

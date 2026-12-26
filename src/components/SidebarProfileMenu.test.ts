@@ -2,6 +2,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import * as i18n from "@/lib/i18n";
+import { inviteLanguages } from "../../shared/friend-invite";
 
 import {
   cloudUsageSummary,
@@ -317,6 +319,21 @@ describe("profileMenuItems", () => {
     plan: { key: "plan", label: "Plan & billing", onSelect: noop },
     onSettings: noop, onShortcuts: noop, onAbout: noop, onHelp: noop, onFeedback: noop,
     ...patch,
+  });
+
+  it("localizes the app.startupbot.ai menu across every browser edition", () => {
+    vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP", "1");
+    const locale = vi.spyOn(i18n, "activeLocale");
+    try {
+      for (const { id, strings } of inviteLanguages) {
+        locale.mockReturnValue(id);
+        const item = build({ inviteFriend: vi.fn() }).find(row => row.key === "invite-friends");
+        expect(item?.label, id).toBe(strings.menu);
+      }
+    } finally {
+      locale.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("keeps personal invitations separate from membership in both menus", () => {

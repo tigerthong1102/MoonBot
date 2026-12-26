@@ -104,9 +104,10 @@ export function OwnServerLink({ onBack, onConnected, onSavedOrigin, connect = nu
   // A second submit can arrive before React commits the disabled button.
   const submitting = useRef(false);
   const active = useRef(true);
+  const withdraw = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     active.current = true;
-    return () => { active.current = false; };
+    return () => { active.current = false; withdraw.current?.(); };
   }, []);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -173,12 +174,18 @@ export function OwnServerLink({ onBack, onConnected, onSavedOrigin, connect = nu
       setFailure(null); setFailureKind(null);
       track("rail_add", { step: "link" });
       if (target && wish) {
-        if (attempt) await wish(target, true, attempt);
+        if (attempt && workspaces?.cancelAdd) await wish(target, true, attempt, true);
+        else if (attempt) await wish(target, true, attempt);
         else await wish(target, false).catch(() => {});
       }
       // Leaving while the scoped wish was pending must not open a server after the form has closed.
       if (!active.current) return;
-      const result = await workspaces?.add?.("link", input, code.trim());
+      const cancel = workspaces?.cancelAdd;
+      const request = cancel ? (attempt ?? randomUuid()) : null;
+      if (cancel && request) withdraw.current = () => { void cancel(request).catch(() => {}); };
+      const result = request
+        ? await workspaces?.add?.("link", input, code.trim(), request)
+        : await workspaces?.add?.("link", input, code.trim());
       connected = typeof result === "object" ? result?.outcome === "connected" : result === true;
       if (!active.current) return;
       if (connected) onSavedOrigin?.(found?.origin ?? (parsed.ok && parsed.candidates.length === 1 ? parsed.candidates[0]! : null));
@@ -189,6 +196,7 @@ export function OwnServerLink({ onBack, onConnected, onSavedOrigin, connect = nu
     } catch (error) {
       setFailure(error instanceof Error && error.message ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : problemText("notAnAddress"));
     } finally {
+      withdraw.current = null;
       try {
         if (!connected && target && wish && attempt) await wish(target, false, attempt).catch(() => {});
       } finally {

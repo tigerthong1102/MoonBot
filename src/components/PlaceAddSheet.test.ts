@@ -212,3 +212,59 @@ it("revokes a pending grant without opening a server after leaving the form", as
     vi.useRealTimers();
   }
 });
+
+it("withdraws the exact native request on leaving Pair again while the probe is pending", async () => {
+  const origin = "https://studio.example.invalid";
+  const probe = vi.fn(async () => ({ outcome: "found", origin, label: "Studio", transport: "https" }));
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => { finish = resolve; });
+  const add = vi.fn(async (_choice: string, _link: string, _code: string, _id?: string) => { await pending; return false; });
+  const cancelAdd = vi.fn(async () => {}), onConnected = vi.fn();
+  Object.assign(window, { ogb: { workspaces: { probe, add, cancelAdd } } });
+  vi.useFakeTimers();
+  try {
+    root = createRoot(host);
+    await act(async () => { root!.render(createElement(OwnServerLink, {
+      start: { address: origin, locked: true }, inline: true, onBack: null, onConnected,
+    })); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(450); });
+    await act(async () => { host.querySelector("form")!.requestSubmit(); });
+    expect(add.mock.calls).toEqual([["link", origin, "", expect.any(String)]]);
+    expect(cancelAdd).not.toHaveBeenCalled();
+    await act(async () => { root!.render(null); });
+    expect(cancelAdd.mock.calls).toEqual([[add.mock.calls[0]![3]]]);
+    await act(async () => { finish(); });
+    expect(onConnected).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("stages lending under the same id withdrawn when an opted-in connection closes", async () => {
+  const origin = "https://studio.example.invalid";
+  const probe = vi.fn(async () => ({ outcome: "found", origin, label: "Studio", transport: "https" }));
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => { finish = resolve; });
+  const add = vi.fn(async () => { await pending; return false; });
+  const cancelAdd = vi.fn(async () => {}), wish = vi.fn(async (_origin: string, _on: boolean, _attempt?: string, _defer?: boolean) => true);
+  Object.assign(window, { ogb: { workspaces: { probe, add, cancelAdd }, lendComputer: { wish } } });
+  vi.useFakeTimers();
+  try {
+    root = createRoot(host);
+    await act(async () => { root!.render(createElement(OwnServerLink, {
+      start: { address: origin, locked: false }, inline: true, onBack: null, onConnected: vi.fn(),
+    })); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(450); });
+    await act(async () => { host.querySelector<HTMLButtonElement>("[data-lend-add] [role=switch]")!.click(); });
+    await act(async () => { host.querySelector("form")!.requestSubmit(); });
+    expect(wish.mock.calls).toEqual([[origin, true, expect.any(String), true]]);
+    const id = wish.mock.calls[0]![2];
+    expect(add.mock.calls).toEqual([["link", origin, "", id]]);
+    await act(async () => { root!.render(null); });
+    expect(cancelAdd.mock.calls).toEqual([[id]]);
+    await act(async () => { finish(); });
+    expect(wish.mock.calls.at(-1)).toEqual([origin, false, id]);
+  } finally {
+    vi.useRealTimers();
+  }
+});

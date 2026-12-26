@@ -142,7 +142,7 @@ export function installServerLending({ ipcMain, guard, sharing, dialogs, validat
   });
   // Consent belongs to a single verified origin, including its scheme and port.
   let wish = null;
-  ipcMain.handle("lend:wish", async (event, address, on, attempt) => {
+  ipcMain.handle("lend:wish", async (event, address, on, attempt, deferUntilOpen) => {
     if (!local(event)) throw new Error("These controls are only available in the main desktop window");
     if (on === true) wish = null;
     const parsed = parseServerInput(address);
@@ -151,7 +151,10 @@ export function installServerLending({ ipcMain, guard, sharing, dialogs, validat
     // Older forms supplied a bare LAN address for the default HTTP server.
     const origin = fallback ? parsed.candidates.find(url => url.startsWith("http://") && new URL(url).port === String(DEFAULT_PORT)) : first;
     if (!origin) return false;
-    if (on === true) wish = { origin, attempt, at: now() };
+    if (on === true) {
+      if (deferUntilOpen === true && (!attempt || !event.senderFrame || event.senderFrame !== event.sender.mainFrame)) return false;
+      wish = { origin, attempt, at: now(), frame: deferUntilOpen === true ? event.senderFrame : null };
+    }
     else if (wish?.origin === origin && (attempt === undefined || wish.attempt === attempt)) wish = null;
     return true;
   });
@@ -162,14 +165,32 @@ export function installServerLending({ ipcMain, guard, sharing, dialogs, validat
     if (win.isDestroyed() || active()?.id !== env.id) return false;
     try { return new URL(win.webContents.getURL()).origin === env.origin; } catch { return false; }
   };
-  return {
+  const api = {
+    // A staged wish is inert, even on another load of this same server. Only the issuing frame's
+    // exact request can publish it, once, after the matching native navigation completes.
+    prepareLink(event, id) {
+      const staged = wish;
+      if (!staged?.frame || staged.frame !== event.senderFrame || staged.attempt !== id || !local(event)) return;
+      const target = window();
+      return (origin) => {
+        if (staged !== wish) return;
+        wish = null;
+        if (origin !== staged.origin || now() - staged.at >= 10 * 60_000 || !target || target !== window()) return;
+        const env = active();
+        if (env?.origin !== origin || !showing(target, env)) return false;
+        if (!candidate(env)) return;
+        wish = { ...staged, frame: null };
+        // did-finish-load can precede loadURL resolution. Check the committed page even in that order.
+        void api.offer(target);
+      };
+    },
     /** The window finished loading a server: a server of the person's own the add form's switch was on for is lent; any
      * other server asks as before while the maintainer flag is on. */
     offer: async function offer(win) {
       const env = active();
       if (!env || win.isDestroyed() || !candidate(env)) return;
       if (wish && now() - wish.at >= 10 * 60_000) wish = null;
-      const pending = wish?.origin === env.origin ? wish : null;
+      const pending = wish?.origin === env.origin && !wish.frame ? wish : null;
       const running = asking.get(env.id);
       if (running) {
         if (pending && pending !== running.pending) running.next = { win, pending };
@@ -203,4 +224,5 @@ export function installServerLending({ ipcMain, guard, sharing, dialogs, validat
       }
     },
   };
+  return api;
 }

@@ -1,0 +1,131 @@
+import Foundation
+
+enum TextingAddress {
+    static func normalize(_ raw: String) -> String? {
+        let value = raw.trimmingCharacters(in: .whitespaces)
+        guard !value.isEmpty, value.utf8.count <= 254 else { return nil }
+        if value.wholeMatch(of: #/\+[0-9 ()-]+/#) != nil {
+            let number = value.filter { !" ()-".contains($0) }
+            return number.wholeMatch(of: #/\+[1-9][0-9]{5,14}/#) != nil ? number : nil
+        }
+        guard !value.contains(".."), !value.contains(".@"),
+              value.wholeMatch(of: #/[a-zA-Z0-9_%+'-][a-zA-Z0-9._%+'-]{0,63}@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}/#) != nil else { return nil }
+        return value.lowercased()
+    }
+
+    static func botContact(from value: String) -> String? {
+        guard value.utf8.count < 512 else { return nil }
+        let lines = value.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        guard lines.count == 6, lines.prefix(4) == ["BEGIN:VCARD", "VERSION:3.0", "N:StartupBot;;;;", "FN:StartupBot"],
+              lines.last == "END:VCARD" else { return nil }
+        let field = lines[4]
+        for (prefix, isPhone) in [("TEL;TYPE=CELL:", true), ("EMAIL;TYPE=INTERNET:", false)] where field.hasPrefix(prefix) {
+            let raw = String(field.dropFirst(prefix.count))
+            guard let address = normalize(raw), address == raw.lowercased(), address.contains("@") != isPhone else { return nil }
+            return address
+        }
+        return nil
+    }
+
+    static func mailbox(from value: String) -> String? {
+        guard value.hasPrefix("mailto:"), value.utf8.count <= 261 else { return nil }
+        let address = String(value.dropFirst("mailto:".count))
+        guard !address.contains("%"), normalize(address) == address.lowercased(), address.contains("@") else { return nil }
+        return address
+    }
+}
+
+struct TextingChallenge: Decodable, Equatable {
+    let address: String
+    let destination: String
+    let code: String
+    let expires: Int64
+
+    static func parse(_ value: String, now: Date = .now) -> Self? {
+        let prefix = "startupbot-imessage-v1:"
+        guard value.hasPrefix(prefix), value.utf8.count < 1024,
+              let request = try? JSONDecoder().decode(Self.self, from: Data(value.dropFirst(prefix.count).utf8)),
+              let source = TextingAddress.normalize(request.address), source == request.address.lowercased(),
+              let bot = TextingAddress.normalize(request.destination), bot == request.destination.lowercased(),
+              source != bot, request.code.wholeMatch(of: #/SB-[0-9]{9}/#) != nil,
+              request.current(at: now) else { return nil }
+        return Self(address: source, destination: bot, code: request.code, expires: request.expires)
+    }
+
+    func current(at date: Date) -> Bool {
+        let remaining = Double(expires) / 1000 - date.timeIntervalSince1970
+        return remaining > 0 && remaining <= 330
+    }
+}
+
+struct TextingLinkInput {
+    var useEmail = false
+    var countryCode: String
+    var sender = ""
+    var destination: String
+    var accepted = false
+
+    init(locale: Locale, region: String? = Locale.current.region?.identifier, destination: String = "") {
+        countryCode = region == "VN" || locale.language.languageCode?.identifier == "vi" ? "+84" : "+1"
+        self.destination = destination
+    }
+
+    var source: String? {
+        let value = sender.trimmingCharacters(in: .whitespaces)
+        if useEmail {
+            return value.contains("@") ? TextingAddress.normalize(value) : nil
+        }
+        if value.hasPrefix("+"), !value.contains("@") { return TextingAddress.normalize(value) }
+        let prefix = countryCode.trimmingCharacters(in: .whitespaces)
+        guard prefix.wholeMatch(of: #/\+[1-9][0-9]{0,2}/#) != nil, value.wholeMatch(of: #/[0-9 ()-]+/#) != nil else { return nil }
+        var number = value.filter { !" ()-".contains($0) }
+        if prefix == "+84", number.hasPrefix("0") { number.removeFirst() }
+        return TextingAddress.normalize(prefix + number)
+    }
+
+    var recipient: String? {
+        guard accepted, let source, let bot = TextingAddress.normalize(destination), source != bot else { return nil }
+        return bot
+    }
+
+    func permits(_ challenge: TextingChallenge) -> Bool {
+        accepted && (sender.isEmpty || source == challenge.address)
+            && (destination.isEmpty || TextingAddress.normalize(destination) == challenge.destination)
+    }
+
+    mutating func switchAddressType() {
+        useEmail.toggle()
+        sender = ""
+        accepted = false
+    }
+}
+
+enum TextingPolicy: String {
+    case terms, privacy
+
+    func url(locale: Locale) -> URL {
+        let language = locale.language.languageCode?.identifier == "vi" ? "vi" : "en"
+        return URL(string: "https://startupbot.ai/\(language)/\(rawValue)/#texting")!
+    }
+}
+
+enum TextingMessage: Equatable {
+    case start(String)
+    case verify(TextingChallenge)
+    case chat(String)
+
+    var recipient: String {
+        switch self {
+        case let .start(address), let .chat(address): address
+        case let .verify(challenge): challenge.destination
+        }
+    }
+
+    var body: String {
+        switch self {
+        case .start: "START"
+        case let .verify(challenge): challenge.code
+        case .chat: ""
+        }
+    }
+}

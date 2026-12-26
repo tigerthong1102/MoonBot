@@ -1,0 +1,116 @@
+import XCTest
+@testable import StartupBot
+
+final class TextingTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 10)
+    private let code = #"startupbot-imessage-v1:{"address":"+12025550100","destination":"bot@example.test","code":"SB-123456789","expires":310000}"#
+
+    func testChallengeBindsTwoDistinctAddressesAnExactCodeAndExpiration() throws {
+        let request = try XCTUnwrap(TextingChallenge.parse(code, now: now))
+        XCTAssertEqual(request.destination, "bot@example.test")
+        XCTAssertEqual(request.address, "+12025550100")
+        XCTAssertNil(TextingChallenge.parse(code, now: Date(timeIntervalSince1970: 310)))
+        XCTAssertNil(TextingChallenge.parse(code.replacingOccurrences(of: "310000", with: "9999999"), now: now))
+        for bad in ["+12025550100", "x@y.example?body=s", "alice@example.test,bob@example.test",
+                    "sms:123", "a@b.example\n", "a@b.example;", "a@-b.test", "a@b-.test"] {
+            XCTAssertNil(TextingChallenge.parse(code.replacingOccurrences(of: "bot@example.test", with: bad), now: now))
+        }
+        XCTAssertNil(TextingChallenge.parse(code.replacingOccurrences(of: "SB-123456789", with: "arbitrary text"), now: now))
+        XCTAssertNil(TextingChallenge.parse("mailto:bot@example.test", now: now))
+        XCTAssertEqual(TextingMessage.verify(request).recipient, request.destination)
+        XCTAssertEqual(TextingMessage.verify(request).body, request.code)
+    }
+
+    func testManualRequestRequiresTermsSenderAndDistinctBot() {
+        var input = TextingLinkInput(locale: Locale(identifier: "vi"), region: "US")
+        XCTAssertEqual(input.countryCode, "+84")
+        input.sender = " 0912 345-678 "
+        input.destination = "Bot@Example.test"
+        XCTAssertEqual(input.source, "+84912345678")
+        XCTAssertNil(input.recipient)
+        input.accepted = true
+        XCTAssertEqual(input.recipient, "bot@example.test")
+        input.destination = "+84 (912) 345-678"
+        XCTAssertNil(input.recipient)
+        input.sender = "bot@example.test"
+        XCTAssertNil(input.source)
+        input.sender = "+user@example.test"
+        XCTAssertNil(input.source)
+
+        input.switchAddressType()
+        XCTAssertTrue(input.useEmail)
+        XCTAssertFalse(input.accepted)
+        XCTAssertTrue(input.sender.isEmpty)
+        input.sender = "A+Alias@Example.test"
+        XCTAssertEqual(input.source, "a+alias@example.test")
+        XCTAssertNil(input.recipient)
+        input.accepted = true
+        XCTAssertEqual(input.recipient, "+84912345678")
+        input.destination = "a+alias@example.test"
+        XCTAssertNil(input.recipient)
+        input.sender = "+84912345678"
+        XCTAssertNil(input.source)
+    }
+
+    func testInternationalNumbersAndContactDrafts() {
+        var input = TextingLinkInput(locale: Locale(identifier: "en"), region: "VN")
+        XCTAssertEqual(input.countryCode, "+84")
+        input.countryCode = "+39"
+        input.sender = "02 1234 5678"
+        XCTAssertEqual(input.source, "+390212345678")
+        input.sender = "+1 (202) 555-0100"
+        XCTAssertEqual(input.source, "+12025550100")
+        input.countryCode = "+1234"
+        input.sender = "5550100"
+        XCTAssertNil(input.source)
+        let address = "bot@example.test"
+        XCTAssertEqual(TextingMessage.start(address).recipient, address)
+        XCTAssertEqual(TextingMessage.start(address).body, "START")
+        XCTAssertEqual(TextingMessage.chat(address).recipient, address)
+        XCTAssertEqual(TextingMessage.chat(address).body, "")
+        XCTAssertEqual(TextingLinkInput(locale: Locale(identifier: "en"), region: "US").countryCode, "+1")
+    }
+
+    func testScanRequiresConsentAndMatchesEnteredAddresses() throws {
+        let request = try XCTUnwrap(TextingChallenge.parse(code, now: now))
+        var input = TextingLinkInput(locale: Locale(identifier: "en"), region: "US")
+        XCTAssertFalse(input.permits(request))
+        input.accepted = true
+        XCTAssertTrue(input.permits(request))
+        input.sender = "+1 (202) 555-0100"
+        input.destination = "BOT@EXAMPLE.TEST"
+        XCTAssertTrue(input.permits(request))
+        input.sender = "+12025550101"
+        XCTAssertFalse(input.permits(request))
+        input.sender = ""
+        input.destination = "another@example.test"
+        XCTAssertFalse(input.permits(request))
+        input.destination = "?"
+        XCTAssertFalse(input.permits(request))
+    }
+
+    func testMailboxAndContactCodesStaySeparateAndOnlyContainOneRecipient() {
+        let envelope = ["BEGIN:VCARD", "VERSION:3.0", "N:StartupBot;;;;", "FN:StartupBot", "EMAIL;TYPE=INTERNET:bot@example.test", "END:VCARD"]
+        let card = envelope.joined(separator: "\r\n")
+        XCTAssertEqual(TextingAddress.botContact(from: card), "bot@example.test")
+        XCTAssertNil(TextingAddress.mailbox(from: card))
+        XCTAssertEqual(TextingAddress.mailbox(from: "mailto:Mail+Bot@example.test"), "Mail+Bot@example.test")
+        XCTAssertNil(TextingAddress.botContact(from: "mailto:Mail+Bot@example.test"))
+        XCTAssertEqual(TextingAddress.botContact(from: card.replacingOccurrences(of: "EMAIL;TYPE=INTERNET:bot@example.test", with: "TEL;TYPE=CELL:+12025550100")), "+12025550100")
+        XCTAssertNil(TextingAddress.botContact(from: card.replacingOccurrences(of: "EMAIL;TYPE=INTERNET:", with: "TEL;TYPE=CELL:")))
+        XCTAssertNil(TextingAddress.botContact(from: card + "\r\nEMAIL:a@example.test"))
+        XCTAssertNil(TextingAddress.botContact(from: code))
+        XCTAssertNil(TextingAddress.mailbox(from: code))
+        for value in ["", "+12025550100", "bot@example.test?body=content", "a@b.test,c@d.test",
+                      "bot%0d%0abcc@example.test", "bot@-example.test", " bot@example.test"] {
+            XCTAssertNil(TextingAddress.mailbox(from: "mailto:" + value), value)
+        }
+    }
+
+    func testTextingPoliciesFollowTheSelectedLanguage() {
+        XCTAssertEqual(TextingPolicy.terms.url(locale: Locale(identifier: "vi")).absoluteString, "https://startupbot.ai/vi/terms/#texting")
+        XCTAssertEqual(TextingPolicy.privacy.url(locale: Locale(identifier: "vi_VN")).absoluteString, "https://startupbot.ai/vi/privacy/#texting")
+        XCTAssertEqual(TextingPolicy.terms.url(locale: Locale(identifier: "de")).absoluteString, "https://startupbot.ai/en/terms/#texting")
+        XCTAssertEqual(TextingPolicy.privacy.url(locale: Locale(identifier: "en")).absoluteString, "https://startupbot.ai/en/privacy/#texting")
+    }
+}

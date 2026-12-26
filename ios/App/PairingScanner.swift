@@ -8,6 +8,9 @@ struct PairingScannerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
+    var validationTable: String? = nil
+    var scannerUnavailableHelp: Text? = nil
+
     /// Return nil to accept and close, or a human-readable validation error
     /// to keep scanning. The one-time credential never lives in this view.
     let validate: (String) -> LocalizedStringKey?
@@ -25,7 +28,7 @@ struct PairingScannerSheet: View {
                     ContentUnavailableView {
                         Label("Camera access needed", systemImage: "camera.fill")
                     } description: {
-                        Text("Allow camera access to scan the pairing QR code shown by StartupBot.")
+                        scannerUnavailableHelp ?? Text("Allow camera access to scan the pairing QR code shown by StartupBot.")
                     } actions: {
                         Button("Open Settings") {
                             guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
@@ -37,7 +40,7 @@ struct PairingScannerSheet: View {
                     ContentUnavailableView {
                         Label("Scanner unavailable", systemImage: "qrcode.viewfinder")
                     } description: {
-                        Text("Use the Camera app to scan the QR code, or enter the address and code manually.")
+                        scannerUnavailableHelp ?? Text("Use the Camera app to scan the QR code, or enter the address and code manually.")
                     }
                 } else {
                     ZStack(alignment: .bottom) {
@@ -52,7 +55,7 @@ struct PairingScannerSheet: View {
                         .ignoresSafeArea(edges: .bottom)
 
                         VStack(spacing: 8) {
-                            Text(validationError ?? "Point the camera at the QR code on your computer")
+                            (validationError.map { Text($0, tableName: validationTable) } ?? Text("Point the camera at the QR code on your computer"))
                                 .font(.subheadline.weight(.medium))
                                 .multilineTextAlignment(.center)
                                 .foregroundStyle(validationError == nil ? Color.primary : Color.red)

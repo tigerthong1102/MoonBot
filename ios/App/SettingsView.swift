@@ -29,6 +29,9 @@ struct SettingsView: View {
                 }
                 .id(session.clientRevision)
             }
+            NavigationLink { TextingView() } label: {
+                Label { Text("Texting", tableName: "Texting") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
+            }.accessibilityIdentifier("settings.texting")
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
                     PersonalInboxView(origin: origin).background { ChatPaperView() }.navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)

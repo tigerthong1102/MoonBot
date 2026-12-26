@@ -2,7 +2,7 @@
 export type { RoutineManagerOptions } from "./routine-manager-options.ts";
 import { RoutineEmailDeliveries } from "./routine-email-deliveries.ts";
 import type { ReportDelivery } from "../shared/report-delivery.ts";
-import type { RoutineBlock } from "../shared/routines.ts";
+import type { RoutineBlock, Routine as WireRoutine } from "../shared/routines.ts";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -63,7 +63,7 @@ export type RoutineRunOn = "maus" | "cloud";
 export type RoutineTarget = "bot" | "room-goal";
 export type RoutineGoalStatus = Exclude<GroupGoalRunStatus, "working">;
 
-export interface Routine extends RoutineTroubleCode {
+export interface Routine extends RoutineTroubleCode, Pick<WireRoutine, "businessReport"> {
   id: string;
   twinAssignment?: import("../shared/twin-routine.ts").TwinRoutineAssignment;
   name: string;

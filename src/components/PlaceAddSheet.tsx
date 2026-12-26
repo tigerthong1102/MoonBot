@@ -211,7 +211,11 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     {!connect && !start && !inline && <p data-connect-other-computer className="text-[12px] leading-4 text-ink-secondary">{t("connect.otherComputerDevices", { app: productName() })}</p>}
     {codeOnlyHint && <p data-connect-hint className="text-[13px] text-ink-secondary">{t("connect.addAddress", { example: EXAMPLE_ADDRESS })}</p>}
     {found && <p data-connect-found className={cn("text-[13px] text-ink-secondary", inline && "flex items-center gap-1.5")}>
-      {inline ? <Check size={14} aria-hidden="true" className="shrink-0 text-success" /> : "✓"} <bdi className="min-w-0 [overflow-wrap:anywhere]">{found.version ? t("connect.found", { name: found.label, version: found.version }) : found.label}</bdi>{!inline && <> · {t(TRANSPORT_KEY[found.transport])}</>}
+      {inline ? <Check size={14} aria-hidden="true" className="shrink-0 text-success" /> : "✓"} <span className="min-w-0 [overflow-wrap:anywhere]">
+        {found.version ? t("connect.found").split(/(\{name\}|\{version\})/u).map(part =>
+          part === "{name}" ? <bdi key={part}>{found.label}</bdi> : part === "{version}" ? <bdi key={part}>{found.version}</bdi> : part
+        ) : <bdi>{found.label}</bdi>}
+      </span>{!inline && <> · {t(TRANSPORT_KEY[found.transport])}</>}
     </p>}
     {showCode && <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink">{t("connect.code")}
       <input ref={codeField} data-autofocus={start?.locked ? true : undefined} data-own-server-code dir={inline && !code ? undefined : "ltr"} value={code} disabled={busy} onChange={(event) => { setCode(event.target.value); setFailure(null); setFailureKind(null); }}

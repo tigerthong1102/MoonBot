@@ -167,8 +167,9 @@ it.each([undefined, "1.0"])("isolates the detected host in a right-to-left conne
       start: { address, locked: true, title: "Studio" }, onBack: null, onConnected: vi.fn(),
     })); });
     await act(async () => { await vi.advanceTimersByTimeAsync(450); });
-    const isolated = host.querySelector("[data-connect-found] bdi");
-    expect(isolated?.textContent).toBe(version ? label + " · StartupBot " + version : label);
+    const line = host.querySelector("[data-connect-found]")!;
+    expect([...line.querySelectorAll("bdi")].map(node => node.textContent)).toEqual(version ? [label, version] : [label]);
+    expect(line.textContent).toContain(version ? label + " · StartupBot " + version : label);
     expect(host.querySelector("[data-own-server-connect]")?.textContent).toContain(label);
   } finally {
     vi.useRealTimers();

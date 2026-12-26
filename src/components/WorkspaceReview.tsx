@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Clipboard, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import type { Bot, Group } from "@/state/store";
+import { groupDisplayName } from "@/lib/group-name";
 import { api } from "@/state/api";
 import { t } from "@/lib/i18n";
 import { randomUuid } from "@/lib/random-uuid";
@@ -13,6 +15,40 @@ type Props = {
   apply: (review: WorkspaceReview) => boolean;
   open: (key: string) => void;
 };
+
+type RosterProps = Omit<Props, "choices" | "open"> & {
+  bots: readonly Bot[];
+  rooms: readonly Group[];
+  folders: readonly string[];
+  sidebar: React.RefObject<HTMLElement | null>;
+  openBot: (bot: Bot) => void;
+  openRoom: (room: Group) => void;
+  onNavigate: (() => void) | undefined;
+};
+
+export function RosterReviewShelf({ bots, rooms, folders, sidebar, openBot, openRoom, onNavigate, ...review }: RosterProps) {
+  const choices = [
+    ...bots.map(b => ({ key: "bot:" + b.id, label: b.name })),
+    ...rooms.filter(g => !g.defaultKind).map(g => ({ key: "group:" + g.id, label: groupDisplayName(g) })),
+    ...folders.map(name => ({ key: "folder:" + name, label: name })),
+  ];
+  function open(key: string) {
+    const bot = bots.find(b => "bot:" + b.id === key);
+    const room = rooms.find(g => "group:" + g.id === key);
+    if (bot) openBot(bot);
+    else if (room) openRoom(room);
+    else {
+      const rows = sidebar.current?.querySelectorAll<HTMLElement>("[data-pin-row]") ?? [];
+      const row = Array.from(rows).find(el => el.dataset.pinRow === key);
+      row?.scrollIntoView({ block: "nearest" });
+      row?.querySelector("button")?.focus();
+      return;
+    }
+    onNavigate?.();
+  }
+  return <ReviewShelf {...review} choices={choices} open={open} />;
+}
+
 const button = "inline-flex min-h-9 min-w-9 items-center justify-center rounded-md px-1 text-ink-secondary hover:bg-raised disabled:opacity-40";
 
 function CopyNote({ text }: { text: string }) {

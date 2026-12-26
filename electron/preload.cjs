@@ -487,7 +487,6 @@ const bridge = {
   permRequestMic: () => ipcRenderer.invoke("perm:request-mic"),
   permOpenSettings: (pane) => ipcRenderer.invoke("perm:open-settings", pane),
   relaunch: () => ipcRenderer.invoke("desktop:relaunch"),
-
   localSimulator: {
     list: () => ipcRenderer.invoke("simulator:inspect", "list"),
     capture: (id) => ipcRenderer.invoke("simulator:inspect", "capture", id),

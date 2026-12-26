@@ -83,7 +83,8 @@ import { DesktopWorkspaceSwitcher, endCloudHowTo } from "./DesktopWorkspaceSwitc
 import { useCloudOwner } from "./CloudOwner"; import { OtherPlaceLine } from "./OtherPlaceBots"; import { BotPlaceBadge, BotPlaceMark } from "./BotPlaceMark"; import { isPlacedBot, otherPlaceDispatch, placedLine, rowPlaceMark, useOneListHere, useOtherPlaceBots } from "@/lib/place-rows"; import { openPlacedMenu, PlacedBotMenuHost, PlacedRowActions } from "./PlacedBotMenu"; import { isPlaceId } from "@/lib/place-chat"; import { useOneList } from "./one-list-sidebar"; import { PlaceGroups, PlaceListTop, usePlaceList } from "./PlaceGroups"; const NO_SECTIONS: string[] = []; import type { BotHome } from "@/lib/places-together"; import { NewBotItems } from "./LivesOn";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { NeedsYouButton, OwnerPickerHost } from "./TeamOwner"; import { SidebarPeople } from "./SidebarPeople"; import { SidebarInboxButton, SidebarInboxRow } from "./SidebarInboxRow"; import { TeamSideSwitch, useTeamSideLists } from "./TeamSideSwitch"; import { SidebarActiveThreads } from "./SidebarActiveThreads"; import { setAttentionPinned, useAttentionPinned } from "./inbox/attention-pinned"; import { useInboxSupport } from "@/state/inbox";
-import { ReviewShelf } from "./WorkspaceReview"; import { useMixedPins } from "./SidebarMixedPins";
+import { RosterReviewShelf } from "./WorkspaceReview";
+import { useMixedPins } from "./SidebarMixedPins";
 import { TeamMenuItems } from "./SidebarTeamMenu";
 import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 export { TeamMenuItems };
@@ -1321,23 +1322,10 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
           {advanced && !q && density !== "icons" && <SidebarRecentConversations bots={sideLists.bots} groups={sideLists.groups} routineRuns={state.routineRuns} viewerEmail={viewerEmail} welcoming={welcoming} selectedId={state.activeView === "chat" && state.newChat?.botId !== state.selectedId ? state.selectedId : null} onOpen={(target) => { if (openThread(dispatch, target, state, showThreads) && phone) onClose(); }} />}{placeList && <PlaceListTop list={placeList} simple={simple} dispatch={dispatch}>{unsectionedChief && <BotListItem {...botRow(unsectionedChief)} />}</PlaceListTop>}
           {pins.scope && !q && !state.config?.team && !state.config?.cloudHome && !oneList?.mirror &&
             (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? !!viewerEmail : teamSettingsAllowed === true) &&
-            <ReviewShelf key={pins.scope} {...pins.review} choices={[
-              ...matchingBots.map(b => ({ key: "bot:" + b.id, label: b.name })),
-              ...rooms.filter(g => !g.defaultKind).map(g => ({ key: "group:" + g.id, label: groupDisplayName(g) })),
-              ...sectionNames.map(name => ({ key: "folder:" + name, label: name })),
-            ]} open={key => {
-              const bot = matchingBots.find(b => "bot:" + b.id === key);
-              const room = rooms.find(g => "group:" + g.id === key);
-              if (bot) openBotRow(dispatch, bot, showThreads, botRow(bot).selected);
-              else if (room) openRoomRow(dispatch, room, reviewStore.state(), viewerEmail);
-              else {
-                const row = Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>("[data-pin-row]") ?? []).find(el => el.dataset.pinRow === key);
-                row?.scrollIntoView({ block: "nearest" });
-                row?.querySelector("button")?.focus();
-                return;
-              }
-              if (phone) onClose();
-            }} />}
+            <RosterReviewShelf key={pins.scope} {...pins.review} bots={matchingBots} rooms={rooms} folders={sectionNames}
+              sidebar={sidebarRef} onNavigate={phone ? onClose : undefined}
+              openBot={bot => openBotRow(dispatch, bot, showThreads, botRow(bot).selected)}
+              openRoom={room => openRoomRow(dispatch, room, reviewStore.state(), viewerEmail)} />}
           {pins.render(sectionIds, bot => <BotListItem {...botRow(bot)} />, groupRow, (id, index) => {
             const sectionName = userSectionName(id), editable = oneList?.mirror ? null : sectionName;
             const sectionChiefItems = sectionName

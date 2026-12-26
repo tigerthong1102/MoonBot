@@ -1,0 +1,191 @@
+import {captureTicket,needsOwnerReply} from "./zalo-tickets.mjs";
+import {admitCustomer,automaticLabel,englishRequest} from "./zalo-shop-consent.mjs";
+import { randomBytes, randomUUID } from "node:crypto";
+import { digest } from "./ledger-digest.mjs";
+import { Fault } from "./fault.mjs";
+import { holdLateOrder, changeDestination, editOrder, normalizeOrderText, receiveOrder, reconcile, serviceAnswer, settle, stepOrder, summary } from "../../shared/zalo-orders.ts";
+
+const phases={missing:"Chờ bổ sung",quote:"Chờ khách chốt",kitchen:"Chuẩn bị",shipping:"Chờ giao hoặc lấy",done:"Đã hoàn tất",cancelled:"Đã hủy",review:"Cần duyệt"};
+const roleName={kitchen:"Nơi chuẩn bị",driver:"Bên giao hàng"};
+const route=(sender,chat)=>JSON.stringify([sender,chat]);
+const bad=()=>{throw new Fault(409,"shop_changed");};
+const matches=(person,event)=>person.sender===event.senderId && person.chat===event.conversationId;
+
+export function shopEvents(store,clock,desk=false) {
+  function emit(row,o,start,prompt) {
+    const {book,roles}=row.data;
+    if(o.phase==="done" && !o.completedAt) {
+      o.completedAt=clock();
+      if(row.data.seller)o.seller={...row.data.seller};
+    }
+    store.record(row,o);
+    const notes=book.notes.slice(start);
+    const reason=o.hold || phases[o.phase];
+    const messages=[];
+    if (o.phase==="cancelled" || o.phase==="done" || (o.phase==="quote" && notes.some(n=>n.text===o.question))) store.cancelPending(row,o.id);
+    else if (o.hold) store.holdPending(row,o.id);
+    else store.releasePending(row,o.id);
+    if (o.phase==="shipping") store.cancelRole(row,"kitchen",o.id);
+    for (const n of notes) {
+      if (!["customer","driver","kitchen"].includes(n.to)) continue;
+      if (n.to==="driver") {
+        store.cancelRole(row,"driver",o.id);
+        if (!n.text.includes(o.address)) n.text+=" · "+o.address;
+      }
+      if (o.contactExpired) continue;
+      const recipient=n.to==="customer" ? JSON.parse(o.sender)[1] : roles[n.to]?.chat;
+      const label=n.to==="customer" ? "Khách" : roleName[n.to];
+      if (recipient && n.text.length+(n.to==="customer"?automaticLabel.length:0)<=2000) {
+        const paymentRef=n.to==="customer" && o.phase==="done" && !o.hold ? row.data.payment?.id : undefined;
+        store.enqueue(row,o.id,n.to,recipient,n.text,paymentRef);
+        messages.push(label+" · Đã xếp gửi · "+n.text);
+      } else messages.push(label+" · Cần chuyển thủ công · "+n.text);
+    }
+    store.publish(row,prompt,[o.id+" · "+reason,summary(o),...messages].filter(Boolean).join("\n"));
+    store.save(row);
+  }
+  function inbound(row,e) {
+    const {roles,invitation,book}=row.data;
+    const customer=route(e.senderId,e.conversationId);
+    let text=normalizeOrderText(e.text);
+    if (e.text.startsWith("/")) {
+      if (!invitation || invitation.expires<=clock() || invitation.candidate || digest(e.text.trim())!==invitation.digest ||
+          Object.values(roles).some(p=>p.sender===e.senderId || p.chat===e.conversationId) ||
+          book.orders.some(o=>o.sender===customer)) return false;
+      invitation.candidate={sender:e.senderId,chat:e.conversationId};
+      store.save(row);
+      return true;
+    }
+    const role=Object.keys(roles).find(r=>matches(roles[r],e));
+    const n=book.notes.length;
+    if (role) {
+      text=text.replace(/^ready /,"xong ").replace(/^dispatch /,"dang giao ").replace(/^delivered /,"da giao ");
+      const match=(role==="kitchen"?/^xong (dh\d+)$/ : /^(?:dang giao|da giao) (dh\d+)$/).exec(text);
+      const o=match && book.orders.find(o=>o.id===match[1].toUpperCase());
+      if (!o || e.timestamp<=Math.max(o.at,o.handoffAt ?? 0) || (role==="driver" && o.pickup) ||
+          !store.acknowledged(row,o.id,role,e.conversationId,e.timestamp) ||
+          !stepOrder(book,o.id,o.revision,role==="kitchen"?"ready":text.startsWith("dang giao ")?"dispatch":"delivered")) return false;
+      o.handoffAt=e.timestamp;
+      emit(row,o,n,roleName[role]+" · "+e.text);return true;
+    }
+    if (Object.values(roles).some(p=>p.sender===e.senderId || p.chat===e.conversationId) ||
+        (invitation?.candidate && matches(invitation.candidate,e))) return false;
+    const admitted=admitCustomer(store,row,e,customer,text,clock());
+    if(admitted===false)return true;
+    if(!book.shop.automatic){
+      if(desk){captureTicket(store,row,customer,e,admitted,clock(),desk===true);return true;}
+      store.publish(row,"Zalo · Tin khách",admitted);
+      store.save(row);return true;
+    }
+    e={...e,text:admitted};
+    text=normalizeOrderText(admitted);
+    const latest=book.orders.find(o=>o.sender===customer);
+    if (latest && e.timestamp<=latest.at) {
+      if (!["done","cancelled"].includes(latest.phase)) {
+        holdLateOrder(book,latest,e.text);
+        emit(row,latest,n,"Tin đến muộn · "+latest.id+" · "+e.text);
+        return true;
+      }
+      store.publish(row,"Tin đến muộn · "+latest.id,"Cần kiểm tra thủ công · "+e.text);
+      store.save(row);return true;
+    }
+    const profile=row.data.assistant;
+    const hello=/^(?:chao|alo|xin chao|hi|hello|chao shop|shop oi)[!. ]*$/.test(text);
+    const welcome=profile==="marketing"?"Chào bạn! Đây là bảng hàng hiện có. ":
+      profile==="sales"?"Chào bạn! Bạn muốn đặt món nào? ":"Chào bạn, mình là Ken, trợ lý của cửa hàng. ";
+    const info=book.shop.automatic && (hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest));
+    if (info && (!latest || ["done","cancelled"].includes(latest.phase))) {
+      if (info.length+automaticLabel.length<=2000) store.enqueue(row,latest?.id ?? "-", "customer", e.conversationId,info);
+      store.publish(row,"Khách · "+e.text,info.length+automaticLabel.length<=2000 ? "Đã xếp gửi · "+info : "Cần rút gọn bảng hàng");
+      store.save(row);return true;
+    }
+    const active=latest && !["done","cancelled"].includes(latest.phase);
+    if(desk && !info && needsOwnerReply(store,row,customer,text,active)) {
+      captureTicket(store,row,customer,e,admitted,clock(),desk===true);
+      return true;
+    }
+    if (book.orders.length>=1000 && (!latest || ["done","cancelled"].includes(latest.phase))) {
+      if(desk){captureTicket(store,row,customer,e,admitted,clock(),desk===true);return true;}
+      store.enqueue(row,"full","customer",e.conversationId,"Ca này đã đủ đơn. Cửa hàng chưa xác nhận đơn mới của bạn. Vui lòng chờ cửa hàng phản hồi.");
+      store.publish(row,"Cần xử lý ngoài ca",e.text);
+      store.save(row);return true;
+    }
+    const intake=profile==="marketing" && (!latest || ["done","cancelled"].includes(latest.phase));
+    const alreadyHeld=latest?.hold;
+    const o=receiveOrder(intake?{...book,shop:{...book.shop,automatic:false}}:book,{id:e.messageId,customer:latest?.customer || "Khách "+((book.sequence ?? 0)+1),
+      sender:customer,text:e.text,at:e.timestamp});
+    // Provider-level deduplication is persisted separately across restarts.
+    if (intake && o) book.sequence=Number(o.id.slice(2));
+    book.seen.length=0;
+    if (!o) return false;
+    if(desk===true && o.hold && !alreadyHeld && !o.contactExpired && !book.notes.slice(n).some(note=>note.to==="customer")){
+      const english=englishRequest(admitted);
+      const message=o.paymentReview
+        ? (english?"I’ve asked the shop to verify the payment. It has not been confirmed.":"Mình đã chuyển chủ cửa hàng đối soát. Khoản thanh toán chưa được xác nhận.")
+        : (english?"I’ve asked the shop to check your request.":"Mình đã chuyển yêu cầu cho chủ cửa hàng kiểm tra.");
+      store.enqueue(row,"-","customer",e.conversationId,message,undefined,english);
+    }
+    emit(row,o,n,o.customer+" · "+e.text);
+    return true;
+  }
+  function act(row,body) {
+    const {book,roles,invitation}=row.data;
+    if (row.phase!=="active") bad();
+    if (["invite","approveRole","removeRole"].includes(body.action)) {
+      if (!["driver","kitchen"].includes(body.role)) bad();
+      if (body.action==="invite") {
+        if (roles[body.role]) bad();
+        const code="/startupbot "+randomBytes(16).toString("base64url");
+        row.data.invitation={digest:digest(code),role:body.role,expires:clock()+300000,id:randomUUID()};
+        store.save(row);
+        return {code};
+      }
+      if (body.action==="approveRole") {
+        if (body.consent!==true || roles[body.role] || !invitation?.candidate ||
+            invitation.role!==body.role || invitation.expires<=clock()) bad();
+        roles[body.role]=invitation.candidate;
+      } else {
+        if (!roles[body.role] || body.consent!==true) bad();
+        store.cancelRole(row,body.role);
+        delete roles[body.role];
+      }
+      row.data.authority++;
+      delete row.data.invitation;
+      store.save(row);return;
+    }
+    const o=book.orders.find(o=>o.id===body.id);
+    if (!o || o.revision!==body.orderRevision) bad();
+    if (body.action==="refund" && body.consent===true && o.phase==="cancelled" && o.paid && !o.refunded && body.amount===o.paid) {
+      o.refunded=true;o.revision++;store.record(row,o);
+      store.publish(row,"Chủ cửa hàng · "+o.id,"Đã xác nhận hoàn "+o.paid.toLocaleString("vi-VN")+" ₫.");
+      store.save(row);return;
+    }
+    const n=book.notes.length;
+    let ok=false;
+    if (body.action==="step" && ["ready","dispatch","delivered","cancel","resume"].includes(body.step)) {
+      if (["cancel","resume"].includes(body.step) && body.consent!==true) bad();
+      ok=stepOrder(book,o.id,o.revision,body.step);
+      if (ok && body.step==="delivered" && body.skipQr===true) o.skipQr=true;
+    } else if (body.action==="edit" && Array.isArray(body.items) && body.items.length<=50 &&
+        typeof body.pickup==="boolean" && typeof body.address==="string" && typeof body.instruction==="string" && body.consent===true) {
+      const items=body.items.map(i=>({name:i?.name,count:i?.count,price:book.shop.products.find(p=>p.name===i?.name)?.price}));
+      if(o.contactExpired || o.proposedAddress || store.unsettledSend(row,o.id))bad();
+      if(o.phase==="kitchen") {
+        if(body.stopped!==true || o.paymentReview || body.paid!==(o.paid ?? 0))bad();
+        // Explicitly confirmed by the owner. Discard the old work slip and require a fresh customer confirmation.
+        store.cancelPending(row,o.id);
+        o.phase="review";
+        store.publish(row,"Sửa đơn "+o.id,"Chủ đã xác nhận dừng phiếu cũ. Chờ khách chốt lại.");
+      }
+      ok=editOrder(book,o.id,o.revision,items,body.address,body.pickup,body.instruction,body.paid);
+    } else if (body.action==="destination" && typeof body.address==="string") {
+      ok=changeDestination(book,o.id,o.revision,body.address);
+    } else if (body.action==="payment" && body.consent===true) {
+      ok=o.phase==="done"?settle(book,o,body.amount):reconcile(book,o.id,o.revision,body.amount);
+    }
+    if (!ok) bad();
+    o.handoffAt=Math.max(o.handoffAt ?? 0,clock());
+    emit(row,o,n,"Chủ cửa hàng · "+o.id);
+  }
+  return {inbound,act};
+}

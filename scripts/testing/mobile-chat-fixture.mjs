@@ -25,7 +25,9 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     ledger.grant(order, { id:randomUUID(), payment:randomUUID(), start:Date.now() - 1, end:null });
   }
   const http = async (raw, init) => {
-    const url = new URL(raw), body = init.body ? JSON.parse(init.body) : {};
+    const url = new URL(raw), body = init.body instanceof FormData ? init.body : init.body ? JSON.parse(init.body) : {};
+    if (behavior.zalo && ["https://bot-api.zaloplatforms.com","https://bot.zaloplatforms.com"].includes(url.origin))
+      return behavior.zalo(url,body,init);
     if (url.href === "https://api.openai.com/v1/chat/completions" && behavior.openAI) return behavior.openAI(init);
     if (url.origin === settings.accountOrigin) {
       if (url.pathname.startsWith("/v1/device/") && behavior.device) return behavior.device(url.pathname,body,init);

@@ -23,7 +23,8 @@ export function ZaloOaReplyControls({ appId, accountId, grantId, events, onResul
     if (!sourceId || !events.some(event => event.messageId === sourceId) || !text.trim()) return;
     try {
       const result = await send<Preview>("previewReply", { sourceId, text });
-      if (result.source.sourceId !== sourceId || result.text !== text || !result.actionId || !result.digest) throw Error("changed");
+      if (result.source.sourceId !== sourceId || result.source.sourceText !== events.find(event => event.messageId === sourceId)?.text ||
+          result.text !== text || !result.actionId || !result.digest) throw Error("changed");
       setPreview(result); setConfirmed(false); setNotice("");
     } catch { setNotice("zaloOaReply.unavailable"); }
   }

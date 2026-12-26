@@ -164,5 +164,12 @@ export function sharedAccount(issuer, partition) {
       busy = false;
     }
   }
-  return { profile, auth, signOut, device, browserURL, discovery, inviteFriend, friendCode };
+  async function zaloShop(body) {
+    if (busy || !body || typeof body.action !== "string" || Buffer.byteLength(JSON.stringify(body))>65536)
+      return { status:400 };
+    const response = await request("/v1/connections/zalo",body);
+    return { status:response.status, data:await response.json() };
+  }
+
+  return { profile, auth, signOut, device, browserURL, discovery, inviteFriend, friendCode, zaloShop };
 }

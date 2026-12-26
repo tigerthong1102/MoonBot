@@ -1,0 +1,71 @@
+import {englishRequest} from "./zalo-shop-consent.mjs";
+import {randomBytes} from "node:crypto";
+import {digest} from "./ledger-digest.mjs";
+import {Fault} from "./fault.mjs";
+import {normalizeOrderText} from "../../shared/zalo-orders.ts";
+
+function topic(text){
+  const value=normalizeOrderText(text);
+  if(/(?:^| )(khieu nai|doi tra|hoan tien|complaint|refund|return)(?: |$)/.test(value))return "support";
+  if(/(?:^| )(thanh toan|chuyen khoan|cong no|payment|paid|transfer)(?: |$)/.test(value))return "payment";
+  if(/(?:^| )(dat lich|lich hen|book|appointment|schedule)(?: |$)/.test(value))return "booking";
+  if(/(?:^| )(gia|bao gia|price|quote|pricing)(?: |$)/.test(value))return "price";
+  return "message";
+}
+export function needsOwnerReply(store,row,customer,text,active){
+  // Do not treat the word "hồi" in a product name as an enquiry. Keep changes,
+  // payment claims and safety instructions on the order for reconciliation.
+  if(active){
+    return /\b(?:cho ngoi|ghe em be|cho dau xe|cho de xe|wifi|nha ve sinh|parking|high chair|wheelchair)\b/.test(text) &&
+      !/\d|\b(?:huy|doi|them|bot|bo|tra|giao|ck|thanh toan|chuyen|coc|di ung|cancel|change|paid|allergies)\b/.test(text);
+  }
+  if(/[?？]/u.test(text) || /\b(?:cho hoi|minh hoi|xin hoi|tu van|co the|can ho tro|khieu nai|bao hanh|doi tra|dat lich|help|can you|can i|do you)\b/.test(text) ||
+     /\b(?:khong|duoc khong|co ko|ko|khong a|duoc ko|may gio|o dau|the nao|bao gio)[.! ]*$/.test(text) ||
+     /^(?:how|when|is there|where|does|could you|what)\b/.test(text))return true;
+  if(row.data.book.shop.products.some(p=>text.includes(normalizeOrderText(p.name))))return false;
+  const item=store.inbox.find(row,customer);
+  return !!item && item.state!=="closed" && !/^(?:ok|cam on|da|vang|thanks|thank you)[.! ]*$/.test(text);
+}
+export function captureTicket(store,row,customer,e,text,now,automatic){
+  const item=store.inbox.find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[]};
+  const category=topic(text),previous=item.updated;
+  const english=englishRequest(text);
+  const message=english?
+    {support:"I have flagged your request for review. Please share the order reference if available.",payment:"Your payment question is with the owner. Receipt of funds has not been confirmed.",booking:"What date and time would suit you? The owner will confirm availability.",price:"Which product or service and quantity do you need? The owner will confirm the price.",message:"I’m Ken, the automated assistant. I’ve received your message for the owner."}:
+    {support:"Ken đã chuyển yêu cầu để chủ cửa hàng kiểm tra. Nếu có mã đơn, bạn gửi thêm mã giúp mình nhé.",payment:"Ken đã chuyển yêu cầu thanh toán để chủ cửa hàng kiểm tra. Tin nhắn này chưa xác nhận tiền về.",booking:"Bạn muốn hẹn vào ngày và giờ nào? Chủ cửa hàng sẽ xác nhận lịch với bạn.",price:"Bạn cần báo giá sản phẩm hay dịch vụ nào, số lượng bao nhiêu? Chủ cửa hàng sẽ xác nhận giá với bạn.",message:"Mình là Ken, trợ lý tự động. Mình đã nhận tin và chuyển cho chủ cửa hàng."};
+  item.messages.push({from:"customer",text,at:e.timestamp});
+  if(automatic&&(!previous||now-previous>=60000||item.state==="closed"||item.topic!==category)){
+    const reply=message[category];
+    store.enqueue(row,item.id,"customer",e.conversationId,reply,undefined,english);
+    item.messages.push({from:"ken",text:reply,at:now});
+  }
+  item.messages=item.messages.slice(-24);
+  item.state="open";item.updated=now;item.topic=category;item.version++;
+  store.inbox.put(row,item);
+  store.publish(row,item.id,"Đã tiếp nhận tin nhắn riêng.");
+  store.save(row);
+}
+export function updateTicket(store,row,b,now){
+  const item=store.inbox.byId(row,b.id);
+  if(!item||b.authority!==row.data.authority||item.version!==b.ticketVersion||row.phase!=="active")throw new Fault(409,"shop_changed");
+  const key=digest(JSON.stringify([row.endpoint,item.customer]));
+  const grant=row.data.grants?.[key];
+  if(grant?.state!=="allowed"||grant.expires<=now)throw new Fault(409,"shop_changed");
+  if(b.action==="ticketReply"){
+    const text=typeof b.text==="string"?b.text.trim():"";
+    if(b.consent!==true||!text||text.length>1500||item.state==="closed"||store.unsettledSend(row,item.id))throw new Fault(409,"shop_changed");
+    const chat=JSON.parse(item.customer)[1];
+    store.enqueue(row,item.id,"customer",chat,text,undefined,englishRequest(text));
+    item.messages.push({from:"owner",text,at:now});
+    item.messages=item.messages.slice(-24);
+    item.state="waiting";
+  }else{
+    if(!["open","working","closed"].includes(b.state)||b.state===item.state)throw new Fault(409,"shop_changed");
+    item.state=b.state;
+  }
+  item.version++;
+  item.updated=now;
+  store.inbox.put(row,item);
+  store.publish(row,item.id,b.action==="ticketReply"?"Đã xếp gửi phản hồi của chủ cửa hàng.":"Đã đổi trạng thái yêu cầu.");
+  store.save(row);
+}

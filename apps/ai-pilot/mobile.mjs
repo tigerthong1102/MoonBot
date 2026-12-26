@@ -1,3 +1,6 @@
+import { createShop } from "./zalo-hub.mjs";
+import { zaloOrdersCommand, zaloSetupCommand, zaloReportCommand, zaloFinanceCommand } from "../../shared/zalo-command.mjs";
+import { saveTrialTurn, trialAnswer } from "./zalo-trial.mjs";
 import { requireDraft } from "./commercial/draft-contract.mjs";
 import { currentTurn } from "./account-reply.mjs";
 import { historyQuery } from "../../shared/account-transcript.mjs";
@@ -40,7 +43,37 @@ import { catalog, digest, Fault } from "./ledger.mjs";
 
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const inboxPublic = "../../cloudflare/control-plane/inbox/public/";
+const reportResources=new Map([
+  ["/mobile/pdf-engine.js",["pdf-lib/dist/pdf-lib.min.js","application/javascript"]],
+  ["/mobile/report-latin.woff2",["@fontsource-variable/inter/files/inter-latin-wght-normal.woff2","font/woff2"]],
+  ["/mobile/report-vietnamese.woff2",["@fontsource-variable/inter/files/inter-vietnamese-wght-normal.woff2","font/woff2"]],
+  ["/mobile/report-font-license.txt",["@fontsource-variable/inter/LICENSE","text/plain"]],
+]);
 const assets = new Map([
+  ["/mobile/zalo-print.js",["./zalo-print.js","application/javascript"]],
+  ["/mobile/zalo-pdf.js",["./zalo-pdf.js","application/javascript"]],
+  ["/mobile/zalo-xml.js",["./zalo-xml.js","application/javascript"]],
+  ["/mobile/zalo-authorization.js",["./zalo-authorization.js","application/javascript"]],
+  ["/mobile/zalo-layout.js",["./zalo-layout.js","application/javascript"]],
+  ["/mobile/zalo-layout-ui.js",["./zalo-layout-ui.js","application/javascript"]],
+  ["/mobile/zalo-office-logo.js",["./zalo-office-logo.js","application/javascript"]],
+  ["/mobile/zalo-voucher-ui.js",["./zalo-voucher-ui.js","application/javascript"]],
+  ["/mobile/zalo-voucher.js",["./zalo-voucher.js","application/javascript"]],
+  ["/mobile/zalo-payment-ui.js",["./zalo-payment-ui.js","application/javascript"]],
+  ["/mobile/zalo-share-ui.js",["./zalo-share-ui.js","application/javascript"]],
+  ["/mobile/zalo-file-worker.js", ["./zalo-file-worker.js","application/javascript"]],
+  ["/mobile/zalo-files-ui.js", ["./zalo-files-ui.js","application/javascript"]],
+  ["/mobile/zalo-books.js", ["./zalo-books.js","application/javascript"]],
+  ["/mobile/zalo-language.js", ["./zalo-language.js","application/javascript"]],
+  ["/mobile/zalo-edit-ui.js", ["./zalo-edit-ui.js","application/javascript"]],
+  ["/mobile/zalo-tickets-ui.js", ["./zalo-tickets-ui.js","application/javascript"]],
+  ["/mobile/zalo-priorities.js", ["./zalo-priorities.js","application/javascript"]],
+  ["/mobile/zalo-hub-ui.js", ["./zalo-hub-ui.js","application/javascript"]],
+  ["/mobile/zalo-statement-ui.js", ["./zalo-statement-ui.js","application/javascript"]],
+  ["/mobile/zalo-ui.css", ["./zalo-ui.css","text/css"]],
+  ["/mobile/zalo-shop-ui.js", ["./zalo-shop-ui.js","application/javascript"]],
+  ["/mobile/zalo-mark.mjs", ["../../shared/zalo-mark.mjs","application/javascript"]],
+  ["/mobile/zalo-command.mjs", ["../../shared/zalo-command.mjs","application/javascript"]],
   ["/mobile/mobile-work.js", ["./mobile-work.js","application/javascript"]],
   ["/mobile/sheet-worker.js",["./commercial/sheet-worker.js","application/javascript"]],
   ["/mobile/mobile-commercial-ui.js", ["./mobile-commercial-ui.js", "application/javascript"]],
@@ -66,12 +99,17 @@ const assets = new Map([
 ]);
 const instructions = `You are ${MOBILE_ASSISTANT}, the AI ${MOBILE_TITLE} in StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. For computer actions, suggest a connected computer, including a cloud PC. Installing StartupBot Desktop is optional. Answer how-to questions directly. Never state that an external action was performed.`;
 
+export function mobileShopAsset(path) {
+  return (assets.has(path) && path!=="/mobile/callback") || reportResources.has(path) ||
+    ["/mobile/sheet-reader.js","/mobile/skin.css","/mobile/clipboard-write.js","/mobile/messages"].includes(path);
+}
+
 export function mobileService(ledger, settings, gateway, http, readObject, reminders,routines,scheduleIssuer) {
   if (!settings.mobileOrigin) return null;
   const canEdit = settings.mobileReminderEditing === true;
   const origin = new URL(settings.mobileOrigin);
   if (origin.origin !== settings.mobileOrigin || origin.protocol !== "https:") throw new Error("Invalid mobile HTTPS origin");
-  const skin = !settings.commercialOnly && inboxSkinCSS(readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8"));
+  const skin = (!settings.commercialOnly || settings.zaloLive) && inboxSkinCSS(readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8"));
   const accounts = createControlPlaneClient({ baseURL: settings.accountOrigin, fetchImpl: http, inviteGatewayKey: settings.inviteGatewayKey });
   function accountIssuer() {
     const issuer = accounts.origin;
@@ -80,8 +118,9 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     return issuer;
   }
   const db = ledger.db;
-  const clipboard = !settings.commercialOnly && stripTypeScriptTypes(readFileSync(new URL("../../src/lib/clipboard-write.ts", import.meta.url), "utf8"));
-  const sessions = mobileSessions(db);
+  const clipboard = (!settings.commercialOnly || settings.zaloLive) && stripTypeScriptTypes(readFileSync(new URL("../../src/lib/clipboard-write.ts", import.meta.url), "utf8"));
+  const authLedger = settings.sessionLedger ?? ledger;
+  const sessions = mobileSessions(authLedger.db);
   function issueSession(res,owner,...args) {
     return ledger.tx(()=>{
       ledger.requireOpen(owner);
@@ -103,7 +142,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     routines.revokeOwner(owner,scope);
     schedules.revoke(owner,scope);
   }
-  const deletion=accountDeletion(ledger,accounts);
+  const deletion=accountDeletion(authLedger,accounts);
   const textSkills = settings.commercialOnly ? new Map() : mobileTextSkills();
   db.exec(`
     BEGIN IMMEDIATE;
@@ -157,7 +196,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const lists = db.prepare(`SELECT t.id,t.title,t.updated,coalesce(b.provider,'managed') AS provider
     FROM mobile_threads t LEFT JOIN mobile_byok_threads b ON b.owner=t.owner AND b.thread=t.id
     WHERE t.owner=? ORDER BY t.updated DESC,t.id LIMIT 50`);
-  const history = db.prepare(`SELECT id,prompt,answer,EXISTS(SELECT 1 FROM mobile_handoff_attempts a WHERE a.owner=mobile_turns.owner AND a.source=mobile_turns.id AND a.received=1) AS draftReceived,CASE WHEN state IN ('stopping','stopped') THEN 'interrupted' ELSE state END AS state,created FROM mobile_turns WHERE owner=? AND thread=?
+  const history = db.prepare(`SELECT id,prompt,answer,EXISTS(SELECT 1 FROM mobile_handoff_attempts a WHERE a.owner=mobile_turns.owner AND a.source=mobile_turns.id AND a.received=1) AS draftReceived,CASE WHEN state IN ('stopping','stopped') THEN 'interrupted' WHEN state IN ('zalo_trial','zalo_shop') THEN 'complete' ELSE state END AS state,created FROM mobile_turns WHERE owner=? AND thread=?
     AND (created,id)<(?,?) ORDER BY created DESC,id DESC LIMIT 13`);
   const lookup = db.prepare("SELECT id FROM mobile_threads WHERE owner=? AND id=?");
   const finish = db.prepare("UPDATE mobile_turns SET state=?,answer=? WHERE owner=? AND id=? AND state='running'");
@@ -201,6 +240,9 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const models = mobileModels(db,() => catalog(settings.catalog));
   const personalBinding = accountOpenAI(settings.personalOpenAI,settings.personalApprovalKeys);
   const native = nativeChat(ledger, lists, origin.origin, historyGeneration, models,personalBinding);
+  const shop=createShop({ledger,settings,http:settings.zaloHttp ?? http,changed:native.changed,clock:settings.zaloShop?.clock ?? Date.now});
+  const isShopThread=(owner,thread)=>!!db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state='zalo_shop' LIMIT 1").get(owner,thread) ||
+    !!(shop && db.prepare("SELECT 1 FROM zalo_shops WHERE owner=? AND thread=?").get(owner,thread));
   const releaseWriter = db.prepare("DELETE FROM mobile_history_writers WHERE id=?");
   function beginHandoff(owner, thread, companion, authorize) {
     return ledger.tx(() => {
@@ -278,6 +320,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       res.writeHead(303, { location: accountIssuer() + "/account" });
       return res.end();
     }
+    if (method==="GET" && reportResources.has(path)) {
+      const [file,type]=reportResources.get(path);
+      const bytes=readFileSync(createRequire(import.meta.url).resolve(file));
+      res.writeHead(200,{"content-type":type,...(type==="font/woff2"?{link:'</mobile/report-font-license.txt>; rel="license"'}:{})});
+      return res.end(bytes);
+    }
     if (method === "GET" && path === "/mobile/sheet-reader.js") {
       const bytes=readFileSync(createRequire(import.meta.url).resolve("xlsx/dist/xlsx.full.min.js"));
       res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
@@ -317,7 +365,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
     const commercialWork = path==="/api/commercial-work" || path==="/mobile/commercial-work";
     const commercialDraft = commercialWork || path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
-    const hasBody = method === "PATCH" || (method === "POST" && (draftSetting || commercialDraft || path === "/api/friend-invites" || path === "/api/discovery" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (draftSetting || commercialDraft || path === "/api/friend-invites" || path === "/api/zalo-shop" || path === "/api/discovery" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = (hasBody || personalApp) ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
@@ -426,6 +474,14 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (path==="/mobile/zalo-shop" || path==="/api/zalo-shop") {
+        if (!shop || method!=="POST" || !shop.enabled(owner)) throw new Fault(404,"not_found");
+        return json(200,await shop.execute(owner,session.hash,body,()=>{
+          requireCurrentSession();
+          if (body.account!==owner || body.historyGeneration!==initialGeneration || initialGeneration!==historyGeneration(owner))
+            throw new Fault(409,"account_changed");
+        }));
+      }
       if (companion && method==="GET" && path==="/api/account-history") {
         const query=historyQuery(new URL(req.url,origin));
         if (!query) throw new Fault(400,"invalid_request");
@@ -470,7 +526,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       }
       if (settings.commercialOnly && method === "GET") {
         // This endpoint has no paired computers, wallet, or personal providers.
-        if (path === "/api/bots") return json(200, { bots: [], groups: [] });
+        if (path === "/api/bots") return json(200, { bots: [], groups: [], ...shop?.capability(owner) });
         if (path === "/api/instances") return json(200, { instances: [] });
         if (path === "/api/account-usage") return json(200, {
           account: owner, unit: "microUSD", ...planUsage(owner,req.headers["x-startupbot-usage"] === "models-v1"),
@@ -742,6 +798,13 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         send:personal[2]==="messages",http,native,verifyIssuer,recordCompletion:reminders.recordCompletion,
         check() { requireCurrentSession(); requireThreadScope(); }}));
     }
+    const trialOnly = path === "/mobile/zalo-trial";
+    if (trialOnly) {
+      if (method !== "POST" || companion || settings.mobileAccountChat !== true || body.save !== true) throw new Fault(404,"not_found");
+      body = { account:body.account, historyGeneration:body.historyGeneration, thread:body.thread, id:body.id,
+        save:true, prompt:"/zalo", language:typeof body.language === "string" ? body.language : preferredMobileLanguage(req.headers["accept-language"]) };
+      path = "/mobile/send";
+    }
     if (path === "/mobile/send" || path === "/mobile/desktop-draft" || (companion && method === "POST" && /\/(messages|respond)$/.test(path))) {
       request.writer = randomUUID();
       admitHistory(() => {
@@ -761,7 +824,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       const transferMessages = () => session.transferSource && settings.mobileAccountChat && settings.mobileDesktopHandoff &&
         !catalog(settings.catalog).disabledMobileSkills?.includes("desktop")
         ? mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages : null;
-      const route = () => native.route({ req, res, json, path, body, owner, session, authorizePreview, transferMessages });
+      const route = () => native.route({ req, res, json, path, body, owner, session, authorizePreview, transferMessages, shop });
       const input = path === "/api/events" ? route() : admitHistory(route);
       if (!input || input.events) return input?.events;
       if (scope && (input.thread !== scope.threadId || input.account !== scope.account || input.source))
@@ -770,10 +833,14 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       path = input.source ? "/mobile/desktop-draft" : "/mobile/send";
     }
     const threadList = () => {
+      if(settings.zaloLive) return {account:owner,historyGeneration:historyGeneration(owner),zaloOnly:true,
+        ...shop.capability(owner),threads:lists.all(owner)};
       const current = catalog(settings.catalog);
       const disabledSkills = current.disabledMobileSkills ?? [];
       const desktopHandoff = settings.mobileDesktopHandoff === true && !disabledSkills.includes("desktop");
       return {account:owner,historyGeneration:historyGeneration(owner),desktopHandoff,
+        ...shop?.capability(owner),
+        ...(settings.mobileAccountChat === true && textSkills.has("chat") && !disabledSkills.includes("chat") ? {zaloTrial:true} : {}),
         ...(canUseCompany(owner,current) ? {opc:"pilot"} : db.prepare("SELECT 1 FROM opc_companies WHERE owner=?").get(owner) ? {opc:"export"} : {}),...(settings.accountDeletionReview===true?{accountDeletionReview:true}:{}),
         transferFromHistory:settings.mobileAccountChat === true && desktopHandoff,
         provider:personalAI.info(session),threads:lists.all(owner).map(row => row.provider === "openrouter"
@@ -865,6 +932,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     if (path === "/mobile/delete" || path === "/mobile/rename") {
       if (path.endsWith("delete")) {
+        if (isShopThread(owner,thread)) throw new Fault(409,"shop_read_only");
         if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner,thread))
           throw new Fault(409,"turn_in_progress");
         admitHistory(() => db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner, thread));
@@ -880,6 +948,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         Buffer.byteLength(body.prompt) > 8192 || body.save !== true) throw new Fault(400, "invalid_message");
     ledger.assertNoUuidAlias(owner,body.id);
     if (personalBinding?.matches(owner,thread) || threadProvider.get(owner,thread)?.provider === "openai-direct") throw new Fault(409,"provider_conflict");
+    if (isShopThread(owner,thread)) throw new Fault(409,"shop_read_only");
     const skill = body.skill ?? "chat";
     const config = catalog(settings.catalog);
     if (!["desktop","text"].includes(body.runtime ?? "text")) throw new Fault(409,"runtime_unavailable");
@@ -892,7 +961,16 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       quoted = rows.find(row => row.model === body.model && row.quote === body.modelQuote);
       if (!quoted) throw new Fault(409,"model_unavailable");
     }
-    if (needsDesktop(body.prompt, body.runtime, settings.mobileAccountChat === true)) {
+    const query=shop?.enabled(owner) && !trialOnly && zaloFinanceCommand(body.prompt);
+    const exportKind=shop?.enabled(owner) && !trialOnly && zaloReportCommand(body.prompt);
+    const shopLink=query || exportKind || shop?.enabled(owner) && !trialOnly && (zaloSetupCommand(body.prompt) || zaloOrdersCommand(body.prompt));
+    const trial = settings.mobileAccountChat === true && skill === "chat" && (body.runtime ?? "text") === "text"
+      ? query ? shop.answer(owner,query.period)+(query.period==="invalid"?"":"\n"+origin.origin+"/mobile#zalo-books-"+query.period+(query.format?"-export-"+query.format:""))
+        : exportKind ? "Kiểm tra tổng tiền và chọn tải sổ Zalo tại "+origin.origin+"/mobile#zalo-export-"+exportKind
+        : shopLink ? "Bạn có thể kết nối trên điện thoại, không cần máy tính. Mở liên kết bằng tài khoản StartupBot này. Ken sẽ kiểm tra bot và chờ bạn đồng ý. Nếu chưa ghép bot, nhập mã Bot Manager trong ô bảo mật, không gửi vào chat.\n"+origin.origin+"/mobile#zalo"
+        : trialAnswer(body.prompt,body.language || preferredMobileLanguage(req.headers["accept-language"])) : undefined;
+    if (trialOnly && !trial) throw new Fault(409,"runtime_unavailable");
+    if (!trial && needsDesktop(body.prompt, body.runtime, settings.mobileAccountChat === true)) {
       if (settings.mobileAccountChat === true) {
         if (config.disabledMobileSkills?.includes("desktop")) throw new Fault(409, "skill_paused");
         const notice = mobileCatalog(body.language || preferredMobileLanguage(req.headers["accept-language"])).messages.computerNeeded;
@@ -1001,6 +1079,18 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (ownKey) {
       const connection = personalAI.info(session);
       if (!connection.enabled || !connection.connected) throw new Fault(409, "provider_disconnected");
+    }
+    if (trial) {
+      if (ownKey || body.consumeWalletChoice) throw new Fault(409,"provider_conflict");
+      const answer = admitHistory(() => {
+        checkPayer();
+        if (threadProvider.get(owner,thread)) throw new Fault(409,"provider_conflict");
+        return saveTrialTurn(db,owner,body,trial,shopLink);
+      });
+      native.changed(owner);
+      if (companion) return json(200,{ok:true,threadId:thread});
+      res.writeHead(200,{"content-type":"application/x-ndjson"});
+      return res.end(JSON.stringify({text:answer})+"\n"+JSON.stringify({state:"complete"})+"\n");
     }
     const instance = companion ? randomUUID() : null;
     const {messages,policy} = admitHistory(() => {
@@ -1184,6 +1274,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (request.afterCompletion) void request.afterCompletion().catch(() => {});
     }
   };
+  serve.zaloShop=shop;
   serve.tickCompany=schedules.tick;
   return serve;
 }

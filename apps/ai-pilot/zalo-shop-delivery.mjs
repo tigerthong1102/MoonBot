@@ -1,0 +1,109 @@
+import { paymentPhoto } from "./zalo-payment.mjs";
+import { Fault } from "./fault.mjs";
+
+export function shopDelivery({store,ledger,provider,clock,enabled,allowed,limit,changed,background,parallel=1,perSecond}) {
+  const {db}=ledger;
+  if(!Number.isSafeInteger(parallel) || parallel<1 || parallel>16 ||
+      (perSecond!==undefined && (!Number.isSafeInteger(perSecond) || perSecond<1 || perSecond>9999)))
+    throw Error("Invalid Zalo delivery limits");
+  const running=new Map(),wake=new Map();
+  let stopped=false;
+  db.prepare("UPDATE zalo_shop_outbox SET status='unknown' WHERE status='sending'").run();
+  const blocked=db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND status IN ('unknown','sending') LIMIT 1");
+  const queue=db.prepare("SELECT * FROM zalo_shop_outbox WHERE endpoint=? AND status='pending' ORDER BY rowid LIMIT ?");
+  const recent=db.prepare("SELECT count(*) n,min(attempted) oldest FROM zalo_shop_outbox WHERE endpoint=? AND attempted>?");
+  const reserve=db.prepare("UPDATE zalo_shop_outbox SET status='sending',attempted=? WHERE id=? AND status='pending'");
+  const record=db.prepare("UPDATE zalo_shop_outbox SET status=?,receipt=? WHERE id=? AND status='sending'");
+  function claim(owner) {
+    if (stopped || !enabled(owner)) return;
+    const meta=store.header(owner);
+    if (!meta || meta.phase!=="active" || !allowed(owner,meta.bot) || blocked.get(meta.endpoint)) return;
+    ledger.requireOpen(owner);
+    const items=queue.all(meta.endpoint,parallel);
+    if(!items.length)return;
+    let size=parallel;
+    if(perSecond){
+      const now=clock(),{n,oldest}=recent.get(meta.endpoint,now-1000);
+      if(n>=perSecond) return {wait:Math.max(1,Math.min(1000,oldest+1001-now))};
+      size=Math.min(size,perSecond-n);
+    }
+    const batch=[],peers=new Set(),orders=new Set();
+    const used=store.daily(meta),cap=limit(owner);
+    for(const item of items) {
+      const {recipient,text,paymentRef,sendLimit}=store.unpack(meta,item);
+      // Ordering barriers include staff handoffs, payment QR and legacy records.
+      // Concurrent requests may only concern distinct customers and distinct orders.
+      const independent=item.role==="customer" && !paymentRef && Number.isSafeInteger(sendLimit);
+      const order=item.orderId.startsWith("DH") ? item.orderId : undefined;
+      if(batch.length && (!independent || peers.has(recipient) || (order && orders.has(order))))break;
+      const row=independent?meta:store.load(owner);
+      if (clock()-item.created>15*60000 || (item.role!=="customer" && row.data.roles[item.role]?.chat!==recipient)) {
+        if(batch.length)break;
+        db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE id=?").run(item.id);
+        store.publish(row,item.orderId,"Đã giữ tin quá hạn hoặc nơi nhận đã thay đổi. Cần kiểm tra.");
+        store.touch(row);
+        return {cancelled:true};
+      }
+      if (used+batch.length>=Math.min(cap,row.data?.limit ?? sendLimit)) break;
+      if(!reserve.run(clock(),item.id).changes)throw new Fault(409,"shop_changed");
+      batch.push({recipient,text,item,photo:paymentRef?paymentPhoto(row,item,recipient,paymentRef,text):undefined});
+      peers.add(recipient);
+      if(order)orders.add(order);
+      if(!independent || batch.length===size)break;
+    }
+    if(batch.length)return {batch,endpoint:meta.endpoint,token:store.token(meta)};
+  }
+  async function deliver(owner,group,work,signal) {
+    let receipt;
+    try { receipt=await provider.send(group.token,work.recipient,work.text,signal,work.photo); }
+    catch { receipt=null; }
+    if(stopped)return false;
+    ledger.tx(()=>{
+      const row=store.header(owner);
+      if (!row || row.endpoint!==group.endpoint) return;
+      if(!record.run(receipt?"sent":"unknown",receipt ?? null,work.item.id).changes)return;
+      if (work.photo && receipt)
+        store.publish(row,work.item.orderId,"Zalo đã nhận tin kèm QR thanh toán cho khách. Chưa xác nhận tiền về.");
+      if (!receipt) store.publish(row,work.item.orderId,(work.photo?"Chưa rõ kết quả gửi QR.":"Chưa rõ kết quả gửi.")+" Đã dừng hàng đợi để đối chiếu, không gửi lại.");
+      store.touch(row);
+    });
+    return !!receipt;
+  }
+  async function drain(owner,signal) {
+    for (let i=0;i<32 && !signal.aborted;) {
+      const group=ledger.tx(()=>claim(owner));
+      if (!group) return;
+      if (group.wait) {
+        const timer=setTimeout(()=>{wake.delete(owner);start(owner);},group.wait);
+        timer.unref();
+        wake.set(owner,timer);
+        return;
+      }
+      if (group.cancelled) { i++;changed(owner);continue; }
+      const results=await Promise.all(group.batch.map(work=>deliver(owner,group,work,signal)));
+      if(stopped)return;
+      changed(owner);
+      if(results.includes(false))return;
+      i+=group.batch.length;
+    }
+    if(!signal.aborted)setImmediate(()=>start(owner));
+  }
+  function start(owner) {
+    if (stopped || wake.has(owner) || running.has(owner)) return;
+    const controller=new AbortController();
+    running.set(owner,controller);
+    const pending=drain(owner,controller.signal).catch(()=>{}).finally(()=>running.delete(owner));
+    background?.(pending);
+  }
+  function resolve(row,body) {
+    if (body.consent!==true || !["received","cancel"].includes(body.verdict)) throw new Fault(400,"invalid_confirmation");
+    const held=store.view(row).held;
+    if (!held || body.id!==held.id) throw new Fault(409,"shop_changed");
+    db.prepare("UPDATE zalo_shop_outbox SET status=? WHERE endpoint=? AND id=? AND status='unknown'").run(body.verdict==="received"?"resolved":"cancelled",row.endpoint,held.id);
+    if (body.verdict==="cancel") store.cancelPending(row,held.orderId);
+    store.publish(row,held.orderId,body.verdict==="received"?"Chủ đã kiểm tra bên nhận có tin.":"Chủ đã hủy các tin còn chờ của đơn này.");
+    store.save(row);
+  }
+  return {start,resolve,abort(owner){clearTimeout(wake.get(owner));wake.delete(owner);running.get(owner)?.abort();},
+    shutdown(){stopped=true;for(const timer of wake.values())clearTimeout(timer);wake.clear();for(const c of running.values()) c.abort();}};
+}

@@ -6996,6 +6996,7 @@
   "computer.android.liveStopped": "Layar ponsel langsung berhenti.",
   "computer.android.retry": "Coba lagi",
   "computer.android.secureNote": "Di Android 12 dan versi yang lebih baru, layar kunci dan halaman yang dilindungi tampak hitam di sini; lakukan langkah tersebut di ponsel.",
+  "zaloDemo.bot": "Coba Zalo Bot",
   "connectors.card.popupBlocked": "Browser Anda memblokir halaman koneksi. Izinkan pop-up, lalu coba lagi.",
   "connectors.card.connected": "Terhubung",
   "connectors.card.alsoUseful": "Juga berguna",

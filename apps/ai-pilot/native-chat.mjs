@@ -201,7 +201,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         .run(owner,task.id,JSON.stringify(task.preferences));
     });
   }
-  function route({ req,res,json,path,body,owner,session,authorizePreview,transferMessages }) {
+  function route({ req,res,json,path,body,owner,session,authorizePreview,transferMessages,shop }) {
     const query = new URL(req.url,origin).searchParams;
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(query.get("limit") || query.get("messages"))) || 50));
     const get = req.method === "GET", post = req.method === "POST";
@@ -222,7 +222,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         groups.set(id,threads);
         if (post) { changed(owner); json(201,{bot:bot(owner,id,threads,limit,session)}); return; }
       }
-      json(200,{ bots:Array.from(groups, ([id,threads]) => bot(owner,id,threads,limit,session)), groups:[] });
+      json(200,{ ...shop?.capability(owner),bots:Array.from(groups, ([id,threads]) => bot(owner,id,threads,limit,session)), groups:[] });
       return;
     }
     const match = threadRoute.exec(path);
@@ -288,6 +288,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       const task = threads.find(t => t.id === taskId);
       if (!task) throw new Fault(404,"not_found");
       if (req.method === "DELETE") {
+        if (shop?.capability(owner).zaloThreads?.includes(taskId)) throw new Fault(409,"shop_read_only");
         if (threads.length < 2 || db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner,taskId))
           throw new Fault(409,"turn_in_progress");
         db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner,taskId);
@@ -341,7 +342,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         if (previous.thread !== thread.id || typeof body.text !== "string" || receipt?.fingerprint !== session.draftFingerprint(body.sendId,body.text)) throw new Fault(409,"request_exists");
         json(200,{ok:true,threadId:thread.id}); return;
       }
-      if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed","stopping","stopped"].includes(previous.state)) {
+      if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed","stopping","stopped","zalo_trial"].includes(previous.state)) {
         if (body.model !== undefined && models.turn.get(owner,body.sendId)?.model !== body.model)
           throw new Fault(409,"request_conflict");
         if (previous.state === "computer_needed" && allowsDrafts(session.hash,true)) {

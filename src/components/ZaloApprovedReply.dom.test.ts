@@ -218,3 +218,35 @@ it.each([[409, "busy", "Một lượt trả lời khác đang xử lý"], [403, 
     } finally { flushSync(() => root.unmount()); }
   },
 );
+
+it("uses the shop's session prices in a local owner draft without authorizing a send",async()=>{
+  setLocale("vi");
+  const calls:string[]=[];
+  const incoming={...source,sourceExpires:Date.now()+300000,sourceText:"2 cơm gà, giao 12 Lê Lợi"};
+  vi.stubGlobal("fetch",async (_path:string,init:RequestInit)=>{
+    calls.push(JSON.parse(String(init.body)).action);
+    return Response.json({source:incoming});
+  });
+  const host=document.createElement("div");
+  document.body.append(host);
+  const root=createRoot(host);
+  try {
+    flushSync(()=>root.render(createElement(ZaloApprovedReply,{ownerChat:{...incoming,canSend:true}})));
+    host.querySelectorAll("button")[1].click();
+    await vi.waitFor(()=>expect(host.querySelector("blockquote")?.textContent).toBe(incoming.sourceText));
+    expect(host.querySelector("[data-zalo-quote]")).toBeNull();
+    host.querySelector("summary")!.click();
+    host.querySelector<HTMLTextAreaElement>("[name=rates]")!.value="Cơm gà 39000";
+    host.querySelector<HTMLInputElement>("[name=fee]")!.value="10000";
+    host.querySelector("details form")!.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+    await vi.waitFor(()=>expect(host.querySelector("[data-zalo-quote]")?.textContent).toContain("88.000 ₫"));
+    expect(host.querySelector("textarea")!.value).toBe("");
+    host.querySelector<HTMLButtonElement>("details button")!.click();
+    await vi.waitFor(()=>expect(host.querySelector("textarea")!.value).toContain("88.000 ₫"));
+    expect(host.querySelector("textarea")!.value).not.toContain("DH001");
+    expect(calls).toEqual(["read"]);
+    flushSync(()=>window.dispatchEvent(new Event("startupbot-zalo-scope-changed")));
+    expect(host.innerText).not.toContain("12 Lê Lợi");
+    expect(host.querySelector("blockquote")).toBeNull();
+  } finally {flushSync(()=>root.unmount());host.remove();}
+});

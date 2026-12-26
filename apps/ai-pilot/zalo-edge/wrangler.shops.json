@@ -1,0 +1,70 @@
+{
+  "name": "startupbot-zalo-shops",
+  "main": "tenants.mjs",
+  "compatibility_date": "2026-08-25",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "DIRECTORY",
+        "class_name": "Directory"
+      },
+      {
+        "name": "SHOPS",
+        "class_name": "Shop"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Directory",
+        "Shop"
+      ]
+    }
+  ],
+  "vars": {
+    "ORIGIN": "https://zalo.startupbot.ai",
+    "STARTUPBOT_ZALO_OFFICIAL_PILOT": "1",
+    "STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT": "1",
+    "BOT_DAILY_LIMIT": "1000",
+    "BOT_DEFAULT_LIMIT": "12",
+    "BOT_PARALLEL": "2",
+    "BOT_PER_SECOND": "2"
+  },
+  "limits": {
+    "cpu_ms": 1000
+  },
+  "ratelimits": [
+    {
+      "name": "LOGIN",
+      "namespace_id": "9057891",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    },
+    {
+      "name": "ACCESS",
+      "namespace_id": "9057892",
+      "simple": {
+        "limit": 180,
+        "period": 60
+      }
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "zalo.startupbot.ai",
+      "custom_domain": true
+    }
+  ]
+}

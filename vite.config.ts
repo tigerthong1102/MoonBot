@@ -9,6 +9,7 @@ import { rendererNotices } from "./scripts/bundle-notices.mjs";
 import { engineRendererGuard } from "./scripts/verify-engine-payload.mjs";
 import { DurationSequencer } from "./scripts/testing/duration-sequencer.ts";
 import { hostE2eOnly, portableE2eFiles } from "./scripts/testing/host-e2e.ts";
+import { zaloAssets } from "./scripts/zalo-app-assets";
 import { hostTimeout } from "./server/testing/host-timeout.ts";
 
 // The About dialog's version, inlined at build time: the preload bridge is
@@ -128,7 +129,7 @@ const include = [
 ];
 
 export default defineConfig(({ command, mode }) => ({
-  plugins: [react(), tailwindcss(), railPage(), hostedTabTitle(), optionalAnalytics(), engineRendererGuard, lazySkillDocuments, rendererNotices],
+  plugins: [react(), tailwindcss(), zaloAssets(), railPage(), hostedTabTitle(), optionalAnalytics(), engineRendererGuard, lazySkillDocuments, rendererNotices],
   build: {
     rollupOptions: {
       input: { index: page("./index.html"), rail: page("./rail.html") },

@@ -6942,6 +6942,7 @@
   "computer.android.liveStopped": "La schermata live del telefono si è interrotta.",
   "computer.android.retry": "Riprova",
   "computer.android.secureNote": "Da Android 12 in poi, la schermata di blocco e le pagine protette qui appaiono nere; esegui quei passaggi sul telefono.",
+  "zaloDemo.bot": "Prova Zalo Bot",
   "connectors.card.popupBlocked": "Il tuo browser ha bloccato la pagina di connessione. Consenti le finestre a comparsa, poi riprova.",
   "connectors.card.connected": "Connesso",
   "connectors.card.alsoUseful": "Anche utile",

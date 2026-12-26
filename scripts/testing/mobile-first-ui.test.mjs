@@ -644,3 +644,105 @@ it.each([
   expect(warning.nextElementSibling).toBe(confirm);
   expect(requests).toEqual(["/mobile/account-deletion/start"]);
 });
+
+it("launches the shared Zalo demo with one click while preserving a separate unsent draft", async () => {
+  mountPage("vi");
+  const calls = [];
+  vi.stubGlobal("fetch", async (path, init) => {
+    if (path === "/mobile/threads") return Response.json({ account:"alice",historyGeneration:0,zaloTrial:true,
+      threads:[{id:saved,title:"Demo",provider:"managed"}] });
+    if (path === "/mobile/history") return Response.json({ turns: calls.length
+      ? [{id:saved,prompt:"/zalo",answer:"Zalo Bot giả lập",state:"complete",created:Date.now()}] : [] });
+    if (path === "/mobile/zalo-trial") {
+      calls.push(JSON.parse(init.body)); return new Response('{"state":"complete"}\n');
+    }
+    throw Error("Unexpected route "+path);
+  });
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(() => expect(el("chat").hidden).toBe(false));
+  await idle();
+  expect(el("zaloTrial").hidden).toBe(false);
+  expect(el("zaloTrial").textContent).toContain("Thử Zalo Bot");
+  el("prompt").value = "Nháp riêng";
+  el("zaloTrial").click();
+  await vi.waitFor(() => expect(el("transcript").textContent).toContain("Zalo Bot giả lập"));
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({account:"alice",thread:saved,historyGeneration:0,save:true,language:"vi"});
+  expect(JSON.stringify(calls)).not.toContain("Nháp riêng");
+  expect(el("prompt").value).toBe("Nháp riêng");
+});
+
+it("keeps the phone composer editable when the first Zalo feed arrives in the background",async()=>{
+  const list={account:"alice",historyGeneration:0,zaloShop:true,threads:[]};
+  vi.stubGlobal("fetch",async path=>{
+    if(path==="/mobile/threads")return Response.json(list);
+    if(path==="/mobile/sync")return Response.json({...list,zaloThreads:[saved],revision:"new",
+      threads:[{id:saved,title:"Zalo · Bếp Mây",provider:"managed"}]});
+    throw Error("Unexpected route "+path);
+  });
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(()=>expect(el("chat").hidden).toBe(false));
+  await idle();
+  el("prompt").focus();
+  window.dispatchEvent(new Event("focus"));
+  await vi.waitFor(()=>expect([...el("threads").options].some(o=>o.value===saved)).toBe(true));
+  expect(el("threads").value).toBe("");
+  expect(el("prompt").disabled).toBe(false);
+  expect(document.activeElement).toBe(el("prompt"));
+});
+
+it.each([["vi","Sổ ca"],["en","Shift"]])("keeps the mobile shift separate from orders and returns from the report to the same shop in %s",async(language,title)=>{
+  mountPage(language);
+  const {deskNav}=await import("../../apps/ai-pilot/zalo-hub-ui.js");
+  const panel=document.createElement("dialog"),content=document.createElement("div");
+  document.body.append(panel);panel.append(content);
+  const request=vi.fn();
+  const nav=deskNav(panel,content,request);
+  const dock=panel.querySelector("nav");
+  const state={phase:"active",shop:{automatic:true},slot:"west",thread:saved,orders:[]};
+  nav.draw({...state,shop:{automatic:false}});
+  expect(dock.hidden).toBe(true);
+  panel.scrollTop=390;
+  nav.draw(state);
+  expect(panel.scrollTop).toBe(0);
+  expect(content.dataset.pane).toBe("orders");
+  dock.children[1].click();
+  expect(content.dataset.pane).toBe("shift");
+  panel.scrollTop=170;
+  nav.draw({...state,revision:3});
+  expect(panel.scrollTop).toBe(170);
+  expect(dock.querySelector("[aria-current]").textContent).toBe(title);
+  content.inert=true;dock.children[2].click();expect(request).not.toHaveBeenCalled();
+  content.inert=false;dock.children[2].click();
+  expect(request).toHaveBeenCalledWith("statement",{period:"month"});
+  nav.draw({phase:"statement"});
+  dock.firstElementChild.click();
+  expect(request).toHaveBeenLastCalledWith("sync",{slot:"west",thread:saved,revision:undefined});
+  nav.draw(state);
+  expect(content.dataset.pane).toBe("orders");
+  nav.reset();nav.draw({phase:"statement"});
+  expect(dock.hidden).toBe(true);
+  expect(content.dataset.pane).toBeUndefined();
+});
+
+it("filters receivables across pages without modifying the book or submitting a payment",async()=>{
+  mountPage("vi");
+  const {drawStatement}=await import("../../apps/ai-pilot/zalo-statement-ui.js");
+  const root=document.createElement("div"),request=vi.fn();
+  document.body.append(root);
+  const totals=Object.fromEntries("finished goods fees gross received returned net opening issued recovered advances cod refund".split(" ").map(key=>[key,0]));
+  const orders=Array.from({length:23},(_,i)=>({id:"DH"+(100+i),party:"KH"+(100+i),age:i,due:50000,total:50000,items:[]}));
+  const account={name:"Bếp Mây",slot:"main",orders,book:"test001"};
+  drawStatement(root,{period:"all",today:"2026-12-26",current:true,accounts:[account],sources:[account],totals:{...totals,unsettled:1150000}},request,()=>{});
+  const search=root.querySelector("input[type=search]");
+  const check=(value,count,amount)=>{
+    search.value=value;search.dispatchEvent(new Event("input"));
+    expect(root.querySelectorAll("article")).toHaveLength(count);
+    expect(search.nextElementSibling.textContent).toContain(amount);
+  };
+  check("dh100",1,"50.000 ₫");check("KH122",1,"50.000 ₫");check("khong co",0,"0 ₫");check("bep may",20,"1.150.000 ₫");
+  Array.from(root.querySelectorAll("button")).find(b=>b.textContent==="Xem thêm").click();
+  expect(root.querySelectorAll("article")).toHaveLength(23);
+  expect(request).not.toHaveBeenCalled();
+  expect(orders[0].id).toBe("DH100");
+});

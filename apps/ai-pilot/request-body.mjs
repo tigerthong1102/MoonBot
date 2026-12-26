@@ -1,19 +1,19 @@
-import { Fault } from "./ledger.mjs";
+import { Fault } from "./fault.mjs";
 
-export async function readBody(req) {
+export async function readBody(req,limit=512 * 1024) {
   const chunks = [];
   let bytes = 0;
   for await (const chunk of req) {
     bytes += chunk.length;
-    if (bytes > 512 * 1024) throw new Fault(413, "request_too_large");
+    if (bytes > limit) throw new Fault(413, "request_too_large");
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
 }
-export async function readObject(req) {
+export async function readObject(req,limit) {
   let body;
   try {
-    body = JSON.parse(await readBody(req));
+    body = JSON.parse(await readBody(req,limit));
   } catch (e) {
     if (e instanceof Fault) throw e;
     throw new Fault(400, "invalid_json");

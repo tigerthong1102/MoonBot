@@ -1,0 +1,10 @@
+:host{display:contents}
+*{box-sizing:border-box}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,.ui-button,input,select,textarea{border:1px solid var(--color-hairline);color:inherit;background:var(--color-app);padding:8px 13px;font:inherit;border-radius:10px}
+button,.ui-button{cursor:pointer;font-weight:500}
+.ui-button.primary{display:flex;justify-content:center;align-items:center;gap:8px;text-decoration:none;background:var(--color-ink);color:var(--color-app)}
+:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+[hidden]{display:none!important}
+.quiet{color:var(--color-ink-secondary)}

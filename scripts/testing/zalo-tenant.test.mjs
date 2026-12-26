@@ -1,0 +1,75 @@
+import {it,expect,vi} from "vitest";
+import {randomBytes} from "node:crypto";
+import {shopCommand,tag} from "../../apps/ai-pilot/zalo-edge/tenant-auth.mjs";
+import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
+import {shopStore} from "../../apps/ai-pilot/zalo-shop-store.mjs";
+import {shopFixture} from "./zalo-shop-fixture.mjs";
+
+it("uses the verified account and device session from the private binding only",async()=>{
+  const action=vi.fn(()=>Response.json({ok:true}));
+  const getByName=vi.fn(()=>({action}));
+  const limit=vi.fn(async()=>({success:true}));
+  const env={ORIGIN:"https://shops.example.test",STORE_KEY:randomBytes(32).toString("base64"),SHOPS:{getByName},ACCESS:{limit},LOGIN:{limit}};
+  const body={action:"sync",tenant:"bob",owner:"bob",session:"injected"};
+  expect((await shopCommand(env,"","one",body)).status).toBe(401);
+  expect((await shopCommand(env,"alice","",body)).status).toBe(401);
+  expect(action).not.toHaveBeenCalled();
+  for(const [account,session] of [["alice","one"],["alice","two"],["bob","one"]]){
+    expect((await shopCommand(env,account,session,body)).status).toBe(409);
+    const id=await (await shopCommand(env,account,session,{action:"identity"},account+"@example.test")).json();
+    body.binding=id.binding;
+    expect((await shopCommand(env,account,session,body)).ok).toBe(true);
+    expect(getByName).toHaveBeenLastCalledWith(tag(env,"owner",account));
+    expect(action).toHaveBeenLastCalledWith(tag(env,"owner",account),tag(env,"session",account,session),body);
+  }
+  limit.mockResolvedValueOnce({success:false});
+  expect((await shopCommand(env,"alice","one",body)).status).toBe(429);
+  expect(action).toHaveBeenCalledTimes(3);
+});
+
+it("requires separate owner approval for a shop-specific sending allowance",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  let fixture;
+  try{
+    fixture=await shopFixture({shop:undefined,limit:1000,defaultLimit:12});
+    const {command,call,bot}=fixture;
+    const candidate=await command("begin");
+    expect(candidate).toMatchObject({limit:12,maxLimit:1000});
+    const b={action:"activate",id:candidate.id,accountId:candidate.accountId,termsVersion,consent:true,inboxOnly:true,automation:false};
+    for(const extra of [{dailyLimit:100},{acceptLimit:true,dailyLimit:1001},{acceptLimit:true,dailyLimit:0},{acceptLimit:true,dailyLimit:1.5}]){
+      expect((await call({...b,...extra})).status).toBe(409);
+    }
+    expect(bot.calls).not.toContain("setWebhook");
+    const row=await command("activate",{...b,acceptLimit:true,dailyLimit:150});
+    expect(row.limit).toBe(150);
+    expect((await command("sync")).limit).toBe(150);
+  }finally{await fixture?.f.close();vi.unstubAllEnvs();}
+});
+
+it("checks staff handoffs with both Cloudflare SQLite and local SQLite receipts",()=>{
+  let item;
+  const db={
+    exec(){},
+    prepare:sql=>({
+      run:(endpoint,id,orderId,role,content)=>{
+        if(sql.startsWith("INSERT INTO zalo_shop_outbox"))item={id,content,status:"sent",attempted:100};
+      },
+      get:()=>item,all:()=>[],iterate:()=>[],
+    }),
+  };
+  const row={owner:"owner",slot:"main",bot:"17",endpoint:"inbox",data:{limit:12}};
+  const store=shopStore({db,tx:fn=>fn()},randomBytes(32),()=>100,row.slot,{});
+  for(const role of ["kitchen","driver"]){
+    store.enqueue(row,"DH001",role,"paired","DH001");
+    const content=Uint8Array.from(item.content);
+    for(const blob of [content,content.buffer]){
+      item.content=blob;
+      expect(store.acknowledged(row,"DH001",role,"paired",101)).toBe(true);
+      expect(store.acknowledged(row,"DH001",role,"other",101)).toBe(false);
+      expect(store.acknowledged(row,"DH001",role,"paired",99)).toBe(false);
+    }
+    item.content=new ArrayBuffer(0);
+    expect(store.acknowledged(row,"DH001",role,"paired",101)).toBe(false);
+  }
+});

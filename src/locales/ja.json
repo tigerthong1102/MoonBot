@@ -6872,6 +6872,7 @@
   "computer.android.liveStopped": "スマートフォンのライブ画面が停止しました。",
   "computer.android.retry": "再試行",
   "computer.android.secureNote": "Android 12 以降では、ロック画面と保護されたページはここでは黒く表示されます。それらの操作はスマートフォン上で行ってください。",
+  "zaloDemo.bot": "Zalo Bot を試す",
   "connectors.card.popupBlocked": "ブラウザーが接続ページをブロックしました。ポップアップを許可してからもう一度お試しください。",
   "connectors.card.connected": "接続済み",
   "connectors.card.alsoUseful": "こちらも便利",

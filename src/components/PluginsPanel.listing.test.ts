@@ -36,6 +36,7 @@ vi.mock("@/state/store", async () => {
   };
 });
 vi.mock("./ServiceIcon", () => ({
+  AppMark: () => createElement("svg",{"data-app-mark":""}),
   ServiceIcon: ({ className }: { className?: string }) => {
     if (className?.includes("size-10")) fixture.tileRenders += 1;
     return null;
@@ -214,4 +215,26 @@ describe("how often the Apps panel renders its tiles", () => {
     expect(await tileRenders(appCatalogAnnounced)).toBe(shownIn);
     expect(host.querySelector('[data-app-tile="app0"]')!.textContent).toContain("now does more");
   });
+});
+
+it("puts Zalo in suggestions and matching searches only on the owner's local device",async()=>{
+  vi.stubGlobal("ogb",{remoteClient:{active:false}});
+  try{
+    await open();
+    const rows=()=>host.querySelectorAll('[data-native-card="zalo"]');
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]!.querySelector("button")?.getAttribute("aria-label")).toBe(t("zaloConnect.title"));
+    const results=host.querySelector("[data-apps-grid]")!.parentElement!;
+    results.scrollTop=380;
+    await act(async()=>type("Zalo API"));await flush();
+    expect(results.scrollTop).toBe(0);
+    expect(rows()).toHaveLength(1);
+    expect(host.textContent).not.toContain(t("connectors.noAppsFound"));
+    await act(async()=>type("slack"));await flush();
+    expect(rows()).toHaveLength(0);
+    await act(async()=>type("Zalo"));await flush();
+    fixture.state.config={team:{name:"Shared"}};
+    await act(async()=>storeChange());
+    expect(rows()).toHaveLength(0);
+  }finally{vi.unstubAllGlobals();}
 });

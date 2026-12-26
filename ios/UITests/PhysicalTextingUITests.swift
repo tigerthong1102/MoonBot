@@ -32,8 +32,18 @@ final class PhysicalTextingUITests: XCTestCase {
         let consent = app.switches.matching(identifier: "texting.consent").firstMatch
         let scan = app.buttons["texting.scan"]
         let request = app.buttons["texting.request"]
-        for _ in 0..<4 where !consent.isHittable { app.swipeUp() }
-        XCTAssertTrue(consent.isHittable)
+        // Form rows beyond the viewport may not be in the accessibility tree.
+        // Require a real snapshot of both buttons after each layout change.
+        func revealActions() {
+            for _ in 0..<4 {
+                if scan.exists && scan.isHittable && request.exists && request.isHittable { return }
+                app.swipeUp()
+            }
+            XCTAssertTrue(scan.exists && scan.isHittable)
+            XCTAssertTrue(request.exists && request.isHittable)
+        }
+        revealActions()
+        XCTAssertTrue(consent.exists && consent.isHittable)
         XCTAssertEqual(consent.value as? String, "0")
         XCTAssertFalse(scan.isEnabled)
         XCTAssertFalse(request.isEnabled)
@@ -44,11 +54,12 @@ final class PhysicalTextingUITests: XCTestCase {
         XCTAssertFalse(request.isEnabled)
 
         let change = app.buttons["texting.switch"]
-        for _ in 0..<4 where !change.isHittable { app.swipeDown() }
+        for _ in 0..<4 where !change.exists || !change.isHittable { app.swipeDown() }
         XCTAssertTrue(change.isHittable)
         change.tap()
         XCTAssertFalse(country.exists)
         XCTAssertEqual(change.label, "Use a phone number instead")
+        revealActions()
         XCTAssertEqual(consent.value as? String, "0")
         XCTAssertFalse(scan.isEnabled)
         XCTAssertFalse(request.isEnabled)

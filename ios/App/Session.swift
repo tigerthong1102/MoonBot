@@ -732,6 +732,15 @@ final class Session: ObservableObject {
         return result
     }
 
+    func workspaceReview(connectionID: String, change: WorkspaceReview? = nil) async throws -> WorkspaceReview {
+        guard connection?.id == connectionID, let client else { throw CancellationError() }
+        let generation = runtimeGeneration
+        let result = try await client.workspaceReview(change)
+        try requireCurrent(client, generation: generation)
+        try Task.checkCancellation()
+        return result
+    }
+
     func mobileToday(connectionID: String, since: Int64) async throws -> (CompanionClient.TodayActivity, CompanionClient.ReminderList) {
         guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
         let generation = runtimeGeneration

@@ -20,7 +20,7 @@ const ACTION_LOOK: Record<QuickAction, { Icon: LucideIcon; label: LocaleKey }> =
 
 const ROW_ACTION = "flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.07] hover:text-ink active:bg-ink/[0.11] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-9";
 
-export function InboxRowItem({ row, now, onOpen, onAction, inCard = false, current = false }: {
+export function InboxRowItem({ row, now, onOpen, onAction, inCard = false, current = false, inline = false }: {
   row: InboxRow;
   now: number;
   onOpen(row: InboxRow): void;
@@ -29,9 +29,10 @@ export function InboxRowItem({ row, now, onOpen, onAction, inCard = false, curre
   inCard?: boolean;
   /** The line the person opened last: it keeps its place, marked, until they pick another. */
   current?: boolean;
+  inline?: boolean;
 }) {
   const reason = reasonOf(row);
-  const actions = quickActions(row);
+  const actions: QuickAction[] = inline ? ["open"] : quickActions(row);
   const sender = senderLabel(row);
   const place = placeOf(row);
   const headline = inCard ? "" : headlineOf(row);

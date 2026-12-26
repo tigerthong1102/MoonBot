@@ -1,3 +1,4 @@
+import {webToday} from "./today.mjs";
 import {splitBrowserDocuments} from "../../shared/browser-documents.ts";
 import {roomThreadSummaries} from "./room-feed.mjs";
 import {nextReaction,normalizeReaction} from "../../shared/reactions.ts";
@@ -547,6 +548,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     }
     if (read && path==="/api/team-computers") return json({computers:[]});
     if (path.startsWith("/api/sidebar-sections")) return departments({url,method,data,agents,view,save,sql,commit,skills,groups,saveGroup});
+    if (path === "/api/today" && read) return webToday(url,sql);
     if (path === "/api/bots" && read) return json(snapshot());
     if (path === "/api/bots" && post) {
       const importing=data.webImportProfile===true;

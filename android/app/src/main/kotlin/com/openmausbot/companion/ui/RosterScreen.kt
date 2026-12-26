@@ -77,12 +77,14 @@ import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.ChatSummary
+import com.openmausbot.companion.core.ChatTarget
 import com.openmausbot.companion.core.Room
 import com.openmausbot.companion.core.SearchHit
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.chat
 import com.openmausbot.companion.core.chatSummaries
 import com.openmausbot.companion.core.forTask
+import com.openmausbot.companion.core.reviewOverview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -148,6 +150,16 @@ fun RosterScreen(navigator: CompanionNavigator) {
     }
     val updates = remember(state, approvals) { state.updates(approvals) }
     val attention = remember(state) { state.crossBotAttention() }
+    var expandWork by remember(connection?.id) { mutableStateOf(false) }
+    val overview = remember(attention) {
+        reviewOverview(attention) { entry ->
+            when {
+                entry.task.activity == "waiting-on-you" -> null
+                entry.target is ChatTarget.Room -> "room:" + entry.botId
+                else -> "bot:" + entry.botId
+            }
+        }
+    }
 
     val entry: @Composable (ChatSummary, Boolean) -> Unit = { summary, last ->
         Column {
@@ -244,14 +256,20 @@ fun RosterScreen(navigator: CompanionNavigator) {
                             items(loadingWork) { label -> Text(label, Modifier.padding(horizontal = CompanionSpacing.section, vertical = 6.dp), maxLines = 2) }
                         }
                     } else if (RosterLayout.showsGroups(query)) {
+                        item(key = "workspace-review") { ReviewShelf(session, state, navigator::open) }
                         if (attention.isNotEmpty()) {
                             item(key = "attention-label") {
                                 SectionLabel(stringResource(R.string.ui_needs_attention), Modifier.padding(top = 2.dp, bottom = 4.dp))
                             }
-                            items(attention, key = { "attention-${it.id}" }) { entry ->
+                            items(if (expandWork) attention else overview, key = { "attention-${it.id}" }) { entry ->
                                 AttentionRow(entry = entry, onOpen = {
                                     state.chat(entry.target)?.let(navigator::open)
                                 })
+                            }
+                        }
+                        if (overview.size < attention.size) item(key = "attention-overflow") {
+                            androidx.compose.material3.TextButton(onClick = { expandWork = !expandWork }) {
+                                Text(stringResource(R.string.ui_more) + if (expandWork) " ▴" else " ▾")
                             }
                         }
                         state.unsectionedChief?.let { chief ->

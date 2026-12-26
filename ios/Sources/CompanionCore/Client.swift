@@ -856,6 +856,12 @@ public struct CompanionClient: Sendable {
         public let canEdit: Bool?
     }
 
+    public func workspaceReview(_ change: WorkspaceReview? = nil) async throws -> WorkspaceReview {
+        let path = "/api/workspace-review"
+        let request = try change.map { try makeRequest("POST", path, encodedBody: $0) } ?? makeRequest("GET", path)
+        return try await send(request, as: WorkspaceReview.self)
+    }
+
     public func mobileToday(since: Int64) async throws -> TodayActivity {
         try await send(makeRequest("GET", "/api/today", query: [URLQueryItem(name: "since", value: String(since))]), as: TodayActivity.self)
     }

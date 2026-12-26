@@ -1,3 +1,4 @@
+import {reviewTransaction} from "./workspace-review.mjs";
 import {guestArtwork} from "./ken.mjs";
 import {catalogEfforts} from "./routes.mjs";
 import { connectorRoute, readApps } from "./connections.mjs";
@@ -26,6 +27,11 @@ const hello = (cursor, resumed) => JSON.stringify({frame:{kind:"hello",cursor,re
 // This RPC is available only through the account gateway's private service binding.
 // No public route accepts a workspace owner from the caller.
 export class BrowserTranscripts extends WorkerEntrypoint {
+  async workspaceReview(account, change) {
+    if (typeof account !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(account)) throw Error("Missing account");
+    const owner = await digest("startupbot-web-v1/" + account);
+    return this.env.WORKSPACES.getByName(owner).workspaceReview(owner, change);
+  }
   async read(account,query) {
     if (typeof account!=="string" || !account) throw Error("Missing account");
     const owner=await digest("startupbot-web-v1/"+account);
@@ -34,6 +40,10 @@ export class BrowserTranscripts extends WorkerEntrypoint {
 }
 
 export class Workspace extends DurableObject {
+  async workspaceReview(owner, change) {
+    if (this.ctx.id.toString() !== this.env.WORKSPACES.idFromName(owner).toString()) throw Error("Invalid owner");
+    return reviewTransaction(this.ctx.storage, change);
+  }
   readTranscript(owner,query) {
     if (this.ctx.id.toString()!==this.env.WORKSPACES.idFromName(owner).toString()) throw Error("Invalid owner");
     const db=this.ctx.storage;

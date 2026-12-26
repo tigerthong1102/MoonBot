@@ -496,6 +496,7 @@ const bridge = {
     list: () => ipcRenderer.invoke("terminal:pane", "list"),
     read: (pane) => ipcRenderer.invoke("terminal:pane", "read", pane),
     send: (pane, text) => ipcRenderer.invoke("terminal:pane", "send", pane, text),
+    annotation: (pane, text) => ipcRenderer.invoke("terminal:pane", "annotation", pane, text),
   },
   readClaudeTerminalAccount: () => ipcRenderer.invoke("engine:claude-native-account"),
   openClaudeTerminal: (action) => ipcRenderer.invoke("engine:claude-native-terminal", action),

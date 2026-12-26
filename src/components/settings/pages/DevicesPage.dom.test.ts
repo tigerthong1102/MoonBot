@@ -26,6 +26,7 @@ let companion: CompanionState;
 let session: unknown;
 let sessions: Array<{ id: string; label: string; scopes: string[]; lastSeenAt: number } & Record<string, unknown>>;
 let openCodes: string[];
+let redeemed: string | null;
 let requests: string[];
 let botRows: unknown[] | "forbidden";
 let config: Record<string, unknown>;
@@ -69,10 +70,10 @@ function install(tailscaleProblem?: CompanionState["tailscaleProblem"]) {
     switch: vi.fn(async () => {}), forget: vi.fn(async () => ({ ok: true })), retry: vi.fn(async () => {}),
   };
   workspaces = {
-    probe: vi.fn(async (address: string) => (address.trim() ? { outcome: "found", label: "Garage NUC", version: "0.1.180", transport: "https" } : { outcome: "problem", problem: "empty" })),
+    probe: vi.fn(async (address: string) => (address.trim() ? { outcome: "found", origin: "https://maus.example.org", label: "Garage NUC", version: "0.1.180", transport: "https" } : { outcome: "problem", problem: "empty" })),
     add: vi.fn(async (how: string, address?: string) => {
       if (how !== "link") return;
-      saved = [...saved, { id: "nuc", kind: "remote", name: "Garage NUC", origin: address }];
+      saved = [...saved, { id: "nuc", kind: "remote", name: "Garage NUC", origin: new URL(address!).origin }];
       return { outcome: "connected" };
     }),
   };
@@ -93,6 +94,7 @@ beforeEach(() => {
   session = { kind: "loopback", trust: "owner" };
   sessions = [];
   openCodes = ["p1"];
+  redeemed = null;
   botRows = [];
   config = { profile: { email: "ada@example.com" }, managedPolicy: null };
   account = { available: true, status: "ready", email: "ada@example.com" };
@@ -113,7 +115,10 @@ beforeEach(() => {
     const path = new URL(input, "http://127.0.0.1").pathname;
     requests.push(`${init?.method ?? "GET"} ${path}`);
     if (path === "/api/auth/session") return Response.json(session);
-    if (path === "/api/auth/sessions") return Response.json({ sessions, current: null });
+    if (path === "/api/auth/sessions") {
+      const watch = new URL(input, "http://127.0.0.1").searchParams.get("pairing");
+      return Response.json({ sessions, current: null, ...(watch === "p1" ? { pairedSessionId: redeemed } : {}) });
+    }
     if (init?.method === "DELETE" && path === "/api/auth/sessions/s-vps") return Response.json({ ok: true });
     if (path === "/api/auth/pairing" && init?.method === "POST") return Response.json({ id: "p1", code: "7KQ2-M9XD-H4TP", expiresAt: NOW + 600_000, url: null, hint: null });
     if (path === "/api/auth/pairing") return Response.json({ pairings: openCodes.map((id) => ({ id })) });
@@ -132,6 +137,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount());
+  vi.useRealTimers();
   host.remove();
   document.body.innerHTML = "";
   delete (window as unknown as { ogb?: unknown }).ogb;
@@ -412,6 +418,7 @@ describe("the Devices page", () => {
     expect($("[data-device-details='place:vps'] [data-device-pair-again] [data-own-server-link]")).not.toBeNull();
     expect($<HTMLInputElement>("[data-own-server-link]")?.readOnly).toBe(true);
     await wait(450);
+    expect($("[data-device-pair-again] p bdi")?.textContent).toBe("Hetzner box");
     expect($("[data-connect-other-server]")?.textContent).toBe("This link reaches Garage NUC, not Hetzner box.");
     expect(layers()).toBe(0);
     await click("[data-pair-again-cancel]");
@@ -897,6 +904,11 @@ describe("Add a device, in the page", () => {
   });
 
   it("gives another computer a link over the private network, says when it connected, and confirms it in the page", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const tick = async (ms: number) => {
+      await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+      await settle();
+    };
     await render();
     await openThisComputer();
     await click("[data-network-action]");
@@ -908,13 +920,23 @@ describe("Add a device, in the page", () => {
     expect($("[data-pairing-code]")?.textContent).toBe("7KQ2-M9XD-H4TP");
     expect($("[data-pair-state]")?.getAttribute("data-pair-state")).toBe("waiting");
     sessions = [{ id: "s-other", label: "Chrome on Windows", scopes: ["admin", "client"], lastSeenAt: NOW }];
-    await wait(2_300);
+    // Exercise both the code poll and the independent five-second inventory refresh.
+    const reads = environments.state.mock.calls.length;
+    await tick(5_200);
+    expect(environments.state.mock.calls.length).toBeGreaterThan(reads);
+    expect($("[data-add-connected]")).toBeNull();
+    expect(requests).not.toContain("DELETE /api/auth/pairing/p1");
     expect($("[data-pair-state]")?.getAttribute("data-pair-state")).toBe("waiting");
-    sessions = [...sessions, { id: "s-new", label: "Studio Mac mini", scopes: ["admin", "client"], lastSeenAt: NOW }];
+    // Both new sessions arrive in the same poll, with identical labels. Closing alone is not redemption.
+    sessions = [...sessions, ...["s-unrelated", "s-new"].map((id) => ({ id, label: "Studio Mac mini", scopes: ["admin", "client"], lastSeenAt: NOW }))];
     openCodes = [];
-    await wait(2_300);
-    await wait(5_200);
+    await tick(2_300);
+    expect($("[data-pair-state]")?.getAttribute("data-pair-state")).toBe("waiting");
+    redeemed = "s-new";
+    await tick(2_300);
+    await tick(5_200);
     expect($("[data-add-connected]")?.textContent).toContain("is connected");
+    expect($("[data-add-connected]")?.getAttribute("data-add-connected")).toBe("session:s-new");
     expect(requests).not.toContain("DELETE /api/auth/pairing/p1");
     await click("[data-add-done]");
     expect($("[data-add-panel]")).toBeNull();
@@ -940,6 +962,24 @@ describe("Add a device, in the page", () => {
     expect($("[data-add-network]")?.getAttribute("data-add-network")).toBe("waiting");
     expect($("[data-add-network] [data-network-action]")?.textContent).toBe("Check again");
     expect(requests).not.toContain("POST /api/auth/pairing");
+  });
+
+  it("keeps Connect open when another place appears and confirms only the submitted origin", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    await render();
+    await click("[data-add-group=computers]");
+    await type("[data-own-server-link]", "https://maus.example.org/pair#code=7KQ2-M9XD-H4TP");
+    await wait(500);
+    saved.push({ id: "other", kind: "remote", name: "Garage NUC", origin: "https://other.example.org" });
+    const reads = environments.state.mock.calls.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_200); });
+    await settle();
+    expect(environments.state.mock.calls.length).toBeGreaterThan(reads);
+    expect($("[data-add-connected]")).toBeNull();
+    expect(workspaces.add).not.toHaveBeenCalled();
+    await click("[data-own-server-connect]");
+    expect(workspaces.add).toHaveBeenCalledTimes(1);
+    expect($("[data-add-connected]")?.getAttribute("data-add-connected")).toBe("place:nuc");
   });
 
   it("adds your own server in two steps: the line to run, then Connect to another computer's own form with its lend switch, and confirms it", async () => {
@@ -977,8 +1017,10 @@ describe("Add a device, in the page", () => {
     expect($("[data-connect-found]")?.textContent).toContain("Garage NUC");
     expect($("[data-lend-add]")?.getAttribute("data-lend-add")).toBe("off");
     await click("[data-lend-add] [role=switch]");
-    expect(lendWish).toHaveBeenLastCalledWith("https://maus.example.org/pair#code=7KQ2-M9XD-H4TP", true);
+    expect(lendWish).not.toHaveBeenCalled();
     await click("[data-own-server-connect]");
+    expect(lendWish.mock.calls).toEqual([["https://maus.example.org", true, expect.any(String)]]);
+    expect(lendWish.mock.invocationCallOrder[0]).toBeLessThan(workspaces.add.mock.invocationCallOrder[0]!);
     expect(workspaces.add).toHaveBeenCalledWith("link", "https://maus.example.org/pair#code=7KQ2-M9XD-H4TP", "");
     expect($("[data-add-connected='place:nuc']")?.textContent).toContain("Garage NUC is connected");
   });

@@ -66,6 +66,33 @@ describe("the native-app encoding of a pairing window", () => {
     expect(registry.exchange({ code: credential, label: "", source: "friend" }).ok).toBe(true);
   });
 
+  it("confirms only the live session that redeemed this offer, within its window", () => {
+    const first = registry.openPairing();
+    const second = registry.openPairing();
+    const cancelled = registry.openPairing();
+    registry.cancelPairing(cancelled.id);
+    const other = registry.exchange({ code: second.credential, label: "Studio", source: "a" });
+    if (!other.ok) throw new Error(other.error);
+    expect(registry.pairingResult(first.id).pairedSessionId).toBeNull();
+    expect(registry.pairingResult(second.id).pairedSessionId).toBe(other.session.id);
+    clock = first.expiresAt - 1;
+    const mine = registry.exchange({ code: first.code, label: "Studio", source: "b" });
+    if (!mine.ok) throw new Error(mine.error);
+    expect(registry.pairingResult(first.id).pairedSessionId).toBe(mine.session.id);
+    expect(registry.pairingResult(cancelled.id).pairedSessionId).toBeNull();
+    expect(registry.pairingResult(first.code).pairedSessionId).toBeNull();
+    expect(registry.pairingResult(second.credential).pairedSessionId).toBeNull();
+    expect(readFileSync(file(), "utf8")).not.toContain(first.id);
+    registry.revoke(other.session.id);
+    expect(registry.pairingResult(second.id).pairedSessionId).toBeNull();
+    clock = first.expiresAt + 2_000;
+    expect(registry.pairingResult(first.id).pairedSessionId).toBe(mine.session.id);
+    expect(registry.exchange({ code: first.code, label: "Studio", source: "c" }).ok).toBe(false);
+    clock = first.expiresAt + 60_000;
+    expect(registry.pairingResult(first.id).pairedSessionId).toBeNull();
+    expect(registry.isLive(mine.session.id)).toBe(true);
+  });
+
   it("keeps two live windows apart", () => {
     const first = registry.openPairing({ label: "one" });
     const second = registry.openPairing({ label: "two" });

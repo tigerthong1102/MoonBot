@@ -8,7 +8,7 @@ import type { Device, DeviceAction } from "@/lib/devices";
 import { vpsServerId } from "../../../shared/bot-computers";
 import { VpsServerEditor } from "../keys/VpsServerEditor";
 import { LendComputerSwitch } from "../LendComputerSwitch";
-import { OwnServerLink } from "../PlaceAddSheet";
+import { OwnServerLink, PairAgainTitle } from "../PlaceAddSheet";
 import { PlaceConnectionCheck } from "../RemoteAccessCheck";
 import { updateCommand } from "../ServerList";
 import { needOf, useBotsOn } from "./device-parts";
@@ -166,7 +166,7 @@ export function DeviceDetails({ device, onAction, onRemoved, now, pairing, onPai
       {vps && <div data-device-ssh-editor=""><VpsServerEditor serverId={vps} onRemoved={onRemoved} /></div>}
       {pairing && pairAgain?.type === "pair-again"
         ? <div ref={pairForm} data-device-pair-again="" className="flex flex-col gap-3">
-          <p className="text-[13px] font-semibold leading-[18px] text-ink">{t("servers.pairAgainTitle", { name: device.name })}</p>
+          <p className="text-[13px] font-semibold leading-[18px] text-ink"><PairAgainTitle name={device.name} /></p>
           <OwnServerLink inline onBack={null} onConnected={() => onPairing(false, true)} start={{ address: pairAgain.address, locked: true, title: "" }} expect={device.name}
             aside={<button type="button" className="ui-button" data-pair-again-cancel="" onClick={() => onPairing(false)}>{t("common.cancel")}</button>} />
         </div>

@@ -94,7 +94,7 @@ test("connecting opens only the server it found; a pasted link asks first and th
   const opened = [];
   const asked = [];
   const make = (answer) => createServerConnect({ fetch: fakeFetch({ "http://192.168.1.20:8799": () => descriptor("env-a") }).fetch, ownEnvironmentId: async () => null,
-    ask: async (found) => { asked.push(found.label); return answer; }, open: (found, name) => opened.push([found.origin, found.code, name]), t: (key, params) => `${key} ${params.host}` });
+    ask: async (found) => { asked.push(found.label); return answer; }, open: (found, name) => { opened.push([found.origin, found.code, name]); return true; }, t: (key, params) => `${key} ${params.host}` });
   assert.deepEqual(await make(true).connect("http://192.168.1.20:8799", "abcd-efgh-jklm"), { outcome: "connected", label: "hetzner-1" });
   assert.deepEqual(opened.pop(), ["http://192.168.1.20:8799", "ABCD-EFGH-JKLM", undefined]);
   assert.equal((await make(true).connect("http://192.168.1.50:8799")).problem, "unreachable");
@@ -152,4 +152,24 @@ test("a 401 body whose cancellation never settles does not hold up the probe", a
     }, { highWaterMark: 0 }), { status: 401, headers });
     assert.equal((await probeServer({ address: "maus.example.com", fetch: fakeFetch({ "https://maus.example.com": stuck }).fetch })).problem, "notMausBot");
   }
+});
+
+test("only the latest connection can open the window after a delayed probe or confirmation", async () => {
+  const a = "https://studio.example.invalid", b = "https://office.example.invalid";
+  const slow = Promise.withResolvers(), answer = Promise.withResolvers(), shown = Promise.withResolvers();
+  const opened = [];
+  const { fetch } = fakeFetch({ [a]: () => slow.promise, [b]: () => descriptor("office", "Office") });
+  const bridge = createServerConnect({ fetch, ownEnvironmentId: async () => null,
+    ask: () => { shown.resolve(); return answer.promise; }, open: (found) => { opened.push(found.origin); return true; }, t: (key) => key });
+  const first = bridge.connect(a);
+  assert.equal((await bridge.connect(b)).outcome, "connected");
+  slow.resolve(descriptor("studio", "Studio"));
+  assert.equal(await first, false);
+  assert.deepEqual(opened, [b]);
+  const asking = bridge.connectAsking(b);
+  await shown.promise;
+  assert.equal((await bridge.connect(b)).outcome, "connected");
+  answer.resolve(true);
+  assert.equal(await asking, false);
+  assert.deepEqual(opened, [b, b]);
 });

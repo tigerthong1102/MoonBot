@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ServerInputProblem, ServerTransport } from "./server-address.mjs";
 
 export type ServerProbeProblem = ServerInputProblem | "unreachable" | "dns" | "certificate" | "notMausBot" | "desktopApp" | "loopback" | "localNetwork"
@@ -17,13 +18,14 @@ export declare function createServerConnect(deps: {
   fetch: typeof fetch;
   ownEnvironmentId: () => Promise<string | null>;
   ask: (found: Extract<ServerProbe, { outcome: "found" }>) => Promise<boolean>;
-  open: (found: Extract<ServerProbe, { outcome: "found" }>, name?: string) => void;
+  open: (found: Extract<ServerProbe, { outcome: "found" }>, name?: string) => boolean | Promise<boolean>;
   t: (key: string, params?: Record<string, string>) => string;
   /** Whether this computer is on a tailnet; assumed so when absent. */
   tailnet?: () => boolean;
 }): {
   probe: (address: string, code?: string) => Promise<ServerProbe>;
-  connect: (address: string, code?: string) => Promise<ConnectOutcome>;
+  /** False if dismissed, superseded or navigation fails. */
+  connect: (address: string, code?: string, current?: (afterLoad?: boolean) => boolean, opened?: (origin: string) => void | false) => Promise<ConnectOutcome | false>;
   connectAsking: (input: string, name?: string) => Promise<boolean>;
 };
 export declare function failureKind(error: unknown): "dns" | "certificate" | "timeout" | "refused" | "noRoute" | "unreachable";

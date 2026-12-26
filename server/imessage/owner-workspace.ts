@@ -1,5 +1,6 @@
 import { realpathSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
+import { hostedWorkspaceConfigured } from "../enterprise.ts";
 import { inBotShell } from "../headless/bot-shell.ts";
 import { testRunSignal } from "../data-dir.ts";
 
@@ -7,7 +8,7 @@ import { testRunSignal } from "../data-dir.ts";
 // Native Messages always targets the logged-in account, even with a custom HOME.
 export function messagingOwnerHome(env: NodeJS.ProcessEnv, home = homedir, account = () => userInfo().homedir) {
   if (inBotShell(env) || testRunSignal(env) || env.SSH_CONNECTION || env.SSH_CLIENT ||
-      env.OMB_HOSTED_WORKSPACE || env.OPENMAUSBOT_URL || env.OMB_DATA_DIR !== undefined) return;
+      hostedWorkspaceConfigured(env) || env.OPENMAUSBOT_URL || env.OMB_DATA_DIR !== undefined) return;
   try {
     const owner = realpathSync(account());
     if (realpathSync(home()) === owner && (env.HOME === undefined || realpathSync(env.HOME) === owner)) return owner;

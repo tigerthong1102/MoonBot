@@ -68,7 +68,7 @@ export async function desktopFirstMessage(data: unknown, vi: boolean, signal: Ab
 export function firstMessageRefusal(error: unknown): string {
   if (error instanceof Error && error.message === "mac_route_existing") {
     return "First contact blocked because a conversation already exists. Check Messages for prior delivery. " +
-      "In StartupBot on the owner’s Mac, open Settings → Account → Texting → iMessage. Review the terms, then choose Show recent chats. " +
+      "In StartupBot on the owner’s Mac, open Settings → Your account, then Texting → iMessage. Review the terms, then choose Show recent chats. " +
       "Verify the existing conversation and recipients before previewing a message. Do not repeat the first-contact command.";
   }
   if (error instanceof Error && error.message === "mac_route_layout") {
@@ -83,7 +83,7 @@ export async function runFirstMessageCli(args: string[]) {
     return 0;
   }
   if (args.length !== 1 || args[0] !== "review") {
-    console.error("The CLI cannot send. On the owner’s Mac, use Settings → Account → Texting → iMessage → New conversation and confirm in macOS.");
+    console.error("The CLI cannot send. On the owner’s Mac, use Settings → Your account, then Texting → iMessage → New conversation and confirm in macOS.");
     return 2;
   }
   const home = process.platform === "darwin" && messagingOwnerHome(process.env);
@@ -102,7 +102,7 @@ export async function runFirstMessageCli(args: string[]) {
     const input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
     const draft = message.parse(input);
     await submitFirstRequest({ ...draft, mode: "review" });
-    console.log("Ready for desktop review. In StartupBot, open Settings → Account → Texting → iMessage → New conversation. Nothing was sent.");
+    console.log("Ready for desktop review. In StartupBot, open Settings → Your account, then Texting → iMessage → New conversation. Nothing was sent.");
     return 0;
   } catch (error) {
     console.error(firstMessageRefusal(error));

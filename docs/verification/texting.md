@@ -1,6 +1,6 @@
 # Texting on Mac and iPhone
 
-Open **Settings → Account → Texting** on a personal desktop with a bot selected. On iPhone open **Settings → Texting**. Phone number and Apple ID email identify the sender in Apple Messages. They do not authenticate a StartupBot account. **Email** connects a separate mailbox to the selected bot.
+Open **Settings → Your account → Texting** on a personal desktop with a bot selected. On iPhone open **Settings → Texting**. Phone number and Apple ID email identify the sender in Apple Messages. They do not authenticate a StartupBot account. **Email** connects a separate mailbox to the selected bot.
 
 ## Before testing
 
@@ -44,7 +44,7 @@ Run the Swift package tests and the full generated iOS test target with a separa
 
 ## Optional hosted numbers and email
 
-Choose **Settings → Account → Texting** on a personal desktop. Use a separate operator project containing only conversations approved for this use. Keep the computer online. Automatic replies never control the iPhone or open its composer. Linking with the iPhone app is an optional foreground action the person initiates. Apple can still show ordinary message notifications.
+Choose **Settings → Your account → Texting** on a personal desktop. Use a separate operator project containing only conversations approved for this use. Keep the computer online. Automatic replies never control the iPhone or open its composer. Linking with the iPhone app is an optional foreground action the person initiates. Apple can still show ordinary message notifications.
 
 ### Hosted numbers
 
@@ -83,7 +83,7 @@ Use the isolated loopback API and temporary SQLite fixtures. Compare time from a
 Only the signed-in desktop owner can request a first contact. Use an approved Mac with Messages automation and Accessibility for StartupBot. The application inspects the open controls and does not change your sender, type into the composer or operate the iPhone.
 
 1. Confirm consent. Select the exact starting number in Messages settings and leave that pane open. Open a new empty blue iMessage for one recipient and focus the empty message body. Cancel if the sender, recipient or transport is ambiguous.
-2. In StartupBot, open **Settings → Account → Texting → iMessage**, accept the terms and select **New conversation**. Enter both numbers beginning with + and write the message. Choose **Confirm in macOS**. Review both numbers and the complete message in the native dialog. Cancel is the default.
+2. In StartupBot, open **Settings → Your account → Texting → iMessage**, accept the terms and select **New conversation**. Enter both numbers beginning with + and write the message. Choose **Confirm in macOS**. Review both numbers and the complete message in the native dialog. Cancel is the default.
 3. The owner capability, current conversation, active Apple account, sender and recipient must remain valid. A permanent claim for the account and destination prevents a second dispatch even if delivery is uncertain. Submission only means that Messages accepted the command. Check the matching outgoing message and delivery in Messages. Never repeat an uncertain send. Restore any settings changed for the test.
 4. The optional command `startupbot imessage review < message.json` checks the layout with a private file containing `from`, `to` and `text`. It cannot send or issue a send capability. Skip this diagnostic when the invoking application lacks permission. Keep terminal access restricted.
 
@@ -93,7 +93,7 @@ Existing chats use the desktop preview and send flow. Ordinary linked replies co
 
 Use **Check Messages access** in the desktop app to check the database and required columns without fetching a single message. On a Mac the local command `startupbot texting messages-access` tests only the invoking process. A development shell result cannot establish access for the installed app. Grant access only to the intended signed application. A successful check still requires a real carrier message to verify forwarding.
 
-In **Settings → Account → Texting**, open the SMS inbox for the selected bot. This uses the SMS line on the operator's iPhone. It is independent of the hosted iMessage line. [Text Message Forwarding or Messages in iCloud](https://support.apple.com/en-us/102545) needs to make the texts available on the Mac. Use a dedicated Mac user and grant access to Messages only to a trusted desktop build. Carriers determine which countries can reach the receiving number and what they charge.
+In **Settings → Your account → Texting**, open the SMS inbox for the selected bot. This uses the SMS line on the operator's iPhone. It is independent of the hosted iMessage line. [Text Message Forwarding or Messages in iCloud](https://support.apple.com/en-us/102545) needs to make the texts available on the Mac. Use a dedicated Mac user and grant access to Messages only to a trusted desktop build. Carriers determine which countries can reach the receiving number and what they charge.
 
 1. Enter the receiving number and up to 12 exact, consenting senders. Check the full international numbers before starting. For shared calling codes and special national prefixes, paste the complete number beginning with +. A country picker is not a coverage guarantee.
 2. Give each sender their own JOIN phrase privately. They send it once within five minutes by ordinary SMS to the specified line. Verify the sender appears as ready. Send a short English test message. An iMessage or RCS message cannot complete this step.

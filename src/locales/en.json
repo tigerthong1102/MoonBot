@@ -102,7 +102,7 @@
   "botAddress.disconnected": "This bot has no mailbox. Reconnect a separate mailbox or explicitly allow shared mailboxes.",
   "botAddress.shared": "Allow this bot to use shared mailboxes",
   "texting.title": "Texting",
-  "imessage.ios": "In StartupBot on iPhone, open Settings → Texting → Link your phone to scan this code.",
+  "imessage.ios": "On iPhone, open Settings in StartupBot and choose Texting → Link your phone to scan this code.",
   "botAddress.title": "Email",
   "botAddress.subtitle": "Set up a dedicated address for {bot}.",
   "botAddress.scope": "Give {bot} a dedicated address or connect an existing mailbox. Only this bot can use it in StartupBot. Choose a routine separately to act on new mail.",

@@ -27,7 +27,7 @@ it("does not access the real account from a custom workspace or test environment
   expect(messagingOwnerHome({ HOME: other }, owner, owner)).toBeUndefined();
   expect(messagingOwnerHome({}, () => other, owner)).toBeUndefined();
   expect(messagingOwnerHome({}, owner, () => { throw new Error("No account"); })).toBeUndefined();
-  for (const env of [{ OMB_DATA_DIR: "/isolated" }, { NODE_ENV: "test" }, { OMB_BENCH: "1" }, { VITEST: "1" }]) {
+  for (const env of [{ OMB_ADMIN_WORKSPACE: "demo" }, { OMB_ADMIN_URL: "" }, { OMB_ADMIN_MEMBERSHIP: "portal" }, { OMB_DATA_DIR: "/isolated" }, { NODE_ENV: "test" }, { OMB_BENCH: "1" }, { VITEST: "1" }]) {
     expect(messagingOwnerHome(env, owner, owner)).toBeUndefined();
   }
 });
@@ -151,7 +151,7 @@ it("guides existing conversations to a verified preview without creating a revie
   const { dir } = fixture();
   const call = vi.fn(async () => { throw new Error("mac_route_existing"); });
   const message = await firstMessage(["review"], payload, dir, call).catch(firstMessageRefusal);
-  expect(message).toContain("Settings → Account → Texting → iMessage");
+  expect(message).toContain("Settings → Your account, then Texting → iMessage");
   expect(message).toContain("Show recent chats");
   expect(message).toContain("Verify the existing conversation and recipients");
   expect(message).not.toContain("mac_route_");

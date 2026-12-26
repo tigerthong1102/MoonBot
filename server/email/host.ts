@@ -106,7 +106,7 @@ export function createEmailHost(deps: EmailHostDeps) {
   const originFor = (threadId?: string) => threadId ? deps.reportRun?.(threadId)?.deliveryId : undefined;
   const mounts = (bot: EmailBot, threadId = bot.threadId) => allowedHere() && visible(bot.id) && service.mounted(bot.id) &&
     shown(bot) && sameAssignment(bot.id, originFor(threadId));
-  const repairAddress = (account: EmailAccount) => `Ask the person to reconnect ${account.address} under Settings → Account → Texting → Email.`;
+  const repairAddress = (account: EmailAccount) => `Ask the person to reconnect ${account.address} under Settings → Your account, then Texting → Email.`;
 
   function account(botId: string, address: unknown): EmailAccount | EmailToolResult {
     const accounts = service.store.forBot(botId);

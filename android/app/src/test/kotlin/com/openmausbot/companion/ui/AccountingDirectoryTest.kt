@@ -6,6 +6,15 @@ import kotlin.test.assertTrue
 import org.junit.Test
 
 class AccountingDirectoryTest {
+    @Test fun pasteRequiresThreeValidFieldsAndPreservesSpecialCharacters() {
+        for (text in listOf("sample\ndemo\nsynthetic+/=", " sample \r\ndemo\r\nsynthetic+/=\r\n", "sample\tdemo\tsynthetic+/=")) {
+            assertEquals(listOf("sample", "demo", "synthetic+/="), pastedMisaCodes(text))
+        }
+        for (text in listOf("single", "a\n\nb", "a\nb\nc\nd", "a\nb\nbad value", "a\nb\n" + "x".repeat(8193))) {
+            assertEquals(null, pastedMisaCodes(text))
+        }
+    }
+
     @Test fun vietnamOnlyChangesPlacementWithinFinance() {
         val visible = setOf("Productivity", "Communication", "Finance", "Other apps")
         val regular = listOf("Productivity", "Communication", "Finance", "Other apps")

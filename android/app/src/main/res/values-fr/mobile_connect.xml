@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">Association requise</string>
     <string name="mobile_connect_not_connected">Non connecté</string>
     <string name="mobile_connect_connect_to_your_computer">Se connecter à l’ordinateur</string>
+    <string name="mobile_connect_paste_hint">Collez les trois codes en une seule fois dans l’ordre indiqué, un par ligne.</string>
+    <string name="mobile_connect_paste_error">Vérifiez que vous avez copié les trois codes, un par ligne.</string>
+    <string name="mobile_connect_help">Où trouver les codes ?</string>
 </resources>

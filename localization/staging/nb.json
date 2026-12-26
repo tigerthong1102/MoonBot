@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Sett sammen ditt eget KI-team",
     "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "Kun på datamaskin",
     "mobile_connect_needs_pairing": "Må pares",
     "mobile_connect_not_connected": "Ikke tilkoblet",
-    "mobile_connect_connect_to_your_computer": "Koble til datamaskinen din"
+    "mobile_connect_connect_to_your_computer": "Koble til datamaskinen din",
+    "mobile_connect_paste_hint": "Lim inn alle tre kodene på én gang i den viste rekkefølgen, én per linje.",
+    "mobile_connect_paste_error": "Sjekk at du har kopiert alle tre kodene, én per linje.",
+    "mobile_connect_help": "Hvor finner jeg kodene?"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "ನಿಮ್ಮ AI ತಂಡವನ್ನು ಕಟ್ಟಿಕೊಳ್ಳಿ",
     "native.accountChat.deviceLogin": "ಖಾತೆ ತೆರೆಯಿರಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಮಾತ್ರ",
     "mobile_connect_needs_pairing": "ಜೋಡಣೆ ಅಗತ್ಯವಿದೆ",
     "mobile_connect_not_connected": "ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ",
-    "mobile_connect_connect_to_your_computer": "ನಿಮ್ಮ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಿ"
+    "mobile_connect_connect_to_your_computer": "ನಿಮ್ಮ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಸಂಪರ್ಕಿಸಿ",
+    "mobile_connect_paste_hint": "ತೋರಿಸಿದ ಕ್ರಮದಲ್ಲಿ ಪ್ರತಿ ಸಾಲಿಗೆ ಒಂದರಂತೆ ಮೂರೂ ಕೋಡ್‌ಗಳನ್ನು ಒಟ್ಟಿಗೆ ಅಂಟಿಸಿ.",
+    "mobile_connect_paste_error": "ಪ್ರತಿ ಸಾಲಿಗೆ ಒಂದರಂತೆ ಮೂರೂ ಕೋಡ್‌ಗಳನ್ನು ನಕಲಿಸಿದ್ದೀರಾ ಎಂದು ಪರಿಶೀಲಿಸಿ.",
+    "mobile_connect_help": "ಕೋಡ್‌ಗಳು ಎಲ್ಲಿ ಸಿಗುತ್ತವೆ?"
   }
 }

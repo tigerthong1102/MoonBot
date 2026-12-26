@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">ペアリングが必要です</string>
     <string name="mobile_connect_not_connected">未接続</string>
     <string name="mobile_connect_connect_to_your_computer">パソコンに接続</string>
+    <string name="mobile_connect_paste_hint">3つのコードを表示順に1行に1つずつ並べて、まとめて貼り付けてください。</string>
+    <string name="mobile_connect_paste_error">3つのコードがすべてコピーされ、1行に1つずつ並んでいるか確認してください。</string>
+    <string name="mobile_connect_help">コードはどこで確認できますか？</string>
 </resources>

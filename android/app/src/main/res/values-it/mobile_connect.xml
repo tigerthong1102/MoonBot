@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">Abbinamento necessario</string>
     <string name="mobile_connect_not_connected">Non connesso</string>
     <string name="mobile_connect_connect_to_your_computer">Connettiti al tuo computer</string>
+    <string name="mobile_connect_paste_hint">Incolla tutti e tre i codici in una volta sola nell’ordine indicato, uno per riga.</string>
+    <string name="mobile_connect_paste_error">Controlla di aver copiato tutti e tre i codici, uno per riga.</string>
+    <string name="mobile_connect_help">Dove trovo i codici?</string>
 </resources>

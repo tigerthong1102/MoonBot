@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
     "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "በኮምፒውተር ብቻ",
     "mobile_connect_needs_pairing": "ማጣመር ያስፈልጋል",
     "mobile_connect_not_connected": "አልተገናኘም",
-    "mobile_connect_connect_to_your_computer": "ከኮምፒውተርዎ ጋር ይገናኙ"
+    "mobile_connect_connect_to_your_computer": "ከኮምፒውተርዎ ጋር ይገናኙ",
+    "mobile_connect_paste_hint": "ሦስቱንም ኮዶች በሚታየው ቅደም ተከተል በእያንዳንዱ መስመር አንድ ኮድ እንዲኖር አድርገው በአንድ ጊዜ ይለጥፉ።",
+    "mobile_connect_paste_error": "ሦስቱንም ኮዶች በእያንዳንዱ መስመር አንድ ኮድ እንዲኖር አድርገው መቅዳትዎን ያረጋግጡ።",
+    "mobile_connect_help": "ኮዶቹን የት አገኛለሁ?"
   }
 }

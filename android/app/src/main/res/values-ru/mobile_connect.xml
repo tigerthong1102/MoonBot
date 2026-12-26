@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">Требуется сопряжение</string>
     <string name="mobile_connect_not_connected">Не подключено</string>
     <string name="mobile_connect_connect_to_your_computer">Подключиться к компьютеру</string>
+    <string name="mobile_connect_paste_hint">Вставьте все три кода сразу в указанном порядке, по одному в строке.</string>
+    <string name="mobile_connect_paste_error">Проверьте, что вы скопировали все три кода, по одному в строке.</string>
+    <string name="mobile_connect_help">Где найти коды?</string>
 </resources>

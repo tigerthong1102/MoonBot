@@ -240,10 +240,10 @@ private fun ScopedConnectDirectory(
         ConnectedAppsPolicy.canAuthorize(inventory, catalog, refreshing)
     val liveEpoch by session.workspaceLiveEpoch.collectAsState()
     val api = apiEpoch?.takeIf { matchesMisa(query, labels.getValue("Finance")) }
-    val sections = MobileConnectorDirectory.sectionOrder(groups.keys, api != null)
     val accountingFirst = MobileConnectorDirectory.accountingFirst(
         android.content.res.Resources.getSystem().configuration.locales[0]?.country,
     )
+    val sections = MobileConnectorDirectory.sectionOrder(groups.keys, api != null && accountingFirst)
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val list = rememberLazyListState()
@@ -350,9 +350,9 @@ private fun ScopedConnectDirectory(
                             },
                         )
                     }
-                    if (category == "Finance" && !accountingFirst && api != null) {
-                        item(key = "api-misa") { MisaConnectorRow(session, api, liveEpoch) }
-                    }
+                }
+                if (!accountingFirst && api != null) {
+                    item(key = "api-misa") { MisaConnectorRow(session, api, liveEpoch) }
                 }
             }
         }

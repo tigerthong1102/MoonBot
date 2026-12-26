@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "ສ້າງທີມ AI ຂອງທ່ານ",
     "native.accountChat.deviceLogin": "ສະໝັກ ຫຼື ເຂົ້າສູ່ລະບົບ",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "ໃຊ້ໄດ້ສະເພາະໃນຄອມພິວເຕີ",
     "mobile_connect_needs_pairing": "ຕ້ອງຈັບຄູ່ອຸປະກອນ",
     "mobile_connect_not_connected": "ຍັງບໍ່ໄດ້ເຊື່ອມຕໍ່",
-    "mobile_connect_connect_to_your_computer": "ເຊື່ອມຕໍ່ກັບຄອມພິວເຕີຂອງທ່ານ"
+    "mobile_connect_connect_to_your_computer": "ເຊື່ອມຕໍ່ກັບຄອມພິວເຕີຂອງທ່ານ",
+    "mobile_connect_paste_hint": "ວາງລະຫັດທັງສາມພ້ອມກັນຕາມລຳດັບທີ່ສະແດງ ໂດຍໃຫ້ມີໜຶ່ງລະຫັດຕໍ່ແຖວ.",
+    "mobile_connect_paste_error": "ກວດເບິ່ງວ່າທ່ານໄດ້ຄັດລອກລະຫັດຄົບທັງສາມ ແລະ ແຕ່ລະແຖວມີໜຶ່ງລະຫັດ.",
+    "mobile_connect_help": "ຂ້ອຍຈະຊອກຫາລະຫັດໄດ້ຢູ່ໃສ?"
   }
 }

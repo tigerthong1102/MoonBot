@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
     "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "Lórí kọ̀ǹpútà nìkan",
     "mobile_connect_needs_pairing": "Ẹ ní láti so àwọn ẹ̀rọ náà pọ̀",
     "mobile_connect_not_connected": "Kò sopọ̀",
-    "mobile_connect_connect_to_your_computer": "Sopọ̀ mọ́ kọ̀ǹpútà yín"
+    "mobile_connect_connect_to_your_computer": "Sopọ̀ mọ́ kọ̀ǹpútà yín",
+    "mobile_connect_paste_hint": "Ẹ lẹ kóòdù mẹ́tẹ̀ẹ̀ta náà mọ́ lẹ́ẹ̀kan ṣoṣo ní ìtòlẹ́sẹẹsẹ tí a fi hàn, ọ̀kọ̀ọ̀kan sí ìlà tirẹ̀.",
+    "mobile_connect_paste_error": "Ẹ rí i dájú pé ẹ ṣe àdàkọ gbogbo kóòdù mẹ́tẹ̀ẹ̀ta, ọ̀kọ̀ọ̀kan sí ìlà tirẹ̀.",
+    "mobile_connect_help": "Níbo ni mo ti lè rí àwọn kóòdù náà?"
   }
 }

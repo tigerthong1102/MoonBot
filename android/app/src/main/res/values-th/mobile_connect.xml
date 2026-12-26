@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">ต้องจับคู่</string>
     <string name="mobile_connect_not_connected">ไม่ได้เชื่อมต่อ</string>
     <string name="mobile_connect_connect_to_your_computer">เชื่อมต่อกับคอมพิวเตอร์ของคุณ</string>
+    <string name="mobile_connect_paste_hint">วางรหัสทั้งสามพร้อมกันตามลำดับที่แสดง โดยให้แต่ละบรรทัดมีรหัสเดียว</string>
+    <string name="mobile_connect_paste_error">ตรวจสอบว่าคุณคัดลอกรหัสครบทั้งสามรหัสแล้ว โดยมีหนึ่งรหัสต่อบรรทัด</string>
+    <string name="mobile_connect_help">ดูรหัสได้ที่ไหน</string>
 </resources>

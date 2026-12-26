@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">Wymaga sparowania</string>
     <string name="mobile_connect_not_connected">Nie połączono</string>
     <string name="mobile_connect_connect_to_your_computer">Połącz się z komputerem</string>
+    <string name="mobile_connect_paste_hint">Wklej wszystkie trzy kody naraz w podanej kolejności, każdy w osobnym wierszu.</string>
+    <string name="mobile_connect_paste_error">Sprawdź, czy wszystkie trzy kody zostały skopiowane, każdy w osobnym wierszu.</string>
+    <string name="mobile_connect_help">Gdzie znajdę kody?</string>
 </resources>

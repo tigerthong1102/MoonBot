@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Dhis kooxdaada AI",
     "native.accountChat.deviceLogin": "Isdiiwaangeli ama soo gal",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "Kombiyuutar keliya",
     "mobile_connect_needs_pairing": "Waa in la lammaaniyaa",
     "mobile_connect_not_connected": "Kuma xirna",
-    "mobile_connect_connect_to_your_computer": "Ku xir kombiyuutarkaaga"
+    "mobile_connect_connect_to_your_computer": "Ku xir kombiyuutarkaaga",
+    "mobile_connect_paste_hint": "Saddexda koodhba hal mar ku dheji sida ay u kala horreeyaan ee la muujiyey, midkiiba sadar gaar ah.",
+    "mobile_connect_paste_error": "Hubi inaad nuqul ka samaysay saddexda koodhba, midkiiba sadar gaar ah.",
+    "mobile_connect_help": "Xaggee ka heli karaa koodhadhka?"
   }
 }

@@ -1,8 +1,18 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -242,6 +252,67 @@ class ConnectedAppsForegroundWiringTest {
         assertEquals(0, asked("/api/connectors/gmail/accounts/ca_other"))
         assertEquals(0, asked("/api/connectors/gmail"))
         compose.runOnIdle { scene.session.disconnect() }
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "en-w390dp-h844dp")
+    fun accountingIsOptionalAndClosingTheDialogDiscardsAllThreeFields() {
+        val scene = WiringScene(connection = requireNotNull(Connection.parse(server.url("/").toString()))) {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false)))
+                awaitCancellation()
+            }
+        }
+        val owner = ResumableOwner()
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment, LocalLifecycleOwner provides owner) {
+                CompanionTheme(darkTheme = false) { ConnectedAppsScreen(onBack = {}) }
+            }
+        }
+        try {
+            compose.runOnIdle { scene.session.connect() }
+            compose.waitUntil(5_000) {
+                compose.waitForIdle()
+                scene.session.hasActivePairedReadSession && asked("/api/connectors/connected") == 1
+            }
+            val test = compose.onNodeWithTag("misa-test")
+            test.assertDoesNotExist()
+            compose.onNodeWithTag("catalog-add").performClick()
+            compose.onNode(hasSetTextAction()).performTextInput("MISA")
+            val misa = compose.onNodeWithTag("catalog-misa-api")
+            misa.assertIsDisplayed().performClick()
+            val fields = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+            fields.assertCountEquals(3)
+            listOf("sample", "demo", "synthetic").forEachIndexed { index, value ->
+                test.assertIsNotEnabled()
+                fields[index].performTextInput(value)
+            }
+            // Never submit the synthetic values to the provider.
+            test.assertIsEnabled()
+            val close = compose.onNodeWithText(compose.activity.getString(R.string.ui_close))
+            close.performClick()
+            test.assertDoesNotExist()
+            misa.performClick()
+            fields.assertCountEquals(3)
+            test.assertIsNotEnabled()
+            for (field in fields.fetchSemanticsNodes()) {
+                assertEquals("", field.config[SemanticsProperties.EditableText].text)
+            }
+            val clipboard = requireNotNull(compose.activity.getSystemService(ClipboardManager::class.java))
+            val paste = compose.onNodeWithTag("misa-paste")
+            clipboard.setPrimaryClip(ClipData.newPlainText("fixture", "incomplete"))
+            paste.performClick()
+            test.assertIsNotEnabled()
+            compose.onNodeWithText(compose.activity.getString(R.string.mobile_connect_paste_error)).assertExists()
+            clipboard.setPrimaryClip(ClipData.newPlainText("fixture", "sample\ndemo\nsynthetic"))
+            paste.performClick()
+            test.assertIsEnabled()
+            paste.assertIsNotEnabled()
+            close.performClick()
+            test.assertDoesNotExist()
+        } finally {
+            compose.runOnIdle { scene.session.disconnect() }
+        }
     }
 
     @Test

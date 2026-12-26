@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "તમારી AI ટીમ બનાવો",
     "native.accountChat.deviceLogin": "નોંધણી કરો અથવા સાઇન ઇન કરો",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "ફક્ત કમ્પ્યુટર પર",
     "mobile_connect_needs_pairing": "પેર કરવું જરૂરી છે",
     "mobile_connect_not_connected": "કનેક્ટ નથી",
-    "mobile_connect_connect_to_your_computer": "તમારા કમ્પ્યુટર સાથે કનેક્ટ કરો"
+    "mobile_connect_connect_to_your_computer": "તમારા કમ્પ્યુટર સાથે કનેક્ટ કરો",
+    "mobile_connect_paste_hint": "ત્રણેય કોડ બતાવેલા ક્રમમાં એકસાથે પેસ્ટ કરો. દરેક લાઇનમાં એક કોડ રાખો.",
+    "mobile_connect_paste_error": "તમે ત્રણેય કોડ કૉપિ કર્યા છે અને દરેક લાઇનમાં એક જ કોડ છે તેની ખાતરી કરો.",
+    "mobile_connect_help": "મને કોડ ક્યાં મળશે?"
   }
 }

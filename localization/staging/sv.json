@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "Endast på dator",
     "mobile_connect_needs_pairing": "Behöver parkopplas",
     "mobile_connect_not_connected": "Inte ansluten",
-    "mobile_connect_connect_to_your_computer": "Anslut till din dator"
+    "mobile_connect_connect_to_your_computer": "Anslut till din dator",
+    "mobile_connect_paste_hint": "Klistra in alla tre koderna samtidigt i den ordning de visas, en per rad.",
+    "mobile_connect_paste_error": "Kontrollera att du har kopierat alla tre koderna, en per rad.",
+    "mobile_connect_help": "Var hittar jag koderna?"
   }
 }

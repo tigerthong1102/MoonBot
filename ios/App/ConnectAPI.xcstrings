@@ -944,6 +944,360 @@
           }
         }
       }
+    },
+    "Paste all three codes at once, one per line in the order shown.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste all three codes at once, one per line in the order shown."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dán cả ba mã cùng lúc theo thứ tự hiển thị, mỗi mã một dòng."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge alle drei Codes auf einmal in der angezeigten Reihenfolge ein, einen pro Zeile."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega los tres códigos a la vez en el orden indicado, uno por línea."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collez les trois codes en une seule fois dans l’ordre indiqué, un par ligne."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incolla tutti e tre i codici in una volta sola nell’ordine indicato, uno per riga."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cole os três códigos de uma só vez na ordem indicada, um por linha."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3つのコードを表示順に1行に1つずつ並べて、まとめて貼り付けてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请按显示顺序一次性粘贴这三个代码，每行一个。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請依畫面顯示的順序一次貼上這三個代碼，每行一個。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시된 순서대로 한 줄에 하나씩 코드 세 개를 모두 한 번에 붙여넣으세요."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempel ketiga kode sekaligus sesuai urutan yang ditampilkan, satu kode per baris."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wklej wszystkie trzy kody naraz w podanej kolejności, każdy w osobnym wierszu."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставьте все три кода сразу в указанном порядке, по одному в строке."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставте всі три коди одразу у вказаному порядку, по одному в кожному рядку."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Üç kodu da gösterilen sırayla, her satıra bir kod gelecek şekilde tek seferde yapıştırın."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "तीनों कोड दिखाए गए क्रम में एक साथ पेस्ट करें। हर लाइन में एक कोड रखें।"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "วางรหัสทั้งสามพร้อมกันตามลำดับที่แสดง โดยให้แต่ละบรรทัดมีรหัสเดียว"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هر سه کد را به ترتیب نمایش یکجا جای‌گذاری کنید. هر کد باید در یک خط جداگانه باشد."
+          }
+        }
+      }
+    },
+    "Check that you copied all three codes, one per line.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that you copied all three codes, one per line."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiểm tra xem bạn đã sao chép đủ ba mã, mỗi mã một dòng chưa."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe, ob du alle drei Codes kopiert hast, einen pro Zeile."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba que hayas copiado los tres códigos, uno por línea."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez que vous avez copié les trois codes, un par ligne."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla di aver copiato tutti e tre i codici, uno per riga."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confira se você copiou os três códigos, um por linha."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3つのコードがすべてコピーされ、1行に1つずつ並んでいるか確認してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请确认三个代码都已复制，每行一个。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請確認三個代碼都已複製，每行一個。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "코드 세 개를 모두 한 줄에 하나씩 복사했는지 확인하세요."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pastikan Anda sudah menyalin ketiga kode, satu kode per baris."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź, czy wszystkie trzy kody zostały skopiowane, każdy w osobnym wierszu."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте, что вы скопировали все три кода, по одному в строке."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевірте, чи скопіювали ви всі три коди, по одному в кожному рядку."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Üç kodu da her satırda bir kod olacak şekilde kopyaladığınızdan emin olun."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जाँचें कि आपने तीनों कोड कॉपी किए हैं और हर लाइन में एक ही कोड है।"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตรวจสอบว่าคุณคัดลอกรหัสครบทั้งสามรหัสแล้ว โดยมีหนึ่งรหัสต่อบรรทัด"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بررسی کنید که هر سه کد را کپی کرده باشید و هر کد در یک خط جداگانه باشد."
+          }
+        }
+      }
+    },
+    "Where do I find the codes?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where do I find the codes?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tôi tìm các mã này ở đâu?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo finde ich die Codes?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Dónde encuentro los códigos?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Où trouver les codes ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dove trovo i codici?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onde encontro os códigos?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードはどこで確認できますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在哪里可以找到这些代码？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在哪裡可以找到這些代碼？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "코드는 어디에서 찾을 수 있나요?"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di mana saya bisa menemukan kode tersebut?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdzie znajdę kody?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Где найти коды?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Де знайти коди?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kodları nerede bulabilirim?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मुझे कोड कहाँ मिलेंगे?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ดูรหัสได้ที่ไหน"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کدها را کجا پیدا کنم؟"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

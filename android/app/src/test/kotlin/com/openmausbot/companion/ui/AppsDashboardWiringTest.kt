@@ -99,7 +99,8 @@ class AppsDashboardWiringTest {
         compose.runOnIdle { fixture.session.connect() }
         compose.waitUntil(5_000) { fixture.session.hasActivePairedReadSession }
         compose.onNodeWithText("Apps and sites").performScrollTo().performClick()
-        compose.waitUntil(5_000) {
+        // Initial navigation also launches a read from a composition effect.
+        waitForUiAndNetwork {
             compose.onAllNodesWithText("Fixture public site").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Fixture saved app").assertExists()

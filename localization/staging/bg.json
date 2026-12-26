@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Създайте свой екип от ИИ агенти",
     "native.accountChat.deviceLogin": "Регистрация или вход",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "Само на компютър",
     "mobile_connect_needs_pairing": "Необходимо е сдвояване",
     "mobile_connect_not_connected": "Няма връзка",
-    "mobile_connect_connect_to_your_computer": "Свързване с вашия компютър"
+    "mobile_connect_connect_to_your_computer": "Свързване с вашия компютър",
+    "mobile_connect_paste_hint": "Поставете и трите кода наведнъж в показания ред, по един на ред.",
+    "mobile_connect_paste_error": "Проверете дали сте копирали и трите кода, по един на ред.",
+    "mobile_connect_help": "Къде да намеря кодовете?"
   }
 }

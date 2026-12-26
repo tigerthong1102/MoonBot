@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "اپنی اے آئی ٹیم بنائیں",
     "native.accountChat.deviceLogin": "اکاؤنٹ بنائیں یا سائن ان کریں",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "صرف کمپیوٹر پر",
     "mobile_connect_needs_pairing": "پیئر کرنا ضروری ہے",
     "mobile_connect_not_connected": "کنکشن قائم نہیں ہے",
-    "mobile_connect_connect_to_your_computer": "اپنے کمپیوٹر سے کنیکٹ ہوں"
+    "mobile_connect_connect_to_your_computer": "اپنے کمپیوٹر سے کنیکٹ ہوں",
+    "mobile_connect_paste_hint": "تینوں کوڈز دکھائی گئی ترتیب میں ایک ساتھ پیسٹ کریں۔ ہر سطر میں ایک کوڈ رکھیں۔",
+    "mobile_connect_paste_error": "یقینی بنائیں کہ آپ نے تینوں کوڈز کاپی کیے ہیں اور ہر سطر میں ایک ہی کوڈ ہے۔",
+    "mobile_connect_help": "مجھے کوڈز کہاں ملیں گے؟"
   }
 }

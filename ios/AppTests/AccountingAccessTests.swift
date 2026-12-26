@@ -2,6 +2,18 @@ import XCTest
 @testable import StartupBot
 
 final class AccountingAccessTests: XCTestCase {
+    func testPasteAcceptsOnlyThreeValidCodesInDisplayOrder() throws {
+        for text in ["sample\ndemo\nsynthetic+/=", " sample \r\ndemo\r\nsynthetic+/=\r\n", "sample\tdemo\tsynthetic+/="] {
+            let parsed = try XCTUnwrap(AccountingAccess.pastedCodes(text))
+            XCTAssertEqual(parsed.appID, "sample")
+            XCTAssertEqual(parsed.company, "demo")
+            XCTAssertEqual(parsed.code, "synthetic+/=")
+        }
+        for text in ["single", "a\n\nb", "a\nb\nc\nd", "a\nb\nbad value", "a\nb\n" + String(repeating: "x", count: 8193)] {
+            XCTAssertNil(AccountingAccess.pastedCodes(text))
+        }
+    }
+
     func testOnlyFixedEndpointAndNoSessionData() throws {
         let req = try AccountingAccess.request(appID: "test-app", company: "example", code: "example-only+/=")
         XCTAssertEqual(req.url?.absoluteString, "https://actapp.misa.vn/api/oauth/actopen/connect")

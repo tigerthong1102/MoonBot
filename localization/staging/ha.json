@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Ku kafa tawagarku ta AI",
     "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "A kwamfuta kawai",
     "mobile_connect_needs_pairing": "Ana buƙatar haɗa na’urorin biyu",
     "mobile_connect_not_connected": "Ba a haɗa ba",
-    "mobile_connect_connect_to_your_computer": "A haɗa waya da kwamfutarku"
+    "mobile_connect_connect_to_your_computer": "A haɗa waya da kwamfutarku",
+    "mobile_connect_paste_hint": "Ku manna lambobin duka uku lokaci guda bisa tsarin da aka nuna, kowace lamba a layi dabam.",
+    "mobile_connect_paste_error": "Ku tabbata kun kwafi lambobin duka uku, kowace lamba a layi dabam.",
+    "mobile_connect_help": "A ina zan sami lambobin?"
   }
 }

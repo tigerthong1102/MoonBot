@@ -60,6 +60,7 @@ CONNECT_API_KEYS = (
     "mobile_connect_company_code", "mobile_connect_access_code",
     "mobile_connect_test", "mobile_connect_disclosure",
     "mobile_connect_verified", "mobile_connect_failed",
+    "mobile_connect_paste_hint", "mobile_connect_paste_error", "mobile_connect_help",
 )
 CONNECT_DIRECTORY_KEYS = (
     "mobile_connect_productivity", "mobile_connect_developer_tools",

@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "သင့် AI အဖွဲ့ကို ဖွဲ့စည်းပါ",
     "native.accountChat.deviceLogin": "အကောင့်ဖွင့်ပါ သို့မဟုတ် အကောင့်ဝင်ပါ",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "ကွန်ပျူတာတွင်သာ",
     "mobile_connect_needs_pairing": "တွဲချိတ်ရန် လိုအပ်သည်",
     "mobile_connect_not_connected": "ချိတ်ဆက်မထားပါ",
-    "mobile_connect_connect_to_your_computer": "သင့်ကွန်ပျူတာနဲ့ ချိတ်ဆက်ပါ"
+    "mobile_connect_connect_to_your_computer": "သင့်ကွန်ပျူတာနဲ့ ချိတ်ဆက်ပါ",
+    "mobile_connect_paste_hint": "ပြထားသည့်အစီအစဉ်အတိုင်း တစ်ကြောင်းလျှင် ကုဒ်တစ်ခုစီဖြင့် ကုဒ်သုံးခုလုံးကို တစ်ခါတည်း ကူးထည့်ပါ။",
+    "mobile_connect_paste_error": "တစ်ကြောင်းလျှင် ကုဒ်တစ်ခုစီဖြင့် ကုဒ်သုံးခုလုံးကို ကူးယူထားကြောင်း စစ်ဆေးပါ။",
+    "mobile_connect_help": "ကုဒ်တွေကို ဘယ်မှာ ရှာရမလဲ။"
   }
 }

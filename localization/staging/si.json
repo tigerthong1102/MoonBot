@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "ඔබේ AI කණ්ඩායම ගොඩනඟන්න",
     "native.accountChat.deviceLogin": "ලියාපදිංචි වන්න හෝ ඇතුළු වන්න",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "පරිගණකයේ පමණයි",
     "mobile_connect_needs_pairing": "යුගල කිරීම අවශ්‍යයි",
     "mobile_connect_not_connected": "සම්බන්ධ වී නැත",
-    "mobile_connect_connect_to_your_computer": "ඔබේ පරිගණකයට සම්බන්ධ වන්න"
+    "mobile_connect_connect_to_your_computer": "ඔබේ පරිගණකයට සම්බන්ධ වන්න",
+    "mobile_connect_paste_hint": "පෙන්වා ඇති අනුපිළිවෙළට එක් පේළියකට එක් කේතයක් බැගින් කේත තුනම එකවර අලවන්න.",
+    "mobile_connect_paste_error": "එක් පේළියකට එක් කේතයක් බැගින් කේත තුනම පිටපත් කළ බව තහවුරු කරන්න.",
+    "mobile_connect_help": "මට කේත සොයාගත හැක්කේ කොහෙන්ද?"
   }
 }

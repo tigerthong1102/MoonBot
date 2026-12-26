@@ -227,8 +227,8 @@ private struct ConnectorDiscoveryView: View {
             }
             if !linkedOnly {
             let accounting = ConnectorAPIMatches(query).accounting ? session.apiEntryScope : nil
-            let groups = ConnectorDirectory.groups(ConnectorDirectory.featured, query: query, includeAccounting: accounting != nil)
             let accountingFirst = ConnectorDirectory.accountingFirst()
+            let groups = ConnectorDirectory.groups(ConnectorDirectory.featured, query: query, includeAccounting: accounting != nil && accountingFirst)
             ForEach(groups, id: \.name) { group in
                 Section {
                     if group.name == "Finance", accountingFirst, let accounting {
@@ -256,10 +256,12 @@ private struct ConnectorDiscoveryView: View {
                         .accessibilityIdentifier("catalog-card-" + card.slug)
                         .listRowInsets(ConnectorListStyle.rowInsets)
                     }
-                    if group.name == "Finance", !accountingFirst, let accounting {
-                        AccountingConnectorRow(scope: accounting).listRowInsets(ConnectorListStyle.rowInsets)
-                    }
                 } header: { connectorCategory(group.name) }
+            }
+            if !accountingFirst, let accounting {
+                Section {
+                    AccountingConnectorRow(scope: accounting).listRowInsets(ConnectorListStyle.rowInsets)
+                }
             }
             if groups.isEmpty,
                session.apiEntryScope == nil || !ConnectorAPIMatches(query).any {
@@ -445,8 +447,8 @@ private struct ScopedConnectedAppsView: View {
                 return status.connected || status.pending == true || !(status.accounts ?? []).isEmpty
             } : candidates
             let accounting = !linkedOnly && ConnectorAPIMatches(query).accounting ? session.apiEntryScope : nil
-            let groups = ConnectorDirectory.groups(cards, query: query, includeAccounting: accounting != nil)
             let accountingFirst = ConnectorDirectory.accountingFirst()
+            let groups = ConnectorDirectory.groups(cards, query: query, includeAccounting: accounting != nil && accountingFirst)
             ForEach(groups, id: \.name) { group in
                 Section {
                     if group.name == "Finance", accountingFirst, let accounting {
@@ -455,10 +457,12 @@ private struct ScopedConnectedAppsView: View {
                     ForEach(group.cards) { card in
                         connectorRow(card).listRowInsets(ConnectorListStyle.rowInsets)
                     }
-                    if group.name == "Finance", !accountingFirst, let accounting {
-                        AccountingConnectorRow(scope: accounting).listRowInsets(ConnectorListStyle.rowInsets)
-                    }
                 } header: { connectorCategory(group.name) }
+            }
+            if !accountingFirst, let accounting {
+                Section {
+                    AccountingConnectorRow(scope: accounting).listRowInsets(ConnectorListStyle.rowInsets)
+                }
             }
             if groups.isEmpty, !loading, linkedOnly || session.apiEntryScope == nil || !ConnectorAPIMatches(query).any {
                 if linkedOnly && query.isEmpty {

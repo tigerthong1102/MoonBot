@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">نیاز به جفت‌سازی</string>
     <string name="mobile_connect_not_connected">متصل نیست</string>
     <string name="mobile_connect_connect_to_your_computer">اتصال به رایانهٔ خود</string>
+    <string name="mobile_connect_paste_hint">هر سه کد را به ترتیب نمایش یکجا جای‌گذاری کنید. هر کد باید در یک خط جداگانه باشد.</string>
+    <string name="mobile_connect_paste_error">بررسی کنید که هر سه کد را کپی کرده باشید و هر کد در یک خط جداگانه باشد.</string>
+    <string name="mobile_connect_help">کدها را کجا پیدا کنم؟</string>
 </resources>

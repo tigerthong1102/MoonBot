@@ -1,5 +1,6 @@
 package com.openmausbot.companion.ui
 
+import android.content.ClipboardManager
 import android.view.View
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,8 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,6 +63,42 @@ internal fun matchesMisa(query: String, financeLabel: String): Boolean {
     fun folded(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
     val names = folded("$MISA_NAME Accounting API Finance $financeLabel")
     return folded(query).trim().split(Regex("\\s+")).all { names.contains(it, ignoreCase = true) }
+}
+
+internal fun pastedMisaCodes(text: String): List<String>? {
+    if (text.length > 9216) return null
+    val fields = text.trim().split("\r\n", "\n", "\r", "\t").map { it.trim() }
+    return fields.takeIf { it.size == 3 && MisaAccountingAccess.validInput(it[0], it[1], it[2]) }
+}
+
+@Composable
+private fun MisaSetupHelp(empty: Boolean, current: () -> Boolean, onPaste: (List<String>?) -> Unit) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    var failed by remember(empty) { mutableStateOf(false) }
+    Text(stringResource(R.string.mobile_connect_paste_hint), style = MaterialTheme.typography.bodySmall)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(enabled = empty, modifier = Modifier.testTag("misa-paste"), onClick = {
+            if (!current()) return@TextButton
+            val clip = try {
+                context.getSystemService(ClipboardManager::class.java)?.primaryClip
+            } catch (_: SecurityException) {
+                null
+            }
+            val text = clip?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.text
+            val fields = text?.takeIf { it.length <= 9216 }?.let { pastedMisaCodes(it.toString()) }
+            failed = fields == null
+            if (current()) onPaste(fields)
+        }) { Text(stringResource(android.R.string.paste)) }
+        TextButton(enabled = empty, onClick = {
+            try {
+                uriHandler.openUri("https://helpact.misa.vn/kb/lap-chung-tu-hach-toan-tu-du-lieu-ket-noi-voi-cac-ung-dung-khac-qua-api/")
+            } catch (_: IllegalArgumentException) {
+                // No browser is installed. The manual fields remain available.
+            }
+        }) { Text(stringResource(R.string.mobile_connect_help)) }
+    }
+    if (failed) Text(stringResource(R.string.mobile_connect_paste_error), color = MaterialTheme.colorScheme.error)
 }
 
 @Composable
@@ -151,6 +190,16 @@ private fun MisaVerificationDialog(current: () -> Boolean, dismiss: () -> Unit) 
             CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
                 val next = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Next)
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (idle && outcome != true) {
+                        MisaSetupHelp(appId.isEmpty() && company.isEmpty() && code.isEmpty(), current) { fields ->
+                            outcome = null
+                            if (fields != null) {
+                                appId = fields[0]
+                                company = fields[1]
+                                code = fields[2]
+                            }
+                        }
+                    }
                     SignInSecretField(appId, { appId = it; outcome = null },
                         stringResource(R.string.mobile_connect_app_id), idle, next)
                     SignInSecretField(company, { company = it; outcome = null },

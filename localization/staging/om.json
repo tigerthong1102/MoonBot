@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "Kompiitara irratti qofa",
     "mobile_connect_needs_pairing": "Walitti cimdeessuun barbaachisa",
     "mobile_connect_not_connected": "Hin walqunnamne",
-    "mobile_connect_connect_to_your_computer": "Kompiitara keessan waliin walqunnamaa"
+    "mobile_connect_connect_to_your_computer": "Kompiitara keessan waliin walqunnamaa",
+    "mobile_connect_paste_hint": "Koodiiwwan sadan hunda tartiiba agarsiifameen, sarara tokko irratti koodii tokko akka taʼutti yeroo tokkotti maxxansaa.",
+    "mobile_connect_paste_error": "Koodiiwwan sadan hunda, sarara tokko irratti koodii tokko akka taʼutti garagalchuu keessan mirkaneessaa.",
+    "mobile_connect_help": "Koodiiwwan eessaa argadha?"
   }
 }

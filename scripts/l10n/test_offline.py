@@ -137,11 +137,11 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(reuse("desktop"), sample["desktop"])
         phone = "ui_you_choose_which_trusted_computer_this_phone_connects_to"
         self.assertEqual(reuse("android"), {"main/" + k: v for k, v in sample["mobile"].items() if k not in IOS_ONLY})
-        self.assertEqual(len(reuse("android")), 167)
+        self.assertEqual(len(reuse("android")), 170)
         self.assertEqual(reuse("android")["main/mobile_native_retry"], sample["mobile"]["mobile_native_retry"])
         self.assertNotIn("main/ui_onboardingcopy_welcome_connect", reuse("android"))
         mobile = reuse("ios")
-        self.assertEqual(len(mobile), 124)
+        self.assertEqual(len(mobile), 127)
         for key in ("mobile_native_factor", "mobile_native_credentials", "mobile_native_password"):
             identity = "App/StartupBotMobile/" + english["mobile"][key]
             self.assertEqual(mobile[identity], sample["mobile"][key])
@@ -176,10 +176,13 @@ class OfflineTests(unittest.TestCase):
             arabic = samples["ar"]["mobile"]
             api = read(out / "ConnectAPI.xcstrings")["strings"]
             directory = read(out / "ConnectorDirectory.xcstrings")["strings"]
-            self.assertEqual(len(api), 8)
+            self.assertEqual(len(api), 11)
             self.assertEqual(len(directory), 12)
             for key, table in (
                 ("mobile_connect_disclosure", api),
+                ("mobile_connect_paste_hint", api),
+                ("mobile_connect_paste_error", api),
+                ("mobile_connect_help", api),
                 ("mobile_connect_files", directory),
                 ("mobile_connect_needs_pairing", local),
             ):

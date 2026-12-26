@@ -9,6 +9,16 @@ enum AccountingAccess {
         !value.isEmpty && value.utf8.count <= limit && value.utf8.allSatisfy { (33...126).contains($0) }
     }
 
+    static func pastedCodes(_ text: String) -> (appID: String, company: String, code: String)? {
+        guard text.utf8.count <= 9216 else { return nil }
+        let fields = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(omittingEmptySubsequences: false, whereSeparator: { $0.isNewline || $0 == "\t" })
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        guard fields.count == 3, valid(fields[0], limit: 128), valid(fields[1], limit: 256),
+              valid(fields[2], limit: 8192) else { return nil }
+        return (fields[0], fields[1], fields[2])
+    }
+
     static func request(appID: String, company: String, code: String) throws -> URLRequest {
         guard valid(appID, limit: 128), valid(company, limit: 256), valid(code, limit: 8192) else {
             throw URLError(.badURL)
@@ -165,8 +175,12 @@ private struct AccountingCheck: View {
     @State private var code = ""
     @State private var operation: Task<Void, Never>?
     @State private var verified: Bool?
+    @State private var pasteFailed = false
+    @State private var pasteID = UUID()
 
     private func clear() {
+        pasteID = UUID()
+        pasteFailed = false
         operation?.cancel()
         operation = nil
         appID = ""
@@ -188,8 +202,43 @@ private struct AccountingCheck: View {
         }
     }
 
+    private var setupHelp: some View {
+        let generation = pasteID
+        return Section {
+            HStack {
+                Text("Paste all three codes at once, one per line in the order shown.", tableName: "ConnectAPI")
+                    .font(.callout)
+                Spacer()
+                PasteButton(payloadType: String.self) { items in
+                    guard generation == pasteID, phase == .active, session.apiEntryScope == original,
+                          operation == nil, appID.isEmpty, company.isEmpty, code.isEmpty else { return }
+                    verified = nil
+                    guard items.count == 1, let fields = AccountingAccess.pastedCodes(items[0]) else {
+                        pasteFailed = true
+                        return
+                    }
+                    pasteFailed = false
+                    (appID, company, code) = fields
+                }
+                .disabled(!appID.isEmpty || !company.isEmpty || !code.isEmpty)
+                .accessibilityIdentifier("misa-paste")
+            }
+            if pasteFailed {
+                Text("Check that you copied all three codes, one per line.", tableName: "ConnectAPI")
+                    .font(.callout.weight(.medium))
+            }
+            Link(destination: URL(string: "https://helpact.misa.vn/kb/lap-chung-tu-hach-toan-tu-du-lieu-ket-noi-voi-cac-ung-dung-khac-qua-api/")!) {
+                Text("Where do I find the codes?", tableName: "ConnectAPI")
+            }
+            .disabled(!appID.isEmpty || !company.isEmpty || !code.isEmpty)
+        }
+    }
+
     var body: some View {
         Form {
+            if operation == nil && verified != true {
+                setupHelp
+            }
             Section {
                 SecureField(text: $appID) { Text("App ID", tableName: "ConnectAPI") }.accessibilityIdentifier("misa-app")
                 SecureField(text: $company) { Text("Company code", tableName: "ConnectAPI") }.accessibilityIdentifier("misa-company")
@@ -222,9 +271,9 @@ private struct AccountingCheck: View {
         .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .opacity(phase == .active ? 1 : 0)
-        .onChange(of: appID) { _, v in if !v.isEmpty { verified = nil } }
-        .onChange(of: company) { _, v in if !v.isEmpty { verified = nil } }
-        .onChange(of: code) { _, v in if !v.isEmpty { verified = nil } }
+        .onChange(of: appID) { _, v in if !v.isEmpty { verified = nil; pasteFailed = false } }
+        .onChange(of: company) { _, v in if !v.isEmpty { verified = nil; pasteFailed = false } }
+        .onChange(of: code) { _, v in if !v.isEmpty { verified = nil; pasteFailed = false } }
         .onDisappear { clear() }
         .onChange(of: phase) { _, current in if current != .active { clear() } }
         .onChange(of: session.apiEntryScope, initial: true) { _, current in

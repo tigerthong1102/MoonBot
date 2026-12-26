@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">Cần ghép nối</string>
     <string name="mobile_connect_not_connected">Chưa kết nối</string>
     <string name="mobile_connect_connect_to_your_computer">Kết nối tới máy tính của bạn</string>
+    <string name="mobile_connect_paste_hint">Dán cả ba mã cùng lúc theo thứ tự hiển thị, mỗi mã một dòng.</string>
+    <string name="mobile_connect_paste_error">Kiểm tra xem bạn đã sao chép đủ ba mã, mỗi mã một dòng chưa.</string>
+    <string name="mobile_connect_help">Tôi tìm các mã này ở đâu?</string>
 </resources>

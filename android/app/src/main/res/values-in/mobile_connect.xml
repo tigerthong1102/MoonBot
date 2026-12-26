@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">Perlu disandingkan</string>
     <string name="mobile_connect_not_connected">Tidak terhubung</string>
     <string name="mobile_connect_connect_to_your_computer">Hubungkan ke komputer Anda</string>
+    <string name="mobile_connect_paste_hint">Tempel ketiga kode sekaligus sesuai urutan yang ditampilkan, satu kode per baris.</string>
+    <string name="mobile_connect_paste_error">Pastikan Anda sudah menyalin ketiga kode, satu kode per baris.</string>
+    <string name="mobile_connect_help">Di mana saya bisa menemukan kode tersebut?</string>
 </resources>

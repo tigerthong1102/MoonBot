@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">पेयर करना होगा</string>
     <string name="mobile_connect_not_connected">कनेक्ट नहीं है</string>
     <string name="mobile_connect_connect_to_your_computer">अपने कंप्यूटर से कनेक्ट करें</string>
+    <string name="mobile_connect_paste_hint">तीनों कोड दिखाए गए क्रम में एक साथ पेस्ट करें। हर लाइन में एक कोड रखें।</string>
+    <string name="mobile_connect_paste_error">जाँचें कि आपने तीनों कोड कॉपी किए हैं और हर लाइन में एक ही कोड है।</string>
+    <string name="mobile_connect_help">मुझे कोड कहाँ मिलेंगे?</string>
 </resources>

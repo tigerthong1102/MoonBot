@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Өөрийн AI багаа бүрдүүлээрэй",
     "native.accountChat.deviceLogin": "Бүртгүүлэх эсвэл нэвтрэх",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "Зөвхөн компьютер дээр",
     "mobile_connect_needs_pairing": "Хослуулах шаардлагатай",
     "mobile_connect_not_connected": "Холбогдоогүй",
-    "mobile_connect_connect_to_your_computer": "Өөрийн компьютерт холбогдох"
+    "mobile_connect_connect_to_your_computer": "Өөрийн компьютерт холбогдох",
+    "mobile_connect_paste_hint": "Гурван кодыг харуулсан дарааллаар нь мөр бүрд нэг код байхаар нэг дор буулгана уу.",
+    "mobile_connect_paste_error": "Гурван кодыг бүгдийг нь хуулсан эсэх, мөр бүрд нэг код байгаа эсэхийг шалгана уу.",
+    "mobile_connect_help": "Кодуудыг хаанаас олох вэ?"
   }
 }

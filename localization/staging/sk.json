@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Zostavte si vlastný tím AI agentov",
     "native.accountChat.deviceLogin": "Vytvoriť konto alebo sa prihlásiť",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "Iba na počítači",
     "mobile_connect_needs_pairing": "Vyžaduje sa spárovanie",
     "mobile_connect_not_connected": "Nepripojené",
-    "mobile_connect_connect_to_your_computer": "Pripojiť sa k vášmu počítaču"
+    "mobile_connect_connect_to_your_computer": "Pripojiť sa k vášmu počítaču",
+    "mobile_connect_paste_hint": "Vložte všetky tri kódy naraz v uvedenom poradí, každý na samostatný riadok.",
+    "mobile_connect_paste_error": "Skontrolujte, či ste skopírovali všetky tri kódy, každý v samostatnom riadku.",
+    "mobile_connect_help": "Kde nájdem kódy?"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "तुमची AI टीम तयार करा",
     "native.accountChat.deviceLogin": "नोंदणी करा किंवा साइन इन करा",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "फक्त संगणकावर",
     "mobile_connect_needs_pairing": "पेअर करणे आवश्यक आहे",
     "mobile_connect_not_connected": "जोडणी झालेली नाही",
-    "mobile_connect_connect_to_your_computer": "तुमच्या संगणकाशी जोडा"
+    "mobile_connect_connect_to_your_computer": "तुमच्या संगणकाशी जोडा",
+    "mobile_connect_paste_hint": "दाखवलेल्या क्रमाने तिन्ही कोड एकाच वेळी पेस्ट करा. प्रत्येक ओळीत एक कोड ठेवा.",
+    "mobile_connect_paste_error": "तुम्ही तिन्ही कोड कॉपी केले आहेत आणि प्रत्येक ओळीत एकच कोड आहे याची खात्री करा.",
+    "mobile_connect_help": "मला कोड कुठे मिळतील?"
   }
 }

@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">Eşleştirme gerekli</string>
     <string name="mobile_connect_not_connected">Bağlı değil</string>
     <string name="mobile_connect_connect_to_your_computer">Bilgisayarınıza bağlanın</string>
+    <string name="mobile_connect_paste_hint">Üç kodu da gösterilen sırayla, her satıra bir kod gelecek şekilde tek seferde yapıştırın.</string>
+    <string name="mobile_connect_paste_error">Üç kodu da her satırda bir kod olacak şekilde kopyaladığınızdan emin olun.</string>
+    <string name="mobile_connect_help">Kodları nerede bulabilirim?</string>
 </resources>

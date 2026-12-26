@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">需要配對</string>
     <string name="mobile_connect_not_connected">未連線</string>
     <string name="mobile_connect_connect_to_your_computer">連接你的電腦</string>
+    <string name="mobile_connect_paste_hint">請依畫面顯示的順序一次貼上這三個代碼，每行一個。</string>
+    <string name="mobile_connect_paste_error">請確認三個代碼都已複製，每行一個。</string>
+    <string name="mobile_connect_help">在哪裡可以找到這些代碼？</string>
 </resources>

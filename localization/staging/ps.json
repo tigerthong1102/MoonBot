@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "د مصنوعي ځیرکتیا خپله ډله جوړه کړئ",
     "native.accountChat.deviceLogin": "کارن حساب جوړ کړئ یا ننوځئ",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "یوازې په کمپیوټر کې",
     "mobile_connect_needs_pairing": "جوړه کولو ته اړتیا ده",
     "mobile_connect_not_connected": "اړیکه نه ده ټینګه",
-    "mobile_connect_connect_to_your_computer": "له خپل کمپیوټر سره ونښلېږئ"
+    "mobile_connect_connect_to_your_computer": "له خپل کمپیوټر سره ونښلېږئ",
+    "mobile_connect_paste_hint": "درې واړه کوډونه په ښودل شوي ترتیب په یو ځل ونښلوئ، په هره کرښه کې یو کوډ.",
+    "mobile_connect_paste_error": "وګورئ چې درې واړه کوډونه مو کاپي کړي وي او په هره کرښه کې یو کوډ وي.",
+    "mobile_connect_help": "کوډونه چېرته موندلی شم؟"
   }
 }

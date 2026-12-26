@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Kokoa oma tekoälytiimisi",
     "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "Vain tietokoneella",
     "mobile_connect_needs_pairing": "Laitepari on muodostettava",
     "mobile_connect_not_connected": "Ei yhdistetty",
-    "mobile_connect_connect_to_your_computer": "Yhdistä tietokoneeseesi"
+    "mobile_connect_connect_to_your_computer": "Yhdistä tietokoneeseesi",
+    "mobile_connect_paste_hint": "Liitä kaikki kolme koodia kerralla näytetyssä järjestyksessä, kukin omalle rivilleen.",
+    "mobile_connect_paste_error": "Tarkista, että kopioit kaikki kolme koodia ja että jokainen on omalla rivillään.",
+    "mobile_connect_help": "Mistä löydän koodit?"
   }
 }

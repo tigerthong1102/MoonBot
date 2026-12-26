@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "បង្កើតក្រុម AI របស់អ្នក",
     "native.accountChat.deviceLogin": "បង្កើតគណនី ឬចូលគណនី",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "សម្រាប់តែកុំព្យូទ័រ",
     "mobile_connect_needs_pairing": "ត្រូវផ្គូផ្គងឧបករណ៍",
     "mobile_connect_not_connected": "មិនទាន់បានភ្ជាប់",
-    "mobile_connect_connect_to_your_computer": "ភ្ជាប់ទៅកុំព្យូទ័ររបស់អ្នក"
+    "mobile_connect_connect_to_your_computer": "ភ្ជាប់ទៅកុំព្យូទ័ររបស់អ្នក",
+    "mobile_connect_paste_hint": "សូមបិទភ្ជាប់លេខកូដទាំងបីក្នុងពេលតែមួយ តាមលំដាប់ដែលបានបង្ហាញ ដោយដាក់លេខកូដមួយក្នុងមួយជួរ។",
+    "mobile_connect_paste_error": "សូមពិនិត្យថាអ្នកបានចម្លងលេខកូដទាំងបី ដោយមានលេខកូដមួយក្នុងមួយជួរ។",
+    "mobile_connect_help": "តើខ្ញុំអាចរកលេខកូដបាននៅឯណា?"
   }
 }

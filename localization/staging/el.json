@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Δημιουργήστε τη δική σας ομάδα AI",
     "native.accountChat.deviceLogin": "Εγγραφή ή σύνδεση",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "Μόνο σε υπολογιστή",
     "mobile_connect_needs_pairing": "Απαιτείται ζεύξη",
     "mobile_connect_not_connected": "Χωρίς σύνδεση",
-    "mobile_connect_connect_to_your_computer": "Σύνδεση με τον υπολογιστή σας"
+    "mobile_connect_connect_to_your_computer": "Σύνδεση με τον υπολογιστή σας",
+    "mobile_connect_paste_hint": "Επικολλήστε και τους τρεις κωδικούς μαζί, με τη σειρά που εμφανίζονται, έναν ανά γραμμή.",
+    "mobile_connect_paste_error": "Βεβαιωθείτε ότι αντιγράψατε και τους τρεις κωδικούς, έναν ανά γραμμή.",
+    "mobile_connect_help": "Πού θα βρω τους κωδικούς;"
   }
 }

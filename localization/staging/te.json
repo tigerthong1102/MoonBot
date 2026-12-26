@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "మీ AI బృందాన్ని ఏర్పరచుకోండి",
     "native.accountChat.deviceLogin": "నమోదు చేసుకోండి లేదా సైన్ ఇన్ చేయండి",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "కంప్యూటర్‌లో మాత్రమే",
     "mobile_connect_needs_pairing": "జత చేయాలి",
     "mobile_connect_not_connected": "కనెక్ట్ కాలేదు",
-    "mobile_connect_connect_to_your_computer": "మీ కంప్యూటర్‌కు కనెక్ట్ చేయండి"
+    "mobile_connect_connect_to_your_computer": "మీ కంప్యూటర్‌కు కనెక్ట్ చేయండి",
+    "mobile_connect_paste_hint": "చూపిన క్రమంలో ఒక్కో పంక్తికి ఒక్కో కోడ్ చొప్పున మూడు కోడ్‌లనూ ఒకేసారి పేస్ట్ చేయండి.",
+    "mobile_connect_paste_error": "ఒక్కో పంక్తికి ఒక్కో కోడ్ చొప్పున మూడు కోడ్‌లనూ కాపీ చేశారో లేదో తనిఖీ చేయండి.",
+    "mobile_connect_help": "కోడ్‌లు ఎక్కడ దొరుకుతాయి?"
   }
 }

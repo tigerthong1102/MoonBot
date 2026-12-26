@@ -111,6 +111,7 @@ final class UtilityHubUITests: XCTestCase {
         misa.tap()
         let submit = app.buttons["misa-test"]
         XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["misa-paste"].exists)
         let fields = [("misa-app", "sample"), ("misa-company", "demo"), ("misa-code", "synthetic")]
         for (name, value) in fields {
             let input = app.secureTextFields[name]
@@ -127,6 +128,7 @@ final class UtilityHubUITests: XCTestCase {
             let input = app.secureTextFields[name]
             XCTAssertEqual(input.value as? String ?? "", input.placeholderValue ?? "")
         }
+        if !vietnam { XCTAssertTrue(app.buttons["misa-paste"].exists) }
         capture(vietnam ? "Verified and cleared" : "Rejected and cleared", app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(misa.waitForExistence(timeout: 5))

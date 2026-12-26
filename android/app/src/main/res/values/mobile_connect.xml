@@ -24,4 +24,7 @@
     <string name="mobile_connect_needs_pairing">Needs pairing</string>
     <string name="mobile_connect_not_connected">Not connected</string>
     <string name="mobile_connect_connect_to_your_computer">Connect to your computer</string>
+    <string name="mobile_connect_paste_hint">Paste all three codes at once, one per line in the order shown.</string>
+    <string name="mobile_connect_paste_error">Check that you copied all three codes, one per line.</string>
+    <string name="mobile_connect_help">Where do I find the codes?</string>
 </resources>

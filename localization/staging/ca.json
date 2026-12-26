@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Crea el teu equip d’IA",
     "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "Només a l’ordinador",
     "mobile_connect_needs_pairing": "Cal vincular el dispositiu",
     "mobile_connect_not_connected": "Sense connexió",
-    "mobile_connect_connect_to_your_computer": "Connecta’t al teu ordinador"
+    "mobile_connect_connect_to_your_computer": "Connecta’t al teu ordinador",
+    "mobile_connect_paste_hint": "Enganxa els tres codis alhora en l’ordre indicat, un per línia.",
+    "mobile_connect_paste_error": "Comprova que hagis copiat els tres codis, un per línia.",
+    "mobile_connect_help": "On puc trobar els codis?"
   }
 }

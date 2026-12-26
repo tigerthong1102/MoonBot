@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "შექმენით თქვენი AI გუნდი",
     "native.accountChat.deviceLogin": "რეგისტრაცია ან შესვლა",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "მხოლოდ კომპიუტერზე",
     "mobile_connect_needs_pairing": "საჭიროა დაწყვილება",
     "mobile_connect_not_connected": "არ არის დაკავშირებული",
-    "mobile_connect_connect_to_your_computer": "თქვენს კომპიუტერთან დაკავშირება"
+    "mobile_connect_connect_to_your_computer": "თქვენს კომპიუტერთან დაკავშირება",
+    "mobile_connect_paste_hint": "სამივე კოდი ერთდროულად ჩასვით მითითებული თანმიმდევრობით, თითოეული ცალკე ხაზზე.",
+    "mobile_connect_paste_error": "შეამოწმეთ, დააკოპირეთ თუ არა სამივე კოდი, თითოეული ცალკე ხაზზე.",
+    "mobile_connect_help": "სად ვიპოვო კოდები?"
   }
 }

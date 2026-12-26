@@ -1,5 +1,5 @@
 {
-  "source": "e0f938c362a79448a7d151bda70d0708fcb34d72f34a94e2020ea05e2e8d7f48",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Yakha ithimba lakho le-AI",
     "native.accountChat.deviceLogin": "Bhalisa noma ungene ngemvume",
@@ -253,6 +253,9 @@
     "mobile_connect_computer_only": "Kukhompuyutha kuphela",
     "mobile_connect_needs_pairing": "Kudingeka ukubhanqa",
     "mobile_connect_not_connected": "Akuxhunyiwe",
-    "mobile_connect_connect_to_your_computer": "Xhuma kukhompuyutha yakho"
+    "mobile_connect_connect_to_your_computer": "Xhuma kukhompuyutha yakho",
+    "mobile_connect_paste_hint": "Namathisela womathathu amakhodi ngesikhathi esisodwa ngokulandelana okubonisiwe, ikhodi eyodwa emgqeni ngamunye.",
+    "mobile_connect_paste_error": "Qiniseka ukuthi ukopishe womathathu amakhodi, ikhodi eyodwa emgqeni ngamunye.",
+    "mobile_connect_help": "Ngingawatholaphi amakhodi?"
   }
 }

@@ -185,7 +185,7 @@ export async function authorize(request, env, dispatch) {
   }
   if (!write && path === "/api/web/friend-invites") {
     if (auth.temporary || !sid) return fail(403, "Sign in with your account");
-    const res = await account("/v1/friend-referral", {}, auth.token);
+    const res = await account("/v1/friend-referral", { locale: request.headers.get("x-startupbot-invite-locale") ?? undefined }, auth.token);
     if (!res.ok) return fail(503, "Invitation unavailable");
     const profile = await res.json();
     if (profile.sender !== user.email || !await browserBinding(env, auth, auth.id)) return ended();

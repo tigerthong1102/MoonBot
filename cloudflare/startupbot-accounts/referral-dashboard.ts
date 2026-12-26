@@ -1,0 +1,112 @@
+import { friendLink, inviteEdition } from "../../shared/friend-invite";
+import type { ControlPlaneAuth } from "../control-plane/src/auth";
+import { errorResponse, json, readBoundedJSON } from "../control-plane/src/http";
+import { limit } from "./challenge";
+import { maskedMailbox, productionIssuer, referralProfile, type InviteEnv } from "./referrals";
+import copy from "./referral-dashboard.json";
+
+const valid = (s: unknown): s is string => typeof s === "string" && /^[a-f0-9]{24}$/.test(s);
+const plans = new Set(["free", "starter", "plus", "pro", "super", "max", "ultra"]);
+const commissions = new Set(["pending", "approved", "settled", "held", "noCommission", "unavailable"]);
+const pageSize = 20;
+type Member = { masked:string|null; joined:number; member:string };
+type Plan = {plan:string; commission:string};
+
+async function billing(env: InviteEnv, code: string, members: string[]) {
+  const { STARTUPBOT_FRIEND_REPORT_ORIGIN:origin, STARTUPBOT_FRIEND_REPORT_KEY:key } = env;
+  if (!origin || !/^https:\/\/[a-z0-9-]+\.startupbot\.ai$/.test(origin) || !key || key.length < 32) return null;
+  try {
+    const response = await fetch(origin + "/internal/friend-report", {
+      method:"POST", redirect:"error", signal:AbortSignal.timeout(4000),
+      headers:{"content-type":"application/json","x-startupbot-friend-report":key},
+      body:JSON.stringify({ code, members }),
+    });
+    if (!response.ok) return null;
+    const data = await response.json<{paid:number; rows:Plan[]}>();
+    if (!Number.isSafeInteger(data.paid) || data.paid < 0 || !Array.isArray(data.rows) ||
+        data.rows.length !== members.length ||
+        data.rows.some(row => !plans.has(row.plan) || !commissions.has(row.commission))) return null;
+    return data;
+  } catch { return null; }
+}
+
+async function directory(db: D1Database, offset: number) {
+  const result = await db.prepare(`SELECT c.code, u.email, coalesce(a.visits,0) visits,
+      (SELECT count(*) FROM sb_friend_joins j WHERE j.code=c.code) joins,
+      (SELECT count(*) FROM sb_friend_mail m WHERE m.code=c.code) mail
+    FROM sb_friend_codes c JOIN "user" u ON u.id=c.owner
+    LEFT JOIN sb_friend_activity a ON a.code=c.code
+    WHERE a.visits>0 OR joins>0 OR mail>0
+    ORDER BY joins DESC, visits DESC, c.code LIMIT ? OFFSET ?`)
+    .bind(pageSize+1,offset).all<{code:string; email:string; visits:number; joins:number; mail:number}>();
+  const totals = await db.prepare(`SELECT
+    (SELECT coalesce(sum(visits),0) FROM sb_friend_activity) visits,
+    (SELECT count(*) FROM sb_friend_joins j JOIN sb_friend_codes c ON j.code=c.code WHERE c.owner IS NOT NULL) joins,
+    (SELECT count(*) FROM sb_friend_mail m JOIN sb_friend_codes c ON m.code=c.code WHERE c.owner IS NOT NULL) mail`).first<{visits:number;joins:number;mail:number}>();
+  const rows = result.results.slice(0,pageSize).map(({email,...data}) => ({ ...data, masked:maskedMailbox(email) }));
+  return json({ totals, rows, more:result.results.length>pageSize });
+}
+
+export async function referralDashboard(req: Request, env: InviteEnv, auth: ControlPlaneAuth) {
+  if (req.headers.get("origin") !== env.BETTER_AUTH_URL || req.headers.get("x-startupbot-web") !== "1" ||
+      req.headers.has("authorization")) return errorResponse(403,"origin_denied");
+  const raw = await readBoundedJSON(req, 1024);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return errorResponse(400,"invalid_request");
+  const body = raw as Record<string,unknown>;
+  if (body.action === "visit") {
+    // A foreground landing isn't proof of a human, a new user or a sale.
+    if (!valid(body.code)) return errorResponse(400,"invalid_request");
+    await limit(env,"friend-visits",req.headers.get("cf-connecting-ip") ?? "local",60);
+    await env.DB.prepare(`INSERT INTO sb_friend_activity(code,visits)
+      SELECT code,1 FROM sb_friend_codes WHERE code=? AND owner IS NOT NULL
+      ON CONFLICT(code) DO UPDATE SET visits=visits+1`).bind(body.code).run();
+    return json({ok:true});
+  }
+  const session = await auth.api.getSession({ headers:req.headers,query:{disableCookieCache:true,disableRefresh:true} });
+  if (!session?.user.emailVerified || session.session.expiresAt.getTime()<=Date.now()) return errorResponse(401,"unauthorized");
+  const owner = session.user.id;
+  if (body.account !== owner) return errorResponse(409,"account_changed");
+  await limit(env,"friend-dashboard",owner,60);
+  const {code:own} = await referralProfile(env,owner);
+  const admin = !!env.STARTUPBOT_REFERRAL_ADMIN_ID && owner === env.STARTUPBOT_REFERRAL_ADMIN_ID &&
+    Date.now()-session.session.createdAt.getTime()<600000 &&
+    !!await env.DB.prepare(`SELECT 1 FROM sb_security s WHERE userId=? AND totp IS NOT NULL
+      AND NOT EXISTS(SELECT 1 FROM sb_device_session WHERE sessionId=?)`).bind(owner,session.session.id).first();
+  if ((body.action==="directory" || body.code !== undefined) && !admin) return errorResponse(403,"forbidden");
+  const offset = body.offset ?? 0;
+  if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset<0) return errorResponse(400,"invalid_request");
+  if (body.action==="directory") return directory(env.DB,offset);
+  const {id,dir,strings,tag} = inviteEdition(body.lang);
+  if (body.action==="notify" && typeof body.enabled==="boolean" && body.code===undefined) {
+    await env.DB.prepare(`INSERT INTO sb_friend_activity(code,language,notices) VALUES(?,?,?)
+      ON CONFLICT(code) DO UPDATE SET language=excluded.language,notices=excluded.notices`)
+      .bind(own,id,Number(body.enabled)).run();
+    return json({ok:true});
+  }
+  const code = body.code ?? own;
+  if (body.action!=="report" || !valid(code)) return errorResponse(400,"invalid_request");
+  if (body.code===undefined && !offset) {
+    await env.DB.prepare(`INSERT INTO sb_friend_activity(code,language) VALUES(?,?)
+      ON CONFLICT(code) DO UPDATE SET language=excluded.language WHERE language IS NOT excluded.language`).bind(own,id).run();
+  }
+  const stats = await env.DB.prepare(`SELECT coalesce(a.visits,0) visits, coalesce(a.notices,1) notices,
+    (SELECT count(*) FROM sb_friend_joins WHERE code=c.code) joins
+    FROM sb_friend_codes c LEFT JOIN sb_friend_activity a ON a.code=c.code
+    WHERE c.code=? AND c.owner IS NOT NULL`).bind(code).first<{joins:number; visits:number; notices:number}>();
+  if (!stats) return errorResponse(404,"not_found");
+  const page = await env.DB.prepare(`SELECT j.masked, j.joined, c.code AS member FROM sb_friend_joins j
+    JOIN sb_friend_codes c ON c.owner=j.buyer WHERE j.code=? ORDER BY j.joined DESC,j.rowid DESC LIMIT ? OFFSET ?`)
+    .bind(code,pageSize+1,offset).all<Member>();
+  const members = page.results.slice(0,pageSize);
+  const report = stats.joins ? await billing(env, code, members.map(r=>r.member)) : {paid:0,rows:[]};
+  const rows = members.map(({masked,joined},i) => ({
+    masked:masked || "•••", joined, plan:report?.rows[i]?.plan ?? null, commission:report?.rows[i]?.commission ?? null,
+  }));
+  const link = env.BETTER_AUTH_URL===productionIssuer ? friendLink(id,code)
+    : env.BETTER_AUTH_URL + "/account#ref=" + code + "&lang=" + id;
+  return json({ rows, more:page.results.length>pageSize, admin, dir, tag,
+    totals:{joins:stats.joins,visits:stats.visits,paid:report?.paid ?? null},
+    ...(code===own && {link,notify:!!stats.notices}),
+    labels:{...copy[id as keyof typeof copy],copy:strings.copy,copied:strings.copied,copyFailed:strings.copyFailed},
+  });
+}

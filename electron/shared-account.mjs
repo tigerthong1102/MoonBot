@@ -142,9 +142,9 @@ export function sharedAccount(issuer, partition) {
     if (!response.ok) throw Error("Refresh updates");
     return response.json();
   }
-  async function friendCode(sender) {
+  async function friendCode(sender, locale) {
     if (busy || !cleanEmail(sender) || (await profile())?.email !== sender) return null;
-    const response = await request("/v1/friend-referral", {});
+    const response = await request("/v1/friend-referral", { locale });
     if (!response.ok) return null;
     const data = await response.json();
     return data.sender === sender && /^[a-f0-9]{24}$/.test(data.code) ? data.code : null;

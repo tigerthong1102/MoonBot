@@ -209,7 +209,7 @@ const bridge = {
     personalAccount: {
       open: () => ipcRenderer.invoke("personal-account:open"),
       state: () => ipcRenderer.invoke("personal-account:state"),
-      friendCode: sharedAccountEnabled ? sender => ipcRenderer.invoke("personal-account:friend-code", sender) : undefined,
+      friendCode: sharedAccountEnabled ? (sender, locale) => ipcRenderer.invoke("personal-account:friend-code", sender, locale) : undefined,
       inviteFriend: sharedAccountEnabled ? (sender, email, lang) => ipcRenderer.invoke("personal-account:invite-friend", sender, email, lang) : undefined,
       discovery: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
       profile: () => ipcRenderer.invoke("personal-account:profile"),

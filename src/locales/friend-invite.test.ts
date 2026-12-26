@@ -59,3 +59,20 @@ it("uses all 69 Messages descriptions, signup actions and optional code labels",
     }
   }
 });
+
+it("uses the same dashboard labels and safe receipt placeholders across every edition", async () => {
+  const {default: reports} = await import("../../cloudflare/startupbot-accounts/referral-dashboard.json");
+  expect(Object.keys(reports)).toEqual(registry.map(row => row.id));
+  for (const {id,strings} of inviteLanguages) {
+    const report = reports[id as keyof typeof reports];
+    expect(report.dashboard, id).toEqual(strings.dashboard);
+    expect(Object.keys(report).sort(), id).toEqual(Object.keys(reports.en).sort());
+    for (const [key, value] of Object.entries(report)) {
+      expect(value.trim(), id).not.toBe("");
+      expect(value, id).not.toMatch(/[<>\p{Cc}\p{Bidi_Control}]/u);
+      expect(value.match(/\{\w+\}/g) ?? [], id).toEqual(key==="subject" ? ["{friend}"] : []);
+    }
+    expect(report.subject, id).toContain("StartupBot");
+    expect(report.freeNote, id).toContain("Free");
+  }
+});

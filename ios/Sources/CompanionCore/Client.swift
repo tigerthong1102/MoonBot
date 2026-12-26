@@ -1124,9 +1124,11 @@ public struct CompanionClient: Sendable {
         public let code: String?
     }
 
-    public func invitationProfile() async throws -> InvitationProfile {
+    public func invitationProfile(locale: String) async throws -> InvitationProfile {
         guard token?.hasPrefix("sb_mobile_") == true else { throw APIError.badURL }
-        return try await send(makeRequest("GET", "/api/friend-invites"), as: InvitationProfile.self)
+        var request = try makeRequest("GET", "/api/friend-invites")
+        request.setValue(locale, forHTTPHeaderField: "X-StartupBot-Invite-Locale")
+        return try await send(request, as: InvitationProfile.self)
     }
 
     public func inviteFriend(sender: String, email: String, lang: String) async throws {

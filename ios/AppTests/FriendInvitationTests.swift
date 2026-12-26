@@ -9,17 +9,18 @@ final class FriendInvitationTests: XCTestCase {
             XCTAssertFalse(row["draftSubject"].isEmpty)
             XCTAssertFalse(row["lookupFailed"].isEmpty)
             XCTAssertNotEqual(row["lookupFailed"], row["failed"])
-            XCTAssertTrue(row.message.hasSuffix(row.download))
+            XCTAssertFalse(row["dashboard"].isEmpty)
+            XCTAssertTrue(row.link(nil).isEmpty)
             let code = "1234567890abcdef01234567"
             XCTAssertTrue(row.message(code).hasSuffix("https://app.startupbot.ai/invite/\(code)/\(row.id)"))
-            XCTAssertEqual(row.link(code + "?x"), row.download)
-            XCTAssertFalse(row.message.contains("@"))
-            XCTAssertFalse(row.message.contains("{"))
+            XCTAssertTrue(row.link(code + "?x").isEmpty)
+            XCTAssertFalse(row.message(code).contains("@"))
+            XCTAssertFalse(row.message(code).contains("{"))
         }
         let vi = try XCTUnwrap(FriendInvitation.resolve("vi_VN"))
         XCTAssertEqual(vi.apps.first, "Zalo")
         XCTAssertEqual(vi["subject"], "Bạn {sender} mời bạn tham gia StartupBot")
-        XCTAssertEqual(FriendInvitation.resolve("zh-Hant-TW")?.download, "https://startupbot.ai/zh-tw/download/")
+        XCTAssertEqual(FriendInvitation.resolve("zh-Hant-TW")?.id, "zh-tw")
         XCTAssertEqual(FriendInvitation.resolve("ps")?.dir, "rtl")
     }
 

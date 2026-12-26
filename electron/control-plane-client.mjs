@@ -458,9 +458,9 @@ export function createControlPlaneClient({
       return user;
     },
 
-    async friendProfile(token) {
+    async friendProfile(token, locale) {
       if (!boundedSecret(token)) throw new ControlPlaneError("signed_out", 401);
-      const { payload } = await request("/v1/friend-referral", { method: "POST", token, body: {} });
+      const { payload } = await request("/v1/friend-referral", { method: "POST", token, body: { locale } });
       return payload;
     },
 

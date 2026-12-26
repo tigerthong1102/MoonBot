@@ -670,7 +670,7 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
     });
     handle("personal-account:open", () => open(true));
     handle("personal-account:state", async () => shared ? (await shared.profile())?.email ?? null : personalAccountEmail(origin()));
-    handle("personal-account:friend-code", (_event, sender) => shared ? shared.friendCode(sender) : null);
+    handle("personal-account:friend-code", (_event, sender, locale) => shared ? shared.friendCode(sender, locale) : null);
     handle("personal-account:invite-friend", (_event, sender, email, lang) => shared ? shared.inviteFriend(sender, email, lang) : 401);
     handle("personal-account:discovery", (_event, body) => shared ? shared.discovery(body) : null);
     handle("personal-account:profile", () => shared ? shared.profile() : personalAccountProfile(origin()));

@@ -1,3 +1,4 @@
+import { notifyInviter } from "./referral-notices";
 import { inviteBinding, joinWrites } from "./referrals";
 import type { ControlPlaneAuth } from "../control-plane/src/auth";
 import { HTTPError, json, readBoundedJSON } from "../control-plane/src/http";
@@ -203,7 +204,7 @@ async function mobileCode(env: Env, ctx: ExecutionContext, body: Body, language:
   return json({ ok: true });
 }
 
-async function signup(req: Request, env: AccountEnv, auth: ControlPlaneAuth, body: Body) {
+async function signup(req: Request, env: AccountEnv, auth: ControlPlaneAuth, body: Body, ctx: ExecutionContext) {
   const { email, password, otp } = body;
   if (!email || !otp || (req.headers.get("x-startupbot-web") === "1" && password === undefined)) badRequest();
   if (password !== undefined) validatePassword(password, email);
@@ -227,6 +228,7 @@ async function signup(req: Request, env: AccountEnv, auth: ControlPlaneAuth, bod
   if (hash && revision) writes.push(credentials(env, userId, hash, revision));
   if (existing && revision) await rotate(env, userId, writes);
   else await commit(env, writes, existing ? [] : await joinWrites(env, req, userId, email, body.ref, row.revision));
+  if (!existing && body.ref) ctx.waitUntil(notifyInviter(env, userId));
   return login(req, env, auth, userId, revision, true);
 }
 
@@ -360,7 +362,7 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
       return json({ success: true });
     }
     case "sign-in/email-otp":
-      return signup(req, env, auth, body);
+      return signup(req, env, auth, body, ctx);
     case "sign-in/email": {
       if (!email) badRequest();
       const account = await passwordMatches(env, email, await security(env, email), password);

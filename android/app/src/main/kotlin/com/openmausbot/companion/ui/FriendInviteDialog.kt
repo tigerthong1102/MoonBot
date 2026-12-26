@@ -47,11 +47,9 @@ internal class Invitation(private val data: JSONObject) {
     operator fun get(key: String): String = data.getJSONObject("strings").getString(key)
     fun matches(code: String) = id == code || data.getString("tag").equals(code, true) ||
         (0 until aliases.length()).any { aliases.getString(it) == code }
-    val download get() = "https://startupbot.ai/" + (if (id == "zh") "zh-cn" else id) + "/download/"
     fun link(code: String?) = if (code != null && code.matches(Regex("[a-f0-9]{24}")))
-        "https://app.startupbot.ai/invite/$code/$id" else download
+        "https://app.startupbot.ai/invite/$code/$id" else ""
     fun message(code: String?) = get("draftSubject") + "\n" + link(code)
-    val message get() = message(null)
 
     companion object {
         private val email = Regex("""(?=.{1,64}@)[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}""")
@@ -78,13 +76,13 @@ internal val invitationPackages = mapOf(
     "WeChat" to "com.tencent.mm",
 )
 
-internal fun Invitation.shareIntent(app: String? = null, code: String? = null) = Intent(Intent.ACTION_SEND).apply {
+internal fun Invitation.shareIntent(app: String? = null, code: String) = Intent(Intent.ACTION_SEND).apply {
     type = "text/plain"
     putExtra(Intent.EXTRA_TEXT, message(code))
     if (app != null) setPackage(invitationPackages.getValue(app))
 }
 
-internal fun Invitation.smsIntent(code: String? = null) = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).putExtra("sms_body", message(code))
+internal fun Invitation.smsIntent(code: String) = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).putExtra("sms_body", message(code))
 
 @Composable
 internal fun InviteFriendsButton(session: Session, connectionId: String?) {
@@ -112,8 +110,8 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
     var result by remember { mutableStateOf("") }
     val guard = remember(connectionId) { connectionId?.let { session.mobileDraftGuard(it) } }
     LaunchedEffect(connectionId, attempt) {
-        val profile = connectionId?.let { session.mobileAccountRequest(it) { client -> client.invitationProfile() } }
-        if (profile != null && Invitation.valid(profile.sender) && ui.link(profile.code) != ui.download) {
+        val profile = connectionId?.let { session.mobileAccountRequest(it) { client -> client.invitationProfile(ui.id) } }
+        if (profile != null && Invitation.valid(profile.sender) && ui.link(profile.code).isNotEmpty()) {
             sender = profile.sender
             referral = profile.code
         }
@@ -130,12 +128,7 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
     fun submit() {
         if (loading || failedLookup || busy || result.isNotEmpty() || !Invitation.valid(email) || error.isNotEmpty()) return
         val from = sender
-        if (from == null || connectionId == null) {
-            val path = "mailto:" + Uri.encode(email, "@") + "?subject=" + Uri.encode(letter["draftSubject"]) +
-                "&body=" + Uri.encode(listOf(letter["intro"], letter["body"], "https://app.startupbot.ai/", letter.download).joinToString("\n\n"))
-            result = if (openInvitation(context, Intent(Intent.ACTION_SENDTO, Uri.parse(path)))) "finish" else "shareFailed"
-            return
-        }
+        if (from == null || connectionId == null || referral == null) return
         busy = true
         scope.launch {
             try {
@@ -193,6 +186,9 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (result == "accepted") {
                     Text(identify("accepted", email))
+                } else if (connectionId == null) {
+                    Text(ui["signedOut"])
+                    ReferralDashboard(ui)
                 } else {
                     Row(
                         Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -214,7 +210,7 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                                 modifier = Modifier.widthIn(max = 104.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             ) {
-                                Text(ui[if (sender == null) "draft" else "send"])
+                                Text(ui["send"])
                             }
                         }
                     }
@@ -224,7 +220,10 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                     if (failedLookup) {
                         Text(ui["lookupFailed"])
                         TextButton(onClick = { loading = true; attempt++ }) { Text(context.getString(R.string.ui_retry)) }
-                    } else if (!loading) ShareInvitation(letter, ui, referral)
+                    } else if (!loading) {
+                        referral?.let { ShareInvitation(letter, ui, it) }
+                        ReferralDashboard(ui)
+                    }
                 }
             }
         },
@@ -259,14 +258,25 @@ private fun openInvitation(context: Context, intent: Intent): Boolean = try {
 }
 
 @Composable
-private fun ShareInvitation(letter: Invitation, ui: Invitation, code: String?) {
+private fun ReferralDashboard(ui: Invitation) {
+    val context = LocalContext.current
+    val url = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account#referrals=" + ui.id
+    var failed by remember { mutableStateOf(false) }
+    TextButton(onClick = { failed = !openInvitation(context, Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
+        Text(ui["dashboard"])
+    }
+    if (failed) Text(ui["shareFailed"])
+}
+
+@Composable
+private fun ShareInvitation(letter: Invitation, ui: Invitation, code: String) {
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var feedback by remember(letter) { mutableStateOf("") }
     val installed = remember(letter) {
         (letter.apps + invitationPackages.keys).distinct()
-            .filter { letter.shareIntent(it).resolveActivity(context.packageManager) != null }
+            .filter { letter.shareIntent(it, code).resolveActivity(context.packageManager) != null }
     }
     fun launch(intent: Intent) {
         feedback = if (openInvitation(context, intent)) "" else ui["shareFailed"]
@@ -275,7 +285,7 @@ private fun ShareInvitation(letter: Invitation, ui: Invitation, code: String?) {
         installed.forEach { app ->
             TextButton(onClick = { launch(letter.shareIntent(app, code)) }) { Text(app) }
         }
-        if (letter.smsIntent().resolveActivity(context.packageManager) != null) {
+        if (letter.smsIntent(code).resolveActivity(context.packageManager) != null) {
             TextButton(onClick = { launch(letter.smsIntent(code)) }) { Text("SMS") }
         }
         TextButton(onClick = { launch(Intent.createChooser(letter.shareIntent(code = code), ui["share"])) }) { Text(ui["share"]) }

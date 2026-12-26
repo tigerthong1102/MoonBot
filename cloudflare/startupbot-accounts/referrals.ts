@@ -4,6 +4,9 @@ export const productionIssuer: string = "https://startupbot-accounts.startupbot-
 export type InviteEnv = Env & {
   STARTUPBOT_REFERRAL_SERVICE_KEY?: string;
   STARTUPBOT_INVITE_GATEWAY_KEY?: string;
+  STARTUPBOT_REFERRAL_ADMIN_ID?: string;
+  STARTUPBOT_FRIEND_REPORT_KEY?: string;
+  STARTUPBOT_FRIEND_REPORT_ORIGIN?: string;
 };
 
 export function serviceKey(expected: string | undefined, received: string | null) {
@@ -18,6 +21,15 @@ export function mailbox(email: string) {
   const [name, host] = normalized.split("@");
   return host === "gmail.com" || host === "googlemail.com"
     ? name.split("+")[0].replaceAll(".", "") + "@gmail.com" : normalized;
+}
+
+// Snapshot only the masked address at signup, never a subsequent address change.
+export function maskedMailbox(email: string) {
+  const [local, domain] = email.toLowerCase().split("@");
+  const name = local.split("+")[0];
+  if (!domain || !/^[a-z0-9.-]+$/.test(domain)) return "•••";
+  const suffix = name.length >= 5 ? name.slice(-2).replace(/[^a-z0-9]/g, "") : "";
+  return "•••" + suffix + "@" + domain;
 }
 
 export async function referralProfile(env: Env, owner: string) {
@@ -47,13 +59,13 @@ export async function joinWrites(env: Env, req: Request, userId: string, email: 
   const recipient = await digest(env, "friend-recipient", mailbox(email));
   const key = await digest(env, "friend-claim", mailbox(email));
   return [
-    env.DB.prepare(`INSERT INTO sb_friend_joins(buyer,code,joined,matchedMail,network,review)
+    env.DB.prepare(`INSERT INTO sb_friend_joins(buyer,code,joined,matchedMail,network,review,masked)
       SELECT ?1,c.code,?2,
         EXISTS(SELECT 1 FROM sb_friend_mail m WHERE m.code=c.code AND m.recipient=?3 AND m.accepted>=?4),
         ?5, CASE WHEN
           EXISTS(SELECT 1 FROM sb_friend_joins WHERE network=?5 AND joined>=?6 LIMIT 1 OFFSET 2)
           OR EXISTS(SELECT 1 FROM sb_friend_joins WHERE code=c.code AND joined>=?6 LIMIT 1 OFFSET 9)
-          THEN 1 ELSE 0 END
+          THEN 1 ELSE 0 END, ?11
       FROM sb_friend_codes c JOIN "user" u ON u.id=c.owner
       WHERE c.code=?7 AND u.id<>?1 AND u.emailVerified=1 AND u.email=?8
       AND NOT EXISTS(SELECT 1 FROM "user" other WHERE other.id<>?1 AND other.emailVerified=1 AND
@@ -61,7 +73,7 @@ export async function joinWrites(env: Env, req: Request, userId: string, email: 
          THEN replace(lower(substr(other.email,1,min(instr(other.email||'+','+'),instr(other.email,'@'))-1)),'.','')||'@gmail.com'
          ELSE lower(other.email) END)=?10)
       AND NOT EXISTS(SELECT 1 FROM sb_friend_claims WHERE mailbox=?9 AND (buyer IS NOT NULL OR expires>?2))`)
-      .bind(userId, now, recipient, now - 30 * day, network, now - 3_600_000, ref, inviter.email, key, mailbox(email)),
+      .bind(userId, now, recipient, now - 30 * day, network, now - 3_600_000, ref, inviter.email, key, mailbox(email), maskedMailbox(email)),
     env.DB.prepare(`INSERT OR REPLACE INTO sb_friend_claims(mailbox,buyer)
       SELECT ?,? FROM sb_friend_joins WHERE buyer=?`).bind(key, userId, userId),
   ];

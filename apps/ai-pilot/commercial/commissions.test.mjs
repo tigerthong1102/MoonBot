@@ -295,3 +295,36 @@ test("retirement excludes approved but unpaid commissions from payout", () => {
     assert.equal(s.get("SELECT state FROM ai_commissions WHERE payment='a0'").state, "withheld");
   }
 });
+
+test("referral reports separate active Ultra, expired access and unrelated buyers", async () => {
+  const { referralReport, checkReportKey } = await import("./referral-report.mjs");
+  const { s } = fixture();
+  try {
+    const code = "ba".repeat(12), member = "cd".repeat(12);
+    const before = Date.now() - 60_000, end = before + 30 * 86_400_000;
+    s.referrals.friends.sync("b", {code:member, invitedBy:code, joined:before-1, review:false}, true);
+    const data = {code, members:[member]};
+    assert.deepEqual(referralReport(s,data), {paid:0,rows:[{plan:"free",commission:"noCommission"}]});
+    s.order("b","ultra");
+    s.run("UPDATE ai_customers SET customer='b' WHERE owner='b'");
+    s.run("UPDATE orders SET session='ultra-payment' WHERE owner='b'");
+    s.grant(s.contract("b"), { payment:"ultra-payment", subscription:"ultra-subscription", plan:"ultra",
+      start:before, end, tax:0, invoice:null, fee:null });
+    s.run("UPDATE ai_contracts SET state='active' WHERE owner='b'");
+    const report = referralReport(s,data);
+    assert.equal(report.paid,1);
+    assert.equal(report.rows[0].plan,"ultra");
+    assert.deepEqual(Object.keys(report.rows[0]).sort(),["commission","plan"]);
+    assert.equal(referralReport(s,{...data,code:"ca".repeat(12)}).rows[0].plan,"free");
+    assert.equal(referralReport(s,data,end).paid,0);
+    assert.equal(referralReport(s,data,end).rows[0].plan,"free");
+    assert.throws(()=>referralReport(s,{...data,members:Array(21).fill(member)}));
+    const key = "k".repeat(32);
+    const headers = {"content-type":"application/json","x-startupbot-friend-report":key};
+    checkReportKey(headers,key);
+    assert.throws(()=>checkReportKey({...headers,cookie:"app=x"},key));
+    assert.throws(()=>checkReportKey({...headers,origin:"https://app.startupbot.ai"},key));
+    assert.throws(()=>checkReportKey(headers,"z".repeat(32)));
+    assert.throws(()=>checkReportKey(headers,undefined));
+  } finally { s.db.close(); }
+});

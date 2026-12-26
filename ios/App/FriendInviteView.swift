@@ -46,13 +46,11 @@ struct FriendInvitation: Decodable, Identifiable {
     }
 
     subscript(_ key: String) -> String { strings[key] ?? "" }
-    var download: String { "https://startupbot.ai/" + (id == "zh" ? "zh-cn" : id) + "/download/" }
     func link(_ code: String?) -> String {
-        guard let code, code.range(of: #"\A[a-f0-9]{24}\z"#, options: .regularExpression) != nil else { return download }
+        guard let code, code.range(of: #"\A[a-f0-9]{24}\z"#, options: .regularExpression) != nil else { return "" }
         return "https://app.startupbot.ai/invite/\(code)/\(id)"
     }
     func message(_ code: String?) -> String { self["draftSubject"] + "\n" + link(code) }
-    var message: String { message(nil) }
 
     static func recipient(selection: String?, ui: Self) -> Self {
         selection.flatMap(resolve) ?? ui
@@ -68,7 +66,6 @@ struct FriendInviteView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
     @Environment(\.layoutDirection) private var direction
-    @Environment(\.openURL) private var openURL
     let ui: FriendInvitation
     let connectionID: String?
     let revision: UUID
@@ -114,13 +111,16 @@ struct FriendInviteView: View {
                 if response == "accepted" {
                     Text(verbatim: identifying("accepted", email))
                     Button { dismiss() } label: { Text(verbatim: ui["done"]) }.buttonStyle(.borderedProminent)
+                } else if connectionID == nil {
+                    Text(verbatim: ui["signedOut"])
+                    dashboard
                 } else {
                     emailForm
                     Divider()
                     if failedLookup {
                         Text(verbatim: ui["lookupFailed"])
                         Button("Retry") { loading = true; attempt += 1 }
-                    } else if !loading { shareOptions }
+                    } else if !loading, referral != nil { shareOptions; dashboard }
                 }
             }.multilineTextAlignment(.center).padding()
         }
@@ -128,9 +128,10 @@ struct FriendInviteView: View {
         .task(id: attempt) {
             defer { if !Task.isCancelled { loading = false } }
             guard let connectionID, trustedAccount else { return }
-            let profile = try? await session.mobileAccountRequest(connectionID: connectionID) { try await $0.invitationProfile() }
+            let locale = ui.id
+            let profile = try? await session.mobileAccountRequest(connectionID: connectionID) { try await $0.invitationProfile(locale: locale) }
             guard !Task.isCancelled, trustedAccount, let profile, let code = profile.code,
-                  letter.link(code) != letter.download, FriendInvitation.valid(profile.sender) else { return }
+                  !letter.link(code).isEmpty, FriendInvitation.valid(profile.sender) else { return }
             sender = profile.sender
             referral = code
         }
@@ -145,7 +146,6 @@ struct FriendInviteView: View {
             Picker(selection: Binding(get: { letter.id }, set: {
                 selected = $0
                 notice = ""
-                if response == "finish" { response = "" }
             })) {
                 ForEach(FriendInvitation.all) { row in Text(verbatim: row.native).tag(row.id) }
             } label: { Text(verbatim: ui["language"]) }
@@ -175,8 +175,6 @@ struct FriendInviteView: View {
                 } label: {
                     if loading || sending {
                         ProgressView().accessibilityLabel(Text(verbatim: ui["sending"]))
-                    } else if sender == nil {
-                        Image(systemName: "envelope").accessibilityLabel(Text(verbatim: ui["draft"]))
                     } else {
                         Text(verbatim: ui["send"]).fixedSize(horizontal: false, vertical: true)
                     }
@@ -187,6 +185,14 @@ struct FriendInviteView: View {
             }
             if !validation.isEmpty || !response.isEmpty {
                 Text(verbatim: validation.isEmpty ? ui[response] : validation).font(.footnote)
+            }
+        }
+    }
+
+    @ViewBuilder private var dashboard: some View {
+        if let url = URL(string: "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account#referrals=" + ui.id) {
+            Link(destination: url) {
+                Label { Text(verbatim: ui["dashboard"]) } icon: { Image(systemName: "chart.bar") }
             }
         }
     }
@@ -215,17 +221,7 @@ struct FriendInviteView: View {
 
     @MainActor private func send() async {
         defer { sending = false }
-        guard let sender, let connectionID else {
-            var url = URLComponents()
-            url.scheme = "mailto"
-            url.path = email
-            url.queryItems = [URLQueryItem(name: "subject", value: letter["draftSubject"]),
-                              URLQueryItem(name: "body", value: [letter["intro"], letter["body"], "https://app.startupbot.ai/", letter.download].joined(separator: "\n\n"))]
-            guard let destination = url.url else { response = "invalid"; return }
-            openURL(destination) { accepted in response = accepted ? "finish" : "shareFailed" }
-            return
-        }
-        guard trustedAccount else { response = "signedOut"; return }
+        guard let sender, let connectionID, referral != nil, trustedAccount else { response = "signedOut"; return }
         do {
             try await session.mobileAccountRequest(connectionID: connectionID) {
                 try await $0.inviteFriend(sender: sender, email: email, lang: letter.id)

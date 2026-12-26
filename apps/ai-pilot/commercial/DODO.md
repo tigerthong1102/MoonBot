@@ -350,3 +350,20 @@ A common network alone is insufficient to decline a referral. Recheck the
 current retained amount before recording an external payment. Reconcile
 recoveries separately. Disabling enrollment leaves existing policy history
 and payment adjustments intact. Leave both databases in place on rollback.
+
+### Private referral status
+
+The account Worker can read the current plan and commission state through
+POST /internal/friend-report. Configure STARTUPBOT_FRIEND_REPORT_KEY separately
+from the profile key on both services. Use a random secret of at least 32
+characters, restrict proxy access to the issuer and never log headers or bodies.
+The endpoint rejects browser origins and cookies and scopes each requested
+member code to the inviter recorded in ai_friend_profiles. It never returns
+buyer IDs, addresses, prices, purchase references or invoice data.
+The account service selects members from verified joins before calling Billing.
+
+An active, unfrozen, unexpired paid period counts toward the paid total.
+A trial or an order alone does not. A past commission can remain pending or
+withheld after access expires. The report does not change terms or issue
+payments. Validate profile synchronization, seller environment, active periods
+and reversals against the private ledger before enabling the report origin.

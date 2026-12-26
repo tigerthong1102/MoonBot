@@ -12,6 +12,7 @@ import { createRequire } from "node:module";
 import { requireDraft } from "./draft-contract.mjs";
 import { checkoutGeneration, checkoutView, paymentReported } from "./unpaid-checkout.mjs";
 import { createServer } from "node:http";
+import { checkReportKey, referralReport } from "./referral-report.mjs";
 import { readFileSync } from "node:fs";
 import { ControlPlaneError, createControlPlaneClient, validDeviceGrant } from "../../../electron/control-plane-client.mjs";
 import { mobileSessions } from "../mobile-sessions.mjs";
@@ -214,7 +215,7 @@ export async function liveAccountServer(s, raw, env, ai, { client, http } = {}) 
   const authority = client ?? createControlPlaneClient({
     baseURL: config.accounts, referralKey: env.STARTUPBOT_REFERRAL_SERVICE_KEY,
   });
-  return { server: createAccount(s, config, payments, ai, authority), payments, owners: config.owners };
+  return { server: createAccount(s, config, payments, ai, authority, env.STARTUPBOT_FRIEND_REPORT_KEY), payments, owners: config.owners };
 }
 
 export function invoiceDownloads() {
@@ -243,6 +244,7 @@ function createAccount(
   billing,
   ai,
   client = createControlPlaneClient({ baseURL: config.accounts }),
+  reportKey,
 ) {
   check(
     new URL(config.origin).protocol === "https:" &&
@@ -402,6 +404,10 @@ function createAccount(
       }
       if (req.method === "GET" && path === "/health") return json({ ok: true, environment: s.environment });
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
+      if (path === "/internal/friend-report") {
+        checkReportKey(req.headers, reportKey);
+        return json(referralReport(s, JSON.parse((await bytes(req)).toString("utf8"))));
+      }
       if (path === "/webhooks/payos" && billing.payos?.api) {
         await vn.webhook(JSON.parse((await bytes(req)).toString("utf8")));
         return json({ ok: true });

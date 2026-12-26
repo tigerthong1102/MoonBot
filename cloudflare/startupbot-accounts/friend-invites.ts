@@ -1,3 +1,5 @@
+import { preferLanguage } from "./referral-notices";
+import { invitationQR } from "./invite-qr";
 import { renderInvitation } from "../control-plane/src/invitation-template";
 import referralText from "./referral-text.json";
 import { mailbox, referralProfile, serviceKey, productionIssuer, type InviteEnv } from "./referrals";
@@ -19,12 +21,13 @@ async function invitation(env: Env, sender: string, to: string, recipient: strin
   const signature = await digest(env, "friend-stop", recipient);
   const fragment = new URLSearchParams({ recipient, signature });
   const unsubscribe = env.BETTER_AUTH_URL + stopPath + "?lang=" + lang + "#" + fragment;
+  const open = env.BETTER_AUTH_URL === productionIssuer ? friendLink(lang, code)
+    : env.BETTER_AUTH_URL + "/account#ref=" + code + "&lang=" + lang;
   const { hint, join } = referralText[lang];
   return {
     ...renderInvitation({
       email: to, language: lang, subject, heading: subject, hint, action: join,
-      open: env.BETTER_AUTH_URL === productionIssuer ? friendLink(lang, code)
-        : env.BETTER_AUTH_URL + "/account#ref=" + code + "&lang=" + lang,
+      open, signupQR: invitationQR(open),
       stop: strings.stop, unsubscribe,
     }),
     replyTo: sender, from: { email: env.EMAIL_FROM, name: "StartupBot" },
@@ -43,9 +46,14 @@ export async function inviteFriend(req: Request, env: InviteEnv, auth: ControlPl
     // Existing clients build public links on app.startupbot.ai. Never issue a
     // shareable production link to a code that exists only on another issuer.
     if (env.BETTER_AUTH_URL !== productionIssuer) return errorResponse(503, "invite_unavailable");
-    if (!sender || !body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length)
+    if (!sender || !body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some(k => k !== "locale"))
       return errorResponse(400, "invalid_request");
     const { code } = await referralProfile(env, session.user.id);
+    const locale = (body as {locale?:unknown}).locale;
+    if (locale !== undefined) {
+      if (typeof locale !== "string" || inviteEdition(locale).id !== locale) return errorResponse(400,"invalid_request");
+      await preferLanguage(env.DB, code, locale, true);
+    }
     return json({ sender, code });
   }
   if (!body || typeof body !== "object" || Array.isArray(body) ||
@@ -69,6 +77,7 @@ export async function inviteFriend(req: Request, env: InviteEnv, auth: ControlPl
     try {
       if (await env.DB.prepare("SELECT 1 FROM sb_friend_invite_stops WHERE recipient=?").bind(recipient).first()) return;
       const { code } = await referralProfile(env, session.user.id);
+      await preferLanguage(env.DB, code, inviteEdition(req.headers.get("x-inbox-language") ?? lang).id);
       await env.EMAIL.send(await invitation(env, sender, email, recipient, lang, code));
       await env.DB.prepare("INSERT INTO sb_friend_mail(code,recipient,accepted) VALUES(?,?,?)")
         .bind(code, recipient, Date.now()).run();

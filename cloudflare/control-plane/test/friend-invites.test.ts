@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
 import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { notifyInviter } from "../../startupbot-accounts/referral-notices";
+import { joinWrites, inviteBinding, referralProfile } from "../../startupbot-accounts/referrals";
 import { beforeAll, beforeEach, expect, it } from "vitest";
 import worker from "../../startupbot-accounts";
 import { createAuth } from "../src/auth";
@@ -28,7 +30,7 @@ async function login(email: string, name = "Hà Nguyễn") {
   const user = await internalAdapter.createUser({ email, emailVerified: true, name, image: null }, { method: "email-otp" });
   const response = await issueSession(new Request(origin), auth, user.id);
   await waitOnExecutionContext(ctx);
-  return { cookie: response.headers.get("set-cookie")!.split(";")[0], authorization: "Bearer " + response.headers.get("set-auth-token") };
+  return { id:user.id, cookie: response.headers.get("set-cookie")!.split(";")[0], authorization: "Bearer " + response.headers.get("set-auth-token") };
 }
 
 async function request(path: string, headers: Record<string, string>, body?: string, mail = EMAIL) {
@@ -57,7 +59,8 @@ it("delivers separate localized invitations in both directions without account o
     expect(mail.from).toEqual({ name: "StartupBot", email: env.EMAIL_FROM });
     for (const part of [mail.html, mail.text]) {
       expect(part).toContain(from);
-      expect(part).toContain(`https://startupbot.ai/${lang}/download/`);
+      expect(part).toMatch(new RegExp("https://app.startupbot.ai/invite/[a-f0-9]{24}/" + lang));
+      expect(part).not.toContain("/download/");
       expect(part).not.toContain(to);
       expect(part).not.toMatch(/Private Name|\/account#|\/rooms|password|token=/i);
     }
@@ -82,7 +85,7 @@ it("renders Pashto with RTL mail and an RTL opt-out page", async () => {
   const message = outbox[0];
   expect(message.subject).toContain(`\u2068${alice}\u2069`);
   expect(message.html).toContain('lang="ps" dir="rtl"');
-  expect(message.text).toContain("https://startupbot.ai/ps/download/");
+  expect(message.text).toMatch(/\/invite\/[a-f0-9]{24}\/ps/);
   const url = new URL(message.text.split("\n").at(-1)!);
   expect(await (await request(url.pathname + url.search, {})).text()).toContain('lang="ps" dir="rtl"');
 });
@@ -163,11 +166,12 @@ it("shares one public code across clients and keeps attribution out of ordinary 
     expect(part).toContain("https://app.startupbot.ai/invite/" + profile.code + "/vi");
     expect(part).toContain("Tham gia StartupBot");
     expect(part).toContain("Build Your AI Team");
-    expect(part).toContain("https://apps.apple.com/app/startupbot/id6846740770");
+    expect(part).not.toContain("apps.apple.com");
+    expect(part).not.toContain("/download/");
     expect(part).not.toMatch(/#contact=|conversation\/|Tham gia cuộc trò chuyện|chia sẻ ghi chú cuộc họp/);
   }
   expect(outbox[0].html).toContain('src="cid:startupbot-logo"');
-  expect(outbox[0].html).toContain('src="cid:startupbot-ios"');
+  expect(outbox[0].html).toContain('src="cid:startupbot-invite"');
   expect(await env.DB.prepare("SELECT count(*) n FROM sb_friend_mail WHERE code=?").bind(profile.code).first("n")).toBe(1);
   expect(await env.DB.prepare("SELECT count(*) n FROM sb_friend_joins").first("n")).toBe(0);
 });
@@ -198,4 +202,54 @@ it("only a trusted gateway can scope the IP limit to a mobile peer", async () =>
   const clientBucket = await digest(env, "limit", "friend-ip", "mobile:" + peer);
   expect(await env.DB.prepare("SELECT attempts FROM sb_auth_limit WHERE bucket=?").bind(clientBucket).first("attempts")).toBe(1);
   expect(outbox).toHaveLength(1);
+});
+
+it("counts a landing separately, masks the signup and claims a single invitation receipt", async () => {
+  const owner = await login(alice);
+  const {code} = await referralProfile(fixtureEnv,owner.id);
+  const profile = await request("/v1/friend-referral",{cookie:owner.cookie},JSON.stringify({locale:"vi"}));
+  expect(profile.status).toBe(200);
+  expect(await env.DB.prepare("SELECT language FROM sb_friend_activity WHERE code=?").bind(code).first("language")).toBe("vi");
+  const person = await login("testing+tag@example.test");
+  const headers = {cookie:owner.cookie,"x-startupbot-web":"1"};
+  const call = (data: object) => request("/v1/referrals",headers,JSON.stringify({account:owner.id,lang:"vi",...data}));
+  expect((await call({action:"visit",code})).status).toBe(200);
+  expect((await call({action:"directory"})).status).toBe(403);
+  expect((await call({action:"report",account:person.id})).status).toBe(409);
+  expect((await call({action:"report",code})).status).toBe(403);
+  expect(await (await call({action:"report"})).json()).toMatchObject({totals:{visits:1,joins:0,paid:0}});
+  const join = await joinWrites(fixtureEnv,new Request(origin),person.id,"testing+tag@example.test",
+    code,await inviteBinding(fixtureEnv,code));
+  await env.DB.batch(join);
+  const workerEnv = {...fixtureEnv,EMAIL};
+  await Promise.all([notifyInviter(workerEnv,person.id),notifyInviter(workerEnv,person.id)]);
+  expect(outbox).toHaveLength(1);
+  expect(outbox[0].subject).toBe("•••ng@example.test đã nhận lời mời tham gia StartupBot của bạn");
+  expect(JSON.stringify(outbox[0])).not.toContain("testing");
+  const report = await call({action:"report"});
+  expect(report.headers.get("cache-control")).toContain("no-store");
+  const data = await report.json();
+  expect(data).toMatchObject({totals:{visits:1,joins:1,paid:null},
+    rows:[{masked:"•••ng@example.test",plan:null,commission:null}]});
+  expect(JSON.stringify(data)).not.toContain(person.id);
+  expect(JSON.stringify(data)).not.toContain("testing+tag");
+  expect((await call({action:"notify",enabled:false})).status).toBe(200);
+  const third = await login("third@example.test");
+  await env.DB.batch(await joinWrites(fixtureEnv,new Request(origin),third.id,"third@example.test",
+    code,await inviteBinding(fixtureEnv,code)));
+  await notifyInviter(workerEnv,third.id);
+  expect(outbox).toHaveLength(1);
+  expect(await (await call({action:"report"})).json()).toMatchObject({notify:false,totals:{joins:2}});
+
+  await env.DB.prepare("INSERT INTO sb_security(userId,password,revision,totp) VALUES(?,?,?,?)")
+    .bind(owner.id,"test","fixture","test").run();
+  const ctx = createExecutionContext();
+  const directory = await worker.fetch(new Request(origin + "/v1/referrals",{
+    method:"POST",headers:{...headers,origin,"content-type":"application/json"},
+    body:JSON.stringify({action:"directory",account:owner.id}),
+  }),{...workerEnv,STARTUPBOT_REFERRAL_ADMIN_ID:owner.id},ctx);
+  await waitOnExecutionContext(ctx);
+  const summary = await directory.json();
+  expect(summary).toMatchObject({rows:[{code,visits:1,joins:2}],totals:{visits:1,joins:2}});
+  expect(JSON.stringify(summary)).not.toContain(alice);
 });

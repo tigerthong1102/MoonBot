@@ -111,13 +111,14 @@ expires topic counters and replaces the internal editorial briefing. See the
 
 The desktop and web profile menus and native mobile settings let users invite
 a friend to try StartupBot. Authenticated invitations use the Messages email
-template, logo, QR, product copy and platform links. The primary action opens
-a signup form via app.startupbot.ai. A link preview has no side effects. It creates no account, team membership, room invitation,
+template, logo and product copy. The action, platform links, plain-text links and
+locally generated QR all open the same attributed signup via app.startupbot.ai.
+The opt-out link stays separate. A link preview creates no account, team membership, room invitation,
 plan or marketing subscription. The subject identifies the sender by their
 verified email address because anyone can choose a profile name at signup.
-Replies go to that address. Without a shared account, the app
-offers a draft for the user's mail client and a public link to copy. It never
-opens a draft as a retry for a failed or uncertain service request.
+Replies go to that address. Invite actions require a verified shared account.
+Signed-out users can open the account page to sign in. If a code lookup fails,
+the dialog offers a retry and cannot share an untracked download link or mail draft.
 
 All clients use the same offline invitation catalog in
 `shared/friend-invites/invitations.json`. After editing this file, copy it to
@@ -133,7 +134,7 @@ copies the public invitation for pasting and can open Zalo or Messenger.
 SMS uses the phone's composer. No contact list, number or destination is
 sent to the invitation service by these sharing actions.
 
-Apply standalone migrations 0028 and 0029 after 0027 before enabling the account Worker.
+Apply standalone migrations 0028, 0029 and 0030 in order after 0027 before enabling the account Worker.
 Keep the issuer and signing secret stable. Confirm the configured sender can
 send to the intended recipients, accept replies at the verified user's address
 via Reply-To, and leave enough provider capacity for authentication email.
@@ -141,10 +142,11 @@ Deploy the browser /invite/ redirect first, then the account service, billing,
 mobile gateway and clients. Verify the old issuer handles unknown fragments as
 a regular account page during the transition. The proxy and gateway forward the authenticated account to the
 same issuer. The mobile client checks the active account before sending.
-Configure two independent random secrets of at least 32 characters per environment.
+Configure three independent random secrets of at least 32 characters per environment.
 Share STARTUPBOT_REFERRAL_SERVICE_KEY only between the account Worker and Billing.
 Share STARTUPBOT_INVITE_GATEWAY_KEY only between the Worker and mobile gateway.
-Keep both out of browser and app builds, logs and metrics. The gateway uses a keyed
+Share STARTUPBOT_FRIEND_REPORT_KEY only between the Worker and Billing.
+Keep all three out of browser and app builds, logs and metrics. The gateway uses a keyed
 digest of the client IP. With a reverse proxy, set promotionProxy to 127.0.0.1
 and have that loopback proxy overwrite X-Real-IP with the actual client address.
 Without a valid gateway secret the Worker limits the connecting IP, which could
@@ -166,11 +168,55 @@ Run `node --experimental-strip-types scripts/smoke-friend-invites.mjs` from
 the repository root with the pinned dependencies and OpenSSL installed.
 The smoke uses disposable D1 data, two email-code signups, the desktop
 account client, a loopback SMTP server with STARTTLS, MIME parsing, replies
-in both directions and duplicate checks. It never delivers external mail.
+in both directions, a masked acceptance receipt, private reporting, purchase and refund checks. It never delivers external mail.
 Only the production issuer exposes share codes for the app.startupbot.ai redirect.
 Other issuers link directly to their own signup page in email and disable public
 link lookup. On staging use two controlled mailboxes to check provider acceptance,
 placement, replies and opt-out separately before enabling public delivery.
+
+### Referral dashboard
+
+Open **Invite friends → My referrals** or **Account → My referrals**. The account
+page requires its own authenticated browser session. No login token or account
+identifier travels in dashboard links. A new signup sees a notice at the
+optional code field about sharing their masked address and current plan.
+The app locale selects the inviter’s report and receipt language independently
+of the language selected for a friend. The account page supports the same 69
+editions for this report. The recipient can remove the code before requesting
+the OTP.
+
+The read-only report and mail preference use POST /v1/referrals and the
+issuer session. Only a configured STARTUPBOT_REFERRAL_ADMIN_ID matching a
+verified, non-device session less than ten minutes old with TOTP enabled
+can open **All referrals** and inspect another code. Configure the immutable
+issuer account ID privately. No client flag grants admin privileges.
+The directory shows accepted mail, link visits and verified signups by code.
+Select a code for active plan counts and the commission status of each join.
+Review suspicious traffic and payments in the existing billing admin queue.
+
+The account page records a foreground invitation landing only on an explicit
+referral fragment, with a rate limit and browser tracking opt-outs. A restored
+form or a redirect alone records no visit. These are approximate landing counts,
+not unique users. They never affect eligibility. No external analytics receive
+the code or the visit. The signup snapshot retains at most two trailing ASCII
+characters of a sufficiently long mailbox name, omits plus tags and includes
+the domain. The dashboard and receipts use this masked value. Account deletion
+removes the corresponding membership row.
+
+A new verified join is the only notification trigger. A conditional write
+claims it before sending. The daily job handles unclaimed recent entries
+without replaying an uncertain send. The inviter can disable future notices
+on the dashboard. Check counts by notice status when diagnosing delivery.
+Provider acceptance does not guarantee placement in the inbox.
+
+Set STARTUPBOT_FRIEND_REPORT_ORIGIN on the account Worker to the configured
+HTTPS billing subdomain of startupbot.ai, with no path. Use a separate origin
+and keys for staging. The Worker asks the private billing endpoint for public
+member codes selected from its own database in groups of 20. Missing, invalid
+or timed-out responses leave the plan and commission unavailable. Before
+rollout test Free, active Plus and Ultra, refunds, expired subscriptions and
+cross-account access with controlled accounts. Revoke the report key to
+disable commercial data while retaining tracking and access to invite links.
 
 ### Referral attribution and private reporting
 

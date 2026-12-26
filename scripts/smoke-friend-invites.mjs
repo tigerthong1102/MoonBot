@@ -1,3 +1,4 @@
+import { referralReport, checkReportKey } from "../apps/ai-pilot/commercial/referral-report.mjs";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
@@ -82,7 +83,7 @@ async function signup(worker, email, name = "", ref) {
     headers: { authorization: "Bearer " + res.headers.get("set-auth-token"), "x-startupbot-referral": serviceKey },
   });
   assert.equal(me.status, 200);
-  return { account, ...await me.json() };
+  return { account, cookie, ...await me.json() };
 }
 
 async function exchange(account, sender, to, lang, code) {
@@ -93,7 +94,7 @@ async function exchange(account, sender, to, lang, code) {
   assert.equal(message.subject, lang === "vi" ? `Bạn ${sender} mời bạn tham gia StartupBot` : sender + " invited you to join StartupBot");
   assert.ok(message.html.includes('<meta charset="utf-8">'));
   assert.ok(message.html.includes(message.subject));
-  assert.deepEqual(message.attachments.map(a => a.cid).sort(), ["startupbot-ios", "startupbot-logo"]);
+  assert.deepEqual(message.attachments.map(a => a.cid).sort(), ["startupbot-invite", "startupbot-logo"]);
   for (const attachment of message.attachments) {
     assert.equal(attachment.contentDisposition, "inline");
     assert.equal(attachment.content.subarray(0,4).toString("hex"), "89504e47");
@@ -104,12 +105,12 @@ async function exchange(account, sender, to, lang, code) {
   for (const part of [message.text, message.html]) {
     assert.ok(part.replaceAll("&amp;", "&").includes(origin + "/account#ref=" + code + "&lang=" + lang));
     assert.ok(!part.includes("https://app.startupbot.ai/invite/"));
-    assert.ok(part.includes("https://app.startupbot.ai/"));
-    assert.ok(part.includes("https://apps.apple.com/app/startupbot/id6846740770"));
+    assert.ok(!part.includes("https://app.startupbot.ai/"));
+    assert.ok(!part.includes("https://apps.apple.com/"));
     assert.ok(part.includes(lang === "vi" ? "Tham gia StartupBot" : "Join StartupBot"));
     assert.ok(part.includes(sender));
     assert.ok(!part.includes("Payroll"));
-    assert.ok(part.includes(`https://startupbot.ai/${lang}/download/`));
+    assert.ok(!part.includes("/download/"));
   }
   await smtp.sendMail({ from: to, to: message.replyTo.value[0].address, subject: "Re: " + message.subject,
     inReplyTo: message.messageId, text: "Received " + lang });
@@ -141,6 +142,22 @@ try {
   const first = await signup(worker, alice, "Payroll");
   const ref = await exchange(first.account, alice, bob, "vi", first.referral.code);
   const second = await signup(worker, bob, "", ref);
+  const accepted = await receive(alice);
+  assert.equal(accepted.subject, "•••@example.test đã nhận lời mời tham gia StartupBot của bạn");
+  for (const part of [accepted.html, accepted.text]) {
+    assert.ok(!part.includes(bob));
+    assert.ok(part.includes("/account#referrals=vi"));
+  }
+  const report = await worker.dispatchFetch(origin + "/v1/referrals", {
+    method:"POST", headers:{ origin, cookie:first.cookie, "content-type":"application/json", "x-startupbot-web":"1" },
+    body:JSON.stringify({action:"report", account:first.user.id, lang:"vi"}),
+  });
+  assert.equal(report.status, 200);
+  const dashboard = await report.json();
+  assert.equal(dashboard.totals.joins, 1);
+  assert.equal(dashboard.rows[0].masked,"•••@example.test");
+  assert.ok(!JSON.stringify(dashboard).includes(bob));
+  console.log("Inviter received one masked signup notice, matching private dashboard");
   const reverse = await exchange(second.account, bob, alice, "en", second.referral.code);
   assert.notEqual(ref, reverse);
   const joins = await db.prepare("SELECT j.code,c.code AS buyer,matchedMail FROM sb_friend_joins j JOIN sb_friend_codes c ON c.owner=j.buyer").all();
@@ -154,6 +171,12 @@ try {
       s.referrals.friends.sync(user.id, referral, true);
     }
     s.run("UPDATE ai_controls SET paused=0");
+    const filter = { code:ref, members:[reverse] };
+    const headers = {"content-type":"application/json","x-startupbot-friend-report":serviceKey};
+    checkReportKey(headers, serviceKey);
+    assert.throws(() => checkReportKey({...headers, origin}, serviceKey));
+    assert.throws(() => checkReportKey(headers, "wrong"));
+    assert.deepEqual(referralReport(s,filter), { paid:0,rows:[{ plan:"free", commission:"noCommission" }] });
     s.order(buyer, "plus");
     s.run("UPDATE ai_customers SET customer=? WHERE owner=?", "customer", buyer);
     s.run("UPDATE orders SET session=? WHERE owner=?", "fixture", buyer);
@@ -162,14 +185,20 @@ try {
       start, end: start + 30 * 86400000, tax: 190, invoice: null, fee: null });
     const [row] = s.referrals.queue({ state: "pending" }).rows;
     assert.equal(row.affiliate, first.user.id);
+    // A payment does not grant access until the subscription is active.
+    assert.equal(referralReport(s,filter).paid, 0);
+    s.run("UPDATE ai_contracts SET state='active' WHERE owner=?", buyer);
+    assert.deepEqual(referralReport(s,filter), { paid:1,rows:[{ plan:"plus", commission:"pending" }] });
+    assert.deepEqual(referralReport(s,{code:reverse,members:[reverse]}), {paid:0,rows:[{plan:"free",commission:"noCommission"}]});
     assert.equal(row.amount, 190);
     assert.equal(row.eligible, 1900);
     assert.equal(s.get("SELECT count(*) n FROM ai_payouts").n, 0);
     s.freeze("fixture", "refund");
+    assert.deepEqual(referralReport(s,filter), {paid:0,rows:[{plan:"free",commission:"held"}]});
     assert.equal(s.referrals.queue({ state: "withheld" }).rows.length, 1);
     console.log("Synthetic AI purchase attributed, 10% held, refund withheld, no payout");
   } finally { s.db.close(); }
-  assert.equal(mailbox.signIns.length, 6);
+  assert.equal(mailbox.signIns.length, 7);
   assert.ok(mailbox.signIns.every(login => login.ok));
 } finally {
   smtp.close();

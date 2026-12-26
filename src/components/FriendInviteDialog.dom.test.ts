@@ -5,7 +5,7 @@ import { beforeEach, afterEach, vi, it, expect } from "vitest";
 import { bindBrowserSession } from "@/lib/relay-server";
 import { FriendInviteDialog } from "./FriendInviteDialog";
 import { loadLocale, setLocale } from "@/lib/i18n";
-import { friendAddress, friendDownloadUrl, inviteEdition } from "../../shared/friend-invite";
+import { friendAddress, friendDownloadUrl, friendLink, inviteEdition } from "../../shared/friend-invite";
 
 const sender = "owner@example.test";
 const send = vi.fn(), close = vi.fn(), openExternal = vi.fn();
@@ -77,19 +77,14 @@ it.each([401, 429, 503])("keeps the address after %i and never falls back to a s
   expect(submit.disabled).toBe(false);
 });
 
-it("opens a localized one-address draft without pretending it was sent", async () => {
+it("requires an account instead of sending a draft without attribution", async () => {
   await loadLocale("vi");
-  const { submit, type } = await show(null);
-  type("a+b@example.test");
-  await act(async () => submit.click());
-  const url = new URL(openExternal.mock.calls[0][0]);
-  expect(url.protocol).toBe("mailto:");
-  expect(decodeURIComponent(url.pathname)).toBe("a+b@example.test");
-  expect([...url.searchParams.keys()]).toEqual(["subject", "body"]);
-  expect(url.searchParams.get("subject")).toContain("StartupBot");
-  expect(url.searchParams.get("body")).toContain(inviteEdition("vi").strings.body);
-  expect(url.searchParams.get("body")).toContain("https://startupbot.ai/vi/download/");
-  expect(document.body.textContent).toContain("Hãy gửi thư nháp");
+  await show(null);
+  expect(document.body.textContent).toContain(inviteEdition("vi").strings.signedOut);
+  expect(document.querySelector("input")).toBeNull();
+  expect(document.body.textContent).not.toContain(inviteEdition("vi").strings.copy);
+  await act(async () => button(inviteEdition("vi").strings.dashboard).click());
+  expect(openExternal).toHaveBeenCalledWith("https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account#referrals=vi");
   expect(send).not.toHaveBeenCalled();
 });
 
@@ -174,6 +169,7 @@ it("uses the same browser session on app.startupbot.ai for the referral link and
     const { type, submit } = await show();
     await act(async () => {});
     await act(async () => button(inviteEdition("vi").strings.copy).click());
+    expect(new Headers(api.mock.calls[0][1].headers).get("x-startupbot-invite-locale")).toBe("vi");
     expect(copy).toHaveBeenCalledWith("https://app.startupbot.ai/invite/" + code + "/vi");
     type("recipient@example.test");
     await act(async () => submit.click());
@@ -197,25 +193,25 @@ it("copies only the verified public referral link in the selected language", asy
   await show();
   selectLanguage("vi");
   await act(async () => button("Zalo").click());
-  expect(friendCode).toHaveBeenCalledWith(sender);
+  expect(friendCode).toHaveBeenCalledWith(sender, "en");
   expect(copy).toHaveBeenCalledWith("Cùng mình dùng thử StartupBot nhé\nhttps://app.startupbot.ai/invite/abcd1234abcd1234abcd1234/vi");
 });
 
 it("keeps sharing separate from email, prioritizes Zalo and opens only public links", async () => {
   const copyText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
-  const { type } = await show(null);
+  const { type } = await show();
   type("private@example.test");
   selectLanguage("vi");
   expect(document.querySelector("bdi")!.textContent).toBe("Zalo");
   await act(async () => button("Zalo").click());
-  expect(copyText).toHaveBeenCalledWith("Cùng mình dùng thử StartupBot nhé\nhttps://startupbot.ai/vi/download/");
+  expect(copyText).toHaveBeenCalledWith("Cùng mình dùng thử StartupBot nhé\nhttps://app.startupbot.ai/invite/bcbcbcbcbcbcbcbcbcbcbcbc/vi");
   expect(openExternal).toHaveBeenCalledWith("https://chat.zalo.me/");
   for (const [lang, app, host] of [["ja", "LINE", "line.me"], ["es", "WhatsApp", "wa.me"]] as const) {
     selectLanguage(lang);
     await act(async () => button(app).click());
     const link = new URL(openExternal.mock.calls.at(-1)![0]);
     expect(link.hostname).toBe(host);
-    expect(link.searchParams.get("text")).toContain(friendDownloadUrl(lang));
+    expect(link.searchParams.get("text")).toContain(friendLink(lang,"bc".repeat(12)));
     expect(link.searchParams.get("text")).not.toContain("@");
   }
   expect(send).not.toHaveBeenCalled();
@@ -225,10 +221,10 @@ it("uses the system share sheet without sending on cancellation", async () => {
   const share = vi.fn().mockRejectedValue(new DOMException("Canceled", "AbortError"));
   Object.defineProperty(navigator, "share", { value: share, configurable: true });
   try {
-    (await show(null)).type("friend@example.test");
+    (await show()).type("friend@example.test");
     selectLanguage("ko");
     await act(async () => button("KakaoTalk").click());
-    expect(share).toHaveBeenCalledExactlyOnceWith({ text: expect.stringContaining(friendDownloadUrl("ko")) });
+    expect(share).toHaveBeenCalledExactlyOnceWith({ text: expect.stringContaining(friendLink("ko","bc".repeat(12))) });
     expect(openExternal).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   } finally {

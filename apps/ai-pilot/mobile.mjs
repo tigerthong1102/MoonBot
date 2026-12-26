@@ -442,7 +442,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       }
       if (companion && path === "/api/friend-invites" && !settings.reviewAccounts) {
         if (method === "GET") {
-          const profile = await accounts.friendProfile(session.token);
+          const profile = await accounts.friendProfile(session.token, req.headers["x-startupbot-invite-locale"]);
           requireCurrentSession();
           if (profile.sender !== user.email || !/^[a-f0-9]{24}$/.test(profile.code)) throw new Fault(503, "invite_unavailable");
           return json(200, { sender: user.email, code: profile.code });

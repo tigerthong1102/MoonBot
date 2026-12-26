@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Globe, Link2, X } from "lucide-react";
+import { Check, Globe, Link2, Mail, X } from "lucide-react";
 import { friendAddress, friendDownloadUrl, friendInviteResult, inviteEdition, inviteLanguages, type FriendInviteResult } from "../../shared/friend-invite";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { openExternalLink } from "@/lib/app-links";
@@ -70,12 +70,20 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
       onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
       <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="invite-friend-title"
         className="ui-modal relative max-h-full w-full max-w-[460px] overflow-y-auto text-center text-ink outline-none">
-        <div className="flex h-32 items-center justify-center bg-linear-to-br from-accent/40 via-accent/20 to-raised">
+        <header className="relative flex h-32 items-center justify-center bg-linear-to-br from-accent/40 via-accent/20 to-raised">
+          {!accepted && <label className="absolute left-2 top-2 flex size-11 items-center justify-center rounded-full bg-raised/65 text-ink hover:bg-raised focus-within:ring-2 focus-within:ring-focus">
+            <Globe size={20} aria-hidden="true" />
+            <select name="recipientLanguage" aria-label={t.language} title={letter.native}
+              disabled={busy} value={letter.id} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              onChange={e => { setLanguage(e.target.value); if (result === "draft") setResult(null); }}>
+              {inviteLanguages.map(({ id, native, tag, dir }) => <option key={id} value={id} lang={tag} dir={dir}>{native}</option>)}
+            </select>
+          </label>}
           <img src="/startupbot-icon-192.png" alt="" width={80} height={80} />
-          <button type="button" className="ui-icon-button absolute end-3 top-3" aria-label={t.close} onClick={close}>
+          <button type="button" className="ui-icon-button absolute right-2 top-2 size-11 rounded-full bg-raised/65 text-ink hover:bg-raised" aria-label={t.close} onClick={close}>
             <X size={18} aria-hidden="true" />
           </button>
-        </div>
+        </header>
         <div className="flex flex-col gap-4 px-5 py-6 [overflow-wrap:anywhere] sm:px-8">
           <h2 id="invite-friend-title" className="text-[20px] font-semibold tracking-[-0.01em] text-balance">{t.title}</h2>
           {accepted ? <>
@@ -83,31 +91,25 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
             <button ref={done} type="button" onClick={close} className="ui-button ui-button-primary ui-button-pill ui-button-lg min-w-20 self-center">{t.done}</button>
           </> : <form className="flex flex-col gap-3" noValidate onSubmit={e => { e.preventDefault(); void send(); }}>
             <p lang={letter.tag} dir={letter.dir} className="text-[14px] leading-5 text-pretty text-ink-secondary">{letter.strings.body}</p>
-            <div className="flex items-center gap-1">
+            <div dir="ltr" className="flex items-center gap-2">
               <input ref={input} type="email" dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
                 aria-label={t.email} placeholder={t.email} aria-describedby={sender || error || result === "draft" ? "invite-friend-note" : undefined}
                 aria-invalid={Boolean(invalid || self)} value={address} readOnly={busy} onBlur={() => setTouched(true)}
                 onChange={e => { setAddress(e.target.value); setTouched(false); setResult(null); }}
                 className="min-h-11 min-w-0 flex-1 rounded-lg border border-hairline bg-inset px-3 text-[16px] placeholder:text-ink-tertiary focus:border-focus" />
-              <label className="relative flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-raised focus-within:ring-2 focus-within:ring-focus">
-                <Globe size={20} aria-hidden="true" />
-                <select name="recipientLanguage" aria-label={t.language} title={letter.native}
-                  disabled={busy} value={letter.id} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                  onChange={e => { setLanguage(e.target.value); if (result === "draft") setResult(null); }}>
-                  {inviteLanguages.map(({ id, native, tag, dir }) => <option key={id} value={id} lang={tag} dir={dir}>{native}</option>)}
-                </select>
-              </label>
+              <button type="submit" disabled={!email || !!self || !!result} dir={ui.dir} title={sender ? undefined : t.draft}
+                className="ui-button ui-button-primary ui-button-pill min-h-11 min-w-11 max-w-[42%] shrink-0 whitespace-normal sm:px-5">
+                {busy ? t.sending : sender ? t.send : <>
+                  <Mail size={18} aria-hidden="true" className="sm:hidden" />
+                  <span className="sr-only sm:not-sr-only">{t.draft}</span>
+                </>}
+              </button>
             </div>
             {(sender || error || result === "draft") && <div id="invite-friend-note" className="text-[13px] leading-5 text-ink-secondary">
               {sender && <p>{t.disclosure.replace("{email}", () => isolateLtr(sender))}</p>}
               <p role="status" className={error ? "text-danger" : undefined}>{error ?? (result === "draft" ? t.finish : null)}</p>
             </div>}
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <CopyLink key={letter.id} lang={letter.id} />
-              <button type="submit" disabled={!email || !!self || !!result} className="ui-button ui-button-primary ui-button-pill ui-button-lg min-w-20 max-w-full whitespace-normal">
-                {busy ? t.sending : sender ? t.send : t.draft}
-              </button>
-            </div>
+            <CopyLink key={letter.id} lang={letter.id} />
             <InviteSharing key={letter.id} lang={letter.id} />
           </form>}
         </div>
@@ -119,7 +121,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
 function CopyLink({ lang }: { lang: string }) {
   const { state, copy } = useCopyFeedback(friendDownloadUrl(lang));
   const t = inviteEdition(activeLocale()).strings;
-  return <button type="button" onClick={copy} className="ui-button ui-button-ghost ui-button-pill max-w-full whitespace-normal">
+  return <button type="button" onClick={copy} className="ui-button ui-button-ghost ui-button-pill max-w-full self-center whitespace-normal">
     {state === "copied" ? <Check size={16} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
     <span aria-live="polite">{state === "copied" ? t.copied : state === "failed" ? t.copyFailed : t.copy}</span>
   </button>;

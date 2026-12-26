@@ -106,8 +106,11 @@ const button = (label: string) => [...document.querySelectorAll("button")].find(
 
 it("uses the current app language and keeps an optional globe choice while typing", async () => {
   await loadLocale("vi");
-  const { type, submit } = show();
+  const { type, submit, input } = show();
   const picker = document.querySelector<HTMLSelectElement>("select[name=recipientLanguage]")!;
+  expect(picker.closest("header")).toBeTruthy();
+  expect(input.nextElementSibling).toBe(submit);
+  expect(document.querySelectorAll('button[type="submit"]')).toHaveLength(1);
   expect(picker.value).toBe("vi");
   expect(picker.getAttribute("aria-label")).toBe("Ngôn ngữ của người nhận");
   expect(picker.closest("label")?.querySelector("svg")).toBeTruthy();

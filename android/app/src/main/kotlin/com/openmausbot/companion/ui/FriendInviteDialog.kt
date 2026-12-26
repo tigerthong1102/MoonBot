@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -145,7 +146,29 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
 
     AlertDialog(
         onDismissRequest = close,
-        icon = { Image(painterResource(R.drawable.startupbot_logo), contentDescription = null, modifier = Modifier.size(52.dp)) },
+        icon = {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Image(painterResource(R.drawable.startupbot_logo), contentDescription = null, modifier = Modifier.size(52.dp))
+                if (result != "accepted") {
+                    val left = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.TopEnd else Alignment.TopStart
+                    Box(Modifier.align(left)) {
+                        IconButton(
+                            onClick = { picking = true }, enabled = !busy,
+                            modifier = Modifier.semantics { contentDescription = ui["language"] + ", " + letter.label },
+                        ) { LanguageGlobe() }
+                        DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                            rows.forEach { row ->
+                                DropdownMenuItem(text = { Text(row.label) }, onClick = {
+                                    letter = row
+                                    picking = false
+                                    if (result == "finish") result = ""
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+        },
         title = { Text(ui["title"]) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -155,29 +178,30 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                     CompositionLocalProvider(LocalLayoutDirection provides if (letter.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         Text(letter["body"])
                     }
-                    OutlinedTextField(
-                        value = address, onValueChange = { address = it; result = "" }, readOnly = busy,
-                        label = { Text(ui["email"]) }, singleLine = true, isError = error.isNotEmpty(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        trailingIcon = {
-                            Box {
-                                IconButton(
-                                    onClick = { picking = true }, enabled = !busy,
-                                    modifier = Modifier.semantics { contentDescription = ui["language"] + ", " + letter.label },
-                                ) { LanguageGlobe() }
-                                DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
-                                    rows.forEach { row ->
-                                        DropdownMenuItem(text = { Text(row.label) }, onClick = {
-                                            letter = row
-                                            picking = false
-                                            if (result == "finish") result = ""
-                                        })
-                                    }
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(
+                            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedTextField(
+                                value = address, onValueChange = { address = it; result = "" }, readOnly = busy,
+                                label = { Text(ui["email"]) }, singleLine = true, isError = error.isNotEmpty(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (loading || busy) {
+                                CircularProgressIndicator(Modifier.size(32.dp))
+                            } else {
+                                Button(
+                                    onClick = ::submit, enabled = canMail && error.isEmpty() && result.isEmpty(),
+                                    modifier = Modifier.widthIn(max = 104.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                ) {
+                                    Text(ui[if (sender == null) "draft" else "send"])
                                 }
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                        }
+                    }
                     sender?.let { Text(identify("disclosure", it), style = MaterialTheme.typography.bodySmall) }
                     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                     else if (result.isNotEmpty()) Text(ui[result])
@@ -188,10 +212,6 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
         },
         confirmButton = {
             if (result == "accepted") TextButton(onClick = close) { Text(ui["done"]) }
-            else if (loading || busy) CircularProgressIndicator(Modifier.size(24.dp))
-            else Button(onClick = ::submit, enabled = email.isNotEmpty() && error.isEmpty() && result.isEmpty()) {
-                Text(ui[if (sender == null) "draft" else "send"])
-            }
         },
         dismissButton = { if (result != "accepted") TextButton(onClick = close) { Text(ui["close"]) } },
     )

@@ -42,6 +42,7 @@ struct FriendInvitation: Decodable, Identifiable {
 struct FriendInviteView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.layoutDirection) private var direction
     @Environment(\.openURL) private var openURL
     let ui: FriendInvitation
     let connectionID: String?
@@ -73,6 +74,9 @@ struct FriendInviteView: View {
                 Image(systemName: "paperplane.fill").font(.largeTitle).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 92).background(.blue.gradient, in: RoundedRectangle(cornerRadius: 18))
                     .accessibilityHidden(true)
+                    .overlay(alignment: direction == .rightToLeft ? .topTrailing : .topLeading) {
+                        if response != "accepted" { languageMenu.padding(6) }
+                    }
                 Text(verbatim: ui["title"]).font(.title2.bold())
                 if response == "accepted" {
                     Text(verbatim: identifying("accepted", email))
@@ -98,44 +102,56 @@ struct FriendInviteView: View {
         } }
     }
 
+    private var languageMenu: some View {
+        Menu {
+            Picker(selection: Binding(get: { letter.id }, set: {
+                selected = $0
+                notice = ""
+                if response == "finish" { response = "" }
+            })) {
+                ForEach(FriendInvitation.all) { row in Text(verbatim: row.native).tag(row.id) }
+            } label: { Text(verbatim: ui["language"]) }
+        } label: {
+            Image(systemName: "globe").frame(width: 44, height: 44)
+                .foregroundStyle(.primary).background(.regularMaterial, in: Circle())
+        }
+        .accessibilityLabel(Text(verbatim: ui["language"]))
+        .accessibilityValue(Text(verbatim: letter.native))
+        .accessibilityIdentifier("friend-language")
+        .disabled(sending)
+    }
+
     private var emailForm: some View {
         Group {
-            HStack(spacing: 4) {
+            HStack(spacing: 8) {
                 TextField(text: $address) { Text(verbatim: ui["email"]) }
                     .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .textFieldStyle(.roundedBorder).multilineTextAlignment(.leading)
                     .environment(\.layoutDirection, .leftToRight).disabled(sending)
                     .onChange(of: address) { response = "" }
                     .accessibilityIdentifier("friend-email")
-                Menu {
-                    Picker(selection: Binding(get: { letter.id }, set: {
-                        selected = $0
-                        notice = ""
-                        if response == "finish" { response = "" }
-                    })) {
-                        ForEach(FriendInvitation.all) { row in Text(verbatim: row.native).tag(row.id) }
-                    } label: { Text(verbatim: ui["language"]) }
+                Button {
+                    guard !sending else { return }
+                    sending = true
+                    Task { await send() }
                 } label: {
-                    Image(systemName: "globe").frame(width: 44, height: 44)
+                    if loading || sending {
+                        ProgressView().accessibilityLabel(Text(verbatim: ui["sending"]))
+                    } else if sender == nil {
+                        Image(systemName: "envelope").accessibilityLabel(Text(verbatim: ui["draft"]))
+                    } else {
+                        Text(verbatim: ui["send"]).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                .accessibilityLabel(Text(verbatim: ui["language"]))
-                .accessibilityValue(Text(verbatim: letter.native))
-                .accessibilityIdentifier("friend-language")
-                .disabled(sending)
-            }
+                .environment(\.layoutDirection, direction)
+                .buttonStyle(.borderedProminent).frame(minWidth: 44, maxWidth: 100, minHeight: 44)
+                .accessibilityIdentifier("friend-send")
+                .disabled(loading || sending || email.isEmpty || !validation.isEmpty || !response.isEmpty)
+            }.environment(\.layoutDirection, .leftToRight)
             if let sender { Text(verbatim: identifying("disclosure", sender)).font(.footnote).foregroundStyle(.secondary) }
             if !validation.isEmpty || !response.isEmpty {
                 Text(verbatim: validation.isEmpty ? ui[response] : validation).font(.footnote)
             }
-            Button {
-                guard !sending else { return }
-                sending = true
-                Task { await send() }
-            } label: {
-                Text(verbatim: ui[loading || sending ? "sending" : sender == nil ? "draft" : "send"])
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(loading || sending || email.isEmpty || !validation.isEmpty || !response.isEmpty)
         }
     }
 

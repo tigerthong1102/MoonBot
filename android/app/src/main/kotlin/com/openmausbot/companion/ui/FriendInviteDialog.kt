@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -158,11 +161,17 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                         ) { LanguageGlobe() }
                         DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
                             rows.forEach { row ->
-                                DropdownMenuItem(text = { Text(row.label) }, onClick = {
-                                    letter = row
-                                    picking = false
-                                    if (result == "finish") result = ""
-                                })
+                                val isCurrent = row.id == letter.id
+                                DropdownMenuItem(
+                                    text = { Text(row.label) },
+                                    modifier = Modifier.semantics { selected = isCurrent },
+                                    trailingIcon = { if (isCurrent) Icon(Icons.Filled.Check, contentDescription = null) },
+                                    onClick = {
+                                        letter = row
+                                        picking = false
+                                        if (result == "finish") result = ""
+                                    },
+                                )
                             }
                         }
                     }
@@ -175,27 +184,27 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                 if (result == "accepted") {
                     Text(identify("accepted", email))
                 } else {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Row(
-                            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                    Row(
+                        Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             OutlinedTextField(
                                 value = address, onValueChange = { address = it; result = "" }, readOnly = busy,
                                 label = { Text(ui["email"]) }, singleLine = true, isError = error.isNotEmpty(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                                 modifier = Modifier.weight(1f),
                             )
-                            if (loading || busy) {
-                                CircularProgressIndicator(Modifier.size(32.dp))
-                            } else {
-                                Button(
-                                    onClick = ::submit, enabled = canMail && error.isEmpty() && result.isEmpty(),
-                                    modifier = Modifier.widthIn(max = 104.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                ) {
-                                    Text(ui[if (sender == null) "draft" else "send"])
-                                }
+                        }
+                        if (loading || busy) {
+                            CircularProgressIndicator(Modifier.size(32.dp))
+                        } else {
+                            Button(
+                                onClick = ::submit, enabled = canMail && error.isEmpty() && result.isEmpty(),
+                                modifier = Modifier.widthIn(max = 104.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            ) {
+                                Text(ui[if (sender == null) "draft" else "send"])
                             }
                         }
                     }

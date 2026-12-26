@@ -74,7 +74,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
           {!accepted && <label className="absolute left-2 top-2 flex size-11 items-center justify-center rounded-full bg-raised/65 text-ink hover:bg-raised focus-within:ring-2 focus-within:ring-focus">
             <Globe size={20} aria-hidden="true" />
             <select name="recipientLanguage" aria-label={t.language} title={letter.native}
-              disabled={busy} value={letter.id} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              disabled={busy} value={letter.id} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [color-scheme:var(--code-color-scheme)] [&_option]:bg-menu [&_option]:text-ink"
               onChange={e => { setLanguage(e.target.value); if (result === "draft") setResult(null); }}>
               {inviteLanguages.map(({ id, native, tag, dir }) => <option key={id} value={id} lang={tag} dir={dir}>{native}</option>)}
             </select>
@@ -90,13 +90,13 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
             <p role="status" className="text-[14px] text-ink-secondary">{t.accepted.replace("{email}", () => isolateLtr(address.trim()))}</p>
             <button ref={done} type="button" onClick={close} className="ui-button ui-button-primary ui-button-pill ui-button-lg min-w-20 self-center">{t.done}</button>
           </> : <form className="flex flex-col gap-3" noValidate onSubmit={e => { e.preventDefault(); void send(); }}>
-            <div dir="ltr" className="flex items-center gap-2">
+            <div dir={ui.dir} className="flex items-center gap-2">
               <input ref={input} type="email" dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
                 aria-label={t.email} placeholder={t.email} aria-describedby={sender || error || result === "draft" ? "invite-friend-note" : undefined}
                 aria-invalid={Boolean(invalid || self)} value={address} readOnly={busy} onBlur={() => setTouched(true)}
                 onChange={e => { setAddress(e.target.value); setTouched(false); setResult(null); }}
                 className="min-h-11 min-w-0 flex-1 rounded-lg border border-hairline bg-inset px-3 text-[16px] placeholder:text-ink-tertiary focus:border-focus" />
-              <button type="submit" disabled={!email || !!self || !!result} dir={ui.dir} title={sender ? undefined : t.draft}
+              <button type="submit" disabled={!email || !!self || !!result} title={sender ? undefined : t.draft}
                 className="ui-button ui-button-primary ui-button-pill min-h-11 min-w-11 max-w-[42%] shrink-0 whitespace-normal sm:px-5">
                 {busy ? t.sending : sender ? t.send : <>
                   <Mail size={18} aria-hidden="true" className="sm:hidden" />

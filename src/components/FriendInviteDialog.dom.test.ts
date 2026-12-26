@@ -132,6 +132,15 @@ it("uses the current app language and keeps an optional globe choice while typin
   expect(send).toHaveBeenCalledExactlyOnceWith(sender, "friend@example.test", "ko");
 });
 
+it("keeps the action in interface reading order and the email itself left-to-right", async () => {
+  await loadLocale("fa");
+  const { input, submit } = show();
+  selectLanguage("en");
+  expect(input.dir).toBe("ltr");
+  expect(submit.parentElement?.dir).toBe("rtl");
+  expect(input.nextElementSibling).toBe(submit);
+});
+
 it("sends in the selected language without showing the email body in the dialog", async () => {
   send.mockResolvedValueOnce(202);
   const { submit, type } = show();

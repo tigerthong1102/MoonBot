@@ -141,11 +141,10 @@ struct FriendInviteView: View {
                         Text(verbatim: ui["send"]).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .environment(\.layoutDirection, direction)
                 .buttonStyle(.borderedProminent).frame(minWidth: 44, maxWidth: 100, minHeight: 44)
                 .accessibilityIdentifier("friend-send")
                 .disabled(loading || sending || email.isEmpty || !validation.isEmpty || !response.isEmpty)
-            }.environment(\.layoutDirection, .leftToRight)
+            }
             if let sender { Text(verbatim: identifying("disclosure", sender)).font(.footnote).foregroundStyle(.secondary) }
             if !validation.isEmpty || !response.isEmpty {
                 Text(verbatim: validation.isEmpty ? ui[response] : validation).font(.footnote)

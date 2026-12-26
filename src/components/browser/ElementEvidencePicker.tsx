@@ -1,3 +1,4 @@
+import { Select } from "../Select";
 import { ReviewNotes, selectedComments } from "./ReviewNotes";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { canSendBrowserBatch } from "@/lib/browser-batch-send";
@@ -255,10 +256,10 @@ export function ElementEvidencePicker({ ref, draftId, portable, pick, close, thr
         {phase === "review" && <>
           {newBot && <ReviewNotes key={JSON.stringify(selectedComments(notes))} notes={notes} />}
           {terminal && <AgentDraft message={terminal} />}
-          {destinations && destinations.length > 0 && <select aria-label={t("usage.history.byBot")} className="max-w-full rounded-md bg-inset p-1" value={to} onChange={e => setTo(e.target.value)}>
+          {destinations && destinations.length > 0 && <Select aria-label={t("usage.history.byBot")} className="max-w-full" size="sm" value={to} onChange={e => setTo(e.target.value)}>
             <option value="">{recipient}</option>
             {destinations.map(d => <option key={d.draftId} value={d.draftId}>{d.name}</option>)}
-          </select>}
+          </Select>}
           {newBot && <button type="button" onClick={newBot}>{t("sidebar.newBot")}</button>}
           {notes.filter(n => n.before.anchor).length > 1 && <button type="button" onClick={() => checkBatch(false)}>{t("vm.main.recheck")} ({notes.filter(n => n.before.anchor).length})</button>}
           <button ref={addButton} type="button" className="ui-button ui-button-primary" disabled={notes.every(n => n.staged)} onClick={() => void add()}>{t("browser.evidence.add")} ({notes.filter(n => !n.staged).length})</button>

@@ -1,3 +1,4 @@
+import { Select } from "./Select";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Clipboard, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import type { Bot, Group } from "@/state/store";
@@ -156,14 +157,14 @@ export function ReviewShelf({ choices, local, folded, apply, open }: Props) {
                 onClick={() => void sync({ ...board, pins: board.pins.filter(p => p.key !== pin.key) })}><Trash2 size={14} /></button>
             </div>;
           })}
-          {!!options.length && board.pins.length < 64 && <select className="min-h-10 w-full rounded bg-raised px-1" value=""
+          {!!options.length && board.pins.length < 64 && <Select className="w-full" value=""
             aria-label={t("sidebar.bot.pin")} onChange={event => {
               const item = options.find(p => p.key === event.target.value);
               if (item) void sync({ ...board, folded: false, pins: [...board.pins, item] });
             }}>
             <option value="">+ {t("sidebar.bot.pin")}</option>
             {options.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>}
+          </Select>}
           {!!local.length && <button type="button" className={button} onClick={() => {
             const pins = [...local, ...board.pins.filter(p => !local.some(item => item.key === p.key))];
             void sync({ ...board, pins, folded });

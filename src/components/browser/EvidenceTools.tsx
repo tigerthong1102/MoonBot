@@ -1,3 +1,4 @@
+import { Select } from "../Select";
 import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { IMAGE_MAX_BYTES, TURN_IMAGE_MAX_BYTES, TURN_IMAGE_MAX_COUNT } from "@/lib/composer-attachments";
@@ -78,11 +79,11 @@ export function AgentDraft({ message }: { message: string }) {
   return <div className="w-full text-xs">
     <button type="button" disabled={waiting} onClick={() => void load()} aria-expanded={!!panes} className="text-accent-text">{t("terminal.local.title")}</button>
     {panes && (panes.length ? <div className="my-1 grid gap-1">
-      <select className="w-full rounded-md bg-inset p-2" value={id} aria-label={t("terminal.local.select")}
+      <Select className="w-full" value={id} aria-label={t("terminal.local.select")}
         disabled={waiting} onChange={e => select(e.target.value)}>
         <option value="">{t("terminal.local.select")}</option>
         {panes.map(item => <option key={item.id} value={item.id}>{item.name} · {item.id.split("/").at(-1)}</option>)}
-      </select>
+      </Select>
       <pre dir="auto" className="max-h-28 overflow-auto whitespace-pre-wrap break-all rounded-md bg-inset p-2">{message}</pre>
       {message.length > 4096 && <p role="alert">{t("usageMeter.amount.characters", { used: message.length, max: 4096 })}</p>}
       <button type="button" className="ui-button" disabled={!id || waiting || last === key || message.length > 4096}

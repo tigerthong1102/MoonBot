@@ -71,7 +71,7 @@ private struct BusinessReportsView: View {
     @State private var failed = false
 
     private var bot: Bot? { session.state.bots.first { $0.id == botID && $0.hidden != true } }
-    private var tasks: [BotTask] { bot?.visibleTasks.filter { $0.archivedAt == nil && $0.closedAt == nil } ?? [] }
+    private var tasks: [BotTask] { bot?.tasks?.filter(\.canReceiveBusinessReport) ?? [] }
     private var title: String { text("blueprint." + template) }
     private var prompt: String { text("blueprint.prompt." + template, ["source": source, "days": String(days)]) }
     private var time: DateComponents { Calendar.current.dateComponents([.hour, .minute], from: clock) }

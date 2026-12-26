@@ -10,6 +10,15 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 class BusinessReportTest {
+    @Test fun reportDestinationExcludesClosedArchivedAndInternalChats() {
+        val open = BotTask("open", "Open", 1.0)
+        val tasks = listOf(
+            open, open.copy(closedBy = ThreadCloser(name = "Ken", at = 5.0)),
+            open.copy(closedAt = 5.0), open.copy(archivedAt = 0.0), open.copy(routineRunId = "run"),
+        )
+        assertEquals(listOf(open), tasks.filter { it.canReceiveBusinessReport })
+    }
+
     @Test fun reportLanguagesPreferExplicitScriptsAndFollowRegistryAliases() {
         val cases = mapOf(
             "zh-Hans-HK" to "zh", "zh-Hant-CN" to "zh-tw", "zh-MO" to "zh-tw", "zh" to "zh",

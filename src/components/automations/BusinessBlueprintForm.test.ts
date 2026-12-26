@@ -7,18 +7,20 @@ import { businessOffers } from "@/lib/business-offers";
 import { forgetConnectedApps, preloadConnectedApps } from "@/lib/connected-apps";
 import type { Bot } from "@/state/store";
 import { BusinessBlueprintForm } from "./BusinessBlueprintForm";
+import { BusinessOffers } from "./BusinessOffers";
 
 const api = vi.hoisted(() => vi.fn());
+const routines: never[] = [];
 vi.mock("@/state/store", () => ({ api }));
 vi.mock("@/state/store-select", () => ({
   useStoreDispatch: () => vi.fn(), sameFields: vi.fn(),
-  useStoreSelector: () => ({ config: {}, instances: [{ instanceId: "engine", driverKind: "claudeAgent" }] }),
+  useStoreSelector: () => ({ config: {}, routines, routinesLoadState: "ready", instances: [{ instanceId: "engine", driverKind: "claudeAgent" }] }),
 }));
 vi.mock("@/lib/sha256", () => ({ sha256Hex: async (input: Uint8Array) => createHash("sha256").update(input).digest("hex") }));
 vi.mock("@/lib/session", () => ({ readSessionState: () => Promise.resolve({ kind: "loopback" }) }));
 vi.mock("@/lib/admin-scope", () => ({ unlessRefused: (_path: string, read: () => unknown) => read() }));
 vi.mock("@/lib/connected-apps-cache", () => ({ readCachedInventory: () => null, writeCachedInventory: vi.fn() }));
-vi.mock("@/lib/browser-records", () => ({ browserRecord: async () => true }));
+vi.mock("@/lib/browser-records", () => ({ browserRecord: async () => undefined }));
 vi.mock("@/state/team-people", () => ({ useTeamPeople: () => null }));
 vi.mock("../TeamPrivateChatsLine", () => ({}));
 vi.mock("../Select", () => ({ Select: (props: ComponentProps<"select">) => createElement("select", props) }));
@@ -33,6 +35,35 @@ function deferred<T>() {
 const account = (id: string) => ({ services: { gmail: { connected: !!id, accounts: [{ id, status: "ACTIVE" }] } } });
 const bot = { id: "reports", modelSelection: { instanceId: "engine" },
   tasks: ["A", "B"].map(threadId => ({ threadId, title: threadId })) } as Bot;
+
+it("hides reports when this bot loses app access and prevents saving an already selected offer", async () => {
+  forgetConnectedApps();
+  api.mockReset().mockResolvedValue(account("original"));
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const choose = vi.fn();
+  const disabled = { ...bot, composio: false };
+  const render = (current: Bot) => act(async () => { root.render(createElement(BusinessOffers, { bot: current, choose })); });
+  try {
+    await render(disabled);
+    expect(api).not.toHaveBeenCalled();
+    expect(host.textContent).toBe("");
+    await render(bot);
+    const suggestion = host.querySelector("button")!;
+    expect(suggestion.textContent).toContain("Gmail");
+    act(() => suggestion.click());
+    await render(disabled);
+    expect(host.textContent).toBe("");
+    const props = { offer: choose.mock.calls[0]![0], onBack: vi.fn(), onClose: vi.fn() };
+    await act(async () => { root.render(createElement(BusinessBlueprintForm, { ...props, bot })); });
+    expect(host.querySelector("button[type=submit]")?.hasAttribute("disabled")).toBe(false);
+    await act(async () => { root.render(createElement(BusinessBlueprintForm, { ...props, bot: disabled })); });
+    expect(host.querySelector("button[type=submit]")?.hasAttribute("disabled")).toBe(true);
+    api.mockClear();
+    await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(api).not.toHaveBeenCalled();
+  } finally { act(() => root.unmount()); forgetConnectedApps(); }
+});
 
 it.each(["original", "replacement", ""])("freezes the selected chat and checks a new inventory even with a pending read (%s)", async id => {
   forgetConnectedApps();

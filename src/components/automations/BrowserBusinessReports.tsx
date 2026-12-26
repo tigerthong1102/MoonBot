@@ -19,7 +19,7 @@ export function BrowserBusinessReports() {
   const [saved, setSaved] = useState(false);
   const [revision, update] = useState(0);
   const bot = bots.find(b => b.id === id) ?? (page ? undefined : bots[0]);
-  if (!bot && page) return <button type="button" className="ui-button" onClick={() => open(null)}>{t("automations.newBox.back")}</button>;
+  if (page && (!bot || (page === "files" && !bot.threadId))) return <button type="button" className="ui-button" onClick={() => open(null)}>{t("automations.newBox.back")}</button>;
   const selectPage = (next: NonNullable<typeof page>) => { if (bot) { select(bot.id); setSaved(false); open(next); } };
   if (!bot) return <p>{t("automations.newBox.noBots")}</p>;
   if (page === "files") return <Suspense fallback={<button onClick={() => open(null)}>{t("reconcile.close")}</button>}>
@@ -39,7 +39,7 @@ export function BrowserBusinessReports() {
       <PausedReports key={bot.id} botId={bot.id} removed={() => { setSaved(false); update(n => n + 1); }} />
       <div className="flex flex-wrap gap-2">
         <button type="button" className="ui-button" onClick={() => selectPage("demo")}>{t("blueprint.try")}</button>
-        <button type="button" className="ui-button" onClick={() => selectPage("files")}>{t("reconcile.title")}</button>
+        <button type="button" className="ui-button" disabled={!bot.threadId} onClick={() => selectPage("files")}>{t("reconcile.title")}</button>
       </div>
     </>}
   </section>;

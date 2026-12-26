@@ -39,7 +39,7 @@ export function reportStore({owner,get,sql,commit}) {
     if(!match||input.access!==accessFor(match.app))return invalid();
     const name=input.name.trim(),prompt=input.prompt.trim(),thread=input.resultsThreadId;
     if(!name||name.length>150||!prompt||prompt.length>20000||
-       (thread!==null&&(!thread||!bot.tasks.some(t=>t.threadId===thread&&!t.routineRunId&&!t.closedBy&&!t.archivedAt))))return invalid();
+       (thread!==null&&(!thread||!bot.tasks.some(t=>t.threadId===thread&&!t.routineRunId&&!t.closedBy&&t.closedAt==null&&t.archivedAt==null))))return invalid();
     let schedule;
     try{schedule=normalizeCronSchedule(input.schedule);}catch{return invalid();}
     if(saved.some(r=>r.access===input.access&&r.businessReport?.template===report.template&&r.businessReport.days===report.days&&

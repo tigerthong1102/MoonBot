@@ -25,7 +25,8 @@ export function BusinessBlueprintForm({ bot, offer, onBack, onClose, hosted = fa
   const submitting = useRef(false);
   const [error, setError] = useState("");
   const driver = state.instances.find(instance => instance.instanceId === bot.modelSelection.instanceId)?.driverKind;
-  const supported = hosted ? !!offer : supportsReadOnlyRoutine(driver);
+  const supported = (hosted ? !!offer : supportsReadOnlyRoutine(driver)) &&
+    (!offer || (bot.composio !== false && (hosted || !state.config?.team)));
   const locale = useSyncExternalStore(subscribeLocale, activeLocale, activeLocale);
   const preview = useMemo(() => {
     try { return buildBusinessRoutine(fields, bot.id, destination); } catch { return null; }
@@ -111,7 +112,7 @@ export function BusinessBlueprintForm({ bot, offer, onBack, onClose, hosted = fa
     {showDemo && <section aria-live="polite" className="rounded-lg bg-raised p-3"><h3 className="font-medium text-ink">{t("blueprint.demo")}</h3>
       <p className="my-2 break-words">{preview?.prompt ?? t("blueprint.invalid")}</p>
       <ul>{businessDemo(fields).map(row => <li key={row}>{row}</li>)}</ul></section>}
-    {!hosted && !supported && <p role="note">{t("blueprint.engine")}</p>}
+    {!hosted && !supported && <p role="note">{offer ? t("blueprint.invalid") : t("blueprint.engine")}</p>}
     {error && <p role="alert" className="text-warning">{error}</p>}
     <div className="flex flex-wrap items-center justify-between gap-2">
       <button type="button" disabled={busy} className="ui-button" onClick={onBack}>{t("automations.newBox.back")}</button>

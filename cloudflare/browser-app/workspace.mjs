@@ -475,7 +475,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     } else if (method==="POST") room.threadId=id;
     else if (clean(data.title,180)) t.title=clean(data.title,180);
   }
-  async function handle(url,method,data,generate) {
+  async function handle(url,method,data,generate,knowledgeSession) {
     const path = url.pathname, read = method === "GET", post = method === "POST", patch = method === "PATCH";
     if (path==="/api/attachment-storage" && !temporary) {
       if (read) return json(pictureUsage(sql));
@@ -632,6 +632,12 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       // approve a tool call or silently start a paid generation.
       pagePictures(sql,id,{messages:[message]});
       return json({message,delivery:"none"});
+    }
+    if (read && /^\/api\/threads\/[\w-]+\/knowledge-access$/.test(path)) {
+      if (temporary || !knowledgeSession) return fail(403,"Sign in with your account");
+      const available=agents().some(bot=>!bot.hidden && bot.archivedAt==null && bot.tasks.some(task=>
+        task.threadId===id && task.archivedAt==null && !task.closedBy && task.closedAt==null && !task.routineRunId));
+      return available ? json({owner:knowledgeSession}) : json({code:"knowledge_thread_unavailable"},404);
     }
     if (kind === "threads" && action === "messages" && read) {
       const before = url.searchParams.get("before");

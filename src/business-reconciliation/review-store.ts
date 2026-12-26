@@ -10,7 +10,7 @@ export interface SavedReview { key: string; company: string; period: string; at:
 export async function savedReviews(owner: string): Promise<SavedReview[]> {
   const prefix = "review-list:" + owner + ":";
   const list: SavedReview[] = await browserRecord("readonly", store => store.getAll(IDBKeyRange.bound(prefix, prefix + "\uffff")));
-  return list.sort((a, b) => b.at - a.at);
+  return list.filter(item => item.key.startsWith("review:" + owner + ":")).sort((a, b) => b.at - a.at);
 }
 
 export async function loadSavedReview(key: string): Promise<ReviewFile | undefined> {

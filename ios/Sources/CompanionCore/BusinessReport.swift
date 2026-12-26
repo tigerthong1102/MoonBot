@@ -1,5 +1,11 @@
 import Foundation
 
+extension BotTask {
+    public var canReceiveBusinessReport: Bool {
+        archivedAt == nil && closedBy == nil && closedAt == nil && routineRunId == nil
+    }
+}
+
 public struct BusinessReportOffer: Codable, Hashable, Sendable {
     public let key: String
     public let source: String

@@ -16,7 +16,9 @@ export function BusinessOffers({ bot, choose, hosted = false }: { bot: Bot; host
   const [offers, setOffers] = useState<BusinessOffer[]>([]);
   const [error, setError] = useState(false);
   const driver = instances?.find(item => item.instanceId === bot.modelSelection?.instanceId)?.driverKind;
-  const enabled = hosted || supportsReadOnlyRoutine(driver) && !!config && !config.team && routinesLoadState === "ready";
+  const enabled = bot.composio !== false && (hosted || (
+    supportsReadOnlyRoutine(driver) && !!config && !config.team && routinesLoadState === "ready"
+  ));
   useEffect(() => {
     let current = true;
     setOffers([]);

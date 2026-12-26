@@ -53,7 +53,11 @@ return. Leaving the list commits a pending deletion. Check that a failed
 request restores the draft with an error. Check that access from a different session,
 a different source, or a removed thread fails. The browser stores no offer
 secret or account identifier on the draft and runs no scheduler. Personal
-desktop workspaces and hosted accounts are separate stores. A browser
+desktop workspaces and hosted accounts are separate stores. Record one
+review decision and reopen the matching files in the same signed-in tab.
+Verify that the review survives reload. A rotated session, missing thread
+or second account cannot read the previous local review. Check the report
+picker after revoking app access for a bot and closing a chat. A browser
 session does not authorize remote command execution on a computer.
 
 ## Verification

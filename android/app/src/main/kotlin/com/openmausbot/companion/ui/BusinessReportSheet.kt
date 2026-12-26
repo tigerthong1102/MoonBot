@@ -35,6 +35,7 @@ import androidx.compose.ui.window.Dialog
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.BusinessReportDraft
 import com.openmausbot.companion.core.BusinessReportOffer
+import com.openmausbot.companion.core.canReceiveBusinessReport
 import com.openmausbot.companion.core.businessReportLanguage
 import java.text.NumberFormat
 import java.time.LocalTime
@@ -113,7 +114,7 @@ private fun ReportDialog(text: ReportText, epoch: Long, previewOnly: Boolean, cl
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val bot = bots.firstOrNull { it.id == botId }
-    val tasks = bot?.tasks.orEmpty().filter { it.archivedAt == null && it.closedAt == null && it.routineRunId == null }
+    val tasks = bot?.tasks.orEmpty().filter { it.canReceiveBusinessReport }
     val offer = choice?.takeIf { it in offers && !previewOnly && bot != null && it.template == template && it.source == source }
     val prompt = text("blueprint.prompt.$template", "source" to source, "days" to days.toString())
     LaunchedEffect(botId) {

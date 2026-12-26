@@ -6,6 +6,27 @@ import {sqlite} from "./sqlite.mjs";
 import {authorize} from "./auth.mjs";
 
 const url = path=>new URL(path,"https://app.startupbot.ai");
+test("Only a live personal thread in this workspace can recover a session-bound file review",async t=>{
+  const first=sqlite(),second=sqlite(),temp=sqlite();
+  t.after(()=>[first,second,temp].forEach(db=>db.close()));
+  const alice=first.start("alice"),bob=second.start("bob");
+  const guest=temp.start("guest",()=>{},undefined,undefined,undefined,true);
+  const bot=async ws=>(await (await ws.handle(url("/api/bots"),"GET",{})).json()).bots[0];
+  const {threadId}=await bot(alice);
+  const access=(ws,id,session)=>ws.handle(url("/api/threads/"+id+"/knowledge-access?owner=forged"),"GET",
+    {owner:"forged"},()=>assert.fail(),session);
+  const ok=await access(alice,threadId,"current-session");
+  assert.equal(ok.status,200);
+  assert.equal(ok.headers.get("cache-control"),"private, no-store");
+  assert.deepEqual(await ok.json(),{owner:"current-session"});
+  assert.deepEqual(await (await access(alice,threadId,"rotated")).json(),{owner:"rotated"});
+  assert.equal((await access(alice,threadId,null)).status,403);
+  assert.equal((await access(guest,(await bot(guest)).threadId,"temporary")).status,403);
+  for (const response of [await access(bob,threadId,"other"),await access(alice,"missing","current-session")]) {
+    assert.equal(response.status,404);
+    assert.deepEqual(await response.json(),{code:"knowledge_thread_unavailable"});
+  }
+});
 test("Store remains portable and isolated, including after retry and a rejected restore",async t=>{
   const source=sqlite(),dest=sqlite(),other=sqlite();
   t.after(()=>[source,dest,other].forEach(x=>x.close()));

@@ -62,6 +62,18 @@ function ReconcileSession({ close, dropdown: Dropdown, t, threadId }: Options) {
     setSaved(await savedReviews(key));
     return next;
   }
+  async function reopen(key: string) {
+    if (!owner || !saved.some(item => item.key === key)) return;
+    const token = ++fileVersion.current;
+    try {
+      const confirmed = await storageOwner();
+      if (!key.startsWith("review:" + confirmed + ":")) return;
+      const file = await loadSavedReview(key);
+      if (file && token === fileVersion.current) showSaved(file);
+    } catch {
+      if (token === fileVersion.current) setError(t("reconcile.review.localFailed"));
+    }
+  }
   async function restore(file: File) {
     const token = ++fileVersion.current;
     try {
@@ -138,11 +150,7 @@ function ReconcileSession({ close, dropdown: Dropdown, t, threadId }: Options) {
   return <section className="reconciliation" aria-label={t("reconcile.title")}>
     <header><h1>{t("reconcile.title")}</h1>{close && <button className="ui-button ui-button-md" onClick={close}>{t("reconcile.close")}</button>}</header>
     <p>{t("reconcile.intro")}</p>
-    {saved.length > 0 && <label>{t("reconcile.review.saved")}<Dropdown value="" onChange={e => {
-      const key = e.target.value;
-      const token = ++fileVersion.current;
-      if (key) void loadSavedReview(key).then(file => { if (file && token === fileVersion.current) showSaved(file); }).catch(() => setError(t("reconcile.review.localFailed")));
-    }}><option value="">{t("reconcile.review.saved")}</option>{saved.map(item =>
+    {saved.length > 0 && <label>{t("reconcile.review.saved")}<Dropdown value="" onChange={e => void reopen(e.target.value)}><option value="">{t("reconcile.review.saved")}</option>{saved.map(item =>
       <option key={item.key} value={item.key}>{item.company} · {item.period} · {new Date(item.at).toLocaleString()}</option>)}</Dropdown></label>}
     <button type="button" className="ui-button ui-button-md" onClick={() => reviewFile.current?.click()}>{t("reconcile.review.load")}</button>
     <input type="file" hidden ref={reviewFile} accept=".json" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void restore(file); }} />

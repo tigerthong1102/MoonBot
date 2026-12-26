@@ -8,6 +8,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+val BotTask.canReceiveBusinessReport: Boolean
+    get() = archivedAt == null && closedBy == null && closedAt == null && routineRunId == null
+
 fun businessReportLanguage(locale: Locale): String = when (locale.language) {
     "zh" -> when (locale.script) {
         "Hans" -> "zh"

@@ -151,7 +151,7 @@ export class Workspace extends DurableObject {
         ...(receipt.priced?{nanos:receipt.nanos}:{}),
       });
       return text;
-    });
+    },req.headers.get("x-knowledge-session"));
     if (response.ok && req.method==="PATCH" && url.pathname==="/api/config") {
       return desktop(url.pathname,owner,user,selection,workspace.prefs());
     }
@@ -175,7 +175,7 @@ async function route(request,env,ctx) {
   if (path === "/api/web/whats-new" && request.method === "GET") return whatsNew(request, env);
   if (path === "/api/brand" && request.method==="GET") return desktop(path);
   if (path.startsWith("/api/") || path === "/.well-known/openmausbot/environment") {
-    return authorize(request,env,async ({owner,user,appsId,connection,connections,expires})=>{
+    return authorize(request,env,async ({owner,user,sessionId,appsId,connection,connections,expires})=>{
       if (path==="/api/web/balance" && request.method==="GET") {
         const active=connections.find(c=>c.id===url.searchParams.get("provider"));
         if(!active)return fail(404,"Connect this provider first");
@@ -202,6 +202,8 @@ async function route(request,env,ctx) {
         return Response.json({instances,claudeSignIn:false},{headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
       }
       const headers = new Headers({"x-language":(request.headers.get("accept-language")??"").split(/[,;]/,1)[0].slice(0,24),"x-owner":owner,"x-profile":encodeURIComponent(JSON.stringify({name:user.name,email:user.email,accountHistory:!!(env.MOBILE_HISTORY && user.email)}))});
+      if (request.method==="GET" && path.endsWith("/knowledge-access") && !expires)
+        headers.set("x-knowledge-session",sessionId);
       const setVision=(picks,ids,catalogs)=>{
         const caps=new Map();
         for (const {instanceId,model} of picks) {

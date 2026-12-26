@@ -3,6 +3,20 @@ import XCTest
 @testable import CompanionCore
 
 final class BusinessReportTests: XCTestCase {
+    func testReportDestinationExcludesClosedArchivedAndInternalChats() throws {
+        let json = """
+        [
+            {"threadId":"open","title":"Open","createdAt":1},
+            {"threadId":"closed","title":"Closed","createdAt":1,"closedBy":{"name":"Ken","at":5}},
+            {"threadId":"room","title":"Room","createdAt":1,"closedAt":5},
+            {"threadId":"archive","title":"Archive","createdAt":1,"archivedAt":0},
+            {"threadId":"run","title":"Run","createdAt":1,"routineRunId":"execution"}
+        ]
+        """
+        let tasks = try JSONDecoder().decode([BotTask].self, from: Data(json.utf8))
+        XCTAssertEqual(tasks.filter(\.canReceiveBusinessReport).map(\.threadId), ["open"])
+    }
+
     func testPayloadAlwaysPausedAndReadOnly() throws {
         func draft(source: String = "Gmail", days: Int = 7, thread: String? = nil) -> BusinessReportDraft {
             BusinessReportDraft(offer: .init(key: "business-offer:test", source: source, template: "invoices"),

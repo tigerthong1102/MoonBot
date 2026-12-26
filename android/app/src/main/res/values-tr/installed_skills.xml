@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">Yüklü beceriler</string>
+    <string name="installed_skills_scope">Bu bot için yüklenen yönetilen beceriler. Motor, proje ve bağlantılı klasör becerileri dahil değildir.</string>
+    <string name="installed_skills_changed">Bağlantı değişti. Bu listeyi yeniden aç.</string>
+    <string name="installed_skills_empty">Yüklü beceri yok.</string>
+    <string name="installed_skills_enabled">Etkin</string>
+    <string name="installed_skills_disabled">Devre dışı</string>
+    <string name="installed_skills_truncated">İlk 500 yüklü beceri gösteriliyor.</string>
+    <string name="installed_skills_unavailable">Yüklü beceriler kullanılamıyor. Masaüstünü güncelle veya yeniden bağlan.</string>
+    <string name="installed_skills_retry">Yeniden dene</string>
+    <string name="installed_skills_refresh">Yenile</string>
+</resources>

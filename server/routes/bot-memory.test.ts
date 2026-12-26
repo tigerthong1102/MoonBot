@@ -21,7 +21,7 @@ afterEach(async () => {
 /** As index.ts runs the table: hooks may be installed before dispatchRoutes, and anything passed on falls to a stand-in. */
 async function serve(deps: Partial<BotMemoryRouteDeps> = {}, beforeDispatch?: (res: import("node:http").ServerResponse) => void): Promise<string> {
   const routes = [createBotMemoryRoutes({
-    bot: (id) => BOTS[id], taskByThread: () => undefined,
+    bot: (id) => BOTS[id], visibleSummaryBot: () => true, taskByThread: () => undefined,
     upkeep: { status: () => ({ modelSteps: false }), tidy: async () => { throw new Error("unexpected tidy"); } },
     aboutMe: () => "", saveAboutMe: () => { throw new Error("unexpected profile save"); },
     ...deps,
@@ -55,6 +55,16 @@ describe("the bot-memory module through the route table", () => {
     const file = await fetch(`${base}/api/bots/bot-123/memory/file`);
     expect(file.status).toBe(200);
     expect(await file.json()).toMatchObject({ path: "MEMORY.md", exists: false, text: "" });
+  });
+
+  it("denies hidden or invisible bots only on the new bounded summary", async () => {
+    for (const hidden of [false,true]) {
+      const base=await serve({bot:(id)=>({id,hidden}),visibleSummaryBot:()=>hidden});
+      const result=await fetch(`${base}/api/bots/bot-123/memory/capacity-summary`);
+      expect(result.status).toBe(404);
+      expect(await result.json()).toEqual({error:"no such bot"});
+      expect((await fetch(`${base}/api/bots/bot-123/memory/capacity`)).status).toBe(200);
+    }
   });
 
   it("names the chat in a journal row through the taskByThread seam, and keeps the prior text server-side", async () => {

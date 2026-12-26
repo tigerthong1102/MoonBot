@@ -42,6 +42,7 @@ struct SettingsView: View {
                     NavigationLink { ConnectedComputersView() } label: {
                         Label("Computers", systemImage: "laptopcomputer")
                     }
+                    .accessibilityIdentifier("settings-computers")
                 }
             } else {
             Section("Computer") {
@@ -148,10 +149,13 @@ struct SettingsView: View {
                     }
                 }
 
-                NavigationLink { PhoneTwinChatView() } label: {
-                    Label { Text("On-device AI Twin", tableName: "PhoneTwin") } icon: {
-                        SettingsIcon(symbol: "iphone", color: .teal)
+                if session.isMobileAccount {
+                    NavigationLink { PhoneTwinChatView() } label: {
+                        Label { Text("AI Twin") } icon: {
+                            SettingsIcon(symbol: "sparkles", color: .teal)
+                        }
                     }
+                    .accessibilityIdentifier("settings-local-twin")
                 }
 
                 NavigationLink {
@@ -217,12 +221,41 @@ struct SettingsView: View {
                         }
                     }
 
+                    if session.canReadWorkspaceInventory {
+                        NavigationLink {
+                            WorkspaceInventoryView(connectionID: session.connection?.id, connectionRevision: session.clientRevision).id(session.clientRevision)
+                        } label: {
+                            Label { Text("Workspace files", tableName: "WorkspaceInventory") } icon: { SettingsIcon(symbol: "folder", color: .blue) }
+                        }
+                        .accessibilityIdentifier("settings-workspace-inventory")
+                    }
+
+                    if session.canReadAppsDashboard {
+                        NavigationLink {
+                            AppsDashboardView(connectionID: session.connection?.id).id(session.connection?.id)
+                        } label: {
+                            Label {
+                                Text("Apps and sites", tableName: "AppsDashboard")
+                            } icon: {
+                                SettingsIcon(symbol: "square.grid.2x2", color: .blue)
+                            }
+                        }
+                        .accessibilityIdentifier("settings-apps-dashboard")
+                    }
+
                     if !session.isMobileAccount && session.canAdminister {
+                        NavigationLink {
+                            ProviderDiagnosticsView(connectionID: session.connection?.id).id(session.connection?.id)
+                        } label: {
+                            Label { Text("Provider diagnostics", tableName: "ProviderDiagnostics") } icon: {
+                                SettingsIcon(symbol: "chart.bar.xaxis", color: .blue)
+                            }
+                        }
                         NavigationLink {
                             ConnectedAppsView()
                         } label: {
                             Label {
-                                Text("Connected Apps")
+                                Text("Connect apps")
                             } icon: {
                                 SettingsIcon(symbol: "link", color: .blue)
                             }

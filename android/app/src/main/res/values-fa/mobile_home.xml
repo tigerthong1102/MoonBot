@@ -1,0 +1,12 @@
+<resources>
+    <string name="hub_home_icon">نماد خانه</string>
+    <string name="hub_home_neutral">خنثی</string>
+    <string name="hub_home_region">منطقه را انتخاب کنید</string>
+    <string name="hub_home_local">ظاهر نماد خانه فقط در این دستگاه ذخیره می‌شود.</string>
+    <string name="hub_home_style">سبک معماری</string>
+    <string name="hub_home_auto_style">سبک خودکار</string>
+    <string name="hub_home_title">خانه</string>
+    <string name="hub_home_slogan">تیم AI Agents خود را بسازید</string>
+    <string name="hub_home_ask">از Ken بپرسید</string>
+    <string name="hub_home_connect">اتصال</string>
+</resources>

@@ -1,49 +1,48 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
-import com.openmausbot.companion.ProductAnalytics
-
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.openmausbot.companion.ProductAnalytics
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.ConnectedAppsRules
 import com.openmausbot.companion.core.ConnectorAccount
@@ -51,151 +50,344 @@ import com.openmausbot.companion.core.ConnectorCard
 import com.openmausbot.companion.core.ConnectorCatalog
 import com.openmausbot.companion.core.ConnectorStatus
 import com.openmausbot.companion.core.ConnectorStatuses
+import com.openmausbot.companion.core.Session
+import com.openmausbot.companion.core.WorkspaceResourceScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
-/** Mobile connector authorization must use the system browser; provider credentials remain on the paired computer. */
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MobileConnectScreen(navigator: CompanionNavigator) {
+    ConnectDirectory(onSettings = { navigator.push(Destination.Settings) })
+}
+
 @Composable
 fun ConnectedAppsScreen(onBack: () -> Unit) {
-    androidx.compose.runtime.LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.Connectors) }
-    val environment = LocalCompanion.current
-    val session = environment.session
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    ConnectDirectory(onBack = onBack)
+}
 
+@Composable
+private fun ConnectDirectory(onSettings: (() -> Unit)? = null, onBack: (() -> Unit)? = null) {
+    val session = LocalCompanion.current.session
+    val connection by session.connection.collectAsState()
+    val status by session.status.collectAsState()
+    val epoch by session.clientEpoch.collectAsState()
+    val live by session.pairedReadStreamLive.collectAsState()
+    val stream by session.pairedReadStreamEpoch.collectAsState()
+    val restore by session.restoreState.collectAsState()
+    val bound = remember(connection, status, epoch, live, stream, restore) { session.workspaceResourceScope }
+    LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.Connectors) }
+    key(connection?.id, epoch, bound) {
+        val apiEpoch = epoch.takeIf {
+            connection != null && restore == Session.RestoreState.Ready && status == Session.Status.Live
+        }
+        ScopedConnectDirectory(bound, connection?.isMobileAccount == true, apiEpoch, onSettings, onBack)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScopedConnectDirectory(
+    bound: WorkspaceResourceScope?, mobile: Boolean, apiEpoch: Long?,
+    onSettings: (() -> Unit)?, onBack: (() -> Unit)?,
+) {
+    val session = LocalCompanion.current.session
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val scope = rememberCoroutineScope()
+    val featured = remember(context) {
+        runCatching {
+            context.resources.openRawResource(R.raw.featured_apps).bufferedReader().use {
+                MobileConnectorDirectory.bundled(it.readText())
+            }
+        }.getOrDefault(emptyList())
+    }
     var catalog by remember { mutableStateOf<ConnectorCatalog?>(null) }
     var inventory by remember { mutableStateOf(ConnectedAppsInventory()) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var loading by remember { mutableStateOf(true) }
+    var query by remember { mutableStateOf("") }
     var refreshing by remember { mutableStateOf(false) }
-    var aliasTarget by rememberSaveable(stateSaver = AliasTargetSaver) {
-        mutableStateOf<AliasTarget?>(null)
-    }
-    var alias by rememberSaveable { mutableStateOf("") }
+    var authorizing by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf<String?>(null) }
+    var aliasTarget by remember { mutableStateOf<ConnectorCard?>(null) }
+    var alias by remember { mutableStateOf("") }
+    var removal by remember { mutableStateOf<ConnectorRemoval?>(null) }
+    var selected by remember { mutableStateOf<ConnectorCard?>(null) }
+    var revision by remember { mutableLongStateOf(0L) }
+    var reading by remember { mutableStateOf<Job?>(null) }
+    var launching by remember { mutableStateOf<Job?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var pendingRemoval by remember { mutableStateOf<RemovalReadback?>(null) }
+    var removalUnconfirmed by remember { mutableStateOf(false) }
 
-    suspend fun refresh(showProgress: Boolean = false) {
-        if (showProgress) refreshing = true
-        try {
-            session.loadAllConnectorStatuses()?.let { response ->
-                inventory = ConnectedAppsPolicy.accept(inventory, response)
-            }
-        } finally {
-            if (showProgress) refreshing = false
-        }
-    }
+    fun presented(at: Long) = at == revision && lifecycle.currentState == Lifecycle.State.RESUMED &&
+        bound != null && bound == session.workspaceResourceScope
 
-    fun authorize(slug: String, accountAlias: String?) {
-        scope.launch {
-            val url = session.authorizeConnector(slug, accountAlias) ?: return@launch
+    fun refresh(reloadCatalog: Boolean) {
+        val at = revision
+        val pending = pendingRemoval
+        if (bound == null || !presented(at) || refreshing || authorizing ||
+            (pending != null && pending.accepted == null)) return
+        refreshing = true
+        inventory = ConnectedAppsInventory()
+        removal = null
+        aliasTarget = null
+        alias = ""
+        failed = false
+        removalUnconfirmed = false
+        reading = scope.launch {
             try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toASCIIString())))
-            } catch (_: ActivityNotFoundException) {
-                session.actionError = "This phone has no browser available to open the authorization page."
-            } catch (_: SecurityException) {
-                session.actionError = "The authorization page could not be opened. Check your browser restrictions and try again."
+                if (reloadCatalog || catalog == null) {
+                    val response = session.loadConnectorCatalog(bound)
+                    if (!presented(at)) return@launch
+                    catalog = response
+                }
+                val response = session.loadAllConnectorStatuses(bound)
+                if (!presented(at)) return@launch
+                val next = ConnectedAppsPolicy.current(response)
+                if (pending != null) {
+                    pendingRemoval = null
+                    removalUnconfirmed = pending.accepted != true ||
+                        next.verifiedResponse?.confirmsDisconnect(pending.slug, pending.account) != true
+                }
+                if (!removalUnconfirmed) inventory = next
+            } finally {
+                if (at == revision) refreshing = false
             }
         }
     }
 
-    LaunchedEffect(Unit) {
-        loading = true
-        try {
-            catalog = session.loadConnectorCatalog()
-            refresh()
-        } finally {
-            loading = false
+    fun mayAuthorize(card: ConnectorCard, additional: Boolean, at: Long): Boolean =
+        presented(at) && ConnectedAppsPolicy.permits(card, additional, inventory, catalog, refreshing)
+
+    fun authorize(card: ConnectorCard, accountAlias: String?) {
+        val at = revision
+        fun current() = mayAuthorize(card, accountAlias != null, at)
+        if (authorizing || bound == null || !current()) return
+        authorizing = true
+        failed = false
+        launching = scope.launch {
+            try {
+                val url = session.authorizeConnector(card.slug, accountAlias, bound) { current() }
+                if (!current()) return@launch
+                if (url == null) {
+                    failed = true
+                    return@launch
+                }
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toASCIIString())))
+                inventory = ConnectedAppsInventory()
+            } catch (_: ActivityNotFoundException) {
+                if (presented(at)) failed = true
+            } catch (_: SecurityException) {
+                if (presented(at)) failed = true
+            } finally {
+                if (at == revision) authorizing = false
+            }
         }
     }
 
-    // Browser authorization may finish while the app is in the background.
-    var entered by remember { mutableStateOf(false) }
-    LifecycleResumeEffect(Unit) {
-        if (entered) scope.launch { refresh() } else entered = true
-        onPauseOrDispose {}
+    fun eligible(intent: ConnectorRemoval): Boolean =
+        presented(intent.revision) && inventory === intent.inventory &&
+            ConnectedAppsPolicy.canDisconnect(intent.card, intent.account, inventory, catalog, refreshing)
+
+    fun disconnect(intent: ConnectorRemoval) {
+        if (bound == null || authorizing || removal !== intent || !eligible(intent)) return
+        removal = null
+        authorizing = true
+        failed = false
+        val pending = RemovalReadback(intent.card.slug, intent.account)
+        pendingRemoval = pending
+        // A pause invalidates further dispatch, not a request already on the wire.
+        // The account-keyed composition still cancels this work on scope change.
+        scope.launch {
+            val accepted = try {
+                session.disconnectConnectorAccount(intent.card, intent.account, bound) { eligible(intent) }
+            } catch (_: CancellationException) {
+                // A presentation check can abort before dispatch while the composition remains alive.
+                coroutineContext.ensureActive()
+                false
+            }
+            if (pendingRemoval !== pending || session.workspaceResourceScope != bound) return@launch
+            pendingRemoval = pending.copy(accepted = accepted)
+            authorizing = false
+            refresh(reloadCatalog = false)
+        }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HeaderBackButton(onBack)
-            Text(stringResource(R.string.ui_connected_apps), fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            TextButton(
-                onClick = { scope.launch { refresh(showProgress = true) } },
-                enabled = !refreshing,
-            ) { Text(if (refreshing) stringResource(R.string.ui_refreshing) else stringResource(R.string.ui_refresh)) }
+    LifecycleResumeEffect(bound) {
+        refresh(reloadCatalog = false)
+        onPauseOrDispose {
+            revision++
+            reading?.cancel()
+            launching?.cancel()
+            inventory = ConnectedAppsInventory()
+            refreshing = false
+            authorizing = pendingRemoval?.let { it.accepted == null } == true
+            selected = null
+            removal = null
+            aliasTarget = null
+            alias = ""
+            expanded = null
         }
-        HorizontalDivider()
+    }
 
-        PullToRefreshBox(
-            isRefreshing = refreshing,
-            onRefresh = { scope.launch { refresh(showProgress = true) } },
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+    val labels = mutableMapOf<String, String>()
+    for ((name, resource) in MobileConnectorDirectory.categories) labels[name] = stringResource(resource)
+    val groups = remember(catalog, featured, query, labels) {
+        MobileConnectorDirectory.grouped(catalog?.cards ?: featured, featured, query, labels)
+    }
+    val known = bound != null && bound == session.workspaceResourceScope &&
+        ConnectedAppsPolicy.canAuthorize(inventory, catalog, refreshing)
+    val liveEpoch by session.workspaceLiveEpoch.collectAsState()
+    val api = apiEpoch?.takeIf { matchesMisa(query) }
+    val searchFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val list = rememberLazyListState()
+    val canPair = mobile && bound == null
+    val canReload = !mobile && !authorizing && !refreshing
+    fun reload() {
+        if (!canReload) return
+        if (bound != null) refresh(reloadCatalog = true)
+        else scope.launch { session.refresh() }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = CompanionSpacing.row), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) HeaderBackButton(onBack)
+            Text(stringResource(R.string.mobile_connect_title), fontSize = CompanionType.title,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
+            IconButton(
+                onClick = {
+                    query = ""
+                    searchFocus.requestFocus()
+                    keyboard?.show()
+                    scope.launch { list.scrollToItem(0) }
+                },
+                modifier = Modifier.testTag("catalog-add"),
             ) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text(stringResource(R.string.ui_search_apps)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                if (inventory.credentialStoreUnreadable) {
-                    CredentialStoreWarning(hasLastKnownInventory = inventory.statuses != null)
+                Icon(Icons.Filled.Add, stringResource(R.string.mobile_connect_title))
+            }
+            if (!mobile) IconButton(onClick = ::reload, enabled = canReload) {
+                Icon(Icons.Filled.Refresh, stringResource(R.string.ui_refresh))
+            }
+            if (onSettings != null) IconButton(onClick = onSettings) {
+                Icon(Icons.Filled.Settings, stringResource(R.string.ui_settings))
+            }
+        }
+        OutlinedTextField(
+            value = query, onValueChange = { query = it }, singleLine = true,
+            label = { Text(stringResource(R.string.ui_search_apps)) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = CompanionSpacing.row).focusRequester(searchFocus),
+        )
+        if (removalUnconfirmed) {
+            Text(
+                stringResource(R.string.routine_receipt_uncertain),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = CompanionSpacing.row).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        PullToRefreshBox(
+            isRefreshing = refreshing, onRefresh = ::reload, modifier = Modifier.fillMaxSize(),
+        ) {
+            LazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = CompanionSpacing.row, vertical = CompanionSpacing.small),
+            ) {
+                if (api != null) {
+                    item(key = "api-misa") { MisaConnectorRow(session, api, liveEpoch) }
                 }
-
-                if (ConnectedAppsPolicy.showSetupNotice(catalog, inventory.credentialStoreUnreadable)) {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                item(key = "notice") {
+                    if (api != null && groups.isEmpty()) return@item
+                    when {
+                        canPair -> Text(stringResource(R.string.mobile_connect_computer_only), color = secondaryTint)
+                        refreshing -> Text(stringResource(R.string.ui_refreshing), color = secondaryTint)
+                        inventory.credentialStoreUnreadable -> CredentialStoreWarning(hasLastKnownInventory = false)
+                        ConnectedAppsPolicy.showSetupNotice(catalog, false) -> {
                             Text(stringResource(R.string.ui_connected_apps_need_setup), fontWeight = FontWeight.SemiBold)
-                            Text(
-                                stringResource(R.string.ui_configure_composio_on_your_computer_first_provider_credentials_a),
-                                color = secondaryTint,
-                                fontSize = CompanionType.detail,
-                            )
+                            Text(stringResource(R.string.ui_configure_composio_on_your_computer_first_provider_credentials_a),
+                                color = secondaryTint, fontSize = CompanionType.detail)
                         }
+                        !known -> Text(stringResource(R.string.ui_connection_unknown), color = secondaryTint)
                     }
-                }
-
-                ConnectedAppsPolicy.filterCards(catalog?.cards.orEmpty(), query).forEach { card ->
-                    ConnectorCardView(
-                        card = card,
-                        status = inventory.statuses?.get(card.slug),
-                        hasAuthoritativeInventory = inventory.statuses != null,
-                        configured = catalog?.configured == true,
-                        onConnect = { authorize(card.slug, ConnectedAppsRules.firstAccountAlias) },
-                        onAddAccount = {
-                            alias = ""
-                            aliasTarget = AliasTarget(slug = card.slug, label = card.label)
-                        },
+                    if (failed) Text(stringResource(R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
+                    if (groups.isEmpty() && !refreshing) Text(
+                        stringResource(if (query.isNotBlank()) R.string.ui_nothing_matches
+                            else R.string.ui_no_connected_apps_are_available_from_this_computer),
+                        color = secondaryTint,
                     )
                 }
-
-                if (!loading && catalog?.cards.isNullOrEmpty()) {
-                    Text(stringResource(R.string.ui_no_connected_apps_are_available_from_this_computer), color = secondaryTint)
-                }
-
-                if (loading) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                for ((category, cards) in groups) {
+                    item(key = "category-$category") {
+                        Text(labels.getValue(category), fontWeight = FontWeight.SemiBold, color = secondaryTint,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(vertical = CompanionSpacing.small).semantics { heading() })
+                    }
+                    items(cards, key = { "app-${it.slug}" }) { card ->
+                        val status = if (known) inventory.statuses?.get(card.slug) else null
+                        val additional = !status?.accounts.isNullOrEmpty()
+                        ConnectorCardView(
+                            card, status, known, canPair, expanded == card.slug,
+                            canAdd = !authorizing && (canPair || mayAuthorize(card, additional, revision)),
+                            onToggle = { expanded = if (expanded == card.slug) null else card.slug },
+                            canDisconnect = { account ->
+                                !authorizing && !failed && ConnectedAppsPolicy.canDisconnect(card, account, inventory, catalog, refreshing)
+                            },
+                            onDisconnect = { account ->
+                                val intent = ConnectorRemoval(card, account, inventory, revision)
+                                if (!authorizing && !failed && eligible(intent)) removal = intent
+                            },
+                            onAdd = {
+                                when {
+                                    canPair -> selected = card
+                                    additional -> { alias = ""; aliasTarget = card }
+                                    else -> authorize(card, ConnectedAppsRules.firstAccountAlias)
+                                }
+                            },
+                        )
                     }
                 }
             }
         }
+    }
+
+    removal?.takeIf { eligible(it) && !authorizing }?.let { intent ->
+        AlertDialog(
+            onDismissRequest = { removal = null },
+            title = { Text(stringResource(R.string.ui_remove, intent.account.id)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(CompanionSpacing.small)) {
+                    Text(intent.card.label, fontWeight = FontWeight.SemiBold)
+                    intent.account.alias?.trim()?.takeIf { it.isNotEmpty() }?.let { Text(it) }
+                    val activeConnection by session.connection.collectAsState()
+                    activeConnection?.name?.let { Text(it, color = secondaryTint) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { disconnect(intent) }) { Text(stringResource(R.string.ui_remove_165)) }
+            },
+            dismissButton = { TextButton(onClick = { removal = null }) { Text(stringResource(R.string.ui_cancel)) } },
+        )
+    }
+
+    selected?.takeIf { canPair }?.let { card ->
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text(card.label) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(CompanionSpacing.small)) {
+                    Text(stringResource(R.string.mobile_connect_connect_to_your_computer))
+                    if (onSettings != null) TextButton(onClick = { selected = null; onSettings() }) {
+                        Text(stringResource(R.string.ui_choose_a_computer))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selected = null; session.beginPairing() }) {
+                    Text(stringResource(R.string.ui_connect_a_computer))
+                }
+            },
+            dismissButton = { TextButton(onClick = { selected = null }) { Text(stringResource(R.string.ui_cancel)) } },
+        )
     }
 
     aliasTarget?.let { target ->
@@ -221,10 +413,10 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(
-                    enabled = normalized != null,
+                    enabled = normalized != null && !authorizing && mayAuthorize(target, true, revision),
                     onClick = {
                         aliasTarget = null
-                        authorize(target.slug, normalized)
+                        authorize(target, normalized)
                     },
                 ) { Text(stringResource(R.string.ui_continue)) }
             },
@@ -232,14 +424,6 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
         )
     }
 }
-
-
-private data class AliasTarget(val slug: String, val label: String)
-
-private val AliasTargetSaver = listSaver<AliasTarget?, String>(
-    save = { target -> target?.let { listOf(it.slug, it.label) }.orEmpty() },
-    restore = { saved -> saved.takeIf { it.size == 2 }?.let { AliasTarget(it[0], it[1]) } },
-)
 
 @Composable
 private fun CredentialStoreWarning(hasLastKnownInventory: Boolean) {
@@ -263,74 +447,150 @@ private fun CredentialStoreWarning(hasLastKnownInventory: Boolean) {
 private fun ConnectorCardView(
     card: ConnectorCard,
     status: ConnectorStatus?,
-    hasAuthoritativeInventory: Boolean,
-    configured: Boolean,
-    onConnect: () -> Unit,
-    onAddAccount: () -> Unit,
+    known: Boolean,
+    canPair: Boolean,
+    expanded: Boolean,
+    canAdd: Boolean,
+    canDisconnect: (ConnectorAccount) -> Boolean,
+    onDisconnect: (ConnectorAccount) -> Unit,
+    onToggle: () -> Unit,
+    onAdd: () -> Unit,
 ) {
     val accounts = status?.accounts.orEmpty()
-    val connected = status?.connected == true
-    val pending = status?.pending == true
-
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(card.label, fontWeight = FontWeight.SemiBold)
-                    Text(card.blurb, color = secondaryTint, fontSize = CompanionType.detail)
+    val statusText = when {
+        canPair -> R.string.mobile_connect_needs_pairing
+        !known -> R.string.ui_connection_unknown
+        status?.connected == true -> R.string.ui_connected
+        status?.pending == true -> R.string.ui_connecting
+        accounts.isNotEmpty() -> R.string.ui_connection_unknown
+        else -> R.string.mobile_connect_not_connected
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.weight(1f).heightIn(min = MIN_TOUCH_TARGET)
+                    .clickable(role = Role.Button, onClick = onToggle),
+                horizontalArrangement = Arrangement.spacedBy(CompanionSpacing.row),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val mark = MobileConnectorDirectory.mark(card.slug)
+                Box(
+                    modifier = Modifier.size(36.dp).background(
+                        if (mark != null) Color.White else MaterialTheme.colorScheme.surfaceVariant,
+                        RoundedCornerShape(9.dp),
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (mark != null) Image(painterResource(mark), null, modifier = Modifier.size(23.dp))
+                    else Text(card.label.take(1).uppercase(), color = secondaryTint, fontWeight = FontWeight.SemiBold)
                 }
-                if (pending) Text(stringResource(R.string.ui_connecting), color = secondaryTint, fontSize = CompanionType.detail)
+                Column(Modifier.weight(1f)) {
+                    Text(card.label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(statusText), color = secondaryTint, style = MaterialTheme.typography.bodySmall)
+                }
             }
-
-            when {
-                !hasAuthoritativeInventory -> Text(stringResource(R.string.ui_connection_unknown), color = secondaryTint)
-                accounts.isEmpty() && !connected && !pending -> Button(onClick = onConnect, enabled = configured) {
-                    Text(stringResource(R.string.ui_connect, card.label))
+            if (canAdd) IconButton(onClick = onAdd, modifier = Modifier.size(MIN_TOUCH_TARGET)) {
+                Icon(Icons.Filled.Add, if (accounts.isEmpty()) stringResource(R.string.ui_connect, card.label)
+                    else stringResource(R.string.ui_add_another_account) + " · " + card.label)
+            }
+        }
+        if (expanded) {
+            Column(Modifier.fillMaxWidth().padding(bottom = CompanionSpacing.small),
+                verticalArrangement = Arrangement.spacedBy(CompanionSpacing.small)) {
+                if (card.blurb.isNotBlank()) Text(card.blurb, color = secondaryTint, fontSize = CompanionType.detail)
+                if (known && accounts.isEmpty() && status?.connected == true) {
+                    Text(stringResource(R.string.ui_account_details_are_unavailable_from_this_provider_refresh_after),
+                        color = secondaryTint, fontSize = CompanionType.detail)
                 }
-                accounts.isEmpty() -> {
-                    Text(if (pending) stringResource(R.string.ui_connecting) else stringResource(R.string.ui_connected))
-                    Text(
-                        stringResource(R.string.ui_account_details_are_unavailable_from_this_provider_refresh_after),
-                        color = secondaryTint,
-                        fontSize = CompanionType.detail,
-                    )
-                }
-                else -> {
-                    accounts.forEach { account -> ConnectorAccountRow(account) }
-                    TextButton(
-                        onClick = onAddAccount,
-                        enabled = ConnectedAppsRules.canAddAnotherAccount(accounts),
-                    ) { Text(stringResource(R.string.ui_add_another_account)) }
+                accounts.forEach { account ->
+                    ConnectorAccountRow(card.label, account, canDisconnect(account)) { onDisconnect(account) }
                 }
             }
         }
+        HorizontalDivider()
     }
 }
 
 @Composable
-private fun ConnectorAccountRow(account: ConnectorAccount) {
+private fun ConnectorAccountRow(
+    service: String, account: ConnectorAccount, canDisconnect: Boolean, disconnect: () -> Unit,
+) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(account.displayName)
-            Text(ConnectedAppsPolicy.statusLabel(account.status), color = secondaryTint, fontSize = CompanionType.detail)
+            val state = when {
+                account.isActive -> stringResource(R.string.ui_active)
+                account.status.equals("pending", ignoreCase = true) -> stringResource(R.string.ui_pending)
+                account.status.isBlank() -> stringResource(R.string.ui_connection_unknown)
+                else -> ConnectedAppsPolicy.statusLabel(account.status)
+            }
+            Text(state, color = secondaryTint, fontSize = CompanionType.detail)
             SelectionContainer { Text(account.id, color = secondaryTint, fontSize = 11.sp) }
         }
-        Text(if (account.isActive) stringResource(R.string.ui_active) else stringResource(R.string.ui_pending), color = secondaryTint, fontSize = CompanionType.detail)
+        if (canDisconnect) {
+            val target = listOfNotNull(service, account.alias?.trim()?.takeIf { it.isNotEmpty() }, account.id)
+                .joinToString(" · ")
+            val label = stringResource(R.string.ui_remove, target)
+            TextButton(onClick = disconnect, modifier = Modifier.semantics { contentDescription = label }) {
+                Text(stringResource(R.string.ui_remove, stringResource(R.string.ui_connection)))
+            }
+        }
     }
 }
+
+private data class RemovalReadback(val slug: String, val account: ConnectorAccount, val accepted: Boolean? = null)
+
+private class ConnectorRemoval(
+    val card: ConnectorCard, val account: ConnectorAccount,
+    val inventory: ConnectedAppsInventory, val revision: Long,
+)
 
 data class ConnectedAppsInventory(
     val statuses: Map<String, ConnectorStatus>? = null,
     val credentialStoreUnreadable: Boolean = false,
+    val verifiedResponse: ConnectorStatuses? = null,
 )
 
 object ConnectedAppsPolicy {
+    fun current(response: ConnectorStatuses?): ConnectedAppsInventory {
+        if (response == null) return ConnectedAppsInventory()
+        if (response.credentialStore == "unavailable") return ConnectedAppsInventory(credentialStoreUnreadable = true)
+        if (response.credentialStore != "ok" || (response.configured && response.inventoryComplete != true)) {
+            return ConnectedAppsInventory()
+        }
+        return accept(ConnectedAppsInventory(), response).copy(verifiedResponse = response)
+    }
+
+    fun canDisconnect(
+        card: ConnectorCard, account: ConnectorAccount, inventory: ConnectedAppsInventory,
+        catalog: ConnectorCatalog?, refreshing: Boolean,
+    ): Boolean {
+        val source = inventory.verifiedResponse ?: return false
+        return canAuthorize(inventory, catalog, refreshing) && source.services == inventory.statuses &&
+            catalog?.cards?.singleOrNull { it.slug == card.slug } == card &&
+            source.permitsDisconnect(card.slug, account)
+    }
+
+    fun permits(card: ConnectorCard, additional: Boolean, inventory: ConnectedAppsInventory,
+                catalog: ConnectorCatalog?, refreshing: Boolean): Boolean {
+        if (!canAuthorize(inventory, catalog, refreshing) ||
+            catalog?.cards?.singleOrNull { it.slug == card.slug } != card) return false
+        val status = inventory.statuses?.get(card.slug)
+        val accounts = status?.accounts.orEmpty()
+        if (status?.pending == true) return false
+        return if (additional) accounts.isNotEmpty() && ConnectedAppsRules.canAddAnotherAccount(accounts)
+            else accounts.isEmpty() && status?.connected != true
+    }
+
     fun accept(previous: ConnectedAppsInventory, response: ConnectorStatuses): ConnectedAppsInventory =
         if (response.isAuthoritative) {
-            ConnectedAppsInventory(statuses = response.services)
+            ConnectedAppsInventory(statuses = response.services.takeIf { response.configured })
         } else {
             previous.copy(credentialStoreUnreadable = true)
         }
+
+    fun canAuthorize(inventory: ConnectedAppsInventory, catalog: ConnectorCatalog?, refreshing: Boolean): Boolean =
+        !refreshing && catalog?.configured == true && inventory.statuses != null && !inventory.credentialStoreUnreadable
 
     fun statusLabel(status: String): String =
         status.replace('_', ' ').split(' ').joinToString(" ") { word ->

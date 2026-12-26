@@ -13,6 +13,7 @@ struct CompanionApp: App {
     @State private var liveActivities = LiveActivityCoordinator()
     @AppStorage("reading.size") private var readingSize = ReadingSize.system
     @State private var inboxRecovery = InboxTransferRecovery()
+    @AppStorage(PrefKey.appearance) private var appearance = CompanionAppearance.system.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
     #if DEBUG
@@ -39,13 +40,14 @@ struct CompanionApp: App {
                     region = Locale.current.region?.identifier
                 }
                 .id(language)
+                .preferredColorScheme(CompanionAppearance.resolved(appearance).colorScheme)
                 .onAppear {
                     #if DEBUG && targetEnvironment(simulator)
                     StartupBotInternalProbe.runIfRequested()
                     #endif
                     OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                     LocalChatDrafts.sweep()
-                    session.connect()
+                    session.connectOnActivation()
                     liveActivities.attach(to: session)
                     inboxRecovery.start()
                 }
@@ -70,7 +72,7 @@ struct CompanionApp: App {
                         inboxDelivery.refresh()
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         LocalChatDrafts.sweep()
-                        session.connect()
+                        session.connectOnActivation()
                         inboxRecovery.start()
                         Task { await session.refreshNotificationAuthorization() }
                     case .background: session.linger()

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">Calendrier des tâches planifiées</string>
+    <string name="routine_calendar_timezone">Fuseau horaire de l’appareil à l’ouverture</string>
+    <string name="routine_calendar_explanation">Seuls les reçus d’exécutions réelles et la prochaine exécution signalée par l’hôte sont affichés. Les récurrences ultérieures ne sont pas prédites.</string>
+    <string name="routine_calendar_refresh">Actualiser le calendrier</string>
+    <string name="routine_calendar_unavailable">Calendrier indisponible. Connectez-vous à l’espace de travail associé et actualisez.</string>
+    <string name="routine_calendar_snapshot">Instantané consulté le</string>
+    <string name="routine_calendar_truncated">Certains enregistrements du calendrier ne sont pas affichés.</string>
+    <string name="routine_calendar_empty">Aucun élément communiqué</string>
+    <string name="routine_calendar_reported_next">Prochaine exécution communiquée</string>
+    <string name="routine_calendar_manual">Reçu d’exécution manuelle</string>
+    <string name="routine_calendar_receipt">Reçu d’exécution</string>
+    <string name="routine_calendar_view">Vue des tâches planifiées</string>
+    <string name="routine_calendar_week">Semaine</string>
+    <string name="routine_calendar_day">Jour</string>
+    <string name="routine_calendar_previous">Dates précédentes</string>
+    <string name="routine_calendar_next">Dates suivantes</string>
+    <string name="routine_calendar_today">Aujourd’hui</string>
+    <string name="routine_calendar_queued">En file d’attente</string>
+    <string name="routine_calendar_unknown">Inconnu</string>
+</resources>

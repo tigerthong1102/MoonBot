@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">ทรัพยากรพื้นที่ทำงาน</string>
+    <string name="workspace_resource_skills">ทักษะ</string>
+    <string name="workspace_resource_enabled">เปิดใช้งาน</string>
+    <string name="workspace_resource_disabled">ปิดใช้งาน</string>
+    <string name="workspace_resource_loading">กำลังโหลด…</string>
+    <string name="workspace_resource_unavailable">โหลดไม่ได้</string>
+    <string name="workspace_resource_no_skills">ไม่มีทักษะ</string>
+    <string name="workspace_resource_memory">หน่วยความจำ</string>
+    <string name="workspace_resource_vault">ตู้เก็บข้อมูลปลอดภัย</string>
+    <string name="workspace_resource_files_help">ใช้ไฟล์แนบในการแชทบนอุปกรณ์นี้ จัดการไฟล์พื้นที่ทำงานบนคอมพิวเตอร์ที่เชื่อมต่อ</string>
+    <string name="workspace_resource_line_count">บรรทัด: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">ไบต์: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">ข้อมูลลับที่บันทึกไว้: %1$d</string>
+    <string name="workspace_resource_login_count">ข้อมูลเข้าสู่ระบบที่บันทึกไว้: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

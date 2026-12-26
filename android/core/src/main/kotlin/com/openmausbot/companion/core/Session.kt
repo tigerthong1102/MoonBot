@@ -96,6 +96,8 @@ class Session(
 
     private val _status = MutableStateFlow<Status>(Status.Unpaired)
     val status: StateFlow<Status> = _status.asStateFlow()
+    private val _workspaceLiveEpoch = MutableStateFlow(0L)
+    val workspaceLiveEpoch = _workspaceLiveEpoch.asStateFlow()
 
     private val _restoreState = MutableStateFlow<RestoreState>(RestoreState.Pending)
     val restoreState: StateFlow<RestoreState> = _restoreState.asStateFlow()
@@ -121,21 +123,199 @@ class Session(
         val epoch: Long, val profile: CompanionClient.UpdateProfile, val match: (String) -> String?,
     )
     @Volatile var questionConsent: QuestionConsent? = null
+    private val _draftBlockEditorGeneration = MutableStateFlow(0L)
+    val draftBlockEditorGeneration = _draftBlockEditorGeneration.asStateFlow()
+    private data class NativeReviewAttempt(val id: String, val count: Int, val inFlight: Boolean)
+    // Opaque digest, ID and count only: no raw review material survives the sheet.
+    private val nativeReviewAttempts = MutableStateFlow<Map<String, NativeReviewAttempt>>(emptyMap())
+
+    private val _routineRunStreamEpoch = MutableStateFlow<String?>(null)
+    val routineRunStreamEpoch = _routineRunStreamEpoch.asStateFlow()
+    data class RoutineRunScope(val connectionId: String, val clientEpoch: Long, val streamEpoch: String)
+
+    fun routineRunScope(): RoutineRunScope? = synchronized(pairedReadLock) {
+        val connection = _connection.value ?: return@synchronized null
+        val stream = _routineRunStreamEpoch.value ?: return@synchronized null
+        if (!pairedScopeMatchesLocked(connection.id)) return@synchronized null
+        RoutineRunScope(connection.id, _clientEpoch.value, stream)
+    }
+
+    private val pairedReadLock = Any()
+    private val reviewRequests = PageReviewRequests()
+    val pageReviewRequests = reviewRequests.state
+    private class StreamAttempt(val origin: CompanionClient, val generation: Int, val clientEpoch: Long) {
+        // Written/read only with pairedReadLock. A 401 on this authenticated attempt cannot be
+        // undone by a duplicate/buffered hello from its still-open transport.
+        var revoked = false
+        var workspaceGreeted = false
+        // Ordinary account chat also supports an authenticated snapshot on a held SSE greeting.
+        var chatReady = false
+        // Snapshot fallback and the first real Hello may share this attempt.
+        var latestSteeringRead: Any? = null
+    }
+    private data class PairedReadProof(val attempt: StreamAttempt, val greetingEpoch: Long)
+    // These markers are only accessed with pairedReadLock held. Cancelling/replacing a runtime can
+    // happen synchronously (disconnect), outside the suspend gate used to publish a genuine greeting.
+    private var activeStreamAttempt: StreamAttempt? = null
+    // Two retry intervals on the same client can both have no active attempt.
+    private var attemptBoundary = Any()
+    private var pairedReadProof: PairedReadProof? = null
+    private val _pairedReadStreamLive = MutableStateFlow(false)
+    val pairedReadStreamLive = _pairedReadStreamLive.asStateFlow()
+    private val _pairedReadStreamEpoch = MutableStateFlow(0L)
+    val pairedReadStreamEpoch = _pairedReadStreamEpoch.asStateFlow()
     private val _clientEpoch = MutableStateFlow(0L)
     val clientEpoch = _clientEpoch.asStateFlow()
-    private var client: CompanionClient? = null
+    // Standalone company reads need a genuinely greeted attempt, not Status.Live alone (the account
+    // grace/snapshot fallback can keep that status through a disconnect). Separate from paired authority.
+    private val companyReadLock get() = pairedReadLock
+    private var companyRuntime = UUID.randomUUID().toString()
+    private var companyAttempt: String? = null
+    private val _companyReadScope = MutableStateFlow<String?>(null)
+    val companyReadScope: StateFlow<String?> = _companyReadScope.asStateFlow()
+
+    private fun invalidateCompanyAttempt(): Unit = synchronized(companyReadLock) {
+        companyAttempt = null
+        _companyReadScope.value = null
+    }
+
+    private fun newCompanyRuntime(): String = synchronized(companyReadLock) {
+        companyAttempt = null
+        _companyReadScope.value = null
+        UUID.randomUUID().toString().also { companyRuntime = it }
+    }
+
+    private fun beginCompanyAttempt(runtime: String, origin: CompanionClient): String? = synchronized(companyReadLock) {
+        if (runtime != companyRuntime || client !== origin || !origin.connection.isMobileAccount) return@synchronized null
+        _companyReadScope.value = null
+        UUID.randomUUID().toString().also { companyAttempt = it }
+    }
+
+    private fun markCompanyGreeted(runtime: String, attempt: String?, origin: CompanionClient): Unit = synchronized(companyReadLock) {
+        if (runtime == companyRuntime && attempt != null && companyAttempt == attempt &&
+            client === origin && origin.connection.isMobileAccount) _companyReadScope.value = attempt
+        Unit
+    }
+
+    private fun endCompanyAttempt(runtime: String, attempt: String?): Unit = synchronized(companyReadLock) {
+        if (runtime == companyRuntime && attempt != null && companyAttempt == attempt) {
+            companyAttempt = null
+            _companyReadScope.value = null
+        }
+        Unit
+    }
+
+
+    private fun invalidatePairedReadLocked(endAttempt: Boolean = false) {
+        pairedReadProof = null
+        reviewRequests.clear()
+        if (endAttempt) {
+            val greeted = activeStreamAttempt?.workspaceGreeted == true
+            activeStreamAttempt = null
+            attemptBoundary = Any()
+            // A mobile reconnect can keep Status.Live through the grace interval.
+            if (greeted) _workspaceLiveEpoch.value++
+        }
+        nativeReviewAttempts.value = emptyMap()
+        _routineRunStreamEpoch.value = null
+        _pairedReadStreamLive.value = false
+        if (endAttempt || activeStreamAttempt?.revoked == true) _steeringInstanceIds.value = emptySet()
+    }
+
+    @Volatile private var client: CompanionClient? = null
         set(value) {
-            if (field !== value) {
-                field = value
-                questionSelections.clear()
-                _clientEpoch.value++
+            synchronized(pairedReadLock) {
+                if (field !== value) {
+                    invalidateCompanyAttempt()
+                    field = value
+                    questionSelections.clear()
+                    invalidatePairedReadLocked(endAttempt = true)
+                    _clientEpoch.value++
+                }
             }
         }
     private var token: String? = null
+    private val accountIntents = AccountOperationIntents()
+
+    /** Device unlock is necessary but insufficient: local Twin access needs an active account. */
+    val phoneTwinScope: PhoneTwinScope?
+        get() {
+            if (_restoreState.value != RestoreState.Ready ||
+                (_status.value != Status.Live && _status.value !is Status.Offline) ||
+                token?.startsWith("sb_mobile_") != true) return null
+            val owner = _connection.value?.let { PhoneTwinOwner.from(it) } ?: return null
+            if (client?.connection?.let { PhoneTwinOwner.from(it) } != owner) return null
+            return PhoneTwinScope(owner, _clientEpoch.value)
+        }
+
     private var rotation = CandidateRotation(emptyList())
-    private var streamJob: Job? = null
+    @Volatile private var streamJob: Job? = null
+        set(value) {
+            synchronized(pairedReadLock) {
+                if (field !== value) {
+                    field = value
+                    invalidateCompanyAttempt()
+                    invalidatePairedReadLocked(endAttempt = true)
+                }
+            }
+        }
     private var endpointRefreshJob: Job? = null
-    private var streamGeneration = 0
+    @Volatile private var streamGeneration = 0
+
+    private fun attemptIsCurrentLocked(attempt: StreamAttempt): Boolean =
+        activeStreamAttempt === attempt && !attempt.revoked && attempt.origin === client && attempt.generation == streamGeneration &&
+            attempt.clientEpoch == _clientEpoch.value && streamJob?.isActive == true
+
+    private fun pairedScopeMatchesLocked(connectionId: String? = null, expectedClient: Long? = null, expectedGreeting: Long? = null): Boolean {
+        val active = _connection.value ?: return false
+        val proof = pairedReadProof ?: return false
+        return attemptIsCurrentLocked(proof.attempt) && proof.attempt.origin.connection.id == active.id &&
+            !active.isMobileAccount && !proof.attempt.origin.connection.isMobileAccount && _status.value == Status.Live &&
+            _pairedReadStreamLive.value && proof.greetingEpoch == _pairedReadStreamEpoch.value &&
+            (connectionId == null || active.id == connectionId) && (expectedClient == null || proof.attempt.clientEpoch == expectedClient) &&
+            (expectedGreeting == null || proof.greetingEpoch == expectedGreeting)
+    }
+
+    val hasActivePairedReadSession: Boolean get() = synchronized(pairedReadLock) { pairedScopeMatchesLocked() }
+
+    /** Read/display/action scope from one authenticated current-client greeting, not independently collected flows. */
+    fun isCurrentPairedReadScope(connectionId: String, clientEpoch: Long, streamEpoch: Long): Boolean =
+        synchronized(pairedReadLock) { pairedScopeMatchesLocked(connectionId, clientEpoch, streamEpoch) }
+
+    // The proof and the 401 transition are checked under the same lock. A late scoped 401
+    // is never allowed to revoke a replacement greeting.
+    private fun revokePairedReadScopeIfCurrent(current: () -> Boolean): Boolean = synchronized(pairedReadLock) {
+        val attempt = pairedReadProof?.attempt ?: return@synchronized false
+        if (!current() || !attemptIsCurrentLocked(attempt)) return@synchronized false
+        markUnauthorized(attempt)
+        true
+    }
+
+    private fun markUnauthorized(expected: StreamAttempt? = null) {
+        synchronized(pairedReadLock) {
+            if (expected == null || attemptIsCurrentLocked(expected)) {
+                val origin = client
+                val job = streamJob
+                val generation = streamGeneration
+                activeStreamAttempt?.revoked = true
+                invalidateCompanyAttempt()
+                if (client !== origin || streamJob !== job || streamGeneration != generation) return
+                invalidatePairedReadLocked()
+                // Do not publish an old status after a synchronous replacement during invalidation.
+                if (client === origin && streamJob === job && streamGeneration == generation) {
+                    _status.value = Status.Unauthorized
+                    // End only the revoked account job, including any pre-Hello snapshot timer.
+                    if (origin?.connection?.isMobileAccount == true &&
+                        client === origin && streamJob === job && streamGeneration == generation) {
+                        // A cancelled finally block cannot reliably reacquire gate.
+                        streamGeneration += 1
+                        streamJob = null
+                        job?.cancel()
+                    }
+                }
+            }
+        }
+    }
     private var reconnectDelaySeconds: Long = 0
     private var screenWatchers = 0
     private val gate = Mutex()
@@ -252,6 +432,7 @@ class Session(
             id = result.connectionId, name = result.environment.label,
             serverEnvironmentId = result.environment.environmentId,
             serverScopes = listOf("chat"),
+            companionDeviceId = null,
         )
         gate.withLock {
             commitConnectionLocked(stored, result.token, false)
@@ -292,6 +473,7 @@ class Session(
             throw error
         }
 
+        accountIntents.keepOnlyOwner(PhoneTwinOwner.from(stored))
         stopActiveRuntimeLocked()
         registry = updatedRegistry
         _connections.value = registry.connections
@@ -330,6 +512,7 @@ class Session(
                 name = paired.environment.label.ifEmpty { invited.name },
                 serverEnvironmentId = paired.environment.environmentId,
                 serverScopes = paired.session.scopes,
+                companionDeviceId = null,
             ) to paired.token
         }
         val outcome = pairFn(invited, credential, deviceName, requestId)
@@ -337,6 +520,9 @@ class Session(
         var stored = outcome.connection.copy(
             allowedRouteKinds = invited.allowedRouteKinds,
             allowedLocalRouteURLs = invited.allowedLocalRouteURLs,
+            serverEnvironmentId = null,
+            serverScopes = null,
+            companionDeviceId = paired.device.id,
         )
         if (paired.serverName.isNotEmpty()) stored = stored.copy(name = paired.serverName)
         stored = stored.applyingPairingAdvertisement(paired.hosts, paired.endpoints)
@@ -488,6 +674,7 @@ class Session(
                 }
                 when (val stored = tokenStore.read(id)) {
                     is TokenStore.ReadResult.Found -> {
+                        accountIntents.keepOnlyOwner(PhoneTwinOwner.from(saved))
                         stopActiveRuntimeLocked()
                         registry = registry.select(id) ?: registry
                         _connections.value = registry.connections
@@ -598,6 +785,7 @@ class Session(
             registry = updated
             _connections.value = updated.connections
             if (wasActive) {
+                accountIntents.clear()
                 stopActiveRuntimeLocked()
                 if (signOut) {
                     attachmentSendIds.clear()
@@ -636,9 +824,11 @@ class Session(
     }
 
     private fun stopActiveRuntimeLocked() {
+        _draftBlockEditorGeneration.value++
         _loadingWork.value = emptyList()
         attachmentDownloads.clear()
         streamGeneration += 1
+        newCompanyRuntime()
         streamJob?.cancel()
         streamJob = null
         endpointRefreshJob?.cancel()
@@ -672,9 +862,10 @@ class Session(
                 reconnectDelaySeconds = 0
                 streamGeneration += 1
                 val generation = streamGeneration
+                val companyRuntime = newCompanyRuntime()
                 streamJob = scope.launch {
                     try {
-                        runStream()
+                        runStream(generation, companyRuntime)
                     } finally {
                         gate.withLock {
                             if (streamGeneration == generation) {
@@ -753,6 +944,7 @@ class Session(
     }
 
     private fun configureActiveConnectionLocked(saved: Connection, storedToken: String) {
+        accountIntents.keepOnlyOwner(PhoneTwinOwner.from(saved))
         _connection.value = saved
         token = storedToken
         // A restored pairing walks the desktop's advertised priority, and it walks
@@ -774,25 +966,380 @@ class Session(
         connectionStore.saveRegistry(registry)
     }
 
+    /** Unforgeable outside this module; only a matched authenticated Today/Reminders response creates it. */
+    class CompanySummary internal constructor(
+        val scopeKey: String,
+        val greetedAttempt: String,
+        val read: suspend () -> CompanyIndex?,
+    )
+
     class TodaySnapshot internal constructor(
         val report: CompanionClient.TodayActivity,
         val list: CompanionClient.ReminderList,
-        val remove: suspend (String) -> Boolean,
-    )
+        val company: CompanySummary?,
+        private val write: suspend (String, String?, String, String, Boolean) -> CompanionClient.ReminderList?,
+    ) {
+        suspend fun remove(id: String): Boolean = write(id, null, "", "", false) != null
+
+        suspend fun editMobileReminder(id: String, title: String, time: String, timeZone: String, updating: Boolean = false) =
+            write(id, title, time, timeZone, updating)
+    }
 
     suspend fun <T> mobileAccountRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
         val origin = mobileClient(connectionId) ?: return null
         return requestCurrent(origin, quietly = true, request = operation)
     }
 
+    val accountWorkspaceScope: AccountWorkspaceScope?
+        get() = synchronized(pairedReadLock) {
+            val attempt = activeStreamAttempt ?: return@synchronized null
+            if (!attempt.workspaceGreeted || !attemptIsCurrentLocked(attempt) || _status.value != Status.Live ||
+                !attempt.origin.hasAccountExportSession) return@synchronized null
+            val twin = phoneTwinScope ?: return@synchronized null
+            val connection = _connection.value ?: return@synchronized null
+            AccountWorkspaceScope(connection.id, twin.owner, twin.clientEpoch, _workspaceLiveEpoch.value)
+        }
+
+    fun permitsAccountWorkspace(workspace: AccountAgentWorkspace): Boolean = accountWorkspaceScope == workspace.scope
+
+    private suspend fun <T> boundWorkspaceRequest(
+        scope: AccountWorkspaceScope,
+        operation: suspend (CompanionClient, suspend () -> Unit) -> T?,
+    ): T? {
+        val origin = mobileClient(scope.connectionId) ?: return null
+        fun current() = client === origin && accountWorkspaceScope == scope
+        if (!current()) return null
+        return try {
+            val result = operation(origin) {
+                currentCoroutineContext().ensureActive()
+                gate.withLock { check(current()) }
+            }
+            currentCoroutineContext().ensureActive()
+            gate.withLock { result.takeIf { current() } }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
+            if ((error as? APIError)?.isUnauthorized == true) gate.withLock {
+                synchronized(pairedReadLock) {
+                    if (current()) markUnauthorized(activeStreamAttempt)
+                }
+            }
+            null
+        }
+    }
+
+    suspend fun discoverAccountWorkspace(scope: AccountWorkspaceScope): AccountAgentWorkspace? {
+        return boundWorkspaceRequest(scope) { origin, confirm ->
+            val history = origin.mobileHistoryScope(confirm)
+            if (accountWorkspaceScope != scope || history.account.isBlank() || history.historyGeneration < 0) return@boundWorkspaceRequest null
+            val capabilities = origin.accountAgentCapabilities(confirm)
+            if (accountWorkspaceScope != scope || !capabilities.supported) return@boundWorkspaceRequest null
+            val groups = if (capabilities.groupStateSupported) AccountAgentRules.optionalGroups { origin.accountGroups(confirm) } else null
+            if (accountWorkspaceScope != scope) return@boundWorkspaceRequest null
+            val workspace = AccountAgentWorkspace.discovered(scope,history,capabilities,groups) ?: return@boundWorkspaceRequest null
+            if (workspace.matches(origin.mobileHistoryScope(confirm))) workspace else null
+        }?.takeIf { permitsAccountWorkspace(it) }?.also { accountIntents.activate(it) }
+    }
+
+    fun retainedAccountAgent(workspace: AccountAgentWorkspace): AccountCreateAgent? =
+        accountIntents.agent(workspace).takeIf { permitsAccountWorkspace(workspace) }
+
+    fun retainedAccountGroup(workspace: AccountAgentWorkspace): AccountCreateGroup? =
+        accountIntents.group(workspace).takeIf { permitsAccountWorkspace(workspace) }
+
+    fun beginAccountAgent(workspace: AccountAgentWorkspace, name: String): AccountCreateAgent? =
+        if (permitsAccountWorkspace(workspace) && workspace.agents.agentCreationSupported) accountIntents.beginAgent(workspace,name) else null
+
+    fun beginAccountGroup(workspace: AccountAgentWorkspace, name: String, members: List<String>, responder: String): AccountCreateGroup? {
+        if (!permitsAccountWorkspace(workspace) || !workspace.durableGroupTurnState || !workspace.agents.groupConversationSupported) return null
+        if (accountIntents.group(workspace) == null && !workspace.agents.bots.map { it.id }.containsAll(members)) return null
+        return accountIntents.beginGroup(workspace,name,members,responder)
+    }
+
+    fun retainedAccountGroupChat(workspace: AccountAgentWorkspace, group: AccountGroup): AccountGroupIntent? =
+        if (permitsAccountWorkspace(workspace)) accountIntents.chat(workspace,group) else null
+
+    /** Caller must still own the current presentation/read nonce before publishing a verified page. */
+    fun observeAccountGroup(workspace: AccountAgentWorkspace, page: AccountGroupPage): AccountGroupIntent? =
+        if (permitsAccountWorkspace(workspace) && workspace.durableGroupTurnState) accountIntents.observe(workspace,page) else null
+
+    fun editAccountGroupDraft(workspace: AccountAgentWorkspace, group: AccountGroup, draft: String, responder: String): AccountGroupIntent? =
+        if (permitsAccountWorkspace(workspace) && workspace.durableGroupTurnState) accountIntents.edit(workspace,group,draft,responder) else null
+
+    fun beginAccountGroupSend(workspace: AccountAgentWorkspace, group: AccountGroup, text: String, responder: String): AccountGroupSend? =
+        if (permitsAccountWorkspace(workspace) && workspace.durableGroupTurnState) accountIntents.beginSend(workspace,group,text,responder) else null
+
+    private fun definiteCreationRejection(error: APIError.Status): Boolean =
+        (error.code == 400 && error.serverMessage in setOf("invalid_agent","invalid_group","invalid_name","invalid_responder")) ||
+        (error.code == 409 && error.serverMessage in setOf("agent_limit","group_limit","request_conflict"))
+
+    private suspend fun <T> accountWorkspaceRequest(
+        workspace: AccountAgentWorkspace, mutation: Boolean = false,
+        operation: suspend (CompanionClient, suspend () -> Unit) -> T?,
+    ): T? = boundWorkspaceRequest(workspace.scope) { origin, confirm ->
+        if (mutation && !workspace.matches(origin.mobileHistoryScope(confirm))) return@boundWorkspaceRequest null
+        if (!permitsAccountWorkspace(workspace)) return@boundWorkspaceRequest null
+        val result = operation(origin, confirm) ?: return@boundWorkspaceRequest null
+        if (permitsAccountWorkspace(workspace) && workspace.matches(origin.mobileHistoryScope(confirm))) result else null
+    }
+
+    suspend fun createAccountAgent(workspace: AccountAgentWorkspace, input: AccountCreateAgent): Bot? {
+        if (!workspace.agents.agentCreationSupported || AccountAgentRules.name(input.name) != input.name ||
+            retainedAccountAgent(workspace) != input) return null
+        return accountWorkspaceRequest(workspace, mutation = true) { client, confirm ->
+            val bot = try { client.createAccountAgent(input, confirm) } catch (error: APIError.Status) {
+                if (permitsAccountWorkspace(workspace) && definiteCreationRejection(error)) accountIntents.finishAgent(workspace,input)
+                throw error
+            }
+            bot.takeIf { AccountAgentRules.validCreatedAgent(it, input, workspace.agents.bots + _state.value.bots) }
+        }?.also { bot ->
+            if (permitsAccountWorkspace(workspace)) {
+                accountIntents.finishAgent(workspace,input)
+                _state.update { it.apply(Frame.Bot(bot)) }
+            }
+        }
+    }
+
+    suspend fun createAccountGroup(workspace: AccountAgentWorkspace, input: AccountCreateGroup): AccountGroup? {
+        if (!workspace.durableGroupTurnState || !workspace.agents.groupConversationSupported || !AccountAgentRules.members(input.memberIds) ||
+            input.responderId !in input.memberIds || retainedAccountGroup(workspace) != input) return null
+        return accountWorkspaceRequest(workspace, mutation = true) { client, confirm ->
+            val group = try { client.createAccountGroup(input, confirm) } catch (error: APIError.Status) {
+                if (permitsAccountWorkspace(workspace) && definiteCreationRejection(error)) accountIntents.finishGroup(workspace,input)
+                throw error
+            }
+            group.takeIf { it.supported && it.durableGroupTurnState && it.name == input.name &&
+                it.memberIds == input.memberIds && it.defaultResponder.botId == input.responderId }
+        }?.also { if (permitsAccountWorkspace(workspace)) accountIntents.finishGroup(workspace,input) }
+    }
+
+    suspend fun loadAccountGroup(workspace: AccountAgentWorkspace, group: AccountGroup, before: String? = null): AccountGroupPage? {
+        if (!workspace.durableGroupTurnState || !group.supported || !group.durableGroupTurnState) return null
+        val page = accountWorkspaceRequest(workspace) { client, confirm ->
+            val latest = client.accountGroupPage(group.id, before, confirm = confirm)
+            if (before != null || !latest.matches(group)) latest
+            else latest.resolvingReceipt(retainedAccountGroupChat(workspace, group)?.attempt) { id ->
+                client.accountGroupPage(group.id, around = id, confirm = confirm)
+            }
+        } ?: return null
+        if (!permitsAccountWorkspace(workspace)) return null
+        if (!page.matches(group)) {
+            if (page.group.supported && page.group.id == group.id && page.group.threadId != group.threadId)
+                accountIntents.clearRotatedThread(workspace,group.id,group.threadId)
+            return null
+        }
+        return page
+    }
+
+    /** Read the exact server revision before showing a disclosure or attempting a send. */
+    suspend fun captureAccountGroupConsent(workspace: AccountAgentWorkspace, group: AccountGroup): AccountGroupConsentCapture? {
+        if (!workspace.durableGroupTurnState || !workspace.agents.groupStateSupported ||
+            !group.durableGroupTurnState || !group.supported) return null
+        val choice = mobileSharing.choice.value?.takeIf { it.connectionId == workspace.scope.connectionId } ?: return null
+        val state = accountWorkspaceRequest(workspace) { client, confirm -> client.accountGroupConsent(group.id, confirm) } ?: return null
+        return AccountGroupConsentCapture(workspace,group,state,choice).takeIf {
+            permitsAccountWorkspace(workspace) && it.matches(workspace,group,mobileSharing.choice.value)
+        }
+    }
+
+    /**
+     * A separate explicit UI switch may change ordinary account sharing. Keep
+     * the original server revision for the later group decision; no GET or CAS
+     * is performed here and the old local capture is consumed.
+     */
+    fun changeGeneralSharingForGroup(workspace: AccountAgentWorkspace, group: AccountGroup,
+                                     captured: AccountGroupConsentCapture,
+                                     enabled: Boolean): AccountGroupConsentCapture? {
+        if (!workspace.agents.groupStateSupported || !permitsAccountWorkspace(workspace) ||
+            !captured.matches(workspace,group,mobileSharing.choice.value) || !captured.claimDecision()) return null
+        if (!mobileSharing.set(captured.sharingChoice,enabled)) return null
+        val choice = mobileSharing.choice.value ?: return null
+        return AccountGroupConsentCapture(workspace,group,captured.state,choice).takeIf {
+            permitsAccountWorkspace(workspace) && it.matches(workspace,group,mobileSharing.choice.value)
+        }
+    }
+
+    /**
+     * This is called only by an explicit user decision and uses the captured revision, not a new GET.
+     * A conflict refreshes state for display only. Never replay the old acceptance or revoke.
+     */
+    suspend fun decideAccountGroupConsent(workspace: AccountAgentWorkspace, group: AccountGroup,
+                                     captured: AccountGroupConsentCapture,
+                                          accepted: Boolean): AccountGroupConsentDecision {
+        if (!workspace.agents.groupStateSupported || !permitsAccountWorkspace(workspace) ||
+            (accepted && !captured.generalSharingAllowed) ||
+            !captured.matches(workspace,group,mobileSharing.choice.value) || !captured.claimDecision())
+            return AccountGroupConsentDecision.Unavailable
+        val decision = accountWorkspaceRequest(workspace, mutation = true) { client, confirm ->
+            if (!captured.matches(workspace,group,mobileSharing.choice.value)) return@accountWorkspaceRequest null
+            try {
+                val state = client.decideAccountGroupConsent(group.id, captured.state, accepted) {
+                    confirm()
+                    check(captured.matches(workspace,group,mobileSharing.choice.value))
+                }
+                val valid = state.matches(workspace.account, group.id) && state.revision != captured.state.revision &&
+                    state.accepted == accepted && (!accepted || state.grantId != captured.state.grantId)
+                if (valid) AccountGroupConsentDecision.Applied(AccountGroupConsentCapture(workspace,group,state,captured.sharingChoice))
+                else null
+            } catch (error: APIError.Status) {
+                if (error.code != 409) throw error
+                // GET only, after the conflict. Its fresh revision is never used to replay this decision.
+                val fresh = client.accountGroupConsent(group.id, confirm).takeIf { it.matches(workspace.account, group.id) }
+                AccountGroupConsentDecision.Changed(fresh)
+            }
+        } ?: return AccountGroupConsentDecision.Unavailable
+        if (!permitsAccountWorkspace(workspace) || !captured.matches(workspace,group,mobileSharing.choice.value))
+            return AccountGroupConsentDecision.Unavailable
+        // Group consent never changes ordinary AI sharing. The separately
+        // disclosed local privacy switch is the only way to enable that gate.
+        return decision
+    }
+
+    suspend fun sendAccountGroup(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend,
+                                 consent: AccountGroupConsentCapture): Boolean {
+        val grant = consent.state.grant(workspace.account, group.id) ?: return false
+        if (!workspace.agents.groupStateSupported || !consent.canDispatch() ||
+            !consent.sharingChoice.allowed || !consent.matches(workspace,group,mobileSharing.choice.value)) return false
+        if (!workspace.durableGroupTurnState || !group.supported || !group.durableGroupTurnState || input.groupId != group.id || input.threadId != group.threadId ||
+            input.responderId !in group.memberIds || !AccountAgentRules.text(input.text) ||
+            retainedAccountGroupChat(workspace,group)?.sendCandidate != input) return false
+        return accountWorkspaceRequest(workspace, mutation = true) { client, confirm ->
+            if (!mobileSharing.permits(client.connection) ||
+                !consent.matches(workspace,group,mobileSharing.choice.value)) return@accountWorkspaceRequest null
+            val latest = client.accountGroupPage(group.id, confirm = confirm)
+            if (!latest.matches(group)) return@accountWorkspaceRequest null
+            val current = latest.resolvingReceipt(retainedAccountGroupChat(workspace, group)?.attempt) { id ->
+                client.accountGroupPage(group.id, around = id, confirm = confirm)
+            }
+            if (input.responderId !in current.group.memberIds ||
+                !permitsAccountWorkspace(workspace) || !mobileSharing.permits(client.connection) ||
+                !consent.matches(workspace,group,mobileSharing.choice.value)) return@accountWorkspaceRequest null
+            // A retry already present in authenticated history is admitted; do not send a duplicate.
+            if (input.admitted(current)) return@accountWorkspaceRequest accountIntents.markDispatch(workspace,group,input)
+            if (current.group.busy || !workspace.matches(client.mobileHistoryScope(confirm)) ||
+                !permitsAccountWorkspace(workspace) || !mobileSharing.permits(client.connection) ||
+                !consent.matches(workspace,group,mobileSharing.choice.value)) return@accountWorkspaceRequest null
+            try {
+                client.sendAccountGroup(input,grant) {
+                    confirm()
+                    check(mobileSharing.permits(client.connection) &&
+                        consent.matches(workspace,group,mobileSharing.choice.value) && consent.claimDecision() &&
+                        accountIntents.markDispatch(workspace,group,input))
+                }
+            } catch (error: APIError.Status) {
+                if (permitsAccountWorkspace(workspace) && error.code == 400 && error.serverMessage == "invalid_message")
+                    accountIntents.rejectSend(workspace,group,input)
+                throw error
+            }
+        } == true
+    }
+
+    suspend fun interruptAccountGroup(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend): Boolean =
+        accountWorkspaceRequest(workspace, mutation = true) { client, confirm ->
+            if (!workspace.durableGroupTurnState || retainedAccountGroupChat(workspace,group)?.attempt != input) return@accountWorkspaceRequest null
+            val current = client.accountGroupPage(group.id, confirm = confirm)
+            if (!current.matches(group) || !input.canStop(current) || !permitsAccountWorkspace(workspace) ||
+                !workspace.matches(client.mobileHistoryScope(confirm)) || !permitsAccountWorkspace(workspace)) return@accountWorkspaceRequest null
+            client.interruptAccountGroup(input) {
+                confirm()
+                check(retainedAccountGroupChat(workspace,group)?.attempt == input)
+            }
+        } == true
+
     suspend fun mobileToday(connectionId: String, since: Long): TodaySnapshot? {
         val origin = mobileClient(connectionId) ?: return null
-        return requestCurrent(origin, quietly = true) { client ->
-            val report = client.mobileToday(since)
-            val list = client.mobileReminders()
-            TodaySnapshot(report, list) { id ->
-                requestCurrent(origin, quietly = true) { it.editMobileReminder(list, id, null, "", "") } != null
+        // Capture the transport as well as the client. The same client survives a reconnect.
+        // A live fallback snapshot may use Today but never gains a Company capability.
+        val epoch = clientEpoch.value
+        val generation = streamGeneration
+        val (stream, boundary) = synchronized(companyReadLock) { activeStreamAttempt to attemptBoundary }
+        val attempt = companyReadScope.value
+        fun current(writing: Boolean = false) = synchronized(companyReadLock) {
+            (!writing || (stream != null && _companyReadScope.value == attempt)) &&
+                mobileClient(connectionId) === origin && _clientEpoch.value == epoch &&
+                streamGeneration == generation && attemptBoundary === boundary && _status.value != Status.Unauthorized &&
+                if (stream == null) activeStreamAttempt == null && _status.value == Status.Live && streamJob?.isActive == true
+                else stream.origin === origin && attemptIsCurrentLocked(stream)
+        }
+        suspend fun confirm(writing: Boolean = false) {
+            currentCoroutineContext().ensureActive()
+            gate.withLock {
+                if (!current(writing)) {
+                    throw CancellationException("The account session changed")
+                }
             }
+        }
+        suspend fun <T> scoped(writing: Boolean = false, request: suspend () -> T): T? {
+            return try {
+                currentCoroutineContext().ensureActive()
+                if (!gate.withLock { current(writing) }) return null
+                val value = request()
+                currentCoroutineContext().ensureActive()
+                gate.withLock { value.takeIf { current(writing) } }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                if ((error as? APIError)?.isUnauthorized == true) gate.withLock {
+                    synchronized(companyReadLock) {
+                        if (current(writing) && _companyReadScope.value == attempt) markUnauthorized(stream)
+                    }
+                }
+                null
+            }
+        }
+        return scoped {
+            val report = origin.mobileToday(since) { confirm() }
+            if (!current()) return@scoped null
+            val list = origin.mobileReminders { confirm() }
+            val company = advertisedCompanyAccount(report.opcAccount, list.account)
+                ?.takeIf { attempt != null && companyScopeCurrent(origin, connectionId, epoch, attempt) }
+                ?.let { account ->
+                    val currentAttempt = requireNotNull(attempt)
+                    val key = UUID.nameUUIDFromBytes((currentAttempt + "\u0000" + account).toByteArray(Charsets.UTF_8)).toString()
+                    CompanySummary(key, currentAttempt) { readMobileCompanyIndex(origin, connectionId, epoch, currentAttempt, account) }
+                }
+            TodaySnapshot(report, list, company) { id, title, time, timeZone, updating ->
+                scoped(writing = true) {
+                    origin.editMobileReminder(list, id, title, time, timeZone, updating, beforeDispatch = { confirm(writing = true) })
+                }
+            }
+        }
+    }
+
+    // The flow observes presentation state; authorization also requires the exact live attempt under its lock.
+    private fun companyScopeCurrent(origin: CompanionClient, connectionId: String, epoch: Long, attempt: String): Boolean =
+        synchronized(companyReadLock) {
+            client === origin && origin.hasAccountExportSession && mobileClient(connectionId) === origin &&
+                clientEpoch.value == epoch && companyAttempt == attempt && _companyReadScope.value == attempt &&
+                _status.value == Status.Live && _connection.value?.isMobileAccount == true
+        }
+
+    // Never accept a late response or stale Unauthorized from a different account, client, generation or live session.
+    private suspend fun readMobileCompanyIndex(origin: CompanionClient, connectionId: String, epoch: Long, attempt: String, account: String): CompanyIndex? {
+        fun current() = companyScopeCurrent(origin, connectionId, epoch, attempt)
+        return try {
+            currentCoroutineContext().ensureActive()
+            if (!gate.withLock { current() }) return null
+            // The authenticated client checks its gateway identity asynchronously. Recheck after that check
+            // too, immediately before the fixed list POST; a detached old scope never initiates another list.
+            val value = origin.mobileCompanyIndex(account) { gate.withLock { current() } }
+            currentCoroutineContext().ensureActive()
+            gate.withLock { value.takeIf { current() } }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
+            gate.withLock {
+                synchronized(companyReadLock) {
+                    if (current() && (error as? APIError)?.isUnauthorized == true) {
+                        markUnauthorized(activeStreamAttempt)
+                    }
+                    Unit
+                }
+            }
+            null
         }
     }
 
@@ -805,18 +1352,15 @@ class Session(
         it.connection.id == connectionId && it.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     }
 
-    suspend fun editMobileReminder(connectionId: String, scope: CompanionClient.ReminderList, id: String,
-                                  title: String?, time: String, timeZone: String, updating: Boolean = false): CompanionClient.ReminderList? {
-        val origin = mobileClient(connectionId) ?: return null
-        return requestCurrent(origin, quietly = true) { it.editMobileReminder(scope, id, title, time, timeZone, updating) }
-    }
-
     suspend fun prepareMobileHistoryErasure(language: String): (suspend () -> Unit)? {
         if (_connection.value?.serverEnvironmentId?.startsWith("startupbot-mobile:") != true) return null
         val origin = client ?: return null
         val snapshot = requestCurrent(origin) { it.mobileHistoryScope() } ?: return null
         return {
-            requestCurrent(origin) { it.eraseMobileHistory(snapshot, language) }?.let { refresh(origin) }
+            requestCurrent(origin) { it.eraseMobileHistory(snapshot, language) }?.let {
+                if (client === origin) accountIntents.clear()
+                refresh(origin)
+            }
         }
     }
 
@@ -835,10 +1379,11 @@ class Session(
             reconnectDelaySeconds = 0
             streamGeneration += 1
             val generation = streamGeneration
+            val companyRuntime = newCompanyRuntime()
             _status.value = Status.Connecting
             val job = scope.launch {
                 try {
-                    runStream(forceSnapshot = true)
+                    runStream(generation, companyRuntime, forceSnapshot = true)
                 } finally {
                     gate.withLock {
                         if (streamGeneration == generation) {
@@ -891,9 +1436,10 @@ class Session(
         reconnectDelaySeconds = 0
         streamGeneration += 1
         val generation = streamGeneration
+        val companyRuntime = newCompanyRuntime()
         val job = scope.launch {
             try {
-                runStream()
+                runStream(generation, companyRuntime)
             } finally {
                 gate.withLock {
                     if (streamGeneration == generation) {
@@ -906,8 +1452,10 @@ class Session(
     }
 
     fun disconnect() {
+        newCompanyRuntime()
         streamJob?.cancel()
         streamJob = null
+        _status.compareAndSet(Status.Live, Status.Offline("Disconnected."))
         endpointRefreshJob?.cancel()
         endpointRefreshJob = null
     }
@@ -945,21 +1493,81 @@ class Session(
         }
     }
 
-    private suspend fun runStream(forceSnapshot: Boolean = false) = coroutineScope {
+    private suspend fun runStream(generation: Int, companyRuntime: String, forceSnapshot: Boolean = false) = coroutineScope {
         var confirmation: Job? = null
-        suspend fun available() {
-            confirmation?.cancelAndJoin()
-            confirmation = null
-            currentCoroutineContext().ensureActive()
-            _status.value = Status.Live
-        }
         var fresh = forceSnapshot
         var firstAttempt = true
         while (isActive) {
-            val activeClient = client ?: return@coroutineScope
+            // The launcher owns gate until streamJob is installed. Each attempt starts with no
+            // paired proof, including clean retries on exactly the same CompanionClient.
+            val attempt = gate.withLock {
+                currentCoroutineContext().ensureActive()
+                synchronized(pairedReadLock) {
+                    val origin = client
+                    if (origin == null || generation != streamGeneration || streamJob?.isActive != true) null
+                    else {
+                        invalidatePairedReadLocked(endAttempt = true)
+                        // An unconfined StateFlow observer can synchronously disconnect while a
+                        // previous scope is invalidated. Do not start an attempt after that.
+                        if (client !== origin || generation != streamGeneration || streamJob?.isActive != true) null
+                        else StreamAttempt(origin, generation, _clientEpoch.value).also {
+                            activeStreamAttempt = it
+                            if (firstAttempt || !origin.connection.isMobileAccount) _status.value = Status.Connecting
+                        }
+                    }
+                }
+            } ?: return@coroutineScope
+            currentCoroutineContext().ensureActive()
+            val activeClient = attempt.origin
             val account = activeClient.connection.isMobileAccount
-            if (firstAttempt || !account) _status.value = Status.Connecting
+            val accountAttempt = if (account) beginCompanyAttempt(companyRuntime, activeClient) else null
             firstAttempt = false
+            suspend fun available(fromHello: Boolean) {
+                confirmation?.cancelAndJoin()
+                confirmation = null
+                currentCoroutineContext().ensureActive()
+                gate.withLock {
+                    currentCoroutineContext().ensureActive()
+                    synchronized(pairedReadLock) {
+                        fun requireCurrent() {
+                            if (!attemptIsCurrentLocked(attempt) || _connection.value?.id != activeClient.connection.id) {
+                                throw CancellationException("The originating stream changed")
+                            }
+                        }
+                        requireCurrent()
+                        if (fromHello && !account) {
+                            // Even a duplicate hello is a new read scope. Invalidate before advancing the
+                            // epoch, then publish the coherent proof/flag. Status.Live is published last.
+                            invalidatePairedReadLocked()
+                            requireCurrent()
+                            val next = _pairedReadStreamEpoch.value + 1
+                            _pairedReadStreamEpoch.value = next
+                            requireCurrent()
+                            val proof = PairedReadProof(attempt, next)
+                            pairedReadProof = proof
+                            _routineRunStreamEpoch.value = UUID.randomUUID().toString()
+                            requireCurrent()
+                            if (pairedReadProof !== proof) throw CancellationException("The paired read scope was revoked")
+                            _pairedReadStreamLive.value = true
+                            requireCurrent()
+                            // A synchronous observer can revoke the scope during a flow publication.
+                            if (pairedReadProof !== proof) throw CancellationException("The paired read scope was revoked")
+                        } else {
+                            // Account snapshot recovery is not proof of a current paired event-stream hello.
+                            if (!account) throw CancellationException("Paired stream hello required")
+                            invalidatePairedReadLocked()
+                            requireCurrent()
+                        }
+                        if (fromHello) {
+                            attempt.workspaceGreeted = true
+                            _workspaceLiveEpoch.value++
+                            requireCurrent()
+                        }
+                        attempt.chatReady = true
+                        _status.value = Status.Live
+                    }
+                }
+            }
             var receivedHello = false
             var liveSince: kotlin.time.TimeMark? = null
             val failure = try {
@@ -967,13 +1575,16 @@ class Session(
                     // Fail closed before sending the bearer if the address serves a new workspace.
                     if (activeClient.environment().environmentId != expected) {
                         confirmation?.cancel()
-                        _status.value = Status.Unauthorized
+                        markUnauthorized(attempt)
                         return@coroutineScope
                     }
                 }
                 val since = if (fresh) null else _state.value.cursor
-                collectUpdates(activeClient, since, ::available) { frame ->
+                collectUpdates(activeClient, since, { available(fromHello = false) }) { frame ->
                     currentCoroutineContext().ensureActive()
+                    synchronized(pairedReadLock) {
+                        if (!attemptIsCurrentLocked(attempt)) throw CancellationException("The stream was revoked or changed")
+                    }
                     if (!account) reconnectDelaySeconds = 0
 
                     when (val payload = frame.frame) {
@@ -981,10 +1592,16 @@ class Session(
                             receivedHello = true
                             if (!payload.resumed) {
                                 hydrate(payload.cursor, activeClient)
+                            } else if (since != null) {
+                                refreshSteeringCapabilities(activeClient)
                             }
                             fresh = false
                             if (liveSince == null) liveSince = kotlin.time.TimeSource.Monotonic.markNow()
-                            available()
+                            available(fromHello = true)
+                            // Snapshot fallback calls available(), but only this genuine authenticated greeting
+                            // permits the company list on the live attempt after hydration.
+                            currentCoroutineContext().ensureActive()
+                            if (account && activeClient.hasAccountExportSession) markCompanyGreeted(companyRuntime, accountAttempt, activeClient)
                             promoteWorkingRoute()
                             refreshConnectionMetadata(activeClient)
                         }
@@ -1007,25 +1624,38 @@ class Session(
                 val apiError = error as? APIError
                 if (apiError?.isUnauthorized == true) {
                     confirmation?.cancel()
-                    _status.value = Status.Unauthorized
+                    markUnauthorized(attempt)
                     return@coroutineScope
                 }
                 error
+            } finally {
+                // A cancelled/older attempt cannot erase the proof of a replacement stream.
+                synchronized(pairedReadLock) {
+                    if (activeStreamAttempt === attempt) invalidatePairedReadLocked(endAttempt = true)
+                }
+                endCompanyAttempt(companyRuntime, accountAttempt)
             }
 
             currentCoroutineContext().ensureActive()
+            // If the stream ended after another call's 401, keep Unauthorized and require a
+            // genuinely new attempt instead of implicitly reviving the revoked transport.
+            if (synchronized(pairedReadLock) { attempt.revoked }) return@coroutineScope
             if (account && _status.value == Status.Live) {
                 if (confirmation == null) confirmation = launch {
                     delay(4_000)
                     gate.withLock {
                         currentCoroutineContext().ensureActive()
-                        if (client === activeClient) {
+                        if (client === activeClient && streamGeneration == generation) {
                             _status.compareAndSet(Status.Live, Status.Offline("Lost the connection."))
                         }
                     }
                 }
             } else if (!account || _status.value !is Status.Offline) {
-                _status.value = Status.Offline(failure?.let { failureMessage(it) } ?: "Lost the connection.")
+                val message = failure?.let { failureMessage(it) } ?: "Lost the connection."
+                currentCoroutineContext().ensureActive()
+                synchronized(pairedReadLock) {
+                    if (streamGeneration == generation && streamJob?.isActive == true) _status.value = Status.Offline(message)
+                }
             }
             if (account && (liveSince?.elapsedNow()?.inWholeSeconds ?: 0) >= 15) {
                 reconnectDelaySeconds = 0
@@ -1076,8 +1706,21 @@ class Session(
             notificationSink.setBadge(_state.value.unreadCount)
         }
         if (cursor == null && _status.value == Status.Live) return
-        scope.launch {
-            _steeringInstanceIds.value = try {
+        refreshSteeringCapabilities(activeClient)
+    }
+
+    private fun refreshSteeringCapabilities(activeClient: CompanionClient) {
+        val read = Any()
+        val (source, owner) = synchronized(pairedReadLock) {
+            val attempt = activeStreamAttempt ?: return
+            if (attempt.origin !== activeClient || !attemptIsCurrentLocked(attempt)) return
+            attempt.latestSteeringRead = read
+            attempt to (streamJob ?: return)
+        }
+        fun currentReadLocked() = attemptIsCurrentLocked(source) && source.latestSteeringRead === read
+        scope.launch(owner) {
+            if (!synchronized(pairedReadLock) { currentReadLocked() }) return@launch
+            val ids = try {
                 instancesFn(activeClient)
                     .filter { it.capabilities?.queueing == true }
                     .map { it.instanceId }
@@ -1086,6 +1729,10 @@ class Session(
                 throw error
             } catch (_: Exception) {
                 emptySet()
+            }
+            currentCoroutineContext().ensureActive()
+            synchronized(pairedReadLock) {
+                if (currentReadLocked()) _steeringInstanceIds.value = ids
             }
         }
     }
@@ -1201,6 +1848,8 @@ class Session(
         val updated = current.resettingRoutePolicy(endpoint)
         scope.launch {
             gate.withLock {
+                // The persisted connection can change (same ID) before its replacement client is built.
+                synchronized(pairedReadLock) { invalidatePairedReadLocked(endAttempt = true) }
                 persistActiveConnectionLocked(updated)
                 rotation = CandidateRotation(liveRoutes(updated, endpoint))
                 val activeToken = token
@@ -1221,6 +1870,7 @@ class Session(
             ?: return false
         val updated = current.resettingRoutePolicy(endpoint)
         gate.withLock {
+            synchronized(pairedReadLock) { invalidatePairedReadLocked(endAttempt = true) }
             persistActiveConnectionLocked(updated)
             rotation = CandidateRotation(liveRoutes(updated, endpoint))
             val activeToken = token
@@ -1256,7 +1906,7 @@ class Session(
             throw error
         } catch (error: APIError) {
             if (client !== activeClient) return false
-            if (error.isUnauthorized) _status.value = Status.Unauthorized
+            if (error.isUnauthorized) markUnauthorized()
             _actionError.value = error.message
             return false
         }
@@ -1269,7 +1919,7 @@ class Session(
         } catch (error: CancellationException) {
             throw error
         } catch (error: APIError) {
-            if (error.isUnauthorized) _status.value = Status.Unauthorized
+            if (error.isUnauthorized) markUnauthorized()
             ClaudeUpdateResult.Failed(error.message ?: "Claude Code could not be updated.")
         }
     }
@@ -1282,14 +1932,44 @@ class Session(
 
     private val attachmentSendIds = LinkedHashMap<AttachmentDraftKey, String>()
 
-    suspend fun send(text: String, attachments: List<PendingMessageAttachment>, to: Chat, originConnectionId: String? = _connection.value?.id): Boolean {
+    class HomeDispatch internal constructor(internal val current: () -> Boolean)
+
+    /** Freeze the live attempt and exact sharing decision before leaving the Home click handler.
+     * The presentation callback additionally binds the selected tab, Chief, thread and clear revision.
+     */
+    fun captureHomeDispatch(presented: () -> Boolean): HomeDispatch? {
+        val attempt = synchronized(pairedReadLock) { activeStreamAttempt } ?: return null
+        val greeting = _workspaceLiveEpoch.value
+        val choice = mobileSharing.choice.value
+        fun current(): Boolean = presented() && synchronized(pairedReadLock) {
+            attempt.chatReady && attemptIsCurrentLocked(attempt) &&
+                _status.value == Status.Live && _restoreState.value == RestoreState.Ready &&
+                attempt.origin.connection.id == _connection.value?.id &&
+                greeting == _workspaceLiveEpoch.value && mobileSharing.choice.value === choice &&
+                mobileSharing.permits(attempt.origin.connection)
+        }
+        return if (current()) HomeDispatch(::current) else null
+    }
+
+    suspend fun send(
+        text: String, attachments: List<PendingMessageAttachment>, to: Chat,
+        originConnectionId: String? = _connection.value?.id, home: HomeDispatch? = null,
+    ): Boolean {
         val activeClient = client ?: run {
             _actionError.value = "This computer is offline."
             return false
         }
         val connectionId = _connection.value?.id
         if (originConnectionId == null || connectionId != originConnectionId || activeClient.connection.id != originConnectionId) return false
-        if (!mobileSharing.permits(activeClient.connection)) return false
+        if (!mobileSharing.permits(activeClient.connection) || home?.current?.invoke() == false) return false
+        val confirm: (suspend () -> Unit)? = if (home == null) null else {
+            {
+                currentCoroutineContext().ensureActive()
+                if (client !== activeClient || !home.current()) {
+                    throw CancellationException("The Home destination or sharing authority changed")
+                }
+            }
+        }
         _actionError.value = null
         return try {
             AttachmentPolicy.validate(attachments)
@@ -1325,12 +2005,12 @@ class Session(
                 val mime = AttachmentPolicy.normalizedMime(attachment.mime)
                 when (attachment.kind) {
                     PendingMessageAttachment.Kind.IMAGE -> SharedAttachmentReference(
-                        path = activeClient.uploadImage(attachment.data, mime, attachment.id),
+                        path = activeClient.uploadImage(attachment.data, mime, attachment.id, confirm),
                         kind = SharedAttachmentKind.IMAGE,
                         displayName = attachment.name,
                     )
                     PendingMessageAttachment.Kind.FILE -> {
-                        val file = activeClient.uploadFile(attachment.data, attachment.name, mime, attachment.id)
+                        val file = activeClient.uploadFile(attachment.data, attachment.name, mime, attachment.id, confirm)
                         SharedAttachmentReference(file.path, SharedAttachmentKind.FILE, file.name)
                     }
                 }
@@ -1345,8 +2025,15 @@ class Session(
             val queueRevision = if (to is Chat.BotChat) _state.value.botQueueRevision else null
             if (activeClient.connection.isMobileAccount) accountSends.update { it + 1 }
             val hintRevision = questionConsent?.profile?.revision
-            val receipt = activeClient.send(message, destination, sendId)
+            val receipt = activeClient.send(message, destination, sendId, confirm)
             currentCoroutineContext().ensureActive()
+            if (home != null) {
+                val reportedThread = when (receipt) {
+                    is SendReceipt.Sent -> receipt.threadId
+                    is SendReceipt.Queued -> receipt.threadId
+                }
+                if ((reportedThread != null || activeClient.connection.isMobileAccount) && reportedThread != to.threadId) return false
+            }
             if (client !== activeClient) return false
             gate.withLock {
                 if (client !== activeClient) false else {
@@ -1377,7 +2064,7 @@ class Session(
             if (error.isUnauthorized) {
                 gate.withLock {
                     if (client === activeClient) {
-                        _status.value = Status.Unauthorized
+                        markUnauthorized()
                     }
                 }
             }
@@ -1403,6 +2090,94 @@ class Session(
             "${chat.bot.name}'s current model doesn't support images. Choose another model or remove the image."
         is Chat.RoomChat ->
             "Every bot that may answer in this channel must use a model that supports images."
+    }
+
+    fun nativeFileReviewScope(target: NativeFileReviewTarget): NativeFileReviewScope? = synchronized(pairedReadLock) {
+        val current = _connection.value ?: return@synchronized null
+        if (!pairedScopeMatchesLocked(current.id) || current.pairedWithServer || token.isNullOrBlank() ||
+            _state.value.botForThread(target.threadId)?.id != target.botId ||
+            _state.value.visibleTranscript(target.threadId).none { it.id == target.messageId && it.kind == Message.Kind.TEXT && it.role == Message.Role.BOT }) return@synchronized null
+        NativeFileReviewScope(target, current.id, clientEpoch.value, pairedReadStreamEpoch.value)
+    }
+
+    fun nativeFileReviewIsCurrent(scope: NativeFileReviewScope): Boolean = nativeFileReviewScope(scope.target) == scope
+
+    // A branch change hides the file but does not invalidate the authenticated request or its retry ID.
+    private fun fileReviewSessionMatchesLocked(origin: CompanionClient, scope: NativeFileReviewScope): Boolean =
+        client === origin && pairedScopeMatchesLocked(scope.connectionId, scope.clientEpoch, scope.streamEpoch)
+
+    suspend fun loadNativeFileReview(scope: NativeFileReviewScope): NativeFileReviewSnapshot? {
+        val origin = client ?: return null
+        return try {
+            acceptCurrent(origin) { check(nativeFileReviewIsCurrent(scope)) }
+            val result = origin.downloadFileForReview(scope.target)
+            acceptCurrent(origin) { result.takeIf { nativeFileReviewIsCurrent(scope) } }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            gate.withLock {
+                currentCoroutineContext().ensureActive()
+                if ((error as? APIError)?.isUnauthorized == true) revokePairedReadScopeIfCurrent { fileReviewSessionMatchesLocked(origin, scope) }
+            }
+            null
+        }
+    }
+
+    fun nativeFileReviewAttempts(review: NativeFileReviewSend, scope: NativeFileReviewScope): Int = synchronized(pairedReadLock) {
+        if (scope.target != review.target || !nativeFileReviewIsCurrent(scope)) return@synchronized 2
+        nativeReviewAttempts.value[review.payloadDigest]?.count ?: if (nativeReviewAttempts.value.size >= 16) 2 else 0
+    }
+
+    suspend fun sendNativeFileReview(review: NativeFileReviewSend, scope: NativeFileReviewScope): Boolean {
+        val origin = client ?: return false
+        if (scope.target != review.target) return false
+        val digest = review.payloadDigest
+        var reserved: String? = null
+        return try {
+            val (exact, queueRevision) = acceptCurrent(origin) {
+                synchronized(pairedReadLock) {
+                    check(nativeFileReviewIsCurrent(scope) && mobileSharing.permits(origin.connection))
+                    val previous = nativeReviewAttempts.value[digest]
+                    check((previous?.count ?: 0) < 2 && previous?.inFlight != true && (previous != null || nativeReviewAttempts.value.size < 16))
+                    val exact = checkNotNull(review.reusingSendId(previous?.id ?: review.sendId))
+                    reserved = exact.sendId
+                    nativeReviewAttempts.update { it + (digest to NativeReviewAttempt(exact.sendId, (previous?.count ?: 0) + 1, true)) }
+                    exact to _state.value.botQueueRevision
+                }
+            }
+            if (!nativeFileReviewIsCurrent(scope)) return false
+            val receipt = origin.sendFileReview(exact)
+            acceptCurrent(origin) {
+                synchronized(pairedReadLock) {
+                    if (!nativeFileReviewIsCurrent(scope) || !mobileSharing.permits(origin.connection)) false
+                    else {
+                        nativeReviewAttempts.update { it - digest }
+                        if (!nativeFileReviewIsCurrent(scope)) false
+                        else { record(receipt, "", scope.target.threadId, queueRevision); true }
+                    }
+                }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            gate.withLock {
+                currentCoroutineContext().ensureActive()
+                if ((error as? APIError)?.isUnauthorized == true) revokePairedReadScopeIfCurrent { fileReviewSessionMatchesLocked(origin, scope) }
+            }
+            false
+        } finally {
+            // A cancelled sheet still leaves the opaque ID available; an epoch change removes it.
+            withContext(kotlinx.coroutines.NonCancellable) {
+                gate.withLock {
+                    synchronized(pairedReadLock) {
+                        val entry = nativeReviewAttempts.value[digest]
+                        if (fileReviewSessionMatchesLocked(origin, scope) && entry != null && entry.id == reserved) {
+                            nativeReviewAttempts.update { it + (digest to entry.copy(inFlight = false)) }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     suspend fun downloadFile(
@@ -1434,7 +2209,7 @@ class Session(
         } catch (error: Exception) {
             gate.withLock {
                 if (client === activeClient) {
-                    if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                    if ((error as? APIError)?.isUnauthorized == true) markUnauthorized()
                     if (reportError) _actionError.value = error.message
                 }
             }
@@ -1456,7 +2231,7 @@ class Session(
         } catch (error: Exception) {
             gate.withLock {
                 if (client !== first) throw error
-                if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                if ((error as? APIError)?.isUnauthorized == true) markUnauthorized()
                 advanceRouteLocked(error)
                 client?.takeIf { it !== first } ?: throw error
             }
@@ -1603,7 +2378,7 @@ class Session(
         } catch (error: Throwable) {
             gate.withLock {
                 if (client === activeClient) {
-                    if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                    if ((error as? APIError)?.isUnauthorized == true) markUnauthorized()
                     _actionError.value = error.message
                 }
             }
@@ -1642,7 +2417,7 @@ class Session(
                 gate.withLock {
                     // Only the live computer's 401 may mark this session revoked.
                     if (client === activeClient) {
-                        _status.value = Status.Unauthorized
+                        markUnauthorized()
                     }
                 }
             }
@@ -1681,6 +2456,74 @@ class Session(
 
     suspend fun image(threadId: String, messageId: String): ByteArray? =
         requestCurrent(quietly = true) { it.image(threadId, messageId) }
+
+    private fun pageReviewIsCurrent(source: PageReviewSource): Boolean {
+        if (_connection.value?.pairedWithServer != false ||
+            !isCurrentPairedReadScope(source.connectionId, source.epoch, source.stream)) return false
+        val state = _state.value
+        val bot = state.bots.singleOrNull { it.threadId == source.thread } ?: return false
+        val row = state.visibleTranscript(source.thread).singleOrNull { it.id == source.message } ?: return false
+        return bot.id == source.botId && (row.from?.botId == null || row.from.botId == bot.id) &&
+            row.role == Message.Role.BOT && row.kind == Message.Kind.APP && row.publishedPage == null &&
+            row.app == source.hint && source.hint.doc != null
+    }
+
+    private suspend fun <T : Any> withLocalPageReview(
+        source: PageReviewSource, operation: suspend (CompanionClient) -> T,
+    ): T? {
+        val origin = client ?: return null
+        return try {
+            if (!acceptCurrent(origin) { pageReviewIsCurrent(source) }) return null
+            val value = operation(origin)
+            currentCoroutineContext().ensureActive()
+            gate.withLock { value.takeIf { origin === client && pageReviewIsCurrent(source) } }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (error is APIError && error.isUnauthorized) gate.withLock {
+                // A page revision change does not make an authentication failure obsolete.
+                revokePairedReadScopeIfCurrent {
+                    origin === client && pairedScopeMatchesLocked(source.connectionId, source.epoch, source.stream)
+                }
+            }
+            null
+        }
+    }
+
+    suspend fun pageReviewCandidate(source: PageReviewSource, replacingExpired: String? = null): PageReviewCandidate? {
+        fun current() = replacingExpired == null || synchronized(pairedReadLock) {
+            reviewRequests.canRenew(source, replacingExpired)
+        }
+        if (!current()) return null
+        return withLocalPageReview(source) { it.pageReviewCandidate(source.thread, source.message, source.publishing) }
+            ?.takeIf { it.doc == source.hint.doc && it.rev == source.hint.rev && current() }
+    }
+
+    // The session owns accepted actions so that recycling a transcript row cannot cancel readback.
+    fun performPageReview(source: PageReviewSource, action: PageReviewAction) {
+        scope.launch {
+            val attempt = synchronized(pairedReadLock) {
+                if (pageReviewIsCurrent(source)) reviewRequests.begin(source, action) else null
+            } ?: return@launch
+            var result: MobilePageReviewReceipt? = null
+            try {
+                result = withLocalPageReview(source) { origin ->
+                    when (action) {
+                        is PageReviewAction.Check -> origin.pageReviewReceipt(UUID.fromString(action.id), source.publishing)
+                        is PageReviewAction.Submit -> origin.requestPageReview(
+                            source.thread, source.message, attempt.requestId, action.page.doc, action.page.rev,
+                            action.visibility, action.page.manifest, source.publishing,
+                        )
+                    }
+                }
+            } finally {
+                synchronized(pairedReadLock) {
+                    reviewRequests.finish(source, attempt, result.takeIf { pageReviewIsCurrent(source) })
+                }
+            }
+        }
+    }
 
     suspend fun search(query: String): List<SearchHit> {
         val trimmed = query.trim()
@@ -1904,6 +2747,48 @@ class Session(
         }
     }
 
+    suspend fun moveThreadFolder(task: BotTask, botId: String, projectId: String?, expected: ThreadFolderMoveScope): Boolean {
+        val active = _connection.value ?: return false
+        val origin = client ?: return false
+        val expectedId = expected.connectionId ?: return false
+        if (active.isMobileAccount || !isCurrentPairedReadScope(expectedId, expected.epoch, expected.streamEpoch)) return false
+        val bot = _state.value.bots.firstOrNull { it.id == botId } ?: return false
+        if (!ThreadFolderMovePolicy.accepts(bot, task, projectId)) return false
+        val scopeIsCurrent = { client === origin && isCurrentPairedReadScope(expectedId, expected.epoch, expected.streamEpoch) }
+        return try {
+            val allowed = acceptCurrent(origin) {
+                val latest = _state.value.bots.firstOrNull { row -> row.id == botId }
+                scopeIsCurrent() && latest != null && ThreadFolderMovePolicy.accepts(latest, task, projectId)
+            }
+            if (!allowed || !scopeIsCurrent()) return false
+            val committed = origin.moveTaskFolder(botId, task.threadId, projectId) {
+                acceptCurrent(origin) {
+                    val latest = _state.value.bots.firstOrNull { it.id == botId }
+                    if (!scopeIsCurrent() || latest == null || !ThreadFolderMovePolicy.accepts(latest, task, projectId)) throw CancellationException("The originating folder scope changed")
+                }
+            }
+            acceptCurrent(origin) {
+                val latest = _state.value.bots.singleOrNull { it.id == botId }
+                committed && scopeIsCurrent() && latest != null &&
+                    (ThreadFolderMovePolicy.confirms(latest, task.threadId, projectId) ||
+                        ThreadFolderMovePolicy.accepts(latest, task, projectId))
+            }
+        } catch (error: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            false
+        } catch (error: Exception) {
+            gate.withLock {
+                if (scopeIsCurrent()) {
+                    currentCoroutineContext().ensureActive()
+                    if ((error as? APIError)?.isUnauthorized == true) revokePairedReadScopeIfCurrent(scopeIsCurrent)
+                    else _actionError.value = error.message
+                }
+            }
+            currentCoroutineContext().ensureActive()
+            false
+        }
+    }
+
     suspend fun renameTask(task: BotTask, forBot: Bot, title: String): Boolean = mutateTask(false) { client ->
         client.renameTask(forBot.id, task.threadId, title)
         refresh(client)
@@ -1988,9 +2873,26 @@ class Session(
         _state.update { it.apply(Frame.Bot(bot)) }
     }) { it.generateAvatar(forBot.id, prompt) }
 
+    fun avatarCacheKey(bot: Bot): String? = synchronized(pairedReadLock) {
+        val owner = _connection.value ?: return@synchronized null
+        val path = bot.avatarUrl ?: return@synchronized null
+        if (_status.value != Status.Live || _restoreState.value != RestoreState.Ready ||
+            client?.connection?.id != owner.id || _state.value.bot(bot.id)?.avatarUrl != path) return@synchronized null
+        listOf(owner.id, _clientEpoch.value.toString(), bot.id, bot.avatarCrop?.name.orEmpty(), path)
+            .joinToString("") { "${it.length}:$it" }
+    }
+
     suspend fun avatarData(forBot: Bot): ByteArray? {
+        val origin = client ?: return null
+        val identity = avatarCacheKey(forBot) ?: return null
         val path = forBot.avatarUrl ?: return null
-        return requestCurrent(quietly = true) { it.avatar(path) }
+        return requestCurrent(origin, quietly = true) {
+            it.avatar(path) {
+                acceptCurrent(origin) {
+                    if (avatarCacheKey(forBot) != identity) throw CancellationException("Avatar scope changed")
+                }
+            }
+        }?.takeIf { avatarCacheKey(forBot) == identity }
     }
 
     suspend fun voiceOptions(): List<Voice> = requestCurrent { it.voices() } ?: emptyList()
@@ -2044,21 +2946,197 @@ class Session(
     suspend fun switchVoiceProvider(provider: VoiceProvider): ConfigStatus? =
         requestCurrent { it.updateVoiceProvider(provider) }
 
-    suspend fun loadConnectorCatalog(): ConnectorCatalog? = requestCurrent { it.connectorCatalog() }
+    suspend fun dashboardSavedApps(
+        connectionId: String? = _connection.value?.id,
+        epoch: Long = clientEpoch.value,
+        streamEpoch: Long = pairedReadStreamEpoch.value,
+    ): DashboardSavedApps? = pairedInventoryRead(connectionId, epoch, streamEpoch, ::mayReadAppsDashboard) { origin, confirm -> origin.dashboardSavedApps(confirm) }
 
-    suspend fun loadAllConnectorStatuses(): ConnectorStatuses? = requestCurrent { it.allConnectorStatuses() }
+    suspend fun dashboardPublishedSites(
+        connectionId: String? = _connection.value?.id,
+        epoch: Long = clientEpoch.value,
+        streamEpoch: Long = pairedReadStreamEpoch.value,
+    ): DashboardPublishedSites? = pairedInventoryRead(connectionId, epoch, streamEpoch, ::mayReadAppsDashboard) { origin, confirm -> origin.dashboardPublishedSites(confirm) }
 
-    suspend fun authorizeConnector(slug: String, alias: String?): URI? = requestCurrent { it.authorizeConnector(slug, alias) }
+    suspend fun workspaceSharedFiles(botId: String, connectionId: String? = _connection.value?.id,
+                                     epoch: Long = clientEpoch.value, streamEpoch: Long = pairedReadStreamEpoch.value): WorkspaceSharedFiles? =
+        pairedInventoryRead(connectionId, epoch, streamEpoch, { connection ->
+            mayReadWorkspaceInventory(connection) && _state.value.bots.any { it.id == botId && it.hidden != true }
+        }) { origin, confirm -> origin.workspaceSharedFiles(botId, confirm) }
+
+    suspend fun workspaceTeamFiles(folder: String, connectionId: String? = _connection.value?.id,
+                                   epoch: Long = clientEpoch.value, streamEpoch: Long = pairedReadStreamEpoch.value): WorkspaceTeamFiles? =
+        pairedInventoryRead(connectionId, epoch, streamEpoch, ::mayReadTeamFileInventory) { origin, confirm -> origin.workspaceTeamFiles(folder, confirm) }
+
+    fun nativeDataScope(botId: String): NativeDataScope? {
+        val connection = _connection.value ?: return null
+        if (!mayReadNativeData(connection) || !hasActivePairedReadSession || !NativeDataPolicy.botId(botId) || _state.value.bot(botId)?.let { it.hidden != true } != true) return null
+        return NativeDataScope(connection.id, clientEpoch.value, pairedReadStreamEpoch.value, botId)
+    }
+
+    fun nativeDataIsCurrent(scope: NativeDataScope): Boolean = nativeDataScope(scope.botId) == scope
+
+    suspend fun nativeDataSummary(scope: NativeDataScope): NativeDataSummary? = pairedInventoryRead(scope.connectionId, scope.clientEpoch, scope.streamEpoch,
+        { mayReadNativeData(it) && nativeDataIsCurrent(scope) }) { client, confirm -> client.nativeDataSummary(scope.botId, confirm) }
+
+    suspend fun nativeDataPreview(scope: NativeDataScope, selected: NativeDataTable): NativeDataPreview? = pairedInventoryRead(scope.connectionId, scope.clientEpoch, scope.streamEpoch,
+        { mayReadNativeData(it) && nativeDataIsCurrent(scope) }) { client, confirm -> client.nativeDataPreview(scope.botId, selected, confirm) }
+
+    // Explicit rendered scope and caller-specific authority: a stale effect must not recapture a replacement host.
+    private suspend fun <T> pairedInventoryRead(
+        connectionId: String?, epoch: Long, streamEpoch: Long, allows: (Connection?) -> Boolean,
+        onFailure: ((Exception) -> Unit)? = null,
+        request: suspend (CompanionClient, suspend () -> Unit) -> T,
+    ): T? {
+        val origin = client ?: return null
+        if (connectionId == null || origin.connection.id != connectionId) return null
+        fun sameSession() = client === origin && isCurrentPairedReadScope(connectionId, epoch, streamEpoch)
+        fun current() = sameSession() && allows(_connection.value)
+        if (!allows(origin.connection) || !current()) return null
+        return try {
+            if (!acceptCurrent(origin) { current() }) return null
+            val result = request(origin) {
+                acceptCurrent(origin) { if (!current()) throw CancellationException("The originating paired stream changed") }
+            }
+            currentCoroutineContext().ensureActive()
+            gate.withLock { result.takeIf { current() } }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            gate.withLock {
+                currentCoroutineContext().ensureActive()
+                if ((error as? APIError)?.isUnauthorized == true) revokePairedReadScopeIfCurrent { sameSession() }
+                else if (current()) onFailure?.invoke(error)
+            }
+            currentCoroutineContext().ensureActive()
+            null
+        }
+    }
+
+    suspend fun loadConnectorCatalog(scope: WorkspaceResourceScope? = workspaceResourceScope): ConnectorCatalog? =
+        scope?.let { workspaceResourceRequest(it) { origin, confirm -> origin.connectorCatalog(confirm) } }
+
+    suspend fun loadAllConnectorStatuses(scope: WorkspaceResourceScope? = workspaceResourceScope): ConnectorStatuses? =
+        scope?.let { workspaceResourceRequest(it) { origin, confirm -> origin.allConnectorStatuses(confirm) } }
+
+    private val connectorMutation = Mutex()
+
+    private suspend fun <T> changeConnector(
+        scope: WorkspaceResourceScope, stillPresented: () -> Boolean,
+        operation: suspend (CompanionClient, suspend () -> Unit) -> T,
+    ): T? {
+        // A second UI must not enqueue a destructive confirmation behind another mutation.
+        if (!connectorMutation.tryLock()) return null
+        try {
+            return pairedInventoryRead(scope.connectionId, scope.clientEpoch, scope.liveEpoch, { connection ->
+                connection != null && !connection.isMobileAccount && stillPresented() &&
+                    (!connection.pairedWithServer || connection.serverScopes?.contains("admin") == true) &&
+                    allowsWorkspaceResources(scope)
+            }, onFailure = { error ->
+                if (error is APIError.BadUrl) _actionError.value = error.message
+            }, request = operation)
+        } finally {
+            connectorMutation.unlock()
+        }
+    }
+
+    suspend fun authorizeConnector(
+        slug: String, alias: String?, scope: WorkspaceResourceScope? = workspaceResourceScope,
+        stillPresented: () -> Boolean = { true },
+    ): URI? {
+        scope ?: return null
+        return changeConnector(scope, stillPresented) { origin, confirm -> origin.authorizeConnector(slug, alias, confirm) }
+    }
+
+    suspend fun disconnectConnectorAccount(
+        card: ConnectorCard, account: ConnectorAccount, scope: WorkspaceResourceScope,
+        stillPresented: () -> Boolean,
+    ): Boolean = changeConnector(scope, stillPresented) { origin, confirm ->
+        origin.disconnectConnectorAccount(card, account, confirm)
+    } == true
+
+    private fun checkReportClient(origin: CompanionClient, epoch: Long) {
+        synchronized(pairedReadLock) {
+            if (client !== origin || clientEpoch.value != epoch) throw CancellationException("Report session changed")
+        }
+    }
 
     suspend fun reportOffers(botId: String, epoch: Long): List<BusinessReportOffer> =
-        requestCurrent(quietly = true) { if (clientEpoch.value == epoch) it.reportOffers(botId) else emptyList() } ?: emptyList()
+        requestCurrent(quietly = true) { origin ->
+            if (clientEpoch.value != epoch) emptyList()
+            else origin.reportOffers(botId) { checkReportClient(origin, epoch) }
+        } ?: emptyList()
 
-    suspend fun saveReport(draft: BusinessReportDraft, epoch: Long): Boolean = requestCurrent(quietly = true) {
+    suspend fun saveReport(draft: BusinessReportDraft, epoch: Long): Boolean = requestCurrent(quietly = true) { origin ->
         if (clientEpoch.value != epoch) false
-        else it.saveReport(draft).let { report -> report.botId == draft.botId && !report.enabled }
+        else origin.saveReport(draft) { checkReportClient(origin, epoch) }.let { report -> report.botId == draft.botId && !report.enabled }
     } == true
 
     suspend fun loadRoutines(): RoutinesResponse = requestCurrent { it.routines() } ?: RoutinesResponse(emptyList(), emptyList())
+
+    suspend fun botMemoryUsage(botId: String, connectionId: String? = _connection.value?.id,
+                               epoch: Long = clientEpoch.value, streamEpoch: Long = pairedReadStreamEpoch.value): BotMemoryUsage? =
+        pairedInventoryRead(connectionId, epoch, streamEpoch, { connection ->
+            mayReadBotMemoryUsage(connection) && _state.value.bots.any { it.id == botId && it.hidden != true }
+        }) { origin, confirm -> origin.botMemoryUsage(botId, confirm) }
+
+    fun installedSkillsScope(botId: String): InstalledSkillsScope? = synchronized(pairedReadLock) {
+        val current = _connection.value ?: return@synchronized null
+        val selected = _state.value.bot(botId) ?: return@synchronized null
+        if (!pairedScopeMatchesLocked(current.id) || current.pairedWithServer || token.isNullOrBlank() ||
+            token?.startsWith("sb_mobile_") == true || selected.hidden == true) return@synchronized null
+        InstalledSkillsScope(botId, current.id, clientEpoch.value, pairedReadStreamEpoch.value)
+    }
+
+    fun installedSkillsIsCurrent(scope: InstalledSkillsScope): Boolean = installedSkillsScope(scope.botId) == scope
+
+    suspend fun loadInstalledSkills(scope: InstalledSkillsScope): InstalledSkillsSummary? {
+        val origin = client ?: return null
+        return try {
+            acceptCurrent(origin) { check(installedSkillsIsCurrent(scope)) }
+            val summary = origin.installedSkills(scope.botId)
+            acceptCurrent(origin) { summary.takeIf { installedSkillsIsCurrent(scope) } }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            gate.withLock {
+                currentCoroutineContext().ensureActive()
+                if ((error as? APIError)?.isUnauthorized == true) revokePairedReadScopeIfCurrent {
+                    client === origin && pairedScopeMatchesLocked(scope.connectionId, scope.clientEpoch, scope.streamEpoch)
+                }
+            }
+            null
+        }
+    }
+
+    val workspaceResourceScope: WorkspaceResourceScope?
+        get() = synchronized(pairedReadLock) {
+            val bound = _connection.value ?: return@synchronized null
+            if (_restoreState.value != RestoreState.Ready || !pairedScopeMatchesLocked(bound.id) ||
+                (bound.pairedWithServer && bound.serverScopes?.contains("admin") != true)) return@synchronized null
+            WorkspaceResourceScope(bound.id, _clientEpoch.value, _pairedReadStreamEpoch.value)
+        }
+
+    fun allowsWorkspaceResources(scope: WorkspaceResourceScope, botId: String? = null): Boolean =
+        scope.permits(workspaceResourceScope, botId, state.value.bots.filter { it.hidden != true }.map { it.id }.toSet())
+
+    private suspend fun <T> workspaceResourceRequest(
+        scope: WorkspaceResourceScope, botId: String? = null,
+        operation: suspend (CompanionClient, suspend () -> Unit) -> T,
+    ): T? = pairedInventoryRead(scope.connectionId, scope.clientEpoch, scope.liveEpoch, { connection ->
+        connection != null && !connection.isMobileAccount &&
+            (!connection.pairedWithServer || connection.serverScopes?.contains("admin") == true) &&
+            allowsWorkspaceResources(scope, botId)
+    }, request = operation)
+
+    suspend fun loadWorkspaceSkills(botId: String, scope: WorkspaceResourceScope): WorkspaceSkills? =
+        workspaceResourceRequest(scope, botId) { origin, confirm -> origin.workspaceSkills(botId, confirm) }
+
+    suspend fun loadWorkspaceMemoryCapacity(botId: String, scope: WorkspaceResourceScope): WorkspaceMemoryCapacity? =
+        workspaceResourceRequest(scope, botId) { origin, confirm -> origin.workspaceMemoryCapacity(botId, confirm) }
+
+    suspend fun loadWorkspaceVaultIndex(scope: WorkspaceResourceScope): WorkspaceVaultIndex? =
+        workspaceResourceRequest(scope) { origin, confirm -> origin.workspaceVaultIndex(confirm) }
 
     suspend fun loadOverview(botId: String): BotOverview? = requestCurrent { it.overview(botId) }
 
@@ -2079,11 +3157,139 @@ class Session(
 
     suspend fun runRoutine(routine: Routine): RoutineRun? = requestCurrent { it.runRoutine(routine.id) }
 
+    fun providerDiagnosticScope(): RoutineRunScope? = routineRunScope()?.takeIf {
+        connection.value?.canReadProviderDiagnostics == true
+    }
+
+    suspend fun loadProviderDiagnostics(diagnosticScope: RoutineRunScope): ProviderDiagnostics? {
+        val origin = client ?: return null
+        if (providerDiagnosticScope() != diagnosticScope || origin.connection.id != diagnosticScope.connectionId) return null
+        return requestScopedHostOperation(origin, diagnosticScope, { providerDiagnosticScope() }, quietly = true) {
+            acceptCurrent(origin) {
+                if (providerDiagnosticScope() != diagnosticScope) throw CancellationException("The originating diagnostics stream changed")
+            }
+            val result = origin.providerDiagnostics {
+                acceptCurrent(origin) {
+                    if (providerDiagnosticScope() != diagnosticScope) throw CancellationException("The originating diagnostics stream changed")
+                }
+            }
+            acceptCurrent(origin) {
+                if (providerDiagnosticScope() != diagnosticScope) throw CancellationException("The originating diagnostics stream changed")
+                result
+            }
+        }
+    }
+
+    suspend fun loadRoutineCalendar(range: RoutineCalendarRange, calendarScope: RoutineRunScope): RoutineCalendarSnapshot? {
+        val origin = client ?: return null
+        if (routineRunScope() != calendarScope || origin.connection.id != calendarScope.connectionId) return null
+        return requestScopedHostOperation(origin, calendarScope, { routineRunScope() }, quietly = true) {
+            origin.routineCalendar(range) {
+                acceptCurrent(origin) {
+                    if (routineRunScope() != calendarScope) throw CancellationException("The originating calendar stream changed")
+                }
+            }
+        }
+    }
+
+    suspend fun changeRoutineRun(run: RoutineRun, action: RoutineRunAction, receiptScope: RoutineRunScope): RoutineRun? {
+        val origin = client ?: return null
+        if (routineRunScope() != receiptScope || origin.connection.id != receiptScope.connectionId || !action.permits(run)) return null
+        return requestScopedHostOperation(origin, receiptScope, { routineRunScope() }) {
+            acceptCurrent(origin) {
+                if (routineRunScope() != receiptScope) throw CancellationException("The originating receipt stream changed")
+            }
+            val visible = origin.routines {
+                acceptCurrent(origin) { if (routineRunScope() != receiptScope) throw CancellationException("The originating receipt stream changed") }
+            }.runs
+            acceptCurrent(origin) {
+                if (routineRunScope() != receiptScope) throw CancellationException("The originating receipt stream changed")
+            }
+            val current = visible.firstOrNull { it.sameReceipt(run) && action.permits(it) }
+                ?: throw APIError.Transport("Could not confirm this action. Refresh and check the source before trying again.")
+            val changed = origin.changeRoutineRun(current.id, action) {
+                acceptCurrent(origin) {
+                    if (routineRunScope() != receiptScope) throw CancellationException("The originating receipt stream changed")
+                }
+            }
+            acceptCurrent(origin) {
+                if (routineRunScope() != receiptScope) throw CancellationException("The originating receipt stream changed")
+            }
+            if (!current.sameReceipt(changed) || !action.acknowledged(changed)) throw APIError.Transport(
+                "Could not confirm this action. Refresh and check the source before trying again.",
+            )
+            changed
+        }
+    }
+
+    /** Unlike ordinary reads, an error from the same client after a fresh greeting must not change the new live session. */
+    private suspend fun <T> requestScopedHostOperation(
+        origin: CompanionClient, expected: RoutineRunScope, currentScope: () -> RoutineRunScope?, quietly: Boolean = false,
+        request: suspend () -> T,
+    ): T? {
+        return try {
+            acceptCurrent(origin) {
+                if (currentScope() != expected) throw CancellationException("The originating host stream changed")
+            }
+            val result = request()
+            acceptCurrent(origin) {
+                if (currentScope() != expected) throw CancellationException("The originating host stream changed")
+                result
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
+            gate.withLock {
+                currentCoroutineContext().ensureActive()
+                if (client === origin && currentScope() == expected) {
+                    if ((error as? APIError)?.isUnauthorized == true) {
+                        revokePairedReadScopeIfCurrent { client === origin && currentScope() == expected }
+                    } else if (!quietly) _actionError.value = error.message
+                }
+            }
+            currentCoroutineContext().ensureActive()
+            null
+        }
+    }
+
     suspend fun deleteRoutine(routine: Routine): Boolean = requestCurrent { it.deleteRoutine(routine.id); true } ?: false
 
     suspend fun react(to: Message, inThreadId: String, emoji: String) {
         requestCurrent(apply = { message -> _state.update { it.apply(Frame.MessagePatch(inThreadId, message)) } }) {
             it.toggleReaction(inThreadId, to.id, emoji)
+        }
+    }
+
+    fun permitsDraftEdit(threadId: String, messageId: String, botId: String, startingWrite: Boolean = true): Boolean {
+        val state = _state.value
+        if (state.roomOwningTask(threadId) != null) return false
+        val bot = state.botForThread(threadId) ?: return false
+        val row = state.messages[threadId]?.singleOrNull { it.id == messageId } ?: return false
+        val card = row.draftBlock ?: return false
+        return bot.id == botId && bot.permitsDraftEdit(_connection.value?.pairedWithServer == false) && row.role == Message.Role.BOT && row.kind == Message.Kind.TEXT &&
+            card.botId == botId && (!startingWrite || card.canAdvanceRevision)
+    }
+
+    suspend fun saveDraftBlock(threadId: String, messageId: String, botId: String, text: String, scope: DraftBlockRequestScope): DraftBlockSaveReceipt? {
+        val id = scope.connectionId ?: return null
+        val stream = scope.streamEpoch ?: return null
+        if (!DraftBlockCardData.accepts(text) || !permitsDraftEdit(threadId, messageId, botId)) return null
+        val originClient = client ?: return null
+        val receipt = pairedInventoryRead(id, scope.epoch, stream, {
+            it?.isMobileAccount == false && permitsDraftEdit(threadId, messageId, botId, startingWrite = false)
+        }) { origin, confirm ->
+            origin.saveDraftBlock(threadId, messageId, text) {
+                confirm()
+                if (!permitsDraftEdit(threadId, messageId, botId)) throw CancellationException("Draft changed")
+            }
+        } ?: return null
+        return gate.withLock {
+            currentCoroutineContext().ensureActive()
+            if (client !== originClient || !isCurrentPairedReadScope(id, scope.epoch, stream) ||
+                !permitsDraftEdit(threadId, messageId, botId, startingWrite = false)) return@withLock null
+            _state.update { it.acceptDraftReceipt(receipt, threadId, messageId) }
+            receipt
         }
     }
 
@@ -2112,9 +3318,25 @@ class Session(
         }
     }
 
-    suspend fun export(threadId: String, format: String): ExportedTranscript? = requestCurrent {
-        val exported = it.export(threadId, format)
-        ExportedTranscript(exported.data, exported.filename, exported.contentType)
+    suspend fun export(threadId: String, format: String): ExportedTranscript? {
+        val connection = _connection.value ?: return null
+        val active = client ?: return null
+        if (active.connection.id != connection.id || active.hasAccountExportSession != connection.isMobileAccount) return null
+        val exported = if (active.hasAccountExportSession) {
+            requestCurrent {
+                if (it !== active || !it.hasAccountExportSession) throw CancellationException("Account changed")
+                it.export(threadId, format)
+            }
+        } else {
+            pairedInventoryRead(connection.id, _clientEpoch.value, _pairedReadStreamEpoch.value, {
+                val snapshot = _state.value
+                it?.isMobileAccount == false &&
+                    (snapshot.botForThread(threadId) != null || snapshot.roomOwningTask(threadId) != null)
+            }, onFailure = { _actionError.value = TRANSCRIPT_SHARE_FAILED }) { origin, confirm ->
+                origin.export(threadId, format, confirm)
+            }
+        } ?: return null
+        return ExportedTranscript(exported.data, exported.filename, exported.contentType)
     }
 
     private suspend fun <T> acceptCurrent(origin: CompanionClient, accept: () -> T): T {
@@ -2144,7 +3366,7 @@ class Session(
         } catch (error: Exception) {
             gate.withLock {
                 if (client === origin) {
-                    if ((error as? APIError)?.isUnauthorized == true) _status.value = Status.Unauthorized
+                    if ((error as? APIError)?.isUnauthorized == true) markUnauthorized()
                     if (!quietly) _actionError.value = error.message
                 }
             }
@@ -2163,7 +3385,7 @@ class Session(
             gate.withLock {
                 if (client !== activeClient) return@withLock
                 if (error is APIError && error.isUnauthorized) {
-                    _status.value = Status.Unauthorized
+                    markUnauthorized()
                 } else if (!quietly) {
                     _actionError.value = error.message
                 }
@@ -2172,6 +3394,7 @@ class Session(
     }
 
     companion object {
+        const val TRANSCRIPT_SHARE_FAILED = "Could not prepare the transcript for sharing."
         const val STORAGE_UNAVAILABLE_MESSAGE =
             "This phone couldn't read its saved connection just now."
         const val SPENT_QR_MESSAGE =

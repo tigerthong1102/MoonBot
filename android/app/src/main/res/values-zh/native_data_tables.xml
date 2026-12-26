@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">数据表</string>
+    <string name="native_data_scope">只读预览此电脑上保存的数据表。</string>
+    <string name="native_data_changed">连接已更改。请重新打开数据表。</string>
+    <string name="native_data_unavailable">数据表暂不可用。请等电脑上的数据操作空闲后刷新。</string>
+    <string name="native_data_refresh">刷新</string>
+    <string name="native_data_back">返回表列表</string>
+    <string name="native_data_partial">有些列或表未显示。</string>
+    <string name="native_data_no_rows">没有预览行。</string>
+    <string name="native_data_omitted">未显示</string>
+    <string name="native_data_null">空值</string>
+    <string name="native_data_more_rows">此预览未显示其余行。</string>
+    <string name="native_data_empty">没有保存的数据表。</string>
+    <string name="native_data_type_text">文本</string>
+    <string name="native_data_type_integer">整数</string>
+    <string name="native_data_type_decimal">小数</string>
+    <string name="native_data_type_number">数字</string>
+    <string name="native_data_type_boolean">布尔值</string>
+    <string name="native_data_type_date">日期</string>
+    <string name="native_data_type_datetime">日期和时间</string>
+</resources>

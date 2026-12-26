@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">Черновик</string>
+    <string name="draft_block_edited">Изменено</string>
+    <string name="draft_block_use">Вставить в сообщение</string>
+    <string name="draft_block_save_failed">Не удалось сохранить черновик.</string>
+</resources>

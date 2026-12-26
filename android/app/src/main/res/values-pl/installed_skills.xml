@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">Zainstalowane umiejętności</string>
+    <string name="installed_skills_scope">Zarządzane umiejętności zainstalowane dla tego bota. Umiejętności silnika, projektu i połączonych folderów nie są uwzględnione.</string>
+    <string name="installed_skills_changed">Połączenie się zmieniło. Otwórz listę ponownie.</string>
+    <string name="installed_skills_empty">Brak zainstalowanych umiejętności.</string>
+    <string name="installed_skills_enabled">Włączona</string>
+    <string name="installed_skills_disabled">Wyłączona</string>
+    <string name="installed_skills_truncated">Wyświetlamy pierwsze 500 zainstalowanych umiejętności.</string>
+    <string name="installed_skills_unavailable">Zainstalowane umiejętności są niedostępne. Zaktualizuj komputer lub połącz się ponownie.</string>
+    <string name="installed_skills_retry">Ponów próbę</string>
+    <string name="installed_skills_refresh">Odśwież</string>
+</resources>

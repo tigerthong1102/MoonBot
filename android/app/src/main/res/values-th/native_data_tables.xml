@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">ตารางข้อมูล</string>
+    <string name="native_data_scope">ดูตัวอย่างแบบอ่านอย่างเดียวของตารางที่บันทึกไว้ในคอมพิวเตอร์นี้</string>
+    <string name="native_data_changed">การเชื่อมต่อเปลี่ยนไป โปรดเปิดตารางข้อมูลอีกครั้ง</string>
+    <string name="native_data_unavailable">ไม่สามารถใช้ตารางข้อมูลได้ รอให้การประมวลผลข้อมูลบนคอมพิวเตอร์หยุดทำงานแล้วรีเฟรช</string>
+    <string name="native_data_refresh">รีเฟรช</string>
+    <string name="native_data_back">กลับไปยังรายการตาราง</string>
+    <string name="native_data_partial">บางคอลัมน์หรือตารางไม่ได้แสดง</string>
+    <string name="native_data_no_rows">ไม่มีแถวให้ดูตัวอย่าง</string>
+    <string name="native_data_omitted">ไม่ได้แสดง</string>
+    <string name="native_data_null">ค่าว่าง</string>
+    <string name="native_data_more_rows">มีแถวอื่นที่ไม่ได้แสดงในตัวอย่างนี้</string>
+    <string name="native_data_empty">ไม่มีตารางที่บันทึกไว้</string>
+    <string name="native_data_type_text">ข้อความ</string>
+    <string name="native_data_type_integer">จำนวนเต็ม</string>
+    <string name="native_data_type_decimal">ทศนิยม</string>
+    <string name="native_data_type_number">ตัวเลข</string>
+    <string name="native_data_type_boolean">ค่าตรรกะ</string>
+    <string name="native_data_type_date">วันที่</string>
+    <string name="native_data_type_datetime">วันที่และเวลา</string>
+</resources>

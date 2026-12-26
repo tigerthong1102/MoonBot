@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">Ресурси робочого простору</string>
+    <string name="workspace_resource_skills">Навички</string>
+    <string name="workspace_resource_enabled">Увімкнено</string>
+    <string name="workspace_resource_disabled">Вимкнено</string>
+    <string name="workspace_resource_loading">Завантаження…</string>
+    <string name="workspace_resource_unavailable">Не вдалося завантажити</string>
+    <string name="workspace_resource_no_skills">Немає навичок</string>
+    <string name="workspace_resource_memory">Пам’ять</string>
+    <string name="workspace_resource_vault">Сховище</string>
+    <string name="workspace_resource_files_help">Використовуйте вкладення чату на цьому пристрої. Керуйте файлами робочого простору на підключеному комп’ютері.</string>
+    <string name="workspace_resource_line_count">Рядки: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">Байти: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">Збережені секрети: %1$d</string>
+    <string name="workspace_resource_login_count">Збережені логіни: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

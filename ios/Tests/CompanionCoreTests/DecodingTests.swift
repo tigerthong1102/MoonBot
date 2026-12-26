@@ -705,12 +705,26 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(message.text, "Stripe fired")
     }
 
+    func testPublicationRequiresKnownBotAndRecognizedCarrier() throws {
+        for (role, kind, valid) in [("bot", "app", true), ("bot", "text", true), ("bot", "screen", false),
+                                    ("bot", "future", false), ("system", "text", false), ("user", "app", false)] {
+            let wire = #"{"id":"m1","role":"\#(role)","kind":"\#(kind)","at":1}"#
+            let message = try JSONDecoder().decode(Message.self, from: Data(wire.utf8))
+            XCTAssertEqual(message.validPublicationSource, valid)
+        }
+    }
+
     func testAnUnknownRoleIsNotAttributedToYou() throws {
         let json = """
         {"id":"m1","role":"system","kind":"text","at":1,"text":"hello"}
         """
         let message = try JSONDecoder().decode(Message.self, from: Data(json.utf8))
-        XCTAssertEqual(message.role, .bot)
+        XCTAssertEqual(message.displayRole, .bot)
+        XCTAssertEqual(message.role, .unknown)
+        XCTAssertNotEqual(message.role, .user)
+        let reloaded = try JSONDecoder().decode(Message.self, from: JSONEncoder().encode(message))
+        XCTAssertEqual(reloaded.role, .unknown)
+        XCTAssertNotEqual(reloaded.role, .bot)
     }
 
     func testOneUnknownMessageDoesNotSinkThePage() throws {

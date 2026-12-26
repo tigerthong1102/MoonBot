@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">Connect an app or plugin</string>
+    <string name="mobile_connect_app_id">App ID</string>
+    <string name="mobile_connect_company_code">Company code</string>
+    <string name="mobile_connect_access_code">Connection code</string>
+    <string name="mobile_connect_test">Test connection</string>
+    <string name="mobile_connect_disclosure">Send these codes to MISA once to verify access. No codes or tokens are saved.</string>
+    <string name="mobile_connect_verified">Access verified. Nothing was saved.</string>
+    <string name="mobile_connect_failed">Could not verify access. Check the codes and try again.</string>
+    <string name="mobile_connect_productivity">Productivity</string>
+    <string name="mobile_connect_developer_tools">Developer tools</string>
+    <string name="mobile_connect_communication">Communication</string>
+    <string name="mobile_connect_files">Files</string>
+    <string name="mobile_connect_sales_and_crm">Sales and CRM</string>
+    <string name="mobile_connect_design">Design</string>
+    <string name="mobile_connect_social">Social</string>
+    <string name="mobile_connect_marketing">Marketing</string>
+    <string name="mobile_connect_analytics">Analytics</string>
+    <string name="mobile_connect_automation">Automation</string>
+    <string name="mobile_connect_other_apps">Other apps</string>
+    <string name="mobile_connect_finance">Finance</string>
+    <string name="mobile_connect_computer_only">Computer only</string>
+    <string name="mobile_connect_needs_pairing">Needs pairing</string>
+    <string name="mobile_connect_not_connected">Not connected</string>
+    <string name="mobile_connect_connect_to_your_computer">Connect to your computer</string>
+</resources>

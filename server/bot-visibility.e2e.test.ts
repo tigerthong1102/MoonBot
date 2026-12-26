@@ -353,6 +353,37 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     expect((await runOf(hidden)).seenAt).toEqual(expect.any(Number));
   });
 
+  it("returns only authorized calendar receipts inside the exact requested time range", async () => {
+    const failing = async (name: string, people?: string[]) => {
+      const bot = await makeBot(name, "Ops");
+      expect((await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "missing-instance", model: "fake-model" } }, BOSS)).status).toBe(200);
+      if (people) expect((await api("PATCH", `/api/bots/${bot.id}`, { visibility: { people } }, BOSS)).status).toBe(200);
+      const routine = await api("POST", "/api/routines", { name: `${name} calendar`, botId: bot.id, prompt: `CALENDAR-SECRET-${name}`, enabled: false,
+        schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 86_400_000 } }, BOSS);
+      expect(routine.status).toBe(201);
+      const started = await api("POST", `/api/routines/${routine.body.routine.id}/run`, undefined, BOSS);
+      expect(started.status).toBeLessThan(300);
+      return routine.body.routine.id as string;
+    };
+    const hidden = await failing("Private Calendar", [ADA]), shown = await failing("Shared Calendar");
+    const runOf = async (routineId: string) => (await api("GET", "/api/routines", undefined, BOSS)).body.runs.find((run: any) => run.routineId === routineId);
+    expect(await waitFor(async () => (await runOf(hidden))?.status === "failed" && (await runOf(shown))?.status === "failed"), log.slice(-2_000)).toBe(true);
+    const visibleRun = await runOf(shown), hiddenRun = await runOf(hidden);
+    const from = Math.min(visibleRun.scheduledFor, hiddenRun.scheduledFor), to = Math.max(visibleRun.scheduledFor, hiddenRun.scheduledFor);
+    const range = `/api/routines?from=${from}&to=${to}`;
+    const bob = await api("GET", range, undefined, BOB), ada = await api("GET", range, undefined, ADA);
+    expect(bob.status).toBe(200); expect(ada.status).toBe(200);
+    expect(bob.body.routines.map((r: any) => r.id)).toContain(shown); expect(bob.body.routines.map((r: any) => r.id)).not.toContain(hidden);
+    expect(bob.body.runs.map((r: any) => r.routineId)).toContain(shown); expect(bob.body.runs.map((r: any) => r.routineId)).not.toContain(hidden);
+    expect(JSON.stringify(bob.body)).not.toContain("CALENDAR-SECRET-Private Calendar");
+    expect(ada.body.runs.map((r: any) => r.routineId)).toEqual(expect.arrayContaining([hidden, shown]));
+    expect(bob.body.runs.every((r: any) => r.scheduledFor >= from && r.scheduledFor <= to)).toBe(true);
+    const boundary = await api("GET", `/api/routines?from=${visibleRun.scheduledFor}&to=${visibleRun.scheduledFor}`, undefined, BOB);
+    expect(boundary.body.runs.map((r: any) => r.id)).toContain(visibleRun.id);
+    const outside = await api("GET", `/api/routines?from=${visibleRun.scheduledFor+1}&to=${visibleRun.scheduledFor+1}`, undefined, BOB);
+    expect(outside.body.runs.map((r: any) => r.id)).not.toContain(visibleRun.id);
+  });
+
   it("withdraws real scan results when an audience changes before the response", async () => {
     const hold = join(home, ".startupbot", "hold-search-result");
     let pending: Promise<{ status: number; body: any }> | undefined;

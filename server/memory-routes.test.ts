@@ -1,11 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { launchVerificationServer, runControlOmb, type VerificationServer } from "../scripts/control-omb.ts";
-import { hashMemoryText } from "./memory-store.ts";
+import { hashMemoryText, PHONE_MEMORY_CAPACITY_MAX_BYTES } from "./memory-store.ts";
 
 interface Reply {
   status: number;
@@ -80,6 +81,62 @@ describe("memory routes through an isolated HTTP fixture", () => {
     expect(capacity.body.text).toBeUndefined();
     expect(capacity.body.index.hash).toBeUndefined();
     expect((await api("GET", "/api/bots/nope/memory/capacity")).status).toBe(404);
+  });
+
+  it("bounds phone summary without changing desktop recovery counts and refuses non-regular files", async () => {
+    const indexPath = join(workspace(), "MEMORY.md");
+    const old = existsSync(indexPath) ? readFileSync(indexPath) : undefined;
+    const route = `/api/bots/${botId}/memory/capacity`;
+    const summary = `/api/bots/${botId}/memory/capacity-summary`;
+    try {
+      if (old === undefined) { const empty = await api("GET",summary); expect(empty.status).toBe(200); expect(empty.body.index).toMatchObject({lines:0,bytes:0,truncated:false}); }
+      mkdirSync(workspace(), { recursive: true });
+      const overBudget = "x".repeat(300_000) + "\n"; writeFileSync(indexPath, overBudget);
+      const bounded = await api("GET", summary);
+      expect(bounded.status).toBe(200); expect(bounded.body).toEqual((await api("GET",route)).body);
+      expect(bounded.body.index).toMatchObject({lines:2,bytes:Buffer.byteLength(overBudget),truncated:true});
+      writeFileSync(indexPath, Buffer.alloc(PHONE_MEMORY_CAPACITY_MAX_BYTES + 1,120));
+      const large = await api("GET",summary);
+      expect(large.status).toBe(413); expect(large.body).toEqual({error:"Memory usage exceeds the phone's read limit. Use your computer.",code:"too-large"});
+      const desktop = await api("GET",route);
+      expect(desktop.status).toBe(200); expect(desktop.body.index).toMatchObject({lines:1,bytes:PHONE_MEMORY_CAPACITY_MAX_BYTES+1,truncated:true});
+      rmSync(indexPath); mkdirSync(indexPath);
+      const overview = `/api/bots/${botId}/memory`;
+      // Preserve historical desktop recovery for a corrupted directory without reading/opening it.
+      const directory = await api("GET", route);
+      expect(directory.status).toBe(200);
+      expect(directory.body.index).toMatchObject({ lines: 0, bytes: 0, truncated: false });
+      // Summary and the older raw-text endpoint reject before any further read.
+      for (const target of [overview, summary]) {
+        const deniedDirectory = await api("GET", target);
+        expect(deniedDirectory.status).toBe(400);
+        expect(deniedDirectory.body).toEqual({error:"Memory usage needs a regular memory index.",code:"path"});
+      }
+      rmSync(indexPath,{recursive:true});
+      if(process.platform!=="win32") {
+        const outside=join(fixture.info.dataDir,"synthetic-outside-memory.txt");writeFileSync(outside,"outside synthetic bytes");symlinkSync(outside,indexPath);
+        for (const target of [route, overview, summary]) {
+          const linked=await api("GET",target);expect(linked.status).toBe(400);expect(JSON.stringify(linked.body)).not.toContain(outside);
+        }
+        rmSync(indexPath); expect(spawnSync("mkfifo",[indexPath]).status).toBe(0);
+        // Both desktop and phone routes must reject rather than block opening a FIFO.
+        for (const target of [route, overview, summary]) {
+          const fifo=await api("GET",target);expect(fifo.status).toBe(400);expect(fifo.body).toEqual({error:"Memory usage needs a regular memory index.",code:"path"});
+        }
+      }
+    } finally {rmSync(indexPath,{force:true,recursive:true});if (old !== undefined) writeFileSync(indexPath,old); }
+  });
+
+  it.runIf(process.platform !== "win32")("refuses a workspace root alias in a phone memory summary", async () => {
+    const root=workspace();mkdirSync(root,{recursive:true});
+    const original=`${root}-original-fixture`;
+    const outside=join(fixture.info.dataDir,"synthetic-aliased-memory-root");mkdirSync(outside);writeFileSync(join(outside,"MEMORY.md"),"outside alias marker");
+    renameSync(root,original);
+    try {
+      symlinkSync(outside,root,"dir");
+      const denied=await api("GET",`/api/bots/${botId}/memory/capacity-summary`);
+      expect(denied.status).toBe(400);expect(denied.body).toEqual({error:"Memory usage needs a regular memory index.",code:"path"});
+    } finally {rmSync(root,{force:true,recursive:true});renameSync(original,root);rmSync(outside,{recursive:true,force:true});}
   });
 
   it("refuses an escaping path at the boundary without touching the disk", async () => {

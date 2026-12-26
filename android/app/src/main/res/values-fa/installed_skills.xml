@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">مهارت‌های نصب‌شده</string>
+    <string name="installed_skills_scope">مهارت‌های مدیریت‌شده‌ای که برای این ربات نصب شده‌اند. مهارت‌های موتور، پروژه و پوشه‌های پیوندشده در این فهرست نیستند.</string>
+    <string name="installed_skills_changed">اتصال تغییر کرد. فهرست را دوباره باز کنید.</string>
+    <string name="installed_skills_empty">مهارت نصب‌شده‌ای وجود ندارد.</string>
+    <string name="installed_skills_enabled">فعال</string>
+    <string name="installed_skills_disabled">غیرفعال</string>
+    <string name="installed_skills_truncated">۵۰۰ مهارت نصب‌شده اول نمایش داده می‌شوند.</string>
+    <string name="installed_skills_unavailable">مهارت‌های نصب‌شده در دسترس نیستند. رایانه را به‌روز کنید یا دوباره متصل شوید.</string>
+    <string name="installed_skills_retry">تلاش دوباره</string>
+    <string name="installed_skills_refresh">تازه‌سازی</string>
+</resources>

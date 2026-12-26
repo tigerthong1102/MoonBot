@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">Çalışma alanı kaynakları</string>
+    <string name="workspace_resource_skills">Beceriler</string>
+    <string name="workspace_resource_enabled">Etkin</string>
+    <string name="workspace_resource_disabled">Devre dışı</string>
+    <string name="workspace_resource_loading">Yükleniyor…</string>
+    <string name="workspace_resource_unavailable">Yüklenemedi</string>
+    <string name="workspace_resource_no_skills">Beceri yok</string>
+    <string name="workspace_resource_memory">Bellek</string>
+    <string name="workspace_resource_vault">Kasa</string>
+    <string name="workspace_resource_files_help">Bu cihazda sohbet eklerini kullanın. Çalışma alanı dosyalarını bağlı bilgisayarda yönetin.</string>
+    <string name="workspace_resource_line_count">Satırlar: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">Bayt: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">Kayıtlı gizli bilgiler: %1$d</string>
+    <string name="workspace_resource_login_count">Kayıtlı oturum bilgileri: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

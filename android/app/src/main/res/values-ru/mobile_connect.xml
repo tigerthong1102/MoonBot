@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">Подключить приложение или плагин</string>
+    <string name="mobile_connect_app_id">ID приложения</string>
+    <string name="mobile_connect_company_code">Код компании</string>
+    <string name="mobile_connect_access_code">Код подключения</string>
+    <string name="mobile_connect_test">Проверить подключение</string>
+    <string name="mobile_connect_disclosure">Коды будут однократно отправлены в MISA для проверки доступа. Коды и токены не сохраняются.</string>
+    <string name="mobile_connect_verified">Доступ подтверждён. Данные не сохранены.</string>
+    <string name="mobile_connect_failed">Не удалось проверить доступ. Проверьте коды и повторите попытку.</string>
+    <string name="mobile_connect_productivity">Продуктивность</string>
+    <string name="mobile_connect_developer_tools">Инструменты разработчика</string>
+    <string name="mobile_connect_communication">Общение</string>
+    <string name="mobile_connect_files">Файлы</string>
+    <string name="mobile_connect_sales_and_crm">Продажи и CRM</string>
+    <string name="mobile_connect_design">Дизайн</string>
+    <string name="mobile_connect_social">Соцсети</string>
+    <string name="mobile_connect_marketing">Маркетинг</string>
+    <string name="mobile_connect_analytics">Аналитика</string>
+    <string name="mobile_connect_automation">Автоматизация</string>
+    <string name="mobile_connect_other_apps">Другое</string>
+    <string name="mobile_connect_finance">Финансы</string>
+    <string name="mobile_connect_computer_only">Только на компьютере</string>
+    <string name="mobile_connect_needs_pairing">Требуется сопряжение</string>
+    <string name="mobile_connect_not_connected">Не подключено</string>
+    <string name="mobile_connect_connect_to_your_computer">Подключиться к компьютеру</string>
+</resources>

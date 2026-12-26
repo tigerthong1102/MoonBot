@@ -4,7 +4,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { realpath } from "node:fs/promises";
-import { basename, dirname, join, posix } from "node:path";
+import { basename, dirname, isAbsolute, join, posix, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
@@ -24,7 +24,8 @@ import {
   saveImage,
 } from "./attachments.ts";
 import { codeExtensionOf, isCodeName } from "./code-files.ts";
-import { mimeFor, openFileSavedSince, openMessageFile, openOutsideWorkspaceMessageFile, referencedPathIdentity, type OpenedMessageFile } from "./message-file.ts";
+import { isNonLocalFilePath } from "./nonlocal-file-path.ts";
+import { assertLocalFilePath, mimeFor, openFileSavedSince, openMessageFile, openOutsideWorkspaceMessageFile, referencedPathIdentity, type OpenedMessageFile } from "./message-file.ts";
 import type { ConversationAttachment } from "./conversation-attachments.ts";
 import type { Message } from "./store.ts";
 
@@ -47,6 +48,7 @@ const sourceFileLink = (path: string): string => /^file:/i.test(path) ? path : p
 /** Maps a guest workspace path onto its bind-mounted host directory; anything outside it, `..` escapes included, is null. */
 export function guestWorkspaceToHost(input: string, guestRoot: string, hostRoot: string): string | null {
   let value = input.trim();
+  if (isNonLocalFilePath(value)) return null;
   if (/^file:\/\//i.test(value)) {
     try {
       value = decodeURIComponent(new URL(value).pathname);
@@ -143,7 +145,11 @@ async function openSource(path: string, roots: readonly string[], savedThisTurn:
     if (savedThisTurn && !anyReadable) return openFileSavedSince(href, savedThisTurn, FILE_MAX_BYTES);
     if (!anyReadable) throw error;
     if (savedThisTurn) {
-      const saved = await openFileSavedSince(href, savedThisTurn, FILE_MAX_BYTES).catch(() => null);
+      const saved = await openFileSavedSince(href, savedThisTurn, FILE_MAX_BYTES).catch((error) => {
+        const code = (error as { code?: unknown } | null)?.code;
+        if (code === "nonlocal_file_path" || code === "protected_roots_unavailable") throw error;
+        return null;
+      });
       if (saved) return saved;
     }
     const opened = await openOutsideWorkspaceMessageFile(href, anyReadable, FILE_MAX_BYTES);
@@ -155,14 +161,23 @@ async function openSource(path: string, roots: readonly string[], savedThisTurn:
 /** Opened under the name it was attached with, since the store names its files by an id. Security: only a file directly
  * in the attachment store; a tag naming anything else on disk opens nothing. */
 async function openAttached(path: string, list: (() => readonly ConversationAttachment[]) | undefined): Promise<OpenedMessageFile | null> {
+  assertLocalFilePath(path);
+  const attached = list?.() ?? [];
+  if (!attached.length) return null;
   let local = path;
   if (/^file:/i.test(path)) {
     try { local = fileURLToPath(path); } catch { return null; }
   }
-  const [wanted, store] = await Promise.all([realpath(local).catch(() => null), realpath(ATTACHMENTS_DIR).catch(() => null)]);
+  assertLocalFilePath(local);
+  // Persisted candidates are data too. Do not resolve a nonlocal or non-absolute path, even to compare names.
+  const localRealpath = async (candidate: string): Promise<string | null> => {
+    if (!isAbsolute(candidate) || isNonLocalFilePath(candidate)) return null;
+    const canonical = await realpath(candidate).catch(() => null);
+    return canonical && !isNonLocalFilePath(canonical) ? canonical : null;
+  };
+  const [wanted, store] = await Promise.all([localRealpath(resolve(local)), localRealpath(ATTACHMENTS_DIR)]);
   if (!wanted || !store || dirname(wanted) !== store) return null;
-  const attached = list?.() ?? [];
-  const listed = await Promise.all(attached.map((one) => realpath(one.path).catch(() => null)));
+  const listed = await Promise.all(attached.map((one) => localRealpath(one.path)));
   const index = listed.indexOf(wanted);
   if (index < 0) return null;
   const file = await openMessageFile(pathToFileURL(wanted).href, [dirname(wanted)], FILE_MAX_BYTES);
@@ -195,6 +210,8 @@ export interface SavedBotAttachment {
 async function openBotFile(input: Omit<SaveBotAttachmentInput, "name" | "byContent">): Promise<OpenedMessageFile> {
   const requested = input.path.trim();
   if (!requested) throw statusError(400, "path is required");
+  // Before guest-path mapping strips a file URL's host, and before the outside-workspace fallback.
+  assertLocalFilePath(requested);
   const guestHost = input.guest ? guestWorkspaceToHost(requested, input.guest.root, input.guest.host) : null;
   // A bot with a VM works in it: a relative path means its VM workspace first.
   const roots = input.guest ? [input.guest.host, ...input.roots] : input.roots;

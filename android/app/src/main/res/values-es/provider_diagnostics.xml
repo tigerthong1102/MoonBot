@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">Diagnóstico de proveedores</string>
+    <string name="provider_diagnostics_explanation">Solo datos en caché. No se inicia ninguna comprobación del proveedor, cargo ni restablecimiento.</string>
+    <string name="provider_diagnostics_read">Leer datos en caché</string>
+    <string name="provider_diagnostics_failed">No se pudieron leer los datos de diagnóstico. Conéctate como administrador a un host actualizado.</string>
+    <string name="provider_diagnostics_snapshot">Consulta realizada el</string>
+    <string name="provider_diagnostics_empty">No hay datos de proveedores en caché</string>
+    <string name="provider_diagnostics_truncated">Algunos proveedores no se muestran.</string>
+    <string name="provider_diagnostics_available">Estado: disponible</string>
+    <string name="provider_diagnostics_unavailable">Estado: no disponible</string>
+    <string name="provider_diagnostics_health_stale">El estado está desactualizado</string>
+    <string name="provider_diagnostics_health_unknown">Estado no informado</string>
+    <string name="provider_diagnostics_usage_stale">El dato de uso está desactualizado</string>
+    <string name="provider_diagnostics_five_hour">Intervalo de 5 horas</string>
+    <string name="provider_diagnostics_weekly">Intervalo semanal</string>
+    <string name="provider_diagnostics_other_window">Otro intervalo</string>
+    <string name="provider_diagnostics_used">Utilizado</string>
+    <string name="provider_diagnostics_reset">Restablecimiento informado</string>
+    <string name="provider_diagnostics_reset_unknown">No se informó la hora de restablecimiento</string>
+    <string name="provider_diagnostics_usage_unknown">Uso no informado</string>
+    <string name="provider_diagnostics_recorded">Registrado el</string>
+    <string name="provider_diagnostics_other_provider">Otro proveedor</string>
+</resources>

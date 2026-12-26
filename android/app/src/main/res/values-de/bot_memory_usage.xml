@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">Speichernutzung</string>
+    <string name="bot_memory_usage_show">Speichernutzung anzeigen</string>
+    <string name="bot_memory_usage_refresh">Aktualisieren</string>
+    <string name="bot_memory_usage_error">Die Speichernutzung konnte nicht geladen werden.</string>
+    <string name="bot_memory_usage_read_only">Nur Nutzungswerte. Lesen oder ändern Sie den Speicher auf Ihrem Computer.</string>
+    <string name="bot_memory_usage_stored_lines">Gespeicherte Zeilen</string>
+    <string name="bot_memory_usage_loaded_lines">Geladene Zeilen</string>
+    <string name="bot_memory_usage_line_limit">Zeilenlimit</string>
+    <string name="bot_memory_usage_stored_size">Gespeicherte Größe</string>
+    <string name="bot_memory_usage_loaded_size">Geladene Größe</string>
+    <string name="bot_memory_usage_size_limit">Größenlimit</string>
+    <string name="bot_memory_usage_truncated">Ein Teil des Speichers wird nicht bei jedem Durchgang geladen.</string>
+</resources>

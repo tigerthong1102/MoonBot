@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">Habilidades instaladas</string>
+    <string name="installed_skills_scope">Habilidades gerenciadas instaladas para este bot. Habilidades do motor, do projeto e de pastas vinculadas não estão incluídas.</string>
+    <string name="installed_skills_changed">A conexão mudou. Reabra esta lista.</string>
+    <string name="installed_skills_empty">Nenhuma habilidade instalada.</string>
+    <string name="installed_skills_enabled">Ativada</string>
+    <string name="installed_skills_disabled">Desativada</string>
+    <string name="installed_skills_truncated">Mostrando as primeiras 500 habilidades instaladas.</string>
+    <string name="installed_skills_unavailable">Habilidades instaladas indisponíveis. Atualize ou reconecte o computador.</string>
+    <string name="installed_skills_retry">Tentar novamente</string>
+    <string name="installed_skills_refresh">Atualizar</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">Запросити перевірку на Mac</string>
+    <string name="page_review_note">Перевірте версію сторінки й аудиторію. Поширення — окрема дія на Mac.</string>
+    <string name="page_review_owner">Лише я</string>
+    <string name="page_review_public">Публічне посилання</string>
+    <string name="page_review_version">Версія %1$d</string>
+    <string name="page_review_check">Перевірити стан</string>
+    <string name="page_review_pending">Надіслано на перевірку. Нічого не опубліковано.</string>
+    <string name="page_review_reviewed">Перевірено на Mac. Нічого не опубліковано.</string>
+    <string name="page_review_closed">Перевірку закрито. Нічого не опубліковано.</string>
+    <string name="page_review_unavailable">Недоступно. Перевірте зв’язок і дозволи на Mac.</string>
+    <string name="private_publish_request">Запросити приватну публікацію</string>
+    <string name="private_publish_published">Опубліковано приватно на Mac.</string>
+    <string name="private_publish_uncertain">Результат невідомий. Перевірте Mac перед повторною спробою.</string>
+    <string name="private_publish_check">Перевірити приватну публікацію</string>
+    <string name="private_publish_pending">Очікуємо підтвердження або результат від Mac.</string>
+    <string name="private_publish_closed">Запит закрито. Перевірте Mac.</string>
+    <string name="private_publish_note">Лише цю версію можна опублікувати приватно після підтвердження на Mac.</string>
+</resources>

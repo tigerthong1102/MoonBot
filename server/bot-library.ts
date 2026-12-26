@@ -1,6 +1,6 @@
 // Modified for StartupBot.
 import { fromMarkdown } from "mdast-util-from-markdown";
-import { BOT_LIBRARY_MAX, type BotLibrary, type BotLibraryApp, type BotLibraryFileMessage, type BotLibraryPage } from "../shared/bot-library.ts";
+import { BOT_LIBRARY_MAX, type BotFileInventory, type BotLibrary, type BotLibraryApp, type BotLibraryFileMessage, type BotLibraryPage } from "../shared/bot-library.ts";
 import { windowsPathDestinations } from "../shared/markdown-windows-paths.ts";
 import { prepared } from "./message-db.ts";
 import { LIBRARY_FILE_REPLY_FILTER } from "./message-db-bot-text-indexes.ts";
@@ -11,6 +11,7 @@ const FILE_REPLIES_READ = 600;
 export interface BotLibraryRows {
   apps(threadIds: readonly string[], limit: number): Array<{ threadId: string; messageId: string; at: number; title: unknown }>;
   fileReplies(threadIds: readonly string[], limit: number): Array<{ threadId: string; messageId: string; at: number; text: unknown; attachments: unknown }>;
+  inventoryReplies(threadIds: readonly string[], limit: number): Array<{ threadId: string; messageId: string; at: number; attachments: unknown }>;
 }
 
 const IN_THREADS = "thread_id IN (SELECT value FROM json_each(?))";
@@ -18,6 +19,12 @@ const IN_THREADS = "thread_id IN (SELECT value FROM json_each(?))";
 export const LIBRARY_FILE_REPLIES_SQL = `
   SELECT thread_id AS threadId, id AS messageId, at, text, json_extract(json, '$.attachments') AS attachments FROM messages
   WHERE ${IN_THREADS} AND ${LIBRARY_FILE_REPLY_FILTER}
+  ORDER BY at DESC, rowid LIMIT ?`;
+
+/** Reuse the indexed bot-reply predicate; do not select text or Markdown-only rows. */
+export const LIBRARY_FILE_INVENTORY_SQL = `
+  SELECT thread_id AS threadId, id AS messageId, at, json_extract(json, '$.attachments') AS attachments FROM messages
+  WHERE ${IN_THREADS} AND ${LIBRARY_FILE_REPLY_FILTER} AND json_extract(json, '$.attachments') IS NOT NULL
   ORDER BY at DESC, rowid LIMIT ?`;
 
 const APPS_WHERE = "kind = 'app' AND coalesce(json_extract(json, '$.app.doc'), '') <> '' ORDER BY at DESC, rowid LIMIT ?";
@@ -34,6 +41,8 @@ export const messageRows: BotLibraryRows = {
     .all(JSON.stringify(threadIds), limit) as ReturnType<BotLibraryRows["apps"]>,
   fileReplies: (threadIds, limit) =>
     prepared(LIBRARY_FILE_REPLIES_SQL).all(JSON.stringify(threadIds), limit) as ReturnType<BotLibraryRows["fileReplies"]>,
+  inventoryReplies: (threadIds, limit) =>
+    prepared(LIBRARY_FILE_INVENTORY_SQL).all(JSON.stringify(threadIds), limit) as ReturnType<BotLibraryRows["inventoryReplies"]>,
 };
 
 type MarkdownNode = { type: string; url?: string; identifier?: string; children?: MarkdownNode[] };
@@ -61,6 +70,48 @@ function attachmentsOf(raw: unknown): BotLibraryFileMessage["attachments"] {
   return parsed.flatMap((entry: { path?: unknown; kind?: unknown; name?: unknown }) => typeof entry?.path === "string" && entry.path
     ? [{ path: entry.path, ...(typeof entry.kind === "string" ? { kind: entry.kind } : {}), ...(typeof entry.name === "string" && entry.name ? { name: entry.name } : {}) }]
     : []);
+}
+
+/** A safe display name from stored attachment metadata, not a filesystem lookup. */
+function inventoryName(attachment: BotLibraryFileMessage["attachments"][number]): string | undefined {
+  let name = attachment.name;
+  if (name === undefined) {
+    const path = attachment.path;
+    if ((/^[a-z][a-z\d+.-]*:/i.test(path) && !/^[a-z]:[\\/]/i.test(path)) || path.startsWith("//") || path.startsWith("\\\\")) return undefined;
+    name = path.split(/[\\/]/).at(-1);
+  }
+  if (!name || name.trim() !== name || name.length > 255 || name === "." || name === "..") return undefined;
+  let decoded = name;
+  for (let round = 0; round < 2; round++) {
+    try { decoded = decodeURIComponent(decoded); } catch { break; }
+  }
+  if (/[/\\:?#\p{Cc}\p{Cf}]/u.test(decoded) || /(?:%[0-9a-f]{2}|omb_page_code|\.mausbot\.page|\.netlify\.app)/i.test(decoded) ||
+      decoded.trim() !== decoded || decoded === "." || decoded === "..") return undefined;
+  return name;
+}
+
+export function collectBotFileInventory(input: { threadIds: readonly string[]; rows?: BotLibraryRows }): BotFileInventory {
+  const allowed = new Set(input.threadIds);
+  if (!allowed.size) return { files: [], limited: false };
+  const replies = (input.rows ?? messageRows).inventoryReplies([...allowed], FILE_REPLIES_READ);
+  const files: BotFileInventory["files"] = [];
+  const seenReplies = new Set<string>();
+  const limited = replies.length >= FILE_REPLIES_READ;
+  for (const row of replies.slice(0, FILE_REPLIES_READ)) {
+    if (!allowed.has(row.threadId) || !row.messageId || !Number.isFinite(row.at)) continue;
+    const key = JSON.stringify([row.threadId, row.messageId]);
+    if (seenReplies.has(key)) continue;
+    seenReplies.add(key);
+    const seenAttachments = new Set<string>();
+    for (const attachment of attachmentsOf(row.attachments)) {
+      if (attachment.kind !== "file" || seenAttachments.has(attachment.path)) continue;
+      if (files.length === BOT_LIBRARY_MAX) return { files, limited: true };
+      seenAttachments.add(attachment.path);
+      const name = inventoryName(attachment);
+      files.push({ ...(name ? { name } : {}), sharedAt: row.at });
+    }
+  }
+  return { files, limited };
 }
 
 export function collectBotLibrary(input: { botId: string; threadIds: readonly string[]; pages: readonly PublishedPageRecord[]; rows?: BotLibraryRows }): BotLibrary {

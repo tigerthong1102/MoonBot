@@ -7,7 +7,7 @@ import {
   linkKey,
   type LinkManifest,
 } from "../../../shared/grok-link";
-import { DAY_MS, json, readBoundedBody, registrationKey, sha256 } from "./common";
+import { DAY_MS, json, readBoundedBody, registrationKey, registrationOpen, sha256 } from "./common";
 import { LinkRelay } from "./grok-link-relay";
 
 const IDLE_DAYS = 30;
@@ -56,7 +56,7 @@ export async function grokLinkRoute(request: Request, env: Env): Promise<Respons
   const now = Date.now();
   const kept = await env.DB.prepare("UPDATE grok_links SET attached_at = ? WHERE key_hash = ?").bind(now, keyHash).run();
   if (!kept.meta.changes) {
-    if (env.REGISTRATION_MODE !== "open") return json({ error: "registration is temporarily closed" }, 503);
+    if (!registrationOpen(env.REGISTRATION_MODE)) return json({ error: "registration is temporarily closed" }, 503);
     if (!(await env.REGISTRATION_LIMITER.limit({ key: await registrationKey(request) })).success) {
       return json({ error: "too many new links" }, 429, { "retry-after": "60" });
     }

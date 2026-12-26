@@ -183,6 +183,10 @@ struct AgentProfileView: View {
                     }
                 }
 
+                if session.isMobileAccount {
+                    MobileChiefAvatarSection(bot: current)
+                }
+
                 if !session.isMobileAccount {
                     Section {
                         HStack {

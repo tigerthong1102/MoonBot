@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">Skill terpasang</string>
+    <string name="installed_skills_scope">Skill terkelola yang terpasang untuk bot ini. Skill mesin, proyek dan folder tertaut tidak disertakan.</string>
+    <string name="installed_skills_changed">Koneksi berubah. Buka kembali daftar ini.</string>
+    <string name="installed_skills_empty">Tidak ada skill terpasang.</string>
+    <string name="installed_skills_enabled">Aktif</string>
+    <string name="installed_skills_disabled">Nonaktif</string>
+    <string name="installed_skills_truncated">Menampilkan 500 skill terpasang pertama.</string>
+    <string name="installed_skills_unavailable">Skill terpasang tidak tersedia. Perbarui atau hubungkan kembali komputer.</string>
+    <string name="installed_skills_retry">Coba lagi</string>
+    <string name="installed_skills_refresh">Muat ulang</string>
+</resources>

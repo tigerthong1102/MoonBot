@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">عیب‌یابی ارائه‌دهندگان</string>
+    <string name="provider_diagnostics_explanation">فقط داده‌های ذخیره‌شده. هیچ بررسی ارائه‌دهنده، پرداخت یا بازنشانی‌ای انجام نمی‌شود.</string>
+    <string name="provider_diagnostics_read">خواندن داده‌های ذخیره‌شده</string>
+    <string name="provider_diagnostics_failed">خواندن داده‌های عیب‌یابی ممکن نشد. به‌عنوان مدیر به میزبان به‌روز وصل شوید.</string>
+    <string name="provider_diagnostics_snapshot">زمان خواندن تصویر لحظه‌ای</string>
+    <string name="provider_diagnostics_empty">دادهٔ ذخیره‌شده‌ای برای ارائه‌دهنده وجود ندارد</string>
+    <string name="provider_diagnostics_truncated">برخی ارائه‌دهندگان نمایش داده نمی‌شوند.</string>
+    <string name="provider_diagnostics_available">وضعیت: در دسترس</string>
+    <string name="provider_diagnostics_unavailable">وضعیت: در دسترس نیست</string>
+    <string name="provider_diagnostics_health_stale">دادهٔ وضعیت قدیمی است</string>
+    <string name="provider_diagnostics_health_unknown">وضعیت گزارش نشده است</string>
+    <string name="provider_diagnostics_usage_stale">دادهٔ مصرف قدیمی است</string>
+    <string name="provider_diagnostics_five_hour">بازهٔ ۵ ساعته</string>
+    <string name="provider_diagnostics_weekly">بازهٔ هفتگی</string>
+    <string name="provider_diagnostics_other_window">بازهٔ دیگر</string>
+    <string name="provider_diagnostics_used">مصرف‌شده</string>
+    <string name="provider_diagnostics_reset">بازنشانی گزارش‌شده</string>
+    <string name="provider_diagnostics_reset_unknown">زمان بازنشانی گزارش نشده است</string>
+    <string name="provider_diagnostics_usage_unknown">مصرف گزارش نشده است</string>
+    <string name="provider_diagnostics_recorded">زمان ثبت</string>
+    <string name="provider_diagnostics_other_provider">ارائه‌دهندهٔ دیگر</string>
+</resources>

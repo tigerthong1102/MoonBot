@@ -25,3 +25,9 @@ export interface BotLibraryFolderFile { threadId: string; path: string; at: numb
 
 /** The most of each group the server sends; the panel shows the newest few and expands in place. */
 export const BOT_LIBRARY_MAX = 200;
+
+/** Read-only phone inventory. Names from actual attached files only, never a host path or locator. */
+export interface BotFileInventory {
+  files: Array<{ name?: string; sharedAt: number }>;
+  limited: boolean;
+}

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">提供商诊断</string>
+    <string name="provider_diagnostics_explanation">仅显示缓存记录。不会发起提供商检查、扣费或重置。</string>
+    <string name="provider_diagnostics_read">读取缓存数据</string>
+    <string name="provider_diagnostics_failed">无法读取缓存诊断。请以管理员身份连接至已更新的主机。</string>
+    <string name="provider_diagnostics_snapshot">快照读取时间</string>
+    <string name="provider_diagnostics_empty">没有缓存的提供商数据</string>
+    <string name="provider_diagnostics_truncated">部分提供商未显示。</string>
+    <string name="provider_diagnostics_available">状态：可用</string>
+    <string name="provider_diagnostics_unavailable">状态：不可用</string>
+    <string name="provider_diagnostics_health_stale">状态记录已过时</string>
+    <string name="provider_diagnostics_health_unknown">未报告状态</string>
+    <string name="provider_diagnostics_usage_stale">用量记录已过时</string>
+    <string name="provider_diagnostics_five_hour">5 小时用量周期</string>
+    <string name="provider_diagnostics_weekly">每周用量周期</string>
+    <string name="provider_diagnostics_other_window">其他周期</string>
+    <string name="provider_diagnostics_used">已使用</string>
+    <string name="provider_diagnostics_reset">报告的重置时间</string>
+    <string name="provider_diagnostics_reset_unknown">未报告重置时间</string>
+    <string name="provider_diagnostics_usage_unknown">未报告用量</string>
+    <string name="provider_diagnostics_recorded">记录时间</string>
+    <string name="provider_diagnostics_other_provider">其他提供商</string>
+</resources>

@@ -306,6 +306,17 @@ describe("a bot's page in the chat", () => {
     expect(posts("/app/publish")).toEqual([{ rev: 0, visibility: "owner" }, { rev: 0, visibility: "public" }]);
   });
 
+  it("derives URL-free private receipt only in local desktop",async()=>{
+    const {url:_url,...receipt}=OWNER;
+    vi.stubGlobal("ogb",{openExternal,app:{ownPage:true}});await render(row(payload(),receipt));
+    expect(card().querySelector("[data-page-link]")?.textContent).toContain("Published for you");expect(button("Open in new tab",card()).disabled).toBe(false);
+    // Cloud home/remote reduced bridge may omit remoteClient entirely, but is never the local owner page.
+    vi.stubGlobal("ogb",{openExternal,app:{ownPage:false}});await render(row(payload(),receipt));
+    expect(button("Open in new tab",card()).disabled).toBe(true);expect(card().querySelector("[data-page-link]")).toBeNull();
+    vi.stubGlobal("ogb",{openExternal,app:{ownPage:true},remoteClient:{active:true}});await render(row(payload(),receipt));
+    expect(button("Open in new tab",card()).disabled).toBe(true);expect(posts("/app/publish")).toEqual([]);
+  });
+
   it("shows publish_page's link on the page it published", async () => {
     await render(row(payload(), LIVE));
     expect(card().querySelector("[data-page-link]")?.textContent).toContain("Published");

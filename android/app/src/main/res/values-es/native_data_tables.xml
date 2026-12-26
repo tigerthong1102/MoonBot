@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">Tablas de datos</string>
+    <string name="native_data_scope">Vista previa de solo lectura de las tablas guardadas en este ordenador.</string>
+    <string name="native_data_changed">La conexión ha cambiado. Vuelve a abrir las tablas de datos.</string>
+    <string name="native_data_unavailable">Las tablas no están disponibles. Espera a que termine la actividad de datos en el ordenador y actualiza.</string>
+    <string name="native_data_refresh">Actualizar</string>
+    <string name="native_data_back">Volver a la lista de tablas</string>
+    <string name="native_data_partial">No se muestran algunas columnas o tablas.</string>
+    <string name="native_data_no_rows">No hay filas para previsualizar.</string>
+    <string name="native_data_omitted">No se muestra</string>
+    <string name="native_data_null">Valor vacío</string>
+    <string name="native_data_more_rows">Hay más filas que no se muestran en esta vista previa.</string>
+    <string name="native_data_empty">No hay tablas guardadas.</string>
+    <string name="native_data_type_text">Texto</string>
+    <string name="native_data_type_integer">Entero</string>
+    <string name="native_data_type_decimal">Decimal</string>
+    <string name="native_data_type_number">Número</string>
+    <string name="native_data_type_boolean">Booleano</string>
+    <string name="native_data_type_date">Fecha</string>
+    <string name="native_data_type_datetime">Fecha y hora</string>
+</resources>

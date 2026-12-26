@@ -12,7 +12,7 @@ import { DATA_DIR, type AppConfig } from "../config.ts";
 import { appendDecision } from "../decision-log.ts";
 import { UNDO_STALE, type DirectApply } from "../direct-apply.ts";
 import {
-  IMPORTED_SKILLS_DIR, importedSkillIntact, importedSkillListings, importedSkillsFor, importedSkillsPrompt, listedImportedSkills, nativeSkillFolders, readImportedSkillFile,
+  IMPORTED_SKILLS_DIR, importedInstalledSkillFacts, importedSkillIntact, importedSkillListings, importedSkillsFor, importedSkillsPrompt, listedImportedSkills, nativeSkillFolders, readImportedSkillFile,
   readImportedSkills, type ImportedSkillView, type SkillTurnEngine,
 } from "../imported-skills.ts";
 import { isNativeSkillEnabled } from "../native-skill-choices.ts";
@@ -21,7 +21,7 @@ import { redactSecretsInText } from "../redact.ts";
 import { readSectionContext } from "../section-context.ts";
 import { LEARN_SOURCE_PREFIX } from "../skill-learn.ts";
 import { readDepartmentSkills } from "../department-skills.ts";
-import { listLibrarySkills, libraryGrantFor, librarySkillFilePath, readLibrarySkillFile, readSkillLibraryIndex, renameLibrarySkill, skillsLibraryEnabled, skillsLibraryRoot } from "../skill-library.ts";
+import { listLibrarySkills, libraryInstalledSkillFactsForBot, libraryGrantFor, librarySkillFilePath, readLibrarySkillFile, readSkillLibraryIndex, renameLibrarySkill, skillsLibraryEnabled, skillsLibraryRoot } from "../skill-library.ts";
 import { findWorkflowSkill, skillBurgerEnabled, workflowSkillsPrompt } from "../skill-burger/store.ts";
 import { librarySkillFiles, ownSkillFiles, type StoredSkillFiles } from "../skill-side-files.ts";
 import {
@@ -35,14 +35,14 @@ import {
   updateSharedLearnedSkill,
   type ShareBot,
 } from "../skill-share.ts";
-import { enabledSkillFiles, isSkillName, listSkills, readManifest, readSkillFile, resolveBotSkills, skillDirectory, SKILL_FILE_MAX_BYTES, type SkillListing } from "../skills.ts";
+import { enabledSkillFiles, isSkillName, listProtectedInstalledSkillFacts, listSkills, readManifest, readSkillFile, resolveBotSkills, skillDirectory, SKILL_FILE_MAX_BYTES, type SkillListing } from "../skills.ts";
 import { skillsSystemPrompt } from "../skills-index.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import { claudeUserSkillsEnabled, settingsTurnFields } from "../turn-settings.ts";
 import { learnedSkillUsage } from "../message-db.ts";
 import { typedWords } from "../typed-sends.ts";
 import {
-  exportWorkspaceSkillText, readWorkspaceSkillForBot, toggleWorkspaceSkillForBot, workspaceSkillListingsForBot, workspaceSkillsForBot, workspaceSkillsPrompt,
+  exportWorkspaceSkillText, readWorkspaceSkillForBot, toggleWorkspaceSkillForBot, workspaceInstalledSkillFactsForBot, workspaceSkillListingsForBot, workspaceSkillsForBot, workspaceSkillsPrompt,
   type WorkspaceSkillBot,
 } from "../workspace-skills.ts";
 import { supportsWorkspaceFiles, TASK_WORKSPACES_DIR } from "../workspace.ts";
@@ -120,6 +120,17 @@ export function createSkillsLibraryHost(deps: SkillsLibraryHostDeps) {
   const aboutBot = (bot: BotRecord): string => {
     const live = store.bot(bot.id) ?? bot;
     return [live.name, live.description, live.soul, live.section, readSectionContext(live.section)?.text].filter(Boolean).join("\n");
+  };
+  // A genuinely read-only managed-install snapshot. The desktop list below still
+  // synchronizes shared copies/migrates legacy state and may scan linked/project/VM folders.
+  const listInstalledBotSkillFacts = (bot: BotRecord): Array<{ name: string; enabled: boolean }> => {
+    const own = listProtectedInstalledSkillFacts(bot.id);
+    const ownNames = new Set(own.map(skill => skill.name));
+    const library = skillsLibraryEnabled(cfg) ? libraryInstalledSkillFactsForBot(liveBot(bot), liveAssigned(bot), ownNames) : [];
+    const installed = [...own, ...library];
+    const workspace = workspaceInstalledSkillFactsForBot(wsBot(bot), new Set(installed.map(skill => skill.name)));
+    installed.push(...workspace);
+    return [...installed, ...importedInstalledSkillFacts(bot.id, new Set(installed.map(skill => skill.name)))];
   };
   const listBotSkills = (bot: BotRecord, threadId = bot.threadId, includeVm = true): SkillListing[] => {
     const own = ownSkills(bot);
@@ -410,6 +421,7 @@ export function createSkillsLibraryHost(deps: SkillsLibraryHostDeps) {
 
   return {
     listBotSkills,
+    listInstalledBotSkillFacts,
 
     /** Switches a workspace or linked-folder skill on or off for one bot; null when the bot does not have it. */
     toggleWorkspaceSkill(bot: BotRecord, name: string, enabled: boolean): SkillListing | null {

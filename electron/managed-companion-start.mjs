@@ -26,3 +26,59 @@ export async function startCheckedManagedConnection({ check, start, wait, desire
   }
   void capped.then(() => (desired() ? start({ waitForVerification: false }) : null)).catch(() => {});
 }
+
+/** Only the public connection fields can cross the renderer bridge. */
+export function managedConnectionSummary(access, status) {
+  if (status) {
+    const publicState = {
+      status: status.status,
+      configured: status.configured,
+      ready: status.ready,
+    };
+    if (status.endpoint) publicState.url = status.endpoint;
+    if (status.retryInMs) publicState.retryInMs = status.retryInMs;
+    if (status.error) publicState.error = status.error;
+    return publicState;
+  }
+  return access
+    ? { status: "stopped", configured: true, ready: false, url: access.endpoint }
+    : { status: "unconfigured", configured: false, ready: false };
+}
+
+export function createManagedCompanionLink({
+  generation, desired, access, target, connector, running, advertised, update, state, managed,
+}) {
+  let transition = Promise.resolve();
+
+  function reconcile(endpoint, owner = generation()) {
+    const hostedUrl = endpoint || null;
+    const work = transition.then(async () => {
+      if (owner !== generation() || !desired() || !running() || advertised() === hostedUrl) return state();
+      const updated = await update(hostedUrl);
+      return { ...updated, managedConnection: managed() };
+    });
+    transition = work.then(
+      () => {},
+      () => {},
+    );
+    return work;
+  }
+
+  async function start({ waitForVerification = true } = {}) {
+    const credentials = access();
+    if (!credentials) return managed();
+    const originTarget = target();
+    if (!originTarget) return managed();
+    const owner = generation();
+    const operation = connector().start({ ...credentials, originTarget });
+    if (!waitForVerification) {
+      void operation.catch(() => {});
+      return managed();
+    }
+    const status = await operation;
+    await reconcile(status.ready ? status.endpoint : null, owner);
+    return managed();
+  }
+
+  return { start, reconcile };
+}

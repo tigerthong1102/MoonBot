@@ -1,0 +1,12 @@
+<resources>
+    <string name="hub_home_icon">होम आइकन</string>
+    <string name="hub_home_neutral">तटस्थ</string>
+    <string name="hub_home_region">क्षेत्र चुनें</string>
+    <string name="hub_home_local">होम आइकन का रूप इसी डिवाइस पर रहता है।</string>
+    <string name="hub_home_style">वास्तु शैली</string>
+    <string name="hub_home_auto_style">स्वचालित शैली</string>
+    <string name="hub_home_title">होम</string>
+    <string name="hub_home_slogan">अपनी AI Agents टीम बनाएँ</string>
+    <string name="hub_home_ask">Ken से पूछें</string>
+    <string name="hub_home_connect">कनेक्ट करें</string>
+</resources>

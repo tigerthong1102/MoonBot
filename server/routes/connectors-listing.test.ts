@@ -1,23 +1,25 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { describe, expect, it, vi } from "vitest";
 
+import { forgetInventories } from "../composio-inventory-cache.ts";
+import { connectedServicesInventory, setManagedBrokerAccess, sharedConnectedInventory } from "../composio.ts";
 import { createConnectorListingRoutes, type ConnectorListingDeps } from "./connectors-listing.ts";
 import { PASS, type RouteContext } from "./table.ts";
 
-function setup(overrides: Partial<ConnectorListingDeps["composio"]> = {}) {
+function setup(overrides: Partial<ConnectorListingDeps["composio"]> = {}, own?: ConnectorListingDeps["own"]) {
   const composio = {
     listToolkits: vi.fn(async () => ({ cards: [{ slug: "gmail", label: "Gmail", blurb: "", logo: null, domain: null }], source: "api" as const, pagination: { items: 1, stalled: false, complete: true }, fresh: false })),
     configured: () => true,
     connectionMode: () => "managed" as const,
     connectorSetup: vi.fn(() => "ready" as const),
     connectorAvailability: vi.fn(() => "configured" as const),
-    sharedConnectedInventory: vi.fn(async () => ({ complete: true, services: { gmail: { connected: true, pending: false, status: "ACTIVE", accounts: [] } } })),
+    sharedConnectedInventory: vi.fn(async () => ({ complete: true, accountProof: true, services: { gmail: { connected: true, pending: false, status: "ACTIVE", accounts: [] } } })),
     ...overrides,
   };
-  const route = createConnectorListingRoutes({ cfg: () => ({}), composio, managedHost: true });
-  const call = async (method: string, path: string, headers: Record<string, string> = {}) => {
+  const route = createConnectorListingRoutes({ cfg: () => ({}), composio, managedHost: true, ...(own && { own }) });
+  const call = async (method: string, path: string, headers: Record<string, string> = {}, auth?: RouteContext["auth"]) => {
     const json = vi.fn();
-    const out = await route({ req: { headers } as IncomingMessage, res: {} as ServerResponse, path, method, json } as unknown as RouteContext);
+    const out = await route({ req: { headers } as IncomingMessage, res: {} as ServerResponse, path, method, json, auth } as unknown as RouteContext);
     return { out, answer: json.mock.calls[0] as [unknown, number, Record<string, unknown>] | undefined };
   };
   return { composio, call };
@@ -42,6 +44,65 @@ describe("the Apps page's listing routes", () => {
     expect(composio.sharedConnectedInventory).toHaveBeenLastCalledWith({}, { fresh: false });
     await call("GET", "/api/connectors/connected", { "cache-control": "no-cache" });
     expect(composio.sharedConnectedInventory).toHaveBeenLastCalledWith({}, { fresh: true });
+  });
+
+  it("advertises single-account removal only for a complete owner inventory without personal overrides", async () => {
+    const owner = { kind: "loopback", scopes: ["client", "admin"] } as const;
+    const path = "/api/connectors/connected";
+    const { call } = setup();
+    expect((await call("GET", path, {}, owner)).answer![2]).toHaveProperty("accountDisconnectScope", "account-v1");
+    expect((await call("GET", path, {}, { ...owner, trust: "service" })).answer![2]).not.toHaveProperty("accountDisconnectScope");
+    const partial = setup({ sharedConnectedInventory: async () => ({ complete: false, services: {} }) });
+    expect((await partial.call("GET", path, {}, owner)).answer![2]).not.toHaveProperty("accountDisconnectScope");
+    const legacy = setup({ sharedConnectedInventory: async () => ({ complete: true, services: {} }) });
+    const answer = (await legacy.call("GET", path, {}, owner)).answer![2];
+    expect(answer).toHaveProperty("inventoryComplete", false);
+    expect(answer).not.toHaveProperty("accountDisconnectScope");
+    const personal = setup({}, async () => ({ services: { gmail: { own: true } } }));
+    expect((await personal.call("GET", path, {}, owner)).answer![2]).not.toHaveProperty("accountDisconnectScope");
+    const team = setup({}, async (_auth, services) => ({ services, ownApps: true }));
+    expect((await team.call("GET", path, {}, owner)).answer![2]).not.toHaveProperty("accountDisconnectScope");
+  });
+
+  it("preserves display rows but requires explicit, unambiguous proof for removal and for an empty result", async () => {
+    const owner = { kind: "loopback", scopes: ["client", "admin"] } as const;
+    const { call } = setup({ sharedConnectedInventory });
+    const read = async () => (await call("GET", "/api/connectors/connected", { "cache-control": "no-cache" }, owner)).answer![2];
+    const account = { id: "ca_1", status: "ACTIVE", alias: "work" };
+    const gmail = { connected: true, pending: false, status: "ACTIVE", accounts: [account] };
+    let wire: Record<string, unknown> = { services: { gmail } };
+    setManagedBrokerAccess({ url: "https://broker.test/inventory-proof", token: "b".repeat(64) });
+    vi.stubGlobal("fetch", async () => Response.json(wire));
+    try {
+      // Other callers keep their existing legacy display contract.
+      expect(await connectedServicesInventory({})).toEqual({ complete: true, services: { gmail } });
+      const legacy = await read();
+      expect(legacy).toMatchObject({ inventoryComplete: false, services: { gmail } });
+      expect(legacy).not.toHaveProperty("accountDisconnectScope");
+      wire = { complete: true, services: { gmail } };
+      expect(await read()).toMatchObject({ inventoryComplete: true, accountDisconnectScope: "account-v1", services: { gmail } });
+      for (const partial of [
+        { services: {} },
+        { complete: false, services: {} },
+        { complete: false, services: { gmail } },
+        { complete: true, services: { gmail: { connected: true } } },
+        { complete: true, services: { gmail: { ...gmail, accounts: [{ ...account, id: "bad id" }] } } },
+        { complete: true, services: { gmail: { ...gmail, accounts: [account, account] } } },
+        { complete: true, services: { gmail, slack: gmail } },
+        { complete: true, services: { x: gmail, twitter: { ...gmail, accounts: [] } } },
+      ]) {
+        wire = partial;
+        const answer = await read();
+        expect(answer).toHaveProperty("inventoryComplete", false);
+        expect(answer).not.toHaveProperty("accountDisconnectScope");
+      }
+      wire = { complete: true, services: {} };
+      expect(await read()).toMatchObject({ inventoryComplete: true, accountDisconnectScope: "account-v1", services: {} });
+    } finally {
+      setManagedBrokerAccess(null);
+      forgetInventories();
+      vi.unstubAllGlobals();
+    }
   });
 
   it.each([["unconfigured", "ok"], ["unreadable", "unavailable"]] as const)("reads nothing when connected apps are %s", async (availability, credentialStore) => {

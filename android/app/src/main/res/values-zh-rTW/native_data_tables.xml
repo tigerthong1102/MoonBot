@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">資料表</string>
+    <string name="native_data_scope">以唯讀方式預覽此電腦上儲存的資料表。</string>
+    <string name="native_data_changed">連線已變更。請重新開啟資料表。</string>
+    <string name="native_data_unavailable">資料表暫時無法使用。請等待電腦上的資料作業閒置後重新整理。</string>
+    <string name="native_data_refresh">重新整理</string>
+    <string name="native_data_back">返回資料表清單</string>
+    <string name="native_data_partial">有些欄或資料表未顯示。</string>
+    <string name="native_data_no_rows">沒有預覽列。</string>
+    <string name="native_data_omitted">未顯示</string>
+    <string name="native_data_null">空值</string>
+    <string name="native_data_more_rows">此預覽未顯示其餘列。</string>
+    <string name="native_data_empty">沒有儲存的資料表。</string>
+    <string name="native_data_type_text">文字</string>
+    <string name="native_data_type_integer">整數</string>
+    <string name="native_data_type_decimal">小數</string>
+    <string name="native_data_type_number">數字</string>
+    <string name="native_data_type_boolean">布林值</string>
+    <string name="native_data_type_date">日期</string>
+    <string name="native_data_type_datetime">日期和時間</string>
+</resources>

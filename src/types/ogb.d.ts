@@ -201,6 +201,7 @@ const __APP_VERSION__: string;
       };
       app?: { version: string; ownPage: boolean };
       appZoom?(percent?: number): number;
+      onPageReviewInvalidated?(callback:()=>void):()=>void;
       organization?: import("../../electron/managed-desktop.mjs").ManagedDesktopBridge;
       cloudAccount?: import("../../electron/cloud-account.mjs").CloudAccountBridge;
       accounts?: import("../../electron/cloud-account.mjs").AccountsBridge;

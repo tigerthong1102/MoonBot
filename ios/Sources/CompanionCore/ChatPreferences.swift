@@ -132,6 +132,7 @@ public func rosterPreview(_ messages: [Message], detail: ActivityDetail) -> Stri
 }
 
 func previewText(of message: Message) -> String {
+    if let receipt = message.publishedPage { return receipt.title }
     switch message.kind {
     case .text: return message.text ?? ""
     case .options:
@@ -142,7 +143,7 @@ func previewText(of message: Message) -> String {
     case .activity: return message.tool?.name ?? ""
     case .digest: return ""
     case .screen: return "Screenshot"
-    case .unknown: return message.text ?? ""
+    case .app, .unknown: return message.text ?? ""
     }
 }
 

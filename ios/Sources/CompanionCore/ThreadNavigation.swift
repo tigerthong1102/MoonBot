@@ -35,6 +35,47 @@ extension BotTask {
     }
 }
 
+public struct ThreadFolderMoveScope: Equatable, Sendable {
+    public let connectionId: String?
+    public let revision: UUID
+    public let streamEpoch: UInt64
+
+    public init(connectionId: String?, revision: UUID, streamEpoch: UInt64) {
+        self.connectionId = connectionId
+        self.revision = revision
+        self.streamEpoch = streamEpoch
+    }
+
+    public func authorizes(_ current: Self) -> Bool {
+        connectionId != nil && self == current
+    }
+}
+
+public enum ThreadFolderMovePolicy {
+    /// The host omits projectId for an unfiled task. Only a fresh, scoped roster confirms that state.
+    public static func confirms(bot: Bot, threadId: String, projectId: String?) -> Bool {
+        let matches = (bot.tasks ?? []).filter { $0.threadId == threadId }
+        guard matches.count == 1, let task = matches.first,
+              bot.mainThreadId?.isEmpty == false, threadId != bot.mainThreadId, task.routineRunId == nil,
+              task.projectId == projectId else { return false }
+        return projectId == nil || bot.projects?.contains { $0.id == projectId } == true
+    }
+
+    public static func canOffer(bot: Bot, task: BotTask) -> Bool {
+        bot.mainThreadId?.isEmpty == false &&
+        task.threadId != bot.mainThreadId &&
+        task.routineRunId == nil &&
+        bot.projects?.isEmpty == false &&
+        bot.visibleTasks.contains(where: { $0.threadId == task.threadId && $0.projectId == task.projectId })
+    }
+
+    public static func accepts(bot: Bot, task: BotTask, projectId: String?) -> Bool {
+        canOffer(bot: bot, task: task) &&
+        projectId != task.projectId &&
+        (projectId == nil || bot.projects?.contains(where: { $0.id == projectId }) == true)
+    }
+}
+
 extension Bot {
     public func threadGroups(matching query: String = "", untitled: String = "Untitled thread") -> [BotThreadGroup] {
         let threads: [BotTask]

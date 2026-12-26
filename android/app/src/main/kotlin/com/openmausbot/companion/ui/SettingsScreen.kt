@@ -62,6 +62,8 @@ import com.openmausbot.companion.core.ActivityDetail
 import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Session
+import com.openmausbot.companion.core.mayReadAppsDashboard
+import com.openmausbot.companion.core.mayReadWorkspaceInventory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -90,6 +92,7 @@ internal fun openLanguageSettings(context: Context) {
 internal fun PrivacyDialog(
     fromComposer: Boolean = false,
     allowAndSend: (() -> Unit)? = null,
+    canChangeSharing: () -> Boolean = { true },
     close: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -107,8 +110,9 @@ internal fun PrivacyDialog(
                     Row(
                         Modifier.fillMaxWidth().toggleable(
                             value = choice.allowed,
+                            enabled = canChangeSharing(),
                             role = androidx.compose.ui.semantics.Role.Switch,
-                            onValueChange = { sharing.set(choice, it) },
+                            onValueChange = { if (canChangeSharing()) sharing.set(choice, it) },
                         ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -144,7 +148,9 @@ internal fun PrivacyDialog(
         },
         confirmButton = {
             if (allowAndSend != null) {
-                TextButton(onClick = allowAndSend) { Text(stringResource(R.string.startupbot_allow_and_send)) }
+                TextButton(enabled = canChangeSharing(), onClick = { if (canChangeSharing()) allowAndSend() }) {
+                    Text(stringResource(R.string.startupbot_allow_and_send))
+                }
             } else {
                 TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
             }
@@ -172,14 +178,35 @@ fun SettingsScreen(
     val clipboard = LocalClipboard.current
     val haptics = rememberHaptics()
 
+    var showingDiagnostics by remember(connection?.id) { mutableStateOf(false) }
+    if (showingDiagnostics && connection?.canReadProviderDiagnostics == true) {
+        key(connection?.id) { ProviderDiagnosticsScreen { showingDiagnostics = false } }
+        return
+    }
+
     var showingLocalTwin by remember(connection?.id) { mutableStateOf(false) }
     if (showingLocalTwin) {
-        PhoneTwinChatScreen { showingLocalTwin = false }
+        val epoch by session.clientEpoch.collectAsState()
+        val restoreState by session.restoreState.collectAsState()
+        val twinScope = remember(connection, status, epoch, restoreState) { session.phoneTwinScope }
+        PhoneTwinChatScreen(twinScope, { session.phoneTwinScope }) { showingLocalTwin = false }
         return
     }
     var showingTwin by remember(connection?.id) { mutableStateOf(false) }
     if (showingTwin && connection != null && !mobileAccount) {
         key(connection?.id) { AiTwinScreen { showingTwin = false } }
+        return
+    }
+
+    var showingWorkspaceInventory by remember(connection?.id) { mutableStateOf(false) }
+    if (showingWorkspaceInventory && mayReadWorkspaceInventory(connection)) {
+        connection?.id?.let { id -> WorkspaceInventoryScreen(connectionId = id) { showingWorkspaceInventory = false } }
+        return
+    }
+
+    var showingAppsDashboard by remember(connection?.id) { mutableStateOf(false) }
+    if (showingAppsDashboard && mayReadAppsDashboard(connection)) {
+        connection?.id?.let { id -> AppsDashboardScreen(connectionId = id) { showingAppsDashboard = false } }
         return
     }
 
@@ -362,6 +389,10 @@ fun SettingsScreen(
                 }
             }
 
+            if (connection != null && !mobileAccount) {
+                key(connection?.id) { WorkspaceResourcesButton(session) }
+            }
+
             if (onOpenRoutines != null || (!mobileAccount && (onOpenConnectedApps != null || onOpenVoice != null))) {
                 SettingsSection(stringResource(R.string.ui_workspace)) {
                     if (connection != null && !mobileAccount) {
@@ -374,7 +405,16 @@ fun SettingsScreen(
                             onClick = openRoutines,
                         )
                     }
+                    if (mayReadWorkspaceInventory(connection)) {
+                        SettingsButton(stringResource(R.string.workspace_inventory_title)) { showingWorkspaceInventory = true }
+                    }
+                    if (mayReadAppsDashboard(connection)) {
+                        SettingsButton(stringResource(R.string.apps_dashboard_title)) { showingAppsDashboard = true }
+                    }
                     if (!mobileAccount) {
+                        if (connection?.canReadProviderDiagnostics == true) {
+                            SettingsButton(stringResource(R.string.provider_diagnostics_title)) { showingDiagnostics = true }
+                        }
                         onOpenConnectedApps?.let { openConnectedApps ->
                             SettingsButton(
                                 text = stringResource(R.string.ui_connected_apps),

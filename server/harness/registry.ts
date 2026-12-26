@@ -165,6 +165,10 @@ export class ProviderRegistry {
   private readsBegun = 0;
   /** Per instance object: settings that reload an engine make a new one, so its status is read afresh. */
   private readsOf = new WeakMap<ProviderInstance, { snapshot: ProviderSnapshot; at: number; generation: number }>();
+  /** A conclusive observation in this process; never date a held/seeded status as freshly observed. */
+  private readonly diagnosticsReads = new WeakMap<ProviderInstance, { state: ProviderSnapshot["state"]; at: number; generation: number }>();
+  /** Any usage from before this instance/config/auth identity took effect is not a reading of the current provider. */
+  private readonly diagnosticUsageSince = new WeakMap<ProviderInstance, number>();
   private driversByKind: Map<string, AnyProviderDriver>;
   private readonly enginesBaseDir: string | undefined;
   private readonly npmPresent: () => boolean;
@@ -226,6 +230,7 @@ export class ProviderRegistry {
     const loaded = await Promise.all(
       Object.entries(configs).map(async ([instanceId, entry]) => {
         const ready = await this.createEntry(instanceId, entry, decorate);
+        if (ready.live) this.diagnosticUsageSince.set(ready.live, Date.now());
         this.byId.set(instanceId, ready);
         return ready;
       }),
@@ -445,6 +450,20 @@ export class ProviderRegistry {
   /** The status probed here, else the one the last run recorded: for reports, never for choosing where a turn runs. */
   knownSnapshot(instanceId: InstanceId): ProviderSnapshot | undefined {
     return this.lastSnapshot(instanceId) ?? (this.byId.get(instanceId)?.live ? this.seeds.get(instanceId) : undefined);
+  }
+
+  /** Cached observation only. No probing, PATH lookup, model refresh or raw snapshot fields escape. */
+  cachedDiagnosticHealth(instanceId: InstanceId): { state: "available" | "unavailable"; checkedAt: number } | null {
+    const instance = this.byId.get(instanceId)?.live;
+    const reading = instance && this.diagnosticsReads.get(instance);
+    return reading && reading.generation === this.snapshotGeneration ? { state: reading.state, checkedAt: reading.at } : null;
+  }
+
+  /** Local authority fence, not a probe. A cached plan report predating this provider/config/sign-in change is unavailable. */
+  cachedDiagnosticUsageAuthority(instanceId: InstanceId): { driverKind: string; notBefore: number } | null {
+    const instance = this.byId.get(instanceId)?.live;
+    const since = instance && this.diagnosticUsageSince.get(instance);
+    return instance && since !== undefined ? { driverKind: instance.driverKind, notBefore: Math.max(since, this.changedAt) } : null;
   }
 
   get(instanceId: InstanceId): ProviderInstance | null {
@@ -688,6 +707,13 @@ export class ProviderRegistry {
         : snapshot.unverified ? "its program is there, taken as installed until a check answers" : snapshot.busy ? "status unknown" : "its program is not there"}`);
     }
     if (answered || inconclusive) this.readsOf.set(instance, { snapshot, at: Date.now(), generation });
+    if (answered && !inconclusive && !snapshot.unverified && !snapshot.busy) {
+      const at = Date.now();
+      if (before && (before.authenticated !== snapshot.authenticated || before.account?.email !== snapshot.account?.email ||
+          before.account?.organization !== snapshot.account?.organization || before.account?.method !== snapshot.account?.method ||
+          before.account?.plan !== snapshot.account?.plan)) this.diagnosticUsageSince.set(instance, at);
+      this.diagnosticsReads.set(instance, { state: snapshot.state, at, generation });
+    } else this.diagnosticsReads.delete(instance);
     if (inconclusive) {
       this.retryEntry(instance.instanceId).calm = calm;
       this.retryLater(instance, holdSignOut);

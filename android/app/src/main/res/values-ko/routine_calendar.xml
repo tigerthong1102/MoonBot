@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">예약 캘린더</string>
+    <string name="routine_calendar_timezone">열 때의 기기 시간대</string>
+    <string name="routine_calendar_explanation">실제 실행 기록과 호스트가 보고한 다음 실행만 표시합니다. 이후 반복 실행은 예측하지 않습니다.</string>
+    <string name="routine_calendar_refresh">캘린더 새로 고침</string>
+    <string name="routine_calendar_unavailable">캘린더를 사용할 수 없습니다. 페어링된 작업 공간에 연결하고 새로 고침하세요.</string>
+    <string name="routine_calendar_snapshot">스냅샷을 읽은 시간</string>
+    <string name="routine_calendar_truncated">일부 캘린더 기록은 표시되지 않습니다.</string>
+    <string name="routine_calendar_empty">보고된 항목 없음</string>
+    <string name="routine_calendar_reported_next">보고된 다음 실행</string>
+    <string name="routine_calendar_manual">수동 실행 기록</string>
+    <string name="routine_calendar_receipt">실행 기록</string>
+    <string name="routine_calendar_view">일정 보기</string>
+    <string name="routine_calendar_week">주</string>
+    <string name="routine_calendar_day">일</string>
+    <string name="routine_calendar_previous">이전 날짜</string>
+    <string name="routine_calendar_next">다음 날짜</string>
+    <string name="routine_calendar_today">오늘</string>
+    <string name="routine_calendar_queued">실행 대기 중</string>
+    <string name="routine_calendar_unknown">알 수 없음</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">Скасувати запуск</string>
+    <string name="routine_receipt_seen">Позначити як переглянутий</string>
+    <string name="routine_receipt_cancel_title">Скасувати цей запуск?</string>
+    <string name="routine_receipt_cancel_message">Запитує скасування лише вибраного запуску. Майбутні заплановані запуски не змінюються; уже виконана робота не скасовується.</string>
+    <string name="routine_receipt_uncertain">Не вдалося підтвердити дію. Оновіть дані й перевірте джерело, перш ніж повторити спробу.</string>
+</resources>

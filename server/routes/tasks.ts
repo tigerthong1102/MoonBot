@@ -524,7 +524,15 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
           { ...patch, ...hostedModels?.resetTask(current.modelSelection, patch.modelSelection) }, { strict: availability === "variant", ownerPicked: ownsBotModel })!
         : store.patchTask(m[1], m[2], patch)!;
       if (patch.modelSelection) deps.modelSwitched?.(m[1], m[2], current.modelSelection, patch.modelSelection, body.updateBotDefault === true);
-      return json(res, 200, { task: wireTask(task, store.bot(m[1])!.modelSelection), bot: publicBot(store.bot(m[1])!) } satisfies TaskResponse);
+      if (!task) return json(res, 409, { error: "Thread changed" });
+      const updated = store.bot(m[1])!;
+      return json(res, 200, {
+        task: wireTask(task, updated.modelSelection),
+        bot: publicBot(updated),
+        ...(Object.hasOwn(patch, "projectId")
+          ? { folderMove: { botId: updated.id, threadId: task.threadId, projectId: task.projectId ?? null } }
+          : {}),
+      } satisfies TaskResponse);
     }
     if (m && method === "DELETE") {
       const bot = store.bot(m[1]);

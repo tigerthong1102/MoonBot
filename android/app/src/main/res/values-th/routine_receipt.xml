@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">ยกเลิกรอบการทำงาน</string>
+    <string name="routine_receipt_seen">ทำเครื่องหมายว่าเห็นแล้ว</string>
+    <string name="routine_receipt_cancel_title">ยกเลิกรอบการทำงานนี้หรือไม่</string>
+    <string name="routine_receipt_cancel_message">ขอยกเลิกเฉพาะรอบการทำงานที่เลือก รอบที่กำหนดไว้ในอนาคตจะไม่เปลี่ยนแปลง และงานที่ทำเสร็จแล้วจะไม่ถูกย้อนกลับ</string>
+    <string name="routine_receipt_uncertain">ยืนยันการดำเนินการนี้ไม่ได้ โปรดรีเฟรชและตรวจสอบแหล่งข้อมูลก่อนลองอีกครั้ง</string>
+</resources>

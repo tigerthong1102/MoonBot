@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">Ressources de l’espace de travail</string>
+    <string name="workspace_resource_skills">Compétences</string>
+    <string name="workspace_resource_enabled">Activé</string>
+    <string name="workspace_resource_disabled">Désactivé</string>
+    <string name="workspace_resource_loading">Chargement…</string>
+    <string name="workspace_resource_unavailable">Chargement impossible</string>
+    <string name="workspace_resource_no_skills">Aucune compétence</string>
+    <string name="workspace_resource_memory">Mémoire</string>
+    <string name="workspace_resource_vault">Coffre-fort</string>
+    <string name="workspace_resource_files_help">Utilisez les pièces jointes du chat sur cet appareil. Gérez les fichiers de l’espace de travail sur l’ordinateur connecté.</string>
+    <string name="workspace_resource_line_count">Lignes: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">Octets: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">Secrets enregistrés: %1$d</string>
+    <string name="workspace_resource_login_count">Connexions enregistrées: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

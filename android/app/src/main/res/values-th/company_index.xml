@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">บริษัทของฉัน</string>
+    <string name="company_index_note">รายการบริษัทแบบอ่านอย่างเดียว ไม่เริ่มงานของบริษัทจากที่นี่</string>
+    <string name="company_index_unavailable">โหลดรายการบริษัทไม่ได้ ตรวจสอบบัญชีหรือรีเฟรช</string>
+    <string name="company_index_review_only">สิทธิ์สำหรับตรวจสอบเท่านั้น</string>
+    <string name="company_index_empty">คุณยังไม่มีบริษัท</string>
+    <string name="company_index_refresh">รีเฟรชรายการ</string>
+    <string name="company_index_close">ปิด</string>
+</resources>

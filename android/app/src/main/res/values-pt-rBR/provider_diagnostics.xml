@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">Diagnóstico de provedores</string>
+    <string name="provider_diagnostics_explanation">Somente dados em cache. Nenhuma verificação do provedor, cobrança ou redefinição é iniciada.</string>
+    <string name="provider_diagnostics_read">Ler dados em cache</string>
+    <string name="provider_diagnostics_failed">Não foi possível ler o diagnóstico em cache. Conecte-se como administrador a um host atualizado.</string>
+    <string name="provider_diagnostics_snapshot">Instantâneo consultado em</string>
+    <string name="provider_diagnostics_empty">Nenhum dado de provedor em cache</string>
+    <string name="provider_diagnostics_truncated">Alguns provedores não são exibidos.</string>
+    <string name="provider_diagnostics_available">Status: disponível</string>
+    <string name="provider_diagnostics_unavailable">Status: indisponível</string>
+    <string name="provider_diagnostics_health_stale">A leitura do status está desatualizada</string>
+    <string name="provider_diagnostics_health_unknown">Status não informado</string>
+    <string name="provider_diagnostics_usage_stale">A leitura de uso está desatualizada</string>
+    <string name="provider_diagnostics_five_hour">Janela de 5 horas</string>
+    <string name="provider_diagnostics_weekly">Janela semanal</string>
+    <string name="provider_diagnostics_other_window">Outra janela</string>
+    <string name="provider_diagnostics_used">Utilizado</string>
+    <string name="provider_diagnostics_reset">Redefinição informada</string>
+    <string name="provider_diagnostics_reset_unknown">Horário de redefinição não informado</string>
+    <string name="provider_diagnostics_usage_unknown">Uso não informado</string>
+    <string name="provider_diagnostics_recorded">Registrado em</string>
+    <string name="provider_diagnostics_other_provider">Outro provedor</string>
+</resources>

@@ -8,7 +8,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsDisplayed
+import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.core.Frame
+import com.openmausbot.companion.core.StreamFrame
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
@@ -36,7 +46,13 @@ class ConnectedAppsForegroundWiringTest {
     private val hits = ConcurrentHashMap<String, AtomicInteger>()
 
     private val catalog = """{"configured":true,"cards":[{"slug":"gmail","label":"Gmail","blurb":"Mail"}]}"""
-    private val connected = """{"configured":true,"credentialStore":"ok","services":{}}"""
+    private val emptyInventory = """{"configured":true,"credentialStore":"ok","inventoryComplete":true,"services":{}}"""
+    @Volatile private var connected = emptyInventory
+    @Volatile private var afterRemoval = """{"configured":true,"credentialStore":"ok","inventoryComplete":true,
+        "accountDisconnectScope":"account-v1","services":{}}"""
+    private val releaseRemoval = java.util.concurrent.CountDownLatch(1)
+    @Volatile private var delayRemoval = false
+    private val removeWork = "/api/connectors/gmail/accounts/ca_work"
 
     @BeforeTest
     fun setUp() {
@@ -48,6 +64,12 @@ class ConnectedAppsForegroundWiringTest {
                 val body = when (path) {
                     "/api/connectors/catalog" -> catalog
                     "/api/connectors/connected" -> connected
+                    removeWork -> {
+                        if (request.method != "DELETE") return MockResponse().setResponseCode(405)
+                        if (delayRemoval) check(releaseRemoval.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                        connected = afterRemoval
+                        """{"removed":1}"""
+                    }
                     else -> return MockResponse().setResponseCode(404)
                 }
                 return MockResponse()
@@ -61,12 +83,18 @@ class ConnectedAppsForegroundWiringTest {
 
     @AfterTest
     fun tearDown() {
+        releaseRemoval.countDown()
         server.shutdown()
     }
 
     @Test
     fun `a return to the foreground re-reads the inventory, and entering it does not read twice`() {
-        val scene = WiringScene(connection = requireNotNull(Connection.parse(server.url("/").toString())))
+        val scene = WiringScene(connection = requireNotNull(Connection.parse(server.url("/").toString()))) {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false)))
+                awaitCancellation()
+            }
+        }
         val owner = ResumableOwner()
 
         compose.setContent {
@@ -80,6 +108,7 @@ class ConnectedAppsForegroundWiringTest {
             }
         }
 
+        compose.runOnIdle { scene.session.connect() }
         compose.waitUntil(5_000) { asked("/api/connectors/connected") == 1 }
         compose.waitForIdle()
         assertEquals(
@@ -98,6 +127,148 @@ class ConnectedAppsForegroundWiringTest {
             asked("/api/connectors/catalog"),
             "the return re-reads accounts only; the catalog is not what changed",
         )
+        compose.runOnIdle { scene.session.disconnect() }
+    }
+
+    @Test
+    fun removalNeedsFreshConfirmationAfterPauseAndRefreshesTheInventoryOnce() = exerciseRemoval(false)
+
+    @Test
+    fun pauseAfterDispatchWaitsForTheHostAndNeverReplaysRemoval() = exerciseRemoval(true)
+
+    private fun exerciseRemoval(pauseDuringDelete: Boolean) {
+        delayRemoval = pauseDuringDelete
+        connected = """{"configured":true,"credentialStore":"ok","inventoryComplete":true,
+            "accountDisconnectScope":"account-v1","services":{"gmail":{"connected":true,
+            "accounts":[{"id":"ca_work","alias":"Work","status":"ACTIVE"}]}}}"""
+        val scene = WiringScene(connection = requireNotNull(Connection.parse(server.url("/").toString()))) {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false)))
+                awaitCancellation()
+            }
+        }
+        val owner = ResumableOwner()
+        val activity = compose.activity
+        val connection = activity.getString(R.string.ui_connection)
+        val remove = activity.getString(R.string.ui_remove, connection)
+        val question = activity.getString(R.string.ui_remove, "ca_work")
+        fun awaitLabel(label: String) {
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        }
+        fun showConfirmation() {
+            awaitLabel(activity.getString(R.string.ui_connected))
+            compose.onNodeWithText("Gmail").performClick()
+            compose.onNodeWithText(remove).performClick()
+            compose.onNodeWithText(question).assertIsDisplayed()
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment, LocalLifecycleOwner provides owner) {
+                CompanionTheme(darkTheme = false) { ConnectedAppsScreen(onBack = {}) }
+            }
+        }
+        compose.runOnIdle { scene.session.connect() }
+        showConfirmation()
+        compose.onNodeWithText(activity.getString(R.string.ui_cancel)).performClick()
+        assertEquals(0, asked(removeWork))
+        compose.onNodeWithText(remove).performClick()
+        compose.runOnIdle { owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) }
+        compose.onNodeWithText(question).assertDoesNotExist()
+        compose.runOnIdle { owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+        showConfirmation()
+        assertEquals(0, asked(removeWork))
+        compose.onNodeWithText(activity.getString(R.string.ui_remove_165)).performClick()
+        if (pauseDuringDelete) {
+            try {
+                compose.waitUntil(5_000) { asked(removeWork) == 1 }
+                compose.runOnIdle { owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) }
+                compose.runOnIdle { owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+                compose.waitForIdle()
+                assertEquals(3, asked("/api/connectors/connected"))
+                compose.onNodeWithText(remove).assertDoesNotExist()
+            } finally {
+                releaseRemoval.countDown()
+            }
+            awaitLabel(activity.getString(R.string.routine_receipt_uncertain))
+            compose.onNodeWithText(activity.getString(R.string.ui_connected)).assertDoesNotExist()
+        } else {
+            awaitLabel(activity.getString(R.string.mobile_connect_not_connected))
+        }
+        if (!pauseDuringDelete) compose.onNodeWithText(activity.getString(R.string.routine_receipt_uncertain)).assertDoesNotExist()
+        assertEquals(1, asked(removeWork))
+        assertEquals(0, asked("/api/connectors/gmail"))
+        assertEquals(4, asked("/api/connectors/connected"))
+        compose.onNodeWithText(remove).assertDoesNotExist()
+        compose.runOnIdle { scene.session.disconnect() }
+    }
+
+    @Test
+    fun distinctRemovalLabelsAndUnconfirmedResultWhenAnIdMovesToAnotherService() {
+        connected = """{"configured":true,"credentialStore":"ok","inventoryComplete":true,
+            "accountDisconnectScope":"account-v1","services":{"gmail":{"connected":true,
+            "accounts":[{"id":"ca_work","alias":"Work","status":"ACTIVE"},
+                        {"id":"ca_other","alias":"Work","status":"ACTIVE"}]}}}"""
+        afterRemoval = connected.replace("\"gmail\"", "\"other\"")
+        val scene = WiringScene(connection = requireNotNull(Connection.parse(server.url("/").toString()))) {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false)))
+                awaitCancellation()
+            }
+        }
+        val activity = compose.activity
+        val owner = ResumableOwner()
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment, LocalLifecycleOwner provides owner) {
+                CompanionTheme(darkTheme = false) { ConnectedAppsScreen(onBack = {}) }
+            }
+        }
+        fun awaitLabel(id: Int) {
+            val label = activity.getString(id)
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        }
+        compose.runOnIdle { scene.session.connect() }
+        awaitLabel(R.string.ui_connected)
+        compose.onNodeWithText("Gmail").performClick()
+        fun target(id: String) = compose.onNodeWithContentDescription(
+            activity.getString(R.string.ui_remove, "Gmail · Work · $id"),
+        )
+        target("ca_other").assertExists()
+        target("ca_work").performClick()
+        compose.onNodeWithText(activity.getString(R.string.ui_remove, "ca_work")).assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.ui_remove_165)).performClick()
+        awaitLabel(R.string.routine_receipt_uncertain)
+        compose.onNodeWithText(activity.getString(R.string.mobile_connect_not_connected)).assertDoesNotExist()
+        target("ca_work").assertDoesNotExist()
+        assertEquals(1, asked(removeWork))
+        assertEquals(0, asked("/api/connectors/gmail/accounts/ca_other"))
+        assertEquals(0, asked("/api/connectors/gmail"))
+        compose.runOnIdle { scene.session.disconnect() }
+    }
+
+    @Test
+    fun mobileDirectoryUsesBundledAppsWithoutAskingForDesktopCredentials() {
+        val connection = requireNotNull(Connection.parse("https://account.example.invalid")).copy(
+            id = "mobile-" + "a".repeat(64),
+            serverEnvironmentId = "startupbot-mobile:https://account.example.invalid",
+        )
+        val scene = WiringScene(connection = connection, token = "sb_mobile_fixture")
+        val entries = compose.activity.resources.openRawResource(R.raw.featured_apps).bufferedReader().use {
+            MobileConnectorDirectory.bundled(it.readText())
+        }
+        assertEquals(23, entries.map { it.slug }.distinct().size)
+        assertEquals(20, entries.count { MobileConnectorDirectory.mark(it.slug) != null })
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = true) {
+                    MobileConnectScreen(rememberCompanionNavigator())
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(compose.activity.getString(R.string.mobile_connect_computer_only)).assertIsDisplayed()
+        compose.onNodeWithText("Google Calendar").assertIsDisplayed()
+        assertEquals(0, asked("/api/connectors/catalog"))
+        assertEquals(0, asked("/api/connectors/connected"))
+        assertEquals(false, scene.session.pairingRequested.value)
     }
 
     private fun asked(path: String): Int = hits[path]?.get() ?: 0

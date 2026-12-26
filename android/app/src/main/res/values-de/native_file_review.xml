@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">Datei kommentieren</string>
+    <string name="native_file_review_select">Wähle Text in der Originaldatei aus und schreibe einen Kommentar.</string>
+    <string name="native_file_review_note">Dein Kommentar</string>
+    <string name="native_file_review_send">Kommentar an KI senden</string>
+    <string name="native_file_review_retry">Denselben Kommentar erneut senden</string>
+    <string name="native_file_review_unknown">Kommentar nicht bestätigt. Prüfe den Chat vor einem erneuten Versuch.</string>
+    <string name="native_file_review_unavailable">Diese Datei kann nicht kommentiert werden. Öffne eine verlinkte Markdown- oder Textdatei von einem aktualisierten Computer.</string>
+    <string name="native_file_review_scope_changed">Verbindung geändert. Prüfe den ursprünglichen Chat vor einem erneuten Versuch.</string>
+    <string name="native_file_review_queued">Element in Warteschlange</string>
+    <string name="native_file_review_privacy">Erlaube zuerst das Teilen mit KI unter Datenschutz.</string>
+</resources>

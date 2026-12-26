@@ -4,7 +4,10 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { ComposerAttachments } from "./ComposerAttachments";
 
-it.each(["button", "Escape"])("returns focus to the document after closing with %s", async (method) => {
+it.each([
+  { method: "button", initiallyFocused: true }, { method: "Escape", initiallyFocused: true },
+  { method: "button", initiallyFocused: false }, { method: "Escape", initiallyFocused: false },
+])("returns focus after $method (card initially focused: $initiallyFocused)", async ({ method, initiallyFocused }) => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   try {
@@ -14,7 +17,9 @@ it.each(["button", "Escape"])("returns focus to the document after closing with 
       onChangeCitation: vi.fn(), onDisplayInChatBox: vi.fn(), uploadImage: vi.fn(),
     })));
     const trigger = host.querySelector("bdi")!.closest("button")!;
-    trigger.focus();
+    // Safari may leave focus outside a pointer-activated button; exercise both that path and keyboard activation.
+    if (initiallyFocused) trigger.focus();
+    else expect(document.activeElement).not.toBe(trigger);
     await act(async () => trigger.click());
     const modal = document.querySelector<HTMLElement>('.ui-modal[role="dialog"][aria-label="doc.odt"]')!;
     expect(document.activeElement).toBe(modal);

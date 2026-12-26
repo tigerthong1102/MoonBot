@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";
-import {mkdtempSync,realpathSync,rmSync,chmodSync,statSync,readFileSync} from "node:fs";
+import {mkdtempSync,realpathSync,rmSync,chmodSync,statSync,readFileSync,readdirSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {once} from "node:events";
@@ -10,6 +10,7 @@ import {liveShopLedger,botRequests} from "./live-zalo.mjs";
 import {shopFixture} from "../../../scripts/testing/zalo-shop-fixture.mjs";
 import {termsVersion} from "../zalo-authorization.js";
 
+const supportsOwnership=typeof process.getuid==="function";
 const mobileOrigin="https://mobile.example.test";
 const config={origin:"https://billing.example.test",accounts:"https://account.example.test",mobileOrigin};
 function setup(t) {
@@ -27,23 +28,39 @@ test("Zalo stays closed by default and requires a private, key-bound, issuer-bou
     {STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT:"0"},{STARTUPBOT_LIVE_ZALO_DIR:"relative"},
     {STARTUPBOT_AI_ENCRYPTION_KEY:env.STARTUPBOT_ZALO_STORE_KEY}])
     assert.throws(()=>companionSettings(config,{...env,...extra},8719));
-  chmodSync(dir,0o755);
-  assert.throws(()=>liveShopLedger(settings));
-  chmodSync(dir,0o700);
-  liveShopLedger(settings).db.close();
-  assert.equal(statSync(join(dir,"zalo.sqlite")).mode&0o777,0o600);
-  assert.throws(()=>liveShopLedger({...settings,accountOrigin:"https://different.example.test"}));
-  assert.throws(()=>liveShopLedger(companionSettings(config,{...env,STARTUPBOT_ZALO_STORE_KEY:randomBytes(32).toString("base64")},8719)));
+  if(!supportsOwnership){
+    // The live host requires POSIX ownership checks, independently of client OS.
+    assert.throws(()=>liveShopLedger(settings),/live_zalo_configuration/);
+    assert.deepEqual(readdirSync(dir),[]);
+  }else{
+    chmodSync(dir,0o755);
+    assert.throws(()=>liveShopLedger(settings));
+    chmodSync(dir,0o700);
+    liveShopLedger(settings).db.close();
+    assert.equal(statSync(join(dir,"zalo.sqlite")).mode&0o777,0o600);
+    assert.throws(()=>liveShopLedger({...settings,accountOrigin:"https://different.example.test"}));
+    assert.throws(()=>liveShopLedger(companionSettings(config,{...env,STARTUPBOT_ZALO_STORE_KEY:randomBytes(32).toString("base64")},8719)));
+  }
   const request=botRequests(()=>assert.fail("unexpected egress"));
   for(const path of ["https://accounts.example.test/bot17/getMe","https://bot-api.zaloplatforms.com/bot17/getUpdates"])
     assert.throws(()=>request(path,{method:"POST",redirect:"error"}),/forbidden/);
 });
-test("mobile browser, signed desktop and native session see one shop, receipts and orders after restart",async t=>{
+const hostCase=!supportsOwnership
+  ?"a host without POSIX ownership rejects live shop startup before creating a ledger or contacting a provider"
+  :"mobile browser, signed desktop and native session see one shop, receipts and orders after restart";
+test(hostCase,async t=>{
   const {dir,settings}=setup(t);
   for(const name of ["STARTUPBOT_ZALO_OFFICIAL_PILOT","STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT"]) {
     const saved=process.env[name];
     process.env[name]="1";
     t.after(()=>{if(saved===undefined)delete process.env[name];else process.env[name]=saved;});
+  }
+  if(!supportsOwnership){
+    const denied=()=>assert.fail("unexpected provider call");
+    const commercial={usage:denied,draft:denied,work:denied,shopActive:denied};
+    await assert.rejects(companionServer(settings,commercial,denied),/live_zalo_configuration/);
+    assert.deepEqual(readdirSync(dir),[]);
+    return;
   }
   const {f,bot,event,shop}=await shopFixture();
   let server,base,active=true;

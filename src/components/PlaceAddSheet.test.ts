@@ -156,7 +156,7 @@ it("keeps an embedded code on the verified origin and revokes only this failed a
 
 it.each([undefined, "1.0"])("isolates the detected host in a right-to-left connection form with version %s", async (version) => {
   const address = "https://studio.example.invalid";
-  const label = "12-West-3";
+  const label = version ? "سرور C++" : "12-West-3";
   const probe = vi.fn(async () => ({ outcome: "found", origin: address, label, version, transport: "https" }));
   Object.assign(window, { ogb: { workspaces: { probe } } });
   host.dir = "rtl";
@@ -164,13 +164,14 @@ it.each([undefined, "1.0"])("isolates the detected host in a right-to-left conne
   try {
     root = createRoot(host);
     await act(async () => { root!.render(createElement(OwnServerLink, {
-      start: { address, locked: true, title: "Studio" }, onBack: null, onConnected: vi.fn(),
+      start: { address, locked: true, title: "Studio" }, expect: "Studio", onBack: null, onConnected: vi.fn(),
     })); });
     await act(async () => { await vi.advanceTimersByTimeAsync(450); });
     const line = host.querySelector("[data-connect-found]")!;
     expect([...line.querySelectorAll("bdi")].map(node => node.textContent)).toEqual(version ? [label, version] : [label]);
     expect(line.textContent).toContain(version ? label + " · StartupBot " + version : label);
-    expect(host.querySelector("[data-own-server-connect]")?.textContent).toContain(label);
+    expect(host.querySelector("[data-own-server-connect] bdi")?.textContent).toBe(label);
+    expect([...host.querySelectorAll("[data-connect-other-server] bdi")].map(node => node.textContent)).toEqual([label, "Studio"]);
   } finally {
     vi.useRealTimers();
   }

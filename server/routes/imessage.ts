@@ -189,7 +189,7 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
       };
       if (!get()) return fail(409, "review_again");
       const audience = target.chat.group ? "New messages starting with @StartupBot from any listed member" : "New incoming texts";
-      const prompt = vi ? (target.chat.group ? "Câu hỏi mới mở đầu bằng @StartupBot từ người trong nhóm" : "Tin nhắn mới từ người gửi") +
+      const prompt = vi ? (target.chat.group ? "Tin nhắn mới mở đầu bằng @StartupBot từ người trong nhóm" : "Tin nhắn mới từ người gửi") +
         " và tối đa ba lượt trao đổi gần nhất sẽ được gửi đến " + provider + " / " + selection.model +
         ". Mọi người trong cuộc trò chuyện đều thấy câu trả lời. Có thể phát sinh phí AI. Giới hạn " + IMESSAGE_TURNS +
         " lượt hoặc " + IMESSAGE_MINUTES + " phút. Nhắn STOP để dừng. Chỉ dùng tài khoản dành riêng cho bot." :

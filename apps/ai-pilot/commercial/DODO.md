@@ -308,3 +308,62 @@ When upgrading the previous six-plan catalog, create fresh monthly products for 
 Create a fresh product ID for each price change, then publish the new ID and price in the admin catalog. Read-back checks happen before publication. The configured budget percentage defaults to 80% of the verified price. Historical terms stay pinned. The ledger supplies seven-day windows including a prorated last interval. Keep provider IDs, URLs and secrets out of user-editable application settings.
 
 A future Stripe adapter can implement the hosted-billing.mjs interface for checkout, session status, signed events, payment facts and subscription facts. Add Stripe's own credential checks, origin allowlist and tests. Keep the existing Dodo ledger and webhooks serving existing subscriptions until migration is verified. Do not retarget a ledger by changing the provider string or bill a customer on both systems. A payment-method transfer requires provider support or new customer authorization.
+
+### Friend invitation program
+
+The billing server asks the configured account issuer for referral metadata
+when verifying the current bearer for the account and checkout. Ignore any
+client-supplied affiliation. Configure STARTUPBOT_REFERRAL_SERVICE_KEY to match
+the private issuer secret before enabling the plan. When enrollment is active,
+a missing issuer decision postpones first checkout. A mobile trial does not
+consume a buyer's first paid period. A signup claim reserves the same buyer slot as
+a checkout referral. Existing attributions and buyers with earlier orders
+are never reassigned. Each payment can yield only one commission.
+
+To enroll new buyers in live Dodo, use the existing private referrals switch
+and publish a reviewed policy above version 1 with 1000 basis points, one
+paid period, no renewals, at least 30 days on hold, fraud review enabled and
+an explicit list of eligible AI plans. Until then, the private conversion
+view tracks verified links and paid periods without promising a commission.
+The example ten-buyer, USD 10 credit milestone is a disabled preview. It
+counts distinct approved or paid buyers and excludes held or reversed amounts.
+No registration, claim, approval or milestone transfers money or grants a plan.
+
+With the matching policy and a verified issuer profile, Billing displays the
+same app.startupbot.ai invitation link as the clients. Previously shared
+checkout links remain redeemable, subject to the same single-buyer slot.
+
+Use this private query for reconciliation. The inviter ID appears when the
+owner of the code opens Billing. A payment received earlier stays associated
+with the code and cannot be approved until that identity is verified.
+
+```sql
+SELECT invitedBy, inviter, buyer, joined, review, payment, eligible, amount,
+       state, releaseAt, policy
+FROM ai_friend_conversions
+ORDER BY joined DESC, buyer, payment LIMIT 100;
+```
+
+Use the admin commission queue to review flagged signup bursts, actual
+payment evidence, related accounts and any refund or dispute before approval.
+A common network alone is insufficient to decline a referral. Recheck the
+current retained amount before recording an external payment. Reconcile
+recoveries separately. Disabling enrollment leaves existing policy history
+and payment adjustments intact. Leave both databases in place on rollback.
+
+### Private referral status
+
+The account Worker can read the current plan and commission state through
+POST /internal/friend-report. Configure STARTUPBOT_FRIEND_REPORT_KEY separately
+from the profile key on both services. Use a random secret of at least 32
+characters, restrict proxy access to the issuer and never log headers or bodies.
+The endpoint rejects browser origins and cookies and scopes each requested
+member code to the inviter recorded in ai_friend_profiles. It never returns
+buyer IDs, addresses, prices, purchase references or invoice data.
+The account service selects members from verified joins before calling Billing.
+
+An active, unfrozen, unexpired paid period counts toward the paid total.
+A trial or an order alone does not. A past commission can remain pending or
+withheld after access expires. The report does not change terms or issue
+payments. Validate profile synchronization, seller environment, active periods
+and reversals against the private ledger before enabling the report origin.

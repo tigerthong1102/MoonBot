@@ -1,0 +1,247 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { beforeEach, afterEach, vi, it, expect } from "vitest";
+import { bindBrowserSession } from "@/lib/relay-server";
+import { FriendInviteDialog } from "./FriendInviteDialog";
+import { loadLocale, setLocale } from "@/lib/i18n";
+import { friendAddress, friendDownloadUrl, friendLink, inviteEdition } from "../../shared/friend-invite";
+
+const sender = "owner@example.test";
+const send = vi.fn(), close = vi.fn(), openExternal = vi.fn();
+let root: Root;
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("ogb", { personalAccount: { inviteFriend: send, friendCode: async () => "bc".repeat(12) }, openExternal });
+  setLocale("en");
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+});
+afterEach(() => {
+  act(() => root.unmount());
+  document.body.replaceChildren();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  setLocale("en");
+});
+
+async function show(email: string | null = sender) {
+  await act(async () => root.render(createElement(FriendInviteDialog, { sender: email, close })));
+  const input = document.querySelector("input")!;
+  const submit = document.querySelector<HTMLButtonElement>('[type="submit"]')!;
+  const type = (value: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  return { input, submit, type };
+}
+
+it("focuses the field, disables empty, invalid and self addresses and sends once", async () => {
+  await loadLocale("vi");
+  const { input, submit, type } = await show();
+  expect(document.activeElement).toBe(input);
+  expect(document.body.textContent).not.toContain(sender);
+  expect(document.getElementById("invite-friend-note")).toBeNull();
+  expect(input.hasAttribute("aria-describedby")).toBe(false);
+  expect(submit.disabled).toBe(true);
+  for (const address of ["not an address", "a@example.test,b@example.test", sender.toUpperCase()]) {
+    type(address);
+    expect(submit.disabled).toBe(true);
+  }
+  type("Friend+1@example.test");
+  expect(submit.disabled).toBe(false);
+  let complete!: (status: number) => void;
+  send.mockReturnValueOnce(new Promise<number>(resolve => { complete = resolve; }));
+  act(() => { submit.click(); submit.click(); });
+  expect(send).toHaveBeenCalledExactlyOnceWith(sender, "friend+1@example.test", "vi");
+  expect(submit.disabled).toBe(true);
+  await act(async () => complete(202));
+  expect(document.querySelector('[role="status"]')!.textContent).toContain("Friend+1@example.test");
+  expect(document.activeElement?.textContent).toBe("Xong");
+  act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(close).toHaveBeenCalledOnce();
+});
+
+it.each([401, 429, 503])("keeps the address after %i and never falls back to a second send", async status => {
+  send.mockResolvedValueOnce(status);
+  const { input, submit, type } = await show();
+  type("person@example.test");
+  await act(async () => submit.click());
+  expect(input.value).toBe("person@example.test");
+  expect(input.getAttribute("aria-describedby")).toBe("invite-friend-note");
+  expect(document.querySelector('[role="status"]')!.textContent).toBeTruthy();
+  expect(openExternal).not.toHaveBeenCalled();
+  expect(submit.disabled).toBe(true);
+  type("other@example.test");
+  expect(submit.disabled).toBe(false);
+});
+
+it("requires an account instead of sending a draft without attribution", async () => {
+  await loadLocale("vi");
+  await show(null);
+  expect(document.body.textContent).toContain(inviteEdition("vi").strings.signedOut);
+  expect(document.querySelector("input")).toBeNull();
+  expect(document.body.textContent).not.toContain(inviteEdition("vi").strings.copy);
+  await act(async () => button(inviteEdition("vi").strings.dashboard).click());
+  expect(openExternal).toHaveBeenCalledWith("https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account#referrals=vi");
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("only uses public download destinations and refuses mail header injection", () => {
+  expect(friendDownloadUrl("zh")).toBe("https://startupbot.ai/zh-cn/download/");
+  expect(friendDownloadUrl("../other")).toBe("https://startupbot.ai/en/download/");
+  for (const bad of ["a@-x.test", "a@t..test", "a@x.test\n", "a.b@t.test?bcc=a@t.test", "a%0a@x.test", "x".repeat(65) + "@x.test"])
+    expect(friendAddress(bad)).toBeNull();
+});
+
+function selectLanguage(id: string) {
+  const picker = document.querySelector("select")!;
+  expect(picker.options).toHaveLength(69);
+  act(() => {
+    picker.value = id;
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+const button = (label: string) => [...document.querySelectorAll("button")].find(b => b.textContent === label)!;
+
+it("uses the current app language and keeps an optional globe choice while typing", async () => {
+  await loadLocale("vi");
+  const { type, submit, input } = await show();
+  const picker = document.querySelector<HTMLSelectElement>("select[name=recipientLanguage]")!;
+  expect(picker.closest("header")).toBeTruthy();
+  expect(input.nextElementSibling).toBe(submit);
+  expect(document.querySelectorAll('button[type="submit"]')).toHaveLength(1);
+  expect(picker.value).toBe("vi");
+  expect(picker.getAttribute("aria-label")).toBe("Ngôn ngữ của người nhận");
+  expect(picker.closest("label")?.querySelector("svg")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("Ngôn ngữ của người nhận");
+  expect(document.querySelector("bdi")!.textContent).toBe("Zalo");
+  for (const id of ["ko", "ps", "vi", "ko"]) {
+    selectLanguage(id);
+    const buttons = [...document.querySelectorAll("button")];
+    expect(buttons.filter(b => b.textContent === "Sao chép liên kết")).toHaveLength(1);
+    expect(buttons.filter(b => b.textContent === "WhatsApp")).toHaveLength(1);
+  }
+  type("partial@");
+  type("friend@example.test");
+  expect(picker.value).toBe("ko");
+  expect(submit.textContent).toBe("Gửi");
+  send.mockResolvedValueOnce(202);
+  await act(async () => submit.click());
+  expect(send).toHaveBeenCalledExactlyOnceWith(sender, "friend@example.test", "ko");
+});
+
+it("keeps the action in interface reading order and the email itself left-to-right", async () => {
+  await loadLocale("fa");
+  const { input, submit } = await show();
+  selectLanguage("en");
+  expect(input.dir).toBe("ltr");
+  expect(submit.parentElement?.dir).toBe("rtl");
+  expect(input.nextElementSibling).toBe(submit);
+});
+
+it("sends in the selected language without showing the email body in the dialog", async () => {
+  send.mockResolvedValueOnce(202);
+  const { submit, type } = await show();
+  type("friend@example.test");
+  selectLanguage("ps");
+  expect(document.querySelector('option[value="ps"]')?.getAttribute("dir")).toBe("rtl");
+  expect(document.body.textContent).not.toContain(inviteEdition("ps").strings.body);
+  expect(document.body.textContent).not.toContain(inviteEdition("en").strings.body);
+  expect(submit.textContent).toBe("Send");
+  await act(async () => submit.click());
+  expect(send).toHaveBeenCalledExactlyOnceWith(sender, "friend@example.test", "ps");
+});
+
+it("uses the same browser session on app.startupbot.ai for the referral link and email", async () => {
+  const code = "abcdef012345abcdef012345";
+  const api = vi.fn()
+    .mockResolvedValueOnce(Response.json({ sender, code }))
+    .mockResolvedValueOnce(Response.json({ accepted: true }, { status: 202 }));
+  const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP", "1");
+  vi.stubGlobal("ogb", undefined);
+  vi.stubGlobal("fetch", api);
+  bindBrowserSession("friends-test");
+  try {
+    await loadLocale("vi");
+    const { type, submit } = await show();
+    await act(async () => {});
+    await act(async () => button(inviteEdition("vi").strings.copy).click());
+    expect(new Headers(api.mock.calls[0][1].headers).get("x-startupbot-invite-locale")).toBe("vi");
+    expect(copy).toHaveBeenCalledWith("https://app.startupbot.ai/invite/" + code + "/vi");
+    type("recipient@example.test");
+    await act(async () => submit.click());
+    expect(api).toHaveBeenCalledTimes(2);
+    for (const [url, init] of api.mock.calls) {
+      expect(url).toBe("/api/web/friend-invites");
+      expect(init.headers.get("x-startupbot-session")).toBe("friends-test");
+      expect(init.redirect).toBe("error");
+    }
+    expect(api.mock.calls[1][1].method).toBe("POST");
+    expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({ sender, email: "recipient@example.test", lang: "vi" });
+    expect(document.querySelector('[role="status"]')!.textContent).toContain("recipient@example.test");
+    expect(send).not.toHaveBeenCalled();
+  } finally { bindBrowserSession(""); }
+});
+
+it("copies only the verified public referral link in the selected language", async () => {
+  const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const friendCode = vi.fn().mockResolvedValue("abcd1234abcd1234abcd1234");
+  vi.stubGlobal("ogb", { personalAccount: { inviteFriend: send, friendCode }, openExternal });
+  await show();
+  selectLanguage("vi");
+  await act(async () => button("Zalo").click());
+  expect(friendCode).toHaveBeenCalledWith(sender, "en");
+  expect(copy).toHaveBeenCalledWith("Cùng mình dùng thử StartupBot nhé\nhttps://app.startupbot.ai/invite/abcd1234abcd1234abcd1234/vi");
+});
+
+it("keeps sharing separate from email, prioritizes Zalo and opens only public links", async () => {
+  const copyText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const { type } = await show();
+  type("private@example.test");
+  selectLanguage("vi");
+  expect(document.querySelector("bdi")!.textContent).toBe("Zalo");
+  await act(async () => button("Zalo").click());
+  expect(copyText).toHaveBeenCalledWith("Cùng mình dùng thử StartupBot nhé\nhttps://app.startupbot.ai/invite/bcbcbcbcbcbcbcbcbcbcbcbc/vi");
+  expect(openExternal).toHaveBeenCalledWith("https://chat.zalo.me/");
+  for (const [lang, app, host] of [["ja", "LINE", "line.me"], ["es", "WhatsApp", "wa.me"]] as const) {
+    selectLanguage(lang);
+    await act(async () => button(app).click());
+    const link = new URL(openExternal.mock.calls.at(-1)![0]);
+    expect(link.hostname).toBe(host);
+    expect(link.searchParams.get("text")).toContain(friendLink(lang,"bc".repeat(12)));
+    expect(link.searchParams.get("text")).not.toContain("@");
+  }
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("uses the system share sheet without sending on cancellation", async () => {
+  const share = vi.fn().mockRejectedValue(new DOMException("Canceled", "AbortError"));
+  Object.defineProperty(navigator, "share", { value: share, configurable: true });
+  try {
+    (await show()).type("friend@example.test");
+    selectLanguage("ko");
+    await act(async () => button("KakaoTalk").click());
+    expect(share).toHaveBeenCalledExactlyOnceWith({ text: expect.stringContaining(friendLink("ko","bc".repeat(12))) });
+    expect(openExternal).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    Reflect.deleteProperty(navigator, "share");
+  }
+});
+
+it("keeps signed-in shares unavailable until a failed code lookup succeeds on retry", async () => {
+  const friendCode = vi.fn().mockRejectedValueOnce(Error("offline")).mockResolvedValue("ab".repeat(12));
+  vi.stubGlobal("ogb", { personalAccount: { inviteFriend: send, friendCode }, openExternal });
+  await show();
+  const { strings } = inviteEdition("en");
+  expect(document.body.textContent).toContain(strings.lookupFailed);
+  expect(document.body.textContent).not.toContain(strings.failed);
+  expect(document.body.textContent).not.toContain(strings.copy);
+  expect(document.querySelector("bdi")).toBeNull();
+  await act(async () => button("Retry").click());
+  expect(friendCode).toHaveBeenCalledTimes(2);
+  expect(button(inviteEdition("en").strings.copy)).toBeTruthy();
+});

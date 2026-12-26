@@ -142,5 +142,27 @@ export function sharedAccount(issuer, partition) {
     if (!response.ok) throw Error("Refresh updates");
     return response.json();
   }
-  return { profile, auth, signOut, device, browserURL, discovery };
+  async function friendCode(sender, locale) {
+    if (busy || !cleanEmail(sender) || (await profile())?.email !== sender) return null;
+    const response = await request("/v1/friend-referral", { locale });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data.sender === sender && /^[a-f0-9]{24}$/.test(data.code) ? data.code : null;
+  }
+  async function inviteFriend(sender, email, lang) {
+    if (typeof lang !== "string" || lang.length > 16 || !cleanEmail(email) || !cleanEmail(sender)) return 400;
+    if (busy) return 429;
+    busy = true;
+    try {
+      if ((await profile())?.email !== sender) return 401;
+      const response = await request("/v1/friend-invites", { sender, email, lang });
+      if (response.status === 202 && (await response.json())?.accepted === true) return 202;
+      return [400, 401, 403, 429].includes(response.status) ? response.status : 503;
+    } catch {
+      return 503;
+    } finally {
+      busy = false;
+    }
+  }
+  return { profile, auth, signOut, device, browserURL, discovery, inviteFriend, friendCode };
 }

@@ -1,5 +1,7 @@
 // Modified for StartupBot.
 import { useEffect, useRef, useState } from "react";
+import { FriendInviteDialog } from "./FriendInviteDialog";
+import { inviteEdition } from "../../shared/friend-invite";
 import { BrowserLanguageDialog } from "./BrowserLanguage";
 import {
   ArrowUpRight,
@@ -26,6 +28,7 @@ import {
   Hamburger,
   RefreshCw,
   Rocket,
+  createLucideIcon,
   Settings as SettingsIcon,
   Smartphone,
   UserPlus,
@@ -83,6 +86,12 @@ import {
   phonePairNowAction,
   type PhoneDestination,
 } from "@/lib/phone-pairing";
+
+const FriendSpark = createLucideIcon("FriendSpark", [
+  ["circle", { cx: "9", cy: "7.5", r: "3.75", key: "head" }],
+  ["path", { d: "M2.5 20.5c0-3.7 2.8-6.1 6.5-6.1s6.5 2.4 6.5 6.1", key: "shoulders" }],
+  ["path", { d: "M18.5 6.5Q19 10.25 22 11q-3 .75-3.5 4.5Q18 11.75 15 11q3-.75 3.5-4.5Z", key: "spark" }],
+]);
 
 export { profileInitials, profileLabel };
 export { useCloudPhoneDestination };
@@ -468,6 +477,7 @@ export function profileMenuItems({
   header,
   twin = null,
   invite = null,
+  inviteFriend = null,
   plan = null,
   onComparePlans,
   switchPlace = null,
@@ -495,6 +505,7 @@ export function profileMenuItems({
   twin?: SidebarMenuItem | null;
   /** a team's Invite people, for its Owner and Admins: under the header */
   invite?: (() => void) | null;
+  inviteFriend?: (() => void) | null;
   plan?: SidebarMenuItem | null;
   onComparePlans?: () => void;
   /** only when the rail is hidden and there is another place to go to */
@@ -533,6 +544,11 @@ export function profileMenuItems({
   } : null;
   const inviting: SidebarMenuItem | null = invite ? { key: "invite", label: t("sidebar.invitePeople"), icon: <UserPlus size={16} />,
     trailing: <ArrowUpRight size={12} aria-hidden="true" className="text-ink-tertiary" />, onSelect: invite } : null;
+  const friends: SidebarMenuItem | null = inviteFriend ? {
+    key: "invite-friends",
+    label: import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? inviteEdition(activeLocale()).strings.menu : t("friendInvite.menu"),
+    icon: <FriendSpark size={16} aria-hidden="true" />, onSelect: inviteFriend,
+  } : null;
   const settings: SidebarMenuItem = { key: "settings", label: t("sidebar.menu.settings"), icon: <SettingsIcon size={16} />, trailing: settingsKeyHint(), onSelect: onSettings };
   const support: SidebarMenuItem | null = sidebarShortcuts ? null : { key: "support", label: t("sidebar.menu.helpShort"), icon: <LifeBuoy size={16} />, submenu: help, onSelect: () => {} };
   const news: SidebarMenuItem | null = announcements && !sidebarShortcuts ? { key: "announcements", label: t("announcements.title"), icon: <Megaphone size={16} />, active: announcements.active,
@@ -547,8 +563,8 @@ export function profileMenuItems({
       : accounts.filter((item) => item.key === "accounts-sign-out"))];
   // Plan & billing follows Settings (Simple's own places sit between them); both modes end with Help, then Sign out.
   const groups = simple
-    ? [move, present(raised), present(account, compare, inviting), present(twin, phone, connectPhone, settings), simple.tools, present(plan, switchPlace), present(news, support), out]
-    : [move, present(raised), present(account, compare, inviting), present(twin, phone, connectPhone, settings, plan), present(switchPlace, news, support), out];
+    ? [move, present(raised), present(account, compare, inviting), present(twin, phone, connectPhone, friends, settings), simple.tools, present(plan, switchPlace), present(news, support), out]
+    : [move, present(raised), present(account, compare, inviting), present(twin, phone, connectPhone, friends, settings, plan), present(switchPlace, news, support), out];
   return groups.filter((group) => group.length > 0)
     .flatMap((group, at) => group.map((item, index) => (at > 0 && index === 0 ? { ...item, separatorBefore: true } : item)));
 }
@@ -656,6 +672,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const hasTeam = teamName !== null;
   const dispatch = useStoreDispatch();
   const simple = account !== undefined;
+  const [invitingFriends, setInvitingFriends] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const advancedMode = useAdvancedMode(), skillBurger = useFeature("skillBurger"), promotions = useFeature("promotions");
   const teamRole = useTeamPeople()?.me?.role, invite = useTeamInviteLink();
@@ -689,6 +706,9 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const openSource = desktop && !window.ogb?.personalAccount && !window.ogb?.cloudAccount && !window.ogb?.cloudPlan;
   const createTeam = createTeamAction({ team: hasTeam, account: news.account, canAddCloud: news.cloudBridge, branded: news.branded, organization: news.organization, promotions, remote });
 
+  const webApp = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
+  const sender = webApp && session?.kind === "session" ? session.email
+    : window.ogb?.personalAccount?.inviteFriend ? summary.email : null;
   const items = profileMenuItems({
     phone: remote ? null : phoneDevicesItem(phoneState, place.name, () => openSettings("phone")),
     connectPhone: remote ? null : connectPhoneItem(phoneState, () => dispatch(phonePairNowAction())),
@@ -712,6 +732,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
       ? { key: "ai-twin", label: t("settings.aiTwin.title"), subtitle: t("settings.aiTwin.menuHint"), icon: <Sparkles size={16} />, onSelect: () => openSettings("aiTwin") }
       : null,
     invite: invite ? () => void openExternalLink(invite) : null,
+    inviteFriend: (desktop && !remote && here) || webApp ? () => setInvitingFriends(true) : null,
     plan: plan ? { key: "plan", label: t("settings.page.plan"), ...(plan.line ? { subtitle: plan.line } : {}), icon: <CreditCard size={16} />, onSelect: plan.open } : null,
     onComparePlans: billing?.open,
     switchPlace: !besideRail && desktop && !remote && window.ogb?.workspaces && account?.place.switchable
@@ -835,6 +856,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
       />
       {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && languageOpen &&
         <BrowserLanguageDialog close={() => setLanguageOpen(false)} />}
+      {invitingFriends && <FriendInviteDialog key={sender} sender={sender ?? null} close={() => setInvitingFriends(false)} />}
       {help.dialog}
       {signingOut && <SignOutConfirm browser={signingOut === "browser"} here={signingOut === "browser" ? place.name : t("rail.thisComputer")}
         cloud={signingOut === "desktop" && summary.plan ? t("cloudSetup.myCloud") : null} onClose={() => setSigningOut(null)}

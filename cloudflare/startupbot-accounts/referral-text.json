@@ -1,0 +1,347 @@
+{
+  "en": {
+    "join": "Join StartupBot",
+    "refLabel": "Invitation code (optional)",
+    "hint": "Create your account using this invitation. You can remove the invitation code before signing up."
+  },
+  "de": {
+    "join": "StartupBot beitreten",
+    "refLabel": "Einladungscode (optional)",
+    "hint": "Erstelle dein Konto über diesen Einladungslink. Du kannst den Einladungscode vor der Registrierung entfernen."
+  },
+  "es": {
+    "join": "Unirme a StartupBot",
+    "refLabel": "Código de invitación (opcional)",
+    "hint": "Usa este enlace de invitación para crear tu cuenta. Puedes borrar el código de invitación antes de registrarte."
+  },
+  "fr": {
+    "join": "Rejoindre StartupBot",
+    "refLabel": "Code d’invitation (facultatif)",
+    "hint": "Créez votre compte à partir de ce lien d’invitation. Vous pouvez effacer le code d’invitation avant de vous inscrire."
+  },
+  "hi": {
+    "join": "StartupBot से जुड़ें",
+    "refLabel": "निमंत्रण कोड (वैकल्पिक)",
+    "hint": "इस लिंक से अपना खाता बनाएँ। साइन अप करने से पहले आप निमंत्रण कोड हटा सकते हैं।"
+  },
+  "ja": {
+    "join": "StartupBotに参加する",
+    "refLabel": "招待コード（任意）",
+    "hint": "この招待リンクからアカウントを作成してください。招待コードは登録前に削除できます。"
+  },
+  "pt-br": {
+    "join": "Participar do StartupBot",
+    "refLabel": "Código de convite (opcional)",
+    "hint": "Use este link de convite para criar sua conta. Você pode apagar o código de convite antes de se cadastrar."
+  },
+  "zh": {
+    "join": "加入 StartupBot",
+    "refLabel": "邀请码（选填）",
+    "hint": "通过这个邀请链接创建账号。注册前，你可以清空邀请码一栏。"
+  },
+  "zh-tw": {
+    "join": "加入 StartupBot",
+    "refLabel": "邀請碼（選填）",
+    "hint": "使用這個邀請連結建立帳號。註冊前，你可以清除邀請碼。"
+  },
+  "uk": {
+    "join": "Приєднатися до StartupBot",
+    "refLabel": "Код запрошення (необов’язково)",
+    "hint": "Створіть обліковий запис за цим посиланням. Перед реєстрацією ви можете видалити код запрошення."
+  },
+  "vi": {
+    "join": "Tham gia StartupBot",
+    "refLabel": "Mã mời (không bắt buộc)",
+    "hint": "Dùng liên kết này để tạo tài khoản. Bạn có thể xóa mã mời trước khi đăng ký."
+  },
+  "tr": {
+    "join": "StartupBot’a katıl",
+    "refLabel": "Davet kodu (isteğe bağlı)",
+    "hint": "Bu davet bağlantısını kullanarak hesabını oluştur. Kaydolmadan önce davet kodunu silebilirsin."
+  },
+  "pl": {
+    "join": "Dołącz do platformy StartupBot",
+    "refLabel": "Kod zaproszenia (opcjonalnie)",
+    "hint": "Utwórz konto, korzystając z linku w zaproszeniu. Przed rejestracją możesz usunąć kod zaproszenia."
+  },
+  "ru": {
+    "join": "Присоединиться к StartupBot",
+    "refLabel": "Код приглашения (необязательно)",
+    "hint": "Создайте аккаунт по этой ссылке. Перед регистрацией вы можете удалить код приглашения."
+  },
+  "it": {
+    "join": "Unisciti a StartupBot",
+    "refLabel": "Codice di invito (facoltativo)",
+    "hint": "Crea il tuo account usando questo link di invito. Puoi rimuovere il codice di invito prima di registrarti."
+  },
+  "ko": {
+    "join": "StartupBot 가입하기",
+    "refLabel": "초대 코드(선택 사항)",
+    "hint": "이 초대 링크로 계정을 만드세요. 가입하기 전에 초대 코드를 지울 수 있어요."
+  },
+  "id": {
+    "join": "Bergabung dengan StartupBot",
+    "refLabel": "Kode undangan (opsional)",
+    "hint": "Gunakan tautan undangan ini untuk membuat akun Anda. Anda bisa menghapus kode undangan sebelum mendaftar."
+  },
+  "th": {
+    "join": "เข้าร่วม StartupBot",
+    "refLabel": "รหัสเชิญ (ไม่บังคับ)",
+    "hint": "ใช้ลิงก์เชิญนี้เพื่อสร้างบัญชีของคุณ คุณสามารถลบรหัสเชิญออกได้ก่อนสมัคร"
+  },
+  "fa": {
+    "join": "به StartupBot بپیوندید",
+    "refLabel": "کد دعوت (اختیاری)",
+    "hint": "با این پیوند دعوت، حساب خود را بسازید. در صورت تمایل، پیش از ثبت نام کد دعوت را حذف کنید."
+  },
+  "ar": {
+    "join": "انضم إلى StartupBot",
+    "refLabel": "رمز الدعوة (اختياري)",
+    "hint": "أنشئ حسابك عبر رابط الدعوة هذا. يمكنك حذف رمز الدعوة قبل التسجيل."
+  },
+  "ms": {
+    "join": "Sertai StartupBot",
+    "refLabel": "Kod jemputan (pilihan)",
+    "hint": "Gunakan pautan jemputan ini untuk mencipta akaun anda. Anda boleh memadamkan kod jemputan sebelum mendaftar."
+  },
+  "fil": {
+    "join": "Sumali sa StartupBot",
+    "refLabel": "Code ng imbitasyon (opsyonal)",
+    "hint": "Gamitin ang link sa imbitasyong ito para gumawa ng account. Puwede mong burahin ang code ng imbitasyon bago mag-sign up."
+  },
+  "bn": {
+    "join": "StartupBot-এ যোগ দিন",
+    "refLabel": "আমন্ত্রণ কোড (ঐচ্ছিক)",
+    "hint": "এই আমন্ত্রণের লিঙ্ক থেকে আপনার অ্যাকাউন্ট তৈরি করুন। সাইন আপ করার আগে চাইলে আমন্ত্রণ কোডটি মুছে ফেলতে পারেন।"
+  },
+  "ur": {
+    "join": "StartupBot میں شامل ہوں",
+    "refLabel": "دعوتی کوڈ (اختیاری)",
+    "hint": "اس دعوتی لنک سے اپنا اکاؤنٹ بنائیں۔ آپ سائن اپ کرنے سے پہلے دعوتی کوڈ ہٹا سکتے ہیں۔"
+  },
+  "nl": {
+    "join": "Sluit je aan bij StartupBot",
+    "refLabel": "Uitnodigingscode (optioneel)",
+    "hint": "Maak je account aan via de link in deze uitnodiging. Je kunt de uitnodigingscode verwijderen voordat je je registreert."
+  },
+  "he": {
+    "join": "הצטרפות ל־StartupBot",
+    "refLabel": "קוד הזמנה (לא חובה)",
+    "hint": "אפשר ליצור חשבון דרך הקישור שבהזמנה. לפני ההרשמה ניתן למחוק את קוד ההזמנה."
+  },
+  "ro": {
+    "join": "Alătură-te platformei StartupBot",
+    "refLabel": "Cod de invitație (opțional)",
+    "hint": "Creează-ți contul folosind linkul din invitație. Poți șterge codul de invitație înainte de a te înregistra."
+  },
+  "cs": {
+    "join": "Připojit se ke službě StartupBot",
+    "refLabel": "Kód pozvánky (nepovinný)",
+    "hint": "Vytvořte si účet pomocí odkazu v této pozvánce. Před registrací můžete kód pozvánky smazat."
+  },
+  "sv": {
+    "join": "Gå med i StartupBot",
+    "refLabel": "Inbjudningskod (valfritt)",
+    "hint": "Skapa ditt konto via den här inbjudningslänken. Du kan ta bort inbjudningskoden innan du registrerar dig."
+  },
+  "km": {
+    "join": "ចូលរួមប្រើ StartupBot",
+    "refLabel": "លេខកូដអញ្ជើញ (មិនតម្រូវឱ្យបំពេញ)",
+    "hint": "ប្រើតំណអញ្ជើញនេះដើម្បីបង្កើតគណនីរបស់អ្នក។ អ្នកអាចលុបលេខកូដអញ្ជើញចេញមុនពេលចុះឈ្មោះ។"
+  },
+  "lo": {
+    "join": "ເຂົ້າຮ່ວມໃຊ້ StartupBot",
+    "refLabel": "ລະຫັດເຊີນ (ບໍ່ບັງຄັບ)",
+    "hint": "ໃຊ້ລິ້ງເຊີນນີ້ເພື່ອສ້າງບັນຊີຂອງທ່ານ. ທ່ານສາມາດລຶບລະຫັດເຊີນອອກກ່ອນລົງທະບຽນໄດ້."
+  },
+  "my": {
+    "join": "StartupBot မှာ ပါဝင်ရန်",
+    "refLabel": "ဖိတ်ခေါ်ကုဒ် (မဖြည့်လည်း ရပါတယ်)",
+    "hint": "ဒီဖိတ်ခေါ်လင့်ခ်ကနေ သင့်အကောင့်ကို ဖန်တီးပါ။ စာရင်းမသွင်းခင် ဖိတ်ခေါ်ကုဒ်ကို ဖျက်နိုင်ပါတယ်။"
+  },
+  "ta": {
+    "join": "StartupBot சேவையில் சேருங்கள்",
+    "refLabel": "அழைப்புக் குறியீடு (கட்டாயமில்லை)",
+    "hint": "இந்த அழைப்பில் உள்ள இணைப்பைப் பயன்படுத்தி உங்கள் கணக்கை உருவாக்குங்கள். பதிவு செய்வதற்கு முன் அழைப்புக் குறியீட்டை நீக்கலாம்."
+  },
+  "te": {
+    "join": "StartupBot సేవలో చేరండి",
+    "refLabel": "ఆహ్వాన కోడ్ (ఐచ్ఛికం)",
+    "hint": "ఈ ఆహ్వాన లింక్ ద్వారా మీ ఖాతాను సృష్టించండి. నమోదు చేసుకునే ముందు ఆహ్వాన కోడును తొలగించవచ్చు."
+  },
+  "mr": {
+    "join": "StartupBot मध्ये सामील व्हा",
+    "refLabel": "आमंत्रण कोड (ऐच्छिक)",
+    "hint": "या आमंत्रणातील लिंक वापरून तुमचे खाते तयार करा. नोंदणी करण्यापूर्वी तुम्ही आमंत्रण कोड काढून टाकू शकता."
+  },
+  "gu": {
+    "join": "StartupBot માં જોડાઓ",
+    "refLabel": "આમંત્રણ કોડ (વૈકલ્પિક)",
+    "hint": "આ આમંત્રણમાં આપેલી લિંકથી તમારું ખાતું બનાવો. નોંધણી કરતાં પહેલાં તમે આમંત્રણ કોડ કાઢી શકો છો."
+  },
+  "pa": {
+    "join": "StartupBot ਨਾਲ ਜੁੜੋ",
+    "refLabel": "ਸੱਦਾ ਕੋਡ (ਲਾਜ਼ਮੀ ਨਹੀਂ)",
+    "hint": "ਇਸ ਸੱਦੇ ਵਿੱਚ ਦਿੱਤੇ ਲਿੰਕ ਰਾਹੀਂ ਆਪਣਾ ਖਾਤਾ ਬਣਾਓ। ਸਾਈਨ ਅੱਪ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਤੁਸੀਂ ਸੱਦਾ ਕੋਡ ਹਟਾ ਸਕਦੇ ਹੋ।"
+  },
+  "ne": {
+    "join": "StartupBot मा सामेल हुनुहोस्",
+    "refLabel": "निमन्त्रणा कोड (ऐच्छिक)",
+    "hint": "यो निमन्त्रणामा दिइएको लिङ्कबाट आफ्नो खाता बनाउनुहोस्। दर्ता गर्नुअघि तपाईं निमन्त्रणा कोड हटाउन सक्नुहुन्छ।"
+  },
+  "si": {
+    "join": "StartupBot සමඟ එක් වන්න",
+    "refLabel": "ආරාධනා කේතය (අනිවාර්ය නැත)",
+    "hint": "මේ ආරාධනාවේ ඇති සබැඳියෙන් ඔබේ ගිණුම සාදන්න. ලියාපදිංචි වීමට පෙර ඔබට ආරාධනා කේතය ඉවත් කළ හැකියි."
+  },
+  "da": {
+    "join": "Bliv en del af StartupBot",
+    "refLabel": "Invitationskode (valgfrit)",
+    "hint": "Opret din konto via linket i invitationen. Du kan fjerne invitationskoden, inden du tilmelder dig."
+  },
+  "nb": {
+    "join": "Bli med i StartupBot",
+    "refLabel": "Invitasjonskode (valgfritt)",
+    "hint": "Opprett kontoen din via lenken i invitasjonen. Du kan fjerne invitasjonskoden før du registrerer deg."
+  },
+  "fi": {
+    "join": "Liity StartupBot-palveluun",
+    "refLabel": "Kutsukoodi (valinnainen)",
+    "hint": "Luo tili tämän kutsulinkin kautta. Voit poistaa kutsukoodin ennen rekisteröitymistä."
+  },
+  "el": {
+    "join": "Γίνε μέλος του StartupBot",
+    "refLabel": "Κωδικός πρόσκλησης (προαιρετικός)",
+    "hint": "Δημιούργησε τον λογαριασμό σου μέσω του συνδέσμου της πρόσκλησης. Μπορείς να αφαιρέσεις τον κωδικό πρόσκλησης πριν εγγραφείς."
+  },
+  "hu": {
+    "join": "Csatlakozz a StartupBothoz",
+    "refLabel": "Meghívókód (nem kötelező)",
+    "hint": "Hozd létre a fiókodat a meghívóban lévő linken keresztül. Regisztráció előtt törölheted a meghívókódot."
+  },
+  "bg": {
+    "join": "Присъедини се към StartupBot",
+    "refLabel": "Код за покана (по избор)",
+    "hint": "Създай си профил чрез връзката в поканата. Можеш да изтриеш кода за покана, преди да се регистрираш."
+  },
+  "hr": {
+    "join": "Pridruži se platformi StartupBot",
+    "refLabel": "Kôd pozivnice (neobavezno)",
+    "hint": "Izradi račun putem poveznice u ovoj pozivnici. Prije registracije možeš ukloniti kôd pozivnice."
+  },
+  "sr": {
+    "join": "Придружите се платформи StartupBot",
+    "refLabel": "Код позивнице (није обавезан)",
+    "hint": "Направите налог помоћу линка у овој позивници. Пре регистрације можете да уклоните код позивнице."
+  },
+  "sk": {
+    "join": "Pridať sa k službe StartupBot",
+    "refLabel": "Kód pozvánky (nepovinný)",
+    "hint": "Vytvorte si účet pomocou odkazu v tejto pozvánke. Pred registráciou môžete kód pozvánky odstrániť."
+  },
+  "sl": {
+    "join": "Pridružite se platformi StartupBot",
+    "refLabel": "Koda povabila (neobvezno)",
+    "hint": "Ustvarite račun prek povezave v tem povabilu. Pred registracijo lahko kodo povabila odstranite."
+  },
+  "sw": {
+    "join": "Jiunge na StartupBot",
+    "refLabel": "Msimbo wa mwaliko (si lazima)",
+    "hint": "Tumia kiungo kilicho kwenye mwaliko huu kufungua akaunti yako. Unaweza kufuta msimbo wa mwaliko kabla ya kujisajili."
+  },
+  "ha": {
+    "join": "Ku shiga StartupBot",
+    "refLabel": "Lambar gayyata (ba dole ba ce)",
+    "hint": "Ku yi amfani da mahaɗin da ke cikin wannan gayyata don buɗe asusunku. Za ku iya share lambar gayyatar kafin ku yi rajista."
+  },
+  "yo": {
+    "join": "Darapọ̀ mọ́ StartupBot",
+    "refLabel": "Kóòdù ìkésíni (kò pọn dandan)",
+    "hint": "Lo ìjápọ̀ tó wà nínú ìkésíni yìí láti ṣí àkọọ́lẹ̀ rẹ. O lè pa kóòdù ìkésíni náà rẹ́ kí o tó forúkọ sílẹ̀."
+  },
+  "ig": {
+    "join": "Sonye na StartupBot",
+    "refLabel": "Koodu òkù (ọ bụghị iwu)",
+    "hint": "Jiri njikọ dị n’òkù a mepee akaụntụ gị. Ị nwere ike ihichapụ koodu òkù ahụ tupu ị debanye aha."
+  },
+  "am": {
+    "join": "StartupBotን ይቀላቀሉ",
+    "refLabel": "የግብዣ ኮድ (አማራጭ)",
+    "hint": "በዚህ ግብዣ ውስጥ ያለውን አገናኝ ተጠቅመው መለያዎን ይፍጠሩ። ከመመዝገብዎ በፊት የግብዣ ኮዱን ማስወገድ ይችላሉ።"
+  },
+  "zu": {
+    "join": "Joyina i-StartupBot",
+    "refLabel": "Ikhodi yesimemo (ayiphoqelekile)",
+    "hint": "Sebenzisa isixhumanisi esikulesi simemo ukuze uvule i-akhawunti yakho. Ungasusa ikhodi yesimemo ngaphambi kokubhalisa."
+  },
+  "af": {
+    "join": "Sluit by StartupBot aan",
+    "refLabel": "Uitnodigingskode (opsioneel)",
+    "hint": "Skep jou rekening met die skakel in hierdie uitnodiging. Jy kan die uitnodigingskode verwyder voordat jy registreer."
+  },
+  "so": {
+    "join": "Ku biir StartupBot",
+    "refLabel": "Koodhka casuumaadda (khasab ma aha)",
+    "hint": "Isticmaal xiriiriyaha ku jira casuumaaddan si aad u samaysato akoonkaaga. Waad tirtiri kartaa koodhka casuumaadda ka hor intaadan isdiiwaangelin."
+  },
+  "rw": {
+    "join": "Iyandikishe kuri StartupBot",
+    "refLabel": "Kode y’ubutumire (si ngombwa)",
+    "hint": "Koresha ihuza riri muri ubu butumire kugira ngo ufungure konti yawe. Ushobora gusiba kode y’ubutumire mbere yo kwiyandikisha."
+  },
+  "om": {
+    "join": "Gara StartupBot makami",
+    "refLabel": "Koodii affeerraa (dirqama miti)",
+    "hint": "Geessituu affeerraa kana keessa jirtu fayyadamuun herrega kee bani. Galmaa’uu kee dura koodii affeerraa haquu dandeessa."
+  },
+  "kk": {
+    "join": "StartupBot қызметіне қосылу",
+    "refLabel": "Шақыру коды (міндетті емес)",
+    "hint": "Осы шақырудағы сілтеме арқылы тіркелгіңізді жасаңыз. Тіркелмес бұрын шақыру кодын өшіре аласыз."
+  },
+  "uz": {
+    "join": "StartupBot xizmatiga qo‘shilish",
+    "refLabel": "Taklif kodi (ixtiyoriy)",
+    "hint": "Ushbu taklifdagi havola orqali hisobingizni yarating. Ro‘yxatdan o‘tishdan oldin taklif kodini o‘chirishingiz mumkin."
+  },
+  "az": {
+    "join": "StartupBot platformasına qoşulun",
+    "refLabel": "Dəvət kodu (istəyə bağlı)",
+    "hint": "Bu dəvətdəki keçid vasitəsilə hesabınızı yaradın. Qeydiyyatdan keçməzdən əvvəl dəvət kodunu silə bilərsiniz."
+  },
+  "ka": {
+    "join": "შეუერთდით StartupBot-ს",
+    "refLabel": "მოწვევის კოდი (არასავალდებულო)",
+    "hint": "შექმენით ანგარიში ამ მოწვევაში მოცემული ბმულით. რეგისტრაციამდე შეგიძლიათ წაშალოთ მოწვევის კოდი."
+  },
+  "hy": {
+    "join": "Միանալ StartupBot-ին",
+    "refLabel": "Հրավերի կոդ (ոչ պարտադիր)",
+    "hint": "Ստեղծեք ձեր հաշիվը հրավերում նշված հղումով։ Մինչև գրանցվելը կարող եք ջնջել հրավերի կոդը։"
+  },
+  "mn": {
+    "join": "StartupBot-д нэгдэх",
+    "refLabel": "Урилгын код (заавал оруулах шаардлагагүй)",
+    "hint": "Энэ урилгын холбоосоор орж бүртгэлээ үүсгээрэй. Бүртгүүлэхээсээ өмнө урилгын кодыг арилгаж болно."
+  },
+  "kn": {
+    "join": "StartupBot ಗೆ ಸೇರಿ",
+    "refLabel": "ಆಹ್ವಾನ ಕೋಡ್ (ಐಚ್ಛಿಕ)",
+    "hint": "ಈ ಆಹ್ವಾನದಲ್ಲಿರುವ ಲಿಂಕ್ ಬಳಸಿ ನಿಮ್ಮ ಖಾತೆಯನ್ನು ರಚಿಸಿ. ನೋಂದಾಯಿಸಿಕೊಳ್ಳುವ ಮೊದಲು ನೀವು ಆಹ್ವಾನ ಕೋಡ್ ತೆಗೆದುಹಾಕಬಹುದು."
+  },
+  "ml": {
+    "join": "StartupBot-ൽ ചേരുക",
+    "refLabel": "ക്ഷണ കോഡ് (നിർബന്ധമില്ല)",
+    "hint": "ഈ ക്ഷണത്തിലെ ലിങ്ക് ഉപയോഗിച്ച് നിങ്ങളുടെ അക്കൗണ്ട് സൃഷ്ടിക്കുക. രജിസ്റ്റർ ചെയ്യുന്നതിന് മുമ്പ് ക്ഷണ കോഡ് നീക്കം ചെയ്യാം."
+  },
+  "ca": {
+    "join": "Uneix-te a StartupBot",
+    "refLabel": "Codi d’invitació (opcional)",
+    "hint": "Crea el teu compte amb l’enllaç d’aquesta invitació. Pots esborrar el codi d’invitació abans de registrar-te."
+  },
+  "ps": {
+    "join": "له StartupBot سره یوځای شئ",
+    "refLabel": "د بلنې کوډ (اختیاري)",
+    "hint": "په دې بلنه کې د ورکړل شوي لینک له لارې خپل حساب جوړ کړئ. له نوم لیکنې مخکې د بلنې کوډ لرې کولای شئ."
+  }
+}

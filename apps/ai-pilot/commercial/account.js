@@ -1152,7 +1152,9 @@ async function refresh(checkedUpgrade) {
   const ref = el("referral");
   ref.replaceChildren();
   ref.parentElement.hidden = a.environment === "live" && !a.code && !a.referrals.length;
-  if (a.code) node(ref, "p", location.origin + "/?ref=" + a.code);
+  if (a.code) node(ref, "p", /^[a-f0-9]{24}$/.test(a.friendCode)
+    ? "https://app.startupbot.ai/invite/" + a.friendCode + "/" + t("vi", "en")
+    : location.origin + "/?ref=" + a.code);
   if (!a.code && a.referrals.length) node(ref, "p", t("Đang tạm dừng giới thiệu mới.", "New referrals are paused."));
   const terms = a.referralTerms;
   if (a.code) node(

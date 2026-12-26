@@ -71,7 +71,8 @@ ipcRenderer.on("app:open-settings", (_event, section) => {
 const localOrigin = process.argv.find((arg) => arg.startsWith("--omb-local-origin="))?.slice("--omb-local-origin=".length) ?? null;
 const isLocalPage = !localOrigin || location.origin === localOrigin;
 const inboxEnabled = isLocalPage && process.argv.includes("--startupbot-personal-inbox");
-const personalAccountEnabled = inboxEnabled || (isLocalPage && process.argv.includes("--startupbot-shared-account"));
+const sharedAccountEnabled = isLocalPage && process.argv.includes("--startupbot-shared-account");
+const personalAccountEnabled = inboxEnabled || sharedAccountEnabled;
 let pendingAccountPrompt = null;
 let accountPromptListener = null;
 if (personalAccountEnabled) ipcRenderer.on("personal-account:prompt", (_event, inbox) => {
@@ -208,8 +209,9 @@ const bridge = {
     personalAccount: {
       open: () => ipcRenderer.invoke("personal-account:open"),
       state: () => ipcRenderer.invoke("personal-account:state"),
-      discovery: isLocalPage && process.argv.includes("--startupbot-shared-account")
-        ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
+      friendCode: sharedAccountEnabled ? (sender, locale) => ipcRenderer.invoke("personal-account:friend-code", sender, locale) : undefined,
+      inviteFriend: sharedAccountEnabled ? (sender, email, lang) => ipcRenderer.invoke("personal-account:invite-friend", sender, email, lang) : undefined,
+      discovery: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
       profile: () => ipcRenderer.invoke("personal-account:profile"),
       signOut: () => ipcRenderer.invoke("personal-account:sign-out"),
       updatesConsent: inboxEnabled ? {
@@ -261,9 +263,7 @@ const bridge = {
       create: draft => ipcRenderer.invoke("personal-inbox:create", draft),
       close: () => ipcRenderer.invoke("personal-inbox:close"),
       bounds: rect => ipcRenderer.invoke("personal-inbox:bounds", rect),
-      onVisibility: callback => {
-        return listen("personal-inbox:visibility", (_event, shown) => callback(shown));
-      },
+      onVisibility: callback => listen("personal-inbox:visibility", (_event, shown) => callback(shown)),
     },
   } : {}),
   /** Linux without a GPU (electron/linux-gpu.mjs): the page drops its backdrop blurs. */

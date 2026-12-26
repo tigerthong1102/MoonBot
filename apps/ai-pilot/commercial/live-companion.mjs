@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import { promotionPeer } from "./promotions.mjs";
 import { createServer } from "node:http";
 import { Fault, Ledger } from "../ledger.mjs";
 import { mobileAiRoutines } from "../mobile-ai-routines.mjs";
@@ -6,15 +8,15 @@ import { requireState as check } from "./periods.mjs";
 
 const identityRequests = new Set([
   "GET /v1/me", "POST /api/auth/email-otp/send-verification-otp", "POST /api/auth/sign-in/email-otp",
-  "POST /v1/discovery", "POST /api/auth/sign-out", "POST /v1/device/start", "POST /v1/device/poll",
+  "POST /v1/friend-referral", "POST /v1/friend-invites", "POST /v1/discovery", "POST /api/auth/sign-out", "POST /v1/device/start", "POST /v1/device/poll",
 ]);
 const read = new Set([
   "/.well-known/openmausbot/environment", "/api/bots", "/api/instances", "/api/events",
-  "/api/mobile-history", "/api/account-usage",
+  "/api/friend-invites", "/api/mobile-history", "/api/account-usage",
 ]);
 const write = new Set([
   "/mobile/device/issuer", "/mobile/device/start", "/mobile/device/poll",
-  "/api/discovery", "/mobile/code", "/mobile/login", "/api/auth/logout", "/api/commercial-draft", "/api/commercial-work",
+  "/api/friend-invites", "/api/discovery", "/mobile/code", "/mobile/login", "/api/auth/logout", "/api/commercial-draft", "/api/commercial-work",
 ]);
 
 export function companionSettings(config, env, webPort) {
@@ -29,7 +31,9 @@ export function companionSettings(config, env, webPort) {
   const port = Number(raw ?? 8720);
   check((raw === undefined || /^(0|[1-9][0-9]{0,4})$/.test(raw)) &&
     port <= 65535 && (!port || port !== webPort), "live_mobile_port");
-  return { accountOrigin: config.accounts, mobileOrigin: origin, port };
+  const key = env.STARTUPBOT_INVITE_GATEWAY_KEY;
+  return { accountOrigin: config.accounts, mobileOrigin: origin, port,
+    ...(key && { inviteGatewayKey: key, inviteProxy: config.promotionProxy }) };
 }
 
 export async function companionServer(settings, commercial, http = fetch) {
@@ -54,6 +58,9 @@ export async function companionServer(settings, commercial, http = fetch) {
     };
     const mobile = mobileService(sessions, {
       accountOrigin: settings.accountOrigin, mobileOrigin: settings.mobileOrigin, commercial, commercialOnly: true,
+      inviteGatewayKey: settings.inviteGatewayKey,
+      inviteBucket: settings.inviteGatewayKey && (req => createHmac("sha256", settings.inviteGatewayKey)
+        .update(promotionPeer(req, settings.inviteProxy)).digest("hex")),
     }, {}, identity, parse, undefined, routines, issuer);
     const server = createServer(async (req, res) => {
       res.setHeader("cache-control", "no-store");

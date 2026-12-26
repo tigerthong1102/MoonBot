@@ -74,6 +74,8 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
   const { database, feed } = await import("../../../cloudflare/startupbot-accounts/discovery-fixture.mjs");
   const db = database();
   t.after(() => db.sql.close());
+  let supported = false;
+  const inviteGatewayKey = "g".repeat(40);
   const people = new Map();
   const http = async (raw, init) => {
     const url = new URL(raw);
@@ -87,6 +89,19 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
       people.set(key, user);
       return Response.json({ user }, { headers: { "set-auth-token": key } });
     }
+    if (url.pathname === "/v1/friend-referral" && people.has(token)) {
+      if (!supported) return Response.json({ error: "not_found" }, { status: 404 });
+      assert.equal(init.headers.get("origin"), accounts);
+      assert.deepEqual(JSON.parse(init.body), {});
+      return Response.json({ sender: people.get(token).email, code: "a".repeat(24) });
+    }
+    if (url.pathname === "/v1/friend-invites" && people.has(token)) {
+      assert.equal(init.headers.get("x-startupbot-invite-gateway"), inviteGatewayKey);
+      assert.match(init.headers.get("x-startupbot-invite-peer"), /^[0-9a-f]{64}$/);
+      assert.equal(init.headers.get("origin"), accounts);
+      assert.deepEqual(JSON.parse(init.body), { sender: people.get(token).email, email: "friend@example.test", lang: "ps" });
+      return Response.json({ accepted: true }, { status: 202 });
+    }
     if (url.pathname === "/v1/discovery" && people.has(token)) {
       const id = people.get(token).id;
       db.account(id);
@@ -96,7 +111,7 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
     if (url.pathname.endsWith("/sign-out")) return Response.json({ success: people.delete(token) });
     return Response.json({}, { status: 401 });
   };
-  const phone = await companionServer({ accountOrigin: accounts, mobileOrigin }, commercial, http);
+  const phone = await companionServer({ accountOrigin: accounts, mobileOrigin, inviteGatewayKey }, commercial, http);
   const close = await listenLive([{ server: phone.server, port: 0 }]);
   t.after(async () => { await close(); phone.dispose(); s.db.close(); });
   const url = address(phone.server);
@@ -119,6 +134,12 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
     return result.token;
   };
   const token = await login("a@example.test");
+  const invitation = { sender: "a@example.test", email: "friend@example.test", lang: "ps" };
+  await request("/api/friend-invites", token, undefined, 503);
+  supported = true;
+  assert.deepEqual(await request("/api/friend-invites", token), { sender: invitation.sender, code: "a".repeat(24) });
+  await request("/api/friend-invites", token, { ...invitation, sender: "other@example.test" }, 400);
+  assert.deepEqual(await request("/api/friend-invites", token, invitation, 202), { accepted: true });
   const read = { action:"read", lang:"en", region:"auto" };
   const update = await request("/api/discovery", token, read);
   assert.equal(update.settings.enabled, false);

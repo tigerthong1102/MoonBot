@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Script } from "node:vm";
 import { Window } from "happy-dom";
+import labels from "./referral-dashboard.json" with { type: "json" };
 import { accountPage } from "./web.ts";
 
 test("account pages have independent nonces and restrictive headers", async () => {
@@ -72,7 +73,7 @@ async function fixture(
     body: Record<string, string>,
   ) => { status?: number; data: unknown } | Promise<{ status?: number; data: unknown }>,
   fragment = "",
-  options: { savedDevice?: string } = {},
+  options: { savedDevice?: string; savedInvite?: string } = {},
 ) {
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
@@ -94,6 +95,7 @@ async function fixture(
     });
   }) as typeof window.fetch;
   const html = await accountPage().text();
+  if (options.savedInvite) window.sessionStorage.setItem("startupbot.pending-invitation", options.savedInvite);
   if (options.savedDevice) window.sessionStorage.setItem("startupbot.pending-device", options.savedDevice);
   const script = html.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1];
   window.document.write(html.replace(/<script[^>]*>[\s\S]*?<\/script>/, ""));
@@ -414,4 +416,82 @@ test("account security shows the current enrollment level and next step", async 
     assert.ok(f.window.document.body.textContent.includes("Protection " + level + " of 3"));
     await f.close();
   }
+});
+
+test("an app.startupbot.ai referral pre-fills a removable code and never approves a device", async () => {
+  const ref = "ab".repeat(12);
+  for (const keep of [true, false]) {
+    const f = await fixture(() => ({ data: null }), "#ref=" + ref + "&lang=vi");
+    try {
+      const code = f.window.document.querySelector('input[name="ref"]');
+      assert.ok(code instanceof f.window.HTMLInputElement);
+      assert.equal(code.value, ref);
+      assert.equal(code.required, false);
+      assert.match(f.window.document.body.textContent, /Mã mời/);
+      assert.deepEqual(f.calls.map(call => call.path), ["/v1/referrals","/api/auth/get-session"]);
+      assert.equal(f.calls[0].body.action, "visit");
+      assert.equal(f.calls[0].body.code, ref);
+      assert.match(f.window.document.body.textContent, /đã che một phần/);
+      await f.submit({ email: "guest@example.test", ref: keep ? ref : "" });
+      const terms = f.window.document.querySelector('input[name="terms"]');
+      assert.ok(terms instanceof f.window.HTMLInputElement);
+      terms.click();
+      await f.submit({ code: "12345678", password: "a long test password" });
+      const requests = f.calls.filter(call => call.path.includes("otp"));
+      assert.equal(requests.length, 2);
+      for (const call of requests) assert.equal(call.body.ref, keep ? ref : undefined);
+      assert.equal(f.calls.some(c => c.path.includes("device")), false);
+    } finally { await f.close(); }
+  }
+});
+
+test("signup reload restores only an unexpired invitation and forgets it on removal, exit or device linking", async () => {
+  const ref = "34".repeat(12), key = "startupbot.pending-invitation";
+  const guest = () => ({ data: null });
+  const first = await fixture(guest, "#ref=" + ref + "&lang=vi");
+  await first.submit({ email: "guest@example.test", ref });
+  const savedInvite = first.window.sessionStorage.getItem(key)!;
+  assert.ok(savedInvite && !savedInvite.includes("guest@"));
+  await first.close();
+  for (const action of ["remove", "exit", "expired", "device"]) {
+    const saved = action === "expired" ? JSON.stringify({ ref, expires: Date.now() - 1 }) : savedInvite;
+    const f = await fixture(guest, action === "device" ? "#code=ABCDEF1234" : "", { savedInvite: saved });
+    try {
+      const input = f.window.document.querySelector('input[name="ref"]');
+      if (action === "remove" || action === "exit") {
+        assert.ok(input instanceof f.window.HTMLInputElement);
+        assert.equal(input.value, ref);
+        if (action === "exit") await f.click("Quay lại đăng nhập");
+        else { input.value = ""; input.dispatchEvent(new f.window.Event("input")); }
+      } else assert.equal(input, null);
+      assert.equal(f.window.sessionStorage.getItem(key), null);
+    } finally { await f.close(); }
+  }
+});
+
+test("the personal report shows its own link, masked signups, plan and opt-out", async () => {
+  const link = "https://app.startupbot.ai/invite/" + "ab".repeat(12) + "/vi";
+  const f = await fixture((path, body) => {
+    if (path === "/api/auth/get-session") return {data:{user:{id:"self",email:"me@example.test"}}};
+    if (path === "/api/auth/security") return {data:{hasPassword:true}};
+    assert.equal(path, "/v1/referrals");
+    assert.equal(body.account,"self");
+    assert.equal(body.lang,"vi");
+    return {data:{
+      labels:{...labels.vi,copy:"Sao chép liên kết"}, link, dir:"ltr",tag:"vi",notify:true,
+      totals:{visits:9,joins:1,paid:1},
+      rows:[{masked:"•••ng@example.test",joined:1700000000000,plan:"plus",commission:"pending"}],
+    }};
+  }, "#referrals=vi");
+  try {
+    const doc = f.window.document;
+    assert.equal(doc.querySelector(".ref-link code")?.textContent,link);
+    assert.match(doc.body.textContent,/•••ng@example.test/);
+    assert.match(doc.body.textContent,/Plus/);
+    assert.match(doc.body.textContent,/Chờ xét duyệt/);
+    assert.doesNotMatch(doc.body.textContent,/Tất cả lượt giới thiệu/);
+    doc.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
+    assert.equal(f.calls.at(-1)?.body.action,"notify");
+    assert.equal(f.calls.at(-1)?.body.enabled,false);
+  } finally { await f.close(); }
 });

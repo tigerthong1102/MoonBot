@@ -162,6 +162,8 @@ const __APP_VERSION__: string;
         report(id: string, result: { text: string } | { status: "done" | "failed" | "unavailable" }): Promise<void>;
       };
       personalAccount?: {
+        friendCode?(sender: string, locale: string): Promise<string | null>;
+        inviteFriend?(sender: string, email: string, lang: string): Promise<number>;
         discovery?(body: unknown): Promise<unknown>;
         browser?: {
           open(code?: string): Promise<void>;

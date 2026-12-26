@@ -1,4 +1,8 @@
-const styles = `
+import dashboardText from "./referral-dashboard.json" with { type: "json" };
+import { referralPanel, referralStyles } from "./referral-panel.ts";
+import referralText from "./referral-text.json" with { type: "json" };
+
+const styles = referralStyles + `
 :root {
   color-scheme: light dark;
   --bg: #f5f6f8;
@@ -301,6 +305,10 @@ input:focus {
 }
 `;
 
+const refCopy = JSON.stringify(Object.fromEntries(Object.entries(dashboardText)
+  .map(([id, text]) => [id, [text.dashboard, text.notice]]))).replaceAll("<", "\\u003c");
+const refLabels = JSON.stringify(Object.fromEntries(Object.entries(referralText)
+  .map(([id, text]) => [id, text.refLabel]))).replaceAll("<", "\\u003c");
 const script = String.raw`
 const root = document.getElementById("content"),
   status = document.getElementById("status"),
@@ -316,6 +324,44 @@ let page = "login",
   security = {},
   setup = null,
   recoveryCodes = [];
+const refLabels = ${refLabels};
+const invitation = new URLSearchParams(location.hash.slice(1));
+const refCopy = ${refCopy};
+let referralLabels;
+let referralLocale = invitation.get("referrals");
+if (!Object.hasOwn(refCopy,referralLocale) || invitation.has("code") || invitation.has("ref")) referralLocale = "";
+if (referralLocale) {
+  returnPage = "referrals";
+  if (["vi","en"].includes(referralLocale)) lang=referralLocale;
+}
+const pendingInvite = "startupbot.pending-invitation";
+const validRef = value => typeof value === "string" && /^[a-f0-9]{24}$/.test(value);
+let ref = "";
+function rememberRef(value) {
+  ref = validRef(value) ? value : "";
+  try {
+    if (!ref) sessionStorage.removeItem(pendingInvite);
+    else sessionStorage.setItem(pendingInvite, JSON.stringify({
+      ref, locale: invitation.get("lang"), expires: Date.now() + 30 * 60 * 1000,
+    }));
+  } catch {}
+}
+if (location.hash) {
+  rememberRef(invitation.has("code") ? "" : invitation.get("ref"));
+} else {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(pendingInvite) || "null");
+    if (validRef(saved?.ref) && Number.isFinite(saved.expires) && saved.expires > Date.now()) {
+      ref = saved.ref;
+      if (Object.hasOwn(refLabels, saved.locale)) invitation.set("lang", saved.locale);
+    } else rememberRef("");
+  } catch { rememberRef(""); }
+}
+if (ref) {
+  page = "signup";
+  const requested = invitation.get("lang");
+  if (requested === "vi" || requested === "en") lang = requested;
+}
 const fragmentCode =
   new URLSearchParams(location.hash.slice(1)).get("code") || "";
 const deviceStorageKey = "startupbot.pending-device";
@@ -366,6 +412,7 @@ function current(epoch) {
   if (epoch !== viewEpoch) throw staleOperation;
 }
 function go(next) {
+  if (next !== "signup" && next !== "signupCode") rememberRef("");
   viewEpoch++;
   page = next;
   status.textContent = "";
@@ -557,6 +604,7 @@ async function signed() {
         "Phiên đã kết thúc. Hãy đăng nhập lại.",
       ),
     );
+  rememberRef("");
   const accountSecurity = await api("/api/auth/security");
   user = me.user;
   security = accountSecurity;
@@ -591,6 +639,7 @@ function protection(panel) {
       "Bảo vệ mức 3/3 · Đã bật xác minh hai bước. Hãy giữ mã khôi phục ở nơi an toàn."));
   }
 }
+${referralPanel}
 function render() {
   document.documentElement.lang = lang;
   langButton.textContent = lang === "vi" ? "English" : "Tiếng Việt";
@@ -646,16 +695,28 @@ function render() {
       t("Send email code", "Gửi mã qua email"),
       async (d) => {
         email = d.email;
+        rememberRef(signup ? (d.ref || "").trim().toLowerCase() : "");
         await api(
           signup || legacy
             ? "/api/auth/email-otp/send-verification-otp"
             : "/api/auth/email-otp/request-password-reset",
-          signup || legacy ? { email, type: "sign-in" } : { email },
+          signup || legacy ? { email, type: "sign-in", ...(ref && {ref}) } : { email },
         );
         go(signup || legacy ? "signupCode" : "resetCode");
       },
     );
     emailField(f);
+    if (signup && ref) {
+      const locale = invitation.get("lang");
+      const label = Object.hasOwn(refLabels, locale) ? refLabels[locale] : refLabels[lang];
+      const referral = field(f, label, "ref", "text",
+        { required: false, autocomplete: "off", maxlength: "24", pattern: "[a-fA-F0-9]{24}" });
+      referral.value = ref;
+      const info = el("p",refCopy[Object.hasOwn(refCopy,locale) ? locale : lang][1],"muted");
+      f.append(info);
+      referral.addEventListener("input",()=>{ info.hidden=!referral.value.trim(); });
+      referral.addEventListener("input", () => rememberRef(referral.value.trim().toLowerCase()));
+    }
     finish(p, f, end);
     links(p, [[t("Back to sign in", "Quay lại đăng nhập"), () => go("login")]]);
   } else if (page === "signupCode" || page === "resetCode") {
@@ -680,6 +741,7 @@ function render() {
             return;
           }
           await api("/api/auth/sign-in/email-otp", {
+            ...(ref && {ref}),
             email,
             otp: d.code,
             password: d.password,
@@ -836,11 +898,14 @@ function render() {
     p.append(el("h2", t("Device request expired", "Yêu cầu thiết bị đã hết hạn")));
     note(p, t("Return to StartupBot and start a new device request.", "Quay lại StartupBot và tạo yêu cầu thiết bị mới."));
     back(p);
+  } else if (page === "referrals") {
+    void referrals(p);
   } else if (page === "account") {
     p.append(
       el("h2", t("Account", "Tài khoản")),
       el("p", user?.email || "", "muted"),
     );
+    p.append(button(refCopy[referralLocale || lang][0],()=>go("referrals")));
     protection(p);
     if (!security.twoFactorEnabled && security.hasPassword)
       note(p, t("Add an authenticator to protect your account and save your recovery codes.",
@@ -1194,6 +1259,7 @@ langButton.onclick = () => {
   const values = [...root.querySelectorAll("form")].map(f =>
     [...f.querySelectorAll("input")].map(i => [i.name, i.value]));
   viewEpoch++;
+  referralLocale = "";
   lang = lang === "vi" ? "en" : "vi";
   render();
   const forms = [...root.querySelectorAll("form")];
@@ -1209,6 +1275,16 @@ langButton.onclick = () => {
   }
 };
 async function init() {
+  if (ref && invitation.get("ref") === ref && navigator.doNotTrack !== "1" && !navigator.globalPrivacyControl) {
+    const code = ref;
+    function visit() {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange",visit);
+      if (code === ref) void api("/v1/referrals",{action:"visit",code},false).catch(()=>{});
+    }
+    document.addEventListener("visibilitychange",visit);
+    visit();
+  }
   try {
     const session = await api("/api/auth/get-session");
     if (session?.user) {

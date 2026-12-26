@@ -8155,6 +8155,7 @@
   "personalInbox.withdraw": "Bu e-posta adresine gönderilen daveti geri çek",
   "personalInbox.you": "Siz",
   "personalInbox.yourEmail": "E-posta adresiniz",
+  "friendInvite.menu": "Arkadaşlarını davet et",
   "personalInbox.emailSubject": "StartupBot sohbet daveti",
   "personalInbox.emailIntro": "{sender} sizi StartupBot’ta sohbet etmeye davet etti.",
   "personalInbox.emailOpen": "Daveti görüntülemek için {url} bağlantısını açın ve bu e-posta adresini 7 gün içinde doğrulayın.",

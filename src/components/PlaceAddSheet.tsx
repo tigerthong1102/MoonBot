@@ -73,11 +73,15 @@ function pairingText(message: string, fields: Record<string, string>) {
   </span>;
 }
 
+export function PairAgainTitle({ name }: { name: string }) {
+  return pairingText(t("servers.pairAgainTitle"), { name });
+}
+
 /** Connect to another computer: a link, or an address with the pairing code typed apart (a code pasted alone is moved to its
  * field). Main looks the address up as the person types and connects only to the server it found, opening that server's
  * own /pair page with the code. `connect`: a server of theirs that signed in with their account, not connected yet. */
 export function OwnServerLink({ onBack, onConnected, connect = null, start = null, inline = false, aside = null, expect = null, excludeAddresses = [] }: { onBack: (() => void) | null; onConnected: () => void; connect?: { name: string } | null;
-  start?: { address: string; locked: boolean; title: string } | null;
+  start?: { address: string; locked: boolean; title?: string } | null;
   /** In a page that gives it its own heading (Settings → Devices): no sheet padding, heading or other-computer hint. */
   inline?: boolean;
   /** Beside Connect: the page's own way out (Cancel). */
@@ -185,7 +189,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
   const codeOnlyHint = movedCode && !address.trim();
   return <form data-place-add={connect ? "connect-server" : "own-server"} onSubmit={(event) => void submit(event)} className={cn("flex flex-col gap-4", !inline && "px-[30px] pb-[26px] pt-7")}>
     {onBack && <div><BackLink label={t("rail.back")} onClick={onBack} /></div>}
-    {!inline && <Heading title={connect ? pairingText(t("rail.connectTitle"), { name: connect.name }) : start?.title ?? t("connect.otherTitle")} sub={t(connect ? "connect.signedInLede" : "connect.lede")} />}
+    {!inline && <Heading title={connect ? pairingText(t("rail.connectTitle"), { name: connect.name }) : expect && start?.locked ? <PairAgainTitle name={expect} /> : start?.title ?? t("connect.otherTitle")} sub={t(connect ? "connect.signedInLede" : "connect.lede")} />}
     <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink">{t("connect.address")}
       <input data-autofocus={start?.locked ? undefined : true} data-own-server-link dir="ltr" value={address} disabled={busy} readOnly={start?.locked === true} onChange={(event) => { if (!start?.locked) typeAddress(event.target.value, (event.nativeEvent as InputEvent).inputType === "insertFromPaste"); }}
         autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} aria-invalid={(Boolean(shownProblem) && !codeProblem) || undefined}

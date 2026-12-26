@@ -1,10 +1,9 @@
 // Modified for StartupBot; original copyright and license retained.
 pluginManagement {
     repositories {
-        maven("https://maven-central.storage-download.googleapis.com/maven2/") {
-            content { includeGroupByRegex("org[.]jetbrains[.]kotlin([.].*)?") }
-        }
         google()
+        // Maven Central can return HTTP 429 for the Android Gradle plugin's transitive dependencies on hosted runners.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
         gradlePluginPortal()
     }

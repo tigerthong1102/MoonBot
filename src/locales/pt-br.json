@@ -1,4 +1,5 @@
 {
+  "imessage.ownerOnly": "Somente o proprietário do bot pode gerenciar as mensagens. Abra o StartupBot no computador do proprietário e selecione um bot que pertença a você.",
   "sms.title": "Caixa de entrada de SMS",
   "sms.subtitle": "Receba neste Mac mensagens de texto dos números convidados.",
   "sms.setup": "Use a mesma Conta Apple no iPhone e neste Mac. Ative o Encaminhamento de Mensagens de Texto para este Mac ou ative o Mensagens no iCloud nos dois dispositivos. Nos Ajustes do Sistema do Mac, conceda ao StartupBot Acesso Total ao Disco.",

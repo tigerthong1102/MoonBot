@@ -1,4 +1,5 @@
 {
+  "imessage.ownerOnly": "Only the bot owner can manage messaging. Open StartupBot on the owner’s computer and select a bot you own.",
   "sms.title": "SMS inbox",
   "sms.subtitle": "Receive texts from invited phone numbers on this Mac.",
   "sms.setup": "Use the same Apple Account on the iPhone and this Mac. Enable Text Message Forwarding to this Mac or turn on Messages in iCloud on both devices. Allow StartupBot Full Disk Access in Mac System Settings.",

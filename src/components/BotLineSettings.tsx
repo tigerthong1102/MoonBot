@@ -51,8 +51,11 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
       try {
         const result = await api<LineState>(path, { signal: abort.signal, background: true });
         if (rev === seq.current && !abort.signal.aborted) setState(result);
-      } catch {
-        if (rev === seq.current && !abort.signal.aborted) { setState(undefined); reset(); setNotice(t("line.failed")); }
+      } catch (error) {
+        if (rev === seq.current && !abort.signal.aborted) {
+          setState(undefined); clearSender();
+          setNotice(t(error instanceof ApiError && error.status === 403 ? "imessage.ownerOnly" : "line.failed"));
+        }
       } finally { reading = false; }
     }
     void refresh();
@@ -80,6 +83,9 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
     } catch (err) {
       if (controller.signal.aborted) return;
       const reason = err instanceof ApiError ? err.body?.error : undefined;
+      if (err instanceof ApiError && err.status === 403 && reason !== "billing") {
+        setState(undefined); clearSender(); setNotice(t("imessage.ownerOnly")); return;
+      }
       setNotice(t(reason === "not_linked" ? "imessage.notLinked" : reason === "model" ? "imessage.model" :
         reason === "inventory" ? "line.inventory" : reason === "busy" ? "line.busy" : reason === "wait" ? "line.wait" : "line.failed"));
       setPaid(false);

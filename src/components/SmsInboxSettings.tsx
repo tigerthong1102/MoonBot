@@ -12,7 +12,7 @@ type Action = { action: "sms-check" | "sms-close" } |
   { action: "sms-open"; destination: string; senders: string[]; accept: typeof TEXTING_TERMS; consent: true };
 
 function SmsAccess({ path, busy }: { path: string; busy: boolean }) {
-  const [result, setResult] = useState<"ready" | "unavailable" | "unsupported" | "checking">();
+  const [result, setResult] = useState<"ready" | "unavailable" | "unsupported" | "checking" | "denied">();
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   async function inspect() {
@@ -24,14 +24,14 @@ function SmsAccess({ path, busy }: { path: string; busy: boolean }) {
       const { access } = await api<{ access: string }>(path, { method: "POST", signal: controller.signal,
         headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "sms-access" }) });
       if (!controller.signal.aborted) setResult(access === "ready" || access === "unsupported" ? access : "unavailable");
-    } catch { if (!controller.signal.aborted) setResult("unavailable"); }
+    } catch (error) { if (!controller.signal.aborted) setResult(error instanceof ApiError && error.status === 403 ? "denied" : "unavailable"); }
     finally { if (request.current === controller) request.current = null; }
   }
   return <div className="flex flex-wrap items-center gap-2">
     <button type="button" className="ui-button" disabled={busy || result === "checking"} onClick={() => void inspect()}>
       {t("sms.checkAccess")}</button>
     {result && <span role="status" className="text-ink-secondary">
-      {t(result === "ready" ? "sms.accessReady" : result === "unsupported" ? "sms.unsupported" :
+      {t(result === "denied" ? "imessage.ownerOnly" : result === "ready" ? "sms.accessReady" : result === "unsupported" ? "sms.unsupported" :
         result === "checking" ? "settings.customThemes.loading" : "sms.access")}</span>}
   </div>;
 }
@@ -138,7 +138,8 @@ function SmsPanel({ path }: { path: string }) {
   function showError(error: unknown) {
     const denied = error instanceof ApiError && [401, 403, 404].includes(error.status);
     setState(previous => denied ? undefined : previous ? { ...previous, peers: [], messages: [] } : previous);
-    setNotice(t(error instanceof ApiError && error.body?.error === "messages_access" ? "sms.access" : "sms.error"));
+    setNotice(t(error instanceof ApiError && error.status === 403 ? "imessage.ownerOnly" :
+      error instanceof ApiError && error.body?.error === "messages_access" ? "sms.access" : "sms.error"));
   }
   const refresh = useCallback(async () => {
     if (document.hidden || read.current || write.current) return;

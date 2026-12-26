@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { afterEach, expect, it, vi } from "vitest";
-import { firstMessage } from "./first-cli.ts";
+import { firstMessage, firstMessageRefusal } from "./first-cli.ts";
 import { messagingOwnerHome } from "./owner-workspace.ts";
 import { firstMessageProgram, type FirstRequest } from "./first-message.ts";
 
@@ -117,4 +117,18 @@ it("checks the open composer without clicking it and submits to the pinned accou
   f.field.AXValue = null;
   expect(f.run()).toBe("submitted");
   expect(f.send).toHaveBeenCalledExactlyOnceWith(payload.text, { to: f.recipient });
+});
+
+it("guides existing conversations to a verified preview without creating a review or dispatching", async () => {
+  const { dir } = fixture();
+  const call = vi.fn(async () => { throw new Error("mac_route_existing"); });
+  const message = await firstMessage(["review"], payload, dir, call).catch(firstMessageRefusal);
+  expect(message).toContain("Show recent chats");
+  expect(message).toContain("Verify the existing conversation and recipients");
+  expect(message).not.toContain("mac_route_");
+  expect(message).not.toContain(payload.to);
+  expect(firstMessageRefusal(new Error(payload.text))).not.toContain(payload.text);
+  expect(call).toHaveBeenCalledTimes(1);
+  expect(call).toHaveBeenCalledWith({ ...payload, mode: "review" });
+  expect(readdirSync(dir)).toEqual([]);
 });

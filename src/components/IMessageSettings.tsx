@@ -36,18 +36,25 @@ export function IMessageSettings({ bot }: Props) {
   const stats = responseTimes(history);
   const matches = (value: string, search: string) => value.toLowerCase().includes(search.toLowerCase().trim());
 
+  function denyAccess() {
+    request.current?.abort();
+    clear();
+    setFilter(""); setReview(undefined); setState({}); setTermsAccepted(false); setDenied(true);
+  }
   useEffect(() => {
+    let refreshing = false;
     const controller = new AbortController();
     const refresh = async () => {
-      if (request.current) return;
+      if (request.current || refreshing) return;
+      refreshing = true;
       try {
         const result = await api<IMessageState>(path, { signal: controller.signal, background: true });
         if (!controller.signal.aborted && !request.current) { setState(result); setFailed(false); setDenied(false); }
       } catch (error) {
         if (controller.signal.aborted) return;
         setFailed(true);
-        if (error instanceof ApiError && error.status === 403) { clear(); setReview(undefined); setState({}); setTermsAccepted(false); setDenied(true); }
-      }
+        if (error instanceof ApiError && error.status === 403) return denyAccess();
+      } finally { refreshing = false; }
     };
     void refresh();
     const timer = session || open ? setInterval(() => void refresh(), 5000) : undefined;
@@ -108,7 +115,7 @@ export function IMessageSettings({ bot }: Props) {
       if (abort.signal.aborted) return;
       const code = error instanceof ApiError ? error.body?.error : undefined;
       const uncertain = code === "uncertain" || (action === "send" && !code);
-      if (error instanceof ApiError && error.status === 403) { clear(); setReview(undefined); setState({}); setTermsAccepted(false); setDenied(true); }
+      if (error instanceof ApiError && error.status === 403) return denyAccess();
       setNotice(t(code === "automation" ? "imessage.automation" : code === "messages_access" ? "imessage.access" :
         uncertain ? "imessage.uncertain" : "imessage.error"));
       if (uncertain) setDraft("");
@@ -127,11 +134,11 @@ export function IMessageSettings({ bot }: Props) {
       if (busy) return;
       clear(); setReview(undefined); setFilter(""); setTermsAccepted(false); setOpen(!open);
     }}>
-    {open && denied && <p role="status" className="px-4 pb-4 text-[13px]">{t("imessage.error")}</p>}
+    {open && denied && <p role="status" className="px-4 pb-4 text-[13px]">{t("imessage.ownerOnly")}</p>}
     {open && !denied && <section className="flex flex-col gap-3 px-4 pb-4 pt-3 text-[13px] leading-[18px] text-ink">
       <p className="text-ink-secondary">{t("imessage.setup")}</p>
       {!session && !selected && !busy && <IMessageLinkForm path={path} links={state.links ?? []}
-        accepted={termsAccepted} onAccept={acceptTerms}
+        accepted={termsAccepted} onAccept={acceptTerms} onDenied={denyAccess}
         onUpdate={result => { setState(result); clear(); setReview(undefined); }} />}
       {session && <div className="flex flex-wrap items-center gap-2">
         <p className="min-w-0 flex-1 break-words"><bdi dir="ltr">{session.members.join(", ")}</bdi> · {session.provider} · {session.model}</p>

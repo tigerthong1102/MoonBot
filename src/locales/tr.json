@@ -1,4 +1,5 @@
 {
+  "imessage.ownerOnly": "Mesajları yalnızca botun sahibi yönetebilir. Bot sahibinin bilgisayarında StartupBot’u açın ve size ait bir bot seçin.",
   "imessage.number": "Telefon numaranız nedir?",
   "imessage.apple": "Apple Kimliğinizin e-posta adresi nedir?",
   "imessage.country": "Ülke kodu",

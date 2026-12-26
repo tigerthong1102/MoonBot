@@ -1,4 +1,5 @@
 {
+  "imessage.ownerOnly": "Nur der Bot-Inhaber kann Nachrichten verwalten. Öffne StartupBot auf dem Computer des Inhabers und wähle einen eigenen Bot aus.",
   "imessage.number": "Wie lautet deine Telefonnummer?",
   "imessage.apple": "Wie lautet die E-Mail-Adresse deiner Apple-ID?",
   "imessage.country": "Ländervorwahl",

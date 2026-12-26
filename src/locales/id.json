@@ -1,4 +1,5 @@
 {
+  "imessage.ownerOnly": "Hanya pemilik bot yang dapat mengelola pesan. Buka StartupBot di komputer pemilik dan pilih bot milik Anda.",
   "imessage.number": "Berapa nomor telepon Anda?",
   "imessage.apple": "Apa alamat email ID Apple Anda?",
   "imessage.country": "Kode negara",

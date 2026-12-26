@@ -3,7 +3,7 @@ import { act, createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { loadLocale, setLocale, t } from "@/lib/i18n";
-import { api } from "@/state/api";
+import { api, ApiError } from "@/state/api";
 import { IMessageLinkForm } from "./IMessageLinkForm";
 import { IMessageSettings } from "./IMessageSettings";
 vi.mock("@/state/api", async load => ({ ...await load<object>(), api: vi.fn() }));
@@ -116,3 +116,39 @@ it.each([["vi", "+84", "0912345678", "+84912345678"], ["en", "+39", "0212345678"
       expect(posted[3]).toEqual({ action: "verify", id: "challenge" });
     } finally { await act(async () => root.unmount()); setLocale("en"); }
   });
+
+it.each(["desktop_owner_required", "unavailable"])("explains an owner restriction without exposing controls for %s", async error => {
+  const host = document.createElement("div"), root = createRoot(host);
+  vi.mocked(api).mockReset().mockRejectedValue(new ApiError("Private diagnostic", 403, { error }));
+  try {
+    await act(async () => root.render(createElement(IMessageSettings, { bot: { id: "bot", threadId: "thread", name: "Test" } })));
+    await act(async () => host.querySelector("button")!.click());
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(t("imessage.ownerOnly"));
+    expect(host.textContent).toContain("Only the bot owner");
+    expect(host.textContent).toContain("select a bot you own");
+    expect(host.textContent).not.toContain(t("imessage.error"));
+    expect(host.textContent).not.toContain("Private diagnostic");
+    expect(host.querySelectorAll("input, textarea, a")).toHaveLength(0);
+    expect(vi.mocked(api).mock.calls.every(([, init]) => !init?.body)).toBe(true);
+  } finally { await act(async () => root.unmount()); }
+});
+
+it("clears linked addresses and consent when an owner loses access during review", async () => {
+  const host = document.createElement("div"), root = createRoot(host);
+  vi.mocked(api).mockReset().mockImplementation(async (_, init) => {
+    if (init?.body) throw new ApiError("Forbidden", 403, { error: "unavailable" });
+    return { links: [{ address: "person@example.test", destination: "bot@example.test" }] };
+  });
+  try {
+    await act(async () => root.render(createElement(IMessageSettings, { bot: { id: "bot", threadId: "thread", name: "Test" } })));
+    await act(async () => host.querySelector("button")!.click());
+    expect(host.textContent).toContain("person@example.test");
+    await act(async () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    const review = [...host.querySelectorAll("button")].find(b => b.textContent?.includes("Show recent chats"));
+    await act(async () => review!.click());
+    expect(host.textContent).toContain(t("imessage.ownerOnly"));
+    expect(host.textContent).not.toContain("person@example.test");
+    expect(host.querySelector("input")).toBeNull();
+    expect(vi.mocked(api).mock.calls.filter(([, init]) => init?.body)).toHaveLength(1);
+  } finally { await act(async () => root.unmount()); }
+});

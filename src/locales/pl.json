@@ -1,4 +1,5 @@
 {
+  "imessage.ownerOnly": "Tylko właściciel bota może zarządzać wiadomościami. Otwórz StartupBot na komputerze właściciela i wybierz bota, którego jesteś właścicielem.",
   "imessage.number": "Jaki jest Twój numer telefonu?",
   "imessage.apple": "Jaki jest adres e-mail Twojego Apple ID?",
   "imessage.country": "Numer kierunkowy kraju",

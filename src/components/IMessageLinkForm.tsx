@@ -17,8 +17,8 @@ export function IMessageTermsConsent({ accepted, onAccept, disabled }: Consent &
   </label>;
 }
 
-export function IMessageLinkForm({ path, links, onUpdate, accepted, onAccept }: Consent & {
-  path: string; links: IMessageLink[]; onUpdate(state: IMessageState): void;
+export function IMessageLinkForm({ path, links, onUpdate, accepted, onAccept, onDenied }: Consent & {
+  path: string; links: IMessageLink[]; onUpdate(state: IMessageState): void; onDenied?(): void;
 }) {
   const vi = activeLocale() === "vi";
   const [apple, setApple] = useState(false);
@@ -65,6 +65,7 @@ export function IMessageLinkForm({ path, links, onUpdate, accepted, onAccept }: 
       }
     } catch (error) {
       if (controller.signal.aborted) return;
+      if (error instanceof ApiError && error.status === 403 && onDenied) return onDenied();
       const code = error instanceof ApiError ? error.body?.error : undefined;
       setNotice(t(code === "first_contact" ? "imessage.first" : code === "wait" ? "imessage.wait" :
         code === "cancelled" ? "imessage.cancelled" : code === "automation" ? "imessage.automation" :

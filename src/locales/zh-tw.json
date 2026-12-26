@@ -1,4 +1,5 @@
 {
+  "imessage.ownerOnly": "只有機器人擁有者可以管理訊息。請在擁有者的電腦上開啟 StartupBot，然後選擇您擁有的機器人。",
   "imessage.number": "你的電話號碼是什麼？",
   "imessage.apple": "你的 Apple ID 電子郵件地址是什麼？",
   "imessage.country": "國家或地區代碼",

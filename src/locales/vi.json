@@ -1,4 +1,5 @@
 {
+  "imessage.ownerOnly": "Chỉ chủ sở hữu bot mới có thể quản lý tin nhắn. Hãy mở StartupBot trên máy tính của chủ sở hữu và chọn bot của bạn.",
   "sms.title": "Hộp thư SMS",
   "sms.subtitle": "Nhận SMS từ các số điện thoại được mời trên máy Mac này.",
   "sms.setup": "Dùng cùng một Tài khoản Apple trên iPhone và máy Mac này. Bật Chuyển tiếp tin nhắn văn bản đến máy Mac hoặc bật Tin nhắn trong iCloud trên cả hai thiết bị. Trong Cài đặt hệ thống của Mac, cấp cho StartupBot quyền Truy cập toàn bộ ổ đĩa.",

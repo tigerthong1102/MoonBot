@@ -1,4 +1,5 @@
 {
+  "imessage.ownerOnly": "メッセージを管理できるのはボットの所有者だけです。所有者のコンピュータで StartupBot を開き、ご自身が所有するボットを選択してください。",
   "imessage.number": "電話番号を入力してください",
   "imessage.apple": "Apple IDのメールアドレスを入力してください",
   "imessage.country": "国番号",

@@ -50,6 +50,18 @@ export async function firstMessage(args: string[], data: unknown, dir: string,
   return { state: "uncertain", review: token };
 }
 
+export function firstMessageRefusal(error: unknown): string {
+  if (error instanceof Error && error.message === "mac_route_existing") {
+    return "First contact blocked because a conversation already exists. Check Messages for prior delivery. " +
+      "In StartupBot on the owner’s Mac, open Settings → Account → Messaging → iMessage and choose Show recent chats. " +
+      "Verify the existing conversation and recipients before previewing a message. Do not repeat the first-contact command.";
+  }
+  if (error instanceof Error && error.message === "mac_route_layout") {
+    return "Focus the empty iMessage field after the address resolves and leave the iMessage settings window open.";
+  }
+  return "Message refused. Check the sender, empty iMessage composer, prior claims, permissions and review.";
+}
+
 export async function runFirstMessageCli(args: string[]) {
   if (args.length === 1 && args[0] === "--help") {
     console.log("startupbot imessage review | send --review UUID\nRead one JSON message with from, to and text on stdin. See docs/verification/texting.md.");
@@ -73,12 +85,7 @@ export async function runFirstMessageCli(args: string[]) {
     console.log(JSON.stringify(result));
     return result.state === "uncertain" ? 1 : 0;
   } catch (error) {
-    if (error instanceof Error && /^mac_route_(account|identity|existing|layout|windows|sender|destination|process)$/.test(error.message)) {
-      console.error(error.message === "mac_route_layout"
-        ? "Focus the empty iMessage field after the address resolves and leave the iMessage settings window open."
-        : error.message);
-    }
-    console.error("Message refused. Check the sender, empty iMessage composer, prior claims, permissions and review.");
+    console.error(firstMessageRefusal(error));
     return 1;
   }
 }

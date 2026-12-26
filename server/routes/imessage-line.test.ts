@@ -214,6 +214,23 @@ it("does not dispatch if permission changes during generation", async () => {
   expect(f.client.reply).not.toHaveBeenCalled();
 }, 10000);
 
+it("revokes the reply if owner access changes during the provider preflight", async () => {
+  const f = await fixture();
+  await f.arm();
+  const post = vi.fn();
+  f.client.reply.mockImplementationOnce(async (_line, _item, _text, _key, _signal, _fallback, beforeSend) => {
+    f.revoke();
+    beforeSend?.();
+    post();
+    return { status: "accepted", messageId: "late" };
+  });
+  f.items.push({ id: "late", from: peer, text: "Hello", spaceId: "chat", at: Date.now() });
+  f.wake();
+  await vi.waitFor(() => expect(f.ended()).toBe(true), { timeout: 4500 });
+  expect(f.client.reply).toHaveBeenCalledOnce();
+  expect(post).not.toHaveBeenCalled();
+}, 10000);
+
 it("automatically assigns approved dedicated numbers to separate bots without purchasing or using unrelated lines", async () => {
   const second = "+12025550112";
   const f = await fixture(true, new Set([number, second]));

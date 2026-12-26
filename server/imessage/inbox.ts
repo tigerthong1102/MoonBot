@@ -115,6 +115,8 @@ export function messagesInbox(file = join(homedir(), "Library/Messages/chat.db")
       } catch { /* The WAL need not exist at session start. */ }
       watchFile(wal, { persistent: false, interval: 180 }, changed);
       signal.addEventListener("abort", () => unwatchFile(wal, changed), { once: true });
+      // A commit can land after the cursor read but before the watchers establish their baseline.
+      changed();
     },
     watermark: () => read(lastMessageRow),
     recent: () => read(db => {

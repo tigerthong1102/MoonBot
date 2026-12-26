@@ -311,6 +311,16 @@ describe("Photon iMessage Beta transport (offline)", () => {
     expect(f.posts).toEqual([{ path: "/messages", key: "reply-key", body: { senderId: f.agent.id, spaceId: f.space.id, parentMessageId: f.inbound.id,
       content: { type: "text", format: "plain", text: "Verified reply" } } }]);
   });
+  it("rechecks the session after the final provider read and before posting", async () => {
+    const f = fixture();
+    const revoked = vi.fn(() => {
+      expect(f.queries.at(-1)?.pathname).toMatch(/\/platforms\/resources\//);
+      throw new Error("revoked");
+    });
+    await expect(f.client.reply(f.line, f.expected, "Answer", "key", undefined, false, revoked)).rejects.toThrow("revoked");
+    expect(revoked).toHaveBeenCalledOnce();
+    expect(f.posts).toHaveLength(0);
+  });
   it("reads a delayed receipt only in the same verified conversation without another send", async () => {
     const f = fixture("shared", phone);
     const read = () => f.client.delivery(f.line, phone, f.space.id, f.sent.id, new AbortController().signal, false);

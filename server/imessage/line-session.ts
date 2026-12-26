@@ -93,8 +93,10 @@ export function lineSession(client: PhotonClient, binding: VerifiedPeer, model: 
       const key = createHash("sha256").update("startupbot-reply-v1:" + item.id).digest("hex");
       signal.throwIfAborted();
       guard();
-      sending = true;
-      const result = await client.reply(line, item, body, key, signal, fallback);
+      const result = await client.reply(line, item, body, key, signal, fallback, () => {
+        guard();
+        sending = true;
+      });
       if (result.status === "failed") throw new Error("undelivered");
       status.lastReply = result.status === "delivered" ? "delivered" : "accepted";
       pending = status.lastReply === "delivered" ? undefined : { id: result.messageId, due: Date.now() + 3000, checks: 0 };

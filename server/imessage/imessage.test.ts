@@ -80,6 +80,22 @@ describe("Mac Messages · synthetic WAL", () => {
     expect(links.outbound(grant)).toBeUndefined();
   });
 
+  it("picks up a commit between the initial cursor and subscribing to the WAL", async () => {
+    vi.useFakeTimers();
+    const { inbox, texting, direct, binding, add, send } = fixture();
+    const subscribe = inbox.listen;
+    inbox.listen = (wake, signal) => {
+      add(1, "First message");
+      subscribe(wake, signal);
+    };
+    texting.start(direct, "account", binding);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(send).toHaveBeenCalledOnce();
+    expect(binding.reply.mock.calls[0]![0]).toContain("First message");
+    await texting.poll();
+    expect(send).toHaveBeenCalledOnce();
+  });
+
   it("wakes on WAL changes without touching any UI or sending twice", async () => {
     const { texting, direct, binding, add, send, db } = fixture();
     texting.start(direct, "account", binding);

@@ -198,7 +198,8 @@ export function photonMessageOperations(http: PhotonHttp, lines: ReturnType<type
       return [...byId.values()].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     },
 
-    async reply(line: PhotonLine, expected: PhotonIncoming, text: string, key: string, signal?: AbortSignal, allowFallback = false): Promise<PhotonReceipt> {
+    async reply(line: PhotonLine, expected: PhotonIncoming, text: string, key: string, signal?: AbortSignal, allowFallback = false,
+        beforeSend?: () => void): Promise<PhotonReceipt> {
       if (typeof key !== "string" || !/^[A-Za-z0-9._:-]{1,200}$/.test(key) || !plain(text) || text.length > 1600) return rejectPhoton("photon_reply_invalid");
       const { optedAt } = await lines.current(line, signal);
       if (optedAt === null) return rejectPhoton("photon_opt_in_required");
@@ -213,6 +214,8 @@ export function photonMessageOperations(http: PhotonHttp, lines: ReturnType<type
       if ((await lines.current(line, signal)).optedAt !== optedAt) return rejectPhoton("photon_line_changed");
       const carrierConsent = line.kind === "dedicated" && !found.item.from.includes("@") && allowFallback === true;
       signal?.throwIfAborted();
+      // The local grant can change while the provider revalidates this conversation.
+      beforeSend?.();
       try {
         const result = await http.request("/messages", { key, signal, status: [202], body: {
           spaceId: m.space.id, senderId: m.receivedBy.id, parentMessageId: id, content: { type: "text", format: "plain", text },

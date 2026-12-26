@@ -2,7 +2,7 @@
   "imessage.prepare": "In Messages, leave iMessage settings and an empty chat with one recipient open. Enter both numbers with + and the country code.",
   "imessage.existing": "A conversation already exists. Check delivery in Messages and choose Show recent chats.",
   "imessage.accessReady": "Messages is readable. No message content was read.",
-  "line.awaitingFirst": "Photon is still waiting for the first iMessage from this address. On iPhone, check Settings → Apps → Messages → Send & Receive and the sender for new conversations. If you already sent the code, verify again without resending.",
+  "line.awaitingFirst": "Photon is still waiting for the first iMessage from this address. In iOS Settings → Apps → Messages → Send & Receive, check the sender for new conversations. If you already sent the code, verify again without resending.",
   "line.proofMissing": "StartupBot hasn’t received a matching code. Delivered in Messages doesn’t confirm pairing. Check the sending number or email and the bot number, then verify again without resending.",
   "line.accepted": "Last reply accepted by Photon. Delivery unconfirmed.",
   "line.delivered": "Photon confirmed delivery of the last reply.",

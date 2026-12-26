@@ -227,18 +227,24 @@ export function createControlPlaneClient({
   timeoutSignal = (milliseconds) => AbortSignal.timeout(milliseconds),
   timeoutMs = 15_000,
   healthTimeoutMs = 3_000,
+  referralKey,
+  inviteGatewayKey,
 }) {
   const origin = normalizeControlPlaneURL(baseURL);
   if (!origin) throw new ControlPlaneError("control_plane_unavailable");
 
   const request = async (
     path,
-    { method = "GET", token, body, idempotencyKey, allowEmpty = false, deadlineMs = timeoutMs, mailLanguage, referral = false } = {},
+    { method = "GET", token, body, idempotencyKey, allowEmpty = false, deadlineMs = timeoutMs, mailLanguage, referral = false, invitePeer } = {},
   ) => {
     const headers = new Headers({ accept: "application/json" });
     if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
     if (mailLanguage === "en" || mailLanguage === "vi") headers.set("x-inbox-language", mailLanguage);
-    if (referral) headers.set("x-startupbot-referral", "1");
+    if (referral && referralKey) headers.set("x-startupbot-referral", referralKey);
+    if (inviteGatewayKey && invitePeer && path === "/v1/friend-invites") {
+      headers.set("x-startupbot-invite-gateway", inviteGatewayKey);
+      headers.set("x-startupbot-invite-peer", invitePeer);
+    }
     if (token) headers.set("authorization", `Bearer ${token}`);
     // Node's fetch sends `Sec-Fetch-Mode: cors`, which Better Auth 1.7 treats as a browser request needing a trusted Origin.
     // Send the validated origin to endpoints requiring it, rather than weakening the server's CSRF checks.
@@ -458,9 +464,9 @@ export function createControlPlaneClient({
       return payload;
     },
 
-    async inviteFriend(token, body) {
+    async inviteFriend(token, body, invitePeer) {
       if (!boundedSecret(token)) throw new ControlPlaneError("signed_out", 401);
-      const { response, payload } = await request("/v1/friend-invites", { method: "POST", token, body });
+      const { response, payload } = await request("/v1/friend-invites", { method: "POST", token, body, invitePeer });
       if (response.status !== 202 || payload.accepted !== true) throw new ControlPlaneError("invalid_response");
     },
 

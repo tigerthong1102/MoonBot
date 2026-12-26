@@ -1,4 +1,4 @@
-import { expireReferrals, referralProfile } from "./referrals";
+import { expireReferrals, referralProfile, serviceKey, type InviteEnv } from "./referrals";
 import { inviteFriend, stopFriendInvites } from "./friend-invites";
 import { renewBrowserGrant } from "./browser-lifetime";
 import { accountSession, createAuth } from "../control-plane/src/auth";
@@ -17,7 +17,7 @@ const methods = new Map([
 
 export default {
   async scheduled(_event: ScheduledController, env: Env) { await expireReferrals(env.DB); await expireDiscovery(env.DB); await refreshBrief(env.DB); },
-  async fetch(input: Request, env: Env & { NEWS_PUBLIC?: Fetcher; BLOG_PUBLIC?: Fetcher }, ctx: ExecutionContext): Promise<Response> {
+  async fetch(input: Request, env: InviteEnv & { NEWS_PUBLIC?: Fetcher; BLOG_PUBLIC?: Fetcher }, ctx: ExecutionContext): Promise<Response> {
     try {
       if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) return errorResponse(503,"account_unavailable");
       const url = new URL(input.url);
@@ -37,7 +37,7 @@ export default {
       const language = req.headers.get("x-inbox-language") === "en" ? "en" : "vi";
       const auth = createAuth(env,ctx,{authBaseURL:url.origin,allowedOrigins:new Set([url.origin]),emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot",language);
       if (url.pathname === "/v1/friend-invites" || url.pathname === "/v1/friend-referral")
-        return await inviteFriend(req, env, auth, url.pathname === "/v1/friend-referral");
+        return await inviteFriend(req, env, auth, ctx, url.pathname === "/v1/friend-referral");
       const extension = await handleExtension(req,env,auth);
       if (extension) return extension;
       const security = await handleSecurity(req,env,auth,ctx);
@@ -60,7 +60,7 @@ export default {
         if (!session) return errorResponse(401,"unauthorized");
         await renewBrowserGrant(req, env.DB, auth, session);
         const {id,email,name,emailVerified} = session.user;
-        const referral = emailVerified && req.headers.get("x-startupbot-referral") === "1"
+        const referral = emailVerified && serviceKey(env.STARTUPBOT_REFERRAL_SERVICE_KEY, req.headers.get("x-startupbot-referral"))
           ? await referralProfile(env, id) : undefined;
         return json({user:{id,email,name,emailVerified}, ...(referral && {referral})});
       }

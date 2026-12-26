@@ -12,7 +12,7 @@ const send = vi.fn(), close = vi.fn(), openExternal = vi.fn();
 let root: Root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("ogb", { personalAccount: { inviteFriend: send }, openExternal });
+  vi.stubGlobal("ogb", { personalAccount: { inviteFriend: send, friendCode: async () => "bc".repeat(12) }, openExternal });
   setLocale("en");
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
@@ -26,8 +26,8 @@ afterEach(() => {
   setLocale("en");
 });
 
-function show(email: string | null = sender) {
-  act(() => root.render(createElement(FriendInviteDialog, { sender: email, close })));
+async function show(email: string | null = sender) {
+  await act(async () => root.render(createElement(FriendInviteDialog, { sender: email, close })));
   const input = document.querySelector("input")!;
   const submit = document.querySelector<HTMLButtonElement>('[type="submit"]')!;
   const type = (value: string) => act(() => {
@@ -39,7 +39,7 @@ function show(email: string | null = sender) {
 
 it("focuses the field, disables empty, invalid and self addresses and sends once", async () => {
   await loadLocale("vi");
-  const { input, submit, type } = show();
+  const { input, submit, type } = await show();
   expect(document.activeElement).toBe(input);
   expect(submit.disabled).toBe(true);
   for (const address of ["not an address", "a@example.test,b@example.test", sender.toUpperCase()]) {
@@ -63,7 +63,7 @@ it("focuses the field, disables empty, invalid and self addresses and sends once
 
 it.each([401, 429, 503])("keeps the address after %i and never falls back to a second send", async status => {
   send.mockResolvedValueOnce(status);
-  const { input, submit, type } = show();
+  const { input, submit, type } = await show();
   type("person@example.test");
   await act(async () => submit.click());
   expect(input.value).toBe("person@example.test");
@@ -76,7 +76,7 @@ it.each([401, 429, 503])("keeps the address after %i and never falls back to a s
 
 it("opens a localized one-address draft without pretending it was sent", async () => {
   await loadLocale("vi");
-  const { submit, type } = show(null);
+  const { submit, type } = await show(null);
   type("a+b@example.test");
   await act(async () => submit.click());
   const url = new URL(openExternal.mock.calls[0][0]);
@@ -109,7 +109,7 @@ const button = (label: string) => [...document.querySelectorAll("button")].find(
 
 it("uses the current app language and keeps an optional globe choice while typing", async () => {
   await loadLocale("vi");
-  const { type, submit, input } = show();
+  const { type, submit, input } = await show();
   const picker = document.querySelector<HTMLSelectElement>("select[name=recipientLanguage]")!;
   expect(picker.closest("header")).toBeTruthy();
   expect(input.nextElementSibling).toBe(submit);
@@ -136,7 +136,7 @@ it("uses the current app language and keeps an optional globe choice while typin
 
 it("keeps the action in interface reading order and the email itself left-to-right", async () => {
   await loadLocale("fa");
-  const { input, submit } = show();
+  const { input, submit } = await show();
   selectLanguage("en");
   expect(input.dir).toBe("ltr");
   expect(submit.parentElement?.dir).toBe("rtl");
@@ -145,7 +145,7 @@ it("keeps the action in interface reading order and the email itself left-to-rig
 
 it("sends in the selected language without showing the email body in the dialog", async () => {
   send.mockResolvedValueOnce(202);
-  const { submit, type } = show();
+  const { submit, type } = await show();
   type("friend@example.test");
   selectLanguage("ps");
   expect(document.querySelector('option[value="ps"]')?.getAttribute("dir")).toBe("rtl");
@@ -168,7 +168,7 @@ it("uses the same browser session on app.startupbot.ai for the referral link and
   bindBrowserSession("friends-test");
   try {
     await loadLocale("vi");
-    const { type, submit } = show();
+    const { type, submit } = await show();
     await act(async () => {});
     await act(async () => button(inviteEdition("vi").strings.copy).click());
     expect(copy).toHaveBeenCalledWith("https://app.startupbot.ai/invite/" + code + "/vi");
@@ -191,8 +191,7 @@ it("copies only the verified public referral link in the selected language", asy
   const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
   const friendCode = vi.fn().mockResolvedValue("abcd1234abcd1234abcd1234");
   vi.stubGlobal("ogb", { personalAccount: { inviteFriend: send, friendCode }, openExternal });
-  show();
-  await act(async () => {});
+  await show();
   selectLanguage("vi");
   await act(async () => button("Zalo").click());
   expect(friendCode).toHaveBeenCalledWith(sender);
@@ -201,7 +200,7 @@ it("copies only the verified public referral link in the selected language", asy
 
 it("keeps sharing separate from email, prioritizes Zalo and opens only public links", async () => {
   const copyText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
-  const { type } = show(null);
+  const { type } = await show(null);
   type("private@example.test");
   selectLanguage("vi");
   expect(document.querySelector("bdi")!.textContent).toBe("Zalo");
@@ -223,7 +222,7 @@ it("uses the system share sheet without sending on cancellation", async () => {
   const share = vi.fn().mockRejectedValue(new DOMException("Canceled", "AbortError"));
   Object.defineProperty(navigator, "share", { value: share, configurable: true });
   try {
-    show().type("friend@example.test");
+    (await show(null)).type("friend@example.test");
     selectLanguage("ko");
     await act(async () => button("KakaoTalk").click());
     expect(share).toHaveBeenCalledExactlyOnceWith({ text: expect.stringContaining(friendDownloadUrl("ko")) });
@@ -232,4 +231,15 @@ it("uses the system share sheet without sending on cancellation", async () => {
   } finally {
     Reflect.deleteProperty(navigator, "share");
   }
+});
+
+it("keeps signed-in shares unavailable until a failed code lookup succeeds on retry", async () => {
+  const friendCode = vi.fn().mockRejectedValueOnce(Error("offline")).mockResolvedValue("ab".repeat(12));
+  vi.stubGlobal("ogb", { personalAccount: { inviteFriend: send, friendCode }, openExternal });
+  await show();
+  expect(document.body.textContent).not.toContain(inviteEdition("en").strings.copy);
+  expect(document.querySelector("bdi")).toBeNull();
+  await act(async () => button("Retry").click());
+  expect(friendCode).toHaveBeenCalledTimes(2);
+  expect(button(inviteEdition("en").strings.copy)).toBeTruthy();
 });

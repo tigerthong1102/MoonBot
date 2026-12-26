@@ -322,8 +322,29 @@ let page = "login",
   recoveryCodes = [];
 const refLabels = ${refLabels};
 const invitation = new URLSearchParams(location.hash.slice(1));
-let ref = invitation.get("ref") || "";
-if (!/^[a-f0-9]{24}$/.test(ref) || invitation.has("code")) ref = "";
+const pendingInvite = "startupbot.pending-invitation";
+const validRef = value => typeof value === "string" && /^[a-f0-9]{24}$/.test(value);
+let ref = "";
+function rememberRef(value) {
+  ref = validRef(value) ? value : "";
+  try {
+    if (!ref) sessionStorage.removeItem(pendingInvite);
+    else sessionStorage.setItem(pendingInvite, JSON.stringify({
+      ref, locale: invitation.get("lang"), expires: Date.now() + 30 * 60 * 1000,
+    }));
+  } catch {}
+}
+if (location.hash) {
+  rememberRef(invitation.has("code") ? "" : invitation.get("ref"));
+} else {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(pendingInvite) || "null");
+    if (validRef(saved?.ref) && Number.isFinite(saved.expires) && saved.expires > Date.now()) {
+      ref = saved.ref;
+      if (Object.hasOwn(refLabels, saved.locale)) invitation.set("lang", saved.locale);
+    } else rememberRef("");
+  } catch { rememberRef(""); }
+}
 if (ref) {
   page = "signup";
   const requested = invitation.get("lang");
@@ -379,6 +400,7 @@ function current(epoch) {
   if (epoch !== viewEpoch) throw staleOperation;
 }
 function go(next) {
+  if (next !== "signup" && next !== "signupCode") rememberRef("");
   viewEpoch++;
   page = next;
   status.textContent = "";
@@ -570,8 +592,8 @@ async function signed() {
         "Phiên đã kết thúc. Hãy đăng nhập lại.",
       ),
     );
+  rememberRef("");
   const accountSecurity = await api("/api/auth/security");
-  ref = "";
   user = me.user;
   security = accountSecurity;
   setup = null;
@@ -660,7 +682,7 @@ function render() {
       t("Send email code", "Gửi mã qua email"),
       async (d) => {
         email = d.email;
-        ref = signup ? (d.ref || "").trim().toLowerCase() : "";
+        rememberRef(signup ? (d.ref || "").trim().toLowerCase() : "");
         await api(
           signup || legacy
             ? "/api/auth/email-otp/send-verification-otp"
@@ -674,8 +696,10 @@ function render() {
     if (signup && ref) {
       const locale = invitation.get("lang");
       const label = Object.hasOwn(refLabels, locale) ? refLabels[locale] : refLabels[lang];
-      field(f, label, "ref", "text",
-        { required: false, autocomplete: "off", maxlength: "24", pattern: "[a-fA-F0-9]{24}" }).value = ref;
+      const referral = field(f, label, "ref", "text",
+        { required: false, autocomplete: "off", maxlength: "24", pattern: "[a-fA-F0-9]{24}" });
+      referral.value = ref;
+      referral.addEventListener("input", () => rememberRef(referral.value.trim().toLowerCase()));
     }
     finish(p, f, end);
     links(p, [[t("Back to sign in", "Quay lại đăng nhập"), () => go("login")]]);

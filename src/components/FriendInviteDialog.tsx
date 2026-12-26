@@ -4,7 +4,7 @@ import { friendAddress, friendDownloadUrl, friendLink, friendInviteResult, invit
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { openExternalLink } from "@/lib/app-links";
 import { useCopyFeedback } from "@/lib/copy-text";
-import { activeLocale, isolateLtr } from "@/lib/i18n";
+import { activeLocale, isolateLtr, t as translate } from "@/lib/i18n";
 import { serverFetch } from "@/lib/relay-server";
 import { InviteSharing } from "./InviteSharing";
 import { Layer } from "./Layer";
@@ -129,16 +129,22 @@ async function loadCode(sender: string) {
 
 function Sharing({ lang, sender }: { lang: string; sender: string | null }) {
   const supported = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" || !!window.ogb?.personalAccount?.friendCode;
-  const [code, setCode] = useState<string | null | undefined>(sender && supported ? undefined : null);
+  const [attempt, retry] = useState(0);
+  const [code, setCode] = useState<string | null | undefined>(sender ? undefined : null);
   useEffect(() => {
-    if (!sender || !supported) return;
+    if (!sender) return;
     let disposed = false;
     void loadCode(sender).catch(() => null).then(value => {
       if (!disposed) setCode(typeof value === "string" ? value : null);
     });
     return () => { disposed = true; };
-  }, [sender, supported]);
+  }, [sender, attempt]);
   if (code === undefined) return null;
+  if (sender && (!supported || !code || !/^[a-f0-9]{24}$/.test(code))) return <>
+    <p role="status" className="text-[13px] text-ink-secondary">{inviteEdition(activeLocale()).strings.failed}</p>
+    <button type="button" className="ui-button ui-button-ghost ui-button-pill self-center"
+      onClick={() => { setCode(undefined); retry(n => n + 1); }}>{translate("settings.profile.retry")}</button>
+  </>;
   const link = friendLink(lang, code);
   return <>
     <CopyLink key={"copy-" + link} link={link} />

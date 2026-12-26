@@ -105,14 +105,18 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
     var address by remember { mutableStateOf("") }
     var sender by remember(connectionId) { mutableStateOf<String?>(null) }
     var referral by remember(connectionId) { mutableStateOf<String?>(null) }
-    var loading by remember { mutableStateOf(true) }
+    var loading by remember(connectionId) { mutableStateOf(true) }
+    var attempt by remember(connectionId) { mutableIntStateOf(0) }
+    val failedLookup = connectionId != null && !loading && referral == null
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf("") }
     val guard = remember(connectionId) { connectionId?.let { session.mobileDraftGuard(it) } }
-    LaunchedEffect(connectionId) {
+    LaunchedEffect(connectionId, attempt) {
         val profile = connectionId?.let { session.mobileAccountRequest(it) { client -> client.invitationProfile() } }
-        sender = profile?.sender
-        referral = profile?.code
+        if (profile != null && Invitation.valid(profile.sender) && ui.link(profile.code) != ui.download) {
+            sender = profile.sender
+            referral = profile.code
+        }
         loading = false
     }
     val email = address.trim().lowercase()
@@ -124,7 +128,7 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
     }
     fun identify(key: String, value: String) = ui[key].replace("{email}", "\u2066$value\u2069")
     fun submit() {
-        if (busy || result.isNotEmpty() || !Invitation.valid(email) || error.isNotEmpty()) return
+        if (loading || failedLookup || busy || result.isNotEmpty() || !Invitation.valid(email) || error.isNotEmpty()) return
         val from = sender
         if (from == null || connectionId == null) {
             val path = "mailto:" + Uri.encode(email, "@") + "?subject=" + Uri.encode(letter["draftSubject"]) +
@@ -206,7 +210,7 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                             CircularProgressIndicator(Modifier.size(32.dp))
                         } else {
                             Button(
-                                onClick = ::submit, enabled = canMail && error.isEmpty() && result.isEmpty(),
+                                onClick = ::submit, enabled = !failedLookup && canMail && error.isEmpty() && result.isEmpty(),
                                 modifier = Modifier.widthIn(max = 104.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             ) {
@@ -218,7 +222,10 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                     else if (result.isNotEmpty()) Text(ui[result])
                     HorizontalDivider()
-                    if (!loading) ShareInvitation(letter, ui, referral)
+                    if (failedLookup) {
+                        Text(ui["failed"])
+                        TextButton(onClick = { loading = true; attempt++ }) { Text(context.getString(R.string.ui_retry)) }
+                    } else if (!loading) ShareInvitation(letter, ui, referral)
                 }
             }
         },

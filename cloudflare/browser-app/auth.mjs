@@ -196,6 +196,7 @@ export async function authorize(request, env, dispatch) {
     const data = await readBody(request, 1024);
     if (!data) return fail(400, "Invalid request");
     try {
+      if (!await browserBinding(env, auth, auth.id)) return ended();
       const res = await account("/v1/friend-invites", data, auth.token);
       if (res.status === 202 && (await res.json())?.accepted === true) return json({accepted:true}, 202);
       return fail([400,401,403,429].includes(res.status) ? res.status : 503, "Invitation unavailable");

@@ -1,3 +1,10 @@
+-- Match verified pre-existing mailboxes without scanning the user table on signup.
+CREATE INDEX sb_friend_verified_mail ON "user"(
+  CASE WHEN lower(substr(email,instr(email,'@')+1)) IN ('gmail.com','googlemail.com')
+    THEN replace(lower(substr(email,1,min(instr(email||'+','+'),instr(email,'@'))-1)),'.','')||'@gmail.com'
+    ELSE lower(email) END
+) WHERE emailVerified=1;
+
 -- A retired public code must never identify a different person.
 CREATE TABLE sb_friend_codes (
   code TEXT PRIMARY KEY NOT NULL CHECK(length(code)=24 AND code NOT GLOB '*[^0-9a-f]*'),

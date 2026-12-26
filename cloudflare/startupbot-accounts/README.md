@@ -141,6 +141,15 @@ Deploy the browser /invite/ redirect first, then the account service, billing,
 mobile gateway and clients. Verify the old issuer handles unknown fragments as
 a regular account page during the transition. The proxy and gateway forward the authenticated account to the
 same issuer. The mobile client checks the active account before sending.
+Configure two independent random secrets of at least 32 characters per environment.
+Share STARTUPBOT_REFERRAL_SERVICE_KEY only between the account Worker and Billing.
+Share STARTUPBOT_INVITE_GATEWAY_KEY only between the Worker and mobile gateway.
+Keep both out of browser and app builds, logs and metrics. The gateway uses a keyed
+digest of the client IP. With a reverse proxy, set promotionProxy to 127.0.0.1
+and have that loopback proxy overwrite X-Real-IP with the actual client address.
+Without a valid gateway secret the Worker limits the connecting IP, which could
+be shared by all phones. Test independent client buckets before rollout.
+
 Rolling back the clients first preserves the opt-out links. Retain the stop
 endpoint and the suppression table for previously delivered mail.
 
@@ -158,7 +167,9 @@ the repository root with the pinned dependencies and OpenSSL installed.
 The smoke uses disposable D1 data, two email-code signups, the desktop
 account client, a loopback SMTP server with STARTTLS, MIME parsing, replies
 in both directions and duplicate checks. It never delivers external mail.
-On staging use two controlled mailboxes to check provider acceptance,
+Only the production issuer exposes share codes for the app.startupbot.ai redirect.
+Other issuers link directly to their own signup page in email and disable public
+link lookup. On staging use two controlled mailboxes to check provider acceptance,
 placement, replies and opt-out separately before enabling public delivery.
 
 ### Referral attribution and private reporting
@@ -170,6 +181,8 @@ their verified sender address and public code from POST /v1/friend-referral.
 The share URL is https://app.startupbot.ai/invite/{code}/{language}. The web
 Worker redirects only to the account issuer, with the optional code in the
 fragment. A recipient may clear the code before requesting their email OTP.
+The signup tab keeps the code for up to 30 minutes across reloads. Clearing
+the field, leaving signup or signing in removes it.
 The issuer binds the code to that OTP and conditionally attributes the new
 user in the same batch that spends the OTP and creates the verified account.
 

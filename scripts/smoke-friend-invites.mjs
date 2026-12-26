@@ -14,6 +14,7 @@ const requirePlane = createRequire(new URL("../cloudflare/control-plane/package.
 const { unstable_splitSqlQuery: statements } = requirePlane("wrangler");
 const { Miniflare, convertV4MiniflareOptions } = createRequire(requirePlane.resolve("wrangler"))("miniflare");
 const origin = "https://accounts.example.test";
+const serviceKey = randomBytes(32).toString("hex");
 const from = "no-reply@startupbot.invalid";
 const alice = "alice@example.test", bob = "bob@example.test";
 const script = (await build({
@@ -78,13 +79,13 @@ async function signup(worker, email, name = "", ref) {
   }));
   assert.equal((await account.profile()).email, email);
   const me = await worker.dispatchFetch(origin + "/v1/me", {
-    headers: { authorization: "Bearer " + res.headers.get("set-auth-token"), "x-startupbot-referral": "1" },
+    headers: { authorization: "Bearer " + res.headers.get("set-auth-token"), "x-startupbot-referral": serviceKey },
   });
   assert.equal(me.status, 200);
   return { account, ...await me.json() };
 }
 
-async function exchange(account, sender, to, lang) {
+async function exchange(account, sender, to, lang, code) {
   assert.equal(await account.inviteFriend(sender, to, lang), 202);
   const message = await receive(to);
   assert.equal(message.replyTo.value[0].address, sender);
@@ -98,10 +99,11 @@ async function exchange(account, sender, to, lang) {
     assert.equal(attachment.content.subarray(0,4).toString("hex"), "89504e47");
     assert.ok(message.html.includes("cid:" + attachment.cid));
   }
-  const code = await account.friendCode(sender);
+  assert.equal(await account.friendCode(sender), null);
   assert.match(code, /^[a-f0-9]{24}$/);
   for (const part of [message.text, message.html]) {
-    assert.ok(part.includes("https://app.startupbot.ai/invite/" + code + "/" + lang));
+    assert.ok(part.replaceAll("&amp;", "&").includes(origin + "/account#ref=" + code + "&lang=" + lang));
+    assert.ok(!part.includes("https://app.startupbot.ai/invite/"));
     assert.ok(part.includes("https://app.startupbot.ai/"));
     assert.ok(part.includes("https://apps.apple.com/app/startupbot/id6846740770"));
     assert.ok(part.includes(lang === "vi" ? "Tham gia StartupBot" : "Join StartupBot"));
@@ -125,7 +127,7 @@ let worker;
 try {
   worker = new Miniflare(convertV4MiniflareOptions({
     host: "127.0.0.1", cf: false, modules: true, script, compatibilityDate: "2026-08-18", compatibilityFlags: ["nodejs_compat"],
-    bindings: { BETTER_AUTH_URL: origin, EMAIL_FROM: from, BETTER_AUTH_SECRET: randomBytes(32).toString("hex"), STARTUPBOT_REQUIRE_PASSWORD: "on" },
+    bindings: { STARTUPBOT_REFERRAL_SERVICE_KEY: serviceKey, BETTER_AUTH_URL: origin, EMAIL_FROM: from, BETTER_AUTH_SECRET: randomBytes(32).toString("hex"), STARTUPBOT_REQUIRE_PASSWORD: "on" },
     d1Databases: ["DB"], serviceBindings: { MAILBOX: transport },
   }));
   const db = await worker.getD1Database("DB");
@@ -137,9 +139,9 @@ try {
     }
   }
   const first = await signup(worker, alice, "Payroll");
-  const ref = await exchange(first.account, alice, bob, "vi");
+  const ref = await exchange(first.account, alice, bob, "vi", first.referral.code);
   const second = await signup(worker, bob, "", ref);
-  const reverse = await exchange(second.account, bob, alice, "en");
+  const reverse = await exchange(second.account, bob, alice, "en", second.referral.code);
   assert.notEqual(ref, reverse);
   const joins = await db.prepare("SELECT j.code,c.code AS buyer,matchedMail FROM sb_friend_joins j JOIN sb_friend_codes c ON c.owner=j.buyer").all();
   assert.deepEqual(joins.results, [{ code:ref, buyer:reverse, matchedMail:1 }]);

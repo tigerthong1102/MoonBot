@@ -72,7 +72,7 @@ async function fixture(
     body: Record<string, string>,
   ) => { status?: number; data: unknown } | Promise<{ status?: number; data: unknown }>,
   fragment = "",
-  options: { savedDevice?: string } = {},
+  options: { savedDevice?: string; savedInvite?: string } = {},
 ) {
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
@@ -94,6 +94,7 @@ async function fixture(
     });
   }) as typeof window.fetch;
   const html = await accountPage().text();
+  if (options.savedInvite) window.sessionStorage.setItem("startupbot.pending-invitation", options.savedInvite);
   if (options.savedDevice) window.sessionStorage.setItem("startupbot.pending-device", options.savedDevice);
   const script = html.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1];
   window.document.write(html.replace(/<script[^>]*>[\s\S]*?<\/script>/, ""));
@@ -436,6 +437,30 @@ test("an app.startupbot.ai referral pre-fills a removable code and never approve
       assert.equal(requests.length, 2);
       for (const call of requests) assert.equal(call.body.ref, keep ? ref : undefined);
       assert.equal(f.calls.some(c => c.path.includes("device")), false);
+    } finally { await f.close(); }
+  }
+});
+
+test("signup reload restores only an unexpired invitation and forgets it on removal, exit or device linking", async () => {
+  const ref = "34".repeat(12), key = "startupbot.pending-invitation";
+  const guest = () => ({ data: null });
+  const first = await fixture(guest, "#ref=" + ref + "&lang=vi");
+  await first.submit({ email: "guest@example.test", ref });
+  const savedInvite = first.window.sessionStorage.getItem(key)!;
+  assert.ok(savedInvite && !savedInvite.includes("guest@"));
+  await first.close();
+  for (const action of ["remove", "exit", "expired", "device"]) {
+    const saved = action === "expired" ? JSON.stringify({ ref, expires: Date.now() - 1 }) : savedInvite;
+    const f = await fixture(guest, action === "device" ? "#code=ABCDEF1234" : "", { savedInvite: saved });
+    try {
+      const input = f.window.document.querySelector('input[name="ref"]');
+      if (action === "remove" || action === "exit") {
+        assert.ok(input instanceof f.window.HTMLInputElement);
+        assert.equal(input.value, ref);
+        if (action === "exit") await f.click("Quay lại đăng nhập");
+        else { input.value = ""; input.dispatchEvent(new f.window.Event("input")); }
+      } else assert.equal(input, null);
+      assert.equal(f.window.sessionStorage.getItem(key), null);
     } finally { await f.close(); }
   }
 });

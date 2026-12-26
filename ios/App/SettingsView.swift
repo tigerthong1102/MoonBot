@@ -31,8 +31,10 @@ struct SettingsView: View {
             }
             if let ui = FriendInvitation.resolve(locale.identifier) {
                 NavigationLink {
-                    FriendInviteView(ui: ui, connectionID: session.isMobileAccount ? session.connection?.id : nil,
-                                     revision: session.clientRevision)
+                    FriendInviteView(ui: ui, connectionID: session.connection.flatMap { connection in
+                        session.isMobileAccount && AIPlanLink.matchesGateway(connection, origin: MobileChatButton.origin?.string)
+                            ? connection.id : nil
+                    }, revision: session.clientRevision)
                         .id(session.clientRevision)
                 } label: {
                     Label { Text(verbatim: ui["menu"]) } icon: { Image(systemName: "paperplane") }

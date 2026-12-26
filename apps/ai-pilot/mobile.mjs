@@ -72,7 +72,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const origin = new URL(settings.mobileOrigin);
   if (origin.origin !== settings.mobileOrigin || origin.protocol !== "https:") throw new Error("Invalid mobile HTTPS origin");
   const skin = !settings.commercialOnly && inboxSkinCSS(readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8"));
-  const accounts = createControlPlaneClient({ baseURL: settings.accountOrigin, fetchImpl: http });
+  const accounts = createControlPlaneClient({ baseURL: settings.accountOrigin, fetchImpl: http, inviteGatewayKey: settings.inviteGatewayKey });
   function accountIssuer() {
     const issuer = accounts.origin;
     if (!issuer.startsWith("https://") || /(^|\.)openmausbot\.com\.?$/i.test(new URL(issuer).hostname))
@@ -449,7 +449,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         }
         if (method !== "POST" || !body || body.sender !== user.email) throw new Fault(400, "invalid_request");
         try {
-          await accounts.inviteFriend(session.token, body);
+          await accounts.inviteFriend(session.token, body, settings.inviteBucket?.(req));
           requireCurrentSession();
           return json(202, { accepted: true });
         } catch (error) {
@@ -559,6 +559,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       }
     } catch (error) {
       if (!(error instanceof ControlPlaneError)) throw error;
+      if (path === "/api/friend-invites" && error.status === 404) throw new Fault(503, "invite_unavailable");
       if (path.startsWith("/mobile/sessions") && error.status === 403) throw new Fault(403, "reauthenticate");
       if (error.code === "session_not_found") throw new Fault(404, "session_not_found");
       if (error.status === 429) throw new Fault(429, "account_rate_limit");

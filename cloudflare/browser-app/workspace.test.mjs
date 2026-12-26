@@ -44,6 +44,7 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   let now=Date.now();
   t.mock.method(Date,"now",()=>now);
   const env={WORKSPACES:fixtureBindings(),WEB_SECRET:randomBytes(32).toString("base64"), LOGIN:{limit:()=>({success:true})}, MUTATE:{limit:()=>({success:true})}};
+  let sentMail=0;
   let verified=false,email="person@example.test";
   env.ACCOUNTS={fetch:async req=>{
     switch(new URL(req.url).pathname){
@@ -55,6 +56,7 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
         assert.deepEqual(await req.json(), {});
         return Response.json({ sender:email, code:"a".repeat(24), privateInfo:"hidden" });
       case "/v1/friend-invites":
+        sentMail++;
         assert.equal(req.headers.get("Authorization"), "Bearer fixture-credential");
         assert.deepEqual(await req.json(), {sender:email,email:"friend@example.test",lang:"en"});
         return Response.json({accepted:true,private:"internal"},{status:202});
@@ -100,7 +102,20 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   verified=false;
   assert.equal((await run("/api/auth/session",updated)).status,401);
   verified=true;
-  const removed=(await run("/api/auth/logout",updated,{},id)).headers.getSetCookie().filter(c=>c.includes("Max-Age=0"));
+  let logout;
+  const body=new ReadableStream({
+    async pull(controller) {
+      logout=await run("/api/auth/logout",updated,{},id);
+      controller.enqueue(new TextEncoder().encode(JSON.stringify(invite)));
+      controller.close();
+    }
+  }, {highWaterMark:0});
+  const pending=new Request(url("/api/web/friend-invites"),{
+    method:"POST",headers:{cookie:updated,origin:url("/").origin,"x-startupbot-session":id},body,duplex:"half"
+  });
+  assert.equal((await authorize(pending,env,()=>Response.json({}))).status,401);
+  assert.equal(sentMail,1);
+  const removed=logout.headers.getSetCookie().filter(c=>c.includes("Max-Age=0"));
   for(const old of [cookie,updated]) assert.equal((await run("/api/auth/session",old)).status,401);
   assert.deepEqual(removed.map(v=>v.split("=")[0]).sort(),[
     "__Host-sb-login","__Host-sb-web","__Host-sb-key","__Host-sb-openrouter","__Host-sb-apps","__Host-sb-app-link"

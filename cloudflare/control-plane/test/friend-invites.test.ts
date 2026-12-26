@@ -7,7 +7,10 @@ import { issueSession } from "../src/standalone-session";
 import { digest } from "../src/standalone-crypto";
 import type { TransactionalEmailSender } from "../src/email";
 
-const origin = env.BETTER_AUTH_URL;
+import { productionIssuer as origin } from "../../startupbot-accounts/referrals";
+
+const serviceKey = "a".repeat(48);
+const fixtureEnv = { ...env, BETTER_AUTH_URL:origin as Env["BETTER_AUTH_URL"], STARTUPBOT_REFERRAL_SERVICE_KEY:serviceKey, STARTUPBOT_INVITE_GATEWAY_KEY:"g".repeat(40) };
 const route = "/v1/friend-invites";
 const alice = "alice@example.test", bob = "bob@example.test";
 const outbox: Parameters<TransactionalEmailSender["send"]>[0][] = [];
@@ -20,7 +23,7 @@ beforeEach(async () => {
 
 async function login(email: string, name = "Hà Nguyễn") {
   const ctx = createExecutionContext();
-  const auth = createAuth(env, ctx, { authBaseURL: origin, allowedOrigins: new Set([origin]), emailFrom: env.EMAIL_FROM }, "test", "StartupBot");
+  const auth = createAuth(fixtureEnv, ctx, { authBaseURL: origin, allowedOrigins: new Set([origin]), emailFrom: env.EMAIL_FROM }, "test", "StartupBot");
   const { internalAdapter } = await auth.$context;
   const user = await internalAdapter.createUser({ email, emailVerified: true, name, image: null }, { method: "email-otp" });
   const response = await issueSession(new Request(origin), auth, user.id);
@@ -32,7 +35,7 @@ async function request(path: string, headers: Record<string, string>, body?: str
   const ctx = createExecutionContext();
   const response = await worker.fetch(new Request(origin + path, {
     method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", origin, ...headers }, body,
-  }), { ...env, EMAIL: mail }, ctx);
+  }), { ...fixtureEnv, EMAIL: mail }, ctx);
   await waitOnExecutionContext(ctx);
   return response;
 }
@@ -119,8 +122,8 @@ it("does not promise delivery or automatically repeat an ambiguous send", async 
   const { cookie } = await login(alice);
   const failing = { async send() { throw Error("private provider failure"); } } as unknown as Env["EMAIL"];
   const first = await request(route, { cookie }, JSON.stringify(invite), failing);
-  expect(first.status).toBe(503);
-  expect(await first.json()).toEqual({ error: "invite_unavailable" });
+  expect(first.status).toBe(202);
+  expect(await first.json()).toEqual({ accepted: true });
   expect((await request(route, { cookie }, JSON.stringify(invite))).status).toBe(429);
   expect(outbox).toHaveLength(0);
 });
@@ -152,7 +155,8 @@ it("shares one public code across clients and keeps attribution out of ordinary 
   expect((await request(path, {authorization}, JSON.stringify({sender:bob}))).status).toBe(400);
   expect((await request(path, {}, "{}")).status).toBe(401);
   expect(await (await request("/v1/me", {authorization})).json()).not.toHaveProperty("referral");
-  const me = await (await request("/v1/me", {authorization, "x-startupbot-referral":"1"})).json();
+  expect(await (await request("/v1/me", {authorization, "x-startupbot-referral":"1"})).json()).not.toHaveProperty("referral");
+  const me = await (await request("/v1/me", {authorization, "x-startupbot-referral":serviceKey})).json();
   expect(me).toHaveProperty("referral", { code: profile.code, invitedBy:null, joined:null, review:false });
   await request(route, { cookie }, JSON.stringify(invite));
   for (const part of [outbox[0].text, outbox[0].html]) {
@@ -179,5 +183,19 @@ it("normalizes Gmail aliases for self-invite limits and opt-out", async () => {
   expect((await request(link.pathname + link.search, {}, link.hash.slice(1))).status).toBe(200);
   await env.DB.prepare("DELETE FROM sb_auth_limit").run();
   expect((await send("friend@gmail.com")).status).toBe(202);
+  expect(outbox).toHaveLength(1);
+});
+
+it("only a trusted gateway can scope the IP limit to a mobile peer", async () => {
+  const { authorization } = await login(alice);
+  const ip = "192.0.2.99", peer = "1".repeat(64);
+  const bucket = await digest(env, "limit", "friend-ip", ip);
+  await env.DB.prepare("INSERT INTO sb_auth_limit VALUES (?,20,?)").bind(bucket, Date.now()+60000).run();
+  const headers = { authorization, "cf-connecting-ip":ip, "x-startupbot-invite-peer":peer };
+  const send = (key: string) => request(route, { ...headers, "x-startupbot-invite-gateway":key }, JSON.stringify(invite));
+  expect((await send("x".repeat(40))).status).toBe(429);
+  expect((await send(fixtureEnv.STARTUPBOT_INVITE_GATEWAY_KEY)).status).toBe(202);
+  const clientBucket = await digest(env, "limit", "friend-ip", "mobile:" + peer);
+  expect(await env.DB.prepare("SELECT attempts FROM sb_auth_limit WHERE bucket=?").bind(clientBucket).first("attempts")).toBe(1);
   expect(outbox).toHaveLength(1);
 });

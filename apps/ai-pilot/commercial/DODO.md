@@ -313,7 +313,10 @@ A future Stripe adapter can implement the hosted-billing.mjs interface for check
 
 The billing server asks the configured account issuer for referral metadata
 when verifying the current bearer for the account and checkout. Ignore any
-client-supplied affiliation. A signup claim reserves the same buyer slot as
+client-supplied affiliation. Configure STARTUPBOT_REFERRAL_SERVICE_KEY to match
+the private issuer secret before enabling the plan. When enrollment is active,
+a missing issuer decision postpones first checkout. A mobile trial does not
+consume a buyer's first paid period. A signup claim reserves the same buyer slot as
 a checkout referral. Existing attributions and buyers with earlier orders
 are never reassigned. Each payment can yield only one commission.
 

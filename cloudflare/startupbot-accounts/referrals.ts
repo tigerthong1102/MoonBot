@@ -1,4 +1,14 @@
-import { digest } from "../control-plane/src/standalone-crypto";
+import { constantTimeEqual, digest } from "../control-plane/src/standalone-crypto";
+
+export const productionIssuer: string = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev";
+export type InviteEnv = Env & {
+  STARTUPBOT_REFERRAL_SERVICE_KEY?: string;
+  STARTUPBOT_INVITE_GATEWAY_KEY?: string;
+};
+
+export function serviceKey(expected: string | undefined, received: string | null) {
+  return !!expected && expected.length >= 32 && !!received && constantTimeEqual(expected, received);
+}
 
 const day = 86_400_000;
 const codePattern = /^[a-f0-9]{24}$/;
@@ -47,8 +57,12 @@ export async function joinWrites(env: Env, req: Request, userId: string, email: 
           THEN 1 ELSE 0 END
       FROM sb_friend_codes c JOIN "user" u ON u.id=c.owner
       WHERE c.code=?7 AND u.id<>?1 AND u.emailVerified=1 AND u.email=?8
+      AND NOT EXISTS(SELECT 1 FROM "user" other WHERE other.id<>?1 AND other.emailVerified=1 AND
+        (CASE WHEN lower(substr(other.email,instr(other.email,'@')+1)) IN ('gmail.com','googlemail.com')
+         THEN replace(lower(substr(other.email,1,min(instr(other.email||'+','+'),instr(other.email,'@'))-1)),'.','')||'@gmail.com'
+         ELSE lower(other.email) END)=?10)
       AND NOT EXISTS(SELECT 1 FROM sb_friend_claims WHERE mailbox=?9 AND (buyer IS NOT NULL OR expires>?2))`)
-      .bind(userId, now, recipient, now - 30 * day, network, now - 3_600_000, ref, inviter.email, key),
+      .bind(userId, now, recipient, now - 30 * day, network, now - 3_600_000, ref, inviter.email, key, mailbox(email)),
     env.DB.prepare(`INSERT OR REPLACE INTO sb_friend_claims(mailbox,buyer)
       SELECT ?,? FROM sb_friend_joins WHERE buyer=?`).bind(key, userId, userId),
   ];

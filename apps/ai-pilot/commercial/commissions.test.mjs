@@ -282,3 +282,16 @@ test("ten independently cleared buyers only reach a disabled milestone and a rev
   s.freeze("friend00", "chargeback");
   assert.equal(friends.progress("affiliate").reached, false);
 });
+
+test("retirement excludes approved but unpaid commissions from payout", () => {
+  for (const owner of ["a", "affiliate"]) {
+    const { s, pay } = fixture();
+    s.referrals.friends.sync("affiliate", inviter, true);
+    s.referrals.friends.sync("a", referred, true);
+    pay("a");
+    s.run("UPDATE ai_commissions SET releaseAt=0");
+    s.referrals.approve("admin", "a0", true);
+    s.run("INSERT INTO account_deletions VALUES(?,?,?,?)", owner, "unique-id", "proof", Date.now());
+    assert.equal(s.get("SELECT state FROM ai_commissions WHERE payment='a0'").state, "withheld");
+  }
+});

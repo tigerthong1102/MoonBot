@@ -15,6 +15,9 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
       CHECK (invitedBy IS NULL OR invitedBy<>code));
     CREATE INDEX IF NOT EXISTS ai_friend_source ON ai_friend_profiles(invitedBy);
     CREATE TRIGGER IF NOT EXISTS ai_friend_retire AFTER INSERT ON account_deletions BEGIN
+      UPDATE ai_commissions SET state='withheld'
+        WHERE state IN ('pending','approved') AND payout IS NULL
+          AND (affiliate=NEW.owner OR payment IN (SELECT payment FROM grants WHERE owner=NEW.owner));
       DELETE FROM ai_friend_profiles WHERE owner=NEW.owner;
     END;
     CREATE VIEW IF NOT EXISTS ai_friend_conversions AS

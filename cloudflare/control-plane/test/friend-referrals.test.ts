@@ -38,6 +38,8 @@ it("keeps distinct candidates behind a shared gateway and expires the network si
 
 it("denies alias farming, code replacement and retired codes without denying registration", async () => {
   const {code} = await referralProfile(env,"inviter");
+  await start("organic", "original@gmail.com").run();
+  expect((await create("duplicate","or.iginal+1@googlemail.com",code)).invitedBy).toBeNull();
   const other = (await create("other","other@example.test",code)).code;
   expect((await create("self","s.ender+me@googlemail.com",code)).invitedBy).toBeNull();
   expect((await create("switch","switch@example.test",other,code)).invitedBy).toBeNull();

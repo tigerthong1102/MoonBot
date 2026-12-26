@@ -1878,6 +1878,10 @@ test("live Dodo referral attribution needs both merchant opt-in and a published 
   assert.equal((await closed.profile()).code, undefined);
   assert.equal((await closed.post("/referral", { code, version: 2 })).status, 403);
   const buyer = await login("buyer");
+  const unavailable = await buyer.post("/checkout", { plan: commercialPlans[0].id });
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).error, "identity_unavailable");
+  assert.equal(s.get("SELECT count(*) n FROM orders WHERE owner='buyer'").n, 0);
   assert.equal((await buyer.post("/referral", { code, version: 2 })).status, 200);
   assert.equal((await buyer.profile()).attributed, true);
   assert.equal((await buyer.post("/admin", { action: "commissionQueue", state: "pending" })).status, 403);

@@ -61,6 +61,13 @@ struct FriendInviteView: View {
     @State private var showSMS = false
     @State private var sending = false
     @State private var loading = true
+    @State private var attempt = 0
+    private var failedLookup: Bool { connectionID != nil && !loading && referral == nil }
+    private var trustedAccount: Bool {
+        guard let connection = session.connection, connection.id == connectionID,
+              session.clientRevision == revision, session.isMobileAccount else { return false }
+        return AIPlanLink.matchesGateway(connection, origin: MobileChatButton.origin?.string)
+    }
 
     private var letter: FriendInvitation {
         FriendInvitation.recipient(selection: selected, ui: ui)
@@ -90,18 +97,22 @@ struct FriendInviteView: View {
                 } else {
                     emailForm
                     Divider()
-                    if !loading { shareOptions }
+                    if failedLookup {
+                        Text(verbatim: ui["failed"])
+                        Button("Retry") { loading = true; attempt += 1 }
+                    } else if !loading { shareOptions }
                 }
             }.multilineTextAlignment(.center).padding()
         }
         .navigationTitle(Text(verbatim: ui["menu"])).navigationBarTitleDisplayMode(.inline)
-        .task {
-            defer { loading = false }
-            guard let connectionID, session.clientRevision == revision else { return }
+        .task(id: attempt) {
+            defer { if !Task.isCancelled { loading = false } }
+            guard let connectionID, trustedAccount else { return }
             let profile = try? await session.mobileAccountRequest(connectionID: connectionID) { try await $0.invitationProfile() }
-            guard !Task.isCancelled, session.clientRevision == revision else { return }
-            sender = profile?.sender
-            referral = profile?.code
+            guard !Task.isCancelled, trustedAccount, let profile, let code = profile.code,
+                  letter.link(code) != letter.download, FriendInvitation.valid(profile.sender) else { return }
+            sender = profile.sender
+            referral = code
         }
         .sheet(isPresented: $showSMS) { InviteSMS(message: letter.message(referral)) { failed in
             showSMS = false
@@ -152,7 +163,7 @@ struct FriendInviteView: View {
                 }
                 .buttonStyle(.borderedProminent).frame(minWidth: 44, maxWidth: 100, minHeight: 44)
                 .accessibilityIdentifier("friend-send")
-                .disabled(loading || sending || email.isEmpty || !validation.isEmpty || !response.isEmpty)
+                .disabled(loading || failedLookup || sending || email.isEmpty || !validation.isEmpty || !response.isEmpty)
             }
             if let sender { Text(verbatim: identifying("disclosure", sender)).font(.footnote).foregroundStyle(.secondary) }
             if !validation.isEmpty || !response.isEmpty {
@@ -195,7 +206,7 @@ struct FriendInviteView: View {
             openURL(destination) { accepted in response = accepted ? "finish" : "shareFailed" }
             return
         }
-        guard session.clientRevision == revision else { response = "signedOut"; return }
+        guard trustedAccount else { response = "signedOut"; return }
         do {
             try await session.mobileAccountRequest(connectionID: connectionID) {
                 try await $0.inviteFriend(sender: sender, email: email, lang: letter.id)

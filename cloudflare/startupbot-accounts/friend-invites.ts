@@ -1,6 +1,6 @@
 import { renderInvitation } from "../control-plane/src/invitation-template";
 import referralText from "./referral-text.json";
-import { mailbox, referralProfile } from "./referrals";
+import { mailbox, referralProfile, serviceKey, productionIssuer, type InviteEnv } from "./referrals";
 import { friendAddress, friendLink, inviteEdition } from "../../shared/friend-invite";
 import { accountSession, type ControlPlaneAuth } from "../control-plane/src/auth";
 import { errorResponse, json, readBoundedBody, readBoundedJSON } from "../control-plane/src/http";
@@ -22,14 +22,16 @@ async function invitation(env: Env, sender: string, to: string, recipient: strin
   const { hint, join } = referralText[lang];
   return {
     ...renderInvitation({
-      email: to, language: lang, subject, heading: subject, hint, action: join, open: friendLink(lang, code),
+      email: to, language: lang, subject, heading: subject, hint, action: join,
+      open: env.BETTER_AUTH_URL === productionIssuer ? friendLink(lang, code)
+        : env.BETTER_AUTH_URL + "/account#ref=" + code + "&lang=" + lang,
       stop: strings.stop, unsubscribe,
     }),
     replyTo: sender, from: { email: env.EMAIL_FROM, name: "StartupBot" },
   };
 }
 
-export async function inviteFriend(req: Request, env: Env, auth: ControlPlaneAuth, profileOnly = false) {
+export async function inviteFriend(req: Request, env: InviteEnv, auth: ControlPlaneAuth, ctx: ExecutionContext, profileOnly = false) {
   if (req.headers.get("origin") !== env.BETTER_AUTH_URL) return errorResponse(403, "origin_denied");
   const session = req.headers.has("authorization")
     ? await accountSession(req, auth)
@@ -38,6 +40,9 @@ export async function inviteFriend(req: Request, env: Env, auth: ControlPlaneAut
   const sender = friendAddress(session.user.email);
   const body = await readBoundedJSON(req, 1024);
   if (profileOnly) {
+    // Existing clients build public links on app.startupbot.ai. Never issue a
+    // shareable production link to a code that exists only on another issuer.
+    if (env.BETTER_AUTH_URL !== productionIssuer) return errorResponse(503, "invite_unavailable");
     if (!sender || !body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length)
       return errorResponse(400, "invalid_request");
     const { code } = await referralProfile(env, session.user.id);
@@ -50,23 +55,27 @@ export async function inviteFriend(req: Request, env: Env, auth: ControlPlaneAut
   if (!email || mailbox(email) === mailbox(sender) || typeof body.lang !== "string") return errorResponse(400, "invalid_request");
   const lang = inviteEdition(body.lang).id;
   await limit(env, "friend-sender", session.user.id, 5, 24 * hour);
-  await limit(env, "friend-ip", req.headers.get("cf-connecting-ip") ?? "local", 20, hour);
+  const peer = req.headers.get("x-startupbot-invite-peer");
+  const gateway = peer && /^[a-f0-9]{64}$/.test(peer) &&
+    serviceKey(env.STARTUPBOT_INVITE_GATEWAY_KEY, req.headers.get("x-startupbot-invite-gateway"));
+  await limit(env, "friend-ip", gateway ? "mobile:" + peer : req.headers.get("cf-connecting-ip") ?? "local", 20, hour);
   const recipient = await digest(env, "friend-recipient", mailbox(email));
   await limit(env, "friend-recipient", recipient, 1, 24 * hour);
   // A private opt-out must not disclose a recipient's preference to the sender.
   await limit(env, "friend-global", "daily", 50, 24 * hour);
-  const stopped = await env.DB.prepare("SELECT 1 FROM sb_friend_invite_stops WHERE recipient=?").bind(recipient).first();
-  if (!stopped) {
+  // The recipient reservation above is durable. Suppression and delivery
+  // outcomes are private, including provider timeouts. Never replay a send.
+  ctx.waitUntil((async () => {
     try {
+      if (await env.DB.prepare("SELECT 1 FROM sb_friend_invite_stops WHERE recipient=?").bind(recipient).first()) return;
       const { code } = await referralProfile(env, session.user.id);
       await env.EMAIL.send(await invitation(env, sender, email, recipient, lang, code));
       await env.DB.prepare("INSERT INTO sb_friend_mail(code,recipient,accepted) VALUES(?,?,?)")
         .bind(code, recipient, Date.now()).run();
     } catch {
-      // Keep the reservation when the provider may already have accepted the message.
-      return errorResponse(503, "invite_unavailable");
+      console.warn("friend_invite_delivery_unconfirmed");
     }
-  }
+  })());
   return json({ accepted: true }, 202);
 }
 

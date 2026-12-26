@@ -211,7 +211,10 @@ function dashboard(s, admin) {
 }
 export async function liveAccountServer(s, raw, env, ai, { client, http } = {}) {
   const { config, payments } = await prepareLiveAccount(s, raw, env, ai, http);
-  return { server: createAccount(s, config, payments, ai, client), payments, owners: config.owners };
+  const authority = client ?? createControlPlaneClient({
+    baseURL: config.accounts, referralKey: env.STARTUPBOT_REFERRAL_SERVICE_KEY,
+  });
+  return { server: createAccount(s, config, payments, ai, authority), payments, owners: config.owners };
 }
 
 export function invoiceDownloads() {
@@ -523,6 +526,11 @@ function createAccount(
         return;
       }
       const user = await authorize();
+      if (path === "/checkout" && live && owner !== config.admin && !user.referral &&
+          acceptingReferrals() && s.referrals.friends.invitationPolicy() &&
+          !s.get("SELECT 1 FROM opc_referrals WHERE buyer=?", owner) &&
+          !s.get("SELECT 1 FROM orders WHERE owner=? AND sku<>'mobile_trial'", owner))
+        throw new Fault(503, "identity_unavailable");
       if (owner !== config.admin && user.referral)
         s.referrals.friends.sync(owner, user.referral, acceptingReferrals());
       if (path === "/account") {

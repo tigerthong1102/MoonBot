@@ -66,6 +66,45 @@ final class ProfileClientTests: XCTestCase {
         super.tearDown()
     }
 
+    func testThreadFolderMoveWritesOnlyProjectIdAndExplicitNull() async throws {
+        ProfileRequestStub.responseBody = Data(#"{"task":{"threadId":"t1","projectId":"folder-1"},"bot":{"id":"b1"}}"#.utf8)
+        let moved = try await client.moveTaskFolder(botId: "b1", threadId: "t1", projectId: "folder-1")
+        XCTAssertTrue(moved)
+        XCTAssertEqual(ProfileRequestStub.capturedRequest?.httpMethod, "PATCH")
+        XCTAssertEqual(ProfileRequestStub.capturedRequest?.url?.path, "/api/bots/b1/tasks/t1")
+        let first = try XCTUnwrap(ProfileRequestStub.capturedBody)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: first) as? [String: String], ["projectId": "folder-1"])
+        ProfileRequestStub.responseBody = Data(#"{"task":{"threadId":"t1"},"bot":{"id":"b1"}}"#.utf8)
+        let unfiled = try await client.moveTaskFolder(botId: "b1", threadId: "t1", projectId: nil)
+        XCTAssertTrue(unfiled)
+        let second = try XCTUnwrap(ProfileRequestStub.capturedBody)
+        let unfile = try XCTUnwrap(JSONSerialization.jsonObject(with: second) as? [String: Any])
+        XCTAssertEqual(Set(unfile.keys), Set(["projectId"]))
+        XCTAssertTrue(unfile["projectId"] is NSNull)
+        ProfileRequestStub.responseBody = Data(#"{"task":{"threadId":"wrong","projectId":"folder-1"},"bot":{"id":"b1"}}"#.utf8)
+        let mismatched = try await client.moveTaskFolder(botId: "b1", threadId: "t1", projectId: "folder-1")
+        XCTAssertFalse(mismatched)
+        let standalone = CompanionClient(connection: Connection(name: "Mobile", host: "localhost", port: 8810,
+            serverEnvironmentId: "startupbot-mobile:http://localhost:8810"), token: "fixture", session: session)
+        ProfileRequestStub.capturedRequest = nil
+        do {
+            _ = try await standalone.moveTaskFolder(botId: "b1", threadId: "t1", projectId: "folder-1")
+            XCTFail("Standalone move must be refused before transport")
+        } catch {}
+        XCTAssertNil(ProfileRequestStub.capturedRequest)
+        let unpaired = CompanionClient(connection: Connection(name: "Mac", host: "localhost", port: 8810),
+            token: nil, session: session)
+        do {
+            _ = try await unpaired.moveTaskFolder(botId: "b1", threadId: "t1", projectId: "folder-1")
+            XCTFail("Unpaired move must be refused before transport")
+        } catch {}
+        XCTAssertNil(ProfileRequestStub.capturedRequest)
+        do {
+            _ = try await client.moveTaskFolder(botId: "../other", threadId: "t1", projectId: "folder-1")
+            XCTFail("Unexpected route accepted")
+        } catch {}
+    }
+
     func testProfilePatchPreservesServerLimitsWithoutClientTruncation() throws {
         let name = String(repeating: "n", count: 100)
         let title = String(repeating: "t", count: 200)

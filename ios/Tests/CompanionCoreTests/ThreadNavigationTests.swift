@@ -3,6 +3,37 @@ import XCTest
 @testable import CompanionCore
 
 final class ThreadNavigationTests: XCTestCase {
+    func testThreadFolderMovePolicyUsesCurrentSameBotVisibleThreadOnly() throws {
+        var regular = task("t1")
+        let main = task("main")
+        var routine = task("routine")
+        routine.routineRunId = "r1"
+        var bot = makeBot(tasks: [regular, main, routine])
+        bot.projects = [BotProject(id: "folder", name: "Reports", emoji: nil)]
+        bot.mainThreadId = "main"
+        XCTAssertTrue(ThreadFolderMovePolicy.accepts(bot: bot, task: regular, projectId: "folder"))
+        XCTAssertFalse(ThreadFolderMovePolicy.accepts(bot: bot, task: regular, projectId: nil))
+        XCTAssertFalse(ThreadFolderMovePolicy.accepts(bot: bot, task: regular, projectId: "foreign"))
+        XCTAssertFalse(ThreadFolderMovePolicy.canOffer(bot: bot, task: main))
+        XCTAssertFalse(ThreadFolderMovePolicy.canOffer(bot: bot, task: routine))
+        XCTAssertFalse(ThreadFolderMovePolicy.canOffer(bot: bot, task: task("missing")))
+        let stale = regular
+        regular.projectId = "folder"
+        bot.tasks = [regular, main, routine]
+        XCTAssertFalse(ThreadFolderMovePolicy.accepts(bot: bot, task: stale, projectId: "folder"))
+        XCTAssertTrue(ThreadFolderMovePolicy.accepts(bot: bot, task: regular, projectId: nil))
+        let revision = UUID()
+        let scope = ThreadFolderMoveScope(connectionId: "paired", revision: revision, streamEpoch: 1)
+        XCTAssertTrue(scope.authorizes(scope))
+        XCTAssertFalse(scope.authorizes(.init(connectionId: "other", revision: revision, streamEpoch: 1)))
+        XCTAssertFalse(scope.authorizes(.init(connectionId: "paired", revision: UUID(), streamEpoch: 1)))
+        XCTAssertFalse(scope.authorizes(.init(connectionId: "paired", revision: revision, streamEpoch: 2)))
+        let unpaired = ThreadFolderMoveScope(connectionId: nil, revision: revision, streamEpoch: 1)
+        XCTAssertFalse(unpaired.authorizes(unpaired))
+        bot.mainThreadId = nil
+        XCTAssertFalse(ThreadFolderMovePolicy.canOffer(bot: bot, task: regular))
+    }
+
     func testAccountPreferencesSortWithinFoldersAndKeepArchivedChatsSearchable() throws {
         var pinned = task("pinned")
         pinned.pinned = true

@@ -52,6 +52,21 @@ fun orderedThreads(
 ): List<BotTask> =
     tasks.sortedBy { attentionRank(it, activeThreadId, queued = it.threadId in queuedThreadIds) }
 
+data class ThreadFolderMoveScope(val connectionId: String?, val epoch: Long, val streamEpoch: Long) {
+    fun authorizes(current: ThreadFolderMoveScope): Boolean = connectionId != null && this == current
+}
+
+object ThreadFolderMovePolicy {
+    fun canOffer(bot: Bot, task: BotTask): Boolean =
+        !bot.mainThreadId.isNullOrEmpty() && task.threadId != bot.mainThreadId && task.routineRunId == null &&
+            !bot.projects.isNullOrEmpty() &&
+            bot.visibleTasks.any { it.threadId == task.threadId && it.projectId == task.projectId }
+
+    fun accepts(bot: Bot, task: BotTask, projectId: String?): Boolean =
+        canOffer(bot, task) && projectId != task.projectId &&
+            (projectId == null || bot.projects.orEmpty().any { it.id == projectId })
+}
+
 val Bot.visibleTasks: List<BotTask>
     get() = tasks.orEmpty().filter { it.routineRunId == null }
 

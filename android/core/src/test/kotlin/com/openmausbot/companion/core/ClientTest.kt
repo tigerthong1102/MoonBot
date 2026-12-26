@@ -37,6 +37,30 @@ class ClientTest {
     }
 
     @Test
+    fun threadFolderMoveWritesOnlyProjectIdAndExplicitNull() = runBlocking {
+        server.enqueue(json("""{"task":{"threadId":"t1","projectId":"folder-1"},"bot":{"id":"b1"}}"""))
+        assertEquals(true, client.moveTaskFolder("b1", "t1", "folder-1"))
+        val first = server.takeRequest()
+        assertEquals("PATCH", first.method)
+        assertEquals("/api/bots/b1/tasks/t1", first.path)
+        assertEquals("""{"projectId":"folder-1"}""", first.body.readUtf8())
+        server.enqueue(json("""{"task":{"threadId":"t1"},"bot":{"id":"b1"}}"""))
+        assertEquals(true, client.moveTaskFolder("b1", "t1", null))
+        assertEquals("""{"projectId":null}""", server.takeRequest().body.readUtf8())
+        server.enqueue(json("""{"task":{"threadId":"wrong","projectId":"folder-1"},"bot":{"id":"b1"}}"""))
+        assertEquals(false, client.moveTaskFolder("b1", "t1", "folder-1"))
+        server.takeRequest()
+        val standalone = CompanionClient(connection.copy(serverEnvironmentId = "startupbot-mobile:${server.url("/")}"), "fixture")
+        val before = server.requestCount
+        assertEquals(true, runCatching { standalone.moveTaskFolder("b1", "t1", "folder-1") }.isFailure)
+        assertEquals(before, server.requestCount)
+        val unpaired = CompanionClient(connection, null)
+        assertEquals(true, runCatching { unpaired.moveTaskFolder("b1", "t1", "folder-1") }.isFailure)
+        assertEquals(before, server.requestCount)
+        assertEquals(true, runCatching { client.moveTaskFolder("../other", "t1", "folder-1") }.isFailure)
+    }
+
+    @Test
     fun roomCouncilReusesTheRoomSendRoute() = runBlocking {
         val question = "Should we launch?\nInclude rollback options."
         assertEquals(question, RoomCouncilMode.OFF.message(question))

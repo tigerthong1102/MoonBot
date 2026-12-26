@@ -3,6 +3,7 @@ package com.openmausbot.companion.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,6 +21,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -47,6 +50,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Bot
+import com.openmausbot.companion.core.ThreadFolderMovePolicy
+import com.openmausbot.companion.core.ThreadFolderMoveScope
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.BotThreadGroup
 import com.openmausbot.companion.core.Chat
@@ -71,6 +76,11 @@ fun TaskSheet(
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
     val state by session.state.collectAsState()
+    val connection by session.connection.collectAsState()
+    val status by session.status.collectAsState()
+    val epoch by session.clientEpoch.collectAsState()
+    val pairedLive by session.pairedReadStreamLive.collectAsState()
+    val streamEpoch by session.pairedReadStreamEpoch.collectAsState()
 
     val current = remember(state, chat) {
         when (chat) {
@@ -98,6 +108,23 @@ fun TaskSheet(
         error = session.actionError ?: updateFailure
         session.actionError = null
     }
+
+    val moveScope = ThreadFolderMoveScope(connection?.id, epoch, streamEpoch)
+    val moveHandler: ((BotTask, String?) -> Unit)? =
+        if (current is Chat.BotChat && connection?.isMobileAccount == false && status == Session.Status.Live && pairedLive && session.hasActivePairedReadSession) {
+            { task, projectId ->
+                if (!saving) {
+                    saving = true
+                    error = null
+                    val botId = current.bot.id
+                    scope.launch {
+                        val ok = session.moveThreadFolder(task, botId, projectId, moveScope)
+                        saving = false
+                        if (!ok) failed()
+                    }
+                }
+            }
+        } else null
 
     val (groups, archived) = when (current) {
         is Chat.BotChat -> {
@@ -264,6 +291,7 @@ fun TaskSheet(
                                 onDelete = { error = null; pendingDelete = task },
                                 onArchive = (current as? Chat.BotChat)?.let { archiveHandler },
                                 onPin = pinHandler,
+                                onMoveFolder = moveHandler,
                             )
                         }
                     }
@@ -305,6 +333,7 @@ fun TaskSheet(
                                 onDelete = { error = null; pendingDelete = task },
                                 onArchive = (current as? Chat.BotChat)?.let { archiveHandler },
                                 onPin = pinHandler,
+                                onMoveFolder = moveHandler,
                             )
                         }
                     }
@@ -458,6 +487,7 @@ private fun TaskRow(
     onDelete: () -> Unit,
     onArchive: ((BotTask) -> Unit)? = null,
     onPin: (BotTask) -> Unit,
+    onMoveFolder: ((BotTask, String?) -> Unit)? = null,
 ) {
     val current = TaskRules.isCurrent(task, chat)
     val canSwitch = enabled && TaskRules.canSwitch(task, chat)
@@ -504,6 +534,13 @@ private fun TaskRow(
                 }
             }
 
+            NativeThreadFolderMoveMenu(
+                bot = (chat as? Chat.BotChat)?.bot,
+                task = task,
+                enabled = enabled,
+                onMove = onMoveFolder?.let { handler -> { projectId: String? -> handler(task, projectId) } },
+            )
+
             Icon(
                 imageVector = Icons.Filled.Edit,
                 contentDescription = stringResource(R.string.ui_rename, task.localizedTitle()),
@@ -536,6 +573,31 @@ private fun TaskRow(
                     .clickable(enabled = canDelete, onClick = onDelete)
                     .padding(14.dp),
             )
+        }
+    }
+}
+
+@Composable
+internal fun NativeThreadFolderMoveMenu(bot: Bot?, task: BotTask, enabled: Boolean, onMove: ((String?) -> Unit)?) {
+    if (bot == null || onMove == null || !ThreadFolderMovePolicy.canOffer(bot, task)) return
+    var expanded by remember(bot.id, task.threadId) { mutableStateOf(false) }
+    Box {
+        TextButton(enabled = enabled, onClick = { expanded = true }) {
+            Text(stringResource(R.string.thread_folder_move))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.thread_folder_none)) },
+                enabled = enabled && task.projectId != null,
+                onClick = { expanded = false; onMove(null) },
+            )
+            bot.projects.orEmpty().forEach { project ->
+                DropdownMenuItem(
+                    text = { Text(project.name) },
+                    enabled = enabled && project.id != task.projectId,
+                    onClick = { expanded = false; onMove(project.id) },
+                )
+            }
         }
     }
 }

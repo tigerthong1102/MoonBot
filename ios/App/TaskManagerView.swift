@@ -210,6 +210,30 @@ struct TaskManagerView: View {
             if session.isMobileAccount, case let .bot(bot) = current {
                 preferenceButtons(task, bot)
             }
+            if case let .bot(bot) = current, session.canMoveThreadFolder,
+               ThreadFolderMovePolicy.canOffer(bot: bot, task: task) {
+                let scope = ThreadFolderMoveScope(connectionId: session.connection?.id,
+                    revision: session.clientRevision, streamEpoch: session.pairedReadStreamEpoch)
+                Menu {
+                    Button {
+                        moveToFolder(task, bot: bot, projectId: nil, scope: scope)
+                    } label: { Text("thread_folder_none", tableName: "ThreadFolderMove") }
+                    .disabled(task.projectId == nil)
+                    ForEach(bot.projects ?? []) { project in
+                        Button {
+                            moveToFolder(task, bot: bot, projectId: project.id, scope: scope)
+                        } label: {
+                            Label { Text(verbatim: project.name) } icon: { Image(systemName: "folder") }
+                        }
+                        .disabled(task.projectId == project.id)
+                    }
+                } label: {
+                    Label {
+                        Text("thread_folder_move", tableName: "ThreadFolderMove")
+                    } icon: { Image(systemName: "folder") }
+                }
+                .disabled(isMutating)
+            }
             Button("Rename", systemImage: "pencil") { beginRename(task) }
                 .disabled(isMutating)
             Button("Delete", systemImage: "trash", role: .destructive) { taskToDelete = task }
@@ -264,6 +288,14 @@ struct TaskManagerView: View {
 
     private func canDelete(_ task: BotTask) -> Bool {
         !isMutating && tasks.count > 1 && (current.isBot ? task.busy != true : !current.busy)
+    }
+
+    private func moveToFolder(_ task: BotTask, bot: Bot, projectId: String?, scope: ThreadFolderMoveScope) {
+        perform {
+            if !(await session.moveThreadFolder(task, botId: bot.id, projectId: projectId, scope: scope)) {
+                showError("The workspace changed. Refresh and try again.")
+            }
+        }
     }
 
     private func beginRename(_ task: BotTask) {

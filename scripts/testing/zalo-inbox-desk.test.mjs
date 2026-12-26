@@ -85,7 +85,7 @@ it("pages concurrent inbox messages without leaking identifiers or duplicating t
 });
 
 it.each([true,"manual"])("flags a full shift in the owner inbox and respects automatic replies in mode %s",mode=>{
-  const row={endpoint:"shop",data:{roles:{},book:{shop:{automatic:true,products:[{name:"Cơm gà",price:45000}]},notes:[],orders:Array.from({length:1000},()=>({phase:"done",items:[]}))}}};
+  const row={endpoint:"shop",data:{roles:{},book:{shop:{automatic:true,products:[{name:"Cơm gà",price:45000},{name:"Gia vị",price:3000}]},notes:[],orders:Array.from({length:1000},()=>({phase:"done",items:[]}))}}};
   let ticket;
   const store={save:vi.fn(),enqueue:vi.fn(),publish:vi.fn(),cancelPending:vi.fn(),
     inbox:{find:()=>ticket,put:(_row,item)=>{ticket=item;}}};
@@ -109,22 +109,28 @@ it.each([true,"manual"])("flags a full shift in the owner inbox and respects aut
   send("Cho mình đặt 2 cơm gà tự lấy nhé?");
   expect(ticket.topic).toBe("capacity");
   const id=ticket.id;
-  send("Mình có thể đến lấy lúc 5 giờ không?");
-  expect(ticket).toMatchObject({id,topic:"capacity",state:"open"});
+  for(const text of ["Cho mình đặt 2 gia vị tự lấy","1 cơm gà giao 12 Gia Long","Cho mình đặt 2 cơm gà giao 12 Lê Lợi, phường Gia Định","Mình có thể đến lấy lúc 5 giờ không?"]){
+    send(text);
+    expect(ticket).toMatchObject({id,topic:"capacity",state:"open"});
+  }
   expect(store.publish).toHaveBeenLastCalledWith(row,"Cần xử lý ngoài ca",id);
   expect(store.enqueue).toHaveBeenCalledTimes(mode===true?1:0);
   if(mode===true)expect(store.enqueue.mock.calls[0][4]).toContain("chưa xác nhận");
+  send("Cửa hàng có chỗ ngồi cho em bé không?");
+  expect(ticket).toMatchObject({id,topic:"message"});
   ticket.state="closed";
-  send("Cảm ơn!");
+  for(const text of ["Cảm ơn!","Dạ, cảm ơn shop!","Okay!","Dạ vâng.","👍"])send(text);
   expect(ticket.state).toBe("closed");
+  send("Báo giá giúp mình?");
+  expect(ticket).toMatchObject({id,topic:"price"});
   send("Có thể thanh toán?");
   expect(ticket).toMatchObject({id,topic:"payment"});
   send("Tôi muốn hoàn tiền");
   expect(ticket).toMatchObject({id,topic:"support"});
   expect(row.data.book.orders).toHaveLength(1000);
-  expect(store.enqueue).toHaveBeenCalledTimes(mode===true?3:0);
+  expect(store.enqueue).toHaveBeenCalledTimes(mode===true?5:0);
   ticket=undefined;
   send("Thank you.");
   expect(ticket).toBeUndefined();
-  expect(store.enqueue).toHaveBeenCalledTimes(mode===true?3:0);
+  expect(store.enqueue).toHaveBeenCalledTimes(mode===true?5:0);
 });

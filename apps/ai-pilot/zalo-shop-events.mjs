@@ -1,4 +1,4 @@
-import {captureTicket,fullShiftOrder,needsOwnerReply} from "./zalo-tickets.mjs";
+import {captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply} from "./zalo-tickets.mjs";
 import {admitCustomer,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
@@ -99,7 +99,7 @@ export function shopEvents(store,clock,desk=false) {
     }
     const active=latest && !["done","cancelled"].includes(latest.phase);
     if(!active && book.orders.length>=1000){
-      if(/^(?:ok|cam on|da|vang|thanks|thank you)[.! ]*$/.test(text)){store.save(row);return true;}
+      if(isAcknowledgement(text)){store.save(row);return true;}
       const overflow=fullShiftOrder(store,row,customer,text);
       captureTicket(store,row,customer,e,admitted,clock(),desk===true||(!desk&&overflow),{overflow});
       return true;

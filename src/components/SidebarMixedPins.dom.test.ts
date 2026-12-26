@@ -1,18 +1,25 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
+import { act, createElement, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, it, vi, expect } from "vitest";
 import { parsePins, arrangePins, moveBotPin } from "@/lib/mixed-pins";
 import { reorderPinnedCircles } from "@/lib/pinned-circle-order";
 import { userSectionId } from "@/lib/sidebar-layout";
+import { useSidebarSections } from "./SidebarSections";
 import { useMixedPins } from "./SidebarMixedPins";
 
 const notify = vi.fn();
 let root: Root;
 function Sidebar({ scope, searching }: { scope: string; searching?: boolean }) {
   const pins = useMixedPins(scope, [{ id: "1", name: "Sales" }], [{ id: "1", name: "Launch" }], ["Billing"], notify, searching);
-  return createElement("div", null, pins.folderMenu("Billing", vi.fn()), pins.roomMenu("1", vi.fn()),
-    pins.render([userSectionId("Billing")], b => b.name, g => g.name, id => createElement("p", { key: id }, id)));
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  const sections = useSidebarSections({ sidebarRef, simple: false, rail: false, density: "comfortable", query: "", label: id => id });
+  return createElement("div", { ref: sidebarRef },
+    createElement("button", { id: "reveal", onClick: () => pins.revealFolder("Billing", sections) }),
+    pins.folderMenu("Billing", vi.fn()), pins.roomMenu("1", vi.fn()),
+    pins.render([userSectionId("Billing")], b => b.name, g => g.name, id => createElement("div", { key: id, "data-sidebar-section-id": id },
+      createElement("div", { "data-section": "Billing" }, createElement("button", { id: "header", onClick: () => sections.toggle(id) })),
+      !sections.collapsed(id) && createElement("p", null, id))));
 }
 const rows = () => [...document.querySelectorAll("[data-pin-row]")].map(r => r.getAttribute("data-pin-row"));
 const click = (id: string) => act(async () => { document.querySelector<HTMLElement>('[data-mixed-pin="' + id + '"]')!.click(); });
@@ -35,6 +42,27 @@ it("keeps hidden slots and ignores malformed storage, stale releases and lost ac
   expect(moveBotPin(keys, listed, "group:g", 0)).toEqual(["group:g","group:x","bot:a","folder:F"]);
   expect(moveBotPin(keys, [...listed].reverse(), "group:g", 2)).toBe(keys);
   expect(reorderPinnedCircles(["a","hidden","b"], ["a","b"], "b","a","before")).toEqual(["b","hidden","a"]);
+});
+
+it("opens a shared folder when locally unpinned or hidden inside folded pins", async () => {
+  await render("one");
+  const press = (selector: string) => act(async () => { document.querySelector<HTMLElement>(selector)!.click(); });
+  const reveal = async () => {
+    await press("#reveal");
+    await new Promise(requestAnimationFrame);
+    expect(document.activeElement).toBe(document.querySelector("#header"));
+    expect(document.querySelector("p")?.textContent).toBe(userSectionId("Billing"));
+  };
+  await press("#header");
+  expect(document.querySelector("p")).toBeNull();
+  await reveal();
+  expect(rows()).toEqual([]);
+  await click("folder:Billing");
+  await press("#header");
+  await press("[data-mixed-pins] > button");
+  expect(document.querySelector("#header")).toBeNull();
+  await reveal();
+  expect(rows()).toEqual(["bot:1","folder:Billing"]);
 });
 
 it("moves across types, folds, persists per account, renders a folder once and guards Undo", async () => {

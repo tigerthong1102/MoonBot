@@ -102,6 +102,26 @@ it("never sends unrelated text typed while uploading", async () => {
   expect(attachments).toHaveLength(0);
 });
 
+it("places viewport hover bounds relative to a picker offset by the sidebar and toolbar", async () => {
+  const hover = vi.fn(async () => ({ left: 245, top: 138, width: 80, height: 24 }));
+  await act(async () => root.render(createElement(ElementEvidencePicker, {
+    ref: createRef<PickerHandle>(), tray: make(), pick: vi.fn(() => true), hover,
+    close: vi.fn(), draftId: id, threadId: thread, portable: false, recipient: "Planner",
+  })));
+  const surface = document.querySelector<HTMLButtonElement>("button[aria-keyshortcuts]")!;
+  vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(new DOMRect(200, 100, 390, 800));
+  vi.useFakeTimers();
+  try {
+    await act(async () => {
+      surface.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: 250, clientY: 140 }));
+      await vi.advanceTimersByTimeAsync(110);
+    });
+    expect(hover).toHaveBeenCalledWith(250, 140);
+    const outline = surface.querySelector<HTMLElement>("span.border-accent")!;
+    expect([outline.style.left, outline.style.top, outline.style.width, outline.style.height]).toEqual(["45px", "38px", "80px", "24px"]);
+  } finally { vi.useRealTimers(); }
+});
+
 it("keeps comments for a repeated pick, ignores a stale reply and compares the specific element", async () => {
   const ref = createRef<PickerHandle>(), pick = vi.fn(() => true), tray: Tray = { notes: [] };
   await act(async () => root.render(createElement(ElementEvidencePicker, {

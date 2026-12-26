@@ -1321,7 +1321,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
           {pins.scope && !q && !state.config?.team && !state.config?.cloudHome && !oneList?.mirror &&
             (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? !!viewerEmail : teamSettingsAllowed === true) &&
             <RosterReviewShelf key={pins.scope} {...pins.review} bots={matchingBots} rooms={rooms} folders={sectionNames}
-              sidebar={sidebarRef} onNavigate={phone ? onClose : undefined}
+              openFolder={name => pins.revealFolder(name, sections)} onNavigate={phone ? onClose : undefined}
               openBot={bot => openBotRow(dispatch, bot, showThreads, botRow(bot).selected)}
               viewerEmail={viewerEmail} />}
           {pins.render(sectionIds, bot => <BotListItem {...botRow(bot)} />, groupRow, (id, index) => {

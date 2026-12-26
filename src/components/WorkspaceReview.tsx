@@ -23,13 +23,13 @@ type RosterProps = Omit<Props, "choices" | "open"> & {
   bots: readonly Bot[];
   rooms: readonly Group[];
   folders: readonly string[];
-  sidebar: React.RefObject<HTMLElement | null>;
+  openFolder: (name: string) => void;
   openBot: (bot: Bot) => void;
   viewerEmail: string | null | undefined;
   onNavigate: (() => void) | undefined;
 };
 
-export function RosterReviewShelf({ bots, rooms, folders, sidebar, openBot, viewerEmail, onNavigate, ...review }: RosterProps) {
+export function RosterReviewShelf({ bots, rooms, folders, openFolder, openBot, viewerEmail, onNavigate, ...review }: RosterProps) {
   const store = useStoreRef();
   const choices = [
     ...bots.map(b => ({ key: "bot:" + b.id, label: b.name })),
@@ -42,10 +42,8 @@ export function RosterReviewShelf({ bots, rooms, folders, sidebar, openBot, view
     if (bot) openBot(bot);
     else if (room) openRoomRow(store.dispatch, room, store.state(), viewerEmail);
     else {
-      const rows = sidebar.current?.querySelectorAll<HTMLElement>("[data-pin-row]") ?? [];
-      const row = Array.from(rows).find(el => el.dataset.pinRow === key);
-      row?.scrollIntoView({ block: "nearest" });
-      row?.querySelector("button")?.focus();
+      const folder = folders.find(name => "folder:" + name === key);
+      if (folder !== undefined) openFolder(folder);
       return;
     }
     onNavigate?.();

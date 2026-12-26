@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import { arrangePins, botKey, EMPTY_PINS, folderKey, groupKey, moveBotPin, parsePins, type BotPins } from "@/lib/mixed-pins";
 import { userSectionId, userSectionName } from "@/lib/sidebar-layout";
 import type { WorkspaceReview } from "../../shared/workspace-review";
+import type { useSidebarSections } from "./SidebarSections";
 import { MENU_ITEM } from "./menu-recipe";
 
 const change = "startupbot-mixed-pins";
@@ -88,6 +89,13 @@ export function useMixedPins<B extends Row, G extends Row>(scope: string, bots: 
       },
     },
     folderPinned: (name: string) => own.has(folderKey(name)),
+    revealFolder(name: string, sections: Pick<ReturnType<typeof useSidebarSections>, "collapsed" | "toggle" | "focusHeader">) {
+      if (!folders.includes(name)) return;
+      if (own.has(folderKey(name)) && saved.folded && !save({ ...saved, folded: false })) return;
+      const id = userSectionId(name);
+      if (sections.collapsed(id)) sections.toggle(id);
+      sections.focusHeader(name);
+    },
     forgetFolder(name: string) {
       if (own.has(folderKey(name))) save({ ...saved, keys: keys.filter(k => k !== folderKey(name)) });
     },

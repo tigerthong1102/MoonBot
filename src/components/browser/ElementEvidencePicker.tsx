@@ -174,7 +174,12 @@ export function ElementEvidencePicker({ ref, draftId, portable, pick, close, thr
         const { clientX, clientY } = event;
         clearTimeout(timer.current);
         timer.current = setTimeout(() => {
-          void hover(clientX, clientY).then(box => { if (id === hoverId.current) setHighlight(box); }, () => {});
+          void hover(clientX, clientY).then(box => {
+            if (id !== hoverId.current || !surface.current) return;
+            // The canvas reports viewport coordinates. The outline lives inside this button.
+            const origin = surface.current.getBoundingClientRect();
+            setHighlight(box && { ...box, left: box.left - origin.left, top: box.top - origin.top });
+          }, () => {});
         }, 100);
       }}
       onKeyDown={event => {

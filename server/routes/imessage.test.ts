@@ -36,6 +36,15 @@ function fixture(desktop: boolean | (() => boolean) = true, sms?: ReturnType<typ
     desktop, () => instance, { recent, direct: handle => handle === address ? [target] : [], verify: item => item, history: () => [],
       recentLines: () => [...messages].reverse(), start: () => messages.length,
       watermark: () => messages.length, poll: (_, cursor) => ({ cursor: messages.length, lines: messages.slice(cursor) }) }, { send, check, authorize }, undefined, sms);
+  let pauseBody: (() => Promise<void>) | undefined;
+  function holdNextBody() {
+    let release!: () => void, signal!: () => void;
+    const started = new Promise<void>(resolve => { signal = resolve; });
+    const wait = new Promise<void>(resolve => { release = resolve; });
+    pauseBody = () => { signal(); return wait; };
+    return { started, release };
+  }
+  const newTask = () => store.createTask(bot.id, "Another task")!.threadId;
   async function call(body: Record<string, unknown>, auth = owner, method = "POST", thread = bot.threadId, id = bot.id) {
     const path = "/api/bots/" + id + "/imessage";
     const req = new IncomingMessage(new Socket()), res = new ServerResponse(req);
@@ -43,7 +52,12 @@ function fixture(desktop: boolean | (() => boolean) = true, sms?: ReturnType<typ
     const copy = structuredClone(body);
     let status = 0, result: any;
     await route({ path, method, auth, req, res, url: new URL(path + "?thread=" + thread, "http://fixture"),
-      readBody: async () => copy, json: (_, code, data) => { status = code; result = data; } });
+      readBody: async () => {
+        const pause = pauseBody;
+        pauseBody = undefined;
+        if (pause) await pause();
+        return copy;
+      }, json: (_, code, data) => { status = code; result = data; } });
     if (status === 200 && method === "POST") expect(copy).toEqual({});
     return { status, result };
   }
@@ -60,7 +74,7 @@ function fixture(desktop: boolean | (() => boolean) = true, sms?: ReturnType<typ
     const { result } = await call({ action: "review", accept: "texting-v3" });
     return call({ action: "start", key, consent: true, token: result.offer.token });
   };
-  return { call, pair, start, preview, add, send, check, authorize, recent, generate, selection, accessible, other, target, messages };
+  return { call, newTask, holdNextBody, pair, start, preview, add, send, check, authorize, recent, generate, selection, accessible, other, target, messages };
 }
 afterEach(() => { vi.useRealTimers(); });
 
@@ -261,4 +275,30 @@ it("keeps the schema probe local to the owner and never starts a reader", async 
   expect(source.access).toHaveBeenCalledOnce();
   expect(source.watermark).not.toHaveBeenCalled();
   expect(source.read).not.toHaveBeenCalled();
+});
+
+it("keeps the SMS inbox closed after another task withdraws an outstanding request", async () => {
+  const source = { listen: vi.fn(), read: vi.fn(() => ({ cursor: 0, lines: [] })), watermark: vi.fn(() => 0) };
+  const f = fixture(true, smsReceivers(source));
+  const pause = f.holdNextBody();
+  const late = f.call({ action: "sms-open", destination: "+12025550121", senders: ["+447700900123"], accept: "texting-v3", consent: true });
+  await pause.started;
+  try { expect((await f.call({ action: "sms-close" }, owner, "POST", f.newTask())).status).toBe(200); }
+  finally { pause.release(); }
+  expect((await late).status).toBe(409);
+  expect(source.listen).not.toHaveBeenCalled();
+  expect(source.watermark).not.toHaveBeenCalled();
+  expect((await f.call({ action: "sms-check" })).result.sms).toBeNull();
+});
+
+it.each(["stop", "unlink"])("prevents a delayed verification request from reaching Messages after %s", async action => {
+  const f = fixture();
+  const pause = f.holdNextBody();
+  const late = f.call({ action: "link", address, destination, accept: "texting-v3", sendCode: true });
+  await pause.started;
+  try { expect((await f.call({ action }, owner, "POST", f.newTask())).status).toBe(200); }
+  finally { pause.release(); }
+  expect((await late).status).toBe(409);
+  expect(f.authorize).not.toHaveBeenCalled();
+  expect(f.send).not.toHaveBeenCalled();
 });

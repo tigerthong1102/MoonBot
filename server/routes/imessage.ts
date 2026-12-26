@@ -41,9 +41,14 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
     inbox: Inbox = messagesInbox(), messages = appleMessages, managedDesktop?: () => boolean, sms = smsReceivers()): RouteHandler {
   const texting = createTexting(inbox, messages);
   const links = createMessageLink(inbox);
+  // Consent can be withdrawn from another task while the original request is still arriving.
+  const smsRevoked = new Map<string, symbol>();
+  const linkRevoked = new Map<string, symbol>();
   const personal = () => typeof desktop === "function" ? desktop() : desktop;
   deps.store.onChange(change => {
     if (change.type !== "bot.deleted") return;
+    smsRevoked.delete(change.botId);
+    linkRevoked.delete(change.botId);
     sms.close(change.botId);
     links.unlink(change.botId);
     if (pending?.bot === change.botId) pending.abort.abort();
@@ -74,6 +79,7 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
     if (method === "GET") return personal() && readable() ? json(res, 200, state()) : fail(403, "unavailable");
     if (method !== "POST") return fail(405, "method_not_allowed");
     if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) return fail(415, "json_required");
+    const smsGeneration = smsRevoked.get(bot), linkGeneration = linkRevoked.get(bot);
     const body = await readBody(req, 16_384);
     const parsed = request.safeParse(body);
     if (body && typeof body === "object") for (const field of Object.keys(body)) delete body[field];
@@ -85,17 +91,20 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
     }
     if (input.action === "sms-close") {
       if (!readable()) return fail(403, "unavailable");
+      smsRevoked.set(bot, Symbol());
       sms.close(bot);
       return json(res, 200, { sms: null });
     }
     if (input.action === "sms-open" || input.action === "sms-check") {
       if (!allowed()) return fail(403, "unavailable");
       try {
+        if (smsGeneration !== smsRevoked.get(bot)) return fail(409, "sms_unavailable");
         const snapshot = input.action === "sms-open" ? sms.open(bot, input.destination, input.senders, allowed) : sms.check(bot);
         return json(res, 200, { sms: snapshot });
       } catch { return fail(409, "sms_unavailable"); }
     }
     if (input.action === "stop" || input.action === "unlink") {
+      if (deps.store.bot(bot)) linkRevoked.set(bot, Symbol());
       if (pending?.bot === bot) pending.abort.abort();
       if (texting.state(bot).session) texting.stop();
       links.cancel(bot);
@@ -104,6 +113,7 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
       return json(res, 200, personal() && readable() ? state() : {});
     }
     if (!allowed()) return fail(403, "unavailable");
+    if (linkGeneration !== linkRevoked.get(bot)) return fail(409, "review_again");
     if (pending) return fail(409, "approval_pending");
     function destination(): Destination | undefined {
       const record = deps.store.bot(bot);

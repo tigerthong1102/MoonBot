@@ -42,11 +42,12 @@ export function searchMessagesInDatabase(database: DatabaseSync, query: string, 
   // query can discover a private URL or displace an unrelated, genuine match from the result set.
   database.function("omb_page_title", { deterministic: true }, pageTranscriptTitle);
   const statement = database.prepare(
-    "SELECT thread_id, id, at, role, kind, json_extract(json, '$.from.name') AS from_name, " +
+    // A separate scope prevents SQLite resolving the filter to the raw CJK index column messages.search_text.
+    "SELECT * FROM (SELECT thread_id, id, at, role, kind, json_extract(json, '$.from.name') AS from_name, " +
       "CASE WHEN NOT json_valid(json) THEN NULL WHEN json_type(json, '$.publishedPage') IS NOT NULL THEN " +
       "CASE WHEN json_type(json, '$.publishedPage.title') = 'text' THEN omb_page_title(json_extract(json, '$.publishedPage.title')) END " +
-      "WHEN kind = 'activity' THEN json_extract(json, '$.tool.name') WHEN kind = 'text' THEN text END AS search_text FROM messages " +
-      `WHERE ${scope}kind IN ('text', 'activity', 'app') AND omb_search_lower(search_text) LIKE ? ESCAPE '\\' ` +
+      "WHEN kind = 'activity' THEN json_extract(json, '$.tool.name') WHEN kind = 'text' THEN text END AS display_text FROM messages " +
+      `WHERE ${scope}kind IN ('text', 'activity', 'app')) AS projected WHERE omb_search_lower(projected.display_text) LIKE ? ESCAPE '\\' ` +
       "ORDER BY at DESC LIMIT ?",
   );
   const rows = (threadId
@@ -57,11 +58,11 @@ export function searchMessagesInDatabase(database: DatabaseSync, query: string, 
     at: number;
     role: string;
     kind: string;
-    search_text: string;
+    display_text: string;
     from_name: string | null;
   }>;
   return rows.map((row) => {
-    const haystack = row.search_text;
+    const haystack = row.display_text;
     const hit = matchSpan(haystack, needle) ?? { start: 0, length: 0 };
     const start = Math.max(0, hit.start - 60);
     const end = Math.min(haystack.length, hit.start + hit.length + 90);

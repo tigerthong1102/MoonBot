@@ -200,7 +200,9 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const historyGeneration = owner => db.prepare("SELECT generation FROM mobile_history_generations WHERE owner=?").get(owner)?.generation ?? 0;
   const models = mobileModels(db,() => catalog(settings.catalog));
   const personalBinding = accountOpenAI(settings.personalOpenAI,settings.personalApprovalKeys);
-  const native = nativeChat(ledger, lists, origin.origin, historyGeneration, models,personalBinding);
+  const native = nativeChat(ledger, lists, origin.origin, historyGeneration, models,personalBinding,
+    !settings.commercialOnly && settings.accountWorkspaceMetadataPreview===true,
+    settings.accountWorkspaceConversationEnabled===true);
   const releaseWriter = db.prepare("DELETE FROM mobile_history_writers WHERE id=?");
   function beginHandoff(owner, thread, companion, authorize) {
     return ledger.tx(() => {
@@ -317,11 +319,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
     const commercialWork = path==="/api/commercial-work" || path==="/mobile/commercial-work";
     const commercialDraft = commercialWork || path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
-    const hasBody = method === "PATCH" || (method === "POST" && (draftSetting || commercialDraft || path === "/api/discovery" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (draftSetting || commercialDraft || path === "/api/discovery" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || path === "/api/account-agents" || path === "/api/account-groups" || /^\/api\/account-groups\/[\da-fA-F-]{36}\/consent$/.test(path) || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = (hasBody || personalApp) ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
-    let owner, session, initialGeneration;
+    let owner, session, initialGeneration, groupRun;
     async function verifyIssuer() {
       const current = await accounts.me(session.token,{requireVerifiedEmail:true});
       if (current.id !== owner) throw new Fault(401,"signed_out");
@@ -349,6 +351,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       return ledger.tx(() => {
         if (initialGeneration !== historyGeneration(owner)) throw new Fault(409,"history_changed");
         requireThreadScope();
+        if(groupRun)native.requireGroupRun(owner,body.thread,groupRun,body.id,body.prompt);
         return work();
       });
     }
@@ -426,6 +429,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      native.groupGuard(owner,path,body,method);
+      if(body && Object.hasOwn(body,"groupRun"))throw new Fault(400,"invalid_request");
+      if (path === "/api/account-agents" || path === "/api/account-groups" || path.startsWith("/api/account-groups/")) {
+        if (settings.commercialOnly) throw new Fault(404,"not_found");
+        res.setHeader("Cache-Control","private, no-store");
+      }
       if (companion && method==="GET" && path==="/api/account-history") {
         const query=historyQuery(new URL(req.url,origin));
         if (!query) throw new Fault(400,"invalid_request");
@@ -748,6 +757,9 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (!input || input.events) return input?.events;
       if (scope && (input.thread !== scope.threadId || input.account !== scope.account || input.source))
         throw new Fault(409,"thread_changed");
+      // Only a server-validated native group route can set this authority.
+      groupRun = input.groupRun;
+      if(groupRun)native.requireGroupDispatch(owner,input.thread,groupRun,input.id,input.prompt,session);
       body = input;
       path = input.source ? "/mobile/desktop-draft" : "/mobile/send";
     }
@@ -758,7 +770,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       return {account:owner,historyGeneration:historyGeneration(owner),desktopHandoff,
         ...(canUseCompany(owner,current) ? {opc:"pilot"} : db.prepare("SELECT 1 FROM opc_companies WHERE owner=?").get(owner) ? {opc:"export"} : {}),...(settings.accountDeletionReview===true?{accountDeletionReview:true}:{}),
         transferFromHistory:settings.mobileAccountChat === true && desktopHandoff,
-        provider:personalAI.info(session),threads:lists.all(owner).map(row => row.provider === "openrouter"
+        provider:personalAI.info(session),threads:lists.all(owner).filter(row=>!native.groupForThread(owner,row.id)).map(row => row.provider === "openrouter"
           ? {...row,model:models.selected(owner,row.id,current)} : row),disabledSkills};
     };
     if (method === "GET" && path === "/mobile/threads") return json(200, threadList());
@@ -818,6 +830,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       throw new Fault(409,"history_changed");
     const thread = body.thread;
     if (!uuid.test(thread)) throw new Fault(400, "invalid_thread");
+    if (native.groupForThread(owner,thread) && !groupRun) throw new Fault(404,"not_found");
+    if (groupRun) native.requireGroupDispatch(owner,thread,groupRun,body.id,body.prompt,session);
     if (path === "/mobile/sync") {
       const data = threadList();
       const page = history.all(owner, thread, Number.MAX_SAFE_INTEGER, "");
@@ -875,6 +889,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (!quoted) throw new Fault(409,"model_unavailable");
     }
     if (needsDesktop(body.prompt, body.runtime, settings.mobileAccountChat === true)) {
+      if (groupRun) throw new Fault(409,"runtime_unavailable");
       if (settings.mobileAccountChat === true) {
         if (config.disabledMobileSkills?.includes("desktop")) throw new Fault(409, "skill_paused");
         const notice = mobileCatalog(body.language || preferredMobileLanguage(req.headers["accept-language"])).messages.computerNeeded;
@@ -985,7 +1000,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (!connection.enabled || !connection.connected) throw new Fault(409, "provider_disconnected");
     }
     const instance = companion ? randomUUID() : null;
-    const {messages,policy} = admitHistory(() => {
+    const {messages,policy,groupSender} = admitHistory(() => {
+      if(groupRun)native.requireGroupDispatch(owner,thread,groupRun,body.id,body.prompt,session);
       const config = models.readCatalog();
       if (config.disabledMobileSkills?.includes(skill)) throw new Fault(409,"skill_paused");
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get(owner, body.id))
@@ -1031,22 +1047,30 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (size > 16384) break;
         context.unshift({ role: "user", content: turn.prompt }, { role: "assistant", content: turn.answer });
       }
-      const messages = [{ role: "system", content: [instructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }];
-      const fingerprint = digest(JSON.stringify(boundedRequest({model:policy.model,messages},policy,owner)));
+      const accountAgent = groupRun ? native.requireGroupRun(owner,thread,groupRun,body.id,body.prompt) : native.identityForThread(owner,thread);
+      const agentInstructions = accountAgent?.role === "agent"
+        ? instructions.replace(`You are ${MOBILE_ASSISTANT}, the AI ${MOBILE_TITLE} in StartupBot on a phone.`,
+            "You are a StartupBot AI Agent on a phone, not the Chief.")
+        : instructions;
+      const groupInstructions = groupRun ? "This is a group conversation. Previous assistant responses may have been written by other group members; do not imply that you authored them." : "";
+      const messages = [{ role: "system", content: [agentInstructions, groupInstructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }];
+      const bounded=boundedRequest({model:policy.model,messages},policy,owner);
+      const fingerprint=groupRun?native.groupFingerprint(bounded,groupRun):digest(JSON.stringify(bounded));
       if (ownKey) ledger.assertPersonalRetry(owner,body.id,provider,expectedKeyHash,fingerprint);
       else if (db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=? AND fingerprint<>?").get(owner,body.id,fingerprint))
         throw new Fault(409,"request_conflict");
       db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,'running',?)").run(owner, thread, body.id, body.prompt, Date.now());
+      const groupSender = groupRun ? native.recordGroupTurn(owner,thread,body.id,body.prompt,groupRun) : undefined;
       models.record.run(owner,body.id,policy.model,models.signature(policy));
       if (instance) db.prepare("INSERT INTO mobile_native_turn_instances VALUES (?,?,?)").run(owner,body.id,instance);
       db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(Date.now(), owner, thread);
       const guardedRetry = db.prepare("SELECT 1 FROM mobile_handoff_guards WHERE owner=? AND thread=? AND original=? AND valid=1 LIMIT 1")
         .get(owner,thread,body.id);
-      if (!existingThread || guardedRetry) db.prepare("INSERT OR IGNORE INTO mobile_new_thread_marks VALUES (?,?,?)").run(owner,body.id,thread);
-      return {policy,messages};
+      if (!groupRun && (!existingThread || guardedRetry)) db.prepare("INSERT OR IGNORE INTO mobile_new_thread_marks VALUES (?,?,?)").run(owner,body.id,thread);
+      return {policy,messages,groupSender};
     });
     const controller = new AbortController();
-    const nativeTurn = companion ? native.startTurn(owner,thread,body.id,controller,instance,initialGeneration) : null;
+    const nativeTurn = companion ? native.startTurn(owner,thread,body.id,controller,instance,initialGeneration,groupSender,groupRun?session.hash:undefined) : null;
     let revoked = false;
     if (!companion) {
       res.on("close", () => { if (!revoked) controller.abort(); });
@@ -1077,7 +1101,25 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     let preparingReleased = false;
     try {
       const stream = {
-        mobileThread:thread, signal:controller.signal, requireCurrentSession,
+        mobileThread:thread, signal:controller.signal,
+        requireCurrentSession:groupRun?()=>{
+          requireCurrentSession();
+          if(initialGeneration!==historyGeneration(owner))throw new Fault(409,"history_changed");
+          native.requireGroupDispatch(owner,thread,groupRun,body.id,body.prompt,session);
+        }:requireCurrentSession,
+        ...(groupRun?{
+          groupFingerprint:bounded=>native.groupFingerprint(bounded,groupRun),
+          async verifyGroupIssuer(){
+            try{await verifyIssuer()}catch(error){
+              if(error instanceof Fault)throw error;
+              const status=error?.status;
+              throw new Fault(status===401||status===403?401:503,status===401||status===403?"signed_out":"account_unavailable");
+            }
+            requireCurrentSession();
+            if(initialGeneration!==historyGeneration(owner))throw new Fault(409,"history_changed");
+            native.requireGroupDispatch(owner,thread,groupRun,body.id,body.prompt,session);
+          }
+        }:{}),
         phoneClock: companion ? phoneClock(req.headers) : null,
         onPreparingReleased() { preparingReleased = true; },
         shortAnswer:skill === "chat" ? shortAnswerFormat(body.prompt) : undefined,

@@ -2,10 +2,10 @@
 // Each page is written to a fresh folder and swapped in whole, so a reader never sees half an update; files and folders
 // are owner-only, and only paths a page may carry are read back.
 import { randomBytes } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync,openSync,closeSync,fsyncSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
-import { renameWithRetry,syncDirectory } from "../atomic.ts";
+import { renameWithRetry, syncDirectory } from "../atomic.ts";
 import { pageFilePath } from "../page-files.ts";
 import type { PageFile } from "./bundle.ts";
 
@@ -28,8 +28,8 @@ export class PublishedPageFiles {
         if (path === null) throw new Error(`invalid page file: ${file.path}`);
         const full = join(staging, path);
         mkdirSync(dirname(full), { recursive: true, mode: DIR_MODE });
-        writeFileSync(full, file.data, { mode: FILE_MODE });
-        if(durable){const fd=openSync(full,"r");try{fsyncSync(fd);}finally{closeSync(fd);}}
+        // Flush the writable handle before closing it. Windows cannot flush a read-only handle.
+        writeFileSync(full, file.data, { mode: FILE_MODE, flush: durable });
       }
       if(durable)syncDirectory(staging);
       if (!existsSync(join(staging, "index.html"))) throw new Error("the page has no index.html");

@@ -61,8 +61,8 @@
     <string name="ui_connect_a_computer">Kết nối máy tính</string>
     <string name="ui_connect_another_computer">Kết nối máy tính khác</string>
     <string name="ui_connected">Đã kết nối</string>
-    <string name="ui_connected_apps">Ứng dụng đã kết nối</string>
-    <string name="ui_connected_apps_need_setup">Các ứng dụng đã kết nối cần thiết lập</string>
+    <string name="ui_connected_apps">Kết nối ứng dụng</string>
+    <string name="ui_connected_apps_need_setup">Chưa thiết lập kết nối ứng dụng</string>
     <string name="ui_connecting">Đang kết nối…</string>
     <string name="ui_connection">Kết nối</string>
     <string name="ui_connection_unknown">Chưa xác định được trạng thái kết nối</string>

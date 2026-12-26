@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">连接应用或插件</string>
+    <string name="mobile_connect_app_id">应用 ID</string>
+    <string name="mobile_connect_company_code">公司代码</string>
+    <string name="mobile_connect_access_code">连接码</string>
+    <string name="mobile_connect_test">测试连接</string>
+    <string name="mobile_connect_disclosure">将向 MISA 发送一次这些代码以验证访问权限。不会保存代码或令牌。</string>
+    <string name="mobile_connect_verified">访问权限已验证。未保存任何信息。</string>
+    <string name="mobile_connect_failed">无法验证访问权限。请检查代码后重试。</string>
+    <string name="mobile_connect_productivity">效率</string>
+    <string name="mobile_connect_developer_tools">开发者工具</string>
+    <string name="mobile_connect_communication">通讯</string>
+    <string name="mobile_connect_files">文件</string>
+    <string name="mobile_connect_sales_and_crm">销售与 CRM</string>
+    <string name="mobile_connect_design">设计</string>
+    <string name="mobile_connect_social">社交</string>
+    <string name="mobile_connect_marketing">营销</string>
+    <string name="mobile_connect_analytics">分析</string>
+    <string name="mobile_connect_automation">自动化</string>
+    <string name="mobile_connect_other_apps">其他</string>
+    <string name="mobile_connect_finance">财务</string>
+    <string name="mobile_connect_computer_only">仅限电脑</string>
+    <string name="mobile_connect_needs_pairing">需要配对</string>
+    <string name="mobile_connect_not_connected">未连接</string>
+    <string name="mobile_connect_connect_to_your_computer">连接到你的电脑</string>
+</resources>

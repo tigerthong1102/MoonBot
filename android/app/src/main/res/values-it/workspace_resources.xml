@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">Risorse dello spazio di lavoro</string>
+    <string name="workspace_resource_skills">Competenze</string>
+    <string name="workspace_resource_enabled">Attivato</string>
+    <string name="workspace_resource_disabled">Disattivato</string>
+    <string name="workspace_resource_loading">Caricamento…</string>
+    <string name="workspace_resource_unavailable">Impossibile caricare</string>
+    <string name="workspace_resource_no_skills">Nessuna competenza</string>
+    <string name="workspace_resource_memory">Memoria</string>
+    <string name="workspace_resource_vault">Cassaforte</string>
+    <string name="workspace_resource_files_help">Usa gli allegati della chat su questo dispositivo. Gestisci i file dello spazio di lavoro sul computer connesso.</string>
+    <string name="workspace_resource_line_count">Righe: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">Byte: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">Segreti salvati: %1$d</string>
+    <string name="workspace_resource_login_count">Accessi salvati: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

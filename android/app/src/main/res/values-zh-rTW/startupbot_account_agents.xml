@@ -1,0 +1,26 @@
+<resources>
+    <string name="account_agent_new">新增 AI Agent</string>
+    <string name="account_agent_name">AI Agent 名稱</string>
+    <string name="account_group_name">群組名稱</string>
+    <string name="account_group_member_help">從您的帳號中選擇 2–12 個 AI Agents。</string>
+    <string name="account_group_default_responder">預設回覆的 AI Agent</string>
+    <string name="account_group_managed">代管群組 · 每輪由一個選定的 AI Agent 回覆</string>
+    <string name="account_group_unavailable">此對話暫時無法使用。請返回群組清單後再試一次。</string>
+    <string name="account_group_earlier">較早的訊息</string>
+    <string name="account_group_you">你</string>
+    <string name="account_group_unknown_sender">未知 AI Agent</string>
+    <string name="account_group_working">%1$s 正在回覆…</string>
+    <string name="account_group_busy">群組回覆正在產生…</string>
+    <string name="account_group_stop">停止回覆我的訊息</string>
+    <string name="account_group_responder">回覆者</string>
+    <string name="account_group_message">訊息</string>
+    <string name="account_operation_retry">無法確認請求。重試時會使用同一個請求 ID。</string>
+    <string name="account_group_count">%1$d 個 AI Agents</string>
+    <string name="account_group_consent_future">關閉分享後，在本次工作階段中，此群組將無法再向 AI 傳送新請求。已傳送給 AI 服務供應商的資訊無法撤回。</string>
+    <string name="account_group_consent_allow">允許</string>
+    <string name="account_group_consent_revoke">關閉此群組的分享</string>
+    <string name="account_group_consent_changed">權限已變更。傳送前請重新確認。</string>
+    <string name="account_group_consent_disclosure">群組聊天會將您的訊息與近期群組記錄傳送給 OpenRouter 及其模型供應商，以產生回覆。使用時可能消耗額度。您可在此撤銷群組分享。</string>
+    <string name="account_group_consent_state_on">群組分享已開啟。</string>
+    <string name="account_group_consent_state_off">群組分享已關閉。</string>
+</resources>

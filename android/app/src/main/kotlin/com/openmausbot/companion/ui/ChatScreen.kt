@@ -182,7 +182,7 @@ private fun OpeningThread(onBack: () -> Unit) {
 }
 
 @Composable
-private fun LoadedChat(
+internal fun LoadedChat(
     chat: Chat,
     state: CompanionState,
     onBack: () -> Unit,
@@ -191,6 +191,7 @@ private fun LoadedChat(
     retainsDraft: (chatId: String) -> Boolean,
     onSelectTask: (ChatTarget) -> Unit,
     onOpenChat: (Chat) -> Unit,
+    home: HomeComposer? = null,
 ) {
     val threadId = chat.threadId
     val chatId = chat.id
@@ -198,7 +199,7 @@ private fun LoadedChat(
     val environment = LocalCompanion.current
     val session = environment.session
     val dictation = environment.dictation
-    val chatDrafts = environment.chatDrafts
+    val chatDrafts = home?.drafts ?: environment.chatDrafts
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     var threadOpenJob by remember { mutableStateOf<Job?>(null) }
@@ -423,7 +424,10 @@ private fun LoadedChat(
     val composerSaver = remember(draftKey, chatDrafts) {
         ChatComposerDraft.saver(draftKey, chatDrafts)
     }
-    val composer = rememberSaveable(draftKey, chatDrafts, saver = composerSaver) {
+    // A Home draft belongs to one live owner. Never restore it into a different session.
+    val composer = if (home != null) remember(draftKey, chatDrafts) {
+        chatDrafts.composer(draftKey)
+    } else rememberSaveable(draftKey, chatDrafts, saver = composerSaver) {
         chatDrafts.composer(
             draftKey,
             initialSaveable = heldOnEntry?.typedSnapshot.orEmpty(),
@@ -557,53 +561,54 @@ private fun LoadedChat(
     LaunchedEffect(showingProfile) { if (showingProfile) dictation.stop() }
     LaunchedEffect(showingCall) { if (showingCall) dictation.stop() }
 
-    LaunchedEffect(chatId, threadId, connection?.id) {
-        connection?.let { environment.chatPreferences.shortcuts(it).visited(chat) }
-        environment.chatPreferences.rememberThread(chat, connection?.id)
-    }
-
-    LaunchedEffect(threadId, chat.unread) {
-        if (chat.unread) session.markRead(chat)
-    }
-    LaunchedEffect(threadId, state.hasLoadedPage(threadId)) {
-        session.loadThreadIfNeeded(threadId)
-    }
-
-    val headerCount = if (hasMore) 1 else 0
     val liveCount = if (tail == TranscriptTail.NONE) 0 else 1
-    val itemCount = headerCount + transcript.size + liveCount
-
-    var settled by remember(threadId) { mutableStateOf(false) }
-    LaunchedEffect(threadId, itemCount) {
-        if (settled || itemCount == 0) return@LaunchedEffect
-        listState.scrollToItem(itemCount - 1)
-        settled = true
-    }
-    LaunchedEffect(threadId, transcript.lastOrNull()?.id) {
-        if (!settled || itemCount == 0) return@LaunchedEffect
-        listState.animateScrollToItem(itemCount - 1)
-    }
-    LaunchedEffect(threadId, tail, liveText?.length ?: 0) {
-        if (liveCount == 0 || itemCount == 0) return@LaunchedEffect
-        listState.scrollToItem(itemCount - 1)
-    }
-    LaunchedEffect(focusedMessageId, transcript.size) {
-        val target = focusedMessageId ?: return@LaunchedEffect
-        val index = transcript.indexOfFirst { row ->
-            row.id == target || row.containsMessage(target)
+    if (home == null) {
+        LaunchedEffect(chatId, threadId, connection?.id) {
+            connection?.let { environment.chatPreferences.shortcuts(it).visited(chat) }
+            environment.chatPreferences.rememberThread(chat, connection?.id)
         }
-        if (index < 0) return@LaunchedEffect
-        val turn = transcript[index] as? TranscriptRow.AssistantTurn
-        if (turn != null) expandedTurns = expandedTurns + turn.turnId
-        listState.scrollToItem(headerCount + index)
-        if (turn != null) {
-            revealedTurnMessageId = target
-        } else {
-            session.consumeFocus(target)
-        }
-        settled = true
-    }
 
+        LaunchedEffect(threadId, chat.unread) {
+            if (chat.unread) session.markRead(chat)
+        }
+        LaunchedEffect(threadId, state.hasLoadedPage(threadId)) {
+            session.loadThreadIfNeeded(threadId)
+        }
+
+        val headerCount = if (hasMore) 1 else 0
+        val itemCount = headerCount + transcript.size + liveCount
+
+        var settled by remember(threadId) { mutableStateOf(false) }
+        LaunchedEffect(threadId, itemCount) {
+            if (settled || itemCount == 0) return@LaunchedEffect
+            listState.scrollToItem(itemCount - 1)
+            settled = true
+        }
+        LaunchedEffect(threadId, transcript.lastOrNull()?.id) {
+            if (!settled || itemCount == 0) return@LaunchedEffect
+            listState.animateScrollToItem(itemCount - 1)
+        }
+        LaunchedEffect(threadId, tail, liveText?.length ?: 0) {
+            if (liveCount == 0 || itemCount == 0) return@LaunchedEffect
+            listState.scrollToItem(itemCount - 1)
+        }
+        LaunchedEffect(focusedMessageId, transcript.size) {
+            val target = focusedMessageId ?: return@LaunchedEffect
+            val index = transcript.indexOfFirst { row ->
+                row.id == target || row.containsMessage(target)
+            }
+            if (index < 0) return@LaunchedEffect
+            val turn = transcript[index] as? TranscriptRow.AssistantTurn
+            if (turn != null) expandedTurns = expandedTurns + turn.turnId
+            listState.scrollToItem(headerCount + index)
+            if (turn != null) {
+                revealedTurnMessageId = target
+            } else {
+                session.consumeFocus(target)
+            }
+            settled = true
+        }
+    }
     val bot = (chat as? Chat.BotChat)?.bot
     val commands = if (desktopControls) SlashCommands.forChat(chat) else {
         SlashCommands.IN_ROOM.filter { it.effect == SlashEffect.OpenTasks && chat.supportsTasks }
@@ -682,9 +687,13 @@ private fun LoadedChat(
     }
 
     val sharing by session.mobileSharing.choice.collectAsState()
-    var showPrivacy by remember(chat.threadId, connection?.id, draft, attachments.toList()) { mutableStateOf(false) }
+    val homeEpoch = if (home != null) session.workspaceLiveEpoch.collectAsState().value else null
+    var showPrivacy by remember(chat.threadId, connection?.id, draft, attachments.toList(), homeEpoch, sharing.takeIf { home != null }) {
+        mutableStateOf(false)
+    }
     val needsSharing = !desktopControls && (sharing?.connectionId != connection?.id || sharing?.allowed != true)
     fun submit(explicitText: String? = null, allowAndSend: Boolean = false) {
+        if (home != null && (!home.current() || session.workspaceLiveEpoch.value != homeEpoch)) return
         // Cancels an in-flight permission prompt before it can open the
         // microphone after the message has already been sent.
         dictation.stop()
@@ -710,7 +719,14 @@ private fun LoadedChat(
                 if (!session.mobileSharing.set(choice, true)) return
             }
         }
+        val guard = if (home == null) null else {
+            session.captureHomeDispatch(home.current) ?: run {
+                attachmentError = context.getString(R.string.ui_send_failure)
+                return
+            }
+        }
         val outgoing = attachments.toList()
+        val revisionAtSend = if (home == null) null else composer.editRevision
         val draftAtSend = draft
         val originConnectionId = connection?.id
         sendingMessage = true
@@ -718,12 +734,14 @@ private fun LoadedChat(
         showingPlus = false
         scope.launch {
             val sent = try {
-                session.send(council.message(text), outgoing, chat, originConnectionId)
+                if (home?.current?.invoke() == false) return@launch
+                session.send(council.message(text), outgoing, chat, originConnectionId, guard)
             } finally {
                 sendingMessage = false
             }
             if (sent) ProductAnalytics.log(ProductAnalytics.Event.Message)
-            if (composer.onSendResult(sent, draftAtSend)) publishFrom(composer)
+            val settled = composer.onSendResult(sent, draftAtSend, revisionAtSend)
+            if (settled) publishFrom(composer)
             if (!sent) {
                 attachmentError = session.actionError ?: context.getString(R.string.ui_send_failure)
                 session.actionError = null
@@ -731,6 +749,7 @@ private fun LoadedChat(
             }
             if (attachments.map { it.id } == outgoing.map { it.id }) attachments.clear()
             haptics.play(HapticCue.SEND)
+            if (home != null && settled && home.current()) onOpenChat(chat)
         }
     }
 
@@ -784,7 +803,7 @@ private fun LoadedChat(
 
     BackHandler(enabled = showingPlus) { showingPlus = false }
     BackHandler(enabled = !showingPlus && hudOpen) { closeHud() }
-    BackHandler(enabled = !showingPlus && !hudOpen) { leaveToRoster() }
+    BackHandler(enabled = home == null && !showingPlus && !hudOpen) { leaveToRoster() }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -796,155 +815,159 @@ private fun LoadedChat(
                         detectTapGestures { focusManager.clearFocus() }
                     },
             ) {
-                val reading = LocalReading.current
-                ReadingPaper(0.26f)
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH)
-                        .fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = reading?.inset ?: 16.dp,
-                        end = reading?.inset ?: 16.dp,
-                        top = HEADER_CLEARANCE,
-                        bottom = 12.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (hasMore) {
-                        item(key = LOAD_EARLIER_KEY) {
-                            TextButton(
-                                onClick = {
-                                    val anchor = transcript.firstOrNull()?.id
-                                    scope.launch {
-                                        session.loadOlder(threadId)
-                                        if (anchor == null) return@launch
-                                        val fresh = session.state.value
-                                        val freshRows = transcriptRows(
-                                            fresh.visibleTranscript(threadId),
-                                            activityDetail,
-                                        )
-                                        val index = freshRows.indexOfFirst { row ->
-                                            row.id == anchor || row.containsMessage(anchor)
+                if (home != null) {
+                    home.welcome()
+                } else {
+                    val reading = LocalReading.current
+                    ReadingPaper(0.26f)
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH)
+                            .fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = reading?.inset ?: 16.dp,
+                            end = reading?.inset ?: 16.dp,
+                            top = HEADER_CLEARANCE,
+                            bottom = 12.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (hasMore) {
+                            item(key = LOAD_EARLIER_KEY) {
+                                TextButton(
+                                    onClick = {
+                                        val anchor = transcript.firstOrNull()?.id
+                                        scope.launch {
+                                            session.loadOlder(threadId)
+                                            if (anchor == null) return@launch
+                                            val fresh = session.state.value
+                                            val freshRows = transcriptRows(
+                                                fresh.visibleTranscript(threadId),
+                                                activityDetail,
+                                            )
+                                            val index = freshRows.indexOfFirst { row ->
+                                                row.id == anchor || row.containsMessage(anchor)
+                                            }
+                                            if (index < 0) return@launch
+                                            val offset = if (fresh.hasMore[threadId] == true) 1 else 0
+                                            listState.scrollToItem(index + offset)
                                         }
-                                        if (index < 0) return@launch
-                                        val offset = if (fresh.hasMore[threadId] == true) 1 else 0
-                                        listState.scrollToItem(index + offset)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(R.string.ui_load_earlier_messages), fontSize = CompanionType.detail)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(stringResource(R.string.ui_load_earlier_messages), fontSize = CompanionType.detail)
+                                }
+                            }
+                        }
+
+                        itemsIndexedKeyed(transcript, draftEditors) { index, message ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (TranscriptLayout.startsNewRowStretch(transcript, index)) {
+                                    Text(
+                                        text = RelativeStamp.separator(
+                                            message.at,
+                                            System.currentTimeMillis(),
+                                            locale = LocalConfiguration.current.locales[0],
+                                        ),
+                                        fontSize = CompanionType.detail,
+                                        color = secondaryTint,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 6.dp),
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                                when (message) {
+                                    is TranscriptRow.Single -> MessageRow(
+                                        chat = chat,
+                                        message = message.message,
+                                        endsRun = TranscriptLayout.endsRowRun(transcript, index),
+                                        openLink = ::openLink,
+                                        openAttachment = ::openAttachment,
+                                        openThread = ::openThread,
+                                        useDraftText = if (dictationLocked) null else { text ->
+                                            val prior = composer.text
+                                            composer.onTypedChange(if (prior.isEmpty()) text else prior + "\n\n" + text)
+                                            publishFrom(composer)
+                                        },
+                                    )
+                                    is TranscriptRow.ActivityRun -> ActivityRunChip(message.items, ::openThread)
+                                    is TranscriptRow.AssistantTurn -> AssistantTurnChip(
+                                        turn = message,
+                                        chat = chat,
+                                        expanded = message.turnId in expandedTurns,
+                                        revealMessageId = revealedTurnMessageId,
+                                        onRevealed = { target ->
+                                            session.consumeFocus(target)
+                                            if (revealedTurnMessageId == target) revealedTurnMessageId = null
+                                        },
+                                        onToggle = {
+                                            expandedTurns = if (message.turnId in expandedTurns) expandedTurns - message.turnId
+                                                else expandedTurns + message.turnId
+                                        },
+                                        openLink = ::openLink,
+                                        openAttachment = ::openAttachment,
+                                        openThread = ::openThread,
+                                        useDraftText = if (dictationLocked) null else { text ->
+                                            val prior = composer.text
+                                            composer.onTypedChange(if (prior.isEmpty()) text else prior + "\n\n" + text)
+                                            publishFrom(composer)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        if (liveCount == 1) {
+                            item(key = LIVE_BUBBLE_KEY) {
+                                if (tail == TranscriptTail.WORKING) {
+                                    WorkingBubble(name = chat.name, color = chat.color)
+                                } else {
+                                    StreamingBubble(text = liveText, reasoning = liveReasoning)
+                                }
                             }
                         }
                     }
 
-                    itemsIndexedKeyed(transcript, draftEditors) { index, message ->
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (TranscriptLayout.startsNewRowStretch(transcript, index)) {
-                                Text(
-                                    text = RelativeStamp.separator(
-                                        message.at,
-                                        System.currentTimeMillis(),
-                                        locale = LocalConfiguration.current.locales[0],
-                                    ),
-                                    fontSize = CompanionType.detail,
-                                    color = secondaryTint,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 6.dp),
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                            when (message) {
-                                is TranscriptRow.Single -> MessageRow(
-                                    chat = chat,
-                                    message = message.message,
-                                    endsRun = TranscriptLayout.endsRowRun(transcript, index),
-                                    openLink = ::openLink,
-                                    openAttachment = ::openAttachment,
-                                    openThread = ::openThread,
-                                    useDraftText = if (dictationLocked) null else { text ->
-                                        val prior = composer.text
-                                        composer.onTypedChange(if (prior.isEmpty()) text else prior + "\n\n" + text)
-                                        publishFrom(composer)
-                                    },
-                                )
-                                is TranscriptRow.ActivityRun -> ActivityRunChip(message.items, ::openThread)
-                                is TranscriptRow.AssistantTurn -> AssistantTurnChip(
-                                    turn = message,
-                                    chat = chat,
-                                    expanded = message.turnId in expandedTurns,
-                                    revealMessageId = revealedTurnMessageId,
-                                    onRevealed = { target ->
-                                        session.consumeFocus(target)
-                                        if (revealedTurnMessageId == target) revealedTurnMessageId = null
-                                    },
-                                    onToggle = {
-                                        expandedTurns = if (message.turnId in expandedTurns) expandedTurns - message.turnId
-                                            else expandedTurns + message.turnId
-                                    },
-                                    openLink = ::openLink,
-                                    openAttachment = ::openAttachment,
-                                    openThread = ::openThread,
-                                    useDraftText = if (dictationLocked) null else { text ->
-                                        val prior = composer.text
-                                        composer.onTypedChange(if (prior.isEmpty()) text else prior + "\n\n" + text)
-                                        publishFrom(composer)
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    if (liveCount == 1) {
-                        item(key = LIVE_BUBBLE_KEY) {
-                            if (tail == TranscriptTail.WORKING) {
-                                WorkingBubble(name = chat.name, color = chat.color)
-                            } else {
-                                StreamingBubble(text = liveText, reasoning = liveReasoning)
-                            }
-                        }
-                    }
-                }
-
-                ChatHeader(
-                    chat = chat,
-                    desktopControls = desktopControls,
-                    face = remember(chat, rawTranscript) {
-                        MausState.forChat(chat, rawTranscript.lastOrNull())
-                    },
-                    unreadElsewhere = remember(state, chat) {
-                        (state.unreadCount - if (chat.unread) 1 else 0).coerceAtLeast(0)
-                    },
-                    onBack = { leaveToRoster() },
-                    onOpenThreads = {
-                        dictation.stop()
-                        focusManager.clearFocus()
-                        showingTasks = true
-                    },
-                    onWatchComputer = {
-                        dictation.stop()
-                        if (bot != null) onOpenComputer(bot.id)
-                    },
-                    onCall = {
-                        focusManager.clearFocus()
-                        showingCall = true
-                    },
-                    onOpenProfile = {
-                        if (bot != null) {
-                            showingProfile = true
-                        } else {
+                    ChatHeader(
+                        chat = chat,
+                        desktopControls = desktopControls,
+                        face = remember(chat, rawTranscript) {
+                            MausState.forChat(chat, rawTranscript.lastOrNull())
+                        },
+                        unreadElsewhere = remember(state, chat) {
+                            (state.unreadCount - if (chat.unread) 1 else 0).coerceAtLeast(0)
+                        },
+                        onBack = { leaveToRoster() },
+                        onOpenThreads = {
                             dictation.stop()
                             focusManager.clearFocus()
-                            showingPlus = true
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
-                )
+                            showingTasks = true
+                        },
+                        onWatchComputer = {
+                            dictation.stop()
+                            if (bot != null) onOpenComputer(bot.id)
+                        },
+                        onCall = {
+                            focusManager.clearFocus()
+                            showingCall = true
+                        },
+                        onOpenProfile = {
+                            if (bot != null) {
+                                showingProfile = true
+                            } else {
+                                dictation.stop()
+                                focusManager.clearFocus()
+                                showingPlus = true
+                            }
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
+                    )
+                }
             }
 
             Composer(
@@ -952,6 +975,7 @@ private fun LoadedChat(
                     .align(Alignment.CenterHorizontally)
                     .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
                 name = chat.name,
+                homePrompt = home != null && chat.name == "Ken",
                 draft = draft,
                 council = composer.council.takeIf { supportsCouncil },
                 councilRoom = (chat as? Chat.RoomChat)?.room,
@@ -1276,7 +1300,10 @@ private fun NamePill(chat: Chat, onOpen: () -> Unit) {
             modifier = Modifier.weight(1f, fill = false),
         )
         val subtitle = if (hasThreads) chat.localizedThreadTitle() else chat.subtitle
-        if (subtitle.isNotEmpty()) {
+        val legacyChief = (chat as? Chat.BotChat)?.bot?.let {
+            it.chiefOfStaff == true && it.id == it.threadId && it.name == "Ken" && it.title == "CEO"
+        } == true && LocalCompanion.current.session.connection.collectAsState().value?.isMobileAccount == true
+        if (subtitle.isNotEmpty() && !(legacyChief && subtitle == "StartupBot")) {
             Text(
                 text = subtitle,
                 fontSize = CompanionType.detail,
@@ -1435,6 +1462,7 @@ private fun ChatActionIcon(id: ChatActionId, tint: Color) {
 private fun Composer(
     modifier: Modifier = Modifier,
     name: String,
+    homePrompt: Boolean,
     draft: String,
     council: RoomCouncilMode?,
     councilRoom: com.openmausbot.companion.core.Room?,
@@ -1644,7 +1672,8 @@ private fun Composer(
                 ) {
                     if (draft.isEmpty()) {
                         Text(
-                            text = ComposerPromise.placeholder(
+                            text = if (homePrompt && !busy && !mobileBusy && !sending && !dictationListening)
+                                stringResource(R.string.hub_home_ask) else ComposerPromise.placeholder(
                                 name = name,
                                 busy = busy,
                                 mobileBusy = mobileBusy,

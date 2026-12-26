@@ -3,6 +3,26 @@ import LocalAuthentication
 import SwiftUI
 
 struct PhoneTwinChatView: View {
+    @EnvironmentObject private var session: Session
+
+    var body: some View {
+        Group {
+            if let scope = session.phoneTwinScope {
+                ScopedPhoneTwinChatView(scope: scope).id(scope)
+            } else {
+                Form { Label("Connection unknown", systemImage: "lock") }
+            }
+        }
+        .navigationTitle("AI Twin")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct ScopedPhoneTwinChatView: View {
+    let scope: PhoneTwinScope
+    @EnvironmentObject private var session: Session
+    private var canAccess: Bool { session.phoneTwinScope == scope && phase != .background }
+    @State private var legacyData = false
     @State private var store: PhoneTwinChat?
     @State private var entries = [PhoneTwinEntry]()
     @State private var cursors = [Int64]()
@@ -26,12 +46,16 @@ struct PhoneTwinChatView: View {
                 Button { Task { await unlock() } } label: { Text("Unlock chat", tableName: "PhoneTwin") }
                     .disabled(authContext != nil)
                 if unlockFailed { Text("Unlock with your phone credentials to continue.", tableName: "PhoneTwin") }
-            } else if let store {
-                PhoneTwinProfileView(store: store, changed: { load(cursors) }, deleted: {
+            } else if let store, canAccess {
+                if legacyData {
+                    Text("Older lessons on this phone were not assigned to an account and have not been imported.", tableName: "PhoneTwinAccount")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                PhoneTwinProfileView(store: store, canAccess: { canAccess }, changed: { load(cursors) }, deleted: {
                     draft = ""; replyTo = nil; prompt = nil; self.store = nil; entries = []; cursors = []
                 })
                 if paused { Text("Learning and recall are paused.", tableName: "PhoneTwin") }
-                PhoneTwinImportView(store: store, paused: paused) { load(cursors) }
+                PhoneTwinImportView(store: store, paused: paused, canAccess: { canAccess }) { load(cursors) }
                 if hasOlder, let first = entries.first {
                     Button { load(cursors + [first.id]) } label: { Text("Older messages", tableName: "PhoneTwin") }
                 }
@@ -78,20 +102,20 @@ struct PhoneTwinChatView: View {
         .opacity(phase == .active ? 1 : 0)
         .privacySensitive()
         .onAppear { ProductAnalytics.log(.localTwin) }
-        .navigationTitle(Text("On-device AI Twin", tableName: "PhoneTwin"))
-        .navigationBarTitleDisplayMode(.inline)
         .onChange(of: phase) { _, next in if next == .background { lock() } }
+        .onChange(of: session.phoneTwinScope) { _, next in if next != scope { lock() } }
         .onDisappear { lock() }
     }
 
     @MainActor private func unlock() async {
+        guard canAccess else { return }
         let context = LAContext()
         authContext = context
         defer { if authContext === context { authContext = nil } }
         do {
             let reason = AppLanguage.message(LocalizedStringResource("Unlock chat", table: "PhoneTwin"))
             let allowed = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
-            guard authContext === context else { return }
+            guard authContext === context, canAccess else { return }
             unlockFailed = !allowed
             guard allowed else { return }
         } catch {
@@ -99,7 +123,10 @@ struct PhoneTwinChatView: View {
             return
         }
         do {
-            let opened = try PhoneTwinChat(path: location().path)
+            guard canAccess else { return }
+            let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            let opened = try PhoneTwinChat(path: scope.owner.database(in: support).path)
+            legacyData = PhoneTwinOwner.hasUnassignedLegacyData(in: support)
             let saved = try opened.draft()
             draft = saved.body
             replyTo = saved.parent
@@ -115,6 +142,7 @@ struct PhoneTwinChatView: View {
     }
 
     private func setDraft(_ body: String, replyingTo id: Int64?, prompt: String?) {
+        guard canAccess else { return }
         draft = body
         replyTo = id
         self.prompt = prompt
@@ -126,8 +154,11 @@ struct PhoneTwinChatView: View {
     private func lock() {
         authContext?.invalidate()
         authContext = nil
-        do { try store?.saveDraft(draft, parent: replyTo) } catch { failed = true }
+        if session.phoneTwinScope == scope {
+            do { try store?.saveDraft(draft, parent: replyTo) } catch { failed = true }
+        }
         store = nil
+        legacyData = false
         sensitive = false
         entries = []
         cursors = []
@@ -136,19 +167,8 @@ struct PhoneTwinChatView: View {
         prompt = nil
     }
 
-    private func location() throws -> URL {
-        var directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("PhoneTwin", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-            attributes: [.protectionKey: FileProtectionType.complete])
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try directory.setResourceValues(values)
-        return directory.appendingPathComponent("chat.sqlite")
-    }
-
     private func load(_ pages: [Int64]) {
-        guard let store else { return }
+        guard canAccess, let store else { return }
         do {
             paused = try store.profile().paused
             let page = try store.page(before: pages.last)
@@ -160,7 +180,7 @@ struct PhoneTwinChatView: View {
     }
 
     @discardableResult private func mutate(latest: Bool = false, _ change: (PhoneTwinChat) throws -> Void) -> Bool {
-        guard let store else { return false }
+        guard canAccess, let store else { return false }
         do { try change(store); load(latest ? [] : cursors); return true }
         catch PhoneTwinContentError.sensitive { sensitive = true; return false }
         catch { failed = true; return false }

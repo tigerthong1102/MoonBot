@@ -1,14 +1,15 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
+import { ensureSearchIndex } from "./cjk-search.ts";
 import { searchMessagesInDatabase } from "./message-search-query.ts";
 
 describe("published-page search preview", () => {
-  it("projects typed receipt titles before slicing and leaves ordinary results and matching offsets unchanged", () => {
+  it.each([false, true])("projects receipt titles before slicing and preserves ordinary matches and offsets (CJK index %s)", (indexed) => {
     const db = new DatabaseSync(":memory:");
     try {
       db.exec("CREATE TABLE messages(thread_id TEXT, id TEXT, at INTEGER, role TEXT, kind TEXT, text TEXT, json TEXT)");
       const write = db.prepare("INSERT INTO messages VALUES ('t', ?, ?, 'bot', 'text', ?, ?)");
-      const raw = "Padding ".repeat(25) + "/api/published-pages/q-fixture/?omb_page_code=local-marker";
+      const raw = "文件 " + "Padding ".repeat(25) + "/api/published-pages/q-fixture/?omb_page_code=local-marker";
       write.run("owner", 5, raw, JSON.stringify({publishedPage: {state:"live", visibility:"owner", title:"Bản mới"}}));
       write.run("bad-title", 4, raw, JSON.stringify({publishedPage: {state:"live", title:"/api/owner-page-files/test"}}));
       write.run("grant-title", 3, raw, JSON.stringify({publishedPage: {title:"?omb_page_code=local-marker"}}));
@@ -23,6 +24,9 @@ describe("published-page search preview", () => {
       app.run("app", raw, JSON.stringify({publishedPage: {state:"live", visibility:"owner", title:"Bài viết"}}));
       app.run("no-receipt", raw, "{}");
       app.run("bad-app", raw, "{");
+      if (indexed) {
+        ensureSearchIndex(db, { table: "messages", fts: "messages_fts", view: "messages_search", triggerPrefix: "messages_fts" });
+      }
       expect(searchMessagesInDatabase(db, "viết")).toMatchObject([
         { messageId: "app", kind: "app", snippet: "Bài viết", matchStart: 4, matchLength: 4 },
       ]);

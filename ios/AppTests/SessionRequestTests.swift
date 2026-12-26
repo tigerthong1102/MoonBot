@@ -64,6 +64,47 @@ final class DeferredResponseProtocol: URLProtocol {
     }
 }
 
+/// Real Session reconnect uses the same authorized client. Hold the first
+/// synthetic OAuth response across an actual SSE hello on the new live epoch.
+private final class ReconnectAdminProtocol: URLProtocol {
+    private static let lock=NSLock()
+    private static var requests=0
+    private static var delayed: ReconnectAdminProtocol?
+    static func reset() { lock.lock();requests=0;delayed=nil;lock.unlock() }
+    static func writes() -> Int { lock.lock();defer { lock.unlock() };return requests }
+    static func releaseOld() -> Bool {
+        lock.lock();let old=delayed;delayed=nil;lock.unlock()
+        guard let old else { return false }
+        old.respond(200,#"{"url":"https://fixture.invalid/old-authorization"}"#);return true
+    }
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let url=request.url,url.host=="127.0.0.1" else {
+            client?.urlProtocol(self,didFailWithError:URLError(.unsupportedURL));return
+        }
+        if request.httpMethod=="GET",url.path=="/api/events" {
+            let response=HTTPURLResponse(url:url,statusCode:200,httpVersion:"HTTP/1.1",headerFields:["Content-Type":"text/event-stream"])!
+            client?.urlProtocol(self,didReceive:response,cacheStoragePolicy:.notAllowed)
+            let hello = #"data: {"kind":"hello","cursor":"abc12345:0","resumed":true}"# + "\n\n"
+            client?.urlProtocol(self,didLoad:Data(hello.utf8))
+            return
+        }
+        if request.httpMethod=="POST",url.path=="/api/connectors/fixture/authorize" {
+            Self.lock.lock();Self.requests += 1
+            if Self.requests==1 { Self.delayed=self;Self.lock.unlock();return }
+            Self.lock.unlock();respond(200,#"{"url":"https://fixture.invalid/new-authorization"}"#);return
+        }
+        respond(404,#"{"error":"fixture_not_found"}"#)
+    }
+    private func respond(_ status:Int,_ body:String) {
+        let response=HTTPURLResponse(url:request.url!,statusCode:status,httpVersion:"HTTP/1.1",headerFields:["Content-Type":"application/json"])!
+        client?.urlProtocol(self,didReceive:response,cacheStoragePolicy:.notAllowed)
+        client?.urlProtocol(self,didLoad:Data(body.utf8));client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
 final class SessionRequestTests: XCTestCase {
     @MainActor
     func testOversizedMobileMessagesKeepDraftAndCapacityUntilValidSend() async throws {
@@ -284,7 +325,7 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
-    private func exercise<Result: Sendable>(status: Int, body: String, replace: Bool, sameID: Bool = false, fleet: Fleet? = nil, operation: @escaping @MainActor (Session, Bot) async -> Result) async throws -> (Session, Result) {
+    private func exercise<Result: Sendable>(status: Int, body: String, replace: Bool, sameID: Bool = false, restartRuntime: Bool = true, fleet: Fleet? = nil, operation: @escaping @MainActor (Session, Bot) async -> Result) async throws -> (Session, Result) {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]
         let transport = URLSession(configuration: config)
@@ -302,7 +343,7 @@ final class SessionRequestTests: XCTestCase {
         await fulfillment(of: [started], timeout: 5)
         if replace {
             let next = Connection(id: sameID ? "old" : "new", name: "New fixture", host: "127.0.0.1", port: 19992)
-            session.replaceFixtureClient(CompanionClient(connection: next, token: "new-fixture-only", session: transport))
+            session.replaceFixtureClient(CompanionClient(connection: next, token: "new-fixture-only", session: transport), restartRuntime: restartRuntime)
             session.actionError = "current connection notice"
         }
         try DeferredResponseProtocol.finish(status: status, body: body)
@@ -379,9 +420,263 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
+    private func connectorURL(_ session: Session) async -> URL? {
+        guard let scope = session.connectorScope else { return nil }
+        var result: URL?
+        await session.openConnectorAuthorization("fixture", alias: nil, in: scope, whilePresented: { true }) { result = $0 }
+        return result
+    }
+
+    @MainActor
+    func testAccountRemovalNeverCrossesSameIDCredentialReplacement() async throws {
+        let body = #"{"configured":true,"credentialStore":"ok","inventoryComplete":true,"accountDisconnectScope":"account-v1","services":{"fixture":{"connected":true,"accounts":[{"id":"ca_work","alias":"Work","status":"ACTIVE"}]}}}"#
+        let listing = try JSONDecoder().decode(ConnectorStatuses.self, from: Data(body.utf8))
+        let account = try XCTUnwrap(listing.services["fixture"]?.accounts?.first)
+        let card = try JSONDecoder().decode(ConnectorCard.self, from: Data(#"{"slug":"fixture","label":"Fixture","blurb":""}"#.utf8))
+        DeferredResponseProtocol.resetRequests()
+        let (session, result) = try await exercise(status: 200, body: body, replace: true, sameID: true, restartRuntime: false) { session, _ in
+            guard let scope = session.connectorScope else { return false }
+            let outcome = await session.disconnectConnectorAccount(card, account: account, in: scope, whilePresented: { true })
+            return outcome == nil
+        }
+        XCTAssertTrue(result)
+        XCTAssertEqual(DeferredResponseProtocol.requests().map(\.httpMethod), ["GET"])
+        XCTAssertEqual(DeferredResponseProtocol.requests().first?.url?.path, "/api/connectors/connected")
+        XCTAssertEqual(session.actionError, "current connection notice")
+    }
+
+    @MainActor
+    func testAccountRemovalDismissedDuringPreflightCancelsBeforeDeleteAndRejectsDuplicate() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "same", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let client = CompanionClient(connection: connection, token: "fixture-only", session: transport)
+        let session = Session(fixtureClient: client)
+        let scope = try XCTUnwrap(session.connectorScope)
+        let body = #"{"configured":true,"credentialStore":"ok","inventoryComplete":true,"accountDisconnectScope":"account-v1","services":{"fixture":{"connected":true,"accounts":[{"id":"ca_work","alias":"Work","status":"ACTIVE"}]}}}"#
+        let listing = try JSONDecoder().decode(ConnectorStatuses.self, from: Data(body.utf8))
+        let account = try XCTUnwrap(listing.services["fixture"]?.accounts?.first)
+        let card = try JSONDecoder().decode(ConnectorCard.self, from: Data(#"{"slug":"fixture","label":"Fixture","blurb":""}"#.utf8))
+        var visible = true
+        let started = expectation(description: "Reading the current account list")
+        DeferredResponseProtocol.resetRequests()
+        DeferredResponseProtocol.started = { started.fulfill() }
+        let pending = Task { @MainActor in
+            await session.disconnectConnectorAccount(card, account: account, in: scope, whilePresented: { visible })
+        }
+        defer { pending.cancel() }
+        await fulfillment(of: [started], timeout: 3)
+        let duplicate = await session.disconnectConnectorAccount(card, account: account, in: scope, whilePresented: { true })
+        XCTAssertNil(duplicate)
+        visible = false
+        try DeferredResponseProtocol.finish(status: 200, body: body)
+        let outcome = await pending.value
+        XCTAssertNil(outcome)
+        XCTAssertEqual(DeferredResponseProtocol.requests().map(\.httpMethod), ["GET"])
+    }
+
+    @MainActor
+    func testConnectorRechecksInventoryDuringIssuerValidationBeforeDispatch() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        var connection = try XCTUnwrap(Connection.parse("https://admin.example.invalid"))
+        connection.serverEnvironmentId = "test-environment"
+        connection.serverScopes = ["admin"]
+        let client = CompanionClient(connection: connection, token: "fixture-only", session: transport)
+        let session = Session(fixtureClient: client)
+        let scope = try XCTUnwrap(session.connectorScope)
+        let catalog = try JSONDecoder().decode(ConnectorCatalog.self, from: Data(
+            #"{"configured":true,"cards":[{"slug":"fixture","label":"Fixture","blurb":"Test"}]}"#.utf8))
+        let card = try XCTUnwrap(catalog.cards.first)
+        var statuses = [String: ConnectorStatus]()
+        var opened = false
+        let started = expectation(description: "Issuer lookup is in flight")
+        let finished = expectation(description: "Stale offer is rejected before POST")
+        DeferredResponseProtocol.resetRequests()
+        DeferredResponseProtocol.started = { started.fulfill() }
+        let task = Task { @MainActor in
+            defer { finished.fulfill() }
+            await session.openConnectorAuthorization(card.slug, alias: nil, in: scope, whilePresented: {
+                ConnectorAuthorizationPolicy.permits(card, additional: false, catalog: catalog, statuses: statuses)
+            }) { _ in opened = true }
+        }
+        defer { task.cancel() }
+        await fulfillment(of: [started], timeout: 3)
+        DeferredResponseProtocol.started = nil
+        let request = try XCTUnwrap(DeferredResponseProtocol.requests().first)
+        XCTAssertEqual(request.url?.path, "/.well-known/openmausbot/environment")
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+        statuses[card.slug] = try JSONDecoder().decode(ConnectorStatus.self, from: Data(
+            #"{"connected":false,"pending":true}"#.utf8))
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"environmentId":"test-environment","label":"Fixture"}"#)
+        await fulfillment(of: [finished], timeout: 3)
+        XCTAssertEqual(DeferredResponseProtocol.requests().map(\.httpMethod), ["GET"])
+        XCTAssertFalse(opened)
+        XCTAssertNil(session.actionError)
+    }
+
+    @MainActor
+    func testConnectorAuthorizationCannotOpenAcrossSameClientDisconnectAndActualReconnect() async throws {
+        ReconnectAdminProtocol.reset()
+        let config=URLSessionConfiguration.ephemeral;config.protocolClasses=[ReconnectAdminProtocol.self]
+        let transport=URLSession(configuration:config)
+        let connection=Connection(id:"same",name:"Fixture",host:"127.0.0.1",port:19991)
+        let client=CompanionClient(connection:connection,token:"fixture-admin-only",session:transport)
+        let session=Session(fixtureClient:client,streamingSession:transport)
+        addTeardownBlock { await session.disconnectFixtureAndWait();transport.invalidateAndCancel();ReconnectAdminProtocol.reset() }
+        let old=try XCTUnwrap(session.connectorScope)
+        var opened: [URL] = []
+        let pending=Task { @MainActor in
+            await session.openConnectorAuthorization("fixture",alias:"old alias",in:old,whilePresented:{ true }) { opened.append($0) }
+        }
+        for _ in 0..<100 where ReconnectAdminProtocol.writes()==0 { try await Task.sleep(for:.milliseconds(20)) }
+        XCTAssertEqual(ReconnectAdminProtocol.writes(),1)
+        session.disconnect()
+        XCTAssertNil(session.connectorScope)
+        XCTAssertNil(session.workspaceResourceScope)
+        await session.openConnectorAuthorization("fixture",alias:"disconnected alias",in:old,whilePresented:{ true }) { opened.append($0) }
+        XCTAssertEqual(ReconnectAdminProtocol.writes(),1)
+        session.connect()
+        for _ in 0..<100 where session.connectorScope == nil { try await Task.sleep(for:.milliseconds(20)) }
+        let current=try XCTUnwrap(session.connectorScope)
+        XCTAssertEqual(current.clientRevision,old.clientRevision,"Same existing credential, new certified live epoch")
+        XCTAssertEqual(current.connectionID,old.connectionID)
+        XCTAssertNotEqual(current.liveRevision,old.liveRevision)
+        await session.openConnectorAuthorization("fixture",alias:"stale alias",in:old,whilePresented:{ true }) { opened.append($0) }
+        XCTAssertEqual(ReconnectAdminProtocol.writes(),1)
+        XCTAssertTrue(ReconnectAdminProtocol.releaseOld())
+        await pending.value
+        XCTAssertTrue(opened.isEmpty,"Late old OAuth URL must not open on the restored live epoch")
+        await session.openConnectorAuthorization("fixture",alias:"current alias",in:current,whilePresented:{ true }) { opened.append($0) }
+        XCTAssertEqual(ReconnectAdminProtocol.writes(),2)
+        XCTAssertEqual(opened.map(\.absoluteString),["https://fixture.invalid/new-authorization"])
+    }
+
+    @MainActor
+    func testSameIDNewClientDropsOldConnectorInventoryAndOAuthHandoff() async throws {
+        let catalog = #"{"configured":true,"cards":[]}"#
+        let (_, returnedCatalog) = try await exercise(status: 200, body: catalog, replace: true,
+                                                      sameID: true, restartRuntime: false) { session, _ in
+            guard let scope = session.connectorScope else { return false }
+            return await session.loadConnectorCatalog(in: scope) != nil
+        }
+        XCTAssertFalse(returnedCatalog)
+        let statuses = #"{"configured":true,"services":{}}"#
+        let (_, returnedStatus) = try await exercise(status: 200, body: statuses, replace: true,
+                                                     sameID: true, restartRuntime: false) { session, _ in
+            guard let scope = session.connectorScope else { return false }
+            return await session.loadAllConnectorStatuses(in: scope) != nil
+        }
+        XCTAssertFalse(returnedStatus)
+        let (session, url) = try await exercise(status: 200, body: #"{"url":"https://fixture.invalid/authorize"}"#,
+                                               replace: true, sameID: true, restartRuntime: false) { session, _ in
+            await self.connectorURL(session)
+        }
+        XCTAssertNil(url)
+        XCTAssertEqual(session.actionError, "current connection notice")
+    }
+
+    @MainActor
+    func testCurrentConnectorRejectionRetiresPairedScopesAndNeverOpensOAuth() async throws {
+        let (session, url) = try await exercise(status: 401, body: "{}", replace: false) { session, _ in
+            await self.connectorURL(session)
+        }
+        XCTAssertNil(url)
+        XCTAssertEqual(session.status, .unauthorized)
+        XCTAssertNil(session.connectorScope)
+        XCTAssertNil(session.workspaceResourceScope)
+    }
+
+    @MainActor
+    func testConnectorRejectionFromReplacedClientDoesNotRetireSameIDPairing() async throws {
+        let (session, received) = try await exercise(status: 401, body: "{}", replace: true,
+                                                    sameID: true, restartRuntime: false) { session, _ in
+            guard let scope = session.connectorScope else { return false }
+            return await session.loadAllConnectorStatuses(in: scope) != nil
+        }
+        XCTAssertFalse(received)
+        XCTAssertEqual(session.status, .live)
+        XCTAssertNotNil(session.connectorScope)
+        XCTAssertEqual(session.actionError, "current connection notice")
+    }
+
+    @MainActor
+    func testConnectorPolicyDenialKeepsAuthenticatedPairing() async throws {
+        let (session, url) = try await exercise(status: 403, body: "{}", replace: false) { session, _ in
+            await self.connectorURL(session)
+        }
+        XCTAssertNil(url)
+        XCTAssertEqual(session.status, .live)
+        XCTAssertNotNil(session.connectorScope)
+        XCTAssertNotNil(session.actionError)
+    }
+
+    @MainActor
+    func testAliasIntentOnPreviousPairingCannotPostUnderReplacementCredential() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "same", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let oldClient = CompanionClient(connection: connection, token: "fixture-A", session: transport)
+        let newClient = CompanionClient(connection: connection, token: "fixture-B", session: transport)
+        let session = Session(fixtureClient: oldClient)
+        let intent = try XCTUnwrap(session.connectorScope)
+        session.replaceFixtureClient(newClient, restartRuntime: false)
+        XCTAssertNotEqual(intent, session.connectorScope)
+        DeferredResponseProtocol.resetRequests()
+        DeferredResponseProtocol.started = {
+            try? DeferredResponseProtocol.finish(status: 200, body: #"{"url":"https://fixture.invalid/authorize"}"#)
+        }
+        var opened = false
+        await session.openConnectorAuthorization("fixture", alias: "Fixture alias", in: intent, whilePresented: { true }) { _ in opened = true }
+        XCTAssertFalse(opened)
+        XCTAssertTrue(DeferredResponseProtocol.requests().isEmpty)
+    }
+
+    @MainActor
+    func testDismissedAndDuplicateConnectorIntentsDoNotOpenOrPostTwice() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "same", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let client = CompanionClient(connection: connection, token: "fixture-only", session: transport)
+        let session = Session(fixtureClient: client)
+        let scope = try XCTUnwrap(session.connectorScope)
+        var presented = true
+        var opened = 0
+        let started = expectation(description: "One requested authorization")
+        DeferredResponseProtocol.resetRequests()
+        DeferredResponseProtocol.started = { started.fulfill() }
+        let pending = Task { @MainActor in
+            await session.openConnectorAuthorization("fixture", alias: "Fixture alias", in: scope, whilePresented: { presented }) { _ in opened += 1 }
+        }
+        await fulfillment(of: [started], timeout: 3)
+        let duplicateReturned = expectation(description: "Duplicate rejected without sending")
+        let duplicate = Task { @MainActor in
+            await session.openConnectorAuthorization("fixture", alias: "Fixture alias", in: scope, whilePresented: { true }) { _ in opened += 1 }
+            duplicateReturned.fulfill()
+        }
+        await fulfillment(of: [duplicateReturned], timeout: 2)
+        guard DeferredResponseProtocol.requests().map(\.httpMethod) == ["POST"] else {
+            pending.cancel(); duplicate.cancel(); transport.invalidateAndCancel()
+            return XCTFail("Expected one authorization request")
+        }
+        presented = false
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"url":"https://fixture.invalid/authorize"}"#)
+        await pending.value
+        XCTAssertEqual(opened, 0)
+    }
+
+    @MainActor
     func testLateConnectorAuthorizationCannotOpenForAnotherComputer() async throws {
         let (session, url) = try await exercise(status: 200, body: "{\"url\":\"https://fixture.invalid/authorize\"}", replace: true) { session, _ in
-            await session.authorizeConnector("fixture", alias: nil)
+            await self.connectorURL(session)
         }
         XCTAssertNil(url)
         XCTAssertEqual(session.actionError, "current connection notice")
@@ -390,7 +685,7 @@ final class SessionRequestTests: XCTestCase {
     @MainActor
     func testCurrentConnectorAuthorizationStillReturnsItsURL() async throws {
         let (session, url) = try await exercise(status: 200, body: "{\"url\":\"https://fixture.invalid/authorize\"}", replace: false) { session, _ in
-            await session.authorizeConnector("fixture", alias: nil)
+            await self.connectorURL(session)
         }
         XCTAssertEqual(url?.absoluteString, "https://fixture.invalid/authorize")
         XCTAssertNil(session.actionError)

@@ -60,8 +60,37 @@ final class Session: ObservableObject {
     @Published private(set) var connections: [Connection] = []
     var isMobileAccount: Bool { connection?.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true }
     var canAdminister: Bool { connection?.canAdminister ?? false }
+    @Published private(set) var workspaceLiveRevision = UUID()
+    // A chat snapshot may restore .live without proving that the event stream greeted us.
+    @Published private var workspaceAccessSuspended = true
+
+    private func suspendWorkspaceAccess() {
+        guard status == .live, !workspaceAccessSuspended else { return }
+        workspaceAccessSuspended = true
+        workspaceLiveRevision = UUID()
+        pendingConnectorAuthorization = nil
+    }
+
+    @Published private(set) var accountWorkspaceHistoryRevision = UUID()
+    var accountWorkspaceIdentity: AccountWorkspaceIdentity? {
+        guard isMobileAccount, status != .unauthorized, status != .unpaired,
+              let connection, let client, client.connection.id == connection.id else { return nil }
+        return .init(connectionID: connection.id, clientRevision: clientRevision, historyRevision: accountWorkspaceHistoryRevision)
+    }
+    var accountWorkspaceScope: AccountWorkspaceScope? {
+        guard status == .live, !workspaceAccessSuspended, let identity = accountWorkspaceIdentity else { return nil }
+        return .init(identity: identity, liveRevision: workspaceLiveRevision)
+    }
+    var workspaceResourceScope: WorkspaceResourceScope? {
+        guard status == .live, !workspaceAccessSuspended, !isMobileAccount, canAdminister, let connection, connection.mayReadAppsDashboard,
+              let client, client.connection.id == connection.id else { return nil }
+        return .init(connectionID: connection.id, clientRevision: clientRevision, liveRevision: workspaceLiveRevision)
+    }
+
     @Published private(set) var status: Status = .unpaired {
         didSet {
+            if status != oldValue { workspaceLiveRevision = UUID() }
+            if status != .live && !workspaceAccessSuspended { workspaceAccessSuspended = true }
             cancelAccountOutageCheck()
             if status == .unauthorized {
                 notificationChat = nil
@@ -134,6 +163,7 @@ final class Session: ObservableObject {
 
     private var client: CompanionClient? {
         didSet {
+            workspaceAccessSuspended = true
             pairedReadStreamLive = false
             pageReviewRequests = .init()
             stopSteeringRead()
@@ -190,6 +220,17 @@ final class Session: ObservableObject {
         return LocalChatDrafts(connection: connection.id, origin: origin.absoluteString, session: token)
     }
 
+    /// Retain signed-in access when temporarily offline, while rejecting revoked, missing or replaced sessions.
+    var phoneTwinScope: PhoneTwinScope? {
+        switch status {
+        case .live, .offline: break
+        case .unpaired, .connecting, .unauthorized: return nil
+        }
+        guard isMobileAccount, let connection, let client, client.connection.id == connection.id,
+              let token, token.hasPrefix("sb_mobile_"), let owner = PhoneTwinOwner(connection: connection) else { return nil }
+        return PhoneTwinScope(owner: owner, clientRevision: clientRevision)
+    }
+
     /// The device token, kept in memory so the client can be rebuilt when the
     /// dial moves to another stored host. The keychain remains the only place
     /// it is persisted.
@@ -208,6 +249,7 @@ final class Session: ObservableObject {
     }
     private var pendingSwitches: [UUID: SwitchTarget] = [:]
     private func invalidatePairedRead() {
+        if !isMobileAccount { suspendWorkspaceAccess() }
         pendingSwitches.removeAll()
         pairedReadStreamLive = false
         pageReviewRequests = .init()
@@ -357,16 +399,19 @@ final class Session: ObservableObject {
         connection = fixtureClient.connection
         routineRunStreamEpoch = UUID()
         status = .live
+        workspaceAccessSuspended = false // The simulator fixture supplies an already greeted client.
         restoreAccountSharing()
         if let fleet { state.hydrate(fleet) }
     }
 
-    func replaceFixtureClient(_ replacement: CompanionClient, restartRuntime: Bool = true) {
+    func replaceFixtureClient(_ replacement: CompanionClient, restartRuntime: Bool = true, fixtureToken: String? = nil) {
         if restartRuntime { stopActiveRuntime() }
+        if let fixtureToken { token = fixtureToken }
         client = replacement
         connection = replacement.connection
         routineRunStreamEpoch = UUID()
         status = .live
+        workspaceAccessSuspended = false // The simulator fixture supplies an already greeted client.
     }
 
     func disconnectFixtureAndWait() async {
@@ -430,8 +475,48 @@ final class Session: ObservableObject {
             } else {
                 connections = [preview]
             }
-            state.hydrate(fleet)
+            var initialFleet = fleet
+            // The existing computer-help fixture has idle threads. Limit it to
+            // one or zero for first-use Home layout regression tests only.
+            if arguments.contains("-quiet-home-preview"), previewResource == "ComputerPreview" {
+                initialFleet.groups = []
+                if arguments.contains("-empty-home-preview") {
+                    initialFleet.bots = []
+                } else if var bot = fleet.bots.first {
+                    bot.tasks = bot.tasks.map { Array($0.prefix(1)) }
+                    initialFleet.bots = [bot]
+                }
+            }
+            if standalone && arguments.contains("-chief-empty-home-preview"), var chief = fleet.bots.first {
+                chief.id = "fixture-chief"
+                chief.threadId = chief.id
+                chief.name = "Ken"
+                chief.title = "CEO"
+                chief.chiefOfStaff = true
+                chief.hidden = false
+                chief.section = nil
+                chief.avatarUrl = nil
+                chief.avatarCrop = .mascot
+                chief.mascotBody = nil
+                if arguments.contains("-chief-legacy-thread-preview"), var root = chief.tasks?.first {
+                    // DEBUG route fixture: same owner/id, canonical legacy root and custom thread.
+                    root.threadId = chief.id
+                    root.title = "StartupBot"
+                    var custom = root
+                    custom.threadId = "fixture-custom-thread"
+                    custom.title = "Custom project"
+                    chief.tasks = [root, custom]
+                } else {
+                    chief.tasks = nil
+                }
+                chief.messages = []
+                chief.activeLeafId = nil
+                initialFleet.bots = [chief]
+                initialFleet.groups = []
+            }
+            state.hydrate(initialFleet)
             status = arguments.contains("-offline-computer-preview") ? .offline("Offline") : .live
+            workspaceAccessSuspended = status != .live
             return
         }
 #endif
@@ -711,6 +796,7 @@ final class Session: ObservableObject {
         if wasActive { stopActiveRuntime() }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
         ThreadShortcuts(forgotten).forget()
+        ChiefAvatarPreferences.shared.forget(forgotten)
         AccountSharingPreference.forget(id)
         LocalChatDrafts.forget(id)
         Keychain.remove(id)
@@ -852,6 +938,30 @@ final class Session: ObservableObject {
         }
     }
 
+    func accountWorkspaceRequest<T>(_ scope: AccountWorkspaceScope, requiresAI: Bool = false,
+                                    operation: (CompanionClient) async throws -> T) async throws -> T {
+        guard accountWorkspaceScope == scope, (!requiresAI || allowsAI), let client else { throw CancellationError() }
+        try Task.checkCancellation()
+        let generation = runtimeGeneration
+        do {
+            let result = try await operation(client)
+            try requireCurrent(client, generation: generation)
+            try Task.checkCancellation()
+            guard accountWorkspaceScope == scope, (!requiresAI || allowsAI) else { throw CancellationError() }
+            return result
+        } catch let error as APIError where error.isUnauthorized {
+            if accountWorkspaceScope == scope { rejectCurrentSession(scope.identity.clientRevision) }
+            throw error
+        }
+    }
+
+    func acceptAccountAgent(_ bot: Bot, scope: AccountWorkspaceScope) throws {
+        guard accountWorkspaceScope == scope, bot.chiefOfStaff != true,
+              AccountWorkspaceContract.validID(bot.id),
+              state.bots.first(where: { $0.id == bot.id })?.chiefOfStaff != true else { throw CancellationError() }
+        state.apply(.bot(bot))
+    }
+
     func mobileAccountRequest<T>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {
         guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
         let generation = runtimeGeneration
@@ -922,6 +1032,7 @@ final class Session: ObservableObject {
                     try self.requireCurrent(client, generation: generation)
                     guard revision == self.clientRevision else { return }
                     self.localDrafts?.removeHistory(account: scope.account, generation: scope.historyGeneration)
+                    self.accountWorkspaceHistoryRevision = UUID()
                     await self.refresh()
                 }
             }
@@ -956,6 +1067,7 @@ final class Session: ObservableObject {
 
     private func restartStream() {
         guard streamTask != nil else { return }
+        suspendWorkspaceAccess()
         previewTask?.cancel()
         previewTask = nil
         routineRunStreamEpoch = nil
@@ -965,6 +1077,17 @@ final class Session: ObservableObject {
     }
 
     func disconnect() {
+        // Background transport teardown is a real live-scope boundary. Keep
+        // the account and draft, but invalidate prior consent/admin intent
+        // synchronously; the next verified stream must establish a new epoch.
+        streamGeneration += 1
+        if status == .live || status == .connecting {
+            status = .offline(AppLanguage.message("Lost the connection."))
+        }
+        cancelAccountOutageCheck()
+        stopSnapshotRecovery()
+        stopSteeringRead()
+        pendingConnectorAuthorization = nil
         resetCredentialEntry()
         previewTask?.cancel()
         previewTask = nil
@@ -1029,6 +1152,9 @@ final class Session: ObservableObject {
         guard revision == clientRevision, status != .unauthorized else { return }
         routineRunStreamEpoch = nil
         if isMobileAccount && status == .live {
+            // Ordinary chat can stay live during snapshot recovery. Group authority
+            // must expire immediately, before another account operation starts.
+            suspendWorkspaceAccess()
             if snapshotTask == nil {
                 confirmAccountOutage()
                 recoverAccount(using: client, revision: revision, initialDelay: 1)
@@ -1122,7 +1248,8 @@ final class Session: ObservableObject {
                         if !resumed || needsSnapshot {
                             // A fresh snapshot starts a new authority boundary, even for a
                             // second Hello on the same transport.
-                            if !isMobileAccount { invalidatePairedRead() }
+                            if isMobileAccount { suspendWorkspaceAccess() }
+                            else { invalidatePairedRead() }
                             guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
                             try await hydrate(using: client)
                             guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
@@ -1141,6 +1268,8 @@ final class Session: ObservableObject {
                         }
                         guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
                         status = .live
+                        guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
+                        workspaceAccessSuspended = false
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
                         // their explicit security priority next launch.
@@ -2669,6 +2798,47 @@ final class Session: ObservableObject {
         }
     }
 
+    func allowsWorkspaceResources(_ scope: WorkspaceResourceScope, botID: String? = nil) -> Bool {
+        scope.permits(current: workspaceResourceScope, botID: botID, visibleBotIDs: Set(state.bots.filter { $0.hidden != true }.map(\.id)))
+    }
+
+    private func confirmWorkspaceAccess(_ scope: WorkspaceResourceScope, botID: String?,
+                                        client: CompanionClient, generation: Int) throws {
+        try Task.checkCancellation()
+        try requireCurrent(client, generation: generation)
+        guard allowsWorkspaceResources(scope, botID: botID) else { throw CancellationError() }
+    }
+
+    private func workspaceResourceRequest<T>(_ scope: WorkspaceResourceScope, botID: String? = nil,
+                                             operation: (CompanionClient, @Sendable () async throws -> Void) async throws -> T) async -> T? {
+        guard !Task.isCancelled, allowsWorkspaceResources(scope, botID: botID), let client else { return nil }
+        let generation = runtimeGeneration
+        do {
+            let value = try await operation(client) { [weak self] in
+                guard let self else { throw CancellationError() }
+                try await self.confirmWorkspaceAccess(scope, botID: botID, client: client, generation: generation)
+            }
+            let result = try currentResult(value, using: client, generation: generation)
+            guard allowsWorkspaceResources(scope, botID: botID) else { return nil }
+            return result
+        } catch let error as APIError where error.isUnauthorized {
+            if allowsWorkspaceResources(scope) { rejectCurrentSession(scope.clientRevision) }
+            return nil
+        } catch { return nil }
+    }
+
+    func workspaceSkills(botID: String, scope: WorkspaceResourceScope) async -> WorkspaceSkills? {
+        await workspaceResourceRequest(scope, botID: botID) { try await $0.workspaceSkills(botID: botID, beforeDispatch: $1) }
+    }
+
+    func workspaceMemoryCapacity(botID: String, scope: WorkspaceResourceScope) async -> WorkspaceMemoryCapacity? {
+        await workspaceResourceRequest(scope, botID: botID) { try await $0.workspaceMemoryCapacity(botID: botID, beforeDispatch: $1) }
+    }
+
+    func workspaceVaultIndex(scope: WorkspaceResourceScope) async -> WorkspaceVaultIndex? {
+        await workspaceResourceRequest(scope) { try await $0.workspaceVaultIndex(beforeDispatch: $1) }
+    }
+
     func botOverview(for bot: Bot) async -> BotOverview? {
         let requestGeneration = runtimeGeneration
         guard let client else { return nil }
@@ -3003,7 +3173,7 @@ final class Session: ObservableObject {
         let stream = pairedReadStreamEpoch
         let standalone = client.hasAccountExportSession
         guard standalone == isMobileAccount else { return nil }
-        @MainActor @Sendable func allowed() -> Bool {
+        let allowed: @MainActor @Sendable () -> Bool = {
             guard self.isCurrent(client, generation: requestGeneration), self.connection?.id == id else { return false }
             if standalone { return self.isMobileAccount }
             return self.isCurrentPairedReadScope(connectionID: id, revision: revision, streamEpoch: stream)
@@ -3124,25 +3294,102 @@ final class Session: ObservableObject {
               isCurrentPairedReadScope(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch) else { throw CancellationError() }
     }
 
-    func loadConnectorCatalog() async -> ConnectorCatalog? {
-        let requestGeneration = runtimeGeneration
-        guard let client else { return nil }
-        do { return try currentResult(try await client.connectorCatalog(), using: client, generation: requestGeneration) }
-        catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return nil }
+    struct ConnectorScope: Hashable {
+        let connectionID: String
+        let clientRevision: UUID
+        let liveRevision: UUID
     }
 
-    func loadAllConnectorStatuses() async -> ConnectorStatuses? {
-        let requestGeneration = runtimeGeneration
-        guard let client else { return nil }
-        do { return try currentResult(try await client.allConnectorStatuses(), using: client, generation: requestGeneration) }
-        catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return nil }
+    /// An ID can be paired again with a different credential, or reconnect
+    /// with the same one. Both identities and the verified live epoch must
+    /// match when using inventory or handing an OAuth URL to the browser.
+    var apiEntryScope: ConnectorScope? {
+        // Entering credentials for a direct provider does not use a desktop bearer.
+        guard status == .live, !workspaceAccessSuspended, let id = connection?.id,
+              client == nil || client?.connection.id == id else { return nil }
+        return ConnectorScope(connectionID: id, clientRevision: clientRevision, liveRevision: workspaceLiveRevision)
     }
 
-    func authorizeConnector(_ slug: String, alias: String?) async -> URL? {
-        let requestGeneration = runtimeGeneration
-        guard let client else { return nil }
-        do { return try currentResult(try await client.authorizeConnector(slug: slug, alias: alias), using: client, generation: requestGeneration) }
-        catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return nil }
+    var connectorScope: ConnectorScope? {
+        guard !isMobileAccount, canAdminister, let client, client.connection.id == connection?.id else { return nil }
+        return apiEntryScope
+    }
+
+    private var pendingConnectorAuthorization: (scope: ConnectorScope, nonce: UUID)?
+
+    private func connectorResult<Value>(in scope: ConnectorScope,
+                                         _ operation: (CompanionClient) async throws -> Value) async -> Value? {
+        guard !Task.isCancelled, connectorScope == scope, let client,
+              client.connection.id == scope.connectionID else { return nil }
+        do {
+            let value = try await operation(client)
+            guard !Task.isCancelled, connectorScope == scope else { return nil }
+            return value
+        } catch is CancellationError {
+            return nil
+        } catch let error as APIError where error.isUnauthorized {
+            // A delayed rejection must never sign out a replacement pairing or a new live epoch.
+            if connectorScope == scope { rejectCurrentSession(scope.clientRevision) }
+            return nil
+        } catch {
+            if !Task.isCancelled, connectorScope == scope { actionError = error.localizedDescription }
+            return nil
+        }
+    }
+
+    private func checkConnectorDispatch(_ scope: ConnectorScope) throws {
+        guard !Task.isCancelled, connectorScope == scope else { throw CancellationError() }
+    }
+
+    func loadConnectorCatalog(in scope: ConnectorScope) async -> ConnectorCatalog? {
+        await connectorResult(in: scope) { try await $0.connectorCatalog { try await self.checkConnectorDispatch(scope) } }
+    }
+
+    func loadAllConnectorStatuses(in scope: ConnectorScope) async -> ConnectorStatuses? {
+        await connectorResult(in: scope) { try await $0.allConnectorStatuses { try await self.checkConnectorDispatch(scope) } }
+    }
+
+    /// One account mutation at a time, including OAuth starts. Recheck after issuer lookups
+    /// and the no-cache inventory read, immediately before handing any credentials to transport.
+    func disconnectConnectorAccount(_ card: ConnectorCard, account: ConnectorAccount, in scope: ConnectorScope,
+                                    whilePresented: @escaping @MainActor @Sendable () -> Bool) async -> Bool? {
+        guard !Task.isCancelled, connectorScope == scope, whilePresented(),
+              pendingConnectorAuthorization?.scope != scope else { return nil }
+        let nonce = UUID()
+        pendingConnectorAuthorization = (scope, nonce)
+        defer { if pendingConnectorAuthorization?.nonce == nonce { pendingConnectorAuthorization = nil } }
+        let current: @MainActor @Sendable () -> Bool = {
+            self.connectorScope == scope && self.pendingConnectorAuthorization?.nonce == nonce && whilePresented()
+        }
+        let result = await connectorResult(in: scope) { client in
+            try await client.disconnectConnectorAccount(card: card, account: account) {
+                guard !Task.isCancelled, await current() else { throw CancellationError() }
+            }
+        }
+        guard !Task.isCancelled, connectorScope == scope, whilePresented(),
+              pendingConnectorAuthorization?.nonce == nonce else { return nil }
+        return result
+    }
+
+    /// The main actor serializes admission and the synchronous external handoff. The caller's
+    /// presentation can also expire while the paired computer prepares an authorization URL.
+    func openConnectorAuthorization(_ slug: String, alias: String?, in scope: ConnectorScope,
+                                    whilePresented: @MainActor @Sendable () -> Bool,
+                                    open: @MainActor (URL) -> Void) async {
+        guard !Task.isCancelled, connectorScope == scope, whilePresented(),
+              pendingConnectorAuthorization?.scope != scope else { return }
+        let nonce = UUID()
+        pendingConnectorAuthorization = (scope, nonce)
+        defer { if pendingConnectorAuthorization?.nonce == nonce { pendingConnectorAuthorization = nil } }
+        guard let url = await connectorResult(in: scope, { client in
+            try await client.authorizeConnector(slug: slug, alias: alias) {
+                try await self.checkConnectorDispatch(scope)
+                guard await whilePresented() else { throw CancellationError() }
+            }
+        }),
+              !Task.isCancelled, connectorScope == scope, whilePresented(),
+              pendingConnectorAuthorization?.nonce == nonce else { return }
+        open(url)
     }
 
     func refreshNotificationAuthorization() async {

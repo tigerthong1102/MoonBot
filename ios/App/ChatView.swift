@@ -10,11 +10,13 @@ import AVFoundation
 struct ChatView: View {
     @AppStorage("reading.width") private var readingWidth = ReadingWidth.standard
     let chat: Chat
+    let homeLaunch: HomeChatLaunch?
     @State private var selectedThreadId: String
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @State private var draft = ""
     struct DraftRequest: Equatable {
         let store: LocalChatDrafts?
@@ -169,9 +171,22 @@ struct ChatView: View {
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.quickReplies) private var quickReplies = ""
 
-    init(chat: Chat) {
+    init(chat: Chat, homeLaunch: HomeChatLaunch? = nil) {
         self.chat = chat
+        self.homeLaunch = homeLaunch
         _selectedThreadId = State(initialValue: chat.threadId)
+    }
+
+    private func finishHomeLaunch(_ request: DraftRequest) {
+        guard let launch = homeLaunch, !Task.isCancelled, request == draftRequest,
+              request.active, session.status == .live, session.matches(launch),
+              threadId == launch.context.threadID, !selectedThreadWasRemoved,
+              request.store == nil || (verifiedDraft == request && draftScope != nil && !draftUnavailable),
+              let incoming = launch.payload.take() else { return }
+        let merged = HomeChatLaunch.combinedDraft(existing: draft, incoming: incoming)
+        launch.payload.stage(merged.text)
+        replaceComposerText(merged.text)
+        if merged.send, !launch.reviewOnly, !draftUnavailable, canSend { submit() }
     }
 
     static let liveBubbleId = "companion.live"
@@ -303,8 +318,8 @@ struct ChatView: View {
                     let hasIsland = IslandGeometry.hasIsland(topInset: topInset)
                     let islandSide: CGFloat = 220
                     let islandFaceCentre = IslandGeometry.top + IslandGeometry.size.height + (islandSide - IslandGeometry.size.height) / 2
-                    let headerFaceCentre = topInset + 26
-                    let faceSize = 60 + 72 * facePhase
+                    let headerFaceCentre = topInset + headerAvatarSize / 2 - 4
+                    let faceSize = headerAvatarSize + (132 - headerAvatarSize) * facePhase
                     let faceCentre = headerFaceCentre + (islandFaceCentre - headerFaceCentre) * facePhase
                     ZStack(alignment: .top) {
                         if islandVisible {
@@ -421,7 +436,10 @@ struct ChatView: View {
     private var threadContent: some View {
         chatContent
         .onChange(of: draftRequest.key) { _, key in temporaryText.retainSession(of: key) }
-        .task(id: draftRequest) { [request = draftRequest] in await restoreDraft(request) }
+        .task(id: draftRequest) { [request = draftRequest] in
+            await restoreDraft(request)
+            finishHomeLaunch(request)
+        }
         .onChange(of: draft) { _, _ in persistDraft(draft) }
         .task(id: threadId) {
             if selectedThreadWasRemoved { dismiss(); return }
@@ -606,7 +624,22 @@ struct ChatView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Back")
+        .accessibilityIdentifier("chat-back")
     }
+
+    /// Alias only the canonical, authoritative legacy root on standalone mobile.
+    /// Custom titles, child threads, other bots and desktop names retain the
+    /// original server title; no routing identifier or saved data is changed.
+    static func displayedThreadTitle(_ chat: Chat, mobile: Bool) -> String {
+        guard case let .bot(bot) = chat else { return chat.threadTitle }
+        return HomeChatLaunch.displayThreadTitle(chat.threadTitle, threadID: chat.threadId, bot: bot, mobile: mobile)
+    }
+
+    private var displayedThreadTitle: String {
+        Self.displayedThreadTitle(current, mobile: session.isMobileAccount)
+    }
+
+    private var headerAvatarSize: CGFloat { session.isMobileAccount ? 48 : 60 }
 
     private var headerBar: some View {
         HStack(alignment: .top) {
@@ -626,6 +659,7 @@ struct ChatView: View {
         .padding(.horizontal, CompanionSpacing.row)
         .padding(.top, 4)
         .padding(.bottom, 8)
+        .frame(minHeight: session.isMobileAccount ? 94 : 0, alignment: .top)
         .frame(maxWidth: CompanionLayout.headerWidth)
         .frame(maxWidth: .infinity)
         .background(
@@ -645,11 +679,11 @@ struct ChatView: View {
     }
 
     private var headerFace: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: session.isMobileAccount ? 2 : 6) {
             if case .bot = current {
                 Button { showingProfile = true } label: {
                     Color.clear
-                        .frame(width: 60, height: 60)
+                        .frame(width: headerAvatarSize, height: headerAvatarSize)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -659,7 +693,7 @@ struct ChatView: View {
                 .accessibilityLabel("Open \(current.name) settings")
                 .accessibilityHint("Changes this bot's model, profile, notifications, and voice")
             } else {
-                Color.clear.frame(width: 60, height: 60)
+                Color.clear.frame(width: headerAvatarSize, height: headerAvatarSize)
             }
             Button {
                 if current.supportsTasks { showingTasks = true }
@@ -670,7 +704,7 @@ struct ChatView: View {
                         .font(CompanionType.title)
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
-                    let detail = current.supportsTasks ? current.threadTitle : current.subtitle
+                    let detail = current.supportsTasks ? displayedThreadTitle : current.subtitle
                     if !detail.isEmpty && detail != current.name {
                         Text(detail)
                             .font(CompanionType.detail)
@@ -683,14 +717,14 @@ struct ChatView: View {
                 }
                 .padding(.leading, 12)
                 .padding(.trailing, 10)
-                .frame(minHeight: 34)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .glassCapsule()
             .disabled(preparingAttachments || sendingMessage)
             .accessibilityLabel(current.supportsTasks
-                ? Text("Switch thread: \(current.threadTitle)")
+                ? Text("Switch thread: \(displayedThreadTitle)")
                 : Text("Open \(current.name) thread options"))
             .accessibilityHint("Choose a conversation or start a new thread")
             .accessibilityIdentifier("thread-switcher")
@@ -1100,6 +1134,10 @@ struct ChatView: View {
                 else { threadDrafts[chatAtSend.threadId]?.error = failure }
                 session.actionError = nil
                 return
+            }
+            if let launch = homeLaunch, request.revision == launch.context.revision,
+               chatAtSend.threadId == launch.context.threadID, let submittedDraft {
+                launch.payload.acknowledgeSend(submitted: submittedDraft, ordinary: explicitText == nil && modeAtSend == .off)
             }
             ProductAnalytics.log(.message)
             if threadId != chatAtSend.threadId {
@@ -1660,10 +1698,13 @@ struct ChatView: View {
                         }
 
                         TextField(
-                            composerPrompt,
                             text: composerDraft,
+                            prompt: Text(verbatim: composerPrompt)
+                                .foregroundColor(colorScheme == .dark ? Color(white: 0.68) : Color(white: 0.38)),
                             axis: .vertical
-                        )
+                        ) {
+                            Text(verbatim: composerPrompt)
+                        }
                             .lineLimit(1...5)
                             .font(CompanionType.content)
                             .padding(.vertical, 11)

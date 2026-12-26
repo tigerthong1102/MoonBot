@@ -71,6 +71,7 @@ export function accountDeletion(ledger,accounts) {
       ON CONFLICT(owner) DO UPDATE SET generation=generation+1`).run(owner);
     for (const table of ["mobile_sessions","mobile_native_draft_optouts","wallet_sessions","invites","mobile_threads","mobile_reminders",
       "mobile_bot_models","mobile_reminder_versions","mobile_byok_rejections",
+      "mobile_account_groups","mobile_account_agents",
       "ai_schedule_quotes","ai_schedules","managed_rate"]) {
       db.prepare("DELETE FROM "+table+" WHERE owner=?").run(owner);
     }

@@ -1,0 +1,12 @@
+<resources>
+    <string name="hub_home_icon">Ikon Beranda</string>
+    <string name="hub_home_neutral">Netral</string>
+    <string name="hub_home_region">Pilih wilayah</string>
+    <string name="hub_home_local">Tampilan ikon Beranda tersimpan di perangkat ini.</string>
+    <string name="hub_home_style">Gaya arsitektur</string>
+    <string name="hub_home_auto_style">Gaya otomatis</string>
+    <string name="hub_home_title">Beranda</string>
+    <string name="hub_home_slogan">Bangun tim AI Agents Anda</string>
+    <string name="hub_home_ask">Tanya Ken</string>
+    <string name="hub_home_connect">Hubungkan</string>
+</resources>

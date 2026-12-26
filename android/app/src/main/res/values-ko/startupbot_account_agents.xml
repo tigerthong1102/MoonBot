@@ -1,0 +1,26 @@
+<resources>
+    <string name="account_agent_new">새 AI Agent</string>
+    <string name="account_agent_name">AI Agent 이름</string>
+    <string name="account_group_name">그룹 이름</string>
+    <string name="account_group_member_help">계정에서 AI Agents 2~12개를 선택하세요.</string>
+    <string name="account_group_default_responder">기본 응답자</string>
+    <string name="account_group_managed">관리형 그룹 · 매번 선택한 AI Agent 하나가 응답</string>
+    <string name="account_group_unavailable">이 대화를 이용할 수 없습니다. 그룹 목록으로 돌아가 다시 시도하세요.</string>
+    <string name="account_group_earlier">이전 메시지</string>
+    <string name="account_group_you">나</string>
+    <string name="account_group_unknown_sender">알 수 없는 AI Agent</string>
+    <string name="account_group_working">%1$s 님이 응답 중…</string>
+    <string name="account_group_busy">그룹 응답을 생성하는 중…</string>
+    <string name="account_group_stop">내 메시지에 대한 응답 중지</string>
+    <string name="account_group_responder">응답할 AI Agent</string>
+    <string name="account_group_message">메시지</string>
+    <string name="account_operation_retry">요청을 확인하지 못했습니다. 다시 시도할 때 같은 요청 ID가 사용됩니다.</string>
+    <string name="account_group_count">AI Agents %1$d개</string>
+    <string name="account_group_consent_future">공유를 끄면 현재 세션에서 이 그룹의 새로운 AI 요청이 차단됩니다. AI 제공업체에 이미 전송된 정보는 회수할 수 없습니다.</string>
+    <string name="account_group_consent_allow">허용</string>
+    <string name="account_group_consent_revoke">이 그룹의 공유 끄기</string>
+    <string name="account_group_consent_changed">권한이 변경되었습니다. 보내기 전에 다시 확인하세요.</string>
+    <string name="account_group_consent_disclosure">그룹 채팅은 답변을 위해 사용자의 메시지와 최근 그룹 대화 기록을 OpenRouter 및 모델 제공업체에 전송합니다. 사용 시 크레딧이 소모될 수 있습니다. 여기에서 그룹 공유를 철회할 수 있습니다.</string>
+    <string name="account_group_consent_state_on">그룹 공유가 켜져 있습니다.</string>
+    <string name="account_group_consent_state_off">그룹 공유가 꺼져 있습니다.</string>
+</resources>

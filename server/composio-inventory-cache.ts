@@ -4,6 +4,8 @@
 export interface KeptInventory<Service> {
   services: Record<string, Service>;
   complete: boolean;
+  /** Explicit agreement of the account and toolkit inventories, separate from legacy display caching. */
+  accountProof?: boolean;
 }
 
 interface ComparedService {

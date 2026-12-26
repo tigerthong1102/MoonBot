@@ -1,0 +1,109 @@
+import XCTest
+import UIKit
+@testable import StartupBot
+import CompanionCore
+
+final class ConnectorDirectoryTests: XCTestCase {
+    func testConfirmationReadExcludesManualRefreshAndOtherOperations() {
+        let operation = UUID()
+        XCTAssertTrue(ConnectorAuthorizationPolicy.canRefresh(active: nil, refreshing: false))
+        XCTAssertFalse(ConnectorAuthorizationPolicy.canRefresh(active: operation, refreshing: false))
+        XCTAssertFalse(ConnectorAuthorizationPolicy.canRefresh(active: operation, confirming: UUID(), refreshing: false))
+        XCTAssertTrue(ConnectorAuthorizationPolicy.canRefresh(active: operation, confirming: operation, refreshing: false))
+        XCTAssertFalse(ConnectorAuthorizationPolicy.canRefresh(active: nil, confirming: operation, refreshing: false))
+        XCTAssertFalse(ConnectorAuthorizationPolicy.canRefresh(active: nil, refreshing: true))
+    }
+
+    func testResumingDuringRemovalWaitsForCompletionEvenWhenTheReceiptWasLost() {
+        var pending = ConnectorRemovalReadback(slug: "gmail", accountID: "ca_test")
+        let nonce = pending.nonce
+        XCTAssertFalse(ConnectorAuthorizationPolicy.canRefresh(active: nonce, confirming: pending.confirming, refreshing: false))
+        pending.acknowledged = false
+        XCTAssertTrue(ConnectorAuthorizationPolicy.canRefresh(active: nonce, confirming: pending.confirming, refreshing: false))
+        XCTAssertFalse(pending.confirmed(by: nil))
+        pending.acknowledged = true
+        XCTAssertFalse(pending.confirmed(by: nil))
+    }
+
+    func testDirectChatSurvivesTransportChangesOnlyWithinOneClient() {
+        let revision = UUID()
+        let owner = ConnectorChatOwner(connectionID: "test", revision: revision, status: .live)
+        XCTAssertNotNil(owner)
+        XCTAssertEqual(owner, ConnectorChatOwner(connectionID: "test", revision: revision, status: .connecting))
+        XCTAssertNotEqual(owner, ConnectorChatOwner(connectionID: "test", revision: UUID(), status: .live))
+        XCTAssertNotEqual(owner, ConnectorChatOwner(connectionID: "other", revision: revision, status: .live))
+        XCTAssertNil(ConnectorChatOwner(connectionID: "test", revision: revision, status: .unauthorized))
+        XCTAssertNil(ConnectorChatOwner(connectionID: nil, revision: revision, status: .unpaired))
+    }
+
+    func testAPISearchMatchesOnlyTheRequestedProvider() {
+        XCTAssertTrue(ConnectorAPIMatches("api").any)
+        XCTAssertTrue(ConnectorAPIMatches("misa ke toan").accounting)
+        XCTAssertFalse(ConnectorAPIMatches("misa").direct)
+        XCTAssertFalse(ConnectorAPIMatches("notion").any)
+        XCTAssertFalse(ConnectorAPIMatches("openai gemini").any)
+        for provider in DirectProvider.allCases {
+            XCTAssertTrue(ConnectorAPIMatches(provider.rawValue).direct)
+        }
+    }
+
+    func testDirectoryUsesBuiltInReviewedCatalogAndLocalMarks() {
+        let cards = ConnectorDirectory.featured
+        XCTAssertEqual(cards.count, Set(cards.map(\.slug)).count)
+        XCTAssertGreaterThanOrEqual(cards.count, 23)
+        for service in ["googlecalendar", "googlesheets", "googledocs", "notion", "github", "linear", "sentry", "jira", "gmail"] {
+            XCTAssertTrue(cards.contains(where: { $0.slug == service }))
+            XCTAssertNotNil(UIImage(named: "connector-" + service))
+        }
+        XCTAssertTrue(cards.contains(where: { $0.slug == "slack" }))
+    }
+
+    func testAuthorizationRequiresCurrentUniqueOfferAndEligibleAccountCount() throws {
+        let catalog = try JSONDecoder().decode(ConnectorCatalog.self, from: Data(
+            #"{"configured":true,"cards":[{"slug":"gmail","label":"Gmail","blurb":"Mail"}]}"#.utf8))
+        let card = try XCTUnwrap(catalog.cards.first)
+        func allowed(_ count: Int, additional: Bool, pending: Bool = false, connected: Bool = false) throws -> Bool {
+            let accounts = (0..<count).map { ["id": String($0), "status": "ACTIVE"] }
+            let data = try JSONSerialization.data(withJSONObject: ["connected": connected, "pending": pending, "accounts": accounts])
+            let status = try JSONDecoder().decode(ConnectorStatus.self, from: data)
+            return ConnectorAuthorizationPolicy.permits(card, additional: additional, catalog: catalog, statuses: [card.slug: status])
+        }
+        XCTAssertTrue(try allowed(0, additional: false))
+        XCTAssertFalse(try allowed(0, additional: false, connected: true))
+        XCTAssertFalse(try allowed(0, additional: false, pending: true))
+        XCTAssertFalse(try allowed(0, additional: true))
+        XCTAssertFalse(try allowed(1, additional: false))
+        XCTAssertTrue(try allowed(4, additional: true))
+        XCTAssertFalse(try allowed(4, additional: true, pending: true))
+        XCTAssertFalse(try allowed(5, additional: true))
+        var duplicate = catalog
+        duplicate.cards.append(card)
+        XCTAssertFalse(ConnectorAuthorizationPolicy.permits(card, additional: false, catalog: duplicate, statuses: [:]))
+        XCTAssertFalse(ConnectorAuthorizationPolicy.permits(card, additional: false, catalog: catalog, statuses: nil))
+    }
+
+    func testDirectorySearchFindsTranslatedCategoryOnACurrentHostCard() throws {
+        let locale = Locale(identifier: "vi")
+        let cards = try JSONDecoder().decode([ConnectorCard].self, from: Data(
+            #"[{"slug":"github","label":"GitHub","blurb":"Issues","categories":[]}]"#.utf8))
+        let query = "Công cụ nhà phát triển GitHub"
+        let found = ConnectorDirectory.groups(cards, query: query, locale: locale)
+        XCTAssertEqual(found.map(\.name), ["Developer tools"])
+        XCTAssertEqual(found.flatMap { $0.cards }.map(\.slug), ["github"])
+        XCTAssertTrue(ConnectorDirectory.groups([], query: query, locale: locale).isEmpty)
+    }
+
+    func testDirectorySearchUsesActualGroupsWithoutDuplicatingCards() throws {
+        let data = Data("""
+        [{"slug":"new-service","label":"A new integration","blurb":"Read records","categories":["Unusual category"]},
+         {"slug":"github","label":"GitHub","blurb":"Issues"},
+         {"slug":"github","label":"Duplicate title","blurb":"Duplicate"}]
+        """.utf8)
+        let cards = try JSONDecoder().decode([ConnectorCard].self, from: data)
+        let all = ConnectorDirectory.groups(cards, query: "")
+        XCTAssertEqual(all.flatMap { $0.cards }.count, 2)
+        XCTAssertTrue(all.contains { $0.name == "Developer tools" && $0.cards.map(\.slug) == ["github"] })
+        XCTAssertEqual(ConnectorDirectory.groups(cards, query: "READ records").flatMap { $0.cards }.map(\.slug), ["new-service"])
+        XCTAssertTrue(ConnectorDirectory.groups(cards, query: "nonsense").isEmpty)
+    }
+}

@@ -1,0 +1,26 @@
+<resources>
+    <string name="account_agent_new">Nuovo AI Agent</string>
+    <string name="account_agent_name">Nome dell’AI Agent</string>
+    <string name="account_group_name">Nome del gruppo</string>
+    <string name="account_group_member_help">Scegli da 2 a 12 AI Agents del tuo account.</string>
+    <string name="account_group_default_responder">AI Agent che risponde per impostazione predefinita</string>
+    <string name="account_group_managed">Gruppo gestito · Un AI Agent selezionato risponde alla volta</string>
+    <string name="account_group_unavailable">Questa conversazione non è disponibile. Torna ai gruppi e riprova.</string>
+    <string name="account_group_earlier">Messaggi precedenti</string>
+    <string name="account_group_you">Tu</string>
+    <string name="account_group_unknown_sender">AI Agent sconosciuto</string>
+    <string name="account_group_working">%1$s sta rispondendo…</string>
+    <string name="account_group_busy">È in corso una risposta del gruppo…</string>
+    <string name="account_group_stop">Interrompi la risposta al mio messaggio</string>
+    <string name="account_group_responder">Risposta da</string>
+    <string name="account_group_message">Messaggio</string>
+    <string name="account_operation_retry">Impossibile confermare la richiesta. Il nuovo tentativo usa lo stesso ID richiesta.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Se disattivi la condivisione, le successive richieste di IA per questo gruppo saranno bloccate in questa sessione. Non è possibile ritirare le informazioni già inviate a un fornitore di IA.</string>
+    <string name="account_group_consent_allow">Consenti</string>
+    <string name="account_group_consent_revoke">Disattiva per questo gruppo</string>
+    <string name="account_group_consent_changed">L’autorizzazione è cambiata. Verificala prima di inviare.</string>
+    <string name="account_group_consent_disclosure">La chat di gruppo invia il tuo messaggio e la cronologia recente del gruppo a OpenRouter e al fornitore del modello per ottenere una risposta. L\'utilizzo può consumare crediti. Puoi revocare qui la condivisione del gruppo.</string>
+    <string name="account_group_consent_state_on">La condivisione del gruppo è attiva.</string>
+    <string name="account_group_consent_state_off">La condivisione del gruppo è disattivata.</string>
+</resources>

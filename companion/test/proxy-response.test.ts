@@ -130,9 +130,10 @@ describe("preparing a harness response for a device", () => {
   });
 
   it.each([
-    ["GET", "data-summary"],
-    ["POST", "data-preview"],
-    ["POST", "messages/file-comment"],
+    ["GET", "/api/bots/b/data-summary"],
+    ["POST", "/api/bots/b/data-preview"],
+    ["POST", "/api/bots/b/messages/file-comment"],
+    ["GET", "/api/search?q=zebra"],
   ] as const)("cancels a pending %s %s on unpair, including the upstream read", async (method, path) => {
     let start!: () => void;
     let finish!: () => void;
@@ -142,7 +143,7 @@ describe("preparing a harness response for a device", () => {
       res.once("close", finish);
       start();
     };
-    const reply = fetch(`http://127.0.0.1:${managedPort}/api/bots/b/${path}`, {
+    const reply = fetch(`http://127.0.0.1:${managedPort}${path}`, {
       method, headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
       ...(method === "POST" ? { body: "{}" } : {}),
     });
@@ -152,7 +153,10 @@ describe("preparing a harness response for a device", () => {
     await Promise.all([disconnected, closed]);
   });
 
-  it("withholds a buffered table preview if the pairing changes during the read", async () => {
+  it.each([
+    ["POST", "/api/bots/b/data-preview"],
+    ["GET", "/api/search?q=zebra"],
+  ] as const)("withholds a buffered %s %s if the pairing changes during the read", async (method, path) => {
     // The bearer is valid at admission and at response headers, but not at the final JSON check.
     let checks = 0;
     currentDevice = () => ++checks <= 2 ? "phone-1" : "other-phone";
@@ -162,8 +166,9 @@ describe("preparing a harness response for a device", () => {
       res.end('["private fixture"]}');
     };
     try {
-      const reply = await fetch(`http://127.0.0.1:${sidecarPort}/api/bots/b/data-preview`, {
-        method: "POST", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: "{}",
+      const reply = await fetch(`http://127.0.0.1:${sidecarPort}${path}`, {
+        method, headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+        ...(method === "POST" ? { body: "{}" } : {}),
       });
       expect(reply.status).toBe(401);
       expect(await reply.text()).not.toContain("private fixture");

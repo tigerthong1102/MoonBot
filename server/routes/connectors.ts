@@ -4,7 +4,7 @@ import type { AppConfig } from "../config.ts";
 import { isGithubSignInCard } from "../host/github-sign-in-cards.ts";
 import { isMcpSignInCard } from "../host/mcp-sign-in-cards.ts";
 import type { WireMessage } from "../../shared/wire.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import { userError } from "../user-errors.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
@@ -21,7 +21,7 @@ export interface ConnectorRouteDeps {
   settingsApps: {
     status(auth: RequestAuth, status: ConnectionStatusMap): Promise<Record<string, unknown>>;
     authorize(auth: RequestAuth, slug: string, alias?: string): Promise<{ status: number; body: unknown } | null>;
-    remove(auth: RequestAuth, slug: string): Promise<{ status: number; body: unknown } | null>;
+    remove(auth: RequestAuth, slug: string, accountId?: string): Promise<{ status: number; body: unknown } | null>;
   };
   appRefusal(slug: string): string | null;
   routineHoldsConnections(change: "added" | "removed"): void;
@@ -85,7 +85,8 @@ export function createConnectorRoutes(deps: ConnectorRouteDeps): RouteHandler {
     }
     m = path.match(/^\/api\/connectors\/([\w-]+)\/accounts\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})$/);
     if (m && method === "DELETE") {
-      const own = await deps.settingsApps.remove(auth, m[1]!);
+      if (!ownerOrAdmin(auth)) return json(res, 403, userError("serverError.auth.lacksScope", { scope: "admin" }));
+      const own = await deps.settingsApps.remove(auth, m[1]!, m[2]!);
       if (own) return json(res, own.status, own.body);
       const removed = await composio.removeAccount(cfg, m[1]!, m[2]!);
       deps.routineHoldsConnections("removed");

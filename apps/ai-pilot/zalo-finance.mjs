@@ -67,7 +67,7 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     if(JSON.stringify(prior)===JSON.stringify(item)) return;
     const change=movement(prior,item);
     if(previous) db.prepare("UPDATE zalo_entries SET until=? WHERE seq=?").run(at,previous.seq);
-    const carried=debt(item)>0 || (item.phase!=="done" && (item.phase!=="cancelled" || (item.paid && !item.refunded)));
+    const carried=item.paymentReview || debt(item)>0 || (item.phase!=="done" && (item.phase!=="cancelled" || (item.paid && !item.refunded)));
     const seq=db.prepare("INSERT INTO zalo_entries(book,bill,at,closed,carried,content) VALUES(?,?,?,?,?,x'')").run(a.book,item.id,at,closed,carried?1:0).lastInsertRowid;
     db.prepare("UPDATE zalo_entries SET content=? WHERE seq=?").run(pack(a,["bill",item.id,at,seq],item),seq);
     const day=date(at);
@@ -78,9 +78,10 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
   function record(row,o,at=clock(),legacy=false,closed=null) {
     const a=account(row);
     const previous=latest.get(a.book,o.id);
-    if(!previous && !o.paid && !["kitchen","shipping","done","cancelled"].includes(o.phase)) return;
+    if(!previous && !o.paid && !o.paymentReview && !["kitchen","shipping","done","cancelled"].includes(o.phase)) return;
     const item={id:o.id,items:o.items.map(({name,count,unit,price})=>({name,count,unit,price})),phase:o.phase,hold:!!o.hold,
       total:o.total,fee:o.fee,pickup:!!o.pickup,paid:o.paid||0,refunded:!!o.refunded,dispatched:!!o.dispatched,settled:o.settled||0};
+    if(o.paymentReview)item.paymentReview=true;
     if(legacy) item.estimated=true;
     if(o.sender) item.party="KH-"+createHmac("sha256",key).update(token(a,["party",o.sender])).digest("hex").slice(0,12).toUpperCase();
     apply(a,item,previous,at,closed);
@@ -160,6 +161,16 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     if(!prev || prev.seq!==b.version || prev.closed || !prev.carried || windowOf(b.period).end<=now) changed();
     const o=read(a,prev);
     if(o.phase==="done" || o.refunded || b.amount!==paid(o)) changed();
+    if(o.paymentReview){
+      // Customer claims never count as cash. Only an owner may verify the total received.
+      const amount=b.verifiedAmount;
+      if(b.resolution!=="verify" || !Number.isSafeInteger(amount) || amount<0 ||
+          amount>(["kitchen","shipping"].includes(o.phase)?o.total:Math.max(o.total,1e9)))changed();
+      o.paid=amount;delete o.paymentReview;
+      if(o.phase==="cancelled")o.hold=false;
+      o.manual=true;
+      apply(a,o,prev,now);return;
+    }
     if(b.resolution==="refund" && o.phase==="cancelled" && o.paid) o.refunded=true;
     else if(b.resolution==="cancel" && o.phase!=="cancelled") o.phase="cancelled";
     else if(b.resolution==="delivered" && ["shipping","kitchen"].includes(o.phase) && o.total>0 && o.total>=paid(o)) o.phase="done";

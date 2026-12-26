@@ -158,3 +158,30 @@ it("allows verified offline cancellation and deposit refund only after disconnec
   await expect(command("reconcileOffline",refund)).rejects.toThrow("shop_changed");
   expect(bot.sent).toHaveLength(count);
 },60000);
+
+it.each([0,20000])("requires independent payment review after disconnect with %i already verified",async(previous)=>{
+  const {f,command,event,hook,bot}=await fixture();
+  await hook(event("buyer","2 cơm gà tự lấy",{date:++now}));
+  if(previous){
+    const row=await command("sync");
+    await command("edit",{id:"DH001",orderRevision:row.orders[0].revision,consent:true,
+      items:[{name:"Cơm gà",count:2}],address:"",pickup:true,instruction:"",paid:previous},row);
+  }
+  for(const text of ["Đã chuyển khoản cọc 30.000","Hủy đơn"])await hook(event("buyer",text,{date:++now}));
+  await command("disconnect",{consent:true},await command("sync"));
+  await f.reopen();
+  const count=bot.sent.length;
+  const {accounts:[{book,offline:[o]}]}=await command("statement");
+  expect(o).toMatchObject({phase:"cancelled",paymentReview:true,paid:previous});
+  const b={book,id:o.id,version:o.version,consent:true,amount:previous};
+  for(const resolution of ["refund","cancel","delivered","verify"])
+    await expect(command("reconcileOffline",{...b,resolution})).rejects.toThrow("shop_changed");
+  const verified={...b,resolution:"verify",verifiedAmount:30000};
+  const checked=await command("reconcileOffline",verified);
+  expect(checked.totals).toMatchObject({received:30000,gross:0,refund:30000});
+  await expect(command("reconcileOffline",verified)).rejects.toThrow("shop_changed");
+  const r=await command("reconcileOffline",{...b,version:checked.accounts[0].offline[0].version,resolution:"refund",amount:30000});
+  expect(r.totals).toMatchObject({returned:30000,refund:0,net:0});
+  expect(r.accounts[0].offline).toBeUndefined();
+  expect(bot.sent).toHaveLength(count);
+},60000);

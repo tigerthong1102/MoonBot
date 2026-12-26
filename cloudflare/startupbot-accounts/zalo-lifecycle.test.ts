@@ -26,6 +26,11 @@ test("a deleted owner loses access immediately and retries cleanup without affec
     const env={DB,ZALO:{retire:async(id:string)=>{calls.push(id);if(calls.length===1)throw Error("busy");return true;}}};
     await retireShops(env);await retireShops(env);await retireShops(env);
     assert.deepEqual(calls,["a","a"]);
+    // An owner on the previous version may have saved only a report template.
+    sql.exec("INSERT INTO user VALUES('legacy',1); DELETE FROM user WHERE id='legacy'");
+    assert.equal(await registerShopOwner(DB,"legacy"),false);
+    await retireShops(env);await retireShops(env);
+    assert.deepEqual(calls,["a","a","legacy"]);
     assert.equal(await isShopOwner(DB,"b"),true);
   } finally {sql.close();}
 });

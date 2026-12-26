@@ -95,14 +95,14 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
   };
   const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,limit:cfg.defaultLimit??cfg.limit,...(cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
   function view(row,page=0) {
-    const data=store.view(row,settings.zaloInboxDesk?page:undefined);
+    const data=store.view(row,page);
     data.limit=Math.min(data.limit,configFor(row.owner).limit);
     return data;
   }
   function requireVersion(owner,b) {
     const row=current(owner);
     if (!row || row.thread!==b.thread) fail("shop_changed");
-    if(settings.zaloInboxDesk && ["ticketState","ticketReply"].includes(b.action) && b.authority===row.data.authority &&
+    if(["ticketState","ticketReply"].includes(b.action) && b.authority===row.data.authority &&
         store.inbox.byId(row,b.id)?.version===b.ticketVersion)return row;
     if (row.revision===b.revision) return row;
     // Incoming messages do not invalidate owner settings if their authority is unchanged.
@@ -205,7 +205,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     const row=current(owner);
     if (b.action==="attention") {
       if(!row)return {connected:false};
-      const inbox=settings.zaloInboxDesk && store.inbox.attention(row);
+      const inbox=store.inbox.attention(row);
       const pending=row.data.book.orders.filter(o=>o.paymentReview || (o.phase==="cancelled" && o.paid && !o.refunded) || (!o.contactExpired && o.hold));
       const first=pending.find(o=>o.paymentReview)??pending.find(o=>o.phase==="cancelled")??pending[0];
       const kind=first ? first.paymentReview?"payment":first.phase==="cancelled"?"refund":"order" : inbox?"question":undefined;
@@ -223,7 +223,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
       const result=ledger.tx(()=>{
         const fresh=requireVersion(owner,b);
         let extra;
-        if(settings.zaloInboxDesk && ["ticketState","ticketReply"].includes(b.action)){
+        if(["ticketState","ticketReply"].includes(b.action)){
           updateTicket(store,fresh,b,clock());
           return view(fresh,b.ticketPage);
         }

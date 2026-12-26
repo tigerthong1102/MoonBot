@@ -3,7 +3,7 @@ import {admitCustomer,automaticLabel,contactDeadline,englishRequest} from "./zal
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
-import { holdLateOrder, changeDestination, editOrder, normalizeOrderText, receiveOrder, reconcile, serviceAnswer, settle, stepOrder, summary } from "../../shared/zalo-orders.ts";
+import { holdLateOrder, changeDestination, editOrder, normalizeOrderText, receiveOrder, reconcile, serviceAnswer, settle, stepOrder } from "../../shared/zalo-orders.ts";
 
 const phases={missing:"Chờ bổ sung",quote:"Chờ khách chốt",kitchen:"Chuẩn bị",shipping:"Chờ giao hoặc lấy",done:"Đã hoàn tất",cancelled:"Đã hủy",review:"Cần duyệt"};
 const roleName={kitchen:"Nơi chuẩn bị",driver:"Bên giao hàng"};
@@ -20,7 +20,8 @@ export function shopEvents(store,clock,desk=false) {
     }
     store.record(row,o);
     const notes=book.notes.slice(start);
-    const reason=o.hold || phases[o.phase];
+    const reason=o.paymentReview?"Cần đối soát":o.hold?"Cần kiểm tra":
+      o.phase==="missing" && !o.address && !o.pickup?"Chờ khách bổ sung địa chỉ hoặc chọn tự lấy":phases[o.phase];
     const messages=[];
     if (o.phase==="cancelled" || o.phase==="done" || (o.phase==="quote" && notes.some(n=>n.text===o.question))) store.cancelPending(row,o.id);
     else if (o.hold) store.holdPending(row,o.id);
@@ -38,10 +39,10 @@ export function shopEvents(store,clock,desk=false) {
       if (recipient && n.text.length+(n.to==="customer"?automaticLabel.length:0)<=2000) {
         const paymentRef=n.to==="customer" && o.phase==="done" && !o.hold ? row.data.payment?.id : undefined;
         store.enqueue(row,o.id,n.to,recipient,n.text,paymentRef,false,contactDeadline(row,o.sender));
-        messages.push(label+" · Đã xếp gửi · "+n.text);
-      } else messages.push(label+" · Cần chuyển thủ công · "+n.text);
+        messages.push(label+" · Đã xếp gửi");
+      } else messages.push(label+" · Cần chuyển thủ công");
     }
-    store.publish(row,prompt,[o.id+" · "+reason,summary(o),...messages].filter(Boolean).join("\n"));
+    store.publish(row,prompt,[o.id+" · "+reason,...messages].filter(Boolean).join("\n"));
     store.save(row);
   }
   function inbound(row,e) {
@@ -66,16 +67,14 @@ export function shopEvents(store,clock,desk=false) {
           !store.acknowledged(row,o.id,role,e.conversationId,e.timestamp) ||
           !stepOrder(book,o.id,o.revision,role==="kitchen"?"ready":text.startsWith("dang giao ")?"dispatch":"delivered")) return false;
       o.handoffAt=e.timestamp;
-      emit(row,o,n,roleName[role]+" · "+e.text);return true;
+      emit(row,o,n,roleName[role]+" · "+o.id);return true;
     }
     if (Object.values(roles).some(p=>p.sender===e.senderId || p.chat===e.conversationId) ||
         (invitation?.candidate && matches(invitation.candidate,e))) return false;
     const admitted=admitCustomer(store,row,e,customer,text,clock());
     if(admitted===false)return true;
     if(!book.shop.automatic){
-      if(desk){captureTicket(store,row,customer,e,admitted,clock(),desk===true);return true;}
-      store.publish(row,"Zalo · Tin khách",admitted);
-      store.save(row);return true;
+      captureTicket(store,row,customer,e,admitted,clock(),desk===true);return true;
     }
     e={...e,text:admitted};
     text=normalizeOrderText(admitted);
@@ -83,11 +82,10 @@ export function shopEvents(store,clock,desk=false) {
     if (latest && e.timestamp<=latest.at) {
       if (!["done","cancelled"].includes(latest.phase)) {
         holdLateOrder(book,latest,e.text);
-        emit(row,latest,n,"Tin đến muộn · "+latest.id+" · "+e.text);
+        emit(row,latest,n,"Tin đến muộn · "+latest.id);
         return true;
       }
-      store.publish(row,"Tin đến muộn · "+latest.id,"Cần kiểm tra thủ công · "+e.text);
-      store.save(row);return true;
+      captureTicket(store,row,customer,e,admitted,clock(),false);return true;
     }
     const profile=row.data.assistant;
     const hello=/^(?:chao|alo|xin chao|hi|hello|chao shop|shop oi)[!. ]*$/.test(text);
@@ -96,7 +94,7 @@ export function shopEvents(store,clock,desk=false) {
     const info=book.shop.automatic && (hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest));
     if (info && (!latest || ["done","cancelled"].includes(latest.phase))) {
       if (info.length+automaticLabel.length<=2000) store.enqueue(row,latest?.id ?? "-", "customer", e.conversationId,info,undefined,false,contactDeadline(row,customer));
-      store.publish(row,"Khách · "+e.text,info.length+automaticLabel.length<=2000 ? "Đã xếp gửi · "+info : "Cần rút gọn bảng hàng");
+      store.publish(row,"Khách hỏi thông tin",info.length+automaticLabel.length<=2000 ? "Đã xếp gửi phản hồi." : "Cần rút gọn bảng hàng");
       store.save(row);return true;
     }
     const active=latest && !["done","cancelled"].includes(latest.phase);
@@ -107,8 +105,7 @@ export function shopEvents(store,clock,desk=false) {
     if (book.orders.length>=1000 && (!latest || ["done","cancelled"].includes(latest.phase))) {
       if(desk){captureTicket(store,row,customer,e,admitted,clock(),desk===true);return true;}
       store.enqueue(row,"full","customer",e.conversationId,"Ca này đã đủ đơn. Cửa hàng chưa xác nhận đơn mới của bạn. Vui lòng chờ cửa hàng phản hồi.",undefined,false,contactDeadline(row,customer));
-      store.publish(row,"Cần xử lý ngoài ca",e.text);
-      store.save(row);return true;
+      captureTicket(store,row,customer,e,admitted,clock(),false);return true;
     }
     const intake=profile==="marketing" && (!latest || ["done","cancelled"].includes(latest.phase));
     const alreadyHeld=latest?.hold;
@@ -125,7 +122,7 @@ export function shopEvents(store,clock,desk=false) {
         : (english?"I’ve asked the shop to check your request.":"Mình đã chuyển yêu cầu cho chủ cửa hàng kiểm tra.");
       store.enqueue(row,"-","customer",e.conversationId,message,undefined,english,contactDeadline(row,customer));
     }
-    emit(row,o,n,o.customer+" · "+e.text);
+    emit(row,o,n,"Khách · "+o.id);
     return true;
   }
   function act(row,body) {

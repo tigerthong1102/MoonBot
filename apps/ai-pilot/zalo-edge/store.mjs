@@ -97,6 +97,17 @@ export function storeFor(ctx,env,provider,tenant){
     zaloInboxDesk:publicInbox,shopActive:id=>id===owner,zaloBackground:promise=>ctx.waitUntil(promise),
     zaloShop:{key,shops:[{owner,limit:tenant?.limit??12,defaultLimit:tenant?.defaultLimit}],parallel:tenant?.parallel??1,perSecond:tenant?.rate}};
   const channel=createShop({ledger,settings,http,changed:()=>{}});
+  // Cascading shop deletion and its retry record must commit in the same transaction.
+  if(tenant)db.exec("CREATE TABLE IF NOT EXISTS pending_route_release(bot TEXT NOT NULL,endpoint TEXT PRIMARY KEY);"+
+    "CREATE TRIGGER IF NOT EXISTS retire_shop_route AFTER DELETE ON zalo_shops BEGIN "+
+    "INSERT OR IGNORE INTO pending_route_release VALUES(OLD.bot,OLD.endpoint); END;");
+  async function releaseRoutes(){
+    if(!tenant)return;
+    for(const {bot,endpoint} of db.prepare("SELECT bot,endpoint FROM pending_route_release").all()){
+      await tenant.release(bot,endpoint);
+      db.prepare("DELETE FROM pending_route_release WHERE bot=? AND endpoint=?").run(bot,endpoint);
+    }
+  }
   const metadata=db.prepare("SELECT phase,since,endpoint,secret,bot FROM zalo_shops WHERE owner=?");
   const current=()=>metadata.get(owner);
   const accepted=db.prepare("SELECT fingerprint FROM zalo_shop_incoming WHERE endpoint=? AND event=?");
@@ -160,9 +171,11 @@ export function storeFor(ctx,env,provider,tenant){
     if(b.action==="status")return reply(200,{phase:current()?.phase??"off",mode:publicInbox?"direct":"private",paired:!!peer()?.peer});
     if(!allowedAction(role,b.action))deny();
     if(!readers.has(b.action))await schedule();
-    const previous=tenant&&b.action==="disconnect"?current():null;
+    if(tenant && ["disconnect","activate","begin","reconnect"].includes(b.action))await releaseRoutes();
     const result=await channel.execute(owner,session??role,b,check);
-    if(previous&&result.phase==="off")await tenant.release(previous.bot,previous.endpoint);
+    if(tenant && b.action==="disconnect" && result.phase==="off"){
+      try{await releaseRoutes();}catch{await schedule();}
+    }
     return reply(200,{...result,canManage:role==="admin"});
   }
   return {
@@ -185,6 +198,7 @@ export function storeFor(ctx,env,provider,tenant){
       }
     },
     async alarm(){
+      try{await releaseRoutes();}catch{await schedule();return;}
       db.prepare("DELETE FROM visitors WHERE seen<?").run(Date.now()-604800000);
       channel.tick();
       const pending=db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE status IN ('pending','sending') LIMIT 1").get();

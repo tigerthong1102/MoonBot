@@ -138,7 +138,6 @@ function ticket(list,o,data,request,files,requestedRole) {
   }
   if (o.phase==="cancelled" && o.paymentReview && data.phase==="active") {
     const check=group(card,tr("Kiểm tra tiền của đơn đã hủy","Check payment on the cancelled order"));
-    check.open=true;
     const amount=field(check,tr("Số tiền thực nhận (₫), nhập 0 nếu chưa nhận","Verified amount (₫), enter 0 if unpaid"),"","number");
     button(check,tr("Xác nhận đã đối soát","Confirm verified amount"),()=>act("payment",{amount:amount.valueAsNumber,consent:true}));
   } else if (o.phase==="cancelled" && o.paid && !o.paymentReview) {

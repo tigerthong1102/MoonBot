@@ -370,6 +370,7 @@ it("lets a signed-in phone connect without a PC, never invents prices and enable
   await hook(rawEvent("buyer","Đồng ý cho bot xử lý đơn: 2 cơm gà tự lấy"));
   const inbox=await run("sync");
   expect(inbox.orders).toEqual([]);
+  expect(inbox.tickets[0].messages[0].text).toBe("2 cơm gà tự lấy");
   expect((await run("overview")).accounts[0].inboxOnly).toBe(true);
   expect((await run("audit",{thread:active.thread})).inboxOnly).toBe(true);
   expect(bot.sent).toHaveLength(0);
@@ -444,6 +445,8 @@ it("scrubs an order made just before the original permission expires without ren
   expect(current.orders[0]).toMatchObject({contactExpired:true,address:"",phase:"kitchen"});
   expect(JSON.stringify(current.orders)).not.toContain("Lê Lợi");
   expect(current.messages.filter(n=>n.order==="DH001")).toHaveLength(0);
+  expect(JSON.stringify(await command("audit",{},current))).not.toContain("Lê Lợi");
+  expect(JSON.stringify(f.ledger.db.prepare("SELECT prompt,answer FROM mobile_turns WHERE state='zalo_shop'").all())).not.toContain("Lê Lợi");
 },60000);
 
 it("erases a local credential after a provider handoff only on a second explicit choice",async()=>{
@@ -457,4 +460,20 @@ it("erases a local credential after a provider handoff only on a second explicit
   expect(await command("disconnect",{localOnly:true,consent:true},pending)).toMatchObject({phase:"off",localOnly:true});
   expect(bot.calls).not.toContain("deleteWebhook");
   expect((await command("sync")).phase).toBe("off");
+},60000);
+
+it("reconciles a real deposit before the first quote and closes only after refund",async()=>{
+  const {activate,hook,event,command,shop}=await open();
+  await activate();
+  for(const text of ["2 cơm gà tự lấy, đã chuyển khoản cọc 30.000 đồng","Hủy đơn"])
+    expect((await hook(event("buyer",text))).status).toBe(200);
+  const row=await command("sync"),o=row.orders[0];
+  expect(o).toMatchObject({phase:"cancelled",total:0,paymentReview:true});
+  const claim={id:o.id,orderRevision:o.revision,amount:30000,consent:true};
+  await expect(command("payment",{...claim,amount:1e9+1},row)).rejects.toThrow();
+  const paid=await command("payment",claim,row);
+  await expect(command("newShift",{shop,consent:true},paid)).rejects.toThrow();
+  const returned=await command("refund",{...claim,orderRevision:paid.orders[0].revision},paid);
+  expect((await command("report",{period:"all"})).totals).toMatchObject({net:0,gross:0,returned:30000,received:30000});
+  expect((await command("newShift",{shop,consent:true},returned)).orders).toEqual([]);
 },60000);

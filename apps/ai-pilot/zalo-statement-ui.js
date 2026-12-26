@@ -53,9 +53,19 @@ function offlineCard(parent,r,a,o,request) {
   add(card,"small",o.items.map(i=>i.name+" × "+i.count).join(", "));
   add(card,"p",tr("Tổng ","Total ")+money(o.total)+tr(" · Đã nhận "," · Received ")+money(amount));
   const details=add(card,"details");
-  add(details,"summary",o.phase==="cancelled"?tr("Kiểm tra tiền hoàn","Check refund"):tr("Đối soát thủ công","Manual reconciliation"));
+  add(details,"summary",o.paymentReview?tr("Đối soát tiền đã nhận","Verify payment"):o.phase==="cancelled"?tr("Kiểm tra tiền hoàn","Check refund"):tr("Đối soát thủ công","Manual reconciliation"));
   add(details,"small",tr("Chỉ ghi sổ sau khi đối chiếu. Thao tác này không chuyển tiền hoặc nhắn khách.","Verify before recording. This does not transfer money or send messages."));
   const actions=add(details,"div",undefined,"controls");
+  if(o.paymentReview){
+    const input=add(add(details,"label",tr("Tổng tiền thực nhận (₫), nhập 0 nếu chưa nhận","Total received (₫), enter 0 if unpaid")),"input");
+    input.type="number";input.inputMode="numeric";input.min="0";input.step="1";input.required=true;
+    input.max=String(["kitchen","shipping"].includes(o.phase)?o.total:Math.max(o.total,1e9));
+    button(actions,tr("Xác nhận đã đối soát","Confirm verified amount"),()=>{
+      if(input.reportValidity())request("reconcileOffline",{book:a.book,id:o.id,version:o.version,amount,
+        resolution:"verify",verifiedAmount:input.valueAsNumber,period:r.period,filter:r.book,consent:true});
+    });
+    return;
+  }
   const confirm=(name,resolution)=>button(actions,name,()=>request("reconcileOffline",{
     book:a.book,id:o.id,version:o.version,amount,resolution,period:r.period,filter:r.book,consent:true
   }));

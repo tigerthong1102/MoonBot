@@ -90,8 +90,13 @@ export class Shop extends DurableObject{
   async action(tenant,session,body,account){
     if(typeof session!=="string"||!session||!body||typeof body!=="object")return reply(400);
     if(!account || tag(this.env,"owner",account)!==tenant)return reply(403);
-    const store=this.start(tenant);
+    this.validate(tenant);
     const kv=this.ctx.storage.kv;
+    if(kv.get("retired"))return reply(403);
+    // Even a first report or template can create durable data before bot enrollment.
+    const valid=kv.get("issuer")?await this.active(tenant):await this.env.OWNER_STATUS.enroll(account);
+    if(valid!==true || kv.get("retired"))return reply(403);
+    const store=this.start(tenant);
     if(!kv.get("issuer"))kv.put("issuer",seal(this.key(tenant),tenant,account));
     if(!this.ctx.storage.kv.get("scope"))this.ctx.storage.kv.put("scope",tenant);
     return store.command(session,body);

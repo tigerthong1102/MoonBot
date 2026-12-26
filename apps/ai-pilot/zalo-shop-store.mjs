@@ -63,7 +63,7 @@ export function shopStore(ledger,key,clock,slot,books) {
     const secret=randomBytes(32).toString("base64url");
     // An inbox can be connected before the merchant has a catalog. Never seed demo prices.
     const book=shop?newOrderBook(shop):{shop:{products:[],fee:0,automatic:false},orders:[],notes:[],seen:[],duplicates:0,stale:0};
-    const data={authorization,name:identity.accountName || identity.accountId,book,limit,roles:{},authority:1,assistant:"ken"};
+    const data={authorization,privateActivity:true,name:identity.accountName || identity.accountId,book,limit,roles:{},authority:1,assistant:"ken"};
     ledger.tx(()=>{
       ledger.requireOpen(owner);
       if (db.prepare("SELECT 1 FROM zalo_shops WHERE (owner=? AND slot=?) OR bot=?").get(owner,slot,row.bot)) throw new Fault(409,"shop_already_bound");
@@ -158,6 +158,13 @@ export function shopStore(ledger,key,clock,slot,books) {
   function migrate() {
     for (const {owner} of db.prepare("SELECT owner FROM zalo_shops WHERE slot=?").all(slot)) {
       const row=load(owner);
+      if(!row.data.privateActivity){
+        // Older activity rows copied chat text. Keep their timestamps and separate delivery receipts.
+        db.prepare("UPDATE mobile_turns SET prompt='Zalo',answer='Đã ẩn nội dung liên hệ.' WHERE owner=? AND thread=? AND state='zalo_shop' "+
+          "AND (prompt LIKE 'Khách %' OR prompt LIKE 'Tin đến muộn %' OR prompt LIKE 'Nơi chuẩn bị %' OR prompt LIKE 'Bên giao hàng %' "+
+          "OR prompt IN ('Zalo · Tin khách','Cần xử lý ngoài ca') OR prompt LIKE 'Chủ cửa hàng · DH%')").run(row.owner,row.thread);
+        row.data.privateActivity=true;save(row);
+      }
       if(row.data.tickets){
         for(const ticket of row.data.tickets)inbox.put(row,ticket);
         delete row.data.tickets;

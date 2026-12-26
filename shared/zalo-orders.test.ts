@@ -168,7 +168,9 @@ it("distinguishes preparation instructions from addresses and preserves gram-sca
   const order=(text:string)=>receiveOrder(newOrderBook({...demoShop(),fee:0,products:[
     {name:"Cacao",price:80000,unit:"kg",limit:10},{name:"Cơm gà",price:45000,limit:10},
   ]}),{sender:"tester",id:"1",at:1,customer:"Test",text});
-  expect(order("2 cơm gà giao 12 Lê Lợi, bỏ đậu phộng")?.hold).toBeTruthy();
+  for(const detail of ["bỏ đậu phộng","xin bỏ trứng","nhớ bỏ mè giúp em","để nước sốt riêng","bọc kỹ giúp mình"])
+    expect(order("2 cơm gà giao 12 Lê Lợi, "+detail)?.hold,detail).toBeTruthy();
+  expect(order("2 cơm gà giao 12 Lê Lợi, Phường Bến Nghé, Quận 1, TP.HCM")).toMatchObject({phase:"quote",total:90000});
   const bags=order("Cho mình 3 túi cacao, mỗi túi 125g, giao 12 Lê Lợi");
   expect(bags).toMatchObject({phase:"quote",total:30000,items:[{count:0.375}]});
 });

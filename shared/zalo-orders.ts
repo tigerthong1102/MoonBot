@@ -93,7 +93,10 @@ function parse(text: string, products: Product[], pending?: Item) {
   }
   const preparation=/\b(?:bo|bot|it|nhieu|tach|de rieng|dung cho|khong lay)\s+(?:dau phong|lac|dau|hanh|ot|duong|da|muoi|bot ngot|rau|sua|tieu|sot|nuoc mam|gia vi)\b/.test(normalized) ||
       /(?:^|[,;]\s*)(?:bỏ|bớt|ít|để riêng|tách riêng|đừng cho|dị ứng)\s/iu.test(raw);
-  const unsafe=preparation || (loose && items.length) || (pickup && address) || (address && (products.some(p=>normalizeOrderText(address).includes(normalizeOrderText(p.name))) ||
+  // Route unfamiliar suffixes to the owner instead of silently forwarding instructions to the courier.
+  const extra=normalizeOrderText(address).split(/[,;]/).slice(1).some(part=>
+    !/^(?:(?:p|q|tp|h|tx)(?:\.\s*|\s+|(?=\d))(?:\d{1,3}|[a-z]+(?: [a-z]+){0,4})|(?:phuong|quan|huyen|xa|tinh|thanh pho|thi tran|thi xa|thon|ap|khu pho|to|tang|can ho|chung cu|toa) [a-z0-9.-]+(?: [a-z0-9.-]+){0,5}|ha noi|da nang|ho chi minh|hcm|tphcm|sai gon|hai phong|can tho)$/.test(part.trim()));
+  const unsafe=preparation || extra || /(?:^|\s)(?:bỏ|bớt|đừng cho|để riêng|tách riêng|miễn|dị ứng)\s/iu.test(address) || (loose && items.length) || (pickup && address) || (address && (products.some(p=>normalizeOrderText(address).includes(normalizeOrderText(p.name))) ||
       /\b(?:suat|phan|hop|them|gia|tien|dong|thay|luc|truoc|sau|khong|huy|doi|sua|di ung|ck|tra truoc|chuyen khoan|mien phi|ngay mai|gio)\b|\d(?:k\b|d\b|[.:]\d|h\d*)/.test(normalizeOrderText(address)))) ||
       /\b(?:huy|khong|di ung|chuyen khoan|mien phi|giam gia|ngay mai|hom sau)\b|[?₫]/.test(normalized) || /đổi/iu.test(raw);
   if(unsafe)conflict=true;
@@ -305,7 +308,7 @@ export function collection(o:Order) {
 export function reconcile(b:OrderBook,id:string,revision:number,paid:number) {
   const o=b.orders.find(entry=>entry.id===id);
   if (!o || o.revision!==revision || !o.paymentReview || (!committed(o) && o.phase!=="cancelled") || o.phase==="done" ||
-      !Number.isSafeInteger(paid) || paid<0 || paid>o.total) return false;
+      !Number.isSafeInteger(paid) || paid<0 || paid>(o.phase==="cancelled"?Math.max(o.total,1e9):o.total)) return false;
   o.paid=paid;o.paymentReview=false;o.revision++;
   note(b,o,"owner","Đã đối soát "+money(paid)+".");
   if(o.phase==="cancelled"){o.hold="";return true;}

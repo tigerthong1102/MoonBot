@@ -237,11 +237,19 @@ final class Session: ObservableObject {
     /// it is persisted.
     private var token: String?
     private var rotation = CandidateRotation(hosts: [])
-    private var previewTask: Task<Void, Never>?
+    private var previewTask: Task<Void, Never>? {
+        didSet { retainForFixtureTeardown(oldValue) }
+    }
     private var streamingSession: URLSession?
-    private var snapshotTask: Task<Void, Never>?
-    private var steeringTask: Task<Void, Never>?
-    private var accountOutageCheck: Task<Void, Never>?
+    private var snapshotTask: Task<Void, Never>? {
+        didSet { retainForFixtureTeardown(oldValue) }
+    }
+    private var steeringTask: Task<Void, Never>? {
+        didSet { retainForFixtureTeardown(oldValue) }
+    }
+    private var accountOutageCheck: Task<Void, Never>? {
+        didSet { retainForFixtureTeardown(oldValue) }
+    }
     @Published private(set) var pageReviewRequests = PageReviewRequests()
     @Published private(set) var pairedReadStreamLive = false
     @Published private(set) var pairedReadStreamEpoch: UInt64 = 0
@@ -333,6 +341,7 @@ final class Session: ObservableObject {
 
     private var streamTask: Task<Void, Never>? {
         didSet {
+            retainForFixtureTeardown(oldValue)
             invalidatePairedRead()
             stopSteeringRead()
             stopSnapshotRecovery()
@@ -340,7 +349,9 @@ final class Session: ObservableObject {
         }
     }
 
-    private var endpointRefreshTask: Task<Void, Never>?
+    private var endpointRefreshTask: Task<Void, Never>? {
+        didSet { retainForFixtureTeardown(oldValue) }
+    }
     var questionConsent: (revision: UUID, profile: CompanionClient.UpdateProfile)?
     private var streamGeneration = 0
     private var runtimeGeneration = 0
@@ -393,7 +404,10 @@ final class Session: ObservableObject {
     private var registry = CompanionConnectionRegistry()
 
 #if DEBUG && targetEnvironment(simulator)
+    private var isFixture = false
+
     init(fixtureClient: CompanionClient, fleet: Fleet? = nil, fixtureToken: String? = nil, streamingSession: URLSession? = nil) {
+        isFixture = true
         self.streamingSession = streamingSession
         token = fixtureToken
         client = fixtureClient
@@ -415,12 +429,25 @@ final class Session: ObservableObject {
         workspaceAccessSuspended = false // The simulator fixture supplies an already greeted client.
     }
 
+    // Revocation can clear task handles before XCTest teardown. Cancellation
+    // alone does not join a request already entering URLSession.bytes(for:).
+    private var retiredFixtureTasks: [Task<Void, Never>] = []
+
     func disconnectFixtureAndWait() async {
-        let tasks = [streamTask, snapshotTask, steeringTask, previewTask, endpointRefreshTask]
         disconnect()
-        for task in tasks { await task?.value }
+        while !retiredFixtureTasks.isEmpty {
+            let tasks = retiredFixtureTasks
+            retiredFixtureTasks.removeAll()
+            for task in tasks { await task.value }
+        }
     }
 #endif
+
+    private func retainForFixtureTeardown(_ task: Task<Void, Never>?) {
+#if DEBUG && targetEnvironment(simulator)
+        if let task, isFixture { retiredFixtureTasks.append(task) }
+#endif
+    }
 
     init() {
         Self.removeStaleFilePreviews()

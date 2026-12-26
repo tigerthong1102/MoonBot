@@ -235,8 +235,11 @@ final class AppsDashboardSessionTests: XCTestCase {
     func testCurrentUnauthorizedStopsOldGreetingUntilExplicitReconnect() async throws {
         DashboardSessionProtocol.resetFixture()
         let (session, transport, connection) = try makeFixture()
-        defer { DashboardSessionProtocol.finishList(status: 499); transport.invalidateAndCancel() }
-        addTeardownBlock { await session.disconnectFixtureAndWait() }
+        defer { DashboardSessionProtocol.finishList(status: 499) }
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+        }
         session.connect()
         try await waitUntil("authenticate paired session") { session.hasActivePairedReadSession }
         let revision = session.clientRevision
@@ -287,8 +290,11 @@ final class AppsDashboardSessionTests: XCTestCase {
     func testOldSameClientUnauthorizedAndDeferredUiKeyCannotCrossFreshGreeting() async throws {
         DashboardSessionProtocol.resetFixture()
         let (session, transport, connection) = try makeFixture()
-        defer { DashboardSessionProtocol.finishList(status: 499); transport.invalidateAndCancel() }
-        addTeardownBlock { await session.disconnectFixtureAndWait() }
+        defer { DashboardSessionProtocol.finishList(status: 499) }
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+        }
         session.connect()
         try await waitUntil("authenticate first greeting") { session.hasActivePairedReadSession }
         let revision = session.clientRevision
@@ -351,8 +357,11 @@ final class AppsDashboardSessionTests: XCTestCase {
         let fresh = snapshot.replacingOccurrences(of: #"],"groups":[]"#, with: "," + destination + #"],"groups":[]"#)
         DashboardSessionProtocol.resetFixture(holding: snapshot, then: fresh)
         let (session, transport, connection) = try makeFixture(snapshot: snapshot)
-        defer { DashboardSessionProtocol.finishFleet(); transport.invalidateAndCancel() }
-        addTeardownBlock { await session.disconnectFixtureAndWait() }
+        defer { DashboardSessionProtocol.finishFleet() }
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+        }
         session.connect()
         try await waitUntil("open stream without a greeting") { DashboardSessionProtocol.hasOpenStream }
         XCTAssertFalse(session.hasActivePairedReadSession)
@@ -403,8 +412,11 @@ final class AppsDashboardSessionTests: XCTestCase {
         let snapshot = "{\"bots\":[\(other),\(writer)],\"groups\":[\(room)]}"
         DashboardSessionProtocol.resetFixture(then: snapshot, switchPath: "/api/groups/room/tasks/t3")
         let (session, transport, _) = try makeFixture(snapshot: snapshot)
-        defer { DashboardSessionProtocol.finishSwitch("{}"); transport.invalidateAndCancel() }
-        addTeardownBlock { await session.disconnectFixtureAndWait() }
+        defer { DashboardSessionProtocol.finishSwitch("{}") }
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+        }
         session.connect()
         try await waitUntil("authenticate room") { session.hasActivePairedReadSession }
         XCTAssertEqual(session.state.rooms.first?.threadId, "r1")
@@ -437,8 +449,11 @@ final class AppsDashboardSessionTests: XCTestCase {
         let snapshot = "{\"bots\":[\(bot)],\"groups\":[\(room ? group : "")]}"
         DashboardSessionProtocol.resetFixture(then: snapshot, switchPath: room ? "/api/groups/room/tasks/t2" : "/api/bots/writer/tasks/t2")
         let (session, transport, connection) = try makeFixture(snapshot: snapshot)
-        defer { DashboardSessionProtocol.finishSwitch("{}"); transport.invalidateAndCancel() }
-        addTeardownBlock { await session.disconnectFixtureAndWait() }
+        defer { DashboardSessionProtocol.finishSwitch("{}") }
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+        }
         session.connect()
         try await waitUntil("authenticate before switching") { session.hasActivePairedReadSession }
         if room { XCTAssertEqual(session.state.rooms.first?.id, "room") }
@@ -510,8 +525,11 @@ final class AppsDashboardSessionTests: XCTestCase {
         """#
         DashboardSessionProtocol.resetFixture(then: snapshot)
         let (session, transport, connection) = try makeFixture(snapshot: snapshot)
-        defer { DashboardSessionProtocol.finishScoped(499); transport.invalidateAndCancel() }
-        addTeardownBlock { await session.disconnectFixtureAndWait() }
+        defer { DashboardSessionProtocol.finishScoped(499) }
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+        }
         session.connect()
         try await waitUntil("authenticate the file owner") { session.hasActivePairedReadSession }
         let revision = session.clientRevision
@@ -603,14 +621,17 @@ final class AppsDashboardSessionTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DashboardSessionProtocol.self]
         let transport = URLSession(configuration: config)
-        defer { DashboardSessionProtocol.finishList(status: 499); transport.invalidateAndCancel() }
+        defer { DashboardSessionProtocol.finishList(status: 499) }
         var connection = try XCTUnwrap(Connection.parse("https://apps-fixture.example.test"))
         connection.companionDeviceId = "fixture-device"
         connection = connection.forNewPairing()
         let client = CompanionClient(connection: connection, token: "local-fixture", session: transport)
         let fleet = try JSONDecoder().decode(Fleet.self, from: Data(DashboardSessionProtocol.fleet.utf8))
         let session = Session(fixtureClient: client, fleet: fleet, fixtureToken: "local-fixture", streamingSession: transport)
-        addTeardownBlock { await session.disconnectFixtureAndWait() }
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+        }
         XCTAssertFalse(session.hasActivePairedReadSession)
         let before = await session.dashboardSavedApps()
         XCTAssertNil(before)

@@ -49,12 +49,15 @@ final class RoutineCalendarSessionTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [CalendarReadProtocol.self]
         let transport = URLSession(configuration: config)
-        defer { CalendarReadProtocol.finish(); transport.invalidateAndCancel() }
+        defer { CalendarReadProtocol.finish() }
         var connection = try XCTUnwrap(Connection.parse("https://calendar.example.test"))
         connection.companionDeviceId = "fixture"
         let client = CompanionClient(connection: connection.forNewPairing(), token: "fixture", session: transport)
         let session = Session(fixtureClient: client, fixtureToken: "fixture", streamingSession: transport)
-        addTeardownBlock { await session.disconnectFixtureAndWait() }
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+        }
         let range = try XCTUnwrap(RoutineCalendarRange(from: 1000, endExclusive: 10_000))
         session.connect()
         for stale in [true, false] {

@@ -53,12 +53,15 @@ private final class NativeDataSessionProtocol: URLProtocol, @unchecked Sendable 
     private func exerciseOldReply(_ code: Int) async throws {
         NativeDataSessionProtocol.reset()
         let cfg = URLSessionConfiguration.ephemeral; cfg.protocolClasses = [NativeDataSessionProtocol.self]
-        let transport = URLSession(configuration: cfg); defer { NativeDataSessionProtocol.finish(499); transport.invalidateAndCancel() }
+        let transport = URLSession(configuration: cfg); defer { NativeDataSessionProtocol.finish(499) }
         var connection = try XCTUnwrap(Connection.parse("https://data-fixture.example.test")); connection.companionDeviceId = "fixture-device"; connection = connection.forNewPairing()
         let fleet = try JSONDecoder().decode(Fleet.self, from: Data(NativeDataSessionProtocol.fleet.utf8))
         let client = CompanionClient(connection: connection, token: "fixture-local", session: transport)
         let session = Session(fixtureClient: client, fleet: fleet, fixtureToken: "fixture-local", streamingSession: transport)
-        addTeardownBlock { await session.disconnectFixtureAndWait() }
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+        }
         XCTAssertNil(session.nativeDataScope(botID: "bot-a"))
         session.connect()
         for _ in 0..<200 { if session.hasActivePairedReadSession { break }; try await Task.sleep(for: .milliseconds(10)) }

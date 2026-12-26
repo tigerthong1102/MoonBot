@@ -81,14 +81,17 @@ final class BotMemoryUsageSessionTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [MemoryUsageSessionProtocol.self]
         let transport = URLSession(configuration: config)
-        defer { MemoryUsageSessionProtocol.finishList(status: 499); transport.invalidateAndCancel() }
+        defer { MemoryUsageSessionProtocol.finishList(status: 499) }
         var connection = try XCTUnwrap(Connection.parse("https://memory-fixture.example.test"))
         connection.companionDeviceId = "fixture-device"
         connection = connection.forNewPairing()
         let client = CompanionClient(connection: connection, token: "local-fixture", session: transport)
         let fleet = try JSONDecoder().decode(Fleet.self, from: Data(MemoryUsageSessionProtocol.fleet.utf8))
         let session = Session(fixtureClient: client, fleet: fleet, fixtureToken: "local-fixture", streamingSession: transport)
-        addTeardownBlock { await session.disconnectFixtureAndWait() }
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+        }
         XCTAssertFalse(session.hasActivePairedReadSession)
         let before = await session.botMemoryUsage(botID: "fixture-bot")
         XCTAssertNil(before)

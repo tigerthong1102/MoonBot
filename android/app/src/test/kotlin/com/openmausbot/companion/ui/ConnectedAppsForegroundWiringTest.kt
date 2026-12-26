@@ -43,6 +43,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 
 @RunWith(RobolectricTestRunner::class)
@@ -256,6 +257,7 @@ class ConnectedAppsForegroundWiringTest {
 
     @Test
     @Config(sdk = [34], qualifiers = "en-w390dp-h844dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun accountingIsOptionalAndClosingTheDialogDiscardsAllThreeFields() {
         val scene = WiringScene(connection = requireNotNull(Connection.parse(server.url("/").toString()))) {
             flow {
@@ -311,7 +313,7 @@ class ConnectedAppsForegroundWiringTest {
             close.performClick()
             test.assertDoesNotExist()
         } finally {
-            compose.runOnIdle { scene.session.disconnect() }
+            compose.runOnUiThread { scene.session.disconnect() }
         }
     }
 

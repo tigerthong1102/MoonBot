@@ -6,15 +6,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.lifecycle.Lifecycle
@@ -176,11 +179,11 @@ private fun MisaVerificationDialog(current: () -> Boolean, dismiss: () -> Unit) 
         onPauseOrDispose { close() }
     }
     val idle = operation == null
-    AlertDialog(
+    Dialog(
         onDismissRequest = ::close,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text(MISA_NAME) },
-        text = {
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn, usePlatformDefaultWidth = false),
+    ) {
+        Surface(Modifier.fillMaxSize()) {
             val dialogView = LocalView.current
             DisposableEffect(dialogView) {
                 val previous = dialogView.importantForAutofill
@@ -189,38 +192,48 @@ private fun MisaVerificationDialog(current: () -> Boolean, dismiss: () -> Unit) 
             }
             CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
                 val next = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Next)
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (idle && outcome != true) {
-                        MisaSetupHelp(appId.isEmpty() && company.isEmpty() && code.isEmpty(), current) { fields ->
-                            outcome = null
-                            if (fields != null) {
-                                appId = fields[0]
-                                company = fields[1]
-                                code = fields[2]
+                LoginViewport(
+                    modifier = Modifier.fillMaxSize().systemBarsPadding(),
+                    confirm = {
+                        Button(
+                            onClick = ::verify,
+                            enabled = idle && MisaAccountingAccess.validInput(appId, company, code),
+                            modifier = Modifier.fillMaxWidth().testTag("misa-test"),
+                        ) { Text(stringResource(R.string.mobile_connect_test)) }
+                    },
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(MISA_NAME, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                            TextButton(onClick = ::close) {
+                                Text(stringResource(if (idle) R.string.ui_close else R.string.ui_cancel))
                             }
                         }
-                    }
-                    SignInSecretField(appId, { appId = it; outcome = null },
-                        stringResource(R.string.mobile_connect_app_id), idle, next)
-                    SignInSecretField(company, { company = it; outcome = null },
-                        stringResource(R.string.mobile_connect_company_code), idle, next)
-                    SignInSecretField(code, { code = it; outcome = null },
-                        stringResource(R.string.mobile_connect_access_code), idle, next.copy(imeAction = ImeAction.Done))
-                    Text(stringResource(R.string.mobile_connect_disclosure), style = MaterialTheme.typography.bodySmall)
-                    if (!idle) CircularProgressIndicator()
-                    outcome?.let { ok ->
-                        Text(stringResource(if (ok) R.string.mobile_connect_verified else R.string.mobile_connect_failed),
-                            color = if (ok) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
+                        if (idle && outcome != true) {
+                            MisaSetupHelp(appId.isEmpty() && company.isEmpty() && code.isEmpty(), current) { fields ->
+                                outcome = null
+                                if (fields != null) {
+                                    appId = fields[0]
+                                    company = fields[1]
+                                    code = fields[2]
+                                }
+                            }
+                        }
+                        SignInSecretField(appId, { appId = it; outcome = null },
+                            stringResource(R.string.mobile_connect_app_id), idle, next)
+                        SignInSecretField(company, { company = it; outcome = null },
+                            stringResource(R.string.mobile_connect_company_code), idle, next)
+                        SignInSecretField(code, { code = it; outcome = null },
+                            stringResource(R.string.mobile_connect_access_code), idle, next.copy(imeAction = ImeAction.Done))
+                        Text(stringResource(R.string.mobile_connect_disclosure), style = MaterialTheme.typography.bodySmall)
+                        if (!idle) CircularProgressIndicator()
+                        outcome?.let { ok ->
+                            Text(stringResource(if (ok) R.string.mobile_connect_verified else R.string.mobile_connect_failed),
+                                color = if (ok) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = ::verify, enabled = idle && MisaAccountingAccess.validInput(appId, company, code),
-                modifier = Modifier.testTag("misa-test")) { Text(stringResource(R.string.mobile_connect_test)) }
-        },
-        dismissButton = {
-            TextButton(onClick = ::close) { Text(stringResource(if (idle) R.string.ui_close else R.string.ui_cancel)) }
-        },
-    )
+        }
+    }
 }

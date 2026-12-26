@@ -46,6 +46,9 @@ targets:
       - path: ../shared/discovery
         type: folder
         buildPhase: resources
+      - path: ../shared/business-reports
+        type: folder
+        buildPhase: resources
       - path: ../shared/animal-library
         type: folder
         buildPhase: resources

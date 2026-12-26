@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, Trash2, X } from "lucide-react";
 import type { CommandAllowRule, CommandAllowlistResponse } from "../../shared/command-allowlist";
+import { commandScopePreview } from "../../shared/command-scope";
 import { api } from "@/state/store";
 import { useStoreSelector } from "@/state/store-select";
 import { t } from "@/lib/i18n";
@@ -77,8 +78,15 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
     return () => controller.abort();
   }, [basePath, query, revision]);
 
+  const preview = data?.supported && !loading && !error && command.trim() && cwd.trim()
+    ? commandScopePreview(data.rules, { command, cwd, providerInstanceId: data.context.providerInstanceId }) : null;
+  const mismatch = preview === "folder" ? t("commandAllowlist.folder")
+    : preview === "provider" ? t("commandAllowlist.provider")
+    : preview === "providerAndFolder" ? [t("commandAllowlist.provider"), t("commandAllowlist.folder")].join(" · ")
+    : t("commandAllowlist.command");
+
   const save = async (rule?: CommandAllowRule) => {
-    if (saving || !data || (!rule && (!command.trim() || !cwd.trim() || !data.supported))) return;
+    if (saving || !data || (!rule && (preview === "saved" || !command.trim() || !cwd.trim() || !data.supported))) return;
     setSaving(rule?.id ?? "add");
     setError(null);
     dialogRef.current?.focus();
@@ -87,7 +95,7 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
         basePath + (rule ? `/${encodeURIComponent(rule.id)}` : "") + query,
         rule ? { method: "DELETE" } : {
           method: "POST",
-          body: JSON.stringify({ command, cwd: cwd.trim(), providerInstanceId: data.context.providerInstanceId }),
+          body: JSON.stringify({ command, cwd, providerInstanceId: data.context.providerInstanceId }),
         },
       );
       if (!mounted.current) return;
@@ -182,8 +190,11 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
                 <input value={cwd} onChange={(event) => setCwd(event.target.value)} disabled={Boolean(saving)} required spellCheck={false}
                   className="mt-1.5 w-full rounded-lg border border-hairline/50 bg-inset px-3 py-2 font-mono text-[12px] text-ink focus:border-accent/60 focus:outline-none disabled:opacity-50" />
               </label>
-              <div className="mt-4 flex justify-end">
-                <button type="submit" disabled={Boolean(saving) || !command.trim() || !cwd.trim()}
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+                {preview && <output data-command-scope={preview} className="min-w-0 flex-1 break-words text-[12px] text-ink-secondary">
+                  {preview === "saved" ? t("commandAllowlist.title") + " · " + t("common.saved") : mismatch + " · " + t("rail.noMatch")}
+                </output>}
+                <button type="submit" disabled={Boolean(saving) || !command.trim() || !cwd.trim() || preview === "saved"}
                   className="rounded-lg bg-accent px-3.5 py-2 text-[13px] font-medium text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">
                   {t(saving === "add" ? "commandAllowlist.adding" : "commandAllowlist.add")}
                 </button>

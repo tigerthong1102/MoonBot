@@ -343,6 +343,9 @@ using the real renderer and an isolated fake-engine server.
 The [interval restrictions recipe](interval-restrictions.md) checks weekday and
 time-window limits on scheduled routines in that same disposable fixture.
 
+The [business reports and Hermes recipe](business-offers.md) covers paused
+templates, local review recovery, model selection and personal chat setup.
+
 The [automation reports recipe](automation-reports.md) checks that every run
 reports into the bot's chat as one captioned bot message, that quiet runs write
 nothing, that a run's question is answered in that chat, and the concurrency

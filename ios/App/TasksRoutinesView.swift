@@ -23,6 +23,7 @@ struct TasksRoutinesView: View {
                 } description: {
                     Text("In Settings, connect to StartupBot Desktop or a StartupBot Cloud workspace you can access, then select that connection.", tableName: "StartupBotMobile")
                 } actions: {
+                    BusinessReportLink(previewOnly: true) {}
                     if let connectionID { NavigationLink("Scheduled AI") { ManagedAiSchedulesView(connectionID:connectionID) } }
                 }
             } else {
@@ -46,6 +47,7 @@ struct TasksRoutinesView: View {
             }
 
             Section("Routines") {
+                BusinessReportLink(previewOnly: false) { await reload() }
                 if routines.isEmpty && !loading {
                     ContentUnavailableView("No routines", systemImage: "calendar.badge.plus", description: Text("Schedule recurring or one-time agent work."))
                 }

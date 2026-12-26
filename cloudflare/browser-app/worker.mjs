@@ -11,7 +11,7 @@ import languageRegistry from "../../shared/localization/registry.json" with {typ
 import { searchFile, searchPolicy } from "./search.mjs";
 import { WorkerEntrypoint, DurableObject } from "cloudflare:workers";
 import { webVoice } from "./voice.mjs";
-import { authorize, fail, readBody, json } from "./auth.mjs";
+import { authorize, fail, readBody, json, invitationRedirect } from "./auth.mjs";
 import { answer, availableCatalog, firstChatEffort, provider, remaining } from "./providers.mjs";
 import {createGuidancePriceStore,isGuidanceRoute} from "../../shared/model-guidance-refresh.ts";
 import {approvedTrackerFlatRate,createTrackerPriceStore,trackerBrowserRoute,TRACKER_PRODUCTION_KEY} from "../../shared/startupbot-tracker-prices.ts";
@@ -122,7 +122,7 @@ export class Workspace extends DurableObject {
         const record=await meter(id);
         return answer({id,model,key:keys.get(id)},prompt.instructions,[{role:"user",text:prompt.text}],
           undefined,undefined,false,(result,headers)=>record(capture(id,model,result,headers)));
-      });
+      },workspace.reports);
     }
     if(req.method==="GET" && url.pathname==="/api/web/meter"){
       const id=url.searchParams.get("provider");
@@ -161,7 +161,7 @@ export class Workspace extends DurableObject {
         ...(receipt.priced?{nanos:receipt.nanos}:{}),
       });
       return text;
-    });
+    },req.headers.get("x-knowledge-session"));
     if (response.ok && req.method==="PATCH" && url.pathname==="/api/config") {
       return desktop(url.pathname,owner,user,selection,workspace.prefs());
     }
@@ -185,7 +185,7 @@ async function route(request,env,ctx) {
   if (path === "/api/web/whats-new" && request.method === "GET") return whatsNew(request, env);
   if (path === "/api/brand" && request.method==="GET") return desktop(path);
   if (path.startsWith("/api/") || path === "/.well-known/openmausbot/environment") {
-    return authorize(request,env,async ({owner,user,appsId,connection,connections,expires})=>{
+    return authorize(request,env,async ({owner,user,sessionId,appsId,connection,connections,expires})=>{
       if (path==="/api/web/balance" && request.method==="GET") {
         const active=connections.find(c=>c.id===url.searchParams.get("provider"));
         if(!active)return fail(404,"Connect this provider first");
@@ -212,6 +212,8 @@ async function route(request,env,ctx) {
         return Response.json({instances,claudeSignIn:false},{headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
       }
       const headers = new Headers({"x-language":(request.headers.get("accept-language")??"").split(/[,;]/,1)[0].slice(0,24),"x-owner":owner,"x-profile":encodeURIComponent(JSON.stringify({name:user.name,email:user.email,accountHistory:!!(env.MOBILE_HISTORY && user.email)}))});
+      if (request.method==="GET" && path.endsWith("/knowledge-access") && !expires)
+        headers.set("x-knowledge-session",sessionId);
       const setVision=(picks,ids,catalogs)=>{
         const caps=new Map();
         for (const {instanceId,model} of picks) {
@@ -310,6 +312,7 @@ async function route(request,env,ctx) {
   }
   if (!["GET","HEAD"].includes(request.method)) return fail(405,"Method not allowed");
   if (path===callback) return callbackPage();
+  if (path.startsWith("/invite/") || /^\/[A-Z][A-Z0-9]{8}[0-9]\/?$/.test(path)) return invitationRedirect(path);
   if (previousPaths.has(path.replace(/\/$/, ""))) {
     url.pathname = "/";
     return Response.redirect(url.href, 301);

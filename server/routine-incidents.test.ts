@@ -16,6 +16,16 @@ describe("routine incidents", () => {
     expect(cases.get("again")).toMatchObject({ runs: ["again"], resolved: false });
   });
 
+  it("does not send a delayed reminder after success or for an older attempt", () => {
+    const first = failed("a", 0, "provider timeout after 15s");
+    const latest = failed("b", 50 * hour, "provider timeout after 900ms");
+    const done = { ...first, scheduledFor: 51 * hour, id: "c", status: "completed" };
+    expect(incidentReminderDue([latest, first], first)).toBe(false);
+    expect(incidentReminderDue([latest, first], latest)).toBe(true);
+    expect(incidentReminderDue([done, first, latest], latest)).toBe(false);
+    expect(incidentReminderDue([done, first, latest, { ...done, id: "d", status: "failed", scheduledFor: 52 * hour }], latest)).toBe(false);
+  });
+
   it("repeats a reminder after the cooldown and silences a seen cause until recovery", () => {
     const first = { ...failed("a", 0, "401"), incidentReminderAt: 0 };
     const other = failed("b", hour, "500");

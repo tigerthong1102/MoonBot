@@ -24,9 +24,11 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   let failure;
   const client = {
     verifyOTP: async (email) => ({ accountToken: email }),
-    me: async (token) => {
+    me: async (token, options) => {
       if (failure) throw Object.assign(new Error(), { status: failure });
-      return { id: token.split("@")[0], email: token };
+      const referral = options?.referral && token === "a@example.org"
+        ? { code: "a".repeat(24), invitedBy: null, joined: null, review: false } : undefined;
+      return { id: token.split("@")[0], email: token, referral };
     },
   };
   const ai = inference(
@@ -156,6 +158,8 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   assert.equal((await post("/admin", admin, openCheckout)).status, 200);
   const profile = await (await post("/account", a)).json();
   assert.equal(profile.email, "a@example.org");
+  assert.equal(profile.friendCode, "a".repeat(24));
+  assert.equal((await (await post("/account", b)).json()).friendCode, undefined);
   assert.equal((await post("/admin", a)).status, 403);
   assert.equal(
     (await post("/referral", b, { code: profile.code, version: profile.referralTerms.version })).status,
@@ -174,6 +178,9 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   assert.equal((await post("/admin", a, change)).status, 403);
   assert.equal((await post("/admin", admin, change)).status, 200);
   assert.equal((await post("/admin", admin, change)).status, 409);
+  const incompatiblePolicy = await (await post("/account", a)).json();
+  assert.equal(incompatiblePolicy.friendCode, undefined);
+  assert.equal(incompatiblePolicy.code, profile.code);
   assert.equal((await post("/referral", a, { code: profile.code, version: 1 })).status, 409);
   assert.equal(s.referrals.policy().holdDays, 7);
   assert.equal(s.referrals.policy(1).holdDays, 30);

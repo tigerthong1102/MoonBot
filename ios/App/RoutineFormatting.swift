@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import CompanionCore
 import Foundation
 
@@ -43,6 +44,13 @@ extension RoutineSchedule {
             guard let at else { return AppLanguage.message("One time · date unavailable") }
             return RoutineFormatting.date(at, locale: locale)
         case .unknown:
+            if let parts = expression?.components(separatedBy: " "), parts.count == 5,
+               let minute = Int(parts[0]), (0...59).contains(minute), let hour = Int(parts[1]), (0...23).contains(hour),
+               parts[2] == "*", parts[3] == "*", let timeZone, TimeZone(identifier: timeZone) != nil,
+               let days = ["*": Array(0...6), "1-5": Array(1...5), "0,6": [0, 6]][parts[4]] {
+                let preset = RoutineSchedule.daily(time: String(format: "%02d:%02d", hour, minute), weekdays: days)
+                return preset.summary(locale: locale) + " · " + timeZone
+            }
             return AppLanguage.message("Newer schedule")
         case .interval:
             guard let everyMinutes, (5...1440).contains(everyMinutes) else {

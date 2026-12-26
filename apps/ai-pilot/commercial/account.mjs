@@ -12,6 +12,7 @@ import { createRequire } from "node:module";
 import { requireDraft } from "./draft-contract.mjs";
 import { checkoutGeneration, checkoutView, paymentReported } from "./unpaid-checkout.mjs";
 import { createServer } from "node:http";
+import { checkReportKey, referralReport } from "./referral-report.mjs";
 import { readFileSync } from "node:fs";
 import { ControlPlaneError, createControlPlaneClient, validDeviceGrant } from "../../../electron/control-plane-client.mjs";
 import { mobileSessions } from "../mobile-sessions.mjs";
@@ -211,7 +212,10 @@ function dashboard(s, admin) {
 }
 export async function liveAccountServer(s, raw, env, ai, { client, http } = {}) {
   const { config, payments } = await prepareLiveAccount(s, raw, env, ai, http);
-  return { server: createAccount(s, config, payments, ai, client), payments, owners: config.owners };
+  const authority = client ?? createControlPlaneClient({
+    baseURL: config.accounts, referralKey: env.STARTUPBOT_REFERRAL_SERVICE_KEY,
+  });
+  return { server: createAccount(s, config, payments, ai, authority, env.STARTUPBOT_FRIEND_REPORT_KEY), payments, owners: config.owners };
 }
 
 export function invoiceDownloads() {
@@ -240,6 +244,7 @@ function createAccount(
   billing,
   ai,
   client = createControlPlaneClient({ baseURL: config.accounts }),
+  reportKey,
 ) {
   check(
     new URL(config.origin).protocol === "https:" &&
@@ -299,7 +304,8 @@ function createAccount(
     try {
       const identify = async (token) => {
         try {
-          return await client.me(token, { requireVerifiedEmail: true });
+          return await client.me(token, { requireVerifiedEmail: true,
+            referral: ["/account", "/checkout", "/promotion-quote", "/referral"].includes(path) });
         } catch (error) {
           if (error.status !== 401 && error.status !== 403) throw new Fault(503, "identity_unavailable");
           throw new Fault(401, "signed_out");
@@ -398,6 +404,10 @@ function createAccount(
       }
       if (req.method === "GET" && path === "/health") return json({ ok: true, environment: s.environment });
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
+      if (path === "/internal/friend-report") {
+        checkReportKey(req.headers, reportKey);
+        return json(referralReport(s, JSON.parse((await bytes(req)).toString("utf8"))));
+      }
       if (path === "/webhooks/payos" && billing.payos?.api) {
         await vn.webhook(JSON.parse((await bytes(req)).toString("utf8")));
         return json({ ok: true });
@@ -522,6 +532,13 @@ function createAccount(
         return;
       }
       const user = await authorize();
+      if (path === "/checkout" && live && owner !== config.admin && !user.referral &&
+          acceptingReferrals() && s.referrals.friends.invitationPolicy() &&
+          !s.get("SELECT 1 FROM opc_referrals WHERE buyer=?", owner) &&
+          !s.get("SELECT 1 FROM orders WHERE owner=? AND sku<>'mobile_trial'", owner))
+        throw new Fault(503, "identity_unavailable");
+      if (owner !== config.admin && user.referral)
+        s.referrals.friends.sync(owner, user.referral, acceptingReferrals());
       if (path === "/account") {
         const contract = s.contract(owner);
         const managed = contract?.subscription && !s.restartable(contract);
@@ -539,6 +556,8 @@ function createAccount(
           modelTerms: live && owner !== config.admin ? { revision: managedTermsRevision, accepted: acceptedTerms(s, owner) } : undefined,
           scheduling: !!ai.recurring && owner !== config.admin,
 
+          friendCode: owner !== config.admin && user.referral && acceptingReferrals() && s.referrals.friends.invitationPolicy()
+            ? user.referral.code : undefined,
           code: acceptingReferrals() && (!live || owner !== config.admin) ? s.referrals.code(owner) : undefined,
         });
       }

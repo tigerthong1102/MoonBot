@@ -15589,6 +15589,7 @@
   "personalInbox.withdraw": "Withdraw invitation to this email",
   "personalInbox.you": "You",
   "personalInbox.yourEmail": "Your email",
+  "friendInvite.menu": "Invite friends",
   "personalInbox.emailSubject": "Invitation to chat on StartupBot",
   "personalInbox.emailIntro": "{sender} invited you to chat on StartupBot.",
   "personalInbox.emailOpen": "Open {url} and verify this email address within 7 days to see your invitation.",

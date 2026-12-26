@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var eraseHistory: (() async -> Void)?
     @State private var showingEraseConfirmation = false
     @State private var erasing = false
+    @State private var showingPrivacy = false
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.defaultValue.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
@@ -28,6 +29,17 @@ struct SettingsView: View {
                     }
                 }
                 .id(session.clientRevision)
+            }
+            if let ui = FriendInvitation.resolve(locale.identifier) {
+                NavigationLink {
+                    FriendInviteView(ui: ui, connectionID: session.connection.flatMap { connection in
+                        session.isMobileAccount && AIPlanLink.matchesGateway(connection, origin: MobileChatButton.origin?.string)
+                            ? connection.id : nil
+                    }, revision: session.clientRevision)
+                        .id(session.clientRevision)
+                } label: {
+                    Label { Text(verbatim: ui["menu"]) } icon: { FriendSpark().frame(width: 22, height: 22).accessibilityHidden(true) }
+                }.accessibilityIdentifier("invite-friends")
             }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
@@ -187,9 +199,7 @@ struct SettingsView: View {
             }
 
             Section {
-                NavigationLink {
-                    PrivacySettingsView()
-                } label: {
+                Button { showingPrivacy = true } label: {
                     Label { ProductPrivacyCopy.title } icon: {
                         SettingsIcon(symbol: "hand.raised.fill", color: .blue)
                     }
@@ -234,6 +244,16 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showingPrivacy) {
+            NavigationStack {
+                PrivacySettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showingPrivacy = false }
+                        }
+                    }
+            }
+        }
     }
 
     private var statusText: Text { session.status.settingsText }

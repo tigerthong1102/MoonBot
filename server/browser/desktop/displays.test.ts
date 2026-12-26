@@ -60,8 +60,11 @@ function supervisor(overrides: { taken?: (n: number) => boolean; failOn?: Set<nu
     taken: overrides.taken ?? (() => false),
     orphans: () => overrides.orphans ?? [],
     kill: (pid, signal) => { killed.push([pid, signal]); },
-    ready: (_socket, _timeoutMs, exited) => new Promise((resolve, reject) => {
-      setTimeout(resolve, 5);
+    ready: (socket, _timeoutMs, exited) => new Promise((resolve, reject) => {
+      const child = spawned.findLast(server => server.args.includes(socket));
+      if (!child) throw new Error("No display server for this socket.");
+      // A failed spawn only signals close, even when timers run before the next check phase.
+      setImmediate(() => { if (!child.exited) resolve(); });
       void exited.then(() => reject(new Error("The display server exited while starting.")));
     }),
   });

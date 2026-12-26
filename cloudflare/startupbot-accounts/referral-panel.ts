@@ -3,7 +3,7 @@ main:has(.referrals) { max-width: 840px; margin-top:clamp(24px,5vh,55px) }
 main:has(.referrals) .intro { margin-inline: 0 }
 main:has(.referrals) h1 { font-size:clamp(1.45rem,4vw,2rem); text-wrap:balance; overflow-wrap:anywhere }
 main:has(.referrals) .intro p { overflow-wrap:anywhere }
-.stack.referrals { padding:0; background:none; border:0; box-shadow:none; gap:21px; grid-template-columns:minmax(0,1fr) }
+.stack.referrals { container-type:inline-size; padding:0; background:none; border:0; box-shadow:none; gap:21px; grid-template-columns:minmax(0,1fr) }
 .referrals :where(span,small,.muted) { font-size:var(--detail) }
 .referrals :where(span,small) { color:var(--muted) }
 .referrals :where(.ref-list,.ref-invite,.ref-metrics) {
@@ -63,16 +63,17 @@ main:has(.referrals) .intro p { overflow-wrap:anywhere }
   .ref-head + .ref-row { border:0 }
   .ref-list { padding-inline:16px }
   .ref-invite { padding:16px }
-  .ref-metrics { padding:16px 0 }
-  .ref-metrics > div { padding-inline:13px }
-  .ref-link button { flex-basis:100% }
   .ref-link code { font-size:0.8125rem; padding-inline:10px }
   .ref-directory { grid-template-columns:1fr 1fr }
   .ref-directory > div:last-child { grid-column:1/-1 }
+}
+@container (max-width:42rem) {
+  .ref-link button { flex-basis:100% }
   .ref-metrics { display:flex; flex-direction:column; padding:3px 16px }
-  .ref-metrics > div { flex-direction:row; align-items:center; padding:10px 0 }
+  .ref-metrics > div { flex-direction:row; flex-wrap:wrap; align-items:center; padding:10px 0 }
+  .ref-metrics span { flex:1 1 7em }
   .ref-metrics > div+div { border-inline-start:0; border-top:1px solid var(--line) }
-  .ref-metrics strong { font-size:1.15rem; flex-shrink:0; max-width:65% }
+  .ref-metrics strong { font-size:1.15rem; margin-inline-start:auto; max-width:100% }
 }
 `;
 

@@ -43,7 +43,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
     : result === "signedOut" ? t.signedOut
     : result === "unavailable" ? t.failed : null;
 
-  useModalDialog(dialog, close);
+  useModalDialog(dialog, close, { cycleTab: true });
   useEffect(() => { (accepted ? done : input).current?.focus(); }, [accepted]);
   async function send() {
     if (pending.current || !email || self || result) return;

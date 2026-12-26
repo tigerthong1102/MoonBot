@@ -64,6 +64,26 @@ it("focuses the field, disables empty, invalid and self addresses and sends once
   expect(close).toHaveBeenCalledOnce();
 });
 
+it("keeps Tab inside the invite when the browser skips buttons", async () => {
+  const { input, submit, type } = await show();
+  const tab = (shiftKey = false) => {
+    const key = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true, shiftKey });
+    act(() => { document.activeElement!.dispatchEvent(key); });
+    expect(key.defaultPrevented).toBe(true);
+    return document.activeElement;
+  };
+  const copy = button(inviteEdition("en").strings.copy);
+  const picker = document.querySelector("select");
+  expect(tab()).toBe(copy);
+  expect(tab(true)).toBe(input);
+  type("friend@example.test");
+  expect(tab()).toBe(submit);
+  expect(tab()).toBe(copy);
+  expect(tab()).toBe(picker);
+  expect(tab(true)).toBe(copy);
+  expect(send).not.toHaveBeenCalled();
+});
+
 it.each([401, 429, 503])("keeps the address after %i and never falls back to a second send", async status => {
   send.mockResolvedValueOnce(status);
   const { input, submit, type } = await show();

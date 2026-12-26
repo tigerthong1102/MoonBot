@@ -267,7 +267,9 @@ const __APP_VERSION__: string;
         /** ＋'s fixed choices: buy a Cloud (this computer's own sheet), connect to a server (`link`: the sheet's link or
          * address, `code` the pairing code typed apart; without `link`, the clipboard's), or type its address. With `code`
          * (even empty) it resolves with the outcome; without, false when the person cancels Connect. */
-        add?: (choice: "cloud" | "link" | "address", link?: string, code?: string) => Promise<import("../../electron/server-probe.mjs").ConnectOutcome | boolean | void>;
+        add?: (choice: "cloud" | "link" | "address", link?: string, code?: string, id?: string) => Promise<import("../../electron/server-probe.mjs").ConnectOutcome | boolean | void>;
+        /** Withdraw only this form's still-pending native probe. */
+        cancelAdd?: (id: string) => Promise<void>;
         /** Finds the MausBot server at what the Connect sheet holds, without connecting. Absent on an older app. */
         probe?: (address: string, code?: string) => Promise<import("../../electron/server-probe.mjs").ServerProbe>;
       tailscalePeers?: () => Promise<{
@@ -403,7 +405,7 @@ const __APP_VERSION__: string;
         choose?(id: string | null): Promise<boolean>;
         /** The add form's switch (this app's own page only): lend to the server about to be paired at `address` if it
          * turns out to be the person's own. */
-        wish?(address: string, on: boolean): Promise<boolean>;
+        wish?(address: string, on: boolean, attempt?: string, deferUntilOpen?: boolean): Promise<boolean>;
       };
       confirm(message: string): Promise<boolean>;
       getCapabilities(): Promise<DesktopCapabilities>;

@@ -37,7 +37,10 @@ it("shares only a personal owner's explicit selections with an authenticated com
     }
     const initial = await call(admin);
     expect(initial.status).toBe(200);
-    expect(statSync(join(dir, "workspace-review.json")).mode & 0o777).toBe(0o600);
+    const persisted = statSync(join(dir, "workspace-review.json"));
+    expect(persisted.isFile()).toBe(true);
+    // Windows stat mirrors the writable attribute into every class. It does not expose NTFS ACLs.
+    expect(persisted.mode & 0o777).toBe(process.platform === "win32" ? 0o666 : 0o600);
     const next = { ...initial.body, pins: [{ key: "group:g", label: "Group" }] };
     const results = await Promise.all([call(admin, next), call(paired, next)]);
     expect(results.map(x => x.status).sort()).toEqual([200, 409]);

@@ -86,7 +86,7 @@ import { NeedsYouButton, OwnerPickerHost } from "./TeamOwner"; import { SidebarP
 import { RosterReviewShelf } from "./WorkspaceReview";
 import { useMixedPins } from "./SidebarMixedPins";
 import { TeamMenuItems } from "./SidebarTeamMenu";
-import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
+import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET, viewportMenuStyle } from "./menu-recipe";
 export { TeamMenuItems };
 import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
 import { SidebarPinnedArea } from "./SidebarPinnedArea";
@@ -287,8 +287,6 @@ function RoomContextMenu({
     }
     onClose();
   };
-  const top = Math.min(shown.y, window.innerHeight - (pin ? 248 : 204));
-  const left = Math.min(shown.x, window.innerWidth - 240);
   return createPortal(
     <div
       data-room-menu
@@ -296,8 +294,8 @@ function RoomContextMenu({
       role="menu"
       aria-label={t("sidebar.bot.actions", { name: groupDisplayName(group) })}
       onKeyDown={navigateThreadMenu}
-      style={{ top, left }}
-      className={cn("fixed z-40 w-[228px] overflow-hidden", MENU_SHEET, motion.className)} {...motion.exitProps}
+      style={viewportMenuStyle(shown)}
+      className={cn("fixed z-40 w-[228px]", MENU_SHEET, motion.className)} {...motion.exitProps}
     >
       {!describing && !renaming && pin}
       {!remoteClient && describing ? (
@@ -915,7 +913,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
   onClose: () => void;
   collapseToIcons?: boolean; besidePanel?: boolean;
 }) {
-  const state = useStoreSelector(sidebarState, sameFields), dispatch = useStoreDispatch(), reviewStore = useStoreRef();
+  const state = useStoreSelector(sidebarState, sameFields), dispatch = useStoreDispatch();
   const cloudOwner = useCloudOwner(state.config?.cloudHome === true);
   const endHowTo = useCallback(() => endCloudHowTo(dispatch), [dispatch]);
   const showThreads = useShowThreads();
@@ -941,7 +939,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
   };
   const openTeamMenu = (name: string, x: number, y: number, returnTo: HTMLElement) => {
     teamMenuReturn.current = returnTo;
-    setTeamMenu({ name, x: Math.max(8, Math.min(x, window.innerWidth - 266)), y: Math.max(8, Math.min(y, window.innerHeight - 234)) });
+    setTeamMenu({ name, x, y });
   };
   const [deletingTeam, setDeletingTeam] = useState<string | null>(null);
   const [teamDeletePending, setTeamDeletePending] = useState(false);
@@ -1325,7 +1323,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
             <RosterReviewShelf key={pins.scope} {...pins.review} bots={matchingBots} rooms={rooms} folders={sectionNames}
               sidebar={sidebarRef} onNavigate={phone ? onClose : undefined}
               openBot={bot => openBotRow(dispatch, bot, showThreads, botRow(bot).selected)}
-              openRoom={room => openRoomRow(dispatch, room, reviewStore.state(), viewerEmail)} />}
+              viewerEmail={viewerEmail} />}
           {pins.render(sectionIds, bot => <BotListItem {...botRow(bot)} />, groupRow, (id, index) => {
             const sectionName = userSectionName(id), editable = oneList?.mirror ? null : sectionName;
             const sectionChiefItems = sectionName
@@ -1470,7 +1468,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
       {newTeam && <TeamDialog onClose={() => setNewTeam(false)} />}
       {renameTeam && <TeamDialog section={renameTeam} rename onRenamed={(from, to) => { oneList?.renamed(from, to); sections.renamed(from, to); pins.rename(from, to); }} onClose={() => setRenameTeam(null)} />}
       {teamMotion.shown && teamMotion.value && createPortal(<div className={cn("fixed inset-0 z-40", teamMotion.closing && "pointer-events-none")} onMouseDown={closeTeamMenu}>
-        <div role="menu" aria-label={teamMotion.value.name} style={{ left: teamMotion.value.x, top: teamMotion.value.y }}
+        <div role="menu" aria-label={teamMotion.value.name} style={viewportMenuStyle(teamMotion.value)}
           className={cn("absolute w-[256px] text-ink", MENU_SHEET, teamMotion.className)} {...teamMotion.exitProps}
           onMouseDown={event => event.stopPropagation()} onKeyDown={event => {
             if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); event.stopPropagation(); closeTeamMenu(); return; }

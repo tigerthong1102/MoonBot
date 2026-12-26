@@ -1,6 +1,8 @@
 import { Select } from "./Select";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Clipboard, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { useStoreRef } from "@/state/store-ref";
+import { openRoomRow } from "@/lib/last-room-thread";
 import type { Bot, Group } from "@/state/store";
 import { groupDisplayName } from "@/lib/group-name";
 import { api } from "@/state/api";
@@ -23,11 +25,12 @@ type RosterProps = Omit<Props, "choices" | "open"> & {
   folders: readonly string[];
   sidebar: React.RefObject<HTMLElement | null>;
   openBot: (bot: Bot) => void;
-  openRoom: (room: Group) => void;
+  viewerEmail: string | null | undefined;
   onNavigate: (() => void) | undefined;
 };
 
-export function RosterReviewShelf({ bots, rooms, folders, sidebar, openBot, openRoom, onNavigate, ...review }: RosterProps) {
+export function RosterReviewShelf({ bots, rooms, folders, sidebar, openBot, viewerEmail, onNavigate, ...review }: RosterProps) {
+  const store = useStoreRef();
   const choices = [
     ...bots.map(b => ({ key: "bot:" + b.id, label: b.name })),
     ...rooms.filter(g => !g.defaultKind).map(g => ({ key: "group:" + g.id, label: groupDisplayName(g) })),
@@ -37,7 +40,7 @@ export function RosterReviewShelf({ bots, rooms, folders, sidebar, openBot, open
     const bot = bots.find(b => "bot:" + b.id === key);
     const room = rooms.find(g => "group:" + g.id === key);
     if (bot) openBot(bot);
-    else if (room) openRoom(room);
+    else if (room) openRoomRow(store.dispatch, room, store.state(), viewerEmail);
     else {
       const rows = sidebar.current?.querySelectorAll<HTMLElement>("[data-pin-row]") ?? [];
       const row = Array.from(rows).find(el => el.dataset.pinRow === key);

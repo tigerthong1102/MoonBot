@@ -1,4 +1,3 @@
-/* In a narrow sheet the report and its destination must both be readable. */
 .business-report-form [data-select-trigger] {
   position: relative;
   width: 100%;

@@ -22,8 +22,14 @@ it("keeps a report paused and accepts only one simultaneous save of the same bus
       fromBusinessOffer: true, botId: bot.id, name: "Invoices", prompt: "Prepare a local draft.", resultsThreadId: null,
       enabled: false, access: "read-gmail", schedule: { type: "cron", expression: "0 8 * * 1-5", timeZone: "Asia/Ho_Chi_Minh" },
     };
-    const suggestions = async () => (await fetch(url + "/api/routines?reportBot=" + encodeURIComponent(bot.id))).json();
-    expect((await suggestions()).offers).toContainEqual({ source: "Gmail", template: "invoices", key: input.businessOfferKey });
+    const suggestions = async () => {
+      const response = await fetch(url + "/api/routines?reportBot=" + encodeURIComponent(bot.id));
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    expect(await suggestions()).toMatchObject({
+      offers: expect.arrayContaining([{ source: "Gmail", template: "invoices", key: input.businessOfferKey }]),
+    });
     expect(JSON.stringify(await suggestions())).not.toContain("ca_invoices");
     const save = (body: unknown) => fetch(url + "/api/routines", {
       method: "POST", headers: { origin: url, "content-type": "application/json" }, body: JSON.stringify(body),
@@ -33,7 +39,7 @@ it("keeps a report paused and accepts only one simultaneous save of the same bus
     const responses = await Promise.all([save(input), save(input)]);
     expect(responses.map(response => response.status).sort()).toEqual([201, 409]);
     expect(await responses.find(response => response.status === 409)!.json()).toMatchObject({ code: "business_offer_exists" });
-    expect((await suggestions()).offers.map((offer: { template: string }) => offer.template)).toEqual(["receivables"]);
+    expect(await suggestions()).toMatchObject({ offers: [{ template: "receivables", source: "Gmail" }] });
     expect((await save({ ...input, name: " Invoices  ", prompt: " Prepare a local draft. " })).status).toBe(409);
     expect((await save({ ...input, name: "Hóa đơn", prompt: "Soạn báo cáo hóa đơn." })).status).toBe(409);
     const saved = await fetch(url + "/api/routines").then(response => response.json()) as { routines: Routine[] };

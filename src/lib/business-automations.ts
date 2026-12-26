@@ -19,7 +19,6 @@ export interface BlueprintFields {
   days: 1 | 7 | 30;
 }
 
-// Other catalogs use number-neutral periods for 1, 7 and 30.
 export function reportPeriod(key: "blueprint.days" | `blueprint.prompt.${BusinessTemplate}`, days: BlueprintFields["days"], source?: BusinessSource): string {
   const text = t(key, source ? { source, days } : { days });
   return activeLocale() === "en" && days === 1 ? text.replace(/\b1 days\b/u, "1 day") : text;

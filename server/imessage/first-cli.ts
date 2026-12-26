@@ -1,10 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { inBotShell } from "../headless/bot-shell.ts";
-import { testRunSignal } from "../data-dir.ts";
+import { messagingOwnerHome } from "./owner-workspace.ts";
 import { redactSecretsInText } from "../../shared/redact.ts";
 import { validText } from "./session.ts";
 import { submitFirstRequest, type FirstRequest } from "./first-message.ts";
@@ -52,17 +50,13 @@ export async function firstMessage(args: string[], data: unknown, dir: string,
   return { state: "uncertain", review: token };
 }
 
-export function firstMessageWorkspace(env: NodeJS.ProcessEnv) {
-  return !inBotShell(env) && !testRunSignal(env) && !env.SSH_CONNECTION && !env.SSH_CLIENT &&
-    !env.OMB_HOSTED_WORKSPACE && !env.OPENMAUSBOT_URL && env.OMB_DATA_DIR === undefined;
-}
-
 export async function runFirstMessageCli(args: string[]) {
   if (args.length === 1 && args[0] === "--help") {
     console.log("startupbot imessage review | send --review UUID\nRead one JSON message with from, to and text on stdin. See docs/verification/texting.md.");
     return 0;
   }
-  if (process.platform !== "darwin" || !firstMessageWorkspace(process.env) || process.stdin.isTTY) {
+  const home = process.platform === "darwin" && messagingOwnerHome(process.env);
+  if (!home || process.stdin.isTTY) {
     console.error("Use a local macOS owner terminal, the default workspace and private JSON input.");
     return 2;
   }
@@ -75,7 +69,7 @@ export async function runFirstMessageCli(args: string[]) {
       chunks.push(chunk);
     }
     const input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-    const result = await firstMessage(args, input, join(homedir(), "Library", "Application Support", "StartupBot", "iMessage Reviews"), submitFirstRequest);
+    const result = await firstMessage(args, input, join(home, "Library", "Application Support", "StartupBot", "iMessage Reviews"), submitFirstRequest);
     console.log(JSON.stringify(result));
     return result.state === "uncertain" ? 1 : 0;
   } catch (error) {

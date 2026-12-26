@@ -1,9 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { afterEach, expect, it, vi } from "vitest";
-import { firstMessage, firstMessageWorkspace } from "./first-cli.ts";
+import { firstMessage } from "./first-cli.ts";
+import { messagingOwnerHome } from "./owner-workspace.ts";
 import { firstMessageProgram, type FirstRequest } from "./first-message.ts";
 
 const payload = { from: "+12025550100", to: "+12025550101", text: "Hello from a test" };
@@ -20,9 +21,14 @@ function fixture() {
   return { dir, review, send, transport, switchAccount() { account = "two"; } };
 }
 it("does not access the real account from a custom workspace or test environment", () => {
-  expect(firstMessageWorkspace({})).toBe(true);
+  const normal = fixture().dir, other = fixture().dir;
+  const owner = () => normal;
+  expect(messagingOwnerHome({ HOME: normal }, owner, owner)).toBe(realpathSync(normal));
+  expect(messagingOwnerHome({ HOME: other }, owner, owner)).toBeUndefined();
+  expect(messagingOwnerHome({}, () => other, owner)).toBeUndefined();
+  expect(messagingOwnerHome({}, owner, () => { throw new Error("No account"); })).toBeUndefined();
   for (const env of [{ OMB_DATA_DIR: "/isolated" }, { NODE_ENV: "test" }, { OMB_BENCH: "1" }, { VITEST: "1" }]) {
-    expect(firstMessageWorkspace(env)).toBe(false);
+    expect(messagingOwnerHome(env, owner, owner)).toBeUndefined();
   }
 });
 it("binds the local review to one exact route, account and body", async () => {

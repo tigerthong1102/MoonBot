@@ -1,5 +1,4 @@
-import { inBotShell } from "./headless/bot-shell.ts";
-import { testRunSignal } from "./data-dir.ts";
+import { messagingOwnerHome } from "./imessage/owner-workspace.ts";
 import { forwardedSms } from "./imessage/sms-inbox.ts";
 
 export async function runTextingCli(args: string[]) {
@@ -7,9 +6,7 @@ export async function runTextingCli(args: string[]) {
     console.log("startupbot texting messages-access");
     return 0;
   }
-  if (process.platform !== "darwin" || inBotShell(process.env) || testRunSignal(process.env) ||
-      process.env.SSH_CONNECTION || process.env.SSH_CLIENT || process.env.OMB_HOSTED_WORKSPACE ||
-      process.env.OPENMAUSBOT_URL || process.env.OMB_DATA_DIR) {
+  if (process.platform !== "darwin" || !messagingOwnerHome(process.env)) {
     console.error("Use a local macOS owner terminal with the default workspace.");
     return 2;
   }

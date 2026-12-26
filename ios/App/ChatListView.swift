@@ -55,62 +55,71 @@ struct ChatListView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            TabView(selection: $tab) {
-                searchablePage(.home) { roster(.home) }
-                    .tabItem {
-                        Label { Text("Home", tableName: "ThreadShortcuts") } icon: {
-                            Image(uiImage: regionalHomeTabImage).renderingMode(.original)
-                        }
-                            .labelStyle(.iconOnly)
-                            .accessibilityLabel(Text("Home", tableName: "ThreadShortcuts"))
-                            .accessibilityIdentifier("home-tab")
-                    }
-                    .tag(RosterTab.home)
-                searchablePage(.bots) { roster(.bots) }
-                    .tabItem {
-                        Label {
-                            Text(verbatim: "AI Agents")
-                        } icon: {
-                            if let image = chiefTabImage { Image(uiImage: image).renderingMode(.original) }
-                            else { Image(systemName: "person.crop.circle") }
-                        }
-                    }
-                    .tag(RosterTab.bots)
-                if let origin = PersonalInboxView.origin {
-                    searchablePage(.messages) {
-                        VStack(spacing: 0) {
-                            sectionHeader(Text("Messages"))
-                            PersonalInboxView(origin: origin).background { ChatPaperView() }
-                        }
-                    }
-                        .tabItem {
-                            Label("Messages", image: "MessagesCrest")
-                                .labelStyle(.iconOnly)
-                                .accessibilityLabel("Messages")
-                                .accessibilityIdentifier("messages-tab")
-                        }
-                        .tag(RosterTab.messages)
-                }
-                searchablePage(.connect) {
-                    VStack(spacing: 0) {
-                        sectionHeader(Text("Connect"))
-                        ConnectionHub {
-                            Haptics.selection()
-                            showingUpdates = true
-                        }
-                        .id(session.connection?.id)
-                    }
-                }
+            presentedRoster
+        }
+    }
+
+    private var rosterTabs: some View {
+        TabView(selection: $tab) {
+            searchablePage(.home) { roster(.home) }
                 .tabItem {
-                    Label { Text("Connect") } icon: {
-                        Image(uiImage: RegionalHomeIconRenderer.link).renderingMode(.template)
+                    Label { Text("Home", tableName: "ThreadShortcuts") } icon: {
+                        Image(uiImage: regionalHomeTabImage).renderingMode(.original)
                     }
                         .labelStyle(.iconOnly)
-                        .accessibilityLabel("Connect")
-                        .accessibilityIdentifier("utility-hub-tab")
+                        .accessibilityLabel(Text("Home", tableName: "ThreadShortcuts"))
+                        .accessibilityIdentifier("home-tab")
                 }
-                .tag(RosterTab.connect)
+                .tag(RosterTab.home)
+            searchablePage(.bots) { roster(.bots) }
+                .tabItem {
+                    Label {
+                        Text(verbatim: "AI Agents")
+                    } icon: {
+                        if let image = chiefTabImage { Image(uiImage: image).renderingMode(.original) }
+                        else { Image(systemName: "person.crop.circle") }
+                    }
+                }
+                .tag(RosterTab.bots)
+            if let origin = PersonalInboxView.origin {
+                searchablePage(.messages) {
+                    VStack(spacing: 0) {
+                        sectionHeader(Text("Messages"))
+                        PersonalInboxView(origin: origin).background { ChatPaperView() }
+                    }
+                }
+                    .tabItem {
+                        Label("Messages", image: "MessagesCrest")
+                            .labelStyle(.iconOnly)
+                            .accessibilityLabel("Messages")
+                            .accessibilityIdentifier("messages-tab")
+                    }
+                    .tag(RosterTab.messages)
             }
+            searchablePage(.connect) {
+                VStack(spacing: 0) {
+                    sectionHeader(Text("Connect"))
+                    ConnectionHub {
+                        Haptics.selection()
+                        showingUpdates = true
+                    }
+                    .id(session.connection?.id)
+                }
+            }
+            .tabItem {
+                Label { Text("Connect") } icon: {
+                    Image(uiImage: RegionalHomeIconRenderer.link).renderingMode(.template)
+                }
+                    .labelStyle(.iconOnly)
+                    .accessibilityLabel("Connect")
+                    .accessibilityIdentifier("utility-hub-tab")
+            }
+            .tag(RosterTab.connect)
+        }
+    }
+
+    private var activeRoster: some View {
+        rosterTabs
             .toolbar(.hidden, for: .navigationBar)
             .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
                 deviceRegion = Locale.current.region?.identifier
@@ -131,6 +140,10 @@ struct ChatListView: View {
                 if next != nil { homeComposerFocused = false }
             }
             .onChange(of: session.connection?.id) { _, _ in closeSearch() }
+    }
+
+    private var routedRoster: some View {
+        activeRoster
             .navigationDestination(for: Chat.self) { ChatView(chat: $0).id(session.localDrafts).id(session.localDrafts?.enabled == true ? session.clientRevision : nil) }
             .navigationDestination(for: HomeChatLaunch.self) { HomeChatDestination(launch: $0) }
             .navigationDestination(for: AccountGroupRoute.self) { route in
@@ -171,6 +184,10 @@ struct ChatListView: View {
                 }
             }
 #endif
+    }
+
+    private var presentedRoster: some View {
+        routedRoster
             .sheet(isPresented: $showingUpdates) {
                 UpdatesSheet { chat in
                     showingUpdates = false
@@ -224,7 +241,6 @@ struct ChatListView: View {
                 guard !Task.isCancelled, scope == currentScope, searchScope == scope, query == expected else { return }
                 searchHits = hits
             }
-        }
     }
 
     private var regionalHomeTabImage: UIImage {

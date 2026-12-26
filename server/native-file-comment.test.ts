@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, utimesSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { nativeFileCommentDigest, nativeFileCommentMatches, nativeFileCommentSnapshot, parseNativeFileComment, type NativeFileCommentRequest } from "./native-file-comment.ts";
+import { fileCommentPairing, nativeFileCommentDigest, nativeFileCommentMatches, nativeFileCommentSnapshot, parseNativeFileComment, type NativeFileCommentRequest } from "./native-file-comment.ts";
 
 const root = mkdtempSync(join(tmpdir(), "native-file-review-unit-"));
 const workspace = join(root, "workspace");
@@ -44,6 +44,34 @@ async function changeAfterRead(name: string, roots: string[], change: () => void
     spy.mockRestore();
   }
 }
+
+it("pins the paired device across asynchronous file checks and send admission", async () => {
+  const dir = join(root, "isolated-pairing");
+  mkdirSync(dir);
+  vi.stubEnv("OMB_COMPANION_DIR", dir);
+  try {
+    const pair = (digest: string) => writeFileSync(join(dir, "devices.json"), JSON.stringify({
+      devices: [{ id: "phone", tokenHash: digest.repeat(64) }],
+    }));
+    let closed = false;
+    const missing = fileCommentPairing("phone", () => closed);
+    pair("a");
+    expect(missing()).toBe(false);
+    const current = fileCommentPairing("phone", () => closed);
+    expect(current()).toBe(true);
+    const snapshot = Promise.withResolvers<void>();
+    const allowed = snapshot.promise.then(current);
+    pair("b");
+    snapshot.resolve();
+    expect(await allowed).toBe(false);
+    const replacement = fileCommentPairing("phone", () => closed);
+    expect(replacement()).toBe(true);
+    closed = true;
+    expect(replacement()).toBe(false);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 
 describe("native review UTF-16 snapshot contract", () => {
   it("permits whitespace but rejects embedded controls and byte order marks in a signed note", () => {

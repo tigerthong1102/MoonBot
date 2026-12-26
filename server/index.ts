@@ -7010,6 +7010,10 @@ async function acceptDirectSend(
 ): Promise<DirectSendReceipt> {
   const { botId, threadId, text, sendId, replyTo, sender, trigger, via, callId, dataContext, personPresent, app, followUp, mentions, apps, admin } = input, lead = (app?.context ?? "") + appMentionPrompt(apps);
   if (!store.taskByThread(botId, threadId)) throw Object.assign(new Error("the bot switched tasks before it could receive the message"), { status: 409 });
+  const checkReview = () => {
+    if (input.reviewCurrent && !input.reviewCurrent()) throw new DirectSendRefused(403, { error: "File review requires a paired desktop" });
+  };
+  checkReview();
   const transferred = transferredWorkBotReceipt(input, transferredChatFollowup);
   if (transferred) return transferred;
   const refused = directSendRefusal(botId, threadId);
@@ -7060,12 +7064,13 @@ async function acceptDirectSend(
       if (!store.taskByThread(currentAtStart.id, threadId)) {
         throw Object.assign(new Error("the target task no longer exists"), { status: 409 });
       }
-
+      checkReview();
       if (guardedStart) return guardedStart(currentAtStart);
       if (followUp === "restart" && (trigger.kind === "user" || trigger.kind === "owner")) assertWorkBotStopAllowed(threadId); const planPaused = starterCaps.pausedText(botId, threadLanguage(threadId), threadId, false); if (planPaused) throw Object.assign(new Error(planPaused), { status: 409, code: BOT_PAUSED_CODE }); // a person's message never joins a paused bot's routine run (PAUSED_RUN_ROUTINE_TURNS_ONLY)
 
       const typedStop = await workBotTypedStop.stop({ botId, threadId, text, trigger, personPresent, fromApp: Boolean(app) && !app?.onlyTab, busy: currentAtStart.busy === true || workBotRoutingBlocks(threadId), row: { replyToId: replyTo?.id, sendId, sender, ...spokenLineFields(via, callId) }, by: { ...(sender?.id ? { person: sender.id } : {}), admin: admin === true } });
       if (typedStop) return typedStop;
+      checkReview();
       const teaching = needsLessonTurn(store, botId, threadId, text), workBotOfferOwner = teaching ? undefined : input.workBotOfferOwner;
       if (workBotRoutingBlocks(threadId) && personPresent && !app && !guardedStart) {
         const offerSource = pendingWorkBotOfferSource(store, pendingWorkBotIds, workBotChoiceLocks, threadId, sender, Boolean(CLOUD_TEAM), threadLanguage(threadId));
@@ -7150,6 +7155,7 @@ async function acceptDirectSend(
           if (personsOwn) personFirst.wait(threadId, steered === "steered" ? { requeue: (note) => void queueSteeredMessage(current.id, threadId, text, { prompt: note ? `${queuedPrompt}\n\n${note}` : queuedPrompt, rowId: message.id, first: true, queuedAt: message.at, replyToId: replyTo?.id, dataContext, sender, trigger, via, callId, mentions, aheadOfOthers: runOwners.askerFirst(threadId) }) } : {}); // An indeterminate steer may already be in the turn: watched, never queued again.
           return { ok: true as const, steered: true as const, threadId, message };
         }
+        checkReview();
         if (!current.busy) {
           return startOrQueueDirectMessage(botId, threadId, text, replyTo, sendId, sender, trigger, via, callId, dataContext, app, mentions, apps, workBotOfferOwner);
         }

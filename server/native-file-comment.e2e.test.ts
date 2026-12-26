@@ -27,6 +27,12 @@ it("accepts a verified paired exact review once, rejects altered IDs and unrelat
     const address = sidecar.address();
     if (!address || typeof address === "string") throw new Error("fixture sidecar did not bind");
     const proxyUrl = "http://127.0.0.1:" + address.port;
+    const registry = join(fixture.info.dataDir, ".startupbot-companion");
+    mkdirSync(registry, { recursive: true });
+    const pair = (active: boolean) => writeFileSync(join(registry, "devices.json"), JSON.stringify({
+      devices: active ? [{ id: "fixture-phone", tokenHash: createHash("sha256").update(deviceToken).digest("hex") }] : [],
+    }));
+    pair(true);
     const owner = { "x-openmausbot-desktop-owner": ownerToken };
     const phone = { authorization: "Bearer " + deviceToken };
     const api = async (method: string, path: string, body?: unknown, headers: Record<string, string> = owner) => {
@@ -78,6 +84,12 @@ it("accepts a verified paired exact review once, rejects altered IDs and unrelat
     expect((await api("POST", `/api/bots/${other.id}/messages/file-comment`, withId(cross, other.id), phone)).status).toBe(409);
     const forged = structuredClone(data); forged.pointed[0].quote = "not the selected text";
     expect((await api("POST", route, withId(forged), phone)).status).toBe(409);
+    // The proxy fixture still recognizes the bearer after the host withdraws the pairing.
+    pair(false);
+    const withdrawn = withId(data);
+    expect((await api("POST", route, withdrawn, phone)).status).toBe(403);
+    expect((await messages()).some(message => message.sendId === withdrawn.sendId)).toBe(false);
+    pair(true);
     const accepted = await api("POST", route, valid, phone);
     expect(accepted.status).toBe(202);
     expect(accepted.body).toMatchObject({ ok: true, threadId: thread });

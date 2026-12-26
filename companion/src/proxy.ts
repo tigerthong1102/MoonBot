@@ -23,6 +23,7 @@ import {
   isBrowserControlAccess,
   isCloudDesktopAccess,
   isMessageFileDownload,
+  isPairedReply,
 } from "./routes.ts";
 import { createJsonScrubber } from "./json-scrub.ts";
 import { acceptsGzip, gzipCandidate, sendTunnelJson, varyOnEncoding } from "./tunnel-gzip.ts";
@@ -448,13 +449,14 @@ export function createProxyHandler(options: ProxyOptions) {
       return sendJson(res, 404, { error: "not_found" });
     }
     const browserRequest = isBrowserControlAccess(method, path);
-    const browserRefusal = () => {
-      if (!browserRequest) return null;
+    const pairedReply = isPairedReply(method, path);
+    const accessRefusal = () => {
+      if (!browserRequest && !pairedReply) return null;
       const current = options.authenticate(token);
-      if (!current || current.id !== device?.id) {
+      if (!current || !device?.id || current.id !== device.id) {
         return { status: 401, error: "pair this device from Remote access settings on the host computer" };
       }
-      return current.browserControlAccess ? null : {
+      return !browserRequest || current.browserControlAccess ? null : {
         status: 403,
         error: "browser control is off for this device — enable it in Remote access settings on the host computer",
       };
@@ -566,8 +568,8 @@ export function createProxyHandler(options: ProxyOptions) {
       },
       (harness) => {
         clearTimeout(headersDeadline);
-        // A grant revoked while the native browser opens must not expose frames.
-        const refusal = browserRefusal();
+        // A revoked caller must not receive frames or a delayed paired reply.
+        const refusal = accessRefusal();
         if (refusal) {
           harness.destroy();
           return sendJson(res, refusal.status, { error: refusal.error });
@@ -619,6 +621,11 @@ export function createProxyHandler(options: ProxyOptions) {
         }
 
         const contentType = harness.headers["content-type"];
+        if (pairedReply && (!isJson(String(contentType ?? "")) ||
+            !["", "identity"].includes(String(harness.headers["content-encoding"] ?? "").trim().toLowerCase()))) {
+          harness.destroy();
+          return sendJson(res, 502, { error: "Expected a JSON response from StartupBot" });
+        }
         const isStream = String(contentType ?? "").includes("text/event-stream");
 
         if (isStream) {
@@ -755,8 +762,8 @@ export function createProxyHandler(options: ProxyOptions) {
           if (size <= (options.wholeJsonBodyBytes ?? WHOLE_JSON_BODY_BYTES)) return;
           harness.off("data", hold);
           harness.off("end", finish);
-          // These two are rewritten or withdrawn whole, so neither can start before its end.
-          if (browserRequest || viewers.rewritesJoin(path)) {
+          // These replies must be checked or rewritten whole before any bytes leave.
+          if (browserRequest || pairedReply || viewers.rewritesJoin(path)) {
             harness.destroy();
             sendJson(res, 502, { error: "the response from StartupBot was too large" });
             return;
@@ -766,7 +773,7 @@ export function createProxyHandler(options: ProxyOptions) {
         harness.on("data", hold);
         harness.on("error", () => res.destroy());
         const finish = (): void => {
-          const refusal = browserRefusal();
+          const refusal = accessRefusal();
           if (refusal) return sendJson(res, refusal.status, { error: refusal.error });
           const body = Buffer.concat(chunks).toString("utf8");
 
@@ -818,18 +825,18 @@ export function createProxyHandler(options: ProxyOptions) {
 
     // Tear down the upstream whenever the phone goes away; guarded on
     // `writableEnded` so a finished response keeps its keep-alive socket.
-    const twinDevice = twinRequest ? device?.id : undefined;
-    const cancelTwin = () => { res.destroy(); };
-    if (twinDevice) {
-      const pending = capabilityStreams.get(twinDevice) ?? new Set<() => void>();
-      pending.add(cancelTwin);
-      capabilityStreams.set(twinDevice, pending);
+    const pendingDevice = twinRequest || pairedReply ? device?.id : undefined;
+    const cancelPending = () => { upstream.destroy(); res.destroy(); };
+    if (pendingDevice) {
+      const pending = capabilityStreams.get(pendingDevice) ?? new Set<() => void>();
+      pending.add(cancelPending);
+      capabilityStreams.set(pendingDevice, pending);
     }
     res.on("close", () => {
-      if (twinDevice) {
-        const pending = capabilityStreams.get(twinDevice);
-        pending?.delete(cancelTwin);
-        if (pending?.size === 0) capabilityStreams.delete(twinDevice);
+      if (pendingDevice) {
+        const pending = capabilityStreams.get(pendingDevice);
+        pending?.delete(cancelPending);
+        if (pending?.size === 0) capabilityStreams.delete(pendingDevice);
       }
       if (!res.writableEnded) upstream.destroy();
     });

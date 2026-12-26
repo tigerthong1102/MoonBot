@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { z } from "zod";
+import { pairedTwinIdentities } from "./phone-twin-grants.ts";
 import { FILE_COMMENT_LIMITS, lineAt } from "../shared/file-comment.ts";
 import { messageReferencesFile, openMessageFile } from "./message-file.ts";
 import type { Message } from "./store.ts";
@@ -24,6 +25,13 @@ const request = z.object({
   pointed: z.tuple([fileComment]), nativeFileComment: z.object({ sourceMessageId: id, sha256: hash }).strict(),
 }).strict();
 export type NativeFileCommentRequest = z.infer<typeof request>;
+
+// Pin the pairing before reading the request. The same device ID can be paired again
+// while we wait for the file snapshot or for the send sequencer.
+export function fileCommentPairing(device: string, closed: () => boolean): () => boolean {
+  const identity = pairedTwinIdentities().get(device);
+  return () => !!identity && !closed() && pairedTwinIdentities().get(device) === identity;
+}
 
 function utf16Boundary(source: string, position: number): boolean {
   return !(position > 0 && position < source.length &&

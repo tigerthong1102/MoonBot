@@ -20,7 +20,7 @@ import { parseDataContext, type DataContext } from "../data-context.ts";
 import { OPEN_PAGE_BAD, openPageBlock } from "../open-page.ts";
 import { BROWSER_PAGE_BAD, browserPageBlock } from "../browser-page.ts";
 import { carriesFileComment, preparePointed } from "../pointed.ts";
-import { NATIVE_FILE_COMMENT_PREFIX, parseNativeFileComment, type NativeFileCommentRequest } from "../native-file-comment.ts";
+import { fileCommentPairing, NATIVE_FILE_COMMENT_PREFIX, parseNativeFileComment, type NativeFileCommentRequest } from "../native-file-comment.ts";
 import type { Handoffs } from "../delta-context.ts";
 import type { OneOnOneGoals } from "../host/one-on-one-goals.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
@@ -223,6 +223,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     if (m && method === "POST") {
       const guarded = m[2] === "guarded";
       const nativeFileReview = m[2] === "file-comment";
+      const reviewCurrent = nativeFileReview && auth.kind === "loopback" && auth.companionDevice
+        ? fileCommentPairing(auth.companionDevice, () => req.aborted || res.destroyed) : undefined;
       const body = await readBody(req);
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         return json(res, 400, { error: "body must be a JSON object" });
@@ -233,7 +235,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (!nativeFileReview && (body.nativeFileComment !== undefined || (typeof body.sendId === "string" && body.sendId.startsWith(NATIVE_FILE_COMMENT_PREFIX)))) {
         return json(res, 400, { error: "Use the file-comment endpoint" });
       }
-      if (nativeReview && !(auth.kind === "loopback" && auth.companionDevice && deps.nativeFileCommentAllowed)) {
+      if (nativeReview && (!reviewCurrent?.() || !deps.nativeFileCommentAllowed)) {
         return json(res, 403, { error: "File review requires a paired desktop" });
       }
       const options = parseBotMessageOptions(body, guarded);
@@ -276,7 +278,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (notYours) return json(res, 403, { error: notYours });
       if (body.mode !== undefined && body.mode !== "chat" && body.mode !== "goal") return json(res, 400, { error: "mode must be chat or goal" });
       const explicitSendId = parseSendId(body.sendId);
-      if (explicitSendId && deps.transferredSend?.(bot.id, threadId, explicitSendId)) {
+      if (!nativeReview && explicitSendId && deps.transferredSend?.(bot.id, threadId, explicitSendId)) {
         if (guarded || pressed || fromAnApp || pointing || pageOpen || body.mode === "goal" || body.replyToId || mentions?.length) return json(res, 409, { error: "sendId already belongs to another message" });
         const receipt = await acceptDirectSend({ botId: bot.id, threadId, text: typed, sendId: explicitSendId, dataContext: parseDataContext(body.dataContext), sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: true, ...(followUp ? { followUp } : {}) });
         return json(res, 202, receipt);
@@ -318,6 +320,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (nativeReview && !await deps.nativeFileCommentAllowed!(auth, bot.id, nativeReview)) {
         return json(res, 409, { error: "This file or conversation changed; open the linked file again." });
       }
+      if (reviewCurrent && !reviewCurrent()) return json(res, 403, { error: "File review requires a paired desktop" });
       const alreadySent = Boolean(sendId && (store.messagesFor(threadId).some((message) => message.sendId === sendId) || queuedSteeredMessage(bot.id, threadId, sendId)));
       if (answerNever && !alreadySent && waitsOnCard(store.activePath(threadId))) return json(res, 409, CARD_WAITING_BODY);
       const appSent = fromAnApp ? prepareAppMessage(store, threadId, body.appMessage) : null;
@@ -440,6 +443,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           personPresent && bot.defaultBot && mayFollowUp(bot, auth) ? defaultBotPerson(bot) : undefined;
         const send = () => withWorkBotUploadSend(auth, threadId, sendId, text, workBotOfferOwner === undefined ? undefined : body.workBotUploadReceipts, () => acceptDirectSend({
           botId: bot.id, threadId, text, sendId, replyTo, sender, trigger, dataContext, ...(app ? { app } : {}),
+          ...(reviewCurrent ? { reviewCurrent } : {}),
           personPresent, workBotOfferOwner, admin: owners.admin(auth), ...(press ? { followUp: "queue" as const } : followUp ? { followUp } : {}),
           ...(mentions?.length && !press && !appSent ? { mentions } : {}),
           ...(apps?.length && !press && !appSent ? { apps } : {}),

@@ -24,6 +24,7 @@ let managedPort = 0;
 let proxy: ReturnType<typeof createProxyHandler>;
 let sidecarPort = 0;
 let cloudDesktopAccess = true;
+let pairedDevice = "phone-1";
 let companionMarker = "";
 let companionDevice = "";
 let companionRange = "";
@@ -63,7 +64,7 @@ beforeAll(async () => {
 
   proxy = createProxyHandler({
     harnessPort,
-    authenticate: (t) => (t === TOKEN ? { id: "phone-1", cloudDesktopAccess, browserControlAccess: false } : null),
+    authenticate: (t) => (t === TOKEN ? { id: pairedDevice, cloudDesktopAccess, browserControlAccess: false } : null),
     redeem: () => ({ error: "not used here", code: "pairing_code_wrong" }),
     serverName: () => "Test computer",
     endpoints: () => endpointCandidates,
@@ -126,6 +127,45 @@ describe("preparing a harness response for a device", () => {
     await pending;
     proxy.disconnectDevice("phone-1");
     await disconnected;
+  });
+
+  it.each([
+    ["GET", "data-summary"],
+    ["POST", "data-preview"],
+    ["POST", "messages/file-comment"],
+  ] as const)("cancels a pending %s %s on unpair, including the upstream read", async (method, path) => {
+    const started = Promise.withResolvers<void>();
+    const closed = Promise.withResolvers<void>();
+    respond = res => {
+      res.once("close", () => closed.resolve());
+      started.resolve();
+    };
+    const reply = fetch(`http://127.0.0.1:${managedPort}/api/bots/b/${path}`, {
+      method, headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+      ...(method === "POST" ? { body: "{}" } : {}),
+    });
+    const disconnected = expect(reply).rejects.toThrow();
+    await started.promise;
+    proxy.disconnectDevice("phone-1");
+    await Promise.all([disconnected, closed.promise]);
+  });
+
+  it("withholds a buffered table preview if the pairing changes during the read", async () => {
+    respond = res => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.write('{"rows":');
+      pairedDevice = "other-phone";
+      res.end('["private fixture"]}');
+    };
+    try {
+      const reply = await fetch(`http://127.0.0.1:${sidecarPort}/api/bots/b/data-preview`, {
+        method: "POST", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: "{}",
+      });
+      expect(reply.status).toBe(401);
+      expect(await reply.text()).not.toContain("private fixture");
+    } finally {
+      pairedDevice = "phone-1";
+    }
   });
 
   it("drops an endpoint whose runtime URL is not a string", async () => {

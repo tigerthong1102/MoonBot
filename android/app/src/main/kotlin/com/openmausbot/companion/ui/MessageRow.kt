@@ -177,6 +177,9 @@ fun MessageRow(
                 androidx.compose.runtime.key(identity, chat.threadId, message.id) {
                     NativeDraftBlockCard(
                         block = draft,
+                        messageId = message.id,
+                        owner = identity,
+                        threadId = chat.threadId,
                         canEdit = canEdit,
                         useText = useDraftText?.takeIf { canEdit }?.let { insert ->
                             { text -> if (scope.connectionId?.let { id -> scope.streamEpoch?.let { session.isCurrentPairedReadScope(id, scope.epoch, it) } } == true &&

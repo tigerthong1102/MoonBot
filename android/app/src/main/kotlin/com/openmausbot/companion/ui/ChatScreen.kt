@@ -433,6 +433,14 @@ private fun LoadedChat(
     val supportsCouncil = (chat as? Chat.RoomChat)?.room?.let { it.councilAvailable && it.dm != true } == true
     val supportsBoard = supportsCouncil && (chat as? Chat.RoomChat)?.room?.kenBoardAvailable == true
     val connection by session.connection.collectAsState()
+    val editorGeneration by session.draftBlockEditorGeneration.collectAsState()
+    val draftEditors = rememberDraftBlockEditors(
+        com.openmausbot.companion.core.DraftBlockEditorIdentity(connection?.id, editorGeneration),
+        threadId,
+        state.clearRevisions[threadId],
+    )
+    val loadedMessages = state.messages[threadId].orEmpty()
+    LaunchedEffect(draftEditors, loadedMessages) { draftEditors.retain(loadedMessages) }
     val desktopControls = connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") != true
     val canAddAttachment = desktopControls &&
         AttachmentImportRules.canAdd(attachments.size, preparingAttachments, sendingMessage) &&
@@ -832,7 +840,7 @@ private fun LoadedChat(
                         }
                     }
 
-                    itemsIndexedKeyed(transcript) { index, message ->
+                    itemsIndexedKeyed(transcript, draftEditors) { index, message ->
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (TranscriptLayout.startsNewRowStretch(transcript, index)) {
                                 Text(
@@ -1102,12 +1110,17 @@ private val CHAT_CONTENT_MAX_WIDTH = 840.dp
 
 private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedKeyed(
     messages: List<TranscriptRow>,
+    draftEditors: DraftBlockEditors,
     content: @Composable (Int, TranscriptRow) -> Unit,
 ) {
     items(
         count = messages.size,
         key = { messages[it].id },
-        itemContent = { index -> content(index, messages[index]) },
+        itemContent = { index ->
+            androidx.compose.runtime.CompositionLocalProvider(LocalDraftBlockEditors provides draftEditors) {
+                content(index, messages[index])
+            }
+        },
     )
 }
 

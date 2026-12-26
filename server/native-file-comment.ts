@@ -100,6 +100,8 @@ export async function nativeFileCommentSnapshot(body: NativeFileCommentRequest, 
     file = await openMessageFile(c.path, roots, NATIVE_FILE_COMMENT_MAX_BYTES);
     if (!beforeRoots.some(root => root !== null && inside(root, file!.path)) ||
       blocked(file.path, beforeExcluded) || ![".md", ".txt"].includes(extname(file.path).toLowerCase())) return false;
+    const before = await file.handle.stat({ bigint: true });
+    if (before.size !== BigInt(file.bytes)) return false;
     const bytes = Buffer.alloc(NATIVE_FILE_COMMENT_MAX_BYTES + 1);
     let used = 0;
     while (used < bytes.length) {
@@ -111,11 +113,22 @@ export async function nativeFileCommentSnapshot(body: NativeFileCommentRequest, 
     const snapshot = bytes.subarray(0, used);
     if (createHash("sha256").update(snapshot).digest("hex") !== body.nativeFileComment.sha256) return false;
     const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(snapshot);
+    if (!nativeFileCommentMatches(source, c)) return false;
     const afterRoots = await canonical(roots), afterExcluded = await canonical(excluded);
-    return JSON.stringify(beforeRoots) === JSON.stringify(afterRoots) &&
-      JSON.stringify(beforeExcluded) === JSON.stringify(afterExcluded) &&
-      afterRoots.some(root => root !== null && inside(root, file!.path)) && !blocked(file.path, afterExcluded) &&
-      nativeFileCommentMatches(source, c);
+    if (JSON.stringify(beforeRoots) !== JSON.stringify(afterRoots) ||
+      JSON.stringify(beforeExcluded) !== JSON.stringify(afterExcluded) ||
+      !afterRoots.some(root => root !== null && inside(root, file!.path)) || blocked(file.path, afterExcluded)) return false;
+    // An editor can replace the file while the old handle still yields the exact
+    // signed bytes. Resolve the original link again, including relative-root order.
+    const current = await openMessageFile(c.path, roots, NATIVE_FILE_COMMENT_MAX_BYTES);
+    try {
+      if (current.path !== file.path) return false;
+      const after = await current.handle.stat({ bigint: true });
+      return before.dev === after.dev && before.ino === after.ino && before.size === after.size &&
+        before.mtimeNs === after.mtimeNs && before.ctimeNs === after.ctimeNs;
+    } finally {
+      await current.handle.close();
+    }
   } catch {
     return false;
   } finally {

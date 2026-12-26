@@ -31,3 +31,89 @@ it("private action requires inert exact preview and clears it on Mac scope inval
  await act(async()=>invalidation());expect(el.querySelector("pre")).toBeNull();
  await tap("privatePublish.queue");await tap("privatePublish.preview");await tap("privatePublish.publish");expect(el.textContent).toContain("privatePublish.published");
 });
+
+it.each(["Mac", "workspace"])("clears V1 and rejects late open and review responses when the %s context changes", async source => {
+  const el = document.createElement("div");
+  document.body.append(el);
+  const root = createRoot(el);
+  cleanup = () => { act(() => root.unmount()); el.remove(); };
+  const card = {
+    id: "de305d54-75b4-431b-adb2-eb6b9e546014", device: "phone", bot: "bot", thread: "t", message: "m",
+    title: "Previous session", rev: 2, doc: "a".repeat(64), manifest: "b".repeat(64), visibility: "owner", state: "pending",
+  };
+  let invalidate = () => {}, changeWorkspace = () => {};
+  vi.stubGlobal("ogb", {
+    onPageReviewInvalidated: (fn: () => void) => { invalidate = fn; return () => {}; },
+    workspaces: { onChanged: (fn: () => void) => { changeWorkspace = fn; return () => {}; } },
+  });
+  const opened = Promise.withResolvers<typeof card>();
+  const reviewed = Promise.withResolvers<{state: string}>();
+  const base = "/api/local/page-publication-review";
+  const request = base + "/requests/" + card.id;
+  let grants = 0;
+  vi.mocked(api).mockImplementation(async path => {
+    if (path === base + "/devices/phone") return {enabled: ++grants === 1, connected: true};
+    if (path === base) return {requests: [card]};
+    if (path === request) return opened.promise;
+    if (path === request + "/review") return reviewed.promise;
+    throw Error("unexpected");
+  });
+  const tap = async (label: string) => {
+    const button = [...el.querySelectorAll("button")].find(node => node.textContent?.trim() === label);
+    expect(button).toBeTruthy();
+    await act(async () => button!.click());
+  };
+  await act(async () => root.render(createElement(PhonePageReview, {device: "phone"})));
+  await tap("pageReview.queue");
+  expect(el.textContent).toContain(card.title);
+  await tap("pageReview.open");
+  await tap("pageReview.mark");
+  const signals = vi.mocked(api).mock.calls.filter(([path]) => path.startsWith(request)).map(([, init]) => init?.signal);
+  expect(signals.map(signal => signal?.aborted)).toEqual([false, false]);
+  await act(async () => {
+    if (source === "Mac") invalidate();
+    else changeWorkspace();
+    expect(signals.map(signal => signal?.aborted)).toEqual([true, true]);
+  });
+  expect(grants).toBe(2);
+  expect(el.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
+  expect(el.textContent).not.toContain(card.title);
+  await act(async () => {
+    opened.resolve(card);
+    reviewed.resolve({state: "reviewed"});
+  });
+  expect(el.textContent).not.toContain(card.title);
+  expect(el.textContent).not.toContain("pageReview.reviewed");
+  expect(el.textContent).not.toContain("pageReview.open");
+  expect(vi.mocked(api).mock.calls.filter(([path]) => path === base)).toHaveLength(1);
+});
+
+it.each([false, true])("refreshes an offline phone's grant only from host proof on reconnect (publishing=%s)", async publishing => {
+  const el = document.createElement("div");
+  document.body.append(el);
+  const root = createRoot(el);
+  cleanup = () => { act(() => root.unmount()); el.remove(); };
+  const base = publishing ? "/api/local/private-page-publication" : "/api/local/page-publication-review";
+  let greeted = false;
+  vi.mocked(api).mockImplementation(async () => ({enabled: false, connected: greeted}));
+  const render = async (presence: string[]) => {
+    await act(async () => root.render(createElement(PhonePageReview, {device: "phone", publishing, presence})));
+    return el.querySelector<HTMLButtonElement>('[role="switch"]')!;
+  };
+  expect((await render([])).disabled).toBe(true);
+  expect((await render(["other"])).disabled).toBe(true);
+  expect(api).toHaveBeenCalledTimes(1);
+  expect((await render(["phone"])).disabled).toBe(true);
+  expect(api).toHaveBeenCalledTimes(2);
+  greeted = true;
+  expect((await render(["phone"])).disabled).toBe(false);
+  expect((await render(["phone", "other"])).getAttribute("aria-checked")).toBe("false");
+  expect(api).toHaveBeenCalledTimes(3);
+  greeted = false;
+  expect((await render([])).disabled).toBe(true);
+  expect(api).toHaveBeenCalledTimes(4);
+  for (const [path, init] of vi.mocked(api).mock.calls) {
+    expect(path).toBe(base + "/devices/phone");
+    expect(init?.method ?? "GET").toBe("GET");
+  }
+});

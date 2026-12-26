@@ -25,3 +25,90 @@ public struct MobilePageReviewReceipt:Decodable,Equatable,Sendable{
     public var isValid:Bool{valid(publishing:false)}
     public func valid(publishing:Bool)->Bool{let u=id.uuid;return (u.6 & 0xf0)==0x40&&(u.8 & 0xc0)==0x80&&rev>=0&&(publishing ? visibility == .owner && ["pending","reviewing","executing","published","uncertain","failed","declined","expired","revoked","stale"].contains(state) : ["pending","reviewing","reviewed","declined","expired","revoked","stale"].contains(state))&&expiresAt.isFinite&&expiresAt>0&&expiresAt<=Date().timeIntervalSince1970*1000+86_400_000}
 }
+
+// A phone may reconnect to the same computer and see the same transcript.
+// A request key and its readback handle belong to just one authenticated greeting.
+public struct PageReviewSource: Hashable, Sendable {
+    public let connectionID: String
+    public let revision: UUID
+    public let stream: UInt64
+    public let botID: String
+    public let thread: String
+    public let message: String
+    public let hint: PageReviewHint
+    public let publishing: Bool
+
+    public init(connectionID: String, revision: UUID, stream: UInt64, botID: String,
+                thread: String, message: String, hint: PageReviewHint, publishing: Bool) {
+        self.connectionID = connectionID
+        self.revision = revision
+        self.stream = stream
+        self.botID = botID
+        self.thread = thread
+        self.message = message
+        self.hint = hint
+        self.publishing = publishing
+    }
+}
+
+public enum PageReviewAction: Sendable {
+    case submit(PageReviewCandidate, PageReviewVisibility)
+    case check(UUID)
+}
+
+public struct PageReviewRequest: Equatable, Sendable {
+    public let requestID: UUID
+    public let visibility: PageReviewVisibility
+    public let manifest: String?
+    public fileprivate(set) var receipt: MobilePageReviewReceipt?
+    public fileprivate(set) var busy = false
+    public fileprivate(set) var failed = false
+}
+
+// Held in memory by the session on the main actor. Never persist the page or a grant.
+public struct PageReviewRequests: Sendable {
+    private var records: [PageReviewSource: PageReviewRequest] = [:]
+    public init() {}
+    public subscript(source: PageReviewSource) -> PageReviewRequest? { records[source] }
+
+    public mutating func begin(_ action: PageReviewAction, for source: PageReviewSource) -> PageReviewRequest? {
+        let previous = records[source]
+        guard previous?.busy != true else { return nil }
+        var request: PageReviewRequest
+        switch action {
+        case let .check(id):
+            guard let previous, previous.receipt?.id == id else { return nil }
+            request = previous
+        case let .submit(page, visibility):
+            guard page.isValid, page.rev == source.hint.rev, page.doc == source.hint.doc,
+                  !source.publishing || (visibility == .owner && page.hasPrivateManifest) else { return nil }
+            if let previous {
+                // The first response may have been lost after the Mac enqueued the request.
+                guard previous.receipt == nil, previous.visibility == visibility,
+                      previous.manifest == page.manifest else { return nil }
+                request = previous
+            } else {
+                request = PageReviewRequest(requestID: UUID(), visibility: visibility, manifest: page.manifest)
+            }
+        }
+        request.busy = true
+        request.failed = false
+        records[source] = request
+        return request
+    }
+
+    public mutating func finish(_ attempt: PageReviewRequest, for source: PageReviewSource,
+                                receipt: MobilePageReviewReceipt?) {
+        guard attempt.busy, records[source] == attempt else { return }
+        var request = attempt
+        request.busy = false
+        if let receipt, receipt.valid(publishing: source.publishing),
+           receipt.rev == source.hint.rev, receipt.visibility == request.visibility,
+           request.receipt == nil || request.receipt?.id == receipt.id {
+            request.receipt = receipt
+        } else {
+            request.failed = true
+        }
+        records[source] = request
+    }
+}

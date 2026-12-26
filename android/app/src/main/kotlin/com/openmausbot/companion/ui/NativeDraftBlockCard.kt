@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,8 +34,59 @@ import com.openmausbot.companion.R
 import com.openmausbot.companion.core.DraftBlockCardData
 import com.openmausbot.companion.core.DraftBlockEditState
 import com.openmausbot.companion.core.DraftBlockSaveReceipt
+import com.openmausbot.companion.core.DraftBlockEditorIdentity
+import com.openmausbot.companion.core.Message
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+internal class DraftBlockEditor(block: DraftBlockCardData) {
+    val edit = mutableStateOf(DraftBlockEditState(block.text, editedAt = block.editedAt))
+    val saving = mutableStateOf(false)
+    val failed = mutableStateOf(false)
+}
+
+// LazyColumn can dispose a row while a save is in flight. Keep its state in this
+// chat only. Never serialize private or potentially large edits into saved state.
+internal class DraftBlockEditors(
+    val owner: DraftBlockEditorIdentity,
+    val threadId: String,
+    val scope: CoroutineScope,
+) {
+    private val rows = mutableMapOf<Pair<String, String>, DraftBlockEditor>()
+
+    fun editor(messageId: String, block: DraftBlockCardData): DraftBlockEditor =
+        rows.getOrPut(messageId to block.botId) { DraftBlockEditor(block) }
+
+    fun retain(messages: List<Message>) {
+        if (rows.isEmpty()) return
+        // An earlier edit can temporarily hide later rows. Paging can also evict
+        // a message without deleting it. Only a loaded replacement is definitive.
+        val loaded = messages.associateBy { it.id }
+        rows.entries.removeAll { (key, editor) ->
+            val current = loaded[key.first]
+            val edit = editor.edit.value
+            if (current != null) {
+                current.publishedPage != null || current.draftBlock?.botId != key.second ||
+                    current.role != Message.Role.BOT || current.kind != Message.Kind.TEXT
+            } else {
+                !editor.saving.value && !edit.awaitingConfirmation && edit.text == edit.saved
+            }
+        }
+    }
+}
+
+internal val LocalDraftBlockEditors = compositionLocalOf<DraftBlockEditors?> { null }
+
+@Composable
+internal fun rememberDraftBlockEditors(
+    owner: DraftBlockEditorIdentity,
+    threadId: String,
+    clearRevision: Long? = null,
+): DraftBlockEditors {
+    val scope = rememberCoroutineScope()
+    return remember(owner, threadId, clearRevision, scope) { DraftBlockEditors(owner, threadId, scope) }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -42,18 +94,27 @@ fun NativeDraftBlockCard(
     block: DraftBlockCardData,
     canEdit: Boolean,
     useText: ((String) -> Unit)?,
+    messageId: String? = null,
+    owner: DraftBlockEditorIdentity? = null,
+    threadId: String? = null,
     save: suspend (String) -> DraftBlockSaveReceipt?,
 ) {
-    var edit by remember { mutableStateOf(DraftBlockEditState(block.text, editedAt = block.editedAt)) }
+    val editors = LocalDraftBlockEditors.current?.takeIf {
+        it.owner == owner && it.threadId == threadId && messageId != null
+    }
+    val editor = remember(editors, owner, threadId, messageId, block.botId) {
+        if (editors != null && messageId != null) editors.editor(messageId, block) else DraftBlockEditor(block)
+    }
+    var edit by editor.edit
     val writable = canEdit && edit.canAdvanceRevision
     val text = edit.text
-    var saving by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var saving by editor.saving
+    var failed by editor.failed
     var copied by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
     val valid = DraftBlockCardData.accepts(text)
-    LaunchedEffect(block) {
+    LaunchedEffect(editor, block) {
         edit = edit.observe(block.text, block.editedAt)
     }
     Card(Modifier.fillMaxWidth().testTag("native-draft-block")) {
@@ -80,7 +141,7 @@ fun NativeDraftBlockCard(
                         edit = edit.beginSave()
                         saving = true
                         failed = false
-                        scope.launch {
+                        (editors?.scope ?: scope).launch {
                             try {
                                 val receipt = save(submitted)
                                 val authoritative = receipt?.draftBlock

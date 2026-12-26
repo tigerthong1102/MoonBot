@@ -1,9 +1,9 @@
 // Modified for StartupBot.
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { nativeFileCommentDigest, nativeFileCommentMatches, nativeFileCommentSnapshot, parseNativeFileComment, type NativeFileCommentRequest } from "./native-file-comment.ts";
 
 const root = mkdtempSync(join(tmpdir(), "native-file-review-unit-"));
@@ -22,6 +22,28 @@ const create = (path = "article.md", src = source): NativeFileCommentRequest => 
   };
   return { ...request, sendId: "nfc1_0123456789abcdef_" + nativeFileCommentDigest("bot-a", request) };
 };
+
+// Pause at the actual decode, after the complete byte stream matched the digest.
+// Make the change synchronously so the race never depends on timers or file size.
+async function changeAfterRead(name: string, roots: string[], change: () => void) {
+  let changed = false;
+  const decode = TextDecoder.prototype.decode;
+  const spy = vi.spyOn(TextDecoder.prototype, "decode").mockImplementation(function (this: InstanceType<typeof TextDecoder>, ...args) {
+    const text = decode.apply(this, args);
+    if (!changed && text === source) {
+      change();
+      changed = true;
+    }
+    return text;
+  });
+  try {
+    const accepted = await nativeFileCommentSnapshot(create(name), roots);
+    expect(changed).toBe(true);
+    expect(accepted).toBe(false);
+  } finally {
+    spy.mockRestore();
+  }
+}
 
 describe("native review UTF-16 snapshot contract", () => {
   it("permits whitespace but rejects embedded controls and byte order marks in a signed note", () => {
@@ -56,6 +78,30 @@ describe("native review UTF-16 snapshot contract", () => {
     const start = 33, end = 34;
     const exact = { ...c, quote: "Q", before: "x".repeat(31), after: "x".repeat(31), anchor: { kind: "lines" as const, startLine: 1, endLine: 1, start, end } };
     expect(nativeFileCommentMatches(surrounded, exact)).toBe(true);
+  });
+  it("rejects an editor replacing the opened file with a same-size file", async () => {
+    const path = join(workspace, "replace.md"), next = join(workspace, "pending.md");
+    writeFileSync(path, source);
+    writeFileSync(next, source.replace("Last", "Next"));
+    await changeAfterRead("replace.md", [workspace], () => {
+      // Windows cannot rename over an open destination. Move it aside first.
+      if (process.platform === "win32") renameSync(path, join(workspace, "previous.md"));
+      renameSync(next, path);
+    });
+  });
+  it("rejects a same-size in-place edit after reading the signed bytes", async () => {
+    const path = join(workspace, "edited.md");
+    writeFileSync(path, source);
+    await changeAfterRead("edited.md", [workspace], () => {
+      writeFileSync(path, source.replace("Last", "Next"));
+      utimesSync(path, 1_700_000_000, 1_700_000_000);
+    });
+  });
+  it("resolves the original link again if an earlier root now shadows the opened file", async () => {
+    const earlier = join(root, "earlier");
+    mkdirSync(earlier);
+    writeFileSync(join(workspace, "shadow.md"), source);
+    await changeAfterRead("shadow.md", [earlier, workspace], () => writeFileSync(join(earlier, "shadow.md"), source));
   });
   it("opens only bounded regular workspace Markdown/plaintext with an unchanged exact digest", async () => {
     writeFileSync(join(workspace, "article.md"), source);

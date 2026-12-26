@@ -1,4 +1,7 @@
 package com.openmausbot.companion.core
+import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.buildClassSerialDescriptor
@@ -25,3 +28,72 @@ val PageReviewCandidate.isValid:Boolean get()=rev>=0&&Regex("[a-f0-9]{64}").matc
 val PageReviewCandidate.hasPrivateManifest:Boolean get()=manifest?.matches(Regex("[a-f0-9]{64}"))==true
 val MobilePageReviewReceipt.isValid:Boolean get()=valid(false)
 fun MobilePageReviewReceipt.valid(publishing:Boolean):Boolean=rev>=0&&Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}").matches(id)&&(if(publishing)visibility=="owner"&&state in setOf("pending","reviewing","executing","published","uncertain","failed","declined","expired","revoked","stale") else visibility in setOf("owner","public")&&state in setOf("pending","reviewing","reviewed","declined","expired","revoked","stale"))&&expiresAt>0&&expiresAt<=System.currentTimeMillis()+86_400_000L
+
+// The same computer and transcript can be reused across authenticated greetings.
+data class PageReviewSource(
+    val connectionId: String,
+    val epoch: Long,
+    val stream: Long,
+    val botId: String,
+    val thread: String,
+    val message: String,
+    val hint: PageReviewHint,
+    val publishing: Boolean,
+)
+
+sealed interface PageReviewAction {
+    data class Submit(val page: PageReviewCandidate, val visibility: String) : PageReviewAction
+    data class Check(val id: String) : PageReviewAction
+}
+
+data class PageReviewRequest internal constructor(
+    val requestId: UUID,
+    val visibility: String,
+    val manifest: String?,
+    val receipt: MobilePageReviewReceipt? = null,
+    val busy: Boolean = false,
+    val failed: Boolean = false,
+)
+
+// Session serializes changes with pairedReadLock. Never persist the page or a grant.
+internal class PageReviewRequests {
+    private val records = MutableStateFlow<Map<PageReviewSource, PageReviewRequest>>(emptyMap())
+    val state = records.asStateFlow()
+
+    fun clear() { records.value = emptyMap() }
+
+    fun begin(source: PageReviewSource, action: PageReviewAction): PageReviewRequest? {
+        val previous = records.value[source]
+        if (previous?.busy == true) return null
+        val request = when (action) {
+            is PageReviewAction.Check -> {
+                if (previous == null || previous.receipt?.id != action.id) return null
+                previous
+            }
+            is PageReviewAction.Submit -> {
+                val page = action.page
+                if (!page.isValid || page.rev != source.hint.rev || page.doc != source.hint.doc ||
+                    action.visibility !in setOf("owner", "public") ||
+                    (source.publishing && (action.visibility != "owner" || !page.hasPrivateManifest))) return null
+                // A lost response may mean the host already accepted this exact request.
+                if (previous != null && (previous.receipt != null || previous.visibility != action.visibility ||
+                        previous.manifest != page.manifest)) return null
+                previous ?: PageReviewRequest(UUID.randomUUID(), action.visibility, page.manifest)
+            }
+        }
+        val attempt = request.copy(busy = true, failed = false)
+        records.value = records.value + (source to attempt)
+        return attempt
+    }
+
+    fun finish(source: PageReviewSource, attempt: PageReviewRequest, result: MobilePageReviewReceipt?) {
+        if (!attempt.busy || records.value[source] != attempt) return
+        val receipt = result?.takeIf {
+            it.valid(source.publishing) && it.rev == source.hint.rev && it.visibility == attempt.visibility &&
+                (attempt.receipt == null || attempt.receipt.id == it.id)
+        }
+        records.value = records.value + (source to attempt.copy(
+            busy = false, failed = receipt == null, receipt = receipt ?: attempt.receipt,
+        ))
+    }
+}

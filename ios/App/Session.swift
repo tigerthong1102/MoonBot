@@ -135,6 +135,7 @@ final class Session: ObservableObject {
     private var client: CompanionClient? {
         didSet {
             pairedReadStreamLive = false
+            pageReviewRequests = .init()
             stopSteeringRead()
             if oldValue?.connection.id != client?.connection.id {
                 steeringInstanceIds = []
@@ -199,6 +200,7 @@ final class Session: ObservableObject {
     private var snapshotTask: Task<Void, Never>?
     private var steeringTask: Task<Void, Never>?
     private var accountOutageCheck: Task<Void, Never>?
+    @Published private(set) var pageReviewRequests = PageReviewRequests()
     @Published private(set) var pairedReadStreamLive = false
     @Published private(set) var pairedReadStreamEpoch: UInt64 = 0
     private enum SwitchTarget: Equatable {
@@ -208,6 +210,7 @@ final class Session: ObservableObject {
     private func invalidatePairedRead() {
         pendingSwitches.removeAll()
         pairedReadStreamLive = false
+        pageReviewRequests = .init()
         routineRunStreamEpoch = nil
         nativeReviewAttempts.removeAll()
     }
@@ -234,16 +237,53 @@ final class Session: ObservableObject {
         status = .unauthorized
     }
 
-    func withLocalPageReview<T:Sendable>(_ hint:PageReviewHint,thread:String,message:String,connectionID:String?,revision:UUID,stream:UInt64,_ op:(CompanionClient)async throws->T)async->T?{
-        func current()->Bool{
-            guard let connectionID,let c=connection,!c.pairedWithServer,isCurrentPairedReadScope(connectionID:connectionID,revision:revision,streamEpoch:stream),
-              let bot=state.bots.first(where:{$0.threadId==thread}),let row=state.visibleTranscript(forThread:thread).first(where:{$0.id==message})else{return false}
-            return (row.from?.botId==nil||row.from?.botId==bot.id)&&row.role == .bot&&row.kind == .app&&row.publishedPage==nil&&row.app==hint&&hint.doc != nil
+    private func pageReviewIsCurrent(_ source: PageReviewSource) -> Bool {
+        guard connection?.pairedWithServer == false,
+              isCurrentPairedReadScope(connectionID: source.connectionID, revision: source.revision, streamEpoch: source.stream),
+              let bot = state.bots.first(where: { $0.threadId == source.thread }), bot.id == source.botID,
+              let row = state.visibleTranscript(forThread: source.thread).first(where: { $0.id == source.message }) else { return false }
+        return (row.from?.botId == nil || row.from?.botId == bot.id) && row.role == .bot && row.kind == .app &&
+            row.publishedPage == nil && row.app == source.hint && source.hint.doc != nil
+    }
+
+    private func withLocalPageReview<T: Sendable>(_ source: PageReviewSource,
+                                                  _ operation: (CompanionClient) async throws -> T) async -> T? {
+        guard !Task.isCancelled, pageReviewIsCurrent(source), let client else { return nil }
+        do {
+            let result = try await operation(client)
+            return !Task.isCancelled && pageReviewIsCurrent(source) ? result : nil
+        } catch let error as APIError where error.isUnauthorized {
+            // A page revision change does not make an authentication failure obsolete.
+            if !Task.isCancelled && isCurrentPairedReadScope(connectionID: source.connectionID,
+                                                            revision: source.revision, streamEpoch: source.stream) {
+                rejectCurrentSession(source.revision)
+            }
+            return nil
+        } catch { return nil }
+    }
+
+    func pageReviewCandidate(_ source: PageReviewSource) async -> PageReviewCandidate? {
+        let page = await withLocalPageReview(source) {
+            try await $0.pageReviewCandidate(thread: source.thread, message: source.message, publishing: source.publishing)
         }
-        guard !Task.isCancelled,current(),let client else{return nil}
-        do{let result=try await op(client);return !Task.isCancelled&&current() ? result:nil}
-        catch let e as APIError{if e.isUnauthorized && !Task.isCancelled && current(){rejectCurrentSession(revision)};return nil}
-        catch{return nil}
+        guard let page, page.doc == source.hint.doc, page.rev == source.hint.rev else { return nil }
+        return page
+    }
+
+    func performPageReview(_ action: PageReviewAction, for source: PageReviewSource) async {
+        guard !Task.isCancelled, pageReviewIsCurrent(source),
+              let attempt = pageReviewRequests.begin(action, for: source) else { return }
+        let result: MobilePageReviewReceipt? = await withLocalPageReview(source) { client in
+            switch action {
+            case let .check(id):
+                return try await client.pageReviewReceipt(id, publishing: source.publishing)
+            case let .submit(page, visibility):
+                return try await client.requestPageReview(thread: source.thread, message: source.message,
+                    id: attempt.requestID, doc: page.doc, rev: page.rev, visibility: visibility,
+                    manifest: page.manifest, publishing: source.publishing)
+            }
+        }
+        pageReviewRequests.finish(attempt, for: source, receipt: result)
     }
 
     private var streamTask: Task<Void, Never>? {

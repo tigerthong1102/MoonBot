@@ -138,6 +138,8 @@ class Session(
     }
 
     private val pairedReadLock = Any()
+    private val reviewRequests = PageReviewRequests()
+    val pageReviewRequests = reviewRequests.state
     private class StreamAttempt(val origin: CompanionClient, val generation: Int, val clientEpoch: Long) {
         // Written/read only with pairedReadLock. A 401 on this authenticated attempt cannot be
         // undone by a duplicate/buffered hello from its still-open transport.
@@ -200,6 +202,7 @@ class Session(
 
     private fun invalidatePairedReadLocked(endAttempt: Boolean = false) {
         pairedReadProof = null
+        reviewRequests.clear()
         if (endAttempt) {
             activeStreamAttempt = null
             attemptBoundary = Any()
@@ -2119,20 +2122,67 @@ class Session(
     suspend fun image(threadId: String, messageId: String): ByteArray? =
         requestCurrent(quietly = true) { it.image(threadId, messageId) }
 
-    suspend fun <T:Any> withLocalPageReview(hint:PageReviewHint,thread:String,message:String,connectionId:String?,epoch:Long,stream:Long,op:suspend(CompanionClient)->T):T?{
-        fun current():Boolean {
-            val c=connection.value?:return false;val state=_state.value
-            val bot=state.bots.firstOrNull{it.threadId==thread}?:return false
-            val row=state.visibleTranscript(thread).firstOrNull{it.id==message}?:return false
-            return connectionId!=null&&!c.pairedWithServer&&isCurrentPairedReadScope(connectionId,epoch,stream)&&
-                (row.from?.botId==null||row.from.botId==bot.id)&&row.role==Message.Role.BOT&&row.kind==Message.Kind.APP&&row.publishedPage==null&&row.app==hint&&hint.doc!=null
+    private fun pageReviewIsCurrent(source: PageReviewSource): Boolean {
+        if (_connection.value?.pairedWithServer != false ||
+            !isCurrentPairedReadScope(source.connectionId, source.epoch, source.stream)) return false
+        val state = _state.value
+        val bot = state.bots.singleOrNull { it.threadId == source.thread } ?: return false
+        val row = state.visibleTranscript(source.thread).singleOrNull { it.id == source.message } ?: return false
+        return bot.id == source.botId && (row.from?.botId == null || row.from.botId == bot.id) &&
+            row.role == Message.Role.BOT && row.kind == Message.Kind.APP && row.publishedPage == null &&
+            row.app == source.hint && source.hint.doc != null
+    }
+
+    private suspend fun <T : Any> withLocalPageReview(
+        source: PageReviewSource, operation: suspend (CompanionClient) -> T,
+    ): T? {
+        val origin = client ?: return null
+        return try {
+            if (!acceptCurrent(origin) { pageReviewIsCurrent(source) }) return null
+            val value = operation(origin)
+            currentCoroutineContext().ensureActive()
+            gate.withLock { value.takeIf { origin === client && pageReviewIsCurrent(source) } }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (error is APIError && error.isUnauthorized) gate.withLock {
+                // A page revision change does not make an authentication failure obsolete.
+                revokePairedReadScopeIfCurrent {
+                    origin === client && pairedScopeMatchesLocked(source.connectionId, source.epoch, source.stream)
+                }
+            }
+            null
         }
-        val source=client?:return null
-        return try{
-            if(!acceptCurrent(source){current()})return null
-            val value=op(source);currentCoroutineContext().ensureActive()
-            gate.withLock{value.takeIf{source===client&&current()}}
-        }catch(e:CancellationException){throw e}catch(e:Exception){currentCoroutineContext().ensureActive();gate.withLock{if(e is APIError&&e.isUnauthorized)revokePairedReadScopeIfCurrent{source===client&&current()}};null}
+    }
+
+    suspend fun pageReviewCandidate(source: PageReviewSource): PageReviewCandidate? =
+        withLocalPageReview(source) { it.pageReviewCandidate(source.thread, source.message, source.publishing) }
+            ?.takeIf { it.doc == source.hint.doc && it.rev == source.hint.rev }
+
+    // The session owns accepted actions so that recycling a transcript row cannot cancel readback.
+    fun performPageReview(source: PageReviewSource, action: PageReviewAction) {
+        scope.launch {
+            val attempt = synchronized(pairedReadLock) {
+                if (pageReviewIsCurrent(source)) reviewRequests.begin(source, action) else null
+            } ?: return@launch
+            var result: MobilePageReviewReceipt? = null
+            try {
+                result = withLocalPageReview(source) { origin ->
+                    when (action) {
+                        is PageReviewAction.Check -> origin.pageReviewReceipt(UUID.fromString(action.id), source.publishing)
+                        is PageReviewAction.Submit -> origin.requestPageReview(
+                            source.thread, source.message, attempt.requestId, action.page.doc, action.page.rev,
+                            action.visibility, action.page.manifest, source.publishing,
+                        )
+                    }
+                }
+            } finally {
+                synchronized(pairedReadLock) {
+                    reviewRequests.finish(source, attempt, result.takeIf { pageReviewIsCurrent(source) })
+                }
+            }
+        }
     }
 
     suspend fun search(query: String): List<SearchHit> {

@@ -461,8 +461,11 @@
     <string name="phone_twin_message">メッセージ</string>
     <string name="phone_twin_send">送信</string>
     <string name="phone_twin_help">このチャットはスマートフォンに残ります。チャットで質問に答え、レッスンを承認してください。同じ質問をもう一度送ると、承認した回答を確認できます。</string>
+    <string name="phone_twin_account_required">AI Twin を利用するには、StartupBot アカウントにサインインしてください。</string>
+    <string name="phone_twin_account_storage">レッスンはサインイン中のアカウント用にこのスマートフォンに保存されます。他のデバイスとは同期されません。</string>
     <string name="phone_twin_answer">この質問に答える</string>
     <string name="phone_twin_cancel_reply">返信をやめる</string>
+    <string name="phone_twin_unassigned_legacy">このスマートフォンの以前のレッスンはアカウントに紐づけられておらず、インポートされていません。</string>
     <string name="phone_twin_unlock">チャットのロックを解除</string>
     <string name="phone_twin_credentials">続けるにはスマートフォンのロック解除方法で本人確認してください。</string>
     <string name="phone_twin_older">古いメッセージ</string>

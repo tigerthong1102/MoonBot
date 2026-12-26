@@ -461,8 +461,11 @@
     <string name="phone_twin_message">Mesaj</string>
     <string name="phone_twin_send">Gönder</string>
     <string name="phone_twin_help">Bu sohbet telefonunuzda kalır. Sohbette bir soruyu yanıtlayın ve ilgili dersi onaylayın. Onayladığınız yanıtı görmek için aynı soruyu tekrar gönderin.</string>
+    <string name="phone_twin_account_required">AI Twin’e erişmek için StartupBot hesabınızda oturum açın.</string>
+    <string name="phone_twin_account_storage">Dersler, oturum açtığınız hesap için bu telefonda saklanır. Diğer cihazlarla eşitlenmez.</string>
     <string name="phone_twin_answer">Bu soruyu yanıtla</string>
     <string name="phone_twin_cancel_reply">Yanıtı iptal et</string>
+    <string name="phone_twin_unassigned_legacy">Bu telefondaki eski dersler bir hesaba bağlı değildi ve içe aktarılmadı.</string>
     <string name="phone_twin_unlock">Sohbetin kilidini aç</string>
     <string name="phone_twin_credentials">Devam etmek için telefonunuzun kilit açma yöntemiyle kimliğinizi doğrulayın.</string>
     <string name="phone_twin_older">Daha eski mesajlar</string>

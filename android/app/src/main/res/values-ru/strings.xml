@@ -461,8 +461,11 @@
     <string name="phone_twin_message">Сообщение</string>
     <string name="phone_twin_send">Отправить</string>
     <string name="phone_twin_help">Этот чат остаётся на телефоне. Ответьте на вопрос в чате и одобрите урок. Отправьте тот же вопрос ещё раз, чтобы увидеть ответ, который вы одобрили.</string>
+    <string name="phone_twin_account_required">Войдите в свой аккаунт StartupBot, чтобы пользоваться AI Twin.</string>
+    <string name="phone_twin_account_storage">Уроки сохраняются на этом телефоне для аккаунта, в который вы вошли. Они не синхронизируются с другими устройствами.</string>
     <string name="phone_twin_answer">Ответить на этот вопрос</string>
     <string name="phone_twin_cancel_reply">Отменить ответ</string>
+    <string name="phone_twin_unassigned_legacy">Прежние уроки на этом телефоне не были привязаны к аккаунту и не были импортированы.</string>
     <string name="phone_twin_unlock">Разблокировать чат</string>
     <string name="phone_twin_credentials">Для продолжения подтвердите личность способом разблокировки телефона.</string>
     <string name="phone_twin_older">Старые сообщения</string>

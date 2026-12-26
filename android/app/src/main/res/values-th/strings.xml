@@ -461,8 +461,11 @@
     <string name="phone_twin_message">ข้อความ</string>
     <string name="phone_twin_send">ส่ง</string>
     <string name="phone_twin_help">แชทนี้จะอยู่ในโทรศัพท์ของคุณ ตอบคำถามในแชทแล้วอนุมัติบทเรียน จากนั้นส่งคำถามเดิมอีกครั้งเพื่อเรียกดูคำตอบที่อนุมัติไว้</string>
+    <string name="phone_twin_account_required">ลงชื่อเข้าใช้บัญชี StartupBot เพื่อใช้งาน AI Twin</string>
+    <string name="phone_twin_account_storage">บทเรียนจะบันทึกไว้ในโทรศัพท์เครื่องนี้สำหรับบัญชีที่ลงชื่อเข้าใช้อยู่ และจะไม่ซิงค์กับอุปกรณ์อื่น</string>
     <string name="phone_twin_answer">ตอบคำถามนี้</string>
     <string name="phone_twin_cancel_reply">ยกเลิกการตอบกลับ</string>
+    <string name="phone_twin_unassigned_legacy">บทเรียนเดิมในโทรศัพท์เครื่องนี้ไม่ได้ผูกกับบัญชีใด จึงยังไม่ได้นำเข้า</string>
     <string name="phone_twin_unlock">ปลดล็อกแชท</string>
     <string name="phone_twin_credentials">หากต้องการดำเนินการต่อ โปรดยืนยันตัวตนด้วยวิธีปลดล็อกโทรศัพท์ของคุณ</string>
     <string name="phone_twin_older">ข้อความก่อนหน้า</string>

@@ -461,8 +461,11 @@
     <string name="phone_twin_message">Pesan</string>
     <string name="phone_twin_send">Kirim</string>
     <string name="phone_twin_help">Chat ini tetap di ponsel Anda. Jawab pertanyaan di chat, lalu setujui pelajarannya. Kirim lagi pertanyaan yang sama untuk melihat jawaban yang sudah Anda setujui.</string>
+    <string name="phone_twin_account_required">Masuk ke akun StartupBot Anda untuk mengakses AI Twin.</string>
+    <string name="phone_twin_account_storage">Pelajaran disimpan di ponsel ini untuk akun yang sedang digunakan. Pelajaran tidak disinkronkan ke perangkat lain.</string>
     <string name="phone_twin_answer">Jawab pertanyaan ini</string>
     <string name="phone_twin_cancel_reply">Batalkan balasan</string>
+    <string name="phone_twin_unassigned_legacy">Pelajaran lama di ponsel ini tidak terhubung ke akun dan belum diimpor.</string>
     <string name="phone_twin_unlock">Buka kunci obrolan</string>
     <string name="phone_twin_credentials">Untuk melanjutkan, verifikasi identitas dengan metode buka kunci ponsel Anda.</string>
     <string name="phone_twin_older">Pesan sebelumnya</string>

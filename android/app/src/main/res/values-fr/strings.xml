@@ -461,8 +461,11 @@
     <string name="phone_twin_message">Message</string>
     <string name="phone_twin_send">Envoyer</string>
     <string name="phone_twin_help">Cette discussion reste sur votre téléphone. Répondez à une question dans la discussion, puis approuvez la leçon. Renvoyez la même question pour retrouver votre réponse approuvée.</string>
+    <string name="phone_twin_account_required">Connectez-vous à votre compte StartupBot pour accéder à AI Twin.</string>
+    <string name="phone_twin_account_storage">Les leçons sont enregistrées sur ce téléphone pour le compte connecté. Elles ne sont pas synchronisées avec les autres appareils.</string>
     <string name="phone_twin_answer">Répondre à cette question</string>
     <string name="phone_twin_cancel_reply">Annuler la réponse</string>
+    <string name="phone_twin_unassigned_legacy">Les anciennes leçons de ce téléphone n’étaient associées à aucun compte et n’ont pas été importées.</string>
     <string name="phone_twin_unlock">Déverrouiller le chat</string>
     <string name="phone_twin_credentials">Pour continuer, authentifiez-vous avec la méthode de déverrouillage de votre téléphone.</string>
     <string name="phone_twin_older">Messages plus anciens</string>

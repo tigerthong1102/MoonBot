@@ -461,8 +461,11 @@
     <string name="phone_twin_message">پیام</string>
     <string name="phone_twin_send">ارسال</string>
     <string name="phone_twin_help">این گفت‌وگو روی تلفنتان می‌ماند. در گفت‌وگو به پرسشی پاسخ دهید و درس را تأیید کنید. برای دیدن پاسخی که تأیید کرده‌اید، همان پرسش را دوباره بفرستید.</string>
+    <string name="phone_twin_account_required">برای دسترسی به AI Twin وارد حساب StartupBot خود شوید.</string>
+    <string name="phone_twin_account_storage">درس‌ها در این تلفن برای حسابی که با آن وارد شده‌اید ذخیره می‌شوند و با دستگاه‌های دیگر همگام‌سازی نمی‌شوند.</string>
     <string name="phone_twin_answer">پاسخ به این پرسش</string>
     <string name="phone_twin_cancel_reply">لغو پاسخ</string>
+    <string name="phone_twin_unassigned_legacy">درس‌های قدیمی این تلفن به هیچ حسابی مرتبط نبودند و وارد نشده‌اند.</string>
     <string name="phone_twin_unlock">باز کردن قفل گفت‌وگو</string>
     <string name="phone_twin_credentials">برای ادامه، با روش باز کردن قفل تلفن خود هویتتان را تأیید کنید.</string>
     <string name="phone_twin_older">پیام‌های قدیمی‌تر</string>

@@ -394,8 +394,8 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
   const here = useOneListHere();
   const store = useStoreRef();
   const targets = useStoreSelector(s => s.bots);
-  const local = !!config && !config.team && !group && !signInOpen && !window.ogb?.remoteClient?.active && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1";
-  const bookScope = JSON.stringify([location.origin, here, viewer ?? (viewer === null ? null : false), bot.id, bot.browserProfile, draftId]);
+  const local = !!globalThis.location?.origin && !!config && !config.team && !group && !signInOpen && !window.ogb?.remoteClient?.active && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1";
+  const bookScope = JSON.stringify([globalThis.location?.origin, here, viewer ?? (viewer === null ? null : false), bot.id, bot.browserProfile, draftId]);
   const owner = JSON.stringify([bookScope, attempt, activeTab, nav.url]);
   const book = useEvidenceBook(bookScope, activeTab ?? "", nav.url, !!bot.busy, local && viewer !== undefined, tabs.length === 1);
   const tray = book.page;

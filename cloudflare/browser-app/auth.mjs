@@ -289,5 +289,5 @@ export async function authorize(request, env, dispatch) {
     return vaultForRequest.set(res,provider,{...envelope(primary),extra},seconds);
   }
   if (!connection) return fail(428,"Connect an AI first");
-  return dispatch({owner, user, appsId:auth.appsId ?? auth.id, connection, connections, expires:auth.temporary ? auth.exp : 0});
+  return dispatch({owner, user, sessionId:auth.id, appsId:auth.appsId ?? auth.id, connection, connections, expires:auth.temporary ? auth.exp : 0});
 }

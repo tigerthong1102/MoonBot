@@ -149,3 +149,25 @@ describe("command allowlist", () => {
     expect(new CommandAllowlistStore(filename).list("bot-a")).toEqual([rule]);
   });
 });
+
+it("previews the saved scope without writing, executing or sharing another bot's rules", async () => {
+  const { commandScopePreview } = await import("../shared/command-scope.ts");
+  const store = new CommandAllowlistStore(filename);
+  store.add("reports", candidate());
+  const before = readFileSync(filename);
+  for (const [bot, input, expected] of [
+    ["reports", candidate(), "saved"],
+    ["other", candidate(), "command"],
+    ["reports", { ...candidate(), command: "git status" }, "command"],
+    ["reports", { ...candidate(), cwd: directory + " " }, "folder"],
+    ["reports", { ...candidate(), providerInstanceId: "other" }, "provider"],
+    ["reports", { ...candidate(), providerInstanceId: "other", cwd: join(directory, "other") }, "providerAndFolder"],
+  ] as const) {
+    const preview = commandScopePreview(store.list(bot), input);
+    expect(preview).toBe(expected);
+    expect(preview === "saved").toBe(store.matches(bot, input));
+  }
+  expect(readFileSync(filename)).toEqual(before);
+  store.remove("reports", store.list("reports")[0]!.id);
+  expect(commandScopePreview(store.list("reports"), candidate())).toBe("command");
+});

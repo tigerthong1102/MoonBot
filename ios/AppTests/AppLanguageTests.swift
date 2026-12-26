@@ -4,6 +4,22 @@ import XCTest
 @testable import StartupBot
 
 final class AppLanguageTests: XCTestCase {
+    func testReportLanguageAndBundledResources() throws {
+        let cases = [
+            "zh-Hans-HK": "zh", "zh-Hant-CN": "zh-tw", "zh-MO": "zh-tw", "zh": "zh",
+            "pt-BR": "pt-br", "in-ID": "id", "iw-IL": "he", "tl-PH": "fil", "no-NO": "nb",
+            "vi-VN": "vi", "yo-NG": "yo",
+        ]
+        let english = try XCTUnwrap(ReportText.load(Locale(identifier: "en")))
+        for (tag, expected) in cases {
+            let locale = Locale(identifier: tag)
+            XCTAssertEqual(ReportText.catalogCode(locale), expected, tag)
+            let labels = try XCTUnwrap(ReportText.load(locale))
+            XCTAssertEqual(Set(labels.desktop.keys), Set(english.desktop.keys), tag)
+            XCTAssertNotEqual(labels.desktop, english.desktop, tag)
+        }
+    }
+
     func testLocalizedWeekdaysKeepScheduleIndices() {
         let us = RoutineDayPicker.days(Locale(identifier: "en_US"))
         let germany = RoutineDayPicker.days(Locale(identifier: "de_DE"))

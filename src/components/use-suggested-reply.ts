@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { lastExchange, type SuggestionRow } from "../../shared/suggested-reply";
+import { completePrompt } from "@/lib/prompt-completion";
 import { useFeature } from "@/lib/use-feature";
 import { api } from "@/state/store";
 
@@ -24,6 +25,7 @@ export interface SuggestedReplyInput {
   /** Whatever the field holds, typed or attached. */
   draft: string;
   attached: boolean;
+  historyAtEnd?: boolean;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   fill(text: string): void;
 }
@@ -31,6 +33,7 @@ export interface SuggestedReplyInput {
 export interface SuggestedReply {
   /** The suggestion now showing, or null. */
   text: string | null;
+  completion?: string | null;
   accept(): void;
   dismiss(): void;
   /** Tab takes the suggestion and Escape turns it down; true when the key was used. */
@@ -90,27 +93,44 @@ export function useSuggestedReply(input: SuggestedReplyInput): SuggestedReply {
   const current = offered.get(threadId);
   const text = on && botId && !held && !draft && !attached && replyId && current?.after === replyId && declined.get(threadId) !== replyId ? current.text : null;
 
+  const [skipped, setSkipped] = useState<{ thread: string; prefix: string }>();
+  const completion = useMemo(() => {
+    if (!on || !botId || !threadId || !input.historyAtEnd || held || attached || !draft) return null;
+    if (skipped?.thread === threadId && draft.startsWith(skipped.prefix)) return null;
+    return completePrompt(input.messages, draft);
+  }, [on, botId, threadId, input.historyAtEnd, held, attached, draft, input.messages, skipped]);
+  useEffect(() => {
+    if (skipped && (skipped.thread !== threadId || !draft.startsWith(skipped.prefix))) setSkipped(undefined);
+  }, [skipped, threadId, draft]);
+
   const dismiss = () => {
+    if (completion) { setSkipped({ thread: threadId, prefix: draft }); return; }
     if (!replyId) return;
     declined.set(threadId, replyId);
     redraw((n) => n + 1);
   };
   const accept = () => {
-    if (!text) return;
+    const value = completion ?? text;
+    const field = inputRef.current;
+    if (!value || (field && field.value !== draft)) return;
     dismiss();
-    fill(text);
-    inputRef.current?.focus();
-    requestAnimationFrame(() => inputRef.current?.setSelectionRange(text.length, text.length));
+    fill(value);
+    field?.focus();
+    requestAnimationFrame(() => {
+      if (field && field === inputRef.current && field.value === value) field.setSelectionRange(value.length, value.length);
+    });
   };
   const onKeyDown: SuggestedReply["onKeyDown"] = (event) => {
-    if (!text || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false;
-    if (event.key !== "Tab" && event.key !== "Escape") return false;
+    if ((!text && !completion) || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false;
+    if (event.key !== "Tab" && event.key !== "Escape" && event.key !== "ArrowRight" && !(completion && event.key === "End")) return false;
+    const field = inputRef.current;
+    if (field && (field.value !== draft || field.selectionStart !== draft.length || field.selectionEnd !== draft.length)) return false;
     event.preventDefault();
-    if (event.key === "Tab") accept();
-    else dismiss();
+    if (event.key === "Escape") dismiss();
+    else accept();
     return true;
   };
-  return { text, accept, dismiss, onKeyDown };
+  return { text, completion, accept, dismiss, onKeyDown };
 }
 
 /** Clears every remembered suggestion; tests only. */

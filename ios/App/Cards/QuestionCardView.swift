@@ -6,6 +6,7 @@ struct StructuredQuestionCardView: View {
     let chat: Chat
     let card: OptionCard
     let request: QuestionRequestCardData
+    let key: QuestionSelections.Key
     @EnvironmentObject private var session: Session
     @State private var form = QuestionAnswerForm()
     @State private var answering = false
@@ -23,6 +24,7 @@ struct StructuredQuestionCardView: View {
                         ForEach(question.options, id: \.label) { option in
                             Button {
                                 form.choose(option.label, at: index, in: request)
+                                remember()
                             } label: {
                                 HStack(alignment: .top, spacing: 8) {
                                     Image(systemName: form.selected[index]?.contains(option.label) == true ? "checkmark.circle.fill" : "circle")
@@ -43,7 +45,10 @@ struct StructuredQuestionCardView: View {
                         if question.allowsCustom {
                             TextField("Other answer", text: Binding(
                                 get: { form.custom[index] ?? "" },
-                                set: { form.setCustom($0, at: index, in: request) }
+                                set: {
+                                    form.setCustom($0, at: index, in: request)
+                                    remember()
+                                }
                             ), axis: .vertical)
                             .textFieldStyle(.roundedBorder)
                             .lineLimit(1...5)
@@ -65,6 +70,7 @@ struct StructuredQuestionCardView: View {
                     guard revision == session.clientRevision, !answering, !sent else { return }
                     if needsConsent { session.allowAI(true, for: revision) }
                     guard session.allowsAI else { return }
+                    session.questionSelections.clear(key)
                     answering = true
                     let generation = submissionGeneration
                     Task { [form, chat, card] in
@@ -86,10 +92,20 @@ struct StructuredQuestionCardView: View {
                 Text("This question format is not supported. Open it on your computer.").foregroundStyle(.secondary)
             }
         }
-        .onChange(of: session.clientRevision) { _ in reset() }
-        .onChange(of: card.requestId) { _ in reset() }
-        .onChange(of: request) { _ in reset() }
+        .onChange(of: key, initial: true) { restore() }
+        .onChange(of: card.requestId) { restore() }
+        .onChange(of: request) { restore() }
     }
 
-    private func reset() { submissionGeneration = UUID(); form = QuestionAnswerForm(); answering = false; sent = false }
+    private func remember() {
+        guard !answering, !sent, card.isPending else { return }
+        session.questionSelections.remember(form, key: key, id: card.requestId, request: request)
+    }
+
+    private func restore() {
+        submissionGeneration = UUID()
+        form = session.questionSelections.restored(key: key, id: card.requestId, request: request)
+        answering = false
+        sent = false
+    }
 }

@@ -265,7 +265,7 @@ async function execute(c,id,operation,auto=false,text=''){
   return json({result:value.slice(0,24000),truncated:value.length>24000});
 }
 
-export async function connectorRoute(req,env,owner,db,generate){
+export async function connectorRoute(req,env,owner,db,generate,reports){
   const url=new URL(req.url),path=url.pathname.slice("/api/connectors".length).replace(/^\//,""),method=req.method;
   const session=req.headers.get("x-app-session"),store=vault(env,req);
   if(!session)return fail(401,"Sign in again");
@@ -275,6 +275,11 @@ export async function connectorRoute(req,env,owner,db,generate){
     if(["start","poll","session","choose"].includes(path))return await signIn(path,method,data,session,owner,store);
     const value=await store.get(account);
     const c=value?.session===session?value:null;
+    if(path==="reports" && reports && (method==="GET"||method==="POST")){
+      const botId=method==="GET"?url.searchParams.get("reportBot"):data.botId;
+      if(!c)return method==="GET"?json({offers:[]}):json({code:"business_offer_invalid"},400);
+      return await reports({botId,services:await inventory(c),input:method==="POST"?data:undefined});
+    }
     if(method==="GET"){
       if(path==="catalog")return await catalog(c);
       if(!path||path==="connected"){

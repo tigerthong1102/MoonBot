@@ -12278,18 +12278,18 @@ ROUTES.push(createLiveRoutes({
 }));
 ROUTES.push(
   createRoutineRoutes({
-    routines: () => routines!,
-    visibleFor: (auth) => visibleTo(viewerFor(auth)),
-    hiddenRoutineTarget,
-    teamRoutines,
-    standIns: () => store.standIns,
+    routines: () => routines!, visibleFor: (auth) => visibleTo(viewerFor(auth)),
+    hiddenRoutineTarget, teamRoutines, standIns: () => store.standIns,
     ownHomeOwner: (auth) => ownHome.owner(auth),
-    routineLending,
-    routineModelChecks,
-    withRoutineWriter,
-    actorKey,
-    cloudHome: Boolean(CLOUD_HOME),
-    cloudTeam: Boolean(CLOUD_TEAM),
+    businessOffers: {
+      inventory: () => composio.connectedServicesInventory(cfg),
+      bot: (id) => {
+        const bot = store.bot(id);
+        return bot ? { driverKind: registry.get(bot.modelSelection.instanceId)?.driverKind, composio: bot.composio, connectorScopes: bot.connectorScopes } : undefined;
+      },
+    },
+    routineLending, routineModelChecks, withRoutineWriter, actorKey,
+    cloudHome: Boolean(CLOUD_HOME), cloudTeam: Boolean(CLOUD_TEAM),
     cloudOwnerKey: CLOUD_OWNER_KEY,
     cloudOutsideKey: CLOUD_OUTSIDE_KEY,
     cloudNobodyKey: CLOUD_NOBODY_KEY,

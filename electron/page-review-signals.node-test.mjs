@@ -46,10 +46,10 @@ test("signal subscriptions discard the event and payload and detach only their o
     const second = subscribe(receive);
     assert.equal(ipcRenderer.listenerCount(channel), count + 2, channel);
     ipcRenderer.emit(channel, { sender: "main" }, "private");
-    first();
-    first();
+    assert.equal(first(), undefined, channel);
+    assert.equal(first(), undefined, channel);
     ipcRenderer.emit(channel, { sender: "main" }, "private");
-    second();
+    assert.equal(second(), undefined, channel);
     assert.equal(ipcRenderer.listenerCount(channel), count, channel);
     assert.deepEqual(calls, [[], [], []], channel);
   }

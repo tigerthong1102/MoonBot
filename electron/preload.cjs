@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer, webFrame, webUtils } = require("electron");
 
 function listen(channel, handler) {
   ipcRenderer.on(channel, handler);
-  return () => ipcRenderer.removeListener(channel, handler);
+  return () => { ipcRenderer.removeListener(channel, handler); };
 }
 
 // Signal-only subscriptions never forward the Electron event or any payload to the page.

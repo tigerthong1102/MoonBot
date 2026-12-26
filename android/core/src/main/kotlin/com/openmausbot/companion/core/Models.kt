@@ -207,6 +207,63 @@ data class CommChip(
 )
 
 @Serializable
+data class DraftBlockCardData(
+    val botId: String,
+    val title: String? = null,
+    val text: String,
+    val editedAt: Double? = null,
+) {
+    fun editable(byDirectBotId: String?, pairedAndLive: Boolean): Boolean =
+        pairedAndLive && byDirectBotId == botId
+
+    companion object {
+        const val TEXT_LIMIT = 100_000
+        fun accepts(text: String): Boolean = text.length <= TEXT_LIMIT && text.any {
+            when (it.code) {
+                in 0x09..0x0d, 0x20, 0xa0, 0x1680, in 0x2000..0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff -> false
+                else -> true
+            }
+        }
+    }
+}
+
+data class DraftBlockEditorIdentity(val connectionId: String?, val generation: Long)
+
+data class DraftBlockRequestScope(val connectionId: String?, val epoch: Long) {
+    fun authorizes(current: DraftBlockRequestScope): Boolean = connectionId != null && this == current
+}
+
+@Serializable
+data class DraftBlockSaveReceipt(val ok: Boolean, val draftBlock: DraftBlockCardData? = null)
+
+data class DraftBlockEditState(
+    val saved: String,
+    val text: String = saved,
+    val editedAt: Double? = null,
+    private val legacyPending: String? = null,
+) {
+    fun observe(current: String, revision: Double? = null): DraftBlockEditState {
+        if (editedAt != null && (revision ?: Double.NEGATIVE_INFINITY) < editedAt) return this
+        val changed = current != saved || revision != editedAt
+        return copy(saved = current,
+            text = if (text == saved || (changed && legacyPending == text)) current else text,
+            editedAt = revision, legacyPending = if (changed) null else legacyPending)
+    }
+    fun beginSave(): DraftBlockEditState = copy(legacyPending = null)
+    fun confirmLegacy(submitted: String, baseline: DraftBlockEditState): DraftBlockEditState {
+        if (text != submitted) return this
+        return if (saved != baseline.saved || editedAt != baseline.editedAt) copy(text = saved, legacyPending = null)
+        else copy(legacyPending = submitted)
+    }
+    fun confirm(submitted: String, receipt: DraftBlockCardData): DraftBlockEditState {
+        val next = if (receipt.editedAt != null && editedAt == receipt.editedAt && saved != receipt.text) this
+            else observe(receipt.text, receipt.editedAt)
+        return next.copy(text = if (text == submitted) next.saved else next.text, legacyPending = null)
+    }
+    fun cancel(): DraftBlockEditState = copy(text = saved, legacyPending = null)
+}
+
+@Serializable
 data class Message(
     val id: String,
     val role: Role,
@@ -243,6 +300,7 @@ data class Message(
     val turnTerminal: Boolean? = null,
     val computerNeeded: Boolean? = null,
     val kenDecision: String? = null,
+    val draftBlock: DraftBlockCardData? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
     enum class Kind { TEXT, OPTIONS, ACTIVITY, SCREEN, DIGEST, COMPACTION, UNKNOWN }

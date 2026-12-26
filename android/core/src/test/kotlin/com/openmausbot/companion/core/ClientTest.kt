@@ -4,6 +4,7 @@ package com.openmausbot.companion.core
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -34,6 +35,112 @@ class ClientTest {
     @AfterTest
     fun tearDown() {
         server.shutdown()
+    }
+
+    @Test
+    fun draftBlockSaveUsesScopedChatEndpoint() = runBlocking {
+        server.enqueue(json("""{"ok":true}"""))
+        val oldReceipt = client.saveDraftBlock("t1", "m1", "Bản nháp mới\nسلام")
+        assertEquals(true, oldReceipt.ok)
+        assertEquals(null, oldReceipt.draftBlock)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/draft-block", request.path)
+        val body = CompanionJson.decodeFromString<Map<String, String>>(request.body.readUtf8())
+        assertEquals(mapOf("threadId" to "t1", "messageId" to "m1", "text" to "Bản nháp mới\nسلام"), body)
+    }
+
+    @Test
+    fun draftBlockAuthoritativeReceiptAndRevokedSession() = runBlocking {
+        server.enqueue(json("""{"ok":true,"draftBlock":{"botId":"b1","text":"Server redacted","editedAt":45}}"""))
+        val receipt = client.saveDraftBlock("t", "m", "Original")
+        assertEquals("Server redacted", receipt.draftBlock?.text)
+        server.enqueue(json("""{"error":"Unauthorized"}""", 401))
+        val failure = runCatching { client.saveDraftBlock("t", "m", "Original") }.exceptionOrNull()
+        assertEquals(true, (failure as? APIError)?.isUnauthorized)
+    }
+
+    @Test
+    fun draftBlockWireAndUtf16Bounds() {
+        val message = CompanionJson.decodeFromString<Message>("""{"id":"m1","role":"bot","kind":"text","at":1,"text":"Article","draftBlock":{"botId":"b1","title":"Article","text":"First draft","editedAt":42}}""")
+        assertEquals("First draft", message.draftBlock?.text)
+        assertEquals(42.0, message.draftBlock?.editedAt)
+        val block = requireNotNull(message.draftBlock)
+        assertEquals(true, block.editable("b1", true))
+        assertEquals(false, block.editable(null, true))
+        assertEquals(false, block.editable("another", true))
+        assertEquals(false, block.editable("b1", false))
+        val legacy = CompanionJson.decodeFromString<Message>("""{"id":"m1","role":"bot","kind":"text","at":1,"text":"Article"}""")
+        assertEquals(null, legacy.draftBlock)
+        assertEquals(false, DraftBlockCardData.accepts(" \n"))
+        assertEquals(false, DraftBlockCardData.accepts("\uFEFF\u00A0"))
+        assertEquals(true, DraftBlockCardData.accepts("\u0085"))
+        assertEquals(true, DraftBlockCardData.accepts("😀".repeat(50_000)))
+        assertEquals(false, DraftBlockCardData.accepts("😀".repeat(50_001)))
+    }
+
+    @Test
+    fun draftBlockEditStateFollowsCleanUpdatesAndKeepsDirtyEdits() {
+        var edit = DraftBlockEditState("First").observe("Desktop revision")
+        assertEquals("Desktop revision", edit.text)
+        edit = edit.copy(text = "My unsaved revision").observe("Another desktop revision")
+        assertEquals("My unsaved revision", edit.text)
+        edit = edit.cancel()
+        assertEquals("Another desktop revision", edit.text)
+        edit = edit.copy(text = "Saved on phone").observe("Saved on phone")
+        assertEquals(edit.saved, edit.text)
+    }
+
+    @Test
+    fun draftBlockReceiptClearsSubmittedRedactedTextButNeverNewerPatch() {
+        var edit = DraftBlockEditState("old", "Submitted value", 10.0)
+        edit = edit.confirm("Submitted value", DraftBlockCardData("b1", text = "Server redacted", editedAt = 20.0))
+        assertEquals("Server redacted", edit.saved)
+        assertEquals(edit.saved, edit.text)
+        edit = edit.observe("old", 10.0)
+        assertEquals("Server redacted", edit.text)
+        edit = edit.copy(text = "Another submit").observe("Newer desktop patch", 30.0)
+            .confirm("Another submit", DraftBlockCardData("b1", text = "Older redacted response", editedAt = 25.0))
+        assertEquals("Newer desktop patch", edit.saved)
+        assertEquals(edit.saved, edit.text)
+        edit = edit.copy(text = "Different unsaved edit")
+            .confirm("Prior submit", DraftBlockCardData("b1", text = "Saved elsewhere", editedAt = 31.0))
+        assertEquals("Different unsaved edit", edit.text)
+    }
+
+    @Test
+    fun draftBlockLegacyAcknowledgementWaitsForPatchAndDoesNotClearNewEdits() {
+        var edit = DraftBlockEditState("Old", "Submitted", 10.0)
+        edit = edit.confirmLegacy("Submitted", edit)
+        assertEquals("Submitted", edit.text)
+        edit = edit.observe("Older replay", 9.0)
+        assertEquals("Submitted", edit.text)
+        edit = edit.observe("Redacted committed", 11.0)
+        assertEquals("Redacted committed", edit.text)
+
+        edit = edit.copy(text = "Next submitted")
+        val baseline = edit
+        edit = edit.observe("Redacted before HTTP reply", 12.0).confirmLegacy("Next submitted", baseline)
+        assertEquals("Redacted before HTTP reply", edit.text)
+
+        edit = edit.copy(text = "Third submitted")
+        edit = edit.confirmLegacy("Third submitted", edit).copy(text = "New unsaved edit")
+            .observe("Third redacted", 13.0)
+        assertEquals("New unsaved edit", edit.text)
+    }
+
+    @Test
+    fun draftBlockRequestCannotCrossAccountOrConnectionEpoch() {
+        val scope = DraftBlockRequestScope("paired-A", 10)
+        assertEquals(true, scope.authorizes(scope))
+        assertEquals(false, scope.authorizes(DraftBlockRequestScope("paired-B", 10)))
+        assertEquals(false, scope.authorizes(DraftBlockRequestScope("paired-A", 11)))
+        val unpaired = DraftBlockRequestScope(null, 10)
+        assertEquals(false, unpaired.authorizes(unpaired))
+        val editor = DraftBlockEditorIdentity("paired-A", 1)
+        assertEquals(editor, DraftBlockEditorIdentity("paired-A", 1))
+        assertEquals(false, editor == DraftBlockEditorIdentity("paired-A", 2))
+        assertEquals(false, editor == DraftBlockEditorIdentity("paired-B", 1))
     }
 
     @Test

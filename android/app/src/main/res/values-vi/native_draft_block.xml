@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">Bản nháp</string>
+    <string name="draft_block_edited">Đã sửa</string>
+    <string name="draft_block_use">Dùng trong tin nhắn</string>
+    <string name="draft_block_save_failed">Không lưu được bản nháp.</string>
+</resources>

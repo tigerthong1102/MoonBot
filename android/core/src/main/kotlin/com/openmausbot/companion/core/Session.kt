@@ -123,6 +123,8 @@ class Session(
     @Volatile var questionConsent: QuestionConsent? = null
     private val _clientEpoch = MutableStateFlow(0L)
     val clientEpoch = _clientEpoch.asStateFlow()
+    private val _draftBlockEditorGeneration = MutableStateFlow(0L)
+    val draftBlockEditorGeneration = _draftBlockEditorGeneration.asStateFlow()
     private var client: CompanionClient? = null
         set(value) {
             if (field !== value) {
@@ -636,6 +638,7 @@ class Session(
     }
 
     private fun stopActiveRuntimeLocked() {
+        _draftBlockEditorGeneration.value++
         _loadingWork.value = emptyList()
         attachmentDownloads.clear()
         streamGeneration += 1
@@ -2084,6 +2087,15 @@ class Session(
     suspend fun react(to: Message, inThreadId: String, emoji: String) {
         requestCurrent(apply = { message -> _state.update { it.apply(Frame.MessagePatch(inThreadId, message)) } }) {
             it.toggleReaction(inThreadId, to.id, emoji)
+        }
+    }
+
+    suspend fun saveDraftBlock(threadId: String, messageId: String, text: String, scope: DraftBlockRequestScope): DraftBlockSaveReceipt? {
+        if (!scope.authorizes(DraftBlockRequestScope(_connection.value?.id, _clientEpoch.value)) ||
+            _connection.value?.isMobileAccount == true ||
+            _status.value != Status.Live || !DraftBlockCardData.accepts(text)) return null
+        return requestCurrent(quietly = true) {
+            it.saveDraftBlock(threadId, messageId, text)
         }
     }
 

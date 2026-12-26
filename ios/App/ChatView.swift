@@ -263,7 +263,12 @@ struct ChatView: View {
                                         message: message,
                                         endsRun: endsRun(at: index, in: transcript),
                                         openLink: openLink,
-                                        openThread: openThread
+                                        openThread: openThread,
+                                        useDraftText: (dictation.isListening || dictation.isStarting) ? nil : { text in
+                                            guard !dictation.isListening, !dictation.isStarting else { return }
+                                            replaceComposerText(draft.isEmpty ? text : draft + "\n\n" + text)
+                                            composerFocused = true
+                                        }
                                     )
                                 case let .activityRun(items):
                                     ActivityRunChip(items: items, openThread: openThread)
@@ -1740,6 +1745,7 @@ struct MessageRow: View {
     var endsRun = true
     let openLink: (URL, Message) -> OpenURLAction.Result
     var openThread: ((ThreadRef) -> Void)? = nil
+    var useDraftText: ((String) -> Void)? = nil
     @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
     @State private var editingText = ""
@@ -1854,7 +1860,20 @@ struct MessageRow: View {
     private var content: some View {
         switch message.kind {
         case .text:
-            TextBubble(message: message, chat: chat, tailed: endsRun, openLink: openLink)
+            if message.role == .bot, let block = message.draftBlock {
+                let directBotId: String? = {
+                    if case let .bot(bot) = chat { return bot.id }
+                    return nil
+                }()
+                let canEdit = block.editable(by: directBotId, pairedAndLive: session.canSaveDraftBlock)
+                let scope = DraftBlockRequestScope(connectionID: session.connection?.id, revision: session.clientRevision)
+                NativeDraftBlockCard(block: block, canEdit: canEdit, useText: canEdit ? useDraftText : nil) { text in
+                    try await session.saveDraftBlock(threadId: chat.threadId, messageId: message.id, text: text, scope: scope)
+                }
+                .id(session.draftBlockEditorIdentity)
+            } else {
+                TextBubble(message: message, chat: chat, tailed: endsRun, openLink: openLink)
+            }
         case .options:
             CardView(chat: chat, message: message)
         case .secret:

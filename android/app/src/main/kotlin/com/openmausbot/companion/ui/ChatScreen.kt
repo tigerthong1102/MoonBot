@@ -847,6 +847,11 @@ private fun LoadedChat(
                                     openLink = ::openLink,
                                     openAttachment = ::openAttachment,
                                     openThread = ::openThread,
+                                    useDraftText = if (dictationLocked) null else { text ->
+                                        val prior = composer.text
+                                        composer.onTypedChange(if (prior.isEmpty()) text else prior + "\n\n" + text)
+                                        publishFrom(composer)
+                                    },
                                 )
                                 is TranscriptRow.ActivityRun -> ActivityRunChip(message.items, ::openThread)
                                 is TranscriptRow.AssistantTurn -> AssistantTurnChip(
@@ -865,6 +870,11 @@ private fun LoadedChat(
                                     openLink = ::openLink,
                                     openAttachment = ::openAttachment,
                                     openThread = ::openThread,
+                                    useDraftText = if (dictationLocked) null else { text ->
+                                        val prior = composer.text
+                                        composer.onTypedChange(if (prior.isEmpty()) text else prior + "\n\n" + text)
+                                        publishFrom(composer)
+                                    },
                                 )
                             }
                         }

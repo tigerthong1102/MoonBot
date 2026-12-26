@@ -117,6 +117,7 @@ fun MessageRow(
     /** Open one exact user attachment through the authenticated computer route. */
     openAttachment: ((DisplayedMessageAttachment, Message, DownloadedFile?) -> Unit)? = null,
     openThread: ((ThreadRef) -> Unit)? = null,
+    useDraftText: ((String) -> Unit)? = null,
 ) {
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
@@ -152,15 +153,34 @@ fun MessageRow(
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            MessageContent(
-                chat = chat,
-                message = message,
-                endsRun = endsRun,
-                haptics = haptics,
-                openLink = openLink,
-                openAttachment = openAttachment,
-                openThread = openThread,
-            )
+            val draft = message.draftBlock
+            val status by session.status.collectAsState()
+            val epoch by session.clientEpoch.collectAsState()
+            if (message.role == Message.Role.BOT && message.kind == Message.Kind.TEXT && draft != null) {
+                val canEdit = draft.editable(bot?.id, connection != null && desktopControls &&
+                    status == com.openmausbot.companion.core.Session.Status.Live)
+                val scope = com.openmausbot.companion.core.DraftBlockRequestScope(connection?.id, epoch)
+                val generation by session.draftBlockEditorGeneration.collectAsState()
+                val identity = com.openmausbot.companion.core.DraftBlockEditorIdentity(scope.connectionId, generation)
+                androidx.compose.runtime.key(identity, chat.threadId, message.id) {
+                    NativeDraftBlockCard(
+                        block = draft,
+                        canEdit = canEdit,
+                        useText = if (canEdit) useDraftText else null,
+                        save = { session.saveDraftBlock(chat.threadId, message.id, it, scope) },
+                    )
+                }
+            } else {
+                MessageContent(
+                    chat = chat,
+                    message = message,
+                    endsRun = endsRun,
+                    haptics = haptics,
+                    openLink = openLink,
+                    openAttachment = openAttachment,
+                    openThread = openThread,
+                )
+            }
 
             if (connection?.isMobileAccount == true && message.needsComputerHelp(stringResource(R.string.mobile_computer_needed))) {
                 ComputerHelp(message.id)

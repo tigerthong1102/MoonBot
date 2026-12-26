@@ -1,3 +1,4 @@
+import { checkBusinessOffer, reportSuggestions, type BusinessOfferHost } from "../business-offer.ts";
 import type { IncomingMessage } from "node:http";
 import { routineForViewer, routineRunVisible, routineVisible, type VisibleSet } from "../bot-visibility.ts";
 import { standInAmong } from "../host/stand-in-guard.ts";
@@ -23,6 +24,7 @@ interface CloudRoutineAuthors extends RoutineAuthors {
 }
 
 export interface RoutineRouteDeps {
+  businessOffers?: BusinessOfferHost;
   routines(): RoutineManager;
   visibleFor(auth: RequestAuth): VisibleSet;
   hiddenRoutineTarget(body: unknown, visible: VisibleSet): string | null;
@@ -55,6 +57,18 @@ export function createRoutineRoutes(deps: RoutineRouteDeps): RouteHandler {
   return async ({ req, res, url, path, method, auth, json, readBody }: RouteContext) => {
     const visible = deps.visibleFor(auth);
     const routines = deps.routines();
+    if (path === "/api/routines" && method === "GET" && url.searchParams.has("reportBot")) {
+      const bot = url.searchParams.get("reportBot") ?? "";
+      const allowed = () => !deps.cloudTeam && deps.ownerOrAdmin(auth) && deps.visibleFor(auth).bot(bot);
+      if (!bot || !allowed()) return json(res, 403, { error: "Unavailable" });
+      const owner = auth.kind === "session" ? auth.session.id : "local";
+      const offers = await reportSuggestions(bot, owner, deps.businessOffers).catch(() => []);
+      if (!allowed()) return json(res, 403, { error: "Unavailable" });
+      return json(res, 200, { offers: offers.filter(offer => !routines.listRoutines().some(item =>
+        item.botId === bot && item.businessReport?.template === offer.template &&
+        item.access === (offer.source === "Google Calendar" ? "read-calendar" : offer.source === "Gmail" ? "read-gmail" : "read-outlook") &&
+        routineVisible(item, deps.visibleFor(auth)))) });
+    }
     if (path === "/api/routines" && method === "GET") {
       return json(res, 200, {
         routines: routines.listRoutines().filter((routine) => routineVisible(routine, visible)).map((routine) => routineForViewer(routine, visible)),
@@ -74,8 +88,23 @@ export function createRoutineRoutes(deps: RoutineRouteDeps): RouteHandler {
       const body = await readBody(req as IncomingMessage);
       const refused = routineBodyRefusal(body);
       if (refused) return json(res, refused.status, { error: refused.error });
+      let report: Routine["businessReport"];
+      if (body && typeof body === "object" && "fromBusinessOffer" in body && body.fromBusinessOffer === true) {
+        const owner = auth.kind === "session" ? auth.session.id : "local";
+        const offer = !deps.cloudTeam && deps.ownerOrAdmin(auth) &&
+          await checkBusinessOffer(body, owner, deps.businessOffers).catch(() => undefined);
+        if (!offer || !deps.ownerOrAdmin(auth)) return json(res, 400, { code: "business_offer_invalid", error: "Invalid business template suggestion" });
+        const refusal = routineBodyRefusal(body);
+        if (refusal) return json(res, refusal.status, { error: refusal.error });
+        const current = deps.visibleFor(auth);
+        if (deps.moveFrozen() || deps.hiddenRoutineTarget(body, current)) return json(res, 409, { code: "business_offer_invalid", error: "Unavailable" });
+        if (routines.listRoutines().some(item => routineVisible(item, current) && offer.matches(item))) {
+          return json(res, 409, { code: "business_offer_exists", error: "This report is already scheduled." });
+        }
+        report = offer.businessReport;
+      }
       const writer = auth.kind === "session" ? deps.actorKey(auth) : deps.cloudNobodyKey;
-      const routine = deps.withRoutineWriter(writer, () => routines.create(deps.teamRoutines.justMe(auth, body) as never));
+      const routine = deps.withRoutineWriter(writer, () => routines.create(deps.teamRoutines.justMe(auth, body) as never, undefined, report));
       if (deps.cloudRoutineAuthors && deps.cloudOwnerSession(auth)) deps.cloudRoutineAuthors.record(routine.id, routine);
       deps.cloudRoutineAuthors?.wrote(routine.id, writer);
       if (deps.ownerOrAdmin(auth)) deps.phonesRoutineAuthors?.record(routine.id, routine);

@@ -176,6 +176,15 @@ export function Composer(props: ComposerProps) {
             />
           </div>
         )}
+        {suggestion.completion && (
+          <button type="button" data-prompt-completion="" aria-describedby={SUGGESTION_HINT_ID}
+            className="pointer-events-auto mb-1 flex w-full min-w-0 items-center gap-2 rounded-lg bg-raised px-3 py-2 text-start text-[13px] text-ink-secondary hover:bg-raised-hover"
+            onMouseDown={event => event.preventDefault()} onClick={suggestion.accept}>
+            <span dir="auto" className="min-w-0 flex-1 break-words"><span className="font-medium text-ink">{text}</span>{suggestion.completion.slice(text.length)}</span>
+            <kbd aria-hidden="true" className="shrink-0 rounded border border-hairline/50 px-1.5 text-[11px]">{t("composer.suggestion.key")}</kbd>
+            <span className="sr-only" id={SUGGESTION_HINT_ID}>{t("composer.suggestion.hint")}</span>
+          </button>
+        )}
         <PointedChips threadId={threadId} onPictureRemoved={(name) => { const picture = attachments.find((attachment) => "name" in attachment && attachment.name === name); if (picture) removeAttachment(picture.id); }} />{!group && bot && <SetupRequestChip bot={bot} threadId={threadId} />}
         {!locked && <ComposerSourceLines key={draftId} draftId={draftId} threadId={threadId} messages={group ? group.messages : bot ? visibleMessages(bot) : []} attach={a => editAttachments(current => [...current, a])} />}
         {!web && draftAttachments}
@@ -338,7 +347,7 @@ export function Composer(props: ComposerProps) {
           // Not disabled during an upload: a disabled element drops keyboard focus for good. send() refuses while one
           // is pending.
           disabled={blocking || locked}
-          aria-busy={bot?.awaitingThreadSnapshot || undefined} aria-describedby={suggestion.text ? SUGGESTION_HINT_ID : undefined}
+          aria-busy={bot?.awaitingThreadSnapshot || undefined} aria-describedby={suggestion.text || suggestion.completion ? SUGGESTION_HINT_ID : undefined}
           placeholder={suggestion.text ?? composerPlaceholder({
             simple: !advanced, approval: blocking, attaching: attachmentPending, listening: recording,
             replying: Boolean(replyTo), busy, canSteer: steersNow, queued: pendingCount > 0, busyName, sendLabel, group, members: members ?? [],

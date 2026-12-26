@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var eraseHistory: (() async -> Void)?
     @State private var showingEraseConfirmation = false
     @State private var erasing = false
+    @State private var showingPrivacy = false
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.defaultValue.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
@@ -187,9 +188,7 @@ struct SettingsView: View {
             }
 
             Section {
-                NavigationLink {
-                    PrivacySettingsView()
-                } label: {
+                Button { showingPrivacy = true } label: {
                     Label { ProductPrivacyCopy.title } icon: {
                         SettingsIcon(symbol: "hand.raised.fill", color: .blue)
                     }
@@ -234,6 +233,16 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showingPrivacy) {
+            NavigationStack {
+                PrivacySettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showingPrivacy = false }
+                        }
+                    }
+            }
+        }
     }
 
     private var statusText: Text { session.status.settingsText }

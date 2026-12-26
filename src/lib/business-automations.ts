@@ -1,5 +1,6 @@
+import { normalizeCronSchedule } from "../../shared/routine-schedule";
 import type { RoutineInput } from "./routines";
-import { intlLocale, t } from "./i18n";
+import { activeLocale, intlLocale, isolateLtr, t } from "./i18n";
 
 export const businessTemplates = ["receivables", "meetings", "invoices"] as const;
 export type BusinessTemplate = typeof businessTemplates[number];
@@ -18,16 +19,24 @@ export interface BlueprintFields {
   days: 1 | 7 | 30;
 }
 
+export function reportPeriod(key: "blueprint.days" | `blueprint.prompt.${BusinessTemplate}`, days: BlueprintFields["days"], source?: BusinessSource): string {
+  const text = t(key, source ? { source, days } : { days });
+  return activeLocale() === "en" && days === 1 ? text.replace(/\b1 days\b/u, "1 day") : text;
+}
+
 export function buildBusinessRoutine(fields: BlueprintFields, botId: string, resultsThreadId?: string | null): RoutineInput {
   const { template, source, recurrence, time, timeZone, days } = fields;
   const clock = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
   if (!clock || !Object.hasOwn(weekdayPresets, recurrence) || ![1, 7, 30].includes(days) ||
-      !botId || !(templateSources[template] as readonly string[]).includes(source)) throw new Error(t("blueprint.invalid"));
-  try { new Intl.DateTimeFormat(undefined, { timeZone }).format(0); } catch { throw new Error(t("blueprint.invalid")); }
+      !botId || !Object.hasOwn(templateSources, template) || !(templateSources[template] as readonly string[]).includes(source)) throw new Error(t("blueprint.invalid"));
+  let schedule;
+  try {
+    schedule = normalizeCronSchedule({ type: "cron", expression: `${Number(clock[2])} ${Number(clock[1])} * * ${weekdayPresets[recurrence]}`, timeZone });
+  } catch { throw new Error(t("blueprint.invalid")); }
   return {
     botId, resultsThreadId, enabled: false, name: t(`blueprint.${template}`),
-    prompt: t(`blueprint.prompt.${template}`, { source, days }), access: access[source],
-    schedule: { type: "cron", expression: `${Number(clock[2])} ${Number(clock[1])} * * ${weekdayPresets[recurrence]}`, timeZone },
+    prompt: reportPeriod(`blueprint.prompt.${template}`, days, source), access: access[source],
+    schedule,
   };
 }
 
@@ -40,9 +49,9 @@ const sampleMeetings = [{ id: "CAL-001", daysAhead: 0, time: "09:00" }, { id: "C
 
 export function businessDemo({ template, days }: BlueprintFields): string[] {
   if (template === "meetings") return sampleMeetings.filter(row => row.daysAhead < days)
-    .map(row => t("blueprint.demoMeeting", { id: row.id, day: row.daysAhead + 1, time: row.time }));
+    .map(row => t("blueprint.demoMeeting", { id: isolateLtr(row.id), day: row.daysAhead + 1, time: isolateLtr(row.time) }));
   const money = new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "VND" });
   return sampleInvoices.filter(row => row.daysAgo < days && (template === "invoices" || row.billed > row.paid))
     .map(row => t(template === "receivables" ? "blueprint.demoBalance" : "blueprint.demoInvoice",
-      { id: row.id, amount: money.format(template === "receivables" ? row.billed - row.paid : row.billed) }));
+      { id: isolateLtr(row.id), amount: money.format(template === "receivables" ? row.billed - row.paid : row.billed) }));
 }

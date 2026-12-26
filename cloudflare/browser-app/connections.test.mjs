@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync} from "node:fs";
 import {randomBytes} from "node:crypto";
+import {sqlite} from "./sqlite.mjs";
 import {connectorRoute} from "./connections.mjs";
 
-function fixture(t) {
+function fixture(t,reports) {
   const env={WEB_SECRET:randomBytes(32).toString("base64")};
   const db=new DatabaseSync(":memory:");
   const storage={sql:{exec:(q,...args)=>({toArray:()=>db.prepare(q).all(...args)})}};
@@ -42,7 +43,7 @@ function fixture(t) {
   async function run(path,body,method=body?"POST":"GET",session="a"){
     const headers={"x-app-session":session,cookie:[...cookies.values()].join("; ")};
     const request=new Request("https://app.startupbot.ai/api/connectors/"+path,{headers,method,...(body ? {body:JSON.stringify(body)} : {})});
-    const res=await connectorRoute(request,env,"a".repeat(64),storage,async()=>JSON.stringify({tool:"GMAIL_LIST",arguments:{limit:2}}));
+    const res=await connectorRoute(request,env,"a".repeat(64),storage,async()=>JSON.stringify({tool:"GMAIL_LIST",arguments:{limit:2}}),reports);
     for(const cookie of res.headers.getSetCookie()){
       assert.match(cookie,/Secure; HttpOnly; SameSite=Strict/);
       assert.ok(!cookie.includes("uak_very_private"));
@@ -123,4 +124,49 @@ test("Gmail analysis uses the exact difference from one response, without leakin
   assert.equal(gmailCounts({messagesTotal:0,threadsTotal:0}).messagesMinusThreads,0);
   for(const missing of [null,undefined,-1,Infinity,1.1,"12",{},Number.MAX_SAFE_INTEGER+1])
     assert.deepEqual(gmailCounts({messagesTotal:missing,threadsTotal:9}),{threadsTotal:9});
+});
+
+test("Business reports require the correct session and fresh account, never call tools or a model",async t=>{
+  const db=sqlite();
+  t.after(()=>db.close());
+  const workspace=db.start("a".repeat(64));
+  const {run,login,log,revoke}=fixture(t,workspace.reports);
+  const handle=async (path,method="GET",body={})=>workspace.handle(new URL("/api/"+path,"https://app.startupbot.ai"),method,body,()=>assert.fail());
+  const [bot]=(await (await handle("bots")).json()).bots;
+  const query="reports?reportBot="+bot.id;
+  assert.deepEqual((await run(query)).offers,[]);
+  await login();
+  const {offers}=await run(query);
+  assert.deepEqual(offers.map(o=>o.template),["receivables","invoices"]);
+  assert.doesNotMatch(JSON.stringify(offers),/own|Inbox|user1/);
+  const request={name:"  New invoices ",prompt:" Review. ",enabled:false,access:"read-gmail",botId:bot.id,
+    fromBusinessOffer:true,businessReport:{template:"invoices",days:7},businessOfferKey:offers[1].key,
+    schedule:{type:"cron",expression:"0 8 * * 1-5",timeZone:"Asia/Ho_Chi_Minh"},resultsThreadId:bot.threadId};
+  assert.equal((await handle("routines","POST",request)).status,400);
+  assert.equal((await run("reports",request,"POST","other")).status,400);
+  for(const invalid of [{enabled:true},{resultsThreadId:"elsewhere"},{access:"read-outlook"},{businessOfferKey:offers[0].key},
+     {schedule:{...request.schedule,expression:"* * * * *"}},{schedule:{...request.schedule,timeZone:"Invented/Zone"}},
+     {businessReport:{template:"invoices",days:5}},{tool:"send"}])
+    assert.equal((await run("reports",{...request,...invalid})).status,400);
+  const both=await Promise.all([run("reports",request),run("reports",{...request,name:"Hóa đơn",prompt:"Kiểm tra."})]);
+  assert.deepEqual(both.map(r=>r.status).sort(),[201,409]);
+  assert.deepEqual((await run(query)).offers.map(o=>o.template),["receivables"]);
+  const [one]=(await (await handle("routines")).json()).routines;
+  assert.equal(one.enabled,false);
+  assert.equal(one.prompt,one.prompt.trim());
+  assert.equal(one.resultsThreadId,bot.threadId);
+  assert.ok(!("businessOfferKey" in one));
+  const replacement={gmail:{connected:true,accounts:[{id:"new",status:"ACTIVE"}]}};
+  const later={...request,resultsThreadId:null};
+  assert.equal((await workspace.reports({botId:bot.id,services:replacement,input:later})).status,400);
+  assert.equal((await handle("bots/"+bot.id,"PATCH",{connectorScopes:{apps:{outlook:"read"}}})).status,200);
+  assert.equal((await run("reports",later)).status,400);
+  assert.equal((await handle("bots/"+bot.id,"PATCH",{connectorScopes:{apps:{gmail:"read"}}})).status,200);
+  assert.equal((await run("reports",later)).status,201);
+  revoke();
+  assert.equal((await run("reports",later)).status,400);
+  assert.equal(log.some(x=>/tools|execute/.test(x.path)),false);
+  assert.equal((await handle("routines/"+one.id,"DELETE")).status,200);
+  assert.equal((await handle("routines/"+one.id,"DELETE")).status,404);
+  assert.equal((await (await handle("routines")).json()).routines.length,1);
 });

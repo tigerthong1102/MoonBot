@@ -2,7 +2,7 @@
 export type { RoutineManagerOptions } from "./routine-manager-options.ts";
 import { RoutineEmailDeliveries } from "./routine-email-deliveries.ts";
 import type { ReportDelivery } from "../shared/report-delivery.ts";
-import type { RoutineBlock } from "../shared/routines.ts";
+import type { RoutineBlock, Routine as WireRoutine } from "../shared/routines.ts";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -63,7 +63,7 @@ export type RoutineRunOn = "maus" | "cloud";
 export type RoutineTarget = "bot" | "room-goal";
 export type RoutineGoalStatus = Exclude<GroupGoalRunStatus, "working">;
 
-export interface Routine extends RoutineTroubleCode {
+export interface Routine extends RoutineTroubleCode, Pick<WireRoutine, "businessReport"> {
   id: string;
   twinAssignment?: import("../shared/twin-routine.ts").TwinRoutineAssignment;
   name: string;
@@ -429,7 +429,7 @@ export class RoutineManager {
     this.options.beforeHandoffRoutineCommit?.(request, [...this.routines, ...this.unloadedRoutines], this.runs);
   }
 
-  create(input: RoutineInput, request?: RoutineRequestCommitFor<"create"> & { delegatedFromMessageId?: string }): Routine {
+  create(input: RoutineInput, request?: RoutineRequestCommitFor<"create"> & { delegatedFromMessageId?: string }, businessReport?: Routine["businessReport"]): Routine {
     this.assertWritable();
     if (request) {
       const receipt = this.matchingRoutineRequestReceipt(request);
@@ -452,6 +452,7 @@ export class RoutineManager {
     const routine: Routine = {
       id: randomUUID(),
       ...clean,
+      ...(businessReport ? { businessReport } : {}),
       ...(request ? { useLentComputer: undefined } : {}),
       // Only a confirmed chat card supplies `request`: the calendar API cannot pick an arbitrary transcript.
       sourceThreadId: request?.threadId,
@@ -532,6 +533,7 @@ export class RoutineManager {
     let stopped: ReturnType<typeof cancelUnfinishedRuns> | undefined, clearedLent: RoutineRun[] = [];
     this.commitMutation(() => {
       if (routine.botId !== clean.botId || routine.target !== clean.target) delete routine.lastReportedThreadId;
+      if (routine.botId !== clean.botId || routine.access !== clean.access || routine.prompt !== clean.prompt || clean.target !== "bot" || destination.resultsThreadId !== routine.resultsThreadId) delete routine.businessReport;
       Object.assign(routine, clean, {
         resultsThreadId: destination.resultsThreadId,
         nextRunAt,

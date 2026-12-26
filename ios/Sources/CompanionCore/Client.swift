@@ -1578,6 +1578,18 @@ public struct CompanionClient: Sendable {
         try await send(try makeRequest("GET", "/api/tts/voices"), as: VoiceListResponse.self).voices
     }
 
+    public func reportOffers(bot: String) async throws -> [BusinessReportOffer] {
+        guard Self.validRouteID(bot), token?.hasPrefix("sb_mobile_") != true else { throw APIError.badURL }
+        let request = try makeRequest("GET", "/api/routines", query: [URLQueryItem(name: "reportBot", value: bot)])
+        return try await send(request, as: ReportOffersResponse.self).offers.filter { $0.access != nil }
+    }
+
+    public func saveReport(_ draft: BusinessReportDraft) async throws -> Routine {
+        guard token?.hasPrefix("sb_mobile_") != true else { throw APIError.badURL }
+        let request = try makeRequest("POST", "/api/routines", body: draft.body())
+        return try await send(request, as: RoutineResponse.self).routine
+    }
+
     public func routines() async throws -> (routines: [Routine], runs: [RoutineRun]) {
         let response = try await send(try makeRequest("GET", "/api/routines"), as: RoutinesResponse.self)
         return (response.routines, response.runs)

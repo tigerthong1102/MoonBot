@@ -2,6 +2,7 @@
   "imessage.prepare": "메시지에서 iMessage 설정과 수신자가 한 명인 빈 대화를 열어 두세요. 두 번호 모두 +와 국가 코드를 포함해 입력하세요.",
   "imessage.existing": "이미 대화가 있습니다. 메시지에서 전송 상태를 확인하고 최근 채팅을 여세요.",
   "imessage.accessReady": "메시지에 접근할 수 있습니다. 메시지 내용은 읽지 않았습니다.",
+  "line.proofMissing": "StartupBot에 일치하는 코드가 도착하지 않았습니다. 전송됨 표시만으로는 페어링이 확인되지 않습니다. 발신 번호 또는 이메일과 봇 번호를 확인한 후 메시지를 다시 보내지 말고 인증을 다시 시도하세요.",
   "line.accepted": "Photon이 마지막 답장을 접수했습니다. 전달은 확인되지 않았습니다.",
   "line.delivered": "Photon이 마지막 답장의 전달을 확인했습니다.",
   "imessage.lastSubmitted": "마지막 답장을 메시지 앱에 보냈습니다. 앱에서 전달 상태를 확인하세요.",

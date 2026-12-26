@@ -2,6 +2,7 @@
   "imessage.prepare": "Dans Messages, laissez ouverts les réglages iMessage et une conversation vide avec un seul destinataire. Saisissez les deux numéros avec + et l’indicatif du pays.",
   "imessage.existing": "Une conversation existe déjà. Vérifiez la remise dans Messages et affichez les discussions récentes.",
   "imessage.accessReady": "Messages est accessible. Aucun contenu de message n’a été lu.",
+  "line.proofMissing": "StartupBot n’a pas encore reçu le bon code. La mention « Distribué » ne confirme pas le jumelage. Vérifiez le numéro ou l’adresse e-mail d’envoi et le numéro du bot, puis relancez la vérification sans renvoyer le message.",
   "line.accepted": "Photon a accepté la dernière réponse. Remise non confirmée.",
   "line.delivered": "Photon a confirmé la remise de la dernière réponse.",
   "imessage.lastSubmitted": "Dernière réponse transmise à Messages. Vérifiez la remise dans l’app.",

@@ -2,6 +2,7 @@
   "imessage.prepare": "在“信息”中保持 iMessage 设置和只有一位收件人的空白对话处于打开状态。输入两个号码，均以 + 和国家或地区代码开头。",
   "imessage.existing": "对话已存在。请在“信息”中确认送达状态，然后查看最近的聊天。",
   "imessage.accessReady": "可以访问“信息”。未读取任何信息内容。",
+  "line.proofMissing": "StartupBot 尚未收到匹配的验证码。“已送达”并不表示配对成功。请核对发送方号码或邮箱及机器人的号码，然后重新验证，无需重发信息。",
   "line.accepted": "Photon 已接受上一条回复。尚未确认送达。",
   "line.delivered": "Photon 已确认上一条回复送达。",
   "imessage.lastSubmitted": "上一条回复已提交给“信息”应用。请在该应用中查看送达状态。",

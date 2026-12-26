@@ -2,6 +2,7 @@
   "imessage.prepare": "Lass in Nachrichten die iMessage-Einstellungen und einen leeren Chat mit einer Person geöffnet. Gib beide Nummern mit + und Landesvorwahl ein.",
   "imessage.existing": "Es gibt bereits einen Chat. Prüfe die Zustellung in Nachrichten und öffne die letzten Chats.",
   "imessage.accessReady": "Zugriff möglich. Keine Nachrichteninhalte gelesen.",
+  "line.proofMissing": "StartupBot hat noch keinen passenden Code erhalten. „Zugestellt“ bestätigt keine Kopplung. Prüfe die Absendernummer oder E-Mail-Adresse und die Bot-Nummer. Prüfe den Code erneut, ohne ihn noch einmal zu senden.",
   "line.accepted": "Photon hat die letzte Antwort angenommen. Zustellung unbestätigt.",
   "line.delivered": "Photon hat die Zustellung der letzten Antwort bestätigt.",
   "imessage.lastSubmitted": "Letzte Antwort an Nachrichten übergeben. Prüfe dort die Zustellung.",

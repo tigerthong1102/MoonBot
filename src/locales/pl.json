@@ -2,6 +2,7 @@
   "imessage.prepare": "W Wiadomościach pozostaw otwarte ustawienia iMessage i pustą rozmowę z jednym odbiorcą. Wpisz oba numery ze znakiem + i numerem kierunkowym kraju.",
   "imessage.existing": "Rozmowa już istnieje. Sprawdź doręczenie w Wiadomościach i wyświetl ostatnie rozmowy.",
   "imessage.accessReady": "Dostęp jest możliwy. Nie odczytano treści wiadomości.",
+  "line.proofMissing": "StartupBot nie otrzymał jeszcze zgodnego kodu. Status „Dostarczono” nie potwierdza parowania. Sprawdź numer lub e-mail nadawcy i numer bota. Ponów weryfikację bez ponownego wysyłania wiadomości.",
   "line.accepted": "Photon przyjął ostatnią odpowiedź. Brak potwierdzenia dostarczenia.",
   "line.delivered": "Photon potwierdził dostarczenie ostatniej odpowiedzi.",
   "imessage.lastSubmitted": "Ostatnią odpowiedź przekazano do Wiadomości. Sprawdź tam dostarczenie.",

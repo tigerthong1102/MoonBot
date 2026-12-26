@@ -2,6 +2,7 @@
   "imessage.prepare": "In Messaggi, lascia aperte le impostazioni di iMessage e una chat vuota con un solo destinatario. Digita entrambi i numeri con + e prefisso internazionale.",
   "imessage.existing": "La conversazione esiste già. Controlla la consegna in Messaggi e mostra le chat recenti.",
   "imessage.accessReady": "Messaggi è accessibile. Nessun messaggio è stato letto.",
+  "line.proofMissing": "StartupBot non ha ancora ricevuto il codice corretto. «Consegnato» non conferma l’abbinamento. Controlla il numero o l’email del mittente e il numero del bot, poi verifica di nuovo senza reinviare il messaggio.",
   "line.accepted": "Photon ha accettato l’ultima risposta. Consegna non confermata.",
   "line.delivered": "Photon ha confermato la consegna dell’ultima risposta.",
   "imessage.lastSubmitted": "Ultima risposta inviata a Messaggi. Verifica lì la consegna.",

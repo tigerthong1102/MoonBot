@@ -1,6 +1,7 @@
 import { useId, useMemo, type RefObject } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import { normalizeIMessageAddress } from "../../shared/imessage";
+import { Select } from "./Select";
 import { SETTINGS_INPUT } from "./SettingsPrimitives";
 
 // ITU E.164 country calling codes. Regions on a shared numbering plan use its common prefix.
@@ -68,17 +69,22 @@ export function TextingPhoneField({ label, countryLabel, draft, onChange, disabl
   const id = useId(), locale = activeLocale();
   const options = useMemo(() => regionChoices(locale).map(choice =>
     <option key={choice.region} value={choice.region}>{choice.label}</option>), [locale]);
+  const terms = useMemo(() => {
+    const english = new Intl.DisplayNames("en", { type: "region" });
+    return new Map(regionChoices(locale).map(({ region }) => [region, [english.of(region) ?? region]]));
+  }, [locale]);
   const international = draft.value.trim().startsWith("+");
   return <div className="flex flex-col gap-1.5">
     <label htmlFor={id} className="font-medium">{label}</label>
-    <div className="flex min-w-0 items-center gap-2">
-      <select aria-label={countryLabel} dir="ltr" className={SETTINGS_INPUT + " max-w-[40%] truncate"} disabled={disabled}
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <Select aria-label={countryLabel} dir="ltr" className="max-w-[45%]" disabled={disabled}
+        search={{ label: countryLabel, empty: t("chat.find.noResults"), terms }}
         value={international ? "" : draft.region} onChange={e => onChange({ region: e.target.value, value: international ? "" : draft.value })}>
         {international && <option value="" disabled>{t("sms.international")}</option>}
         {options}
-      </select>
+      </Select>
       <input id={id} type="tel" inputMode="tel" dir="ltr" spellCheck={false} autoComplete="off" maxLength={40}
-        className={SETTINGS_INPUT + " min-w-0 flex-1 tabular-nums"} ref={inputRef} disabled={disabled} value={draft.value}
+        className={SETTINGS_INPUT + " min-w-0 flex-1 basis-32 tabular-nums"} ref={inputRef} disabled={disabled} value={draft.value}
         onChange={e => onChange({ ...draft, value: e.target.value })}
         onKeyDown={e => { if (e.key === "Enter" && onEnter) { e.preventDefault(); onEnter(); } }} />
     </div>

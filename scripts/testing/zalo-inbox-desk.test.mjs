@@ -85,7 +85,7 @@ it("pages concurrent inbox messages without leaking identifiers or duplicating t
 });
 
 it.each([true,"manual"])("flags a full shift in the owner inbox and respects automatic replies in mode %s",mode=>{
-  const row={endpoint:"shop",data:{roles:{},book:{shop:{automatic:true,products:[{name:"Cơm gà",price:45000},{name:"Gia vị",price:3000},{name:"Giá đỗ",price:2000}]},notes:[],orders:Array.from({length:1000},()=>({phase:"done",items:[]}))}}};
+  const row={endpoint:"shop",data:{roles:{},book:{shop:{automatic:true,products:[{name:"Cơm gà",price:45000},{name:"Gia vị",price:3000},{name:"Giá",price:1000},{name:"Giá đỗ",price:2000}]},notes:[],orders:Array.from({length:1000},()=>({phase:"done",items:[]}))}}};
   let ticket;
   const store={save:vi.fn(),enqueue:vi.fn(),publish:vi.fn(),cancelPending:vi.fn(),
     inbox:{find:()=>ticket,put:(_row,item)=>{ticket=item;}}};
@@ -109,7 +109,7 @@ it.each([true,"manual"])("flags a full shift in the owner inbox and respects aut
   send("Cho mình đặt 2 cơm gà tự lấy nhé?");
   expect(ticket.topic).toBe("capacity");
   const id=ticket.id;
-  for(const text of ["Cho mình đặt 2 gia vị tự lấy","1 giá đỗ giao 12 Gia Long","1 cơm gà giao 12 Gia Long","Cho mình đặt 2 cơm gà giao 12 Lê Lợi, phường Gia Định","Mình có thể đến lấy lúc 5 giờ không?"]){
+  for(const text of ["1 giá tự lấy","Cho mình đặt 2 gia vị tự lấy","1 giá đỗ giao 12 Gia Long","1 gia do giao 12 Gia Long","Cho minh dat 2 gia do tu lay","1 cơm gà giao 12 Gia Long","Cho mình đặt 2 cơm gà giao 12 Lê Lợi, phường Gia Định","Mình có thể đến lấy lúc 5 giờ không?"]){
     send(text);
     expect(ticket).toMatchObject({id,topic:"capacity",state:"open"});
   }
@@ -122,7 +122,9 @@ it.each([true,"manual"])("flags a full shift in the owner inbox and respects aut
   for(const text of ["Cảm ơn!","Dạ, cảm ơn shop!","Okay!","Dạ vâng.","👍"])send(text);
   expect(ticket.state).toBe("closed");
   for(const text of ["Giao đến 12 Lê Lợi giá thế nào ạ?","Nếu giao đến 12 Lê Lợi thì giá sao shop?",
-      "2 cơm gà giao 12 Gia Long giá thế nào?","2 com ga giao 12 Le Loi gia sao?", "Báo giá giúp mình?"]){
+      "2 cơm gà giao 12 Gia Long giá thế nào?","2 com ga giao 12 Le Loi gia sao?",
+      "1 gia do giao 12 Gia Long giá thế nào?","1 giá đỗ giao 12 Gia Long gia sao?",
+      "Giao đến 12 Lê Lợi giá bao nhiêu?","1 giá đỗ giao 12 Gia Long giá bao nhiêu?", "Báo giá giúp mình?"]){
     send(text);
     expect(ticket).toMatchObject({id,topic:"price"});
   }

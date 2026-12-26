@@ -16,8 +16,25 @@ export function isAcknowledgement(text){
   const words=text.replace(/[.,!…]+/gu," ").replace(/\s+/g," ").trim();
   return /^(?:(?:da|vang|ok|okay) )?(?:ok|okay|cam on|cam on nhieu|da|vang|thanks|thank you|👍[🏻-🏿]?)(?: (?:shop|ban|anh|chi|em|ken))?(?: (?:a|nha|nhe))?(?: 👍[🏻-🏿]?)?$/u.test(words);
 }
-function priceTerms(raw){
-  return normalizeOrderText(raw.normalize("NFC").replace(/(?<!\p{L})giá(?!\p{L})/giu,"price"));
+function asksPrice(raw,text,products){
+  if(/\b(?:bao gia|xin gia|gia (?:bao nhieu|the nao|sao|may|ra sao|tinh|het|la)|price|quote|pricing)\b/.test(text))return true;
+  // Keep the original accent for price words after an address. Match product
+  // spans without accents so a second price word stays available to the enquiry.
+  const words=raw.normalize("NFC").toLowerCase().replace(/[?!.,:;？]+/gu," ").trim().split(/\s+/);
+  const keys=words.map(normalizeOrderText);
+  const names=products.filter(name=>name.split(" ").includes("gia")).map(name=>name.split(" ")).sort((a,b)=>b.length-a.length);
+  let address=false;
+  for(let i=0;i<keys.length;i++){
+    const key=keys[i];
+    if(["giao","ship","deliver","address"].includes(key) || (key==="dia" && keys[i+1]==="chi"))address=true;
+    const product=names.find(parts=>parts.every((part,n)=>part===keys[i+n]));
+    if(product && (product.length>1 || /^(?:\d+|mot|hai|ba|dat|mua|phan|suat|goi|kg|hop|lay)$/.test(keys[i-1]))){
+      i+=product.length-1;
+      continue;
+    }
+    if(key==="gia" && (!address || words[i]==="giá"))return true;
+  }
+  return false;
 }
 export function fullShiftOrder(store,row,customer,raw){
   const text=normalizeOrderText(raw);
@@ -25,14 +42,7 @@ export function fullShiftOrder(store,row,customer,raw){
   if(category==="support"||category==="payment"||category==="booking")return false;
   const products=row.data.book.shop.products.map(p=>normalizeOrderText(p.name)).filter(Boolean);
   const named=products.some(name=>text.includes(name));
-  if(category==="price"){
-    // Accent folding makes the place name Gia and the price word giá identical.
-    let enquiry=priceTerms(raw);
-    for(const p of row.data.book.shop.products)enquiry=enquiry.replaceAll(priceTerms(p.name)," ");
-    if(/\b(?:bao gia|xin gia|gia (?:bao nhieu|the nao|sao|may|ra sao|tinh|het|la)|price|quote|pricing)\b/.test(enquiry))return false;
-    const beforeAddress=enquiry.split(/\b(?:giao|ship|deliver|dia chi|address)\b/,1)[0];
-    if(topic(beforeAddress)==="price")return false;
-  }
+  if(category==="price" && asksPrice(raw,text,products))return false;
   if(named || /\b(?:dat|mua|tu lay|den lay|giao|ship|order|buy|deliver|pick ?up)\b/.test(text))return true;
   const item=store.inbox.find(row,customer);
   return item?.topic==="capacity" && item.state!=="closed" &&

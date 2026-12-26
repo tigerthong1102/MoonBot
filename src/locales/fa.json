@@ -3687,6 +3687,7 @@
   "personalInbox.withdraw": "پس گرفتن دعوت ارسالی به این ایمیل",
   "personalInbox.you": "شما",
   "personalInbox.yourEmail": "ایمیل شما",
+  "friendInvite.menu": "دعوت از دوستان",
   "personalInbox.emailSubject": "دعوت به گفت‌وگو در StartupBot",
   "personalInbox.emailIntro": "{sender} شما را به گفت‌وگو در StartupBot دعوت کرده است.",
   "personalInbox.emailOpen": "برای دیدن دعوت‌نامه، ⁦{url}⁩ را باز کنید و این نشانی ایمیل را ظرف ۷ روز تأیید کنید.",

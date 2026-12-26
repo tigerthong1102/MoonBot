@@ -10,6 +10,26 @@ function fixture() {
 }
 
 describe("StartupBot shared email account", () => {
+  it("binds the invitation to the displayed account and never retries or forwards private responses", async () => {
+    const { account, storage } = fixture();
+    const send = () => account.inviteFriend(email, "friend@example.test", "vi");
+    expect(await send()).toBe(401);
+    storage.cookies.get.mockResolvedValue([{}]);
+    storage.fetch.mockImplementation(async url => url.endsWith("get-session")
+      ? Response.json({ user, session: { userId: user.id } })
+      : Response.json({ accepted: true, token: "private" }, { status: 202 }));
+    expect(await account.inviteFriend("wrong@example.test", "friend@example.test", "vi")).toBe(401);
+    expect(await Promise.all([send(), send()])).toEqual([202, 429]);
+    expect(storage.fetch.mock.calls.at(-1)).toMatchObject([origin + "/v1/friend-invites", {
+      credentials: "include", redirect: "error", method: "POST",
+      body: JSON.stringify({ sender: email, email: "friend@example.test", lang: "vi" }),
+    }]);
+    storage.fetch.mockResolvedValueOnce(Response.json({ user, session: { userId: user.id } }))
+      .mockRejectedValueOnce(Error("timeout"));
+    expect(await send()).toBe(503);
+    expect(storage.fetch.mock.calls.filter(([url]) => url.endsWith("friend-invites"))).toHaveLength(2);
+  });
+
   it("keeps discovery in the signed account partition and rejects stale changes", async () => {
     const { account, storage } = fixture();
     const body = { action:"read", lang:"en", region:"auto" };

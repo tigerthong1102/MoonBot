@@ -8661,6 +8661,7 @@
   "personalInbox.withdraw": "Retirar la invitación enviada a esta dirección de correo",
   "personalInbox.you": "Tú",
   "personalInbox.yourEmail": "Tu correo electrónico",
+  "friendInvite.menu": "Invitar a amigos",
   "personalInbox.emailSubject": "Invitación a chatear en StartupBot",
   "personalInbox.emailIntro": "{sender} te ha invitado a chatear en StartupBot.",
   "personalInbox.emailOpen": "Abre {url} y verifica esta dirección de correo electrónico en un plazo de 7 días para ver tu invitación.",

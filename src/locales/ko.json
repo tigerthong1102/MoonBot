@@ -9860,6 +9860,7 @@
   "personalInbox.withdraw": "이 이메일 주소로 보낸 초대 철회",
   "personalInbox.you": "나",
   "personalInbox.yourEmail": "이메일",
+  "friendInvite.menu": "친구 초대",
   "personalInbox.emailSubject": "StartupBot 채팅 초대",
   "personalInbox.emailIntro": "{sender} 님이 StartupBot 채팅에 초대했습니다.",
   "personalInbox.emailOpen": "초대를 보려면 7일 이내에 다음 링크를 열고 이 이메일 주소를 인증하세요. {url}",

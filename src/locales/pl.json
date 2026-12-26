@@ -9348,6 +9348,7 @@
   "personalInbox.withdraw": "Wycofaj zaproszenie wysłane na ten adres e-mail",
   "personalInbox.you": "Ty",
   "personalInbox.yourEmail": "Twój adres e-mail",
+  "friendInvite.menu": "Zaproś znajomych",
   "personalInbox.emailSubject": "Zaproszenie do rozmowy na StartupBot",
   "personalInbox.emailIntro": "{sender} zaprasza Cię do rozmowy w aplikacji StartupBot.",
   "personalInbox.emailOpen": "Otwórz {url} i potwierdź ten adres e-mail w ciągu 7 dni, aby zobaczyć zaproszenie.",

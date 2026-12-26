@@ -46,3 +46,14 @@ test("reading zoom stays local and accepts only the offered percentages", () => 
   assert.equal(appZoom(100), 100);
   assert.equal(loadBridge("https://bots.example.test").appZoom, undefined);
 });
+
+test("friend invitations require the local shared account, even when the personal inbox is enabled", () => {
+  const inbox = ["--omb-local-origin=" + LOCAL, "--startupbot-personal-inbox"];
+  const shared = [...inbox, "--startupbot-shared-account"];
+  const account = loadBridge(LOCAL, shared).personalAccount;
+  for (const method of ["friendCode", "inviteFriend", "discovery"]) {
+    assert.equal(typeof account[method], "function");
+    assert.equal(loadBridge(LOCAL, inbox).personalAccount[method], undefined);
+    assert.equal(loadBridge("https://remote.example.test", shared).personalAccount?.[method], undefined);
+  }
+});

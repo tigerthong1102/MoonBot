@@ -14151,6 +14151,7 @@
   "personalInbox.withdraw": "撤回发给此邮箱的邀请",
   "personalInbox.you": "你",
   "personalInbox.yourEmail": "你的邮箱",
+  "friendInvite.menu": "邀请好友",
   "personalInbox.emailSubject": "StartupBot 聊天邀请",
   "personalInbox.emailIntro": "{sender} 邀请您在StartupBot上进行聊天。",
   "personalInbox.emailOpen": "打开 {url} 并在7天内验证此邮箱地址以查看您的邀请。",

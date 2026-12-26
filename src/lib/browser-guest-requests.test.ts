@@ -12,11 +12,19 @@ it("isolates guest reads, checks the approved email session and keeps model prev
   enterGuestMode();
   expect((await serverFetch("/api/auth/session")).status).toBe(401);
   expect((await serverFetch("/api/config")).status).toBe(428);
+  expect((await serverFetch("/api/web/friend-invites")).status).toBe(428);
+  expect((await serverFetch("/api/web/friend-invites", { method: "POST" })).status).toBe(428);
   expect(request).not.toHaveBeenCalled();
   expect(await readSessionState(fetchApprovedBrowserSession, true)).toMatchObject({ kind: "session", id: session.id });
   expect(request).toHaveBeenCalledWith("/api/auth/session", { credentials: "same-origin", cache: "no-store", redirect: "error" });
   expect((await serverFetch("/api/auth/session")).status).toBe(401);
   bindBrowserSession(session.id);
+  for (const method of ["GET","POST"]) {
+    await serverFetch("/api/web/friend-invites", { method });
+    expect(new Headers(request.mock.calls.at(-1)?.[1]?.headers).get("x-startupbot-session")).toBe(session.id);
+  }
+  expect((await serverFetch("/api/web/friend-invites", { method: "DELETE" })).status).toBe(428);
+  expect((await serverFetch("/api/web/friend-invites/other")).status).toBe(428);
   await serverFetch("/api/web/provider");
   expect(new Headers(request.mock.calls.at(-1)?.[1]?.headers).get("x-startupbot-session")).toBe(session.id);
   await serverFetch("/api/web/featured-model", { credentials: "omit" });

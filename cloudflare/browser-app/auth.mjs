@@ -3,6 +3,7 @@ import {browserBinding,browserSeconds,renewAfter} from "./browser-session.mjs";
 import {proxyDiscovery} from "./discovery-proxy.mjs";
 import {connectProvider,flowCookie,startOpenRouter} from "./openrouter.mjs";
 import {provider as getProvider} from "./providers.mjs";
+import {edition} from "../../shared/browser-edition.mjs";
 const issuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev";
 const login = "__Host-sb-login", session = "__Host-sb-web", provider = "__Host-sb-key";
 const encoder = new TextEncoder();
@@ -10,6 +11,15 @@ export const json = (data, status = 200, extra = {}) => Response.json(data, {
   status, headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff", ...extra }
 });
 export const fail = (status, error) => json({ error }, status);
+export function referralDashboardRedirect(request) {
+  const language = new URL(request.url).searchParams.get("lang") ||
+    request.headers.get("accept-language")?.split(/[,;]/,1)[0].trim() || "en";
+  return new Response(null, {status:302, headers:{
+    location: issuer + "/account#referrals=" + edition(language),
+    "referrer-policy":"no-referrer", "cache-control":"private, no-store",
+  }});
+}
+
 export function invitationRedirect(path) {
   const compact = /^\/([A-Z][A-Z0-9]{8}[0-9])\/?$/.exec(path);
   const legacy = /^\/invite\/([a-f0-9]{24})\/([a-z-]{2,10})\/?$/.exec(path);

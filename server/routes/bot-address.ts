@@ -1,0 +1,161 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import type { EmailConnectRequest } from "../../shared/email.ts";
+import { TEXTING_TERMS } from "../../shared/imessage.ts";
+import { nextInboxArrival, type InboxUidCursor } from "../email/client.ts";
+import type { EmailService } from "../email/service.ts";
+import { BOT_MAIL_DELIVERY_PREFIX, BOT_MAIL_HOUR_MS } from "../email/store.ts";
+import type { WebhookManager, WebhookTrigger } from "../webhooks.ts";
+import type { RouteContext } from "./pass.ts";
+
+export interface AddressDeps {
+  permitted(bot: string): boolean;
+  exists(bot: string): boolean;
+  webhooks: Pick<WebhookManager, "list" | "currentSecret" | "receive">;
+  nextArrival?: typeof nextInboxArrival;
+}
+
+type Connect = EmailConnectRequest & { accept: typeof TEXTING_TERMS };
+const watchInput = z.union([
+  z.strictObject({ routine: z.string().min(1).max(128), revision: z.string().regex(/^[a-f0-9]{64}$/) }),
+  z.strictObject({ routine: z.null() }),
+  z.strictObject({ useShared: z.literal(true) }),
+]);
+
+function revision(w: WebhookTrigger) {
+  return createHash("sha256").update(JSON.stringify([w.id, w.botId, w.endpointId, w.name, w.prompt, w.runOn, w.delivery,
+    w.groupId, w.enabled, w.eventTypes, w.payloadFilter, w.maxPendingRuns, w.sameConversation, w.preferredThreadId])).digest("hex");
+}
+
+export function botAddresses(service: EmailService, deps: AddressDeps, schema: z.ZodType<Connect>) {
+  type Watch = { id: string; until: number; ready: boolean; valid(): boolean; stop(): void };
+  const watches = new Map<string, Watch>();
+  const connecting = new Map<string, symbol>();
+  const nextArrival = deps.nextArrival ?? nextInboxArrival;
+  const eligible = (bot: string) => deps.webhooks.list().filter(w => w.botId === bot && w.enabled &&
+    !w.groupId && w.delivery !== "post" && w.runOn === "maus" && w.eventTypes?.includes("email.received"));
+  function active(bot: string) {
+    const watch = watches.get(bot);
+    if (watch?.valid()) return watch;
+    watch?.stop();
+  }
+  async function start(bot: string, routine: WebhookTrigger, approved: string, alive: () => boolean) {
+    const account = service.store.dedicated(bot);
+    const assignment = service.store.assignmentId(bot);
+    const current = deps.webhooks.currentSecret(routine.id, false);
+    if (!account || !assignment || !current?.secret || revision(current.webhook) !== approved) return false;
+    const previous = active(bot);
+    if (previous) return previous.id === routine.id && previous.ready;
+    if (!service.store.canStartMailRun(bot)) return false;
+    const secret = current.secret;
+    const until = Date.now() + BOT_MAIL_HOUR_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cursor: InboxUidCursor;
+    function stop() {
+      clearTimeout(timer);
+      if (watches.get(bot) === watch) watches.delete(bot);
+    }
+    function valid(): boolean {
+      if (watches.get(bot) !== watch || Date.now() >= until || !deps.exists(bot) ||
+          !deps.permitted(bot) || service.store.assignmentId(bot) !== assignment) return false;
+      const live = deps.webhooks.currentSecret(routine.id, false);
+      return live?.secret === secret && revision(live.webhook) === approved;
+    }
+    function schedule() {
+      timer = setTimeout(() => void poll(), Math.min(60_000, Math.max(0, until - Date.now())));
+      timer.unref();
+    }
+    async function poll() {
+      let claim: string | undefined;
+      try {
+        if (!valid() || !service.store.canStartMailRun(bot)) return stop();
+        const arrival = await nextArrival(account!, service.guard, cursor);
+        if (!valid()) return stop();
+        if (arrival.uid !== undefined) {
+          claim = service.store.claimMailRun(bot);
+          if (!claim) return stop();
+          // Only server-assigned identifiers enter the routine. Its delivery also binds future tool calls to this assignment.
+          const result = await deps.webhooks.receive(routine.endpointId, secret, {
+            eventName: "email.received", deliveryId: BOT_MAIL_DELIVERY_PREFIX + assignment + "/" + arrival.cursor.validity + "/" + arrival.uid,
+            payload: { mailbox: "INBOX", uid: arrival.uid, uidValidity: arrival.cursor.validity },
+          });
+          if (result.duplicate || result.ignored || result.captured) service.store.releaseMailRun(claim);
+        }
+        cursor = arrival.cursor;
+        if (valid() && service.store.canStartMailRun(bot)) schedule();
+        else stop();
+      } catch (error) {
+        // A queue refusal precedes enqueue. An uncertain outcome ends this watch.
+        if (claim && (error as { status?: number } | null)?.status === 429) {
+          service.store.releaseMailRun(claim);
+          if (valid()) { schedule(); return; }
+        }
+        stop();
+      }
+    }
+    const watch = { id: routine.id, until, ready: false, valid, stop };
+    watches.set(bot, watch);
+    try {
+      cursor = (await nextArrival(account, service.guard)).cursor;
+      if (!valid() || !alive()) { stop(); return false; }
+      watch.ready = true;
+      schedule();
+      return true;
+    } catch { stop(); return false; }
+  }
+
+  return async (bot: string, { req, res, auth, method, json, readBody }: RouteContext) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    const fail = (status: number) => json(res, status, { error: "bot_address_unavailable" });
+    if (auth.kind !== "loopback" || !auth.desktopOwner || !auth.scopes.includes("admin") ||
+        auth.companionDevice || auth.trust === "service" || !deps.exists(bot)) return fail(403);
+    const status = () => {
+      const mailbox = service.store.dedicated(bot);
+      const watch = active(bot);
+      const allowed = deps.permitted(bot);
+      return {
+        address: mailbox?.address, disconnected: service.store.disconnected(bot), sending: Boolean(mailbox?.smtp && !mailbox.sendingProblem),
+        allowed, ...(watch?.ready && { active: watch.id, until: watch.until }),
+        routines: allowed && mailbox ? eligible(bot).map(w => ({ id: w.id, name: w.name, revision: revision(w) })) : [],
+      };
+    };
+    if (method === "GET") return json(res, 200, status());
+    if (method === "DELETE") {
+      connecting.delete(bot);
+      watches.get(bot)?.stop();
+      service.store.forget(bot, "disconnect");
+      return json(res, 200, status());
+    }
+    if (method !== "POST" && method !== "PUT") return fail(405);
+    if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) return fail(415);
+    const raw = await readBody(req, 20_480);
+    const data = method === "POST" ? schema.safeParse(raw) : watchInput.safeParse(raw);
+    if (raw && typeof raw === "object") for (const key of Object.keys(raw)) delete raw[key];
+    if (!data.success || !deps.exists(bot)) return fail(400);
+    const input = data.data;
+    if ("routine" in input) {
+      if (input.routine === null) watches.get(bot)?.stop();
+      else {
+        const routine = eligible(bot).find(w => w.id === input.routine);
+        if (!deps.permitted(bot) || !routine || !await start(bot, routine, input.revision, () => !res.destroyed)) return fail(409);
+      }
+      return json(res, 200, status());
+    }
+    if (!deps.permitted(bot)) return fail(403);
+    if (connecting.has(bot)) return fail(409);
+    if ("useShared" in input) {
+      if (!service.store.disconnected(bot)) return fail(409);
+      service.store.forget(bot, "shared");
+      return json(res, 200, status());
+    }
+    const claim = Symbol();
+    connecting.set(bot, claim);
+    try {
+      const result = await service.connect(input, undefined, {
+        botId: bot, acceptedTerms: input.accept, valid: () => connecting.get(bot) === claim && !res.destroyed && deps.exists(bot) && deps.permitted(bot),
+      });
+      return result.ok ? json(res, 200, { ok: true, value: status() }) : json(res, 200, { ok: false, needsServer: result.needsServer });
+    } catch { return fail(502); }
+    finally { if (connecting.get(bot) === claim) connecting.delete(bot); }
+  };
+}

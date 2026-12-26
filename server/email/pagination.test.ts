@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { listMessages, openGuard } from "./client.ts";
+import { listMessages, nextInboxArrival, openGuard } from "./client.ts";
 import type { EmailAccount } from "./store.ts";
 
 const imap = vi.hoisted(() => ({
   search: vi.fn(),
+  mailbox: { exists: 5, uidValidity: 7n, uidNext: 5 },
   fetch: vi.fn(),
   release: vi.fn(),
   logout: vi.fn(async () => {}),
@@ -12,7 +13,7 @@ const imap = vi.hoisted(() => ({
 
 vi.mock("imapflow", () => ({
   ImapFlow: class {
-    mailbox = { exists: 5 };
+    mailbox = imap.mailbox;
     on() {}
     async connect() {}
     async getMailboxLock() { return { release: imap.release }; }
@@ -30,6 +31,7 @@ const account: EmailAccount = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  Object.assign(imap.mailbox, { exists: 5, uidValidity: 7n, uidNext: 5 });
   imap.search.mockReset().mockResolvedValue([1, 2, 3, 4]);
   imap.fetch.mockImplementation(async function* (uids: number[]) {
     for (const uid of uids) yield { uid, envelope: { subject: `Message ${uid}` }, flags: new Set() };
@@ -37,6 +39,19 @@ beforeEach(() => {
 });
 
 describe("Email pagination", () => {
+  it("starts at the current UIDNEXT, skips deleted UIDs and never fetches message headers for a wake", async () => {
+    const start = await nextInboxArrival(account, openGuard);
+    expect(start).toEqual({ cursor: { validity: "7", next: 5 } });
+    expect(imap.search).not.toHaveBeenCalled();
+    imap.mailbox.uidNext = 1_000;
+    imap.search.mockResolvedValue([10, 7, 4]);
+    const one = await nextInboxArrival(account, openGuard, start.cursor);
+    expect(one).toEqual({ cursor: { validity: "7", next: 8 }, uid: 7 });
+    expect(imap.search).toHaveBeenCalledWith({ uid: "5:504" }, { uid: true });
+    imap.mailbox.uidValidity = 8n;
+    await expect(nextInboxArrival(account, openGuard, one.cursor)).rejects.toThrow("inbox changed");
+    expect(imap.fetch).not.toHaveBeenCalled();
+  });
   it("ends at UID 1 without asking the server for the invalid range 1:0", async () => {
     imap.search.mockRejectedValue(new Error("Invalid UID sequence 1:0"));
     await expect(listMessages(account, openGuard, { mailbox: "INBOX", limit: 20, beforeUid: 1 }))

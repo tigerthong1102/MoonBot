@@ -1,8 +1,10 @@
 // Owner/admin routes for the person's mailboxes. A client session never reaches these: request-auth denies any route not
 // on its allow-list. No answer ever carries a password.
 import { z } from "zod";
+import { TEXTING_TERMS } from "../../shared/imessage.ts";
 
 import type { EmailService } from "../email/service.ts";
+import { botAddresses, type AddressDeps } from "./bot-address.ts";
 import { userError } from "../user-errors.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -24,9 +26,13 @@ const body = outgoing.extend({
 
 const ACCOUNT = /^\/api\/email\/accounts\/([^/]{3,960})(?:\/(outgoing|test))?$/u;
 
-export function createEmailRoutes(deps: { service: EmailService }): RouteHandler {
+export function createEmailRoutes(deps: { service: EmailService; addresses?: AddressDeps }): RouteHandler {
   const { service } = deps;
-  return async ({ req, res, path, method, auth, json, readBody }) => {
+  const addressRoute = deps.addresses && botAddresses(service, deps.addresses, body.extend({ accept: z.literal(TEXTING_TERMS) }));
+  return async ctx => {
+    const { req, res, path, method, auth, json, readBody } = ctx;
+    const addressBot = /^\/api\/email\/bot-address\/([\w-]{1,128})$/.exec(path);
+    if (addressBot && addressRoute) return addressRoute(addressBot[1]!, ctx);
     if (path !== "/api/email" && !path.startsWith("/api/email/")) return PASS;
     if (!auth.scopes.includes("admin")) return json(res, 403, userError("serverError.mailbox.adminOnly"));
     res.setHeader("Cache-Control", "no-store");

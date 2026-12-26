@@ -16,6 +16,8 @@ import { CloudAccountSettings } from "../../CloudAccountSettings";
 import { BrowserTwin } from "../../BrowserTwin";
 import { AiTwinSettings } from "../../AiTwinSettings";
 import { useCloudUsageSettings } from "../../CloudUsageMeter";
+import { BotAddressSettings } from "../../BotAddressSettings";
+import { IMessageSettings } from "../../IMessageSettings";
 import { OrganizationSettings } from "../../OrganizationSettings";
 import { useSheetOffered } from "../../AccountMenu";
 import { PlacesTogetherSwitch } from "../../PlacesTogetherSwitch";
@@ -30,6 +32,7 @@ export function AccountPage() {
   const { ctx, place, go } = useSettingsShell();
   const linkRequest = useStoreSelector((state) => state.appSettingsCloudLink), dispatch = useStoreDispatch();
   const config = useStoreSelector(s => s.config);
+  const bot = useStoreSelector(s => s.bots?.find(b => b.id === s.selectedId));
   const { profile, session } = useYou();
   const summary = useAccountSummary();
   const computer = useSwitchToComputer();
@@ -57,6 +60,14 @@ export function AccountPage() {
           : <SettingsLinkRow title={t(import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1"?"settings.bots.aboutYou":"settings.account.nameRow")} badge={<PlaceBadge place={place} size={14} />} value={profileLabel(profile)} onClick={() => go("bots", "about-you")} data={{ "data-account-name-row": "" }} />}
       </SettingsRows>
     </SettingsGroup>
+    {bot && ctx.desktop && ctx.here && !ctx.team && !ctx.client && !ctx.cloud && (
+      <SettingsGroup block="texting" label={t("texting.title")}>
+        <SettingsRows>
+          {window.ogb?.platform === "darwin" && <IMessageSettings key={bot.id + ":" + bot.threadId} bot={bot} />}
+          <BotAddressSettings key={bot.id} bot={bot} />
+        </SettingsRows>
+      </SettingsGroup>
+    )}
     {billing && (
       <SettingsGroup block="ai-billing"><SettingsRows>
         <SettingRow title={t("settings.page.plan")} subtitle={<bdi dir="ltr">{webPlan ?? billing.url.hostname}</bdi>}

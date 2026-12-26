@@ -1,0 +1,122 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { Mail } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import type { EmailConnectRequest } from "../../shared/email";
+import { TEXTING_TERMS } from "../../shared/imessage";
+import { activeLocale, t } from "@/lib/i18n";
+import { api } from "@/state/api";
+import type { Bot } from "@/state/store";
+import { EmailConnectForm } from "./EmailCard";
+import { SettingsFoldRow, SettingsMark } from "./SettingsPrimitives";
+
+type Option = { id: string; name: string; revision: string };
+type Status = { disconnected?: boolean; address?: string; sending: boolean; allowed: boolean; routines: Option[]; active?: string; until?: number };
+type Action = { useShared: true } | { routine: null } | { routine: string; revision: string };
+
+export function BotAddressSettings({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState<Status>();
+  const [accepted, setAccepted] = useState(false);
+  const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const id = useId();
+  const pending = useRef<AbortController | null>(null);
+  const sequence = useRef(0);
+  const path = "/api/email/bot-address/" + encodeURIComponent(bot.id);
+  const legal = "https://startupbot.ai/" + (activeLocale() === "vi" ? "vi" : "en") + "/";
+  useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    if (!open || !status?.active || !status.until) return;
+    const controller = new AbortController();
+    let reading = false;
+    const refresh = async () => {
+      if (pending.current || reading) return;
+      const before = sequence.current;
+      reading = true;
+      try {
+        const result = await api<Status>(path, { signal: controller.signal, background: true });
+        if (!controller.signal.aborted && before === sequence.current) { setStatus(result); setError(false); }
+      } catch { if (!controller.signal.aborted && before === sequence.current) setError(true); }
+      finally { reading = false; }
+    };
+    const interval = setInterval(() => void refresh(), 30_000);
+    const expiry = setTimeout(() => void refresh(), Math.max(0, status.until - Date.now()) + 1);
+    return () => { controller.abort(); clearInterval(interval); clearTimeout(expiry); };
+  }, [open, path, status?.active, status?.until]);
+
+  async function update(method: "GET" | "PUT" | "DELETE", action?: Action) {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    sequence.current++;
+    setBusy(true);
+    setError(false);
+    try {
+      const result = await api<Status>(path, { method, ...(action && { body: JSON.stringify(action) }), signal: controller.signal });
+      if (!controller.signal.aborted) { setStatus(result); if (method === "DELETE") setAccepted(false); }
+    } catch { if (!controller.signal.aborted) setError(true); }
+    finally { pending.current = null; if (!controller.signal.aborted) setBusy(false); }
+  }
+  async function connect(fields: EmailConnectRequest) {
+    const refusal = { error: t("botAddress.failed") };
+    if (pending.current || !accepted || !status?.allowed) return refusal;
+    const controller = new AbortController();
+    pending.current = controller;
+    sequence.current++;
+    setBusy(true);
+    setError(false);
+    try {
+      const result = await api<{ ok: true; value: Status } | { ok: false; needsServer?: boolean }>(path, {
+        method: "POST", body: JSON.stringify({ ...fields, accept: TEXTING_TERMS }), signal: controller.signal, timeoutMs: 150_000,
+      });
+      if (!result.ok) return { ...refusal, needsServer: result.needsServer };
+      if (!controller.signal.aborted) { setStatus(result.value); setAccepted(false); }
+      return null;
+    } catch { return refusal; }
+    finally { pending.current = null; if (!controller.signal.aborted) setBusy(false); }
+  }
+
+  return <SettingsFoldRow panelId={id} id="bot-address" title={t("botAddress.title")} subtitle={t("botAddress.subtitle", { bot: bot.name })}
+    leading={<SettingsMark><Mail size={18} /></SettingsMark>} open={open}
+    onToggle={() => {
+      if (busy) return;
+      if (!open) void update("GET");
+      setOpen(!open); setStatus(undefined); setAccepted(false); setError(false);
+    }}>
+    {open && <div className="flex flex-col gap-3 px-4 pb-4 text-[13px] text-ink">
+      <p>{t("botAddress.scope", { bot: bot.name })}</p>
+      {error && <p role="alert">{t("botAddress.failed")}</p>}
+      {status && !status.allowed && <p>{t("botAddress.denied")}</p>}
+      {status?.disconnected && status.allowed && <>
+        <p>{t("botAddress.disconnected")}</p>
+        <button className="ui-button self-start" type="button" disabled={busy} onClick={() => void update("PUT", { useShared: true })}>
+          {t("botAddress.shared")}</button>
+      </>}
+      {status?.address ? <>
+        <p dir="ltr" className="select-text break-words font-medium">{status.address}</p>
+        <QRCodeSVG value={"mailto:" + encodeURIComponent(status.address).replace("%40", "@")} marginSize={4} size={144} level="M" className="rounded-lg" aria-hidden="true" />
+        {!status.sending && <p>{t("botAddress.readOnly")}</p>}
+        {status.active && status.until ? <>
+          <p role="status">{t("botAddress.active", { name: status.routines.find(r => r.id === status.active)?.name ?? "",
+            time: new Date(status.until).toLocaleTimeString(activeLocale()) })}</p>
+          <button className="ui-button self-start" type="button" disabled={busy} onClick={() => void update("PUT", { routine: null })}>{t("botAddress.pause")}</button>
+        </> : status.allowed && <>
+          <p>{t("botAddress.routines")}</p>
+          {status.routines.map(r => <button type="button" key={r.id} disabled={busy} className="ui-button self-start"
+            onClick={() => void update("PUT", { routine: r.id, revision: r.revision })}>{t("botAddress.watch", { name: r.name })}</button>)}
+        </>}
+        <button className="ui-button self-start" type="button" disabled={busy} onClick={() => void update("DELETE")}>
+          {t("email.disconnect", { address: status.address })}</button>
+      </> : status?.allowed && <>
+        <label className="flex items-start gap-2">
+          <input type="checkbox" checked={accepted} disabled={busy} onChange={event => setAccepted(event.target.checked)} />
+          <span>{t("imessage.agree")} <a className="underline" href={legal + "terms/#texting"} target="_blank" rel="noopener noreferrer">{t("imessage.terms")}</a>
+            {t("imessage.read")} <a className="underline" href={legal + "privacy/#texting"} target="_blank" rel="noopener noreferrer">{t("imessage.privacy")}</a>.</span>
+        </label>
+        <fieldset className="min-w-0" disabled={!accepted || busy}><EmailConnectForm submit={connect} /></fieldset>
+      </>}
+      {(status?.address || error) && <button type="button" disabled={busy} className="ui-button self-start"
+        onClick={() => void update("GET")}>{t("organization.refresh")}</button>}
+    </div>}
+  </SettingsFoldRow>;
+}

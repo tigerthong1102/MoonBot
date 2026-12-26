@@ -1,0 +1,231 @@
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { RequestAuth } from "../request-auth.ts";
+import type { ProviderInstance } from "../contracts.ts";
+import { Store } from "../store.ts";
+import type { Target, Incoming } from "../imessage/inbox.ts";
+import type { Messages } from "../imessage/messages.ts";
+import type { KnowledgeAnswerDeps } from "./knowledge-answers.ts";
+import { createIMessageRoutes } from "./imessage.ts";
+
+const owner: RequestAuth = { kind: "loopback", desktopOwner: true, scopes: ["admin"] };
+const address = "+12025550109", destination = "bot@example.test", key = "f".repeat(64);
+function fixture(desktop: boolean | (() => boolean) = true) {
+  const selection = { instanceId: "fake", model: "fixture" };
+  const store = new Store(() => selection);
+  const bot = store.createBot({ name: "Bot" });
+  const other = store.createBot({ name: "Other" });
+  const target: Target = { guid: "iMessage;-;" + address, id: 3,
+    chat: { key, name: "", group: false, members: [address], at: Date.now(), unread: true } };
+  const recent = vi.fn(() => [target]);
+  const messages: Incoming[] = [];
+  function add(text: string) {
+    const row = messages.length + 1;
+    messages.push({ guid: String(row), row, from: address, text, at: Date.now(), destination });
+  }
+  const send = vi.fn<Messages["send"]>(async () => {});
+  const check = vi.fn<Messages["check"]>(async () => {});
+  const authorize = vi.fn<Messages["authorize"]>(async () => "account");
+  const accessible = vi.fn(() => true);
+  const instance = { displayName: "Local" } as ProviderInstance;
+  const generate = vi.fn(async () => "Được");
+  const writer = vi.fn<KnowledgeAnswerDeps["writer"]>(() => ({ via: "engine", selection, generateText: generate }));
+  const route = createIMessageRoutes({ store, writer, accessible, unavailable: () => null, refusal: () => null, busy: () => false },
+    desktop, () => instance, { recent, direct: handle => handle === address ? [target] : [], verify: item => item, history: () => [],
+      recentLines: () => [...messages].reverse(), start: () => messages.length,
+      watermark: () => messages.length, poll: (_, cursor) => ({ cursor: messages.length, lines: messages.slice(cursor) }) }, { send, check, authorize });
+  async function call(body: Record<string, unknown>, auth = owner, method = "POST", thread = bot.threadId, id = bot.id) {
+    const path = "/api/bots/" + id + "/imessage";
+    const req = new IncomingMessage(new Socket()), res = new ServerResponse(req);
+    req.headers["content-type"] = "application/json";
+    const copy = structuredClone(body);
+    let status = 0, result: any;
+    await route({ path, method, auth, req, res, url: new URL(path + "?thread=" + thread, "http://fixture"),
+      readBody: async () => copy, json: (_, code, data) => { status = code; result = data; } });
+    if (status === 200 && method === "POST") expect(copy).toEqual({});
+    return { status, result };
+  }
+  const pair = async () => {
+    const { result } = await call({ action: "link", address, destination, accept: "texting-v1", sendCode: false });
+    add(result.code);
+    expect((await call({ action: "verify", id: result.id })).status).toBe(200);
+  };
+  const preview = async () => {
+    await call({ action: "review", accept: "texting-v1" });
+    return (await call({ action: "preview", key, text: "hello" })).result.token;
+  };
+  const start = async () => {
+    const { result } = await call({ action: "review", accept: "texting-v1" });
+    return call({ action: "start", key, consent: true, token: result.offer.token });
+  };
+  return { call, pair, start, preview, add, send, check, authorize, recent, generate, selection, accessible, other, target, messages };
+}
+afterEach(() => { vi.useRealTimers(); });
+
+describe("desktop iMessage owner", () => {
+  it("does not open Messages for status, remote clients, a service, a shell or an arbitrary target", async () => {
+    const f = fixture();
+    await f.call({}, owner, "GET");
+    for (const auth of [{ ...owner, desktopOwner: undefined }, { ...owner, trust: "service" as const }, { ...owner, companionDevice: "phone" }]) {
+      expect((await f.call({ action: "review" }, auth)).status).toBe(403);
+    }
+    expect((await fixture(false).call({ action: "review", accept: "texting-v1" })).status).toBe(403);
+    expect((await f.call({ action: "review" })).status).toBe(400);
+    expect((await f.call({ action: "review", accept: "outdated" })).status).toBe(400);
+    expect((await f.call({ action: "history", key })).status).toBe(409);
+    expect((await f.call({ action: "send", recipient: address, text: "no" })).status).toBe(400);
+    expect(f.recent).not.toHaveBeenCalled();
+    expect(f.send).not.toHaveBeenCalled();
+  });
+  it("binds the body, audience, task, expiry and single native consent to exactly one send", async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    const send = (token: string, patch = {}) => f.call({ action: "send", key, text: "hello", token, consent: true, accept: "texting-v1", ...patch });
+    expect((await f.call({ action: "send", key, text: "hello", token: await f.preview(), consent: true })).status).toBe(400);
+    expect((await send(await f.preview(), { text: "different" })).status).toBe(409);
+    expect((await send(await f.preview(), { key: "a".repeat(64) })).status).toBe(409);
+    const expired = await f.preview();
+    vi.advanceTimersByTime(121_000);
+    expect((await send(expired)).status).toBe(409);
+    expect(f.authorize).not.toHaveBeenCalled();
+    f.authorize.mockResolvedValueOnce(null);
+    const cancelled = await f.preview();
+    expect((await send(cancelled)).result.result).toBe("cancelled");
+    expect((await send(cancelled)).status).toBe(409);
+    expect(f.send).not.toHaveBeenCalled();
+    const token = await f.preview();
+    const attempts = await Promise.all([send(token), send(token)]);
+    expect(attempts.map(a => a.status).sort()).toEqual([200,409]);
+    expect(f.send).toHaveBeenCalledOnce();
+  });
+  it("rechecks revocation after the dialog and never retries an uncertain result", async () => {
+    const f = fixture();
+    f.send.mockRejectedValueOnce(new Error("sensitive"));
+    const body = { action: "send", key, token: await f.preview(), text: "hello", consent: true, accept: "texting-v1" };
+    expect((await f.call(body)).result).toEqual({ error: "uncertain" });
+    expect((await f.call(body)).status).toBe(409);
+    f.authorize.mockImplementationOnce(async () => { f.accessible.mockReturnValue(false); return "mac"; });
+    expect((await f.call({ ...body, token: await f.preview() })).status).toBe(409);
+    expect(f.send).toHaveBeenCalledOnce();
+  });
+  it("requires explicit terms, an inbound DM, native approval and the secret delivered to that exact address", async () => {
+    const f = fixture();
+    const input = { action: "link", address, destination, sendCode: true };
+    expect((await f.call(input)).status).toBe(400);
+    const link = () => f.call({ ...input, accept: "texting-v1" });
+    expect((await link()).result.error).toBe("first_contact");
+    f.add("Hi");
+    expect((await link()).result.error).toBe("first_contact");
+    f.add("START");
+    const { result } = await link();
+    expect(f.authorize).toHaveBeenCalledOnce();
+    expect(f.send).toHaveBeenCalledOnce();
+    expect(result.code).toBeUndefined();
+    const code = f.send.mock.calls[0]![2].split(" · ")[1]!;
+    const attempt = (value?: string) => f.call({ action: "verify", id: result.id, ...(value && { code: value }) });
+    f.add(code);
+    expect((await attempt()).status).toBe(409);
+    expect((await attempt("SB-000000000")).status).toBe(409);
+    expect((await attempt(code)).result.links).toEqual([{ address, destination }]);
+    expect((await attempt(code)).status).toBe(409);
+    expect((await link()).status).toBe(429);
+  });
+  it("requires fresh START, rechecks STOP after the dialog and consumes an uncertain send only once", async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    const link = () => f.call({ action: "link", address, destination, sendCode: true, accept: "texting-v1" });
+    f.add("START");
+    f.messages[0]!.destination = "another@example.test";
+    expect((await link()).result.error).toBe("first_contact");
+    f.add("START");
+    f.messages.at(-1)!.at -= 86_400_001;
+    expect((await link()).result.error).toBe("first_contact");
+    f.add("START");
+    f.authorize.mockImplementationOnce(async () => { f.add("STOP"); return "account"; });
+    expect((await link()).result.error).toBe("first_contact");
+    expect(f.send).not.toHaveBeenCalled();
+    f.add("START");
+    f.send.mockRejectedValueOnce(new Error("no receipt"));
+    expect((await link()).result.error).toBe("uncertain");
+    vi.advanceTimersByTime(60_001);
+    expect((await link()).result.error).toBe("first_contact");
+    expect(f.send).toHaveBeenCalledOnce();
+    f.add("START");
+    expect((await link()).status).toBe(200);
+  });
+  it("limits code guesses and all outbound codes per Mac", async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    const link = () => f.call({ action: "link", address, destination, sendCode: true, accept: "texting-v1" });
+    for (let i = 0; i < 5; i++) {
+      f.add("START");
+      const { result, status } = await link();
+      expect(status).toBe(200);
+      const code = f.send.mock.lastCall![2].split(" · ")[1]!;
+      const verify = (value: string) => f.call({ action: "verify", id: result.id, code: value });
+      for (let j = 0; j < 5; j++) expect((await verify("SB-000000000")).status).toBe(409);
+      expect((await verify(code)).status).toBe(409);
+      vi.advanceTimersByTime(60_001);
+    }
+    f.add("START");
+    expect((await link()).status).toBe(429);
+    expect(f.send).toHaveBeenCalledTimes(5);
+  });
+  it("requires explicit group permission and never reveals or stops a different bot's session", async () => {
+    const f = fixture();
+    await f.pair();
+    const group = { ...f.target, guid: "iMessage;+;group", chat: { ...f.target.chat, key: "a".repeat(64), group: true, members: [address, "other@example.test"] } };
+    f.recent.mockReturnValue([f.target, group]);
+    const token = (await f.call({ action: "review", accept: "texting-v1" })).result.offer.token;
+    const start = { action: "start", key: group.chat.key, token, consent: true };
+    expect((await f.call(start)).status).toBe(400);
+    expect(f.authorize).not.toHaveBeenCalled();
+    expect((await f.call({ ...start, groupConsent: true })).result.session.key).toBe(group.chat.key);
+    expect((await f.call({}, owner, "GET", f.other.threadId, f.other.id)).result.session).toBeUndefined();
+    await f.call({ action: "stop" }, owner, "POST", f.other.threadId, f.other.id);
+    expect((await f.call({}, owner, "GET")).result.session.key).toBe(group.chat.key);
+    await f.call({ action: "stop" });
+  });
+  it("rechecks personal desktop access before dispatch and permits withdrawal after sharing", async () => {
+    vi.useFakeTimers();
+    const personal = vi.fn(() => true);
+    const f = fixture(personal);
+    await f.pair();
+    expect((await f.start()).status).toBe(200);
+    f.add("new question");
+    personal.mockReturnValue(false);
+    expect((await f.call({}, owner, "GET")).status).toBe(403);
+    await vi.advanceTimersByTimeAsync(4100);
+    expect(f.generate).not.toHaveBeenCalled();
+    expect((await f.call({ action: "unlink" })).result).toEqual({});
+    personal.mockReturnValue(true);
+    expect((await f.call({}, owner, "GET")).result.links).toEqual([]);
+  });
+  it("refuses a model change between reviewing the provider and enabling replies", async () => {
+    const f = fixture();
+    await f.pair();
+    const { result } = await f.call({ action: "review", accept: "texting-v1" });
+    f.selection.model = "replacement";
+    expect((await f.call({ action: "start", key, token: result.offer.token, consent: true })).status).toBe(409);
+    expect(f.authorize).not.toHaveBeenCalled();
+  });
+  it("requires link proof, pins the model, stops on model changes and erases the binding", async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    expect((await f.start()).status).toBe(409);
+    await f.pair();
+    expect((await f.start()).result.session.key).toBe(key);
+    f.add("What day?");
+    await vi.advanceTimersByTimeAsync(4100);
+    expect(f.generate).toHaveBeenCalledOnce();
+    expect(f.send).toHaveBeenCalledOnce();
+    f.selection.model = "different";
+    f.add("Another");
+    await vi.advanceTimersByTimeAsync(4100);
+    expect(f.send).toHaveBeenCalledOnce();
+    expect((await f.call({}, owner, "GET")).result.stopped).toBe("changed");
+    expect((await f.call({ action: "unlink" })).result.links).toEqual([]);
+    expect((await f.start()).status).toBe(409);
+  });
+});

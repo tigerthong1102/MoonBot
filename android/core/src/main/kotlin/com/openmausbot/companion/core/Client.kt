@@ -486,6 +486,17 @@ class CompanionClient(
         makeRequest("GET", "/api/tts/voices"),
     ).voices
 
+    suspend fun reportOffers(botId: String, beforeDispatch: suspend () -> Unit = {}): List<BusinessReportOffer> {
+        require(botId.isNotBlank() && token?.startsWith("sb_mobile_") != true)
+        return send<ReportOffersResponse>(makeRequest("GET", "/api/routines", query = listOf("reportBot" to botId)), beforeDispatch = beforeDispatch)
+            .offers.filter { it.access != null }
+    }
+
+    suspend fun saveReport(draft: BusinessReportDraft, beforeDispatch: suspend () -> Unit = {}): Routine {
+        require(token?.startsWith("sb_mobile_") != true)
+        return send<RoutineResponse>(makeRequest("POST", "/api/routines", body = draft.body()), beforeDispatch = beforeDispatch).routine
+    }
+
     suspend fun routines(beforeDispatch: suspend () -> Unit = {}): RoutinesResponse = send(makeRequest("GET", "/api/routines"), beforeDispatch = beforeDispatch)
 
     suspend fun botMemoryUsage(botId: String, beforeDispatch: suspend () -> Unit = {}): BotMemoryUsage {

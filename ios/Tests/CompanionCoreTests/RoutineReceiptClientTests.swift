@@ -64,6 +64,28 @@ final class RoutineReceiptClientTests: XCTestCase {
         XCTAssertEqual(ReceiptWireStub.requests.map { $0.url?.path }, ["/.well-known/openmausbot/environment"])
         XCTAssertNil(ReceiptWireStub.requests.first?.value(forHTTPHeaderField: "Authorization"))
     }
+    func testStaleReportReadAndWriteStopAfterIdentityProbe() async throws {
+        let transport = transport()
+        defer { transport.invalidateAndCancel() }
+        var bound = connection
+        bound.serverEnvironmentId = "fixture-env"
+        let paired = CompanionClient(connection: bound, token: "fixture", session: transport)
+        let deny: @Sendable () async throws -> Void = { throw CancellationError() }
+        let draft = BusinessReportDraft(offer: .init(key: "business-offer:test", source: "Gmail", template: "invoices"),
+            botID: "bot", name: "Invoices", prompt: "Review", days: 7, hour: 8, minute: 5,
+            week: "1-5", zone: "Asia/Ho_Chi_Minh", thread: nil)
+        do {
+            _ = try await paired.reportOffers(bot: "bot", beforeDispatch: deny)
+            XCTFail("stale report lookup dispatched")
+        } catch is CancellationError {}
+        do {
+            _ = try await paired.saveReport(draft, beforeDispatch: deny)
+            XCTFail("stale report dispatched")
+        } catch is CancellationError {}
+        XCTAssertEqual(ReceiptWireStub.requests.map { $0.url?.path }, Array(repeating: "/.well-known/openmausbot/environment", count: 2))
+        XCTAssertTrue(ReceiptWireStub.requests.allSatisfy { $0.httpMethod == "GET" })
+    }
+
     func testEligibilityAndStableReceiptIdentity() throws {
         let run = try JSONDecoder().decode(RoutineRun.self, from: Data(shown.utf8))
         for status in ["queued", "running", "waiting", "completed", "cancelled", "failed", "missed", "unknown"] {

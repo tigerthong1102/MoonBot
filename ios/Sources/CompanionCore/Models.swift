@@ -1128,6 +1128,8 @@ public struct RoutineSchedule: Codable, Hashable, Sendable {
     public var weekdays: [Int]?
     public var everyMinutes: Int?
     public var anchorAt: Int64?
+    public var expression: String?
+    public var timeZone: String?
 
     public static func once(at: Date) -> Self {
         .init(type: .once, at: at.timeIntervalSince1970 * 1_000, time: nil, weekdays: nil)
@@ -1288,6 +1290,12 @@ public struct RoutineRunAvailability: Equatable, Sendable {
 public extension Routine {
     var runLocation: RoutineRunLocation {
         RoutineRunLocation(rawValue: runOn) ?? .maus
+    }
+
+    /// Cron schedules can be paused even though editing them requires the desktop.
+    func showsPausedBadge(at date: Date = Date()) -> Bool {
+        !enabled && (canToggle(at: date) || (schedule.type == .unknown &&
+            schedule.expression?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false))
     }
 
     /// Mirrors the desktop `canToggleRoutine` policy. A one-time routine has

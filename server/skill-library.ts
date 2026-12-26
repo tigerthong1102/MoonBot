@@ -403,6 +403,19 @@ export function libraryGrantFor(
   };
 }
 
+/** Read-only name/status of library skills granted to this bot. No pool or instructions,
+ * no synchronization or installation, no arbitrary source-folder access. */
+export function libraryInstalledSkillFactsForBot(
+  bot: LibraryBot, assigned: Iterable<string>, owned: ReadonlySet<string>, dataDir: string = DATA_DIR,
+): Array<{ name: string; enabled: boolean }> {
+  const root = skillsLibraryRoot(dataDir);
+  if (skillRenameRecoveryPending(root)) return [];
+  const grant = libraryGrantFor(bot, assigned, { dataDir });
+  return Object.values(readSkillLibraryIndex(root))
+    .filter(entry => isSkillName(entry.name) && !owned.has(entry.name) && grant(entry) !== null)
+    .map(entry => ({ name: entry.name, enabled: entry.reviewState === "approved" && libraryContentMatches(root, entry) }));
+}
+
 /** Library skills this bot has, each with why it has it. */
 export function librarySkillsForBot(
   bot: LibraryBot,

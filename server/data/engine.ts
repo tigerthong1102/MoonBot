@@ -13,6 +13,7 @@ import { boxCpus } from "../box-cpus.ts";
 import { boxMemory, isSmallBox } from "../box-memory.ts";
 import { DATA_DIR } from "../config.ts";
 import { tableIdentifierParts } from "./identifiers.ts";
+import { nativeReadColdDatabase, NATIVE_DATA_LIMITS, NativeDataUnavailable, NativeReaderHeld, type NativeDataRequest, type NativeDataResult } from "./native-table-preview.ts";
 import { preparePageQuery } from "./page-query.ts";
 import {
   DataFailure,
@@ -334,6 +335,7 @@ class BotDb implements BotDatabase {
   }
 
   private async openNow(): Promise<Open> {
+    await this.engine.waitForNativeRead(this.botId);
     const binding = this.engine.binding();
     const folder = this.engine.folder(this.botId);
     mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -795,10 +797,18 @@ FROM ${from} AS omb_source, omb_range WHERE ${finite} GROUP BY 1 ORDER BY bin`;
   get isOpen(): boolean {
     return this.state !== null;
   }
+
+  get blocksNativeRead(): boolean {
+    return this.state !== null || this.closing !== null || this.kept !== null || this.inFlight !== 0;
+  }
 }
 
 class Engine implements DataEngine {
   private readonly databases = new Map<string, BotDb>();
+  private readonly nativeReads = new Map<string, Promise<NativeDataResult>>();
+  private readonly deleting = new Set<string>();
+  private readonly nativeHeld = new Set<string>();
+  private nativeReadPause = 0;
   private loaded: { binding: Binding } | { reason: string } | null = null;
   /** What installed() answered before anything loaded the binding; null until it is asked. */
   private told: boolean | null = null;
@@ -877,33 +887,86 @@ class Engine implements DataEngine {
     return db;
   }
 
-  async deleteBot(botId: string): Promise<void> {
-    const db = this.databases.get(botId);
-    this.databases.delete(botId);
-    await db?.close();
-    const folder = this.folder(botId);
-    for (const name of [DATA_DB_FILE, `${DATA_DB_FILE}.wal`, DATA_TMP_DIR]) {
-      // Windows keeps a just-closed file busy for a moment; rm retries EBUSY/EPERM.
-      await rm(join(folder, name), { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  async readNativeTables(botId: string, request: NativeDataRequest, signal?: AbortSignal): Promise<NativeDataResult> {
+    if (!/^[\w-]+$/.test(botId) || signal?.aborted || this.nativeReadPause || this.deleting.has(botId) || this.nativeHeld.size > 0 || this.nativeReads.size > 0 || this.databases.get(botId)?.blocksNativeRead) throw new NativeDataUnavailable();
+    // Reserve before any await; a phone deadline stops its response, never releases a live native handle.
+    const stop = new AbortController();
+    let cancel!: () => void;
+    const cancelled = new Promise<never>((_, reject) => {
+      cancel = () => { stop.abort(); reject(new NativeDataUnavailable()); };
+    });
+    const work = Promise.resolve().then(() => nativeReadColdDatabase(this.folder(botId), botId, request, () => this.binding(), stop.signal)).catch(error => {
+      if (error instanceof NativeReaderHeld) this.nativeHeld.add(botId);
+      throw error;
+    }).finally(() => { if (this.nativeReads.get(botId) === work) this.nativeReads.delete(botId); });
+    this.nativeReads.set(botId, work);
+    const timer = setTimeout(cancel, NATIVE_DATA_LIMITS.timeoutMs);
+    signal?.addEventListener("abort", cancel, { once: true });
+    if (signal?.aborted) cancel();
+    try { return await Promise.race([work, cancelled]); }
+    finally { clearTimeout(timer); signal?.removeEventListener("abort", cancel); }
+  }
+
+  nativeReadBlocked(botId: string): boolean { return this.nativeHeld.has(botId) || this.nativeReads.has(botId); }
+  assertNativeDataDeletionAllowed(botId: string): void {
+    if (this.nativeReadBlocked(botId)) throw Object.assign(new Error("Wait for the read-only Data preview to finish before deleting this bot."), { status: 409 });
+  }
+
+  async waitForNativeRead(botId: string): Promise<void> {
+    const work = this.nativeReads.get(botId);
+    if (work) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const expired = new Promise<void>(resolve => { timer = setTimeout(resolve, NATIVE_DATA_LIMITS.timeoutMs); });
+      try { await Promise.race([work.then(() => undefined, () => undefined), expired]); }
+      finally { if (timer) clearTimeout(timer); }
     }
+    if (this.nativeReadBlocked(botId)) throw new DataFailure({ code: "engine_unavailable", message: "A read-only Data preview is still active. Try again shortly or restart the computer app if it remains unavailable." });
+  }
+
+  private nativeReadHolds(): DataHeld[] {
+    return [...this.nativeReads.keys()].map((botId): DataHeld => ({ botId, why: "running" })).concat([...this.nativeHeld].map((botId): DataHeld => ({ botId, why: "failed", detail: "Read-only Data handle is still held" })));
+  }
+
+  async deleteBot(botId: string): Promise<void> {
+    this.assertNativeDataDeletionAllowed(botId);
+    this.deleting.add(botId);
+    try {
+      const db = this.databases.get(botId);
+      this.databases.delete(botId);
+      await db?.close();
+      const folder = this.folder(botId);
+      for (const name of [DATA_DB_FILE, `${DATA_DB_FILE}.wal`, DATA_TMP_DIR]) {
+        // Windows keeps a just-closed file busy for a moment; rm retries EBUSY/EPERM.
+        await rm(join(folder, name), { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+      }
+    } finally { this.deleting.delete(botId); }
   }
 
   /** Every bot's database closed and kept, to open again on its next statement; the ones still open, and why. */
   async release(): Promise<DataHeld[]> {
-    const open = [...this.databases.values()];
-    const shut = await Promise.all(open.map((db) => db.shut()));
-    return open.flatMap((db, i) => { const one = shut[i]!; return one.closed ? [] : [{ botId: db.botId, why: one.why, ...(one.detail ? { detail: one.detail } : {}) }]; });
+    this.nativeReadPause++;
+    try {
+      const held = this.nativeReadHolds();
+      if (held.length) return held;
+      const open = [...this.databases.values()];
+      const shut = await Promise.all(open.map((db) => db.shut()));
+      return open.flatMap((db, i) => { const one = shut[i]!; return one.closed ? [] : [{ botId: db.botId, why: one.why, ...(one.detail ? { detail: one.detail } : {}) }]; });
+    } finally { this.nativeReadPause--; }
   }
 
   async closeAll(): Promise<void> {
-    const open = [...this.databases.values()];
-    this.databases.clear();
-    await Promise.all(open.map((db) => db.close()));
+    this.nativeReadPause++;
+    try {
+      if (this.nativeReadHolds().length) throw new DataFailure({ code: "engine_unavailable", message: "A read-only Data handle is still held." });
+      const open = [...this.databases.values()];
+      this.databases.clear();
+      await Promise.all(open.map((db) => db.close()));
+    } finally { this.nativeReadPause--; }
   }
 }
 
-export function createDataEngine(options: DataEngineOptions = {}): DataEngine {
+export function createDataEngine(options: DataEngineOptions = {}): DataEngine & Pick<Engine, "readNativeTables" | "nativeReadBlocked" | "assertNativeDataDeletionAllowed"> {
   return new Engine(options);
 }
 
-export const dataEngine: DataEngine = createDataEngine();
+export const dataEngine = createDataEngine();

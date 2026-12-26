@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">데이터 테이블</string>
+    <string name="native_data_scope">이 컴퓨터에 저장된 테이블의 읽기 전용 미리보기입니다.</string>
+    <string name="native_data_changed">연결이 변경되었습니다. 데이터 테이블을 다시 여세요.</string>
+    <string name="native_data_unavailable">데이터 테이블을 사용할 수 없습니다. 컴퓨터의 데이터 작업이 유휴 상태가 된 뒤 새로 고치세요.</string>
+    <string name="native_data_refresh">새로 고침</string>
+    <string name="native_data_back">테이블 목록으로 돌아가기</string>
+    <string name="native_data_partial">일부 열이나 테이블이 표시되지 않습니다.</string>
+    <string name="native_data_no_rows">미리 볼 행이 없습니다.</string>
+    <string name="native_data_omitted">표시되지 않음</string>
+    <string name="native_data_null">빈 값</string>
+    <string name="native_data_more_rows">이 미리보기에는 나머지 행이 표시되지 않습니다.</string>
+    <string name="native_data_empty">저장된 테이블이 없습니다.</string>
+    <string name="native_data_type_text">텍스트</string>
+    <string name="native_data_type_integer">정수</string>
+    <string name="native_data_type_decimal">소수</string>
+    <string name="native_data_type_number">숫자</string>
+    <string name="native_data_type_boolean">참/거짓</string>
+    <string name="native_data_type_date">날짜</string>
+    <string name="native_data_type_datetime">날짜 및 시간</string>
+</resources>

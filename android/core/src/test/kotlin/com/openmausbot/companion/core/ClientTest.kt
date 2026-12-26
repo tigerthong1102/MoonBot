@@ -4,6 +4,7 @@ package com.openmausbot.companion.core
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -34,6 +35,234 @@ class ClientTest {
     @AfterTest
     fun tearDown() {
         server.shutdown()
+    }
+
+    @Test
+    fun threadFolderMoveWritesOnlyProjectIdAndExplicitNull() = runBlocking {
+        server.enqueue(json("""{"task":{"threadId":"t1","projectId":"folder-1"},"bot":{"id":"b1"},"folderMove":{"botId":"b1","threadId":"t1","projectId":"folder-1"}}"""))
+        assertEquals(true, client.moveTaskFolder("b1", "t1", "folder-1"))
+        val first = server.takeRequest()
+        assertEquals("PATCH", first.method)
+        assertEquals("/api/bots/b1/tasks/t1", first.path)
+        assertEquals("""{"projectId":"folder-1"}""", first.body.readUtf8())
+        server.enqueue(json("""{"task":{"threadId":"t1"},"bot":{"id":"b1"},"folderMove":{"botId":"b1","threadId":"t1","projectId":null}}"""))
+        assertEquals(true, client.moveTaskFolder("b1", "t1", null))
+        assertEquals("""{"projectId":null}""", server.takeRequest().body.readUtf8())
+        server.enqueue(json("""{"task":{"threadId":"wrong","projectId":"folder-1"},"bot":{"id":"b1"}}"""))
+        assertEquals(false, client.moveTaskFolder("b1", "t1", "folder-1"))
+        server.takeRequest()
+        for (body in listOf(
+            """{"task":{"threadId":"t1"},"bot":{"id":"b1"}}""",
+            """{"task":{"threadId":"t1"},"bot":{"id":"wrong"},"folderMove":{"botId":"b1","threadId":"t1","projectId":null}}""",
+            """{"task":{"threadId":"wrong"},"bot":{"id":"b1"},"folderMove":{"botId":"b1","threadId":"t1","projectId":null}}""",
+            """{"task":{"threadId":"t1"},"bot":{"id":"b1"},"folderMove":{"botId":"b1","threadId":"wrong","projectId":null}}""",
+            """{"task":{"threadId":"t1"},"bot":{"id":"b1"},"folderMove":{"botId":"wrong","threadId":"t1","projectId":null}}""",
+            """{"task":{"threadId":"t1"},"bot":{"id":"b1"},"folderMove":{"botId":"b1","threadId":"t1","projectId":"still-filed"}}""",
+            """{"task":{"threadId":"t1"},"bot":{"id":"b1"},"folderMove":{"botId":"b1","threadId":"t1"}}""",
+        )) {
+            server.enqueue(json(body))
+            val result = runCatching { client.moveTaskFolder("b1", "t1", null) }.getOrNull()
+            assertEquals(false, result == true)
+            assertEquals("PATCH", server.takeRequest().method)
+        }
+        val standalone = CompanionClient(connection.copy(serverEnvironmentId = "startupbot-mobile:${server.url("/")}"), "fixture")
+        val before = server.requestCount
+        assertEquals(true, runCatching { standalone.moveTaskFolder("b1", "t1", "folder-1") }.isFailure)
+        assertEquals(before, server.requestCount)
+        val unpaired = CompanionClient(connection, null)
+        assertEquals(true, runCatching { unpaired.moveTaskFolder("b1", "t1", "folder-1") }.isFailure)
+        assertEquals(before, server.requestCount)
+        assertEquals(true, runCatching { client.moveTaskFolder("../other", "t1", "folder-1") }.isFailure)
+    }
+
+    @Test
+    fun pairedExportRejectsUnprojectedLegacyResponses() = runBlocking {
+        for (policy in listOf(null, "unknown")) {
+            val response = MockResponse().setBody("/api/published-pages/owner")
+            if (policy != null) response.setHeader("X-StartupBot-Transcript", policy)
+            server.enqueue(response)
+            val result = runCatching { client.export("t1", "json") }
+            assertEquals(true, result.exceptionOrNull() is APIError.Transport)
+            assertEquals("GET", server.takeRequest().method)
+        }
+    }
+
+    @Test
+    fun draftBlockSaveUsesScopedChatEndpoint() = runBlocking {
+        server.enqueue(json("""{"ok":true}"""))
+        val oldReceipt = client.saveDraftBlock("t1", "m1", "Bản nháp mới\nسلام")
+        assertEquals(true, oldReceipt.ok)
+        assertEquals(null, oldReceipt.draftBlock)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/draft-block", request.path)
+        val body = CompanionJson.decodeFromString<Map<String, String>>(request.body.readUtf8())
+        assertEquals(mapOf("threadId" to "t1", "messageId" to "m1", "text" to "Bản nháp mới\nسلام"), body)
+    }
+
+    @Test
+    fun draftBlockAuthoritativeReceiptAndRevokedSession() = runBlocking {
+        server.enqueue(json("""{"ok":true,"draftBlock":{"botId":"b1","text":"Server redacted","editedAt":45}}"""))
+        val receipt = client.saveDraftBlock("t", "m", "Original")
+        assertEquals("Server redacted", receipt.draftBlock?.text)
+        server.enqueue(json("""{"error":"Unauthorized"}""", 401))
+        val failure = runCatching { client.saveDraftBlock("t", "m", "Original") }.exceptionOrNull()
+        assertEquals(true, (failure as? APIError)?.isUnauthorized)
+    }
+
+    @Test
+    fun draftBlockMalformedReceiptPreservesEdits() = runBlocking {
+        for (payload in listOf("null", """{"botId":"b","text":"wrong"}""", """{"botId":"b","text":"wrong","editedAt":0.5}""")) {
+            server.enqueue(json("""{"ok":true,"draftBlock":$payload}"""))
+            assertFailsWith<kotlinx.serialization.SerializationException> { client.saveDraftBlock("t", "m", "My edit") }
+        }
+        for (body in listOf("""{"ok":"true"}""", """{"ok":true,"draftBlock":{"botId":"b","text":"wrong","editedAt":"42"}}""")) {
+            server.enqueue(json(body))
+            assertFailsWith<kotlinx.serialization.SerializationException> { client.saveDraftBlock("t", "m", "My edit") }
+        }
+        val block = DraftBlockCardData("b", text = "Saved", editedAt = 42.0)
+        val result = DraftBlockSaveReceipt(true, block)
+        assertFalse(result.matches("other", 41.0))
+        assertFalse(result.matches("b", 42.0))
+        assertTrue(result.matches("b", 41.0))
+        val edit = DraftBlockEditState("Old", "My edit", 40.0)
+        assertEquals(edit, edit.confirm("My edit", block.copy(editedAt = null)))
+    }
+
+    @Test
+    fun brokenDraftCardDoesNotDropHistory() {
+        val page = CompanionJson.decodeFromString<ThreadPage>(
+            """{"messages":[{"id":"a","role":"user","kind":"text","at":1},{"id":"b","role":"bot","kind":"text","at":2,"text":"Article","draftBlock":{"botId":"b"}},{"id":"c","role":"bot","kind":"text","at":3}]}"""
+        )
+        assertEquals(listOf("a","b","c"), page.messages.map { it.id })
+        assertEquals("Article", page.messages[1].text)
+        assertEquals(null, page.messages[1].draftBlock)
+        for (revision in listOf("9007199254740992", "0.5", "-1", "\"42\"")) {
+            val line = CompanionJson.decodeFromString<Message>(
+                """{"id":"m","role":"bot","kind":"text","at":1,"text":"Article","draftBlock":{"botId":"b","text":"draft","editedAt":$revision}}""",
+            )
+            assertEquals(null, line.draftBlock)
+        }
+    }
+
+    @Test
+    fun draftGrantDistinguishesMissingFromInvalid() {
+        val fields = """{"id":"writer","name":"Writer","threadId":"t1","title":"Writer","description":"Test","notifications":false,"color":"purple","unread":true,"busy":false,"modelSelection":{"instanceId":"preview","model":"preview"},"createdAt":1798200000000"""
+        fun canEdit(grant: String?, directOwner: Boolean = true): Boolean {
+            val suffix = grant?.let { ""","yourAccess":$it""" }.orEmpty()
+            return CompanionJson.decodeFromString<Bot>(fields + suffix + "}").permitsDraftEdit(directOwner)
+        }
+        assertEquals(true, canEdit(null))
+        assertEquals(false, canEdit(null, false))
+        assertEquals(true, canEdit("\"chat\"", false))
+        for (grant in listOf("\"chat\"", "\"edit\"")) assertEquals(true, canEdit(grant))
+        for (grant in listOf("\"view\"", "\"unknown\"", "false", "null", "{}", "[]")) {
+            assertEquals(false, canEdit(grant), grant)
+        }
+    }
+
+    @Test
+    fun exhaustedDraftRevisionIsReadOnly() {
+        val block = DraftBlockCardData("b", null, "Draft", 9_007_199_254_740_990.0)
+        assertEquals(true, block.editable("b", true))
+        val last = DraftBlockEditState("Saved", editedAt = block.editedAt).copy(text = "Final")
+        val final = block.copy(text = "Final", editedAt = 9_007_199_254_740_991.0)
+        val eventFirst = last.observe(final.text, final.editedAt)
+        val receiptFirst = last.confirm("Final", final)
+        assertEquals(false, eventFirst.canAdvanceRevision)
+        assertEquals(false, receiptFirst.canAdvanceRevision)
+        assertEquals("Final", receiptFirst.saved)
+        assertEquals(receiptFirst, eventFirst.confirm("Final", final))
+        assertEquals(false, block.copy(editedAt = 9_007_199_254_740_991.0).editable("b", true))
+    }
+
+    @Test
+    fun draftBlockWireAndUtf16Bounds() {
+        val message = CompanionJson.decodeFromString<Message>("""{"id":"m1","role":"bot","kind":"text","at":1,"text":"Article","draftBlock":{"botId":"b1","title":"Article","text":"First draft","editedAt":42}}""")
+        assertEquals("First draft", message.draftBlock?.text)
+        assertEquals(42.0, message.draftBlock?.editedAt)
+        val block = requireNotNull(message.draftBlock)
+        assertEquals(true, block.editable("b1", true))
+        assertEquals(false, block.editable(null, true))
+        assertEquals(false, block.editable("another", true))
+        assertEquals(false, block.editable("b1", false))
+        val legacy = CompanionJson.decodeFromString<Message>("""{"id":"m1","role":"bot","kind":"text","at":1,"text":"Article"}""")
+        assertEquals(null, legacy.draftBlock)
+        assertEquals(false, DraftBlockCardData.accepts(" \n"))
+        assertEquals(false, DraftBlockCardData.accepts("\uFEFF\u00A0"))
+        assertEquals(true, DraftBlockCardData.accepts("\u0085"))
+        assertEquals(true, DraftBlockCardData.accepts("😀".repeat(50_000)))
+        assertEquals(false, DraftBlockCardData.accepts("😀".repeat(50_001)))
+    }
+
+    @Test
+    fun draftBlockEditStateFollowsCleanUpdatesAndKeepsDirtyEdits() {
+        var edit = DraftBlockEditState("First").observe("Desktop revision")
+        assertEquals("Desktop revision", edit.text)
+        edit = edit.copy(text = "My unsaved revision").observe("Another desktop revision")
+        assertEquals("My unsaved revision", edit.text)
+        edit = edit.cancel()
+        assertEquals("Another desktop revision", edit.text)
+        edit = edit.copy(text = "Saved on phone").observe("Saved on phone")
+        assertEquals(edit.saved, edit.text)
+    }
+
+    @Test
+    fun draftBlockReceiptClearsSubmittedRedactedTextButNeverNewerPatch() {
+        var edit = DraftBlockEditState("old", "Submitted value", 10.0)
+        edit = edit.confirm("Submitted value", DraftBlockCardData("b1", text = "Server redacted", editedAt = 20.0))
+        assertEquals("Server redacted", edit.saved)
+        assertEquals(edit.saved, edit.text)
+        edit = edit.observe("old", 10.0)
+        assertEquals("Server redacted", edit.text)
+        edit = edit.copy(text = "Another submit").observe("Newer desktop patch", 30.0)
+            .confirm("Another submit", DraftBlockCardData("b1", text = "Older redacted response", editedAt = 25.0))
+        assertEquals("Newer desktop patch", edit.saved)
+        assertEquals(edit.saved, edit.text)
+        edit = edit.copy(text = "Different unsaved edit")
+            .confirm("Prior submit", DraftBlockCardData("b1", text = "Saved elsewhere", editedAt = 31.0))
+        assertEquals("Different unsaved edit", edit.text)
+    }
+
+    @Test
+    fun draftBlockLegacyAcknowledgementWaitsForPatchAndDoesNotClearNewEdits() {
+        var edit = DraftBlockEditState("Old", "Submitted", 10.0)
+        edit = edit.confirmLegacy("Submitted")
+        assertEquals("Submitted", edit.text)
+        edit = edit.observe("Older replay", 9.0)
+        assertEquals("Submitted", edit.text)
+        edit = edit.observe("Redacted committed", 11.0)
+        assertEquals("Redacted committed", edit.saved)
+        assertEquals("Submitted", edit.text)
+        assertTrue(edit.awaitingConfirmation)
+        assertEquals("Redacted committed", edit.cancel().text)
+        assertFalse(edit.observe("Submitted", 12.0).awaitingConfirmation)
+
+        edit = edit.copy(text = "Next submitted")
+        edit = edit.observe("Redacted before HTTP reply", 12.0).confirmLegacy("Next submitted")
+        assertEquals("Redacted before HTTP reply", edit.saved)
+        assertEquals("Next submitted", edit.text)
+        assertTrue(edit.awaitingConfirmation)
+        assertEquals("Redacted before HTTP reply", edit.cancel().text)
+
+        edit = edit.copy(text = "Third submitted")
+        edit = edit.confirmLegacy("Third submitted").copy(text = "New unsaved edit")
+            .observe("Third redacted", 13.0)
+        assertEquals("New unsaved edit", edit.text)
+    }
+
+    @Test
+    fun draftBlockRequestCannotCrossAccountOrConnectionEpoch() {
+        val scope = DraftBlockRequestScope("paired-A", 10)
+        assertEquals(true, scope.authorizes(scope))
+        assertEquals(false, scope.authorizes(DraftBlockRequestScope("paired-B", 10)))
+        assertEquals(false, scope.authorizes(DraftBlockRequestScope("paired-A", 11)))
+        val unpaired = DraftBlockRequestScope(null, 10)
+        assertEquals(false, unpaired.authorizes(unpaired))
+        val editor = DraftBlockEditorIdentity("paired-A", 1)
+        assertEquals(editor, DraftBlockEditorIdentity("paired-A", 1))
+        assertEquals(false, editor == DraftBlockEditorIdentity("paired-A", 2))
+        assertEquals(false, editor == DraftBlockEditorIdentity("paired-B", 1))
     }
 
     @Test
@@ -91,6 +320,7 @@ class ClientTest {
         server.enqueue(MockResponse()
             .setResponseCode(200)
             .setHeader("Content-Disposition", "attachment; filename=chat.md")
+            .setHeader("X-StartupBot-Transcript", "published-page-v1")
             .setHeader("Content-Type", "text/markdown")
             .setBody("transcript"))
         server.enqueue(json(fixtureText("instances")))

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">Використання пам’яті</string>
+    <string name="bot_memory_usage_show">Показати використання пам’яті</string>
+    <string name="bot_memory_usage_refresh">Оновити</string>
+    <string name="bot_memory_usage_error">Не вдалося завантажити дані про використання пам’яті.</string>
+    <string name="bot_memory_usage_read_only">Лише показники використання. Переглядайте або змінюйте пам’ять на комп’ютері.</string>
+    <string name="bot_memory_usage_stored_lines">Збережено рядків</string>
+    <string name="bot_memory_usage_loaded_lines">Завантажено рядків</string>
+    <string name="bot_memory_usage_line_limit">Ліміт рядків</string>
+    <string name="bot_memory_usage_stored_size">Збережений обсяг</string>
+    <string name="bot_memory_usage_loaded_size">Завантажений обсяг</string>
+    <string name="bot_memory_usage_size_limit">Ліміт обсягу</string>
+    <string name="bot_memory_usage_truncated">Частина пам’яті не завантажується під час кожного ходу.</string>
+</resources>

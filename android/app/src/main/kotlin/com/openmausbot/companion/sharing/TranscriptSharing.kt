@@ -20,7 +20,9 @@ class TranscriptSharing(
             if (!directory.exists() && !directory.mkdirs()) {
                 return "Could not prepare the transcript for sharing."
             }
-            val file = File(directory, SharePayload.fileName(export, format))
+            val folder = File(directory, java.util.UUID.randomUUID().toString())
+            if (!folder.mkdir()) return "Could not prepare the transcript for sharing."
+            val file = File(folder, SharePayload.fileName(export, format))
             file.writeBytes(export.data)
 
             val uri = FileProvider.getUriForFile(context, authority, file)
@@ -42,7 +44,16 @@ class TranscriptSharing(
     }
 
     private fun clearPrevious(directory: File) {
-        directory.listFiles()?.forEach { runCatching { it.delete() } }
+        // A platform chooser can open an earlier content URI after a second share starts.
+        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        directory.listFiles()?.filter { it.lastModified() in 1 until cutoff }?.forEach { item ->
+            runCatching {
+                if (item.isDirectory && item.canonicalFile.parentFile == directory.canonicalFile) {
+                    item.listFiles()?.forEach { file -> if (file.isFile) file.delete() }
+                }
+                item.delete()
+            }
+        }
     }
 
     private companion object {

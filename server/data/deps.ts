@@ -3,6 +3,9 @@ import { dataEngine as engine } from "./engine.ts";
 import { compileChart as compile } from "./chart-compiler.ts";
 
 export const dataEngine: DataEngine = engine;
+export const readNativeDataTables = engine.readNativeTables.bind(engine);
+export const assertNativeDataDeletionAllowed = engine.assertNativeDataDeletionAllowed.bind(engine);
+export const nativeDataReadBlocked = engine.nativeReadBlocked.bind(engine);
 export const compileChart: ChartCompiler = compile;
 // Vega, Vega-Lite and its JSON schema load at the first chart, not with the server.
 export const validateVegaLite: VegaLiteValidator = async (spec) => (await import("./vega-lite-validator.ts")).validateVegaLite(spec);

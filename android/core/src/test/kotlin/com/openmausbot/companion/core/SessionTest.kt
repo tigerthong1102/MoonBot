@@ -17,8 +17,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -27,10 +29,13 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.encodeToString
@@ -212,6 +217,8 @@ class SessionTest {
         assertEquals("omb_pair_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM", pairedCredential)
         assertEquals("device-token-abc", tokens.saved[connections.saved!!.id])
         assertEquals("Ada's Mac", connections.saved!!.name)
+        assertEquals("d1", connections.saved!!.companionDeviceId)
+        assertTrue(mayReadAppsDashboard(connections.saved))
         assertTrue(tokens.saved.values.none { it.startsWith("omb_pair_") })
     }
 
@@ -1585,6 +1592,376 @@ class SessionTest {
         assertEquals("stream:7", session.state.value.cursor)
         assertEquals(1, session.state.value.bots.size)
         assertEquals(Session.Status.Live, session.status.value)
+    }
+
+    @Test
+    fun pairedLiveObserversAlwaysSeeFreshGreetingAndNoOldScopeOnSameClientRetry() = runTest {
+        val saved = Connection(id = "paired-fixture", name = "Fixture", host = "127.0.0.1", port = 8810,
+            companionDeviceId = "fixture-device").forNewPairing()
+        val finishFirst = CompletableDeferred<Unit>()
+        val nextHello = CompletableDeferred<Unit>()
+        var opens = 0
+        val session = session(
+            connectionStore = FakeConnectionStore(saved),
+            tokenStore = FakeTokenStore().apply { this.saved[saved.id] = "paired-token" },
+            events = { _, _ -> flow {
+                val attempt = ++opens
+                if (attempt == 1) {
+                    emit(StreamFrame(Frame.Hello(cursor = "paired:1", resumed = true), seq = 1))
+                    finishFirst.await()
+                } else {
+                    nextHello.await()
+                    emit(StreamFrame(Frame.Hello(cursor = "paired:2", resumed = true), seq = 2))
+                    awaitCancellation()
+                }
+            } },
+        )
+        // Unconfined deliberately observes StateFlow publication inside its setter, not only after
+        // the runStream coroutine yields. The old Live-before-epoch ordering fails this test.
+        val liveObservations = mutableListOf<Pair<Long, Boolean>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            session.status.collect { status ->
+                if (status == Session.Status.Live) {
+                    val greeting = session.pairedReadStreamEpoch.value
+                    liveObservations += greeting to session.isCurrentPairedReadScope(saved.id, session.clientEpoch.value, greeting)
+                }
+            }
+        }
+        session.awaitRestored()
+        session.connect()
+        runCurrent()
+        val firstClient = session.clientEpoch.value
+        val firstGreeting = session.pairedReadStreamEpoch.value
+        assertEquals(listOf(1L to true), liveObservations)
+        assertTrue(session.isCurrentPairedReadScope(saved.id, firstClient, firstGreeting))
+
+        finishFirst.complete(Unit)
+        runCurrent()
+        assertIs<Session.Status.Offline>(session.status.value)
+        assertFalse(session.pairedReadStreamLive.value, "clean transport end invalidates before retry")
+        assertFalse(session.isCurrentPairedReadScope(saved.id, firstClient, firstGreeting))
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(2, opens)
+        assertEquals(Session.Status.Connecting, session.status.value)
+        assertFalse(session.hasActivePairedReadSession)
+        assertNull(session.dashboardSavedApps(), "no new read before a current hello")
+        nextHello.complete(Unit)
+        runCurrent()
+        assertEquals(firstClient, session.clientEpoch.value, "clean retry did not replace the client")
+        assertEquals(firstGreeting + 1, session.pairedReadStreamEpoch.value)
+        assertEquals(listOf(1L to true, 2L to true), liveObservations)
+        assertFalse(session.isCurrentPairedReadScope(saved.id, firstClient, firstGreeting))
+        assertTrue(session.isCurrentPairedReadScope(saved.id, firstClient, firstGreeting + 1))
+        session.disconnect()
+        assertFalse(session.pairedReadStreamLive.value)
+        assertFalse(session.hasActivePairedReadSession)
+    }
+
+    @Test
+    fun pairedScopeCannotPublishLiveAfterDisconnectDuringGreetingEpochPublication() = runTest {
+        val saved = Connection(id = "paired-fixture", name = "Fixture", host = "127.0.0.1", port = 8810,
+            companionDeviceId = "fixture-device").forNewPairing()
+        val session = session(
+            connectionStore = FakeConnectionStore(saved),
+            tokenStore = FakeTokenStore().apply { this.saved[saved.id] = "paired-token" },
+            events = { _, _ -> flow {
+                emit(StreamFrame(Frame.Hello(cursor = "paired:1", resumed = true), seq = 1))
+                awaitCancellation()
+            } },
+        )
+        val lives = mutableListOf<Session.Status>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            session.pairedReadStreamEpoch.collect { if (it > 0) session.disconnect() }
+        }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            session.status.collect { if (it == Session.Status.Live) lives += it }
+        }
+        session.awaitRestored()
+        session.connect()
+        runCurrent()
+        assertEquals(1L, session.pairedReadStreamEpoch.value)
+        assertTrue(lives.isEmpty(), "interrupted greeting never becomes Live")
+        assertFalse(session.pairedReadStreamLive.value)
+        assertFalse(session.hasActivePairedReadSession)
+    }
+
+    @Test
+    fun sameIdClientReplacementRequiresItsOwnAuthenticatedHello() = runTest {
+        val saved = Connection(id = "paired-fixture", name = "Fixture", host = "127.0.0.1", port = 8810,
+            companionDeviceId = "fixture-device").forNewPairing()
+        val replacementHello = CompletableDeferred<Unit>()
+        var opens = 0
+        val session = session(connectionStore = FakeConnectionStore(saved),
+            tokenStore = FakeTokenStore().apply { this.saved[saved.id] = "paired-token" },
+            events = { _, _ -> flow {
+                val attempt = ++opens
+                if (attempt > 1) replacementHello.await()
+                emit(StreamFrame(Frame.Hello(cursor = "paired:$attempt", resumed = true), seq = attempt))
+                awaitCancellation()
+            } })
+        session.awaitRestored()
+        session.connect()
+        runCurrent()
+        val previousClient = session.clientEpoch.value
+        val previousGreeting = session.pairedReadStreamEpoch.value
+        assertTrue(session.isCurrentPairedReadScope(saved.id, previousClient, previousGreeting))
+        assertTrue(session.updateAddressAndAwait("127.0.0.1:8811"))
+        runCurrent()
+        assertEquals(saved.id, session.connection.value?.id)
+        assertEquals(previousClient + 1, session.clientEpoch.value)
+        assertEquals(previousGreeting, session.pairedReadStreamEpoch.value)
+        assertFalse(session.pairedReadStreamLive.value)
+        assertFalse(session.isCurrentPairedReadScope(saved.id, previousClient, previousGreeting))
+        assertFalse(session.isCurrentPairedReadScope(saved.id, previousClient + 1, previousGreeting))
+        assertNull(session.dashboardSavedApps())
+        replacementHello.complete(Unit)
+        runCurrent()
+        assertEquals(previousGreeting + 1, session.pairedReadStreamEpoch.value)
+        assertTrue(session.isCurrentPairedReadScope(saved.id, previousClient + 1, previousGreeting + 1))
+        session.disconnect()
+        assertFalse(session.pairedReadStreamLive.value)
+    }
+
+    @Test
+    fun pairedDashboardDropsActualLateHttpResponseAfterSameIdReconnect() = lateDashboardResponseAfterSameIdReconnect(200)
+
+    @Test
+    fun pairedDashboardDropsActualLateUnauthorizedAfterSameIdReconnect() = lateDashboardResponseAfterSameIdReconnect(401)
+
+    private fun lateDashboardResponseAfterSameIdReconnect(oldStatus: Int) = runBlocking {
+        val server = MockWebServer()
+        val oldRequest = java.util.concurrent.CountDownLatch(1)
+        val releaseOld = java.util.concurrent.CountDownLatch(1)
+        val requests = java.util.concurrent.atomic.AtomicInteger()
+        val publishedRequests = java.util.concurrent.atomic.AtomicInteger()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                if (request.path == "/api/published-apps") {
+                    publishedRequests.incrementAndGet()
+                    return MockResponse().setHeader("Content-Type", "application/json").setBody("""{"apps":[]}""")
+                }
+                if (request.path != "/api/local-apps") return MockResponse().setResponseCode(404)
+                val count = requests.incrementAndGet()
+                if (count == 1) {
+                    oldRequest.countDown()
+                    releaseOld.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                    if (oldStatus == 401) return MockResponse().setResponseCode(401)
+                }
+                val name = if (count == 1) "Old greeting" else "Fresh greeting"
+                return MockResponse().setHeader("Content-Type", "application/json")
+                    .setBody("""{"apps":[{"id":"saved","name":"$name","bot":null,"manifest":{}}]}""")
+            }
+        }
+        server.start()
+        val scope = CoroutineScope(Job() + kotlinx.coroutines.Dispatchers.Default)
+        try {
+            val saved = requireNotNull(Connection.parse(server.url("/").toString()))
+                .copy(companionDeviceId = "fixture-device").forNewPairing()
+            val finishFirst = CompletableDeferred<Unit>()
+            val secondOpened = CompletableDeferred<Unit>()
+            val secondHello = CompletableDeferred<Unit>()
+            val opens = java.util.concurrent.atomic.AtomicInteger()
+            val session = Session(scope = scope, connectionStore = FakeConnectionStore(saved),
+                tokenStore = FakeTokenStore().apply { this.saved[saved.id] = "paired-token" },
+                onboardingStore = InMemoryOnboardingStore(), deviceNameProvider = { "Fixture" },
+                eventsFn = { _, _, _ -> flow {
+                    if (opens.incrementAndGet() == 1) {
+                        emit(StreamFrame(Frame.Hello(cursor = "paired:1", resumed = false), seq = 1))
+                        finishFirst.await()
+                    } else {
+                        secondOpened.complete(Unit)
+                        secondHello.await()
+                        emit(StreamFrame(Frame.Hello(cursor = "paired:2", resumed = true), seq = 2))
+                        awaitCancellation()
+                    }
+                } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) },
+                instancesFn = { emptyList() }, metadataFn = { throw APIError.Status(404) })
+            session.awaitRestored()
+            session.connect()
+            withTimeout(5_000) { session.status.first { it == Session.Status.Live } }
+            val client = session.clientEpoch.value
+            val oldGreeting = session.pairedReadStreamEpoch.value
+            assertTrue(session.isCurrentPairedReadScope(saved.id, client, oldGreeting))
+            val pending = scope.async { session.dashboardSavedApps(saved.id, client, oldGreeting) }
+            // Models a LaunchedEffect child scheduled by the old rendered key but not yet dispatched.
+            val startOldUiEffect = CompletableDeferred<Unit>()
+            val staleUiEffect = scope.async {
+                startOldUiEffect.await()
+                val local = session.dashboardSavedApps(saved.id, client, oldGreeting)
+                val published = session.dashboardPublishedSites(saved.id, client, oldGreeting)
+                local to published
+            }
+            assertTrue(withContext(kotlinx.coroutines.Dispatchers.IO) { oldRequest.await(5, java.util.concurrent.TimeUnit.SECONDS) })
+            finishFirst.complete(Unit)
+            withTimeout(5_000) { session.status.first { it is Session.Status.Offline } }
+            assertFalse(session.pairedReadStreamLive.value)
+            withTimeout(5_000) { secondOpened.await() }
+            assertEquals(Session.Status.Connecting, session.status.value)
+            assertNull(session.dashboardSavedApps())
+            assertEquals(1, requests.get())
+            secondHello.complete(Unit)
+            withTimeout(5_000) { session.status.first { it == Session.Status.Live } }
+            assertEquals(client, session.clientEpoch.value)
+            assertEquals(oldGreeting + 1, session.pairedReadStreamEpoch.value)
+            assertFalse(session.isCurrentPairedReadScope(saved.id, client, oldGreeting))
+            assertTrue(session.isCurrentPairedReadScope(saved.id, client, oldGreeting + 1))
+            startOldUiEffect.complete(Unit)
+            val staleResults = withTimeout(5_000) { staleUiEffect.await() }
+            assertNull(staleResults.first)
+            assertNull(staleResults.second)
+            assertNull(session.dashboardSavedApps("previous-account", client, oldGreeting + 1))
+            assertNull(session.dashboardPublishedSites(saved.id, client - 1, oldGreeting + 1))
+            assertEquals(1, requests.get(), "old rendered key must cause zero additional local GETs")
+            assertEquals(0, publishedRequests.get(), "old rendered key must cause zero published GETs")
+            releaseOld.countDown()
+            assertNull(withTimeout(5_000) { pending.await() }, "old HTTP result cannot cross the greeting")
+            assertEquals(Session.Status.Live, session.status.value, "an old 401 cannot revoke a fresh greeting")
+            assertTrue(session.isCurrentPairedReadScope(saved.id, client, oldGreeting + 1))
+            assertEquals("Fresh greeting", withTimeout(5_000) { session.dashboardSavedApps(saved.id, client, oldGreeting + 1) }?.apps?.single()?.name)
+            assertEquals(emptyList(), withTimeout(5_000) { session.dashboardPublishedSites(saved.id, client, oldGreeting + 1) }?.apps)
+            assertEquals(2, requests.get())
+            assertEquals(1, publishedRequests.get())
+            session.disconnect()
+            assertFalse(session.hasActivePairedReadSession)
+        } finally {
+            releaseOld.countDown()
+            scope.cancel()
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun nativeDataRequiresRenderedBotAndFencesOldAndCurrentUnauthorizedReplies() = runBlocking {
+        for (oldCode in listOf(200,401)) {
+            exerciseNativeDataOldReply(oldCode)
+        }
+    }
+
+    private suspend fun exerciseNativeDataOldReply(oldCode: Int) {
+        val server = MockWebServer()
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val oldStarted = java.util.concurrent.CountDownLatch(1)
+        val releaseOld = java.util.concurrent.CountDownLatch(1)
+        val ok = """{"botId":"bot-a","tables":[],"limited":false}"""
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                if (request.path != "/api/bots/bot-a/data-summary") return MockResponse().setResponseCode(404)
+                val count = calls.incrementAndGet()
+                val code = when (count) {
+                    2 -> { oldStarted.countDown(); releaseOld.await(5, java.util.concurrent.TimeUnit.SECONDS); oldCode }
+                    4 -> 401
+                    else -> 200
+                }
+                return MockResponse().setResponseCode(code).setHeader("Content-Type","application/json").setBody(ok)
+            }
+        }
+        server.start()
+        val scope = CoroutineScope(Job() + kotlinx.coroutines.Dispatchers.Default)
+        try {
+            val saved = requireNotNull(Connection.parse(server.url("/").toString())).copy(companionDeviceId = "fixture-device").forNewPairing()
+            val bot = CompanionJson.decodeFromString<Bot>("""{"id":"bot-a","threadId":"thread-a","name":"Reports","title":"","description":"","notifications":false,"color":"blue","unread":false,"modelSelection":{"instanceId":"fixture","model":"fake"},"createdAt":1}""")
+            val fleet = Fleet(listOf(bot), emptyList())
+            val opens = java.util.concurrent.atomic.AtomicInteger()
+            val session = Session(scope = scope, connectionStore = FakeConnectionStore(saved),
+                tokenStore = FakeTokenStore().apply { this.saved[saved.id] = "paired-token" }, onboardingStore = InMemoryOnboardingStore(), deviceNameProvider = { "Fixture" },
+                eventsFn = { _, _, _ -> flow { val n = opens.incrementAndGet(); emit(StreamFrame(Frame.Hello("data:$n", false), n)); awaitCancellation() } },
+                hydrateFn = { _, _ -> fleet }, instancesFn = { emptyList() }, metadataFn = { throw APIError.Status(404) })
+            session.awaitRestored()
+            assertNull(session.nativeDataScope("bot-a")); session.connect()
+            withTimeout(5_000) { session.status.first { it == Session.Status.Live } }
+            val rendered = assertNotNull(session.nativeDataScope("bot-a"))
+            assertNull(session.nativeDataScope("unknown"))
+            assertEquals("bot-a", session.nativeDataSummary(rendered)?.botId)
+            val pending = scope.async { session.nativeDataSummary(rendered) }
+            assertTrue(withContext(kotlinx.coroutines.Dispatchers.IO) { oldStarted.await(5, java.util.concurrent.TimeUnit.SECONDS) })
+            session.disconnect(); session.connect()
+            withTimeout(5_000) { session.status.first { it == Session.Status.Live } }
+            assertFalse(session.nativeDataIsCurrent(rendered))
+            assertNull(session.nativeDataSummary(rendered)); assertEquals(2,calls.get())
+            releaseOld.countDown(); assertNull(withTimeout(5_000) { pending.await() }); assertEquals(Session.Status.Live,session.status.value)
+            val fresh = assertNotNull(session.nativeDataScope("bot-a"))
+            assertEquals("bot-a",session.nativeDataSummary(fresh)?.botId)
+            assertEquals(3,calls.get())
+            assertNull(session.nativeDataSummary(fresh)); assertEquals(Session.Status.Unauthorized,session.status.value)
+            assertFalse(session.hasActivePairedReadSession)
+            assertNull(session.nativeDataSummary(fresh)); assertEquals(4,calls.get())
+        } finally { releaseOld.countDown(); scope.cancel(); server.shutdown() }
+    }
+
+    @Test
+    fun currentDashboardUnauthorizedCannotBeUndoneByBufferedHello() = runBlocking {
+        val server = MockWebServer()
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                if (request.path != "/api/local-apps") return MockResponse().setResponseCode(404)
+                return if (calls.incrementAndGet() == 1) MockResponse().setResponseCode(401)
+                else MockResponse().setHeader("Content-Type", "application/json")
+                    .setBody("""{"apps":[{"id":"saved","name":"Fresh greeting","bot":null,"manifest":{}}]}""")
+            }
+        }
+        server.start()
+        val scope = CoroutineScope(Job() + kotlinx.coroutines.Dispatchers.Default)
+        try {
+            val saved = requireNotNull(Connection.parse(server.url("/").toString()))
+                .copy(companionDeviceId = "fixture-device").forNewPairing()
+            val releaseBufferedHello = CompletableDeferred<Unit>()
+            val oldTransportEnded = CompletableDeferred<Unit>()
+            val nextOpened = CompletableDeferred<Unit>()
+            val releaseFreshHello = CompletableDeferred<Unit>()
+            val opens = java.util.concurrent.atomic.AtomicInteger()
+            val session = Session(scope = scope, connectionStore = FakeConnectionStore(saved),
+                tokenStore = FakeTokenStore().apply { this.saved[saved.id] = "paired-token" },
+                onboardingStore = InMemoryOnboardingStore(), deviceNameProvider = { "Fixture" },
+                eventsFn = { _, _, _ -> flow {
+                    if (opens.incrementAndGet() == 1) {
+                        try {
+                            emit(StreamFrame(Frame.Hello(cursor = "paired:1", resumed = false), seq = 1))
+                            releaseBufferedHello.await()
+                            emit(StreamFrame(Frame.Hello(cursor = "paired:2", resumed = true), seq = 2))
+                            awaitCancellation()
+                        } finally { oldTransportEnded.complete(Unit) }
+                    } else {
+                        nextOpened.complete(Unit)
+                        releaseFreshHello.await()
+                        emit(StreamFrame(Frame.Hello(cursor = "paired:3", resumed = false), seq = 3))
+                        awaitCancellation()
+                    }
+                } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) },
+                instancesFn = { emptyList() }, metadataFn = { throw APIError.Status(404) })
+            session.awaitRestored()
+            session.connect()
+            withTimeout(5_000) { session.status.first { it == Session.Status.Live } }
+            val epoch = session.clientEpoch.value
+            val oldGreeting = session.pairedReadStreamEpoch.value
+            assertTrue(session.isCurrentPairedReadScope(saved.id, epoch, oldGreeting))
+            assertNull(withTimeout(5_000) { session.dashboardSavedApps() })
+            assertEquals(Session.Status.Unauthorized, session.status.value)
+            assertFalse(session.pairedReadStreamLive.value)
+            releaseBufferedHello.complete(Unit)
+            withTimeout(5_000) { oldTransportEnded.await() }
+            assertEquals(oldGreeting, session.pairedReadStreamEpoch.value, "duplicate hello cannot revive revoked attempt")
+            assertEquals(Session.Status.Unauthorized, session.status.value)
+            assertFalse(session.isCurrentPairedReadScope(saved.id, epoch, oldGreeting))
+            assertNull(session.dashboardSavedApps())
+            assertEquals(1, calls.get())
+            val reconnect = scope.async { session.refresh() }
+            withTimeout(5_000) { nextOpened.await() }
+            assertFalse(session.hasActivePairedReadSession)
+            assertNull(session.dashboardSavedApps())
+            releaseFreshHello.complete(Unit)
+            withTimeout(5_000) { reconnect.await() }
+            assertEquals(Session.Status.Live, session.status.value)
+            assertEquals(epoch, session.clientEpoch.value)
+            assertEquals(oldGreeting + 1, session.pairedReadStreamEpoch.value)
+            assertFalse(session.isCurrentPairedReadScope(saved.id, epoch, oldGreeting))
+            assertEquals("Fresh greeting", withTimeout(5_000) { session.dashboardSavedApps() }?.apps?.single()?.name)
+            assertEquals(2, calls.get())
+        } finally {
+            scope.cancel()
+            server.shutdown()
+        }
     }
 
     @Test

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">Comentar archivo</string>
+    <string name="native_file_review_select">Selecciona texto del archivo original y escribe un comentario.</string>
+    <string name="native_file_review_note">Tu comentario</string>
+    <string name="native_file_review_send">Enviar comentario a la IA</string>
+    <string name="native_file_review_retry">Reintentar el mismo comentario</string>
+    <string name="native_file_review_unknown">Comentario sin confirmar. Revisa la conversación antes de reintentar.</string>
+    <string name="native_file_review_unavailable">Este archivo no admite comentarios. Abre un archivo Markdown o de texto enlazado desde un ordenador actualizado.</string>
+    <string name="native_file_review_scope_changed">Cambió la conexión. Revisa la conversación original antes de reintentar.</string>
+    <string name="native_file_review_queued">Elemento en cola</string>
+    <string name="native_file_review_privacy">Permite primero el uso compartido con IA en Privacidad.</string>
+</resources>

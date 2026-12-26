@@ -28,7 +28,7 @@ struct HomeChats: View {
                 Image(systemName: session.state.updates.isEmpty ? "bell" : "bell.badge")
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(Color.accentColor, Color.primary)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 48, height: 48)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)

@@ -1,6 +1,7 @@
 // Modified for StartupBot.
 import { t } from "@/lib/i18n";
 import type { CompanionState, PhoneDevice, PhoneSetupController } from "./PhoneSetupFlow";
+import { PhonePageReview } from "./PhonePageReview";
 import { PhoneTwinGrant } from "./PhoneTwinGrant";
 import { PhoneControlSwitches } from "./PhoneControlSwitches";
 import { relative } from "./PhoneDevicesSection";
@@ -31,6 +32,8 @@ export function PhoneControls({ device, c, onPairAgain, onChanged }: { device: P
   return (
     <div data-phone-controls={device.id} className="flex flex-col gap-3">
       <PhoneTwinGrant key={device.id} device={device.id} name={device.name} />
+      <PhonePageReview key={"review-"+device.id} device={device.id} />
+      <PhonePageReview key={"private-"+device.id} device={device.id} publishing />
       {c.account?.paused && <p className="text-[12px] leading-4 text-ink-secondary">{t("remote.devices.paused")}</p>}
       {retired && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

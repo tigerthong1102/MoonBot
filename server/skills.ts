@@ -447,6 +447,15 @@ export function setSharedSkillMark(botId: string, name: string, mark: SharedSkil
   const manifest = readManifest(botId), entry = manifest[name]; if (!entry) return; if (mark) entry.allBots = mark; else delete entry.allBots; writeManifest(botId, manifest);
 }
 
+/** Read-only facts from the protected installed manifest. Do not synchronize
+ * all-bots copies or migrate/delete the agent-writable legacy manifest on a phone read. */
+export function listProtectedInstalledSkillFacts(botId: string): Array<{ name: string; enabled: boolean }> {
+  const manifest = manifestFromFile(manifestPath(botId)) ?? {};
+  return Object.entries(manifest).map(([name, entry]) => ({
+    name, enabled: entry.enabled && skillContentMatches(botId, name, entry),
+  }));
+}
+
 export function listSkills(botId: string): SkillListing[] {
   sharedSkills?.list(botId);
   const manifest = readManifest(botId);

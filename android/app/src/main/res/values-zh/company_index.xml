@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">我的公司</string>
+    <string name="company_index_note">公司只读列表。此处不会启动任何公司工作。</string>
+    <string name="company_index_unavailable">无法加载公司列表。请检查账号或刷新。</string>
+    <string name="company_index_review_only">仅审核访问权限。</string>
+    <string name="company_index_empty">您还没有公司。</string>
+    <string name="company_index_refresh">刷新列表</string>
+    <string name="company_index_close">关闭</string>
+</resources>

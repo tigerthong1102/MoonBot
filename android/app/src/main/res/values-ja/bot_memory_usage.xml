@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">メモリ使用状況</string>
+    <string name="bot_memory_usage_show">メモリ使用状況を表示</string>
+    <string name="bot_memory_usage_refresh">更新</string>
+    <string name="bot_memory_usage_error">メモリ使用状況を読み込めませんでした。</string>
+    <string name="bot_memory_usage_read_only">使用量のみを表示します。メモリの閲覧や変更はコンピューターで行ってください。</string>
+    <string name="bot_memory_usage_stored_lines">保存された行数</string>
+    <string name="bot_memory_usage_loaded_lines">読み込まれた行数</string>
+    <string name="bot_memory_usage_line_limit">行数の上限</string>
+    <string name="bot_memory_usage_stored_size">保存サイズ</string>
+    <string name="bot_memory_usage_loaded_size">読み込みサイズ</string>
+    <string name="bot_memory_usage_size_limit">サイズ上限</string>
+    <string name="bot_memory_usage_truncated">一部のメモリは毎ターン読み込まれません。</string>
+</resources>

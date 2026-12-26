@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">已安裝的技能</string>
+    <string name="installed_skills_scope">此機器人已安裝的受管理技能。不包含引擎、專案及連結資料夾的技能。</string>
+    <string name="installed_skills_changed">連線已變更。請重新開啟此清單。</string>
+    <string name="installed_skills_empty">沒有已安裝的技能。</string>
+    <string name="installed_skills_enabled">已啟用</string>
+    <string name="installed_skills_disabled">已停用</string>
+    <string name="installed_skills_truncated">顯示前 500 個已安裝的技能。</string>
+    <string name="installed_skills_unavailable">無法取得已安裝的技能。請更新或重新連線桌面端。</string>
+    <string name="installed_skills_retry">重試</string>
+    <string name="installed_skills_refresh">重新整理</string>
+</resources>

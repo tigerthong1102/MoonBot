@@ -45,7 +45,7 @@ struct CompanionApp: App {
                     #endif
                     OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                     LocalChatDrafts.sweep()
-                    session.connect()
+                    session.connectOnActivation()
                     liveActivities.attach(to: session)
                     inboxRecovery.start()
                 }
@@ -70,7 +70,7 @@ struct CompanionApp: App {
                         inboxDelivery.refresh()
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         LocalChatDrafts.sweep()
-                        session.connect()
+                        session.connectOnActivation()
                         inboxRecovery.start()
                         Task { await session.refreshNotificationAuthorization() }
                     case .background: session.linger()

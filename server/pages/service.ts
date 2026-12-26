@@ -9,6 +9,7 @@ import { applyIncludedPagesMessage, pagesAccess, pagesNotOffered } from "./acces
 import { createPagesClient } from "./client.ts";
 import { PublishedPageFiles } from "./owner-files.ts";
 import { createOwnerPageLinks } from "./owner-links.ts";
+import {privatePublicationJournal} from "./private-publication-journal.ts";
 import { createPagePublisher } from "./publisher.ts";
 import { PagesStore } from "./store.ts";
 
@@ -45,12 +46,17 @@ export function createPublishedPages(options: {
     ...(options.fetch ? { fetch: options.fetch } : {}) });
   const apps = options.apps;
   const pageRow = (threadId: string, messageId: string) => apps?.store.messagesFor(threadId).find((message) => message.id === messageId && message.kind === "app");
+  // A request-created private receipt omits the stable URL on the transcript. Keep it omitted on later
+  // normal owner-only patches; only the actual desktop renderer derives the authenticated owner route.
+  const forApp=(thread:string,message:string,card:PublishedPageCard):PublishedPageCard=>{
+    const old=pageRow(thread,message)?.publishedPage;if(old?.visibility==="owner"&&!old.url&&card.visibility==="owner"){const {url:_url,...safe}=card;return safe;}return card;
+  };
   // A page card keeps its own text, the page's: only the card's link changes.
   const patch = (threadId: string, messageId: string, text: string, card: PublishedPageCard) => {
-    if (pageRow(threadId, messageId)) apps!.store.patchMessage(threadId, messageId, { publishedPage: card });
+    if (pageRow(threadId, messageId)) apps!.store.patchMessage(threadId, messageId, { publishedPage: forApp(threadId,messageId,card) });
     else options.patch(threadId, messageId, text, card);
   };
-  const publisher = createPagePublisher({ client, store, files, patch, liveRoots: options.liveRoots, paused: options.paused, pageOrigin: options.pageOrigin });
+  const publisher = createPagePublisher({ client, store, files, patch, liveRoots: options.liveRoots, paused: options.paused, pageOrigin: options.pageOrigin,privateJournal:privatePublicationJournal(join(options.dataDir,"private-page-publications.json")) });
   // Live pages whose folders changed are published again; each at most once a minute (the publisher's own limit).
   const liveTimer = setInterval(() => { void publisher.refreshLive(); }, LIVE_EVERY_MS);
   liveTimer.unref?.();
@@ -63,7 +69,7 @@ export function createPublishedPages(options: {
       return card?.state === "live" && card.pageId ? card.pageId : null;
     },
     show: (threadId: string, messageId: string, publishedPage: PublishedPageCard) =>
-      (pageRow(threadId, messageId) && apps.store.patchMessage(threadId, messageId, { publishedPage }) ? messageId : null),
+      (pageRow(threadId, messageId) && apps.store.patchMessage(threadId, messageId, { publishedPage:forApp(threadId,messageId,publishedPage) }) ? messageId : null),
   } : undefined;
   return {
     store, files, publisher, internal: createPagesInternalRoutes(publisher),

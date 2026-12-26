@@ -62,6 +62,8 @@ import com.openmausbot.companion.core.ActivityDetail
 import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Session
+import com.openmausbot.companion.core.mayReadAppsDashboard
+import com.openmausbot.companion.core.mayReadWorkspaceInventory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -172,6 +174,12 @@ fun SettingsScreen(
     val clipboard = LocalClipboard.current
     val haptics = rememberHaptics()
 
+    var showingDiagnostics by remember(connection?.id) { mutableStateOf(false) }
+    if (showingDiagnostics && connection?.canReadProviderDiagnostics == true) {
+        key(connection?.id) { ProviderDiagnosticsScreen { showingDiagnostics = false } }
+        return
+    }
+
     var showingLocalTwin by remember(connection?.id) { mutableStateOf(false) }
     if (showingLocalTwin) {
         PhoneTwinChatScreen { showingLocalTwin = false }
@@ -180,6 +188,18 @@ fun SettingsScreen(
     var showingTwin by remember(connection?.id) { mutableStateOf(false) }
     if (showingTwin && connection != null && !mobileAccount) {
         key(connection?.id) { AiTwinScreen { showingTwin = false } }
+        return
+    }
+
+    var showingWorkspaceInventory by remember(connection?.id) { mutableStateOf(false) }
+    if (showingWorkspaceInventory && mayReadWorkspaceInventory(connection)) {
+        connection?.id?.let { id -> WorkspaceInventoryScreen(connectionId = id) { showingWorkspaceInventory = false } }
+        return
+    }
+
+    var showingAppsDashboard by remember(connection?.id) { mutableStateOf(false) }
+    if (showingAppsDashboard && mayReadAppsDashboard(connection)) {
+        connection?.id?.let { id -> AppsDashboardScreen(connectionId = id) { showingAppsDashboard = false } }
         return
     }
 
@@ -374,7 +394,16 @@ fun SettingsScreen(
                             onClick = openRoutines,
                         )
                     }
+                    if (mayReadWorkspaceInventory(connection)) {
+                        SettingsButton(stringResource(R.string.workspace_inventory_title)) { showingWorkspaceInventory = true }
+                    }
+                    if (mayReadAppsDashboard(connection)) {
+                        SettingsButton(stringResource(R.string.apps_dashboard_title)) { showingAppsDashboard = true }
+                    }
                     if (!mobileAccount) {
+                        if (connection?.canReadProviderDiagnostics == true) {
+                            SettingsButton(stringResource(R.string.provider_diagnostics_title)) { showingDiagnostics = true }
+                        }
                         onOpenConnectedApps?.let { openConnectedApps ->
                             SettingsButton(
                                 text = stringResource(R.string.ui_connected_apps),

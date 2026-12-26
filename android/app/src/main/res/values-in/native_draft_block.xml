@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">Draf</string>
+    <string name="draft_block_edited">Diedit</string>
+    <string name="draft_block_use">Gunakan dalam pesan</string>
+    <string name="draft_block_save_failed">Draf tidak dapat disimpan.</string>
+</resources>

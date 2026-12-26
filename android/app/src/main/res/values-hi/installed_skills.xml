@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">इंस्टॉल किए गए कौशल</string>
+    <string name="installed_skills_scope">इस बॉट के लिए इंस्टॉल किए गए प्रबंधित कौशल। इंजन, प्रोजेक्ट और लिंक किए गए फ़ोल्डर के कौशल शामिल नहीं हैं।</string>
+    <string name="installed_skills_changed">कनेक्शन बदल गया। यह सूची फिर खोलें।</string>
+    <string name="installed_skills_empty">कोई कौशल इंस्टॉल नहीं है।</string>
+    <string name="installed_skills_enabled">सक्षम</string>
+    <string name="installed_skills_disabled">अक्षम</string>
+    <string name="installed_skills_truncated">पहले 500 इंस्टॉल किए गए कौशल दिखाए जा रहे हैं।</string>
+    <string name="installed_skills_unavailable">इंस्टॉल किए गए कौशल उपलब्ध नहीं हैं। डेस्कटॉप अपडेट करें या फिर कनेक्ट करें।</string>
+    <string name="installed_skills_retry">फिर कोशिश करें</string>
+    <string name="installed_skills_refresh">रीफ़्रेश करें</string>
+</resources>

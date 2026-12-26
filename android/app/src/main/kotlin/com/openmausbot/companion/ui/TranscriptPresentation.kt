@@ -61,6 +61,7 @@ fun AssistantTurnChip(
     openLink: (String, Message) -> Unit,
     openAttachment: (DisplayedMessageAttachment, Message, DownloadedFile?) -> Unit,
     openThread: (ThreadRef) -> Unit,
+    useDraftText: ((String) -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -95,7 +96,7 @@ fun AssistantTurnChip(
                     }
                 }
                 Box(Modifier.bringIntoViewRequester(requester)) {
-                    MessageRow(chat, message, openLink = openLink, openAttachment = openAttachment, openThread = openThread)
+                    MessageRow(chat, message, openLink = openLink, openAttachment = openAttachment, openThread = openThread, useDraftText = useDraftText)
                 }
             }
         }

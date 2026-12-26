@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">Trang đã xuất bản</string>
+    <string name="published_page_private">Chỉ mình bạn</string>
+    <string name="published_page_public">Bất kỳ ai có liên kết</string>
+    <string name="published_page_pending">Chưa xác nhận xuất bản</string>
+    <string name="published_page_removed">Đã ngừng xuất bản</string>
+    <string name="published_page_limit">Đã đạt giới hạn số trang</string>
+    <string name="published_page_unavailable">Liên kết không khả dụng</string>
+    <string name="published_page_copy">Sao chép liên kết</string>
+    <string name="published_page_open">Mở</string>
+    <string name="published_page_copied">Đã sao chép</string>
+</resources>

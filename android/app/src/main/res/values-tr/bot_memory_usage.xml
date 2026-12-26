@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">Bellek kullanımı</string>
+    <string name="bot_memory_usage_show">Bellek kullanımını göster</string>
+    <string name="bot_memory_usage_refresh">Yenile</string>
+    <string name="bot_memory_usage_error">Bellek kullanımı yüklenemedi.</string>
+    <string name="bot_memory_usage_read_only">Yalnızca kullanım sayaçları. Belleği okumak veya değiştirmek için bilgisayarınızı kullanın.</string>
+    <string name="bot_memory_usage_stored_lines">Kaydedilen satırlar</string>
+    <string name="bot_memory_usage_loaded_lines">Yüklenen satırlar</string>
+    <string name="bot_memory_usage_line_limit">Satır sınırı</string>
+    <string name="bot_memory_usage_stored_size">Kaydedilen boyut</string>
+    <string name="bot_memory_usage_loaded_size">Yüklenen boyut</string>
+    <string name="bot_memory_usage_size_limit">Boyut sınırı</string>
+    <string name="bot_memory_usage_truncated">Belleğin bir kısmı her turda yüklenmez.</string>
+</resources>

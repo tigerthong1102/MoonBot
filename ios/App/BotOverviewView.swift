@@ -9,9 +9,31 @@ struct BotOverviewView: View {
     @State private var overview: BotOverview?
     @State private var loading = false
     @State private var failed = false
+    @State private var selectedDataScope: NativeDataScope?
+    @State private var dataParentConnectionID: String?
+    @State private var capturedDataParent = false
 
     var body: some View {
         List {
+            BotMemoryUsageSection(botID: bot.id)
+            if let scope = session.installedSkillsScope(botId: bot.id) {
+                Section {
+                    NavigationLink {
+                        InstalledSkillsView(scope: scope)
+                    } label: {
+                        Label { Text("Installed skills", tableName: "InstalledSkills") } icon: { Image(systemName: "square.stack") }
+                    }
+                }
+            }
+            if let scope = session.nativeDataScope(botID: bot.id), capturedDataParent, scope.connectionID == dataParentConnectionID {
+                Section {
+                    Button {
+                        if session.nativeDataIsCurrent(scope) { selectedDataScope = scope }
+                    } label: {
+                        Label { Text("Data tables", tableName: "NativeDataTables") } icon: { Image(systemName: "tablecells") }
+                    }
+                }
+            }
             if let overview {
                 Section("Who") {
                     Text(overview.who.name).font(.headline)
@@ -72,8 +94,14 @@ struct BotOverviewView: View {
                 }
             }
         }
+        .onAppear {
+            if !capturedDataParent { dataParentConnectionID = session.connection?.id; capturedDataParent = true }
+        }
         .navigationTitle("What \(bot.name) does")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $selectedDataScope) { pinned in
+            NativeDataTablesView(scope: pinned).id(pinned)
+        }
         .overlay { if loading && overview == nil { ProgressView() } }
         .task(id: session.connection?.id) {
             overview = nil

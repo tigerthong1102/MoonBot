@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">Poproś o sprawdzenie na Macu</string>
+    <string name="page_review_note">Sprawdź wersję strony i odbiorców. Udostępnianie to osobna czynność na Macu.</string>
+    <string name="page_review_owner">Tylko ja</string>
+    <string name="page_review_public">Link publiczny</string>
+    <string name="page_review_version">Wersja %1$d</string>
+    <string name="page_review_check">Sprawdź stan</string>
+    <string name="page_review_pending">Wysłano do sprawdzenia. Nic nie opublikowano.</string>
+    <string name="page_review_reviewed">Sprawdzono na Macu. Nic nie opublikowano.</string>
+    <string name="page_review_closed">Sprawdzenie zamknięte. Nic nie opublikowano.</string>
+    <string name="page_review_unavailable">Niedostępne. Sprawdź połączenie i uprawnienia na Macu.</string>
+    <string name="private_publish_request">Poproś o prywatną publikację</string>
+    <string name="private_publish_published">Opublikowano prywatnie na Macu.</string>
+    <string name="private_publish_uncertain">Wynik niepewny. Sprawdź Maca przed ponowną próbą.</string>
+    <string name="private_publish_check">Sprawdź prywatną publikację</string>
+    <string name="private_publish_pending">Oczekiwanie na potwierdzenie lub wynik z Maca.</string>
+    <string name="private_publish_closed">Prywatna prośba zamknięta. Sprawdź Maca.</string>
+    <string name="private_publish_note">Tylko tę wersję można opublikować prywatnie po potwierdzeniu na Macu.</string>
+</resources>

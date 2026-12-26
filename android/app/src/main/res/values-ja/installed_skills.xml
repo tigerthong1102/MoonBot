@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">インストール済みスキル</string>
+    <string name="installed_skills_scope">このボットにインストールされた管理対象のスキルです。エンジン、プロジェクト、リンクされたフォルダのスキルは含まれません。</string>
+    <string name="installed_skills_changed">接続が変わりました。この一覧を開き直してください。</string>
+    <string name="installed_skills_empty">インストール済みスキルはありません。</string>
+    <string name="installed_skills_enabled">有効</string>
+    <string name="installed_skills_disabled">無効</string>
+    <string name="installed_skills_truncated">最初の500件のインストール済みスキルを表示しています。</string>
+    <string name="installed_skills_unavailable">インストール済みスキルを取得できません。デスクトップを更新するか再接続してください。</string>
+    <string name="installed_skills_retry">再試行</string>
+    <string name="installed_skills_refresh">更新</string>
+</resources>

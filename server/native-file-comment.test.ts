@@ -1,0 +1,86 @@
+// Modified for StartupBot.
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { nativeFileCommentDigest, nativeFileCommentMatches, nativeFileCommentSnapshot, parseNativeFileComment, type NativeFileCommentRequest } from "./native-file-comment.ts";
+
+const root = mkdtempSync(join(tmpdir(), "native-file-review-unit-"));
+const workspace = join(root, "workspace");
+mkdirSync(workspace);
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+const source = "prefix\r\nTiếng Việt 🌍\r\nLast";
+const quote = "Tiếng Việt 🌍";
+const create = (path = "article.md", src = source): NativeFileCommentRequest => {
+  const start = src.indexOf(quote), end = start + quote.length;
+  const request = {
+    text: "" as const, threadId: "thread-a", pointed: [{ kind: "file" as const, threadId: "thread-a", path,
+      quote, before: src.slice(0, start), after: src.slice(end),
+      anchor: { kind: "lines" as const, startLine: 2, endLine: 2, start, end }, note: "Sửa lại ✓" }] as NativeFileCommentRequest["pointed"],
+    nativeFileComment: { sourceMessageId: "source-a", sha256: createHash("sha256").update(src).digest("hex") },
+  };
+  return { ...request, sendId: "nfc1_0123456789abcdef_" + nativeFileCommentDigest("bot-a", request) };
+};
+
+describe("native review UTF-16 snapshot contract", () => {
+  it("permits whitespace but rejects embedded controls and byte order marks in a signed note", () => {
+    for (const code of [0, 8, 9, 10, 11, 12, 13, 14, 31, 32, 126, 127, 128, 159, 160, 0xfeff]) {
+      const request = create();
+      request.pointed[0].note = "First" + String.fromCharCode(code) + "second";
+      request.sendId = "nfc1_0123456789abcdef_" + nativeFileCommentDigest("bot-a", request);
+      expect(parseNativeFileComment("bot-a", request) !== null).toBe([9, 10, 13, 32, 126, 160].includes(code));
+    }
+  });
+  it("binds multilingual exact content and context (including CRLF) to the send ID", () => {
+    const request = create();
+    expect(parseNativeFileComment("bot-a", request)).toEqual(request);
+    expect(create("/workspace/article.md").sendId).toBe("nfc1_0123456789abcdef_CvD6FWnKw-XilQV3Xbg7U9fB_q4a-O2g3-F1X9mManI");
+    expect(nativeFileCommentMatches(source, request.pointed[0])).toBe(true);
+    expect(parseNativeFileComment("bot-b", request)).toBeNull();
+    const change = structuredClone(request);
+    change.pointed[0].note += " khác";
+    expect(parseNativeFileComment("bot-a", change)).toBeNull();
+    expect(parseNativeFileComment("bot-a", { ...request, replyToId: "other" })).toBeNull();
+    expect(parseNativeFileComment("bot-a", { ...request, text: "not empty" })).toBeNull();
+    expect(parseNativeFileComment("bot-a", { ...request, pointed: [request.pointed[0], request.pointed[0]] })).toBeNull();
+    expect(parseNativeFileComment("bot-a", { ...request, nativeFileComment: { ...request.nativeFileComment, sourceMessageId: "other" } })).toBeNull();
+  });
+  it("rejects wrong anchor, split surrogate and forged preceding context", () => {
+    const c = create().pointed[0];
+    expect(nativeFileCommentMatches(source, { ...c, quote: "forged" })).toBe(false);
+    expect(nativeFileCommentMatches(source, { ...c, before: "forged" })).toBe(false);
+    expect(nativeFileCommentMatches(source, { ...c, anchor: { ...c.anchor, startLine: 1 } })).toBe(false);
+    expect(nativeFileCommentMatches(source, { ...c, anchor: { ...c.anchor, end: c.anchor.end - 1 } })).toBe(false);
+    const surrounded = "🌍" + "x".repeat(31) + "Q" + "x".repeat(31) + "🌍";
+    const start = 33, end = 34;
+    const exact = { ...c, quote: "Q", before: "x".repeat(31), after: "x".repeat(31), anchor: { kind: "lines" as const, startLine: 1, endLine: 1, start, end } };
+    expect(nativeFileCommentMatches(surrounded, exact)).toBe(true);
+  });
+  it("opens only bounded regular workspace Markdown/plaintext with an unchanged exact digest", async () => {
+    writeFileSync(join(workspace, "article.md"), source);
+    expect(await nativeFileCommentSnapshot(create(), [workspace])).toBe(true);
+    writeFileSync(join(workspace, "article.md"), source + " changed");
+    expect(await nativeFileCommentSnapshot(create(), [workspace])).toBe(false);
+    writeFileSync(join(workspace, "article.md"), Buffer.from([0xff, 0xfe, 0]));
+    expect(await nativeFileCommentSnapshot(create(), [workspace])).toBe(false);
+    writeFileSync(join(workspace, "article.md"), Buffer.alloc(512 * 1024 + 1, 65));
+    expect(await nativeFileCommentSnapshot(create(), [workspace])).toBe(false);
+    writeFileSync(join(root, "outside.md"), source);
+    if (process.platform !== "win32") {
+      symlinkSync(join(root, "outside.md"), join(workspace, "link.md"));
+      expect(await nativeFileCommentSnapshot(create("link.md"), [workspace])).toBe(false);
+    }
+    expect(await nativeFileCommentSnapshot(create(join(root, "outside.md")), [workspace])).toBe(false);
+    const excluded = join(workspace, "attachments");
+    mkdirSync(excluded);
+    writeFileSync(join(excluded, "attached.md"), source);
+    expect(await nativeFileCommentSnapshot(create(join(excluded, "attached.md")), [workspace], [excluded])).toBe(false);
+    if (process.platform !== "win32") {
+      symlinkSync(join(excluded, "attached.md"), join(workspace, "attachment-alias.md"));
+      expect(await nativeFileCommentSnapshot(create("attachment-alias.md"), [workspace], [excluded])).toBe(false);
+    }
+    writeFileSync(join(workspace, "article.pdf"), source);
+    expect(await nativeFileCommentSnapshot(create("article.pdf"), [workspace])).toBe(false);
+  });
+});

@@ -10,6 +10,20 @@ struct TasksRoutinesView: View {
     @State private var editor: RoutineEditorTarget?
     @State private var deleting: Routine?
     @State private var loading = true
+    @State private var receiptScope: Session.RoutineRunScope?
+    @State private var runConfirmation: ReceiptRequest?
+    @State private var busyReceipt: ReceiptRequest?
+    @State private var reloadRevision = UUID()
+
+    private struct ReceiptRequest: Equatable {
+        let run: RoutineRun
+        let action: RoutineRunAction
+        let scope: Session.RoutineRunScope
+    }
+
+    private var canManageReceipts: Bool {
+        receiptScope != nil && receiptScope == session.routineRunScope && !loading && busyReceipt == nil
+    }
 
     var body: some View {
         Group {
@@ -43,6 +57,14 @@ struct TasksRoutinesView: View {
                 .font(.subheadline)
             } footer: {
                 Text("No cron syntax. Every run uses the agent's existing model, tools, permissions, computer, and connected apps. Times follow the paired computer's local timezone.")
+            }
+
+            Section {
+                NavigationLink {
+                    RoutineCalendarView(connectionID: connectionID).id(connectionID)
+                } label: {
+                    Label { Text("Schedule calendar", tableName: "RoutineCalendar") } icon: { Image(systemName: "calendar") }
+                }
             }
 
             Section("Routines") {
@@ -85,7 +107,11 @@ struct TasksRoutinesView: View {
                         .foregroundStyle(.secondary)
                 }
                 ForEach(runs.sorted(by: { $0.scheduledFor > $1.scheduledFor }).prefix(50)) { run in
-                    RoutineRunRow(run: run, bot: session.state.bot(run.botId), connectionID: connectionID)
+                    RoutineRunRow(run: run, bot: session.state.bot(run.botId), connectionID: connectionID,
+                                  canCancel: canManageReceipts && RoutineRunAction.cancel.permits(run),
+                                  canMarkSeen: canManageReceipts && RoutineRunAction.seen.permits(run),
+                                  onCancel: { requestReceipt(run, action: .cancel) },
+                                  onSeen: { requestReceipt(run, action: .seen) })
                 }
             }
 
@@ -103,8 +129,29 @@ struct TasksRoutinesView: View {
                 Button("New routine", systemImage: "plus") { editor = .new }
             }
         }
-        .task { await reload() }
+        .task(id: session.routineRunScope) {
+            if receiptScope != session.routineRunScope {
+                receiptScope = nil
+                runConfirmation = nil
+                busyReceipt = nil
+                runs = []
+            }
+            await reload()
+        }
         .refreshable { await reload() }
+        .confirmationDialog(
+            Text("Cancel this run?", tableName: "RoutineRun"),
+            isPresented: Binding(get: { runConfirmation != nil }, set: { if !$0 { runConfirmation = nil } }),
+            titleVisibility: .visible, presenting: runConfirmation
+        ) { request in
+            Button(role: .destructive) {
+                runConfirmation = nil
+                performReceipt(request)
+            } label: { Text("Cancel run", tableName: "RoutineRun") }
+            Button("Cancel", role: .cancel) { runConfirmation = nil }
+        } message: { request in
+            Text(verbatim: request.run.routineName + "\n\n") + Text("Requests cancellation of the selected run only. Future scheduled runs are unchanged; work already done is not undone.", tableName: "RoutineRun")
+        }
         .sheet(item: $editor) { target in
             RoutineEditorView(routine: target.routine, connectionID: connectionID) { await reload() }
         }
@@ -127,13 +174,46 @@ struct TasksRoutinesView: View {
     }
 
     private func reload() async {
-        guard let connectionID, connectionID == session.connection?.id else { return }
+        guard let connectionID, connectionID == session.connection?.id else { loading = false; return }
+        let scope = session.routineRunScope
+        let clientRevision = session.clientRevision
+        let revision = UUID()
+        reloadRevision = revision
         loading = true
         let loaded = await session.loadRoutines()
-        guard !Task.isCancelled, connectionID == session.connection?.id else { return }
+        guard !Task.isCancelled, connectionID == session.connection?.id, clientRevision == session.clientRevision,
+              scope == session.routineRunScope, reloadRevision == revision else { return }
         routines = loaded.routines.sorted { ($0.nextRunAt ?? .greatestFiniteMagnitude) < ($1.nextRunAt ?? .greatestFiniteMagnitude) }
         runs = loaded.runs
+        receiptScope = scope
         loading = false
+    }
+
+    private func requestReceipt(_ run: RoutineRun, action: RoutineRunAction) {
+        guard canManageReceipts, let scope = receiptScope, action.permits(run) else { return }
+        let request = ReceiptRequest(run: run, action: action, scope: scope)
+        if action == .cancel { runConfirmation = request }
+        else { performReceipt(request) }
+    }
+
+    private func performReceipt(_ request: ReceiptRequest) {
+        guard canManageReceipts, receiptScope == request.scope,
+              runs.contains(where: { $0.sameReceipt(as: request.run) && request.action.permits($0) }) else { return }
+        busyReceipt = request
+        Task {
+            let changed = await session.changeRoutineRun(request.run, action: request.action, scope: request.scope)
+            guard busyReceipt == request, receiptScope == request.scope, session.routineRunScope == request.scope else { return }
+            if let changed {
+                runs = runs.map { $0.sameReceipt(as: changed) ? changed : $0 }
+                await reload()
+            } else {
+                receiptScope = nil
+                reloadRevision = UUID()
+                loading = false
+                if session.actionError == nil { session.actionError = AppLanguage.message("Could not confirm this action. Refresh and check the source before trying again.") }
+            }
+            if busyReceipt == request { busyReceipt = nil }
+        }
     }
 
     private func toggle(_ routine: Routine) async {
@@ -188,6 +268,10 @@ private struct RoutineRunRow: View {
     let run: RoutineRun
     let bot: Bot?
     let connectionID: String?
+    let canCancel: Bool
+    let canMarkSeen: Bool
+    let onCancel: () -> Void
+    let onSeen: () -> Void
     @EnvironmentObject private var session: Session
 
     var body: some View {
@@ -196,6 +280,16 @@ private struct RoutineRunRow: View {
                 if let output = run.output, !output.isEmpty { Text(output).textSelection(.enabled) }
                 if let error = run.error, !error.isEmpty { Text(error).foregroundStyle(.red).textSelection(.enabled) }
                 if run.status == "waiting" { Text("This thread is waiting for your answer.").foregroundStyle(.orange) }
+                if canCancel {
+                    Button(role: .destructive, action: onCancel) {
+                        Label { Text("Cancel run", tableName: "RoutineRun") } icon: { Image(systemName: "stop.circle") }
+                    }.buttonStyle(.borderless)
+                }
+                if canMarkSeen {
+                    Button(action: onSeen) {
+                        Label { Text("Mark as seen", tableName: "RoutineRun") } icon: { Image(systemName: "checkmark.circle") }
+                    }.buttonStyle(.borderless)
+                }
                 if let threadId = run.threadId,
                    let target = NotificationTarget(botId: run.botId, threadId: threadId, connectionID: connectionID) {
                     Button("Open thread", systemImage: "arrow.up.right.square") {

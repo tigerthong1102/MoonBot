@@ -160,6 +160,85 @@ final class StoreTests: XCTestCase {
         XCTAssertFalse(state.hasLoadedPage(forThread: room.threadId))
     }
 
+    func testRemountSeesFinalDraftReceiptWithoutReinsertingDeletedMessages() throws {
+        var state = CompanionState()
+        let initial = #"{"id":"m1","role":"bot","kind":"text","at":1,"draftBlock":{"botId":"b1","text":"Before","editedAt":10}}"#
+        let final = #"{"ok":true,"draftBlock":{"botId":"b1","title":"News","text":"After","editedAt":9007199254740991}}"#
+        let receipt = try JSONDecoder().decode(DraftBlockSaveReceipt.self, from: Data(final.utf8))
+        state.messages["t"] = [try JSONDecoder().decode(Message.self, from: Data(initial.utf8))]
+        state.acceptDraftReceipt(receipt, threadId: "t", messageId: "m1")
+        let row = try XCTUnwrap(state.messages["t"]?.first)
+        XCTAssertEqual(row.text, "News\n\nAfter")
+        XCTAssertEqual(row.draftBlock?.canAdvanceRevision, false)
+        let late = final.replacingOccurrences(of: "9007199254740991", with: "11").replacingOccurrences(of: "After", with: "Other")
+        let stale = try JSONDecoder().decode(DraftBlockSaveReceipt.self, from: Data(late.utf8))
+        state.acceptDraftReceipt(stale, threadId: "t", messageId: "m1")
+        XCTAssertEqual(state.messages["t"]?.first, row)
+        var delayed = try JSONDecoder().decode(Message.self, from: Data(initial.utf8))
+        delayed.at = 90
+        state.apply(.messagePatch(threadId: "t", message: delayed))
+        XCTAssertEqual(state.transcript(forThread: "t").first?.at, 90)
+        XCTAssertEqual(state.transcript(forThread: "t").first?.draftBlock, receipt.draftBlock)
+        state.merge(ThreadPage(messages: [delayed], hasMore: false), intoThread: "t")
+        XCTAssertEqual(state.transcript(forThread: "t").first?.text, row.text)
+        XCTAssertEqual(state.transcript(forThread: "t").first?.draftBlock?.canAdvanceRevision, false)
+        var bot = try XCTUnwrap(fleet().bots.first)
+        bot.id = "b1"
+        bot.threadId = "t"
+        bot.messages = [delayed]
+        state.bots = [bot]
+        state.apply(.bot(bot))
+        XCTAssertEqual(state.transcript(forThread: "t").first?.draftBlock, receipt.draftBlock)
+        let staleFleet = Fleet(bots: [bot], groups: [])
+        XCTAssertTrue(state.hydrate(staleFleet, ifCursorMatches: nil, preservingLiveDraftEdits: true))
+        XCTAssertEqual(state.transcript(forThread: "t").first?.draftBlock, receipt.draftBlock)
+        XCTAssertEqual(state.bots.first?.messages?.first?.text, row.text)
+        var revoked = state
+        XCTAssertTrue(revoked.hydrate(Fleet(bots: [], groups: []), ifCursorMatches: nil, preservingLiveDraftEdits: true))
+        XCTAssertTrue(revoked.transcript(forThread: "t").isEmpty)
+        bot.messages = []
+        var empty = state
+        XCTAssertTrue(empty.hydrate(Fleet(bots: [bot], groups: []), ifCursorMatches: nil, preservingLiveDraftEdits: true))
+        XCTAssertTrue(empty.transcript(forThread: "t").isEmpty)
+        delayed.draftBlock = nil
+        state.apply(.messagePatch(threadId: "t", message: delayed))
+        XCTAssertNil(state.transcript(forThread: "t").first?.draftBlock)
+        state.messages["t"] = nil
+        state.acceptDraftReceipt(receipt, threadId: "t", messageId: "m1")
+        XCTAssertNil(state.messages["t"])
+    }
+
+    func testRoomRevocationEvictsChildPagesWithoutTouchingAnotherRoom() throws {
+        var state = try hydrated()
+        var room = try XCTUnwrap(state.rooms.first)
+        var other = room
+        other.id = "unrelated"
+        other.threadId = "retained"
+        other.tasks = nil
+        room.tasks = try JSONDecoder().decode([BotTask].self, from: Data(#"[{"threadId":"child-a","title":"One","createdAt":1},{"threadId":"child-b","title":"Two","createdAt":2}]"#.utf8))
+        state.rooms = [room, other]
+        let removed = [room.threadId, "child-a", "child-b"]
+        for thread in removed + [other.threadId] {
+            state.messages[thread] = [message(thread)]
+            state.hasMore[thread] = true
+            state.activeLeafIds[thread] = thread
+            state.streaming[thread] = "Partial"
+            state.reasoning[thread] = "Pending"
+        }
+        state.apply(.roomDeleted(groupId: room.id))
+        for thread in removed {
+            XCTAssertNil(state.room(forThread: thread))
+            XCTAssertNil(state.messages[thread])
+            XCTAssertNil(state.hasMore[thread])
+            XCTAssertNil(state.activeLeafIds[thread])
+            XCTAssertNil(state.streaming[thread])
+            XCTAssertNil(state.reasoning[thread])
+        }
+        XCTAssertEqual(state.room(forThread: other.threadId)?.id, other.id)
+        XCTAssertEqual(state.messages[other.threadId]?.first?.id, other.threadId)
+        XCTAssertEqual(state.streaming[other.threadId], "Partial")
+    }
+
     func testSidebarSectionsGroupBotsAndChannelsInNaturalOrder() throws {
         let source = try fleet()
         var researchBot = try XCTUnwrap(source.bots.first)

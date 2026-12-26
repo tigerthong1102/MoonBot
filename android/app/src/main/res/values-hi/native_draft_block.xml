@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">ड्राफ़्ट</string>
+    <string name="draft_block_edited">बदला गया</string>
+    <string name="draft_block_use">संदेश में इस्तेमाल करें</string>
+    <string name="draft_block_save_failed">ड्राफ़्ट सहेजा नहीं जा सका।</string>
+</resources>

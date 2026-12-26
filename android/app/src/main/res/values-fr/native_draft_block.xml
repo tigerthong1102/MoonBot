@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">Brouillon</string>
+    <string name="draft_block_edited">Modifié</string>
+    <string name="draft_block_use">Utiliser dans le message</string>
+    <string name="draft_block_save_failed">Impossible d’enregistrer le brouillon.</string>
+</resources>

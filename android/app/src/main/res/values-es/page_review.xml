@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">Solicitar revisión en el Mac</string>
+    <string name="page_review_note">Comprueba la versión y la audiencia. Compartir es otra acción en el Mac.</string>
+    <string name="page_review_owner">Solo yo</string>
+    <string name="page_review_public">Enlace público</string>
+    <string name="page_review_version">Versión %1$d</string>
+    <string name="page_review_check">Consultar estado</string>
+    <string name="page_review_pending">Enviado a revisión. No se publicó nada.</string>
+    <string name="page_review_reviewed">Revisado en el Mac. No se publicó nada.</string>
+    <string name="page_review_closed">Revisión cerrada. No se publicó nada.</string>
+    <string name="page_review_unavailable">No disponible. Comprueba la conexión y los permisos del Mac.</string>
+    <string name="private_publish_request">Solicitar publicación privada</string>
+    <string name="private_publish_published">Publicada de forma privada en el Mac.</string>
+    <string name="private_publish_uncertain">Resultado incierto. Revisa el Mac antes de reintentar.</string>
+    <string name="private_publish_check">Consultar publicación privada</string>
+    <string name="private_publish_pending">Esperando confirmación o resultado del Mac.</string>
+    <string name="private_publish_closed">Solicitud de publicación privada cerrada. Consulta el Mac.</string>
+    <string name="private_publish_note">Solo esta versión puede publicarse de forma privada tras confirmar en el Mac.</string>
+</resources>

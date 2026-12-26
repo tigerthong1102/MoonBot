@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_inventory_title">فایل‌های فضای کاری</string>
+    <string name="workspace_inventory_shared">فایل‌های به‌اشتراک‌گذاشته‌شده توسط بات‌ها</string>
+    <string name="workspace_inventory_team">فایل‌های تیم</string>
+    <string name="workspace_inventory_no_bots">باتی در دسترس نیست</string>
+    <string name="workspace_inventory_bot">بات</string>
+    <string name="workspace_inventory_shared_hint">فقط فایل‌های پیوست‌شده به پیام‌های بات‌ها فهرست می‌شوند.</string>
+    <string name="workspace_inventory_team_hint">فایل‌های تیم فقط برای اعضای واردشدهٔ Team Cloud در دسترس هستند.</string>
+    <string name="workspace_inventory_error">بارگیری فایل‌ها انجام نشد</string>
+    <string name="workspace_inventory_back">بازگشت به فایل‌ها</string>
+    <string name="workspace_inventory_empty_shared">هنوز فایلی به اشتراک گذاشته نشده است</string>
+    <string name="workspace_inventory_file">فایل به‌اشتراک‌گذاشته‌شده</string>
+    <string name="workspace_inventory_limited">برخی موارد نمایش داده نمی‌شوند.</string>
+    <string name="workspace_inventory_computer_hint">برای باز کردن یا تغییر فایل‌ها از کامپیوتر خود استفاده کنید.</string>
+    <string name="workspace_inventory_empty_folder">فایلی در این پوشه نیست</string>
+    <string name="workspace_inventory_refresh">تازه‌سازی</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">Diagnostik penyedia</string>
+    <string name="provider_diagnostics_explanation">Hanya pembacaan yang tersimpan di cache. Tidak ada pemeriksaan penyedia, biaya, atau reset yang dipicu.</string>
+    <string name="provider_diagnostics_read">Baca data cache</string>
+    <string name="provider_diagnostics_failed">Data diagnostik cache tidak dapat dibaca. Hubungkan sebagai administrator ke host yang telah diperbarui.</string>
+    <string name="provider_diagnostics_snapshot">Snapshot dibaca pada</string>
+    <string name="provider_diagnostics_empty">Tidak ada data penyedia dalam cache</string>
+    <string name="provider_diagnostics_truncated">Beberapa penyedia tidak ditampilkan.</string>
+    <string name="provider_diagnostics_available">Status: tersedia</string>
+    <string name="provider_diagnostics_unavailable">Status: tidak tersedia</string>
+    <string name="provider_diagnostics_health_stale">Pembacaan status sudah usang</string>
+    <string name="provider_diagnostics_health_unknown">Status tidak dilaporkan</string>
+    <string name="provider_diagnostics_usage_stale">Pembacaan penggunaan sudah usang</string>
+    <string name="provider_diagnostics_five_hour">Periode 5 jam</string>
+    <string name="provider_diagnostics_weekly">Periode mingguan</string>
+    <string name="provider_diagnostics_other_window">Periode lain</string>
+    <string name="provider_diagnostics_used">Terpakai</string>
+    <string name="provider_diagnostics_reset">Reset yang dilaporkan</string>
+    <string name="provider_diagnostics_reset_unknown">Waktu reset tidak dilaporkan</string>
+    <string name="provider_diagnostics_usage_unknown">Penggunaan tidak dilaporkan</string>
+    <string name="provider_diagnostics_recorded">Dicatat pada</string>
+    <string name="provider_diagnostics_other_provider">Penyedia lain</string>
+</resources>

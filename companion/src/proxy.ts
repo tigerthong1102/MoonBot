@@ -54,7 +54,7 @@ export interface ProxyOptions {
   endpoints?: () => CompanionEndpoint[];
   /** Register one authenticated, live event stream. The tracker can terminate
    * it synchronously on revoke; the returned disposer is called exactly once. */
-  connected?: (deviceId: string, disconnect: () => void) => () => void;
+  connected?: (deviceId: string, disconnect: () => void) => (()=>void)&{hello?:()=>void};
   headersTimeoutMs?: number;
   /** Tests only: a lower whole-body ceiling, so a reply past it need not be tens of MiB. */
   wholeJsonBodyBytes?: number;
@@ -690,7 +690,11 @@ export function createProxyHandler(options: ProxyOptions) {
           // indicator green on a half-open connection.
           res.socket?.setKeepAlive(true, 30_000);
 
-          const scrubStream = createSseScrubber();
+          const scrubStream = createSseScrubber(value=>{
+            const v=value as {kind?:unknown;cursor?:unknown;resumed?:unknown}|null;
+            if(tracksDeviceConnection && v?.kind==="hello" && typeof v.cursor==="string" && typeof v.resumed==="boolean" &&
+              options.authenticate(token)?.id===currentDevice?.id)releaseConnection?.hello?.();
+          });
           harness.setEncoding("utf8");
           harness.on("data", (chunk: string) => {
             let rewritten: string;

@@ -473,6 +473,14 @@ public struct CompanionClient: Sendable {
     private let token: String?
     private let session: URLSession
     private let requestTimeout: TimeInterval
+    private var preserveNetworkErrors = false
+
+    /// Keep transport failures distinct from invalid snapshots and response size limits.
+    public var navigationReader: Self {
+        var reader = self
+        reader.preserveNetworkErrors = true
+        return reader
+    }
 
     public init(
         connection: Connection,
@@ -533,8 +541,9 @@ public struct CompanionClient: Sendable {
 
     @discardableResult
     private func send<T: Decodable>(_ request: URLRequest, as type: T.Type, mobileAuth: MobileAuthStep? = nil,
+                                    beforeDispatch: @Sendable () async throws -> Void = {},
                                     recoverConflict: ((APIErrorBody) throws -> T?)? = nil) async throws -> T {
-        let (data, response) = try await perform(request)
+        let (data, response) = try await perform(request, beforeDispatch: beforeDispatch)
         if let mobileAuth, let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             throw mobileAuth.error(status: http.statusCode, body: data)
         }
@@ -564,8 +573,11 @@ public struct CompanionClient: Sendable {
         return body.receipt
     }
 
-    private func perform(_ request: URLRequest, maximumBytes: Int = 64 * 1024 * 1024) async throws -> (Data, URLResponse) {
+    private func perform(_ request: URLRequest, maximumBytes: Int = 64 * 1024 * 1024,
+                         beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> (Data, URLResponse) {
         try await validateServerIdentity()
+        try Task.checkCancellation()
+        try await beforeDispatch()
         return try await performUnchecked(request, maximumBytes: maximumBytes)
     }
 
@@ -595,6 +607,7 @@ public struct CompanionClient: Sendable {
             throw CancellationError()
         } catch {
             if Task.isCancelled { throw CancellationError() }
+            if preserveNetworkErrors, let network = error as? URLError { throw network }
             throw APIError.transport(error.localizedDescription)
         }
     }
@@ -1352,6 +1365,24 @@ public struct CompanionClient: Sendable {
         return try await send(try makeRequest("GET", "/api/threads/\(threadId)/messages", query: query), as: ThreadPage.self)
     }
 
+    private func reviewRoute(_ thread:String,_ message:String,publishing:Bool=false)throws->String{
+        guard !connection.pairedWithServer,let token,!token.isEmpty,!token.hasPrefix("sb_mobile_"),[thread,message].allSatisfy({v in (1...128).contains(v.utf8.count)&&v.utf8.allSatisfy{(48...57).contains($0)||(65...90).contains($0)||(97...122).contains($0)||$0==45||$0==95}})else{throw APIError.badURL}
+        return "/api/companion/threads/"+thread+"/messages/"+message+(publishing ? "/private-page-publication-requests":"/page-publication-requests")
+    }
+    public func pageReviewCandidate(thread:String,message:String,publishing:Bool=false)async throws->PageReviewCandidate{
+        let q=try await send(makeRequest("GET",reviewRoute(thread,message,publishing:publishing)),as:PageReviewCandidate.self);guard q.isValid&&(!publishing||q.hasPrivateManifest) else{throw APIError.badURL};return q
+    }
+    public func requestPageReview(thread:String,message:String,id:UUID,doc:String,rev:Int,visibility:PageReviewVisibility,manifest:String?=nil,publishing:Bool=false)async throws->MobilePageReviewReceipt{
+        let path=try reviewRoute(thread,message,publishing:publishing)
+        var body:[String:Any]=["requestId":id.uuidString.lowercased(),"expectedDoc":doc,"expectedRev":rev,"visibility":visibility.rawValue]
+        if publishing{guard visibility == .owner,let manifest else{throw APIError.badURL};body["expectedManifest"]=manifest}
+        let q=try await send(makeRequest("POST",path,body:body),as:MobilePageReviewReceipt.self);guard q.valid(publishing:publishing)&&q.rev==rev&&q.visibility==visibility else{throw APIError.badURL};return q
+    }
+    public func pageReviewReceipt(_ id:UUID,publishing:Bool=false)async throws->MobilePageReviewReceipt{
+        guard !connection.pairedWithServer,let token,!token.isEmpty,!token.hasPrefix("sb_mobile_")else{throw APIError.badURL}
+        let q=try await send(makeRequest("GET",(publishing ? "/api/companion/private-page-publication-requests/":"/api/companion/page-publication-requests/")+id.uuidString.lowercased()),as:MobilePageReviewReceipt.self);guard q.valid(publishing:publishing)&&q.id==id else{throw APIError.badURL};return q
+    }
+
     public func search(_ query: String, limit: Int = 40) async throws -> [SearchHit] {
         let items = [
             URLQueryItem(name: "q", value: query),
@@ -1360,15 +1391,29 @@ public struct CompanionClient: Sendable {
         return try await send(try makeRequest("GET", "/api/search", query: items), as: SearchResponse.self).hits
     }
 
-    public func export(threadId: String, format: String) async throws -> TranscriptExport {
+    public var hasAccountExportSession: Bool {
+        guard token?.hasPrefix("sb_mobile_") == true, let origin = connection.activeEndpoint?.url,
+              origin.hasPrefix("https://") else { return false }
+        return connection.serverEnvironmentId == "startupbot-mobile:" + origin
+    }
+
+    public func export(threadId: String, format: String,
+                       beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> TranscriptExport {
+        guard !threadId.isEmpty, threadId.utf8.allSatisfy({
+            (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95
+        }) else { throw APIError.badURL }
         let request = try makeRequest(
             "GET",
             "/api/threads/\(threadId)/export",
             query: [URLQueryItem(name: "format", value: format)]
         )
-        let (data, response) = try await perform(request)
+        let (data, response) = try await perform(request, beforeDispatch: beforeDispatch)
         try Self.check(response, data)
         let http = response as? HTTPURLResponse
+        if !hasAccountExportSession,
+           http?.value(forHTTPHeaderField: "X-StartupBot-Transcript") != "published-page-v1" {
+            throw URLError(.cannotParseResponse)
+        }
         let fallback = "transcript.\(format == "json" ? "json" : "md")"
         let disposition = http?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         let filenamePart = disposition
@@ -1438,6 +1483,67 @@ public struct CompanionClient: Sendable {
         try await send(try makeRequest("GET", "/api/config"), as: ConfigStatus.self)
     }
 
+    public func workspaceSharedFiles(botID: String, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> WorkspaceSharedFiles {
+        guard connection.mayReadWorkspaceInventory, WorkspaceInventoryPath.isBotID(botID), let token, !token.isEmpty,
+              !token.hasPrefix("sb_mobile_"), !connection.pairedWithServer || token.hasPrefix("omb_sess_") else {
+            throw APIError.transport("Workspace inventory unavailable for this connection.")
+        }
+        var request = try makeRequest("GET", "/api/bots/\(botID)/library/inventory")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let response = try await send(request, as: WorkspaceSharedFiles.self, beforeDispatch: beforeDispatch)
+        return WorkspaceSharedFiles(files: Array(response.files.prefix(200)), limited: response.limited || response.files.count > 200)
+    }
+    public func workspaceTeamFiles(folder: String, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> WorkspaceTeamFiles {
+        guard connection.mayReadTeamFileInventory, WorkspaceInventoryPath.isCanonical(folder), let token, token.hasPrefix("omb_sess_") else {
+            throw APIError.transport("Team files unavailable for this connection.")
+        }
+        var request = try makeRequest("GET", "/api/team-files", query: [URLQueryItem(name: "path", value: folder)])
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        return try await send(request, as: TeamInventoryWire.self, beforeDispatch: beforeDispatch).projected(expected: folder)
+    }
+
+    public func dashboardSavedApps(beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> DashboardSavedApps {
+        guard connection.mayReadAppsDashboard, let token, !token.isEmpty, !token.hasPrefix("sb_mobile_") else { throw APIError.transport("Dashboard unavailable for this connection.") }
+        var request = try makeRequest("GET", "/api/local-apps")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        return try await send(request, as: DashboardSavedApps.self, beforeDispatch: beforeDispatch)
+    }
+
+    public func dashboardPublishedSites(beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> DashboardPublishedSites {
+        guard connection.mayReadAppsDashboard, let token, !token.isEmpty, !token.hasPrefix("sb_mobile_") else { throw APIError.transport("Dashboard unavailable for this connection.") }
+        var request = try makeRequest("GET", "/api/published-apps")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        return try await send(request, as: DashboardPublishedSites.self, beforeDispatch: beforeDispatch)
+    }
+
+    public func nativeDataSummary(botID: String, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> NativeDataSummary {
+        let result: NativeDataSummary = try await nativeDataRead(botID: botID, method: "GET", suffix: "summary", body: nil, beforeDispatch: beforeDispatch)
+        guard result.valid(botID: botID) else { throw APIError.transport("Invalid data summary.") }
+        return result
+    }
+
+    public func nativeDataPreview(botID: String, selected: NativeDataTable, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> NativeDataPreview {
+        guard selected.valid else { throw APIError.transport("Invalid data table.") }
+        let result: NativeDataPreview = try await nativeDataRead(botID: botID, method: "POST", suffix: "preview", body: ["ref": selected.ref], beforeDispatch: beforeDispatch)
+        guard result.valid(botID: botID, selected: selected) else { throw APIError.transport("Invalid data preview.") }
+        return result
+    }
+
+    private func nativeDataRead<T: Decodable>(botID: String, method: String, suffix: String, body: [String: Any]?, beforeDispatch: @Sendable () async throws -> Void) async throws -> T {
+        guard connection.mayReadNativeData, let token, !token.isEmpty, !token.hasPrefix("sb_mobile_"), NativeDataPolicy.botID(botID) else { throw APIError.transport("Data tables unavailable for this connection.") }
+        var request = try makeRequest(method, "/api/bots/\(botID)/data-\(suffix)", body: body)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let (data, response) = try await perform(request, maximumBytes: NativeDataPolicy.maximumBytes, beforeDispatch: beforeDispatch)
+        try Self.check(response, data)
+        guard (response as? HTTPURLResponse)?.mimeType?.lowercased() == "application/json" else { throw APIError.transport("Invalid data response.") }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
     public func connectorCatalog() async throws -> ConnectorCatalog {
         try await send(try makeRequest("GET", "/api/connectors/catalog"), as: ConnectorCatalog.self)
     }
@@ -1489,6 +1595,30 @@ public struct CompanionClient: Sendable {
             ? AttachmentPolicy.normalizedMIME(rawContentType)
             : "application/octet-stream"
         return DownloadedFile(data: data, filename: filename, contentType: contentType)
+    }
+
+    public func downloadFileForReview(_ target: NativeFileReviewTarget) async throws -> NativeFileReviewSnapshot {
+        guard !connection.pairedWithServer, let token, !token.isEmpty, !token.hasPrefix("sb_mobile_") else { throw APIError.badURL }
+        let request = try makeRequest("POST", "/api/threads/\(target.threadId)/messages/\(target.messageId)/file", body: ["path": target.path])
+        let (data, response) = try await perform(request, maximumBytes: NativeFileReviewSnapshot.maximumBytes)
+        try Self.check(response, data)
+        guard let http = response as? HTTPURLResponse,
+              http.expectedContentLength <= NativeFileReviewSnapshot.maximumBytes,
+              let snapshot = NativeFileReviewSnapshot(target: target, data: data,
+                filename: Self.downloadFilename(from: http.value(forHTTPHeaderField: "Content-Disposition"), fallbackPath: target.path),
+                contentType: http.value(forHTTPHeaderField: "Content-Type") ?? "") else { throw APIError.transport("This file cannot be reviewed.") }
+        return snapshot
+    }
+
+    public func sendFileReview(_ review: NativeFileReviewSend) async throws -> SendReceipt {
+        guard !connection.pairedWithServer, let token, !token.isEmpty, !token.hasPrefix("sb_mobile_") else { throw APIError.badURL }
+        let request = try makeRequest("POST", "/api/bots/\(review.target.botId)/messages/file-comment", body: review.body)
+        let (data, response) = try await perform(request)
+        try Self.check(response, data)
+        guard let ack = try? JSONDecoder().decode(NativeFileReviewAck.self, from: data), let receipt = ack.receipt(for: review) else {
+            throw APIError.transport("File review receipt missing.")
+        }
+        return receipt
     }
 
     private static func downloadFilename(from disposition: String?, fallbackPath: String) -> String {
@@ -1578,9 +1708,34 @@ public struct CompanionClient: Sendable {
         try await send(try makeRequest("GET", "/api/tts/voices"), as: VoiceListResponse.self).voices
     }
 
-    public func routines() async throws -> (routines: [Routine], runs: [RoutineRun]) {
-        let response = try await send(try makeRequest("GET", "/api/routines"), as: RoutinesResponse.self)
+    public func routines(beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> (routines: [Routine], runs: [RoutineRun]) {
+        let response = try await send(try makeRequest("GET", "/api/routines"), as: RoutinesResponse.self, beforeDispatch: beforeDispatch)
         return (response.routines, response.runs)
+    }
+
+    public func botMemoryUsage(botID: String, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> BotMemoryUsage {
+        guard connection.mayReadBotMemoryUsage, WorkspaceInventoryPath.isBotID(botID), let token, !token.isEmpty,
+              !token.hasPrefix("sb_mobile_"), !connection.pairedWithServer || token.hasPrefix("omb_sess_") else {
+            throw APIError.transport("Memory usage unavailable for this connection.")
+        }
+        var request = try makeRequest("GET", "/api/bots/\(botID)/memory/capacity-summary")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let wire = try await send(request, as: BotMemoryUsageWire.self, beforeDispatch: beforeDispatch)
+        guard wire.index.isValid else { throw APIError.transport("Invalid memory usage counters.") }
+        return wire.index
+    }
+
+    public func installedSkills(botId: String) async throws -> InstalledSkillsSummary {
+        guard !connection.pairedWithServer, connection.canAdminister, let token, !token.isEmpty,
+              !token.hasPrefix("sb_mobile_"), (1...200).contains(botId.utf8.count),
+              botId.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95 })
+        else { throw APIError.badURL }
+        let (data, response) = try await perform(try makeRequest("GET", "/api/bots/\(botId)/skills-summary"), maximumBytes: 128 * 1024)
+        try Self.check(response, data)
+        let result = try JSONDecoder().decode(InstalledSkillsSummary.self, from: data)
+        guard let summary = result.validated(for: botId) else { throw APIError.transport("Installed skills receipt invalid.") }
+        return summary
     }
 
     public func overview(botId: String) async throws -> BotOverview {
@@ -1762,6 +1917,52 @@ public struct CompanionClient: Sendable {
 
     public func runRoutine(id: String) async throws -> RoutineRun {
         try await send(try makeRequest("POST", "/api/routines/\(id)/run"), as: RoutineRunResponse.self).run
+    }
+
+    /// Only the new bounded cached projection. Never fall back to raw instances or limits on an older host.
+    public func providerDiagnostics(beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> ProviderDiagnostics {
+        guard let token, !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !token.hasPrefix("sb_mobile_"), connection.canAdminister,
+              connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") != true else { throw APIError.badURL }
+        let request = try makeRequest("GET", "/api/provider-diagnostics")
+        try await validateServerIdentity()
+        try Task.checkCancellation()
+        try await beforeDispatch()
+        try Task.checkCancellation()
+        let (data, response) = try await performUnchecked(request, maximumBytes: 128 * 1024)
+        try Self.check(response, data)
+        let value = try JSONDecoder().decode(ProviderDiagnostics.self, from: data)
+        guard value.valid else { throw APIError.transport("Could not read provider diagnostics.") }
+        return value
+    }
+
+    /// Read just the selected window from the existing scoped route. Do not fall back to unbounded history.
+    public func routineCalendar(range: RoutineCalendarRange, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> RoutineCalendarSnapshot {
+        guard let token, !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !token.hasPrefix("sb_mobile_"),
+              connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") != true else { throw APIError.badURL }
+        let request = try makeRequest("GET", "/api/routines", query: [
+            URLQueryItem(name: "from", value: String(range.from)), URLQueryItem(name: "to", value: String(range.toInclusive))
+        ])
+        try await validateServerIdentity()
+        try Task.checkCancellation(); try await beforeDispatch(); try Task.checkCancellation()
+        let (data, response) = try await performUnchecked(request, maximumBytes: 16 * 1024 * 1024)
+        try Self.check(response, data)
+        return try JSONDecoder().decode(RoutineCalendarWire.self, from: data).snapshot(for: range)
+    }
+
+    public func changeRoutineRun(id: String, action: RoutineRunAction,
+                                 beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> RoutineRun {
+        guard let token, !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !token.hasPrefix("sb_mobile_"),
+              Self.validRouteID(id), connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") != true else { throw APIError.badURL }
+        let request = try makeRequest("POST", "/api/routine-runs/\(id)/\(action.rawValue)")
+        try await validateServerIdentity()
+        try Task.checkCancellation()
+        try await beforeDispatch()
+        try Task.checkCancellation()
+        let (data, response) = try await performUnchecked(request)
+        try Self.check(response, data)
+        let run = try JSONDecoder().decode(RoutineRunResponse.self, from: data).run
+        guard run.id == id, action.acknowledged(run) else { throw APIError.transport("Could not confirm this action. Refresh and check the source before trying again.") }
+        return run
     }
 
     public func deleteRoutine(id: String) async throws {
@@ -2030,6 +2231,12 @@ public struct CompanionClient: Sendable {
         ).message
     }
 
+    public func saveDraftBlock(threadId: String, messageId: String, text: String, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> DraftBlockSaveReceipt {
+        try await send(try makeRequest("POST", "/api/draft-block", body: [
+            "threadId": threadId, "messageId": messageId, "text": text,
+        ]), as: DraftBlockSaveReceipt.self, beforeDispatch: beforeDispatch)
+    }
+
     public func edit(botId: String, messageId: String, text: String, threadId: String? = nil) async throws {
         var body = ["text": text]
         if let threadId { body["threadId"] = threadId }
@@ -2051,8 +2258,28 @@ public struct CompanionClient: Sendable {
         return try await send(try makeRequest("POST", "/api/bots/\(botId)/tasks", body: body), as: BotResponse.self).bot
     }
 
-    public func switchTask(botId: String, threadId: String) async throws -> Bot {
-        try await send(try makeRequest("POST", "/api/bots/\(botId)/tasks/\(threadId)"), as: BotResponse.self).bot
+    public func switchTask(botId: String, threadId: String,
+                           beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> Bot {
+        try await send(try makeRequest("POST", "/api/bots/\(botId)/tasks/\(threadId)"), as: BotResponse.self, beforeDispatch: beforeDispatch).bot
+    }
+
+    public func moveTaskFolder(botId: String, threadId: String, projectId: String?, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> Bool {
+        guard let token, !token.isEmpty, !token.hasPrefix("sb_mobile_"),
+              connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") != true else { throw APIError.badURL }
+        let valid = { (id: String) in
+            !id.isEmpty && id.utf8.allSatisfy {
+                ($0 >= 48 && $0 <= 57) || ($0 >= 65 && $0 <= 90) ||
+                ($0 >= 97 && $0 <= 122) || $0 == 45 || $0 == 95
+            }
+        }
+        guard valid(botId), valid(threadId), projectId.map(valid) != false else { throw APIError.badURL }
+        let value: Any = projectId.map { $0 as Any } ?? NSNull()
+        let receipt = try await send(
+            try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: ["projectId": value]),
+            as: ThreadFolderMoveReceipt.self, beforeDispatch: beforeDispatch)
+        guard let move = receipt.folderMove else { return false }
+        return receipt.bot.id == botId && receipt.task.threadId == threadId && receipt.task.projectId == projectId &&
+            move.botId == botId && move.threadId == threadId && move.projectId == projectId
     }
 
     public func renameTask(botId: String, threadId: String, title: String) async throws {
@@ -2074,8 +2301,9 @@ public struct CompanionClient: Sendable {
         return try await send(try makeRequest("POST", "/api/groups/\(groupId)/tasks", body: body), as: RoomResponse.self).group
     }
 
-    public func switchTask(groupId: String, threadId: String) async throws -> Room {
-        try await send(try makeRequest("POST", "/api/groups/\(groupId)/tasks/\(threadId)"), as: RoomResponse.self).group
+    public func switchTask(groupId: String, threadId: String,
+                           beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> Room {
+        try await send(try makeRequest("POST", "/api/groups/\(groupId)/tasks/\(threadId)"), as: RoomResponse.self, beforeDispatch: beforeDispatch).group
     }
 
     public func renameTask(groupId: String, threadId: String, title: String) async throws {

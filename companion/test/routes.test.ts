@@ -61,6 +61,7 @@ describe("what the app may do", () => {
     ["POST", "/api/sidebar-sections"],
     ["PUT", "/api/sidebar-sections/order"],
     ["POST", "/api/bots/bot_123/messages"],
+    ["POST", "/api/bots/bot_123/messages/file-comment"],
     ["PATCH", "/api/bots/bot_123/cards/msg_2"],
     ["POST", "/api/bots/bot_123/respond"],
     ["POST", "/api/bots/bot_123/interrupt"],
@@ -70,6 +71,7 @@ describe("what the app may do", () => {
     ["POST", "/api/bots/bot_123/always-allow"],
     ["POST", "/api/bots/bot_123/messages/msg_2/edit"],
     ["GET", "/api/bots/bot_123/overview"],
+    ["GET", "/api/bots/bot_123/skills-summary"],
     ["GET", "/api/bots/bot_123/memory/capacity"],
     ["GET", "/api/bots/bot_123/memory"],
     ["GET", "/api/bots/bot_123/memory/file"],
@@ -570,6 +572,13 @@ describe("what it may not", () => {
     ] as const) expect(allowed(method, path), `${method} ${path}`).toBe(false);
   });
 
+  it("permits only the exact native Data summary and typed preview routes", () => {
+    expect(allowed("GET", "/api/bots/bot_123/data-summary")).toBe(true);
+    expect(allowed("POST", "/api/bots/bot_123/data-preview")).toBe(true);
+    for (const [method, path] of [["POST", "/api/bots/bot_123/data-summary"], ["GET", "/api/bots/bot_123/data-preview"], ["PATCH", "/api/bots/bot_123/data-preview"], ["GET", "/api/bots/bot_123/data-summary/extra"], ["POST", "/api/bots/bot_123/data-preview/extra"]] as const) expect(allowed(method,path)).toBe(false);
+    expect(ask("GET", "/api/bots/bot_123/data-summary", false)?.status).toBe(401);
+  });
+
   it("reads a bot's Data and nothing that runs, changes or exports it", () => {
     expect(allowed("GET", "/api/bots/bot_123/data")).toBe(true);
     expect(allowed("POST", "/api/bots/bot_123/data/page")).toBe(true);
@@ -670,4 +679,40 @@ describe("browser control", () => {
     expect(allowed("GET", "/api/bots/b1/browser/live?x=1")).toBe(false);
     expect(isBrowserControlAccess("GET", "/api/bots/b1/browser/live/extra")).toBe(false);
   });
+});
+
+
+describe("bounded native workspace inventory", () => {
+  it("allows only the precise shared file projection, not raw host library or Team Cloud", () => {
+    expect(allowed("GET", "/api/bots/fixture/library/inventory")).toBe(true);
+    for (const method of ["POST", "PUT", "DELETE", "PATCH"]) expect(allowed(method, "/api/bots/fixture/library/inventory")).toBe(false);
+    for (const path of ["/api/bots/fixture/library", "/api/bots/fixture/library/inventory/extra", "/api/team-files", "/api/team-files/file"]) expect(allowed("GET", path)).toBe(false);
+  });
+});
+
+
+describe("native bounded memory capacity summary", () => {
+  it("allows the paired-owner exact summary GET, no mutation or extra segment", () => {
+    expect(allowed("GET", "/api/bots/fixture/memory/capacity-summary")).toBe(true);
+    expect(ask("GET", "/api/bots/fixture/memory/capacity-summary", false)).not.toBeNull();
+    for(const method of ["POST","PUT","DELETE","PATCH"]) expect(allowed(method,"/api/bots/fixture/memory/capacity-summary")).toBe(false);
+    expect(allowed("GET","/api/bots/fixture/memory/capacity-summary/extra")).toBe(false);
+  });
+});
+
+// An old/partial route cannot silently turn an unverified native review into an ordinary message.
+it("allows only the exact authenticated native file review POST", () => {
+  const route = "/api/bots/bot-123/messages/file-comment";
+  expect(allowed("POST", route)).toBe(true);
+  expect(ask("POST", route, false)?.status).toBe(401);
+  for (const method of ["GET", "PATCH", "DELETE", "PUT"]) expect(allowed(method, route)).toBe(false);
+  for (const path of [route + "/extra", route + "x", "/api/groups/g/messages/file-comment"]) expect(allowed("POST", path)).toBe(false);
+});
+
+it("exposes only the exact GET for the installed skill summary", () => {
+  const route = "/api/bots/bot-123/skills-summary";
+  expect(allowed("GET", route)).toBe(true);
+  expect(ask("GET", route, false)?.status).toBe(401);
+  for (const method of ["POST", "PATCH", "PUT", "DELETE"]) expect(allowed(method, route)).toBe(false);
+  for (const path of [route + "/skill", route + "x", "/api/groups/g/skills-summary", "/api/skills-summary"]) expect(allowed("GET", path)).toBe(false);
 });

@@ -347,8 +347,8 @@ private fun ActionErrorDialog(session: Session) {
     val text = message ?: return
     AlertDialog(
         onDismissRequest = { session.actionError = null },
-        title = { Text(stringResource(R.string.ui_something_went_wrong)) },
-        text = { Text(text) },
+        title = { Text(stringResource(if (text == Session.TRANSCRIPT_SHARE_FAILED) R.string.chat_share_transcript else R.string.ui_something_went_wrong)) },
+        text = { Text(if (text == Session.TRANSCRIPT_SHARE_FAILED) stringResource(R.string.ui_something_went_wrong) else text) },
         confirmButton = {
             TextButton(onClick = { session.actionError = null }) { Text("OK") }
         },

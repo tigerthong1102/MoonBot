@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">फ़ाइल की समीक्षा</string>
+    <string name="native_file_review_select">मूल फ़ाइल में टेक्स्ट चुनें, फिर टिप्पणी लिखें।</string>
+    <string name="native_file_review_note">आपकी टिप्पणी</string>
+    <string name="native_file_review_send">टिप्पणी AI को भेजें</string>
+    <string name="native_file_review_retry">उसी टिप्पणी को फिर भेजें</string>
+    <string name="native_file_review_unknown">टिप्पणी की पुष्टि नहीं हुई। फिर कोशिश करने से पहले बातचीत जाँचें।</string>
+    <string name="native_file_review_unavailable">इस फ़ाइल की समीक्षा नहीं हो सकती। अपडेट किए गए कंप्यूटर से लिंक की गई Markdown या टेक्स्ट फ़ाइल खोलें।</string>
+    <string name="native_file_review_scope_changed">कनेक्शन बदल गया। फिर कोशिश करने से पहले मूल बातचीत जाँचें।</string>
+    <string name="native_file_review_queued">कतार में आइटम</string>
+    <string name="native_file_review_privacy">पहले गोपनीयता में AI के साथ साझा करने की अनुमति दें।</string>
+</resources>

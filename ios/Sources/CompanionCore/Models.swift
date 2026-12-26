@@ -163,9 +163,168 @@ public struct CommChip: Codable, Hashable, Sendable {
     public var withColor: String
 }
 
+public struct DraftBlockCardData: Codable, Hashable, Sendable {
+    public let botId: String
+    public let title: String?
+    public let text: String
+    public let editedAt: Double?
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.botId == rhs.botId && lhs.title == rhs.title && lhs.editedAt == rhs.editedAt &&
+            lhs.text.utf8.elementsEqual(rhs.text.utf8)
+    }
+
+    public var canAdvanceRevision: Bool { (editedAt ?? 0) < 9_007_199_254_740_991 }
+
+    public func editable(by directBotId: String?, pairedAndLive: Bool) -> Bool {
+        canAdvanceRevision && pairedAndLive && directBotId == botId
+    }
+
+    public static let textLimit = 100_000
+    public static func accepts(_ text: String) -> Bool {
+        text.utf16.count <= textLimit && text.unicodeScalars.contains { scalar in
+            switch scalar.value {
+            case 0x09...0x0d, 0x20, 0xa0, 0x1680, 0x2000...0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
+                return false
+            default: return true
+            }
+        }
+    }
+}
+
+public struct DraftBlockEditorIdentity: Hashable, Sendable {
+    public let connectionID: String?
+    public let generation: Int
+
+    public init(connectionID: String?, generation: Int) {
+        self.connectionID = connectionID
+        self.generation = generation
+    }
+}
+
+public struct DraftBlockRequestScope: Equatable, Sendable {
+    public let connectionID: String?
+    public let revision: UUID
+    public let streamEpoch: UInt64?
+
+    public init(connectionID: String?, revision: UUID, streamEpoch: UInt64? = nil) {
+        self.connectionID = connectionID
+        self.revision = revision
+        self.streamEpoch = streamEpoch
+    }
+
+    public func authorizes(_ current: Self) -> Bool {
+        connectionID != nil && self == current
+    }
+}
+
+public struct DraftBlockSaveReceipt: Codable, Hashable, Sendable {
+    public let ok: Bool
+    public let draftBlock: DraftBlockCardData?
+
+    public init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        ok = try fields.decode(Bool.self, forKey: .ok)
+        guard fields.contains(.draftBlock) else {
+            draftBlock = nil
+            return
+        }
+        let block = try fields.decode(DraftBlockCardData.self, forKey: .draftBlock)
+        guard block.validReceipt else {
+            throw DecodingError.dataCorruptedError(forKey: .draftBlock, in: fields, debugDescription: "Invalid draft receipt")
+        }
+        draftBlock = block
+    }
+
+    public func matches(botID: String, after baseline: Double?) -> Bool {
+        guard ok else { return false }
+        guard let draftBlock else { return true }
+        guard draftBlock.botId == botID, let revision = draftBlock.editedAt else { return false }
+        return revision > (baseline ?? 0)
+    }
+}
+
+private extension DraftBlockCardData {
+    var validReceipt: Bool {
+        guard let editedAt else { return false }
+        return !botId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && Self.accepts(text) &&
+            editedAt > 0 && editedAt <= 9_007_199_254_740_991 && editedAt.rounded() == editedAt
+    }
+}
+
+private extension KeyedDecodingContainer {
+    // An explicit null is a broken receipt, not permission to display its private fallback.
+    func decodeIfPresent(_ type: PublishedPagePreview.Type, forKey key: Key) throws -> PublishedPagePreview? {
+        guard contains(key) else { return nil }
+        return try PublishedPagePreview(from: superDecoder(forKey: key))
+    }
+
+    // A malformed optional card must not discard the surrounding transcript.
+    func decodeIfPresent(_ type: DraftBlockCardData.Type, forKey key: Key) throws -> DraftBlockCardData? {
+        guard let block = try? decode(type, forKey: key),
+              !block.botId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              block.editedAt == nil || block.validReceipt else { return nil }
+        return block
+    }
+}
+
+public struct DraftBlockEditState: Equatable, Sendable {
+    public private(set) var saved: String
+    public private(set) var editedAt: Double?
+    public var text: String {
+        didSet { if !oldValue.utf8.elementsEqual(text.utf8) { awaitingConfirmation = false } }
+    }
+    public private(set) var awaitingConfirmation = false
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.editedAt == rhs.editedAt && lhs.awaitingConfirmation == rhs.awaitingConfirmation &&
+            lhs.saved.utf8.elementsEqual(rhs.saved.utf8) && lhs.text.utf8.elementsEqual(rhs.text.utf8)
+    }
+
+    public init(_ initial: String, editedAt: Double? = nil) {
+        saved = initial
+        text = initial
+        self.editedAt = editedAt
+        awaitingConfirmation = false
+    }
+
+    public mutating func observe(_ current: String, editedAt revision: Double? = nil) {
+        if let editedAt, (revision ?? -.infinity) < editedAt { return }
+        // An unrelated desktop patch is not proof of a legacy save.
+        if !isDirty { text = current }
+        if text.utf8.elementsEqual(current.utf8) { awaitingConfirmation = false }
+        saved = current
+        editedAt = revision
+    }
+
+    public var canAdvanceRevision: Bool { (editedAt ?? 0) < 9_007_199_254_740_991 }
+    public var isDirty: Bool { !text.utf8.elementsEqual(saved.utf8) }
+
+    public mutating func beginSave() { awaitingConfirmation = false }
+
+    public mutating func confirmLegacy(submitted: String) {
+        awaitingConfirmation = text.utf8.elementsEqual(submitted.utf8) && isDirty
+    }
+
+    public mutating func confirm(submitted: String, receipt: DraftBlockCardData) {
+        guard receipt.validReceipt else { return }
+        awaitingConfirmation = false
+        let unchanged = text.utf8.elementsEqual(submitted.utf8)
+        if let revision = receipt.editedAt,
+           editedAt == revision, !saved.utf8.elementsEqual(receipt.text.utf8) {
+            // A patch with the same timestamp has already arrived. Keep its authoritative value.
+        } else {
+            observe(receipt.text, editedAt: receipt.editedAt)
+        }
+        if unchanged { text = saved }
+    }
+
+    public mutating func cancel() { awaitingConfirmation = false; text = saved }
+}
+
 public struct Message: Codable, Hashable, Identifiable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case text, options, activity, screen, secret, digest
+        case text, options, activity, screen, secret, digest, app
         /// A kind this build has never heard of.
         ///
         /// Not decorative. `kind` is not optional, so without this a single
@@ -185,19 +344,20 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     }
 
     public enum Role: String, Codable, Sendable {
-        case bot, user
+        case bot, user, unknown
 
-        /// Same reasoning, and `bot` rather than a third case: an unplaceable
-        /// message drawn as yours would be the phone claiming you said
-        /// something you did not.
+        /// Preserve role provenance for privileged actions, including after a cache round trip.
         public init(from decoder: any Decoder) throws {
             let raw = try decoder.singleValueContainer().decode(String.self)
-            self = Role(rawValue: raw) ?? .bot
+            self = Role(rawValue: raw) ?? .unknown
         }
     }
 
     public var id: String
     public var role: Role
+    /// An unrecognized sender stays on the bot side without acquiring bot actions.
+    public var displayRole: Role { role == .user ? .user : .bot }
+    public var validPublicationSource: Bool { role == .bot && (kind == .text || kind == .app) }
     public var kind: Kind
     public var at: Double
     public var text: String?
@@ -228,8 +388,14 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// when the real line finally lands.
     public var queueId: String?
     public var computerNeeded: Bool?
+    public var publishedPage: PublishedPagePreview?
+    public var draftBlock: DraftBlockCardData? = nil
+    public var app: PageReviewHint?
+    public var sendId: String?
+    public var pointed: [FilePointedRef]?
 
     public var selectableText: String {
+        if let publishedPage { return publishedPage.title }
         guard kind != .digest else { return "" }
         return AttachedMessageContent.parse(text ?? "").text
     }
@@ -317,6 +483,27 @@ public struct BotTask: Codable, Hashable, Sendable {
     }
 }
 
+/// Only absence is the legacy owner contract. Null, view, and future grants fail closed.
+public struct DraftBotAccess: Codable, Hashable, Sendable {
+    private let grant: String
+    public var permitsChat: Bool { grant == "chat" || grant == "edit" }
+    public init(from decoder: Decoder) throws {
+        let grant = try? decoder.singleValueContainer().decode(String.self)
+        self.grant = grant ?? "view"
+    }
+    public func encode(to encoder: Encoder) throws {
+        var value = encoder.singleValueContainer()
+        try value.encode(grant)
+    }
+}
+
+private extension KeyedDecodingContainer {
+    func decodeIfPresent(_ type: DraftBotAccess.Type, forKey key: Key) throws -> DraftBotAccess? {
+        guard contains(key) else { return nil }
+        return try decode(type, forKey: key)
+    }
+}
+
 public struct Bot: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var threadId: String
@@ -358,6 +545,9 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     public var mascotBody: String?
     public var tasks: [BotTask]?
     public var projects: [BotProject]?
+    public var yourAccess: DraftBotAccess? = nil
+    public func permitsDraftEdit(directOwner: Bool) -> Bool { yourAccess?.permitsChat ?? directOwner }
+    public var mainThreadId: String? = nil
     public var messages: [Message]?
     public var activeLeafId: String?
     /// Paged responses only: there is more transcript above what you got.
@@ -996,6 +1186,31 @@ public struct RoutineRun: Codable, Hashable, Identifiable, Sendable {
     public var seenAt: Double?
 }
 
+public enum RoutineRunAction: String, Sendable {
+    case cancel, seen
+
+    public func permits(_ run: RoutineRun) -> Bool {
+        switch self {
+        case .cancel: return ["queued", "running", "waiting"].contains(run.status)
+        case .seen: return ["failed", "missed"].contains(run.status) && (run.seenAt ?? 0) == 0
+        }
+    }
+
+    public func acknowledged(_ run: RoutineRun) -> Bool {
+        switch self {
+        case .cancel: return run.status == "cancelled"
+        case .seen: return (run.seenAt ?? 0) > 0
+        }
+    }
+}
+
+public extension RoutineRun {
+    func sameReceipt(as other: RoutineRun) -> Bool {
+        id == other.id && routineId == other.routineId && botId == other.botId &&
+            scheduledFor == other.scheduledFor && createdAt == other.createdAt
+    }
+}
+
 public struct RoutineInput: Encodable, Sendable {
     public var name: String
     public var prompt: String
@@ -1212,6 +1427,32 @@ struct ActiveBranchResponse: Codable, Sendable {
 
 struct BotResponse: Codable, Sendable {
     var bot: Bot
+}
+
+struct ThreadFolderMoveReceipt: Decodable, Sendable {
+    struct Move: Decodable, Sendable {
+        let botId: String
+        let threadId: String
+        let projectId: String?
+
+        private enum Keys: CodingKey { case botId, threadId, projectId }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: Keys.self)
+            botId = try values.decode(String.self, forKey: .botId)
+            threadId = try values.decode(String.self, forKey: .threadId)
+            // A missing field cannot prove an unfile.
+            projectId = try values.decode(String?.self, forKey: .projectId)
+        }
+    }
+    let folderMove: Move?
+    struct Task: Decodable, Sendable {
+        let threadId: String
+        let projectId: String?
+    }
+    struct Bot: Decodable, Sendable { let id: String }
+    let task: Task
+    let bot: Bot
 }
 struct SidebarSectionResponse: Codable, Sendable {
     var section: String

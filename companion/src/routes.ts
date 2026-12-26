@@ -98,6 +98,8 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "POST", path: /^\/api\/keys\/test$/ },
   { method: "GET", path: /^\/api\/events$/ },
   { method: "GET", path: /^\/api\/instances$/ },
+  // Cached-only, sanitized diagnostics. The harness requires a paired owner/admin.
+  { method: "GET", path: /^\/api\/provider-diagnostics$/ },
   // The harness refuses it while any Claude turn runs. Instance ids may carry
   // dots, so a dots-only segment is refused outright.
   { method: "POST", path: /^\/api\/instances\/(?!\.+\/)[\w.-]+\/claude-update$/ },
@@ -132,6 +134,7 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // Display order only; the harness accepts just the departments the device can see.
   { method: "PUT", path: /^\/api\/sidebar-sections\/order$/ },
   { method: "POST", path: /^\/api\/bots\/[\w-]+\/messages$/ },
+  { method: "POST", path: /^\/api\/bots\/[\w-]+\/messages\/file-comment$/ }, // one scoped native file review; harness must verify its snapshot
   { method: "PATCH", path: /^\/api\/bots\/[\w-]+\/cards\/[\w-]+$/ },
   { method: "POST", path: /^\/api\/bots\/[\w-]+\/respond$/ },
   { method: "POST", path: /^\/api\/bots\/[\w-]+\/interrupt$/ },
@@ -158,6 +161,8 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // Read-only: no settings, no transcript.
   { method: "GET", path: /^\/api\/bots\/[\w-]+\/overview$/ },
   { method: "GET", path: /^\/api\/bots\/[\w-]+\/memory\/capacity$/ },
+  // Bounded numeric-only paired-owner summary. Never a write or alternate path.
+  { method: "GET", path: /^\/api\/bots\/[\w-]+\/memory\/capacity-summary$/ },
   // The bot's memory, as the owner's Cloud phone has it: the harness keeps every file inside the bot's memory folder,
   // refuses links and checks the hash it was shown. Deleting a file stays on the host.
   { method: "GET", path: /^\/api\/bots\/[\w-]+\/memory$/ },
@@ -176,13 +181,18 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/api\/bots\/[\w-]+\/mcp-servers$/ },
   // A bot's skills: switch one, remove one, import from a GitHub or skills.sh link (they land off), or write a command.
   // The harness refuses a folder upload from a paired device; reading a skill's text stays on the host.
+  { method: "GET", path: /^\/api\/bots\/[\w-]+\/skills-summary$/ }, // names + enabled only, local verified bridge
   { method: "GET", path: /^\/api\/bots\/[\w-]+\/skills$/ },
   { method: "POST", path: /^\/api\/bots\/[\w-]+\/skills$/ },
   { method: "PATCH", path: /^\/api\/bots\/[\w-]+\/skills\/[\w-]+$/ },
   { method: "DELETE", path: /^\/api\/bots\/[\w-]+\/skills\/[\w-]+$/ },
   { method: "POST", path: /^\/api\/bots\/[\w-]+\/skill-template$/ },
+  // Only message-attached file metadata; never the desktop library with host paths.
+  { method: "GET", path: /^\/api\/bots\/[\w-]+\/library\/inventory$/ },
   // The bot's Data, read-only: the sheet and tables, a page of rows (a POST
   // only for its body), a chart card's picture. Running SQL stays on the host.
+  { method: "GET", path: /^\/api\/bots\/[\w-]+\/data-summary$/ },
+  { method: "POST", path: /^\/api\/bots\/[\w-]+\/data-preview$/ },
   { method: "GET", path: /^\/api\/bots\/[\w-]+\/data$/ },
   { method: "POST", path: /^\/api\/bots\/[\w-]+\/data\/page$/ },
   { method: "GET", path: /^\/api\/bots\/[\w-]+\/data\/cards\/c_\d+\/image$/ },
@@ -232,6 +242,12 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "DELETE", path: /^\/api\/groups\/[\w-]+\/tasks\/[\w-]+$/ },
   { method: "GET", path: /^\/api\/groups\/[\w-]+\/threads\/summary$/ },
 
+  { method:"GET",path:/^\/api\/companion\/threads\/[\w-]{1,128}\/messages\/[\w-]{1,128}\/page-publication-requests$/ },
+  { method:"POST",path:/^\/api\/companion\/threads\/[\w-]{1,128}\/messages\/[\w-]{1,128}\/page-publication-requests$/ },
+  { method:"GET",path:/^\/api\/companion\/page-publication-requests\/[a-f0-9-]{36}$/i },
+  { method:"GET",path:/^\/api\/companion\/threads\/[\w-]{1,128}\/messages\/[\w-]{1,128}\/private-page-publication-requests$/ },
+  { method:"POST",path:/^\/api\/companion\/threads\/[\w-]{1,128}\/messages\/[\w-]{1,128}\/private-page-publication-requests$/ },
+  { method:"GET",path:/^\/api\/companion\/private-page-publication-requests\/[a-f0-9-]{36}$/i },
   { method: "GET", path: /^\/api\/threads\/[\w-]+\/messages$/ },
   { method: "GET", path: /^\/api\/threads\/[\w-]+\/goals$/ },
   { method: "GET", path: /^\/api\/threads\/[\w-]+\/messages\/[\w-]+\/image$/ },

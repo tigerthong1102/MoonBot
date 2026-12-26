@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">Installed skills</string>
+    <string name="installed_skills_scope">Managed skills installed for this bot. Engine, project and linked-folder skills are not included.</string>
+    <string name="installed_skills_changed">Connection changed. Reopen this inventory.</string>
+    <string name="installed_skills_empty">No installed skills.</string>
+    <string name="installed_skills_enabled">Enabled</string>
+    <string name="installed_skills_disabled">Disabled</string>
+    <string name="installed_skills_truncated">Showing the first 500 installed skills.</string>
+    <string name="installed_skills_unavailable">Installed skills unavailable. Update or reconnect to the desktop.</string>
+    <string name="installed_skills_retry">Retry</string>
+    <string name="installed_skills_refresh">Refresh</string>
+</resources>

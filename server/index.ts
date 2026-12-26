@@ -86,10 +86,7 @@ import { buildTurnDigest, coverageForDriver, digestCompletedLate, digestPromptLi
 import { appendDecision, bindDecisionRetention, decisionRetentionDays, flushDecisionLog, pruneDecisions, withDecisionActor, type DecisionActor, type DecisionVia } from "./decision-log.ts";
 import { folderToFollow, inMyFolderCwd, validateBotCwd } from "./bot-cwd.ts";
 import { ATTACHMENTS_DIR, attachmentExists, deleteAttachment, deleteAttachments, keptAttachmentNames, offerAttachmentClear, saveAudio, saveImage } from "./attachments.ts"; import { attachmentReferences } from "./attachment-references.ts";
-import {
-  messageAttachmentName,
-  messageFileRoots,
-} from "./message-file.ts";
+import { createThreadFileAccess } from "./host/thread-file-access.ts";
 import { avatarImageStatus } from "./avatar-image.ts"; import { assignmentReadRefusal } from "./assignment-read.ts";
 import { imageGenerationReady } from "./image-generation.ts"; import { configureHiggsfield, createHiggsfieldBackend } from "./higgsfield-mcp.ts";
 import { createImageToolRoutes } from "./routes/image-tools.ts"; import { createEngineImages, EngineImageRefused } from "./engine-images.ts"; import { createMeetingsHost } from "./host/meetings-host.ts"; import { meetingsUnavailablePrompt } from "./meetings/prompt.ts";
@@ -118,7 +115,7 @@ import { finishedWithoutSummaryLine, ROOM_SUMMARY_REASK, roomTurnNarrationIds, r
 import { chosenPlace, pickComputer } from "./computer-selection.ts";
 import * as boat from "./boat.ts"; import { keyHint, keyStatus, nestedKeyStatus, withoutKeyHints } from "./key-hint.ts";
 import { cloudComputerRpc } from "./cloud-computer-tools.ts"; import { createBoatRecovery } from "./boat-recovery.ts"; import { CLOUD_COMPUTER_PERSON_LINES, CLOUD_COMPUTER_REPLACING, CLOUD_COMPUTER_RESTARTING, CLOUD_COMPUTER_RESTORING, CLOUD_COMPUTER_WAKING, RUN_COMPUTER_LINES } from "../shared/cloud-computer-recovery.ts"; import { boatReadiness } from "./boat-ready.ts"; import { createRunComputerGate } from "./host/cloud-computer-run-gate.ts"; import { cloudComputerDisk } from "./cloud-computer-disk.ts"; import { runComputerMemory } from "./host/cloud-computer-run-memory.ts";
-import { chartRenderer, compileChart, dataEngine, validateVegaLite } from "./data/deps.ts";
+import { chartRenderer, compileChart, dataEngine, readNativeDataTables, assertNativeDataDeletionAllowed, nativeDataReadBlocked, validateVegaLite } from "./data/deps.ts";
 import { DATA_INTERNAL_MCP_PATH, dataRpc, dataToolsList, isDataToolsList } from "./data/rpc.ts";
 import { confineDeliveryIntegrations, deliveryRouteAllowed, DELIVERY_ENGINE_REFUSAL, internalDeliveryTurn, INTERNAL_DELIVERY_ONLY, isDeliveryConnectorRead } from "./routine-delivery-access.ts";
 import { removeRetiredAppFiles } from "./retired-apps.ts"; import { createEmailRoutes } from "./routes/email.ts"; import { createEmailHost, EMAIL_INTERNAL_MCP_PATH, emailAccess } from "./email/host.ts"; import { createEmailService } from "./email/service.ts"; import { createPostizRoutes } from "./routes/postiz.ts"; import { createPostiz } from "./postiz/service.ts";
@@ -127,6 +124,7 @@ import { NOT_THE_OWNER } from "./phones/owner.ts";
 import { PHONE_INTERNAL_MCP_PATH } from "./phones/rpc.ts";
 import { isLongPollPath, phoneKey } from "./routes/phones.ts"; import { createPhoneActivityRoutes, createPhonePresenceRoutes, createPhonePushRoutes } from "./routes/phone-push.ts"; import { PhoneActivity } from "./phone-activity.ts"; import { PhonePush, PhonePushAccessSource, phonePushEnabled } from "./phone-push.ts"; import { DEFAULT_COMPANION_CONTROL_PLANE_URL } from "../electron/companion-account-service.mjs"; import { TUNNEL_CREDENTIALS_FILE } from "./tunnel.ts";
 import { createDataRoutes } from "./data/routes.ts";
+import { createNativeDataTablesRoutes } from "./routes/native-data-tables.ts";
 import { DataSheetRegistry } from "./data/sheet.ts";
 import { DataFailure } from "./data/types.ts";
 import { TeamComputers, teamComputerOwner, type TeamComputerRecord } from "./team-computers.ts";
@@ -679,6 +677,7 @@ import { consumedBotLinkInvite, isBotLinkHeldPath, linkSessionRefusal } from "./
 import { createSecretCards } from "./host/secret-cards.ts";
 import { createInternalCredentialRequestRoutes, createSecretCardRoutes } from "./routes/secret-cards.ts";
 import { applyIncludedPagesMessage, pagesAccess, pagesNotOffered } from "./pages/access.ts";
+import { createLocalPageReviewRoutes } from "./host/page-publication-review.ts";
 import { createPublishedPages } from "./pages/service.ts";
 import { createInternalToolRoutes } from "./routes/internal-tools.ts";
 import { createHelperSuggestionRoutes } from "./routes/helper-suggestion.ts";
@@ -711,6 +710,7 @@ import { createBotPatchRoutes } from "./routes/bot-patch.ts";
 import { createBotOrderRoutes } from "./routes/bot-order.ts";
 import { createGroupOrderRoutes } from "./routes/group-order.ts";
 import { createBotLifecycleRoutes } from "./routes/bot-lifecycle.ts";
+import { createNativeSkillsSummaryRoutes } from "./routes/native-skills-summary.ts";
 import { createBotSkillsRoutes } from "./routes/bot-skills.ts"; import { createSkillsForAllBotsRoutes } from "./routes/skills-for-all-bots.ts"; import { createSkillsForAllBotsHost } from "./host/skills-for-all-bots-host.ts"; import { wireAllBotsSkills } from "./skills-for-all-bots-ops.ts"; import { createWorkspaceSkillsRoutes } from "./routes/workspace-skills.ts"; import { deviceIdsForBot } from "./workspace-skills-devices.ts";
 import { createSkillShareRoutes } from "./routes/skill-share.ts";
 import { createTeamContextRoutes } from "./routes/team-context.ts";
@@ -795,6 +795,7 @@ import { engineOwners } from "./engine-owners.ts";
 import { startBotMemoryCapHost } from "./host/bot-memory-cap-host.ts";
 import { botMemoryCapReport } from "./bot-memory-cap.ts";
 import { createPerfDiagnosticsRoutes } from "./routes/perf-diagnostics.ts";
+import { createProviderDiagnosticsRoutes } from "./routes/provider-diagnostics.ts";
 import { createCachesRoutes } from "./routes/caches.ts";
 import { botEnginesLive, createCacheSweepHost, withCacheCounters } from "./cache-sweep/host.ts";
 import { captureRecentLog } from "./recent-log.ts";
@@ -2818,7 +2819,13 @@ const store = openStoreOrStop(DATA_DIR, () => new Store(
   (instanceId) => registry.cliTarget(instanceId)?.driverKind,
   personLanguages.forPlace,
   () => sharedMembership() ? undefined : cfg.profile?.name,
-)); // A value a bot filled or typed in a browser it shares stays masked for the bots that read that browser too:
+));
+store.assertBotDeletionAllowed = assertNativeDataDeletionAllowed;
+const { attachmentNameInThread, messageFileRootsForThread, nativeFileCommentAllowed } = createThreadFileAccess({
+  store, workspaceDir, attachments: ATTACHMENTS_DIR, localAvailable: !HOSTED_WORKSPACE && !CLOUD_HOME,
+  visibleThread: (auth, id) => visibleTo(viewerFor(auth)).thread(id),
+});
+// A value a bot filled or typed in a browser it shares stays masked for the bots that read that browser too:
 setHeldSecretMates((botId) => browserMatesOf(store.bots, baseBotId(botId)));
 if (!CLOUD_TEAM) recoverLegacyWorkBotLinks(threadId => store.botByThread(threadId)?.id);
 for (const row of pendingWorkBotRoutes()) {
@@ -8906,6 +8913,7 @@ async function deleteBotWithLifecycle(botId: string, revalidate: () => void = ()
       if (boatLifecycleBusyBots.has(bot.id)) {
         return deletionResponse( 409, { error: "wait for this bot's cloud computer action to finish before deleting the bot" });
       }
+      if (nativeDataReadBlocked(bot.id)) return deletionResponse(409, { error: "Wait for the read-only Data preview to finish before deleting this bot." });
       const activeRoutine = routines!.activeRunForBot(bot.id);
       if (activeRoutine) {
         return deletionResponse( 409, {
@@ -9265,6 +9273,7 @@ ROUTES.push(appTriggers.routes); ROUTES.unshift(createMoveFreezeRoutes({ freeze:
 ROUTES.push(createPerfDiagnosticsRoutes({ text: perf.text, bots: perf.bots, storage: () => withCacheCounters(perf.storage(), cacheSweeper), serverId: ENVIRONMENT_ID, storageNow: perf.storageNow, storageMeasureInS: perf.storageMeasureInS, measureStorage: perf.measureStorage, launch: perf.noteLaunch })); ROUTES.push(createCachesRoutes(cacheSweeper)); limitResetDeps = { clock: limitClock, routines: routines!, requests: routineRequests, engineName, threadEngine: (botId, threadId) => turnSelection(botId, threadId)?.instanceId,
   threadTitle: (botId, threadId) => store.bot(botId) && !store.bot(botId)!.hidden ? store.taskByThread(botId, threadId)?.title ?? null : null,
   created: (id, auth) => cloudRoutineAuthors?.wrote(id, auth?.kind === "session" ? actorKey(auth) : CLOUD_NOBODY_KEY) }; ROUTES.push(createLimitResetRoutes(limitResetDeps));
+ROUTES.push(createProviderDiagnosticsRoutes({ instances: () => registry.instances(), health: (id) => registry.cachedDiagnosticHealth(id), usage: (id) => limitClock.cachedDiagnosticUsage(id, registry.cachedDiagnosticUsageAuthority(id)) }));
 
 let webhookIngress: WebhookIngress | null = null;
 let webhookIngressError: string | null = null;
@@ -10770,38 +10779,6 @@ function deliverCalendarCall(call: CalendarCall, scheduledFor: number): void {
 
 function resolveReplyTarget(threadId: string, value: unknown): Message | undefined { return replyTargetIn(store.messagesFor(threadId), value); }
 
-/** The name the person gave an attachment, from the newest of this thread's messages that carries its exact tag. */
-function attachmentNameInThread(threadId: string, path: string): string | null {
-  const messages = store.messagesFor(threadId);
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const text = messages[i]!.text;
-    const name = text ? messageAttachmentName(text, path) : null;
-    if (name) return name;
-  }
-  return null;
-}
-
-function messageFileRootsForThread(senderId: string, threadId: string): string[] {
-  const directBot = store.botByThread(threadId);
-  const group = directBot ? undefined : store.groupByThread(threadId);
-  let pinnedCwd: string | null | undefined;
-  let configuredCwd: string | undefined;
-  if (directBot) {
-    pinnedCwd = store.taskByThread(directBot.id, threadId)?.cwd;
-    configuredCwd = directBot.cwd;
-  } else if (group) {
-    const task = store.groupTaskByThread(group.id, threadId);
-    pinnedCwd = task ? task.pinnedCwd : group.threadId === threadId ? group.pinnedCwd : undefined;
-    configuredCwd = group.cwd;
-  }
-  return messageFileRoots({
-    senderWorkspace: workspaceDir(senderId),
-    attachments: ATTACHMENTS_DIR,
-    pinnedCwd,
-    configuredCwd,
-  });
-}
-
 /** A bot's own file, for attach_file, coordinate_bots' files and email attachments alike (readBotFile). The attachment store is no source: only the
  * bot's own files are (its conversation's inbox of received files among them), or one saved outside them this turn, never from the data dir. */
 function turnFile(capability: InternalCapability, botId: string, vm: LocalVmTarget | undefined, path: string) {
@@ -11761,6 +11738,7 @@ ROUTES.push(createBotPresetRoutes({ presets: presetStore, orgStatuses: orgInstal
 ROUTES.push(createSharedComputerRoutes({ enabled: (auth) => lendingEnabled() || (ownerLends() && ownHome.owner(auth)), computers: sharedComputers, sessionLive: (id) => sessions.isLive(id), environmentId: ENVIRONMENT_ID,
   cloudHomeLender: CLOUD_HOME ? CLOUD_HOME_LENDER : null, principal: sessionLendingPrincipal, personKey: (session) => lendingPersonKey(session, ownHome.ownServer()), power: () => cloudPower, links: CLOUD_HOME ? deviceLinks : null, upgrades, asks: computerAsks?.asks ?? null, answerer: cardAnswererFor }));
 ROUTES.push(createBotMessageRoutes({
+  nativeFileCommentAllowed,
   captureDesktopTwinSend: (auth, thread, sendId, text, send) => desktopTwinProvenance.capture(auth, thread, sendId, text, () => aiTwin.desktopProofEpoch(thread), send),
   knowledge: { unavailable: id => botHolds.held(id) ? BOT_HELD_CODE : starterAwake.paused().includes(id) ? BOT_PAUSED_CODE : workspaceMaintenance.active || moveFreeze.frozen() ? "source_maintenance" : null, contextChanged: markTaskContextExternallyUpdated, accessible: (auth, id, threadId) => (auth.kind === "session" ? !auth.session.token && sessions.isLive(auth.session.id) : auth.trust !== "service") && visibleTo(viewerFor(auth)).thread(threadId) && ["chat", "edit"].includes(levelOf(auth, id)) && !cloudGuestSendRefusal(auth, threadId),
     writer: (auth, bot, threadId) => sourceWriter(turnSelection(bot.id, threadId), { instance: id => registry.get(id), held: id => heldKeys?.refusal(id), allowed: selection => checkedModelSelection(selection, undefined, true).ok, refused: policyModelRefusal, write: selection => sideJobs.sourceAnswer(bot.id, selection, threadId, usageTriggerFor(auth)) }) },
@@ -11792,6 +11770,11 @@ const roomReactionNotes = createRoomReactionNotes({ store }), { react } = create
   answerCard: (input) => respondToCard({ ...input, via: "reaction" }), withdraw: personReplies.withdraw,
 });
 const publishedPages = createPublishedPages({ dataDir: DATA_DIR, cloudHome: CLOUD_HOME, selfHosted: !CLOUD_HOME && !HOSTED_WORKSPACE && utilityParentPort === undefined, patch: (threadId, messageId, text, publishedPage) => void store.patchMessage(threadId, messageId, { text, publishedPage }), liveRoots: (botId, threadId) => liveRoots(threadId, botId), pageOrigin: () => publicUrl() ?? `http://127.0.0.1:${PORT}`, sessionLive: (id) => sessions.isLive(id), paused: () => workspaceMaintenance.active || moveFreeze.frozen(), apps: { chat: chatApps, store } }); ROUTES.push(createReactionRoutes({ react, reactorFor, cloudGuestSendRefusal }), publishedPages.routes, createBotLibraryRoutes({ bot: (id) => store.bot(id), visibleFor: (auth) => visibleTo(viewerFor(auth)), pages: () => publishedPages.store.list() }), savedSteps.routes, createPlacesElsewhereRoutes({ elsewhere: placesElsewhere, owner: (auth) => !sharedMembership() && !HOSTED_WORKSPACE && (auth.kind === "loopback" || ownHome.owner(auth) || (CLOUD_PERSONAL && cloudOwnerSession(auth))) }));
+ROUTES.push(...createLocalPageReviewRoutes({
+  store, chatApps, publisher: publishedPages.publisher,
+  safe: () => DESKTOP_MANAGED && !!utilityParentPort && !CLOUD_HOME && !HOSTED_WORKSPACE && !workspaceTeam()
+    && !sessions.hasGuests() && !sessions.hasOtherPeople() && !workspaceMaintenance.active && !moveFreeze.frozen(),
+}));
 const engineEnvironments = () => [process.env, ...Object.values(providerConfigs()).map((instance) => instanceEnvironment(process.env, instance))].flatMap((env) => engineHomes.everyHome(env)); const folderCleanup = CLOUD_HOME && (deleteTimeCleanup(process.env, true, () => true) || orphanSweepMode() !== "off" || idleReclaimMode() !== "off") ? createConversationFolderCleanup({ dataDir: DATA_DIR, records: () => store, heldText: () => routines ? JSON.stringify([cfg, routines.listRoutines()]) : null, mentions: (words) => threadsMentioning(join(DATA_DIR, "messages.db"), words), paused: () => (moveFreeze.frozen() ? "frozen after a move" : workspaceMaintenance.active ? "a backup is being made or restored" : null), processFolders: linuxProcessPaths, processPaths: linuxProcessPaths }) : undefined; const keptAttachments = () => { const routineFiles = routines?.attachmentPaths(); return routineFiles && calendarCalls ? keptAttachmentNames([...store.bots.map((bot) => bot.avatarUrl), cfg.profile?.avatarUrl], [workspaceBannerStore.current()?.name, ...routineFiles, ...calendarCalls.list().flatMap((call) => call.attachments?.map((file) => file.path) ?? []), ...[...turnAttachmentsByTurn.values()].flat().map((file) => file.path)]) : null; }; createDeleteLeftovers({ dataDir: DATA_DIR, store, retainedUploads, checkpointsQuiet: checkpoints.quiet, references: attachmentReferences, keptAttachments, deleteAttachments: (names) => deleteAttachments(names.map((name) => join(ATTACHMENTS_DIR, name))), engineFolders: () => engineSessionFolders(DATA_DIR, engineEnvironments()), layers: memoryLayerRecords, folders: deleteTimeCleanup(process.env, Boolean(folderCleanup), () => folderCleanup!) }); startEngineSessionSweep({ cloudHome: CLOUD_HOME !== null, env: process.env, dataDir: DATA_DIR, bots: () => store.bots, folders: () => engineSessionFolders(DATA_DIR, engineEnvironments()), environments: engineEnvironments, paused: () => moveFreeze.frozen() || workspaceMaintenance.active, turnsRunning: () => store.bots.some((bot) => botHasActiveTurn(bot.id)) || store.groups.some(groupIsWorking) || Boolean(routines?.hasActiveRuns()) });
 const instructionStudio = createInstructionStudio({
   dataDir: DATA_DIR, bot: id => store.bot(id), rules: () => cfg.everyBotRules,
@@ -11883,6 +11866,11 @@ ROUTES.push(createBotLifecycleRoutes({
   store, routines: () => routines, interruptAllDirectThreads, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread,
   groupTurnsForBot, cancelGroupTurnOperations, runningTurnInstance, closeOpenApprovals, deleteBotWithLifecycle, deleteRefusal: (auth, botId) => memberDeleteRefusal(auth, store.bot(botId), Boolean(CLOUD_TEAM)),
 }));
+ROUTES.push(createNativeSkillsSummaryRoutes({
+  localAvailable: !CLOUD_HOME && !HOSTED_WORKSPACE, store,
+  visibleBot: (auth, id) => visibleTo(viewerFor(auth)).bot(id),
+  listInstalledBotSkills: skillsHost.listInstalledBotSkillFacts,
+}));
 const skillsRoutes = createBotSkillsRoutes({ store, cfg, presets: () => presetStore.list(), visibleBot: (auth, id) => visibleTo(viewerFor(auth)).bot(id), listBotSkills, readBotSkillFile, toggleWorkspaceSkill, stagedSkillListing, routines: () => routines?.listRoutines() ?? [], visibleThread: (auth, id) => visibleTo(viewerFor(auth)).thread(id), team: Boolean(CLOUD_TEAM) }); ROUTES.push(createWorkspaceSkillsRoutes({ store, cfg, team: Boolean(CLOUD_TEAM), localAvailable: !CLOUD_HOME && !HOSTED_WORKSPACE, cloudHome: Boolean(CLOUD_HOME), teamComputers: () => teamComputers.list() }), createSkillsForAllBotsRoutes({ store, host: allBotsSkills }), skillsRoutes);
 ROUTES.push(createEmailRoutes({ service: emailService }));
 ROUTES.push(phones.routes, createSkillShareRoutes({ enabled: () => skillsHost.mode() !== "off", botExists: (id) => Boolean(store.bot(id)),
@@ -11892,6 +11880,7 @@ function liveMemoryOwner(auth: RequestAuth): boolean {
 }
 ROUTES.push(createBotMemoryRoutes({
   bot: (id) => store.bot(id),
+  visibleSummaryBot: (auth, botId) => visibleTo(viewerFor(auth)).bot(botId),
   threadNotes: { scoped: threadScoped, owns: (auth, botId, threadId) => !CLOUD_TEAM &&
     (!CLOUD_HOME || liveMemoryOwner(auth)) && Boolean(store.taskByThread(botId, threadId)) && visibleTo(viewerFor(auth)).thread(threadId) },
   ...(CLOUD_TEAM ? { ownLayer: (auth: RequestAuth, botId: string) => auth.kind === "session" && visibleTo(viewerFor(auth)).bot(botId)
@@ -12249,6 +12238,11 @@ const liveCalls = new LiveCallController({
   log: (line) => console.log(line),
 });
 sessions.onSessionRevoked((sessionId) => liveCalls.sessionRevoked(sessionId)); sessions.onSessionRevoked((sessionId) => { phonePush.forget(`session:${sessionId}`); phoneActivity.forget(`session:${sessionId}`); }); ROUTES.push(createPhonePushRoutes({ push: phonePush, live: (auth) => auth.kind === "loopback" || sessions.isLive(auth.session.id) }), createPhoneActivityRoutes({ push: phonePush, activity: phoneActivity, live: (auth) => auth.kind === "loopback" || sessions.isLive(auth.session.id) }), createPhonePresenceRoutes({ live: (auth) => auth.kind === "loopback" || sessions.isLive(auth.session.id), away: (key, away) => { for (const client of sseClients) if (client.pushKey === key) client.away = away; } }));
+ROUTES.push(createNativeDataTablesRoutes({
+  localAvailable: !CLOUD_HOME && !HOSTED_WORKSPACE && !CLOUD_TEAM, store,
+  available: (id) => !companyShutdown && !workspaceMaintenance.active && !moveFreeze.frozen() && !sharedMembership() && !boatLifecycleBusyBots.has(id),
+  visibleBot: (auth, id) => visibleTo(viewerFor(auth)).bot(id), read: readNativeDataTables,
+}));
 ROUTES.push(createDataRoutes({
   bot: (id) => store.bot(id),
   engine: dataEngine,

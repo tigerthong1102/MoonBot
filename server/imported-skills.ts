@@ -384,6 +384,16 @@ export type ImportedSkillListing = SkillListing & { origin: "imported"; listed: 
 /** Bot Settings → Skills: every imported skill not shadowed by one of the bot's own or removed from it, with its switch
  * for this bot, the ones in its list (`about` is what the bot is for) first. An enabled one names its SKILL.md, so a
  * search finds it. */
+/** Read the app-owned imported copies and saved choices only. In contrast to the desktop
+ * listing, no original source-path probes or about-bot matching are needed for status. */
+export function importedInstalledSkillFacts(botId: string, shadowed: ReadonlySet<string>): Array<{ name: string; enabled: boolean }> {
+  const index = readImportedSkills(), choices = readChoices(botId), removed = new Set(readRemoved(botId));
+  return Object.keys(index).sort().filter(name => !shadowed.has(name) && !removed.has(name)).map(name => {
+    const entry = index[name]!;
+    return { name, enabled: enabledFor(name, entry, choices) && importedSkillIntact(name, entry) };
+  });
+}
+
 export function importedSkillListings(botId: string, shadowed: ReadonlySet<string>, about = ""): ImportedSkillListing[] {
   const index = readImportedSkills();
   const choices = readChoices(botId);

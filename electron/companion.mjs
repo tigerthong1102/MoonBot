@@ -1,7 +1,7 @@
 // Modified for StartupBot.
 // The companion sidecar is the only part of the app that listens off-machine; the renderer never reaches its control port.
 import { app, utilityProcess } from "electron";
-import { randomBytes } from "node:crypto";
+import { randomBytes,randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { resolveCompanionEntry } from "./companion-entry.mjs";
@@ -134,6 +134,23 @@ async function control(method, urlPath, body, { timeoutMs = 4_000 } = {}) {
   return res.json();
 }
 
+/** Private parent challenge to the actual supervised sidecar. No control/HTTP/renderer entry. */
+let reviewQueries=0;
+export async function companionPublicationReviewStreams(){
+  const child=proc;if(!child||reviewQueries>=8)return null;reviewQueries++;
+  try{return await new Promise(resolve=>{
+    const id=randomUUID();let done=false;
+    const finish=(value)=>{if(done)return;done=true;clearTimeout(timer);child.removeListener("message",receive);child.removeListener("exit",gone);resolve(proc===child?value:null);};
+    const gone=()=>finish(null);
+    const receive=m=>{if(m?.type!=="startupbot:page-review-streams-result"||m.id!==id)return;
+      if(!Array.isArray(m.streams)||m.streams.length>128)return finish(null);const seen=new Set();
+      for(const r of m.streams){if(!r||typeof r.device!=="string"||!/^[\w-]{1,128}$/.test(r.device)||seen.has(r.device)||typeof r.epoch!=="string"||!/^[a-f0-9-]{36}$/i.test(r.epoch))return finish(null);seen.add(r.device);}
+      finish(m.streams);
+    };
+    const timer=setTimeout(gone,2000);child.on("message",receive);child.once("exit",gone);
+    try{child.postMessage({type:"startupbot:page-review-streams",id});}catch{gone();}
+  });}finally{reviewQueries--;}
+}
 export function companionRunning() {
   return proc !== null;
 }

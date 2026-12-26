@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">Schedule calendar</string>
+    <string name="routine_calendar_timezone">Device time zone at opening</string>
+    <string name="routine_calendar_explanation">Only actual run receipts and the host’s reported next run are shown. Later recurring runs are not predicted.</string>
+    <string name="routine_calendar_refresh">Refresh calendar</string>
+    <string name="routine_calendar_unavailable">Calendar unavailable. Connect to the paired workspace and refresh.</string>
+    <string name="routine_calendar_snapshot">Snapshot read at</string>
+    <string name="routine_calendar_truncated">Some calendar records are not shown.</string>
+    <string name="routine_calendar_empty">No reported items</string>
+    <string name="routine_calendar_reported_next">Reported next run</string>
+    <string name="routine_calendar_manual">Manual run receipt</string>
+    <string name="routine_calendar_receipt">Run receipt</string>
+    <string name="routine_calendar_view">Schedule view</string>
+    <string name="routine_calendar_week">Week</string>
+    <string name="routine_calendar_day">Day</string>
+    <string name="routine_calendar_previous">Previous dates</string>
+    <string name="routine_calendar_next">Next dates</string>
+    <string name="routine_calendar_today">Today</string>
+    <string name="routine_calendar_queued">Queued</string>
+    <string name="routine_calendar_unknown">Unknown</string>
+</resources>

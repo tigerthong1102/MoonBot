@@ -48,7 +48,7 @@ fun QueuedSendRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = send.text,
+            text = send.text.ifBlank { stringResource(R.string.native_file_review_queued) },
             fontSize = 15.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -84,7 +84,7 @@ fun QueuedSendRow(
                 )
             }
         }
-        Icon(
+        if (send.text.isNotBlank()) Icon(
             imageVector = Icons.Filled.Edit,
             contentDescription = stringResource(R.string.ui_edit_this_queued_message),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,

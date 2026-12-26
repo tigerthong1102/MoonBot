@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">Công ty của tôi</string>
+    <string name="company_index_note">Danh sách công ty chỉ để xem. Không khởi chạy công việc nào.</string>
+    <string name="company_index_unavailable">Không tải được danh sách công ty. Kiểm tra tài khoản hoặc tải lại.</string>
+    <string name="company_index_review_only">Quyền chỉ xem xét.</string>
+    <string name="company_index_empty">Bạn chưa có công ty nào.</string>
+    <string name="company_index_refresh">Tải lại danh sách</string>
+    <string name="company_index_close">Đóng</string>
+</resources>

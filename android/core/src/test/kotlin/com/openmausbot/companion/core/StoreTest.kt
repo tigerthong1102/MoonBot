@@ -442,6 +442,62 @@ class StoreTest {
     }
 
     @Test
+    fun remountSeesFinalDraftReceiptWithoutReinsertingDeletedMessages() {
+        val block = DraftBlockCardData("b1", "News", "Before", 10.0)
+        val initial = Message("m1", Message.Role.BOT, Message.Kind.TEXT, 1.0, draftBlock = block)
+        val state = CompanionState(messages = mapOf("t" to listOf(initial)))
+        val last = DraftBlockSaveReceipt(true, block.copy(text = "After", editedAt = 9_007_199_254_740_991.0))
+        val confirmed = state.acceptDraftReceipt(last, "t", "m1")
+        val row = confirmed.transcript("t").single()
+        assertEquals("News\n\nAfter", row.text)
+        assertEquals(false, row.draftBlock?.canAdvanceRevision)
+        val stale = DraftBlockSaveReceipt(true, block.copy(text = "Other", editedAt = 11.0))
+        assertEquals(confirmed, confirmed.acceptDraftReceipt(stale, "t", "m1"))
+        val delayed = initial.copy(at = 90.0, draftBlock = stale.draftBlock)
+        val stream = confirmed.apply(Frame.MessagePatch("t", delayed))
+        assertEquals(90.0, stream.transcript("t").single().at)
+        assertEquals(last.draftBlock, stream.transcript("t").single().draftBlock)
+        val page = stream.merge(ThreadPage(listOf(delayed), false), "t")
+        assertEquals(row.text, page.transcript("t").single().text)
+        assertEquals(false, page.transcript("t").single().draftBlock?.canAdvanceRevision)
+        val bot = hydrated().bots.first().copy(id = "b1", threadId = "t", messages = listOf(delayed))
+        val refreshed = page.copy(bots = listOf(bot)).apply(Frame.Bot(bot))
+        assertEquals(last.draftBlock, refreshed.transcript("t").single().draftBlock)
+        val removed = refreshed.apply(Frame.MessagePatch("t", delayed.copy(draftBlock = null)))
+        assertNull(removed.transcript("t").single().draftBlock)
+        assertEquals(CompanionState(), CompanionState().acceptDraftReceipt(last, "t", "m1"))
+    }
+
+    @Test
+    fun roomRevocationEvictsChildrenWithoutTouchingAnotherRoom() {
+        val room = hydrated().rooms.first().copy(tasks = listOf(
+            BotTask("child-a", "One", 1.0), BotTask("child-b", "Two", 2.0),
+        ))
+        val other = room.copy(id = "unrelated", threadId = "retained", tasks = null)
+        val removed = listOf(room.threadId, "child-a", "child-b")
+        val all = removed + other.threadId
+        val state = CompanionState(
+            rooms = listOf(room, other),
+            messages = all.associateWith { listOf(Message(it, Message.Role.BOT, Message.Kind.TEXT, 1.0)) },
+            hasMore = all.associateWith { true },
+            activeLeafIds = all.associateWith { it },
+            streaming = all.associateWith { "Partial" },
+            reasoning = all.associateWith { "Pending" },
+        ).apply(Frame.RoomDeleted(room.id))
+        for (thread in removed) {
+            assertNull(state.roomOwningTask(thread))
+            assertNull(state.messages[thread])
+            assertNull(state.hasMore[thread])
+            assertNull(state.activeLeafIds[thread])
+            assertNull(state.streaming[thread])
+            assertNull(state.reasoning[thread])
+        }
+        assertEquals(other.id, state.roomOwningTask(other.threadId)?.id)
+        assertEquals(other.threadId, state.messages[other.threadId]?.first()?.id)
+        assertEquals("Partial", state.streaming[other.threadId])
+    }
+
+    @Test
     fun unknownBotFrameAddsIt() {
         val bot = hydrated().bots.first().copy(id = "brand-new", threadId = "brand-new-thread")
         val state = CompanionState().apply(Frame.Bot(bot))

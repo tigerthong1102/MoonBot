@@ -90,6 +90,8 @@ import com.openmausbot.companion.core.RoomCouncilMode
 import com.openmausbot.companion.core.DisplayedMessageAttachment
 import com.openmausbot.companion.core.DownloadedFile
 import com.openmausbot.companion.core.Message
+import com.openmausbot.companion.core.Session
+import com.openmausbot.companion.core.livePublishedPageUrl
 import com.openmausbot.companion.core.OptionCard
 import com.openmausbot.companion.core.ThreadRef
 import com.openmausbot.companion.core.ToolActivity
@@ -117,6 +119,7 @@ fun MessageRow(
     /** Open one exact user attachment through the authenticated computer route. */
     openAttachment: ((DisplayedMessageAttachment, Message, DownloadedFile?) -> Unit)? = null,
     openThread: ((ThreadRef) -> Unit)? = null,
+    useDraftText: ((String) -> Unit)? = null,
 ) {
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
@@ -135,7 +138,7 @@ fun MessageRow(
     val versionIndex = versions.indexOfFirst { it.id == message.id }
     val editPending = state.pendingEdits[chat.threadId]
     val isPendingEdit = editPending?.placeholderId == message.id
-    val mine = message.role == Message.Role.USER
+    val mine = message.displayRole == Message.Role.USER
 
     Box(
         modifier = Modifier
@@ -152,15 +155,55 @@ fun MessageRow(
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            MessageContent(
-                chat = chat,
-                message = message,
-                endsRun = endsRun,
-                haptics = haptics,
-                openLink = openLink,
-                openAttachment = openAttachment,
-                openThread = openThread,
-            )
+            val draft = message.draftBlock
+            val status by session.status.collectAsState()
+            val epoch by session.clientEpoch.collectAsState()
+            val streamEpoch by session.pairedReadStreamEpoch.collectAsState()
+            val pairedStreamLive by session.pairedReadStreamLive.collectAsState()
+            val published = message.publishedPage
+            if (published != null) {
+                val expectedEpoch = epoch
+                val expectedStreamEpoch = streamEpoch
+                val connectionId = connection?.id
+                val resolve = { session.livePublishedPageUrl(published, chat.threadId, message.id, connectionId, expectedEpoch, expectedStreamEpoch) }
+                PublishedPageReceiptView(published, if (status == Session.Status.Live && pairedStreamLive) resolve() else null, message.validPublicationSource, resolve)
+            } else if (message.role == Message.Role.BOT && message.kind == Message.Kind.TEXT && draft != null) {
+                val canEdit = bot?.permitsDraftEdit(connection?.pairedWithServer == false) == true && session.permitsDraftEdit(chat.threadId, message.id, draft.botId) &&
+                    draft.editable(bot.id, connection != null && desktopControls && pairedStreamLive &&
+                    connection?.id?.let { session.isCurrentPairedReadScope(it, epoch, streamEpoch) } == true)
+                val scope = com.openmausbot.companion.core.DraftBlockRequestScope(connection?.id, epoch, streamEpoch)
+                val generation by session.draftBlockEditorGeneration.collectAsState()
+                val identity = com.openmausbot.companion.core.DraftBlockEditorIdentity(scope.connectionId, generation)
+                androidx.compose.runtime.key(identity, chat.threadId, message.id) {
+                    NativeDraftBlockCard(
+                        block = draft,
+                        canEdit = canEdit,
+                        useText = useDraftText?.takeIf { canEdit }?.let { insert ->
+                            { text -> if (scope.connectionId?.let { id -> scope.streamEpoch?.let { session.isCurrentPairedReadScope(id, scope.epoch, it) } } == true &&
+                                session.permitsDraftEdit(chat.threadId, message.id, draft.botId)) insert(text) }
+                        },
+                        save = { session.saveDraftBlock(chat.threadId, message.id, draft.botId, it, scope) },
+                    )
+                }
+            } else {
+                MessageContent(
+                    chat = chat,
+                    message = message,
+                    endsRun = endsRun,
+                    haptics = haptics,
+                    openLink = openLink,
+                    openAttachment = openAttachment,
+                    openThread = openThread,
+                )
+                val hint=message.app
+                if(chat is Chat.BotChat&&hint?.doc!=null&&message.role==Message.Role.BOT&&message.kind==Message.Kind.APP&&connection?.pairedWithServer==false){
+                    val status by session.status.collectAsState();val live by session.pairedReadStreamLive.collectAsState()
+                    val epoch by session.clientEpoch.collectAsState();val stream by session.pairedReadStreamEpoch.collectAsState()
+                    if(status==Session.Status.Live&&live&&connection?.id?.let{session.isCurrentPairedReadScope(it,epoch,stream)}==true){
+                        androidx.compose.runtime.key(chat.threadId,message.id,hint,connection?.id,epoch,stream){PageReviewRequestView(session,hint,chat.threadId,message.id,connection?.id,epoch,stream);PageReviewRequestView(session,hint,chat.threadId,message.id,connection?.id,epoch,stream,publishing=true)}
+                    }
+                }
+            }
 
             if (connection?.isMobileAccount == true && message.needsComputerHelp(stringResource(R.string.mobile_computer_needed))) {
                 ComputerHelp(message.id)
@@ -286,7 +329,7 @@ fun MessageRow(
                 )
             }
             val editableText = MessageActions.editableText(message)
-            if (desktopControls && editableText != null && bot != null && !isPendingEdit) {
+            if (desktopControls && editableText != null && bot != null && !isPendingEdit && message.pointed.orEmpty().none { it.appId.isEmpty() }) {
                 HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.ui_edit_and_retry)) },
@@ -392,8 +435,15 @@ private fun MessageContent(
     openThread: ((ThreadRef) -> Unit)?,
 ) {
     when (message.kind) {
-        Message.Kind.TEXT -> TextBubble(chat.threadId, message, endsRun, openLink, openAttachment,
-            chat is Chat.RoomChat && chat.room.councilAvailable)
+        Message.Kind.TEXT -> {
+            val labels = message.pointed.orEmpty().filter { it.appId.isEmpty() && it.label.isNotEmpty() }
+            if (message.role == Message.Role.USER && message.text.isNullOrEmpty() && labels.isNotEmpty()) {
+                Column(Modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)).padding(12.dp)) {
+                    labels.forEach { Text(it.label, fontSize = CompanionType.content) }
+                }
+            } else TextBubble(chat.threadId, message, endsRun, openLink, openAttachment,
+                chat is Chat.RoomChat && chat.room.councilAvailable)
+        }
         Message.Kind.OPTIONS -> if (QuestionCardRules.drawsQuestionCard(message)) {
             QuestionCardView(chat, message, haptics)
         } else {
@@ -414,7 +464,7 @@ private fun MessageContent(
         )
         Message.Kind.SCREEN -> ScreenShot(chat.threadId, message)
         Message.Kind.DIGEST -> {}
-        Message.Kind.UNKNOWN -> if (!message.text.isNullOrEmpty()) {
+        Message.Kind.APP, Message.Kind.UNKNOWN -> if (!message.text.isNullOrEmpty()) {
             TextBubble(chat.threadId, message, endsRun, openLink, openAttachment)
         }
     }
@@ -429,7 +479,7 @@ private fun TextBubble(
     openAttachment: ((DisplayedMessageAttachment, Message, DownloadedFile?) -> Unit)?,
     room: Boolean = false,
 ) {
-    val mine = message.role == Message.Role.USER
+    val mine = message.displayRole == Message.Role.USER
     val tail = TranscriptLayout.tail(message, endsRun)
     val card = remember(message.id, message.role, message.text) { TranscriptCards.of(message) }
     val attached = remember(message.id, message.text, room, mine) {

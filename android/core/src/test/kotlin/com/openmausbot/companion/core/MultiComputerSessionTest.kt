@@ -4,6 +4,7 @@ package com.openmausbot.companion.core
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -1307,6 +1309,638 @@ class MultiComputerSessionTest {
         .message("Unauthorized")
         .body("""{"error":"revoked"}""".toResponseBody("application/json".toMediaType()))
         .build()
+
+    @Test fun companyIndexRejectsOldAccountSnapshotAndLateUnauthorized() = runTest {
+        val address = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$address"
+        val first = requireNotNull(Connection.parse(address)).copy(id = "company-first", serverEnvironmentId = identity)
+        val second = first.copy(id = "company-second")
+        val a = "sb_mobile_" + "A".repeat(43)
+        val b = "sb_mobile_" + "B".repeat(43)
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val calls = mutableListOf<String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val who = if (req.header("Authorization") == "Bearer $a") "alice" else "bob"
+            var status = 200
+            val json = when (req.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"$identity","label":"Fixture"}"""
+                "/api/today" -> """{"lines":[],"moreLines":0,"reminders":[],"opcAccount":"$who"}"""
+                "/api/reminders" -> """{"account":"$who","revision":0,"reminders":[]}"""
+                "/api/opc" -> {
+                    calls.add(who)
+                    if (who == "alice") {
+                        started.countDown(); check(release.await(5, TimeUnit.SECONDS)); status = 401
+                        """{"error":"signed_out"}"""
+                    } else """{"version":0,"companies":[]}"""
+                }
+                else -> error("Unexpected request " + req.url.encodedPath)
+            }
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(status).message("Fixture").header("Content-Type","application/json")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(first, second), first.id)),
+            Tokens(mapOf(first.id to a, second.id to b)), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false))); awaitCancellation()
+            } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) })
+        session.awaitRestored(); session.connect(); session.status.first { it == Session.Status.Live }
+        session.companyReadScope.first { it != null }
+        val old = assertNotNull(session.mobileToday(first.id, 0)?.company)
+        val pending = async { old.read() }; runCurrent()
+        try {
+            val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!started.await(10, TimeUnit.MILLISECONDS) && System.nanoTime() < end) runCurrent()
+            assertEquals(0L, started.count)
+            session.switchComputer(second.id); runCurrent()
+            session.status.first { it == Session.Status.Live }
+            session.companyReadScope.first { it != null }
+        } finally { release.countDown() }
+        assertNull(pending.await())
+        assertNull(old.read())
+        assertEquals(Session.Status.Live, session.status.value)
+        val current = assertNotNull(session.mobileToday(second.id, 0)?.company)
+        assertNotNull(current.read())
+        assertEquals(listOf("alice", "bob"), calls)
+    }
+
+
+    @Test fun companyIndexSameClientReconnectDropsLate200() = companyIndexReconnect(200)
+    @Test fun companyIndexSameClientReconnectDropsLate401() = companyIndexReconnect(401)
+
+    private fun companyIndexReconnect(oldStatus: Int) = runTest {
+        val address = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$address"
+        val mobile = requireNotNull(Connection.parse(address)).copy(id = "company-reconnect", serverEnvironmentId = identity)
+        val token = "sb_mobile_" + "C".repeat(43)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val firstEnd = CompletableDeferred<Unit>()
+        val attempts = AtomicInteger()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            var status = 200
+            val json = when(req.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"$identity","label":"Fixture"}"""
+                "/api/today" -> """{"lines":[],"moreLines":0,"reminders":[],"opcAccount":"alice"}"""
+                "/api/reminders" -> """{"account":"alice","revision":0,"reminders":[]}"""
+                "/api/opc" -> {
+                    if(calls.incrementAndGet() == 1) {
+                        entered.countDown(); check(release.await(5,TimeUnit.SECONDS)); status = oldStatus
+                        if(oldStatus == 401) """{"error":"signed_out"}""" else """{"version":1,"companies":[{"id":"a1234567-1234-4abc-9abc-123456789abc","revision":1,"name":"Old company"}]}"""
+                    } else """{"version":0,"companies":[]}"""
+                }
+                else -> error("Unexpected request")
+            }
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(status).message("Fixture")
+                .header("Content-Type","application/json").body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session=Session(backgroundScope,RegistryStore(ConnectionRegistry(listOf(mobile),mobile.id)),
+            Tokens(mapOf(mobile.id to token)),InMemoryOnboardingStore(),{"Pixel"},
+            httpClient=http,instancesFn={emptyList()},eventsFn={_,_,_->flow{
+                val attempt=attempts.incrementAndGet()
+                emit(StreamFrame(Frame.Hello(cursor="account:$attempt",resumed=false)))
+                if(attempt==1)firstEnd.await() else awaitCancellation()
+            }},hydrateFn={_,_->Fleet(emptyList(),emptyList())})
+        session.awaitRestored();session.connect()
+        val first=assertNotNull(session.companyReadScope.first{it!=null})
+        val epoch=session.clientEpoch.value
+        val old=assertNotNull(session.mobileToday(mobile.id,0)?.company)
+        val pending=async{old.read()};runCurrent()
+        try {
+            val deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5)
+            while(!entered.await(10,TimeUnit.MILLISECONDS)&&System.nanoTime()<deadline)runCurrent()
+            assertEquals(0L,entered.count)
+            firstEnd.complete(Unit);runCurrent()
+            assertNull(session.companyReadScope.value)
+            assertNull(old.read());assertEquals(1,calls.get())
+            advanceTimeBy(1001);runCurrent()
+            val fresh=session.companyReadScope.first{it!=null&&it!=first}
+            assertNotEquals(first,fresh);assertEquals(epoch,session.clientEpoch.value)
+            assertNull(old.read());assertEquals(1,calls.get())
+        } finally { release.countDown() }
+        assertNull(pending.await());assertEquals(Session.Status.Live,session.status.value)
+        val new=assertNotNull(session.mobileToday(mobile.id,0)?.company)
+        assertNotEquals(old.scopeKey,new.scopeKey)
+        assertEquals(emptyList(),assertNotNull(new.read()).companies)
+        assertEquals(2,calls.get())
+        session.disconnect();assertNull(session.companyReadScope.value)
+    }
+
+    @Test fun staleToday401CannotRevokeNewCompanyGreeting() = todayUnauthorized("/api/today", true)
+    @Test fun staleReminder401CannotRevokeNewCompanyGreeting() = todayUnauthorized("/api/reminders", true)
+    @Test fun currentToday401RevokesEvenWithBufferedHello() = todayUnauthorized("/api/today", false)
+    @Test fun currentReminder401RevokesEvenWithBufferedHello() = todayUnauthorized("/api/reminders", false)
+
+    private fun todayUnauthorized(delayed: String, reconnect: Boolean) = runTest {
+        val address = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$address"
+        val mobile = requireNotNull(Connection.parse(address)).copy(id = "today-auth", serverEnvironmentId = identity)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val resume = CompletableDeferred<Unit>()
+        val attempts = AtomicInteger()
+        val calls = AtomicInteger()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val path = req.url.encodedPath
+            val deny = path == delayed && calls.incrementAndGet() == 1
+            val json = if (deny) {
+                entered.countDown()
+                check(release.await(5, TimeUnit.SECONDS))
+                """{"error":"signed_out"}"""
+            } else when (path) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"$identity","label":"Fixture"}"""
+                "/api/today" -> """{"lines":[],"moreLines":0,"reminders":[],"opcAccount":"alice"}"""
+                "/api/reminders" -> """{"account":"alice","revision":0,"reminders":[]}"""
+                else -> error("Unexpected Company operation")
+            }
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(if (deny) 401 else 200)
+                .message("Fixture").header("Content-Type", "application/json")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to ("sb_mobile_" + "E".repeat(43)))), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                val n = attempts.incrementAndGet()
+                emit(StreamFrame(Frame.Hello(cursor = "account:$n", resumed = false)))
+                if (n == 1) {
+                    resume.await()
+                    if (!reconnect) emit(StreamFrame(Frame.Hello(cursor = "buffered", resumed = true)))
+                } else awaitCancellation()
+            } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        val first = assertNotNull(session.companyReadScope.first { it != null })
+        val pending = async { session.mobileToday(mobile.id, 0) }
+        runCurrent()
+        try {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!entered.await(10, TimeUnit.MILLISECONDS) && System.nanoTime() < deadline) runCurrent()
+            assertEquals(0L, entered.count)
+            if (reconnect) {
+                resume.complete(Unit)
+                runCurrent()
+                advanceTimeBy(1001)
+                runCurrent()
+                session.companyReadScope.first { it != null && it != first }
+            }
+        } finally { release.countDown() }
+        assertNull(pending.await())
+        if (reconnect) {
+            assertEquals(Session.Status.Live, session.status.value)
+            assertNotEquals(first, assertNotNull(session.companyReadScope.value))
+            assertNotNull(session.mobileToday(mobile.id, 0)?.company)
+        } else {
+            assertEquals(Session.Status.Unauthorized, session.status.value)
+            assertNull(session.companyReadScope.value)
+            resume.complete(Unit)
+            runCurrent()
+            assertNull(session.companyReadScope.value)
+            assertEquals(Session.Status.Unauthorized, session.status.value)
+            assertNull(session.mobileToday(mobile.id, 0))
+            assertEquals(1, calls.get())
+        }
+        session.disconnect()
+    }
+
+    // Let OkHttp finish on real time without advancing the virtual reconnect/backoff clock.
+    private fun TestScope.awaitHttpAtCurrentTime(done: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!done() && System.nanoTime() < deadline) {
+            runCurrent()
+            if (!done()) Thread.sleep(2)
+        }
+        runCurrent()
+        assertTrue(done(), "HTTP did not settle before the real-time deadline")
+    }
+
+    @Test fun createReminderStopsIfStreamChangesDuringPreflight() = lateReminderWrite(false, null)
+    @Test fun updateReminderStopsIfStreamChangesDuringPreflight() = lateReminderWrite(true, null)
+    @Test fun createReminderDropsOldSuccess() = lateReminderWrite(false, 200)
+    @Test fun updateReminderDropsOldSuccess() = lateReminderWrite(true, 200)
+    @Test fun createReminderDropsOldUnauthorized() = lateReminderWrite(false, 401)
+    @Test fun updateReminderDropsOldUnauthorized() = lateReminderWrite(true, 401)
+
+    private fun lateReminderWrite(updating: Boolean, oldStatus: Int?) = runTest {
+        val address = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$address"
+        val mobile = requireNotNull(Connection.parse(address)).copy(id = "write", serverEnvironmentId = identity)
+        val environment = "/.well-known/openmausbot/environment"
+        val writePath = if (updating) "/api/reminders/update" else "/api/reminders/create"
+        val holdPath = if (oldStatus == null) environment else writePath
+        val held = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val park = AtomicBoolean(false)
+        val attempts = AtomicInteger()
+        val writes = AtomicInteger()
+        val calls = AtomicInteger()
+        val close = CompletableDeferred<Unit>()
+        val answer = AtomicInteger(oldStatus ?: 200)
+        val list = """{"account":"alice","revision":42,"canEdit":true,"reminders":[{"id":"one","title":"First","time":"09:00","timeZone":"UTC","nextAt":1}]}"""
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val path = request.url.encodedPath
+            calls.incrementAndGet()
+            if (path == holdPath && park.compareAndSet(true, false)) {
+                held.countDown()
+                check(release.await(10, TimeUnit.SECONDS))
+            }
+            var code = 200
+            val json = when (path) {
+                environment -> """{"environmentId":"$identity","label":"Fixture"}"""
+                "/api/today" -> """{"lines":[],"moreLines":0,"reminders":[],"opcAccount":"alice"}"""
+                "/api/reminders" -> list
+                writePath -> {
+                    check(request.method == "POST")
+                    writes.incrementAndGet()
+                    code = answer.get()
+                    if (code == 401) """{"error":"signed_out"}""" else list
+                }
+                else -> error("Unexpected request $path")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("Fixture")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to ("sb_mobile_" + "M".repeat(43)))), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                val n = attempts.incrementAndGet()
+                emit(StreamFrame(Frame.Hello(cursor = "account:$n", resumed = n > 1)))
+                if (n == 1) close.await() else awaitCancellation()
+            } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) })
+
+        suspend fun write(snapshot: Session.TodaySnapshot) =
+            snapshot.editMobileReminder(if (updating) "one" else "two", "Changed", "10:00", "UTC", updating)
+
+        session.awaitRestored()
+        session.connect()
+        val first = assertNotNull(session.companyReadScope.first { it != null })
+        val epoch = session.clientEpoch.value
+        val old = assertNotNull(session.mobileToday(mobile.id, 0))
+        park.set(true)
+        val pending = async { write(old) }
+        try {
+            awaitHttpAtCurrentTime { held.count == 0L }
+            close.complete(Unit)
+            runCurrent()
+            assertNull(session.companyReadScope.value)
+            advanceTimeBy(1_001)
+            awaitHttpAtCurrentTime { session.companyReadScope.value != null }
+            assertNotEquals(first, session.companyReadScope.value)
+            assertEquals(epoch, session.clientEpoch.value)
+            assertEquals(2, attempts.get())
+        } finally { release.countDown() }
+        awaitHttpAtCurrentTime { pending.isCompleted }
+        if (oldStatus == null) {
+            assertFailsWith<kotlinx.coroutines.CancellationException> { pending.await() }
+        } else {
+            assertNull(pending.await())
+        }
+        val sent = if (oldStatus == null) 0 else 1
+        assertEquals(sent, writes.get())
+        val before = calls.get()
+        assertNull(write(old))
+        assertEquals(before, calls.get(), "a stale editor must not start another preflight")
+        assertEquals(Session.Status.Live, session.status.value)
+        val fresh = assertNotNull(session.mobileToday(mobile.id, 0))
+        assertNotNull(fresh.company)
+        answer.set(200)
+        assertNotNull(write(fresh))
+        answer.set(401)
+        assertNull(write(fresh))
+        assertEquals(sent + 2, writes.get())
+        assertEquals(Session.Status.Unauthorized, session.status.value)
+        assertNull(session.companyReadScope.value)
+        session.disconnect()
+    }
+
+    @Test fun reminderFromRetryGapNeedsFreshConfirmationAfterHello() = runTest {
+        val address = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$address"
+        val mobile = requireNotNull(Connection.parse(address)).copy(id = "gap-editor", serverEnvironmentId = identity)
+        val list = """{"account":"alice","revision":7,"canEdit":true,"reminders":[{"id":"one","title":"Morning","time":"09:00","timeZone":"UTC","nextAt":1}]}"""
+        val attempts = AtomicInteger()
+        val writes = AtomicInteger()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val json = when (req.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"$identity","label":"Fixture"}"""
+                "/api/today" -> """{"lines":[],"moreLines":0,"reminders":[],"opcAccount":"alice"}"""
+                "/api/reminders" -> list
+                "/api/reminders/update" -> {
+                    check(req.method == "POST")
+                    writes.incrementAndGet()
+                    list
+                }
+                else -> error("Unexpected request")
+            }
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("Fixture")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to ("sb_mobile_" + "G".repeat(43)))), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                val n = attempts.incrementAndGet()
+                emit(StreamFrame(Frame.Hello(cursor = "account:$n", resumed = n > 1)))
+                if (n > 1) awaitCancellation()
+            } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) })
+        suspend fun edit(snapshot: Session.TodaySnapshot) =
+            snapshot.editMobileReminder("one", "Changed", "10:00", "UTC", updating = true)
+        session.awaitRestored()
+        session.connect()
+        awaitHttpAtCurrentTime { attempts.get() == 1 && session.status.value == Session.Status.Live }
+        assertNull(session.companyReadScope.value)
+        val reading = async { session.mobileToday(mobile.id, 0) }
+        awaitHttpAtCurrentTime { reading.isCompleted }
+        val gap = assertNotNull(reading.await())
+        assertNull(gap.company)
+        val unsent = async { edit(gap) }
+        awaitHttpAtCurrentTime { unsent.isCompleted }
+        assertNull(unsent.await())
+        assertEquals(1, attempts.get())
+        assertEquals(0, writes.get())
+        advanceTimeBy(1_001)
+        awaitHttpAtCurrentTime { session.companyReadScope.value != null }
+        assertEquals(2, attempts.get())
+        assertNull(edit(gap))
+        val fresh = assertNotNull(session.mobileToday(mobile.id, 0))
+        assertEquals(gap.list, fresh.list)
+        assertEquals(0, writes.get())
+        assertNotNull(edit(fresh))
+        assertEquals(1, writes.get())
+        session.disconnect()
+    }
+
+    @Test fun oldTodaySuccessMustNotCrossTwoRetryIntervals() = todayBetweenRetries(200)
+    @Test fun oldTodayUnauthorizedMustNotCrossTwoRetryIntervals() = todayBetweenRetries(401)
+
+    private fun todayBetweenRetries(status: Int) = runTest {
+        val address = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$address"
+        val mobile = requireNotNull(Connection.parse(address)).copy(id = "between-retries", serverEnvironmentId = identity)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val attempts = AtomicInteger()
+        val reminders = AtomicInteger()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            var code = 200
+            val response = when (req.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"$identity","label":"Fixture"}"""
+                "/api/today" -> {
+                    entered.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    code = status
+                    if (code == 401) """{"error":"signed_out"}"""
+                    else """{"lines":[],"moreLines":0,"reminders":[],"opcAccount":"alice"}"""
+                }
+                "/api/reminders" -> {
+                    reminders.incrementAndGet()
+                    """{"account":"alice","revision":0,"reminders":[]}"""
+                }
+                else -> error("Unexpected operation")
+            }
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code)
+                .message("Fixture").header("Content-Type", "application/json")
+                .body(response.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to ("sb_mobile_" + "T".repeat(43)))), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                val n = attempts.incrementAndGet()
+                emit(StreamFrame(Frame.Hello(cursor = "account:$n", resumed = false)))
+                if (n >= 3) awaitCancellation()
+            } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        suspend fun waitForGap(n: Int) {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while ((attempts.get() < n || session.companyReadScope.value != null) && System.nanoTime() < deadline) {
+                runCurrent()
+                Thread.sleep(5)
+            }
+            runCurrent()
+            assertEquals(n, attempts.get())
+            assertEquals(Session.Status.Live, session.status.value)
+            assertNull(session.companyReadScope.value)
+        }
+        waitForGap(1)
+        val pending = async { session.mobileToday(mobile.id, 0) }
+        try {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!entered.await(10, TimeUnit.MILLISECONDS) && System.nanoTime() < deadline) runCurrent()
+            assertEquals(0L, entered.count)
+            advanceTimeBy(1001)
+            waitForGap(2)
+        } finally { release.countDown() }
+        awaitHttpAtCurrentTime { pending.isCompleted }
+        assertEquals(2, attempts.get())
+        assertNull(session.companyReadScope.value)
+        assertNull(pending.await())
+        assertEquals(0, reminders.get())
+        assertEquals(Session.Status.Live, session.status.value)
+        advanceTimeBy(2001)
+        runCurrent()
+        session.companyReadScope.first { it != null }
+        assertEquals(3, attempts.get())
+        session.disconnect()
+    }
+
+    @Test fun resumedHelloRefreshesInstancesBeforeOldReply() = resumedInstances(oldFirst = false)
+    @Test fun oldReplyCannotSupplyInstancesWhileResumeIsPending() = resumedInstances(oldFirst = true)
+
+    private fun resumedInstances(oldFirst: Boolean) = runTest {
+        val endFirst = CompletableDeferred<Unit>()
+        val oldReply = CompletableDeferred<Unit>()
+        val freshReply = CompletableDeferred<Unit>()
+        val reads = mutableListOf<String>()
+        val snapshots = mutableListOf<String>()
+        val cursors = mutableListOf<String?>()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(air, pro), air.id)),
+            Tokens(mapOf(air.id to "air-token", pro.id to "pro-token")), InMemoryOnboardingStore(), { "Pixel" },
+            instancesFn = { client ->
+                reads += client.connection.id
+                val name = when (reads.size) {
+                    1 -> { oldReply.await(); "old" }
+                    2 -> { freshReply.await(); "fresh" }
+                    else -> awaitCancellation()
+                }
+                listOf(Instance(name, "test", snapshot = ProviderSnapshot("available"),
+                    models = ModelCatalog("fixture", emptyList()), capabilities = InstanceCapabilities(queueing = true)))
+            }, eventsFn = { _, since, _ -> flow {
+                cursors += since
+                emit(StreamFrame(Frame.Hello(cursor = "paired:1", resumed = since != null)))
+                if (cursors.size == 1) endFirst.await() else awaitCancellation()
+            } }, hydrateFn = { client, _ ->
+                snapshots += client.connection.id
+                Fleet(emptyList(), emptyList())
+            }, metadataFn = { throw APIError.Status(404) })
+        session.awaitRestored()
+        session.connect()
+        runCurrent()
+        assertEquals(listOf(air.id), reads)
+        endFirst.complete(Unit)
+        runCurrent()
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals(listOf(null, "paired:1"), cursors)
+        assertEquals(listOf(air.id), snapshots)
+        assertEquals(listOf(air.id, air.id), reads)
+        assertTrue(session.hasActivePairedReadSession)
+        if (oldFirst) {
+            oldReply.complete(Unit)
+            runCurrent()
+            assertTrue(session.steeringInstanceIds.value.isEmpty())
+        }
+        freshReply.complete(Unit)
+        runCurrent()
+        assertEquals(setOf("fresh"), session.steeringInstanceIds.value)
+        if (!oldFirst) {
+            oldReply.complete(Unit)
+            runCurrent()
+            assertEquals(setOf("fresh"), session.steeringInstanceIds.value)
+        }
+        session.switchComputer(pro.id)
+        runCurrent()
+        assertEquals(listOf(air.id, air.id, pro.id), reads)
+        assertTrue(session.steeringInstanceIds.value.isEmpty())
+        session.disconnect()
+    }
+
+    @Test fun earlierFallbackInstancesCannotReplaceRealGreetingInstances() = runTest {
+        val address = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$address"
+        val mobile = requireNotNull(Connection.parse(address)).copy(id = "fallback-order", serverEnvironmentId = identity)
+        val pending = CompletableDeferred<Unit>()
+        val hello = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val reads = AtomicInteger()
+        val entered = CompletableDeferred<Unit>()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to ("sb_mobile_" + "A".repeat(43)))), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = accountEnvironment(identity), instancesFn = {
+                val old = reads.incrementAndGet() == 1
+                if (old) {
+                    pending.complete(Unit)
+                    release.await()
+                }
+                listOf(Instance(if (old) "old" else "new", "test", snapshot = ProviderSnapshot("available"),
+                    models = ModelCatalog("fixture", emptyList()), capabilities = InstanceCapabilities(queueing = true)))
+            }, eventsFn = { _, _, _ -> flow {
+                entered.complete(Unit)
+                hello.await()
+                emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false)))
+                awaitCancellation()
+            } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        entered.await()
+        advanceTimeBy(2001)
+        runCurrent()
+        pending.await()
+        hello.complete(Unit)
+        runCurrent()
+        assertEquals(setOf("new"), session.steeringInstanceIds.value)
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(2, reads.get())
+        assertEquals(setOf("new"), session.steeringInstanceIds.value)
+        session.disconnect()
+    }
+
+    @Test fun revokedTodayStopsPreHelloSnapshotRecovery() = runTest {
+        val address = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$address"
+        val mobile = requireNotNull(Connection.parse(address)).copy(id = "pre-hello", serverEnvironmentId = identity)
+        val snapshots = AtomicInteger()
+        val entered = CompletableDeferred<Unit>()
+        val instanceStarted = CompletableDeferred<Unit>()
+        val releaseInstance = CompletableDeferred<Unit>()
+        val returnedInstance = CompletableDeferred<Unit>()
+        val attempts = AtomicInteger()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val environment = req.url.encodedPath == "/.well-known/openmausbot/environment"
+            if (!environment) assertEquals("/api/today", req.url.encodedPath)
+            val body = if (environment) """{"environmentId":"$identity","label":"Fixture"}""" else """{"error":"signed_out"}"""
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(if (environment) 200 else 401)
+                .message("Fixture").header("Content-Type","application/json")
+                .body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to ("sb_mobile_" + "F".repeat(43)))), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, instancesFn = {
+                instanceStarted.complete(Unit)
+                withContext(kotlinx.coroutines.NonCancellable) {
+                    kotlinx.coroutines.withTimeout(60000) { releaseInstance.await() }
+                }
+                returnedInstance.complete(Unit)
+                listOf(Instance("revoked", "test", snapshot = ProviderSnapshot("available"),
+                    models = ModelCatalog("fixture", emptyList()), capabilities = InstanceCapabilities(queueing = true)))
+            },
+            eventsFn = { _, _, _ -> flow { attempts.incrementAndGet(); entered.complete(Unit); awaitCancellation() } },
+            hydrateFn = { _, _ -> snapshots.incrementAndGet(); Fleet(emptyList(), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        entered.await()
+        advanceTimeBy(2001)
+        runCurrent()
+        session.status.first { it == Session.Status.Live }
+        assertNull(session.companyReadScope.value)
+        try {
+            assertTrue(instanceStarted.isCompleted)
+            val denied = async { session.mobileToday(mobile.id, 0) }
+            awaitHttpAtCurrentTime { denied.isCompleted }
+            assertNull(denied.await())
+            assertEquals(Session.Status.Unauthorized, session.status.value)
+            val before = snapshots.get()
+            advanceTimeBy(45000)
+            runCurrent()
+            assertEquals(before, snapshots.get())
+            assertNull(session.companyReadScope.value)
+            assertEquals(Session.Status.Unauthorized, session.status.value)
+            session.connect()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (attempts.get() < 2 && System.nanoTime() < deadline) {
+                runCurrent()
+                Thread.sleep(5)
+            }
+            assertEquals(2, attempts.get())
+            assertFalse(returnedInstance.isCompleted)
+        } finally { releaseInstance.complete(Unit) }
+        runCurrent()
+        assertTrue(returnedInstance.isCompleted)
+        assertTrue(session.steeringInstanceIds.value.isEmpty())
+        session.disconnect()
+    }
+
+    @Test fun companyIndexSnapshotFallbackLiveIsNotGreetingAuthority()=runTest {
+        val address="https://mobile.example.invalid";val identity="startupbot-mobile:$address"
+        val mobile=requireNotNull(Connection.parse(address)).copy(id="no-greeting",serverEnvironmentId=identity)
+        val entered=CompletableDeferred<Unit>()
+        val http=OkHttpClient.Builder().addInterceptor{chain->
+            val req=chain.request();val json=when(req.url.encodedPath){
+                "/.well-known/openmausbot/environment"->"""{"environmentId":"$identity","label":"Fixture"}"""
+                "/api/today"->"""{"lines":[],"moreLines":0,"reminders":[],"opcAccount":"alice"}"""
+                "/api/reminders"->"""{"account":"alice","revision":0,"reminders":[]}"""
+                else->error("Company list or unexpected request during ungreeted fallback")
+            }
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("Fixture").header("Content-Type","application/json")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session=Session(backgroundScope,RegistryStore(ConnectionRegistry(listOf(mobile),mobile.id)),
+            Tokens(mapOf(mobile.id to ("sb_mobile_"+"D".repeat(43)))),InMemoryOnboardingStore(),{"Pixel"},
+            httpClient=http,instancesFn={emptyList()},eventsFn={_,_,_->flow{entered.complete(Unit);awaitCancellation()}},
+            hydrateFn={_,_->Fleet(emptyList(),emptyList())})
+        session.awaitRestored();session.connect();entered.await();advanceTimeBy(2001);runCurrent()
+        session.status.first{it==Session.Status.Live}
+        assertNull(session.companyReadScope.value)
+        assertNull(assertNotNull(session.mobileToday(mobile.id,0)).company)
+        session.disconnect()
+    }
 
     private class RegistryStore(initial: ConnectionRegistry) : ConnectionStore {
         var registry = initial

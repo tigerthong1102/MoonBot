@@ -59,6 +59,18 @@ describe("saving a draft block", () => {
     return { store, route };
   };
 
+  it("accepts the last safe revision once and refuses overflow before writing", async () => {
+    const { store, route } = setup();
+    store.rows[0]!.draftBlock!.editedAt = Number.MAX_SAFE_INTEGER - 1;
+    const last = request({ threadId: "t1", messageId: "m1", text: "Final" });
+    await route(last.context);
+    expect(last.sent.status).toBe(200);
+    const overflow = request({ threadId: "t1", messageId: "m1", text: "Overwrite" });
+    await route(overflow.context);
+    expect(overflow.sent.status).toBe(409);
+    expect(store.rows[0]!.draftBlock).toMatchObject({ text: "Final", editedAt: Number.MAX_SAFE_INTEGER });
+  });
+
   it("keeps the person's version as the block and the message text", async () => {
     const { store, route } = setup();
     const { context, sent } = request({ threadId: "t1", messageId: "m1", text: "My own words." });
@@ -79,6 +91,21 @@ describe("saving a draft block", () => {
     const { context, sent } = request({ threadId: "t1", messageId: "nope", text: "Changed." });
     await route(context);
     expect(sent.status).toBe(404);
+  });
+
+  it("keeps each draft's edit revision increasing through same-millisecond writes and a clock rollback", async () => {
+    const { store, route } = setup();
+    const save = (text: string) => request({ threadId: "t1", messageId: "m1", text });
+    const first = save("First");
+    await route(first.context);
+    expect(first.sent.body).toMatchObject({ draftBlock: { text: "First", editedAt: 42 } });
+    const second = save("Second");
+    await route(second.context);
+    expect(second.sent.body).toMatchObject({ draftBlock: { text: "Second", editedAt: 43 } });
+    const rollback = createDraftBlockRoutes({ store, sees: () => true, inRoom: () => false, mayChat: () => true, now: () => 10 });
+    const third = save("Third");
+    await rollback(third.context);
+    expect(third.sent.body).toMatchObject({ draftBlock: { text: "Third", editedAt: 44 } });
   });
 
   it("refuses an empty save", async () => {

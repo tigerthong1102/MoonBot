@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">میزان استفاده از حافظه</string>
+    <string name="bot_memory_usage_show">نمایش میزان استفاده از حافظه</string>
+    <string name="bot_memory_usage_refresh">تازه‌سازی</string>
+    <string name="bot_memory_usage_error">بارگیری اطلاعات استفاده از حافظه ممکن نبود.</string>
+    <string name="bot_memory_usage_read_only">فقط آمار استفاده. برای خواندن یا تغییر حافظه از رایانه استفاده کنید.</string>
+    <string name="bot_memory_usage_stored_lines">خطوط ذخیره‌شده</string>
+    <string name="bot_memory_usage_loaded_lines">خطوط بارگیری‌شده</string>
+    <string name="bot_memory_usage_line_limit">محدودیت خطوط</string>
+    <string name="bot_memory_usage_stored_size">حجم ذخیره‌شده</string>
+    <string name="bot_memory_usage_loaded_size">حجم بارگیری‌شده</string>
+    <string name="bot_memory_usage_size_limit">محدودیت حجم</string>
+    <string name="bot_memory_usage_truncated">بخشی از حافظه در هر نوبت بارگیری نمی‌شود.</string>
+</resources>

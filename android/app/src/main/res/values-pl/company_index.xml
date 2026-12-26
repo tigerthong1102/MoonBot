@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">Moja firma</string>
+    <string name="company_index_note">Lista firm tylko do odczytu. Nie uruchamia się tu pracy firmy.</string>
+    <string name="company_index_unavailable">Nie udało się wczytać listy. Sprawdź konto lub odśwież.</string>
+    <string name="company_index_review_only">Dostęp tylko do przeglądu.</string>
+    <string name="company_index_empty">Nie masz firm.</string>
+    <string name="company_index_refresh">Odśwież listę</string>
+    <string name="company_index_close">Zamknij</string>
+</resources>

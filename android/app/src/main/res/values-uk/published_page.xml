@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">Опублікована сторінка</string>
+    <string name="published_page_private">Лише ви</string>
+    <string name="published_page_public">Усі, хто має посилання</string>
+    <string name="published_page_pending">Публікацію не підтверджено</string>
+    <string name="published_page_removed">Сторінку знято з публікації</string>
+    <string name="published_page_limit">Досягнуто ліміту сторінок</string>
+    <string name="published_page_unavailable">Посилання недоступне</string>
+    <string name="published_page_copy">Скопіювати посилання</string>
+    <string name="published_page_open">Відкрити</string>
+    <string name="published_page_copied">Скопійовано</string>
+</resources>

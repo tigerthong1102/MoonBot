@@ -263,7 +263,12 @@ struct ChatView: View {
                                         message: message,
                                         endsRun: endsRun(at: index, in: transcript),
                                         openLink: openLink,
-                                        openThread: openThread
+                                        openThread: openThread,
+                                        useDraftText: (dictation.isListening || dictation.isStarting) ? nil : { text in
+                                            guard !dictation.isListening, !dictation.isStarting else { return }
+                                            replaceComposerText(draft.isEmpty ? text : draft + "\n\n" + text)
+                                            composerFocused = true
+                                        }
                                     )
                                 case let .activityRun(items):
                                     ActivityRunChip(items: items, openThread: openThread)
@@ -1286,16 +1291,21 @@ struct ChatView: View {
         case let .web(webURL):
             return .systemAction(webURL)
         case let .desktopFile(path):
-            openFile(path: path, from: message)
+            openFile(path: path, from: message, reviewLinkedFile: true)
             return .handled
         }
     }
 
-    private func openFile(path: String, from message: Message) {
+    private func openFile(path: String, from message: Message, reviewLinkedFile: Bool = false) {
         fileDownloadTask?.cancel()
         let requestID = UUID()
         fileDownloadRequestID = requestID
         let requestedThreadID = threadId
+        let reviewScope: NativeFileReviewScope?
+        if reviewLinkedFile, case let .bot(bot) = current,
+           let target = NativeFileReviewTarget(botId: bot.id, threadId: requestedThreadID, messageId: message.id, path: path) {
+            reviewScope = session.nativeFileReviewScope(target: target)
+        } else { reviewScope = nil }
         fileOpenError = nil
         let name = URL(fileURLWithPath: path).lastPathComponent
         openingFileName = name.isEmpty ? "file" : name
@@ -1305,7 +1315,8 @@ struct ChatView: View {
                 messageId: message.id,
                 path: path
             )
-            if let downloaded, let preview = FilePreviewItem(downloaded: downloaded) {
+            if let downloaded, let preview = FilePreviewItem(downloaded: downloaded,
+                    reviewScope: reviewScope.flatMap { session.nativeFileReviewIsCurrent($0) ? $0 : nil }) {
                 guard !Task.isCancelled, fileDownloadRequestID == requestID else {
                     preview.cleanUp()
                     return
@@ -1740,6 +1751,7 @@ struct MessageRow: View {
     var endsRun = true
     let openLink: (URL, Message) -> OpenURLAction.Result
     var openThread: ((ThreadRef) -> Void)? = nil
+    var useDraftText: ((String) -> Void)? = nil
     @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
     @State private var editingText = ""
@@ -1757,8 +1769,23 @@ struct MessageRow: View {
     }
 
     var body: some View {
-        VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 6) {
-            content
+        VStack(alignment: message.displayRole == .user ? .trailing : .leading, spacing: 6) {
+            if let receipt = message.publishedPage {
+                let revision = session.clientRevision
+                let streamEpoch = session.pairedReadStreamEpoch
+                let connectionID = session.connection?.id
+                PublishedPageReceiptView(receipt: receipt, validSource: message.validPublicationSource) {
+                    session.livePublishedPageURL(receipt, threadID: chat.threadId, messageID: message.id, connectionID: connectionID, revision: revision, streamEpoch: streamEpoch)
+                }
+            } else {
+                content
+                if case .bot = chat,let hint=message.app,hint.doc != nil,message.role == .bot,message.kind == .app,session.hasActivePairedReadSession,session.connection?.pairedWithServer==false {
+                    PageReviewRequestView(hint:hint,thread:chat.threadId,message:message.id,connectionID:session.connection?.id,revision:session.clientRevision,stream:session.pairedReadStreamEpoch)
+                    .id("\(message.id):\(hint.doc ?? ""):\(hint.rev):\(session.clientRevision):\(session.pairedReadStreamEpoch)")
+                    PageReviewRequestView(hint:hint,thread:chat.threadId,message:message.id,connectionID:session.connection?.id,revision:session.clientRevision,stream:session.pairedReadStreamEpoch,publishing:true)
+                    .id("private:\(message.id):\(hint.doc ?? ""):\(hint.rev):\(session.clientRevision):\(session.pairedReadStreamEpoch)")
+                }
+            }
 
             if session.isMobileAccount, message.needsComputerHelp {
                 ComputerHelp().id(message.id)
@@ -1822,9 +1849,10 @@ struct MessageRow: View {
                 }
             }
             if session.allowsAI, !session.isMobileAccount,
-               message.role == .user,
+               message.role == .user, message.publishedPage == nil,
                message.kind == .text,
                attachedContent.attachments.isEmpty,
+               message.pointed?.contains(where: { $0.appId.isEmpty }) != true,
                case let .bot(bot) = chat {
                 Divider()
                 Button("Edit and retry", systemImage: "pencil") {
@@ -1854,7 +1882,37 @@ struct MessageRow: View {
     private var content: some View {
         switch message.kind {
         case .text:
-            TextBubble(message: message, chat: chat, tailed: endsRun, openLink: openLink)
+            if message.role == .bot, let block = message.draftBlock {
+                let directBotId: String? = {
+                    if case let .bot(bot) = chat { return bot.id }
+                    return nil
+                }()
+                let canEdit = block.editable(by: directBotId, pairedAndLive: session.canSaveDraftBlock) &&
+                    session.permitsDraftEdit(threadId: chat.threadId, messageId: message.id, botId: block.botId)
+                let scope = DraftBlockRequestScope(connectionID: session.connection?.id, revision: session.clientRevision, streamEpoch: session.pairedReadStreamEpoch)
+                let guardedInsert: ((String) -> Void)? = canEdit && useDraftText != nil ? { text in
+                    guard let id = scope.connectionID, let stream = scope.streamEpoch,
+                          session.isCurrentPairedReadScope(connectionID: id, revision: scope.revision, streamEpoch: stream),
+                          session.permitsDraftEdit(threadId: chat.threadId, messageId: message.id, botId: block.botId) else { return }
+                    useDraftText?(text)
+                } : nil
+                NativeDraftBlockCard(block: block, canEdit: canEdit, useText: guardedInsert) { text in
+                    try await session.saveDraftBlock(threadId: chat.threadId, messageId: message.id, botId: block.botId, text: text, scope: scope)
+                }
+                .id(session.draftBlockEditorIdentity)
+            } else if message.role == .user, (message.text ?? "").isEmpty,
+               let labels = message.pointed?.filter({ $0.appId.isEmpty && !$0.label.isEmpty }), !labels.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(labels.enumerated()), id: \.offset) { _, item in
+                        Label { Text(verbatim: item.label) } icon: { Image(systemName: "text.bubble") }
+                            .font(CompanionType.content)
+                    }
+                }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 16).fill(Color.secondary.opacity(0.14)))
+            } else {
+                TextBubble(message: message, chat: chat, tailed: endsRun, openLink: openLink)
+            }
         case .options:
             CardView(chat: chat, message: message)
         case .secret:
@@ -1884,7 +1942,7 @@ struct MessageRow: View {
             ActivityChip(tool: message.tool, threadRef: message.threadRef, openThread: openThread)
         case .screen:
             ScreenShot(threadId: chat.threadId, message: message)
-        case .unknown:
+        case .app, .unknown:
             if let text = message.text, !text.isEmpty {
                 TextBubble(message: message, chat: chat, tailed: endsRun, openLink: openLink)
             }

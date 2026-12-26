@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">Mac에서 검토 요청</string>
+    <string name="page_review_note">페이지 버전과 대상을 확인하세요. 공유는 Mac의 별도 작업입니다.</string>
+    <string name="page_review_owner">나만</string>
+    <string name="page_review_public">공개 링크</string>
+    <string name="page_review_version">버전 %1$d</string>
+    <string name="page_review_check">상태 확인</string>
+    <string name="page_review_pending">검토 요청을 보냈습니다. 게시하지 않았습니다.</string>
+    <string name="page_review_reviewed">Mac에서 검토했습니다. 게시하지 않았습니다.</string>
+    <string name="page_review_closed">검토 종료. 게시하지 않았습니다.</string>
+    <string name="page_review_unavailable">사용할 수 없습니다. Mac의 연결과 권한을 확인하세요.</string>
+    <string name="private_publish_request">비공개 게시 요청</string>
+    <string name="private_publish_published">Mac에 비공개로 게시했습니다.</string>
+    <string name="private_publish_uncertain">게시 결과가 불확실합니다. 다시 시도하기 전에 Mac을 확인하세요.</string>
+    <string name="private_publish_check">비공개 게시 확인</string>
+    <string name="private_publish_pending">Mac의 확인 또는 결과를 기다리는 중입니다.</string>
+    <string name="private_publish_closed">비공개 게시 요청이 종료되었습니다. Mac을 확인하세요.</string>
+    <string name="private_publish_note">Mac에서 확인한 뒤 이 버전만 비공개로 게시할 수 있습니다.</string>
+</resources>

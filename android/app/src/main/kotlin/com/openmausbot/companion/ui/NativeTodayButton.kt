@@ -62,7 +62,7 @@ private fun TodaySheet(session: Session, connectionId: String) {
     if (!open) return
     var snapshot by remember { mutableStateOf<Session.TodaySnapshot?>(null) }
     var failed by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<CompanionClient.ReminderList?>(null) }
+    var editing by remember { mutableStateOf<Session.TodaySnapshot?>(null) }
     var removal by remember(connectionId) { mutableStateOf<Removal?>(null) }
     var updating by remember { mutableStateOf<CompanionClient.ReminderSchedule?>(null) }
     val drafts = remember { mutableStateMapOf<Pair<String?, String>, ReminderDraft>() }
@@ -124,7 +124,7 @@ private fun TodaySheet(session: Session, connectionId: String) {
                 if (original != null && (snapshot?.list?.account != original.account || snapshot?.list?.revision != original.revision)) removal = null
                 failed = snapshot == null
                 snapshot?.list?.let { list ->
-                    if (editing != null && editing?.account != list.account) { editing = null; updating = null }
+                    if (editing != null && editing?.list?.account != list.account) { editing = null; updating = null }
                     drafts.keys.toList().filter { it.first != list.account || list.reminders.none { row -> row.id == it.second } }
                         .forEach { drafts.remove(it) }
                     if (updating != null && list.reminders.none { it.id == updating?.id }) { editing = null; updating = null; review = true }
@@ -146,6 +146,12 @@ private fun TodaySheet(session: Session, connectionId: String) {
             else {
                 val report = current.report
                 val list = current.list
+                val status by session.status.collectAsState()
+                val companyAttempt by session.companyReadScope.collectAsState()
+                val company = current.company
+                if (company != null && company.greetedAttempt == companyAttempt && status == Session.Status.Live) {
+                    key(company.scopeKey) { CompanySummaryPanel(company, lifecycle, enabled = !saving && removal == null) }
+                }
                 val clock = DateFormat.getTimeInstance(DateFormat.SHORT)
                 Text(stringResource(R.string.today_replies), style = MaterialTheme.typography.titleMedium)
                 if (report.lines.isEmpty()) Text(stringResource(R.string.today_no_replies))
@@ -164,7 +170,7 @@ private fun TodaySheet(session: Session, connectionId: String) {
                         val key = list.account to reminder.id
                         drafts.putIfAbsent(key, ReminderDraft(reminder.title, reminder.time, reminder.timeZone))
                         updating = reminder
-                        editing = list
+                        editing = current
                     }, enabled = !saving && removal == null) { Text(stringResource(R.string.today_edit, reminder.title)) }
                     if (list.account != null) {
                         Text(stringResource(R.string.today_remove_scope))
@@ -178,7 +184,7 @@ private fun TodaySheet(session: Session, connectionId: String) {
                         }
                     }
                 }
-                if (list.account != null) TextButton(onClick = { updating = null; editing = list }, enabled = !saving && removal == null) {
+                if (list.account != null) TextButton(onClick = { updating = null; editing = current }, enabled = !saving && removal == null) {
                     Text(stringResource(R.string.today_add))
                 }
             }
@@ -186,7 +192,7 @@ private fun TodaySheet(session: Session, connectionId: String) {
     }
     val editScope = editing ?: return
     val selected = updating
-    val draftKey = editScope.account to (selected?.id ?: "")
+    val draftKey = editScope.list.account to (selected?.id ?: "")
     val change = drafts[draftKey]
     val name = change?.title ?: title
     val clock = change?.time ?: time
@@ -215,7 +221,7 @@ private fun TodaySheet(session: Session, connectionId: String) {
                     saving = true
                     scope.launch {
                         try {
-                            val result = session.editMobileReminder(connectionId, editScope, selected?.id ?: submitted.id,
+                            val result = editScope.editMobileReminder(selected?.id ?: submitted.id,
                                 name.trim(), clock, changeZone.trim(), updating = selected != null)
                             review = result == null
                             if (result != null) {

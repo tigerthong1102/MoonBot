@@ -14,5 +14,11 @@ export interface DraftBlockField {
   draftBlock?: DraftBlockCardData;
 }
 
+/** Save returns the redacted persisted block; older hosts return only ok. */
+export interface DraftBlockSaveReceipt {
+  ok: true;
+  draftBlock?: DraftBlockCardData;
+}
+
 export const DRAFT_BLOCK_PATH = "/api/draft-block";
 export const DRAFT_BLOCK_LIMITS = { title: 200, text: 100_000 } as const;

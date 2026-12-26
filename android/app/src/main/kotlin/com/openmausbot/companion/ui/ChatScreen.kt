@@ -118,6 +118,8 @@ import com.openmausbot.companion.core.DisplayedMessageAttachment
 import com.openmausbot.companion.core.DownloadedFile
 import com.openmausbot.companion.core.LocalMessageLink
 import com.openmausbot.companion.core.Message
+import com.openmausbot.companion.core.NativeFileReviewTarget
+import com.openmausbot.companion.core.NativeFileReviewScope
 import com.openmausbot.companion.core.PendingMessageAttachment
 import com.openmausbot.companion.core.QueuedSend
 import com.openmausbot.companion.core.Session
@@ -249,6 +251,8 @@ private fun LoadedChat(
     var openingFileName by remember(threadId) { mutableStateOf<String?>(null) }
     var fileOpenError by remember(threadId) { mutableStateOf<String?>(null) }
     var filePreview by remember(threadId) { mutableStateOf<FilePreviewItem?>(null) }
+    var fileReviewScope by remember(threadId) { mutableStateOf<NativeFileReviewScope?>(null) }
+    var reviewingFile by remember(threadId) { mutableStateOf(false) }
     var fileDownloadJob by remember(threadId) { mutableStateOf<Job?>(null) }
     val filePreviews = remember(context) { FilePreviews(context) }
     DisposableEffect(filePreviews) {
@@ -319,9 +323,13 @@ private fun LoadedChat(
         prepared: DownloadedFile? = null,
         preferredName: String? = null,
         cacheResult: Boolean = false,
+        reviewLinkedFile: Boolean = false,
     ) {
         val requestGeneration = filePreviews.beginRequest()
         val requestedThreadId = threadId
+        val review = if (reviewLinkedFile && chat is Chat.BotChat)
+            NativeFileReviewTarget.create(chat.bot.id, requestedThreadId, message.id, path)?.let(session::nativeFileReviewScope)
+        else null
         fileDownloadJob?.cancel()
         fileOpenError = null
         openingFileName = preferredName ?: prepared?.filename ?: FilePreviewRules.nameForOpening(path)
@@ -349,6 +357,8 @@ private fun LoadedChat(
                 return@launch
             } ?: return@launch
             if (!filePreviews.isCurrent(requestGeneration)) return@launch
+            fileReviewScope = review?.takeIf(session::nativeFileReviewIsCurrent)
+            reviewingFile = false
             filePreview = item
         }
     }
@@ -357,7 +367,7 @@ private fun LoadedChat(
         when (val target = LocalMessageLink.resolve(url)) {
             is LocalMessageLink.Web -> runCatching { uriHandler.openUri(target.url) }
                 .onFailure { fileOpenError = context.getString(R.string.ui_open_link_failure) }
-            is LocalMessageLink.DesktopFile -> openFile(target.path, message)
+            is LocalMessageLink.DesktopFile -> openFile(target.path, message, reviewLinkedFile = true)
             null -> fileOpenError = context.getString(R.string.ui_unsafe_link)
         }
     }
@@ -847,6 +857,11 @@ private fun LoadedChat(
                                     openLink = ::openLink,
                                     openAttachment = ::openAttachment,
                                     openThread = ::openThread,
+                                    useDraftText = if (dictationLocked) null else { text ->
+                                        val prior = composer.text
+                                        composer.onTypedChange(if (prior.isEmpty()) text else prior + "\n\n" + text)
+                                        publishFrom(composer)
+                                    },
                                 )
                                 is TranscriptRow.ActivityRun -> ActivityRunChip(message.items, ::openThread)
                                 is TranscriptRow.AssistantTurn -> AssistantTurnChip(
@@ -865,6 +880,11 @@ private fun LoadedChat(
                                     openLink = ::openLink,
                                     openAttachment = ::openAttachment,
                                     openThread = ::openThread,
+                                    useDraftText = if (dictationLocked) null else { text ->
+                                        val prior = composer.text
+                                        composer.onTypedChange(if (prior.isEmpty()) text else prior + "\n\n" + text)
+                                        publishFrom(composer)
+                                    },
                                 )
                             }
                         }
@@ -957,7 +977,7 @@ private fun LoadedChat(
                 onEditQueued = { queued ->
                     val target = composer
                     scope.launch {
-                        if (session.cancelQueued(queued, chat)) {
+                        if (queued.text.isNotBlank() && session.cancelQueued(queued, chat)) {
                             target.onTypedChange(queued.editDraft(keeping = target.text))
                             publishFrom(target)
                         }
@@ -1035,16 +1055,27 @@ private fun LoadedChat(
         )
     }
 
+    val reviewStreamLive by session.pairedReadStreamLive.collectAsState()
+    val reviewStreamEpoch by session.pairedReadStreamEpoch.collectAsState()
+    val reviewClientEpoch by session.clientEpoch.collectAsState()
     filePreview?.let { item ->
         FilePreviewSheet(
             item = item,
             onDismiss = {
                 filePreview = null
+                fileReviewScope = null
+                reviewingFile = false
                 scope.launch(Dispatchers.IO) { filePreviews.dismiss(item) }
             },
             onShare = { filePreviews.share(item) },
             onOpen = { filePreviews.openWithSystem(item) },
+            onReview = fileReviewScope?.takeIf {
+                reviewStreamLive && it.streamEpoch == reviewStreamEpoch && it.clientEpoch == reviewClientEpoch && session.nativeFileReviewIsCurrent(it)
+            }?.let { { reviewingFile = true } },
         )
+    }
+    if (reviewingFile) fileReviewScope?.let { review ->
+        NativeFileReviewSheet(session = session, scope = review, onDismiss = { reviewingFile = false })
     }
 
     if (showingCall && bot != null) {

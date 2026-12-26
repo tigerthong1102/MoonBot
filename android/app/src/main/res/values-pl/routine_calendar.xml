@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">Kalendarz harmonogramu</string>
+    <string name="routine_calendar_timezone">Strefa czasowa urządzenia w chwili otwarcia</string>
+    <string name="routine_calendar_explanation">Wyświetlane są tylko rejestry rzeczywistych uruchomień i następne uruchomienie zgłoszone przez hosta. Dalsze powtórzenia nie są przewidywane.</string>
+    <string name="routine_calendar_refresh">Odśwież kalendarz</string>
+    <string name="routine_calendar_unavailable">Kalendarz niedostępny. Połącz się ze sparowanym obszarem roboczym i odśwież.</string>
+    <string name="routine_calendar_snapshot">Migawkę odczytano</string>
+    <string name="routine_calendar_truncated">Niektóre wpisy kalendarza nie są wyświetlane.</string>
+    <string name="routine_calendar_empty">Brak zgłoszonych pozycji</string>
+    <string name="routine_calendar_reported_next">Zgłoszone następne uruchomienie</string>
+    <string name="routine_calendar_manual">Rejestr ręcznego uruchomienia</string>
+    <string name="routine_calendar_receipt">Rejestr uruchomienia</string>
+    <string name="routine_calendar_view">Widok harmonogramu</string>
+    <string name="routine_calendar_week">Tydzień</string>
+    <string name="routine_calendar_day">Dzień</string>
+    <string name="routine_calendar_previous">Poprzednie daty</string>
+    <string name="routine_calendar_next">Następne daty</string>
+    <string name="routine_calendar_today">Dzisiaj</string>
+    <string name="routine_calendar_queued">W kolejce</string>
+    <string name="routine_calendar_unknown">Nieznany</string>
+</resources>

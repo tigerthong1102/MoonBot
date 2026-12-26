@@ -1,5 +1,6 @@
 /* Modified for StartupBot. */ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { parseBotMessageOptions } from "./bot-message-options.ts";
 import { guardedSendSchema } from "./guarded-send-schema.ts";
 
 import { legacySourceRequest } from "../../shared/source-evidence.ts";
@@ -8,8 +9,6 @@ import { approvalModeFor } from "../../shared/approval-mode.ts";
 import { isPersistentQuestionCard } from "../../shared/ask-question.ts";
 import { normalizeReaction, reactionAnswer } from "../../shared/reactions.ts";
 import type { WidgetAction } from "../../shared/widget.ts";
-import { parseFollowUp } from "../../shared/follow-up.ts";
-import { APP_MENTIONS_MAX, parseAppMentions } from "../../shared/app-mentions.ts";
 import { personWait } from "../../shared/person-wait.ts";
 import type { ResolvedSender } from "../../shared/wire.ts";
 import { admit } from "../admission.ts";
@@ -21,6 +20,7 @@ import { parseDataContext, type DataContext } from "../data-context.ts";
 import { OPEN_PAGE_BAD, openPageBlock } from "../open-page.ts";
 import { BROWSER_PAGE_BAD, browserPageBlock } from "../browser-page.ts";
 import { carriesFileComment, preparePointed } from "../pointed.ts";
+import { NATIVE_FILE_COMMENT_PREFIX, parseNativeFileComment, type NativeFileCommentRequest } from "../native-file-comment.ts";
 import type { Handoffs } from "../delta-context.ts";
 import type { OneOnOneGoals } from "../host/one-on-one-goals.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
@@ -45,7 +45,6 @@ import { forgetSendingSession, noteSendingSession } from "../sending-sessions.ts
 import { ownWindowSendStarting } from "../own-window-sends.ts";
 import { noteTypedSend } from "../typed-sends.ts";
 import { engineSessionOutdated, startFresh } from "../fresh-start.ts";
-import { parseMentionPicks } from "../../shared/room-mentions.ts";
 import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
 import { refusalBody, refusalText, userError } from "../user-errors.ts";
 import { createZaloModelAnalysis } from "./zalo-model-analysis.ts";
@@ -66,6 +65,7 @@ type CardAnswer = { botId: string; botName?: string; threadId: string; requestId
 type Behavior = "allow" | "deny" | "answer";
 
 export interface BotMessageRouteDeps {
+  nativeFileCommentAllowed?(auth: RequestAuth, botId: string, body: NativeFileCommentRequest): Promise<boolean>;
   captureDesktopTwinSend?(auth: RequestAuth, thread: string, sendId: string, text: string, send: () => Promise<DirectSendReceipt>): Promise<DirectSendReceipt>;
   knowledge?: Pick<KnowledgeAnswerDeps, "accessible" | "unavailable" | "writer" | "contextChanged">;
   store: Pick<Store,
@@ -169,12 +169,6 @@ export interface BotMessageRouteDeps {
   resolveAccessRequest?(threadId: string, requestId: string, behavior: string, message: unknown): { status: number; body: unknown } | null;
 }
 
-/** External interfaces (the Slack worker) opt in. `onBehalfOf`, advertised by /api/health as
- * capabilities.guardedOnBehalfOf, books the turn to that person; only this admin-scoped route reads it. `reaction`
- * replaces `text` when the person reacted in that app: a 👍 or 👎 (Slack's name for it, or the emoji any platform
- * sends) on the message in `replyToId`, made by `onBehalfOf`. */
-/** Plain-send option: `answer: "never"` keeps the line from answering a card, and refuses while one waits. */
-const ANSWER_NEVER = "never";
 const WAITING_CARD_KINDS: ReadonlySet<string> = new Set(["question", "approval", "password", "sign-in"]);
 
 /** A question, approval, sign-in or credential request still open in this conversation. */
@@ -225,38 +219,34 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     let m: RegExpMatchArray | null = null;
     const requirePinnedClientThread = pinnedClientThread(auth, req);
     const routines = deps.routines();
-    m = path.match(/^\/api\/bots\/([\w-]+)\/messages(?:\/(guarded))?$/);
+    m = path.match(/^\/api\/bots\/([\w-]+)\/messages(?:\/(guarded|file-comment))?$/);
     if (m && method === "POST") {
       const guarded = m[2] === "guarded";
+      const nativeFileReview = m[2] === "file-comment";
       const body = await readBody(req);
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         return json(res, 400, { error: "body must be a JSON object" });
       }
-      const pressed = body.widgetAction !== undefined && body.widgetAction !== null;
-      if (guarded && pressed) return json(res, 400, { error: "guarded sends cannot answer a widget" });
-      const fromAnApp = body.appMessage !== undefined && body.appMessage !== null;
-      if (guarded && fromAnApp) return json(res, 400, { error: "guarded sends cannot speak for an app" });
-      if (pressed && fromAnApp) return json(res, 400, { error: "send widgetAction or appMessage, not both" });
-      if (body.answer !== undefined && body.answer !== ANSWER_NEVER) {
-        return json(res, 400, { error: `answer must be "${ANSWER_NEVER}" when set` });
+      // Separate versioned endpoint: an older host must refuse instead of ignoring the snapshot precondition.
+      const nativeReview = nativeFileReview ? parseNativeFileComment(m[1], body) : null;
+      if (nativeFileReview && !nativeReview) return json(res, 400, { error: "Invalid file review" });
+      if (!nativeFileReview && (body.nativeFileComment !== undefined || (typeof body.sendId === "string" && body.sendId.startsWith(NATIVE_FILE_COMMENT_PREFIX)))) {
+        return json(res, 400, { error: "Use the file-comment endpoint" });
       }
-      const answerNever = body.answer === ANSWER_NEVER;
-      if (answerNever && (guarded || pressed || fromAnApp)) {
-        return json(res, 400, { error: `answer: "${ANSWER_NEVER}" applies only to a typed message` });
+      if (nativeReview && !(auth.kind === "loopback" && auth.companionDevice && deps.nativeFileCommentAllowed)) {
+        return json(res, 403, { error: "File review requires a paired desktop" });
       }
-      const pointing = body.pointed !== undefined && body.pointed !== null;
-      if (pointing && (guarded || pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can carry what the person pointed at" });
-      const pageOpen = body.openPage !== undefined && body.openPage !== null;
-      if (pageOpen && (guarded || pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can carry the page the person has open" });
-      const browserPageSent = body.page !== undefined && body.page !== null;
-      if (browserPageSent && (guarded || pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can carry a page from the browser" });
-      const followUp = parseFollowUp(body.followUp);
-      if (followUp === null) return json(res, 400, { error: "followUp must be steer, queue or restart" });
-      const mentions = parseMentionPicks(body.mentions);
-      if (mentions === null) return json(res, 400, { error: "mentions must be a list of up to 20 bot ids" });
-      const apps = parseAppMentions(body.apps);
-      if (apps === null) return json(res, 400, { error: `apps must be a list of up to ${APP_MENTIONS_MAX} app slugs` });
-      if (followUp && (guarded || pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can choose how it meets the running turn" });
+      const options = parseBotMessageOptions(body, guarded);
+      if (!options.ok) return json(res, 400, { error: options.error });
+      const {
+        pressed, fromAnApp, answerNever, pointing, pageOpen, browserPageSent,
+        followUp, mentions, apps,
+      } = options;
+
+      /** External interfaces (the Slack worker) opt in. `onBehalfOf`, advertised by /api/health as
+       * capabilities.guardedOnBehalfOf, books the turn to that person; only this admin-scoped route reads it. `reaction`
+       * replaces `text` when the person reacted in that app: a 👍 or 👎 (Slack's name for it, or the emoji any platform
+       * sends) on the message in `replyToId`, made by `onBehalfOf`. */
       // A distinct route, so an older server answers 404 instead of ignoring the safety preconditions.
       const guardedBody = guarded ? guardedSendSchema.safeParse(body) : null;
       if (guardedBody && !guardedBody.success) {
@@ -320,9 +310,14 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const answered = press ? serverPress(bot, threadId, press.messageId, press.action, auth) : null;
       if (answered === "handled") return json(res, 202, { ok: true, threadId, handled: true });
       if (answered === "refused") return json(res, 403, userError("serverError.chat.ownerOrAdmin"));
-      // acceptDirectSend checks these again; nothing awaits between.
+      // acceptDirectSend rechecks admission after the asynchronous file review check.
       const refused = directSendRefusal(bot.id, threadId);
       if (refused) return json(res, refused.status, refused.body);
+      // Check the original linked message and complete byte snapshot for every attempt, including exact retries.
+      // A changed file makes even a retry uncertain: do not acknowledge a different payload or send it.
+      if (nativeReview && !await deps.nativeFileCommentAllowed!(auth, bot.id, nativeReview)) {
+        return json(res, 409, { error: "This file or conversation changed; open the linked file again." });
+      }
       const alreadySent = Boolean(sendId && (store.messagesFor(threadId).some((message) => message.sendId === sendId) || queuedSteeredMessage(bot.id, threadId, sendId)));
       if (answerNever && !alreadySent && waitsOnCard(store.activePath(threadId))) return json(res, 409, CARD_WAITING_BODY);
       const appSent = fromAnApp ? prepareAppMessage(store, threadId, body.appMessage) : null;
@@ -660,10 +655,12 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (!source || source.role !== "user" || source.kind !== "text") {
         return json(res, 404, { error: "only user messages can be edited" });
       }
+      if (source.sendId?.startsWith(NATIVE_FILE_COMMENT_PREFIX)) return json(res, 409, { error: "Open the linked file to make another review." });
       const notYoursToRetry = owners.retryRefusal(auth, bot.threadId, source.sender);
       if (notYoursToRetry) return json(res, 403, { error: notYoursToRetry, code: "retry_not_yours" });
       // Before the busy guard: a retried edit's own fork is what is busy.
       const sendId = parseSendId(body.sendId);
+      if (sendId?.startsWith(NATIVE_FILE_COMMENT_PREFIX)) return json(res, 400, { error: "Use the file-comment endpoint" });
       if (sendId) {
         const accepted = acceptedSendMatch(threadMessages, sendId, text, source.replyToId);
         if (accepted.kind === "conflict" || (accepted.kind === "match" && (accepted.message.parentId ?? null) !== (source.parentId ?? null))) {

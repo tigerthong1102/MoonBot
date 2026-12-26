@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_inventory_title">Tệp trong không gian làm việc</string>
+    <string name="workspace_inventory_shared">Tệp do bot chia sẻ</string>
+    <string name="workspace_inventory_team">Tệp của đội nhóm</string>
+    <string name="workspace_inventory_no_bots">Không có bot khả dụng</string>
+    <string name="workspace_inventory_bot">Bot</string>
+    <string name="workspace_inventory_shared_hint">Chỉ liệt kê các tệp được đính kèm trong tin nhắn của bot.</string>
+    <string name="workspace_inventory_team_hint">Tệp của đội nhóm chỉ dành cho thành viên Team Cloud đã đăng nhập.</string>
+    <string name="workspace_inventory_error">Không thể tải tệp</string>
+    <string name="workspace_inventory_back">Quay lại danh sách tệp</string>
+    <string name="workspace_inventory_empty_shared">Chưa có tệp được chia sẻ</string>
+    <string name="workspace_inventory_file">Tệp được chia sẻ</string>
+    <string name="workspace_inventory_limited">Một số mục không được hiển thị.</string>
+    <string name="workspace_inventory_computer_hint">Sử dụng máy tính để mở hoặc thay đổi tệp.</string>
+    <string name="workspace_inventory_empty_folder">Không có tệp trong thư mục này</string>
+    <string name="workspace_inventory_refresh">Làm mới</string>
+</resources>

@@ -80,6 +80,15 @@ const alwaysAllow = (onError?: (message: string) => void) => flushSync(() => dis
   alwaysAllow: { botId: "bot", key: allowKey }, onError,
 }));
 
+it("releases a pending decision when the server reports an unavailable request over HTTP 200", async () => {
+  decision = () => json({ ok: true, outcome: "unavailable" });
+  const onError = vi.fn();
+  flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: "gone", behavior: "deny", onError }));
+  await settle();
+  expect(onError).toHaveBeenCalledOnce();
+  expect(writes).toEqual(["/api/threads/thread/respond"]);
+});
+
 describe("Always allow on an approval card", () => {
   it("saves the grant and then approves the request", async () => {
     let finishSave!: (response: Response) => void;

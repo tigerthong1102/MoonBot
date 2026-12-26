@@ -115,6 +115,8 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // Rename, hide or show; remove an added account or server.
   { method: "PATCH", path: /^\/api\/instances\/(?!\.+$)[\w.-]+$/ },
   { method: "DELETE", path: /^\/api\/instances\/(?!\.+$)[\w.-]+$/ },
+  { method: "GET", path: /^\/api\/workspace-review$/ },
+  { method: "POST", path: /^\/api\/workspace-review$/ },
   { method: "GET", path: /^\/api\/team-map$/ },
   // Sidecar-owned: the proxy answers it locally.
   { method: "GET", path: /^\/api\/companion\/endpoints$/ },

@@ -474,6 +474,28 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (companion && path==="/api/workspace-review" && (method==="GET" || method==="POST")) {
+        ledger.requireOpen(owner);
+        if (settings.reviewAccounts || typeof settings.browserTranscripts?.workspaceReview !== "function")
+          throw new Fault(503,"review_unavailable");
+        let change;
+        if (method==="POST") {
+          change=await readObject(req);
+          if (!change?.revision) throw new Fault(422,"invalid_review");
+          await verifyIssuer();
+          requireCurrentSession();
+          ledger.requireOpen(owner);
+          if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
+        }
+        const result=await settings.browserTranscripts.workspaceReview(owner,change);
+        await verifyIssuer();
+        requireCurrentSession();
+        ledger.requireOpen(owner);
+        if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
+        if (result?.status!==200) throw new Fault([409,422].includes(result?.status)?result.status:503,"review_unavailable");
+        res.setHeader("Cache-Control","private, no-store");
+        return json(200,result.review);
+      }
       if (path==="/mobile/zalo-shop" || path==="/api/zalo-shop") {
         if (!shop || method!=="POST" || !shop.enabled(owner)) throw new Fault(404,"not_found");
         return json(200,await shop.execute(owner,session.hash,body,()=>{

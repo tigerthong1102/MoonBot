@@ -47,7 +47,10 @@ internal fun RosterShortcuts(onOpen: (Chat) -> Unit) {
         key(current.id, current.serverEnvironmentId, current.localPairingId, epoch) {
             val store = remember { environment.chatPreferences.shortcuts(current) }
             val revision = epoch
-            ThreadSwitchSheet(store, session, close = { showing = false }) { entry ->
+            ThreadSwitchSheet(store, session, close = { showing = false }, openReviewChat = { chat ->
+                showing = false
+                onOpen(chat)
+            }) { entry ->
                 val state = session.state.value
                 if (session.clientEpoch.value == revision && current.id == session.connection.value?.id &&
                     current.serverEnvironmentId == session.connection.value?.serverEnvironmentId &&
@@ -69,6 +72,7 @@ private fun ThreadSwitchSheet(
     store: ThreadShortcuts,
     session: Session,
     close: () -> Unit,
+    openReviewChat: (Chat) -> Unit,
     open: (ThreadShortcuts.Entry) -> Unit,
 ) {
     val state by session.state.collectAsState()
@@ -95,6 +99,7 @@ private fun ThreadSwitchSheet(
                 Text(stringResource(R.string.switch_title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
             }
+            ReviewShelf(session, state, openReviewChat)
             if (browsing && (all.size > 6 || query.isNotEmpty())) {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,

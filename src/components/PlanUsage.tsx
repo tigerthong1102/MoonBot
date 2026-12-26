@@ -2,7 +2,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { api } from "@/state/store";
-import { formatResetDuration } from "@/lib/plan-reset-duration";
+import { formatResetDuration, nextPlanTickDelay } from "@/lib/plan-reset-duration";
 import { intlLocale, t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Card, SIMPLE_CARD, SettingsEmptyRow, SettingsGroup, SettingsLook, SettingsRows } from "./SettingsPrimitives";
@@ -58,8 +58,8 @@ function formatResetDistance(resetsAt: string | null, now: number): string | nul
     new Intl.NumberFormat(intlLocale(), { style: "unit", unit, unitDisplay: "narrow" }).format(n));
 }
 
-function dueResetDeadlines(report: PlanUsageReport, now: number, seen: Set<string>): string[] {
-  const due: string[] = [];
+function resetDeadlines(report: PlanUsageReport): number[] {
+  const times = new Set<number>();
   for (const provider of report.providers) {
     if (!provider.ok) continue;
     const stamps = [
@@ -69,12 +69,12 @@ function dueResetDeadlines(report: PlanUsageReport, now: number, seen: Set<strin
       ...(provider.models ?? []).flatMap((model) => model.windows.map((entry) => entry.resetsAt)),
     ];
     for (const resetsAt of stamps) {
-      if (!resetsAt || seen.has(resetsAt) || due.includes(resetsAt)) continue;
+      if (!resetsAt) continue;
       const at = Date.parse(resetsAt);
-      if (Number.isFinite(at) && at <= now) due.push(resetsAt);
+      if (Number.isFinite(at)) times.add(at);
     }
   }
-  return due;
+  return [...times];
 }
 
 function usageTone(used: number): string {
@@ -155,7 +155,7 @@ function usePlanUsage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => Date.now());
-  const refreshedDeadlines = useRef(new Set<string>());
+  const refreshedDeadlines = useRef(new Set<number>());
 
   const load = useCallback(async (refresh = false) => {
     setLoading(true);
@@ -176,23 +176,30 @@ function usePlanUsage() {
   }, [load]);
 
   useEffect(() => {
-    const tick = () => { if (typeof document === "undefined" || document.visibilityState !== "hidden") setNow(Date.now()); };
-    const timer = window.setInterval(tick, 30_000);
-    const onVisibility = () => { if (document.visibilityState === "visible") setNow(Date.now()); };
-    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.clearInterval(timer);
-      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!report) return;
-    const due = dueResetDeadlines(report, now, refreshedDeadlines.current);
-    if (due.length === 0) return;
-    for (const deadline of due) refreshedDeadlines.current.add(deadline);
-    void load(true);
-  }, [report, now, load]);
+    const deadlines = resetDeadlines(report);
+    if (!deadlines.length) return;
+    let timer: number | undefined;
+    const tick = () => {
+      window.clearTimeout(timer);
+      if (document.visibilityState === "hidden") return;
+      const current = Date.now();
+      setNow(current);
+      const delay = nextPlanTickDelay(current, deadlines);
+      if (delay !== null) timer = window.setTimeout(tick, delay);
+      if (loading) return;
+      const due = deadlines.filter(at => at <= current && !refreshedDeadlines.current.has(at));
+      if (!due.length) return;
+      for (const deadline of due) refreshedDeadlines.current.add(deadline);
+      void load(true);
+    };
+    tick();
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [report, loading, load]);
 
   return { report, loading, error, now, load };
 }

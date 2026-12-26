@@ -72,8 +72,11 @@ export function useSidebarSections({ simple, rail, density, query, label, sideba
   }, [departments, savedOrder, simpleOrder, ownOrder]);
 
   const focusHeader = (name: string) => requestAnimationFrame(() => {
-    const header = [...(sidebarRef.current?.querySelectorAll<HTMLElement>("[data-section]") ?? [])].find((element) => element.dataset.section === name);
-    (header?.querySelector<HTMLElement>("button") ?? header ?? sidebarRef.current)?.focus();
+    const section = [...(sidebarRef.current?.querySelectorAll<HTMLElement>("[data-sidebar-section-id]") ?? [])]
+      .find(element => element.dataset.sidebarSectionId === userSectionId(name));
+    const header = section?.querySelector<HTMLElement>("[data-section]");
+    (header ?? section)?.scrollIntoView({ block: "nearest" });
+    (header?.querySelector<HTMLElement>("button") ?? header ?? section ?? sidebarRef.current)?.focus();
   });
   const resetDrag = () => {
     drag.current = { from: null, over: null };

@@ -2371,8 +2371,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "decideRequest": {
           const navigationAtDecision = selectionRevision.current;
-          const respond = () =>
-            api(`/api/threads/${action.threadId}/respond`, {
+          const respond = () => api(`/api/threads/${action.threadId}/respond`, {
               method: "POST",
               body: JSON.stringify({
                 requestId: action.requestId,
@@ -2398,6 +2397,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 });
               }
               const response = await respond();
+              if (response?.outcome === "unavailable") return action.onError?.(t("approval.status.expired"));
               if (response?.settlementPending && typeof response.message === "string") {
                 showError(new Error(response.message));
               }

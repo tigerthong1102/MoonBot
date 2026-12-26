@@ -1,3 +1,5 @@
+import { moveBotPin } from "./mixed-pins";
+
 export const PINNED_CIRCLE_DRAG_TYPE = "application/x-openmausbot-pinned-circle";
 
 export type PinnedCircleDropPlace = "before" | "after";
@@ -30,7 +32,10 @@ export function reorderPinnedCircles(
 ): string[] | null {
   if (from === target || !shown.includes(from) || !shown.includes(target)) return null;
   const merged = mergedOrder(saved, shown, lead);
-  const next = placePinnedCircle(merged, from, target, place);
+  const visible = new Set(shown);
+  const listed = merged.filter(id => visible.has(id));
+  const to = placePinnedCircle(listed, from, target, place).indexOf(from);
+  const next = [...moveBotPin(merged, listed, from, to)];
   return next.every((id, index) => id === merged[index]) ? null : next;
 }
 

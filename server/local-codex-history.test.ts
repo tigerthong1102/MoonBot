@@ -34,3 +34,36 @@ it("indexes only local metadata and forks the selected StartupBot cursor under t
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+it("keeps user threads and recognises Codex background work in both metadata formats", () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "startupbot-origins-")));
+  const sessions = join(home, "sessions");
+  mkdirSync(sessions);
+  const id = "a2345678-1234-1234-1234-123456789abc";
+  const file = join(sessions, "rollout-user.jsonl");
+  const cwd = process.cwd();
+  const write = (fields: object) => writeFileSync(file, JSON.stringify({
+    type: "session_meta", payload: { id, cwd, git: { current_branch: " project " }, ...fields },
+  }) + '\n{"type":"session_meta","payload":{"source":"internal"}}\n');
+  try {
+    for (const fields of [
+      { source: "internal" }, { source: { subagent: { thread_spawn: {} } } },
+      { source: { internal: "task" } }, { threadSource: " subAGENT " },
+      { thread_source: "GUARDIAN_REVIEW" }, { thread_source: "memory_consolidation" },
+    ]) {
+      write(fields);
+      expect(searchRollouts(sessions).results, JSON.stringify(fields)).toEqual([]);
+      expect(() => localFork(file, home, home)).toThrow();
+    }
+    for (const fields of [
+      {}, { thread_source: "automation" }, { source: "cli" }, { source: { subagent: {}, unknown: "" } },
+      { source: "internal", threadSource: " User " }, { thread_source: "user", source: "subagent" },
+    ]) {
+      write(fields);
+      expect(searchRollouts(sessions, "PROJECT").results).toEqual([{ id, cwd, branch: "project", file }]);
+      expect(localFork(file, home, home).id).toBe(id);
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

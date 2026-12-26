@@ -486,7 +486,6 @@ const bridge = {
   permRequestMic: () => ipcRenderer.invoke("perm:request-mic"),
   permOpenSettings: (pane) => ipcRenderer.invoke("perm:open-settings", pane),
   relaunch: () => ipcRenderer.invoke("desktop:relaunch"),
-
   localSimulator: {
     list: () => ipcRenderer.invoke("simulator:inspect", "list"),
     capture: (id) => ipcRenderer.invoke("simulator:inspect", "capture", id),
@@ -495,6 +494,7 @@ const bridge = {
     list: () => ipcRenderer.invoke("terminal:pane", "list"),
     read: (pane) => ipcRenderer.invoke("terminal:pane", "read", pane),
     send: (pane, text) => ipcRenderer.invoke("terminal:pane", "send", pane, text),
+    annotation: (pane, text) => ipcRenderer.invoke("terminal:pane", "annotation", pane, text),
   },
   readClaudeTerminalAccount: () => ipcRenderer.invoke("engine:claude-native-account"),
   openClaudeTerminal: (action) => ipcRenderer.invoke("engine:claude-native-terminal", action),

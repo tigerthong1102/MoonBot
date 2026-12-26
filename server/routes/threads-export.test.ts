@@ -3,6 +3,10 @@ import { rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
 import { WIDGET_SAMPLES } from "../../shared/widget-samples.ts";
@@ -98,5 +102,55 @@ describe("GET /api/threads/:id/export", () => {
     expect(exported.messages.map((message) => message.kind)).toEqual(["text", "widget", "text"]);
     expect(exported.messages[1]).toMatchObject({ id: shown.messageId, widget: { v: 1, root: { type: "ListView", title: "Pull requests" }, settled: { ref: "confirm", label: "Merge the two ready", tone: "confirm" } } });
     expect(exported.messages[2]).toMatchObject({ replyToId: shown.messageId });
+  });
+});
+
+describe("portable published page receipts", () => {
+  it.each(["json", "markdown"])("exports only verified public addresses in %s", async (format) => {
+    const store = new Store(() => sonnet);
+    const bot = store.createBot({ name: "Writer" }, { seedMessages: false });
+    const pageId = "abcdefghijklmnopqrst";
+    const url = `https://${pageId}.mausbot.page`;
+    const secret = "/api/published-pages/private-test/?omb_page_code=never-export";
+    const page = { state: "live", title: "Bản tin", pageId, url, message: secret };
+    for (const card of [
+      page, { ...page, visibility: "public", uncertain: false, url: url + "/" },
+      { ...page, visibility: "owner" }, { ...page, visibility: "unknown" }, { ...page, visibility: null },
+      { ...page, uncertain: true }, { ...page, uncertain: "false" }, { ...page, state: "unpublished" },
+      { ...page, pageId: pageId + "x" }, { ...page, url: url + "?q=never-export" },
+      { ...page, visibility: "owner", title: "[label](//example.invalid/test)\n<img src=x>" },
+      { ...page, visibility: "owner", title: "``` www.invalid.com and qa@example.invalid ``" },
+      { ...page, state: "future", title: secret }, "unknown", null,
+    ]) {
+      store.appendMessage(bot.threadId, { role: "bot", kind: "text", text: secret, publishedPage: card as never });
+    }
+    const appId = "zzzzzzzzzzzzzzzzzzzz";
+    const appUrl = `https://${appId}.mausbot.page/`;
+    const appReceipt = { ...page, pageId: appId, url: appUrl, visibility: "public" };
+    store.appendMessage(bot.threadId, { role: "bot", kind: "app", text: secret, publishedPage: appReceipt as never });
+    store.appendMessage(bot.threadId, { role: "user", kind: "app", text: secret, publishedPage: appReceipt as never });
+    store.appendMessage(bot.threadId, { role: "bot", kind: "app", text: secret, publishedPage: { ...appReceipt, visibility: "owner" } as never });
+    store.appendMessage(bot.threadId, { role: "bot", kind: "activity", text: secret, publishedPage: appReceipt as never });
+    store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "Ordinary question" });
+    const base = await serve(store);
+    const response = await fetch(`${base}/api/threads/${bot.threadId}/export?format=${format}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-startupbot-transcript")).toBe("published-page-v1");
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    const result = await response.text();
+    expect(result).toContain("Ordinary question");
+    expect(result).toContain("Bản tin");
+    expect(result).not.toMatch(/never-export|private-test|omb_page_code|publishedPage/);
+    expect(result.split(url + "/")).toHaveLength(3);
+    expect(result.split(pageId)).toHaveLength(3);
+    expect(result.split(appUrl)).toHaveLength(2);
+    if (format === "markdown") {
+      const html = renderToStaticMarkup(createElement(Markdown, { remarkPlugins: [remarkGfm], children: result }));
+      expect(html).not.toMatch(/<img|mailto:|href="[^"]*invalid/);
+      expect(Array.from(html.matchAll(/href="([^"]+)"/g), (item) => item[1])).toEqual([url + "/", url + "/", appUrl]);
+      const ast = JSON.stringify(fromMarkdown(result));
+      expect(ast).not.toMatch(/"type":"(?:link|image|html|definition)"/);
+    }
+    expect(store.activePath(bot.threadId)[0]?.text).toBe(secret);
   });
 });

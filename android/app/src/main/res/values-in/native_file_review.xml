@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">Komentari file</string>
+    <string name="native_file_review_select">Pilih teks pada file asli, lalu tulis komentar.</string>
+    <string name="native_file_review_note">Komentar Anda</string>
+    <string name="native_file_review_send">Kirim komentar ke AI</string>
+    <string name="native_file_review_retry">Coba kirim komentar yang sama</string>
+    <string name="native_file_review_unknown">Komentar belum dikonfirmasi. Periksa percakapan sebelum mencoba lagi.</string>
+    <string name="native_file_review_unavailable">File ini tidak dapat dikomentari. Buka file Markdown atau teks yang ditautkan dari komputer yang sudah diperbarui.</string>
+    <string name="native_file_review_scope_changed">Koneksi berubah. Periksa percakapan asli sebelum mencoba lagi.</string>
+    <string name="native_file_review_queued">Item dalam antrean</string>
+    <string name="native_file_review_privacy">Izinkan berbagi dengan AI terlebih dahulu di Privasi.</string>
+</resources>

@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class OpenMausApp : Application() {
@@ -88,7 +89,10 @@ class OpenMausApp : Application() {
             },
             notificationSink = notifications,
         )
-        avatars = AvatarImageStore(fetch = session::avatarData)
+        avatars = AvatarImageStore(fetch = session::avatarData, cacheKey = session::avatarCacheKey)
+        appScope.launch {
+            session.clientEpoch.drop(1).collect { avatars.clearBlocking() }
+        }
         voicePreview = VoicePreviewPlayer(this)
         voiceNotes = VoiceNotePlayer(this)
 

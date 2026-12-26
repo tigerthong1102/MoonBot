@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">Skomentuj plik</string>
+    <string name="native_file_review_select">Zaznacz tekst w oryginalnym pliku, a następnie napisz komentarz.</string>
+    <string name="native_file_review_note">Twój komentarz</string>
+    <string name="native_file_review_send">Wyślij komentarz do AI</string>
+    <string name="native_file_review_retry">Ponów ten sam komentarz</string>
+    <string name="native_file_review_unknown">Nie potwierdzono wysłania komentarza. Sprawdź rozmowę przed ponowieniem.</string>
+    <string name="native_file_review_unavailable">Tego pliku nie można komentować. Otwórz połączony plik Markdown lub tekstowy z aktualnego komputera.</string>
+    <string name="native_file_review_scope_changed">Połączenie się zmieniło. Sprawdź pierwotną rozmowę przed ponowieniem.</string>
+    <string name="native_file_review_queued">Element w kolejce</string>
+    <string name="native_file_review_privacy">Najpierw zezwól na udostępnianie AI w ustawieniach Prywatność.</string>
+</resources>

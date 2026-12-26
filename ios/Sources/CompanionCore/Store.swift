@@ -110,6 +110,15 @@ public struct CompanionState: Sendable {
         }
     }
 
+    public var homeChatChief: Bot? {
+        let candidates = bots.filter {
+            $0.hidden != true && $0.chiefOfStaff == true && Self.sectionName($0.section) == nil
+        }
+        guard candidates.count == 1,
+              let chief = candidates.first, !chief.id.isEmpty, !chief.threadId.isEmpty else { return nil }
+        return chief
+    }
+
     public var unsectionedBots: [Bot] {
         bots.filter {
             $0.hidden != true
@@ -170,13 +179,37 @@ public struct CompanionState: Sendable {
         _ fleet: Fleet,
         waitingThreads: [String: ThreadPage] = [:],
         ifCursorMatches expectedCursor: String?,
-        retainingAccountHistory: Bool = false
+        retainingAccountHistory: Bool = false,
+        preservingLiveDraftEdits: Bool = false
     ) -> Bool {
         guard cursor == expectedCursor else { return false }
-        let previous = retainingAccountHistory ? self : nil
+        let previous = retainingAccountHistory || preservingLiveDraftEdits ? self : nil
         hydrate(fleet, waitingThreads: waitingThreads)
-        if let previous { retainAccountPages(from: previous) }
+        if retainingAccountHistory, let previous { retainAccountPages(from: previous) }
+        if preservingLiveDraftEdits, !retainingAccountHistory, let previous {
+            retainNewerDrafts(from: previous)
+        }
         return true
+    }
+
+    // A same-greeting notification refresh can finish after a successful HTTP edit,
+    // before its stream event moves the cursor. Only reconcile rows the host still shows.
+    private mutating func retainNewerDrafts(from previous: Self) {
+        for (thread, fresh) in messages where fresh.contains(where: { $0.draftBlock != nil }) {
+            guard let owner = bot(forThread: thread), owner.hidden != true,
+                  previous.bot(forThread: thread)?.id == owner.id,
+                  room(forThread: thread) == nil, previous.room(forThread: thread) == nil,
+                  let cached = previous.messages[thread] else { continue }
+            let previousRows = cached.reduce(into: [String: Message]()) { rows, row in
+                if row.draftBlock?.botId == owner.id { rows[row.id] = row }
+            }
+            guard !previousRows.isEmpty else { continue }
+            messages[thread] = fresh.map { Self.updatedRow($0, over: previousRows[$0.id]) }
+            if let index = bots.firstIndex(where: { $0.id == owner.id && $0.threadId == thread }),
+               let snapshot = bots[index].messages {
+                bots[index].messages = snapshot.map { Self.updatedRow($0, over: previousRows[$0.id]) }
+            }
+        }
     }
 
     private mutating func retainAccountPages(from previous: Self) {
@@ -260,7 +293,9 @@ public struct CompanionState: Sendable {
         var byId = Dictionary(
             uniqueKeysWithValues: (messages[threadId] ?? []).map { ($0.id, $0) }
         )
-        for message in page.messages { byId[message.id] = message }
+        for message in page.messages {
+            byId[message.id] = Self.updatedRow(message, over: byId[message.id])
+        }
         messages[threadId] = byId.values.sorted {
             $0.at == $1.at ? $0.id < $1.id : $0.at < $1.at
         }
@@ -276,6 +311,35 @@ public struct CompanionState: Sendable {
             .sorted { $0.at == $1.at ? $0.id < $1.id : $0.at < $1.at }
     }
 
+
+    // Accept row metadata from the server, but an older edit must not replace a later
+    // receipt in this thread. Missing rows, removed cards and changed authors still win.
+    private static func updatedRow(_ incoming: Message, over previous: Message?) -> Message {
+        guard let previous, incoming.id == previous.id,
+              incoming.role == .bot, previous.role == .bot,
+              incoming.kind == .text, previous.kind == .text,
+              let newer = previous.draftBlock, let older = incoming.draftBlock,
+              newer.botId == older.botId, let revision = newer.editedAt,
+              revision > (older.editedAt ?? 0) else { return incoming }
+        var merged = incoming
+        merged.draftBlock = newer
+        merged.text = previous.text
+        return merged
+    }
+
+    /// Keep confirmed text through a view remount even if the stream arrives after HTTP.
+    /// Never create a missing row, overwrite an equal/newer edit, or replace unrelated fields.
+    public mutating func acceptDraftReceipt(_ receipt: DraftBlockSaveReceipt, threadId: String, messageId: String) {
+        guard let block = receipt.draftBlock, var rows = messages[threadId],
+              let index = rows.firstIndex(where: { $0.id == messageId }),
+              rows.lastIndex(where: { $0.id == messageId }) == index,
+              rows[index].role == .bot, rows[index].kind == .text,
+              let previous = rows[index].draftBlock,
+              receipt.matches(botID: previous.botId, after: previous.editedAt) else { return }
+        rows[index].draftBlock = block
+        rows[index].text = block.title.flatMap { $0.isEmpty ? nil : $0 + "\n\n" }.map { $0 + block.text } ?? block.text
+        messages[threadId] = rows
+    }
 
     public mutating func apply(_ streamFrame: StreamFrame) {
         apply(streamFrame.frame)
@@ -301,7 +365,7 @@ public struct CompanionState: Sendable {
         case let .messagePatch(threadId, message):
             var thread = messages[threadId] ?? []
             if let index = thread.firstIndex(where: { $0.id == message.id }) {
-                thread[index] = message
+                thread[index] = Self.updatedRow(message, over: thread[index])
                 messages[threadId] = thread
             } else {
                 append(message, to: threadId)
@@ -331,7 +395,11 @@ public struct CompanionState: Sendable {
             if let leaf = bot.activeLeafId { activeLeafIds[bot.threadId] = leaf }
             if let index = bots.firstIndex(where: { $0.id == bot.id }) {
                 var merged = bot
-                if let replacement = bot.messages {
+                if let snapshot = bot.messages {
+                    let existing = (messages[bot.threadId] ?? []).reduce(into: [String: Message]()) { rows, item in
+                        if item.draftBlock?.botId == bot.id { rows[item.id] = item }
+                    }
+                    let replacement = existing.isEmpty ? snapshot : snapshot.map { Self.updatedRow($0, over: existing[$0.id]) }
                     messages[bot.threadId] = replacement
                     hasMore[bot.threadId] = bot.hasMore ?? false
                     merged.messages = replacement
@@ -393,11 +461,16 @@ public struct CompanionState: Sendable {
 
         case let .roomDeleted(groupId):
             if let index = rooms.firstIndex(where: { $0.id == groupId }) {
-                let threadId = rooms[index].threadId
-                messages.removeValue(forKey: threadId)
-                hasMore.removeValue(forKey: threadId)
-                clearStream(threadId)
-                rooms.remove(at: index)
+                let room = rooms.remove(at: index)
+                let removed = Set([room.threadId] + (room.tasks ?? []).map(\.threadId))
+                for threadId in removed {
+                    messages.removeValue(forKey: threadId)
+                    hasMore.removeValue(forKey: threadId)
+                    activeLeafIds.removeValue(forKey: threadId)
+                    clearRevisions.removeValue(forKey: threadId)
+                    pendingQueued.removeValue(forKey: threadId)
+                    clearStream(threadId)
+                }
             }
 
         case let .notify(notification):
@@ -450,7 +523,7 @@ public struct CompanionState: Sendable {
     private mutating func append(_ message: Message, to threadId: String) {
         var thread = messages[threadId] ?? []
         if let index = thread.firstIndex(where: { $0.id == message.id }) {
-            thread[index] = message
+            thread[index] = Self.updatedRow(message, over: thread[index])
         } else {
             thread.append(message)
         }

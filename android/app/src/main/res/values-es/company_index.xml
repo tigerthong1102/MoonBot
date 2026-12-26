@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">Mi empresa</string>
+    <string name="company_index_note">Lista de tus empresas de solo lectura. Aquí no se inicia ningún trabajo.</string>
+    <string name="company_index_unavailable">No se pudo cargar la lista de empresas. Revisa tu cuenta o actualiza.</string>
+    <string name="company_index_review_only">Acceso solo para revisión.</string>
+    <string name="company_index_empty">No tienes empresas.</string>
+    <string name="company_index_refresh">Actualizar lista</string>
+    <string name="company_index_close">Cerrar</string>
+</resources>

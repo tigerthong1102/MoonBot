@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">Kết nối ứng dụng hoặc plugin</string>
+    <string name="mobile_connect_app_id">Mã ứng dụng</string>
+    <string name="mobile_connect_company_code">Mã công ty</string>
+    <string name="mobile_connect_access_code">Mã kết nối</string>
+    <string name="mobile_connect_test">Kiểm tra kết nối</string>
+    <string name="mobile_connect_disclosure">Gửi các mã này đến MISA một lần để kiểm tra quyền truy cập. Ứng dụng không lưu mã hoặc token.</string>
+    <string name="mobile_connect_verified">Đã xác minh quyền truy cập. Không lưu thông tin.</string>
+    <string name="mobile_connect_failed">Chưa xác minh được quyền truy cập. Hãy kiểm tra các mã và thử lại.</string>
+    <string name="mobile_connect_productivity">Hiệu suất</string>
+    <string name="mobile_connect_developer_tools">Công cụ nhà phát triển</string>
+    <string name="mobile_connect_communication">Thông tin liên lạc</string>
+    <string name="mobile_connect_files">Tệp</string>
+    <string name="mobile_connect_sales_and_crm">Bán hàng và CRM</string>
+    <string name="mobile_connect_design">Thiết kế</string>
+    <string name="mobile_connect_social">Mạng xã hội</string>
+    <string name="mobile_connect_marketing">Tiếp thị</string>
+    <string name="mobile_connect_analytics">PHÂN TÍCH</string>
+    <string name="mobile_connect_automation">Tự động hóa</string>
+    <string name="mobile_connect_other_apps">Khác</string>
+    <string name="mobile_connect_finance">Tài chính</string>
+    <string name="mobile_connect_computer_only">Chỉ trên máy tính</string>
+    <string name="mobile_connect_needs_pairing">Cần ghép nối</string>
+    <string name="mobile_connect_not_connected">Chưa kết nối</string>
+    <string name="mobile_connect_connect_to_your_computer">Kết nối tới máy tính của bạn</string>
+</resources>

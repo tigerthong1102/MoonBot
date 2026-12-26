@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_title">روشن یا تیره</string>
+    <string name="appearance_system">سیستم</string>
+    <string name="appearance_light">روشن</string>
+    <string name="appearance_dark">تیره</string>
+</resources>

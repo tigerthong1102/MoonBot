@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">アプリまたはプラグインを接続</string>
+    <string name="mobile_connect_app_id">アプリID</string>
+    <string name="mobile_connect_company_code">会社コード</string>
+    <string name="mobile_connect_access_code">接続コード</string>
+    <string name="mobile_connect_test">接続をテスト</string>
+    <string name="mobile_connect_disclosure">アクセス確認のため、コードを一度だけMISAに送信します。コードやトークンは保存されません。</string>
+    <string name="mobile_connect_verified">アクセスを確認しました。何も保存していません。</string>
+    <string name="mobile_connect_failed">アクセスを確認できません。コードを確認して再試行してください。</string>
+    <string name="mobile_connect_productivity">生産性</string>
+    <string name="mobile_connect_developer_tools">開発者ツール</string>
+    <string name="mobile_connect_communication">コミュニケーション</string>
+    <string name="mobile_connect_files">ファイル</string>
+    <string name="mobile_connect_sales_and_crm">営業とCRM</string>
+    <string name="mobile_connect_design">デザイン</string>
+    <string name="mobile_connect_social">ソーシャル</string>
+    <string name="mobile_connect_marketing">マーケティング</string>
+    <string name="mobile_connect_analytics">アナリティクス</string>
+    <string name="mobile_connect_automation">自動化</string>
+    <string name="mobile_connect_other_apps">その他</string>
+    <string name="mobile_connect_finance">財務</string>
+    <string name="mobile_connect_computer_only">パソコンのみ</string>
+    <string name="mobile_connect_needs_pairing">ペアリングが必要です</string>
+    <string name="mobile_connect_not_connected">未接続</string>
+    <string name="mobile_connect_connect_to_your_computer">パソコンに接続</string>
+</resources>

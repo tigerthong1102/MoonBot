@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">หน้าที่เผยแพร่</string>
+    <string name="published_page_private">คุณเท่านั้น</string>
+    <string name="published_page_public">ทุกคนที่มีลิงก์</string>
+    <string name="published_page_pending">ยังไม่ได้ยืนยันการเผยแพร่</string>
+    <string name="published_page_removed">ยกเลิกการเผยแพร่แล้ว</string>
+    <string name="published_page_limit">ถึงจำนวนหน้าสูงสุดแล้ว</string>
+    <string name="published_page_unavailable">ลิงก์ไม่พร้อมใช้งาน</string>
+    <string name="published_page_copy">คัดลอกลิงก์</string>
+    <string name="published_page_open">เปิด</string>
+    <string name="published_page_copied">คัดลอกแล้ว</string>
+</resources>

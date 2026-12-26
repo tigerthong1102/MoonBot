@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">앱 또는 플러그인 연결</string>
+    <string name="mobile_connect_app_id">앱 ID</string>
+    <string name="mobile_connect_company_code">회사 코드</string>
+    <string name="mobile_connect_access_code">연결 코드</string>
+    <string name="mobile_connect_test">연결 테스트</string>
+    <string name="mobile_connect_disclosure">접근 권한을 확인하기 위해 코드를 MISA에 한 번 전송합니다. 코드와 토큰은 저장하지 않습니다.</string>
+    <string name="mobile_connect_verified">접근 권한을 확인했습니다. 저장된 정보가 없습니다.</string>
+    <string name="mobile_connect_failed">접근 권한을 확인할 수 없습니다. 코드를 확인하고 다시 시도하세요.</string>
+    <string name="mobile_connect_productivity">생산성</string>
+    <string name="mobile_connect_developer_tools">개발자 도구</string>
+    <string name="mobile_connect_communication">커뮤니케이션</string>
+    <string name="mobile_connect_files">파일</string>
+    <string name="mobile_connect_sales_and_crm">영업 및 CRM</string>
+    <string name="mobile_connect_design">디자인</string>
+    <string name="mobile_connect_social">소셜</string>
+    <string name="mobile_connect_marketing">마케팅</string>
+    <string name="mobile_connect_analytics">분석</string>
+    <string name="mobile_connect_automation">자동화</string>
+    <string name="mobile_connect_other_apps">기타</string>
+    <string name="mobile_connect_finance">재무</string>
+    <string name="mobile_connect_computer_only">컴퓨터에서만 가능</string>
+    <string name="mobile_connect_needs_pairing">페어링 필요</string>
+    <string name="mobile_connect_not_connected">연결 안 됨</string>
+    <string name="mobile_connect_connect_to_your_computer">컴퓨터에 연결</string>
+</resources>

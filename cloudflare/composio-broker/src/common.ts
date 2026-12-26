@@ -73,6 +73,11 @@ export async function sha256(value: string) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** Wrangler generates a literal for each environment. Only an explicit "open" permits registration. */
+export function registrationOpen(mode: unknown): boolean {
+  return mode === "open";
+}
+
 /** The registration limiter's key: the caller's address, an IPv6 one cut to the /64 one subscriber usually holds.
  * Security: never a header the caller chooses, such as its User-Agent, or each new value would be a fresh bucket. */
 export function registrationKey(request: Request): Promise<string> {
@@ -175,7 +180,11 @@ const connectedAccountsPageSchema = z.object({
 });
 
 export async function listConnectedAccounts(env: Env, userId: string, slugs: string[]) {
-  const accounts: ConnectedAccountResponse[] = [];
+  return readConnectedAccountPages(env, userId, slugs, []);
+}
+
+/** Only the display listing may retain pages already read after a later failure. */
+export async function readConnectedAccountPages(env: Env, userId: string, slugs: string[], accounts: ConnectedAccountResponse[]) {
   const seenCursors = new Set<string>();
   let cursor: string | undefined;
   for (let page = 0; page < MAX_CONNECTED_ACCOUNT_PAGES; page += 1) {
@@ -192,7 +201,8 @@ export async function listConnectedAccounts(env: Env, userId: string, slugs: str
     const body = connectedAccountsPageSchema.parse(await response.json());
     accounts.push(...body.items);
     const next = body.next_cursor || undefined;
-    if (!next || seenCursors.has(next)) return accounts;
+    if (!next) return accounts;
+    if (seenCursors.has(next)) throw new Error("Connected-account inventory contains a pagination cursor cycle");
     seenCursors.add(next);
     cursor = next;
   }

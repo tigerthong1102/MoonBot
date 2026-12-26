@@ -44,6 +44,19 @@ data class CompanionState(
 
     fun transcript(threadId: String): List<Message> = messages[threadId].orEmpty()
 
+    /** An HTTP receipt may reach a view before SSE. Never reinsert a revoked or superseded row. */
+    fun acceptDraftReceipt(receipt: DraftBlockSaveReceipt, threadId: String, messageId: String): CompanionState {
+        val block = receipt.draftBlock ?: return this
+        val rows = transcript(threadId)
+        val row = rows.singleOrNull { it.id == messageId } ?: return this
+        val old = row.draftBlock ?: return this
+        if (row.role != Message.Role.BOT || row.kind != Message.Kind.TEXT ||
+            !receipt.matches(old.botId, old.editedAt)) return this
+        val text = if (block.title.isNullOrEmpty()) block.text else block.title + "\n\n" + block.text
+        val updated = rows.map { if (it.id == messageId) it.copy(draftBlock = block, text = text) else it }
+        return copy(messages = messages + (threadId to updated))
+    }
+
     fun hasLoadedPage(threadId: String): Boolean = hasMore.containsKey(threadId)
 
     fun visibleTranscript(threadId: String): List<Message> {
@@ -232,7 +245,7 @@ data class CompanionState(
 
     fun merge(page: ThreadPage, threadId: String): CompanionState {
         val byId = transcript(threadId).associateByTo(linkedMapOf(), Message::id)
-        page.messages.forEach { byId[it.id] = it }
+        page.messages.forEach { byId[it.id] = updatedRow(it, byId[it.id]) }
         val merged = byId.values.sortedWith(compareBy<Message> { it.at }.thenBy { it.id })
         return copy(
             messages = messages + (threadId to merged),
@@ -284,7 +297,7 @@ data class CompanionState(
             val existing = transcript(frame.threadId)
             val index = existing.indexOfFirst { it.id == frame.message.id }
             val patched = if (index >= 0) {
-                existing.toMutableList().also { it[index] = frame.message }
+                existing.toMutableList().also { it[index] = updatedRow(frame.message, existing[index]) }
             } else {
                 append(messages, frame.threadId, frame.message).getValue(frame.threadId)
             }
@@ -465,9 +478,11 @@ data class CompanionState(
             return next.clearSettledTaskStreams(bot)
         }
 
+        val existing = transcript(bot.threadId).filter { it.draftBlock?.botId == bot.id }.associateBy(Message::id)
+        val replacement = if (existing.isEmpty()) bot.messages else bot.messages.map { updatedRow(it, existing[it.id]) }
         val result = copy(
-            bots = bots.replacing(index, stamped.copy(messages = bot.messages)),
-            messages = messages + (bot.threadId to bot.messages),
+            bots = bots.replacing(index, stamped.copy(messages = replacement)),
+            messages = messages + (bot.threadId to replacement),
             hasMore = hasMore + (bot.threadId to (bot.hasMore ?: false)),
             activeLeafIds = activeLeafIds + (bot.threadId to bot.activeLeafId),
         ).clearSettledTaskStreams(bot)
@@ -525,12 +540,17 @@ data class CompanionState(
 
     private fun deleteRoom(groupId: String): CompanionState {
         val room = rooms.firstOrNull { it.id == groupId } ?: return this
+        val removed = room.tasks.orEmpty().map { it.threadId }.toSet() + room.threadId
         return copy(
             rooms = rooms.filterNot { it.id == groupId },
-            messages = messages - room.threadId,
-            hasMore = hasMore - room.threadId,
-            streaming = streaming - room.threadId,
-            reasoning = reasoning - room.threadId,
+            messages = messages - removed,
+            hasMore = hasMore - removed,
+            streaming = streaming - removed,
+            reasoning = reasoning - removed,
+            activeLeafIds = activeLeafIds - removed,
+            clearRevisions = clearRevisions - removed,
+            pendingQueued = pendingQueued - removed,
+            pendingEdits = pendingEdits - removed,
         )
     }
 
@@ -565,6 +585,17 @@ data class CompanionState(
 
         fun isSidebarPinned(bot: Bot): Boolean = bot.pinned == true && bot.chiefOfStaff != true
 
+        // A late page or stream event can update metadata but cannot roll back a newer
+        // edit of the same card. Never reinsert a removed row or cross an author change.
+        fun updatedRow(incoming: Message, previous: Message?): Message {
+            val newer = previous?.draftBlock ?: return incoming
+            val older = incoming.draftBlock ?: return incoming
+            if (incoming.id != previous.id || incoming.role != Message.Role.BOT || previous.role != Message.Role.BOT ||
+                incoming.kind != Message.Kind.TEXT || previous.kind != Message.Kind.TEXT ||
+                newer.botId != older.botId || (newer.editedAt ?: 0.0) <= (older.editedAt ?: 0.0)) return incoming
+            return incoming.copy(draftBlock = newer, text = previous.text)
+        }
+
         fun append(
             messages: Map<String, List<Message>>,
             threadId: String,
@@ -572,7 +603,7 @@ data class CompanionState(
         ): Map<String, List<Message>> {
             val thread = messages[threadId].orEmpty()
             val index = thread.indexOfFirst { it.id == message.id }
-            val next = if (index >= 0) thread.replacing(index, message) else thread + message
+            val next = if (index >= 0) thread.replacing(index, updatedRow(message, thread[index])) else thread + message
             return messages + (threadId to next)
         }
 

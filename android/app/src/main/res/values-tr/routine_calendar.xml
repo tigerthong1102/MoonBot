@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">Zamanlama takvimi</string>
+    <string name="routine_calendar_timezone">Açıldığı andaki cihaz saat dilimi</string>
+    <string name="routine_calendar_explanation">Yalnızca gerçekleşmiş çalıştırma kayıtları ve ana bilgisayarın bildirdiği sonraki çalıştırma gösterilir. Daha sonraki yinelenen çalıştırmalar tahmin edilmez.</string>
+    <string name="routine_calendar_refresh">Takvimi yenile</string>
+    <string name="routine_calendar_unavailable">Takvim kullanılamıyor. Eşleştirilmiş çalışma alanına bağlanıp yenileyin.</string>
+    <string name="routine_calendar_snapshot">Anlık görüntünün okunma zamanı</string>
+    <string name="routine_calendar_truncated">Bazı takvim kayıtları gösterilmiyor.</string>
+    <string name="routine_calendar_empty">Bildirilen öğe yok</string>
+    <string name="routine_calendar_reported_next">Bildirilen sonraki çalıştırma</string>
+    <string name="routine_calendar_manual">Elle çalıştırma kaydı</string>
+    <string name="routine_calendar_receipt">Çalıştırma kaydı</string>
+    <string name="routine_calendar_view">Zamanlama görünümü</string>
+    <string name="routine_calendar_week">Hafta</string>
+    <string name="routine_calendar_day">Gün</string>
+    <string name="routine_calendar_previous">Önceki tarihler</string>
+    <string name="routine_calendar_next">Sonraki tarihler</string>
+    <string name="routine_calendar_today">Bugün</string>
+    <string name="routine_calendar_queued">Sırada</string>
+    <string name="routine_calendar_unknown">Bilinmeyen</string>
+</resources>

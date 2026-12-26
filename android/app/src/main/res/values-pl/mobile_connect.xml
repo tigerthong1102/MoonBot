@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">Połącz aplikację lub wtyczkę</string>
+    <string name="mobile_connect_app_id">Identyfikator aplikacji</string>
+    <string name="mobile_connect_company_code">Kod firmy</string>
+    <string name="mobile_connect_access_code">Kod połączenia</string>
+    <string name="mobile_connect_test">Testuj połączenie</string>
+    <string name="mobile_connect_disclosure">Kody zostaną raz wysłane do MISA w celu sprawdzenia dostępu. Kody i tokeny nie zostaną zapisane.</string>
+    <string name="mobile_connect_verified">Dostęp potwierdzony. Nic nie zapisano.</string>
+    <string name="mobile_connect_failed">Nie udało się potwierdzić dostępu. Sprawdź kody i spróbuj ponownie.</string>
+    <string name="mobile_connect_productivity">Produktywność</string>
+    <string name="mobile_connect_developer_tools">Narzędzia dla deweloperów</string>
+    <string name="mobile_connect_communication">Komunikacja</string>
+    <string name="mobile_connect_files">Pliki</string>
+    <string name="mobile_connect_sales_and_crm">Sprzedaż i CRM</string>
+    <string name="mobile_connect_design">Projektowanie</string>
+    <string name="mobile_connect_social">Media społecznościowe</string>
+    <string name="mobile_connect_marketing">Marketing</string>
+    <string name="mobile_connect_analytics">Analityka</string>
+    <string name="mobile_connect_automation">Automatyzacja</string>
+    <string name="mobile_connect_other_apps">Inne</string>
+    <string name="mobile_connect_finance">Finanse</string>
+    <string name="mobile_connect_computer_only">Tylko na komputerze</string>
+    <string name="mobile_connect_needs_pairing">Wymaga sparowania</string>
+    <string name="mobile_connect_not_connected">Nie połączono</string>
+    <string name="mobile_connect_connect_to_your_computer">Połącz się z komputerem</string>
+</resources>

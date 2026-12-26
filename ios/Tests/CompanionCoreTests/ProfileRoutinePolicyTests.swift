@@ -89,6 +89,19 @@ final class ProfileRoutinePolicyTests: XCTestCase {
         XCTAssertFalse(try decodeConfig(#"{"tts":{"configured":false,"provider":"system","voice":"Albert"}}"#).canSpeak(agentVoice: nil))
     }
 
+    func testPausedCronIsReadOnlyAndNotCompleted() throws {
+        let schedule = try JSONDecoder().decode(RoutineSchedule.self, from: Data(#"{"type":"cron","expression":"5 8 * * 1-5"}"#.utf8))
+        var report = routine(schedule: schedule)
+        report.enabled = false
+        XCTAssertFalse(report.canToggle())
+        XCTAssertTrue(report.showsPausedBadge())
+        report.enabled = true
+        XCTAssertFalse(report.showsPausedBadge())
+        report.enabled = false
+        report.schedule = .once(at: .distantPast)
+        XCTAssertFalse(report.showsPausedBadge())
+    }
+
     private func routine(schedule: RoutineSchedule) -> Routine {
         Routine(
             id: "routine-1",

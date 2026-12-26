@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">برنامه‌ها و وب‌سایت‌ها</string>
+    <string name="apps_dashboard_saved">برنامه‌های ذخیره‌شده</string>
+    <string name="apps_dashboard_published">منتشرشده</string>
+    <string name="apps_dashboard_empty_local">هنوز برنامه‌ای ذخیره نشده است</string>
+    <string name="apps_dashboard_empty_sites">هنوز چیزی منتشر نشده است</string>
+    <string name="apps_dashboard_error">بارگیری برنامه‌ها انجام نشد</string>
+    <string name="apps_dashboard_use_on_computer">از برنامه‌های ذخیره‌شده روی کامپیوتر خود استفاده کنید</string>
+    <string name="apps_dashboard_open_website">باز کردن وب‌سایت</string>
+    <string name="apps_dashboard_open_on_computer">روی کامپیوتر خود باز کنید</string>
+    <string name="apps_dashboard_taken_down">از دسترس خارج شده</string>
+    <string name="apps_dashboard_not_live">هنوز آنلاین نیست</string>
+    <string name="apps_dashboard_refresh">تازه‌سازی</string>
+    <string name="apps_dashboard_saved_item">برنامهٔ ذخیره‌شده</string>
+    <string name="apps_dashboard_published_item">وب‌سایت منتشرشده</string>
+</resources>

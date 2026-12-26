@@ -1,0 +1,12 @@
+<resources>
+    <string name="hub_home_icon">Biểu tượng Trang chủ</string>
+    <string name="hub_home_neutral">Trung tính</string>
+    <string name="hub_home_region">Chọn quốc gia hoặc khu vực</string>
+    <string name="hub_home_local">Giao diện biểu tượng Trang chủ chỉ được lưu trên thiết bị này.</string>
+    <string name="hub_home_style">Kiểu kiến trúc</string>
+    <string name="hub_home_auto_style">Kiểu tự động</string>
+    <string name="hub_home_title">Trang chủ</string>
+    <string name="hub_home_slogan">Hãy xây dựng đội ngũ AI Agents của bạn</string>
+    <string name="hub_home_ask">Hỏi Ken</string>
+    <string name="hub_home_connect">Kết nối</string>
+</resources>

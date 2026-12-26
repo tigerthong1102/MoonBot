@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">ฉบับร่าง</string>
+    <string name="draft_block_edited">แก้ไขแล้ว</string>
+    <string name="draft_block_use">ใช้ในข้อความ</string>
+    <string name="draft_block_save_failed">บันทึกฉบับร่างไม่สำเร็จ</string>
+</resources>

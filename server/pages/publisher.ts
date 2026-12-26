@@ -1,11 +1,12 @@
 // Modified for StartupBot.
-import { randomBytes } from "node:crypto";
+import { createHash,randomBytes } from "node:crypto";
 import { PAGE_ID, type PublishedPageCard, type PublishedPageVisibility } from "../../shared/published-page.ts";
 import { redactSecretsInText } from "../../shared/redact.ts";
 import { PageBundleError, pageSignature, pageSource, readPageBundle, skippedNote, stillReadable, type PageBundle } from "./bundle.ts";
 import { liveFiles } from "./live.ts";
 import type { PagesCall, PagesClient, PagesFailure, PageUsage } from "./client.ts";
 import type { PublishedPageFiles } from "./owner-files.ts";
+import type {privatePublicationJournal} from "./private-publication-journal.ts";
 import type { PagesStore } from "./store.ts";
 
 /** What a publish or unpublish comes to: the sentence for the bot (or the person's card), and whether it failed. */
@@ -77,6 +78,7 @@ export function createPagePublisher(deps: {
   liveRoots?(botId: string, threadId: string): readonly string[] | null;
   /** True while the workspace is being backed up, restored or moved: live pages wait. */
   paused?(): boolean;
+  privateJournal?:ReturnType<typeof privatePublicationJournal>;
 }) {
   const { client, store } = deps;
   // A conversation shows the plan's limit card once: asked again there, the bot is told and passes it on in words.
@@ -108,6 +110,32 @@ export function createPagePublisher(deps: {
   };
 
   const pages = {
+    /** Create-only, local-private. Same source queue as manual Share but no PagesClient, account access or fallback. */
+    async publishPrivateNew(input:{id:string;botId:string;threadId:string;messageId:string;prepare:()=>Promise<{title:string;manifest:string;file:Uint8Array;stillAuthorized:()=>boolean}|undefined>;post:(card:PublishedPageCard)=>boolean}):Promise<"published"|"stale"|"failed"|"uncertain">{
+      const source="app:"+input.threadId+"/"+input.messageId,journal=deps.privateJournal;
+      if(!journal)return "failed";
+      return serially(JSON.stringify([input.botId,source]),async()=>{
+        if(deps.paused?.()||store.fromSource(input.botId,source))return "stale";
+        const p=await input.prepare();
+        if(!p||!p.stillAuthorized()||deps.paused?.()||store.fromSource(input.botId,source))return "stale";
+        const data=Buffer.from(p.file),title=pageTitle(p.title),pageId=ownerPageId();
+        if(!title||title!==p.title||data.length<1||data.length>1_048_576||store.get(pageId)||deps.files.has(pageId))return "stale";
+        // Last synchronous scope check after await. No asynchronous boundary between reserve and local commit.
+        if(!p.stillAuthorized())return "stale";
+        try{const r=journal.reserve(input.id,input.botId,source,p.manifest,pageId);if(r!=="reserved")return r==="uncertain"?"uncertain":"stale";}catch{return "uncertain";}
+        try{
+          const url=`${(deps.pageOrigin?.()??"").replace(/\/+$/,"")}/api/published-pages/${pageId}/`;
+          const card:PublishedPageCard={state:"live",title,pageId,visibility:"owner"};
+          deps.files.save(pageId,[{path:"index.html",data}],true);
+          const read=deps.files.read(pageId,"index.html");
+          if(!read||createHash("sha256").update(read).digest("hex")!==createHash("sha256").update(data).digest("hex"))return "uncertain";
+          store.published({pageId,url,title,botId:input.botId,source,card:{threadId:input.threadId,messageId:input.messageId},visibility:"owner",live:false},Date.now(),true);
+          const record=store.get(pageId);if(record?.visibility!=="owner"||record.source!==source||record.botId!==input.botId)return "uncertain";
+          if(!input.post(card))return "uncertain";journal.complete(input.id);return "published";
+        }catch{return "uncertain";}
+      });
+    },
+
     async publish(input: PublishInput): Promise<PageOutcome> {
       if (!pageTitle(input.title)) return TITLE_REQUIRED;
       if (input.pageId !== undefined && !PAGE_ID.test(input.pageId)) return { status: 400, text: "page_id must be the id of a page you published, from its link." };

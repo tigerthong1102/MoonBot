@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_inventory_title">Çalışma alanı dosyaları</string>
+    <string name="workspace_inventory_shared">Botların paylaştığı dosyalar</string>
+    <string name="workspace_inventory_team">Ekip dosyaları</string>
+    <string name="workspace_inventory_no_bots">Kullanılabilir bot yok</string>
+    <string name="workspace_inventory_bot">Bot</string>
+    <string name="workspace_inventory_shared_hint">Yalnızca bot mesajlarına eklenen dosyalar listelenir.</string>
+    <string name="workspace_inventory_team_hint">Ekip dosyaları için oturum açmış bir Team Cloud üyesi olmanız gerekir.</string>
+    <string name="workspace_inventory_error">Dosyalar yüklenemedi</string>
+    <string name="workspace_inventory_back">Dosyalara dön</string>
+    <string name="workspace_inventory_empty_shared">Henüz paylaşılan dosya yok</string>
+    <string name="workspace_inventory_file">Paylaşılan dosya</string>
+    <string name="workspace_inventory_limited">Bazı öğeler gösterilmiyor.</string>
+    <string name="workspace_inventory_computer_hint">Dosyaları açmak veya değiştirmek için bilgisayarınızı kullanın.</string>
+    <string name="workspace_inventory_empty_folder">Bu klasörde dosya yok</string>
+    <string name="workspace_inventory_refresh">Yenile</string>
+</resources>

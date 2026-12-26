@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import type { AppConfig } from "./config.ts";
+import { accountRowsAgree, completeBrokerRows, uniqueAccountForUser, wrongAccountOwner } from "../shared/connector-inventory-proof.ts";
 import { backendFingerprint } from "./composio-backend-identity.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -41,7 +42,7 @@ import { brokerAccess, managedComposioBrokerOff, type BrokerAccess } from "./com
 export { applyManagedBrokerMessage, brokerAccess, setManagedBrokerAccess, type BrokerAccess } from "./composio-broker-access.ts";
 export { holdPersonalKeyWhile, personalKeysHeld, personalKeyStatus, prepareProjectSession, trustedSessionMcpUrl } from "./composio-session.ts";
 import { catalogFor, type CatalogPagination, type ToolkitCard } from "./composio-catalog.ts";
-import { connectionStarted, forgetInventory, inventoryDiffers, sharedInventory } from "./composio-inventory-cache.ts"; export { connectionChanges, connectionStartedAt } from "./composio-inventory-cache.ts";
+import { connectionStarted, forgetInventory, inventoryDiffers, sharedInventory, type KeptInventory } from "./composio-inventory-cache.ts"; export { connectionChanges, connectionStartedAt } from "./composio-inventory-cache.ts";
 export { onCatalogChange, rememberCatalogIn, toolkitCategories, type CatalogPagination, type CatalogStopReason, type ToolkitCard } from "./composio-catalog.ts";
 
 function toolkitBase() {
@@ -210,6 +211,7 @@ function validAccountId(value: string | undefined): value is string {
 /** What a Session lists, less the accounts the person took out of MausBot: a toolkit whose chosen account is one of them
  * shows as not connected. */
 function withoutExcluded(apiKey: string, userId: string | undefined, accounts: ConnectedAccountResponse[], toolkits: ToolkitItem[]) {
+  if (userId && wrongAccountOwner(accounts, userId)) throw new Error("Connected apps changed. Try again.");
   const excluded = excludedAccounts(apiKey, userId);
   if (!excluded.size) return { accounts, toolkits };
   return {
@@ -422,12 +424,14 @@ function allServiceStates(
   return Object.fromEntries(services);
 }
 
-export interface ConnectedServicesInventory {
-  services: Record<string, ConnectorServiceState>;
-  complete: boolean;
-}
+export type ConnectedServicesInventory = KeptInventory<ConnectorServiceState>;
 
 export async function connectedServicesInventory(cfg: AppConfig, as?: BrokerAccess): Promise<ConnectedServicesInventory> {
+  const { services, complete } = await readConnectedInventory(cfg, as);
+  return { services, complete };
+}
+
+async function readConnectedInventory(cfg: AppConfig, as?: BrokerAccess): Promise<ConnectedServicesInventory> {
   const apiKey = as ? null : projectApiKey(cfg);
   if (!apiKey) {
     const response = await brokerRequest("/v1/connectors/connected", undefined, as);
@@ -445,6 +449,7 @@ export async function connectedServicesInventory(cfg: AppConfig, as?: BrokerAcce
       ),
       // A broker that predates this field sends none, so only an explicit false means its account read came up short.
       complete: body.complete !== false,
+      accountProof: body.complete === true && completeBrokerRows(body.services, canonicalToolkitSlug),
     };
   }
   const session = await ensureProjectSession(cfg);
@@ -460,13 +465,14 @@ export async function connectedServicesInventory(cfg: AppConfig, as?: BrokerAcce
   return {
     services: allServiceStates(summarizeAccounts(kept.accounts, []), kept.toolkits),
     complete: accountResult.complete && toolkits.complete,
+    accountProof: accountResult.complete && toolkits.complete && accountRowsAgree(accountResult.accounts, toolkits.items, userId),
   };
 }
 
 /** The inventory as the Apps page shows it: one read for readers together or within 20 s, read anew after a connection is
  * started or removed here, or a status check differs from it. `fresh` always reads. */
 export function sharedConnectedInventory(cfg: AppConfig, options: { fresh?: boolean } = {}): Promise<ConnectedServicesInventory> {
-  return sharedInventory(connectorToolsIdentity(cfg), () => connectedServicesInventory(cfg), options.fresh);
+  return sharedInventory(connectorToolsIdentity(cfg), () => readConnectedInventory(cfg), options.fresh);
 }
 
 function connectionsChanged(cfg: AppConfig, as?: BrokerAccess): void {
@@ -814,16 +820,16 @@ async function stopUsing(cfg: AppConfig, apiKey: string, userId: string, toolkit
 }
 
 /** Disconnect exactly one account after proving it belongs to this user/toolkit. */
-export async function removeAccount(cfg: AppConfig, slug: string, accountId: string) {
+export async function removeAccount(cfg: AppConfig, slug: string, accountId: string, as?: BrokerAccess) {
   if (!validAccountId(accountId)) throw inputError("Invalid connected-account ID");
   const toolkit = canonicalToolkitSlug(slug);
-  const apiKey = projectApiKey(cfg);
+  const apiKey = as ? null : projectApiKey(cfg);
   if (!apiKey) {
     const response = await brokerRequest(
       `/v1/connectors/${encodeURIComponent(toolkit)}/accounts/${encodeURIComponent(accountId)}`,
-      { method: "DELETE" },
+      { method: "DELETE" }, as,
     );
-    connectionsChanged(cfg);
+    connectionsChanged(cfg, as);
     if (!response.ok) await throwBrokerError(response, `Connected apps: HTTP ${response.status}`);
     return removalResponseSchema.parse(await response.json());
   }
@@ -831,12 +837,8 @@ export async function removeAccount(cfg: AppConfig, slug: string, accountId: str
   const userId = session.config?.user_id ?? cfg.composio?.userId;
   if (!userId) throw new Error("Composio Session has no user ID");
   const accounts = await listConnectedAccounts(apiKey, userId, [toolkit]);
-  const owned = accounts.some((account) =>
-    account.id === accountId
-      && account.toolkit?.slug !== undefined
-      && canonicalToolkitSlug(account.toolkit.slug) === toolkit
-  );
-  if (!owned) return { removed: 0 };
+  const slugRead = uniqueAccountForUser(accounts, userId, accountId)?.toolkit?.slug;
+  if (!slugRead || canonicalToolkitSlug(slugRead) !== toolkit) return { removed: 0 };
   if (onlyHidesHere(apiKey, userId)) return stopUsing(cfg, apiKey, userId, toolkit, [accountId], false);
   connectionsChanged(cfg);
   await deleteConnectedAccount(apiKey, accountId);
@@ -890,6 +892,7 @@ export async function authorizeService(cfg: AppConfig, slug: string, requestedAl
   const userId = session.config?.user_id ?? cfg.composio?.userId;
   if (!userId) throw new Error("Composio Session has no user ID");
   const accounts = await listConnectedAccounts(apiKey, userId, [toolkit]).catch(() => []);
+  if (wrongAccountOwner(accounts, userId)) throw new Error("Connected apps changed. Try again.");
   const serviceAccounts = accounts.filter((account) =>
     account.toolkit?.slug !== undefined && canonicalToolkitSlug(account.toolkit.slug) === toolkit
   );

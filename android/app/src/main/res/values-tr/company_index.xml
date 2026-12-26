@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">Şirketim</string>
+    <string name="company_index_note">Şirketlerinizin salt okunur listesi. Burada hiçbir şirket işi başlatılmaz.</string>
+    <string name="company_index_unavailable">Şirket listesi yüklenemedi. Hesabınızı kontrol edin veya yenileyin.</string>
+    <string name="company_index_review_only">Yalnızca inceleme erişimi.</string>
+    <string name="company_index_empty">Henüz şirketiniz yok.</string>
+    <string name="company_index_refresh">Listeyi yenile</string>
+    <string name="company_index_close">Kapat</string>
+</resources>

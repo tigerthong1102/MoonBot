@@ -207,6 +207,115 @@ data class CommChip(
 )
 
 @Serializable
+data class DraftBlockCardData(
+    val botId: String,
+    val title: String? = null,
+    val text: String,
+    val editedAt: Double? = null,
+) {
+    val canAdvanceRevision: Boolean get() = (editedAt ?: 0.0) < 9_007_199_254_740_991.0
+
+    fun editable(byDirectBotId: String?, pairedAndLive: Boolean): Boolean =
+        canAdvanceRevision && pairedAndLive && byDirectBotId == botId
+
+    companion object {
+        const val TEXT_LIMIT = 100_000
+        fun accepts(text: String): Boolean = text.length <= TEXT_LIMIT && text.any {
+            when (it.code) {
+                in 0x09..0x0d, 0x20, 0xa0, 0x1680, in 0x2000..0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff -> false
+                else -> true
+            }
+        }
+    }
+}
+
+data class DraftBlockEditorIdentity(val connectionId: String?, val generation: Long)
+
+data class DraftBlockRequestScope(val connectionId: String?, val epoch: Long, val streamEpoch: Long? = null) {
+    fun authorizes(current: DraftBlockRequestScope): Boolean = connectionId != null && this == current
+}
+
+@Serializable
+data class DraftBlockSaveReceipt(val ok: Boolean, val draftBlock: DraftBlockCardData? = null) {
+    fun matches(botId: String, baseline: Double?): Boolean =
+        ok && (draftBlock == null || (draftBlock.botId == botId && draftBlock.validReceipt &&
+            requireNotNull(draftBlock.editedAt) > (baseline ?: 0.0)))
+
+    companion object {
+        fun decode(fields: JsonObject): DraftBlockSaveReceipt {
+            val ok = fields["ok"] as? JsonPrimitive
+            if (ok == null || ok.isString || ok.booleanOrNull == null) {
+                throw SerializationException("Invalid draft acknowledgement")
+            }
+            if ("draftBlock" in fields) {
+                val block = fields["draftBlock"] as? JsonObject
+                val revision = block?.get("editedAt") as? JsonPrimitive
+                if (revision == null || revision.isString || revision.content.toDoubleOrNull() == null) {
+                    throw SerializationException("Invalid draft revision")
+                }
+            }
+            val result = CompanionJson.decodeFromJsonElement<DraftBlockSaveReceipt>(fields)
+            if ("draftBlock" in fields && result.draftBlock?.validReceipt != true) {
+                throw SerializationException("Invalid draft receipt")
+            }
+            return result
+        }
+    }
+}
+
+private val DraftBlockCardData.validReceipt: Boolean
+    get() = botId.isNotBlank() && DraftBlockCardData.accepts(text) && editedAt != null &&
+        editedAt > 0 && editedAt <= 9_007_199_254_740_991.0 && editedAt % 1.0 == 0.0
+
+private object OptionalDraftCard : KSerializer<DraftBlockCardData?> {
+    override val descriptor = DraftBlockCardData.serializer().descriptor
+    override fun deserialize(decoder: Decoder): DraftBlockCardData? {
+        val input = decoder as JsonDecoder
+        val element = input.decodeJsonElement()
+        if (element !is JsonObject) return null
+        val revision = element["editedAt"]
+        if (revision != null && revision != JsonNull && (revision !is JsonPrimitive || revision.isString)) return null
+        return try {
+            input.json.decodeFromJsonElement<DraftBlockCardData>(element).takeIf {
+                it.botId.isNotBlank() && (it.editedAt == null || it.validReceipt)
+            }
+        }
+        catch (_: SerializationException) { null }
+    }
+
+    override fun serialize(encoder: Encoder, value: DraftBlockCardData?) {
+        val output = encoder as JsonEncoder
+        output.encodeJsonElement(output.json.encodeToJsonElement(value))
+    }
+}
+
+data class DraftBlockEditState(
+    val saved: String,
+    val text: String = saved,
+    val editedAt: Double? = null,
+    val awaitingConfirmation: Boolean = false,
+) {
+    fun observe(current: String, revision: Double? = null): DraftBlockEditState {
+        if (editedAt != null && (revision ?: Double.NEGATIVE_INFINITY) < editedAt) return this
+        // A legacy host cannot correlate a patch with this save. A different patch updates the
+        // cancel target but must never discard an unconfirmed edit from this device.
+        return copy(saved = current, text = if (text == saved) current else text, editedAt = revision,
+            awaitingConfirmation = awaitingConfirmation && text != current)
+    }
+    fun beginSave(): DraftBlockEditState = copy(awaitingConfirmation = false)
+    fun confirmLegacy(submitted: String): DraftBlockEditState =
+        copy(awaitingConfirmation = text == submitted && saved != submitted)
+    val canAdvanceRevision: Boolean get() = (editedAt ?: 0.0) < 9_007_199_254_740_991.0
+    fun confirm(submitted: String, receipt: DraftBlockCardData): DraftBlockEditState {
+        if (!receipt.validReceipt) return this
+        val next = if (receipt.editedAt != null && editedAt == receipt.editedAt && saved != receipt.text) this
+            else observe(receipt.text, receipt.editedAt)
+        return next.copy(text = if (text == submitted) next.saved else next.text, awaitingConfirmation = false)
+    }
+    fun cancel(): DraftBlockEditState = copy(text = saved, awaitingConfirmation = false)
+}
+
+@Serializable
 data class Message(
     val id: String,
     val role: Role,
@@ -243,12 +352,23 @@ data class Message(
     val turnTerminal: Boolean? = null,
     val computerNeeded: Boolean? = null,
     val kenDecision: String? = null,
+    @Serializable(with = OptionalPageReceipt::class)
+    val publishedPage: PublishedPagePreview? = null,
+    @Serializable(with = OptionalDraftCard::class)
+    val draftBlock: DraftBlockCardData? = null,
+    val app:PageReviewHint?=null,
+    val sendId: String? = null,
+    val pointed: List<FilePointedRef>? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
-    enum class Kind { TEXT, OPTIONS, ACTIVITY, SCREEN, DIGEST, COMPACTION, UNKNOWN }
+    enum class Kind { TEXT, OPTIONS, ACTIVITY, SCREEN, DIGEST, COMPACTION, APP, UNKNOWN }
 
     @Serializable(with = MessageRoleSerializer::class)
-    enum class Role { BOT, USER }
+    enum class Role { BOT, USER, UNKNOWN }
+
+    /** Alignment only. Never use this projection for actions. */
+    val displayRole: Role get() = if (role == Role.USER) Role.USER else Role.BOT
+    val validPublicationSource: Boolean get() = role == Role.BOT && (kind == Kind.TEXT || kind == Kind.APP)
 }
 
 object MessageKindSerializer : KSerializer<Message.Kind> {
@@ -256,6 +376,7 @@ object MessageKindSerializer : KSerializer<Message.Kind> {
 
     override fun deserialize(decoder: Decoder): Message.Kind = when (decoder.decodeString()) {
         "text" -> Message.Kind.TEXT
+        "app" -> Message.Kind.APP
         "options" -> Message.Kind.OPTIONS
         "activity" -> Message.Kind.ACTIVITY
         "screen" -> Message.Kind.SCREEN
@@ -274,7 +395,8 @@ object MessageRoleSerializer : KSerializer<Message.Role> {
 
     override fun deserialize(decoder: Decoder): Message.Role = when (decoder.decodeString()) {
         "user" -> Message.Role.USER
-        else -> Message.Role.BOT
+        "bot" -> Message.Role.BOT
+        else -> Message.Role.UNKNOWN
     }
 
     override fun serialize(encoder: Encoder, value: Message.Role) {
@@ -398,6 +520,22 @@ fun BotTask.bylineLabel(now: Long = System.currentTimeMillis()): String? =
         else -> openedByLabel
     }
 
+@Serializable(with = DraftGrantSerializer::class)
+enum class DraftGrant { ABSENT, VIEW, CHAT, EDIT }
+
+object DraftGrantSerializer : KSerializer<DraftGrant> {
+    override val descriptor = PrimitiveSerialDescriptor("DraftGrant", PrimitiveKind.STRING)
+    override fun deserialize(decoder: Decoder): DraftGrant =
+        when ((decoder as JsonDecoder).decodeJsonElement()) {
+            JsonPrimitive("chat") -> DraftGrant.CHAT
+            JsonPrimitive("edit") -> DraftGrant.EDIT
+            else -> DraftGrant.VIEW
+        }
+    override fun serialize(encoder: Encoder, value: DraftGrant) {
+        encoder.encodeString(if (value == DraftGrant.ABSENT) "view" else value.name.lowercase())
+    }
+}
+
 @Serializable
 data class Bot(
     val id: String,
@@ -441,7 +579,13 @@ data class Bot(
     val activeLeafId: String? = null,
     val hasMore: Boolean? = null,
     val projects: List<BotProject>? = null,
-)
+    val mainThreadId: String? = null,
+    // An absent field supports the original direct-owner host. JsonNull and unknown grants deny writes.
+    val yourAccess: DraftGrant = DraftGrant.ABSENT,
+) {
+    fun permitsDraftEdit(directOwner: Boolean): Boolean =
+        yourAccess == DraftGrant.CHAT || yourAccess == DraftGrant.EDIT || (directOwner && yourAccess == DraftGrant.ABSENT)
+}
 
 /** Project only task-local controls; the original fleet record stays profile-global. */
 fun Bot.forTask(requestedThreadId: String): Bot? {
@@ -877,6 +1021,18 @@ object ConnectedAppsRules {
     const val MAX_ACCOUNTS_PER_CONNECTOR = 5
     const val PRIMARY_ACCOUNT_LABEL = "Primary account"
 
+    private val toolkit = Regex("[A-Za-z0-9_-]{1,128}")
+    private val accountID = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
+    private val pendingStates = setOf("PENDING", "INITIALIZING", "INITIATED")
+
+    private fun pending(status: String?): Boolean = status != null && status.trim().uppercase() in pendingStates
+
+    internal fun changing(service: ConnectorStatus): Boolean =
+        service.pending == true || pending(service.status) || service.accounts.orEmpty().any { pending(it.status) }
+
+    internal fun validDisconnectTarget(slug: String, account: ConnectorAccount): Boolean =
+        toolkit.matches(slug) && accountID.matches(account.id) && account.status.isNotBlank() && !pending(account.status)
+
     val firstAccountAlias: String? = null
 
     fun additionalAccountAlias(input: String): String? =
@@ -896,6 +1052,7 @@ data class ConnectorCard(
     val blurb: String,
     val logo: String? = null,
     val domain: String? = null,
+    val categories: List<String>? = null,
 ) {
     val id: String get() = slug
 }
@@ -919,6 +1076,7 @@ data class ConnectorStatus(
     val pending: Boolean? = null,
     val status: String? = null,
     val accounts: List<ConnectorAccount>? = null,
+    val own: Boolean? = null,
 )
 
 @Serializable
@@ -935,7 +1093,32 @@ data class ConnectorStatuses(
     val services: Map<String, ConnectorStatus>,
 
     val credentialStore: String? = null,
+    val inventoryComplete: Boolean? = null,
+    val accountDisconnectScope: String? = null,
+    val ownApps: Boolean? = null,
 ) {
+    /** A personal app on older hosts could revoke the entire service even on the account route. */
+    private fun supportsDisconnect(slug: String, account: ConnectorAccount): Boolean =
+        configured && credentialStore == "ok" && inventoryComplete == true &&
+            accountDisconnectScope == "account-v1" && ownApps != true && services.values.none { it.own == true } &&
+            ConnectedAppsRules.validDisconnectTarget(slug, account)
+
+    fun permitsDisconnect(slug: String, account: ConnectorAccount): Boolean {
+        if (!supportsDisconnect(slug, account)) return false
+        val service = services[slug] ?: return false
+        if (ConnectedAppsRules.changing(service) || service.accounts?.singleOrNull { it.id == account.id } != account) return false
+        return services.none { (other, state) -> other != slug && state.accounts?.any { it.id == account.id } == true }
+    }
+
+    /** A receipt alone cannot confirm that the account is gone from a still-authoritative inventory. */
+    fun confirmsDisconnect(slug: String, account: ConnectorAccount): Boolean {
+        if (!supportsDisconnect(slug, account) ||
+            services.values.any { service -> service.accounts?.any { it.id == account.id } == true }) return false
+        val service = services[slug] ?: return true
+        val rows = service.accounts ?: return false
+        return !ConnectedAppsRules.changing(service) && service.connected == rows.any { it.isActive }
+    }
+
     /** `credentialStore: "unavailable"` means the connected-account inventory is unknown, even if `services` is empty. */
     val isAuthoritative: Boolean
         get() = credentialStore != "unavailable"
@@ -1159,6 +1342,24 @@ data class RoutineRun(
     val seenAt: Double? = null,
 )
 
+enum class RoutineRunAction(val wire: String) {
+    CANCEL("cancel"), SEEN("seen");
+
+    fun permits(run: RoutineRun): Boolean = when (this) {
+        CANCEL -> run.status in listOf("queued", "running", "waiting")
+        SEEN -> run.status in listOf("failed", "missed") && (run.seenAt ?: 0.0) == 0.0
+    }
+
+    fun acknowledged(run: RoutineRun): Boolean = when (this) {
+        CANCEL -> run.status == "cancelled"
+        SEEN -> (run.seenAt ?: 0.0) > 0.0
+    }
+}
+
+fun RoutineRun.sameReceipt(other: RoutineRun): Boolean =
+    id == other.id && routineId == other.routineId && botId == other.botId &&
+        scheduledFor == other.scheduledFor && createdAt == other.createdAt
+
 @Serializable
 data class RoutineInput(
     val name: String,
@@ -1233,6 +1434,14 @@ internal data class ActiveBranchResponse(val activeLeafId: String)
 
 @Serializable
 internal data class BotResponse(val bot: Bot)
+
+@Serializable
+internal data class ThreadFolderMoveReceipt(val task: Task, val bot: BotRef, val folderMove: Move? = null) {
+    // No default. An omitted key cannot prove an explicit unfile.
+    @Serializable data class Move(val botId: String, val threadId: String, val projectId: String?)
+    @Serializable data class Task(val threadId: String, val projectId: String? = null)
+    @Serializable data class BotRef(val id: String)
+}
 
 @Serializable
 internal data class RoomResponse(val group: Room)

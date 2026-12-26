@@ -9,9 +9,9 @@ export function nativeLive(historyGeneration) {
     const group = subscribers.get(owner);
     if (group) group.revision++;
   }
-  function startTurn(owner, thread, id, controller, instance, generation) {
+  function startTurn(owner, thread, id, controller, instance, generation, sender, sessionHash) {
     const active = turns.get(owner) ?? new Map();
-    const turn = { id, instance, controller, generation, text:"" };
+    const turn = { id, instance, controller, generation, text:"",sender,sessionHash };
     turns.set(owner,active);
     active.set(thread,turn);
     changed(owner);
@@ -25,7 +25,7 @@ export function nativeLive(historyGeneration) {
       },
     };
   }
-  async function events(owner, res, authorize, preview) {
+  async function events(owner, res, authorize, preview, sessionHash) {
     if (res.destroyed) return;
     const group = subscribers.get(owner) ?? {count:0,revision:0};
     if (group.count >= 8) throw new Fault(429,"too_many_connections");
@@ -47,6 +47,7 @@ export function nativeLive(historyGeneration) {
       if (!active) return;
       const generation = historyGeneration(owner);
       const pending = [...active].filter(([thread,turn]) =>
+        (!turn.sender || (sessionHash && turn.sessionHash === sessionHash)) &&
         turn.generation === generation && !turn.controller.signal.aborted && turn.text.length > (offsets.get(thread) ?? 0));
       if (!pending.length) return;
 
@@ -59,7 +60,7 @@ export function nativeLive(historyGeneration) {
           if (turn.generation !== historyGeneration(owner) || turn.controller.signal.aborted || active.get(thread) !== turn) continue;
           const offset = offsets.get(thread) ?? 0;
           const delta = turn.text.slice(offset);
-          write({kind:"runtime",event:{type:"content.delta",threadId:thread,mobileTurnId:turn.id,streamKind:"assistant_text",delta}});
+          write({kind:"runtime",event:{type:"content.delta",threadId:thread,mobileTurnId:turn.id,streamKind:"assistant_text",delta,...(turn.sender?{from:turn.sender}:{})}});
           offsets.set(thread,turn.text.length);
         }
       } catch { close(); }

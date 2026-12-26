@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_connect_title">اتصال برنامه یا افزونه</string>
+    <string name="mobile_connect_app_id">شناسه برنامه</string>
+    <string name="mobile_connect_company_code">کد شرکت</string>
+    <string name="mobile_connect_access_code">کد اتصال</string>
+    <string name="mobile_connect_test">آزمایش اتصال</string>
+    <string name="mobile_connect_disclosure">کدها یک بار برای تأیید دسترسی به MISA ارسال می‌شوند. کدها و توکن‌ها ذخیره نمی‌شوند.</string>
+    <string name="mobile_connect_verified">دسترسی تأیید شد. چیزی ذخیره نشد.</string>
+    <string name="mobile_connect_failed">تأیید دسترسی ممکن نبود. کدها را بررسی و دوباره تلاش کنید.</string>
+    <string name="mobile_connect_productivity">بهره‌وری</string>
+    <string name="mobile_connect_developer_tools">ابزارهای توسعه‌دهنده</string>
+    <string name="mobile_connect_communication">ارتباطات</string>
+    <string name="mobile_connect_files">فایل‌ها</string>
+    <string name="mobile_connect_sales_and_crm">فروش و CRM</string>
+    <string name="mobile_connect_design">طراحی</string>
+    <string name="mobile_connect_social">شبکه‌های اجتماعی</string>
+    <string name="mobile_connect_marketing">بازاریابی</string>
+    <string name="mobile_connect_analytics">تحلیل</string>
+    <string name="mobile_connect_automation">اتوماسیون</string>
+    <string name="mobile_connect_other_apps">دیگر</string>
+    <string name="mobile_connect_finance">امور مالی</string>
+    <string name="mobile_connect_computer_only">فقط در رایانه</string>
+    <string name="mobile_connect_needs_pairing">نیاز به جفت‌سازی</string>
+    <string name="mobile_connect_not_connected">متصل نیست</string>
+    <string name="mobile_connect_connect_to_your_computer">اتصال به رایانهٔ خود</string>
+</resources>

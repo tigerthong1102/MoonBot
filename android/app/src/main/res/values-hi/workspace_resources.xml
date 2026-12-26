@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">कार्यक्षेत्र के संसाधन</string>
+    <string name="workspace_resource_skills">कौशल</string>
+    <string name="workspace_resource_enabled">सक्षम</string>
+    <string name="workspace_resource_disabled">अक्षम</string>
+    <string name="workspace_resource_loading">लोड हो रहा है…</string>
+    <string name="workspace_resource_unavailable">लोड नहीं हो सका</string>
+    <string name="workspace_resource_no_skills">कोई कौशल नहीं</string>
+    <string name="workspace_resource_memory">मेमोरी</string>
+    <string name="workspace_resource_vault">सुरक्षित तिजोरी</string>
+    <string name="workspace_resource_files_help">इस डिवाइस पर चैट अटैचमेंट इस्तेमाल करें। कार्यक्षेत्र की फ़ाइलें जुड़े हुए कंप्यूटर पर प्रबंधित करें।</string>
+    <string name="workspace_resource_line_count">पंक्तियाँ: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">बाइट: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">सहेजे गए सीक्रेट: %1$d</string>
+    <string name="workspace_resource_login_count">सहेजे गए लॉगिन: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

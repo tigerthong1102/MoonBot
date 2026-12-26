@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">Календар розкладу</string>
+    <string name="routine_calendar_timezone">Часовий пояс пристрою на момент відкриття</string>
+    <string name="routine_calendar_explanation">Показано лише записи фактичних запусків і наступний запуск, повідомлений хостом. Подальші повторювані запуски не прогнозуються.</string>
+    <string name="routine_calendar_refresh">Оновити календар</string>
+    <string name="routine_calendar_unavailable">Календар недоступний. Підключіться до спареного робочого простору й оновіть.</string>
+    <string name="routine_calendar_snapshot">Знімок прочитано</string>
+    <string name="routine_calendar_truncated">Деякі записи календаря не відображаються.</string>
+    <string name="routine_calendar_empty">Немає повідомлених записів</string>
+    <string name="routine_calendar_reported_next">Повідомлений наступний запуск</string>
+    <string name="routine_calendar_manual">Запис ручного запуску</string>
+    <string name="routine_calendar_receipt">Запис запуску</string>
+    <string name="routine_calendar_view">Перегляд розкладу</string>
+    <string name="routine_calendar_week">Тиждень</string>
+    <string name="routine_calendar_day">День</string>
+    <string name="routine_calendar_previous">Попередні дати</string>
+    <string name="routine_calendar_next">Наступні дати</string>
+    <string name="routine_calendar_today">Сьогодні</string>
+    <string name="routine_calendar_queued">У черзі</string>
+    <string name="routine_calendar_unknown">Невідомо</string>
+</resources>

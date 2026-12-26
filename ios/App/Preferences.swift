@@ -8,6 +8,7 @@ enum PrefKey {
     static let islandSeen = "companion.prefs.islandSeen"
     static let activityDetail = "companion.prefs.activityDetail"
     static let quickReplies = "companion.prefs.quickReplies"
+    static let appearance = "companion.prefs.appearance"
     static let language = "companion.prefs.language"
 }
 

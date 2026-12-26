@@ -8,6 +8,7 @@ import {
   MemoryStoreError,
   deleteMemoryDoc,
   memoryCapacity,
+  memoryIndexCapacity,
   memoryOverview,
   openMemoryLocation,
   parseMemoryPath,
@@ -25,11 +26,12 @@ import {
 } from "../memory-journal.ts";
 import { upkeepEnabled, type MemoryUpkeep } from "../memory-upkeep.ts";
 import { listLearnedFacts, removeLearned } from "../profile-learned.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface BotMemoryRouteDeps {
-  bot(id: string): { id: string; memoryUpkeep?: boolean } | null | undefined;
+  bot(id: string): { id: string; hidden?: boolean; memoryUpkeep?: boolean } | null | undefined;
+  visibleSummaryBot(auth: RequestAuth, botId: string): boolean;
   taskByThread(botId: string, threadId: string): { title?: string } | undefined;
   upkeep: Pick<MemoryUpkeep, "status" | "tidy">;
   /** The caller's About me: the server's profile's, or on a Team Cloud the signed-in person's own. */
@@ -118,7 +120,9 @@ export function createBotMemoryRoutes(deps: BotMemoryRouteDeps): RouteHandler {
     if (m && method === "GET") {
       if (!deps.bot(m[1])) return json(res, 404, { error: "no such bot" });
       try {
-        const overview = memoryOverview(m[1]);
+        // Unlike the numeric capacity recovery, this route also reads raw text below.
+        // Require a regular index (or a genuinely absent one) before that separate read.
+        const overview = memoryOverview(m[1], { requireRegularIndex: true });
         // `text` and `truncated` stay one release for clients of the old whole-file shape.
         await deps.lendingReview?.ready?.(m[1]);
         const review = deps.lendingReview?.needed(m[1]);
@@ -143,11 +147,16 @@ export function createBotMemoryRoutes(deps: BotMemoryRouteDeps): RouteHandler {
         return replyMemoryError(res, error);
       }
     }
-    m = path.match(/^\/api\/bots\/([\w-]+)\/memory\/capacity$/);
+    m = path.match(/^\/api\/bots\/([\w-]+)\/memory\/(capacity|capacity-summary)$/);
     if (m && method === "GET") {
-      if (!deps.bot(m[1])) return json(res, 404, { error: "no such bot" });
+      // Existing owner/admin policy applies to both desktop capacity and the bounded phone summary.
+      if (!ownerOrAdmin(auth)) return json(res, 403, { error: "forbidden" });
+      const bot = deps.bot(m[1]);
+      const bounded = m[2] === "capacity-summary";
+      if (!bot || (bounded && (bot.hidden === true || !deps.visibleSummaryBot(auth, bot.id)))) return json(res, 404, { error: "no such bot" });
       try {
-        const { hash: _hash, ...index } = memoryOverview(m[1]).index;
+        const { hash: _hash, ...index } = memoryIndexCapacity(bot.id, { bounded });
+        res.setHeader("cache-control", "private, no-store");
         return json(res, 200, { index });
       } catch (error) {
         return replyMemoryError(res, error);

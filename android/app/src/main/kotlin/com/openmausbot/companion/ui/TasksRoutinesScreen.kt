@@ -66,6 +66,9 @@ import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.NotificationTarget
 import com.openmausbot.companion.core.Routine
 import com.openmausbot.companion.core.RoutineRun
+import com.openmausbot.companion.core.RoutineRunAction
+import com.openmausbot.companion.core.Session
+import com.openmausbot.companion.core.sameReceipt
 import kotlinx.coroutines.launch
 
 @Composable
@@ -123,6 +126,8 @@ internal fun TasksRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit)
     key(selected.id) { HostRoutinesScreen(onBack, onOpenChat) }
 }
 
+private data class RoutineReceiptRequest(val run: RoutineRun, val action: RoutineRunAction, val scope: Session.RoutineRunScope)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
@@ -130,6 +135,20 @@ private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
     val state by session.state.collectAsState()
     val scope = rememberCoroutineScope()
     val connectionId = remember { session.connection.value?.id }
+    var showingCalendar by remember(connectionId) { mutableStateOf(false) }
+    if (showingCalendar) {
+        key(connectionId) { RoutineCalendarScreen { showingCalendar = false } }
+        return
+    }
+    val status by session.status.collectAsState()
+    val clientEpoch by session.clientEpoch.collectAsState()
+    val streamEpoch by session.routineRunStreamEpoch.collectAsState()
+    val liveReceiptScope = remember(status, clientEpoch, streamEpoch, connectionId) { session.routineRunScope() }
+    val uncertainReceipt = stringResource(R.string.routine_receipt_uncertain)
+    var receiptScope by remember { mutableStateOf<Session.RoutineRunScope?>(null) }
+    var runConfirmation by remember { mutableStateOf<RoutineReceiptRequest?>(null) }
+    var busyReceipt by remember { mutableStateOf<RoutineReceiptRequest?>(null) }
+    var reloadRevision by remember { mutableStateOf(0L) }
 
     var routines by remember { mutableStateOf<List<Routine>>(emptyList()) }
     var runs by remember { mutableStateOf<List<RoutineRun>>(emptyList()) }
@@ -141,14 +160,64 @@ private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
     var deleting by remember { mutableStateOf<Routine?>(null) }
 
     suspend fun reload() {
+        if (connectionId == null || session.connection.value?.id != connectionId) { loading = false; return }
+        val origin = session.routineRunScope()
+        val epoch = session.clientEpoch.value
+        val revision = ++reloadRevision
         loading = true
         val loaded = session.loadRoutines()
+        if (session.connection.value?.id != connectionId || session.clientEpoch.value != epoch ||
+            session.routineRunScope() != origin || reloadRevision != revision) return
         routines = RoutineRules.sorted(loaded.routines)
         runs = loaded.runs
+        receiptScope = origin
         loading = false
     }
 
-    LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(liveReceiptScope) {
+        if (receiptScope != liveReceiptScope) {
+            receiptScope = null
+            runConfirmation = null
+            busyReceipt = null
+            runs = emptyList()
+        }
+        reload()
+    }
+
+    val canManageReceipts = receiptScope != null && receiptScope == liveReceiptScope && !loading && busyReceipt == null
+
+    fun performReceipt(request: RoutineReceiptRequest) {
+        if (loading || busyReceipt != null || receiptScope != request.scope ||
+            session.routineRunScope() != request.scope ||
+            runs.none { it.sameReceipt(request.run) && request.action.permits(it) }) return
+        busyReceipt = request
+        scope.launch {
+            try {
+                val changed = session.changeRoutineRun(request.run, request.action, request.scope)
+                if (busyReceipt != request || receiptScope != request.scope || session.routineRunScope() != request.scope) return@launch
+                if (changed != null) {
+                    runs = runs.map { if (it.sameReceipt(changed)) changed else it }
+                    reload()
+                } else {
+                    receiptScope = null
+                    reloadRevision++
+                    loading = false
+                    if (session.actionError == null || session.actionError == "Could not confirm this action. Refresh and check the source before trying again.") {
+                        session.actionError = uncertainReceipt
+                    }
+                }
+            } finally {
+                if (busyReceipt == request && session.routineRunScope() == request.scope) busyReceipt = null
+            }
+        }
+    }
+
+    fun requestReceipt(run: RoutineRun, action: RoutineRunAction) {
+        val origin = receiptScope ?: return
+        if (!canManageReceipts || session.routineRunScope() != origin || !action.permits(run)) return
+        val request = RoutineReceiptRequest(run, action, origin)
+        if (action == RoutineRunAction.CANCEL) runConfirmation = request else performReceipt(request)
+    }
 
     val visibleRoutines = routines
     val showEmpty = !loading
@@ -189,6 +258,10 @@ private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
+                }
+
+                item(key = "schedule-calendar") {
+                    ActionRow(text = stringResource(R.string.routine_calendar_title), painter = R.drawable.ic_schedule, onClick = { showingCalendar = true })
                 }
 
                 item(key = "routines-header") {
@@ -246,6 +319,10 @@ private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
                         run = run,
                         connectionId = connectionId,
                         bot = state.bot(run.botId),
+                        canCancel = canManageReceipts && RoutineRunAction.CANCEL.permits(run),
+                        canMarkSeen = canManageReceipts && RoutineRunAction.SEEN.permits(run),
+                        onCancel = { requestReceipt(run, RoutineRunAction.CANCEL) },
+                        onMarkSeen = { requestReceipt(run, RoutineRunAction.SEEN) },
                         onOpenTask = { target ->
                             scope.launch {
                                 session.openNotification(target)?.let(onOpenChat)
@@ -271,6 +348,25 @@ private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
                 onDismiss = { editor = null },
             )
         }
+    }
+
+    runConfirmation?.let { request ->
+        AlertDialog(
+            onDismissRequest = { runConfirmation = null },
+            title = { Text(stringResource(R.string.routine_receipt_cancel_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(request.run.routineName)
+                    Text(stringResource(R.string.routine_receipt_cancel_message))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { runConfirmation = null; performReceipt(request) }) {
+                    Text(stringResource(R.string.routine_receipt_cancel), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { runConfirmation = null }) { Text(stringResource(R.string.ui_cancel)) } },
+        )
     }
 
     deleting?.let { routine ->
@@ -454,6 +550,10 @@ private fun RoutineRunRow(
     run: RoutineRun,
     connectionId: String?,
     bot: Bot?,
+    canCancel: Boolean,
+    canMarkSeen: Boolean,
+    onCancel: () -> Unit,
+    onMarkSeen: () -> Unit,
     onOpenTask: (NotificationTarget) -> Unit,
 ) {
     var expanded by remember(run.id) { mutableStateOf(false) }
@@ -522,6 +622,8 @@ private fun RoutineRunRow(
                         color = attentionTint,
                     )
                 }
+                if (canCancel) ActionRow(text = stringResource(R.string.routine_receipt_cancel), icon = Icons.Filled.Clear, destructive = true, onClick = onCancel)
+                if (canMarkSeen) ActionRow(text = stringResource(R.string.routine_receipt_seen), icon = Icons.Filled.CheckCircle, onClick = onMarkSeen)
                 NotificationTarget.from(run.botId, run.threadId, connectionId)?.let { target ->
                     ActionRow(
                         text = stringResource(R.string.ui_open_thread),

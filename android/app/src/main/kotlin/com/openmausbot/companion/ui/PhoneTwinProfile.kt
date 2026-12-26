@@ -9,7 +9,7 @@ import com.openmausbot.companion.R
 import com.openmausbot.companion.storage.PhoneTwinChat
 
 @Composable
-internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () -> Unit, clear: () -> Unit, changed: () -> Unit, deleted: () -> Unit) {
+internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () -> Unit, clear: () -> Unit, changed: () -> Unit, canAccess: () -> Boolean, deleted: () -> Unit) {
     val resolver = LocalContext.current.contentResolver
     var expanded by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
@@ -17,10 +17,12 @@ internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () ->
     var name by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(store, pending) {
+        if (!canAccess()) return@LaunchedEffect
         try { current = store.profile(); name = current.name } catch (_: Exception) { failed = true }
         if (pending != null) expanded = true
     }
     fun save(value: String, pause: Boolean) {
+        if (!canAccess()) return
         try { store.saveProfile(value, pause); current = store.profile(); name = current.name; failed = false; changed() }
         catch (_: Exception) { failed = true }
     }
@@ -37,11 +39,13 @@ internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () ->
     }
     Text(stringResource(R.string.twin_profile_export_help))
     if (pending == null) {
-        Button(enabled = !current.paused, onClick = choose) { Text(stringResource(R.string.twin_profile_export)) }
+        Button(enabled = !current.paused, onClick = { if (canAccess()) choose() }) { Text(stringResource(R.string.twin_profile_export)) }
     } else {
         Button(enabled = !current.paused, onClick = {
+            if (!canAccess()) return@Button
             try {
                 val bytes = store.exportLessons().toByteArray(Charsets.UTF_8)
+                if (!canAccess()) return@Button
                 val stream = resolver.openOutputStream(pending, "wt") ?: error("Unavailable destination")
                 stream.use { it.write(bytes) }
                 clear(); failed = false
@@ -53,6 +57,7 @@ internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () ->
     if (delete) AlertDialog(onDismissRequest = { delete = false },
         text = { Text(stringResource(R.string.twin_profile_delete_question)) },
         confirmButton = { TextButton(onClick = {
+            if (!canAccess()) return@TextButton
             try { store.deleteTwin(); delete = false; deleted() } catch (_: Exception) { failed = true }
         }) { Text(stringResource(R.string.twin_profile_delete)) } },
         dismissButton = { TextButton(onClick = { delete = false }) { Text(stringResource(R.string.twin_profile_cancel)) } })

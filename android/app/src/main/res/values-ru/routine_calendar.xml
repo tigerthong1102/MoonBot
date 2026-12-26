@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">Календарь расписания</string>
+    <string name="routine_calendar_timezone">Часовой пояс устройства при открытии</string>
+    <string name="routine_calendar_explanation">Показаны только записи фактических запусков и следующий запуск, сообщённый хостом. Последующие повторяющиеся запуски не прогнозируются.</string>
+    <string name="routine_calendar_refresh">Обновить календарь</string>
+    <string name="routine_calendar_unavailable">Календарь недоступен. Подключитесь к сопряжённому рабочему пространству и обновите.</string>
+    <string name="routine_calendar_snapshot">Снимок прочитан</string>
+    <string name="routine_calendar_truncated">Некоторые записи календаря не показаны.</string>
+    <string name="routine_calendar_empty">Нет сообщённых записей</string>
+    <string name="routine_calendar_reported_next">Сообщённый следующий запуск</string>
+    <string name="routine_calendar_manual">Запись ручного запуска</string>
+    <string name="routine_calendar_receipt">Запись запуска</string>
+    <string name="routine_calendar_view">Вид расписания</string>
+    <string name="routine_calendar_week">Неделя</string>
+    <string name="routine_calendar_day">День</string>
+    <string name="routine_calendar_previous">Прошедшие даты</string>
+    <string name="routine_calendar_next">Предстоящие даты</string>
+    <string name="routine_calendar_today">Сегодня</string>
+    <string name="routine_calendar_queued">В очереди</string>
+    <string name="routine_calendar_unknown">Неизвестно</string>
+</resources>

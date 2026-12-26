@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">Perusahaan saya</string>
+    <string name="company_index_note">Daftar perusahaan hanya-baca. Tidak ada pekerjaan perusahaan yang dimulai di sini.</string>
+    <string name="company_index_unavailable">Daftar tidak dapat dimuat. Periksa akun atau muat ulang.</string>
+    <string name="company_index_review_only">Akses hanya untuk peninjauan.</string>
+    <string name="company_index_empty">Anda belum memiliki perusahaan.</string>
+    <string name="company_index_refresh">Muat ulang daftar</string>
+    <string name="company_index_close">Tutup</string>
+</resources>

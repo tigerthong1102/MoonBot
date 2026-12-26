@@ -42,6 +42,8 @@ targets:
       - path: ../shared/localization/ken-investment.json
       - path: AppShared
       - path: Shared
+      - path: ../cloudflare/browser-app/featured-apps.json
+        buildPhase: resources
       - path: ../shared/discovery
         type: folder
         buildPhase: resources

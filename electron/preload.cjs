@@ -4,8 +4,11 @@ const { contextBridge, ipcRenderer, webFrame, webUtils } = require("electron");
 
 function listen(channel, handler) {
   ipcRenderer.on(channel, handler);
-  return () => ipcRenderer.removeListener(channel, handler);
+  return () => { ipcRenderer.removeListener(channel, handler); };
 }
+
+// Signal-only subscriptions never forward the Electron event or any payload to the page.
+const subscribeToSignal = channel => callback => listen(channel, () => callback());
 
 // Sandboxed preloads get Electron's restricted `require`, which cannot load sibling CommonJS files.
 const desktopRemoteClient = process.argv.includes("--openmausbot-remote-client");
@@ -202,6 +205,7 @@ ipcRenderer.on("twin:review-focus", (_event, open) => {
   twinReviewFocusUntil = open === true ? Infinity : performance.now() + 1000;
 });
 const bridge = {
+  ...(isLocalPage ? { onPageReviewInvalidated: subscribeToSignal("page-review:invalidated") } : {}),
   isReturningFromTwinReview: () => performance.now() < twinReviewFocusUntil,
   platform: process.platform,
   ...(personalAccountEnabled ? {
@@ -231,9 +235,7 @@ const bridge = {
         }
         return () => { if (accountPromptListener === callback) accountPromptListener = null; };
       },
-      onChange: callback => {
-        return listen("personal-account:changed", () => callback());
-      },
+      onChange: subscribeToSignal("personal-account:changed"),
     },
   } : {}),
   ...(inboxEnabled ? {
@@ -590,7 +592,8 @@ const bridge = {
   },
 
   updater: {
-    check: () => ipcRenderer.invoke("update:check"),
+    check: () => navigator.userActivation?.isActive === true
+      ? ipcRenderer.invoke("update:check") : Promise.reject(new Error("Choose Check for updates.")),
     install: () => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("update:install") : Promise.reject(new Error("Choose Restart to update.")),
     setAutomatic: (on) => isLocalPage || navigator.userActivation?.isActive === true
@@ -769,9 +772,7 @@ const bridge = {
     retry: () => ipcRenderer.invoke("place-move:retry"),
     seen: botId => ipcRenderer.invoke("place-move:seen", String(botId)),
     open: key => ipcRenderer.invoke("place-move:open", String(key)),
-    onChanged: cb => {
-      return listen("place-move:changed", () => cb());
-    },
+    onChanged: subscribeToSignal("place-move:changed"),
   } : undefined,
   // This computer's page and My Cloud's own page (main refuses any other): the other one's bots, listed beside this one's.
   placesTogether: process.argv.includes("--omb-company-desktop=1") ? {
@@ -788,9 +789,7 @@ const bridge = {
     openInPlace: (botId, fresh, key) => (isLocalPage ? ipcRenderer.invoke("places-together:open-in-place", ...(typeof key === "string" && key !== "cloud" ? [key] : []), String(botId), fresh === true) : Promise.resolve({ ok: false })),
     // Where the person dragged bots in the one list: main keeps it beside the switch, and checks every entry.
     arrange: entries => ipcRenderer.invoke("places-together:arrange", Array.isArray(entries) ? entries.slice(0, 2000) : []),
-    onChanged: cb => {
-      return listen("places-together:changed", () => cb());
-    },
+    onChanged: subscribeToSignal("places-together:changed"),
     // The notice of the default was drawn on this page, and the person closed it (main answers this computer's page only).
     noticeShown: () => ipcRenderer.invoke("places-together:notice-shown"),
     noticeDone: () => ipcRenderer.invoke("places-together:notice-done"),
@@ -814,9 +813,7 @@ const bridge = {
     state: () => ipcRenderer.invoke("two-places:state"),
     accept: key => ipcRenderer.invoke("two-places:accept", String(key)),
     dismiss: key => ipcRenderer.invoke("two-places:dismiss", String(key)),
-    onChanged: cb => {
-      return listen("two-places:changed", () => cb());
-    },
+    onChanged: subscribeToSignal("two-places:changed"),
   },
   // Who is signed in on this device: this app's own pages only (main checks the sender). No token ever comes through here.
   accounts: process.argv.includes("--omb-company-desktop=1") ? {
@@ -830,12 +827,8 @@ const bridge = {
     addCancel: () => ipcRenderer.invoke("accounts:add-cancel"),
     sheetPending: () => ipcRenderer.invoke("accounts:sheet-pending"),
     sheetClosed: () => ipcRenderer.invoke("accounts:sheet-closed"),
-    onChanged: cb => {
-      return listen("accounts:changed", () => cb());
-    },
-    onOpenSheet: cb => {
-      return listen("accounts:open-sheet", () => cb());
-    },
+    onChanged: subscribeToSignal("accounts:changed"),
+    onOpenSheet: subscribeToSignal("accounts:open-sheet"),
   } : undefined,
   // Any place's page: opens the accounts sheet on the rail's page, from the person's click. The page learns nothing of them.
   accountSheet: process.argv.includes("--omb-company-desktop=1") ? {

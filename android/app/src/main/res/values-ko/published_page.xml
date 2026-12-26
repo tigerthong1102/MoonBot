@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">게시된 페이지</string>
+    <string name="published_page_private">나만</string>
+    <string name="published_page_public">링크가 있는 모든 사람</string>
+    <string name="published_page_pending">게시 여부가 확인되지 않음</string>
+    <string name="published_page_removed">게시가 취소됨</string>
+    <string name="published_page_limit">페이지 수 한도에 도달함</string>
+    <string name="published_page_unavailable">링크를 사용할 수 없음</string>
+    <string name="published_page_copy">링크 복사</string>
+    <string name="published_page_open">열기</string>
+    <string name="published_page_copied">복사됨</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">Ứng dụng và website</string>
+    <string name="apps_dashboard_saved">Ứng dụng đã lưu</string>
+    <string name="apps_dashboard_published">Đã xuất bản</string>
+    <string name="apps_dashboard_empty_local">Chưa có ứng dụng đã lưu</string>
+    <string name="apps_dashboard_empty_sites">Chưa có nội dung được xuất bản</string>
+    <string name="apps_dashboard_error">Không thể tải ứng dụng</string>
+    <string name="apps_dashboard_use_on_computer">Sử dụng ứng dụng đã lưu trên máy tính của bạn</string>
+    <string name="apps_dashboard_open_website">Mở website</string>
+    <string name="apps_dashboard_open_on_computer">Mở trên máy tính của bạn</string>
+    <string name="apps_dashboard_taken_down">Đã gỡ xuống</string>
+    <string name="apps_dashboard_not_live">Chưa trực tuyến</string>
+    <string name="apps_dashboard_refresh">Làm mới</string>
+    <string name="apps_dashboard_saved_item">Ứng dụng đã lưu</string>
+    <string name="apps_dashboard_published_item">Website đã xuất bản</string>
+</resources>

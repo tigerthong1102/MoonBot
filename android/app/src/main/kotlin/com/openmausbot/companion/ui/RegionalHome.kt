@@ -1,0 +1,212 @@
+package com.openmausbot.companion.ui
+
+import android.content.Context
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import androidx.core.app.LocaleManagerCompat
+import com.openmausbot.companion.R
+import java.util.Locale
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+internal data class House(val region: String, val id: String, val name: String, val vector: JSONObject)
+
+internal class HomeCatalog(source: String) {
+    val regions: Map<String, List<House>>
+    init {
+        val root = JSONObject(source)
+        require(root.getInt("version") == 2 && root.getInt("viewBox") == 32 && root.getString("defaultRegion") == "001")
+        val designs = root.getJSONArray("designs")
+        val houses = List(designs.length()) {
+            val design = designs.getJSONObject(it)
+            val region = design.getString("region")
+            House(region, region + ":" + design.getString("variant"), design.getString("name"), design)
+        }
+        regions = houses.groupBy { it.region }
+        require(regions.size == 70 && regions["001"]?.size == 1 && houses.map { it.id }.toSet().size == 208)
+        require(regions.all { (code, options) -> code == "001" || options.size == 3 })
+    }
+
+    fun select(region: String, style: String, seed: String): House {
+        val choices = regions[region.uppercase(Locale.ROOT)] ?: regions.getValue("001")
+        choices.firstOrNull { it.id == style }?.let { return it }
+        val hash = (seed + ":" + choices.first().region).encodeToByteArray()
+            .fold(14695981039346656037uL) { n, b -> (n xor b.toUByte().toULong()) * 1099511628211uL }
+        return choices[(hash % choices.size.toULong()).toInt()]
+    }
+}
+
+internal class HomePreferences(
+    private val context: Context,
+    private val readRegion: (Context) -> String = { LocaleManagerCompat.getSystemLocales(it)[0]?.country.orEmpty() },
+) {
+    companion object { const val NAME = "homeIcon" }
+
+    private val prefs = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+    val seed = prefs.getString("seed", null) ?: UUID.randomUUID().toString().also {
+        prefs.edit().putString("seed", it).apply()
+    }
+    var region by mutableStateOf(prefs.getString("region", "").orEmpty())
+        private set
+    var style by mutableStateOf(prefs.getString("style", "").orEmpty())
+        private set
+    var catalog by mutableStateOf<HomeCatalog?>(null)
+        private set
+
+    suspend fun prepare() {
+        catalog = withContext(Dispatchers.IO) {
+            context.assets.open("RegionalHomeCatalog.json").bufferedReader().use { HomeCatalog(it.readText()) }
+        }
+    }
+
+    fun choose(code: String, variant: String = "") {
+        region = code
+        style = variant
+        prefs.edit().putString("region", code).putString("style", variant).apply()
+    }
+
+    // App-specific language can have no region or name a different country. Only use it for display.
+    @Composable fun deviceRegion(): String = remember(LocalConfiguration.current) { readRegion(context) }
+
+    @Composable fun selected(): House? {
+        val device = deviceRegion()
+        return catalog?.select(region.ifBlank { device }, style, seed)
+    }
+}
+
+private fun roundStroke(width: Float) = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+@Composable
+internal fun HouseIcon(house: House) {
+    val dark = appearanceDarkTheme()
+    val (stroke, paths) = remember(house, dark) {
+        val palette = house.vector.getJSONObject("colors").getJSONObject(if (dark) "dark" else "light")
+        // Three RGB bytes in the shared artwork are encoded as sRGB hex pairs.
+        fun color(role: String) = Color(0xff000000.toInt() or palette.getString(role).toInt(16))
+        val layers = house.vector.getJSONArray("paths")
+        color("stroke") to List(layers.length()) {
+            val layer = layers.getJSONObject(it)
+            val role = layer.getString("role")
+            val path = PathParser().parsePathString(layer.getString("path")).toPath()
+            when (role) {
+                "line" -> Triple(path, null, roundStroke(1.2f))
+                "trim" -> Triple(path, color("wall"), roundStroke(1.3f))
+                else -> Triple(path, color(role), roundStroke(1.65f))
+            }
+        }
+    }
+    Canvas(Modifier.size(28.dp)) {
+        scale(size.minDimension / 32f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+            paths.forEach { (path, fill, outline) ->
+                if (fill != null) drawPath(path, fill)
+                drawPath(path, stroke, style = outline)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ConnectMark() {
+    val path = remember {
+        PathParser().parsePathString("M 13 22 L 10 25 Q 6 29 3 25 Q 0 22 4 18 L 10 12 Q 14 8 18 12 M 19 10 L 22 7 Q 26 3 29 7 Q 32 10 28 14 L 22 20 Q 18 24 14 20 M 11 21 L 21 11").toPath()
+    }
+    val tint = LocalContentColor.current
+    Canvas(Modifier.size(28.dp)) {
+        scale(size.minDimension / 32f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+            drawPath(path, tint, style = roundStroke(2.6f))
+        }
+    }
+}
+
+@Composable
+private fun HouseOption(label: String, house: House, selected: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HouseIcon(house)
+        Text(label, Modifier.weight(1f))
+        RadioButton(selected, onClick = null)
+    }
+}
+
+@Composable
+internal fun HomeIconSettings(prefs: HomePreferences) {
+    val catalog = prefs.catalog ?: return
+    val selected = prefs.selected() ?: return
+    val locale = LocalConfiguration.current.locales[0]
+    val description = if (selected.region == "001") {
+        stringResource(R.string.hub_home_neutral)
+    } else {
+        val name = Locale.Builder().setRegion(selected.region).build().getDisplayCountry(locale)
+        name + " · " + selected.name
+    }
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = true }, modifier = Modifier.semantics { stateDescription = description }) {
+        HouseIcon(selected)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.hub_home_icon))
+    }
+    if (!open) return
+    val device = prefs.deviceRegion()
+    val options = remember(catalog, locale) {
+        catalog.regions.keys.filter { it != "001" }.associateWith {
+            Locale.Builder().setRegion(it).build().getDisplayCountry(locale)
+        }.toList().sortedBy { it.second }
+    }
+    var query by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = { open = false },
+        title = { Text(stringResource(R.string.hub_home_icon)) },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.ok)) } },
+        text = {
+            LazyColumn(Modifier.selectableGroup()) {
+                item {
+                    Text(stringResource(R.string.hub_home_local))
+                    if (selected.region != "001") {
+                        Text(stringResource(R.string.hub_home_style), style = MaterialTheme.typography.titleSmall)
+                        Column(Modifier.selectableGroup()) {
+                            HouseOption(stringResource(R.string.hub_home_auto_style),
+                                catalog.select(selected.region, "", prefs.seed), prefs.style != selected.id) { prefs.choose(prefs.region) }
+                            catalog.regions.getValue(selected.region).forEach { house ->
+                                HouseOption(house.name, house, prefs.style == house.id) { prefs.choose(prefs.region, house.id) }
+                            }
+                        }
+                    }
+                    OutlinedTextField(query, { query = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.hub_home_region)) })
+                    HouseOption(stringResource(R.string.share_automatic), catalog.select(device, "", prefs.seed),
+                        prefs.region.isEmpty()) { prefs.choose("") }
+                    HouseOption(stringResource(R.string.hub_home_neutral), catalog.select("001", "", prefs.seed),
+                        prefs.region == "001") { prefs.choose("001") }
+                }
+                items(options.filter { (code, name) ->
+                    code.contains(query.trim(), true) || name.contains(query.trim(), true)
+                }, key = { it.first }) { (code, name) ->
+                    HouseOption(name, catalog.select(code, "", prefs.seed), prefs.region == code) {
+                        prefs.choose(code)
+                        query = ""
+                    }
+                }
+            }
+        })
+}

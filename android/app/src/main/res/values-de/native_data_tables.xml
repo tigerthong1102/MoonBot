@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">Datentabellen</string>
+    <string name="native_data_scope">Schreibgeschützte Vorschau der auf diesem Computer gespeicherten Tabellen.</string>
+    <string name="native_data_changed">Verbindung geändert. Öffne die Datentabellen erneut.</string>
+    <string name="native_data_unavailable">Datentabellen nicht verfügbar. Warte, bis die Datenverarbeitung am Computer ruht, und aktualisiere dann.</string>
+    <string name="native_data_refresh">Aktualisieren</string>
+    <string name="native_data_back">Zur Tabellenliste</string>
+    <string name="native_data_partial">Einige Spalten oder Tabellen werden nicht angezeigt.</string>
+    <string name="native_data_no_rows">Keine Vorschauzeilen.</string>
+    <string name="native_data_omitted">Nicht angezeigt</string>
+    <string name="native_data_null">Leerer Wert</string>
+    <string name="native_data_more_rows">Weitere Zeilen sind in dieser Vorschau nicht enthalten.</string>
+    <string name="native_data_empty">Keine gespeicherten Tabellen.</string>
+    <string name="native_data_type_text">Text</string>
+    <string name="native_data_type_integer">Ganzzahl</string>
+    <string name="native_data_type_decimal">Dezimalzahl</string>
+    <string name="native_data_type_number">Zahl</string>
+    <string name="native_data_type_boolean">Wahr/Falsch</string>
+    <string name="native_data_type_date">Datum</string>
+    <string name="native_data_type_datetime">Datum und Uhrzeit</string>
+</resources>

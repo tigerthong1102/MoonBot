@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">请求在 Mac 上审核</string>
+    <string name="page_review_note">检查页面版本和受众。分享是在 Mac 上的独立操作。</string>
+    <string name="page_review_owner">仅自己</string>
+    <string name="page_review_public">公开链接</string>
+    <string name="page_review_version">版本 %1$d</string>
+    <string name="page_review_check">查看状态</string>
+    <string name="page_review_pending">已发送审核请求，未发布。</string>
+    <string name="page_review_reviewed">已在 Mac 审核，未发布。</string>
+    <string name="page_review_closed">审核已关闭，未发布。</string>
+    <string name="page_review_unavailable">不可用。请检查 Mac 的连接和权限。</string>
+    <string name="private_publish_request">请求私密发布</string>
+    <string name="private_publish_published">已在 Mac 上私密发布。</string>
+    <string name="private_publish_uncertain">发布结果不确定。请先检查 Mac 再重试。</string>
+    <string name="private_publish_check">查看私密发布状态</string>
+    <string name="private_publish_pending">正在等待 Mac 确认或结果。</string>
+    <string name="private_publish_closed">私密发布请求已关闭。请检查 Mac。</string>
+    <string name="private_publish_note">在 Mac 上确认后，只能私密发布此版本。</string>
+</resources>

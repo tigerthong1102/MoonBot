@@ -1,0 +1,196 @@
+import SwiftUI
+
+// MISA AMIS Accounting, ACT Open API "connect". This one-shot check neither
+// imports accounting data nor grants an agent access to the returned token.
+enum AccountingAccess {
+    static let endpoint = URL(string: "https://actapp.misa.vn/api/oauth/actopen/connect")!
+
+    static func valid(_ value: String, limit: Int) -> Bool {
+        !value.isEmpty && value.utf8.count <= limit && value.utf8.allSatisfy { (33...126).contains($0) }
+    }
+
+    static func request(appID: String, company: String, code: String) throws -> URLRequest {
+        guard valid(appID, limit: 128), valid(company, limit: 256), valid(code, limit: 8192) else {
+            throw URLError(.badURL)
+        }
+        var req = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        req.httpMethod = "POST"
+        req.httpShouldHandleCookies = false
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        req.httpBody = try JSONEncoder().encode(["app_id": appID, "org_company_code": company, "access_code": code])
+        return req
+    }
+
+    static func accepted(_ payload: Data, status: Int, now: Date = Date()) -> Bool {
+        struct ResultBody: Decodable { let Success: Bool; let Data: String }
+        struct Token: Decodable { let access_token: String; let expired_time_ticks: Int64 }
+        guard status == 200, payload.count <= 65536,
+              let envelope = try? JSONDecoder().decode(ResultBody.self, from: payload), envelope.Success,
+              let token = try? JSONDecoder().decode(Token.self, from: Data(envelope.Data.utf8)),
+              valid(token.access_token, limit: 16384) else { return false }
+        let seconds = token.expired_time_ticks / 10_000_000 - 62_135_596_800
+        let current = now.timeIntervalSince1970
+        let whole = current.rounded(.down)
+        if Double(seconds) != whole { return Double(seconds) > whole }
+        return Double(token.expired_time_ticks % 10_000_000) / 10_000_000 > current - whole
+    }
+
+    static func verify(_ request: URLRequest) async -> Bool {
+        guard request.url == endpoint, request.httpMethod == "POST" else { return false }
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.timeoutIntervalForResource = 20
+        // Share the direct provider transport's redirect rejection only.
+        let session = URLSession(configuration: config, delegate: DirectChatTransport(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        do {
+            try Task.checkCancellation()
+            let (bytes, response) = try await session.bytes(for: request)
+            guard let http = response as? HTTPURLResponse, http.url == endpoint, http.statusCode == 200 else { return false }
+            var data = Data()
+            for try await byte in bytes {
+                guard data.count < 65536 else { return false }
+                data.append(byte)
+            }
+            return accepted(data, status: http.statusCode)
+        } catch { return false }
+    }
+}
+
+struct ConnectorAPIMatches {
+    let accounting: Bool
+    let direct: Bool
+    var any: Bool { accounting || direct }
+
+    init(_ query: String) {
+        let tokens = query.split(whereSeparator: { $0.isWhitespace })
+        func matches(_ names: String) -> Bool {
+            tokens.allSatisfy { names.localizedStandardContains(String($0)) }
+        }
+        accounting = matches("MISA AMIS Kế toán Accounting API")
+        direct = DirectProvider.allCases.contains { matches($0.rawValue + " API") }
+    }
+}
+
+struct ConnectorAPIRows: View {
+    @EnvironmentObject private var session: Session
+    let query: String
+    let openDirect: (Session.ConnectorScope) -> Void
+    var body: some View {
+        let matches = ConnectorAPIMatches(query)
+        if let scope = session.apiEntryScope, matches.any {
+            Section {
+                if matches.accounting {
+                    NavigationLink {
+                        AccountingCheck(scope: scope)
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading) {
+                                Text(verbatim: "MISA AMIS Kế toán")
+                                Text("Test connection", tableName: "ConnectAPI").font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: "plus.circle") }
+                            .frame(minHeight: CompanionSpacing.tapTarget)
+                    }
+                    .accessibilityIdentifier("catalog-misa-api")
+                }
+                if matches.direct {
+                    Button { openDirect(scope) } label: {
+                        Label {
+                            Text("Chat with your API key", tableName: "DirectChat")
+                        } icon: { Image(systemName: "plus.circle") }
+                            .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("direct-chat-open")
+                }
+            } header: { Text(verbatim: "API") }
+        }
+    }
+}
+
+private struct AccountingCheck: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
+    @State private var original: Session.ConnectorScope
+    @AccessibilityFocusState private var resultFocused: Bool
+
+    init(scope: Session.ConnectorScope) {
+        _original = State(initialValue: scope)
+    }
+    @State private var appID = ""
+    @State private var company = ""
+    @State private var code = ""
+    @State private var operation: Task<Void, Never>?
+    @State private var verified: Bool?
+
+    private func clear() {
+        operation?.cancel()
+        operation = nil
+        appID = ""
+        company = ""
+        code = ""
+        verified = nil
+    }
+
+    private func test() {
+        guard operation == nil, phase == .active, session.apiEntryScope == original,
+              let req = try? AccountingAccess.request(appID: appID, company: company, code: code) else { return }
+        clear()
+        operation = Task { @MainActor in
+            guard !Task.isCancelled, phase == .active, session.apiEntryScope == original else { return }
+            let result = await AccountingAccess.verify(req)
+            guard !Task.isCancelled, phase == .active, session.apiEntryScope == original else { return }
+            verified = result
+            operation = nil
+        }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                SecureField(text: $appID) { Text("App ID", tableName: "ConnectAPI") }.accessibilityIdentifier("misa-app")
+                SecureField(text: $company) { Text("Company code", tableName: "ConnectAPI") }.accessibilityIdentifier("misa-company")
+                SecureField(text: $code) { Text("Connection code", tableName: "ConnectAPI") }.accessibilityIdentifier("misa-code")
+            } footer: {
+                Text("Send these codes to MISA once to verify access. No codes or tokens are saved.", tableName: "ConnectAPI")
+            }
+            .disabled(operation != nil)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            if operation != nil {
+                ProgressView { Text("Test connection", tableName: "ConnectAPI") }
+                Button("Cancel") { clear() }
+            } else {
+                Button(action: test) { Text("Test connection", tableName: "ConnectAPI") }
+                    .accessibilityIdentifier("misa-test")
+                    .disabled(!AccountingAccess.valid(appID, limit: 128) || !AccountingAccess.valid(company, limit: 256)
+                              || !AccountingAccess.valid(code, limit: 8192) || session.apiEntryScope != original)
+                if let verified, appID.isEmpty, company.isEmpty, code.isEmpty {
+                    Group {
+                        if verified { Text("Access verified. Nothing was saved.", tableName: "ConnectAPI") }
+                        else { Text("Could not verify access. Check the codes and try again.", tableName: "ConnectAPI") }
+                    }
+                    .accessibilityFocused($resultFocused)
+                    .onAppear { resultFocused = true }
+                }
+            }
+        }
+        .navigationTitle(Text(verbatim: "MISA AMIS Kế toán"))
+        .navigationBarTitleDisplayMode(.inline)
+        .privacySensitive()
+        .opacity(phase == .active ? 1 : 0)
+        .onChange(of: appID) { _, v in if !v.isEmpty { verified = nil } }
+        .onChange(of: company) { _, v in if !v.isEmpty { verified = nil } }
+        .onChange(of: code) { _, v in if !v.isEmpty { verified = nil } }
+        .onDisappear { clear() }
+        .onChange(of: phase) { _, current in if current != .active { clear() } }
+        .onChange(of: session.apiEntryScope, initial: true) { _, current in
+            if current != original { clear(); dismiss() }
+        }
+    }
+}

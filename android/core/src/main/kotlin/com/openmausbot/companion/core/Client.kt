@@ -15,6 +15,8 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.Serializable
@@ -140,6 +142,10 @@ class CompanionClient(
         .writeTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
+    // Metadata-only paired GETs must not become a different request at a redirect target.
+    private val pairedMetadataClient = actionClient.newBuilder().followRedirects(false).followSslRedirects(false).build()
+    private val nativeDataClient = pairedMetadataClient.newBuilder().retryOnConnectionFailure(false).build()
+
     private val uploadClient = baseClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
@@ -190,6 +196,21 @@ class CompanionClient(
         )
     }
 
+    private val reviewClient by lazy{actionClient.newBuilder().retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()}
+    private fun pageReviewPath(thread:String,message:String,publishing:Boolean=false):String {
+        require(!connection.pairedWithServer&&!token.isNullOrBlank()&&!token.startsWith("sb_mobile_")&&listOf(thread,message).all{it.matches(Regex("[A-Za-z0-9_-]{1,128}"))})
+        return "/api/companion/threads/"+thread+"/messages/"+message+(if(publishing)"/private-page-publication-requests" else "/page-publication-requests")
+    }
+    suspend fun pageReviewCandidate(thread:String,message:String,publishing:Boolean=false):PageReviewCandidate=send<PageReviewCandidate>(makeRequest("GET",pageReviewPath(thread,message,publishing)),reviewClient).also{require(it.isValid&&(!publishing||it.hasPrivateManifest))}
+    suspend fun requestPageReview(thread:String,message:String,id:UUID,doc:String,rev:Int,visibility:String,manifest:String?=null,publishing:Boolean=false):MobilePageReviewReceipt{
+        require(if(publishing)visibility=="owner"&&manifest!=null else visibility=="owner"||visibility=="public")
+        return send<MobilePageReviewReceipt>(makeRequest("POST",pageReviewPath(thread,message,publishing),body=buildJsonObject{put("requestId",id.toString());put("expectedDoc",doc);put("expectedRev",rev);put("visibility",visibility);if(publishing)put("expectedManifest",manifest)}),reviewClient).also{require(it.valid(publishing)&&it.rev==rev&&it.visibility==visibility)}
+    }
+    suspend fun pageReviewReceipt(id:UUID,publishing:Boolean=false):MobilePageReviewReceipt{
+        require(!connection.pairedWithServer&&!token.isNullOrBlank()&&!token.startsWith("sb_mobile_"))
+        return send<MobilePageReviewReceipt>(makeRequest("GET",(if(publishing)"/api/companion/private-page-publication-requests/" else "/api/companion/page-publication-requests/")+id.toString()),reviewClient).also{require(it.valid(publishing)&&it.id==id.toString())}
+    }
+
     suspend fun health(): JsonObject = send(makeRequest("GET", "/api/health"))
 
     suspend fun connectionMetadata(): CompanionConnectionMetadata =
@@ -221,13 +242,23 @@ class CompanionClient(
         makeRequest("GET", "/api/search", listOf("q" to query, "limit" to limit.toString())),
     ).hits
 
-    suspend fun export(threadId: String, format: String): TranscriptExport {
+    internal val hasAccountExportSession: Boolean get() {
+        val origin = connection.activeEndpoint?.url ?: return false
+        return token?.startsWith("sb_mobile_") == true && origin.startsWith("https://") &&
+            connection.serverEnvironmentId == "startupbot-mobile:" + origin
+    }
+
+    suspend fun export(threadId: String, format: String, beforeDispatch: suspend () -> Unit = {}): TranscriptExport {
+        if (!threadId.matches(Regex("[A-Za-z0-9_-]+"))) throw APIError.BadUrl
         val raw = perform(makeRequest(
             "GET",
             "/api/threads/${segment(threadId)}/export",
             listOf("format" to format),
-        ))
+        ), beforeDispatch = beforeDispatch)
         check(raw)
+        if (!hasAccountExportSession && raw.headers.values("X-StartupBot-Transcript") != listOf("published-page-v1")) {
+            throw APIError.Transport("This computer cannot safely export this chat.")
+        }
         val fallback = "transcript.${if (format == "json") "json" else "md"}"
         val filename = raw.headers["Content-Disposition"]
             .orEmpty()
@@ -309,11 +340,100 @@ class CompanionClient(
         ),
     )
 
-    suspend fun connectorCatalog(): ConnectorCatalog =
-        send(makeRequest("GET", "/api/connectors/catalog"))
+    suspend fun workspaceSharedFiles(botId: String, beforeDispatch: suspend () -> Unit = {}): WorkspaceSharedFiles {
+        if (!mayReadWorkspaceInventory(connection) || !WorkspaceInventoryPath.isBotID(botId) || token.isNullOrEmpty() ||
+            token.startsWith("sb_mobile_") || (connection.pairedWithServer && !token.startsWith("omb_sess_"))) {
+            throw APIError.Transport("Workspace inventory unavailable for this connection.")
+        }
+        val wire: WorkspaceSharedFilesWire = send(makeRequest("GET", "/api/bots/$botId/library/inventory")
+            .newBuilder().header("Cache-Control", "no-cache, no-store").build(), pairedMetadataClient, beforeDispatch = beforeDispatch)
+        return WorkspaceSharedFiles(wire.files.take(200).map { it.visible() }, wire.limited || wire.files.size > 200)
+    }
+    suspend fun workspaceTeamFiles(folder: String, beforeDispatch: suspend () -> Unit = {}): WorkspaceTeamFiles {
+        if (!mayReadTeamFileInventory(connection) || !WorkspaceInventoryPath.isCanonical(folder) || token?.startsWith("omb_sess_") != true)
+            throw APIError.Transport("Team files unavailable for this connection.")
+        val wire: TeamInventoryWire = send(makeRequest("GET", "/api/team-files", query = listOf("path" to folder))
+            .newBuilder().header("Cache-Control", "no-cache, no-store").build(), pairedMetadataClient, beforeDispatch = beforeDispatch)
+        return wire.projected(folder)
+    }
 
-    suspend fun allConnectorStatuses(): ConnectorStatuses =
-        send(makeRequest("GET", "/api/connectors/connected"))
+    suspend fun dashboardSavedApps(beforeDispatch: suspend () -> Unit = {}): DashboardSavedApps {
+        if (!mayReadAppsDashboard(connection) || token.isNullOrEmpty() || token.startsWith("sb_mobile_")) throw APIError.Transport("Dashboard unavailable for this connection.")
+        val wire: DashboardSavedAppsWire = send(makeRequest("GET", "/api/local-apps").newBuilder().header("Cache-Control", "no-cache, no-store").build(), pairedMetadataClient, beforeDispatch = beforeDispatch)
+        return DashboardSavedApps(wire.apps.map { it.visible() })
+    }
+
+    suspend fun dashboardPublishedSites(beforeDispatch: suspend () -> Unit = {}): DashboardPublishedSites {
+        if (!mayReadAppsDashboard(connection) || token.isNullOrEmpty() || token.startsWith("sb_mobile_")) throw APIError.Transport("Dashboard unavailable for this connection.")
+        val wire: DashboardPublishedSitesWire = send(makeRequest("GET", "/api/published-apps").newBuilder().header("Cache-Control", "no-cache, no-store").build(), pairedMetadataClient, beforeDispatch = beforeDispatch)
+        return DashboardPublishedSites(wire.apps.map { it.visible() })
+    }
+
+    suspend fun nativeDataSummary(botId: String, beforeDispatch: suspend () -> Unit = {}): NativeDataSummary {
+        val result: NativeDataSummary = nativeDataRead(botId, "GET", "summary", null, beforeDispatch)
+        if (!result.valid(botId)) throw APIError.Transport("Invalid data summary.")
+        return result
+    }
+
+    suspend fun nativeDataPreview(botId: String, selected: NativeDataTable, beforeDispatch: suspend () -> Unit = {}): NativeDataPreview {
+        if (!selected.valid()) throw APIError.Transport("Invalid data table.")
+        val result: NativeDataPreview = nativeDataRead(botId, "POST", "preview", buildJsonObject { put("ref", selected.ref) }, beforeDispatch)
+        if (!result.valid(botId, selected)) throw APIError.Transport("Invalid data preview.")
+        return result
+    }
+
+    private suspend inline fun <reified T> nativeDataRead(botId: String, method: String, suffix: String, body: JsonObject?, noinline beforeDispatch: suspend () -> Unit): T {
+        if (!mayReadNativeData(connection) || token.isNullOrEmpty() || token.startsWith("sb_mobile_") || !NativeDataPolicy.botId(botId)) throw APIError.Transport("Data tables unavailable for this connection.")
+        val request = makeRequest(method, "/api/bots/$botId/data-$suffix", body = body).newBuilder().header("Cache-Control", "no-cache, no-store").build()
+        val raw = perform(request, nativeDataClient, maximumBytes = NativeDataPolicy.MAX_BYTES, beforeDispatch = beforeDispatch)
+        check(raw)
+        if (raw.headers["Content-Type"]?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) != true) throw APIError.Transport("Invalid data response.")
+        return try {
+            val text = Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(raw.data)).toString()
+            CompanionJson.decodeFromString(text)
+        } catch (error: Exception) { throw APIError.Transport("Invalid data response.", error) }
+    }
+
+    private fun requireConnectorAccess() {
+        if (connection.isMobileAccount || token.isNullOrBlank() || token.startsWith("sb_mobile_") ||
+            (connection.pairedWithServer && (!token.startsWith("omb_sess_") ||
+                connection.serverScopes?.contains("admin") != true))) throw APIError.BadUrl
+    }
+
+    suspend fun connectorCatalog(confirm: suspend () -> Unit = {}): ConnectorCatalog {
+        requireConnectorAccess()
+        return send(makeRequest("GET", "/api/connectors/catalog").newBuilder()
+            .header("Cache-Control", "no-cache").build(), pairedMetadataClient, beforeDispatch = confirm)
+    }
+
+    suspend fun allConnectorStatuses(confirm: suspend () -> Unit = {}): ConnectorStatuses {
+        requireConnectorAccess()
+        return send(makeRequest("GET", "/api/connectors/connected").newBuilder()
+            .header("Cache-Control", "no-cache").build(), pairedMetadataClient, beforeDispatch = confirm)
+    }
+
+    /** Re-verify the displayed offer and the exact account after confirmation. Never delete a toolkit. */
+    internal suspend fun disconnectConnectorAccount(
+        card: ConnectorCard, account: ConnectorAccount, confirm: suspend () -> Unit,
+    ): Boolean {
+        requireConnectorAccess()
+        if (!ConnectedAppsRules.validDisconnectTarget(card.slug, account)) throw APIError.BadUrl
+        val catalog = connectorCatalog(confirm)
+        if (!catalog.configured || catalog.cards.singleOrNull { it.slug == card.slug } != card) return false
+        if (!allConnectorStatuses(confirm).permitsDisconnect(card.slug, account)) return false
+        // A response can be lost after the host has already committed. Even a 503 must not replay the DELETE.
+        val once = object : RequestBody() {
+            override fun contentType(): okhttp3.MediaType? = null
+            override fun contentLength(): Long = 0
+            override fun isOneShot(): Boolean = true
+            override fun writeTo(sink: okio.BufferedSink) = Unit
+        }
+        val path = "/api/connectors/${card.slug}/accounts/${account.id}"
+        val receipt = send<JsonObject>(makeRequest("DELETE", path, rawBody = once), nativeDataClient,
+            beforeDispatch = confirm)
+        return receipt["removed"] == JsonPrimitive(1)
+    }
 
     suspend fun image(threadId: String, messageId: String): ByteArray {
         val raw = perform(makeRequest("GET", "/api/threads/${segment(threadId)}/messages/${segment(messageId)}/image"))
@@ -355,9 +475,9 @@ class CompanionClient(
         )
     }
 
-    suspend fun avatar(path: String): ByteArray {
+    suspend fun avatar(path: String, confirm: suspend () -> Unit = {}): ByteArray {
         if (!validAvatarPath(path)) throw APIError.BadUrl
-        val raw = perform(makeRequest("GET", path))
+        val raw = perform(makeRequest("GET", path), pairedMetadataClient, beforeDispatch = confirm)
         check(raw)
         return raw.data
     }
@@ -366,21 +486,130 @@ class CompanionClient(
         makeRequest("GET", "/api/tts/voices"),
     ).voices
 
-    suspend fun reportOffers(botId: String): List<BusinessReportOffer> {
+    suspend fun reportOffers(botId: String, beforeDispatch: suspend () -> Unit = {}): List<BusinessReportOffer> {
         require(botId.isNotBlank() && token?.startsWith("sb_mobile_") != true)
-        return send<ReportOffersResponse>(makeRequest("GET", "/api/routines", query = listOf("reportBot" to botId)))
+        return send<ReportOffersResponse>(makeRequest("GET", "/api/routines", query = listOf("reportBot" to botId)), beforeDispatch = beforeDispatch)
             .offers.filter { it.access != null }
     }
 
-    suspend fun saveReport(draft: BusinessReportDraft): Routine {
+    suspend fun saveReport(draft: BusinessReportDraft, beforeDispatch: suspend () -> Unit = {}): Routine {
         require(token?.startsWith("sb_mobile_") != true)
-        return send<RoutineResponse>(makeRequest("POST", "/api/routines", body = draft.body())).routine
+        return send<RoutineResponse>(makeRequest("POST", "/api/routines", body = draft.body()), beforeDispatch = beforeDispatch).routine
     }
 
-    suspend fun routines(): RoutinesResponse = send(makeRequest("GET", "/api/routines"))
+    suspend fun routines(beforeDispatch: suspend () -> Unit = {}): RoutinesResponse = send(makeRequest("GET", "/api/routines"), beforeDispatch = beforeDispatch)
+
+    suspend fun botMemoryUsage(botId: String, beforeDispatch: suspend () -> Unit = {}): BotMemoryUsage {
+        if (!mayReadBotMemoryUsage(connection) || !WorkspaceInventoryPath.isBotID(botId) || token.isNullOrEmpty() || token.startsWith("sb_mobile_") ||
+            (connection.pairedWithServer && !token.startsWith("omb_sess_"))) throw APIError.Transport("Memory usage unavailable for this connection.")
+        val wire: BotMemoryUsageWire = send(makeRequest("GET", "/api/bots/$botId/memory/capacity-summary")
+            .newBuilder().header("Cache-Control", "no-cache, no-store").build(), pairedMetadataClient, beforeDispatch = beforeDispatch)
+        if (!wire.index.isValid) throw APIError.Transport("Invalid memory usage counters.")
+        return wire.index
+    }
+
+    suspend fun installedSkills(botId: String): InstalledSkillsSummary {
+        if (connection.pairedWithServer || token.isNullOrBlank() || token.startsWith("sb_mobile_")) throw APIError.BadUrl
+        val raw = perform(makeRequest("GET", "/api/bots/${safeRouteId(botId)}/skills-summary"),
+            requestClient = actionClient.newBuilder().followRedirects(false).followSslRedirects(false).build(), maximumBytes = 128L * 1024)
+        check(raw)
+        return CompanionJson.decodeFromString<InstalledSkillsSummary>(raw.data.toString(Charsets.UTF_8)).validated(botId)
+            ?: throw APIError.Transport("Installed skills receipt invalid.")
+    }
 
     suspend fun overview(botId: String): BotOverview =
         send(makeRequest("GET", "/api/bots/${segment(botId)}/overview"))
+
+    private fun workspaceMetadata(path: String): Request {
+        if (connection.isMobileAccount || token.isNullOrBlank() || token.startsWith("sb_mobile_") ||
+            (connection.pairedWithServer && (!token.startsWith("omb_sess_") ||
+                connection.serverScopes?.contains("admin") != true))) throw APIError.BadUrl
+        return makeRequest("GET", path).newBuilder().header("Cache-Control", "no-cache, no-store").build()
+    }
+
+    suspend fun workspaceSkills(botId: String, beforeDispatch: suspend () -> Unit = {}): WorkspaceSkills =
+        send(workspaceMetadata("/api/bots/${safeRouteId(botId)}/skills"), pairedMetadataClient, beforeDispatch = beforeDispatch)
+
+    suspend fun workspaceMemoryCapacity(botId: String, beforeDispatch: suspend () -> Unit = {}): WorkspaceMemoryCapacity =
+        send(workspaceMetadata("/api/bots/${safeRouteId(botId)}/memory/capacity"), pairedMetadataClient, beforeDispatch = beforeDispatch)
+
+    suspend fun workspaceVaultIndex(beforeDispatch: suspend () -> Unit = {}): WorkspaceVaultIndex =
+        send(workspaceMetadata("/api/vault"), pairedMetadataClient, beforeDispatch = beforeDispatch)
+
+    private suspend inline fun <reified T> accountRequest(
+        request: Request, noinline confirm: suspend () -> Unit,
+    ): T = send(request.newBuilder().header("Cache-Control", "no-cache, no-store").build(),
+        nativeDataClient, beforeDispatch = confirm)
+
+    suspend fun accountAgentCapabilities(confirm: suspend () -> Unit = {}): AccountAgentCapabilities =
+        accountRequest(makeRequest("GET", "/api/account-agents", query = listOf("messages" to "1")), confirm)
+
+    suspend fun accountGroups(confirm: suspend () -> Unit = {}): AccountGroups =
+        accountRequest(makeRequest("GET", "/api/account-groups"), confirm)
+
+    suspend fun createAccountAgent(input: AccountCreateAgent, confirm: suspend () -> Unit = {}): Bot {
+        require(AccountAgentRules.name(input.name) == input.name && AccountAgentRules.id(input.requestId))
+        return accountRequest<CreatedBot>(makeRequest("POST", "/api/account-agents",
+            body = jsonBody("name" to input.name, "requestId" to input.requestId)), confirm).bot
+    }
+
+    suspend fun createAccountGroup(input: AccountCreateGroup, confirm: suspend () -> Unit = {}): AccountGroup {
+        require(AccountAgentRules.name(input.name) == input.name && AccountAgentRules.id(input.requestId) &&
+            AccountAgentRules.members(input.memberIds) && input.responderId in input.memberIds)
+        return accountRequest<AccountCreatedGroup>(makeRequest("POST", "/api/account-groups", body = buildJsonObject {
+            put("name", input.name)
+            put("requestId", input.requestId)
+            put("memberIds", JsonArray(input.memberIds.map(::JsonPrimitive)))
+            put("defaultResponderId", input.responderId)
+        }), confirm).group
+    }
+
+    suspend fun accountGroupPage(
+        id: String, before: String? = null, around: String? = null, confirm: suspend () -> Unit = {},
+    ): AccountGroupPage {
+        require(AccountAgentRules.id(id) && (around == null || before == null && AccountAgentRules.id(around)))
+        return accountRequest(makeRequest("GET", "/api/account-groups/$id/messages", query =
+            listOfNotNull("limit" to if (around == null) "50" else "1", before?.let { "before" to it },
+                around?.let { "around" to it })), confirm)
+    }
+
+    suspend fun accountGroupConsent(groupId: String, confirm: suspend () -> Unit = {}): AccountGroupConsent {
+        require(AccountAgentRules.id(groupId))
+        return accountRequest<AccountGroupConsent>(makeRequest("GET", "/api/account-groups/$groupId/consent"), confirm)
+            .also { require(it.matches(it.account, groupId)) }
+    }
+
+    suspend fun decideAccountGroupConsent(groupId: String, expected: AccountGroupConsent, accepted: Boolean,
+                                           confirm: suspend () -> Unit = {}): AccountGroupConsent {
+        require(expected.matches(expected.account, groupId))
+        return accountRequest<AccountGroupConsent>(makeRequest("POST", "/api/account-groups/$groupId/consent", body = buildJsonObject {
+            put("account", expected.account)
+            put("version", expected.version)
+            put("revision", expected.revision)
+            put("accepted", accepted)
+        }), confirm).also { require(it.matches(expected.account, groupId)) }
+    }
+
+    suspend fun sendAccountGroup(input: AccountGroupSend, consent: AccountGroupConsentGrant,
+                                 confirm: suspend () -> Unit = {}): Boolean {
+        require(listOf(input.groupId, input.threadId, input.responderId, input.sendId).all(AccountAgentRules::id) &&
+            AccountAgentRules.text(input.text) && consent.valid())
+        val receipt: AccountGroupReceipt = accountRequest(makeRequest("POST", "/api/account-groups/${input.groupId}/messages",
+            body = buildJsonObject {
+                put("threadId", input.threadId)
+                put("text", input.text)
+                put("sendId", input.sendId)
+                put("responderId", input.responderId)
+                put("consent", CompanionJson.encodeToJsonElement(AccountGroupConsentGrant.serializer(), consent))
+            }), confirm)
+        return receipt.ok && receipt.threadId == input.threadId
+    }
+
+    suspend fun interruptAccountGroup(input: AccountGroupSend, confirm: suspend () -> Unit = {}): Boolean {
+        require(listOf(input.groupId, input.threadId, input.sendId).all(AccountAgentRules::id))
+        return accountRequest<AccountInterruptReceipt>(makeRequest("POST", "/api/account-groups/${input.groupId}/interrupt",
+            body = jsonBody("threadId" to input.threadId, "turnId" to input.sendId)), confirm).ok
+    }
 
     suspend fun createBot(language: String = Locale.getDefault().toLanguageTag()): Bot = send<CreatedBot>(makeRequest("POST", "/api/bots")
         .newBuilder().header("Accept-Language", language).build()).bot
@@ -416,7 +645,13 @@ class CompanionClient(
         ).bot
     }
 
-    suspend fun uploadImage(data: ByteArray, mime: String, uploadId: String? = null): String {
+    private val guardedUploadClient by lazy {
+        uploadClient.newBuilder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
+    }
+
+    suspend fun uploadImage(
+        data: ByteArray, mime: String, uploadId: String? = null, beforeDispatch: (suspend () -> Unit)? = null,
+    ): String {
         if (!validUploadId(uploadId)) throw APIError.BadUrl
         val normalized = mime.lowercase()
         if (normalized !in AVATAR_MIME_TYPES || data.size > AVATAR_MAX_BYTES) {
@@ -429,7 +664,8 @@ class CompanionClient(
                 query = uploadId?.let { listOf("uploadId" to it) }.orEmpty(),
                 rawBody = data.toRequestBody(normalized.toMediaType()),
             ),
-            uploadClient,
+            if (beforeDispatch == null) uploadClient else guardedUploadClient,
+            beforeDispatch = { beforeDispatch?.invoke() },
         )
         if (!validUploadedPath(saved.path)) {
             throw APIError.Transport("The uploaded image could not be used.")
@@ -444,7 +680,10 @@ class CompanionClient(
         return "/api/attachments/$name"
     }
 
-    suspend fun uploadFile(data: ByteArray, name: String, mime: String, uploadId: String? = null): UploadedFile {
+    suspend fun uploadFile(
+        data: ByteArray, name: String, mime: String, uploadId: String? = null,
+        beforeDispatch: (suspend () -> Unit)? = null,
+    ): UploadedFile {
         if (!validUploadId(uploadId)) throw APIError.BadUrl
         val displayName = name.substringAfterLast('/').substringAfterLast('\\').trim()
         val normalized = mime.lowercase()
@@ -462,7 +701,8 @@ class CompanionClient(
                 },
                 rawBody = data.toRequestBody(normalized.toMediaType()),
             ),
-            uploadClient,
+            if (beforeDispatch == null) uploadClient else guardedUploadClient,
+            beforeDispatch = { beforeDispatch?.invoke() },
         )
         val returnedName = saved.name.trim()
         if (!validUploadedPath(saved.path) || !validUploadedName(returnedName)) {
@@ -563,6 +803,64 @@ class CompanionClient(
         makeRequest("POST", "/api/routines/${segment(id)}/run"),
     ).run
 
+    /** The bounded cached projection only; never fall back to raw instances or limits on older hosts. */
+    suspend fun providerDiagnostics(beforeDispatch: suspend () -> Unit = {}): ProviderDiagnostics {
+        if (token.isNullOrBlank() || token.startsWith("sb_mobile_") || !connection.canReadProviderDiagnostics) throw APIError.BadUrl
+        val request = makeRequest("GET", "/api/provider-diagnostics")
+        if (connection.serverEnvironmentId != null && environment().environmentId != connection.serverEnvironmentId) {
+            throw APIError.Status(401, "This address belongs to a different server. Pair again to continue.")
+        }
+        val oneOrigin = actionClient.newBuilder().followRedirects(false).followSslRedirects(false).build()
+        currentCoroutineContext().ensureActive()
+        beforeDispatch()
+        currentCoroutineContext().ensureActive()
+        val raw = performUnchecked(request, requestClient = oneOrigin, maximumBytes = 128L * 1024L)
+        check(raw)
+        val value = try { CompanionJson.decodeFromString<ProviderDiagnostics>(raw.data.toString(Charsets.UTF_8)) }
+        catch (error: SerializationException) { throw APIError.Transport("Could not read provider diagnostics.", error) }
+        if (!value.valid()) throw APIError.Transport("Could not read provider diagnostics.")
+        return value
+    }
+
+    /** Read just the selected civil-day window from the existing scoped route, never unbounded history. */
+    suspend fun routineCalendar(range: RoutineCalendarRange, beforeDispatch: suspend () -> Unit = {}): RoutineCalendarSnapshot {
+        if (token.isNullOrBlank() || token.startsWith("sb_mobile_") || connection.isMobileAccount) throw APIError.BadUrl
+        val request = makeRequest("GET", "/api/routines", listOf("from" to range.from.toString(), "to" to range.toInclusive.toString()))
+        if (connection.serverEnvironmentId != null && environment().environmentId != connection.serverEnvironmentId) {
+            throw APIError.Status(401, "This address belongs to a different server. Pair again to continue.")
+        }
+        val oneOrigin = actionClient.newBuilder().followRedirects(false).followSslRedirects(false).build()
+        currentCoroutineContext().ensureActive(); beforeDispatch(); currentCoroutineContext().ensureActive()
+        val raw = performUnchecked(request, requestClient = oneOrigin, maximumBytes = 16L * 1024 * 1024)
+        check(raw)
+        val wire = try { CompanionJson.decodeFromString<RoutineCalendarWire>(raw.data.toString(Charsets.UTF_8)) }
+        catch (error: SerializationException) { throw APIError.Transport("Could not read the schedule calendar.", error) }
+        return wire.snapshot(range)
+    }
+
+    suspend fun changeRoutineRun(id: String, action: RoutineRunAction, beforeDispatch: suspend () -> Unit = {}): RoutineRun {
+        if (token.isNullOrBlank() || token.startsWith("sb_mobile_") || connection.isMobileAccount || !id.matches(Regex("[A-Za-z0-9_-]+"))) throw APIError.BadUrl
+        val request = makeRequest("POST", "/api/routine-runs/$id/${action.wire}")
+        if (connection.serverEnvironmentId != null && environment().environmentId != connection.serverEnvironmentId) {
+            throw APIError.Status(401, "This address belongs to a different server. Pair again to continue.")
+        }
+        val oneAttempt = actionClient.newBuilder().retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
+        currentCoroutineContext().ensureActive()
+        beforeDispatch()
+        currentCoroutineContext().ensureActive()
+        val raw = performUnchecked(request, requestClient = oneAttempt)
+        check(raw)
+        val run = try {
+            CompanionJson.decodeFromString<RoutineRunResponse>(raw.data.toString(Charsets.UTF_8)).run
+        } catch (error: SerializationException) {
+            throw APIError.Transport("The computer sent something this app couldn't read.", error)
+        }
+        if (run.id != id || !action.acknowledged(run)) throw APIError.Transport(
+            "Could not confirm this action. Refresh and check the source before trying again.",
+        )
+        return run
+    }
+
     suspend fun deleteRoutine(id: String) {
         sendUnit(makeRequest("DELETE", "/api/routines/${segment(id)}"))
     }
@@ -609,7 +907,9 @@ class CompanionClient(
         }
     }
 
-    suspend fun send(text: String, to: MessageDestination, sendId: String): SendReceipt {
+    suspend fun send(
+        text: String, to: MessageDestination, sendId: String, beforeDispatch: (suspend () -> Unit)? = null,
+    ): SendReceipt {
         val route = when (to) {
             is MessageDestination.Bot -> "/api/bots/${safeRouteId(to.id)}/messages"
             is MessageDestination.Room -> "/api/groups/${safeRouteId(to.id)}/messages"
@@ -623,7 +923,29 @@ class CompanionClient(
                 put("threadId", to.threadId)
                 put("sendId", sendId)
             },
-        ))
+        ), beforeDispatch)
+    }
+
+    // Quotes and notes must never follow another origin or be replayed by the transport.
+    private fun fileReviewClient() = actionClient.newBuilder().followRedirects(false)
+        .followSslRedirects(false).retryOnConnectionFailure(false).build()
+
+    suspend fun downloadFileForReview(target: NativeFileReviewTarget): NativeFileReviewSnapshot {
+        if (connection.pairedWithServer || token.isNullOrBlank() || token.startsWith("sb_mobile_")) throw APIError.BadUrl
+        val raw = perform(makeRequest("POST", "/api/threads/${safeRouteId(target.threadId)}/messages/${safeRouteId(target.messageId)}/file",
+            body = jsonBody("path" to target.path)), requestClient = fileReviewClient(), maximumBytes = NativeFileReviewSnapshot.MAXIMUM_BYTES.toLong())
+        check(raw)
+        if ((raw.headers["Content-Length"]?.toLongOrNull() ?: -1) > NativeFileReviewSnapshot.MAXIMUM_BYTES) throw APIError.Transport("This file cannot be reviewed.")
+        return NativeFileReviewSnapshot.create(target, raw.data, downloadFilename(raw.headers["Content-Disposition"], target.path), raw.headers["Content-Type"].orEmpty())
+            ?: throw APIError.Transport("This file cannot be reviewed.")
+    }
+
+    suspend fun sendFileReview(review: NativeFileReviewSend): SendReceipt {
+        if (connection.pairedWithServer || token.isNullOrBlank() || token.startsWith("sb_mobile_")) throw APIError.BadUrl
+        val raw = perform(makeRequest("POST", "/api/bots/${safeRouteId(review.target.botId)}/messages/file-comment", body = review.body()), requestClient = fileReviewClient())
+        check(raw)
+        return runCatching { CompanionJson.decodeFromString<NativeFileReviewAck>(raw.data.toString(Charsets.UTF_8)) }.getOrNull()?.receipt(review)
+            ?: throw APIError.Transport("File review receipt missing.")
     }
 
     suspend fun respond(
@@ -646,16 +968,18 @@ class CompanionClient(
         sendUnit(makeRequest("POST", "/api/bots/${segment(botId)}/always-allow", body = jsonBody("allowKey" to key, "threadId" to threadId)))
     }
 
-    suspend fun authorizeConnector(slug: String, alias: String?): URI {
+    suspend fun authorizeConnector(slug: String, alias: String?, confirm: suspend () -> Unit = {}): URI {
+        requireConnectorAccess()
         if (!validConnectorSlug(slug)) throw APIError.BadUrl
         val body = ConnectedAppsRules.trimmedAlias(alias)?.let { jsonBody("alias" to it) }
         val response = send<ConnectorAuthorizationResponse>(makeRequest(
             "POST",
             "/api/connectors/$slug/authorize",
             body = body,
-        ))
+        ), nativeDataClient, beforeDispatch = confirm)
         val url = runCatching { URI(response.url) }.getOrNull()
-        if (url == null || !url.scheme.equals("https", ignoreCase = true) || url.host.isNullOrEmpty()) {
+        if (url == null || !url.scheme.equals("https", ignoreCase = true) || url.host.isNullOrEmpty() ||
+            url.rawUserInfo != null || (url.port != -1 && url.port !in 1..65535)) {
             throw APIError.BadUrl
         }
         return url
@@ -667,6 +991,12 @@ class CompanionClient(
             "/api/threads/${segment(threadId)}/messages/${segment(messageId)}/reactions",
             body = jsonBody("emoji" to emoji),
         )).message
+
+    suspend fun saveDraftBlock(threadId: String, messageId: String, text: String, beforeDispatch: suspend () -> Unit = {}): DraftBlockSaveReceipt =
+        DraftBlockSaveReceipt.decode(send(makeRequest(
+            "POST", "/api/draft-block",
+            body = jsonBody("threadId" to threadId, "messageId" to messageId, "text" to text),
+        ), beforeDispatch = beforeDispatch))
 
     suspend fun edit(
         botId: String,
@@ -703,6 +1033,21 @@ class CompanionClient(
     suspend fun switchTask(botId: String, threadId: String): Bot = send<BotResponse>(
         makeRequest("POST", "/api/bots/${segment(botId)}/tasks/${segment(threadId)}"),
     ).bot
+
+    suspend fun moveTaskFolder(botId: String, threadId: String, projectId: String?, beforeDispatch: suspend () -> Unit = {}): Boolean {
+        if (connection.isMobileAccount || token.isNullOrEmpty() || token.startsWith("sb_mobile_")) throw APIError.BadUrl
+        val valid = Regex("[A-Za-z0-9_-]+")
+        if (!valid.matches(botId) || !valid.matches(threadId) || (projectId != null && !valid.matches(projectId))) {
+            throw APIError.BadUrl
+        }
+        val receipt = send<ThreadFolderMoveReceipt>(makeRequest(
+            "PATCH", "/api/bots/${segment(botId)}/tasks/${segment(threadId)}",
+            body = buildJsonObject { put("projectId", projectId?.let { JsonPrimitive(it) } ?: JsonNull) },
+        ), beforeDispatch = beforeDispatch)
+        val move = receipt.folderMove ?: return false
+        return receipt.bot.id == botId && receipt.task.threadId == threadId && receipt.task.projectId == projectId &&
+            move.botId == botId && move.threadId == threadId && move.projectId == projectId
+    }
 
     suspend fun renameTask(botId: String, threadId: String, title: String) {
         sendUnit(makeRequest(
@@ -832,17 +1177,36 @@ class CompanionClient(
 
     @Serializable data class TodayReply(val id: String, val title: String, val at: Long)
     @Serializable data class TodayReceipt(val id: String, val title: String, val scheduledFor: Long, val recordedAt: Long)
-    @Serializable data class TodayActivity(val lines: List<TodayReply>, val moreLines: Int, val reminders: List<TodayReceipt>)
+    @Serializable data class TodayActivity(val lines: List<TodayReply>, val moreLines: Int, val reminders: List<TodayReceipt>, val opcAccount: String? = null)
     @Serializable data class ReminderSchedule(val id: String, val title: String, val time: String, val timeZone: String, val nextAt: Long)
     @Serializable data class ReminderList(val account: String? = null, val revision: Long, val reminders: List<ReminderSchedule>, val canEdit: Boolean = false)
 
-    suspend fun mobileToday(since: Long): TodayActivity = send(makeRequest("GET", "/api/today", query = listOf("since" to since.toString())))
-    suspend fun mobileReminders(): ReminderList = send(makeRequest("GET", "/api/reminders"))
+    suspend fun mobileToday(since: Long, beforeDispatch: suspend () -> Unit = {}): TodayActivity =
+        send(makeRequest("GET", "/api/today", query = listOf("since" to since.toString())), beforeDispatch = beforeDispatch)
+    suspend fun mobileReminders(beforeDispatch: suspend () -> Unit = {}): ReminderList =
+        send(makeRequest("GET", "/api/reminders"), beforeDispatch = beforeDispatch)
+
+    /** Fixed, bounded list operation only. Never use visit: that can execute scheduled company work. */
+    internal suspend fun mobileCompanyIndex(account: String, stillCurrent: suspend () -> Boolean): CompanyIndex {
+        require(connection.isMobileAccount && token?.matches(Regex("sb_mobile_[A-Za-z0-9_-]{43}")) == true && validCompanyAccount(account))
+        // makeRequest pins the exact HTTPS standalone gateway; perform rechecks its environment before sending.
+        val request = makeRequest("POST", "/api/opc", body = buildJsonObject {
+            put("action", "list")
+            put("account", account)
+        })
+        val reader = actionClient.newBuilder().retryOnConnectionFailure(false)
+            .followRedirects(false).followSslRedirects(false).build()
+        val raw = perform(request, reader, maximumBytes = 16_384, beforeDispatch = { require(stillCurrent()) { "Company scope changed" } })
+        check(raw)
+        require(raw.headers["Content-Type"]?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) == true)
+        return decodeCompanyIndex(raw.data)
+    }
 
     @Serializable
     data class MobileHistoryScope(val account: String, val historyGeneration: Long, val draftPrompts: Boolean? = null)
 
-    suspend fun editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String, updating: Boolean = false): ReminderList {
+    suspend fun editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String,
+                                   updating: Boolean = false, beforeDispatch: suspend () -> Unit = {}): ReminderList {
         require(!updating || (scope.canEdit && title != null && scope.reminders.any { it.id == id }))
         val path = if (updating) "/api/reminders/update" else if (title == null) "/api/reminders/remove" else "/api/reminders/create"
         return send(makeRequest("POST", path, body = buildJsonObject {
@@ -854,7 +1218,7 @@ class CompanionClient(
                 put("time", time)
                 put("timeZone", timeZone)
             }
-        }))
+        }), beforeDispatch = beforeDispatch)
     }
 
     @Serializable
@@ -1086,7 +1450,8 @@ class CompanionClient(
         return send(makeRequest("GET", "/api/account-history", query = query))
     }
 
-    suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))
+    suspend fun mobileHistoryScope(confirm: suspend () -> Unit = {}): MobileHistoryScope =
+        accountRequest(makeRequest("GET", "/api/mobile-history"), confirm)
 
     suspend fun setDraftPrompts(scope: MobileHistoryScope, enabled: Boolean): MobileHistoryScope =
         send(makeRequest("POST", "/api/mobile-history/draft-prompts", body = buildJsonObject {
@@ -1225,9 +1590,10 @@ class CompanionClient(
         request: Request,
         requestClient: OkHttpClient = actionClient,
         mobileAuth: MobileAuthStep? = null,
+        noinline beforeDispatch: suspend () -> Unit = {},
         noinline recoverConflict: ((APIErrorBody) -> T?)? = null,
     ): T {
-        val raw = perform(request, requestClient)
+        val raw = perform(request, requestClient, beforeDispatch = beforeDispatch)
         if (mobileAuth != null && raw.code !in 200..299) throw mobileAuth.error(raw.code, raw.data)
         if (raw.code == 409 && recoverConflict != null) {
             val body = try {
@@ -1248,17 +1614,24 @@ class CompanionClient(
         check(raw)
     }
 
-    private suspend fun sendForReceipt(request: Request): SendReceipt {
+    private suspend fun sendForReceipt(
+        request: Request, beforeDispatch: (suspend () -> Unit)? = null,
+    ): SendReceipt {
+        val base = if (beforeDispatch == null) actionClient else nativeDataClient
         val client = if (token?.startsWith("sb_mobile_") == true) {
-            actionClient.newBuilder().callTimeout(120, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
-        } else actionClient
-        val raw = perform(request, client)
+            base.newBuilder().callTimeout(120, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
+        } else base
+        val raw = perform(request, client, beforeDispatch = { beforeDispatch?.invoke() })
         check(raw)
         return try {
-            CompanionJson
-                .decodeFromString<SendReceiptBody>(raw.data.toString(Charsets.UTF_8))
-                .receipt()
-        } catch (_: SerializationException) {
+            val data = raw.data.toString(Charsets.UTF_8)
+            if (beforeDispatch != null) {
+                val body = CompanionJson.decodeFromString<JsonObject>(data)
+                if (body["ok"] != JsonPrimitive(true)) throw APIError.Transport("Unconfirmed message receipt.")
+            }
+            CompanionJson.decodeFromString<SendReceiptBody>(data).receipt()
+        } catch (error: SerializationException) {
+            if (beforeDispatch != null) throw APIError.Transport("Unconfirmed message receipt.", error)
             SendReceipt.Sent(threadId = null, steered = false)
         }
     }
@@ -1268,12 +1641,14 @@ class CompanionClient(
         request: Request,
         requestClient: OkHttpClient = actionClient,
         maximumBytes: Long = MAXIMUM_RESPONSE_BYTES,
+        beforeDispatch: suspend () -> Unit = {},
     ): RawResponse {
         if (token != null && connection.serverEnvironmentId != null &&
             environment().environmentId != connection.serverEnvironmentId
         ) {
             throw APIError.Status(401, "This address belongs to a different server. Pair again to continue.")
         }
+        beforeDispatch()
         return performUnchecked(request, requestClient, maximumBytes)
     }
 

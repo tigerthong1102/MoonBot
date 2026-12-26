@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_inventory_title">작업 공간 파일</string>
+    <string name="workspace_inventory_shared">봇이 공유한 파일</string>
+    <string name="workspace_inventory_team">팀 파일</string>
+    <string name="workspace_inventory_no_bots">사용 가능한 봇이 없습니다</string>
+    <string name="workspace_inventory_bot">봇</string>
+    <string name="workspace_inventory_shared_hint">봇 메시지에 첨부된 파일만 표시됩니다.</string>
+    <string name="workspace_inventory_team_hint">팀 파일을 사용하려면 Team Cloud 구성원으로 로그인해야 합니다.</string>
+    <string name="workspace_inventory_error">파일을 불러오지 못했습니다</string>
+    <string name="workspace_inventory_back">파일로 돌아가기</string>
+    <string name="workspace_inventory_empty_shared">아직 공유된 파일이 없습니다</string>
+    <string name="workspace_inventory_file">공유 파일</string>
+    <string name="workspace_inventory_limited">일부 항목은 표시되지 않습니다.</string>
+    <string name="workspace_inventory_computer_hint">파일을 열거나 변경하려면 컴퓨터를 사용하세요.</string>
+    <string name="workspace_inventory_empty_folder">이 폴더에 파일이 없습니다</string>
+    <string name="workspace_inventory_refresh">새로 고침</string>
+</resources>

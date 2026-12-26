@@ -22,6 +22,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.Lifecycle
 import com.openmausbot.companion.storage.PhoneTwinChat
+import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.core.PhoneTwinOwner
+import com.openmausbot.companion.core.PhoneTwinScope
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -60,7 +63,7 @@ class PhoneTwinChatScreenTest {
             val pending = androidx.compose.runtime.mutableStateOf<android.net.Uri?>(android.net.Uri.fromFile(output))
             compose.setContent {
                 androidx.compose.foundation.layout.Column {
-                    PhoneTwinProfile(store, pending.value, {}, { pending.value = null }, {}, {})
+                    PhoneTwinProfile(store, pending.value, {}, { pending.value = null }, {}, { true }, {})
                 }
             }
             compose.onNodeWithText("Twin name").performTextInput("Local")
@@ -83,7 +86,7 @@ class PhoneTwinChatScreenTest {
         PhoneTwinChat(file).use { store ->
             val shown = androidx.compose.runtime.mutableStateOf(true)
             compose.setContent {
-                if (shown.value) androidx.compose.foundation.layout.Column { PhoneTwinImport(store, null, {}, {}, {}) }
+                if (shown.value) androidx.compose.foundation.layout.Column { PhoneTwinImport(store, null, {}, {}, {}, { true }) }
             }
             compose.onNodeWithText("Import excerpts").performClick()
             compose.onNode(hasSetTextAction()).performTextInput("token=synthetic")
@@ -115,9 +118,53 @@ class PhoneTwinChatScreenTest {
         }
     }
 
+    private fun owner(id: Char, issuer: String = "https://account.example.com"): PhoneTwinOwner =
+        requireNotNull(PhoneTwinOwner.from(requireNotNull(Connection.parse(issuer)).copy(
+            id = "mobile-" + id.toString().repeat(64), serverEnvironmentId = "startupbot-mobile:$issuer",
+        )))
+
+    @Test fun accountChangesRejectLateUnlockAndKeepLegacyUnassigned() {
+        val credential = Credentials()
+        val root = compose.activity.noBackupFilesDir
+        val legacy = File(root, "phone-twin-chat.sqlite")
+        legacy.writeText("legacy sentinel")
+        val accountA = owner('a')
+        val accountB = owner('b')
+        val active = androidx.compose.runtime.mutableStateOf<PhoneTwinScope?>(PhoneTwinScope(accountA, 1))
+        PhoneTwinChat(accountA.database(root)).use { it.saveDraft("Private account A", null) }
+        val keyguard = compose.activity.getSystemService(KeyguardManager::class.java)
+        shadowOf(keyguard).setIsDeviceSecure(true)
+        shadowOf(keyguard).setIsKeyguardSecure(true)
+        compose.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides credential) {
+                CompanionTheme(darkTheme = false) { PhoneTwinChatScreen(active.value, { active.value }) {} }
+            }
+        }
+        compose.onNodeWithText("Unlock chat").performClick()
+        val oldRequest = credential.requestCode
+        compose.runOnIdle { active.value = PhoneTwinScope(accountA, 2) }
+        compose.waitForIdle()
+        compose.runOnIdle { credential.dispatchResult(oldRequest, Activity.RESULT_OK, null) }
+        compose.onNodeWithText("Unlock chat").assertExists()
+        compose.onNodeWithText("Private account A").assertDoesNotExist()
+        compose.runOnIdle { active.value = PhoneTwinScope(accountB, 3) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Unlock chat").performClick()
+        compose.runOnIdle { assertTrue(credential.dispatchResult(credential.requestCode, Activity.RESULT_OK, null)) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Private account A").assertDoesNotExist()
+        PhoneTwinChat(accountB.database(root)).use { assertEquals("", it.draft().body) }
+        PhoneTwinChat(accountA.database(root)).use { assertEquals("Private account A", it.draft().body) }
+        compose.runOnIdle { active.value = null }
+        compose.onNodeWithText("Sign in to your StartupBot account to access AI Twin.").assertExists()
+        compose.onNodeWithText("Unlock chat").assertDoesNotExist()
+        assertEquals("legacy sentinel", legacy.readText())
+    }
+
     @Test fun requiresUnlockReviewsSourceAndRestoresDraftAfterRelocking() {
         val credential = Credentials()
-        val file = File(compose.activity.noBackupFilesDir, "phone-twin-chat.sqlite")
+        val scope = PhoneTwinScope(owner('a'), 1)
+        val file = scope.owner.database(compose.activity.noBackupFilesDir)
         val question = "When do we meet?"
         val answer = "Thursday afternoon."
         val draft = "Still composing"
@@ -126,7 +173,7 @@ class PhoneTwinChatScreenTest {
         shadowOf(keyguard).setIsKeyguardSecure(true)
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides credential) {
-                CompanionTheme(darkTheme = false) { PhoneTwinChatScreen {} }
+                CompanionTheme(darkTheme = false) { PhoneTwinChatScreen(scope, { scope }) {} }
             }
         }
         fun unlock(result: Int) {

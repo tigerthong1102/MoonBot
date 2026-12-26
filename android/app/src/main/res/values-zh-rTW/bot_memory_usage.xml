@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">記憶使用情況</string>
+    <string name="bot_memory_usage_show">顯示記憶使用情況</string>
+    <string name="bot_memory_usage_refresh">重新整理</string>
+    <string name="bot_memory_usage_error">無法載入記憶使用情況。</string>
+    <string name="bot_memory_usage_read_only">僅顯示用量統計。請在電腦上讀取或修改記憶。</string>
+    <string name="bot_memory_usage_stored_lines">已儲存行數</string>
+    <string name="bot_memory_usage_loaded_lines">已載入行數</string>
+    <string name="bot_memory_usage_line_limit">行數上限</string>
+    <string name="bot_memory_usage_stored_size">已儲存大小</string>
+    <string name="bot_memory_usage_loaded_size">已載入大小</string>
+    <string name="bot_memory_usage_size_limit">大小上限</string>
+    <string name="bot_memory_usage_truncated">部分記憶不會在每輪載入。</string>
+</resources>

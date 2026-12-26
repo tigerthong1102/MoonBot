@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">Sağlayıcı tanılama</string>
+    <string name="provider_diagnostics_explanation">Yalnızca önbelleğe alınmış ölçümler. Sağlayıcı kontrolü, ücretlendirme veya sıfırlama başlatılmaz.</string>
+    <string name="provider_diagnostics_read">Önbellekteki verileri oku</string>
+    <string name="provider_diagnostics_failed">Önbellekteki tanılama verileri okunamadı. Güncellenmiş bir ana bilgisayara yönetici olarak bağlanın.</string>
+    <string name="provider_diagnostics_snapshot">Anlık görüntünün okunma zamanı</string>
+    <string name="provider_diagnostics_empty">Önbellekte sağlayıcı verisi yok</string>
+    <string name="provider_diagnostics_truncated">Bazı sağlayıcılar gösterilmiyor.</string>
+    <string name="provider_diagnostics_available">Durum: kullanılabilir</string>
+    <string name="provider_diagnostics_unavailable">Durum: kullanılamaz</string>
+    <string name="provider_diagnostics_health_stale">Durum ölçümü güncel değil</string>
+    <string name="provider_diagnostics_health_unknown">Durum bildirilmedi</string>
+    <string name="provider_diagnostics_usage_stale">Kullanım ölçümü güncel değil</string>
+    <string name="provider_diagnostics_five_hour">5 saatlik dönem</string>
+    <string name="provider_diagnostics_weekly">Haftalık dönem</string>
+    <string name="provider_diagnostics_other_window">Diğer dönem</string>
+    <string name="provider_diagnostics_used">Kullanılan</string>
+    <string name="provider_diagnostics_reset">Bildirilen sıfırlama</string>
+    <string name="provider_diagnostics_reset_unknown">Sıfırlama zamanı bildirilmedi</string>
+    <string name="provider_diagnostics_usage_unknown">Kullanım bildirilmedi</string>
+    <string name="provider_diagnostics_recorded">Kaydedilme zamanı</string>
+    <string name="provider_diagnostics_other_provider">Diğer sağlayıcı</string>
+</resources>

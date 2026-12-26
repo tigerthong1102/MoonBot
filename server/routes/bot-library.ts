@@ -4,14 +4,14 @@ import { join } from "node:path";
 import type { BotLibrary } from "../../shared/bot-library.ts";
 import type { VisibleSet } from "../bot-visibility.ts";
 import { listFolderFiles } from "../bot-folder-files.ts";
-import { collectBotLibrary, type BotLibraryRows } from "../bot-library.ts";
+import { collectBotFileInventory, collectBotLibrary, type BotLibraryRows } from "../bot-library.ts";
 import type { PublishedPageRecord } from "../pages/store.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import { TASK_WORKSPACES_DIR } from "../workspace.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface BotLibraryRouteDeps {
-  bot(id: string): { id: string; threadId: string; tasks?: ReadonlyArray<{ threadId: string }> } | null | undefined;
+  bot(id: string): { id: string; threadId: string; hidden?: boolean; tasks?: ReadonlyArray<{ threadId: string }> } | null | undefined;
   visibleFor(auth: RequestAuth): Pick<VisibleSet, "bot" | "thread">;
   pages(): readonly PublishedPageRecord[];
   rows?: BotLibraryRows;
@@ -19,7 +19,7 @@ export interface BotLibraryRouteDeps {
   folder?(botId: string, threadId: string): string;
 }
 
-const LIBRARY = /^\/api\/bots\/([\w-]+)\/library$/;
+const LIBRARY = /^\/api\/bots\/([\w-]+)\/library(\/inventory)?$/;
 
 /** GET /api/bots/:id/library: the pages, apps and files the bot made in all of its conversations, and the files in their
  * folders (shared/bot-library.ts).
@@ -30,10 +30,18 @@ export function createBotLibraryRoutes(deps: BotLibraryRouteDeps): RouteHandler 
     const match = method === "GET" ? LIBRARY.exec(path) : null;
     if (!match) return PASS;
     const bot = deps.bot(match[1]!), visible = deps.visibleFor(auth);
-    if (!bot || !visible.bot(bot.id)) return json(res, 404, { error: "no such bot" });
+    if (!bot || !visible.bot(bot.id) || (match[2] && bot.hidden === true)) return json(res, 404, { error: "no such bot" });
     const threadIds = [...new Set([bot.threadId, ...(bot.tasks ?? []).map((task) => task.threadId)])].filter((threadId) => visible.thread(threadId));
+    if (match[2]) {
+      res.setHeader("cache-control", "private, no-store");
+      return json(res, 200, collectBotFileInventory({ threadIds, ...(deps.rows ? { rows: deps.rows } : {}) }));
+    }
     const folder = deps.folder ?? ((botId: string, threadId: string) => join(TASK_WORKSPACES_DIR, botId, threadId));
-    const library = collectBotLibrary({ botId: bot.id, threadIds, pages: deps.pages(), ...(deps.rows ? { rows: deps.rows } : {}) });
+    // Match the owner page route before sorting, deduplication and the per-library limit.
+    // A visible source conversation alone does not grant access to its private publication.
+    const pages = deps.pages();
+    const visiblePages = ownerOrAdmin(auth) ? pages : pages.filter(page => page.visibility === undefined || page.visibility === "public");
+    const library = collectBotLibrary({ botId: bot.id, threadIds, pages: visiblePages, ...(deps.rows ? { rows: deps.rows } : {}) });
     return json(res, 200, { ...library, folderFiles: await listFolderFiles(threadIds.map((threadId) => ({ threadId, dir: folder(bot.id, threadId) }))) } satisfies BotLibrary);
   };
 }

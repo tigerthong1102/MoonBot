@@ -86,9 +86,36 @@ export function isBrowserControlAccess(method: string, path: string): boolean {
 const VAULT_ITEM = (collection: string) =>
   new RegExp(`^\\/api\\/${collection}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`);
 
+// Keep these bounded, paired JSON responses private until the caller is checked again.
+const PAIRED_REPLIES: ReadonlyArray<{ method: string; path: RegExp }> = [
+  // Search hits contain conversation text. Recheck the device before releasing the response.
+  { method: "GET", path: /^\/api\/search$/ },
+  // Cached-only, sanitized diagnostics. The harness requires a paired owner/admin.
+  { method: "GET", path: /^\/api\/provider-diagnostics$/ },
+  { method: "POST", path: /^\/api\/bots\/[\w-]+\/messages\/file-comment$/ }, // one scoped native file review; harness must verify its snapshot
+  // Bounded numeric-only paired-owner summary. Never a write or alternate path.
+  { method: "GET", path: /^\/api\/bots\/[\w-]+\/memory\/capacity-summary$/ },
+  { method: "GET", path: /^\/api\/bots\/[\w-]+\/skills-summary$/ }, // names + enabled only, local verified bridge
+  // Only message-attached file metadata; never the desktop library with host paths.
+  { method: "GET", path: /^\/api\/bots\/[\w-]+\/library\/inventory$/ },
+  { method: "GET", path: /^\/api\/bots\/[\w-]+\/data-summary$/ },
+  { method: "POST", path: /^\/api\/bots\/[\w-]+\/data-preview$/ },
+  { method:"GET",path:/^\/api\/companion\/threads\/[\w-]{1,128}\/messages\/[\w-]{1,128}\/page-publication-requests$/ },
+  { method:"POST",path:/^\/api\/companion\/threads\/[\w-]{1,128}\/messages\/[\w-]{1,128}\/page-publication-requests$/ },
+  { method:"GET",path:/^\/api\/companion\/page-publication-requests\/[a-f0-9-]{36}$/i },
+  { method:"GET",path:/^\/api\/companion\/threads\/[\w-]{1,128}\/messages\/[\w-]{1,128}\/private-page-publication-requests$/ },
+  { method:"POST",path:/^\/api\/companion\/threads\/[\w-]{1,128}\/messages\/[\w-]{1,128}\/private-page-publication-requests$/ },
+  { method:"GET",path:/^\/api\/companion\/private-page-publication-requests\/[a-f0-9-]{36}$/i },
+];
+
+export function isPairedReply(method: string, path: string): boolean {
+  return PAIRED_REPLIES.some(route => route.method === method && route.path.test(path));
+}
+
 /** Every request the iOS app makes, and nothing else. Paths arrive undecoded
  * and are anchored at both ends, so an encoded traversal fails to match. */
 const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
+  ...PAIRED_REPLIES,
   // Configured-or-not booleans, never keys.
   { method: "GET", path: /^\/api\/config$/ },
   { method: "GET", path: /^\/api\/ai-twin$/ },
@@ -250,7 +277,6 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "POST", path: /^\/api\/threads\/[\w-]+\/messages\/[\w-]+\/reactions$/ },
   { method: "GET", path: /^\/api\/threads\/[\w-]+\/export$/ },
   { method: "POST", path: /^\/api\/threads\/[\w-]+\/respond$/ },
-  { method: "GET", path: /^\/api\/search$/ },
 
   // Upload is image-only and capped by the harness; GET is a single generated
   // filename, never a path.

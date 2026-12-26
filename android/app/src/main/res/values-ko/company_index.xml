@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">내 회사</string>
+    <string name="company_index_note">회사 읽기 전용 목록입니다. 여기서는 회사 작업을 시작하지 않습니다.</string>
+    <string name="company_index_unavailable">회사 목록을 불러오지 못했습니다. 계정을 확인하거나 새로 고치세요.</string>
+    <string name="company_index_review_only">검토 전용 접근입니다.</string>
+    <string name="company_index_empty">등록된 회사가 없습니다.</string>
+    <string name="company_index_refresh">목록 새로 고침</string>
+    <string name="company_index_close">닫기</string>
+</resources>

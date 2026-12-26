@@ -1,7 +1,6 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -52,7 +51,7 @@ private val ContentDirectedTypography: Typography = Typography().run {
 
 @Composable
 fun CompanionTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = appearanceDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(

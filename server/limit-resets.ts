@@ -113,6 +113,8 @@ export class LimitResetClock {
   private usage = new Map<string, EngineLimit>();
   /** When each engine's usage was last read successfully. */
   private readonly readAt = new Map<string, number>();
+  /** The report's own fetchedAt, not the time a cached report was consumed. */
+  private readonly diagnosticFetchedAt = new Map<string, number>();
   private readonly refusals = new Map<string, number>();
   /** Engines held by a refusal that named no reset time: the hold is a guess, never shown as a reset. */
   private readonly guessed = new Set<string>();
@@ -181,6 +183,18 @@ export class LimitResetClock {
 
   limit(engine: string): EngineLimit | undefined {
     return this.report().engines.find((candidate) => candidate.engine === engine);
+  }
+
+  /** Measured windows only: report() can synthesize 100% for a refusal, not an upstream measurement.
+   * No refresh, release, automation, or credential reading takes place here. */
+  cachedDiagnosticUsage(engine: string, authority: { driverKind: string; notBefore: number } | null): { checkedAt: number; stale: boolean; windows: NonNullable<EngineLimit["windows"]> } | null {
+    const reading = this.reading(engine), checkedAt = this.diagnosticFetchedAt.get(engine);
+    // A different driver or changed instance/config/sign-in may reuse an id. No old reading is attributed to that authority.
+    const expectedDriver = authority?.driverKind === "claudeAgent" ? "claude" : authority?.driverKind === "codex" ? "codex"
+      : authority?.driverKind === "opencodeGo" ? "opencode" : null;
+    if (!authority || !Number.isFinite(authority.notBefore) || !reading || reading.driver !== expectedDriver ||
+        checkedAt === undefined || checkedAt <= authority.notBefore || !reading.windows?.length) return null;
+    return { checkedAt, stale: reading.checkedAt !== undefined, windows: reading.windows };
   }
 
   report(): EngineLimitsReport {
@@ -265,6 +279,8 @@ export class LimitResetClock {
       }
       next.set(limit.engine, limit);
       this.readAt.set(limit.engine, this.now());
+      if (Number.isFinite(fetchedAt) && fetchedAt > 0 && fetchedAt <= this.now()) this.diagnosticFetchedAt.set(limit.engine, fetchedAt);
+      else this.diagnosticFetchedAt.delete(limit.engine);
       if (fetchedAt >= (this.heldAt.get(limit.engine) ?? 0) && holdGone(row, limit, this.refusals.get(limit.engine), this.guessed.has(limit.engine))) {
         const heldUntil = this.refusals.get(limit.engine);
         this.refusals.delete(limit.engine);
@@ -275,6 +291,7 @@ export class LimitResetClock {
     }
     if (released) this.saveHolds();
     this.usage = next;
+    for (const engine of this.diagnosticFetchedAt.keys()) if (!next.has(engine)) this.diagnosticFetchedAt.delete(engine);
     this.checkedAt = this.now();
     this.options.onChange?.();
   }
@@ -310,7 +327,7 @@ export class LimitResetClock {
     const accounts = this.options.accounts();
     this.loading = (async () => {
       try {
-        if (!accounts.length) { this.checkedAt = this.now(); this.failures = 0; return; }
+        if (!accounts.length) { this.diagnosticFetchedAt.clear(); this.checkedAt = this.now(); this.failures = 0; return; }
         const report = await this.load(accounts, force);
         // No account answered (offline, a laptop just woke): a quiet home tries again in minutes, not in an hour.
         this.failures = report.providers.length && report.providers.every((row) => !row.ok) ? this.failures + 1 : 0;

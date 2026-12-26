@@ -410,6 +410,7 @@ internal fun FilePreviewSheet(
     onDismiss: () -> Unit,
     onShare: () -> String?,
     onOpen: () -> String?,
+    onReview: (() -> Unit)? = null,
 ) {
     var actionError by remember(item.file.absolutePath) { mutableStateOf<String?>(null) }
     val uriHandler = LocalUriHandler.current
@@ -435,6 +436,9 @@ internal fun FilePreviewSheet(
                     )
                     TextButton(onClick = { actionError = onShare() }) { Text(stringResource(R.string.ui_share)) }
                     TextButton(onClick = { actionError = onOpen() }) { Text(stringResource(R.string.ui_open)) }
+                }
+                if (onReview != null) {
+                    TextButton(onClick = onReview, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.native_file_review_title)) }
                 }
                 HorizontalDivider()
                 actionError?.let { message ->

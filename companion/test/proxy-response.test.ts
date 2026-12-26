@@ -24,6 +24,7 @@ let managedPort = 0;
 let proxy: ReturnType<typeof createProxyHandler>;
 let sidecarPort = 0;
 let cloudDesktopAccess = true;
+let currentDevice = () => "phone-1";
 let companionMarker = "";
 let companionDevice = "";
 let companionRange = "";
@@ -63,7 +64,7 @@ beforeAll(async () => {
 
   proxy = createProxyHandler({
     harnessPort,
-    authenticate: (t) => (t === TOKEN ? { id: "phone-1", cloudDesktopAccess, browserControlAccess: false } : null),
+    authenticate: (t) => (t === TOKEN ? { id: currentDevice(), cloudDesktopAccess, browserControlAccess: false } : null),
     redeem: () => ({ error: "not used here", code: "pairing_code_wrong" }),
     serverName: () => "Test computer",
     endpoints: () => endpointCandidates,
@@ -126,6 +127,54 @@ describe("preparing a harness response for a device", () => {
     await pending;
     proxy.disconnectDevice("phone-1");
     await disconnected;
+  });
+
+  it.each([
+    ["GET", "/api/bots/b/data-summary"],
+    ["POST", "/api/bots/b/data-preview"],
+    ["POST", "/api/bots/b/messages/file-comment"],
+    ["GET", "/api/search?q=zebra"],
+  ] as const)("cancels a pending %s %s on unpair, including the upstream read", async (method, path) => {
+    let start!: () => void;
+    let finish!: () => void;
+    const started = new Promise<void>(resolve => { start = resolve; });
+    const closed = new Promise<void>(resolve => { finish = resolve; });
+    respond = res => {
+      res.once("close", finish);
+      start();
+    };
+    const reply = fetch(`http://127.0.0.1:${managedPort}${path}`, {
+      method, headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+      ...(method === "POST" ? { body: "{}" } : {}),
+    });
+    const disconnected = expect(reply).rejects.toThrow();
+    await started;
+    proxy.disconnectDevice("phone-1");
+    await Promise.all([disconnected, closed]);
+  });
+
+  it.each([
+    ["POST", "/api/bots/b/data-preview"],
+    ["GET", "/api/search?q=zebra"],
+  ] as const)("withholds a buffered %s %s if the pairing changes during the read", async (method, path) => {
+    // The bearer is valid at admission and at response headers, but not at the final JSON check.
+    let checks = 0;
+    currentDevice = () => ++checks <= 2 ? "phone-1" : "other-phone";
+    respond = res => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.write('{"rows":');
+      res.end('["private fixture"]}');
+    };
+    try {
+      const reply = await fetch(`http://127.0.0.1:${sidecarPort}${path}`, {
+        method, headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+        ...(method === "POST" ? { body: "{}" } : {}),
+      });
+      expect(reply.status).toBe(401);
+      expect(await reply.text()).not.toContain("private fixture");
+    } finally {
+      currentDevice = () => "phone-1";
+    }
   });
 
   it("drops an endpoint whose runtime URL is not a string", async () => {

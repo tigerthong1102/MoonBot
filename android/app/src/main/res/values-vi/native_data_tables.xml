@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">Bảng dữ liệu</string>
+    <string name="native_data_scope">Xem trước các bảng đã lưu trên máy tính này ở chế độ chỉ đọc.</string>
+    <string name="native_data_changed">Kết nối đã thay đổi. Hãy mở lại Bảng dữ liệu.</string>
+    <string name="native_data_unavailable">Chưa thể xem bảng dữ liệu. Đợi dữ liệu trên máy tính ngừng hoạt động rồi làm mới.</string>
+    <string name="native_data_refresh">Làm mới</string>
+    <string name="native_data_back">Về danh sách bảng</string>
+    <string name="native_data_partial">Một số cột hoặc bảng không được hiển thị.</string>
+    <string name="native_data_no_rows">Không có hàng xem trước.</string>
+    <string name="native_data_omitted">Không hiển thị</string>
+    <string name="native_data_null">Giá trị trống</string>
+    <string name="native_data_more_rows">Còn các hàng khác không được hiển thị trong bản xem trước này.</string>
+    <string name="native_data_empty">Không có bảng đã lưu.</string>
+    <string name="native_data_type_text">Văn bản</string>
+    <string name="native_data_type_integer">Số nguyên</string>
+    <string name="native_data_type_decimal">Số thập phân</string>
+    <string name="native_data_type_number">Số</string>
+    <string name="native_data_type_boolean">Đúng/sai</string>
+    <string name="native_data_type_date">Ngày</string>
+    <string name="native_data_type_datetime">Ngày và giờ</string>
+</resources>

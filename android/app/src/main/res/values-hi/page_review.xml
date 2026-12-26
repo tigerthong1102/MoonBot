@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">Mac पर समीक्षा का अनुरोध</string>
+    <string name="page_review_note">पृष्ठ संस्करण और दर्शक जाँचें। साझा करना Mac पर अलग कार्रवाई है।</string>
+    <string name="page_review_owner">केवल मैं</string>
+    <string name="page_review_public">सार्वजनिक लिंक</string>
+    <string name="page_review_version">संस्करण %1$d</string>
+    <string name="page_review_check">स्थिति जाँचें</string>
+    <string name="page_review_pending">समीक्षा के लिए भेजा गया। कुछ प्रकाशित नहीं हुआ।</string>
+    <string name="page_review_reviewed">Mac पर समीक्षा हुई। कुछ प्रकाशित नहीं हुआ।</string>
+    <string name="page_review_closed">समीक्षा बंद हुई। कुछ प्रकाशित नहीं हुआ।</string>
+    <string name="page_review_unavailable">उपलब्ध नहीं। Mac का कनेक्शन और अनुमति जाँचें।</string>
+    <string name="private_publish_request">निजी प्रकाशन का अनुरोध</string>
+    <string name="private_publish_published">Mac पर निजी रूप से प्रकाशित हुआ।</string>
+    <string name="private_publish_uncertain">प्रकाशन का परिणाम अनिश्चित है। फिर कोशिश से पहले Mac जाँचें।</string>
+    <string name="private_publish_check">निजी प्रकाशन जाँचें</string>
+    <string name="private_publish_pending">Mac की पुष्टि या परिणाम की प्रतीक्षा है।</string>
+    <string name="private_publish_closed">निजी प्रकाशन अनुरोध बंद हुआ। Mac जाँचें।</string>
+    <string name="private_publish_note">Mac पर पुष्टि के बाद केवल यह संस्करण निजी रूप से प्रकाशित हो सकता है।</string>
+</resources>

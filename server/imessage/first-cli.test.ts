@@ -1,0 +1,94 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runInNewContext } from "node:vm";
+import { afterEach, expect, it, vi } from "vitest";
+import { firstMessage } from "./first-cli.ts";
+import { firstMessageProgram, type FirstRequest } from "./first-message.ts";
+
+const payload = { from: "+12025550100", to: "+12025550101", text: "Hello from a test" };
+const folders: string[] = [];
+afterEach(() => { for (const dir of folders.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+function fixture() {
+  const dir = mkdtempSync(join(tmpdir(), "first-message-"));
+  folders.push(dir);
+  let account = "one";
+  const transport = vi.fn(async (_input: FirstRequest) => "submitted");
+  const call = async (m: FirstRequest) => m.mode === "review" ? JSON.stringify({ account }) : transport(m);
+  const review = async () => (await firstMessage(["review"], payload, dir, call)).review;
+  const send = (id: string, data = payload) => firstMessage(["send", "--review", id], data, dir, call);
+  return { dir, review, send, transport, switchAccount() { account = "two"; } };
+}
+it("binds the local review to one exact route, account and body", async () => {
+  const f = fixture(), id = await f.review();
+  for (const change of [{ text: "Different" }, { to: "+12025550102" }, { from: "+12025550102" }, { to: payload.from }]) {
+    await expect(f.send(id, { ...payload, ...change })).rejects.toThrow();
+  }
+  f.switchAccount();
+  await expect(f.send(id)).rejects.toThrow();
+  expect(f.transport).not.toHaveBeenCalled();
+  const saved = readFileSync(join(f.dir, id), "utf8");
+  for (const item of Object.values(payload)) expect(saved).not.toContain(item);
+});
+it("submits once even when two processes claim the review", async () => {
+  const f = fixture(), id = await f.review();
+  const outcomes = await Promise.allSettled([f.send(id), f.send(id)]);
+  expect(outcomes.filter(r => r.status === "fulfilled")).toHaveLength(1);
+  expect(f.transport).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ ...payload, mode: "send" }));
+});
+it("keeps the claim after a lost response and rejects expired previews", async () => {
+  const f = fixture(), id = await f.review();
+  f.transport.mockRejectedValueOnce(new Error("lost response"));
+  expect((await f.send(id)).state).toBe("uncertain");
+  await expect(f.send(id)).rejects.toThrow();
+  const another = await f.review();
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 301_000);
+  try { await expect(f.send(another)).rejects.toThrow("Expired"); } finally { now.mockRestore(); }
+  expect(f.transport).toHaveBeenCalledTimes(1);
+});
+function native() {
+  const list = (items: unknown[]) => ({ count: items.length, objectAtIndex: (i: number) => items[i] });
+  const tree = (items: unknown[]) => ({ AXChildren: list(items) });
+  const group = (item: unknown) => tree([tree([item])]);
+  const source = { AXRole: "AXPopUpButton", AXValue: payload.from };
+  const target = { AXRole: "AXPopUpButton", AXDescription: payload.to };
+  const field = { AXRole: "AXTextField", AXValue: "" as string | null, AXNumberOfCharacters: 0, AXPlaceholderValue: "iMessage" };
+  const prefs = { ...group(tree([...Array(8), source])), AXTitle: "iMessage" };
+  const main = group(tree([{}, target, {}, tree([tree([{}, tree([{}, field])])])]));
+  const root = { AXWindows: list([prefs, main]) };
+  const id = "one";
+  const recipient = { id: () => id + ":" + payload.to, exists: () => true, handle: () => payload.to, account: () => account };
+  const account = { id: () => id, enabled: () => true, connectionStatus: () => "connected", serviceType: () => "iMessage",
+    participants: { byName: () => recipient } };
+  const send = vi.fn(), exists = vi.fn(() => false);
+  const run = (mode = "send") => runInNewContext(firstMessageProgram + "\nrun()", {
+    Ref: () => [], ObjC: { import: vi.fn(), unwrap: (v: unknown) => v, castRefToObject: (v: unknown) => v },
+    Application: () => ({ accounts: () => [account], chats: { byId: () => ({ exists }) }, send }),
+    $: Object.assign((key: string) => key, { NSFileHandle: { fileHandleWithStandardInput: { readDataToEndOfFile: JSON.stringify({ ...payload, mode, account: id, expires: Date.now() + 5000 }) } },
+      NSString: { alloc: { initWithDataEncoding: (s: string) => s } }, NSRunningApplication: { runningApplicationsWithBundleIdentifier: () => list([{}]) },
+      AXUIElementCreateApplication: () => root, AXUIElementCopyAttributeValue: (el: Record<string, unknown>, k: string, out: unknown[]) => {
+        out[0] = el[k]; return el[k] === undefined ? 1 : 0;
+      } }),
+  });
+  return { source, target, field, send, exists, run, recipient };
+}
+it("refuses carrier paths, other senders, multiple recipients, drafts and existing conversations", () => {
+  for (const arrange of [
+    (f: ReturnType<typeof native>) => { f.source.AXValue = "+12025550102"; },
+    (f: ReturnType<typeof native>) => { f.target.AXDescription += ", +12025550102"; },
+    (f: ReturnType<typeof native>) => { f.field.AXValue = "Draft"; },
+    (f: ReturnType<typeof native>) => { f.field.AXNumberOfCharacters = 7; f.field.AXValue = null; },
+    (f: ReturnType<typeof native>) => { f.field.AXPlaceholderValue = "SMS"; },
+    (f: ReturnType<typeof native>) => { f.exists.mockReturnValue(true); },
+  ]) {
+    const f = native(); arrange(f); expect(() => f.run()).toThrow(); expect(f.send).not.toHaveBeenCalled();
+  }
+});
+it("checks the open composer without clicking it and submits to the pinned account participant", () => {
+  const f = native();
+  expect(JSON.parse(f.run("review"))).toEqual({ account: "one" });
+  expect(f.send).not.toHaveBeenCalled();
+  f.field.AXValue = null;
+  expect(f.run()).toBe("submitted");
+  expect(f.send).toHaveBeenCalledExactlyOnceWith(payload.text, { to: f.recipient });
+});

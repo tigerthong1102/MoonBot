@@ -68,3 +68,14 @@ Disconnecting locally does not erase provider mail or stop billing. Manage the i
 ### Background processing checks
 
 Use the isolated loopback API and temporary SQLite fixtures. Compare time from a committed synthetic message to a fake send separately from provider acknowledgement and delivery. Verify that new messages wake the service without launching Messages on the phone, reading notifications, generating a foreground approval for each approved reply or marking rows read. The desktop watches the Mac SQLite write-ahead log. Photon uses a project-wide WebSocket with local filtering and a fresh server lookup in the verified chat. Recovery polling remains available. Do not use either local timing as an Apple delivery guarantee.
+
+### First outgoing iMessage from a Mac
+
+For a new one-to-one conversation, the local StartupBot CLI can submit one owner-reviewed message through Apple Messages without opening the iPhone. This command runs only on a Mac. It requires Automation and Accessibility access for the invoking application, a connected iMessage account and a supported Messages window layout. It does not edit the sender setting or type into either device.
+
+1. Check the recipient's permission. In Messages settings on the Mac, select the exact phone number for starting new conversations and leave the iMessage pane open. Prepare a new, empty iMessage addressed only to the intended number. Leave those two windows open. Stop if the transport or recipient is ambiguous.
+2. Use a private JSON file with exactly three fields, `from` and `to` as international numbers starting with +, and `text` as the final message. Do not put the contents on the command line. Run `startupbot imessage review < message.json` and compare both number suffixes against the full numbers in Messages. The review expires after five minutes.
+3. Only after approving the exact file, run `startupbot imessage send --review UUID < message.json` once using the returned review ID. The program checks the current account, address, empty iMessage composer and selected source again. Apple chooses the actual sending address based on its settings. This command cannot override the sender at the protocol level.
+4. Submitted means Messages accepted the command. Check the matching outgoing message and delivery status. If the outcome is uncertain, do not create another review or repeat the send. Restore any test-specific settings and remove private test files. StartupBot stores review digests and single-use claims under the user's Application Support folder. Never use a different review to replay an earlier submission.
+
+Existing chats use the desktop preview and send flow. Ordinary linked replies continue to use background events without needing these two windows.

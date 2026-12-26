@@ -79,3 +79,40 @@ test("only a running, desired link advertises a changed address", async () => {
   await connection.start({ waitForVerification: false });
   assert.deepEqual(seen, [endpoint]);
 });
+
+test("late verification from before stop and restart cannot replace or clear the new address", async () => {
+  for (const result of [{ ready: true, endpoint }, { ready: false }]) {
+    let generation = 1;
+    let desired = true;
+    let advertised = null;
+    const delayed = Promise.withResolvers();
+    const replacement = "https://replacement.example.test";
+    const updates = [];
+    const connection = link({
+      generation: () => generation,
+      desired: () => desired,
+      running: () => desired,
+      advertised: () => advertised,
+      connector: () => ({
+        start: () => generation === 1 ? delayed.promise : Promise.resolve({ ready: true, endpoint: replacement }),
+      }),
+      update(url) {
+        updates.push(url);
+        advertised = url;
+        return { enabled: true };
+      },
+    });
+    const earlier = connection.start();
+    desired = false;
+    generation++;
+    assert.deepEqual(updates, []);
+    desired = true;
+    generation++;
+    await connection.start();
+    assert.deepEqual(updates, [replacement]);
+    delayed.resolve(result);
+    await earlier;
+    assert.deepEqual(updates, [replacement]);
+    assert.equal(advertised, replacement);
+  }
+});

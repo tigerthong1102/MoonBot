@@ -69,13 +69,14 @@ export function createManagedCompanionLink({
     if (!credentials) return managed();
     const originTarget = target();
     if (!originTarget) return managed();
+    const owner = generation();
     const operation = connector().start({ ...credentials, originTarget });
     if (!waitForVerification) {
       void operation.catch(() => {});
       return managed();
     }
     const status = await operation;
-    await reconcile(status.ready ? status.endpoint : null);
+    await reconcile(status.ready ? status.endpoint : null, owner);
     return managed();
   }
 

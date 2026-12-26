@@ -233,15 +233,16 @@ export function createControlPlaneClient({
 
   const request = async (
     path,
-    { method = "GET", token, body, idempotencyKey, allowEmpty = false, deadlineMs = timeoutMs, mailLanguage } = {},
+    { method = "GET", token, body, idempotencyKey, allowEmpty = false, deadlineMs = timeoutMs, mailLanguage, referral = false } = {},
   ) => {
     const headers = new Headers({ accept: "application/json" });
     if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
     if (mailLanguage === "en" || mailLanguage === "vi") headers.set("x-inbox-language", mailLanguage);
+    if (referral) headers.set("x-startupbot-referral", "1");
     if (token) headers.set("authorization", `Bearer ${token}`);
     // Node's fetch sends `Sec-Fetch-Mode: cors`, which Better Auth 1.7 treats as a browser request needing a trusted Origin.
     // Send the validated origin to endpoints requiring it, rather than weakening the server's CSRF checks.
-    if (path.startsWith("/api/auth/") || path.startsWith("/v1/device/") || path === "/v1/friend-invites") headers.set("origin", origin);
+    if (path.startsWith("/api/auth/") || path.startsWith("/v1/device/") || path === "/v1/friend-invites" || path === "/v1/friend-referral") headers.set("origin", origin);
     if (body !== undefined) {
       headers.set("content-type", "application/json");
     }
@@ -440,13 +441,21 @@ export function createControlPlaneClient({
       return { accountToken, user };
     },
 
-    async me(accountToken, { requireVerifiedEmail = false } = {}) {
+    async me(accountToken, { requireVerifiedEmail = false, referral = false } = {}) {
       if (!boundedSecret(accountToken)) throw new ControlPlaneError("signed_out", 401);
-      const { payload } = await request("/v1/me", { token: accountToken });
+      const { payload } = await request("/v1/me", { token: accountToken, referral });
       if (requireVerifiedEmail && payload.user?.emailVerified !== true) throw new ControlPlaneError("signed_out", 401);
       const user = validatedUser(payload.user);
       if (!user) throw new ControlPlaneError("invalid_response");
+      if (referral && payload.user.emailVerified === true && payload.referral)
+        return { ...user, referral: payload.referral };
       return user;
+    },
+
+    async friendProfile(token) {
+      if (!boundedSecret(token)) throw new ControlPlaneError("signed_out", 401);
+      const { payload } = await request("/v1/friend-referral", { method: "POST", token, body: {} });
+      return payload;
     },
 
     async inviteFriend(token, body) {

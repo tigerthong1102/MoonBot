@@ -10,7 +10,7 @@ import languageRegistry from "../../shared/localization/registry.json" with {typ
 import { searchFile, searchPolicy } from "./search.mjs";
 import { WorkerEntrypoint, DurableObject } from "cloudflare:workers";
 import { webVoice } from "./voice.mjs";
-import { authorize, fail, readBody, json } from "./auth.mjs";
+import { authorize, fail, readBody, json, invitationRedirect } from "./auth.mjs";
 import { answer, availableCatalog, firstChatEffort, provider, remaining } from "./providers.mjs";
 import {createGuidancePriceStore,isGuidanceRoute} from "../../shared/model-guidance-refresh.ts";
 import {approvedTrackerFlatRate,createTrackerPriceStore,trackerBrowserRoute,TRACKER_PRODUCTION_KEY} from "../../shared/startupbot-tracker-prices.ts";
@@ -300,6 +300,7 @@ async function route(request,env,ctx) {
   }
   if (!["GET","HEAD"].includes(request.method)) return fail(405,"Method not allowed");
   if (path===callback) return callbackPage();
+  if (path.startsWith("/invite/")) return invitationRedirect(path);
   if (previousPaths.has(path.replace(/\/$/, ""))) {
     url.pathname = "/";
     return Response.redirect(url.href, 301);

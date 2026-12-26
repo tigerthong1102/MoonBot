@@ -27,7 +27,12 @@ struct FriendInvitation: Decodable, Identifiable {
 
     subscript(_ key: String) -> String { strings[key] ?? "" }
     var download: String { "https://startupbot.ai/" + (id == "zh" ? "zh-cn" : id) + "/download/" }
-    var message: String { self["draftSubject"] + "\n" + download }
+    func link(_ code: String?) -> String {
+        guard let code, code.range(of: #"\A[a-f0-9]{24}\z"#, options: .regularExpression) != nil else { return download }
+        return "https://app.startupbot.ai/invite/\(code)/\(id)"
+    }
+    func message(_ code: String?) -> String { self["draftSubject"] + "\n" + link(code) }
+    var message: String { message(nil) }
 
     static func recipient(selection: String?, ui: Self) -> Self {
         selection.flatMap(resolve) ?? ui
@@ -48,6 +53,7 @@ struct FriendInviteView: View {
     let connectionID: String?
     let revision: UUID
     @State private var sender: String?
+    @State private var referral: String?
     @State private var address = ""
     @State private var selected: String?
     @State private var notice = ""
@@ -84,7 +90,7 @@ struct FriendInviteView: View {
                 } else {
                     emailForm
                     Divider()
-                    shareOptions
+                    if !loading { shareOptions }
                 }
             }.multilineTextAlignment(.center).padding()
         }
@@ -92,9 +98,12 @@ struct FriendInviteView: View {
         .task {
             defer { loading = false }
             guard let connectionID, session.clientRevision == revision else { return }
-            sender = try? await session.mobileAccountRequest(connectionID: connectionID) { try await $0.invitationSender() }
+            let profile = try? await session.mobileAccountRequest(connectionID: connectionID) { try await $0.invitationProfile() }
+            guard !Task.isCancelled, session.clientRevision == revision else { return }
+            sender = profile?.sender
+            referral = profile?.code
         }
-        .sheet(isPresented: $showSMS) { InviteSMS(message: letter.message) { failed in
+        .sheet(isPresented: $showSMS) { InviteSMS(message: letter.message(referral)) { failed in
             showSMS = false
             if failed { notice = ui["shareFailed"] }
         } }
@@ -159,13 +168,13 @@ struct FriendInviteView: View {
                     Label { Text(verbatim: "SMS") } icon: { Image(systemName: "message") }
                 }
             }
-            ShareLink(item: letter.message) {
+            ShareLink(item: letter.message(referral)) {
                 Label { Text(verbatim: ui["share"]) } icon: { Image(systemName: "square.and.arrow.up") }
             }
             Text(verbatim: ui["choose"].replacingOccurrences(of: "{app}", with: letter.apps.joined(separator: " / ")))
                 .font(.footnote).foregroundStyle(.secondary)
             Button {
-                UIPasteboard.general.string = letter.download
+                UIPasteboard.general.string = letter.link(referral)
                 notice = ui["copied"]
             } label: {
                 Label { Text(verbatim: ui["copy"]) } icon: { Image(systemName: "link") }
@@ -181,7 +190,7 @@ struct FriendInviteView: View {
             url.scheme = "mailto"
             url.path = email
             url.queryItems = [URLQueryItem(name: "subject", value: letter["draftSubject"]),
-                              URLQueryItem(name: "body", value: [letter["intro"], letter["body"], letter.download].joined(separator: "\n\n"))]
+                              URLQueryItem(name: "body", value: [letter["intro"], letter["body"], "https://app.startupbot.ai/", letter.download].joined(separator: "\n\n"))]
             guard let destination = url.url else { response = "invalid"; return }
             openURL(destination) { accepted in response = accepted ? "finish" : "shareFailed" }
             return

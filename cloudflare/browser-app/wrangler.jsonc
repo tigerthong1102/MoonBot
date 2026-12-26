@@ -7,7 +7,7 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "app.startupbot.ai", "custom_domain": true }],
-  "assets": { "directory": "../../dist", "binding": "ASSETS", "run_worker_first": ["/", "/auth/openrouter/callback", "/api/*", "/.well-known/*", "/index.html", "/rail.html", "/pair", "/connect", "/sign-in", "/home", "/robots.txt", "/sitemap.xml"] },
+  "assets": { "directory": "../../dist", "binding": "ASSETS", "run_worker_first": ["/", "/invite/*", "/auth/openrouter/callback", "/api/*", "/.well-known/*", "/index.html", "/rail.html", "/pair", "/connect", "/sign-in", "/home", "/robots.txt", "/sitemap.xml"] },
   "services": [
     { "binding": "ACCOUNTS", "service": "startupbot-accounts" },
     { "binding": "NEWS_PUBLIC", "service": "startupbot-site-news" },

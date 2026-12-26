@@ -1,3 +1,4 @@
+import { inviteBinding, joinWrites } from "./referrals";
 import type { ControlPlaneAuth } from "../control-plane/src/auth";
 import { HTTPError, json, readBoundedJSON } from "../control-plane/src/http";
 import {
@@ -30,6 +31,7 @@ const requestSchema = z.object({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()).optional(),
   name: z.string().trim().max(128).optional(),
   type: z.literal("sign-in").optional(),
+  ref: z.string().max(64).optional(),
   otp: z.string().regex(/^\d{8}$/).optional(),
   code: z.string().trim().max(64).optional(),
   challengeId: z.string().length(40).optional(),
@@ -224,7 +226,7 @@ async function signup(req: Request, env: AccountEnv, auth: ControlPlaneAuth, bod
   }
   if (hash && revision) writes.push(credentials(env, userId, hash, revision));
   if (existing && revision) await rotate(env, userId, writes);
-  else await commit(env, writes);
+  else await commit(env, writes, existing ? [] : await joinWrites(env, req, userId, email, body.ref, row.revision));
   return login(req, env, auth, userId, revision, true);
 }
 
@@ -353,7 +355,8 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
       // Keep recovery available to other sources even during a flood of unknown addresses.
       await limit(env, reset ? "reset-source" : "signup-source", source, 30, 60 * 60_000);
       const account = await security(env, email);
-      await challenge(env, ctx, reset ? "reset" : "signup", email, account?.revision ?? null, reset === !!account, language);
+      await challenge(env, ctx, reset ? "reset" : "signup", email,
+        account?.revision ?? (reset ? null : await inviteBinding(env, body.ref)), reset === !!account, language);
       return json({ success: true });
     }
     case "sign-in/email-otp":

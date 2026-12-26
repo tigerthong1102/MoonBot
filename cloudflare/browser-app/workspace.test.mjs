@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {randomBytes} from "node:crypto";
 import {sqlite} from "./sqlite.mjs";
-import {authorize} from "./auth.mjs";
+import {authorize, invitationRedirect} from "./auth.mjs";
 
 const url = path=>new URL(path,"https://app.startupbot.ai");
 test("Store remains portable and isolated, including after retry and a rejected restore",async t=>{
@@ -50,6 +50,10 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
       case "/v1/device/start": return Response.json({code:"ABCDE00000",secret:"1".repeat(64)});
       case "/v1/device/poll": return Response.json({},{headers:{"set-auth-token":"fixture-credential"}});
       case "/v1/me": assert.equal(req.headers.get("Authorization"),"Bearer fixture-credential");return Response.json({user:{id:"account",email,emailVerified:verified}});
+      case "/v1/friend-referral":
+        assert.equal(req.headers.get("Authorization"), "Bearer fixture-credential");
+        assert.deepEqual(await req.json(), {});
+        return Response.json({ sender:email, code:"a".repeat(24), privateInfo:"hidden" });
       case "/v1/friend-invites":
         assert.equal(req.headers.get("Authorization"), "Bearer fixture-credential");
         assert.deepEqual(await req.json(), {sender:email,email:"friend@example.test",lang:"en"});
@@ -79,6 +83,8 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   assert.equal(webConnected,false);
   const invite={sender:email,email:"friend@example.test",lang:"en"};
   assert.equal((await run("/api/web/friend-invites",cookie,invite,"old")).status,401);
+  assert.equal((await run("/api/web/friend-invites",cookie,undefined,"old")).status,401);
+  assert.deepEqual(await (await run("/api/web/friend-invites",cookie,undefined,id)).json(), {sender:email,code:"a".repeat(24)});
   const sent=await run("/api/web/friend-invites",cookie,invite,id);
   assert.equal(sent.status,202);
   assert.deepEqual(await sent.json(),{accepted:true});
@@ -152,4 +158,16 @@ test("Stop is scoped to a send and keeps only the user's message even on late co
   });
   assert.equal(next.status,200);
   assert.equal((await stop(data)).stopped,false);
+});
+
+test("the public web invite only redirects to signup on the canonical issuer", () => {
+  const code = "f".repeat(24);
+  const response = invitationRedirect("/invite/" + code + "/vi");
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get("location"),
+    "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account#ref=" + code + "&lang=vi");
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(response.headers.get("set-cookie"), null);
+  for (const path of ["/invite//other", "/invite/" + code + "/vi/extra", "/invite/" + code + "/vi%26code=1"])
+    assert.equal(invitationRedirect(path).status, 404);
 });

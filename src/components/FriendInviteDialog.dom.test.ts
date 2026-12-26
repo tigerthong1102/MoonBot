@@ -154,6 +154,18 @@ it("sends in the selected language without showing the email body in the dialog"
   expect(send).toHaveBeenCalledExactlyOnceWith(sender, "friend@example.test", "ps");
 });
 
+it("copies only the verified public referral link in the selected language", async () => {
+  const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const friendCode = vi.fn().mockResolvedValue("abcd1234abcd1234abcd1234");
+  vi.stubGlobal("ogb", { personalAccount: { inviteFriend: send, friendCode }, openExternal });
+  show();
+  await act(async () => {});
+  selectLanguage("vi");
+  await act(async () => button("Zalo").click());
+  expect(friendCode).toHaveBeenCalledWith(sender);
+  expect(copy).toHaveBeenCalledWith("Cùng mình dùng thử StartupBot nhé\nhttps://app.startupbot.ai/invite/abcd1234abcd1234abcd1234/vi");
+});
+
 it("keeps sharing separate from email, prioritizes Zalo and opens only public links", async () => {
   const copyText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
   const { type } = show(null);

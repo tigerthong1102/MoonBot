@@ -1,4 +1,7 @@
-import { friendAddress, friendDownloadUrl, inviteEdition } from "../../shared/friend-invite";
+import { renderInvitation } from "../control-plane/src/invitation-template";
+import referralText from "./referral-text.json";
+import { mailbox, referralProfile } from "./referrals";
+import { friendAddress, friendLink, inviteEdition } from "../../shared/friend-invite";
 import { accountSession, type ControlPlaneAuth } from "../control-plane/src/auth";
 import { errorResponse, json, readBoundedBody, readBoundedJSON } from "../control-plane/src/http";
 import { constantTimeEqual, digest } from "../control-plane/src/standalone-crypto";
@@ -9,25 +12,24 @@ const stopPath = "/friend-invites/stop";
 const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 // The signup profile is self-asserted. Only a verified mailbox can identify the sender.
-async function invitation(env: Env, sender: string, to: string, recipient: string, language: string) {
-  const { id: lang, tag, dir, strings } = inviteEdition(language);
+async function invitation(env: Env, sender: string, to: string, recipient: string, language: string, code: string) {
+  const { id, dir, strings } = inviteEdition(language);
+  const lang = id as keyof typeof referralText;
   const subject = strings.subject.replace("{sender}", () => dir === "rtl" ? "\u2068" + sender + "\u2069" : sender);
-  const { body, download: action, stop } = strings;
-  const url = friendDownloadUrl(lang);
   const signature = await digest(env, "friend-stop", recipient);
   const fragment = new URLSearchParams({ recipient, signature });
-  const unsubscribe = `${env.BETTER_AUTH_URL}${stopPath}?lang=${lang}#${fragment}`;
-  const text = [subject, body, action + "\n" + url, stop + "\n" + unsubscribe].join("\n\n");
-  const html = `<!doctype html><html lang="${tag}" dir="${dir}"><body>
-    <main style="max-width:520px;margin:auto;padding:24px;font:16px/1.6 system-ui,sans-serif">
-    <strong>StartupBot</strong><h1 style="font-size:22px">${escape(subject)}</h1>
-    <p>${escape(body)}</p><p><a href="${url}" style="display:inline-block;padding:10px 20px;border-radius:24px;color:white;background:#18263b">${escape(action)}</a></p>
-    <p style="font-size:13px"><a href="${escape(unsubscribe)}">${escape(stop)}</a></p>
-    </main></body></html>`;
-  return { to, replyTo: sender, from: { email: env.EMAIL_FROM, name: "StartupBot" }, subject, text, html };
+  const unsubscribe = env.BETTER_AUTH_URL + stopPath + "?lang=" + lang + "#" + fragment;
+  const { hint, join } = referralText[lang];
+  return {
+    ...renderInvitation({
+      email: to, language: lang, subject, heading: subject, hint, action: join, open: friendLink(lang, code),
+      stop: strings.stop, unsubscribe,
+    }),
+    replyTo: sender, from: { email: env.EMAIL_FROM, name: "StartupBot" },
+  };
 }
 
-export async function inviteFriend(req: Request, env: Env, auth: ControlPlaneAuth) {
+export async function inviteFriend(req: Request, env: Env, auth: ControlPlaneAuth, profileOnly = false) {
   if (req.headers.get("origin") !== env.BETTER_AUTH_URL) return errorResponse(403, "origin_denied");
   const session = req.headers.has("authorization")
     ? await accountSession(req, auth)
@@ -35,22 +37,31 @@ export async function inviteFriend(req: Request, env: Env, auth: ControlPlaneAut
   if (!session?.user.emailVerified || session.session.expiresAt.getTime() <= Date.now()) return errorResponse(401, "unauthorized");
   const sender = friendAddress(session.user.email);
   const body = await readBoundedJSON(req, 1024);
+  if (profileOnly) {
+    if (!sender || !body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length)
+      return errorResponse(400, "invalid_request");
+    const { code } = await referralProfile(env, session.user.id);
+    return json({ sender, code });
+  }
   if (!body || typeof body !== "object" || Array.isArray(body) ||
       Object.keys(body).some(k => !["email", "sender", "lang"].includes(k))) return errorResponse(400, "invalid_request");
   if (!sender || body.sender !== sender) return errorResponse(401, "unauthorized");
   const email = friendAddress(body.email);
-  if (!email || email === sender || typeof body.lang !== "string") return errorResponse(400, "invalid_request");
+  if (!email || mailbox(email) === mailbox(sender) || typeof body.lang !== "string") return errorResponse(400, "invalid_request");
   const lang = inviteEdition(body.lang).id;
   await limit(env, "friend-sender", session.user.id, 5, 24 * hour);
   await limit(env, "friend-ip", req.headers.get("cf-connecting-ip") ?? "local", 20, hour);
-  const recipient = await digest(env, "friend-recipient", email);
+  const recipient = await digest(env, "friend-recipient", mailbox(email));
   await limit(env, "friend-recipient", recipient, 1, 24 * hour);
   // A private opt-out must not disclose a recipient's preference to the sender.
   await limit(env, "friend-global", "daily", 50, 24 * hour);
   const stopped = await env.DB.prepare("SELECT 1 FROM sb_friend_invite_stops WHERE recipient=?").bind(recipient).first();
   if (!stopped) {
     try {
-      await env.EMAIL.send(await invitation(env, sender, email, recipient, lang));
+      const { code } = await referralProfile(env, session.user.id);
+      await env.EMAIL.send(await invitation(env, sender, email, recipient, lang, code));
+      await env.DB.prepare("INSERT INTO sb_friend_mail(code,recipient,accepted) VALUES(?,?,?)")
+        .bind(code, recipient, Date.now()).run();
     } catch {
       // Keep the reservation when the provider may already have accepted the message.
       return errorResponse(503, "invite_unavailable");

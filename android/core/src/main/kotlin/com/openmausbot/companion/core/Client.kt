@@ -1049,10 +1049,14 @@ class CompanionClient(
         require(result["ok"] == JsonPrimitive(true))
     }
 
-    suspend fun invitationSender(): String {
+    data class InvitationProfile(val sender: String, val code: String?)
+
+    suspend fun invitationProfile(): InvitationProfile {
         require(token?.startsWith("sb_mobile_") == true)
         val result = send<JsonObject>(makeRequest("GET", "/api/friend-invites"))
-        return (result.getValue("sender") as JsonPrimitive).also { require(it.isString) }.content
+        val email = (result.getValue("sender") as JsonPrimitive).also { require(it.isString) }.content
+        val code = (result["code"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        return InvitationProfile(email, code)
     }
 
     suspend fun inviteFriend(sender: String, email: String, language: String) {

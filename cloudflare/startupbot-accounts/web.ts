@@ -1,3 +1,5 @@
+import referralText from "./referral-text.json" with { type: "json" };
+
 const styles = `
 :root {
   color-scheme: light dark;
@@ -301,6 +303,8 @@ input:focus {
 }
 `;
 
+const refLabels = JSON.stringify(Object.fromEntries(Object.entries(referralText)
+  .map(([id, text]) => [id, text.refLabel]))).replaceAll("<", "\\u003c");
 const script = String.raw`
 const root = document.getElementById("content"),
   status = document.getElementById("status"),
@@ -316,6 +320,15 @@ let page = "login",
   security = {},
   setup = null,
   recoveryCodes = [];
+const refLabels = ${refLabels};
+const invitation = new URLSearchParams(location.hash.slice(1));
+let ref = invitation.get("ref") || "";
+if (!/^[a-f0-9]{24}$/.test(ref) || invitation.has("code")) ref = "";
+if (ref) {
+  page = "signup";
+  const requested = invitation.get("lang");
+  if (requested === "vi" || requested === "en") lang = requested;
+}
 const fragmentCode =
   new URLSearchParams(location.hash.slice(1)).get("code") || "";
 const deviceStorageKey = "startupbot.pending-device";
@@ -558,6 +571,7 @@ async function signed() {
       ),
     );
   const accountSecurity = await api("/api/auth/security");
+  ref = "";
   user = me.user;
   security = accountSecurity;
   setup = null;
@@ -646,16 +660,23 @@ function render() {
       t("Send email code", "Gửi mã qua email"),
       async (d) => {
         email = d.email;
+        ref = signup ? (d.ref || "").trim().toLowerCase() : "";
         await api(
           signup || legacy
             ? "/api/auth/email-otp/send-verification-otp"
             : "/api/auth/email-otp/request-password-reset",
-          signup || legacy ? { email, type: "sign-in" } : { email },
+          signup || legacy ? { email, type: "sign-in", ...(ref && {ref}) } : { email },
         );
         go(signup || legacy ? "signupCode" : "resetCode");
       },
     );
     emailField(f);
+    if (signup && ref) {
+      const locale = invitation.get("lang");
+      const label = Object.hasOwn(refLabels, locale) ? refLabels[locale] : refLabels[lang];
+      field(f, label, "ref", "text",
+        { required: false, autocomplete: "off", maxlength: "24", pattern: "[a-fA-F0-9]{24}" }).value = ref;
+    }
     finish(p, f, end);
     links(p, [[t("Back to sign in", "Quay lại đăng nhập"), () => go("login")]]);
   } else if (page === "signupCode" || page === "resetCode") {
@@ -680,6 +701,7 @@ function render() {
             return;
           }
           await api("/api/auth/sign-in/email-otp", {
+            ...(ref && {ref}),
             email,
             otp: d.code,
             password: d.password,

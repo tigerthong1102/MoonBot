@@ -415,3 +415,27 @@ test("account security shows the current enrollment level and next step", async 
     await f.close();
   }
 });
+
+test("an app.startupbot.ai referral pre-fills a removable code and never approves a device", async () => {
+  const ref = "ab".repeat(12);
+  for (const keep of [true, false]) {
+    const f = await fixture(() => ({ data: null }), "#ref=" + ref + "&lang=vi");
+    try {
+      const code = f.window.document.querySelector('input[name="ref"]');
+      assert.ok(code instanceof f.window.HTMLInputElement);
+      assert.equal(code.value, ref);
+      assert.equal(code.required, false);
+      assert.match(f.window.document.body.textContent, /Mã mời/);
+      assert.deepEqual(f.calls.map(call => call.path), ["/api/auth/get-session"]);
+      await f.submit({ email: "guest@example.test", ref: keep ? ref : "" });
+      const terms = f.window.document.querySelector('input[name="terms"]');
+      assert.ok(terms instanceof f.window.HTMLInputElement);
+      terms.click();
+      await f.submit({ code: "12345678", password: "a long test password" });
+      const requests = f.calls.filter(call => call.path.includes("otp"));
+      assert.equal(requests.length, 2);
+      for (const call of requests) assert.equal(call.body.ref, keep ? ref : undefined);
+      assert.equal(f.calls.some(c => c.path.includes("device")), false);
+    } finally { await f.close(); }
+  }
+});

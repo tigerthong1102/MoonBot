@@ -41,13 +41,18 @@ export function commissionQueue(root, { node, action, bind, api, control, cents 
     const card = node(list, "article", "");
     card.className = "receipt";
     node(card, "strong", row.payment + " · " + cents(row.amount));
-    node(card, "p", t("Người nhận ", "Recipient ") + row.affiliate + t(" · Chính sách ", " · Policy ") + row.policy +
+    node(card, "p", t("Người nhận ", "Recipient ") + (row.affiliate || row.friendCode) + t(" · Chính sách ", " · Policy ") + row.policy +
       t(" · Doanh thu đủ điều kiện ", " · Eligible revenue ") + cents(row.eligible));
+    if (!row.affiliate)
+      node(card, "p", t("Chờ người mời đăng nhập để xác minh mã.", "Waiting for the inviter to sign in to verify the code."));
+    if (row.reviewFlag)
+      node(card, "p", t("Nhiều đăng ký cùng mạng hoặc cùng mã trong một giờ. Hãy kiểm tra từng giao dịch.",
+        "Multiple signups from one network or code in an hour. Check each purchase."));
     if (row.reference)
       node(card, "p", t("Đã ghi nhận ", "Recorded ") + row.reference + (row.recorded == null ? "" : " · " + cents(row.recorded)));
     if (state === "pending") {
       node(card, "p", t("Có thể xét từ ", "Eligible for review on ") + new Date(row.releaseAt).toLocaleString(t("vi-VN", "en-US")));
-      if (row.releaseAt <= now && row.amount > 0)
+      if (row.affiliate && row.releaseAt <= now && row.amount > 0)
         action(card, t("Duyệt ", "Approve ") + row.payment, () => control("approve", row.payment, { expected: row }));
     }
     if (state === "approved") {

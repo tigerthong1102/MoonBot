@@ -142,3 +142,42 @@ it("keeps opt-out private, ignores link previews and requires a valid capability
   expect(await (await send()).json()).toEqual({ accepted: true });
   expect(outbox).toHaveLength(1);
 });
+
+it("shares one public code across clients and keeps attribution out of ordinary profiles", async () => {
+  const { cookie, authorization } = await login(alice);
+  const path = "/v1/friend-referral";
+  const profile = await (await request(path, {cookie}, "{}")).json<{sender:string;code:string}>();
+  expect(profile).toEqual({ sender:alice, code:expect.stringMatching(/^[0-9a-f]{24}$/) });
+  expect(await (await request(path, {authorization}, "{}")).json()).toEqual(profile);
+  expect((await request(path, {authorization}, JSON.stringify({sender:bob}))).status).toBe(400);
+  expect((await request(path, {}, "{}")).status).toBe(401);
+  expect(await (await request("/v1/me", {authorization})).json()).not.toHaveProperty("referral");
+  const me = await (await request("/v1/me", {authorization, "x-startupbot-referral":"1"})).json();
+  expect(me).toHaveProperty("referral", { code: profile.code, invitedBy:null, joined:null, review:false });
+  await request(route, { cookie }, JSON.stringify(invite));
+  for (const part of [outbox[0].text, outbox[0].html]) {
+    expect(part).toContain("https://app.startupbot.ai/invite/" + profile.code + "/vi");
+    expect(part).toContain("Tham gia StartupBot");
+    expect(part).toContain("Build Your AI Team");
+    expect(part).toContain("https://apps.apple.com/app/startupbot/id6846740770");
+    expect(part).not.toMatch(/#contact=|conversation\/|Tham gia cuộc trò chuyện|chia sẻ ghi chú cuộc họp/);
+  }
+  expect(outbox[0].html).toContain('src="cid:startupbot-logo"');
+  expect(outbox[0].html).toContain('src="cid:startupbot-ios"');
+  expect(await env.DB.prepare("SELECT count(*) n FROM sb_friend_mail WHERE code=?").bind(profile.code).first("n")).toBe(1);
+  expect(await env.DB.prepare("SELECT count(*) n FROM sb_friend_joins").first("n")).toBe(0);
+});
+
+it("normalizes Gmail aliases for self-invite limits and opt-out", async () => {
+  const sender = "sender@gmail.com";
+  const { cookie } = await login(sender);
+  const send = (email: string) => request(route, {cookie}, JSON.stringify({ ...invite, sender, email }));
+  expect((await send("s.en.der+me@googlemail.com")).status).toBe(400);
+  expect((await send("friend+test@gmail.com")).status).toBe(202);
+  expect((await send("f.r.i.end@googlemail.com")).status).toBe(429);
+  const link = new URL(outbox[0].text.split("\n").at(-1)!);
+  expect((await request(link.pathname + link.search, {}, link.hash.slice(1))).status).toBe(200);
+  await env.DB.prepare("DELETE FROM sb_auth_limit").run();
+  expect((await send("friend@gmail.com")).status).toBe(202);
+  expect(outbox).toHaveLength(1);
+});

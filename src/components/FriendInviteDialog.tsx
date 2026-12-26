@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Globe, Link2, Mail, X } from "lucide-react";
-import { friendAddress, friendDownloadUrl, friendInviteResult, inviteEdition, inviteLanguages, type FriendInviteResult } from "../../shared/friend-invite";
+import { friendAddress, friendDownloadUrl, friendLink, friendInviteResult, inviteEdition, inviteLanguages, type FriendInviteResult } from "../../shared/friend-invite";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { openExternalLink } from "@/lib/app-links";
 import { useCopyFeedback } from "@/lib/copy-text";
@@ -12,7 +12,7 @@ import { Layer } from "./Layer";
 async function submit(sender: string | null, email: string, lang: string) {
   if (!sender) {
     const { strings } = inviteEdition(lang);
-    const body = [strings.intro, strings.body, friendDownloadUrl(lang)].join("\r\n\r\n");
+    const body = [strings.intro, strings.body, "https://app.startupbot.ai/", friendDownloadUrl(lang)].join("\r\n\r\n");
     const subject = encodeURIComponent(strings.draftSubject);
     await openExternalLink(`mailto:${encodeURIComponent(email).replace("%40", "@")}?subject=${subject}&body=${encodeURIComponent(body)}`);
     return "draft" as const;
@@ -108,8 +108,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
               {sender && <p>{t.disclosure.replace("{email}", () => isolateLtr(sender))}</p>}
               <p role="status" className={error ? "text-danger" : undefined}>{error ?? (result === "draft" ? t.finish : null)}</p>
             </div>}
-            <CopyLink key={`copy-${letter.id}`} lang={letter.id} />
-            <InviteSharing key={`share-${letter.id}`} lang={letter.id} />
+            <Sharing key={sender} sender={sender} lang={letter.id} />
           </form>}
         </div>
       </div>
@@ -117,8 +116,38 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
   </Layer>;
 }
 
-function CopyLink({ lang }: { lang: string }) {
-  const { state, copy } = useCopyFeedback(friendDownloadUrl(lang));
+async function loadCode(sender: string) {
+  if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1")
+    return window.ogb?.personalAccount?.friendCode?.(sender);
+  const response = await serverFetch("/api/web/friend-invites", {
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) return null;
+  const profile = await response.json();
+  return profile.sender === sender ? profile.code : null;
+}
+
+function Sharing({ lang, sender }: { lang: string; sender: string | null }) {
+  const supported = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" || !!window.ogb?.personalAccount?.friendCode;
+  const [code, setCode] = useState<string | null | undefined>(sender && supported ? undefined : null);
+  useEffect(() => {
+    if (!sender || !supported) return;
+    let disposed = false;
+    void loadCode(sender).catch(() => null).then(value => {
+      if (!disposed) setCode(typeof value === "string" ? value : null);
+    });
+    return () => { disposed = true; };
+  }, [sender, supported]);
+  if (code === undefined) return null;
+  const link = friendLink(lang, code);
+  return <>
+    <CopyLink key={"copy-" + link} link={link} />
+    <InviteSharing key={"share-" + link} lang={lang} link={link} />
+  </>;
+}
+
+function CopyLink({ link }: { link: string }) {
+  const { state, copy } = useCopyFeedback(link);
   const t = inviteEdition(activeLocale()).strings;
   return <button type="button" onClick={copy} className="ui-button ui-button-ghost ui-button-pill max-w-full self-center whitespace-normal">
     {state === "copied" ? <Check size={16} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}

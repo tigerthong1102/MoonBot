@@ -23,6 +23,12 @@ export function friendDownloadUrl(language: string): string {
   return `https://startupbot.ai/${tag === "zh" ? "zh-cn" : tag}/download/`;
 }
 
+export function friendLink(language: string, code?: string | null): string {
+  return code && /^[a-f0-9]{24}$/.test(code)
+    ? "https://app.startupbot.ai/invite/" + code + "/" + inviteEdition(language).id
+    : friendDownloadUrl(language);
+}
+
 export type FriendInviteResult = "accepted" | "invalid" | "limited" | "signedOut" | "unavailable";
 
 export function friendInviteResult(status: number): FriendInviteResult {

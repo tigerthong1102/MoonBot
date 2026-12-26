@@ -10,6 +10,15 @@ export const json = (data, status = 200, extra = {}) => Response.json(data, {
   status, headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff", ...extra }
 });
 export const fail = (status, error) => json({ error }, status);
+export function invitationRedirect(path) {
+  const match = /^\/invite\/([a-f0-9]{24})\/([a-z-]{2,10})\/?$/.exec(path);
+  if (!match) return fail(404, "Invalid invitation");
+  return new Response(null, { status: 302, headers: {
+    location: issuer + "/account#ref=" + match[1] + "&lang=" + match[2],
+    "referrer-policy":"no-referrer", "cache-control":"private, no-store",
+  } });
+}
+
 function cookie(res, name, value = "", seconds = 0) {
   res.headers.append("set-cookie", name + "=" + value + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" + seconds);
   return res;
@@ -173,6 +182,14 @@ export async function authorize(request, env, dispatch) {
       if ((await identity(auth.token))?.id!==user.id || !await browserBinding(env,auth,auth.id)) return ended();
       return page ? json(page) : fail(404,"Conversation unavailable");
     } catch { return fail(503,"History unavailable"); }
+  }
+  if (!write && path === "/api/web/friend-invites") {
+    if (auth.temporary || !sid) return fail(403, "Sign in with your account");
+    const res = await account("/v1/friend-referral", {}, auth.token);
+    if (!res.ok) return fail(503, "Invitation unavailable");
+    const profile = await res.json();
+    if (profile.sender !== user.email || !await browserBinding(env, auth, auth.id)) return ended();
+    return json({sender:user.email,code:profile.code});
   }
   if (post && path === "/api/web/friend-invites") {
     if (auth.temporary || !sid) return fail(403, "Sign in with your account");

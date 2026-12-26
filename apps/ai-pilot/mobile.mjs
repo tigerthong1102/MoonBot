@@ -441,7 +441,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         return json(200,result);
       }
       if (companion && path === "/api/friend-invites" && !settings.reviewAccounts) {
-        if (method === "GET") return json(200, { sender: user.email });
+        if (method === "GET") {
+          const profile = await accounts.friendProfile(session.token);
+          requireCurrentSession();
+          if (profile.sender !== user.email || !/^[a-f0-9]{24}$/.test(profile.code)) throw new Fault(503, "invite_unavailable");
+          return json(200, { sender: user.email, code: profile.code });
+        }
         if (method !== "POST" || !body || body.sender !== user.email) throw new Fault(400, "invalid_request");
         try {
           await accounts.inviteFriend(session.token, body);

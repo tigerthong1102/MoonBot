@@ -190,3 +190,76 @@ test("rate changes only affect new attributions and cents are rounded down after
     assert.deepEqual(s.all("SELECT amount FROM ai_commissions ORDER BY payment").map(r => r.amount), [190,118,118]);
   } finally { s.db.close(); }
 });
+
+const inviter = { code: "a".repeat(24), invitedBy: null, joined: null, review: false };
+const referred = { code: "b".repeat(24), invitedBy: inviter.code, joined: Date.now(), review: true };
+
+test("friend attribution survives a late inviter, tracks the first payment once and requires review", () => {
+  const { s, pay, code } = fixture();
+  const { friends } = s.referrals;
+  friends.sync("a", referred, true);
+  friends.sync("a", referred, true);
+  assert.throws(() => s.referrals.attribute("a", code));
+  assert.throws(() => friends.sync("a", { ...referred, invitedBy: "c".repeat(24) }, true));
+  assert.equal(s.all("SELECT * FROM ai_commissions").length, 0);
+  const before = Date.now();
+  pay("a");
+  pay("a", 1);
+  const pending = () => s.referrals.queue({ state: "pending" }).rows;
+  assert.equal(pending().length, 1);
+  const row = pending()[0];
+  assert.equal(row.amount, 190);
+  assert.equal(row.eligible, 1900);
+  assert.equal(row.reviewFlag, 1);
+  assert.equal(row.affiliate, null);
+  assert.ok(row.releaseAt >= before + 30 * 86400000);
+  assert.throws(() => s.referrals.approve("admin", "a0", true));
+  s.run("UPDATE ai_commissions SET releaseAt=0");
+  assert.throws(() => s.referrals.approve("admin", "a0", true));
+  friends.sync("affiliate", inviter, true);
+  assert.equal(pending()[0].affiliate, "affiliate");
+  assert.throws(() => s.referrals.approve("admin", "a0", true, row), /changed/);
+  assert.throws(() => s.referrals.approve("admin", "a0", false), /fraud/);
+  assert.throws(() => s.referrals.approve("a", "a0", true));
+  assert.throws(() => s.referrals.approve("affiliate", "a0", true));
+  s.referrals.approve("admin", "a0", true, pending()[0]);
+  assert.equal(friends.progress("affiliate").qualified, 1);
+  s.freeze("a0", "refund");
+  assert.equal(friends.progress("affiliate").qualified, 0);
+  assert.equal(s.get("SELECT count(*) n FROM ai_payouts").n, 0);
+});
+
+test("a paused program, unsafe policy, self-referral or an earlier order cannot earn a friend commission", () => {
+  const { s, pay, terms } = fixture();
+  const { friends } = s.referrals;
+  friends.sync("affiliate", inviter, false);
+  assert.throws(() => friends.sync("a", { ...referred, code: inviter.code }, true));
+  friends.sync("a", referred, false);
+  pay("a");
+  friends.sync("a", referred, true);
+  s.referrals.publish("admin", 1, terms);
+  friends.sync("b", { ...referred, code: "c".repeat(24) }, true);
+  pay("b");
+  assert.equal(s.get("SELECT count(*) n FROM ai_commissions").n, 0);
+  assert.equal(s.get("SELECT count(DISTINCT buyer) n FROM ai_friend_conversions WHERE payment IS NOT NULL").n, 2);
+});
+
+test("ten independently cleared buyers only reach a disabled milestone and a reversal removes it", () => {
+  const { s, pay } = fixture();
+  const { friends } = s.referrals;
+  friends.sync("affiliate", inviter, true);
+  for (let i = 0; i < 10; i++) {
+    const buyer = "friend" + i;
+    s.ledger.issue(buyer);
+    friends.sync(buyer, { ...referred, code: String(i).repeat(24) }, true);
+    pay(buyer);
+    s.run("UPDATE ai_commissions SET releaseAt=0 WHERE payment=?", buyer + "0");
+    s.referrals.approve("admin", buyer + "0", true);
+  }
+  assert.deepEqual(friends.progress("affiliate"), {
+    members: 10, qualified: 10, enabled: false, reached: true, creditCents: 1000,
+  });
+  assert.equal(s.get("SELECT count(*) n FROM ai_payouts").n, 0);
+  s.freeze("friend00", "chargeback");
+  assert.equal(friends.progress("affiliate").reached, false);
+});

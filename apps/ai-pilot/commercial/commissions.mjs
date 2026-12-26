@@ -1,4 +1,5 @@
 import { Fault } from "../ledger.mjs";
+import { friendReferrals } from "./friend-referrals.mjs";
 import { opcReferrals } from "../opc-commercial.mjs";
 import { commercialPlans, plans } from "./catalog.mjs";
 
@@ -75,6 +76,7 @@ export function commissions({ ledger, get, run, audit }) {
     requireValid(row, "unknown_referral_policy");
     return { version: row.version, ...validate(JSON.parse(row.settings)) };
   }
+  const friends = friendReferrals({ ledger, get, run, audit }, policy);
   function publish(actor, expected, input) {
     const terms = validate(input);
     return ledger.tx(() => {
@@ -94,8 +96,11 @@ export function commissions({ ledger, get, run, audit }) {
   function accrue(buyer, payment, plan) {
     requireValid(db.isTransaction);
     const row = get(
-      `SELECT r.policy,r.basisPoints,k.owner FROM opc_referrals r JOIN opc_referral_codes k ON k.code=r.code
-      WHERE r.buyer=? AND r.catalog='ai-v1'`,
+      `SELECT r.policy,r.basisPoints,coalesce(k.owner,a.owner) AS owner FROM opc_referrals r
+      LEFT JOIN opc_referral_codes k ON k.code=r.code
+      LEFT JOIN ai_friend_profiles f ON f.owner=r.buyer AND f.policy=r.policy AND r.code IS NULL
+      LEFT JOIN ai_friend_profiles a ON a.code=f.invitedBy
+      WHERE r.buyer=? AND r.catalog='ai-v1' AND (k.owner IS NOT NULL OR f.invitedBy IS NOT NULL)`,
       buyer,
     );
     if (!row) return;
@@ -125,8 +130,11 @@ export function commissions({ ledger, get, run, audit }) {
     const now = Date.now();
     const rows = db.prepare(
       `SELECT c.payment,c.affiliate,c.policy,c.eligible,c.amount,c.releaseAt,
-       coalesce(i.reference,c.payout) AS reference,i.amount AS recorded
+       coalesce(i.reference,c.payout) AS reference,i.amount AS recorded,
+       f.review AS reviewFlag, f.invitedBy AS friendCode
        FROM ai_commissions c LEFT JOIN ai_payout_items i ON i.payment=c.payment
+       LEFT JOIN grants g ON g.payment=c.payment
+       LEFT JOIN ai_friend_profiles f ON f.owner=g.owner AND f.policy=c.policy
        WHERE c.state=? ${cursor ? "AND (c.releaseAt,c.payment)>(?,?)" : ""}
        ORDER BY c.releaseAt,c.payment LIMIT 26`,
     ).all(state, ...(cursor ? [cursor.releaseAt, cursor.payment] : []));
@@ -139,12 +147,13 @@ export function commissions({ ledger, get, run, audit }) {
     ledger.tx(() => {
       const row = get("SELECT * FROM ai_commissions WHERE payment=?", payment);
       requireValid(
-        row?.state === "pending" && row.amount > 0 && row.releaseAt <= Date.now() && row.affiliate !== actor,
+        row?.state === "pending" && !!row.affiliate && row.amount > 0 && row.releaseAt <= Date.now() && row.affiliate !== actor,
       );
       if (expected !== undefined)
         requireValid(expected?.amount === row.amount && expected.eligible === row.eligible &&
           expected.policy === row.policy && expected.affiliate === row.affiliate, "commission_changed");
       ledger.requireOpen(row.affiliate);
+      friends.checkPayment(payment, actor);
       requireValid(!policy(row.policy).fraudReview || reviewed === true, "fraud_review_required");
       run("UPDATE ai_commissions SET state='approved' WHERE payment=?", payment);
       audit("approve", payment, { actor, reviewed: reviewed === true, amount: row.amount });
@@ -186,7 +195,7 @@ export function commissions({ ledger, get, run, audit }) {
       const first = rows[0];
       requireValid(
         first &&
-          first.affiliate !== actor &&
+          !!first.affiliate && first.affiliate !== actor &&
           rows.every(
             (r) =>
               r?.state === "approved" &&
@@ -198,6 +207,7 @@ export function commissions({ ledger, get, run, audit }) {
           ),
       );
       ledger.requireOpen(first.affiliate);
+      for (const payment of payments) friends.checkPayment(payment, actor);
       const terms = policy(first.policy);
       requireValid(effectiveMethods(terms, policy()).includes(method), "payout_method");
       requireValid(
@@ -226,5 +236,5 @@ export function commissions({ ledger, get, run, audit }) {
       audit("paid", reference, { actor, amount, method, count: rows.length });
     });
   }
-  return { code, attribute, policy, publish, accrue, approve, queue, statement, record };
+  return { code, attribute, policy, publish, accrue, approve, queue, statement, record, friends };
 }

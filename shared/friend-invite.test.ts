@@ -41,3 +41,19 @@ it("uses the Messages recipient language label in all active and staged editions
     expect(strings.language, id).toBe(messages["personalInbox.recipientLanguage"]);
   }
 });
+
+it("uses all 69 Messages descriptions, signup actions and optional code labels", async () => {
+  const {default: copy} = await import("../cloudflare/control-plane/src/inbox-invitation-copy.json");
+  const {default: labels} = await import("../cloudflare/startupbot-accounts/referral-text.json");
+  expect(Object.keys(labels)).toEqual(registry.map(row => row.id));
+  for (const row of inviteLanguages) {
+    const id = row.id as keyof typeof labels;
+    expect(row.strings.body).toBe(copy[id].about);
+    expect(labels[id].join).toContain("StartupBot");
+    expect(Object.keys(labels[id]).sort()).toEqual(["hint", "join", "refLabel"]);
+    for (const text of Object.values(labels[id])) {
+      expect(text.trim()).toBeTruthy();
+      expect(text).not.toMatch(/[<>\p{Cc}\p{Bidi_Control}]/u);
+    }
+  }
+});

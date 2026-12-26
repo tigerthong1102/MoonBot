@@ -3,18 +3,18 @@ import { Copy, Share2 } from "lucide-react";
 import { openExternalLink } from "@/lib/app-links";
 import { copyText } from "@/lib/copy-text";
 import { activeLocale, isolateLtr } from "@/lib/i18n";
-import { friendDownloadUrl, inviteEdition } from "../../shared/friend-invite";
+import { inviteEdition } from "../../shared/friend-invite";
 
 const chats = new Map([
   ["Zalo", "https://chat.zalo.me/"],
   ["Messenger", "https://www.facebook.com/messages/"],
 ]);
 
-export function InviteSharing({ lang }: { lang: string }) {
+export function InviteSharing({ lang, link }: { lang: string; link: string }) {
   const [note, setNote] = useState("");
   const ui = inviteEdition(activeLocale()).strings;
   const letter = inviteEdition(lang);
-  const text = letter.strings.draftSubject + "\n" + friendDownloadUrl(lang);
+  const text = letter.strings.draftSubject + "\n" + link;
   const shareable = typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ text }));
   const apps = [...new Set([...letter.apps, "WhatsApp"])];
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);

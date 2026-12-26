@@ -18,6 +18,11 @@ class FriendInvitationTest {
             assertFalse(row.message.contains("@"))
             assertFalse(row.message.contains("{"))
             assertTrue(row.message.endsWith(row.download))
+            val code = "1234567890abcdef01234567"
+            assertEquals("https://app.startupbot.ai/invite/$code/" + row.id, row.link(code))
+            assertEquals(row.download, row.link("$code?x"))
+            assertEquals(row.message(code), row.smsIntent(code).getStringExtra("sms_body"))
+            assertEquals(row.message(code), row.shareIntent(code = code).getStringExtra(Intent.EXTRA_TEXT))
             val sms = row.smsIntent()
             assertEquals(Intent.ACTION_SENDTO, sms.action)
             assertEquals("smsto", sms.data?.scheme)

@@ -1119,10 +1119,14 @@ public struct CompanionClient: Sendable {
         guard result.ok else { throw URLError(.cannotParseResponse) }
     }
 
-    public func invitationSender() async throws -> String {
-        struct Profile: Decodable { let sender: String }
+    public struct InvitationProfile: Decodable, Sendable {
+        public let sender: String
+        public let code: String?
+    }
+
+    public func invitationProfile() async throws -> InvitationProfile {
         guard token?.hasPrefix("sb_mobile_") == true else { throw APIError.badURL }
-        return try await send(makeRequest("GET", "/api/friend-invites"), as: Profile.self).sender
+        return try await send(makeRequest("GET", "/api/friend-invites"), as: InvitationProfile.self)
     }
 
     public func inviteFriend(sender: String, email: String, lang: String) async throws {

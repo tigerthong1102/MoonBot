@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 import { build } from "esbuild";
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
+import { Ledger } from "../apps/ai-pilot/ledger.mjs";
+import { periods } from "../apps/ai-pilot/commercial/periods.mjs";
 import { sharedAccount } from "../electron/shared-account.mjs";
 import { startFakeSmtp, testCertificate } from "../server/testing/fake-smtp.ts";
 
@@ -20,7 +22,10 @@ const script = (await build({
     export default { async fetch(req, env) {
       const tasks = [];
       const res = await accounts.fetch(req, { ...env, EMAIL: { async send(mail) {
-        const result = await env.MAILBOX.fetch("https://mail.test/", { method: "POST", body: JSON.stringify(mail) });
+        const result = await env.MAILBOX.fetch("https://mail.test/", { method: "POST", body: JSON.stringify({
+          ...mail, attachments: (mail.attachments ?? []).map(a => ({ filename:a.filename, contentType:a.type,
+            cid:a.contentId, contentDisposition:a.disposition, content:btoa(String.fromCharCode(...a.content)), encoding:"base64" })),
+        }) });
         if (!result.ok) throw Error("SMTP failed");
       } } }, { waitUntil(promise) { tasks.push(promise); } });
       await Promise.all(tasks);
@@ -51,20 +56,20 @@ async function transport(request) {
 async function receive(to) {
   const message = mailbox.received.shift();
   assert.deepEqual(message?.to, [to]);
-  const parsed = await simpleParser(message.data);
+  const parsed = await simpleParser(message.data, { skipImageLinks: true });
   assert.equal(parsed.to.value[0].address, to);
   return parsed;
 }
 
-async function signup(worker, email, name = "") {
+async function signup(worker, email, name = "", ref) {
   const post = (route, body) => worker.dispatchFetch(origin + "/api/auth/" + route, {
     method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body),
   });
-  const code = await post("email-otp/send-verification-otp", { email, type: "sign-in" });
+  const code = await post("email-otp/send-verification-otp", { email, type: "sign-in", ref });
   assert.equal(code.status, 200);
   const otp = (await receive(email)).text.match(/\b\d{8}\b/)?.[0];
   assert.ok(otp);
-  const res = await post("sign-in/email-otp", { email, otp, name, password: randomBytes(24).toString("base64") });
+  const res = await post("sign-in/email-otp", { email, otp, name, ref, password: randomBytes(24).toString("base64") });
   assert.equal(res.status, 200);
   const cookie = res.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
   const account = sharedAccount(origin, () => ({
@@ -72,7 +77,11 @@ async function signup(worker, email, name = "") {
     fetch: (url, init) => worker.dispatchFetch(url, { method: init.method, headers: { ...init.headers, cookie }, body: init.body }),
   }));
   assert.equal((await account.profile()).email, email);
-  return account;
+  const me = await worker.dispatchFetch(origin + "/v1/me", {
+    headers: { authorization: "Bearer " + res.headers.get("set-auth-token"), "x-startupbot-referral": "1" },
+  });
+  assert.equal(me.status, 200);
+  return { account, ...await me.json() };
 }
 
 async function exchange(account, sender, to, lang) {
@@ -81,7 +90,21 @@ async function exchange(account, sender, to, lang) {
   assert.equal(message.replyTo.value[0].address, sender);
   assert.equal(message.from.value[0].address, from);
   assert.equal(message.subject, lang === "vi" ? `Bạn ${sender} mời bạn tham gia StartupBot` : sender + " invited you to join StartupBot");
+  assert.ok(message.html.includes('<meta charset="utf-8">'));
+  assert.ok(message.html.includes(message.subject));
+  assert.deepEqual(message.attachments.map(a => a.cid).sort(), ["startupbot-ios", "startupbot-logo"]);
+  for (const attachment of message.attachments) {
+    assert.equal(attachment.contentDisposition, "inline");
+    assert.equal(attachment.content.subarray(0,4).toString("hex"), "89504e47");
+    assert.ok(message.html.includes("cid:" + attachment.cid));
+  }
+  const code = await account.friendCode(sender);
+  assert.match(code, /^[a-f0-9]{24}$/);
   for (const part of [message.text, message.html]) {
+    assert.ok(part.includes("https://app.startupbot.ai/invite/" + code + "/" + lang));
+    assert.ok(part.includes("https://app.startupbot.ai/"));
+    assert.ok(part.includes("https://apps.apple.com/app/startupbot/id6846740770"));
+    assert.ok(part.includes(lang === "vi" ? "Tham gia StartupBot" : "Join StartupBot"));
     assert.ok(part.includes(sender));
     assert.ok(!part.includes("Payroll"));
     assert.ok(part.includes(`https://startupbot.ai/${lang}/download/`));
@@ -95,6 +118,7 @@ async function exchange(account, sender, to, lang) {
   assert.equal(await account.inviteFriend(sender, to, lang), 429);
   assert.equal(mailbox.received.length, 0);
   console.log(lang, "invitation and reply received, duplicate blocked");
+  return code;
 }
 
 let worker;
@@ -113,8 +137,36 @@ try {
     }
   }
   const first = await signup(worker, alice, "Payroll");
-  await exchange(first, alice, bob, "vi");
-  await exchange(await signup(worker, bob), bob, alice, "en");
+  const ref = await exchange(first.account, alice, bob, "vi");
+  const second = await signup(worker, bob, "", ref);
+  const reverse = await exchange(second.account, bob, alice, "en");
+  assert.notEqual(ref, reverse);
+  const joins = await db.prepare("SELECT j.code,c.code AS buyer,matchedMail FROM sb_friend_joins j JOIN sb_friend_codes c ON c.owner=j.buyer").all();
+  assert.deepEqual(joins.results, [{ code:ref, buyer:reverse, matchedMail:1 }]);
+  console.log("Verified recipient attributed once to the sender, distinct codes");
+  const s = periods(new Ledger(":memory:"), "sandbox");
+  try {
+    const buyer = second.user.id;
+    for (const { user, referral } of [first, second]) {
+      s.ledger.issue(user.id);
+      s.referrals.friends.sync(user.id, referral, true);
+    }
+    s.run("UPDATE ai_controls SET paused=0");
+    s.order(buyer, "plus");
+    s.run("UPDATE ai_customers SET customer=? WHERE owner=?", "customer", buyer);
+    s.run("UPDATE orders SET session=? WHERE owner=?", "fixture", buyer);
+    const start = Date.now();
+    s.grant(s.contract(buyer), { payment: "fixture", subscription: "subscription", plan: "plus",
+      start, end: start + 30 * 86400000, tax: 190, invoice: null, fee: null });
+    const [row] = s.referrals.queue({ state: "pending" }).rows;
+    assert.equal(row.affiliate, first.user.id);
+    assert.equal(row.amount, 190);
+    assert.equal(row.eligible, 1900);
+    assert.equal(s.get("SELECT count(*) n FROM ai_payouts").n, 0);
+    s.freeze("fixture", "refund");
+    assert.equal(s.referrals.queue({ state: "withheld" }).rows.length, 1);
+    console.log("Synthetic AI purchase attributed, 10% held, refund withheld, no payout");
+  } finally { s.db.close(); }
   assert.equal(mailbox.signIns.length, 6);
   assert.ok(mailbox.signIns.every(login => login.ok));
 } finally {

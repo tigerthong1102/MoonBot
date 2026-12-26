@@ -299,7 +299,8 @@ function createAccount(
     try {
       const identify = async (token) => {
         try {
-          return await client.me(token, { requireVerifiedEmail: true });
+          return await client.me(token, { requireVerifiedEmail: true,
+            referral: ["/account", "/checkout", "/promotion-quote", "/referral"].includes(path) });
         } catch (error) {
           if (error.status !== 401 && error.status !== 403) throw new Fault(503, "identity_unavailable");
           throw new Fault(401, "signed_out");
@@ -522,6 +523,8 @@ function createAccount(
         return;
       }
       const user = await authorize();
+      if (owner !== config.admin && user.referral)
+        s.referrals.friends.sync(owner, user.referral, acceptingReferrals());
       if (path === "/account") {
         const contract = s.contract(owner);
         const managed = contract?.subscription && !s.restartable(contract);
@@ -539,6 +542,7 @@ function createAccount(
           modelTerms: live && owner !== config.admin ? { revision: managedTermsRevision, accepted: acceptedTerms(s, owner) } : undefined,
           scheduling: !!ai.recurring && owner !== config.admin,
 
+          friendProgress: user.referral && acceptingReferrals() ? s.referrals.friends.progress(owner) : undefined,
           code: acceptingReferrals() && (!live || owner !== config.admin) ? s.referrals.code(owner) : undefined,
         });
       }

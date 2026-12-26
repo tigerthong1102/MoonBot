@@ -110,8 +110,9 @@ expires topic counters and replaces the internal editorial briefing. See the
 ## Invite friends
 
 The desktop and web profile menus and native mobile settings let users invite
-a friend to try StartupBot. Each message links to a
-public download page. It creates no account, team membership, room invitation,
+a friend to try StartupBot. Authenticated invitations use the Messages email
+template, logo, QR, product copy and platform links. The primary action opens
+a signup form via app.startupbot.ai. A link preview has no side effects. It creates no account, team membership, room invitation,
 plan or marketing subscription. The subject identifies the sender by their
 verified email address because anyone can choose a profile name at signup. The user
 sees the address that will appear in the email and receive replies. Without a shared account, the app
@@ -132,12 +133,13 @@ copies the public invitation for pasting and can open Zalo or Messenger.
 SMS uses the phone's composer. No contact list, number or destination is
 sent to the invitation service by these sharing actions.
 
-Apply standalone migration 0028 after 0027 before enabling the account Worker.
+Apply standalone migrations 0028 and 0029 after 0027 before enabling the account Worker.
 Keep the issuer and signing secret stable. Confirm the configured sender can
 send to the intended recipients, accept replies at the verified user's address
 via Reply-To, and leave enough provider capacity for authentication email.
-Deploy the account service before the browser proxy, the mobile gateway and
-the clients. The proxy and gateway forward the authenticated account to the
+Deploy the browser /invite/ redirect first, then the account service, billing,
+mobile gateway and clients. Verify the old issuer handles unknown fragments as
+a regular account page during the transition. The proxy and gateway forward the authenticated account to the
 same issuer. The mobile client checks the active account before sending.
 Rolling back the clients first preserves the opt-out links. Retain the stop
 endpoint and the suppression table for previously delivered mail.
@@ -158,3 +160,51 @@ account client, a loopback SMTP server with STARTTLS, MIME parsing, replies
 in both directions and duplicate checks. It never delivers external mail.
 On staging use two controlled mailboxes to check provider acceptance,
 placement, replies and opt-out separately before enabling public delivery.
+
+### Referral attribution and private reporting
+
+Migration 0029 assigns a random 24-character code to each existing account
+and to each newly inserted account. A unique key prevents collisions. Deleting
+an account retires its code permanently. Authenticated clients only receive
+their verified sender address and public code from POST /v1/friend-referral.
+The share URL is https://app.startupbot.ai/invite/{code}/{language}. The web
+Worker redirects only to the account issuer, with the optional code in the
+fragment. A recipient may clear the code before requesting their email OTP.
+The issuer binds the code to that OTP and conditionally attributes the new
+user in the same batch that spends the OTP and creates the verified account.
+
+Count one join per new account with a confirmed matching code. Existing
+logins, an unrelated signup, a changed code, an email alone, a share, a bot
+preview and a download alone do not count. A forwarded link credits the
+owner of that code. A matched email means this owner sent an accepted email
+to that mailbox in the previous 30 days. It cannot prove which link was used.
+The system has no access to chat-app recipients or read receipts.
+
+The fourth join from a network or eleventh for a code within an hour is
+flagged for review, without blocking new users on a shared network. Normalize
+Gmail dots, plus tags and the googlemail.com alias. A mailbox claim survives
+account deletion for 180 days to deter re-enrollment. The daily cleanup drops
+network digests older than a day, mail recipient digests older than 30 days
+and expired claims. Keep the account secret stable. These keyed digests
+depend on it. Review the retention windows before production activation.
+
+Run these read-only queries on the private account D1. Keep account IDs and
+referral codes out of analytics, public reports and support screenshots.
+
+```sql
+SELECT c.owner AS inviter, j.buyer, j.joined, j.matchedMail, j.review
+FROM sb_friend_joins j JOIN sb_friend_codes c ON c.code = j.code
+WHERE c.owner IS NOT NULL ORDER BY j.joined DESC LIMIT 100;
+
+SELECT c.owner AS inviter, c.code,
+  (SELECT count(*) FROM sb_friend_mail m WHERE m.code=c.code) AS acceptedMail,
+  (SELECT count(*) FROM sb_friend_joins j WHERE j.code=c.code) AS verifiedJoins
+FROM sb_friend_codes c WHERE c.owner IS NOT NULL AND
+  (EXISTS (SELECT 1 FROM sb_friend_mail m WHERE m.code=c.code)
+   OR EXISTS (SELECT 1 FROM sb_friend_joins j WHERE j.code=c.code))
+ORDER BY verifiedJoins DESC LIMIT 100;
+```
+
+Reconcile the public code and buyer ID with the commercial ledger as described
+in apps/ai-pilot/commercial/DODO.md. A user's financial statement never lists
+other users' email addresses.

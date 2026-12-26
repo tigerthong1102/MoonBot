@@ -153,3 +153,23 @@ test("a 401 body whose cancellation never settles does not hold up the probe", a
     assert.equal((await probeServer({ address: "maus.example.com", fetch: fakeFetch({ "https://maus.example.com": stuck }).fetch })).problem, "notMausBot");
   }
 });
+
+test("only the latest connection can open the window after a delayed probe or confirmation", async () => {
+  const a = "https://studio.example.invalid", b = "https://office.example.invalid";
+  const slow = Promise.withResolvers(), answer = Promise.withResolvers(), shown = Promise.withResolvers();
+  const opened = [];
+  const { fetch } = fakeFetch({ [a]: () => slow.promise, [b]: () => descriptor("office", "Office") });
+  const bridge = createServerConnect({ fetch, ownEnvironmentId: async () => null,
+    ask: () => { shown.resolve(); return answer.promise; }, open: (found) => opened.push(found.origin), t: (key) => key });
+  const first = bridge.connect(a);
+  assert.equal((await bridge.connect(b)).outcome, "connected");
+  slow.resolve(descriptor("studio", "Studio"));
+  assert.equal(await first, false);
+  assert.deepEqual(opened, [b]);
+  const asking = bridge.connectAsking(b);
+  await shown.promise;
+  assert.equal((await bridge.connect(b)).outcome, "connected");
+  answer.resolve(true);
+  assert.equal(await asking, false);
+  assert.deepEqual(opened, [b, b]);
+});

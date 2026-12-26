@@ -2,7 +2,7 @@
 // ＋ at the end of the rail: one sheet of choices. A new workspace on this computer (named here, then main opens it), a new
 // organization on the Team plan the person pays for (when they run one), buy a Cloud (the buying sheet: another Cloud right
 // here, or the first one on this computer's own sheet), or connect to another computer of the person's own.
-import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Building2, Check, CircleAlert, Cloud, Copy, Laptop, Loader2, Server, UserRound, X } from "lucide-react";
 import type { CloudSwatch } from "../../electron/cloud-list.mjs";
 import type { RailAddChoices, RailPlace } from "../../electron/cloud-rail.mjs";
@@ -80,8 +80,10 @@ export function PairAgainTitle({ name }: { name: string }) {
 /** Connect to another computer: a link, or an address with the pairing code typed apart (a code pasted alone is moved to its
  * field). Main looks the address up as the person types and connects only to the server it found, opening that server's
  * own /pair page with the code. `connect`: a server of theirs that signed in with their account, not connected yet. */
-export function OwnServerLink({ onBack, onConnected, connect = null, start = null, inline = false, aside = null, expect = null, excludeAddresses = [] }: { onBack: (() => void) | null; onConnected: () => void; connect?: { name: string } | null;
+export function OwnServerLink({ onBack, onConnected, onSavedOrigin, connect = null, start = null, inline = false, aside = null, expect = null, excludeAddresses = [] }: { onBack: (() => void) | null; onConnected: () => void; connect?: { name: string } | null;
   start?: { address: string; locked: boolean; title?: string } | null;
+  /** Inline Devices view may confirm only a successful submission to this origin. */
+  onSavedOrigin?: (origin: string | null) => void;
   /** In a page that gives it its own heading (Settings → Devices): no sheet padding, heading or other-computer hint. */
   inline?: boolean;
   /** Beside Connect: the page's own way out (Cancel). */
@@ -101,6 +103,11 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
   const problemLine = useRef<HTMLParagraphElement>(null);
   // A second submit can arrive before React commits the disabled button.
   const submitting = useRef(false);
+  const active = useRef(true);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [failureKind, setFailureKind] = useState<string | null>(null);
@@ -130,6 +137,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     return () => { current = false; window.clearTimeout(timer); };
   }, [address, code, canProbe, workspaces, asks]);
   const typeAddress = (value: string, pasted: boolean) => {
+    onSavedOrigin?.(null);
     setFailure(null); setFailureKind(null);
     const read = parseServerInput(value);
     if (value.trim() !== address.trim()) {
@@ -160,6 +168,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     let connected = false;
     submitting.current = true;
     try {
+      onSavedOrigin?.(null);
       setBusy(true);
       setFailure(null); setFailureKind(null);
       track("rail_add", { step: "link" });
@@ -167,8 +176,12 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
         if (attempt) await wish(target, true, attempt);
         else await wish(target, false).catch(() => {});
       }
+      // Leaving while the scoped wish was pending must not open a server after the form has closed.
+      if (!active.current) return;
       const result = await workspaces?.add?.("link", input, code.trim());
       connected = typeof result === "object" ? result?.outcome === "connected" : result === true;
+      if (!active.current) return;
+      if (connected) onSavedOrigin?.(found?.origin ?? (parsed.ok && parsed.candidates.length === 1 ? parsed.candidates[0]! : null));
       if (result && typeof result === "object") {
         if (result.outcome === "connected") onConnected();
         else if (result.outcome === "problem") { setFailure(problemText(result.problem, result.host)); setFailureKind(result.problem); }
@@ -235,7 +248,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
         : <bdi className="min-w-0 [overflow-wrap:anywhere]">{found.label}</bdi>}{!inline && <> · {t(TRANSPORT_KEY[found.transport])}</>}
     </p>}
     {showCode && <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink">{t("connect.code")}
-      <input ref={codeField} data-autofocus={start?.locked ? true : undefined} data-own-server-code dir={inline && !code ? undefined : "ltr"} value={code} disabled={busy} onChange={(event) => { setCode(event.target.value); setFailure(null); setFailureKind(null); }}
+      <input ref={codeField} data-autofocus={start?.locked ? true : undefined} data-own-server-code dir={inline && !code ? undefined : "ltr"} value={code} disabled={busy} onChange={(event) => { onSavedOrigin?.(null); setCode(event.target.value); setFailure(null); setFailureKind(null); }}
         aria-invalid={codeProblem || undefined} aria-describedby={codeProblem ? problemId : undefined}
         placeholder={inline ? t("connect.codeFromServer") : "7KQ2-M9XD-H4TP"} autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false}
         className={inline ? cn(SETTINGS_INPUT, "font-mono font-normal placeholder:font-sans placeholder:text-ink/80 max-sm:min-h-11") : "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 font-mono text-[14px] font-normal text-ink outline-none placeholder:text-ink/80 focus:border-accent/50 max-sm:min-h-11"} />

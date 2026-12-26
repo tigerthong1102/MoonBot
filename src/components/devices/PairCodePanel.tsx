@@ -1,5 +1,5 @@
 // Modified for StartupBot.
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Copy, Loader2 } from "lucide-react";
 import { productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";
@@ -92,12 +92,12 @@ type Scope = "admin" | "client";
 
 /**
  * A pairing code for another device: only the owner or an admin may make one, never a chat-only session, a team member
- * or a place whose organization turned remote access off. It watches the signed-in devices until one more appears, and
+ * or a place whose organization turned remote access off. It waits for the session that redeemed this offer, and
  * cancels a code still unused when it closes or a new one replaces it. `advanced` offers a chat-only code (never on a
  * Cloud, where every device is its owner's).
  */
 export function PairCodePanel({ kind, address, onConnected, cloudHome = false, advanced = false }: {
-  kind: "phone" | "computer"; address: string | null; onConnected: () => void; cloudHome?: boolean; advanced?: boolean;
+  kind: "phone" | "computer"; address: string | null; onConnected: (sessionId: string | null) => void; cloudHome?: boolean; advanced?: boolean;
 }) {
   const config = useStoreSelector((state) => state.config);
   const { session, pairingCodes } = usePairAccess();
@@ -106,53 +106,66 @@ export function PairCodePanel({ kind, address, onConnected, cloudHome = false, a
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const known = useRef<Set<string> | null>(null);
+  const generation = useRef(0);
+  const connectedRef = useRef(onConnected);
+  useEffect(() => { connectedRef.current = onConnected; }, [onConnected]);
   const open = useRef<PairingOffer | null>(null);
   const policyBlocked = config?.managedPolicy?.remoteAccess === false ? t("policy.remoteBlocked", { organization: config.managedPolicy.organizationName }) : null;
   const allowed = canPairDevices(session) && pairingCodes === true && !policyBlocked && !(session?.kind === "session" && session.team);
   const chooseScope = advanced && !cloudHome && kind === "phone";
 
-  const create = useCallback(async (asked: Scope = "admin") => {
+  const cancel = useCallback((unused: PairingOffer | null) => {
+    if (unused) void api(`/api/auth/pairing/${encodeURIComponent(unused.id)}`, { method: "DELETE" }).catch(() => {});
+  }, []);
+
+  const create = useCallback(async (asked: Scope) => {
+    const attempt = ++generation.current;
+    cancel(open.current);
+    open.current = null;
+    connectedRef.current(null);
+    setOffer(null);
     setError(null);
     setConnected(null);
-    const unused = open.current;
-    open.current = null;
-    if (unused) void api(`/api/auth/pairing/${encodeURIComponent(unused.id)}`, { method: "DELETE" }).catch(() => {});
     try {
-      const before = await api<{ sessions?: Array<{ id: string }> }>("/api/auth/sessions");
-      known.current = new Set((before.sessions ?? []).map((one) => one.id));
       const body = await api<PairingOffer>("/api/auth/pairing", { method: "POST", body: JSON.stringify({ scopes: asked === "admin" ? ["admin", "client"] : ["client"] }) });
+      if (attempt !== generation.current) return cancel(body);
       open.current = body;
       setOffer(body);
       setNow(Date.now());
     } catch (cause) {
-      setError(t("remote.serverPairing.error", { error: cause instanceof Error ? cause.message : String(cause) }));
+      if (attempt === generation.current) setError(t("remote.serverPairing.error", { error: cause instanceof Error ? cause.message : String(cause) }));
     }
-  }, []);
+  }, [cancel]);
+
+  useLayoutEffect(() => {
+    if (!allowed) {
+      connectedRef.current(null);
+      return;
+    }
+    void create(scope);
+    return () => {
+      ++generation.current;
+      cancel(open.current);
+      open.current = null;
+    };
+  }, [allowed, cancel, create, scope]);
 
   useEffect(() => {
-    if (allowed) void create();
-  }, [allowed, create]);
-
-  useEffect(() => {
-    if (!offer || connected) return;
+    if (!allowed || !offer || connected) return;
     const poll = () => {
-      if (document.visibilityState === "hidden") return;
+      if (document.visibilityState === "hidden" || open.current !== offer) return;
       setNow(Date.now());
-      void Promise.all([
-        api<{ sessions?: Array<{ id: string; label: string; person?: string }> }>("/api/auth/sessions", { background: true }),
-        api<{ pairings?: Array<{ id: string }> }>("/api/auth/pairing", { background: true }),
-      ]).then(([body, codes]) => {
-        // Another device signing in meanwhile is not this one: while this code is still open, every session is known.
-        if ((codes.pairings ?? []).some((pairing) => pairing.id === offer.id)) {
-          known.current = new Set([...(known.current ?? []), ...(body.sessions ?? []).map((one) => one.id)]);
-          return;
-        }
-        const fresh = (body.sessions ?? []).find((one) => known.current && !known.current.has(one.id));
+      if (Date.now() >= offer.expiresAt + 60_000) return;
+      // Older servers still pair, but a new sign-in alone cannot confirm who used this code.
+      void api<{ sessions?: Array<{ id: string; label: string; person?: string }>; pairedSessionId?: string | null }>(
+        `/api/auth/sessions?pairing=${encodeURIComponent(offer.id)}`, { background: true },
+      ).then(({ sessions, pairedSessionId }) => {
+        if (!pairedSessionId || open.current !== offer) return;
+        const fresh = sessions?.find((one) => one.id === pairedSessionId);
         if (!fresh) return;
         open.current = null;
         setConnected(fresh.person ?? fresh.label);
-        onConnected();
+        connectedRef.current(fresh.id);
       }).catch(() => {});
     };
     const timer = window.setInterval(poll, PAIR_WATCH_MS);
@@ -162,12 +175,7 @@ export function PairCodePanel({ kind, address, onConnected, cloudHome = false, a
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [offer, connected, onConnected]);
-
-  useEffect(() => () => {
-    const unused = open.current;
-    if (unused) void api(`/api/auth/pairing/${encodeURIComponent(unused.id)}`, { method: "DELETE" }).catch(() => {});
-  }, []);
+  }, [allowed, offer, connected]);
 
   // Through the relay only the QR's credential pairs a phone, never a typed code.
   const relay = offer && kind === "phone" ? relayInvite(offer) : null;
@@ -198,8 +206,8 @@ export function PairCodePanel({ kind, address, onConnected, cloudHome = false, a
       {link && <button type="button" onClick={copy} data-copy-link="" className="ui-button ui-button-sm w-fit max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11">
         {t(copied === "copied" ? "remote.serverPairing.copied" : copied === "failed" ? "common.copyFailed" : "remote.serverPairing.copyLink")}
       </button>}
-      {chooseScope && <Select variant="ghost" value={scope} aria-label={t("remote.serverPairing.title")} data-pair-scope=""
-        onChange={(event) => { const next: Scope = event.target.value === "client" ? "client" : "admin"; setScope(next); void create(next); }}>
+      {chooseScope && !connected && <Select variant="ghost" value={scope} aria-label={t("remote.serverPairing.title")} data-pair-scope=""
+        onChange={(event) => setScope(event.target.value === "client" ? "client" : "admin")}>
         <option value="admin">{t("remote.serverPairing.scope.admin")}</option>
         <option value="client">{t("remote.serverPairing.scope.client")}</option>
       </Select>}

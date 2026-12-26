@@ -184,3 +184,31 @@ it.each([undefined, "1.0"])("isolates the detected host in a right-to-left conne
     vi.useRealTimers();
   }
 });
+
+it("revokes a pending grant without opening a server after leaving the form", async () => {
+  const origin = "https://studio.example.invalid";
+  const probe = vi.fn(async () => ({ outcome: "found", origin, label: "Studio", transport: "https" }));
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  const wish = vi.fn(async (_target: string, on: boolean, _attempt?: string) => { if (on) await pending; return true; });
+  const add = vi.fn(), onConnected = vi.fn();
+  Object.assign(window, { ogb: { workspaces: { probe, add }, lendComputer: { wish } } });
+  vi.useFakeTimers();
+  try {
+    root = createRoot(host);
+    await act(async () => { root!.render(createElement(OwnServerLink, {
+      start: { address: origin, locked: false }, inline: true, onBack: null, onConnected,
+    })); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(450); });
+    await act(async () => { host.querySelector<HTMLButtonElement>("[data-lend-add] [role=switch]")!.click(); });
+    await act(async () => { host.querySelector("form")!.requestSubmit(); });
+    expect(wish.mock.calls).toEqual([[origin, true, expect.any(String)]]);
+    await act(async () => { root!.render(null); });
+    await act(async () => { release(); });
+    expect(add).not.toHaveBeenCalled();
+    expect(onConnected).not.toHaveBeenCalled();
+    expect(wish.mock.calls).toEqual([[origin, true, expect.any(String)], [origin, false, wish.mock.calls[0]![2]]]);
+  } finally {
+    vi.useRealTimers();
+  }
+});

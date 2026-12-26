@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Before connecting, the Connect sheet asks the address who it is: the server's public descriptor names it, and a
 // failure is sorted into one thing the person can fix.
 import { EXAMPLE_ADDRESS, isLoopbackHost, parseServerInput, serverTransport } from "./server-address.mjs";
@@ -151,19 +152,25 @@ export async function probeServer({ address, code = "", fetch: fetchImpl, ownEnv
  * `open(found, name)` saves the server and opens its /pair page.
  */
 export function createServerConnect({ fetch: fetchImpl, ownEnvironmentId, ask, open, t, tailnet }) {
+  // Both entry points navigate the same window. A newer request supersedes any unfinished one.
+  let latest = 0;
   const probe = (address, code = "") => probeServer({ address, code, fetch: fetchImpl, ownEnvironmentId, tailnet });
   return {
     probe,
     async connect(address, code = "") {
+      const attempt = ++latest;
       const found = await probe(address, code);
+      if (attempt !== latest) return false;
       if (found.outcome !== "found") return found;
       open(found);
       return { outcome: "connected", label: found.label };
     },
     async connectAsking(input, name) {
+      const attempt = ++latest;
       const found = await probe(input);
+      if (attempt !== latest) return false;
       if (found.outcome !== "found") throw new Error(t(CONNECT_PROBLEM_KEYS[found.problem], { host: found.host ?? "", example: EXAMPLE_ADDRESS }));
-      if (!(await ask(found))) return false;
+      if (!(await ask(found)) || attempt !== latest) return false;
       open(found, name);
       return true;
     },

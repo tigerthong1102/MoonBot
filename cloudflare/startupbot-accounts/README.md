@@ -124,8 +124,8 @@ All clients use the same offline invitation catalog in
 `shared/friend-invites/invitations.json`. After editing this file, copy it to
 `android/app/src/main/assets/invitations.json`. The shared tests compare
 the two files byte for byte. Invitations default to the current app language. The globe
-lets the sender change the recipient language for this invitation. It controls
-the public link, email and opt-out page without changing the app language.
+lets the sender change the language of the email and opt-out page for this
+invitation. The app language and public URL stay the same.
 All 69 editions show the complete personal URL and emphasize the code.
 Copy link puts only that URL on the clipboard. The system share sheet on
 iOS, Android and supporting browsers lets the sender choose a destination,
@@ -179,8 +179,8 @@ placement, replies and opt-out separately before enabling public delivery.
 
 ### Referral dashboard
 
-Open **Invite friends → My referrals** or **Account → My referrals**. The account
-page requires its own authenticated browser session. No login token or account
+Open **My referrals** from the web profile menu or the account page.
+The account page requires its own authenticated browser session. No login token or account
 identifier travels in dashboard links. A new signup sees a notice at the
 optional code field about sharing their masked address and current plan.
 The app locale selects the inviter’s report and receipt language independently

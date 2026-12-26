@@ -542,7 +542,8 @@ function createAccount(
           modelTerms: live && owner !== config.admin ? { revision: managedTermsRevision, accepted: acceptedTerms(s, owner) } : undefined,
           scheduling: !!ai.recurring && owner !== config.admin,
 
-          friendProgress: user.referral && acceptingReferrals() ? s.referrals.friends.progress(owner) : undefined,
+          friendCode: owner !== config.admin && user.referral && acceptingReferrals() && s.referrals.friends.invitationPolicy()
+            ? user.referral.code : undefined,
           code: acceptingReferrals() && (!live || owner !== config.admin) ? s.referrals.code(owner) : undefined,
         });
       }

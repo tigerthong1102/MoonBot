@@ -326,6 +326,10 @@ The example ten-buyer, USD 10 credit milestone is a disabled preview. It
 counts distinct approved or paid buyers and excludes held or reversed amounts.
 No registration, claim, approval or milestone transfers money or grants a plan.
 
+With the matching policy and a verified issuer profile, Billing displays the
+same app.startupbot.ai invitation link as the clients. Previously shared
+checkout links remain redeemable, subject to the same single-buyer slot.
+
 Use this private query for reconciliation. The inviter ID appears when the
 owner of the code opens Billing. A payment received earlier stays associated
 with the code and cannot be approved until that identity is verified.

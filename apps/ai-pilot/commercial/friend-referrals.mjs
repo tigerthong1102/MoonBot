@@ -26,6 +26,12 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
       WHERE f.invitedBy IS NOT NULL;
   `);
 
+  function invitationPolicy() {
+    const terms = policy();
+    return terms.basisPoints === 1000 && !terms.renewals && terms.periods === 1 &&
+      terms.fraudReview && terms.holdDays >= 30 && terms.eligiblePlans.length ? terms : null;
+  }
+
   function sync(owner, profile, enabled) {
     if (!profile) return;
     const { code, invitedBy, joined, review } = profile;
@@ -47,10 +53,8 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
       }
       if (!enabled || !invitedBy || saved?.policy || get("SELECT 1 FROM opc_referrals WHERE buyer=?", owner) ||
           get("SELECT 1 FROM orders WHERE owner=? AND sku<>'mobile_trial'", owner)) return;
-      const terms = policy();
-      // Only the approved first-period, fraud-reviewed 10% program can enroll.
-      if (terms.basisPoints !== 1000 || terms.renewals || terms.periods !== 1 ||
-          !terms.fraudReview || terms.holdDays < 30 || !terms.eligiblePlans.length) return;
+      const terms = invitationPolicy();
+      if (!terms) return;
       // Reserve the single attribution slot shared with older checkout referrals.
       run("INSERT INTO opc_referrals VALUES(?,NULL,?,'ai-v1',?,?)", owner, joined, terms.version, terms.basisPoints);
       run("UPDATE ai_friend_profiles SET policy=? WHERE owner=?", terms.version, owner);
@@ -73,5 +77,5 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
     return { ...friendGiftPreview, qualified: members, reached: members >= friendGiftPreview.members };
   }
 
-  return { sync, checkPayment, progress };
+  return { sync, checkPayment, progress, invitationPolicy };
 }

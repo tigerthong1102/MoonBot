@@ -26,7 +26,7 @@ function fixture() {
     CREATE TABLE message (guid TEXT, text TEXT, attributedBody BLOB, handle_id INTEGER, is_from_me INTEGER, is_read INTEGER DEFAULT 0,
       destination_caller_id TEXT DEFAULT 'bot@example.test', account_guid TEXT, date INTEGER, service TEXT, item_type INTEGER DEFAULT 0, associated_message_type INTEGER DEFAULT 0, date_retracted INTEGER DEFAULT 0);
     INSERT INTO handle VALUES ('anna@example.test'), ('+12025550123'), ('other@example.test');
-    INSERT INTO chat VALUES ('any;-;anna@example.test', NULL,'anna@example.test','any'), ('iMessage;+;chat8','Hẹn ăn trưa','chat8','iMessage');
+    INSERT INTO chat VALUES ('any;-;anna@example.test', NULL,'anna@example.test','any'), ('iMessage;+;chat8','Lunch plans','chat8','iMessage');
     INSERT INTO chat_handle_join VALUES (1,1),(2,1),(2,2);
   `);
   function add(chat: number, text: string, from = 1, at = Date.now()) {
@@ -43,7 +43,7 @@ function fixture() {
   const send = vi.fn<Messages["send"]>(async () => {});
   const check = vi.fn<Messages["check"]>(async () => {});
   const binding = { destination: "bot@example.test", model: "fixture", provider: "local", bot: "fixture", valid: vi.fn(() => true),
-    reply: vi.fn(async (_question: string, _signal: AbortSignal, guard: () => void) => { guard(); return "Thứ bảy"; }) };
+    reply: vi.fn(async (_question: string, _signal: AbortSignal, guard: () => void) => { guard(); return "Saturday"; }) };
   const texting = createTexting(inbox, { send, check, authorize: vi.fn() });
   cleanup.push(() => { texting.stop(); db.close(); rmSync(dir, { recursive: true }); });
   return { db, add, inbox, direct, group, send, check, binding, texting };
@@ -68,7 +68,7 @@ describe("Mac Messages · synthetic WAL", () => {
   }, 20000);
   it("lists exact peers, reads local history and computes response time without marking read", () => {
     const { direct, group, inbox, db, add } = fixture();
-    expect(group.chat).toMatchObject({ name: "Hẹn ăn trưa", group: true, members: [bo, anna], unread: true });
+    expect(group.chat).toMatchObject({ name: "Lunch plans", group: true, members: [bo, anna], unread: true });
     const [first] = inbox.history(direct);
     expect(first).toMatchObject({ from: anna, text: "Private old DM" });
     add(1, "and this", 1, first!.at + 5_000);
@@ -80,7 +80,7 @@ describe("Mac Messages · synthetic WAL", () => {
     expect(() => inbox.history(direct)).toThrow();
   });
   it("reads typedstream short and long strings and rejects unknown or truncated data", () => {
-    for (const text of ["Chào 🌍", "g".repeat(300)]) {
+    for (const text of ["Hello, world 🌍", "g".repeat(300)]) {
       const bytes = Buffer.from(text);
       const len = bytes.length < 128 ? [bytes.length] : [0x81, bytes.length % 256, bytes.length >> 8];
       const body = Buffer.concat([Buffer.from("NSString\x01\x94\x84\x01+", "latin1"), Buffer.from(len), bytes, Buffer.from([0x86])]);
@@ -101,19 +101,19 @@ describe("Mac Messages · synthetic WAL", () => {
     add(2, "@StartupBot stranger", 3);
     add(2, "@StartupBot reaction");
     db.exec("UPDATE message SET associated_message_type=2001 WHERE text LIKE '%reaction'");
-    const row = add(2, "@StartupBot: Thứ mấy?", 2);
+    const row = add(2, "@StartupBot: Which day?", 2);
     const duplicate = add(2, "@StartupBot repeated", 2);
     db.exec("UPDATE message SET guid=(SELECT guid FROM message WHERE ROWID=" + row + ") WHERE ROWID=" + duplicate);
     await texting.poll();
     await texting.poll();
     expect(binding.reply).toHaveBeenCalledOnce();
     const prompt = binding.reply.mock.calls[0]![0];
-    expect(prompt).toContain("Thứ mấy?");
+    expect(prompt).toContain("Which day?");
     for (const secret of [anna, bo, "old", "unrelated", "delayed", "DM", "reaction", "stranger"]) expect(prompt).not.toContain(secret);
-    expect(send).toHaveBeenCalledWith(group, "bot-account", "StartupBot · Thứ bảy", expect.any(AbortSignal));
-    add(2, "@startupbot tiếp theo");
+    expect(send).toHaveBeenCalledWith(group, "bot-account", "StartupBot · Saturday", expect.any(AbortSignal));
+    add(2, "@startupbot What time?");
     await texting.poll();
-    expect(binding.reply.mock.calls[1]![0]).toContain("Thứ bảy");
+    expect(binding.reply.mock.calls[1]![0]).toContain("Saturday");
     expect(texting.state().session?.remaining).toBe(18);
   });
   it("honours STOP before processing a batch or submitting a response in flight", async () => {

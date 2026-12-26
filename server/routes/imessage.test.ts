@@ -29,7 +29,7 @@ function fixture(desktop: boolean | (() => boolean) = true) {
   const authorize = vi.fn<Messages["authorize"]>(async () => "account");
   const accessible = vi.fn(() => true);
   const instance = { displayName: "Local" } as ProviderInstance;
-  const generate = vi.fn(async () => "Được");
+  const generate = vi.fn(async () => "Sure");
   const writer = vi.fn<KnowledgeAnswerDeps["writer"]>(() => ({ via: "engine", selection, generateText: generate }));
   const route = createIMessageRoutes({ store, writer, accessible, unavailable: () => null, refusal: () => null, busy: () => false },
     desktop, () => instance, { recent, direct: handle => handle === address ? [target] : [], verify: item => item, history: () => [],

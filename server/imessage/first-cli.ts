@@ -38,7 +38,10 @@ export async function firstMessage(args: string[], data: unknown, dir: string,
   }
   if (digest !== prior.digest || Date.now() >= prior.expires) throw new Error("Changed review");
   const receipt = path + ".claim";
-  writeFileSync(receipt, "claimed", { mode: 0o600, flag: "wx" });
+  // Apple may not expose a new chat yet when a second independent review finishes.
+  const destination = createHash("sha256").update(JSON.stringify(["first-contact-v1", account, input.to])).digest("hex");
+  writeFileSync(receipt, "claimed", { mode: 0o600, flag: "wx", flush: true });
+  writeFileSync(join(dir, destination + ".first"), "claimed", { mode: 0o600, flag: "wx", flush: true });
   try {
     const result = await call({ ...input, mode: "send", account, expires: prior.expires });
     if (result === "submitted") {
@@ -49,14 +52,18 @@ export async function firstMessage(args: string[], data: unknown, dir: string,
   return { state: "uncertain", review: token };
 }
 
+export function firstMessageWorkspace(env: NodeJS.ProcessEnv) {
+  return !inBotShell(env) && !testRunSignal(env) && !env.SSH_CONNECTION && !env.SSH_CLIENT &&
+    !env.OMB_HOSTED_WORKSPACE && !env.OPENMAUSBOT_URL && env.OMB_DATA_DIR === undefined;
+}
+
 export async function runFirstMessageCli(args: string[]) {
   if (args.length === 1 && args[0] === "--help") {
     console.log("startupbot imessage review | send --review UUID\nRead one JSON message with from, to and text on stdin. See docs/verification/texting.md.");
     return 0;
   }
-  if (process.platform !== "darwin" || inBotShell(process.env) || testRunSignal(process.env) || process.env.SSH_CONNECTION ||
-      process.env.SSH_CLIENT || process.env.OMB_HOSTED_WORKSPACE || process.env.OPENMAUSBOT_URL || process.stdin.isTTY) {
-    console.error("Use a local macOS owner terminal and private JSON input.");
+  if (process.platform !== "darwin" || !firstMessageWorkspace(process.env) || process.stdin.isTTY) {
+    console.error("Use a local macOS owner terminal, the default workspace and private JSON input.");
     return 2;
   }
   try {

@@ -184,7 +184,8 @@ function fixture(kind: "dedicated" | "shared" = "dedicated", peer = mail) {
     }
     throw new Error("Unexpected synthetic request");
   });
-  return { client: createPhotonClient(config, fetcher), fetcher, queries, posts, data, op, line, resource, assignment, agent, human, space, inbound, sent };
+  const expected = { id: inbound.id, from: peer, spaceId: space.id, text: inbound.content.text, at: Date.parse(time) };
+  return { expected, client: createPhotonClient(config, fetcher), fetcher, queries, posts, data, op, line, resource, assignment, agent, human, space, inbound, sent };
 }
 
 describe("Photon iMessage Beta transport (offline)", () => {
@@ -216,7 +217,7 @@ describe("Photon iMessage Beta transport (offline)", () => {
     expect(f.posts).toHaveLength(1);
     f.assignment.optIn.state = "pending";
     expect(await f.client.incoming(line, since)).toEqual([]);
-    await expect(f.client.reply(line, f.inbound.id, "reply", "key")).rejects.toThrow("photon_opt_in_required");
+    await expect(f.client.reply(line, f.expected, "reply", "key")).rejects.toThrow("photon_opt_in_required");
     f.assignment.releasedAt = time;
     expect(await f.client.isAssigned(line)).toBe(false);
     f.assignment.releasedAt = null;
@@ -286,20 +287,29 @@ describe("Photon iMessage Beta transport (offline)", () => {
   });
   it.each([["dedicated", mail], ["shared", phone]] as const)("replies only to the verified inbound sender as the same %s line", async (kind, peer) => {
     const f = fixture(kind, peer);
-    expect(await f.client.reply(f.line, f.inbound.id, "Verified reply", "reply-key")).toEqual({ messageId: f.sent.id, status: "dispatched" });
+    expect(await f.client.reply(f.line, f.expected, "Verified reply", "reply-key")).toEqual({ messageId: f.sent.id, status: "dispatched" });
     expect(f.posts).toEqual([{ path: "/messages", key: "reply-key", body: { senderId: f.agent.id, spaceId: f.space.id, parentMessageId: f.inbound.id,
       content: { type: "text", format: "plain", text: "Verified reply" } } }]);
+  });
+  it.each(["sender", "space", "text", "time"])("refuses a changed %s on the final inbound read before dispatch", async field => {
+    const f = fixture();
+    if (field === "sender") f.inbound.sentBy.handle = "other@example.test";
+    if (field === "space") f.inbound.space.id = id("spc", 2);
+    if (field === "text") f.inbound.content.text = "Changed";
+    if (field === "time") f.inbound.timestamps.receivedAt = new Date(Date.parse(time) + 1).toISOString();
+    await expect(f.client.reply(f.line, f.expected, "Hello", "key")).rejects.toThrow("photon_inbound_changed");
+    expect(f.posts).toHaveLength(0);
   });
   it("rejects carrier fallback by default; separately consented dedicated phone delivery still requires an iMessage inbound", async () => {
     const f = fixture("dedicated", phone);
     expect(photonCanReply(f.line, phone)).toBe(false);
     expect(photonCanReply(f.line, phone, true)).toBe(true);
-    await expect(f.client.reply(f.line, f.inbound.id, "Hello", "k")).rejects.toThrow("photon_carrier_fallback_possible");
+    await expect(f.client.reply(f.line, f.expected, "Hello", "k")).rejects.toThrow("photon_carrier_fallback_possible");
     f.inbound.metadata.transport = "rcs";
-    await expect(f.client.reply(f.line, f.inbound.id, "Hello", "k", undefined, true)).rejects.toThrow("photon_inbound_changed");
+    await expect(f.client.reply(f.line, f.expected, "Hello", "k", undefined, true)).rejects.toThrow("photon_inbound_changed");
     expect(f.posts).toHaveLength(0);
     f.inbound.metadata.transport = "imessage";
-    await f.client.reply(f.line, f.inbound.id, "Hello", "k", undefined, true);
+    await f.client.reply(f.line, f.expected, "Hello", "k", undefined, true);
     expect(f.posts).toHaveLength(1);
   });
   it("rechecks live identities, refuses changed membership, and returns an uncertain receipt if the send response is inconsistent", async () => {
@@ -307,23 +317,23 @@ describe("Photon iMessage Beta transport (offline)", () => {
     f.fetcher.mockImplementationOnce(async () => response(f.resource))
       .mockImplementationOnce(async () => response(f.inbound))
       .mockImplementationOnce(async () => response({ ...f.space, participantIds: [f.human.id, id("usr", 4)] }));
-    await expect(f.client.reply(f.line, f.inbound.id, "Hello", "key")).rejects.toThrow("photon_line_changed");
+    await expect(f.client.reply(f.line, f.expected, "Hello", "key")).rejects.toThrow("photon_line_changed");
     expect(f.posts).toHaveLength(0);
     f.sent.space = { ...f.space, id: id("spc", 3) };
-    await expect(f.client.reply(f.line, f.inbound.id, "Hello", "key")).rejects.toThrow("photon_send_uncertain");
+    await expect(f.client.reply(f.line, f.expected, "Hello", "key")).rejects.toThrow("photon_send_uncertain");
     expect(f.posts).toHaveLength(1);
   });
   it("never submits without a stable key or after cancellation and never retries a lost send response", async () => {
     const f = fixture();
-    await expect(f.client.reply(f.line, f.inbound.id, "Hello", undefined as unknown as string)).rejects.toThrow("photon_reply_invalid");
-    await expect(f.client.reply(f.line, f.inbound.id, "Hello", "key", AbortSignal.abort())).rejects.toThrow();
+    await expect(f.client.reply(f.line, f.expected, "Hello", undefined as unknown as string)).rejects.toThrow("photon_reply_invalid");
+    await expect(f.client.reply(f.line, f.expected, "Hello", "key", AbortSignal.abort())).rejects.toThrow();
     expect(f.fetcher).not.toHaveBeenCalled();
     const transport = vi.fn<typeof fetch>(async (input, init) => {
       if (init?.method === "POST" && String(input).endsWith("/messages")) throw new Error("fixture-lost-acknowledgement");
       return f.fetcher(input, init);
     });
     const client = createPhotonClient(config, transport);
-    await expect(client.reply(f.line, f.inbound.id, "Hello", "key")).rejects.toThrow("photon_send_uncertain");
+    await expect(client.reply(f.line, f.expected, "Hello", "key")).rejects.toThrow("photon_send_uncertain");
     expect(transport.mock.calls.filter(([u, init]) => init?.method === "POST" && String(u).endsWith("/messages"))).toHaveLength(1);
   });
   it("does not follow service URLs, leak provider error detail, or silently accept unversioned responses", async () => {

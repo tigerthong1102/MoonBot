@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { afterEach, expect, it, vi } from "vitest";
-import { firstMessage } from "./first-cli.ts";
+import { firstMessage, firstMessageWorkspace } from "./first-cli.ts";
 import { firstMessageProgram, type FirstRequest } from "./first-message.ts";
 
 const payload = { from: "+12025550100", to: "+12025550101", text: "Hello from a test" };
@@ -19,6 +19,12 @@ function fixture() {
   const send = (id: string, data = payload) => firstMessage(["send", "--review", id], data, dir, call);
   return { dir, review, send, transport, switchAccount() { account = "two"; } };
 }
+it("does not access the real account from a custom workspace or test environment", () => {
+  expect(firstMessageWorkspace({})).toBe(true);
+  for (const env of [{ OMB_DATA_DIR: "/isolated" }, { NODE_ENV: "test" }, { OMB_BENCH: "1" }, { VITEST: "1" }]) {
+    expect(firstMessageWorkspace(env)).toBe(false);
+  }
+});
 it("binds the local review to one exact route, account and body", async () => {
   const f = fixture(), id = await f.review();
   for (const change of [{ text: "Different" }, { to: "+12025550102" }, { from: "+12025550102" }, { to: payload.from }]) {
@@ -35,6 +41,20 @@ it("submits once even when two processes claim the review", async () => {
   const outcomes = await Promise.allSettled([f.send(id), f.send(id)]);
   expect(outcomes.filter(r => r.status === "fulfilled")).toHaveLength(1);
   expect(f.transport).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ ...payload, mode: "send" }));
+});
+it("submits at most once across independently approved first-contact reviews", async () => {
+  const f = fixture(), a = await f.review(), b = await f.review();
+  expect(a).not.toBe(b);
+  const results = await Promise.allSettled([f.send(a), f.send(b)]);
+  expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
+  expect(f.transport).toHaveBeenCalledOnce();
+});
+it("a new approval cannot replay an uncertain dispatch to the same participant", async () => {
+  const f = fixture(), id = await f.review();
+  f.transport.mockRejectedValueOnce(new Error("response unavailable"));
+  expect((await f.send(id)).state).toBe("uncertain");
+  await expect(f.send(await f.review())).rejects.toThrow();
+  expect(f.transport).toHaveBeenCalledOnce();
 });
 it("keeps the claim after a lost response and rejects expired previews", async () => {
   const f = fixture(), id = await f.review();

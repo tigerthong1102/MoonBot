@@ -180,13 +180,15 @@ export function photonMessageOperations(http: PhotonHttp, lines: ReturnType<type
       return [...byId.values()].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     },
 
-    async reply(line: PhotonLine, id: string, text: string, key: string, signal?: AbortSignal, allowFallback = false): Promise<PhotonReceipt> {
+    async reply(line: PhotonLine, expected: PhotonIncoming, text: string, key: string, signal?: AbortSignal, allowFallback = false): Promise<PhotonReceipt> {
       if (typeof key !== "string" || !/^[A-Za-z0-9._:-]{1,200}$/.test(key) || !plain(text) || text.length > 1600) return rejectPhoton("photon_reply_invalid");
       const { optedAt } = await lines.current(line, signal);
       if (optedAt === null) return rejectPhoton("photon_opt_in_required");
+      const { id, from, spaceId, text: original, at } = expected;
       const raw = await http.request("/messages/" + parsePhoton(messageId, id), { signal });
       const found = source(raw.body, line, http.project, Math.max(optedAt, Date.now() - 86_400_000), Date.now());
-      if (!found || found.item.id !== id) return rejectPhoton("photon_inbound_changed");
+      if (!found || found.item.id !== id || found.item.from !== from || found.item.spaceId !== spaceId ||
+          found.item.text !== original || found.item.at !== at) return rejectPhoton("photon_inbound_changed");
       if (!photonCanReply(line, found.item.from, allowFallback)) return rejectPhoton("photon_carrier_fallback_possible");
       const { m } = found;
       await inspector(line, signal)(m, found.item.from);

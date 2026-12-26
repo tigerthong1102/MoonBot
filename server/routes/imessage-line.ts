@@ -37,11 +37,13 @@ type Slot = {
 export function createLineRoutes(deps: Deps, personal: () => boolean, instance: (id: string) => ProviderInstance | null | undefined,
     localBusy: () => boolean, configure: () => LineService | undefined = configuredLines) {
   const slots = new Map<string, Slot>();
+  const revocations = new WeakMap<object, symbol>();
   const occupied = () => [...slots.values()].some(s => s.session);
   function clear(bot: string) {
     const slot = slots.get(bot);
     slot?.pending?.abort();
     slot?.session?.stop();
+    if (slot) slot.verified = slot.offer = slot.proof = slot.line = undefined;
     slots.delete(bot);
   }
   deps.store.onChange(event => { if (event.type === "bot.deleted") clear(event.botId); });
@@ -82,19 +84,29 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
     if (method === "GET") return allowed() ? json(res, 200, state()) : fail(403);
     if (method !== "POST") return fail(405);
     if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) return fail(415);
+    // A slow request body must never resurrect a revoked session or a stale order.
+    if (!task || !deps.accessible(auth, bot, thread)) return fail(403);
+    const generation = revocations.get(task);
     const raw = await readBody(req, 4096);
     const parsed = schema.safeParse(raw);
     if (raw && typeof raw === "object") for (const name of Object.keys(raw)) delete raw[name];
     if (!parsed.success) return fail(400, "invalid");
+    if (deps.store.taskByThread(bot, thread) !== task || !deps.accessible(auth, bot, thread)) return fail(403);
+    if (current !== slots.get(bot) || generation !== revocations.get(task)) return fail(409, "changed");
     const data = parsed.data;
     if (data.action === "stop" || data.action === "unlink") {
+      revocations.set(task, Symbol());
       if (data.action === "unlink") clear(bot);
       else { slot.pending?.abort(); slot.session?.stop(); slot.proof = slot.offer = undefined; }
       return json(res, 200, { configured: Boolean(service) });
     }
     if (!service || !allowed()) return fail(403);
     const { client, registry } = service;
-    if (slot.pending || slot.session || (current && slot.thread !== thread)) return fail(409, "busy");
+    if (slot.pending || slot.session) return fail(409, "busy");
+    if (current && slot.thread !== thread) {
+      if (data.action !== "pair" || slot.verified || slot.line || slot.proof || slot.offer) return fail(409, "busy");
+      slot.thread = thread;
+    }
     slots.set(bot, slot);
     const ctrl = new AbortController();
     const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(55_000)]);

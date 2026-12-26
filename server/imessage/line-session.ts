@@ -6,7 +6,7 @@ import { validText } from "./session.ts";
 import { photonCanReply, type PhotonClient, type PhotonIncoming, type PhotonLine } from "./photon.ts";
 
 type Reply = (prompt: string, signal: AbortSignal, guard: () => void) => Promise<string>;
-export type VerifiedPeer = { line: PhotonLine; peer: string; space: string; fallback: boolean };
+export type VerifiedPeer = { since?: number; line: PhotonLine; peer: string; space: string; fallback: boolean };
 export function belongsTo(item: PhotonIncoming, peer: string, since: number) {
   return normalizeIMessageAddress(item.from) === peer && Number.isFinite(item.at) && item.at >= since && item.at <= Date.now() + 30_000;
 }
@@ -15,6 +15,8 @@ export function lineSession(client: PhotonClient, binding: VerifiedPeer, model: 
     valid: () => boolean, reply: Reply, finished: (reason: NonNullable<LineState["stopped"]>) => void) {
   const { line, peer, space, fallback } = binding;
   const since = Date.now(), until = since + IMESSAGE_MINUTES * 60_000;
+  // Include STOP sent during preflight or reported late. Older questions must not become new turns.
+  const stopSince = Math.min(since, binding.since ?? since);
   const controller = new AbortController();
   const seen = new Set<string>();
   const status = { model, provider, peer, remaining: IMESSAGE_TURNS, until };
@@ -47,12 +49,12 @@ export function lineSession(client: PhotonClient, binding: VerifiedPeer, model: 
   async function scan(signal: AbortSignal) {
     guard();
     if (!await client.isAssigned(line, signal)) throw new Error("line_changed");
-    const items = await client.incoming(line, since, signal, { peer, spaceId: space });
+    const items = await client.incoming(line, stopSince, signal, { peer, spaceId: space });
     guard();
-    const current = items.filter(m => belongsTo(m, peer, since) && m.spaceId === space);
+    const current = items.filter(m => belongsTo(m, peer, stopSince) && m.spaceId === space);
     if (current.some(m => isIMessageStop(m.text))) stop();
     guard();
-    return current;
+    return current.filter(m => m.at >= since);
   }
   async function poll() {
     if (reading || controller.signal.aborted) return;
@@ -82,7 +84,7 @@ export function lineSession(client: PhotonClient, binding: VerifiedPeer, model: 
       signal.throwIfAborted();
       guard();
       sending = true;
-      const result = await client.reply(line, item.id, body, key, signal, fallback);
+      const result = await client.reply(line, item, body, key, signal, fallback);
       if (result.status === "failed") throw new Error("undelivered");
       sending = false;
       history = [...history, input, JSON.stringify({ answer })].slice(-6);

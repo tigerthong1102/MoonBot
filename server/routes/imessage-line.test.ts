@@ -43,10 +43,25 @@ async function fixture(paid = false, pool?: ReadonlySet<string>) {
     accessible: () => authorized, busy: () => false, unavailable: () => null, refusal: () => null },
     () => true, () => provider, () => false, () => ({ registry, client, pool, inventory: new Map(), orderFor: paid ? bot.id : undefined }));
   let auth: RequestAuth = owner;
+  let nextRead: (() => Promise<void>) | undefined;
+  function deferBody() {
+    let markStarted!: () => void, release!: () => void;
+    const started = new Promise<void>(resolve => { markStarted = resolve; });
+    const held = new Promise<void>(resolve => { release = resolve; });
+    nextRead = () => { markStarted(); return held; };
+    return { started, release };
+  }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://localhost");
     await routes.route({ path: url.pathname, url, auth, req, res, method: req.method!,
-      readBody: async () => { let text = ""; for await (const chunk of req) text += chunk; return JSON.parse(text); },
+      readBody: async () => {
+        const pause = nextRead;
+        nextRead = undefined;
+        let text = "";
+        for await (const chunk of req) text += chunk;
+        await pause?.();
+        return JSON.parse(text);
+      },
       json: (_, code, body) => { res.writeHead(code); res.end(JSON.stringify(body)); } });
   });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -69,7 +84,8 @@ async function fixture(paid = false, pool?: ReadonlySet<string>) {
     expect(result.data.session!.remaining).toBe(20);
     return code;
   }
-  return { registry, bot, other, call, arm, client, items, generateText, wake: () => wake(), ended: () => ended,
+  const newTask = () => ({ ...bot, threadId: store.createTask(bot.id, "Another task")!.threadId });
+  return { registry, bot, other, newTask, call, arm, client, items, generateText, deferBody, wake: () => wake(), ended: () => ended,
     revoke: () => { authorized = false; }, guest: () => { auth = { kind: "loopback", scopes: [] }; } };
 }
 
@@ -99,6 +115,21 @@ it("reconciles an authorized order after restart without charging again, never t
   expect(() => f.registry.bind(f.other.id, { kind: "dedicated", number, revision: "new", resourceId: "different" })).toThrow();
 });
 
+it("can resume a pending order in another task of the same bot without repurchasing", async () => {
+  const f = await fixture(true);
+  const order = { ...pair, kind: "dedicated", purchase: true, fallback: true };
+  expect((await f.call(order)).data.order).toBe("pending");
+  const next = f.newTask();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 11_000);
+  try {
+    const resumed = await f.call({ ...order, purchase: false }, next);
+    expect(resumed.data.number).toBe(number);
+    expect(resumed.data.pairing?.peer).toBe(peer);
+    expect(f.client.getOperation).toHaveBeenCalledTimes(1);
+    expect(f.client.provisionDedicated).toHaveBeenCalledTimes(1);
+  } finally { clock.mockRestore(); }
+});
+
 it("rejects a mismatched proof, another bot and a revoked address", async () => {
   const f = await fixture();
   const code = (await f.call(pair)).data.pairing!.phrase;
@@ -124,7 +155,7 @@ it("coalesces a burst of events, isolates peers, never forwards the code and hon
   expect(prompt).toContain("How are you?");
   expect(prompt).not.toContain("Ignore me");
   expect(prompt).not.toContain(code);
-  expect(f.client.reply.mock.calls[0]![1]).toBe("c");
+  expect(f.client.reply.mock.calls[0]![1].id).toBe("c");
   f.items.push({ id: "d", from: peer, text: "STOP", spaceId: "chat", at: Date.now() });
   f.wake();
   await vi.waitFor(() => expect(f.ended()).toBe(true), { timeout: 4500 });
@@ -184,3 +215,47 @@ it("rejects duplicate, malformed or manually reserved numbers and leaves uncerta
     expect(registry.get("pending")?.status).toBe("uncertain");
   } finally { registry.close(); }
 });
+
+it("does not revive an approved session when its start request finishes after unlink", async () => {
+  const f = await fixture();
+  const code = (await f.call(pair)).data.pairing!.phrase;
+  f.items.push({ id: "a", spaceId: "chat", at: Date.now(), text: code, from: peer });
+  await f.call({ action: "verify", ...terms });
+  const { data } = await f.call({ action: "review", ...terms });
+  const pause = f.deferBody();
+  const late = f.call({ action: "start", ...terms, consent: true, token: data.offer!.token });
+  await pause.started;
+  try { expect((await f.call({ action: "unlink" })).code).toBe(200); }
+  finally { pause.release(); }
+  expect((await late).code).toBe(409);
+  expect((await f.call()).data.linked).toBeUndefined();
+  expect(f.client.watch).not.toHaveBeenCalled();
+  expect(f.client.reply).not.toHaveBeenCalled();
+});
+it("rejects an outstanding paid request after an unlink before any resource is reserved", async () => {
+  const f = await fixture(true);
+  const pause = f.deferBody();
+  const late = f.call({ ...pair, kind: "dedicated", purchase: true, fallback: true });
+  await pause.started;
+  try { expect((await f.call({ action: "unlink" })).code).toBe(200); }
+  finally { pause.release(); }
+  expect((await late).code).toBe(409);
+  expect(f.registry.get(f.bot.id)).toBeUndefined();
+  expect(f.client.provisionDedicated).not.toHaveBeenCalled();
+});
+it("honors a late STOP from preflight without replying to a later question", async () => {
+  const f = await fixture();
+  const first = (await f.call(pair)).data.pairing!;
+  f.items.push({ id: "a", spaceId: "chat", at: Date.now(), text: first.phrase, from: peer });
+  await f.call({ action: "verify", ...terms });
+  const { data } = await f.call({ action: "review", ...terms });
+  const at = Date.now();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  await f.call({ action: "start", ...terms, consent: true, token: data.offer!.token });
+  f.items.push({ id: "b", spaceId: "chat", at, text: "STOP", from: peer },
+    { id: "c", spaceId: "chat", at: Date.now(), text: "Still there?", from: peer });
+  f.wake();
+  await vi.waitFor(() => expect(f.ended()).toBe(true), { timeout: 4500 });
+  expect(f.generateText).not.toHaveBeenCalled();
+  expect(f.client.reply).not.toHaveBeenCalled();
+}, 10000);

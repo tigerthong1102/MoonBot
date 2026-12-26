@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { act, createElement, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
+import { t } from "@/lib/i18n";
 import { businessOffers } from "@/lib/business-offers";
 import { forgetConnectedApps, preloadConnectedApps } from "@/lib/connected-apps";
 import type { Bot } from "@/state/store";
@@ -90,6 +91,10 @@ it.each(["original", "replacement", ""])("freezes the selected chat and checks a
     await act(async () => { submit(); select("B"); });
     expect(recipient.disabled).toBe(true);
     expect(recipient.value).toBe("A");
+    const status = host.querySelector('[role="status"][aria-live="polite"]')!;
+    expect(status.textContent).toBe(t("common.saving"));
+    await act(async () => { submit(); });
+    expect(api).toHaveBeenCalledTimes(2);
     expect(api.mock.calls[1]?.[1].headers).toEqual({ "cache-control": "no-cache" });
     await act(async () => { slow.resolve(account("original")); await pending; });
     expect(api).toHaveBeenCalledTimes(2);
@@ -98,12 +103,17 @@ it.each(["original", "replacement", ""])("freezes the selected chat and checks a
       expect(api).toHaveBeenCalledTimes(3);
       expect(JSON.parse(api.mock.calls[2]![1].body)).toMatchObject({ resultsThreadId: "A", enabled: false });
       expect(recipient.disabled).toBe(true);
+      expect(status.textContent).toBe(t("common.saving"));
+      await act(async () => { submit(); });
+      expect(api).toHaveBeenCalledTimes(3);
       await act(async () => { saved.resolve({ routine: {} }); });
+      expect(status.textContent).toBe("");
       expect(close).toHaveBeenCalledTimes(1);
     } else {
       expect(host.querySelector('[role="alert"]')).toBeTruthy();
       expect(api).toHaveBeenCalledTimes(2);
       expect(recipient.disabled).toBe(false);
+      expect(status.textContent).toBe("");
       expect(close).not.toHaveBeenCalled();
     }
   } finally { act(() => root.unmount()); forgetConnectedApps(); }
@@ -131,6 +141,31 @@ it("keeps browser demo offline and submits a real offer only to the account-scop
       businessOfferKey: offer.key, businessReport: { template: "invoices", days: 7 }, enabled: false,
       resultsThreadId: null, access: "read-gmail",
     });
+    expect(close).toHaveBeenCalledTimes(1);
+  } finally { act(() => root.unmount()); }
+});
+
+it("clears the saving announcement after a rejected save and lets the owner retry once", async () => {
+  const pending = deferred<{ routine: object }>();
+  api.mockReset().mockReturnValueOnce(pending.promise.then(() => { throw new Error("Unavailable"); }))
+    .mockResolvedValueOnce({ routine: {} });
+  const host = document.createElement("div"), root = createRoot(host);
+  const close = vi.fn(), submit = () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  try {
+    await act(async () => { root.render(createElement(BusinessBlueprintForm, { bot, onBack: vi.fn(), onClose: close })); });
+    const status = host.querySelector('[role="status"]')!, button = host.querySelector<HTMLButtonElement>('[type="submit"]')!;
+    expect(status.textContent).toBe("");
+    await act(async () => { submit(); submit(); });
+    expect(status.textContent).toBe(t("common.saving"));
+    expect(button.disabled).toBe(true);
+    expect(api).toHaveBeenCalledTimes(1);
+    await act(async () => { pending.resolve({ routine: {} }); });
+    expect(status.textContent).toBe("");
+    expect(host.querySelector('[role="alert"]')).toBeTruthy();
+    expect(button.disabled).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+    await act(async () => { submit(); submit(); });
+    expect(api).toHaveBeenCalledTimes(2);
     expect(close).toHaveBeenCalledTimes(1);
   } finally { act(() => root.unmount()); }
 });

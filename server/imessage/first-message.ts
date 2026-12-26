@@ -105,7 +105,7 @@ export function submitFirstRequest(input: FirstRequest, signal?: AbortSignal): P
     const failed = () => reject(new Error("mac_route_unavailable"));
     if (process.platform !== "darwin") return failed();
     const child = execFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", firstMessageProgram],
-      { signal, timeout: 80_000, maxBuffer: 4096, env: { PATH: "/usr/bin:/bin" } },
+      { windowsHide: true, signal, timeout: 80_000, maxBuffer: 4096, env: { PATH: "/usr/bin:/bin" } },
       (error, stdout, stderr) => {
         if (!error) return resolve(stdout.trim());
         // Never surface native diagnostics, which may contain account identifiers or message text.

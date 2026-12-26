@@ -55,7 +55,7 @@ export function runMessages(data: object, signal: AbortSignal): Promise<string> 
     const failed = () => reject(new Error("messages_unavailable"));
     if (signal.aborted || process.platform !== "darwin") return failed();
     const child = execFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", messagesProgram],
-      { signal, timeout: 110_000, maxBuffer: 4096, env: { PATH: "/usr/bin:/bin" } },
+      { windowsHide: true, signal, timeout: 110_000, maxBuffer: 4096, env: { PATH: "/usr/bin:/bin" } },
       (error, stdout) => error ? failed() : resolve(stdout.trim()));
     child.stdin?.on("error", failed);
     child.stdin?.end(JSON.stringify(data));

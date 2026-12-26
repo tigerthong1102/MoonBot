@@ -408,7 +408,7 @@ function createAccount(
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
       if (path === "/internal/friend-report") {
         checkReportKey(req.headers, reportKey);
-        return json(referralReport(s, JSON.parse((await bytes(req)).toString("utf8"))));
+        return json(referralReport(s, JSON.parse((await bytes(req)).toString("utf8")), Date.now(), reportKey));
       }
       if (path === "/webhooks/payos" && billing.payos?.api) {
         await vn.webhook(JSON.parse((await bytes(req)).toString("utf8")));

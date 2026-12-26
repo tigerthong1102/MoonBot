@@ -1,9 +1,8 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { friendMinimum } from "./friend-referrals.mjs";
 import { Fault } from "../ledger.mjs";
 
 const valid = value => typeof value === "string" && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(value);
-const states = { approved:"approved", paid:"settled", pending:"unavailable", withheld:"held", recover:"held" };
 
 export function checkReportKey(headers, key) {
   const token = headers["x-startupbot-friend-report"];
@@ -12,7 +11,34 @@ export function checkReportKey(headers, key) {
       !timingSafeEqual(Buffer.from(token), Buffer.from(key))) throw new Fault(403, "denied");
 }
 
-export function referralReport(s, body, now = Date.now()) {
+// One read per billing database per interval, regardless of dashboard count.
+// The cache contains only private grouping keys and totals. Never cache the
+// viewer-specific response. Rotate the unlinked display aliases each month.
+const snapshots = new WeakMap();
+function leaders(s, code, now, key) {
+  if (!valid(code) || typeof key !== "string" || key.length < 32) throw new Fault(400, "invalid_request");
+  let snapshot = snapshots.get(s.db);
+  if (!snapshot || now < snapshot.at || now - snapshot.at >= 15000) {
+    const totals = s.all(`SELECT f.invitedBy AS source, sum(c.amount) AS cents
+      FROM ai_friend_rewards r JOIN ai_commissions c ON c.payment=r.payment
+      JOIN grants g ON g.payment=c.payment JOIN ai_friend_profiles f ON f.owner=g.owner AND f.policy=c.policy
+      WHERE f.invitedBy IS NOT NULL AND c.state IN ('approved','paid') AND c.amount>0
+      GROUP BY f.invitedBy ORDER BY cents DESC, f.invitedBy LIMIT 10`);
+    snapshot = {at:now, totals};
+    snapshots.set(s.db, snapshot);
+  }
+  const month = new Date(now).toISOString().slice(0, 7);
+  let rank = 0;
+  return { leaders: snapshot.totals.map(({source, cents}, index) => {
+    if (cents !== snapshot.totals[index-1]?.cents) rank = index+1;
+    const alias = createHmac("sha256",key).update("friend-rank/"+month+"/"+source)
+      .digest("hex").slice(0,8).toUpperCase();
+    return {rank, alias, cents, mine:source===code};
+  }) };
+}
+
+export function referralReport(s, body, now = Date.now(), reportKey) {
+  if (body?.action === "leaders") return leaders(s, body.code, now, reportKey);
   const { code, members } = body ?? {};
   if (!valid(code) || !Array.isArray(members) || members.length > 20 || !members.every(valid))
     throw new Fault(400, "invalid_request");
@@ -26,10 +52,16 @@ export function referralReport(s, body, now = Date.now()) {
     if (!buyer) return { plan:"free", commission:"noCommission", amountCents:0 };
     const current = s.current(buyer.owner, now);
     const plan = current && !current.frozen && current.state === "active" ? current.plan : "free";
-    const row = s.get(`SELECT state,amount FROM ai_friend_conversions WHERE buyer=? AND invitedBy=?
-      AND state IS NOT NULL ORDER BY releaseAt DESC LIMIT 1`, buyer.owner, code);
-    const commission = row ? states[row.state] ?? "unavailable" : "noCommission";
-    const amountCents = commission === "approved" || commission === "settled" ? row.amount : 0;
+    // A single friend can now have both settled and unpaid renewals, or
+    // a refund followed by a valid payment. Sum only the retained awards.
+    const row = s.get(`SELECT
+      coalesce(sum(CASE WHEN state IN ('approved','paid') THEN amount ELSE 0 END),0) AS amountCents,
+      max(state='approved' AND amount>0) AS outstanding,
+      max(state IN ('withheld','recover')) AS held, max(state='pending') AS pending
+      FROM ai_friend_conversions WHERE buyer=? AND invitedBy=?`, buyer.owner, code);
+    const { amountCents } = row;
+    const commission = amountCents ? (row.outstanding ? "approved" : "settled")
+      : row.held ? "held" : row.pending ? "unavailable" : "noCommission";
     return { plan, commission, amountCents };
   });
   const owner = s.get("SELECT owner FROM ai_friend_profiles WHERE code=?", code)?.owner;

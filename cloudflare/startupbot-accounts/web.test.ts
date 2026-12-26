@@ -73,7 +73,7 @@ async function fixture(
     body: Record<string, string>,
   ) => { status?: number; data: unknown } | Promise<{ status?: number; data: unknown }>,
   fragment = "",
-  options: { savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
+  options: { poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
 ) {
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
@@ -108,6 +108,11 @@ async function fixture(
         port.onmessage?.({data:{email:address,code:"AB1234CDEF"}});
       },
     }});
+  }
+  if (options.poll) {
+    const timer = window.setTimeout.bind(window);
+    Object.defineProperty(window,"setTimeout",{value:(tick:()=>Promise<void>,ms:number) =>
+      ms>=10000 ? options.poll!(tick,ms) : timer(tick,ms)});
   }
   if (options.savedInvite) window.sessionStorage.setItem("startupbot.pending-invitation", options.savedInvite);
   if (options.savedDevice) window.sessionStorage.setItem("startupbot.pending-device", options.savedDevice);
@@ -578,4 +583,42 @@ test("web login requires the same email and an explicit confirmation over the ap
       assert.deepEqual(replies,[action==="confirm" ? "approved" : "cancel"]);
     } finally { await f.close(); }
   }
+});
+
+test("leaderboard displays only the current snapshot, expands, refreshes and stops after navigation", async () => {
+  let refresh: (()=>Promise<void>) | undefined;
+  let count = 0;
+  const f = await fixture((path, body) => {
+    if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"me@example.test"}}};
+    if (path==="/api/auth/security") return {data:{hasPassword:true}};
+    assert.equal(path, "/v1/referrals");
+    assert.equal(body.account, "self");
+    if (body.action==="leaders") {
+      count++;
+      assert.equal(body.code, undefined);
+      return {data:{leaders:count>2 ? null : [1,2,3,4].map(rank=>({
+        rank, alias:"ABCD000"+rank, mine:rank===2, amount:rank===1 && count===2 ? "$10.00" : "$"+(9-rank)+".00"
+      }))}};
+    }
+    return {data:{labels:labels.en,tag:"en",dir:"ltr",ranking:true,totals:{joins:0,visits:0,paid:0},rows:[]}};
+  }, "#referrals=en", {poll(tick,ms) { assert.equal(ms,30000); refresh=tick; }});
+  try {
+    const doc=f.window.document;
+    const list=doc.querySelector(".ref-leaders ol")!;
+    assert.equal(list.children.length,4);
+    assert.equal(list.querySelector("[data-mine=true] bdi")?.textContent,labels.en.you);
+    assert.doesNotMatch(list.textContent,/ABCD0002|@/);
+    assert.equal(list.getAttribute("data-expanded"),"false");
+    await f.click(labels.en.more);
+    assert.equal(list.getAttribute("data-expanded"),"true");
+    assert.ok(refresh);
+    await refresh();
+    assert.equal(list.querySelector(".ref-changed strong")?.textContent,"$10.00");
+    await refresh();
+    assert.equal(list.children.length,0);
+    assert.match(doc.querySelector(".ref-leaders")!.textContent,/Unavailable/);
+    list.parentElement!.remove();
+    await refresh();
+    assert.equal(count,3);
+  } finally { await f.close(); }
 });

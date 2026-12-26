@@ -109,7 +109,11 @@ export function commissions({ ledger, get, run, audit }) {
     const ordinal = row.friend
       ? get("SELECT count(*) AS n FROM grants g JOIN ai_periods p ON p.grantId=g.id WHERE g.owner=?", buyer).n
       : get("SELECT count(*) AS n FROM grants WHERE owner=?", buyer).n;
-    if (!terms.eligiblePlans.includes(plan.id) || ordinal > terms.periods || (!terms.renewals && ordinal !== 1))
+    // Only checkout affiliates have a period limit. A verified friend
+    // earns on each distinct eligible charge, including a renewal. Both
+    // the grant and the award are keyed by the provider payment ID.
+    if (!terms.eligiblePlans.includes(plan.id) ||
+        (!row.friend && (ordinal > terms.periods || (!terms.renewals && ordinal !== 1))))
       return;
     const amount = commissionAmount(plan.amount, terms.basisPoints);
     if (!amount) return;

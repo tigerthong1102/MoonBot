@@ -259,6 +259,14 @@ it("counts a landing separately, masks the signup and claims a single invitation
   expect((await call({action:"directory"})).status).toBe(403);
   expect((await call({action:"report",account:person.id})).status).toBe(409);
   expect((await call({action:"report",code})).status).toBe(403);
+  expect((await call({action:"leaders",code})).status).toBe(403);
+  expect((await call({action:"card",account:person.id})).status).toBe(409);
+  expect((await call({action:"card",code})).status).toBe(403);
+  expect((await call({action:"card",results:true})).status).toBe(409);
+  expect(await (await call({action:"leaders"})).json()).toEqual({leaders:null});
+  const card = await (await call({action:"card"})).json();
+  expect(card).toMatchObject({link:expect.stringContaining(code),amount:null,qr:expect.stringMatching(/^iVBOR/)});
+  expect(JSON.stringify(card)).not.toContain(owner.id);
   expect(await (await call({action:"report"})).json()).toMatchObject({totals:{visits:1,joins:0,paid:0}});
   const join = await joinWrites(fixtureEnv,new Request(origin),person.id,"testing+tag@example.test",
     code,await inviteBinding(fixtureEnv,code));

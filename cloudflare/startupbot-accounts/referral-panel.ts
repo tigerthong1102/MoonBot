@@ -1,3 +1,5 @@
+import { highlightStyles, referralHighlights } from "./referral-highlights.ts";
+
 export const referralStyles = `
 main:has(.referrals) { max-width: 840px; margin-top:clamp(24px,5vh,55px) }
 main:has(.referrals) .intro { margin-inline: 0 }
@@ -86,9 +88,9 @@ main:has(.referrals) .intro p { overflow-wrap:anywhere }
   .ref-metrics > div+div { border-inline-start:0; border-top:1px solid var(--line) }
   .ref-metrics strong { font-size:1.15rem; margin-inline-start:auto; max-width:100% }
 }
-`;
+` + highlightStyles;
 
-export const referralPanel = String.raw`
+export const referralPanel = referralHighlights + String.raw`
 function mailInvite(invite, l, language, sender) {
   const form = el("form",undefined,"ref-mail");
   const address = el("input");
@@ -189,7 +191,9 @@ async function referrals(panel, mode="report", code, offset=0) {
         timer=setTimeout(()=>{copy.textContent=l.copy;},3000);
       }, "primary");
       copy.setAttribute("aria-live","polite");
-      invite.append(el("strong",l.link),add(el("div",undefined,"ref-link"),input,copy));
+      const title = add(el("div",undefined,"ref-title"),el("strong",l.link));
+      if (data.invite && !code) title.append(shareInvitation(panel,request,data,l,false));
+      invite.append(title,add(el("div",undefined,"ref-link"),input,copy),el("p",l.freeNote,"ref-rule"));
       if (data.invite && !code && !directory) mailInvite(invite, data.invite, language, user.email.trim().toLowerCase());
       const toggle = el("input");
       toggle.type = "checkbox";
@@ -206,6 +210,7 @@ async function referrals(panel, mode="report", code, offset=0) {
     const list = el("div",undefined,"ref-list");
     panel.append(metrics);
     const usd = cents => data.amounts?.[cents] ?? new Intl.NumberFormat(data.tag,{style:"currency",currency:"USD"}).format(cents / 100);
+    const summary = el("div",undefined,"ref-summary");
     if (!directory && data.rewards) {
       const {earnedCents,balanceCents,minimumCents} = data.rewards;
       const block = el("section",undefined,"ref-balance");
@@ -214,11 +219,15 @@ async function referrals(panel, mode="report", code, offset=0) {
       if (minimumCents) block.append(amount(l.firstMinimum,minimumCents));
       block.append(el("p",l.noMinimum,"muted"));
       if (!code && earnedCents>0) {
+        if (data.invite && data.link) block.append(shareInvitation(panel,request,data,l,true));
         block.append(el("p",l.payoutRequirements,"muted"));
         if (!security.twoFactorEnabled) block.append(button("2FA",()=>go("factor"),"secondary"));
       }
-      panel.append(block);
+      summary.append(block);
     }
+    const ranked = data.ranking && !code && !directory;
+    if (data.rewards || ranked) panel.append(summary);
+    if (ranked) showLeaderboard(summary,request,l,epoch);
     panel.append(list);
     if (!data.rows.length) list.append(el("p",l.empty,"ref-empty muted"));
     else if (!directory) {
@@ -242,7 +251,7 @@ async function referrals(panel, mode="report", code, offset=0) {
       }
       list.append(item);
     }
-    if (!directory) list.append(el("p",l.freeNote,"ref-footer muted"));
+    if (!data.link && !directory) list.append(el("p",l.freeNote,"ref-footer muted"));
     const nav=el("div",undefined,"ref-nav");
     panel.append(nav);
     if (data.more) nav.append(button(l.more,()=>navigate(mode,code,offset+data.rows.length)));

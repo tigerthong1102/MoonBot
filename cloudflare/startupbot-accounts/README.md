@@ -206,7 +206,20 @@ can open **All referrals** and inspect another code. Configure the immutable
 issuer account ID privately. No client flag grants admin privileges.
 The directory shows accepted mail, link visits and verified signups by code.
 Select a code for active plan counts and the commission status of each join.
-Signup anomalies do not delay earned commissions. The report shows the ledger amount in USD and the first withdrawal minimum. Withdrawals remain disabled until 2FA and KYC/AML checks can be enforced.
+A verified friend earns 10% on each eligible AI plan payment, including each
+paid renewal. A reversal affects its own payment. The per-person figure
+is cumulative. Signup anomalies do not delay earned commissions. The report shows the ledger amount in USD and the first withdrawal minimum. Withdrawals remain disabled until 2FA and KYC/AML checks can be enforced.
+
+The signed-in dashboard requests the top ten by lifetime earned commission
+every 30 seconds while visible. Billing caches the aggregate for up to 15
+seconds. Only rank, a monthly pseudonym, the viewer's own marker and a
+localized total leave the Worker. Identical totals share a rank. Free plans
+and recoveries do not count. Never seed or simulate changes in production.
+
+Card previews are opt-in and bind a fresh amount and QR to the signed-in
+account. The generic QR card has no financial data. A results card shows the
+cumulative amount, not the balance. The browser draws the card locally.
+No third-party QR service, tracking pixel or screenshot of the account is used.
 
 The account page records a foreground invitation landing only on an explicit
 referral fragment, with a rate limit and browser tracking opt-outs. A restored

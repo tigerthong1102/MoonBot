@@ -26,7 +26,15 @@
     "back": "Back",
     "who": "Friend",
     "date": "Joined",
-    "freeNote": "You earn a 10% commission on each invited user’s first eligible payment for a paid plan. Free plans earn no commission."
+    "freeNote": "Earn 10% every time a friend you invite buys or renews an eligible AI plan. Free plans earn no commission.",
+    "leaderboard": "Top referrers",
+    "anonymous": "Anonymous leaderboard by total commission earned",
+    "noLeaders": "The first commissions will appear here.",
+    "shareResults": "Share results",
+    "share": "Share",
+    "download": "Save image",
+    "you": "You",
+    "shareCopy": "I’ve earned {amount} in referral commissions on StartupBot. Join with my link!"
   },
   "de": {
     "dashboard": "Meine Empfehlungen",
@@ -55,7 +63,15 @@
     "back": "Zurück",
     "who": "Eingeladene Person",
     "date": "Registriert am",
-    "freeNote": "Du erhältst 10 % Provision auf die erste Zahlung für einen kostenpflichtigen Tarif, die alle Bedingungen erfüllt. Für den Tarif Free gibt es keine Provision."
+    "freeNote": "Du erhältst jedes Mal 10 % Provision, wenn jemand, den du eingeladen hast, einen teilnahmeberechtigten KI-Tarif abschließt oder verlängert. Für den Tarif Free gibt es keine Provision.",
+    "leaderboard": "Top-Empfehler",
+    "anonymous": "Anonyme Rangliste nach insgesamt verdienten Provisionen",
+    "noLeaders": "Hier erscheinen die ersten Provisionen.",
+    "shareResults": "Ergebnisse teilen",
+    "share": "Teilen",
+    "download": "Bild speichern",
+    "you": "Du",
+    "shareCopy": "Mit meinen Empfehlungen auf StartupBot habe ich {amount} an Provisionen verdient. Melde dich über meinen Link an!"
   },
   "es": {
     "dashboard": "Mis referidos",
@@ -84,7 +100,15 @@
     "back": "Volver",
     "who": "Amigo",
     "date": "Fecha de registro",
-    "freeNote": "En los planes de pago, ganas un 10 % del primer pago que cumpla los requisitos. El plan Free no genera comisiones."
+    "freeNote": "Gana un 10 % cada vez que un amigo al que invites contrate o renueve un plan de IA que cumpla los requisitos. El plan Free no genera comisiones.",
+    "leaderboard": "Líderes en referidos",
+    "anonymous": "Clasificación anónima por comisiones totales obtenidas",
+    "noLeaders": "Aquí aparecerán las primeras comisiones.",
+    "shareResults": "Compartir resultados",
+    "share": "Compartir",
+    "download": "Guardar imagen",
+    "you": "Tú",
+    "shareCopy": "He ganado {amount} en comisiones por recomendar StartupBot. ¡Regístrate con mi enlace!"
   },
   "fr": {
     "dashboard": "Mes filleuls",
@@ -113,7 +137,15 @@
     "back": "Retour",
     "who": "Filleul",
     "date": "Date d’inscription",
-    "freeNote": "Gagnez 10 % du premier paiement admissible pour un abonnement payant. L’abonnement Free ne donne droit à aucune commission."
+    "freeNote": "Gagnez 10 % de commission chaque fois qu’une personne que vous avez invitée souscrit ou renouvelle un abonnement d’IA éligible. L’abonnement Free ne donne droit à aucune commission.",
+    "leaderboard": "Meilleurs parrains",
+    "anonymous": "Classement anonyme par montant total des commissions gagnées",
+    "noLeaders": "Les premières commissions apparaîtront ici.",
+    "shareResults": "Partager les résultats",
+    "share": "Partager",
+    "download": "Enregistrer l’image",
+    "you": "Vous",
+    "shareCopy": "J’ai gagné {amount} en commissions de parrainage sur StartupBot. Inscrivez-vous avec mon lien !"
   },
   "hi": {
     "dashboard": "मेरे रेफ़रल",
@@ -142,7 +174,15 @@
     "back": "वापस",
     "who": "दोस्त",
     "date": "जुड़ने की तारीख",
-    "freeNote": "सशुल्क प्लान के लिए शर्तें पूरी करने वाले पहले भुगतान का 10% कमीशन कमाएँ। Free प्लान पर कोई कमीशन नहीं मिलता।"
+    "freeNote": "जब भी आपके आमंत्रण पर कोई दोस्त पात्र AI प्लान खरीदता है या उसे रिन्यू करता है, तो आपको 10% कमीशन मिलता है। Free प्लान पर कोई कमीशन नहीं मिलता।",
+    "leaderboard": "सबसे ज़्यादा कमीशन कमाने वाले",
+    "anonymous": "कुल कमाए गए कमीशन के आधार पर रैंकिंग, बिना नाम दिखाए",
+    "noLeaders": "शुरुआती कमीशन यहाँ दिखाई देंगे।",
+    "shareResults": "नतीजे शेयर करें",
+    "share": "शेयर करें",
+    "download": "इमेज सेव करें",
+    "you": "आप",
+    "shareCopy": "मैंने StartupBot पर दोस्तों को आमंत्रित करके {amount} का रेफ़रल कमीशन कमाया है। मेरे लिंक से जुड़ें!"
   },
   "ja": {
     "dashboard": "紹介した友達",
@@ -171,7 +211,15 @@
     "back": "戻る",
     "who": "友達",
     "date": "登録日",
-    "freeNote": "有料プランの支払いのうち、初めて条件を満たした支払額の10%が紹介報酬になります。Freeプランは紹介報酬の対象外です。"
+    "freeNote": "招待した友達が対象のAIプランを購入または更新するたびに、代金の10%が紹介報酬になります。Freeプランは紹介報酬の対象外です。",
+    "leaderboard": "紹介者ランキング",
+    "anonymous": "紹介報酬の累計額に基づく匿名ランキング",
+    "noLeaders": "最初の紹介報酬がここに表示されます。",
+    "shareResults": "結果を共有",
+    "share": "共有",
+    "download": "画像を保存",
+    "you": "あなた",
+    "shareCopy": "StartupBotで紹介報酬を{amount}獲得しました。私のリンクからぜひ登録してください！"
   },
   "pt-br": {
     "dashboard": "Minhas indicações",
@@ -200,7 +248,15 @@
     "back": "Voltar",
     "who": "Amigo",
     "date": "Data de cadastro",
-    "freeNote": "Ganhe 10% do primeiro pagamento elegível de um plano pago. O plano Free não gera comissão."
+    "freeNote": "Ganhe 10% sempre que alguém que você convidou assinar ou renovar um plano de IA elegível. O plano Free não gera comissão.",
+    "leaderboard": "Destaques em indicações",
+    "anonymous": "Ranking anônimo pelo total de comissões ganhas",
+    "noLeaders": "As primeiras comissões aparecerão aqui.",
+    "shareResults": "Compartilhar resultados",
+    "share": "Compartilhar",
+    "download": "Salvar imagem",
+    "you": "Você",
+    "shareCopy": "Ganhei {amount} em comissões por indicações no StartupBot. Cadastre-se pelo meu link!"
   },
   "zh": {
     "dashboard": "我邀请的好友",
@@ -229,7 +285,15 @@
     "back": "返回",
     "who": "好友",
     "date": "注册日期",
-    "freeNote": "好友购买付费套餐时，你可获得首笔符合条件的付款金额的 10% 作为佣金。Free 套餐不产生佣金。"
+    "freeNote": "每当你邀请的好友购买或续订符合条件的 AI 套餐，你都能获得 10% 的佣金。Free 套餐不产生佣金。",
+    "leaderboard": "邀请人排行榜",
+    "anonymous": "按累计佣金总额匿名排名",
+    "noLeaders": "首批佣金将在这里显示。",
+    "shareResults": "分享成果",
+    "share": "分享",
+    "download": "保存图片",
+    "you": "你",
+    "shareCopy": "我在 StartupBot 邀请好友，已赚取 {amount} 佣金。快用我的链接加入吧！"
   },
   "zh-tw": {
     "dashboard": "我邀請的好友",
@@ -258,7 +322,15 @@
     "back": "返回",
     "who": "好友",
     "date": "註冊日期",
-    "freeNote": "好友購買付費方案時，你可獲得首筆符合條件的付款金額的 10% 作為佣金。Free 方案不提供佣金。"
+    "freeNote": "你邀請的好友每次購買或續訂符合條件的 AI 方案，你都能獲得 10% 的佣金。Free 方案不提供佣金。",
+    "leaderboard": "推薦人排行榜",
+    "anonymous": "依累計佣金總額匿名排名",
+    "noLeaders": "首批佣金將顯示在這裡。",
+    "shareResults": "分享成果",
+    "share": "分享",
+    "download": "儲存圖片",
+    "you": "你",
+    "shareCopy": "我在 StartupBot 推薦好友，已賺取 {amount} 的佣金。歡迎透過我的連結加入！"
   },
   "uk": {
     "dashboard": "Мої запрошення",
@@ -287,7 +359,15 @@
     "back": "Назад",
     "who": "Друг",
     "date": "Дата реєстрації",
-    "freeNote": "Коли запрошений вами користувач оплачує платний тариф, ви отримуєте комісійну винагороду в розмірі 10 % від суми першого платежу, що відповідає умовам програми. За тариф Free комісійна винагорода не нараховується."
+    "freeNote": "Щоразу, коли запрошений вами друг оформлює або продовжує підписку на ШІ за тарифом, що відповідає умовам програми, ви отримуєте 10 % від суми платежу. За тариф Free комісійна винагорода не нараховується.",
+    "leaderboard": "Лідери реферальної програми",
+    "anonymous": "Анонімний рейтинг за загальною сумою нарахованих комісійних винагород",
+    "noLeaders": "Тут з’являться перші винагороди.",
+    "shareResults": "Поділитися результатами",
+    "share": "Поділитися",
+    "download": "Зберегти зображення",
+    "you": "Ви",
+    "shareCopy": "За запрошення друзів у StartupBot мені вже нараховано {amount} комісійної винагороди. Приєднуйтеся за моїм посиланням!"
   },
   "vi": {
     "dashboard": "Bạn bè tôi đã giới thiệu",
@@ -316,7 +396,15 @@
     "back": "Quay lại",
     "who": "Bạn bè",
     "date": "Ngày tham gia",
-    "freeNote": "Khi người được bạn mời mua gói trả phí, bạn nhận hoa hồng bằng 10% giá trị khoản thanh toán đầu tiên đủ điều kiện của họ. Gói Free không phát sinh hoa hồng."
+    "freeNote": "Mỗi khi người được bạn mời mua hoặc gia hạn gói AI đủ điều kiện, bạn nhận hoa hồng bằng 10% số tiền họ thanh toán. Gói Free không có hoa hồng.",
+    "leaderboard": "Người giới thiệu hàng đầu",
+    "anonymous": "Xếp hạng ẩn danh theo tổng hoa hồng tích lũy",
+    "noLeaders": "Các khoản hoa hồng đầu tiên sẽ xuất hiện ở đây.",
+    "shareResults": "Chia sẻ kết quả",
+    "share": "Chia sẻ",
+    "download": "Lưu ảnh",
+    "you": "Bạn",
+    "shareCopy": "Mình đã kiếm được {amount} tiền hoa hồng khi giới thiệu StartupBot cho bạn bè. Đăng ký qua liên kết của mình nhé!"
   },
   "tr": {
     "dashboard": "Davetlerim",
@@ -345,7 +433,15 @@
     "back": "Geri",
     "who": "Arkadaş",
     "date": "Katılım tarihi",
-    "freeNote": "Davet ettiğin her kişinin ücretli bir plan için yaptığı ve koşulları karşılayan ilk ödemenin %10’unu komisyon olarak kazanırsın. Free planı komisyon kazandırmaz."
+    "freeNote": "Davet ettiğin bir arkadaşın koşulları karşılayan bir yapay zekâ planı satın aldığında veya bu planı yenilediğinde her seferinde %10 komisyon kazanırsın. Free planı komisyon kazandırmaz.",
+    "leaderboard": "Davet liderleri",
+    "anonymous": "Kazanılan toplam komisyona göre anonim sıralama",
+    "noLeaders": "İlk komisyonlar burada görünecek.",
+    "shareResults": "Sonuçları paylaş",
+    "share": "Paylaş",
+    "download": "Görseli kaydet",
+    "you": "Sen",
+    "shareCopy": "StartupBot’ta arkadaşlarımı davet ederek {amount} komisyon kazandım. Bağlantımla sen de katıl!"
   },
   "pl": {
     "dashboard": "Moje polecenia",
@@ -374,7 +470,15 @@
     "back": "Wstecz",
     "who": "Znajomy",
     "date": "Data dołączenia",
-    "freeNote": "Za płatny plan otrzymasz prowizję w wysokości 10% kwoty pierwszej płatności spełniającej warunki programu. Za plan Free nie przysługuje prowizja."
+    "freeNote": "Za każdym razem, gdy zaproszona przez Ciebie osoba kupuje lub odnawia plan AI spełniający warunki programu, otrzymujesz prowizję w wysokości 10% kwoty płatności. Za plan Free nie przysługuje prowizja.",
+    "leaderboard": "Najlepsi polecający",
+    "anonymous": "Anonimowy ranking według łącznej kwoty naliczonych prowizji",
+    "noLeaders": "Tutaj pojawią się pierwsze prowizje.",
+    "shareResults": "Udostępnij wyniki",
+    "share": "Udostępnij",
+    "download": "Zapisz obraz",
+    "you": "Ty",
+    "shareCopy": "Moje prowizje za polecenia w StartupBot to już {amount}. Dołącz przez mój link!"
   },
   "ru": {
     "dashboard": "Мои приглашения",
@@ -403,7 +507,15 @@
     "back": "Назад",
     "who": "Друг",
     "date": "Дата регистрации",
-    "freeNote": "Когда приглашённый вами пользователь оплачивает платный тариф, вы получаете комиссионные в размере 10 % от суммы первого платежа, отвечающего условиям программы. За тариф Free комиссионные не начисляются."
+    "freeNote": "Каждый раз, когда приглашённый вами друг оформляет или продлевает подписку на ИИ по тарифу, участвующему в программе, вы получаете 10 % от суммы платежа. За тариф Free комиссионные не начисляются.",
+    "leaderboard": "Лидеры реферальной программы",
+    "anonymous": "Анонимный рейтинг по общей сумме начисленных комиссионных",
+    "noLeaders": "Здесь появятся первые комиссионные.",
+    "shareResults": "Поделиться результатами",
+    "share": "Поделиться",
+    "download": "Сохранить изображение",
+    "you": "Вы",
+    "shareCopy": "Мои комиссионные за приглашение друзей в StartupBot уже составили {amount}. Присоединяйтесь по моей ссылке!"
   },
   "it": {
     "dashboard": "I miei inviti",
@@ -432,7 +544,15 @@
     "back": "Indietro",
     "who": "Amico",
     "date": "Data di registrazione",
-    "freeNote": "Guadagna il 10% del primo pagamento idoneo per un piano a pagamento. Il piano Free non dà diritto a commissioni."
+    "freeNote": "Guadagni il 10% ogni volta che una persona che hai invitato acquista o rinnova un piano di IA idoneo. Il piano Free non dà diritto a commissioni.",
+    "leaderboard": "Migliori promotori",
+    "anonymous": "Classifica anonima in base all’importo totale delle commissioni maturate",
+    "noLeaders": "Qui appariranno le prime commissioni.",
+    "shareResults": "Condividi risultati",
+    "share": "Condividi",
+    "download": "Salva immagine",
+    "you": "Tu",
+    "shareCopy": "Ho guadagnato {amount} in commissioni invitando amici su StartupBot. Iscriviti con il mio link!"
   },
   "ko": {
     "dashboard": "내가 초대한 친구",
@@ -461,7 +581,15 @@
     "back": "뒤로",
     "who": "친구",
     "date": "가입일",
-    "freeNote": "초대한 친구가 유료 요금제를 결제하면 조건을 충족하는 첫 결제 금액의 10%가 추천 커미션으로 적립됩니다. Free 요금제는 커미션 적립 대상이 아닙니다."
+    "freeNote": "초대한 친구가 대상 AI 요금제를 구매하거나 갱신할 때마다 결제 금액의 10%가 추천 커미션으로 적립됩니다. Free 요금제는 커미션 적립 대상이 아닙니다.",
+    "leaderboard": "추천인 순위",
+    "anonymous": "누적 커미션 기준 익명 순위",
+    "noLeaders": "첫 커미션이 적립되면 여기에 표시됩니다.",
+    "shareResults": "결과 공유",
+    "share": "공유",
+    "download": "이미지 저장",
+    "you": "나",
+    "shareCopy": "StartupBot에서 친구를 초대해 추천 커미션으로 총 {amount} 벌었어요. 제 링크로 가입해 보세요!"
   },
   "id": {
     "dashboard": "Teman yang saya undang",
@@ -490,7 +618,15 @@
     "back": "Kembali",
     "who": "Teman",
     "date": "Tanggal bergabung",
-    "freeNote": "Dapatkan komisi sebesar 10% dari pembayaran pertama yang memenuhi syarat untuk paket berbayar. Paket Free tidak menghasilkan komisi."
+    "freeNote": "Dapatkan komisi 10% setiap kali teman yang Anda undang membeli atau memperpanjang paket AI yang memenuhi syarat. Paket Free tidak menghasilkan komisi.",
+    "leaderboard": "Pengundang teratas",
+    "anonymous": "Peringkat anonim berdasarkan total komisi yang diperoleh",
+    "noLeaders": "Komisi pertama akan muncul di sini.",
+    "shareResults": "Bagikan hasil",
+    "share": "Bagikan",
+    "download": "Simpan gambar",
+    "you": "Anda",
+    "shareCopy": "Dengan mengundang teman ke StartupBot, saya sudah mendapatkan komisi sebesar {amount}. Yuk, daftar lewat tautan saya!"
   },
   "th": {
     "dashboard": "เพื่อนที่ฉันแนะนำ",
@@ -519,7 +655,15 @@
     "back": "ย้อนกลับ",
     "who": "เพื่อน",
     "date": "วันที่เข้าร่วม",
-    "freeNote": "รับค่าคอมมิชชัน 10% ของยอดชำระครั้งแรกที่เข้าเงื่อนไขสำหรับแพ็กเกจแบบชำระเงิน แพ็กเกจ Free ไม่มีค่าคอมมิชชัน"
+    "freeNote": "รับค่าคอมมิชชัน 10% ทุกครั้งที่เพื่อนที่คุณเชิญซื้อหรือต่ออายุแพ็กเกจ AI ที่เข้าเงื่อนไข แพ็กเกจ Free ไม่มีค่าคอมมิชชัน",
+    "leaderboard": "ผู้แนะนำอันดับต้น ๆ",
+    "anonymous": "จัดอันดับแบบไม่เปิดเผยชื่อตามยอดค่าคอมมิชชันสะสม",
+    "noLeaders": "ค่าคอมมิชชันรายการแรกจะแสดงที่นี่",
+    "shareResults": "แชร์ผลลัพธ์",
+    "share": "แชร์",
+    "download": "บันทึกรูปภาพ",
+    "you": "คุณ",
+    "shareCopy": "ฉันได้ค่าคอมมิชชัน {amount} จากการชวนเพื่อนมาใช้ StartupBot แล้ว มาสมัครผ่านลิงก์ของฉันกันเลย!"
   },
   "fa": {
     "dashboard": "دعوت‌های من",
@@ -548,7 +692,15 @@
     "back": "بازگشت",
     "who": "دوست",
     "date": "تاریخ عضویت",
-    "freeNote": "برای هر فردی که دعوت می‌کنید، 10% از مبلغ نخستین پرداخت واجد شرایط او برای طرح پولی را به‌عنوان پورسانت دریافت می‌کنید. طرح Free پورسانت ندارد."
+    "freeNote": "هر بار که یکی از دوستانی که دعوت کرده‌اید طرح هوش مصنوعی واجد شرایطی را بخرد یا تمدید کند، 10% پورسانت می‌گیرید. طرح Free پورسانت ندارد.",
+    "leaderboard": "معرف‌های برتر",
+    "anonymous": "رتبه‌بندی ناشناس بر اساس مجموع پورسانت کسب‌شده",
+    "noLeaders": "اولین پورسانت‌ها اینجا نمایش داده می‌شوند.",
+    "shareResults": "اشتراک‌گذاری نتایج",
+    "share": "اشتراک‌گذاری",
+    "download": "ذخیره تصویر",
+    "you": "شما",
+    "shareCopy": "با دعوت دوستانم به StartupBot تا امروز {amount} پورسانت کسب کرده‌ام. با لینک من عضو شوید!"
   },
   "ar": {
     "dashboard": "إحالاتي",
@@ -577,7 +729,15 @@
     "back": "رجوع",
     "who": "الصديق",
     "date": "تاريخ الانضمام",
-    "freeNote": "تحصل على عمولة قدرها 10% من قيمة أول دفعة مؤهلة يسدّدها كل شخص تدعوه مقابل خطة مدفوعة. لا تحصل على عمولة مقابل خطة Free."
+    "freeNote": "تحصل على عمولة بنسبة 10% في كل مرة يشتري فيها صديق دعوته خطة ذكاء اصطناعي مؤهلة أو يجدّدها. لا تحصل على عمولة مقابل خطة Free.",
+    "leaderboard": "أفضل المُحيلين",
+    "anonymous": "ترتيب دون إظهار الأسماء حسب إجمالي العمولات المكتسبة",
+    "noLeaders": "ستظهر العمولات الأولى هنا.",
+    "shareResults": "مشاركة النتائج",
+    "share": "مشاركة",
+    "download": "حفظ الصورة",
+    "you": "أنت",
+    "shareCopy": "كسبت {amount} من عمولات الإحالة على StartupBot. انضم عبر رابطي!"
   },
   "ms": {
     "dashboard": "Rujukan saya",
@@ -606,7 +766,15 @@
     "back": "Kembali",
     "who": "Rakan",
     "date": "Tarikh menyertai",
-    "freeNote": "Peroleh komisen sebanyak 10% daripada bayaran pertama yang layak untuk pelan berbayar. Pelan Free tidak memberikan komisen."
+    "freeNote": "Dapatkan komisen 10% setiap kali rakan yang anda jemput membeli atau memperbaharui pelan AI yang layak. Pelan Free tidak memberikan komisen.",
+    "leaderboard": "Pemberi rujukan terbaik",
+    "anonymous": "Kedudukan tanpa nama mengikut jumlah komisen yang diperoleh",
+    "noLeaders": "Komisen pertama akan dipaparkan di sini.",
+    "shareResults": "Kongsi hasil",
+    "share": "Kongsi",
+    "download": "Simpan imej",
+    "you": "Anda",
+    "shareCopy": "Saya telah memperoleh komisen {amount} dengan menjemput rakan ke StartupBot. Sertai melalui pautan saya!"
   },
   "fil": {
     "dashboard": "Mga referral ko",
@@ -635,7 +803,15 @@
     "back": "Bumalik",
     "who": "Kaibigan",
     "date": "Petsa ng pagsali",
-    "freeNote": "Sa mga paid plan, makakakuha ka ng komisyong katumbas ng 10% ng unang bayad na pasok sa mga kondisyon. Walang komisyon sa Free plan."
+    "freeNote": "Kumita ng 10% na komisyon sa tuwing bibili o magre-renew ng kwalipikadong AI plan ang kaibigang inimbitahan mo. Walang komisyon sa Free plan.",
+    "leaderboard": "Nangunguna sa mga referral",
+    "anonymous": "Ranggo batay sa kabuuang komisyong kinita, walang ipinapakitang pangalan",
+    "noLeaders": "Dito lalabas ang mga unang komisyon.",
+    "shareResults": "Ibahagi ang mga resulta",
+    "share": "Ibahagi",
+    "download": "I-save ang larawan",
+    "you": "Ikaw",
+    "shareCopy": "Kumita na ako ng {amount} sa mga referral ko sa StartupBot. Sumali gamit ang link ko!"
   },
   "bn": {
     "dashboard": "আমার রেফারেল",
@@ -664,7 +840,15 @@
     "back": "ফিরে যান",
     "who": "বন্ধু",
     "date": "যোগদানের তারিখ",
-    "freeNote": "পেইড প্ল্যানের জন্য শর্ত পূরণ করে এমন প্রথম পেমেন্টের 10% কমিশন পান। Free প্ল্যানে কোনো কমিশন পাওয়া যায় না।"
+    "freeNote": "আপনার আমন্ত্রিত কোনো বন্ধু শর্ত পূরণ করে এমন AI প্ল্যান কিনলে বা নবায়ন করলে প্রতিবার আপনি 10% কমিশন পাবেন। Free প্ল্যানে কোনো কমিশন পাওয়া যায় না।",
+    "leaderboard": "শীর্ষ রেফারার",
+    "anonymous": "মোট অর্জিত কমিশন অনুযায়ী নাম গোপন রেখে তৈরি র‌্যাঙ্কিং",
+    "noLeaders": "প্রথম কমিশনগুলো এখানে দেখা যাবে।",
+    "shareResults": "ফলাফল শেয়ার করুন",
+    "share": "শেয়ার করুন",
+    "download": "ছবি সেভ করুন",
+    "you": "আপনি",
+    "shareCopy": "StartupBot-এ বন্ধুদের আমন্ত্রণ জানিয়ে আমি {amount} রেফারেল কমিশন আয় করেছি। আমার লিংক দিয়ে যোগ দিন!"
   },
   "ur": {
     "dashboard": "میری دعوت پر شامل ہونے والے",
@@ -693,7 +877,15 @@
     "back": "واپس",
     "who": "دوست",
     "date": "شمولیت کی تاریخ",
-    "freeNote": "بامعاوضہ پلان کے لیے شرائط پر پورا اترنے والی پہلی ادائیگی کا 10% بطور کمیشن کمائیں۔ Free پلان پر کمیشن نہیں ملتا۔"
+    "freeNote": "آپ کی دعوت پر شامل ہونے والا کوئی دوست جب بھی شرائط پر پورا اترنے والا AI پلان خریدتا ہے یا اس کی تجدید کرتا ہے تو آپ کو 10% کمیشن ملتا ہے۔ Free پلان پر کمیشن نہیں ملتا۔",
+    "leaderboard": "سب سے کامیاب دعوت دہندگان",
+    "anonymous": "کل کمائے گئے کمیشن کے مطابق نام ظاہر کیے بغیر درجہ بندی",
+    "noLeaders": "ابتدائی کمیشن یہاں نظر آئیں گے۔",
+    "shareResults": "نتائج شیئر کریں",
+    "share": "شیئر کریں",
+    "download": "تصویر محفوظ کریں",
+    "you": "آپ",
+    "shareCopy": "میں نے StartupBot پر دوستوں کو مدعو کر کے {amount} کمیشن کمایا ہے۔ میرے لنک سے شامل ہوں!"
   },
   "nl": {
     "dashboard": "Mijn doorverwijzingen",
@@ -722,7 +914,15 @@
     "back": "Terug",
     "who": "Vriend",
     "date": "Aanmelddatum",
-    "freeNote": "Je verdient 10% van de eerste betaling voor een betaald abonnement die aan de voorwaarden voldoet. Het Free-abonnement levert geen commissie op."
+    "freeNote": "Je verdient 10% commissie telkens als iemand die je hebt uitgenodigd een AI-abonnement afsluit of verlengt dat aan de voorwaarden voldoet. Het Free-abonnement levert geen commissie op.",
+    "leaderboard": "Beste verwijzers",
+    "anonymous": "Anonieme ranglijst op basis van de totale verdiende commissie",
+    "noLeaders": "Hier verschijnen de eerste commissies.",
+    "shareResults": "Resultaten delen",
+    "share": "Delen",
+    "download": "Afbeelding opslaan",
+    "you": "Jij",
+    "shareCopy": "Ik heb {amount} aan commissie verdiend door vrienden uit te nodigen voor StartupBot. Meld je aan via mijn link!"
   },
   "he": {
     "dashboard": "ההפניות שלי",
@@ -751,7 +951,15 @@
     "back": "חזרה",
     "who": "חבר",
     "date": "תאריך הצטרפות",
-    "freeNote": "על כל מי שהצטרף בהזמנתך מגיעה לך עמלה של 10% מהתשלום הראשון שלו שעומד בתנאים עבור מסלול בתשלום. מסלול Free אינו מזכה בעמלה."
+    "freeNote": "בכל פעם שחבר שהזמנת רוכש או מחדש מסלול AI שעומד בתנאים, מגיעה לך עמלה של 10%. מסלול Free אינו מזכה בעמלה.",
+    "leaderboard": "המובילים בהפניות",
+    "anonymous": "דירוג אנונימי לפי סך העמלות שנצברו",
+    "noLeaders": "העמלות הראשונות יופיעו כאן.",
+    "shareResults": "שיתוף התוצאות",
+    "share": "שיתוף",
+    "download": "שמירת תמונה",
+    "you": "את/ה",
+    "shareCopy": "הרווחתי {amount} מעמלות הפניה ב־StartupBot. הצטרפו דרך הקישור שלי!"
   },
   "ro": {
     "dashboard": "Recomandările mele",
@@ -780,7 +988,15 @@
     "back": "Înapoi",
     "who": "Prieten",
     "date": "Data înscrierii",
-    "freeNote": "Câștigi 10% din prima plată eligibilă pentru un abonament plătit. Abonamentul Free nu generează comisioane."
+    "freeNote": "Câștigi un comision de 10% de fiecare dată când un prieten invitat de tine cumpără sau reînnoiește un abonament AI eligibil. Abonamentul Free nu generează comisioane.",
+    "leaderboard": "Topul celor care recomandă",
+    "anonymous": "Clasament anonim după totalul comisioanelor câștigate",
+    "noLeaders": "Primele comisioane vor apărea aici.",
+    "shareResults": "Distribuie rezultatele",
+    "share": "Distribuie",
+    "download": "Salvează imaginea",
+    "you": "Tu",
+    "shareCopy": "Am câștigat {amount} din comisioane pentru recomandări pe StartupBot. Înscrie-te prin linkul meu!"
   },
   "cs": {
     "dashboard": "Moje doporučení",
@@ -809,7 +1025,15 @@
     "back": "Zpět",
     "who": "Přítel",
     "date": "Datum registrace",
-    "freeNote": "Získáte 10 % z první platby za placený tarif, která splňuje podmínky. Za tarif Free provize nenáleží."
+    "freeNote": "Pokaždé, když si přítel, kterého jste pozvali, koupí nebo prodlouží tarif AI splňující podmínky, získáte provizi ve výši 10 %. Za tarif Free provize nenáleží.",
+    "leaderboard": "Nejlepší doporučitelé",
+    "anonymous": "Anonymní žebříček podle celkové výše získaných provizí",
+    "noLeaders": "Zde se zobrazí první provize.",
+    "shareResults": "Sdílet výsledky",
+    "share": "Sdílet",
+    "download": "Uložit obrázek",
+    "you": "Vy",
+    "shareCopy": "Za doporučení na StartupBot mám už {amount} na provizích. Přidejte se přes můj odkaz!"
   },
   "sv": {
     "dashboard": "Mina värvningar",
@@ -838,7 +1062,15 @@
     "back": "Tillbaka",
     "who": "Vän",
     "date": "Registreringsdatum",
-    "freeNote": "Du får 10 % av den första betalningen som uppfyller villkoren för ett betalabonnemang. Abonnemanget Free ger ingen provision."
+    "freeNote": "Du får 10 % i provision varje gång en vän som du har bjudit in köper eller förnyar ett AI-abonnemang som uppfyller villkoren. Abonnemanget Free ger ingen provision.",
+    "leaderboard": "Bästa värvare",
+    "anonymous": "Anonym topplista efter totalt intjänad provision",
+    "noLeaders": "De första provisionerna visas här.",
+    "shareResults": "Dela resultat",
+    "share": "Dela",
+    "download": "Spara bild",
+    "you": "Du",
+    "shareCopy": "Jag har tjänat {amount} i provision på att bjuda in vänner till StartupBot. Gå med via min länk!"
   },
   "km": {
     "dashboard": "អ្នកដែលខ្ញុំបានណែនាំ",
@@ -867,7 +1099,15 @@
     "back": "ត្រឡប់ក្រោយ",
     "who": "មិត្តភក្តិ",
     "date": "ថ្ងៃចុះឈ្មោះ",
-    "freeNote": "អ្នកទទួលបានកម្រៃជើងសា 10% នៃការទូទាត់លើកដំបូងដែលបំពេញលក្ខខណ្ឌសម្រាប់គម្រោងបង់ប្រាក់។ គម្រោង Free មិនផ្ដល់កម្រៃជើងសាទេ។"
+    "freeNote": "អ្នកទទួលបានកម្រៃជើងសា 10% រាល់ពេលដែលមិត្តភក្តិដែលអ្នកបានអញ្ជើញទិញ ឬបន្តគម្រោង AI ដែលបំពេញលក្ខខណ្ឌ។ គម្រោង Free មិនផ្ដល់កម្រៃជើងសាទេ។",
+    "leaderboard": "អ្នកណែនាំឆ្នើម",
+    "anonymous": "ចំណាត់ថ្នាក់មិនបង្ហាញឈ្មោះតាមកម្រៃជើងសាសរុបដែលរកបាន",
+    "noLeaders": "កម្រៃជើងសាដំបូងនឹងបង្ហាញនៅទីនេះ។",
+    "shareResults": "ចែករំលែកលទ្ធផល",
+    "share": "ចែករំលែក",
+    "download": "រក្សាទុករូបភាព",
+    "you": "អ្នក",
+    "shareCopy": "ខ្ញុំរកបានកម្រៃជើងសា {amount} ពីការណែនាំមិត្តភក្តិឱ្យប្រើ StartupBot។ ចូលរួមតាមតំណរបស់ខ្ញុំ!"
   },
   "lo": {
     "dashboard": "ຄົນທີ່ຂ້ອຍແນະນຳ",
@@ -896,7 +1136,15 @@
     "back": "ກັບຄືນ",
     "who": "ໝູ່",
     "date": "ວັນທີລົງທະບຽນ",
-    "freeNote": "ທ່ານຈະໄດ້ຄ່ານາຍໜ້າ 10% ຂອງຍອດຊຳລະຄັ້ງທຳອິດທີ່ກົງຕາມເງື່ອນໄຂສຳລັບແພັກເກດເສຍເງິນ. ແພັກເກດ Free ບໍ່ມີຄ່ານາຍໜ້າ."
+    "freeNote": "ທ່ານຈະໄດ້ຄ່ານາຍໜ້າ 10% ທຸກຄັ້ງທີ່ໝູ່ທີ່ທ່ານເຊີນຊື້ ຫຼື ຕໍ່ອາຍຸແພັກເກດ AI ທີ່ກົງຕາມເງື່ອນໄຂ. ແພັກເກດ Free ບໍ່ມີຄ່ານາຍໜ້າ.",
+    "leaderboard": "ຜູ້ແນະນຳອັນດັບຕົ້ນ",
+    "anonymous": "ຈັດອັນດັບແບບບໍ່ເປີດເຜີຍຊື່ຕາມຄ່ານາຍໜ້າສະສົມ",
+    "noLeaders": "ຄ່ານາຍໜ້າລາຍການທຳອິດຈະສະແດງຢູ່ທີ່ນີ້.",
+    "shareResults": "ແບ່ງປັນຜົນລັບ",
+    "share": "ແບ່ງປັນ",
+    "download": "ບັນທຶກຮູບ",
+    "you": "ທ່ານ",
+    "shareCopy": "ຂ້ອຍໄດ້ຄ່ານາຍໜ້າ {amount} ຈາກການເຊີນໝູ່ມາໃຊ້ StartupBot. ເຂົ້າຮ່ວມຜ່ານລິ້ງຂອງຂ້ອຍເລີຍ!"
   },
   "my": {
     "dashboard": "ကျွန်ုပ်၏ ဖိတ်ခေါ်ချက်ဖြင့် ပါဝင်လာသူများ",
@@ -925,7 +1173,15 @@
     "back": "နောက်သို့",
     "who": "မိတ်ဆွေ",
     "date": "ပါဝင်သည့်ရက်",
-    "freeNote": "အခပေးအစီအစဉ်အတွက် သတ်မှတ်ချက်များနှင့် ကိုက်ညီသည့် ပထမဆုံးပေးချေငွေ၏ 10% ကို ကော်မရှင်ခအဖြစ် ရရှိပါမည်။ Free အစီအစဉ်အတွက် ကော်မရှင်ခ မရပါ။"
+    "freeNote": "သင်ဖိတ်ခေါ်ထားတဲ့ မိတ်ဆွေက သတ်မှတ်ချက်နဲ့ကိုက်ညီတဲ့ AI အစီအစဉ်ကို ဝယ်ယူတိုင်း ဒါမှမဟုတ် သက်တမ်းတိုးတိုင်း ကော်မရှင်ခ 10% ရရှိမှာပါ။ Free အစီအစဉ်အတွက် ကော်မရှင်ခ မရပါ။",
+    "leaderboard": "ထိပ်တန်းမိတ်ဆက်သူများ",
+    "anonymous": "ရရှိထားသော ကော်မရှင်ခစုစုပေါင်းအလိုက် အမည်မဖော်ပြဘဲ အဆင့်သတ်မှတ်ထားသည့်စာရင်း",
+    "noLeaders": "ပထမဆုံးရရှိတဲ့ ကော်မရှင်ခတွေကို ဒီနေရာမှာ ပြပေးမှာပါ။",
+    "shareResults": "ရလဒ်များ မျှဝေရန်",
+    "share": "မျှဝေရန်",
+    "download": "ပုံသိမ်းရန်",
+    "you": "သင်",
+    "shareCopy": "StartupBot မှာ မိတ်ဆွေတွေကို ဖိတ်ခေါ်ပြီး ကော်မရှင်ခ {amount} ရထားပါတယ်။ ဒီလင့်ခ်ကနေ ဝင်ရောက်လိုက်ပါ!"
   },
   "ta": {
     "dashboard": "நான் பரிந்துரைத்தவர்கள்",
@@ -954,7 +1210,15 @@
     "back": "பின் செல்",
     "who": "நண்பர்",
     "date": "சேர்ந்த தேதி",
-    "freeNote": "கட்டணத் திட்டத்துக்காகச் செலுத்தப்படும் தகுதியான முதல் கட்டணத்தில் 10% கமிஷனாகக் கிடைக்கும். Free திட்டத்துக்குக் கமிஷன் கிடையாது."
+    "freeNote": "நீங்கள் அழைத்த நண்பர் தகுதியான AI திட்டத்தை வாங்கும் அல்லது புதுப்பிக்கும் ஒவ்வொரு முறையும் உங்களுக்கு 10% கமிஷன் கிடைக்கும். Free திட்டத்துக்குக் கமிஷன் கிடையாது.",
+    "leaderboard": "சிறந்த பரிந்துரையாளர்கள்",
+    "anonymous": "ஈட்டிய மொத்த கமிஷன் அடிப்படையில் பெயர்களைக் காட்டாத தரவரிசை",
+    "noLeaders": "முதல் கமிஷன் தொகைகள் இங்கே தோன்றும்.",
+    "shareResults": "முடிவுகளைப் பகிரவும்",
+    "share": "பகிரவும்",
+    "download": "படத்தைச் சேமிக்கவும்",
+    "you": "நீங்கள்",
+    "shareCopy": "StartupBot-ல் நண்பர்களைப் பரிந்துரைத்து {amount} கமிஷன் ஈட்டியுள்ளேன். எனது இணைப்பு வழியாகச் சேருங்கள்!"
   },
   "te": {
     "dashboard": "నా ఆహ్వానంతో చేరినవారు",
@@ -983,7 +1247,15 @@
     "back": "వెనక్కి",
     "who": "స్నేహితుడు",
     "date": "చేరిన తేదీ",
-    "freeNote": "పెయిడ్ ప్లాన్ కోసం చేసిన చెల్లింపుల్లో అర్హత పొందిన మొదటి చెల్లింపుపై 10% కమిషన్ పొందండి. Free ప్లాన్‌కు కమిషన్ రాదు."
+    "freeNote": "మీరు ఆహ్వానించిన స్నేహితుడు అర్హత గల AI ప్లాన్‌ను కొనుగోలు చేసినా, పునరుద్ధరించినా ప్రతిసారీ మీకు 10% కమిషన్ వస్తుంది. Free ప్లాన్‌కు కమిషన్ రాదు.",
+    "leaderboard": "అగ్రశ్రేణి రిఫరర్లు",
+    "anonymous": "సంపాదించిన మొత్తం కమిషన్ ఆధారంగా పేర్లు చూపని ర్యాంకింగ్",
+    "noLeaders": "మొదటి కమిషన్లు ఇక్కడ కనిపిస్తాయి.",
+    "shareResults": "ఫలితాలను పంచుకోండి",
+    "share": "పంచుకోండి",
+    "download": "చిత్రాన్ని సేవ్ చేయండి",
+    "you": "మీరు",
+    "shareCopy": "StartupBotలో స్నేహితులను ఆహ్వానించి {amount} రిఫరల్ కమిషన్ సంపాదించాను. నా లింక్ ద్వారా చేరండి!"
   },
   "mr": {
     "dashboard": "माझ्या आमंत्रणावरून जोडलेले वापरकर्ते",
@@ -1012,7 +1284,15 @@
     "back": "मागे",
     "who": "मित्र",
     "date": "नोंदणीची तारीख",
-    "freeNote": "सशुल्क प्लॅनसाठी अटी पूर्ण करणाऱ्या पहिल्या पेमेंटच्या रकमेवर 10% कमिशन मिळवा. Free प्लॅनसाठी कमिशन मिळत नाही."
+    "freeNote": "तुम्ही आमंत्रित केलेल्या मित्राने पात्र AI प्लॅन खरेदी केल्यावर किंवा त्याचे नूतनीकरण केल्यावर प्रत्येक वेळी तुम्हाला 10% कमिशन मिळते. Free प्लॅनसाठी कमिशन मिळत नाही.",
+    "leaderboard": "आघाडीचे रेफरर",
+    "anonymous": "कमावलेल्या एकूण कमिशननुसार नावे न दाखवता केलेली क्रमवारी",
+    "noLeaders": "सुरुवातीचे कमिशन इथे दिसेल.",
+    "shareResults": "निकाल शेअर करा",
+    "share": "शेअर करा",
+    "download": "चित्र जतन करा",
+    "you": "तुम्ही",
+    "shareCopy": "मी StartupBot वर मित्रांना आमंत्रित करून {amount} कमिशन कमावले आहे. माझ्या लिंकवरून सामील व्हा!"
   },
   "gu": {
     "dashboard": "મારા આમંત્રણથી જોડાયેલા લોકો",
@@ -1041,7 +1321,15 @@
     "back": "પાછા જાઓ",
     "who": "મિત્ર",
     "date": "જોડાયાની તારીખ",
-    "freeNote": "પેઇડ પ્લાન માટે શરતો પૂરી કરતા પહેલા પેમેન્ટની રકમ પર 10% કમિશન મેળવો. Free પ્લાન માટે કમિશન મળતું નથી."
+    "freeNote": "તમે આમંત્રિત કરેલો મિત્ર જ્યારે પણ પાત્ર AI પ્લાન ખરીદે અથવા રિન્યૂ કરે ત્યારે તમને 10% કમિશન મળે છે. Free પ્લાન માટે કમિશન મળતું નથી.",
+    "leaderboard": "અગ્રણી રેફરર્સ",
+    "anonymous": "કુલ કમાયેલા કમિશન પ્રમાણે નામ દર્શાવ્યા વગરની ક્રમસૂચિ",
+    "noLeaders": "શરૂઆતનાં કમિશન અહીં દેખાશે.",
+    "shareResults": "પરિણામો શેર કરો",
+    "share": "શેર કરો",
+    "download": "છબી સાચવો",
+    "you": "તમે",
+    "shareCopy": "મેં StartupBot પર મિત્રોને આમંત્રિત કરીને {amount} કમિશન કમાયું છે. મારી લિંકથી જોડાઓ!"
   },
   "pa": {
     "dashboard": "ਮੇਰੇ ਸੱਦੇ ਰਾਹੀਂ ਜੁੜੇ ਲੋਕ",
@@ -1070,7 +1358,15 @@
     "back": "ਪਿੱਛੇ",
     "who": "ਦੋਸਤ",
     "date": "ਜੁੜਨ ਦੀ ਤਾਰੀਖ",
-    "freeNote": "ਪੇਡ ਪਲਾਨ ਲਈ ਸ਼ਰਤਾਂ ਪੂਰੀਆਂ ਕਰਨ ਵਾਲੇ ਪਹਿਲੇ ਭੁਗਤਾਨ ਦਾ 10% ਕਮਿਸ਼ਨ ਕਮਾਓ। Free ਪਲਾਨ ਲਈ ਕਮਿਸ਼ਨ ਨਹੀਂ ਮਿਲਦਾ।"
+    "freeNote": "ਤੁਹਾਡੇ ਵੱਲੋਂ ਸੱਦਿਆ ਦੋਸਤ ਜਦੋਂ ਵੀ ਸ਼ਰਤਾਂ ਪੂਰੀਆਂ ਕਰਨ ਵਾਲਾ AI ਪਲਾਨ ਖਰੀਦਦਾ ਜਾਂ ਰੀਨਿਊ ਕਰਦਾ ਹੈ, ਤਾਂ ਤੁਹਾਨੂੰ 10% ਕਮਿਸ਼ਨ ਮਿਲਦਾ ਹੈ। Free ਪਲਾਨ ਲਈ ਕਮਿਸ਼ਨ ਨਹੀਂ ਮਿਲਦਾ।",
+    "leaderboard": "ਚੋਟੀ ਦੇ ਰੈਫ਼ਰਰ",
+    "anonymous": "ਕੁੱਲ ਕਮਾਏ ਕਮਿਸ਼ਨ ਮੁਤਾਬਕ ਬਿਨਾਂ ਨਾਂ ਦਿਖਾਏ ਦਰਜਾਬੰਦੀ",
+    "noLeaders": "ਸ਼ੁਰੂਆਤੀ ਕਮਿਸ਼ਨ ਇੱਥੇ ਦਿਖਾਈ ਦੇਣਗੇ।",
+    "shareResults": "ਨਤੀਜੇ ਸਾਂਝੇ ਕਰੋ",
+    "share": "ਸਾਂਝਾ ਕਰੋ",
+    "download": "ਤਸਵੀਰ ਸੇਵ ਕਰੋ",
+    "you": "ਤੁਸੀਂ",
+    "shareCopy": "ਮੈਂ StartupBot ’ਤੇ ਦੋਸਤਾਂ ਨੂੰ ਸੱਦ ਕੇ {amount} ਕਮਿਸ਼ਨ ਕਮਾਇਆ ਹੈ। ਮੇਰੇ ਲਿੰਕ ਰਾਹੀਂ ਜੁੜੋ!"
   },
   "ne": {
     "dashboard": "मेरो निमन्त्रणामा जोडिएकाहरू",
@@ -1099,7 +1395,15 @@
     "back": "पछाडि",
     "who": "साथी",
     "date": "जोडिएको मिति",
-    "freeNote": "सशुल्क योजनाका लागि सर्त पूरा गर्ने पहिलो भुक्तानीको 10% कमिसन कमाउनुहोस्। Free योजनामा कमिसन पाइँदैन।"
+    "freeNote": "तपाईंले निमन्त्रणा गरेको साथीले सर्त पूरा गर्ने AI योजना किन्दा वा नवीकरण गर्दा हरेक पटक तपाईंले 10% कमिसन पाउनुहुन्छ। Free योजनामा कमिसन पाइँदैन।",
+    "leaderboard": "शीर्ष सिफारिसकर्ताहरू",
+    "anonymous": "कमाएको कुल कमिसनका आधारमा नाम नदेखाई गरिएको वरीयता",
+    "noLeaders": "सुरुमा प्राप्त कमिसन यहाँ देखिनेछ।",
+    "shareResults": "नतिजा साझा गर्नुहोस्",
+    "share": "साझा गर्नुहोस्",
+    "download": "तस्बिर सुरक्षित गर्नुहोस्",
+    "you": "तपाईं",
+    "shareCopy": "मैले StartupBot मा साथीहरूलाई निम्त्याएर {amount} कमिसन कमाएको छु। मेरो लिङ्कबाट जोडिनुहोस्!"
   },
   "si": {
     "dashboard": "මගේ ඇරයුමෙන් එක් වූ අය",
@@ -1128,7 +1432,15 @@
     "back": "ආපසු",
     "who": "මිතුරා",
     "date": "එක් වූ දිනය",
-    "freeNote": "ගාස්තු අය කරන සැලසුමක් සඳහා කොන්දේසි සපුරන පළමු ගෙවීමෙන් 10% ක් කොමිස් ලෙස හිමි වේ. Free සැලසුම සඳහා කොමිස් මුදලක් හිමි නොවේ."
+    "freeNote": "ඔබ ඇරයුම් කළ මිතුරෙකු සුදුසුකම් සපුරන AI සැලසුමක් මිලදී ගන්නා හෝ අලුත් කරන සෑම වාරයකම ඔබට 10% ක කොමිස් මුදලක් හිමි වේ. Free සැලසුම සඳහා කොමිස් මුදලක් හිමි නොවේ.",
+    "leaderboard": "ප්‍රමුඛ පෙළේ හඳුන්වා දෙන්නන්",
+    "anonymous": "උපයාගත් මුළු කොමිස් මුදල අනුව නම් නොපෙන්වා සකස් කළ ශ්‍රේණිගත කිරීම",
+    "noLeaders": "මුල් කොමිස් මුදල් මෙහි දිස් වේ.",
+    "shareResults": "ප්‍රතිඵල බෙදාගන්න",
+    "share": "බෙදාගන්න",
+    "download": "රූපය සුරකින්න",
+    "you": "ඔබ",
+    "shareCopy": "මම StartupBot වෙත මිතුරන් හඳුන්වා දී {amount} ක කොමිස් මුදලක් උපයාගත්තා. මගේ සබැඳියෙන් එක්වන්න!"
   },
   "da": {
     "dashboard": "Mine henvisninger",
@@ -1157,7 +1469,15 @@
     "back": "Tilbage",
     "who": "Ven",
     "date": "Tilmeldingsdato",
-    "freeNote": "For et betalt abonnement optjener du 10 % af den første betaling, der opfylder betingelserne. Abonnementet Free giver ingen provision."
+    "freeNote": "Du optjener 10 % i provision, hver gang en ven, du har inviteret, køber eller fornyer et AI-abonnement, der opfylder betingelserne. Abonnementet Free giver ingen provision.",
+    "leaderboard": "Bedste henvisere",
+    "anonymous": "Anonym rangliste efter samlet optjent provision",
+    "noLeaders": "De første provisioner vises her.",
+    "shareResults": "Del resultater",
+    "share": "Del",
+    "download": "Gem billede",
+    "you": "Dig",
+    "shareCopy": "Jeg har tjent {amount} i provision ved at invitere venner til StartupBot. Tilmeld dig via mit link!"
   },
   "nb": {
     "dashboard": "Mine vervinger",
@@ -1186,7 +1506,15 @@
     "back": "Tilbake",
     "who": "Venn",
     "date": "Registreringsdato",
-    "freeNote": "For et betalt abonnement tjener du 10 % av den første betalingen som oppfyller vilkårene. Abonnementet Free gir ingen provisjon."
+    "freeNote": "Du tjener 10 % i provisjon hver gang en venn du har invitert, kjøper eller fornyer et KI-abonnement som oppfyller vilkårene. Abonnementet Free gir ingen provisjon.",
+    "leaderboard": "Beste ververe",
+    "anonymous": "Anonym rangering etter samlet opptjent provisjon",
+    "noLeaders": "De første provisjonene vises her.",
+    "shareResults": "Del resultater",
+    "share": "Del",
+    "download": "Lagre bilde",
+    "you": "Du",
+    "shareCopy": "Jeg har tjent {amount} i provisjon på å invitere venner til StartupBot. Bli med via lenken min!"
   },
   "fi": {
     "dashboard": "Suositteluni",
@@ -1215,7 +1543,15 @@
     "back": "Takaisin",
     "who": "Ystävä",
     "date": "Liittymispäivä",
-    "freeNote": "Saat suosittelupalkkiona 10 % kutsumasi käyttäjän maksullisen tilauksen ensimmäisestä ehdot täyttävästä maksusta. Free-tilauksesta ei kerry palkkiota."
+    "freeNote": "Saat suosittelupalkkiona 10 % aina, kun kutsumasi ystävä ostaa tai uusii ehdot täyttävän tekoälytilauksen. Free-tilauksesta ei kerry palkkiota.",
+    "leaderboard": "Parhaat suosittelijat",
+    "anonymous": "Nimetön sijoituslista kertyneiden palkkioiden yhteissumman mukaan",
+    "noLeaders": "Ensimmäiset palkkiot näkyvät täällä.",
+    "shareResults": "Jaa tulokset",
+    "share": "Jaa",
+    "download": "Tallenna kuva",
+    "you": "Sinä",
+    "shareCopy": "Olen ansainnut {amount} suosittelupalkkioita StartupBotissa. Liity mukaan linkistäni!"
   },
   "el": {
     "dashboard": "Οι συστάσεις μου",
@@ -1244,7 +1580,15 @@
     "back": "Πίσω",
     "who": "Φίλος",
     "date": "Ημερομηνία εγγραφής",
-    "freeNote": "Όταν κάποιος που προσκάλεσες πληρώνει για ένα πρόγραμμα επί πληρωμή, κερδίζεις προμήθεια 10% από την πρώτη πληρωμή του που πληροί τις προϋποθέσεις. Το πρόγραμμα Free δεν αποφέρει προμήθεια."
+    "freeNote": "Κερδίζεις προμήθεια 10% κάθε φορά που ένας φίλος που προσκάλεσες αγοράζει ή ανανεώνει ένα πρόγραμμα τεχνητής νοημοσύνης που πληροί τις προϋποθέσεις. Το πρόγραμμα Free δεν αποφέρει προμήθεια.",
+    "leaderboard": "Κορυφαίοι στις συστάσεις",
+    "anonymous": "Ανώνυμη κατάταξη με βάση το συνολικό ποσό των προμηθειών που έχει κερδίσει κάθε χρήστης",
+    "noLeaders": "Οι πρώτες προμήθειες θα εμφανιστούν εδώ.",
+    "shareResults": "Κοινοποίηση αποτελεσμάτων",
+    "share": "Κοινοποίηση",
+    "download": "Αποθήκευση εικόνας",
+    "you": "Εσύ",
+    "shareCopy": "Έχω κερδίσει {amount} σε προμήθειες από συστάσεις στο StartupBot. Κάνε εγγραφή με τον σύνδεσμό μου!"
   },
   "hu": {
     "dashboard": "Meghívottjaim",
@@ -1273,7 +1617,15 @@
     "back": "Vissza",
     "who": "Ismerős",
     "date": "Csatlakozás dátuma",
-    "freeNote": "A fizetős csomagért teljesített, feltételeknek megfelelő első befizetés 10%-át kapod jutalékként. A Free csomag után nem jár jutalék."
+    "freeNote": "Minden alkalommal 10% jutalékot kapsz, amikor egy általad meghívott barátod megvásárol vagy megújít egy, a feltételeknek megfelelő AI-csomagot. A Free csomag után nem jár jutalék.",
+    "leaderboard": "Legjobb ajánlók",
+    "anonymous": "Névtelen rangsor az összes megszerzett jutalék alapján",
+    "noLeaders": "Itt jelennek meg az első jutalékok.",
+    "shareResults": "Eredmények megosztása",
+    "share": "Megosztás",
+    "download": "Kép mentése",
+    "you": "Te",
+    "shareCopy": "Eddig {amount} jutalékot kerestem azzal, hogy meghívtam a barátaimat a StartupBotra. Csatlakozz a linkemmel!"
   },
   "bg": {
     "dashboard": "Моите препоръки",
@@ -1302,7 +1654,15 @@
     "back": "Назад",
     "who": "Приятел",
     "date": "Дата на регистрация",
-    "freeNote": "Получаваш 10% от първото плащане за платен план, което отговаря на условията. Планът Free не носи комисиона."
+    "freeNote": "Получаваш 10% комисиона всеки път, когато поканен от теб приятел купи или поднови абонамент за AI план, който отговаря на условията. Планът Free не носи комисиона.",
+    "leaderboard": "Водещи препоръчители",
+    "anonymous": "Анонимна класация по общ размер на начислените комисиони",
+    "noLeaders": "Тук ще се покажат първите комисиони.",
+    "shareResults": "Сподели резултатите",
+    "share": "Сподели",
+    "download": "Запази изображението",
+    "you": "Ти",
+    "shareCopy": "Спечелих {amount} от комисиони за препоръки в StartupBot. Присъедини се чрез моята връзка!"
   },
   "hr": {
     "dashboard": "Moje preporuke",
@@ -1331,7 +1691,15 @@
     "back": "Natrag",
     "who": "Prijatelj",
     "date": "Datum registracije",
-    "freeNote": "Zarađuješ 10 % od prve uplate za plaćeni plan koja ispunjava uvjete. Plan Free ne donosi proviziju."
+    "freeNote": "Svaki put kad prijatelj kojeg pozoveš kupi ili obnovi pretplatu na AI plan koji ispunjava uvjete, dobivaš proviziju od 10 % iznosa uplate. Plan Free ne donosi proviziju.",
+    "leaderboard": "Najbolji preporučitelji",
+    "anonymous": "Anonimna ljestvica prema ukupnoj zarađenoj proviziji",
+    "noLeaders": "Ovdje će se prikazati prve provizije.",
+    "shareResults": "Podijeli rezultate",
+    "share": "Podijeli",
+    "download": "Spremi sliku",
+    "you": "Ti",
+    "shareCopy": "Moja zarada od provizija za preporuke na platformi StartupBot iznosi {amount}. Pridruži se putem moje poveznice!"
   },
   "sr": {
     "dashboard": "Моје препоруке",
@@ -1360,7 +1728,15 @@
     "back": "Назад",
     "who": "Пријатељ",
     "date": "Датум регистрације",
-    "freeNote": "Зарађујете 10% од прве уплате за плаћени пакет која испуњава услове. За пакет Free нема провизије."
+    "freeNote": "Сваки пут када пријатељ кога сте позвали купи или обнови претплату на AI пакет који испуњава услове, добијате провизију од 10% износа уплате. За пакет Free нема провизије.",
+    "leaderboard": "Најуспешнији препоручиоци",
+    "anonymous": "Анонимна ранг-листа по укупној зарађеној провизији",
+    "noLeaders": "Овде ће се приказати прве провизије.",
+    "shareResults": "Подели резултате",
+    "share": "Подели",
+    "download": "Сачувај слику",
+    "you": "Ви",
+    "shareCopy": "Моја зарада од провизија за препоруке на платформи StartupBot износи {amount}. Придружите се преко мог линка!"
   },
   "sk": {
     "dashboard": "Moje odporúčania",
@@ -1389,7 +1765,15 @@
     "back": "Späť",
     "who": "Priateľ",
     "date": "Dátum registrácie",
-    "freeNote": "Získate 10 % z prvej platby za platený program, ktorá spĺňa podmienky. Za program Free nezískate províziu."
+    "freeNote": "Zakaždým, keď si priateľ, ktorého ste pozvali, kúpi alebo obnoví AI program spĺňajúci podmienky, získate províziu vo výške 10 %. Za program Free nezískate províziu.",
+    "leaderboard": "Najlepší odporúčatelia",
+    "anonymous": "Anonymný rebríček podľa celkovej výšky získaných provízií",
+    "noLeaders": "Tu sa zobrazia prvé provízie.",
+    "shareResults": "Zdieľať výsledky",
+    "share": "Zdieľať",
+    "download": "Uložiť obrázok",
+    "you": "Vy",
+    "shareCopy": "Za odporúčania na platforme StartupBot mám už {amount} na províziách. Pridajte sa cez môj odkaz!"
   },
   "sl": {
     "dashboard": "Moja priporočila",
@@ -1418,7 +1802,15 @@
     "back": "Nazaj",
     "who": "Prijatelj",
     "date": "Datum registracije",
-    "freeNote": "Pri plačljivem paketu zaslužite 10 % od prvega plačila, ki izpolnjuje pogoje. Za paket Free ne prejmete provizije."
+    "freeNote": "Vsakič, ko prijatelj, ki ste ga povabili, kupi ali podaljša naročnino na paket umetne inteligence, ki izpolnjuje pogoje, prejmete provizijo v višini 10 % zneska plačila. Za paket Free ne prejmete provizije.",
+    "leaderboard": "Najuspešnejši priporočitelji",
+    "anonymous": "Anonimna lestvica po skupnem znesku zasluženih provizij",
+    "noLeaders": "Tu se bodo prikazale prve provizije.",
+    "shareResults": "Deli rezultate",
+    "share": "Deli",
+    "download": "Shrani sliko",
+    "you": "Vi",
+    "shareCopy": "Moj zaslužek od provizij za priporočila na platformi StartupBot znaša {amount}. Pridružite se prek moje povezave!"
   },
   "sw": {
     "dashboard": "Niliowaalika",
@@ -1447,7 +1839,15 @@
     "back": "Rudi",
     "who": "Rafiki",
     "date": "Tarehe ya kujiunga",
-    "freeNote": "Pata kamisheni ya 10% ya malipo ya kwanza yanayokidhi masharti ya mpango wa kulipia. Hupati kamisheni kwa mpango wa Free."
+    "freeNote": "Unapata kamisheni ya 10% kila mara rafiki uliyemwalika anaponunua au kusasisha mpango wa AI unaokidhi masharti. Hupati kamisheni kwa mpango wa Free.",
+    "leaderboard": "Waalikaji bora",
+    "anonymous": "Orodha isiyo na majina kwa jumla ya kamisheni iliyopatikana",
+    "noLeaders": "Kamisheni za kwanza zitaonekana hapa.",
+    "shareResults": "Shiriki matokeo",
+    "share": "Shiriki",
+    "download": "Hifadhi picha",
+    "you": "Wewe",
+    "shareCopy": "Nimepata kamisheni ya {amount} kwa kuwaalika marafiki kwenye StartupBot. Jiunge kupitia kiungo changu!"
   },
   "ha": {
     "dashboard": "Waɗanda na gayyata",
@@ -1476,7 +1876,15 @@
     "back": "Koma baya",
     "who": "Aboki",
     "date": "Ranar shiga",
-    "freeNote": "Ku sami kwamishan na 10% na kuɗin farko da aka biya bisa sharuɗɗan tsarin da ake biya. Ba a samun kwamishan a tsarin Free."
+    "freeNote": "Kuna samun kwamishan na 10% duk lokacin da abokin da kuka gayyata ya sayi ko ya sabunta tsarin AI da ya cika sharuɗɗa. Ba a samun kwamishan a tsarin Free.",
+    "leaderboard": "Fitattun masu gayyata",
+    "anonymous": "Jeri bisa jimillar kwamishan da aka samu ba tare da nuna sunaye ba",
+    "noLeaders": "Kwamishan na farko zai bayyana a nan.",
+    "shareResults": "Raba sakamako",
+    "share": "Raba",
+    "download": "Ajiye hoto",
+    "you": "Ku",
+    "shareCopy": "Na samu kwamishan na {amount} ta hanyar gayyatar abokai zuwa StartupBot. Ku shiga ta mahaɗina!"
   },
   "yo": {
     "dashboard": "Àwọn tí mo pè",
@@ -1505,7 +1913,15 @@
     "back": "Padà",
     "who": "Ọ̀rẹ́",
     "date": "Ọjọ́ ìforúkọsílẹ̀",
-    "freeNote": "O máa jèrè 10% nínú ìsanwó àkọ́kọ́ tó bá àwọn ìlànà mu fún ètò tí a ń san owó fún. O kò ní gba owó ìtọ́kasí fún ètò Free."
+    "freeNote": "O máa ń gba 10% gẹ́gẹ́ bí owó ìtọ́kasí ní gbogbo ìgbà tí ọ̀rẹ́ tí o pè bá ra tàbí tún ètò AI tó bá àwọn ìlànà mu ṣe. O kò ní gba owó ìtọ́kasí fún ètò Free.",
+    "leaderboard": "Àwọn olùtọ́kasí tó ṣáájú",
+    "anonymous": "Ìtòlẹ́sẹẹsẹ tí kò fi orúkọ hàn gẹ́gẹ́ bí àpapọ̀ owó ìtọ́kasí tí a jèrè",
+    "noLeaders": "Àwọn owó ìtọ́kasí àkọ́kọ́ yóò hàn níbí.",
+    "shareResults": "Pín àbájáde",
+    "share": "Pín",
+    "download": "Fi àwòrán pamọ́",
+    "you": "Ìwọ",
+    "shareCopy": "Mo ti jèrè {amount} ní owó ìtọ́kasí nípa pípe àwọn ọ̀rẹ́ mi sí StartupBot. Darapọ̀ mọ́ wa nípasẹ̀ ìjápọ̀ mi!"
   },
   "ig": {
     "dashboard": "Ndị m kpọrọ",
@@ -1534,7 +1950,15 @@
     "back": "Laghachi",
     "who": "Enyi",
     "date": "Ụbọchị ndebanye aha",
-    "freeNote": "Ị ga-enweta 10% nke ụgwọ mbụ ruru eru maka atụmatụ a na-akwụ ụgwọ maka ya. A naghị akwụ ụgwọ ntụnye maka atụmatụ Free."
+    "freeNote": "Ị na-enweta 10% dị ka ụgwọ ntụnye mgbe ọ bụla enyi ị kpọrọ zụrụ ma ọ bụ megharịa atụmatụ AI nke ruru eru. A naghị akwụ ụgwọ ntụnye maka atụmatụ Free.",
+    "leaderboard": "Ndị kacha eme nke ọma na ntụnye",
+    "anonymous": "Ndepụta na-egosighị aha dabere na ngụkọta ụgwọ ntụnye e nwetara",
+    "noLeaders": "Ụgwọ ntụnye ndị mbụ ga-apụta ebe a.",
+    "shareResults": "Kekọrịta nsonaazụ",
+    "share": "Kekọrịta",
+    "download": "Chekwaa onyonyo",
+    "you": "Gị",
+    "shareCopy": "Enwetala m {amount} dị ka ụgwọ ntụnye site n’ịkpọ ndị enyi m ka ha sonye na StartupBot. Soro njikọ m sonye!"
   },
   "am": {
     "dashboard": "የጋበዝኳቸው ሰዎች",
@@ -1563,7 +1987,15 @@
     "back": "ተመለስ",
     "who": "ጓደኛ",
     "date": "የምዝገባ ቀን",
-    "freeNote": "ለሚከፈልበት ዕቅድ ከተፈጸሙ ክፍያዎች መካከል መስፈርቶቹን ከሚያሟላው የመጀመሪያ ክፍያ 10% ኮሚሽን ያገኛሉ። የFree ዕቅድ ኮሚሽን አያስገኝም።"
+    "freeNote": "የጋበዙት ጓደኛ መስፈርቶቹን የሚያሟላ የAI ዕቅድ በገዛ ወይም ባደሰ ቁጥር 10% ኮሚሽን ያገኛሉ። የFree ዕቅድ ኮሚሽን አያስገኝም።",
+    "leaderboard": "ቀዳሚ ጋባዦች",
+    "anonymous": "በጠቅላላ የኮሚሽን ገቢ መሠረት ስም ሳይገለጽ የተዘጋጀ ደረጃ",
+    "noLeaders": "የመጀመሪያዎቹ ኮሚሽኖች እዚህ ይታያሉ።",
+    "shareResults": "ውጤቶችን አጋራ",
+    "share": "አጋራ",
+    "download": "ምስሉን አስቀምጥ",
+    "you": "እርስዎ",
+    "shareCopy": "ጓደኞቼን ወደ StartupBot በመጋበዝ {amount} ኮሚሽን አግኝቻለሁ። በእኔ አገናኝ ይቀላቀሉ!"
   },
   "zu": {
     "dashboard": "Engibamemile",
@@ -1592,7 +2024,15 @@
     "back": "Emuva",
     "who": "Umngane",
     "date": "Usuku lokubhalisa",
-    "freeNote": "Uzuza ikhomishini engu-10% yenkokhelo yokuqala ehlangabezana nemibandela yohlelo olukhokhelwayo. Awuyitholi ikhomishini ngohlelo lwe-Free."
+    "freeNote": "Uzuza ikhomishini engu-10% njalo lapho umngane ommemile ethenga noma evuselela uhlelo lwe-AI oluhlangabezana nemibandela. Awuyitholi ikhomishini ngohlelo lwe-Free.",
+    "leaderboard": "Abamemi abahamba phambili",
+    "anonymous": "Amazinga angavezi amagama ngokwesamba sekhomishini ezuziwe",
+    "noLeaders": "Amakhomishini okuqala azovela lapha.",
+    "shareResults": "Yabelana ngemiphumela",
+    "share": "Yabelana",
+    "download": "Londoloza isithombe",
+    "you": "Wena",
+    "shareCopy": "Ngizuze ikhomishini engu-{amount} ngokumema abangani ku-StartupBot. Joyina ngesixhumanisi sami!"
   },
   "af": {
     "dashboard": "My verwysings",
@@ -1621,7 +2061,15 @@
     "back": "Terug",
     "who": "Vriend",
     "date": "Aansluitdatum",
-    "freeNote": "Jy verdien 10% van die eerste betaling wat aan die vereistes vir ’n betaalde plan voldoen. Jy verdien geen kommissie op die Free-plan nie."
+    "freeNote": "Jy verdien 10% kommissie elke keer as ’n vriend wat jy genooi het ’n kwalifiserende KI-plan koop of hernu. Jy verdien geen kommissie op die Free-plan nie.",
+    "leaderboard": "Topverwysers",
+    "anonymous": "Anonieme ranglys volgens totale kommissie verdien",
+    "noLeaders": "Die eerste kommissies sal hier verskyn.",
+    "shareResults": "Deel resultate",
+    "share": "Deel",
+    "download": "Stoor prent",
+    "you": "Jy",
+    "shareCopy": "Ek het {amount} aan kommissie verdien deur vriende na StartupBot te nooi. Sluit via my skakel aan!"
   },
   "so": {
     "dashboard": "Dadka aan casuumay",
@@ -1650,7 +2098,15 @@
     "back": "Dib u noqo",
     "who": "Saaxiib",
     "date": "Taariikhda ku biirista",
-    "freeNote": "Qof kasta oo aad casuunto marka uu iibsado qorshe lacag leh, waxaad komishan ahaan u helaysaa 10% lacag-bixintiisa ugu horreysa ee buuxisa shuruudaha. Qorshaha Free komishan kama helaysid."
+    "freeNote": "Waxaad helaysaa komishan 10% ah mar kasta oo saaxiib aad casuuntay iibsado ama cusboonaysiiyo qorshe AI oo buuxiya shuruudaha. Qorshaha Free komishan kama helaysid.",
+    "leaderboard": "Casuumayaasha ugu sarreeya",
+    "anonymous": "Kala sarreyn aan magacyo lahayn oo ku salaysan wadarta komishanka la kasbaday",
+    "noLeaders": "Komishannada ugu horreeya ayaa halkan ka soo muuqan doona.",
+    "shareResults": "Wadaag natiijooyinka",
+    "share": "Wadaag",
+    "download": "Kaydi sawirka",
+    "you": "Adiga",
+    "shareCopy": "Waxaan kasbaday komishan dhan {amount} anigoo saaxiibbaday ku casuumay StartupBot. Ku soo biir adigoo adeegsanaya xiriiriyahayga!"
   },
   "rw": {
     "dashboard": "Abo natumiye",
@@ -1679,7 +2135,15 @@
     "back": "Subira inyuma",
     "who": "Inshuti",
     "date": "Itariki yo kwiyandikisha",
-    "freeNote": "Ubona komisiyo ya 10% y’ubwishyu bwa mbere bwujuje ibisabwa kuri gahunda yishyurwa. Nta komisiyo ubona kuri gahunda ya Free."
+    "freeNote": "Ubona komisiyo ya 10% igihe cyose inshuti watumiye iguze cyangwa yongereye igihe cya gahunda ya AI yujuje ibisabwa. Nta komisiyo ubona kuri gahunda ya Free.",
+    "leaderboard": "Abatumira abandi b’indashyikirwa",
+    "anonymous": "Urutonde rutagaragaza amazina rushingiye ku giteranyo cya komisiyo umuntu yabonye",
+    "noLeaders": "Komisiyo za mbere zizagaragara hano.",
+    "shareResults": "Sangiza abandi ibisubizo",
+    "share": "Sangiza abandi",
+    "download": "Bika ishusho",
+    "you": "Wowe",
+    "shareCopy": "Nabonye komisiyo ya {amount} kubera gutumira inshuti kuri StartupBot. Iyandikishe ukoresheje ihuza ryanjye!"
   },
   "om": {
     "dashboard": "Namoota ani affeere",
@@ -1708,7 +2172,15 @@
     "back": "Duubatti deebi’i",
     "who": "Hiriyaa",
     "date": "Guyyaa galmee",
-    "freeNote": "Karoora kaffaltii qabuuf kaffaltii jalqabaa ulaagaa guutu irraa komishinii 10% argatta. Karoora Free irraa komishinii hin argattu."
+    "freeNote": "Yeroo hunda hiriyyaan ati affeerte karoora AI ulaagaa guutu bitu ykn haaromsu, komishinii 10% argatta. Karoora Free irraa komishinii hin argattu.",
+    "leaderboard": "Affeertota adda duree",
+    "anonymous": "Sadarkaa maqaa hin agarsiifne kan ida’ama komishinii argame irratti hundaa’e",
+    "noLeaders": "Komishiniin jalqabaa asitti mul’ata.",
+    "shareResults": "Bu’aa qoodi",
+    "share": "Qoodi",
+    "download": "Fakkii olkaa’i",
+    "you": "Ati",
+    "shareCopy": "Hiriyoota koo gara StartupBot affeeruun komishinii {amount} argadheera. Geessituu kootiin makami!"
   },
   "kk": {
     "dashboard": "Мен шақырғандар",
@@ -1737,7 +2209,15 @@
     "back": "Артқа",
     "who": "Дос",
     "date": "Тіркелген күні",
-    "freeNote": "Сіз шақырған адам ақылы тарифке төлегенде, шарттарға сай келетін алғашқы төлемінің 10%-ын комиссиялық сыйақы ретінде аласыз. Free тарифі үшін комиссиялық сыйақы берілмейді."
+    "freeNote": "Сіз шақырған досыңыз шарттарға сай келетін ЖИ тарифін сатып алған немесе ұзартқан сайын 10% комиссиялық сыйақы аласыз. Free тарифі үшін комиссиялық сыйақы берілмейді.",
+    "leaderboard": "Үздік шақырушылар",
+    "anonymous": "Есептелген комиссиялық сыйақының жалпы сомасы бойынша анонимді рейтинг",
+    "noLeaders": "Алғашқы сыйақылар осында көрсетіледі.",
+    "shareResults": "Нәтижелерді бөлісу",
+    "share": "Бөлісу",
+    "download": "Суретті сақтау",
+    "you": "Сіз",
+    "shareCopy": "Достарымды StartupBot қызметіне шақырып, {amount} комиссиялық сыйақы таптым. Менің сілтемем арқылы қосылыңыз!"
   },
   "uz": {
     "dashboard": "Men taklif qilganlar",
@@ -1766,7 +2246,15 @@
     "back": "Orqaga",
     "who": "Doʻst",
     "date": "Roʻyxatdan oʻtgan sana",
-    "freeNote": "Siz taklif qilgan har bir foydalanuvchining pulli tarif uchun shartlarga mos keladigan birinchi to‘lovidan 10% komissiya olasiz. Free tarifi uchun komissiya berilmaydi."
+    "freeNote": "Siz taklif qilgan do‘stingiz shartlarga mos AI tarifini har safar sotib olganida yoki muddatini uzaytirganida 10% komissiya olasiz. Free tarifi uchun komissiya berilmaydi.",
+    "leaderboard": "Eng yaxshi taklif qiluvchilar",
+    "anonymous": "Hisoblangan komissiyaning umumiy miqdori bo‘yicha anonim reyting",
+    "noLeaders": "Dastlabki komissiyalar shu yerda ko‘rinadi.",
+    "shareResults": "Natijalarni ulashish",
+    "share": "Ulashish",
+    "download": "Rasmni saqlash",
+    "you": "Siz",
+    "shareCopy": "Do‘stlarimni StartupBot xizmatiga taklif qilib, {amount} komissiya ishladim. Mening havolam orqali qo‘shiling!"
   },
   "az": {
     "dashboard": "Dəvət etdiklərim",
@@ -1795,7 +2283,15 @@
     "back": "Geri",
     "who": "Dost",
     "date": "Qeydiyyat tarixi",
-    "freeNote": "Dəvət etdiyiniz hər bir şəxsin ödənişli plan üzrə şərtlərə cavab verən ilk ödənişinin 10%-ni komissiya kimi qazanırsınız. Free planı komissiya gəliri gətirmir."
+    "freeNote": "Dəvət etdiyiniz dostunuz şərtlərə uyğun süni intellekt planını hər dəfə aldıqda və ya yenilədikdə 10% komissiya qazanırsınız. Free planı komissiya gəliri gətirmir.",
+    "leaderboard": "Ən uğurlu dəvətçilər",
+    "anonymous": "Qazanılmış ümumi komissiyaya görə anonim sıralama",
+    "noLeaders": "İlk komissiyalar burada görünəcək.",
+    "shareResults": "Nəticələri paylaş",
+    "share": "Paylaş",
+    "download": "Şəkli yadda saxla",
+    "you": "Siz",
+    "shareCopy": "Dostlarımı StartupBot platformasına dəvət edərək {amount} komissiya qazanmışam. Keçidim vasitəsilə qoşulun!"
   },
   "ka": {
     "dashboard": "ჩემ მიერ მოწვეული მომხმარებლები",
@@ -1824,7 +2320,15 @@
     "back": "უკან",
     "who": "მეგობარი",
     "date": "რეგისტრაციის თარიღი",
-    "freeNote": "როცა თქვენ მიერ მოწვეული მომხმარებელი ფასიანი გეგმის საფასურს იხდის, საკომისიოს სახით იღებთ მისი პირველი გადახდის 10%-ს, რომელიც პირობებს აკმაყოფილებს. Free გეგმაზე საკომისიო არ ირიცხება."
+    "freeNote": "ყოველ ჯერზე, როცა თქვენ მიერ მოწვეული მეგობარი პირობების შესაბამის AI გეგმას შეიძენს ან განაახლებს, მიიღებთ 10%-იან საკომისიოს. Free გეგმაზე საკომისიო არ ირიცხება.",
+    "leaderboard": "საუკეთესო მომწვევები",
+    "anonymous": "ანონიმური რეიტინგი დარიცხული საკომისიოს ჯამური ოდენობის მიხედვით",
+    "noLeaders": "პირველი საკომისიოები აქ გამოჩნდება.",
+    "shareResults": "შედეგების გაზიარება",
+    "share": "გაზიარება",
+    "download": "სურათის შენახვა",
+    "you": "თქვენ",
+    "shareCopy": "StartupBot-ზე მეგობრების მოწვევით საკომისიოს სახით {amount} გამოვიმუშავე. შემოგვიერთდით ჩემი ბმულით!"
   },
   "hy": {
     "dashboard": "Իմ հրավիրած օգտատերերը",
@@ -1853,7 +2357,15 @@
     "back": "Հետ",
     "who": "Ընկեր",
     "date": "Գրանցման ամսաթիվ",
-    "freeNote": "Երբ ձեր հրավերով միացած օգտատերը վճարում է վճարովի փաթեթի համար, դուք որպես միջնորդավճար ստանում եք նրա՝ պայմաններին համապատասխանող առաջին վճարման 10%-ը։ Free փաթեթի համար միջնորդավճար չի տրամադրվում։"
+    "freeNote": "Ամեն անգամ, երբ ձեր հրավիրած ընկերը գնում կամ երկարաձգում է պայմաններին համապատասխանող ԱԲ փաթեթը, դուք ստանում եք 10% միջնորդավճար։ Free փաթեթի համար միջնորդավճար չի տրամադրվում։",
+    "leaderboard": "Լավագույն հրավիրողներ",
+    "anonymous": "Անանուն վարկանիշ՝ ըստ վաստակած միջնորդավճարների ընդհանուր գումարի",
+    "noLeaders": "Առաջին միջնորդավճարները կհայտնվեն այստեղ։",
+    "shareResults": "Կիսվել արդյունքներով",
+    "share": "Կիսվել",
+    "download": "Պահել պատկերը",
+    "you": "Դուք",
+    "shareCopy": "Ընկերներիս հրավիրելով միանալ StartupBot-ին՝ վաստակել եմ {amount} միջնորդավճար։ Միացե՛ք իմ հղումով։"
   },
   "mn": {
     "dashboard": "Миний урьсан хүмүүс",
@@ -1882,7 +2394,15 @@
     "back": "Буцах",
     "who": "Найз",
     "date": "Бүртгүүлсэн огноо",
-    "freeNote": "Таны урьсан хүн төлбөртэй багц авахад та нөхцөл хангасан эхний төлбөрийн 10%-ийг шимтгэл болгон авна. Free багцаас шимтгэлийн орлого олохгүй."
+    "freeNote": "Таны урьсан найз шаардлага хангасан хиймэл оюуны багц худалдаж авах эсвэл сунгах бүрд та 10%-ийн шимтгэл авна. Free багцаас шимтгэлийн орлого олохгүй.",
+    "leaderboard": "Шилдэг уригчид",
+    "anonymous": "Нийт олсон шимтгэлээр нэрийг нь нууцлан эрэмбэлсэн жагсаалт",
+    "noLeaders": "Эхний шимтгэлүүд энд харагдана.",
+    "shareResults": "Үр дүнг хуваалцах",
+    "share": "Хуваалцах",
+    "download": "Зураг хадгалах",
+    "you": "Та",
+    "shareCopy": "Би найзуудаа StartupBot-д урьж, {amount} шимтгэл оллоо. Миний холбоосоор нэгдээрэй!"
   },
   "kn": {
     "dashboard": "ನಾನು ಆಹ್ವಾನಿಸಿದವರು",
@@ -1911,7 +2431,15 @@
     "back": "ಹಿಂದೆ",
     "who": "ಸ್ನೇಹಿತರು",
     "date": "ನೋಂದಣಿ ದಿನಾಂಕ",
-    "freeNote": "ಶುಲ್ಕದ ಯೋಜನೆಗೆ ಮಾಡಿದ ಅರ್ಹ ಮೊದಲ ಪಾವತಿಯ 10% ಅನ್ನು ಕಮಿಷನ್ ಆಗಿ ಪಡೆಯಿರಿ. Free ಯೋಜನೆಗೆ ಕಮಿಷನ್ ಸಿಗುವುದಿಲ್ಲ."
+    "freeNote": "ನೀವು ಆಹ್ವಾನಿಸಿದ ಸ್ನೇಹಿತರು ಅರ್ಹ AI ಯೋಜನೆಯನ್ನು ಖರೀದಿಸಿದಾಗ ಅಥವಾ ನವೀಕರಿಸಿದಾಗಲೆಲ್ಲಾ ನಿಮಗೆ 10% ಕಮಿಷನ್ ಸಿಗುತ್ತದೆ. Free ಯೋಜನೆಗೆ ಕಮಿಷನ್ ಸಿಗುವುದಿಲ್ಲ.",
+    "leaderboard": "ಅಗ್ರ ಶಿಫಾರಸುದಾರರು",
+    "anonymous": "ಗಳಿಸಿದ ಒಟ್ಟು ಕಮಿಷನ್ ಆಧಾರದ ಮೇಲೆ ಹೆಸರುಗಳನ್ನು ತೋರಿಸದ ಶ್ರೇಯಾಂಕ ಪಟ್ಟಿ",
+    "noLeaders": "ಮೊದಲ ಕಮಿಷನ್‌ಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.",
+    "shareResults": "ಫಲಿತಾಂಶಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಿ",
+    "share": "ಹಂಚಿಕೊಳ್ಳಿ",
+    "download": "ಚಿತ್ರವನ್ನು ಉಳಿಸಿ",
+    "you": "ನೀವು",
+    "shareCopy": "ನಾನು StartupBot ಗೆ ಸ್ನೇಹಿತರನ್ನು ಆಹ್ವಾನಿಸಿ {amount} ಕಮಿಷನ್ ಗಳಿಸಿದ್ದೇನೆ. ನನ್ನ ಲಿಂಕ್ ಮೂಲಕ ಸೇರಿ!"
   },
   "ml": {
     "dashboard": "ഞാൻ ക്ഷണിച്ചവർ",
@@ -1940,7 +2468,15 @@
     "back": "തിരികെ",
     "who": "സുഹൃത്ത്",
     "date": "ചേർന്ന തീയതി",
-    "freeNote": "പണമടച്ചുള്ള പ്ലാനിനായി നടത്തുന്ന ആദ്യ യോഗ്യമായ പേയ്‌മെന്റിന്റെ 10% കമ്മീഷനായി നേടാം. Free പ്ലാനിന് കമ്മീഷൻ ലഭിക്കില്ല."
+    "freeNote": "നിങ്ങൾ ക്ഷണിച്ച സുഹൃത്ത് യോഗ്യതയുള്ള AI പ്ലാൻ വാങ്ങുമ്പോഴോ പുതുക്കുമ്പോഴോ ഓരോ തവണയും നിങ്ങൾക്ക് 10% കമ്മീഷൻ ലഭിക്കും. Free പ്ലാനിന് കമ്മീഷൻ ലഭിക്കില്ല.",
+    "leaderboard": "മികച്ച റഫറർമാർ",
+    "anonymous": "ആകെ നേടിയ കമ്മീഷൻ അടിസ്ഥാനമാക്കി പേരുകൾ വെളിപ്പെടുത്താത്ത റാങ്കിങ്",
+    "noLeaders": "ആദ്യ കമ്മീഷനുകൾ ഇവിടെ കാണാം.",
+    "shareResults": "ഫലങ്ങൾ പങ്കിടുക",
+    "share": "പങ്കിടുക",
+    "download": "ചിത്രം സേവ് ചെയ്യുക",
+    "you": "നിങ്ങൾ",
+    "shareCopy": "StartupBot-ലേക്ക് സുഹൃത്തുക്കളെ ക്ഷണിച്ച് ഞാൻ {amount} കമ്മീഷൻ നേടി. എന്റെ ലിങ്കിലൂടെ ചേരൂ!"
   },
   "ca": {
     "dashboard": "Persones que he convidat",
@@ -1969,7 +2505,15 @@
     "back": "Enrere",
     "who": "Amic",
     "date": "Data de registre",
-    "freeNote": "Amb els plans de pagament, guanyes un 10 % del primer pagament que compleixi els requisits. El pla Free no genera comissions."
+    "freeNote": "Guanyes un 10 % de comissió cada cop que un amic que has convidat contracta o renova un pla d’IA que compleix els requisits. El pla Free no genera comissions.",
+    "leaderboard": "Millors prescriptors",
+    "anonymous": "Classificació anònima pel total de comissions guanyades",
+    "noLeaders": "Aquí apareixeran les primeres comissions.",
+    "shareResults": "Comparteix els resultats",
+    "share": "Comparteix",
+    "download": "Desa la imatge",
+    "you": "Tu",
+    "shareCopy": "He guanyat {amount} en comissions per recomanar StartupBot. Registra’t amb el meu enllaç!"
   },
   "ps": {
     "dashboard": "زما رابللي کسان",
@@ -1998,6 +2542,14 @@
     "back": "شاته",
     "who": "ملګری",
     "date": "د نوملیکنې نېټه",
-    "freeNote": "د فیس لرونکي پلان لپاره د هغې لومړۍ تادیې 10% د کمېشن په توګه ترلاسه کړئ چې شرطونه پوره کوي. د Free پلان لپاره کمېشن نه ورکول کېږي."
+    "freeNote": "هر ځل چې ستاسو رابللی ملګری د مصنوعي ځیرکتیا داسې پلان واخلي یا نوی کړي چې شرطونه پوره کوي، تاسو ته 10% کمېشن درکول کېږي. د Free پلان لپاره کمېشن نه ورکول کېږي.",
+    "leaderboard": "غوره بلونکي",
+    "anonymous": "د ترلاسه شوي ټول کمېشن له مخې د نومونو له ښودلو پرته درجه‌بندي",
+    "noLeaders": "لومړني کمېشنونه به دلته ښکاره شي.",
+    "shareResults": "پایلې شریکې کړئ",
+    "share": "شریک کړئ",
+    "download": "انځور خوندي کړئ",
+    "you": "تاسو",
+    "shareCopy": "ما StartupBot ته د ملګرو په رابللو {amount} کمېشن ګټلی دی. زما د لینک له لارې یوځای شئ!"
   }
 }

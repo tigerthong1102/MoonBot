@@ -134,7 +134,7 @@ async function reportService(request) {
   assert.equal(request.method, "POST");
   checkReportKey(Object.fromEntries(request.headers),reportingKey);
   if (redirectReport) return Response.redirect("https://different.invalid/",302);
-  return Response.json(referralReport(billingLedger, await request.json()));
+  return Response.json(referralReport(billingLedger, await request.json(), Date.now(), reportingKey));
 }
 
 let worker;
@@ -165,10 +165,10 @@ try {
   }
   const s = periods(new Ledger(":memory:"), "sandbox");
   billingLedger = s;
-  const readReport = async () => {
+  const readReport = async (action="report", extra={}) => {
     const report = await worker.dispatchFetch(origin + "/v1/referrals", {
       method:"POST", headers:{ origin, cookie:first.cookie, "content-type":"application/json", "x-startupbot-web":"1" },
-      body:JSON.stringify({action:"report", account:first.user.id, lang:"vi"}),
+      body:JSON.stringify({action, account:first.user.id, lang:"vi", ...extra}),
     });
     assert.equal(report.status, 200);
     return report.json();
@@ -224,12 +224,31 @@ try {
     assert.equal(row.amount, 190);
     assert.equal(row.eligible, 1900);
     assert.equal(s.get("SELECT count(*) n FROM ai_payouts").n, 0);
+    const renew = () => s.grant(s.contract(buyer), { payment:"renew-01", subscription:"subscription", plan:"plus",
+      start:start+30*86400000, end:start+60*86400000, tax:190, invoice:null, fee:null });
+    assert.equal(renew(),renew());
+    const renewed = await readReport();
+    assert.equal(renewed.rewards.earnedCents,380);
+    assert.equal(renewed.rows[0].amountCents,380);
+    assert.equal(renewed.totals.paid,1);
+    const {leaders} = await readReport("leaders");
+    assert.match(leaders[0].alias,/^[A-F0-9]{8}$/);
+    assert.deepEqual(leaders,[{rank:1,alias:leaders[0].alias,
+      mine:true,amount:renewed.amounts[380]}]);
+    for (const secret of [ref, reverse, alice, bob, first.user.id, second.user.id]) assert.ok(!JSON.stringify(leaders).includes(secret));
+    const card = await readReport("card",{results:true,amount:"12345",link:"https://wrong.invalid/"});
+    assert.equal(card.link,renewed.link);
+    assert.equal(card.amount,renewed.amounts[380]);
+    assert.match(card.qr,/^iVBOR/);
+    s.freeze("renew-01","refund");
+    assert.equal((await readReport()).rewards.earnedCents,190);
+    console.log("Verified recurring charge, replay, anonymous leaderboard and server-bound sharing QR");
     s.freeze("fixture", "refund");
     assert.deepEqual(referralReport(s,filter), {paid:0,rows:[{plan:"free",commission:"held",amountCents:0}],rewards:{earnedCents:0,balanceCents:0,minimumCents:20000}});
     const frozen = await readReport();
     assert.equal(frozen.totals.paid,0);
     assert.equal(frozen.rows[0].commission,"held");
-    assert.equal(s.referrals.queue({ state: "withheld" }).rows.length, 1);
+    assert.equal(s.referrals.queue({ state: "withheld" }).rows.length, 2);
     console.log("Synthetic AI purchase attributed, 10% credited immediately, refund withheld, no payout");
   }
   assert.equal(mailbox.signIns.length, 7);

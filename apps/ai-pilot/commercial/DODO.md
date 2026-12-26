@@ -322,7 +322,7 @@ are never reassigned. Each payment can yield only one commission.
 
 To enroll new buyers in live Dodo, use the existing private referrals switch
 and publish a reviewed policy above version 1 with 1000 basis points, one
-paid period, no renewals and
+paid period and no renewals for standard checkout affiliates. Use
 an explicit list of eligible AI plans. Use zero hold days and no manual review
 for immediate enrollment, or retain a compatible legacy policy with fraud
 review and at least 30 hold days for separate checkout affiliates. Other
@@ -348,8 +348,11 @@ FROM ai_friend_conversions
 ORDER BY joined DESC, buyer, payment LIMIT 100;
 ```
 
-The first eligible paid period automatically credits 10% to the friend
-referrer in the grant transaction. A signup burst flag is informational.
+Friend referrals earn 10% on each eligible confirmed purchase and every
+eligible paid renewal, with no period limit. Checkout affiliate period
+settings only govern checkout referrals. The payment ID protects against
+duplicate provider delivery in the grant transaction. Earlier payments are
+not replayed. A signup burst flag is informational.
 Existing affiliate arrangements retain their own hold, approval and batch rules.
 Refunds, disputes, account retirement and chargebacks still affect the balance.
 Commission adjustments use the retained eligible amount.

@@ -72,8 +72,9 @@ it("uses the same dashboard labels and safe receipt placeholders across every ed
     for (const [key, value] of Object.entries(report)) {
       expect(value.trim(), id).not.toBe("");
       expect(value, id).not.toMatch(/[<>\p{Cc}\p{Bidi_Control}]/u);
-      expect(value.match(/\{\w+\}/g) ?? [], id).toEqual(key==="subject" ? ["{friend}"] : []);
+      expect(value.match(/\{\w+\}/g) ?? [], id).toEqual(key==="subject" ? ["{friend}"] : key==="shareCopy" ? ["{amount}"] : []);
     }
+    expect(report.shareCopy, id).toContain("StartupBot");
     expect(report.subject, id).toContain("StartupBot");
     expect(report.freeNote, id).toContain("Free");
     expect(report.freeNote, id).toContain("10");

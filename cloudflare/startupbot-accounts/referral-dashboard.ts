@@ -1,3 +1,5 @@
+import { Buffer } from "node:buffer";
+import { invitationQR } from "./invite-qr";
 import { referralAmounts } from "../../shared/friend-invites/currency.mjs";
 import { friendLink, inviteEdition } from "../../shared/friend-invite";
 import type { ControlPlaneAuth } from "../control-plane/src/auth";
@@ -15,16 +17,40 @@ type Plan = {plan:string; commission:string; amountCents:number};
 type Rewards = {earnedCents:number; balanceCents:number; minimumCents:number};
 const money = (value:number) => Number.isSafeInteger(value) && value >= 0;
 
-async function billing(env: InviteEnv, code: string, members: string[]) {
+type Leader = {rank:number; alias:string; mine:boolean; cents:number};
+
+async function billingRequest(env: InviteEnv, body: object) {
   const { STARTUPBOT_FRIEND_REPORT_ORIGIN:origin, STARTUPBOT_FRIEND_REPORT_KEY:key } = env;
   if (!origin || !/^https:\/\/[a-z0-9-]+\.startupbot\.ai$/.test(origin) || !key || key.length < 32) return null;
   try {
     const response = await fetch(origin + "/internal/friend-report", {
       method:"POST", redirect:"manual", signal:AbortSignal.timeout(4000),
       headers:{"content-type":"application/json","x-startupbot-friend-report":key},
-      body:JSON.stringify({ code, members }),
+      body:JSON.stringify(body),
     });
-    if (!response.ok) return null;
+    return response.ok ? response : null;
+  } catch { return null; }
+}
+
+async function ranking(env: InviteEnv, code: string, tag: string) {
+  try {
+    const response = await billingRequest(env, { action:"leaders", code });
+    const data = await response?.json<{leaders: Leader[]}>();
+    const rows = data?.leaders;
+    if (!Array.isArray(rows) || rows.length > 10 || rows.some((row,i) =>
+      !money(row.cents) || !row.cents || (i>0 && row.cents>rows[i-1].cents) ||
+      row.rank !== (i && row.cents===rows[i-1].cents ? rows[i-1].rank : i+1) ||
+      typeof row.mine !== "boolean" || typeof row.alias !== "string" || !/^[A-F0-9]{8}$/.test(row.alias)) ||
+      rows.filter(row=>row.mine).length>1) return null;
+    const amounts = referralAmounts(tag,rows.map(row=>row.cents));
+    return rows.map(({rank,alias,mine,cents}) => ({rank,alias,mine,amount:amounts[cents]}));
+  } catch { return null; }
+}
+
+async function billing(env: InviteEnv, code: string, members: string[]) {
+  try {
+    const response = await billingRequest(env,{ code, members });
+    if (!response) return null;
     const data = await response.json<{paid:number; rows:Plan[]; rewards:Rewards}>();
     const rewards = data.rewards;
     if (!rewards || !money(rewards.earnedCents) || !money(rewards.balanceCents) ||
@@ -84,6 +110,18 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
   if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset<0) return errorResponse(400,"invalid_request");
   if (body.action==="directory") return directory(env.DB,offset);
   const {id,dir,strings,tag} = inviteEdition(body.lang);
+  const link = env.BETTER_AUTH_URL===productionIssuer ? friendLink(own)
+    : env.BETTER_AUTH_URL + "/account#ref=" + own + "&lang=" + id;
+  if (body.action==="leaders" && body.code===undefined) {
+    return json({leaders:await ranking(env,own,tag)});
+  }
+  if (body.action==="card" && body.code===undefined) {
+    const report = body.results===true ? await billing(env,own,[]) : null;
+    const cents = report?.rewards.earnedCents;
+    if (body.results===true && !cents) return errorResponse(409,"commission_unavailable");
+    const amount = cents ? referralAmounts(tag,[cents])[cents] : null;
+    return json({link, amount, qr:Buffer.from(invitationQR(link)).toString("base64")});
+  }
   if (body.action==="notify" && typeof body.enabled==="boolean" && body.code===undefined) {
     await env.DB.prepare(`INSERT INTO sb_friend_activity(code,language,notices) VALUES(?,?,?)
       ON CONFLICT(code) DO UPDATE SET language=excluded.language,notices=excluded.notices`)
@@ -110,13 +148,13 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
     amountCents:report?.rows[i]?.amountCents ?? null,
     masked:masked || "•••", joined, plan:report?.rows[i]?.plan ?? null, commission:report?.rows[i]?.commission ?? null,
   }));
-  const link = env.BETTER_AUTH_URL===productionIssuer ? friendLink(code)
-    : env.BETTER_AUTH_URL + "/account#ref=" + code + "&lang=" + id;
   const rewards = report?.rewards ?? null;
   const amounts = referralAmounts(tag, [...rows.map(r=>r.amountCents), ...Object.values(rewards ?? {})]);
   return json({ rows, more:page.results.length>pageSize, admin, dir, tag, rewards, amounts,
     totals:{joins:stats.joins,visits:stats.visits,paid:report?.paid ?? null},
-    ...(code===own && {link,notify:!!stats.notices,invite:{
+    ...(code===own && {link,notify:!!stats.notices,
+      ranking:!!(env.STARTUPBOT_FRIEND_REPORT_KEY && env.STARTUPBOT_FRIEND_REPORT_ORIGIN),invite:{
+      close:strings.close, title:strings.title, intro:strings.intro, shareFailed:strings.shareFailed,
       email:strings.email,send:strings.send,sending:strings.sending,invalid:strings.invalid,
       accepted:strings.accepted,self:strings.self,failed:strings.failed,limit:strings.limit,signedOut:strings.signedOut,
     }}),

@@ -9,7 +9,7 @@ export async function makeClient(base: string): Promise<ApiClient> {
   const request = async (method: string, path: string, body?: unknown): Promise<ApiResponse> => {
     const response = await fetch(base + path, {
       method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      headers: body === undefined ? { connection: "close" } : { connection: "close", "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     return { status: response.status, body: await response.json().catch(() => null) };

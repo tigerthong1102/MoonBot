@@ -1,7 +1,7 @@
 // A bot's question to the person, whatever asked it: a pick from its choices, its own words, or both. The same card
 // answers in the chat, in the inbox's copy of it and in the inbox panel.
 import { useStoreDispatch } from "@/state/store-select";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
@@ -84,24 +84,54 @@ export function settledQuestionLine(
   };
 }
 
-export function QuestionCard({
-  threadId,
-  asker,
-  message,
-  typedPast = false,
-}: {
+type QuestionProps = {
   threadId: string;
   asker?: Asker;
   message: Message;
   /** The person has written in the chat since: the choices recede, and still answer. */
   typedPast?: boolean;
-}) {
+};
+
+// Keep only option indices on the live form, never free text or a global history keyed by request ID.
+const progress = new WeakMap<AskQuestion[], { thread: string; request: string; picks: number[][] }>();
+
+function resumeChoices(questions: AskQuestion[], thread: string, request?: string) {
+  const saved = progress.get(questions);
+  const values: Record<number, Draft> = {};
+  if (!saved || saved.thread !== thread || saved.request !== request) return values;
+  saved.picks.forEach((indexes, index) => {
+    const labels = indexes.map(i => questions[index]?.options[i]?.label).filter(label => label !== undefined);
+    if (labels.length) values[index] = { picked: labels, custom: "" };
+  });
+  return values;
+}
+
+export function QuestionCard(props: QuestionProps) {
+  const { message, threadId } = props;
+  const card = message.card;
+  const key = JSON.stringify([threadId, message.id, card?.requestId, card?.questionRequest?.questions,
+    Boolean(card?.answered || card?.expired || card?.stopped)]);
+  return <QuestionForm key={key} {...props} />;
+}
+
+function QuestionForm({ threadId, asker, message, typedPast = false }: QuestionProps) {
   const dispatch = useStoreDispatch();
   const origin = useInboxOrigin(message);
   const card = message.card;
   const questions = useMemo(() => (card ? cardQuestions(card) : []), [card]);
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
-  const [active, setActive] = useState(0);
+  const [drafts, setLocal] = useState(() => resumeChoices(questions, threadId, card?.requestId));
+  const [active, setActive] = useState(() => Math.max(0, questions.findIndex((_, index) => !drafts[index]?.picked.length)));
+  const settled = !!card && (decidedByBot(card) || card.answered || card.expired || card.stopped);
+  useEffect(() => {
+    if (settled) progress.delete(questions);
+  }, [questions, settled]);
+  function setDrafts(next: Record<number, Draft>) {
+    setLocal(next);
+    if (!card?.requestId || !card.questionRequest || questions.length < 2 || settled) return;
+    const picks = questions.map((q, index) => (next[index]?.picked ?? []).map(label => q.options.findIndex(o => o.label === label)));
+    if (picks.some(row => row.length)) progress.set(questions, { thread: threadId, request: card.requestId, picks });
+    else progress.delete(questions);
+  }
   const [sent, setSent] = useState<{ answer: string; label?: string } | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -124,7 +154,7 @@ export function QuestionCard({
   // An MCP form card names the server that asks and why; a native question already says that in its question.
   const subtitle = card.tool?.startsWith("mcp") === true && card.subtitle && card.subtitle !== questions[0]!.question && card.subtitle !== title ? card.subtitle : undefined;
   const update = (index: number, next: Partial<Draft>) =>
-    setDrafts((previous) => ({ ...previous, [index]: { ...(previous[index] ?? EMPTY), ...next } }));
+    setDrafts({ ...drafts, [index]: { ...(drafts[index] ?? EMPTY), ...next } });
 
   function send(final: Record<number, Draft>, label?: string) {
     if (sending || !card?.requestId) return;
@@ -157,7 +187,9 @@ export function QuestionCard({
   const typed = (text: string) => {
     const next = { ...drafts, [currentIndex]: { picked: multi ? draft.picked : [], custom: text } };
     setDrafts(next);
-    if (questions.every((question, index) => question.optional || answersOf(next[index] ?? EMPTY).length > 0)) send(next);
+    const pending = questions.findIndex((question, index) => !question.optional && !answersOf(next[index] ?? EMPTY).length);
+    if (pending < 0) send(next);
+    else if (text.trim()) setActive(pending);
   };
 
   const header = asker

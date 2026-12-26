@@ -178,3 +178,48 @@ describe("QuestionCard answered in one step", () => {
     expect(host.querySelector('button[aria-label="Decline"]')).toBeNull();
   });
 });
+
+describe("progress on a live batch of questions", () => {
+  it("restores picks after leaving the card and keeps unfinished free text out of the saved choices", () => {
+    const message = card([plan, name]);
+    mount(message);
+    act(() => choice("Pro").click());
+    type(host.querySelector("textarea")!, "unsent detail");
+    act(() => root.render(null));
+    mount(message);
+    const field = host.querySelector("textarea")!;
+    expect(field.value).toBe("");
+    expect(dispatch).not.toHaveBeenCalled();
+    type(field, "My project");
+    press(field, { key: "Enter" });
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    const answer = dispatch.mock.calls[0]![0].message;
+    expect(answer).toContain("Pro");
+    expect(answer).toContain("My project");
+    expect(answer).not.toContain("unsent detail");
+  });
+
+  it("advances to a required question on Enter and discards progress when the question expires", () => {
+    const questions = [name, plan, checks];
+    mount(card(questions));
+    const field = host.querySelector("textarea")!;
+    type(field, "New project");
+    press(field, { key: "Enter" });
+    act(() => choice("Free").click());
+    expect(choice("Lint")).toBeDefined();
+    mount(card(questions, { expired: true }));
+    mount(card(questions));
+    act(() => button("Choose a plan")!.click());
+    expect(choice("Free").getAttribute("aria-checked")).toBe("false");
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("does not restore a different request with the same prompts", () => {
+    const questions = [plan, checks];
+    mount(card(questions));
+    act(() => choice("Pro").click());
+    mount(card(questions, { requestId: "req-2" }));
+    expect(choice("Pro").getAttribute("aria-checked")).toBe("false");
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+});

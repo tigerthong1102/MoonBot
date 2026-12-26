@@ -69,3 +69,29 @@ and retain the [license](../../third_party/hermes-agent/LICENSE).
 No new upstream source, assets, dependencies, client IDs or credentials are
 bundled. The upstream notice reserves the Nous Research Google OAuth client.
 These changes do not add an OAuth integration or request Gemini access.
+
+## Related personal setup checks
+
+- In a local personal chat with suggested replies enabled, send an ordinary
+  prompt. Once the bot finishes, type the same first few words. The prompt
+  completion comes only from visible, confirmed messages in this conversation.
+  Right arrow, End, Tab or a click fills the draft. Escape dismisses it.
+  Verify no send, extra model request, new history file or suggestion from an
+  attachment, automated message, room or credential-shaped prompt. A modified
+  arrow key, selection or IME composition must leave editing in control.
+- Pick an option on a multi-question card. Leave and reopen the same live card.
+  The selected indices return in memory. Typed text is excluded. Pressing Enter
+  on a text answer moves to a missing required question. A different request,
+  expired form or new conversation must start clean. There is no new disk or
+  cross-device storage of answers.
+- In the command allowlist, type a command saved for the current bot. Verify
+  exact provider and directory matching. A different folder, including a
+  trailing space, must show a different scope. A duplicate save is disabled.
+  The preview uses the displayed rules and the server's equality predicate.
+  It runs no command and makes no permission changes. An entire tool call may
+  still require other checks at execution time.
+
+Additional behavior references under the same Hermes attribution are
+[prompt history](https://github.com/NousResearch/hermes-agent/blob/b75a06d8ae6be0285858e741ccbdb9eb6242167e/apps/desktop/src/app/chat/composer/prompt-history.ts),
+[batched clarifications](https://github.com/NousResearch/hermes-agent/blob/b75a06d8ae6be0285858e741ccbdb9eb6242167e/approval/clarify_batch.py)
+and [approval testing](https://github.com/NousResearch/hermes-agent/blob/b75a06d8ae6be0285858e741ccbdb9eb6242167e/hermes_cli/approvals_test.py).

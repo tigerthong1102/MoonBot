@@ -366,6 +366,17 @@ class CompanionClient(
         makeRequest("GET", "/api/tts/voices"),
     ).voices
 
+    suspend fun reportOffers(botId: String): List<BusinessReportOffer> {
+        require(botId.isNotBlank() && token?.startsWith("sb_mobile_") != true)
+        return send<ReportOffersResponse>(makeRequest("GET", "/api/routines", query = listOf("reportBot" to botId)))
+            .offers.filter { it.access != null }
+    }
+
+    suspend fun saveReport(draft: BusinessReportDraft): Routine {
+        require(token?.startsWith("sb_mobile_") != true)
+        return send<RoutineResponse>(makeRequest("POST", "/api/routines", body = draft.body())).routine
+    }
+
     suspend fun routines(): RoutinesResponse = send(makeRequest("GET", "/api/routines"))
 
     suspend fun overview(botId: String): BotOverview =
@@ -1047,6 +1058,28 @@ class CompanionClient(
         }
         val result = send<JsonObject>(makeRequest("POST", "/api/discovery", body = body))
         require(result["ok"] == JsonPrimitive(true))
+    }
+
+    data class InvitationProfile(val sender: String, val code: String?)
+
+    suspend fun invitationProfile(locale: String): InvitationProfile {
+        require(token?.startsWith("sb_mobile_") == true)
+        val result = send<JsonObject>(makeRequest("GET", "/api/friend-invites")
+            .newBuilder().header("X-StartupBot-Invite-Locale", locale).build())
+        val email = (result.getValue("sender") as JsonPrimitive).also { require(it.isString) }.content
+        val code = (result["code"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        return InvitationProfile(email, code)
+    }
+
+    suspend fun inviteFriend(sender: String, email: String, language: String) {
+        require(token?.startsWith("sb_mobile_") == true)
+        val body = buildJsonObject {
+            put("sender", sender)
+            put("email", email)
+            put("lang", language)
+        }
+        val result = send<JsonObject>(makeRequest("POST", "/api/friend-invites", body = body))
+        require(result["accepted"] == JsonPrimitive(true))
     }
 
     suspend fun accountUsage(account: String): AccountUsage {

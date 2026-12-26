@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 package com.openmausbot.companion.ui
 
 import android.content.Context
@@ -66,7 +67,20 @@ internal class RoutineFormatting(
                 val start = context.getString(R.string.ui_interval_from, date(anchor.toDouble()))
                 return "${cadence(minutes)} · $start"
             }
-            RoutineSchedule.Kind.UNKNOWN -> return context.getString(R.string.ui_newer_schedule)
+            RoutineSchedule.Kind.UNKNOWN -> {
+                val fallback = context.getString(R.string.ui_newer_schedule)
+                val parts = schedule.expression?.split(" ") ?: return fallback
+                if (parts.size != 5 || parts[2] != "*" || parts[3] != "*") return fallback
+                val zoneId = schedule.timeZone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: return fallback
+                val days = when (parts[4]) {
+                    "*" -> (0..6).toList()
+                    "1-5" -> (1..5).toList()
+                    "0,6" -> listOf(0, 6)
+                    else -> return fallback
+                }
+                val time = runCatching { LocalTime.of(parts[1].toInt(), parts[0].toInt()) }.getOrNull() ?: return fallback
+                return scheduleSummary(RoutineSchedule.daily(time.toString(), days)) + " · " + zoneId.id
+            }
             RoutineSchedule.Kind.DAILY -> Unit
         }
         val days = schedule.weekdays.orEmpty().toSet()

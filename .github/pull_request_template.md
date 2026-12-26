@@ -18,6 +18,7 @@ big changes should have an issue agreeing on the approach before code.
 ## Checklist
 
 - [ ] `pnpm typecheck` and `pnpm test` pass locally
+- [ ] App translations follow [the current language review policy](../docs/localization.md#language-review-policy). Native-speaker approval is optional.
 - [ ] Server behavior changes come with tests (see CONTRIBUTING.md → Tests)
 - [ ] No `dist-server/` edits (it's build output)
 - [ ] macOS-only code is platform-gated; no `shell: true` / cmd.exe string-building

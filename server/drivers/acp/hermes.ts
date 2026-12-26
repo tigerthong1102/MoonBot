@@ -277,6 +277,26 @@ function hermesAcpModelsTimeoutMs(env: Record<string, string | undefined>): numb
     : HERMES_ACP_MODELS_DEFAULT_TIMEOUT_MS;
 }
 
+function hermesSessionModels(result: { models?: { availableModels?: unknown }; configOptions?: unknown } | null) {
+  const choices = new Map<string, { id: string; label: string; custom: true }>();
+  const add = (value: unknown, label: unknown) => {
+    if (typeof value !== "string" || !value.trim() || choices.has(value)) return;
+    choices.set(value, { id: value, label: (typeof label === "string" && label.trim()) || value, custom: true });
+  };
+  const legacy = result?.models?.availableModels;
+  if (Array.isArray(legacy)) for (const entry of legacy) add(entry?.modelId, entry?.name);
+  if (choices.size === 0 && Array.isArray(result?.configOptions)) {
+    const picker = result.configOptions.find(option => option?.id === "model" && option.type === "select");
+    if (Array.isArray(picker?.options)) {
+      for (const option of picker.options) {
+        const value = option?.value;
+        if (typeof value === "string" && !value.includes(INJECT_SEP) && hermesAcpModelId(value) === value) add(value, option.name);
+      }
+    }
+  }
+  return [...choices.values()];
+}
+
 /** Hermes advertises its whole catalog on session/new and has no `hermes models` subcommand. Security: while the bot box
  * is on, it runs in the box, as a bot's turn does, since Hermes reads its settings from a HOME a bot can write.
  * `allowEnv`: the keys the instance's own settings put in `env`. */
@@ -332,8 +352,9 @@ export async function probeHermesAcp(
     };
     let initId = 0;
     let sessionId = 0;
+    child.stdout?.setEncoding("utf8");
     child.stdout?.on("data", (chunk) => {
-      buf += String(chunk);
+      buf += chunk;
       if (Buffer.byteLength(buf) > 2 * 1024 * 1024) return done([]);
       let nl: number;
       while ((nl = buf.indexOf("\n")) >= 0) {
@@ -358,18 +379,7 @@ export async function probeHermesAcp(
         } else if (sessionId && msg?.id === sessionId) {
           compatibility.sessionOpened = typeof msg.result?.sessionId === "string" && Boolean(msg.result.sessionId);
           if (compatibility.sessionOpened) compatibility.stage = "ready";
-          const list = Array.isArray(msg.result?.models?.availableModels)
-            ? msg.result.models.availableModels
-            : [];
-          done(
-            list
-              .filter((m: any) => typeof m?.modelId === "string" && m.modelId)
-              .map((m: any) => ({
-                id: m.modelId as string,
-                label: (typeof m.name === "string" && m.name.trim()) || (m.modelId as string),
-                custom: true as const,
-              })),
-          );
+          done(hermesSessionModels(msg.result));
         }
       }
     });

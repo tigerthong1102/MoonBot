@@ -40,9 +40,13 @@ targets:
       - path: App
         excludes: ["GoogleService-Info.plist"]
       - path: ../shared/localization/ken-investment.json
+      - path: ../shared/friend-invites/invitations.json
       - path: AppShared
       - path: Shared
       - path: ../shared/discovery
+        type: folder
+        buildPhase: resources
+      - path: ../shared/business-reports
         type: folder
         buildPhase: resources
       - path: ../shared/animal-library

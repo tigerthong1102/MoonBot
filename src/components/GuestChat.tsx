@@ -2,7 +2,7 @@ import { WebCeo } from "./WebCeo";
 import providers from "../../shared/browser-providers.json";
 import { DEFAULT_BOT_NAME } from "../../shared/default-bot";
 import { BrowserDownloads } from "./BrowserDownloads";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, ChevronDown, Ellipsis, Gauge, Inbox, Mail, Menu, Plus, Search, Sparkles, UserRound, X } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { usePageLanguage, useLanguageChoice } from "@/lib/language-preference";
@@ -12,6 +12,7 @@ import { bindBrowserSession, fetchApprovedBrowserSession, serverFetch } from "@/
 import { readSessionState } from "@/lib/session";
 import { BrowserAccount, watchSession } from "./BrowserAccount";
 
+const BrowserProfileMenu = lazy(() => import("./BrowserProfileMenu"));
 const initialModel = providers.find(p => p.id === "openai")!.featuredModel!;
 const circle = "grid size-9 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-ink/10";
 function AccountDialog({ children, dismiss }: { children: ReactNode; dismiss(): void }) {
@@ -99,6 +100,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
   }, [drawer, closeDrawer]);
   const action = (label: string, icon: ReactNode, extra = "") =>
     <button type="button" title={label} aria-label={label} className={circle+" "+extra} onClick={requireAccount}>{icon}</button>;
+  const profileButton = action(t("sidebar.profile.you"), <UserRound size={16}/>, "bg-ink/[0.06]");
   const modelButton = <button type="button" onClick={requireAccount} data-guest-model={model}
     className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-[13px] text-ink-secondary shadow-sm hover:text-ink lg:min-h-9">
     <bdi dir="ltr">{model.replace(/^gpt-/, "GPT-").replace(/-astra$/, " Astra")}</bdi>
@@ -125,7 +127,10 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
         </button>
         <div className="mt-auto"><BrowserDownloads /></div>
         <div className="flex min-h-[68px] items-center justify-between gap-2 px-4 pb-[env(safe-area-inset-bottom)]">
-          {action(t("sidebar.profile.you"),<UserRound size={16}/>,"bg-ink/[0.06]")}
+          {user?.email ? <Suspense fallback={profileButton}>
+            <BrowserProfileMenu key={user.id} email={user.email} openAccount={requireAccount}
+              beforeInvite={() => { if (drawer) closeDrawer(); }} />
+          </Suspense> : profileButton}
           <button type="button" className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-hairline bg-app px-4 text-sm" onClick={requireAccount}>
             <span className="truncate">{t("sidebar.connectApps")}</span><Mail size={13} className="shrink-0 text-ink-tertiary"/>
           </button>

@@ -38,7 +38,7 @@ function NavRow({
   onClick: () => void;
 }) {
   return (
-    <BrowserToolButton hint={["automations","published-apps"].includes(id)?label:undefined}
+    <BrowserToolButton hint={id === "published-apps" ? label : undefined}
       type="button"
       data-tour={tourId}
       data-sidebar-nav={id}

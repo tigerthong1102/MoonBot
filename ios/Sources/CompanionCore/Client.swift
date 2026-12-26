@@ -1119,6 +1119,25 @@ public struct CompanionClient: Sendable {
         guard result.ok else { throw URLError(.cannotParseResponse) }
     }
 
+    public struct InvitationProfile: Decodable, Sendable {
+        public let sender: String
+        public let code: String?
+    }
+
+    public func invitationProfile(locale: String) async throws -> InvitationProfile {
+        guard token?.hasPrefix("sb_mobile_") == true else { throw APIError.badURL }
+        var request = try makeRequest("GET", "/api/friend-invites")
+        request.setValue(locale, forHTTPHeaderField: "X-StartupBot-Invite-Locale")
+        return try await send(request, as: InvitationProfile.self)
+    }
+
+    public func inviteFriend(sender: String, email: String, lang: String) async throws {
+        struct Response: Decodable { let accepted: Bool }
+        guard token?.hasPrefix("sb_mobile_") == true else { throw APIError.badURL }
+        let request = try makeRequest("POST", "/api/friend-invites", body: ["sender": sender, "email": email, "lang": lang])
+        guard try await send(request, as: Response.self).accepted else { throw URLError(.cannotParseResponse) }
+    }
+
     public func accountUsage(_ account: String) async throws -> AccountUsage {
         var request = try makeRequest("GET", "/api/account-usage")
         request.setValue("models-v1", forHTTPHeaderField: "X-StartupBot-Usage")
@@ -1576,6 +1595,18 @@ public struct CompanionClient: Sendable {
 
     public func voices() async throws -> [Voice] {
         try await send(try makeRequest("GET", "/api/tts/voices"), as: VoiceListResponse.self).voices
+    }
+
+    public func reportOffers(bot: String) async throws -> [BusinessReportOffer] {
+        guard Self.validRouteID(bot), token?.hasPrefix("sb_mobile_") != true else { throw APIError.badURL }
+        let request = try makeRequest("GET", "/api/routines", query: [URLQueryItem(name: "reportBot", value: bot)])
+        return try await send(request, as: ReportOffersResponse.self).offers.filter { $0.access != nil }
+    }
+
+    public func saveReport(_ draft: BusinessReportDraft) async throws -> Routine {
+        guard token?.hasPrefix("sb_mobile_") != true else { throw APIError.badURL }
+        let request = try makeRequest("POST", "/api/routines", body: draft.body())
+        return try await send(request, as: RoutineResponse.self).routine
     }
 
     public func routines() async throws -> (routines: [Routine], runs: [RoutineRun]) {

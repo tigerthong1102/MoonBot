@@ -122,16 +122,18 @@ it("this app's own page: the panel shows nothing, while a server's row has the s
   expect(lendComputer.set).toHaveBeenCalledWith("vps", true);
 });
 
-it("the add form: off by default, and its switch tells main what to do once that server is paired", async () => {
-  await show(createElement(AddFormLendSwitch, { address: "https://maus.example.com" }));
+it("the add form keeps the choice local until the server is submitted", async () => {
+  const onChange = vi.fn();
+  await show(createElement(AddFormLendSwitch, { on: false, onChange, disabled: false }));
   expect(host.textContent).toContain("Let its bots use this computer");
   expect(host.textContent).toContain("Only for a server that’s yours alone.");
   expect(toggle()?.getAttribute("aria-checked")).toBe("false");
-  expect(lendComputer.wish).toHaveBeenLastCalledWith("https://maus.example.com", false);
+  expect(lendComputer.wish).not.toHaveBeenCalled();
   await click(toggle());
-  expect(lendComputer.wish).toHaveBeenLastCalledWith("https://maus.example.com", true);
+  expect(onChange).toHaveBeenCalledWith(true);
+  expect(lendComputer.wish).not.toHaveBeenCalled();
   await act(async () => root!.unmount()); root = null;
   Object.assign(window, { ogb: { lendComputer: { ...lendComputer, wish: undefined } } });
-  await show(createElement(AddFormLendSwitch, { address: "https://maus.example.com" }));
+  await show(createElement(AddFormLendSwitch, { on: false, onChange, disabled: false }));
   expect(host.textContent, "a server's own page has no add form switch").toBe("");
 });

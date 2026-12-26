@@ -12278,18 +12278,18 @@ ROUTES.push(createLiveRoutes({
 }));
 ROUTES.push(
   createRoutineRoutes({
-    routines: () => routines!,
-    visibleFor: (auth) => visibleTo(viewerFor(auth)),
-    hiddenRoutineTarget,
-    teamRoutines,
-    standIns: () => store.standIns,
+    routines: () => routines!, visibleFor: (auth) => visibleTo(viewerFor(auth)),
+    hiddenRoutineTarget, teamRoutines, standIns: () => store.standIns,
     ownHomeOwner: (auth) => ownHome.owner(auth),
-    routineLending,
-    routineModelChecks,
-    withRoutineWriter,
-    actorKey,
-    cloudHome: Boolean(CLOUD_HOME),
-    cloudTeam: Boolean(CLOUD_TEAM),
+    businessOffers: {
+      inventory: () => composio.connectedServicesInventory(cfg),
+      bot: (id) => {
+        const bot = store.bot(id);
+        return bot ? { driverKind: registry.get(bot.modelSelection.instanceId)?.driverKind, composio: bot.composio, connectorScopes: bot.connectorScopes } : undefined;
+      },
+    },
+    routineLending, routineModelChecks, withRoutineWriter, actorKey,
+    cloudHome: Boolean(CLOUD_HOME), cloudTeam: Boolean(CLOUD_TEAM),
     cloudOwnerKey: CLOUD_OWNER_KEY,
     cloudOutsideKey: CLOUD_OUTSIDE_KEY,
     cloudNobodyKey: CLOUD_NOBODY_KEY,
@@ -12615,7 +12615,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       return json(res, 200, { ok: true });
     }
     if (method === "GET" && path === "/api/auth/sessions") {
-      return json(res, 200, { sessions: sessions.list(sessionPersonName), current: auth.kind === "session" ? auth.session.id : null });
+      return json(res, 200, { sessions: sessions.list(sessionPersonName), current: auth.kind === "session" ? auth.session.id : null, ...sessions.pairingResult(url.searchParams.get("pairing")) });
     }
     m = path.match(/^\/api\/auth\/sessions\/([\w-]+)$/);
     if (m && method === "DELETE") {

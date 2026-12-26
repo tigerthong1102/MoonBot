@@ -1,0 +1,15 @@
+.business-report-form [data-select-trigger] {
+  position: relative;
+  width: 100%;
+}
+
+.business-report-form [data-select-trigger] > span,
+.business-report-form .ui-button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.business-report-form [data-select-native] {
+  position: absolute;
+  inset: 0;
+}

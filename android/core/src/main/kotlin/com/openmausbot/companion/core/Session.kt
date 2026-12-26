@@ -116,6 +116,7 @@ class Session(
     val pairingRequested: StateFlow<Boolean> = _pairingRequested.asStateFlow()
 
     private var registry = ConnectionRegistry()
+    val questionSelections = QuestionSelections()
     class QuestionConsent(
         val epoch: Long, val profile: CompanionClient.UpdateProfile, val match: (String) -> String?,
     )
@@ -126,6 +127,7 @@ class Session(
         set(value) {
             if (field !== value) {
                 field = value
+                questionSelections.clear()
                 _clientEpoch.value++
             }
         }
@@ -2047,6 +2049,14 @@ class Session(
     suspend fun loadAllConnectorStatuses(): ConnectorStatuses? = requestCurrent { it.allConnectorStatuses() }
 
     suspend fun authorizeConnector(slug: String, alias: String?): URI? = requestCurrent { it.authorizeConnector(slug, alias) }
+
+    suspend fun reportOffers(botId: String, epoch: Long): List<BusinessReportOffer> =
+        requestCurrent(quietly = true) { if (clientEpoch.value == epoch) it.reportOffers(botId) else emptyList() } ?: emptyList()
+
+    suspend fun saveReport(draft: BusinessReportDraft, epoch: Long): Boolean = requestCurrent(quietly = true) {
+        if (clientEpoch.value != epoch) false
+        else it.saveReport(draft).let { report -> report.botId == draft.botId && !report.enabled }
+    } == true
 
     suspend fun loadRoutines(): RoutinesResponse = requestCurrent { it.routines() } ?: RoutinesResponse(emptyList(), emptyList())
 

@@ -2543,6 +2543,7 @@ struct CardView: View {
 
     var body: some View {
         if let card = message.card {
+            let key = QuestionSelections.Key(revision: session.clientRevision, thread: chat.threadId, message: message.id, at: message.at)
             VStack(alignment: .leading, spacing: 10) {
                 if card.isPending {
                     Label("\(chat.name) is waiting on you", systemImage: "hand.raised.fill")
@@ -2626,7 +2627,7 @@ struct CardView: View {
 
                 if card.isPending {
                     if let request = card.questionRequest {
-                        StructuredQuestionCardView(chat: chat, card: card, request: request)
+                        StructuredQuestionCardView(chat: chat, card: card, request: request, key: key)
                     } else if !card.isPermission && !session.allowsAI {
                         let revision = session.clientRevision
                         ProductPrivacyCopy.disclosure
@@ -2708,6 +2709,9 @@ struct CardView: View {
                         .font(CompanionType.content)
                         .foregroundStyle(Color.secondary)
                 }
+            }
+            .onChange(of: card.isPending && card.questionRequest != nil, initial: true) {
+                if !card.isPending || card.questionRequest == nil { session.questionSelections.clear(key) }
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)

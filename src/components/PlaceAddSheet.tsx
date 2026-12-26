@@ -2,11 +2,11 @@
 // ＋ at the end of the rail: one sheet of choices. A new workspace on this computer (named here, then main opens it), a new
 // organization on the Team plan the person pays for (when they run one), buy a Cloud (the buying sheet: another Cloud right
 // here, or the first one on this computer's own sheet), or connect to another computer of the person's own.
-import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Building2, Check, CircleAlert, Cloud, Copy, Laptop, Loader2, Server, UserRound, X } from "lucide-react";
 import type { CloudSwatch } from "../../electron/cloud-list.mjs";
 import type { RailAddChoices, RailPlace } from "../../electron/cloud-rail.mjs";
-import { EXAMPLE_ADDRESS, parseServerInput } from "../../electron/server-address.mjs";
+import { EXAMPLE_ADDRESS, pairingPageUrl, parseServerInput } from "../../electron/server-address.mjs";
 import { CONNECT_PROBLEM_KEYS, type ServerProbe, type ServerProbeProblem } from "../../electron/server-probe.mjs";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
@@ -17,6 +17,7 @@ import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { computerName, createLocal, placeInitials, suggestedLocalName } from "@/lib/places";
+import { randomUuid } from "@/lib/random-uuid";
 import { lazyScreen } from "./lazy-screens";
 import { BackLink, FIELD, Heading, PRIMARY_WIDE } from "./cloud-buy/parts";
 import { Layer, useIsTopLayer } from "./Layer";
@@ -36,15 +37,15 @@ function CommandLine({ command, inline = false }: { command: string; inline?: bo
   const { state, copy } = useCopyFeedback(command);
   if (inline) {
     return <span className="flex min-w-0 items-center gap-2 rounded-lg bg-ink/[0.05] py-1 ps-3 pe-1">
-      <code className="min-w-0 flex-1 py-1.5 font-mono text-[12px] leading-4 text-ink">{command}</code>
-      <button type="button" onClick={copy} aria-label={t(state === "copied" ? "connect.copied" : "connect.copy")} title={t("connect.copy")} className="ui-icon-button shrink-0">
+      <code dir="ltr" className="min-w-0 flex-1 py-1.5 font-mono text-[12px] leading-4 text-ink">{command}</code>
+      <button type="button" onClick={copy} aria-label={t(state === "copied" ? "connect.copied" : "connect.copy")} title={t("connect.copy")} className="ui-icon-button shrink-0 max-sm:min-h-11 max-sm:min-w-11">
         {state === "copied" ? <Check size={14} aria-hidden="true" className="text-success" /> : <Copy size={14} aria-hidden="true" />}
       </button>
     </span>;
   }
-  return <span className="flex items-center gap-2">
-    <code className="min-w-0 truncate rounded-md bg-inset px-2 py-1 font-mono text-[12px] text-ink">{command}</code>
-    <button type="button" onClick={copy} className="text-[12px] font-medium text-accent-text hover:underline">{t(state === "copied" ? "connect.copied" : "connect.copy")}</button>
+  return <span className="flex flex-wrap items-center gap-2">
+    <code dir="ltr" className="min-w-0 max-w-full whitespace-normal rounded-md bg-inset px-2 py-1 font-mono text-[12px] text-ink">{command}</code>
+    <button type="button" onClick={copy} className="max-w-full text-start text-[12px] font-medium text-accent-text hover:underline max-sm:min-h-11 max-sm:min-w-11">{t(state === "copied" ? "connect.copied" : "connect.copy")}</button>
   </span>;
 }
 
@@ -64,11 +65,25 @@ const CODE_PROBLEMS: ReadonlySet<string> = new Set(["emailCode", "oldCode", "scr
 
 const TRANSPORT_KEY = { https: "connect.found.https", tailscale: "connect.found.tailscale", "private-http": "connect.found.privateHttp", loopback: "connect.found.loopback" } as const;
 
+function pairingText(message: string, fields: Record<string, string>) {
+  return <span className="min-w-0 [overflow-wrap:anywhere]">
+    {message.split(/(\{(?:name|found|version)\})/u).map((part, index) =>
+      index % 2 === 0 ? part : <bdi key={part}>{fields[part.slice(1, -1)]}</bdi>
+    )}
+  </span>;
+}
+
+export function PairAgainTitle({ name }: { name: string }) {
+  return pairingText(t("servers.pairAgainTitle"), { name });
+}
+
 /** Connect to another computer: a link, or an address with the pairing code typed apart (a code pasted alone is moved to its
  * field). Main looks the address up as the person types and connects only to the server it found, opening that server's
  * own /pair page with the code. `connect`: a server of theirs that signed in with their account, not connected yet. */
-export function OwnServerLink({ onBack, onConnected, connect = null, start = null, inline = false, aside = null, expect = null, excludeAddresses = [] }: { onBack: (() => void) | null; onConnected: () => void; connect?: { name: string } | null;
-  start?: { address: string; locked: boolean; title: string } | null;
+export function OwnServerLink({ onBack, onConnected, onSavedOrigin, connect = null, start = null, inline = false, aside = null, expect = null, excludeAddresses = [] }: { onBack: (() => void) | null; onConnected: () => void; connect?: { name: string } | null;
+  start?: { address: string; locked: boolean; title?: string } | null;
+  /** Inline Devices view may confirm only a successful submission to this origin. */
+  onSavedOrigin?: (origin: string | null) => void;
   /** In a page that gives it its own heading (Settings → Devices): no sheet padding, heading or other-computer hint. */
   inline?: boolean;
   /** Beside Connect: the page's own way out (Cancel). */
@@ -80,10 +95,20 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
   const [address, setAddress] = useState(start?.address ?? "");
   const [code, setCode] = useState("");
   const [movedCode, setMovedCode] = useState(false);
-  const [probe, setProbe] = useState<ServerProbe | null>(null);
+  const [lendOrigin, setLendOrigin] = useState<string | null>(null);
+  const [checked, setChecked] = useState<{ address: string; code: string; result: ServerProbe } | null>(null);
+  const probe = checked?.address === address.trim() ? checked.result : null;
   const [probing, setProbing] = useState(false);
   const [asks, setAsks] = useState(0);
   const problemLine = useRef<HTMLParagraphElement>(null);
+  // A second submit can arrive before React commits the disabled button.
+  const submitting = useRef(false);
+  const active = useRef(true);
+  const withdraw = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; withdraw.current?.(); };
+  }, []);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [failureKind, setFailureKind] = useState<string | null>(null);
@@ -95,20 +120,32 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
   const linkHasCode = parsed.ok && !code.trim() && (parsed.code !== null || parsed.credential !== null);
   const codeAsked = movedCode || (address.trim() !== "" && !linkHasCode && !(parsed.ok === false && parsed.problem === "codeOnly"));
   useEffect(() => {
-    if (!canProbe || !address.trim()) { setProbe(null); setProbing(false); return; }
+    if (!canProbe || !address.trim()) { setChecked(null); setProbing(false); return; }
     let current = true;
     setProbing(true);
     const timer = window.setTimeout(() => {
+      const accept = (result: ServerProbe) => {
+        if (!current) return;
+        setChecked({ address: address.trim(), code, result });
+        if (result.outcome === "found") setMovedCode(false);
+        setLendOrigin((origin) => result.outcome === "found" && result.origin === origin ? origin : null);
+      };
       void workspaces!.probe!(address, code)
-        .then((found) => { if (current) setProbe(found); })
-        .catch(() => { if (current) setProbe({ outcome: "problem", problem: "unreachable", host: hostOf(address, code) }); })
+        .then(accept)
+        .catch(() => accept({ outcome: "problem", problem: "unreachable", host: hostOf(address, code) }))
         .finally(() => { if (current) setProbing(false); });
     }, 400);
     return () => { current = false; window.clearTimeout(timer); };
   }, [address, code, canProbe, workspaces, asks]);
   const typeAddress = (value: string, pasted: boolean) => {
+    onSavedOrigin?.(null);
     setFailure(null); setFailureKind(null);
     const read = parseServerInput(value);
+    if (value.trim() !== address.trim()) {
+      setChecked(null);
+      setLendOrigin(null);
+      if (!movedCode) setCode("");
+    }
     if (!read.ok && read.problem === "codeOnly" && read.code) {
       setCode(read.code);
       setAddress("");
@@ -119,14 +156,39 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     if (pasted && read.ok && read.code === null && read.credential === null) window.setTimeout(() => codeField.current?.focus(), 0);
   };
   const found = probe?.outcome === "found" ? probe : null;
+  const ready = Boolean(address.trim()) && !busy && (!canProbe || (found && checked?.code === code));
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!address.trim() || busy || (canProbe && !found)) return;
-    track("rail_add", { step: "link" });
-    setBusy(true);
-    setFailure(null); setFailureKind(null);
+    if (!ready || submitting.current) return;
+    const wish = window.ogb?.lendComputer?.wish;
+    const target = !start?.locked && found?.origin;
+    const attempt = target && lendOrigin === target ? randomUuid() : undefined;
+    const input = found?.origin && parsed.ok && parsed.candidates.length > 1
+      ? pairingPageUrl(found.origin, code.trim() ? null : parsed.code ?? parsed.credential)
+      : address.trim();
+    let connected = false;
+    submitting.current = true;
     try {
-      const result = await workspaces?.add?.("link", address.trim(), code.trim());
+      onSavedOrigin?.(null);
+      setBusy(true);
+      setFailure(null); setFailureKind(null);
+      track("rail_add", { step: "link" });
+      if (target && wish) {
+        if (attempt && workspaces?.cancelAdd) await wish(target, true, attempt, true);
+        else if (attempt) await wish(target, true, attempt);
+        else await wish(target, false).catch(() => {});
+      }
+      // Leaving while the scoped wish was pending must not open a server after the form has closed.
+      if (!active.current) return;
+      const cancel = workspaces?.cancelAdd;
+      const request = cancel ? (attempt ?? randomUuid()) : null;
+      if (cancel && request) withdraw.current = () => { void cancel(request).catch(() => {}); };
+      const result = request
+        ? await workspaces?.add?.("link", input, code.trim(), request)
+        : await workspaces?.add?.("link", input, code.trim());
+      connected = typeof result === "object" ? result?.outcome === "connected" : result === true;
+      if (!active.current) return;
+      if (connected) onSavedOrigin?.(found?.origin ?? (parsed.ok && parsed.candidates.length === 1 ? parsed.candidates[0]! : null));
       if (result && typeof result === "object") {
         if (result.outcome === "connected") onConnected();
         else if (result.outcome === "problem") { setFailure(problemText(result.problem, result.host)); setFailureKind(result.problem); }
@@ -134,7 +196,13 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     } catch (error) {
       setFailure(error instanceof Error && error.message ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : problemText("notAnAddress"));
     } finally {
-      setBusy(false);
+      withdraw.current = null;
+      try {
+        if (!connected && target && wish && attempt) await wish(target, false, attempt).catch(() => {});
+      } finally {
+        submitting.current = false;
+        setBusy(false);
+      }
     }
   };
   const problemKind = failureKind ?? (probe?.outcome === "problem" && probe.problem !== "empty" ? probe.problem : null);
@@ -144,17 +212,19 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
   const showCode = inline ? movedCode || (codeAsked && (!canProbe || Boolean(found))) || (codeAsked && CODE_PROBLEMS.has(problemKind ?? "")) : codeAsked;
   const codeProblem = inline && showCode && CODE_PROBLEMS.has(problemKind ?? "");
   const problemId = useId();
+  const exampleId = useId();
   useEffect(() => { if (shownProblem && inline) problemLine.current?.scrollIntoView?.({ block: "nearest" }); }, [shownProblem, inline]);
   const codeOnlyHint = movedCode && !address.trim();
   return <form data-place-add={connect ? "connect-server" : "own-server"} onSubmit={(event) => void submit(event)} className={cn("flex flex-col gap-4", !inline && "px-[30px] pb-[26px] pt-7")}>
     {onBack && <div><BackLink label={t("rail.back")} onClick={onBack} /></div>}
-    {!inline && <Heading title={connect ? t("rail.connectTitle", { name: connect.name }) : start?.title ?? t("connect.otherTitle")} sub={t(connect ? "connect.signedInLede" : "connect.lede")} />}
+    {!inline && <Heading title={connect ? pairingText(t("rail.connectTitle"), { name: connect.name }) : expect && start?.locked ? <PairAgainTitle name={expect} /> : start?.title ?? t("connect.otherTitle")} sub={t(connect ? "connect.signedInLede" : "connect.lede")} />}
     <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink">{t("connect.address")}
-      <input data-autofocus={start?.locked ? undefined : true} data-own-server-link value={address} disabled={busy} readOnly={start?.locked === true} onChange={(event) => { if (!start?.locked) typeAddress(event.target.value, (event.nativeEvent as InputEvent).inputType === "insertFromPaste"); }}
-        placeholder={t("connect.addressPlaceholder")} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} aria-invalid={(Boolean(shownProblem) && !codeProblem) || undefined}
-        aria-describedby={inline && shownProblem && !codeProblem ? problemId : undefined}
-        className={inline ? cn(SETTINGS_INPUT, "font-normal") : "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] font-normal text-ink outline-none focus:border-accent/50"} />
+      <input data-autofocus={start?.locked ? undefined : true} data-own-server-link dir="ltr" value={address} disabled={busy} readOnly={start?.locked === true} onChange={(event) => { if (!start?.locked) typeAddress(event.target.value, (event.nativeEvent as InputEvent).inputType === "insertFromPaste"); }}
+        autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} aria-invalid={(Boolean(shownProblem) && !codeProblem) || undefined}
+        aria-describedby={inline && shownProblem && !codeProblem ? problemId : start?.locked ? undefined : exampleId}
+        className={inline ? cn(SETTINGS_INPUT, "font-normal max-sm:min-h-11") : "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] font-normal text-ink outline-none focus:border-accent/50 max-sm:min-h-11"} />
     </label>
+    {!start?.locked && <p id={exampleId} data-connect-example="" className="-mt-2 text-[12px] leading-4 text-ink-secondary [overflow-wrap:anywhere]">{t("connect.addressPlaceholder")}</p>}
     {!start?.locked && peers.length > 0 && <div data-tailscale-peers="" className="-mt-2 flex flex-col gap-1.5">
       <span className="text-[12px] text-ink-secondary">{t("connect.tailscalePeersLabel")}</span>
       <div className="flex flex-wrap gap-1.5">{peers.map((peer) => {
@@ -163,14 +233,14 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
           onClick={() => {
             typeAddress(peer.address, false);
             if (peer.found) {
-              setProbe(peer.found);
+              setChecked({ address: peer.address.trim(), code: "", result: peer.found });
               window.setTimeout(() => codeField.current?.focus(), 0);
             }
           }}
-          className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] transition-colors duration-[120ms] motion-reduce:transition-none",
+          className={cn("inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] transition-colors max-sm:min-h-11 max-sm:min-w-11 duration-[120ms] motion-reduce:transition-none",
             selected ? "border-accent/60 bg-accent/10 text-ink" : "border-hairline/40 bg-inset text-ink-secondary hover:border-hairline/70 hover:text-ink")}>
           {peer.found && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />}
-          <span>{peer.found?.label ?? peer.hostName}</span>
+          <bdi className="min-w-0 [overflow-wrap:anywhere]">{peer.found?.label ?? peer.hostName}</bdi>
           {peer.probing && <Loader2 size={11} aria-hidden="true" className="shrink-0 motion-safe:animate-spin text-ink-tertiary" />}
         </button>;
       })}</div>
@@ -181,27 +251,29 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     {!connect && !start && !inline && <p data-connect-other-computer className="text-[12px] leading-4 text-ink-secondary">{t("connect.otherComputerDevices", { app: productName() })}</p>}
     {codeOnlyHint && <p data-connect-hint className="text-[13px] text-ink-secondary">{t("connect.addAddress", { example: EXAMPLE_ADDRESS })}</p>}
     {found && <p data-connect-found className={cn("text-[13px] text-ink-secondary", inline && "flex items-center gap-1.5")}>
-      {inline ? <Check size={14} aria-hidden="true" className="shrink-0 text-success" /> : "✓"} {found.version ? t("connect.found", { name: found.label, version: found.version }) : found.label}{!inline && <> · {t(TRANSPORT_KEY[found.transport])}</>}
+      {inline ? <Check size={14} aria-hidden="true" className="shrink-0 text-success" /> : "✓"} {found.version
+        ? pairingText(t("connect.found"), { name: found.label, version: found.version })
+        : <bdi className="min-w-0 [overflow-wrap:anywhere]">{found.label}</bdi>}{!inline && <> · {t(TRANSPORT_KEY[found.transport])}</>}
     </p>}
     {showCode && <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink">{t("connect.code")}
-      <input ref={codeField} data-autofocus={start?.locked ? true : undefined} data-own-server-code value={code} disabled={busy} onChange={(event) => { setCode(event.target.value); setFailure(null); setFailureKind(null); }}
+      <input ref={codeField} data-autofocus={start?.locked ? true : undefined} data-own-server-code dir={inline && !code ? undefined : "ltr"} value={code} disabled={busy} onChange={(event) => { onSavedOrigin?.(null); setCode(event.target.value); setFailure(null); setFailureKind(null); }}
         aria-invalid={codeProblem || undefined} aria-describedby={codeProblem ? problemId : undefined}
         placeholder={inline ? t("connect.codeFromServer") : "7KQ2-M9XD-H4TP"} autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false}
-        className={inline ? cn(SETTINGS_INPUT, "font-mono font-normal placeholder:font-sans") : "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 font-mono text-[14px] font-normal text-ink outline-none focus:border-accent/50"} />
+        className={inline ? cn(SETTINGS_INPUT, "font-mono font-normal placeholder:font-sans placeholder:text-ink/80 max-sm:min-h-11") : "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 font-mono text-[14px] font-normal text-ink outline-none placeholder:text-ink/80 focus:border-accent/50 max-sm:min-h-11"} />
       {codeProblem && <span ref={problemLine} id={problemId} role="alert" data-connect-problem="code" className="text-[13px] font-normal leading-[18px] text-danger">{shownProblem}</span>}
-      <span className="flex flex-col gap-1 text-[12px] font-normal text-ink-secondary">{t("connect.noCode")}<CommandLine command={PAIR_COMMAND} inline={inline} /></span>
     </label>}
+    {showCode && <div className="-mt-2 flex flex-col gap-1 text-[12px] font-normal text-ink-secondary">{t("connect.noCode")}<CommandLine command={PAIR_COMMAND} inline={inline} /></div>}
     {/* The question after pairing lives here: on, a server of the person's own may use this computer once paired. */}
-    {!start?.locked && address.trim() && (!inline || !canProbe || found) && <AddFormLendSwitch address={address} />}
+    {!start?.locked && found?.origin && <AddFormLendSwitch on={lendOrigin === found.origin} disabled={busy} onChange={(on) => setLendOrigin(on ? found.origin : null)} />}
     {shownProblem && !inline && <p role="alert" data-connect-problem className="text-[13px] text-danger">{shownProblem}</p>}
     {canProbe && probing && !found && !shownProblem && <p data-connect-checking className="inline-flex items-center gap-1.5 text-[13px] text-ink-secondary">
       <Loader2 size={13} className="animate-spin" aria-hidden="true" />{t("connect.checking")}
     </p>}
     {found && expect && nameKey(found.label) !== nameKey(expect) && <p data-connect-other-server="" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-ink">
-      <CircleAlert size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{t("servers.pairAgainOther", { found: found.label, name: expect })}
+      <CircleAlert size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{pairingText(t("servers.pairAgainOther"), { found: found.label, name: expect })}
     </p>}
-    <div className="flex flex-wrap items-center gap-2"><button type="submit" data-own-server-connect disabled={busy || !address.trim() || (canProbe && !found)} className="ui-button ui-button-primary inline-flex items-center gap-2">
-      {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}{found ? t("connect.to", { name: found.label }) : t("rail.connect")}
+    <div className="flex flex-wrap items-center gap-2"><button type="submit" data-own-server-connect disabled={!ready} className="ui-button ui-button-primary inline-flex max-w-full items-center gap-2 whitespace-normal [overflow-wrap:anywhere] max-sm:min-h-11 max-sm:min-w-11">
+      {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}{found ? pairingText(t("connect.to"), { name: found.label }) : t("rail.connect")}
     </button>{aside}</div>
   </form>;
 }

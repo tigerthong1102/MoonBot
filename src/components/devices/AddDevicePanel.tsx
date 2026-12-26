@@ -200,10 +200,14 @@ export function AddDevicePanel(props: AddDeviceProps) {
   // The devices there before this step, read once every source has answered: one that joins after is the new one.
   const [known, setKnown] = useState<ReadonlySet<string> | null>(() => (props.loaded ? new Set(devices.map((device) => device.id)) : null));
   useEffect(() => { if (props.loaded && !known) setKnown(new Set(devices.map((device) => device.id))); }, [props.loaded, known, devices]);
+  const [pairedSession, setPairedSession] = useState<string | null>(null);
+  const [savedOrigin, setSavedOrigin] = useState<string | null>(null);
+  const resetConfirmation = () => { setPairedSession(null); setSavedOrigin(null); };
+  const paired = (id: string | null) => { setPairedSession(id); if (id) onConnected(); };
   const heading = useRef<HTMLDivElement>(null);
   const left = useRef<AddKind | null>(null);
   const keys = useRef(props.viaKeys ?? false);
-  const choose = (next: AddKind) => { keys.current = lastInputWasKeys(); setKind(next); };
+  const choose = (next: AddKind) => { keys.current = lastInputWasKeys(); if (next !== kind) resetConfirmation(); setKind(next); };
 
   useEffect(() => {
     const panel = heading.current?.parentElement;
@@ -214,14 +218,21 @@ export function AddDevicePanel(props: AddDeviceProps) {
   }, [kind]);
 
   const back = () => {
+    resetConfirmation();
     if (kind && !start) { left.current = kind; setKind(null); return; }
     onBack();
   };
   const backTo = kind && !start ? t("devicesPage.add") : t("settings.page.devices");
   const [serverByHand, setServerByHand] = useState(false);
-  const joined = kind && known && (kind !== "server" || serverByHand || !window.ogb?.serverInstall)
-    ? devices.find((device) => !known.has(device.id) && GROUP_OF[kind](device))
-    : undefined;
+  // The inventory also changes for unrelated logins. Only the active code can identify a paired device.
+  const usingCode = (kind === "computer" && !cloud && (!canConnectServer || computerDir === "share")) || (kind === "phone" && !phoneSteps);
+  const savingPlace = canConnectServer && ((kind === "computer" && !cloud && computerDir === "connect") || kind === "server");
+  const joined = devices.find((device) => {
+    if (usingCode) return device.sources.some((source) => source.type === "session" && source.id === pairedSession);
+    if (!kind || (kind === "server" && !serverByHand && window.ogb?.serverInstall)) return false;
+    if (savingPlace) return savedOrigin !== null && device.address === savedOrigin && device.sources.some((source) => source.type === "place");
+    return known && !known.has(device.id) && GROUP_OF[kind](device);
+  });
   const shared = network?.state === "ready" && network.shared;
   const networkReady = Boolean(shared && tailnetAddress);
   const stepAction: NetworkAction | null = shared && !tailnetAddress ? (onCheck ? { label: t("remote.checkAgain"), run: onCheck, busy: checking } : null) : networkAction;
@@ -271,7 +282,7 @@ export function AddDevicePanel(props: AddDeviceProps) {
       {kind && (
         <div data-add-card="" className={CARD}>
           {joined ? <Connected device={joined} onDone={(id) => onBack(id)} /> : <>
-            {kind === "phone" && (phoneSteps ?? <PairCodePanel kind="phone" address={null} onConnected={onConnected} cloudHome={cloud} advanced={props.advanced} />)}
+            {kind === "phone" && (phoneSteps ?? <PairCodePanel kind="phone" address={null} onConnected={paired} cloudHome={cloud} advanced={props.advanced} />)}
             {kind === "computer" && (cloud
               ? <p className={BODY}>{t("devicesPage.addFlow.computerCloud", { app: productName() })}</p>
               : <div className="flex flex-col gap-4">
@@ -281,7 +292,7 @@ export function AddDevicePanel(props: AddDeviceProps) {
                     label={t("devicesPage.addFlow.computerModeLabel")}
                     attr="data-add-computer-mode"
                     value={computerDir}
-                    onChange={setComputerDir}
+                    onChange={(next) => { if (next !== computerDir) resetConfirmation(); setComputerDir(next); }}
                     options={[
                       { value: "connect", label: t("devicesPage.addFlow.computerConnect") },
                       { value: "share", label: t("devicesPage.addFlow.computerShare") },
@@ -289,7 +300,7 @@ export function AddDevicePanel(props: AddDeviceProps) {
                   />
                 )}
                 {canConnectServer && computerDir === "connect" ? (
-                  <OwnServerLink inline onBack={null} onConnected={onConnected} excludeAddresses={savedAddresses} />
+                  <OwnServerLink inline onBack={null} onConnected={onConnected} onSavedOrigin={setSavedOrigin} excludeAddresses={savedAddresses} />
                 ) : (
                   <Steps>
                     {here && network && <Step n={1} title={t("devicesPage.addFlow.networkFirst")} state={networkReady ? "done" : "now"}>
@@ -306,19 +317,19 @@ export function AddDevicePanel(props: AddDeviceProps) {
                       </span>
                     </Step>
                     <Step n={here && network ? 3 : 2} title={t("devicesPage.addFlow.pasteStep")} state={!here || networkReady ? "now" : "later"}>
-                      <PairCodePanel kind="computer" address={tailnetAddress} onConnected={onConnected} />
+                      <PairCodePanel kind="computer" address={tailnetAddress} onConnected={paired} />
                     </Step>
                   </Steps>
                 )}
               </div>)}
-            {kind === "server" && <ServerSetup advanced={props.advanced === true} byHand={serverByHand} onByHand={setServerByHand}
+            {kind === "server" && <ServerSetup advanced={props.advanced === true} byHand={serverByHand} onByHand={(next) => { resetConfirmation(); setServerByHand(next); }}
               onFinished={(id) => onBack(id ? `place:${id}` : undefined)} manual={<Steps>
               <Step n={1} title={t("devicesPage.addFlow.serverRunTerminal")}>
                 <ServerCommands />
               </Step>
               <Step n={2} title={t("devicesPage.addFlow.pasteLink")}>
                 {canConnectServer
-                  ? <OwnServerLink inline onBack={null} onConnected={onConnected} excludeAddresses={savedAddresses} />
+                  ? <OwnServerLink inline onBack={null} onConnected={onConnected} onSavedOrigin={setSavedOrigin} excludeAddresses={savedAddresses} />
                   : <p className={BODY}>{t("devicesPage.addFlow.serverDesktopOther", { app: productName() })}</p>}
               </Step>
             </Steps>} />}

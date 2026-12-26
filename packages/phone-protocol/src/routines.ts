@@ -189,6 +189,8 @@ export type RoutineComputer = "local" | "vm" | "cloud" | "browser";
 export const ROUTINE_COMPUTERS: readonly RoutineComputer[] = ["local", "vm", "cloud", "browser"];
 
 export interface Routine {
+  /** Stable identity across localized copies. No account IDs or session keys. */
+  businessReport?: { template: "receivables" | "invoices" | "meetings"; days: 1 | 7 | 30; newThread?: true };
   twinAssignment?: { job: string; mode: "automatic" | "each-step" };
   id: string;
   name: string;

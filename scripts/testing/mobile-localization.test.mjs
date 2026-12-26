@@ -80,16 +80,21 @@ it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, 
     "devicesPage.addFlow.serverLede", "devicesPage.addFlow.cloudLede", "devicesPage.addFlow.backToChoose",
     "devicesPage.addFlow.backToList", "devicesPage.addFlow.seePlans", "devicesPage.addFlow.cloudLine",
     "devicesPage.addFlow.cloudLeaves", "rail.localRemoveFailed", "update.banner.finishInTerminal");
-  keys.push("settings.search", "chat.find.noResults", ...Object.keys(english).filter(key =>
+  keys.push("devices.computers.address", "devices.computers.pairButton", "devices.computers.pairLine", "devices.computers.pairTitle",
+    "devices.computers.typeCodeOther", ...Object.keys(english).filter(key => /^connect\.(?!tailscale|found\.tailscale)/.test(key)));
+  keys.push("rail.connect", "rail.connectTitle", "native.menu.connectOther", "native.dialog.connectFailed.detailOther", "settings.search", "chat.find.noResults", ...Object.keys(english).filter(key =>
     key.startsWith("settings.language.") || key.startsWith("settings.simple.language.")));
   const aliases = Object.values(sharedKeys);
   expect(aliases).toContain("native.accountChat.deviceLogin");
   for (const row of registry.filter(item => item.shipping)) {
     const current = readPack(row.id);
+    expect(current["native.menu.connectOther"], row.id).toBe(current["connect.otherTitle"] + "…");
+    expect(current["native.dialog.connectFailed.detailOther"], row.id).toContain(current["connect.otherTitle"]);
     const missing = [...keys, ...aliases].filter(key => !current[key]?.trim());
     expect(missing, row.id).toEqual([]);
     expect(mobileCatalog(row.tag).messages.nextTime, row.id).toBe(current["mobileChat.nextTime"]);
     for (const [message, control] of [
+      ["connect.otherComputerDevices", "devicesPage.addFlow.computerShare"],
       ["native.screen.allowMac", "mcp.turnOn"],
       ["cloudAccount.onCloudSignIn", "cloudAccount.signInAgain"],
       ["cloudAccount.storageFailed", "settings.account.signOutShort"],

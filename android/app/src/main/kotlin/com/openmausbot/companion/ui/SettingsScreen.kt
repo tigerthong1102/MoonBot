@@ -233,6 +233,10 @@ fun SettingsScreen(
 
             SettingsSection(null) {
                 val context = LocalContext.current
+                val origin = mobileChatOrigin()?.toString()?.trimEnd('/')
+                InviteFriendsButton(session, connection?.takeIf {
+                    origin != null && it.serverEnvironmentId == "startupbot-mobile:" + origin
+                }?.id)
                 SettingsButton(stringResource(R.string.ui_language)) {
                     openLanguageSettings(context)
                 }

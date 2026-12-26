@@ -71,7 +71,8 @@ ipcRenderer.on("app:open-settings", (_event, section) => {
 const localOrigin = process.argv.find((arg) => arg.startsWith("--omb-local-origin="))?.slice("--omb-local-origin=".length) ?? null;
 const isLocalPage = !localOrigin || location.origin === localOrigin;
 const inboxEnabled = isLocalPage && process.argv.includes("--startupbot-personal-inbox");
-const personalAccountEnabled = inboxEnabled || (isLocalPage && process.argv.includes("--startupbot-shared-account"));
+const sharedAccountEnabled = isLocalPage && process.argv.includes("--startupbot-shared-account");
+const personalAccountEnabled = inboxEnabled || sharedAccountEnabled;
 let pendingAccountPrompt = null;
 let accountPromptListener = null;
 if (personalAccountEnabled) ipcRenderer.on("personal-account:prompt", (_event, inbox) => {
@@ -208,8 +209,9 @@ const bridge = {
     personalAccount: {
       open: () => ipcRenderer.invoke("personal-account:open"),
       state: () => ipcRenderer.invoke("personal-account:state"),
-      discovery: isLocalPage && process.argv.includes("--startupbot-shared-account")
-        ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
+      friendCode: sharedAccountEnabled ? (sender, locale) => ipcRenderer.invoke("personal-account:friend-code", sender, locale) : undefined,
+      inviteFriend: sharedAccountEnabled ? (sender, email, lang) => ipcRenderer.invoke("personal-account:invite-friend", sender, email, lang) : undefined,
+      discovery: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
       profile: () => ipcRenderer.invoke("personal-account:profile"),
       signOut: () => ipcRenderer.invoke("personal-account:sign-out"),
       updatesConsent: inboxEnabled ? {
@@ -261,9 +263,7 @@ const bridge = {
       create: draft => ipcRenderer.invoke("personal-inbox:create", draft),
       close: () => ipcRenderer.invoke("personal-inbox:close"),
       bounds: rect => ipcRenderer.invoke("personal-inbox:bounds", rect),
-      onVisibility: callback => {
-        return listen("personal-inbox:visibility", (_event, shown) => callback(shown));
-      },
+      onVisibility: callback => listen("personal-inbox:visibility", (_event, shown) => callback(shown)),
     },
   } : {}),
   /** Linux without a GPU (electron/linux-gpu.mjs): the page drops its backdrop blurs. */
@@ -283,8 +283,9 @@ const bridge = {
     places: () => ipcRenderer.invoke("workspaces:places"),
     open: (id) => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("workspaces:open", String(id)) : Promise.reject(new Error("Choose a place to open it.")),
-    add: (choice, link, code) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("workspaces:add", String(choice), ...(typeof link === "string" ? [link, ...(typeof code === "string" ? [code] : [])] : [])) : Promise.reject(new Error("Choose what to add.")),
+    add: (choice, link, code, id) => isLocalPage || navigator.userActivation?.isActive === true
+      ? ipcRenderer.invoke("workspaces:add", String(choice), ...(typeof link === "string" ? [link, ...(typeof code === "string" ? [code, ...(typeof id === "string" ? [id] : [])] : [])] : [])) : Promise.reject(new Error("Choose what to add.")),
+    cancelAdd: (id) => ipcRenderer.invoke("workspaces:cancel-add", String(id)),
     probe: (address, code) => ipcRenderer.invoke("workspaces:probe", String(address ?? ""), String(code ?? "")),
     tailscalePeers: () => ipcRenderer.invoke("workspaces:tailscale-peers"),
     // Back to This computer, from a saved server's sign-in page: one fixed place, only from the person's click.
@@ -914,7 +915,8 @@ const bridge = {
       ? ipcRenderer.invoke("lend:allow-screen", isLocalPage ? id : null) : Promise.reject(new Error("Use the button to allow this.")),
     choose: id => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("lend:choose", isLocalPage ? id : null) : Promise.reject(new Error("Use the button to choose this.")),
-    wish: isLocalPage ? (address, on) => ipcRenderer.invoke("lend:wish", String(address ?? ""), on === true) : undefined,
+    wish: isLocalPage ? (address, on, attempt, deferUntilOpen) => ipcRenderer.invoke("lend:wish", String(address ?? ""), on === true,
+      typeof attempt === "string" ? attempt : undefined, ...(deferUntilOpen === true ? [true] : [])) : undefined,
   },
   confirm: message => ipcRenderer.invoke("dialog:confirm", message),
   /** The window onto My Cloud once it is the person's home: this computer's screen while My Cloud can't be opened, and

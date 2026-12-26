@@ -938,6 +938,8 @@ public struct RoutineSchedule: Codable, Hashable, Sendable {
     public var weekdays: [Int]?
     public var everyMinutes: Int?
     public var anchorAt: Int64?
+    public var expression: String?
+    public var timeZone: String?
 
     public static func once(at: Date) -> Self {
         .init(type: .once, at: at.timeIntervalSince1970 * 1_000, time: nil, weekdays: nil)

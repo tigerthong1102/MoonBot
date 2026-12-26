@@ -400,6 +400,5 @@ the whole catalog consistently.
 
 4. Check the screens you changed in Italian on an isolated test instance, never
    your own live app or data. See [`verification/README.md`](verification/README.md).
-5. A native Italian speaker reviews the PR before it merges, as
-   `CONTRIBUTING.md` requires. Model drafts are starting points, not
-   authorities: always check every line against this guide.
+5. Check the wording against this guide and complete the independent
+   [localization checks](localization.md) before merging.

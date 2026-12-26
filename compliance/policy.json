@@ -120,8 +120,8 @@
     },
     "electron-builder.yml": {
       "category": "A",
-      "sha256": "2611f32b588e2a8cf31aab3d90f8b3d9bd84109d36c9d90fde4680110463eab4",
-      "evidence": "Against main 6fec968d41 the only addition is the third-party notice. The three account scripts from PR 614 are local UI modules with no external imports."
+      "sha256": "b9f6dfb33ffafab153787ade64125c1d9642f4a164173162084d6bcd1327820b",
+      "evidence": "Candidate a3349d0423d796ba253314d617048c2f70255690 against 1ade29d4aa4a6abdd8b76932bba9f7d736f05970. First-party Mac packaging only. Adds NSAppleEventsUsageDescription for Messages and selects build/entitlements.mac.main.plist (SHA-256 44c541de6cba3ae091f761fb37f6ac88cf56e6a5caf1548a76fdc35641120a57) for the main app. The only additional entitlement is com.apple.security.automation.apple-events. Helper entitlements, bundled files, notices and dependencies are unchanged. No release authorization."
     },
     "third_party/android/libyuv-LICENSE.txt": {
       "category": "A",

@@ -59,10 +59,11 @@ it("pins the paired device across asynchronous file checks and send admission", 
     expect(missing()).toBe(false);
     const current = fileCommentPairing("phone", () => closed);
     expect(current()).toBe(true);
-    const snapshot = Promise.withResolvers<void>();
-    const allowed = snapshot.promise.then(current);
+    let finishSnapshot!: () => void;
+    const snapshot = new Promise<void>(resolve => { finishSnapshot = resolve; });
+    const allowed = snapshot.then(current);
     pair("b");
-    snapshot.resolve();
+    finishSnapshot();
     expect(await allowed).toBe(false);
     const replacement = fileCommentPairing("phone", () => closed);
     expect(replacement()).toBe(true);

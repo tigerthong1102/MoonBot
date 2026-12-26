@@ -1239,7 +1239,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "非公開での公開を依頼"
+            "value": "「自分のみ」での公開を依頼"
           }
         },
         "ko": {
@@ -1358,7 +1358,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Macで非公開公開しました。"
+            "value": "Macで「自分のみ」に公開しました。"
           }
         },
         "ko": {
@@ -1596,7 +1596,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "非公開公開を確認"
+            "value": "「自分のみ」での公開状況を確認"
           }
         },
         "ko": {
@@ -1834,7 +1834,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "非公開公開の依頼は終了しました。Macを確認してください。"
+            "value": "「自分のみ」での公開依頼は終了しました。Macで状況を確認してください。"
           }
         },
         "ko": {
@@ -1953,7 +1953,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Macで確認した後、この版だけを非公開で公開できます。"
+            "value": "Macで確認した後、このバージョンだけを「自分のみ」で公開できます。"
           }
         },
         "ko": {

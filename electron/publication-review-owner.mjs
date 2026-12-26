@@ -33,7 +33,13 @@ export function createPublicationReviewOwner({current,streams,show,t,onInvalidat
     void(async()=>{
       if(!await verify())return false;
       const lines=grant?[payload.device]:[f.title,t(f.visibility==="public"?"pageReview.public":"pageReview.owner"),t("pageReview.version",{n:f.rev}),f.bot+" / "+f.thread+" / "+f.message,"Doc: "+f.doc,"Manifest: "+f.manifest,String(f.bytes)+" B",payload.device];
-      const result=await show(c.window,{signal,message:t(publishing?(grant?"privatePublish.grantNote":"privatePublish.confirmNote"):(grant?"pageReview.grantNote":"pageReview.reviewNote")),detail:lines.join("\n"),buttons:[t("native.common.cancel"),t(grant?"native.lend.own.allow":publishing?"privatePublish.publish":"pageReview.mark")]});
+      const prompt = publishing ? (grant ? "privatePublish.grantNote" : "privatePublish.confirmNote")
+        : (grant ? "pageReview.grantNote" : "pageReview.reviewNote");
+      const action = publishing ? (grant ? "privatePublish.grant" : "privatePublish.publish")
+        : (grant ? "pageReview.grant" : "pageReview.mark");
+      const result = await show(c.window, {
+        signal, message: t(prompt), detail: lines.join("\n"), buttons: [t("native.common.cancel"), t(action)],
+      });
       return result?.response===1&&await verify();
     })().then(approved=>reply({approved}),()=>reply({approved:false})).finally(()=>{clearTimeout(timer);for(const [target,event] of events)target.removeListener(event,abort);if(active?.proc===proc&&active?.id===msg.id)active=undefined;});
     return true;

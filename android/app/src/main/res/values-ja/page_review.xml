@@ -10,11 +10,11 @@
     <string name="page_review_reviewed">Macで確認済みです。公開していません。</string>
     <string name="page_review_closed">確認を終了しました。公開していません。</string>
     <string name="page_review_unavailable">利用できません。Macの接続と権限を確認してください。</string>
-    <string name="private_publish_request">非公開での公開を依頼</string>
-    <string name="private_publish_published">Macで非公開公開しました。</string>
+    <string name="private_publish_request">「自分のみ」での公開を依頼</string>
+    <string name="private_publish_published">Macで「自分のみ」に公開しました。</string>
     <string name="private_publish_uncertain">公開結果が不明です。再試行前にMacを確認してください。</string>
-    <string name="private_publish_check">非公開公開を確認</string>
+    <string name="private_publish_check">「自分のみ」での公開状況を確認</string>
     <string name="private_publish_pending">Macの確認または結果を待っています。</string>
-    <string name="private_publish_closed">非公開公開の依頼は終了しました。Macを確認してください。</string>
-    <string name="private_publish_note">Macで確認した後、この版だけを非公開で公開できます。</string>
+    <string name="private_publish_closed">「自分のみ」での公開依頼は終了しました。Macで状況を確認してください。</string>
+    <string name="private_publish_note">Macで確認した後、このバージョンだけを「自分のみ」で公開できます。</string>
 </resources>

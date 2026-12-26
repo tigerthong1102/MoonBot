@@ -116,6 +116,14 @@ it.each([true,"manual"])("flags a full shift in the owner inbox and respects aut
   expect(store.publish).toHaveBeenLastCalledWith(row,"Cần xử lý ngoài ca",id);
   expect(store.enqueue).toHaveBeenCalledTimes(mode===true?1:0);
   if(mode===true)expect(store.enqueue.mock.calls[0][4]).toContain("chưa xác nhận");
+  const sprouts=row.data.book.shop.products.find(p=>p.name==="Giá");
+  for(const [unit,inputs] of [["kg",["500g","500 g","0,5 kg","một kg","1 kg rưỡi"]],["túi",["2 túi","hai tui"]]]){
+    sprouts.unit=unit;
+    for(const amount of inputs){
+      send(amount+" giá tự lấy");
+      expect(ticket).toMatchObject({id,topic:"capacity"});
+    }
+  }
   send("Cửa hàng có chỗ ngồi cho em bé không?");
   expect(ticket).toMatchObject({id,topic:"message"});
   ticket.state="closed";

@@ -2,7 +2,7 @@ import {englishRequest,contactDeadline} from "./zalo-shop-consent.mjs";
 import {randomBytes} from "node:crypto";
 import {digest} from "./ledger-digest.mjs";
 import {Fault} from "./fault.mjs";
-import {normalizeOrderText} from "../../shared/zalo-orders.ts";
+import {normalizeOrderText,quantity} from "../../shared/zalo-units.ts";
 
 function topic(text){
   const value=normalizeOrderText(text).replace(/[?!.,:;？]+/gu," ");
@@ -16,11 +16,11 @@ export function isAcknowledgement(text){
   const words=text.replace(/[.,!…]+/gu," ").replace(/\s+/g," ").trim();
   return /^(?:(?:da|vang|ok|okay) )?(?:ok|okay|cam on|cam on nhieu|da|vang|thanks|thank you|👍[🏻-🏿]?)(?: (?:shop|ban|anh|chi|em|ken))?(?: (?:a|nha|nhe))?(?: 👍[🏻-🏿]?)?$/u.test(words);
 }
-function asksPrice(raw,text,products){
+function asksPrice(raw,text,products,unit){
   if(/\b(?:bao gia|xin gia|gia (?:bao nhieu|the nao|sao|may|ra sao|tinh|het|la)|price|quote|pricing)\b/.test(text))return true;
   // Keep the original accent for price words after an address. Match product
   // spans without accents so a second price word stays available to the enquiry.
-  const words=raw.normalize("NFC").toLowerCase().replace(/[?!.,:;？]+/gu," ").trim().split(/\s+/);
+  const words=raw.normalize("NFC").toLowerCase().replace(/[?!:;？]|(?<!\d)[.,]|[.,](?!\d)/gu," ").trim().split(/\s+/);
   const keys=words.map(normalizeOrderText);
   const names=products.filter(name=>name.split(" ").includes("gia")).map(name=>name.split(" ")).sort((a,b)=>b.length-a.length);
   let address=false;
@@ -28,7 +28,8 @@ function asksPrice(raw,text,products){
     const key=keys[i];
     if(["giao","ship","deliver","address"].includes(key) || (key==="dia" && keys[i+1]==="chi"))address=true;
     const product=names.find(parts=>parts.every((part,n)=>part===keys[i+n]));
-    if(product && (product.length>1 || /^(?:\d+|mot|hai|ba|dat|mua|phan|suat|goi|kg|hop|lay)$/.test(keys[i-1]))){
+    const measured=product?.length===1 && [1,2,3].some(n=>i>=n && quantity(keys.slice(i-n,i).join(" "),unit)>0);
+    if(product && (product.length>1 || measured || /^(?:dat|mua|lay)$/.test(keys[i-1]))){
       i+=product.length-1;
       continue;
     }
@@ -42,7 +43,10 @@ export function fullShiftOrder(store,row,customer,raw){
   if(category==="support"||category==="payment"||category==="booking")return false;
   const products=row.data.book.shop.products.map(p=>normalizeOrderText(p.name)).filter(Boolean);
   const named=products.some(name=>text.includes(name));
-  if(category==="price" && asksPrice(raw,text,products))return false;
+  if(category==="price"){
+    const unit=row.data.book.shop.products.find(p=>normalizeOrderText(p.name)==="gia")?.unit;
+    if(asksPrice(raw,text,products,unit))return false;
+  }
   if(named || /\b(?:dat|mua|tu lay|den lay|giao|ship|order|buy|deliver|pick ?up)\b/.test(text))return true;
   const item=store.inbox.find(row,customer);
   return item?.topic==="capacity" && item.state!=="closed" &&

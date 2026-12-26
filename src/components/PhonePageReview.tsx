@@ -57,7 +57,8 @@ export function PhonePageReview({device,publishing=false,presence}:{device:strin
     lastPresence.current=presence;
     // Presence can precede Hello. Only the host's proof may enable the switch.
     if (online !== (grant?.connected ?? wasOnline)) {
-      reconnectProof.current = online && grant ? "pending" : null;
+      // A still-pending offline read may already have cleared the previous grant.
+      reconnectProof.current = online ? "pending" : null;
       setScopeEpoch(n => n + 1);
     } else if (online && reconnectProof.current === "retry") {
       // A failed read during reconnect must not hide a known device's controls

@@ -150,3 +150,32 @@ it.each([false, true])("rechecks failed reconnect proof once on a later poll (pu
   expect(api).toHaveBeenCalledTimes(6);
   for (const [, init] of vi.mocked(api).mock.calls) expect(init?.method ?? "GET").toBe("GET");
 });
+
+it.each([false, true])("recovers an online proof even if the offline read is still running (publishing=%s)", async publishing => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const el = document.createElement("div");
+  document.body.append(el);
+  const root = createRoot(el);
+  cleanup = () => { act(() => root.unmount()); el.remove(); };
+  const render = async (presence: string[]) => {
+    await act(async () => root.render(createElement(PhonePageReview, {device: "phone", publishing, presence})));
+    return el.querySelector<HTMLButtonElement>('[role="switch"]');
+  };
+  const offline = Promise.withResolvers<{enabled: boolean; connected: boolean}>();
+  const calls = vi.mocked(api).mockReset()
+    .mockResolvedValueOnce({enabled: false, connected: true})
+    .mockImplementationOnce(() => offline.promise)
+    .mockRejectedValueOnce(new ApiError("proof not ready", 404))
+    .mockResolvedValueOnce({enabled: false, connected: true});
+  expect((await render(["phone"]))?.disabled).toBe(false);
+  expect(await render([])).toBeNull();
+  const signal = calls.mock.calls[1]?.[1]?.signal;
+  expect(await render(["phone"])).toBeNull();
+  expect(signal?.aborted).toBe(true);
+  await act(async () => offline.resolve({enabled: true, connected: false}));
+  expect(el.querySelector('[role="switch"]')).toBeNull();
+  expect((await render(["phone"]))?.disabled).toBe(false);
+  expect((await render(["phone"]))?.getAttribute("aria-checked")).toBe("false");
+  expect(api).toHaveBeenCalledTimes(4);
+  for (const [, init] of calls.mock.calls) expect(init?.method ?? "GET").toBe("GET");
+});

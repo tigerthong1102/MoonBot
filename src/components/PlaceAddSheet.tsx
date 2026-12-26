@@ -99,6 +99,8 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
   const [probing, setProbing] = useState(false);
   const [asks, setAsks] = useState(0);
   const problemLine = useRef<HTMLParagraphElement>(null);
+  // A second submit can arrive before React commits the disabled button.
+  const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [failureKind, setFailureKind] = useState<string | null>(null);
@@ -148,10 +150,7 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
   const ready = Boolean(address.trim()) && !busy && (!canProbe || (found && checked?.code === code));
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!ready) return;
-    track("rail_add", { step: "link" });
-    setBusy(true);
-    setFailure(null); setFailureKind(null);
+    if (!ready || submitting.current) return;
     const wish = window.ogb?.lendComputer?.wish;
     const target = !start?.locked && found?.origin;
     const attempt = target && lendOrigin === target ? randomUuid() : undefined;
@@ -159,7 +158,11 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
       ? pairingPageUrl(found.origin, code.trim() ? null : parsed.code ?? parsed.credential)
       : address.trim();
     let connected = false;
+    submitting.current = true;
     try {
+      setBusy(true);
+      setFailure(null); setFailureKind(null);
+      track("rail_add", { step: "link" });
       if (target && wish) {
         if (attempt) await wish(target, true, attempt);
         else await wish(target, false).catch(() => {});
@@ -173,8 +176,12 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
     } catch (error) {
       setFailure(error instanceof Error && error.message ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : problemText("notAnAddress"));
     } finally {
-      if (!connected && target && wish && attempt) await wish(target, false, attempt).catch(() => {});
-      setBusy(false);
+      try {
+        if (!connected && target && wish && attempt) await wish(target, false, attempt).catch(() => {});
+      } finally {
+        submitting.current = false;
+        setBusy(false);
+      }
     }
   };
   const problemKind = failureKind ?? (probe?.outcome === "problem" && probe.problem !== "empty" ? probe.problem : null);

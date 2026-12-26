@@ -127,7 +127,7 @@ it.each([false, true])("keeps the verified name, pairing and lending consent sco
   }
 });
 
-it("keeps an embedded code on the verified origin and revokes only this failed attempt", async () => {
+it("submits once per attempt, preserves the pairing code and revokes each failed attempt before retry", async () => {
   const origin = "http://192.168.1.20:8799";
   const address = "192.168.1.20:8799/pair#code=ABCD-EFGH-JKLM";
   const probe = vi.fn(async () => ({ outcome: "found", origin, label: "Office", transport: "private-http" }));
@@ -143,12 +143,19 @@ it("keeps an embedded code on the verified origin and revokes only this failed a
     await act(async () => { await vi.advanceTimersByTimeAsync(450); });
     await act(async () => { host.querySelector<HTMLButtonElement>("[data-lend-add] [role=switch]")!.click(); });
     expect(wish).not.toHaveBeenCalled();
-    await act(async () => { host.querySelector("form")!.requestSubmit(); });
+    const form = host.querySelector("form")!;
+    await act(async () => { form.requestSubmit(); form.requestSubmit(); });
     const attempt = wish.mock.calls[0]?.[2];
     expect(attempt).toEqual(expect.any(String));
     expect(wish.mock.calls).toEqual([[origin, true, attempt], [origin, false, attempt]]);
     expect(add.mock.calls).toEqual([["link", origin + "/pair#code=ABCD-EFGH-JKLM", ""]]);
     expect(host.querySelector("[role=alert]")).not.toBeNull();
+    await act(async () => { form.requestSubmit(); });
+    expect(add).toHaveBeenCalledTimes(2);
+    const retry = wish.mock.calls[2]?.[2];
+    expect(retry).toEqual(expect.any(String));
+    expect(retry).not.toBe(attempt);
+    expect(wish.mock.calls.slice(2)).toEqual([[origin, true, retry], [origin, false, retry]]);
   } finally {
     vi.useRealTimers();
   }

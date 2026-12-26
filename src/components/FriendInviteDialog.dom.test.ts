@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, vi, it, expect } from "vitest";
 import { FriendInviteDialog } from "./FriendInviteDialog";
 import { loadLocale, setLocale } from "@/lib/i18n";
-import { friendAddress, friendDownloadUrl } from "../../shared/friend-invite";
+import { friendAddress, friendDownloadUrl, inviteEdition } from "../../shared/friend-invite";
 
 const sender = "owner@example.test";
 const send = vi.fn(), close = vi.fn(), openExternal = vi.fn();
@@ -82,6 +82,7 @@ it("opens a localized one-address draft without pretending it was sent", async (
   expect(decodeURIComponent(url.pathname)).toBe("a+b@example.test");
   expect([...url.searchParams.keys()]).toEqual(["subject", "body"]);
   expect(url.searchParams.get("subject")).toContain("StartupBot");
+  expect(url.searchParams.get("body")).toContain(inviteEdition("vi").strings.body);
   expect(url.searchParams.get("body")).toContain("https://startupbot.ai/vi/download/");
   expect(document.body.textContent).toContain("Hãy gửi thư nháp");
   expect(send).not.toHaveBeenCalled();
@@ -131,12 +132,14 @@ it("uses the current app language and keeps an optional globe choice while typin
   expect(send).toHaveBeenCalledExactlyOnceWith(sender, "friend@example.test", "ko");
 });
 
-it("previews and sends in the selected language without switching the app", async () => {
+it("sends in the selected language without showing the email body in the dialog", async () => {
   send.mockResolvedValueOnce(202);
   const { submit, type } = show();
   type("friend@example.test");
   selectLanguage("ps");
-  expect(document.querySelector('p[lang="ps"]')?.getAttribute("dir")).toBe("rtl");
+  expect(document.querySelector('option[value="ps"]')?.getAttribute("dir")).toBe("rtl");
+  expect(document.body.textContent).not.toContain(inviteEdition("ps").strings.body);
+  expect(document.body.textContent).not.toContain(inviteEdition("en").strings.body);
   expect(submit.textContent).toBe("Send");
   await act(async () => submit.click());
   expect(send).toHaveBeenCalledExactlyOnceWith(sender, "friend@example.test", "ps");

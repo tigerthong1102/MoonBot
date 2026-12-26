@@ -175,9 +175,6 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
                 if (result == "accepted") {
                     Text(identify("accepted", email))
                 } else {
-                    CompositionLocalProvider(LocalLayoutDirection provides if (letter.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                        Text(letter["body"])
-                    }
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Row(
                             Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),

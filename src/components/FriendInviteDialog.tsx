@@ -90,7 +90,6 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
             <p role="status" className="text-[14px] text-ink-secondary">{t.accepted.replace("{email}", () => isolateLtr(address.trim()))}</p>
             <button ref={done} type="button" onClick={close} className="ui-button ui-button-primary ui-button-pill ui-button-lg min-w-20 self-center">{t.done}</button>
           </> : <form className="flex flex-col gap-3" noValidate onSubmit={e => { e.preventDefault(); void send(); }}>
-            <p lang={letter.tag} dir={letter.dir} className="text-[14px] leading-5 text-pretty text-ink-secondary">{letter.strings.body}</p>
             <div dir="ltr" className="flex items-center gap-2">
               <input ref={input} type="email" dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
                 aria-label={t.email} placeholder={t.email} aria-describedby={sender || error || result === "draft" ? "invite-friend-note" : undefined}

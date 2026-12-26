@@ -123,7 +123,7 @@ All clients use the same offline invitation catalog in
 `android/app/src/main/assets/invitations.json`. The shared tests compare
 the two files byte for byte. Invitations default to the current app language. The globe
 lets the sender change the recipient language for this invitation. It controls
-the preview, public link, email, opt-out page and short share message. It does
+the public link, email, opt-out page and short share message. It does
 not change the app language. The 69 editions follow the localization registry.
 The suggested messengers are per-language shortcuts. Android shows compatible
 installed targets. iOS and supported browsers let the user choose an app from

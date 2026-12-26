@@ -82,8 +82,6 @@ struct FriendInviteView: View {
                     Text(verbatim: identifying("accepted", email))
                     Button { dismiss() } label: { Text(verbatim: ui["done"]) }.buttonStyle(.borderedProminent)
                 } else {
-                    Text(verbatim: letter["body"]).foregroundStyle(.secondary)
-                        .environment(\.layoutDirection, letter.dir == "rtl" ? .rightToLeft : .leftToRight)
                     emailForm
                     Divider()
                     shareOptions

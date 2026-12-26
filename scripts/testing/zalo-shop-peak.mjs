@@ -112,6 +112,14 @@ try{
   assert.equal(ticket.messages[0].text,"1 cơm gà tự lấy");
   assert.equal((await command("attention")).count,1);
   assert.ok(!JSON.stringify(audit.turns[0]).includes("cơm gà"));
+  await burst("pickup question",[event("c1000","Mình có thể đến lấy lúc 5 giờ không?")]);
+  await burst("acknowledgement",[event("c1001","Cảm ơn!")]);
+  const afterQuestion=await command("sync");
+  assert.equal(afterQuestion.tickets.length,1);
+  assert.equal(afterQuestion.tickets[0].id,ticket.id);
+  assert.equal(afterQuestion.tickets[0].topic,"capacity");
+  assert.equal(afterQuestion.tickets[0].messages.at(-1).text,"Mình có thể đến lấy lúc 5 giờ không?");
+  assert.equal(bot.sent.length,count*2+2);
   console.log("all events processed",elapsed(),"ms");
   await f.reopen();
   const restored=await command("sync");

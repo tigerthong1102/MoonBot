@@ -5,14 +5,21 @@ import {Fault} from "./fault.mjs";
 import {normalizeOrderText} from "../../shared/zalo-orders.ts";
 
 function topic(text){
-  const value=normalizeOrderText(text);
+  const value=normalizeOrderText(text).replace(/[?!.,:;？]+/gu," ");
   if(/(?:^| )(khieu nai|doi tra|hoan tien|complaint|refund|return)(?: |$)/.test(value))return "support";
   if(/(?:^| )(thanh toan|chuyen khoan|cong no|payment|paid|transfer)(?: |$)/.test(value))return "payment";
   if(/(?:^| )(dat lich|lich hen|book|appointment|schedule)(?: |$)/.test(value))return "booking";
   if(/(?:^| )(gia|bao gia|price|quote|pricing)(?: |$)/.test(value))return "price";
   return "message";
 }
-export function needsOwnerReply(store,row,customer,text,active,shiftFull){
+export function fullShiftOrder(store,row,customer,text){
+  if(topic(text)!=="message")return false;
+  if(/\b(?:dat|mua|tu lay|den lay|giao|ship|order|buy|deliver|pick ?up)\b/.test(text) ||
+     row.data.book.shop.products.some(p=>text.includes(normalizeOrderText(p.name))))return true;
+  const item=store.inbox.find(row,customer);
+  return item?.topic==="capacity" && item.state!=="closed";
+}
+export function needsOwnerReply(store,row,customer,text,active){
   // Do not treat the word "hồi" in a product name as an enquiry. Keep changes,
   // payment claims and safety instructions on the order for reconciliation.
   if(active){
@@ -24,7 +31,6 @@ export function needsOwnerReply(store,row,customer,text,active,shiftFull){
      /^(?:how|when|is there|where|does|could you|what)\b/.test(text))return true;
   if(row.data.book.shop.products.some(p=>text.includes(normalizeOrderText(p.name))))return false;
   const item=store.inbox.find(row,customer);
-  if(shiftFull && item?.topic==="capacity" && topic(text)==="message")return false;
   return !!item && item.state!=="closed" && !/^(?:ok|cam on|da|vang|thanks|thank you)[.! ]*$/.test(text);
 }
 export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=false}={}){

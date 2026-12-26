@@ -85,7 +85,7 @@ it("pages concurrent inbox messages without leaking identifiers or duplicating t
 });
 
 it.each([true,"manual"])("flags a full shift in the owner inbox and respects automatic replies in mode %s",mode=>{
-  const row={endpoint:"shop",data:{roles:{},book:{shop:{automatic:true,products:[]},notes:[],orders:Array.from({length:1000},()=>({phase:"done"}))}}};
+  const row={endpoint:"shop",data:{roles:{},book:{shop:{automatic:true,products:[{name:"Cơm gà",price:45000}]},notes:[],orders:Array.from({length:1000},()=>({phase:"done",items:[]}))}}};
   let ticket;
   const store={save:vi.fn(),enqueue:vi.fn(),publish:vi.fn(),cancelPending:vi.fn(),
     inbox:{find:()=>ticket,put:(_row,item)=>{ticket=item;}}};
@@ -101,4 +101,30 @@ it.each([true,"manual"])("flags a full shift in the owner inbox and respects aut
     expect(target).toBe("private");
     expect(text).toContain("has not been confirmed");
   }
+  ticket=undefined;
+  store.enqueue.mockClear();
+  let at=200;
+  const send=text=>events.inbound(row,{senderId:"b",conversationId:"second",timestamp:++at,
+    text:"Đồng ý cho bot xử lý đơn: "+text});
+  send("Cho mình đặt 2 cơm gà tự lấy nhé?");
+  expect(ticket.topic).toBe("capacity");
+  const id=ticket.id;
+  send("Mình có thể đến lấy lúc 5 giờ không?");
+  expect(ticket).toMatchObject({id,topic:"capacity",state:"open"});
+  expect(store.publish).toHaveBeenLastCalledWith(row,"Cần xử lý ngoài ca",id);
+  expect(store.enqueue).toHaveBeenCalledTimes(mode===true?1:0);
+  if(mode===true)expect(store.enqueue.mock.calls[0][4]).toContain("chưa xác nhận");
+  ticket.state="closed";
+  send("Cảm ơn!");
+  expect(ticket.state).toBe("closed");
+  send("Có thể thanh toán?");
+  expect(ticket).toMatchObject({id,topic:"payment"});
+  send("Tôi muốn hoàn tiền");
+  expect(ticket).toMatchObject({id,topic:"support"});
+  expect(row.data.book.orders).toHaveLength(1000);
+  expect(store.enqueue).toHaveBeenCalledTimes(mode===true?3:0);
+  ticket=undefined;
+  send("Thank you.");
+  expect(ticket).toBeUndefined();
+  expect(store.enqueue).toHaveBeenCalledTimes(mode===true?3:0);
 });

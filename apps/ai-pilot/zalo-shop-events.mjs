@@ -1,4 +1,4 @@
-import {captureTicket,needsOwnerReply} from "./zalo-tickets.mjs";
+import {captureTicket,fullShiftOrder,needsOwnerReply} from "./zalo-tickets.mjs";
 import {admitCustomer,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
@@ -98,13 +98,14 @@ export function shopEvents(store,clock,desk=false) {
       store.save(row);return true;
     }
     const active=latest && !["done","cancelled"].includes(latest.phase);
-    const shiftFull=!active && book.orders.length>=1000;
-    if(desk && !info && needsOwnerReply(store,row,customer,text,active,shiftFull)) {
-      captureTicket(store,row,customer,e,admitted,clock(),desk===true);
+    if(!active && book.orders.length>=1000){
+      if(/^(?:ok|cam on|da|vang|thanks|thank you)[.! ]*$/.test(text)){store.save(row);return true;}
+      const overflow=fullShiftOrder(store,row,customer,text);
+      captureTicket(store,row,customer,e,admitted,clock(),desk===true||(!desk&&overflow),{overflow});
       return true;
     }
-    if (shiftFull) {
-      captureTicket(store,row,customer,e,admitted,clock(),!desk || desk===true,{overflow:true});
+    if(desk && !info && needsOwnerReply(store,row,customer,text,active)) {
+      captureTicket(store,row,customer,e,admitted,clock(),desk===true);
       return true;
     }
     const intake=profile==="marketing" && (!latest || ["done","cancelled"].includes(latest.phase));

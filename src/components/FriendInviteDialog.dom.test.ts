@@ -116,7 +116,12 @@ it("uses the current app language and keeps an optional globe choice while typin
   expect(picker.closest("label")?.querySelector("svg")).toBeTruthy();
   expect(document.body.textContent).not.toContain("Ngôn ngữ của người nhận");
   expect(document.querySelector("bdi")!.textContent).toBe("Zalo");
-  selectLanguage("ko");
+  for (const id of ["ko", "ps", "vi", "ko"]) {
+    selectLanguage(id);
+    const buttons = [...document.querySelectorAll("button")];
+    expect(buttons.filter(b => b.textContent === "Sao chép liên kết")).toHaveLength(1);
+    expect(buttons.filter(b => b.textContent === "WhatsApp")).toHaveLength(1);
+  }
   type("partial@");
   type("friend@example.test");
   expect(picker.value).toBe("ko");

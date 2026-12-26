@@ -109,8 +109,8 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
               {sender && <p>{t.disclosure.replace("{email}", () => isolateLtr(sender))}</p>}
               <p role="status" className={error ? "text-danger" : undefined}>{error ?? (result === "draft" ? t.finish : null)}</p>
             </div>}
-            <CopyLink key={letter.id} lang={letter.id} />
-            <InviteSharing key={letter.id} lang={letter.id} />
+            <CopyLink key={`copy-${letter.id}`} lang={letter.id} />
+            <InviteSharing key={`share-${letter.id}`} lang={letter.id} />
           </form>}
         </div>
       </div>

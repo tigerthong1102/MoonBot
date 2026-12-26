@@ -233,7 +233,9 @@ const bridge = {
         }
         return () => { if (accountPromptListener === callback) accountPromptListener = null; };
       },
-      onChange: callback => listen("personal-account:changed", () => callback()),
+      onChange: callback => {
+        return listen("personal-account:changed", () => callback());
+      },
     },
   } : {}),
   ...(inboxEnabled ? {

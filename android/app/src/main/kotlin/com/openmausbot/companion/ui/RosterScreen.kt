@@ -256,7 +256,6 @@ fun RosterScreen(navigator: CompanionNavigator) {
                             items(loadingWork) { label -> Text(label, Modifier.padding(horizontal = CompanionSpacing.section, vertical = 6.dp), maxLines = 2) }
                         }
                     } else if (RosterLayout.showsGroups(query)) {
-                        item(key = "workspace-review") { ReviewShelf(session, state, navigator::open) }
                         if (attention.isNotEmpty()) {
                             item(key = "attention-label") {
                                 SectionLabel(stringResource(R.string.ui_needs_attention), Modifier.padding(top = 2.dp, bottom = 4.dp))

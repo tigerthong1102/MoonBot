@@ -284,7 +284,7 @@ it("Connect to another computer never sits grey without saying why: it says it i
   expect(form.querySelector("[data-connect-problem]")?.textContent).toBe("Can't reach 192.168.1.21:8799. Check the server is running and reachable from this computer.");
 });
 
-it("Connect to another computer says how another computer's desktop app is opened from here: its Add a device → Computer link, or My Cloud", async () => {
+it("explains how to select Computer after opening Add a device and when to use My Cloud", async () => {
   const probe = vi.fn(async (address: string): Promise<unknown> => (address === "123456"
     ? { outcome: "problem", problem: "oldCode" }
     : { outcome: "problem", problem: "desktopApp", host: "192.168.1.30:8799" }));
@@ -293,7 +293,7 @@ it("Connect to another computer says how another computer's desktop app is opene
   await click(host.querySelector("[data-rail-add]"));
   await click(document.querySelector('[data-place-add-choice="server"]'));
   const form = document.querySelector('[data-place-add="own-server"]')!;
-  expect(form.querySelector("[data-connect-other-computer]")?.textContent).toBe("For another computer running the StartupBot app: on that computer, open Settings → Devices → Add a device and choose Computer, then paste the link it makes here.");
+  expect(form.querySelector("[data-connect-other-computer]")?.textContent).toBe("On the other computer, open StartupBot and go to Settings → Devices → Add a device. Select Computer. Choose “Open this computer elsewhere” if shown. Copy the pairing link and paste it here.");
   await type(form.querySelector("[data-own-server-link]"), "192.168.1.30:8799");
   await settle();
   const line = form.querySelector("[data-connect-problem]")?.textContent ?? "";
@@ -315,6 +315,8 @@ it("an address typed key by key stays in its box; a pasted one moves on to the c
   await click(document.querySelector('[data-place-add-choice="server"]'));
   const form = document.querySelector('[data-place-add="own-server"]')!;
   const address = form.querySelector("[data-own-server-link]") as HTMLInputElement;
+  expect(address.dir).toBe("ltr");
+  expect(document.getElementById(address.getAttribute("aria-describedby")!)?.textContent).toContain("192.168.1.20:8799");
   const afterTimers = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
   for (const key of "maus.local") {
     const focused = document.activeElement as HTMLInputElement;
@@ -323,6 +325,9 @@ it("an address typed key by key stays in its box; a pasted one moves on to the c
   }
   expect([address.value, (form.querySelector("[data-own-server-code]") as HTMLInputElement).value]).toEqual(["maus.local", ""]);
   expect(document.activeElement).toBe(address);
+  expect(form.querySelector("[data-own-server-code]")?.getAttribute("dir")).toBe("ltr");
+  expect(form.querySelector("code")?.getAttribute("dir")).toBe("ltr");
+  expect(form.querySelector("label button")).toBeNull();
   await type(address, "");
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(address, "192.168.1.20:8799");
@@ -352,7 +357,7 @@ it("Connect to another computer takes an address and a code typed apart: a code 
   await type(form.querySelector("[data-own-server-link]"), "192.168.1.20:8799");
   await settle();
   expect(probe).toHaveBeenLastCalledWith("192.168.1.20:8799", "ABCD-EFGH-JKLM");
-  expect(form.querySelector("[data-connect-found]")?.textContent).toBe("✓ kitchen-box · StartupBot 0.1.147 · Private network, not encrypted. Fine on your own network or Tailscale.");
+  expect(form.querySelector("[data-connect-found]")?.textContent).toBe("✓ kitchen-box · StartupBot 0.1.147 · Private network · HTTP is unencrypted");
   expect(form.querySelector("[data-connect-problem]")).toBeNull();
   const button = form.querySelector("[data-own-server-connect]") as HTMLButtonElement;
   expect([button.disabled, button.textContent]).toEqual([false, "Connect to kitchen-box"]);
@@ -362,7 +367,7 @@ it("Connect to another computer takes an address and a code typed apart: a code 
   expect(form.querySelector('[role="alert"]')?.textContent).toBe("Can't reach 192.168.1.20:8799. Check the server is running and reachable from this computer.");
   workspaces.add.mockResolvedValueOnce({ outcome: "connected", label: "kitchen-box" });
   await submit(form);
-  expect(workspaces.add.mock.calls.at(-1)).toEqual(["link", "192.168.1.20:8799", "ABCD-EFGH-JKLM"]);
+  expect(workspaces.add.mock.calls.at(-1)).toEqual(["link", "http://192.168.1.20:8799", "ABCD-EFGH-JKLM"]);
   expect(document.querySelector("[data-place-add-sheet]")).toBeNull();
 });
 

@@ -4,6 +4,7 @@
 // before. Security: only this app's own page turns it on with no question; a server's own page (its Screen panel) gets
 // main's own popup first, which no page can draw or answer and which defaults to Not now. Stopping is one tap anywhere.
 import nativeText from "./native-text.cjs";
+import { DEFAULT_PORT, parseServerInput } from "./server-address.mjs";
 
 const OWN_CHECK_MS = 30_000;
 
@@ -139,44 +140,71 @@ export function installServerLending({ ipcMain, guard, sharing, dialogs, validat
     if (await own(env) && sharing().state(env.id).enabled === true) await allowScreen();
     return view(env);
   });
-  /** The add form's switch: lend to the server about to be paired at `host`, if it turns out to be the person's own. Only
-   * from this app's own page; used once, by the next pairing of that host within ten minutes. */
-  const wishes = new Map();
-  const hostOf = origin => { try { return new URL(origin).hostname.toLowerCase(); } catch { return ""; } };
-  ipcMain.handle("lend:wish", async (event, address, on) => {
+  // Consent belongs to a single verified origin, including its scheme and port.
+  let wish = null;
+  ipcMain.handle("lend:wish", async (event, address, on, attempt, deferUntilOpen) => {
     if (!local(event)) throw new Error("These controls are only available in the main desktop window");
-    const host = hostOf(/^[a-z][a-z0-9+.-]*:\/\//i.test(String(address ?? "")) ? String(address) : `https://${address ?? ""}`);
-    if (!host) return false;
-    // One wish at a time: the form's address as typed so far, never each partial host on the way.
-    wishes.clear();
-    if (on === true) wishes.set(host, now());
+    if (on === true) wish = null;
+    const parsed = parseServerInput(address);
+    if (!parsed.ok) return false;
+    const [first, fallback] = parsed.candidates;
+    // Older forms supplied a bare LAN address for the default HTTP server.
+    const origin = fallback ? parsed.candidates.find(url => url.startsWith("http://") && new URL(url).port === String(DEFAULT_PORT)) : first;
+    if (!origin) return false;
+    if (on === true) {
+      if (deferUntilOpen === true && (!attempt || !event.senderFrame || event.senderFrame !== event.sender.mainFrame)) return false;
+      wish = { origin, attempt, at: now(), frame: deferUntilOpen === true ? event.senderFrame : null };
+    }
+    else if (wish?.origin === origin && (attempt === undefined || wish.attempt === attempt)) wish = null;
     return true;
   });
-  const wished = env => {
-    const host = hostOf(env.origin), at = wishes.get(host);
-    wishes.delete(host);
-    return at !== undefined && now() - at < 10 * 60_000;
-  };
 
-  const asking = new Set();
+  const asking = new Map();
   /** Still on that server: the person may have gone elsewhere while the server answered. */
   const showing = (win, env) => {
     if (win.isDestroyed() || active()?.id !== env.id) return false;
     try { return new URL(win.webContents.getURL()).origin === env.origin; } catch { return false; }
   };
-  return {
+  const api = {
+    // A staged wish is inert, even on another load of this same server. Only the issuing frame's
+    // exact request can publish it, once, after the matching native navigation completes.
+    prepareLink(event, id) {
+      const staged = wish;
+      if (!staged?.frame || staged.frame !== event.senderFrame || staged.attempt !== id || !local(event)) return;
+      const target = window();
+      return (origin) => {
+        if (staged !== wish) return;
+        wish = null;
+        if (origin !== staged.origin || now() - staged.at >= 10 * 60_000 || !target || target !== window()) return;
+        const env = active();
+        if (env?.origin !== origin || !showing(target, env)) return false;
+        if (!candidate(env)) return;
+        wish = { ...staged, frame: null };
+        // did-finish-load can precede loadURL resolution. Check the committed page even in that order.
+        void api.offer(target);
+      };
+    },
     /** The window finished loading a server: a server of the person's own the add form's switch was on for is lent; any
      * other server asks as before while the maintainer flag is on. */
-    async offer(win) {
+    offer: async function offer(win) {
       const env = active();
-      if (!env || asking.has(env.id) || win.isDestroyed() || !candidate(env)) return;
-      asking.add(env.id);
+      if (!env || win.isDestroyed() || !candidate(env)) return;
+      if (wish && now() - wish.at >= 10 * 60_000) wish = null;
+      const pending = wish?.origin === env.origin && !wish.frame ? wish : null;
+      const running = asking.get(env.id);
+      if (running) {
+        if (pending && pending !== running.pending) running.next = { win, pending };
+        return;
+      }
+      const check = { pending, next: null };
+      asking.set(env.id, check);
       try {
         const info = await sharing().ownOffer(env);
         if (info !== false) {
-          // A server of their own is no longer asked in a popup: the add form's switch said what they want (`wished`),
-          // and the switch on its row, its card and its Screen panel says and changes it from then on.
-          if (info && wished(env) && showing(win, env)) await sharing().lendOwn(env, firstGrant);
+          if (info && pending && pending === wish) {
+            wish = null;
+            if (now() - pending.at < 10 * 60_000 && showing(win, env)) await sharing().lendOwn(env, firstGrant);
+          }
           return;
         }
         if (!(await flag()) || win.isDestroyed()) return;
@@ -189,7 +217,12 @@ export function installServerLending({ ipcMain, guard, sharing, dialogs, validat
         sharing().decline(env, seen);
         if (choice.response === 0) openSettings(env.id);
       } catch (error) { log(`computer sharing offer: ${error?.message ?? error}`); }
-      finally { asking.delete(env.id); }
+      finally {
+        asking.delete(env.id);
+        const next = check.next;
+        if (next && next.pending === wish && showing(next.win, env)) await offer(next.win);
+      }
     },
   };
+  return api;
 }

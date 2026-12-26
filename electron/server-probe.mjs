@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Before connecting, the Connect sheet asks the address who it is: the server's public descriptor names it, and a
 // failure is sorted into one thing the person can fix.
 import { EXAMPLE_ADDRESS, isLoopbackHost, parseServerInput, serverTransport } from "./server-address.mjs";
@@ -148,24 +149,30 @@ export async function probeServer({ address, code = "", fetch: fetchImpl, ownEnv
  * Connecting from the desktop: `probe` for the sheet's line under the field; `connect` for its button, which names the
  * server already, so it opens exactly what it finds or resolves with the problem; `connectAsking` for a link from the
  * clipboard or Settings, which names the server in main's own dialog (`ask(found)`) first and throws a problem's sentence.
- * `open(found, name)` saves the server and opens its /pair page.
+ * `open(found, name)` saves the server and resolves true only when its /pair navigation succeeds.
  */
 export function createServerConnect({ fetch: fetchImpl, ownEnvironmentId, ask, open, t, tailnet }) {
+  // Both entry points navigate the same window. A newer request supersedes any unfinished one.
+  let latest = 0;
   const probe = (address, code = "") => probeServer({ address, code, fetch: fetchImpl, ownEnvironmentId, tailnet });
   return {
     probe,
-    async connect(address, code = "") {
+    async connect(address, code = "", current = () => true, opened) {
+      const attempt = ++latest;
       const found = await probe(address, code);
+      if (attempt !== latest || !current()) return false;
       if (found.outcome !== "found") return found;
-      open(found);
+      if (await open(found) !== true || attempt !== latest || !current(true)) return false;
+      if (opened?.(found.origin) === false) return false;
       return { outcome: "connected", label: found.label };
     },
     async connectAsking(input, name) {
+      const attempt = ++latest;
       const found = await probe(input);
+      if (attempt !== latest) return false;
       if (found.outcome !== "found") throw new Error(t(CONNECT_PROBLEM_KEYS[found.problem], { host: found.host ?? "", example: EXAMPLE_ADDRESS }));
-      if (!(await ask(found))) return false;
-      open(found, name);
-      return true;
+      if (!(await ask(found)) || attempt !== latest) return false;
+      return await open(found, name) === true && attempt === latest;
     },
   };
 }

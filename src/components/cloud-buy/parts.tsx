@@ -20,7 +20,7 @@ export const LINK = "rounded-sm text-[13px] font-medium text-ink underline decor
 export const FIELD = "h-9 w-full rounded-[8px] border border-ink/15 bg-transparent px-3 text-[14px] text-ink outline-none transition-[border-color] duration-150 placeholder:text-ink-tertiary disabled:opacity-60 motion-reduce:transition-none";
 const TAG = "inline-flex min-h-5 items-center gap-1 rounded-full bg-ink/[0.06] px-2 text-[12px] font-medium leading-4 text-ink-secondary";
 
-export function Heading({ title, sub }: { title: string; sub?: ReactNode }) {
+export function Heading({ title, sub }: { title: string | React.ReactElement; sub?: ReactNode }) {
   return <div className="flex flex-col gap-1">
     <h2 id="cloud-add-title" tabIndex={-1} className="min-h-8 pe-10 text-[17px] font-medium leading-6 tracking-[-0.008em] text-ink outline-none! [text-wrap:balance]">{title}</h2>
     {sub && <p className="text-[14px] leading-5 text-ink-secondary [text-wrap:pretty]">{sub}</p>}

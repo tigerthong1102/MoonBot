@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import nativeText from "./native-text.cjs";
 // The rail of places at the left of the window (the renderer's PlacesRail, drawn by the window's own chrome rail page,
 // chrome-rail.mjs) and its ＋: main builds the list, says who may read it, and does what a circle or ＋ asks through
@@ -273,10 +274,33 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, act
   // The Connect sheet's address (a link, or an address with the code typed apart): main finds the server there first,
   // then connects only to what it found. The sheet runs on the rail's page and in Settings → Servers on this computer's
   // own page, so both channels take a page main vouches for, not only the rail's.
-  handle("workspaces:add", (_event, choice, link, code) => {
+  // Only the frame that began a connection may withdraw it, until navigation succeeds.
+  let pendingLink = null;
+  handle("workspaces:cancel-add", (event, id) => {
+    if (pendingLink && pendingLink.sender === event.sender && pendingLink.frame === event.senderFrame && pendingLink.id === id) {
+      pendingLink.finish?.();
+      pendingLink = null;
+    }
+  });
+  handle("workspaces:add", (event, choice, link, code, id) => {
     if (!CHOICES.includes(choice) || !add.choices()[choice]) throw new Error(t("native.places.cannotAdd"));
     const pasted = choice === "link" ? plain(link).trim().slice(0, 4096) : "";
-    return pasted ? add.run(choice, pasted, typeof code === "string" ? code.trim().slice(0, 256) : null) : add.run(choice);
+    if (!pasted) return add.run(choice);
+    const typed = typeof code === "string" ? code.trim().slice(0, 256) : null;
+    if (typed === null || id === undefined) return add.run(choice, pasted, typed);
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame || typeof id !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) throw new Error(t("native.places.cannotAdd"));
+    pendingLink?.finish?.();
+    const request = { id, sender: event.sender, frame: event.senderFrame, finish: add.prepareLink?.(event, id) };
+    pendingLink = request;
+    // The source frame must be live at dispatch. A successful cross-origin load replaces it.
+    const current = (afterLoad = false) => pendingLink === request && !request.sender.isDestroyed() && (afterLoad || request.sender.mainFrame === request.frame);
+    return (async () => {
+      try { return await add.run(choice, pasted, typed, current, request.finish); }
+      finally {
+        request.finish?.();
+        if (pendingLink === request) pendingLink = null;
+      }
+    })();
   });
   handle("workspaces:probe", (_event, address, code) => {
     if (!add.choices().link || !add.probe) throw new Error(t("native.places.cannotAdd"));

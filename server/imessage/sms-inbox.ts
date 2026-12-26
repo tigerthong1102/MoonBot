@@ -6,6 +6,7 @@ import { messagesInbox, messageText } from "./inbox.ts";
 const appleEpoch = Date.UTC(2001, 0, 1);
 export type SmsLine = { id: string; from: string; at: number; text: string };
 export type SmsSource = {
+  access?(): "ready" | "unavailable" | "unsupported";
   watermark(): number;
   listen(wake: () => void, signal: AbortSignal): void;
   read(destination: string, senders: string[], cursor: number): { cursor: number; lines: SmsLine[] };
@@ -13,7 +14,21 @@ export type SmsSource = {
 
 export function forwardedSms(file = join(homedir(), "Library/Messages/chat.db")): SmsSource {
   const { listen, watermark } = messagesInbox(file);
-  return { listen, watermark, read(destination, senders, cursor) {
+  return { listen, watermark, access() {
+    // Prepare a zero-row query to check both file access and the schema. Never inspect a conversation here.
+    let db: DatabaseSync | undefined;
+    try {
+      db = new DatabaseSync(file, { readOnly: true, timeout: 120 });
+      db.exec("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON");
+      db.prepare(`SELECT m.guid, m.date, m.text, m.attributedBody, m.destination_caller_id, m.service, m.is_from_me,
+        m.item_type, m.associated_message_type, h.id, c.guid, c.chat_identifier, c.service_name, k.handle_id
+        FROM message m JOIN handle h ON h.ROWID=m.handle_id JOIN chat_message_join j ON m.ROWID=j.message_id
+        JOIN chat c ON c.ROWID=j.chat_id JOIN chat_handle_join k ON k.chat_id=c.ROWID LIMIT 0`).all();
+      return "ready";
+    } catch (error) {
+      return (error as { errcode?: number }).errcode === 1 ? "unsupported" : "unavailable";
+    } finally { db?.close(); }
+  }, read(destination, senders, cursor) {
     const db = new DatabaseSync(file, { readOnly: true, timeout: 120 });
     try {
       db.exec("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN");

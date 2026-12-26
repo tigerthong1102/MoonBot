@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { TEXTING_TERMS } from "../../shared/imessage.ts";
 import { LINE_CONSENT, type LineState } from "../../shared/imessage-service.ts";
 import { Store } from "../store.ts";
+import { parseDedicatedPool } from "../imessage/managed.ts";
 import { lineRegistry } from "../imessage/line-registry.ts";
 import type { PhotonClient, PhotonIncoming, PhotonLine } from "../imessage/photon.ts";
 import type { ProviderInstance } from "../contracts.ts";
@@ -15,7 +16,7 @@ const pair = { action: "pair", ...terms, peer, kind: "shared", fallback: false, 
 const owner: RequestAuth = { kind: "loopback", desktopOwner: true, scopes: ["admin"] };
 const cleanup: (() => void)[] = [];
 afterEach(() => { while (cleanup.length) cleanup.pop()!(); });
-async function fixture(paid = false) {
+async function fixture(paid = false, pool?: ReadonlySet<string>) {
   const selection = { instanceId: "fake", model: "test" };
   const store = new Store(() => selection);
   const bot = store.createBot({ name: "One" }), other = store.createBot({ name: "Two" });
@@ -40,7 +41,7 @@ async function fixture(paid = false) {
   const generateText = vi.fn(async (_input: string) => "Test response");
   const routes = createLineRoutes({ store, writer: () => ({ via: "engine", selection, generateText }),
     accessible: () => authorized, busy: () => false, unavailable: () => null, refusal: () => null },
-    () => true, () => provider, () => false, () => ({ registry, client, inventory: new Map(), orderFor: paid ? bot.id : undefined }));
+    () => true, () => provider, () => false, () => ({ registry, client, pool, inventory: new Map(), orderFor: paid ? bot.id : undefined }));
   let auth: RequestAuth = owner;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://localhost");
@@ -140,3 +141,46 @@ it("does not dispatch if permission changes during generation", async () => {
   await vi.waitFor(() => expect(f.ended()).toBe(true), { timeout: 4500 });
   expect(f.client.reply).not.toHaveBeenCalled();
 }, 10000);
+
+it("automatically assigns approved dedicated numbers to separate bots without purchasing or using unrelated lines", async () => {
+  const second = "+12025550112";
+  const f = await fixture(true, new Set([number, second]));
+  const lines = ["+12025550100", second, number].map((n, i) => ({
+    number: n, kind: "dedicated" as const, revision: "initial", resourceId: "resource-" + i,
+  }));
+  f.client.listLines.mockResolvedValue(lines);
+  const input = { ...pair, kind: "dedicated", fallback: true };
+  expect((await f.call()).data).toMatchObject({ kind: "dedicated", canOrder: false });
+  expect((await f.call(pair)).code).toBe(400);
+  expect((await f.call({ ...input, purchase: true })).code).toBe(403);
+  const result = await Promise.all([f.call(input), f.call(input, f.other)]);
+  expect(result.map(r => r.code)).toEqual([200, 200]);
+  expect(new Set(result.map(r => r.data.number))).toEqual(new Set([number, second]));
+  expect(f.client.provisionDedicated).not.toHaveBeenCalled();
+  expect(f.client.assignShared).not.toHaveBeenCalled();
+});
+
+it("never replaces a changed line and never falls back to a paid order when the pool runs out", async () => {
+  const f = await fixture(true, new Set([number]));
+  const input = { ...pair, kind: "dedicated", fallback: true };
+  expect((await f.call(input)).data.number).toBe(number);
+  const configured = (await f.client.listLines())[0]!;
+  expect(f.registry.allocate(f.bot.id, [configured]).number).toBe(number);
+  expect(() => f.registry.allocate(f.bot.id, [{...configured, revision: "changed"}])).toThrow();
+  expect((await f.call(input, f.other)).code).toBe(409);
+  expect(f.registry.get(f.other.id)).toBeUndefined();
+  expect(f.client.provisionDedicated).not.toHaveBeenCalled();
+});
+
+it("rejects duplicate, malformed or manually reserved numbers and leaves uncertain orders untouched", () => {
+  expect(parseDedicatedPool(undefined, new Map())).toBeUndefined();
+  expect(parseDedicatedPool(number, new Map())).toEqual(new Set([number]));
+  for (const raw of ["", "001", number + "," + number]) expect(() => parseDedicatedPool(raw, new Map())).toThrow();
+  expect(() => parseDedicatedPool(number, new Map([["manual", number]]))).toThrow();
+  const registry = lineRegistry(":memory:", "test");
+  try {
+    registry.reserve("pending", "dedicated", "");
+    expect(() => registry.allocate("pending", [{ kind: "dedicated", number, resourceId: "id", revision: "one" }])).toThrow();
+    expect(registry.get("pending")?.status).toBe("uncertain");
+  } finally { registry.close(); }
+});

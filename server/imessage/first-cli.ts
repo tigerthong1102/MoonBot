@@ -71,7 +71,12 @@ export async function runFirstMessageCli(args: string[]) {
     const result = await firstMessage(args, input, join(homedir(), "Library", "Application Support", "StartupBot", "iMessage Reviews"), submitFirstRequest);
     console.log(JSON.stringify(result));
     return result.state === "uncertain" ? 1 : 0;
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && /^mac_route_(account|identity|existing|layout|windows|sender|destination|process)$/.test(error.message)) {
+      console.error(error.message === "mac_route_layout"
+        ? "Focus the empty iMessage field after the address resolves and leave the iMessage settings window open."
+        : error.message);
+    }
     console.error("Message refused. Check the sender, empty iMessage composer, prior claims, permissions and review.");
     return 1;
   }

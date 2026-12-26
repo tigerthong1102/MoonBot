@@ -77,7 +77,9 @@ async function verifyParticipants(http: PhotonHttp, s: Space, line: PhotonLine, 
     if (current.id !== id) return rejectPhoton("photon_line_changed");
     return current;
   }));
-  if (!participants.some(p => ownAgent(p, line, http.project)) || !participants.some(p => human(p, http.project, peer))) return rejectPhoton("photon_line_changed");
+  const agent = participants.find(p => ownAgent(p, line, http.project));
+  if (!agent || !participants.some(p => human(p, http.project, peer))) return rejectPhoton("photon_line_changed");
+  return agent;
 }
 
 export async function verifyPhotonSpace(http: PhotonHttp, line: PhotonLine, peer: string, id: string, signal?: AbortSignal) {
@@ -112,18 +114,14 @@ export function photonMessageOperations(http: PhotonHttp, lines: ReturnType<type
   }
 
   async function sharedMessages(line: PhotonLine, since: number, signal?: AbortSignal, knownSpace?: string) {
-    // User lookups reconcile the two registered handles. They never create a chat, send an invite or message anyone.
-    async function byHandle(handle: string) {
-      return parsePhoton(person, (await http.request("/users", { body: { platform: "imessage", handle }, status: [200, 201], signal })).body);
-    }
-    const agent = await byHandle(line.number), peer = await byHandle(line.peer!);
-    if (!ownAgent(agent, line, http.project) || !human(peer, http.project, line.peer!)) return rejectPhoton("photon_line_changed");
+    // Keep inbound polling read-only. POST /users reconciles handles and requires project:write.
     const spaces = knownSpace ? [parsePhoton(room, (await http.request("/spaces/" + parsePhoton(spaceId, knownSpace), { signal })).body)] :
-      await http.pages("/spaces", { platform: "imessage", participantId: agent.id, participantHandle: line.peer! }, "items", room, signal);
-    const matches = spaces.filter(s => pair(s, http.project, agent.id, peer.id) && (!knownSpace || s.id === knownSpace));
+      await http.pages("/spaces", { platform: "imessage", participantHandle: line.peer! }, "items", room, signal);
+    const matches = spaces.filter(s => s.kind === "direct" && s.projectId === http.project && (!knownSpace || s.id === knownSpace));
     if (knownSpace && !matches.length) return rejectPhoton("photon_line_changed");
     if (!matches.length) return [];
     if (matches.length !== 1) return rejectPhoton("photon_space_ambiguous");
+    const agent = await verifyParticipants(http, matches[0]!, line, line.peer!, signal);
     let previous = Infinity;
     return http.pages("/messages", { spaceId: matches[0]!.id, perspectiveUserId: agent.id, direction: "received",
       orderBy: "created_at", order: "desc", includeDeleted: "false" }, "items", listItem, signal, page => {

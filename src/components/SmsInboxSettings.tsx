@@ -11,7 +11,32 @@ import { defaultTextingPhoneDraft, TextingPhoneField, textingPhoneNumber } from 
 type Action = { action: "sms-check" | "sms-close" } |
   { action: "sms-open"; destination: string; senders: string[]; accept: typeof TEXTING_TERMS; consent: true };
 
-function SmsSetup({ busy, open }: { busy: boolean; open(action: Action): void }) {
+function SmsAccess({ path, busy }: { path: string; busy: boolean }) {
+  const [result, setResult] = useState<"ready" | "unavailable" | "unsupported" | "checking">();
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  async function inspect() {
+    if (busy || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setResult("checking");
+    try {
+      const { access } = await api<{ access: string }>(path, { method: "POST", signal: controller.signal,
+        headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "sms-access" }) });
+      if (!controller.signal.aborted) setResult(access === "ready" || access === "unsupported" ? access : "unavailable");
+    } catch { if (!controller.signal.aborted) setResult("unavailable"); }
+    finally { if (request.current === controller) request.current = null; }
+  }
+  return <div className="flex flex-wrap items-center gap-2">
+    <button type="button" className="ui-button" disabled={busy || result === "checking"} onClick={() => void inspect()}>
+      {t("sms.checkAccess")}</button>
+    {result && <span role="status" className="text-ink-secondary">
+      {t(result === "ready" ? "sms.accessReady" : result === "unsupported" ? "sms.unsupported" :
+        result === "checking" ? "settings.customThemes.loading" : "sms.access")}</span>}
+  </div>;
+}
+
+function SmsSetup({ path, busy, open }: { path: string; busy: boolean; open(action: Action): void }) {
   const [destination, setDestination] = useState(defaultTextingPhoneDraft), [sender, setSender] = useState(defaultTextingPhoneDraft);
   const [numbers, setNumbers] = useState<string[]>([]);
   const [accepted, setAccepted] = useState(false), [permission, setPermission] = useState(false);
@@ -33,6 +58,7 @@ function SmsSetup({ busy, open }: { busy: boolean; open(action: Action): void })
     if (allowed && receiving) open({ action: "sms-open", destination: receiving, senders, accept: TEXTING_TERMS, consent: true });
   }}>
     <p className="text-ink-secondary">{t("sms.setup")}</p>
+    <SmsAccess path={path} busy={busy} />
     <TextingPhoneField label={t("sms.destination")} countryLabel={t("sms.destinationCountry")} draft={destination} disabled={busy}
       onChange={next => { setDestination(next); changed(); }} />
     {destination.value.trim() && !receiving && <p role="status" className="text-danger">{t("sms.invalid")}</p>}
@@ -163,7 +189,7 @@ function SmsPanel({ path }: { path: string }) {
     className="flex flex-col gap-3 px-4 pb-4 text-[13px] leading-[18px] text-ink outline-none">
     {notice ? <p role="alert" className="text-danger">{notice}</p> : state === undefined ?
       <p role="status" className="text-ink-secondary">{t("settings.customThemes.loading")}</p> :
-      state ? <SmsSession state={state} now={now} /> : <SmsSetup busy={busy} open={action => void act(action)} />}
+      state ? <SmsSession state={state} now={now} /> : <SmsSetup path={path} busy={busy} open={action => void act(action)} />}
     {(state || notice) && <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="ui-button" disabled={busy} onClick={() => void refresh()}>{t("sms.refresh")}</button>
       {state && <button type="button" className="settings-quiet" data-danger="" disabled={busy}

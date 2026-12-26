@@ -26,7 +26,9 @@ it("never orders during render, defaults to shared and requires explicit approva
     expect(posted).toHaveLength(0);
     expect(checks()[0]!.checked).toBe(false);
     await click(checks()[0]!);
-    const input = host.querySelector<HTMLInputElement>('input[dir="ltr"]')!;
+    expect(host.querySelector('input[type="tel"]')).not.toBeNull();
+    await click(Array.from(host.querySelectorAll("button")).find(b => b.textContent === "Use an Apple ID email instead")!);
+    const input = host.querySelector<HTMLInputElement>('input[type="email"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "hello@example.test");
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -43,5 +45,40 @@ it("never orders during render, defaults to shared and requires explicit approva
     expect(posted).toEqual([{ action: "pair", accept: TEXTING_TERMS, provider: LINE_CONSENT, peer: "hello@example.test",
       kind: "dedicated", purchase: true, fallback: false }]);
     expect(host.textContent).toContain("without another purchase");
+  } finally { await act(async () => root.unmount()); }
+});
+
+it("uses the international number and clears approvals when switching sender identity", async () => {
+  const host = document.createElement("div"), root = createRoot(host);
+  const posted: unknown[] = [];
+  vi.mocked(api).mockImplementation(async (_, init) => {
+    if (init?.body) posted.push(JSON.parse(String(init.body)));
+    return { configured: true, canOrder: false };
+  });
+  const click = async (node: HTMLElement) => act(async () => node.click());
+  const checks = () => Array.from(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+  const button = (text: string) => Array.from(host.querySelectorAll("button")).find(b => b.textContent === text)!;
+  async function phone() {
+    await act(async () => {
+      const input = host.querySelector<HTMLInputElement>('input[type="tel"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "+1 (202) 555-0155");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  try {
+    await act(async () => root.render(createElement(BotLineSettings, { bot: { id: "x", name: "Casey", threadId: "y" } })));
+    await click(host.querySelector("button")!);
+    await phone();
+    expect(host.textContent).toContain("+12025550155");
+    for (const box of checks()) await click(box);
+    await click(button("Use an Apple ID email instead"));
+    expect(checks().every(c => !c.checked)).toBe(true);
+    expect(host.querySelector<HTMLInputElement>('input[type="email"]')!.value).toBe("");
+    await click(button("Use a phone number instead"));
+    await phone();
+    for (const box of checks()) await click(box);
+    await click(button("Get my bot’s number"));
+    expect(posted).toEqual([{ action: "pair", accept: TEXTING_TERMS, provider: LINE_CONSENT, peer: "+12025550155",
+      kind: "shared", purchase: false, fallback: false }]);
   } finally { await act(async () => root.unmount()); }
 });

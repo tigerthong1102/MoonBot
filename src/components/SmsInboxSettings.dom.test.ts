@@ -221,3 +221,25 @@ it("hides an expired JOIN phrase while the next check is pending", async () => {
     expect(ui.host.textContent).toContain("window to join has ended");
   } finally { await ui.dispose(); }
 });
+
+it("checks permission on request without disclosing the entered phone number or starting a session", async () => {
+  const requests: object[] = [];
+  let ready = false;
+  vi.mocked(api).mockImplementation(async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    requests.push(body);
+    return body.action === "sms-check" ? { sms: null } : { access: ready ? "ready" : "unavailable" };
+  });
+  const ui = await render();
+  try {
+    await ui.toggle();
+    await ui.fill("Receiving number", destination);
+    await ui.click("Check Messages access");
+    expect(ui.host.textContent).toContain("restart StartupBot");
+    ready = true;
+    await ui.click("Check Messages access");
+    expect(ui.host.textContent).toContain("Forwarding still needs a test text");
+    expect(requests).toEqual([{ action: "sms-check" }, { action: "sms-access" }, { action: "sms-access" }]);
+    expect(ui.input("Receiving number").value).toBe(destination);
+  } finally { await ui.dispose(); }
+});

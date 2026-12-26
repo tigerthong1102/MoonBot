@@ -66,7 +66,8 @@ function run() {
           value(field, 'AXPlaceholderValue') === 'iMessage'
       }
     }
-    if (!sender || !destination) throw Error('route')
+    if (!sender) throw Error('sender')
+    if (!destination) throw Error('destination')
   }
   validate()
   verifyUI()
@@ -89,7 +90,13 @@ export function submitFirstRequest(input: FirstRequest): Promise<string> {
     if (process.platform !== "darwin") return failed();
     const child = execFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", firstMessageProgram],
       { timeout: 80_000, maxBuffer: 4096, env: { PATH: "/usr/bin:/bin" } },
-      (error, stdout) => error ? failed() : resolve(stdout.trim()));
+      (error, stdout, stderr) => {
+        if (!error) return resolve(stdout.trim());
+        // Never surface native diagnostics, which may contain account identifiers or message text.
+        const reason = /Error: (account|identity|existing|layout|windows|sender|destination|process)\b/.exec(stderr)?.[1];
+        if (reason && input.mode === "review") return reject(new Error("mac_route_" + reason));
+        failed();
+      });
     child.stdin?.on("error", failed);
     child.stdin?.end(JSON.stringify(input));
   });

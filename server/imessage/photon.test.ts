@@ -167,7 +167,6 @@ function fixture(kind: "dedicated" | "shared" = "dedicated", peer = mail) {
       posts.push({ path, body, key: headers.get("idempotency-key") });
       if (path === "/platforms/imessage/dedicated") return response(op, 202, { "Retry-After": "15" });
       if (path === "/platforms/imessage/assignments") return response(assignment, 201);
-      if (path === "/users") return response(body.handle === number ? agent : human);
       if (path === "/messages") return response(sent, 202);
     } else {
       if (path === "/platforms/imessage") return response({ mode: kind, dedicatedLineAvailableNow: false, maxUserAssignments: 25 });
@@ -177,7 +176,7 @@ function fixture(kind: "dedicated" | "shared" = "dedicated", peer = mail) {
       if (path === "/platforms/imessage/assignments/" + assignment.id) return response(assignment);
       if (path === "/platforms/imessage/assignments") return response({ assignments: data.assignments });
       if (path === "/spaces") return response({ items: [space] });
-      if (path === "/spaces/" + space.id) return response(space);
+      if (path === "/spaces/" + space.id || path === "/spaces/" + id("spc", 4)) return response(space);
       if (path === "/users/" + agent.id) return response(agent);
       if (path === "/users/" + human.id) return response(human);
       if (path === "/messages") return response({ items: data.messages, nextPageToken: data.next });
@@ -250,9 +249,25 @@ describe("Photon iMessage Beta transport (offline)", () => {
     expect(q.get("spaceId")).toBe(f.space.id);
     expect(q.has("resourceId")).toBe(false);
     expect(q.has("createdSince")).toBe(false);
-    expect(f.posts.map(p => p.path)).toEqual(["/users", "/users"]);
+    expect(f.queries.find(u => u.pathname.endsWith("/spaces"))!.searchParams.get("participantHandle")).toBe(phone);
+    expect(f.posts).toHaveLength(0);
     expect(photonCanReply(f.line, mail, true)).toBe(false);
     expect(photonCanReply(f.line, phone)).toBe(true);
+  });
+  it("rejects a changed shared agent or sender before reading any messages", async () => {
+    for (const role of ["agent", "human"] as const) {
+      const f = fixture("shared", phone);
+      f[role].handle = "+12025550198";
+      await expect(f.client.incoming(f.line, since)).rejects.toThrow("photon_line_changed");
+      expect(f.queries.some(u => u.pathname.endsWith("/messages"))).toBe(false);
+      expect(f.posts).toHaveLength(0);
+    }
+  });
+  it("rejects a mismatched direct conversation before reading its contents", async () => {
+    const f = fixture("shared", phone);
+    await expect(f.client.incoming(f.line, since, undefined, { peer: phone, spaceId: id("spc", 4) })).rejects.toThrow("photon_line_changed");
+    expect(f.queries.some(u => u.pathname.endsWith("/messages"))).toBe(false);
+    expect(f.posts).toHaveLength(0);
   });
   it("looks up only the dedicated line and named peer during pairing, then reads only the confirmed Space", async () => {
     const f = fixture();

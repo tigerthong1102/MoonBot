@@ -64,13 +64,15 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
     const current = slots.get(bot);
     const slot: Slot = current ?? { thread };
     const inventory = service?.inventory.get(bot);
-    const canOrder = Boolean(service && service.orderFor === bot && !inventory);
+    const priorLine = service?.registry.get(bot);
+    const pool = !inventory && !priorLine?.operation && (!priorLine || (priorLine.kind === "dedicated" && priorLine.status === "ready")) ? service?.pool : undefined;
+    const canOrder = Boolean(service && service.orderFor === bot && !inventory && !pool && !priorLine?.binding);
     function state(): LineState {
       if (!service) return { configured: false };
       const row = service.registry.get(bot);
       const proof = slot.thread === thread ? slot.proof : undefined;
       const offer = slot.thread === thread ? slot.offer : undefined;
-      return { configured: true, canOrder: canOrder && !row?.operation, kind: row?.kind ?? (inventory ? "dedicated" : undefined),
+      return { configured: true, canOrder: canOrder && !row?.operation, kind: row?.kind ?? (inventory || pool ? "dedicated" : undefined),
         number: slot.line?.number, order: row?.status === "ready" ? undefined : row?.status,
         pairing: proof && proof.expires > Date.now() ? { peer: proof.peer, phrase: proof.phrase, expires: proof.expires } : undefined,
         linked: slot.verified?.peer, stopped: slot.stopped, session: slot.session?.status,
@@ -118,23 +120,28 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
       guard();
       if (data.action === "pair") {
         const peer = normalizeIMessageAddress(data.peer);
-        if (!peer || slot.verified || (inventory && data.kind !== "dedicated")) return fail(400, "invalid");
+        if (!peer || slot.verified || ((inventory || pool) && data.kind !== "dedicated")) return fail(400, "invalid");
         const fallback = data.kind === "dedicated" && peer.startsWith("+");
         if (data.fallback !== fallback) return fail(400, "invalid");
         const row = registry.get(bot);
-        const order = data.kind === "dedicated" && !inventory && !row?.operation;
+        const order = data.kind === "dedicated" && !inventory && !pool && !row?.operation;
         if (data.purchase !== order || (order && !canOrder)) return fail(403, "billing");
         if (slot.lastAttempt && Date.now() - slot.lastAttempt < 10_000) return fail(429, "wait");
         slot.lastAttempt = Date.now();
         slot.proof = slot.offer = slot.line = undefined;
-        const saved = registry.reserve(bot, data.kind, peer);
+        const saved = pool ? undefined : registry.reserve(bot, data.kind, peer);
         let line: PhotonLine | undefined;
         if (data.kind === "shared") {
           line = await client.assignShared(peer, signal);
-        } else if (inventory && !saved.operation) {
+        } else if (pool) {
+          const available = (await client.listLines(signal)).filter(l => l.kind === "dedicated" && l.number !== peer && pool.has(l.number))
+            .sort((a, b) => a.number.localeCompare(b.number));
+          guard();
+          try { line = registry.allocate(bot, available); } catch { return fail(409, "inventory"); }
+        } else if (inventory && !saved?.operation) {
           line = (await client.listLines(signal)).find(l => l.kind === "dedicated" && l.number === inventory);
         } else {
-          const result = saved.operation ? await client.getOperation(saved.operation, signal)
+          const result = saved?.operation ? await client.getOperation(saved.operation, signal)
             : await client.provisionDedicated(registry.key(bot), signal);
           registry.record(bot, result);
           guard();

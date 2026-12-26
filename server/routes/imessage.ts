@@ -24,6 +24,7 @@ const request = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("sms-open"), destination: smsPhone, senders: z.array(smsPhone).min(1).max(12),
     consent: z.literal(true), accept: z.literal(TEXTING_TERMS) }),
   z.strictObject({ action: z.literal("sms-check") }),
+  z.strictObject({ action: z.literal("sms-access") }),
   z.strictObject({ action: z.literal("sms-close") }),
   z.strictObject({ action: z.literal("link"), accept: z.literal(TEXTING_TERMS), sendCode: z.boolean(), address: z.string().max(254), destination: z.string().max(254) }),
   z.strictObject({ action: z.literal("verify"), id: z.uuid(), code: z.string().regex(/^SB-\d{9}$/).optional() }),
@@ -78,6 +79,10 @@ export function createIMessageRoutes(deps: Deps, desktop: boolean | (() => boole
     if (body && typeof body === "object") for (const field of Object.keys(body)) delete body[field];
     if (!parsed.success) return fail(400, "invalid_request");
     const input = parsed.data;
+    if (input.action === "sms-access") {
+      if (!allowed()) return fail(403, "unavailable");
+      return json(res, 200, { access: sms.access() });
+    }
     if (input.action === "sms-close") {
       if (!readable()) return fail(403, "unavailable");
       sms.close(bot);

@@ -249,3 +249,16 @@ it("requires the personal desktop owner, separate SMS consent and current terms;
   expect(f.send).not.toHaveBeenCalled();
   expect(f.generate).not.toHaveBeenCalled();
 });
+
+it("keeps the schema probe local to the owner and never starts a reader", async () => {
+  const source = { access: vi.fn(() => "ready" as const), listen: vi.fn(), watermark: vi.fn(), read: vi.fn() };
+  const f = fixture(true, smsReceivers(source));
+  const body = { action: "sms-access" };
+  expect((await f.call(body, { ...owner, companionDevice: "phone" })).status).toBe(403);
+  expect((await f.call({ ...body, file: "/tmp/other.db" })).status).toBe(400);
+  expect(source.access).not.toHaveBeenCalled();
+  expect((await f.call(body)).result).toEqual({ access: "ready" });
+  expect(source.access).toHaveBeenCalledOnce();
+  expect(source.watermark).not.toHaveBeenCalled();
+  expect(source.read).not.toHaveBeenCalled();
+});

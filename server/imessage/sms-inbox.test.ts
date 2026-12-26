@@ -128,3 +128,12 @@ it("wakes from a background signal, rejects delayed pre-join texts, expires pend
   expect(sms.check("bot")).toBeNull();
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it("checks access without reading a message or creating a missing database", () => {
+  const { db, sms } = fixture();
+  expect(sms.access()).toBe("ready");
+  db.exec("ALTER TABLE message RENAME COLUMN destination_caller_id TO unknown_line");
+  expect(sms.access()).toBe("unsupported");
+  const absent = join(tmpdir(), "startupbot-missing-folder", "chat.db");
+  expect(forwardedSms(absent).access!()).toBe("unavailable");
+});

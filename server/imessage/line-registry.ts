@@ -42,5 +42,28 @@ export function lineRegistry(path: string, project: string) {
     if (!db.prepare("UPDATE lines SET status='ready', binding=?, numberKey=? WHERE owner=? AND (binding IS NULL OR binding=?)")
       .run(binding, numberKey, key(bot), binding).changes) throw new Error("changed");
   }
-  return { get, reserve, record, bind, key, close: () => db.close() };
+  function allocate(bot: string, candidates: PhotonLine[]) {
+    // No provider calls inside the transaction. Only pre-verified, project-owned lines are eligible.
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const existing = get(bot);
+      if (existing && existing.status !== "ready") throw new Error("unresolved");
+      const row = reserve(bot, "dedicated", "");
+      if (row.operation) throw new Error("existing_order");
+      const owner = db.prepare("SELECT owner FROM lines WHERE numberKey=?");
+      const line = candidates.find(item => {
+        if (item.kind !== "dedicated" || !item.resourceId || !item.revision) return false;
+        const held = owner.get(digest(project, "dedicated", item.number, ""))?.owner;
+        return row.binding ? held === row.owner : held === undefined;
+      });
+      if (!line) throw new Error("no_available_line");
+      bind(bot, line);
+      db.exec("COMMIT");
+      return line;
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+  return { get, reserve, record, bind, allocate, key, close: () => db.close() };
 }

@@ -5,6 +5,7 @@ import { LINE_CONSENT, type LineState } from "../../shared/imessage-service";
 import { botContact, normalizeIMessageAddress, TEXTING_TERMS } from "../../shared/imessage";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
+import { TextingPhoneField, defaultTextingPhoneDraft, textingPhoneNumber } from "./TextingPhoneField";
 import { IMessageTermsConsent } from "./IMessageLinkForm";
 import { SETTINGS_INPUT, SettingsField, SettingsFoldRow, SettingsMark } from "./SettingsPrimitives";
 
@@ -15,7 +16,9 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
   const id = useId();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<LineState>();
-  const [peer, setPeer] = useState("");
+  const [apple, setApple] = useState(false);
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState(defaultTextingPhoneDraft);
   const [dedicated, setDedicated] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [approved, setApproved] = useState(false);
@@ -26,7 +29,10 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
   const request = useRef<AbortController | null>(null);
   const seq = useRef(0);
   const kind = state?.kind ?? (dedicated && state?.canOrder ? "dedicated" : "shared");
-  const address = normalizeIMessageAddress(peer);
+  const address = apple ? (email.includes("@") ? normalizeIMessageAddress(email) : null) : textingPhoneNumber(phone);
+  function clearSender() {
+    setEmail(""); setPhone(defaultTextingPhoneDraft()); reset();
+  }
   const purchase = kind === "dedicated" && state?.canOrder === true;
   const fallback = kind === "dedicated" && Boolean(address?.startsWith("+"));
   const pairing = state?.pairing, session = state?.session, offer = state?.offer;
@@ -70,12 +76,12 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
         signal: controller.signal, timeoutMs: 65_000, body: JSON.stringify(input) });
       if (controller.signal.aborted) return;
       setState(result); setPaid(false); setCarrier(false);
-      if (revoke) { reset(); setPeer(""); setState(await api<LineState>(path, { signal: controller.signal })); }
+      if (revoke) { clearSender(); setState(await api<LineState>(path, { signal: controller.signal })); }
     } catch (err) {
       if (controller.signal.aborted) return;
       const reason = err instanceof ApiError ? err.body?.error : undefined;
       setNotice(t(reason === "not_linked" ? "imessage.notLinked" : reason === "model" ? "imessage.model" :
-        reason === "busy" ? "line.busy" : reason === "wait" ? "line.wait" : "line.failed"));
+        reason === "inventory" ? "line.inventory" : reason === "busy" ? "line.busy" : reason === "wait" ? "line.wait" : "line.failed"));
       setPaid(false);
     } finally {
       request.current = null;
@@ -91,9 +97,12 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
     }}>
     {open && <section className="flex flex-col gap-3 px-4 pb-4 text-[13px] text-ink">
       {notice && <p role="alert">{notice}</p>}
-      {state && !state.configured && <p>{t("line.setup")}</p>}
+      {state && !state.configured && <>
+        <p>{t("line.setup")}</p>
+        <a href="https://photon.codes/docs/beta/get-started/imessage" className="self-start underline" target="_blank" rel="noreferrer">{t("line.connect")}</a>
+      </>}
       {state?.configured && <>
-        <p className="text-ink-secondary">{t("line.notice")} <a className="underline" href="https://photon.codes/docs/beta/messaging/imessage"
+        <p className="text-ink-secondary">{t("line.notice")} <a className="underline" href="https://photon.codes/docs/beta/plans-and-billing/plans"
           target="_blank" rel="noreferrer">{t("line.pricing")}</a></p>
         {state.order && <p role="status">{t(state.order === "pending" ? "line.pending" : "line.failed")}</p>}
         {state.stopped && <p role="status">{t(`imessage.${state.stopped}`)}</p>}
@@ -106,11 +115,16 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
               <input type="checkbox" checked={dedicated} disabled={busy} onChange={e => { setDedicated(e.target.checked); reset(); }} />
               {t("line.dedicated")}</label>}
             <p>{t(kind === "shared" ? "line.shared" : "line.personal")}</p>
-            <SettingsField label={t("line.sender")}>
-              <input dir="ltr" className={SETTINGS_INPUT} value={peer} placeholder="+84…" spellCheck={false}
-                disabled={busy} autoComplete="off" onChange={e => { setPeer(e.target.value); setCarrier(false); setPaid(false); }} />
-            </SettingsField>
+            {apple ? <SettingsField label={t("imessage.apple")}>
+              <input dir="ltr" type="email" autoComplete="off" maxLength={254} spellCheck={false} className={SETTINGS_INPUT}
+                aria-label={t("imessage.address")} value={email} disabled={busy} onChange={e => { setEmail(e.target.value); reset(); }} />
+            </SettingsField> : <TextingPhoneField label={t("imessage.number")} countryLabel={t("imessage.country")} disabled={busy}
+              draft={phone} onChange={next => { setPhone(next); reset(); }} />}
+            {address && <bdi dir="ltr" className="break-all text-ink-secondary tabular-nums">{address}</bdi>}
+            <button type="button" className="self-start underline" disabled={busy} onClick={() => { clearSender(); setApple(!apple); }}>
+              {t(apple ? "imessage.usePhone" : "imessage.useEmail")}</button>
           </>}
+          <p className="text-ink-secondary">{t("line.background")}</p>
           <IMessageTermsConsent accepted={accepted} onAccept={setAccepted} disabled={busy} />
           <label className="flex items-start gap-2">
             <input type="checkbox" checked={approved} disabled={busy} onChange={e => setApproved(e.target.checked)} />
@@ -137,12 +151,12 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
             {fallback && <label className="flex items-start gap-2">
               <input type="checkbox" checked={carrier} disabled={busy} onChange={e => setCarrier(e.target.checked)} />
               {t("line.fallback")}</label>}
-            <button className="ui-button self-start" type="button" onClick={() => void act("pair")}
+            <button className="ui-button ui-button-primary self-start" type="button" onClick={() => void act("pair")}
               disabled={busy || !address || !permitted || (purchase && !paid) || (fallback && !carrier) || state.order === "failed"}>
               {t(purchase ? "line.order" : state.order === "pending" ? "line.status" : "line.assign")}</button>
           </>}
         </>}
-        {(state.kind || state.number) && <button type="button" className="ui-button self-start"
+        {(state.number || state.linked || state.pairing) && <button type="button" className="ui-button self-start"
           disabled={busy} onClick={() => void act("unlink")}>{t("imessage.unlink")}</button>}
       </>}
     </section>}

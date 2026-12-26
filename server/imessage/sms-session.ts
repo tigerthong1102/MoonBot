@@ -88,5 +88,5 @@ export function smsReceivers(source: SmsSource = forwardedSms()) {
     item.poll();
     return active.has(bot) ? structuredClone(item.state) : null;
   }
-  return { open, check, close };
+  return { open, check, close, access: () => source.access?.() ?? "unavailable" };
 }

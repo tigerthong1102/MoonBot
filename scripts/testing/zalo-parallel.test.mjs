@@ -28,7 +28,15 @@ test("requires a bounded operator rate before parallel delivery",()=>{
     .toMatchObject({parallel:4,perSecond:15});
 });
 test("independent buyers overlap, missing receipts freeze later work across restart",async()=>{
-  const {f,original,burst,command,bot}=await shop();
+  const {f,original,burst,command,bot,send}=await shop();
+  // Hold dispatch until all eight HTTP requests have committed. They may span
+  // separate ingress batches, and a batch in flight cannot admit more sends.
+  bot.lose=true;
+  await send("barrier","Menu");
+  bot.lose=false;
+  const barrier=await command("sync");
+  expect(barrier.queue).toMatchObject({unknown:1});
+  expect(bot.sent.map(m=>m.chat_id)).toEqual(["room-customer-barrier"]);
   const gate=Promise.withResolvers(),started=[];
   f.behavior.zalo=async(url,body,init)=>{
     if(!url.pathname.endsWith("/sendMessage"))return original(url,body,init);
@@ -40,13 +48,19 @@ test("independent buyers overlap, missing receipts freeze later work across rest
   };
   try {
     await burst(8);
+    const ready=await command("sync");
+    expect(ready.queue).toMatchObject({unknown:1,pending:8});
+    expect(started).toHaveLength(0);
+    await command("resolve",{consent:true,verdict:"received",id:barrier.held.id},ready);
     await vi.waitFor(()=>expect(new Set(started).size).toBe(4),{timeout:5000});
     expect((await command("sync")).queue).toMatchObject({sending:4,pending:4});
   } finally {gate.resolve();}
   await vi.waitFor(async()=>expect((await command("sync")).queue).toMatchObject({sent:3,unknown:1,pending:4}));
   await f.reopen();
   expect((await command("sync")).queue).toMatchObject({sent:3,unknown:1,pending:4});
-  expect(bot.sent).toHaveLength(4);
+  expect(bot.sent).toHaveLength(5);
+  expect(bot.sent.slice(1).map(m=>m.chat_id).sort()).toEqual([...started].sort());
+  expect(new Set(started).size).toBe(4);
 },15000);
 test("two messages from one buyer cannot pass one another",async()=>{
   const {f,original,send,bot}=await shop();

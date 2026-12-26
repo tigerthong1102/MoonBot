@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
+import { serverFetch } from "@/lib/relay-server";
 import { request, type Input, type ZaloAttention } from "@/lib/zalo-shop-client";
 
 type Session = { binding:string; account:string };
@@ -14,7 +15,7 @@ async function resources() {
   const bundle="/zalo/zalo-shop-ui.js";
   const [ui, sheet] = await Promise.all([
     import(/* @vite-ignore */ bundle) as Promise<StoreUI>,
-    fetch("/zalo/panel.css",{redirect:"error",credentials:"omit"}),
+    serverFetch("/zalo/panel.css",{redirect:"error",credentials:"omit"}),
   ]);
   if (!sheet.ok || !sheet.headers.get("content-type")?.startsWith("text/css")) throw Error("unavailable");
   return {ui,css:await sheet.text()};

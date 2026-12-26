@@ -66,6 +66,8 @@ test("web and mobile read the same revisions while sessions and accounts remain 
 });
 
 import {sqlite} from "./sqlite.mjs";
+import {DatabaseSync} from "node:sqlite";
+import {webToday} from "./today.mjs";
 test("Today reads actual browser answers and respects task removal without claiming external actions",async t=>{
   const db = sqlite();
   t.after(()=>db.close());
@@ -85,6 +87,40 @@ test("Today reads actual browser answers and respects task removal without claim
   assert.equal(result.lines[0].threadId,threadId);
   assert.equal(result.minutesSaved,0);
   assert.deepEqual(result.needsYou,[]);
+  assert.ok((await run("/tasks/"+threadId,{archivedAt:Date.now()})).ok);
+  assert.deepEqual((await today()).lines,[]);
+  assert.ok((await run("/tasks/"+threadId,{archivedAt:null})).ok);
+  assert.deepEqual((await today()).lines,result.lines);
   assert.ok((await app.handle(new URL(base+"/tasks/"+threadId,origin),"DELETE",{})).ok);
   assert.deepEqual((await today()).lines,[]);
+});
+
+test("Today follows compacted parents without crossing to newer siblings or fresh conversations",async t=>{
+  const db=new DatabaseSync(":memory:");
+  t.after(()=>db.close());
+  db.exec("CREATE TABLE agents(id TEXT,data TEXT); CREATE TABLE messages(seq INTEGER PRIMARY KEY,thread TEXT,data TEXT); CREATE TABLE routines(id TEXT)");
+  const sql=(query,...params)=>db.prepare(query).all(...params);
+  const titles=async()=> (await webToday(new URL("/api/today?since=0",origin),sql,1000).json()).lines.map(line=>line.title);
+  const task = (webLeaf,archivedAt) => {
+    db.exec("DELETE FROM agents");
+    db.prepare("INSERT INTO agents VALUES ('owner',?)").run(JSON.stringify({archivedAt,tasks:[{threadId:"first",webLeaf}]}));
+  };
+  const insert=(id,parentId,kind="text",fresh=false)=>db.prepare("INSERT INTO messages(thread,data) VALUES ('first',?)")
+    .run(JSON.stringify({id,parentId,role:"bot",kind,text:id,at:100,compaction:{fresh}}));
+  task();
+  insert("selected");
+  insert("other");
+  insert("summary","selected","compaction");
+  insert("again","summary","compaction");
+  assert.deepEqual(await titles(),["selected"]);
+  insert("new sibling","other");
+  task("again");
+  assert.deepEqual(await titles(),["selected"]);
+  task("other");
+  assert.deepEqual(await titles(),["other"]);
+  task("again",500);
+  assert.deepEqual(await titles(),[]);
+  task();
+  insert("reset","again","compaction",true);
+  assert.deepEqual(await titles(),[]);
 });

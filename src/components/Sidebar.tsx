@@ -1094,7 +1094,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
 
   const sectionNames = sectionsInUse([...(onTeamSide ? oneList?.sections ?? state.sections ?? [] : []).filter((name) => !q || name.toLowerCase().includes(q.toLowerCase())), ...botDrag.pending], [...filed, ...partitionSidebarGroups(rooms).sectionedRooms]);
   const pins = useMixedPins(!remoteClient && density !== "icons" && viewerEmail !== undefined && (!placeList || placeList.ownShown)
-    ? JSON.stringify([location.origin, placeHere, viewerEmail, sideLists.side]) : "", botPins, rooms.filter(g => !g.defaultKind), sectionNames, setTeamFeedback);
+    ? JSON.stringify([location.origin, placeHere, viewerEmail, sideLists.side]) : "", botPins, rooms.filter(g => !g.defaultKind), sectionNames, setTeamFeedback, !!q);
   const pinnedBots = pins.mixed ? [] : botPins;
   const { botChats, sectionedRooms, unsectionedRooms } = partitionSidebarGroups(rooms.filter(g => !pins.groupPinned(g.id)));
   const drops = botDrag.arrange({ enabled: (sections.interactive || density === "icons") && !phone, withinList: density === "icons", main: inPlace.unsectionedBots, sectioned: inPlace.sectionedBots, departments: sectionNames, bots: state.bots, taken: departmentNames(state), floats, route: oneList?.route });

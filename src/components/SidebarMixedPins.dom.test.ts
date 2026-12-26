@@ -9,8 +9,8 @@ import { useMixedPins } from "./SidebarMixedPins";
 
 const notify = vi.fn();
 let root: Root;
-function Sidebar({ scope }: { scope: string }) {
-  const pins = useMixedPins(scope, [{ id: "1", name: "Sales" }], [{ id: "1", name: "Launch" }], ["Billing"], notify);
+function Sidebar({ scope, searching }: { scope: string; searching?: boolean }) {
+  const pins = useMixedPins(scope, [{ id: "1", name: "Sales" }], [{ id: "1", name: "Launch" }], ["Billing"], notify, searching);
   return createElement("div", null, pins.folderMenu("Billing", vi.fn()), pins.roomMenu("1", vi.fn()),
     pins.render([userSectionId("Billing")], b => b.name, g => g.name, id => createElement("p", { key: id }, id)));
 }
@@ -58,4 +58,35 @@ it("moves across types, folds, persists per account, renders a folder once and g
   await move(1);
   await act(async () => expired());
   expect(rows()).toEqual(["group:1","bot:1"]);
+});
+
+it("temporarily reveals folded rooms during search without changing the preference", async () => {
+  await render("one");
+  await click("group:1");
+  await act(async () => document.querySelector<HTMLElement>("[data-mixed-pins] > button")!.click());
+  expect(rows()).toEqual([]);
+  const stored = localStorage.getItem("startupbot.pins.v1:one");
+  await act(async () => root.render(createElement(Sidebar, { scope: "one", searching: true })));
+  expect(rows()).toContain("group:1");
+  await render("one");
+  expect(rows()).toEqual([]);
+  expect(localStorage.getItem("startupbot.pins.v1:one")).toBe(stored);
+});
+
+it("applies the bot-only order to visible server pins and keeps other bots out", async () => {
+  function Bots() {
+    const bots = ["a", "b", "c"].map(id => ({ id, name: id }));
+    const pins = useMixedPins("one", bots, [], [], notify);
+    return createElement("div", null, createElement("button", { id: "apply", onClick: () => pins.review.apply({
+      pins: ["b", "not-pinned", "a"].map(id => ({ key: "bot:" + id, label: id })),
+      revision: "example", notes: [], folded: false,
+    }) }), pins.render([], b => b.name, () => null, () => null));
+  }
+  await act(async () => root.render(createElement(Bots)));
+  expect(rows()).toEqual([]);
+  await act(async () => document.getElementById("apply")!.click());
+  expect(rows()).toEqual(["bot:b", "bot:a", "bot:c"]);
+  await render("two");
+  await act(async () => root.render(createElement(Bots)));
+  expect(rows()).toEqual(["bot:b", "bot:a", "bot:c"]);
 });

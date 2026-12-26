@@ -25,7 +25,7 @@ function read(key: string) {
 
 type Row = { id: string; name: string };
 type Notice = { error: boolean; text: string; undo?: () => void };
-export function useMixedPins<B extends Row, G extends Row>(scope: string, bots: B[], groups: G[], folders: string[], notify: (notice: Notice) => void) {
+export function useMixedPins<B extends Row, G extends Row>(scope: string, bots: B[], groups: G[], folders: string[], notify: (notice: Notice) => void, searching = false) {
   const key = scope && "startupbot.pins.v1:" + scope;
   const raw = useSyncExternalStore(subscribe, () => read(key), () => null);
   const saved = parsePins(raw) ?? EMPTY_PINS;
@@ -56,7 +56,7 @@ export function useMixedPins<B extends Row, G extends Row>(scope: string, bots: 
     return <button type="button" role="menuitem" className={MENU_ITEM} data-mixed-pin={id} onClick={() => {
       close();
       const rest = keys.filter(k => k !== id);
-      const next = { keys: pinned ? rest : [...rest, id], folded: pinned && saved.folded };
+      const next = { ...saved, keys: pinned ? rest : [...rest, id], folded: pinned && saved.folded };
       if (!save(next) || !pinned) return;
       const mine = edition.current + 1;
       notify({ error: false, text: t("localApps.removed", { name }), undo: () => {
@@ -84,7 +84,7 @@ export function useMixedPins<B extends Row, G extends Row>(scope: string, bots: 
         const visible = review.pins.map(p => p.key).filter(id => names.has(id));
         if (!visible.length) return false;
         const hidden = keys.filter(id => !names.has(id));
-        return save({ keys: [...visible, ...hidden], folded: review.folded });
+        return save({ keys: [...visible, ...hidden], folded: review.folded, sharedOrder: true });
       },
     },
     folderPinned: (name: string) => own.has(folderKey(name)),
@@ -104,7 +104,7 @@ export function useMixedPins<B extends Row, G extends Row>(scope: string, bots: 
       for (const g of groups) if (own.has(groupKey(g.id))) rows.set(groupKey(g.id), group(g));
       for (const name of folders) if (own.has(folderKey(name))) rows.set(folderKey(name), section(userSectionId(name), 0));
       return <>
-        <PinList key={key} {...{ rows, listed, move, nameOf, raw }} folded={saved.folded} toggle={() => save({ ...saved, folded: !saved.folded })} />
+        <PinList key={key} {...{ rows, listed, move, nameOf, raw }} folded={!searching && saved.folded} toggle={searching ? undefined : () => save({ ...saved, folded: !saved.folded })} />
         {ids.filter(id => !own.has(folderKey(userSectionName(id) ?? ""))).map(section)}
       </>;
     },
@@ -113,7 +113,7 @@ export function useMixedPins<B extends Row, G extends Row>(scope: string, bots: 
 
 function PinList({ rows, listed, move, nameOf, raw, folded, toggle }: {
   rows: Map<string, ReactNode>; listed: string[]; move(id: string, to: number): void; nameOf(id: string): string;
-  raw: string | null; folded: boolean; toggle(): void;
+  raw: string | null; folded: boolean; toggle: (() => void) | undefined;
 }) {
   const [drag, setDrag] = useState<{ id: string; order: string } | null>(null);
   const [over, setOver] = useState("");
@@ -121,7 +121,7 @@ function PinList({ rows, listed, move, nameOf, raw, folded, toggle }: {
   const Icon = folded ? ChevronRight : ChevronDown;
   const reset = () => { setDrag(null); setOver(""); };
   return <section data-mixed-pins="" aria-label={t("sidebar.section.pinned")}>
-    <button type="button" aria-expanded={!folded} onClick={toggle}
+    <button type="button" aria-expanded={!folded} disabled={!toggle} onClick={toggle}
       className="flex w-full items-center gap-1 rounded-md px-1 py-1.5 text-[12px] font-medium text-ink-secondary hover:bg-raised">
       <Icon size={14} />{t("sidebar.section.pinned")}
     </button>

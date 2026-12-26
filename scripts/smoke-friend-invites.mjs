@@ -211,7 +211,6 @@ try {
       start, end: start + 30 * 86400000, tax: 190, invoice: null, fee: null });
     const [row] = s.referrals.queue({ state: "pending" }).rows;
     assert.equal(row.affiliate, first.user.id);
-    // A payment does not grant access until the subscription is active.
     assert.equal(referralReport(s,filter).paid, 0);
     s.run("UPDATE ai_contracts SET state='active' WHERE owner=?", buyer);
     assert.deepEqual(referralReport(s,filter), { paid:1,rows:[{ plan:"plus", commission:"pending" }] });

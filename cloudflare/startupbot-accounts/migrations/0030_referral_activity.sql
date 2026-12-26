@@ -1,4 +1,3 @@
--- Landing counts never grant attribution or commission eligibility.
 CREATE TABLE sb_friend_activity (
   code TEXT PRIMARY KEY NOT NULL REFERENCES sb_friend_codes(code),
   visits INTEGER NOT NULL DEFAULT 0,

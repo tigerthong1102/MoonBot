@@ -49,8 +49,6 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
         throw new Fault(409, "referral_identity_changed");
       if (!saved) {
         run("INSERT INTO ai_friend_profiles VALUES(?,?,?,?,?,NULL)", owner, code, invitedBy, joined, +review);
-        // A buyer can pay before the inviter ever signs in to Billing. Until a
-        // verified owner appears, a NULL payee cannot be approved or paid.
         run(`UPDATE ai_commissions SET affiliate=? WHERE affiliate IS NULL AND payment IN (
           SELECT g.payment FROM grants g JOIN ai_friend_profiles f ON g.owner=f.owner
           WHERE f.invitedBy=? AND f.policy IS NOT NULL AND f.owner<>?)`, owner, code, owner);

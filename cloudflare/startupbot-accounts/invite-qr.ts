@@ -12,7 +12,6 @@ function chunk(type: string, data: Uint8Array = Buffer.alloc(0)) {
   return Buffer.concat([uint(data.length), body, uint(crc32(body))]);
 }
 
-// Generate the QR locally from the exact URL on the signup button.
 export function invitationQR(url: string) {
   const qr = new QRCode(-1, 0); // Automatic version, correction level M.
   qr.addData(url);

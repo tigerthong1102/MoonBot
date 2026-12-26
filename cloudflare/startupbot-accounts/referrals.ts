@@ -23,7 +23,6 @@ export function mailbox(email: string) {
     ? name.split("+")[0].replaceAll(".", "") + "@gmail.com" : normalized;
 }
 
-// Snapshot only the masked address at signup, never a subsequent address change.
 export function maskedMailbox(email: string) {
   const [local, domain] = email.toLowerCase().split("@");
   const name = local.split("+")[0];
@@ -46,7 +45,6 @@ export async function inviteBinding(env: Env, ref?: string) {
   return ref && codePattern.test(ref) ? digest(env, "friend-signup", ref) : null;
 }
 
-// Missing/retired/duplicate codes must never deny someone an ordinary account.
 export async function joinWrites(env: Env, req: Request, userId: string, email: string,
   ref: string | undefined, revision: string | null) {
   if (!ref || !revision || revision !== await inviteBinding(env, ref)) return [];

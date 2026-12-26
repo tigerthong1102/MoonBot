@@ -17,7 +17,6 @@ CREATE TRIGGER sb_friend_new_account AFTER INSERT ON "user" BEGIN
   );
 END;
 
--- A provider acceptance is distinct from a verified join. No raw recipient or IP here.
 CREATE TABLE sb_friend_mail (
   id INTEGER PRIMARY KEY, code TEXT NOT NULL REFERENCES sb_friend_codes(code),
   recipient TEXT, accepted INTEGER NOT NULL
@@ -32,7 +31,6 @@ CREATE TABLE sb_friend_joins (
 CREATE INDEX sb_friend_joined ON sb_friend_joins(code,joined);
 CREATE INDEX sb_friend_network ON sb_friend_joins(network,joined);
 CREATE INDEX sb_friend_network_expiry ON sb_friend_joins(joined) WHERE network IS NOT NULL;
--- Keep active claims unique. Deletion removes the account ID and starts a bounded cooling period.
 CREATE TABLE sb_friend_claims (
   mailbox TEXT PRIMARY KEY NOT NULL, buyer TEXT UNIQUE REFERENCES "user"(id) ON DELETE SET NULL,
   expires INTEGER

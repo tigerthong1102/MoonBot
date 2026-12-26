@@ -106,7 +106,6 @@ export function commissions({ ledger, get, run, audit }) {
     if (!row) return;
     const terms = policy(row.policy);
     requireValid(row.owner !== buyer && row.basisPoints === terms.basisPoints);
-    // A free mobile trial creates a grant, but never a paid AI period.
     const ordinal = row.friend
       ? get("SELECT count(*) AS n FROM grants g JOIN ai_periods p ON p.grantId=g.id WHERE g.owner=?", buyer).n
       : get("SELECT count(*) AS n FROM grants WHERE owner=?", buyer).n;

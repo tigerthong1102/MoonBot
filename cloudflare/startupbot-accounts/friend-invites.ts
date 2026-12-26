@@ -43,8 +43,6 @@ export async function inviteFriend(req: Request, env: InviteEnv, auth: ControlPl
   const sender = friendAddress(session.user.email);
   const body = await readBoundedJSON(req, 1024);
   if (profileOnly) {
-    // Existing clients build public links on app.startupbot.ai. Never issue a
-    // shareable production link to a code that exists only on another issuer.
     if (env.BETTER_AUTH_URL !== productionIssuer) return errorResponse(503, "invite_unavailable");
     if (!sender || !body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some(k => k !== "locale"))
       return errorResponse(400, "invalid_request");
@@ -71,8 +69,6 @@ export async function inviteFriend(req: Request, env: InviteEnv, auth: ControlPl
   await limit(env, "friend-recipient", recipient, 1, 24 * hour);
   // A private opt-out must not disclose a recipient's preference to the sender.
   await limit(env, "friend-global", "daily", 50, 24 * hour);
-  // The recipient reservation above is durable. Suppression and delivery
-  // outcomes are private, including provider timeouts. Never replay a send.
   ctx.waitUntil((async () => {
     try {
       if (await env.DB.prepare("SELECT 1 FROM sb_friend_invite_stops WHERE recipient=?").bind(recipient).first()) return;

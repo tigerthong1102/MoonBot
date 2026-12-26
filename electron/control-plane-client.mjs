@@ -247,7 +247,6 @@ export function createControlPlaneClient({
     }
     if (token) headers.set("authorization", `Bearer ${token}`);
     // Node's fetch sends `Sec-Fetch-Mode: cors`, which Better Auth 1.7 treats as a browser request needing a trusted Origin.
-    // Send the validated origin to endpoints requiring it, rather than weakening the server's CSRF checks.
     if (path.startsWith("/api/auth/") || path.startsWith("/v1/device/") || path === "/v1/friend-invites" || path === "/v1/friend-referral") headers.set("origin", origin);
     if (body !== undefined) {
       headers.set("content-type", "application/json");

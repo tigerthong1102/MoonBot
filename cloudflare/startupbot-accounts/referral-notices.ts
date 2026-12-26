@@ -9,8 +9,6 @@ export async function preferLanguage(db: D1Database, code: string, language: str
     WHERE language IS NULL OR (? AND language<>excluded.language)`).bind(code, language, Number(explicit)).run();
 }
 
-// The verified join is the outbox. Claim before sending and never retry an
-// ambiguous provider response. A token replay cannot create another receipt.
 export async function notifyInviter(env: Env, buyer: string) {
   try {
     const row = await env.DB.prepare(`UPDATE sb_friend_joins SET notice=

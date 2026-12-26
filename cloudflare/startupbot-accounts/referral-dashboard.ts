@@ -54,7 +54,6 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return errorResponse(400,"invalid_request");
   const body = raw as Record<string,unknown>;
   if (body.action === "visit") {
-    // A foreground landing isn't proof of a human, a new user or a sale.
     if (!valid(body.code)) return errorResponse(400,"invalid_request");
     await limit(env,"friend-visits",req.headers.get("cf-connecting-ip") ?? "local",60);
     await env.DB.prepare(`INSERT INTO sb_friend_activity(code,visits)

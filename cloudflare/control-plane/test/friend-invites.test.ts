@@ -121,6 +121,44 @@ it("serializes concurrent deliveries and bounds the sender without consuming sig
   expect(await env.DB.prepare("SELECT 1 FROM sb_auth_limit WHERE bucket=?").bind(otp).first()).toBeNull();
 });
 
+it("reserves the last twenty provider slots for distinct senders and resets both counters together", async () => {
+  const provider = await digest(env, "limit", "friend-global", "daily");
+  const a = await login(alice);
+  const b = await login("second@example.test");
+  const send = (cookie: string, sender: string, email: string) =>
+    request(route, { cookie }, JSON.stringify({ ...invite, sender, email }));
+  const used = () => env.DB.prepare("SELECT attempts FROM sb_auth_limit WHERE bucket=?").bind(provider).first("attempts");
+  await env.DB.prepare("INSERT INTO sb_auth_limit VALUES (?,29,?)").bind(provider, Date.now()+60000).run();
+  expect((await send(a.cookie, alice, bob)).status).toBe(202);
+  expect(outbox).toHaveLength(1);
+  expect((await send(a.cookie, alice, "next@example.test")).status).toBe(202);
+  expect(await used()).toBe(30);
+  expect(outbox).toHaveLength(1);
+  await Promise.all(["one@example.test","two@example.test"].map(email => send(b.cookie, "second@example.test", email)));
+  expect(await used()).toBe(31);
+  expect(outbox).toHaveLength(2);
+  await env.DB.prepare("UPDATE sb_auth_limit SET expires=0 WHERE bucket=?").bind(provider).run();
+  await send(a.cookie, alice, "again@example.test");
+  expect(await used()).toBe(1);
+  expect(outbox).toHaveLength(3);
+});
+
+it("enforces the provider ceiling across competing verified accounts without exposing capacity", async () => {
+  const provider = await digest(env, "limit", "friend-global", "daily");
+  await env.DB.prepare("INSERT INTO sb_auth_limit VALUES (?,49,?)").bind(provider, Date.now()+60000).run();
+  const a = await login(alice), b = await login(bob);
+  const responses = await Promise.all([
+    request(route, {cookie:a.cookie}, JSON.stringify(invite)),
+    request(route, {cookie:b.cookie}, JSON.stringify({ ...invite, sender:bob, email:alice })),
+  ]);
+  for (const response of responses) {
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ accepted:true });
+  }
+  expect(outbox).toHaveLength(1);
+  expect(await env.DB.prepare("SELECT attempts FROM sb_auth_limit WHERE bucket=?").bind(provider).first("attempts")).toBe(50);
+});
+
 it("does not promise delivery or automatically repeat an ambiguous send", async () => {
   const { cookie } = await login(alice);
   const failing = { async send() { throw Error("private provider failure"); } } as unknown as Env["EMAIL"];
@@ -132,7 +170,7 @@ it("does not promise delivery or automatically repeat an ambiguous send", async 
 });
 
 it("keeps opt-out private, ignores link previews and requires a valid capability", async () => {
-  const { cookie } = await login(alice);
+  const { cookie, id } = await login(alice);
   const send = () => request(route, { cookie }, JSON.stringify(invite));
   await send();
   const link = new URL(outbox[0].text.split("\n").at(-1)!);
@@ -147,6 +185,10 @@ it("keeps opt-out private, ignores link previews and requires a valid capability
   await env.DB.prepare("DELETE FROM sb_auth_limit").run();
   expect(await (await send()).json()).toEqual({ accepted: true });
   expect(outbox).toHaveLength(1);
+  for (const bucket of [await digest(env, "limit", "friend-global", "daily"),
+    await digest(env, "limit", "friend-dispatch", id)]) {
+    expect(await env.DB.prepare("SELECT 1 FROM sb_auth_limit WHERE bucket=?").bind(bucket).first()).toBeNull();
+  }
 });
 
 it("shares one public code across clients and keeps attribution out of ordinary profiles", async () => {

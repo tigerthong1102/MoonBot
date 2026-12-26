@@ -157,10 +157,15 @@ endpoint and the suppression table for previously delivered mail.
 
 The Worker accepts one address per request. The initial limits are five
 attempts per verified sender per 24 hours, 20 per IP per hour, one per
-recipient per 24 hours and 50 requests per deployment per 24 hours. These use
-separate keyed buckets from login mail. A provider timeout retains the
-reservation. A 202 acknowledges a request without identifying people who
-opted out. The stop page requires an explicit form submission and stores a
+recipient per 24 hours. These use separate keyed buckets from login mail.
+The provider ceiling is 50 invitation dispatches per 24-hour window.
+The first 30 are shared. The last 20 are reserved for distinct verified accounts
+that have yet to dispatch in that window. The provider and sender reservations
+are atomic. Opted-out recipients consume abuse limits but no delivery capacity.
+A provider timeout retains the reservation. A 202 acknowledges the request
+without revealing suppression, remaining capacity or delivery. Monitor
+`friend_invite_capacity_reached` before expanding enrollment. A copied
+referral link remains usable when email is at capacity. The stop page requires an explicit form submission and stores a
 keyed digest of the recipient address. It affects only invitations sent by
 this service.
 

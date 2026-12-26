@@ -34,6 +34,32 @@ async function invitation(env: Env, sender: string, to: string, recipient: strin
   };
 }
 
+const sharedCapacity = 30;
+const deliveryCeiling = 50;
+
+async function reserveDelivery(env: Env, owner: string) {
+  const [provider, principal] = await Promise.all([
+    digest(env, "limit", "friend-global", "daily"),
+    digest(env, "limit", "friend-dispatch", owner),
+  ]);
+  const now = Date.now();
+  const reservation = await env.DB.prepare(`WITH capacity AS MATERIALIZED (
+      SELECT attempts, expires FROM sb_auth_limit WHERE bucket=?1 AND expires>?3
+    ), slots(bucket) AS (VALUES (?1), (?2))
+    INSERT INTO sb_auth_limit (bucket, attempts, expires)
+      SELECT bucket, 1, coalesce((SELECT expires FROM capacity), ?4) FROM slots
+      WHERE NOT EXISTS (
+        SELECT 1 FROM capacity c WHERE c.attempts>=?6 OR (c.attempts>=?5 AND EXISTS (
+          SELECT 1 FROM sb_auth_limit s WHERE s.bucket=?2 AND s.expires=c.expires
+        ))
+      )
+    ON CONFLICT(bucket) DO UPDATE SET
+      attempts=CASE WHEN expires=excluded.expires THEN attempts+1 ELSE 1 END,
+      expires=excluded.expires`)
+    .bind(provider, principal, now, now + 24 * hour, sharedCapacity, deliveryCeiling).run();
+  return reservation.meta.changes === 2;
+}
+
 export async function inviteFriend(req: Request, env: InviteEnv, auth: ControlPlaneAuth, ctx: ExecutionContext, profileOnly = false) {
   if (req.headers.get("origin") !== env.BETTER_AUTH_URL) return errorResponse(403, "origin_denied");
   const session = req.headers.has("authorization")
@@ -68,13 +94,17 @@ export async function inviteFriend(req: Request, env: InviteEnv, auth: ControlPl
   const recipient = await digest(env, "friend-recipient", mailbox(email));
   await limit(env, "friend-recipient", recipient, 1, 24 * hour);
   // A private opt-out must not disclose a recipient's preference to the sender.
-  await limit(env, "friend-global", "daily", 50, 24 * hour);
   ctx.waitUntil((async () => {
     try {
       if (await env.DB.prepare("SELECT 1 FROM sb_friend_invite_stops WHERE recipient=?").bind(recipient).first()) return;
       const { code } = await referralProfile(env, session.user.id);
       await preferLanguage(env.DB, code, inviteEdition(req.headers.get("x-inbox-language") ?? lang).id);
-      await env.EMAIL.send(await invitation(env, sender, email, recipient, lang, code));
+      const message = await invitation(env, sender, email, recipient, lang, code);
+      if (!await reserveDelivery(env, session.user.id)) {
+        console.warn("friend_invite_capacity_reached");
+        return;
+      }
+      await env.EMAIL.send(message);
       await env.DB.prepare("INSERT INTO sb_friend_mail(code,recipient,accepted) VALUES(?,?,?)")
         .bind(code, recipient, Date.now()).run();
     } catch {

@@ -28,10 +28,19 @@ enum TextingAddress {
     }
 
     static func mailbox(from value: String) -> String? {
-        guard value.hasPrefix("mailto:"), value.utf8.count <= 261 else { return nil }
-        let address = String(value.dropFirst("mailto:".count))
-        guard !address.contains("%"), normalize(address) == address.lowercased(), address.contains("@") else { return nil }
+        let prefix = "mailto:"
+        guard value.hasPrefix(prefix), value.utf8.count <= prefix.utf8.count + 3 * 254,
+              let address = String(value.dropFirst(prefix.count)).removingPercentEncoding,
+              address.contains("@"), normalize(address) == address.lowercased() else { return nil }
         return address
+    }
+
+    static func mailboxURL(_ address: String) -> URL? {
+        // Re-encode the validated recipient once. A literal percent must never become a Mail header or separator.
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "@._-"))
+        guard address.contains("@"), normalize(address) == address.lowercased(),
+              let encoded = address.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return URL(string: "mailto:" + encoded)
     }
 }
 

@@ -86,7 +86,7 @@ struct TextingView: View {
                     Button { sheet = .contactCode } label: { Text("Scan another iMessage contact", tableName: "Texting") }
                 }
                 Button {
-                    if let mailbox, let url = URL(string: "mailto:" + mailbox) {
+                    if let mailbox, let url = TextingAddress.mailboxURL(mailbox) {
                         openURL(url) { opened in if !opened { notice = "mailUnavailable" } }
                     } else {
                         sheet = .mailboxCode

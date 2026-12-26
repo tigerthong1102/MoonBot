@@ -89,6 +89,25 @@ final class TextingTests: XCTestCase {
         XCTAssertFalse(input.permits(request))
     }
 
+    func testDesktopMailboxQRDecodesOnceAndOpensOnlyTheDisplayedRecipient() throws {
+        for (encoded, plain) in [("Bot%2Bsales", "Bot+sales"), ("owner%25sales", "owner%sales"),
+                                 ("name%252Ctag", "name%2Ctag"), ("a%27b", "a'b")] {
+            let recipient = try XCTUnwrap(TextingAddress.mailbox(from: "mailto:" + encoded + "@example.test"))
+            XCTAssertEqual(recipient, plain + "@example.test")
+            let url = try XCTUnwrap(TextingAddress.mailboxURL(recipient))
+            XCTAssertEqual(url.absoluteString, "mailto:" + encoded + "@example.test")
+            XCTAssertNil(url.query)
+            XCTAssertNil(url.fragment)
+        }
+        let long = String(repeating: "%2B", count: 64) + "@" + String(repeating: "a", count: 63) + ".test"
+        XCTAssertNotNil(TextingAddress.mailbox(from: "mailto:" + long))
+        for invalid in ["x%2", "x%GG", "x%00", "x%0D%0Abcc", "x%2Cy", "x%3Fy", "a%40b.test%2Cc",
+                        "a%23b", "a%3Bb", "a%20b", "a%26bcc%3Db"] {
+            XCTAssertNil(TextingAddress.mailbox(from: "mailto:" + invalid + "@example.test"))
+        }
+        XCTAssertNil(TextingAddress.mailboxURL("a@example.test?bcc=b@example.test"))
+    }
+
     func testMailboxAndContactCodesStaySeparateAndOnlyContainOneRecipient() {
         let envelope = ["BEGIN:VCARD", "VERSION:3.0", "N:StartupBot;;;;", "FN:StartupBot", "EMAIL;TYPE=INTERNET:bot@example.test", "END:VCARD"]
         let card = envelope.joined(separator: "\r\n")

@@ -70,12 +70,12 @@ async function setup(t, { hash = "#billing", flags, status, manage, quote, stora
 }
 
 for (const issued of [true, false]) test("billing shows one referral link, issuer available=" + issued, async t => {
-  const code = "a".repeat(24);
+  const code = "K7N3Q8TX52";
   const flags = { code: "older", friendCode: issued ? code : undefined,
     referralTerms: { version: 2, basisPoints: 1000, periods: 1, eligiblePlans: ["plus"], holdDays: 30, minimumCents: 0 } };
   const { el, paths } = await setup(t, { flags });
   const text = el("referral").textContent;
-  assert.equal(text.includes("https://app.startupbot.ai/invite/" + code + "/en"), issued);
+  assert.equal(text.includes("https://app.startupbot.ai/" + code), issued);
   assert.equal(text.includes("https://billing.example.org/?ref=older"), !issued);
   assert.deepEqual(paths(), ["/account"]);
 });

@@ -21,7 +21,7 @@ async function invitation(env: Env, sender: string, to: string, recipient: strin
   const signature = await digest(env, "friend-stop", recipient);
   const fragment = new URLSearchParams({ recipient, signature });
   const unsubscribe = env.BETTER_AUTH_URL + stopPath + "?lang=" + lang + "#" + fragment;
-  const open = env.BETTER_AUTH_URL === productionIssuer ? friendLink(lang, code)
+  const open = env.BETTER_AUTH_URL === productionIssuer ? friendLink(code)
     : env.BETTER_AUTH_URL + "/account#ref=" + code + "&lang=" + lang;
   const { hint, join } = referralText[lang];
   return {

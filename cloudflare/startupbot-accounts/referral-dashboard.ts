@@ -5,7 +5,7 @@ import { limit } from "./challenge";
 import { maskedMailbox, productionIssuer, referralProfile, type InviteEnv } from "./referrals";
 import copy from "./referral-dashboard.json";
 
-const valid = (s: unknown): s is string => typeof s === "string" && /^[a-f0-9]{24}$/.test(s);
+const valid = (s: unknown): s is string => typeof s === "string" && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(s);
 const plans = new Set(["free", "starter", "plus", "pro", "super", "max", "ultra"]);
 const commissions = new Set(["pending", "approved", "settled", "held", "noCommission", "unavailable"]);
 const pageSize = 20;
@@ -101,7 +101,7 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
   const rows = members.map(({masked,joined},i) => ({
     masked:masked || "•••", joined, plan:report?.rows[i]?.plan ?? null, commission:report?.rows[i]?.commission ?? null,
   }));
-  const link = env.BETTER_AUTH_URL===productionIssuer ? friendLink(id,code)
+  const link = env.BETTER_AUTH_URL===productionIssuer ? friendLink(code)
     : env.BETTER_AUTH_URL + "/account#ref=" + code + "&lang=" + id;
   return json({ rows, more:page.results.length>pageSize, admin, dir, tag,
     totals:{joins:stats.joins,visits:stats.visits,paid:report?.paid ?? null},

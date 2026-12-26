@@ -23,9 +23,9 @@ export function friendDownloadUrl(language: string): string {
   return `https://startupbot.ai/${tag === "zh" ? "zh-cn" : tag}/download/`;
 }
 
-export function friendLink(language: string, code: string): string {
-  if (!/^[a-f0-9]{24}$/.test(code)) throw new Error("Missing invitation code");
-  return "https://app.startupbot.ai/invite/" + code + "/" + inviteEdition(language).id;
+export function friendLink(code: string): string {
+  if (!/^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(code)) throw new Error("Missing invitation code");
+  return "https://app.startupbot.ai/" + (code.length === 10 ? code : "invite/" + code + "/en");
 }
 
 export type FriendInviteResult = "accepted" | "invalid" | "limited" | "signedOut" | "unavailable";

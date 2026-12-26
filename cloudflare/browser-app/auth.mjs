@@ -11,10 +11,12 @@ export const json = (data, status = 200, extra = {}) => Response.json(data, {
 });
 export const fail = (status, error) => json({ error }, status);
 export function invitationRedirect(path) {
-  const match = /^\/invite\/([a-f0-9]{24})\/([a-z-]{2,10})\/?$/.exec(path);
-  if (!match) return fail(404, "Invalid invitation");
+  const compact = /^\/([A-Z][A-Z0-9]{8}[0-9])\/?$/.exec(path);
+  const legacy = /^\/invite\/([a-f0-9]{24})\/([a-z-]{2,10})\/?$/.exec(path);
+  if (!compact && !legacy) return fail(404, "Invalid invitation");
+  const fragment = compact ? compact[1] : legacy[1] + "&lang=" + legacy[2];
   return new Response(null, { status: 302, headers: {
-    location: issuer + "/account#ref=" + match[1] + "&lang=" + match[2],
+    location: issuer + "/account#ref=" + fragment,
     "referrer-policy":"no-referrer", "cache-control":"private, no-store",
   } });
 }

@@ -419,7 +419,7 @@ test("account security shows the current enrollment level and next step", async 
 });
 
 test("an app.startupbot.ai referral pre-fills a removable code and never approves a device", async () => {
-  const ref = "ab".repeat(12);
+  const ref = "K7N3Q8TX52";
   for (const keep of [true, false]) {
     const f = await fixture(() => ({ data: null }), "#ref=" + ref + "&lang=vi");
     try {
@@ -427,6 +427,7 @@ test("an app.startupbot.ai referral pre-fills a removable code and never approve
       assert.ok(code instanceof f.window.HTMLInputElement);
       assert.equal(code.value, ref);
       assert.equal(code.required, false);
+      assert.equal(code.checkValidity(), true);
       assert.match(f.window.document.body.textContent, /Mã mời/);
       assert.deepEqual(f.calls.map(call => call.path), ["/v1/referrals","/api/auth/get-session"]);
       assert.equal(f.calls[0].body.action, "visit");
@@ -470,7 +471,7 @@ test("signup reload restores only an unexpired invitation and forgets it on remo
 });
 
 test("the personal report shows its own link, masked signups, plan and opt-out", async () => {
-  const link = "https://app.startupbot.ai/invite/" + "ab".repeat(12) + "/vi";
+  const link = "https://app.startupbot.ai/K7N3Q8TX52";
   const f = await fixture((path, body) => {
     if (path === "/api/auth/get-session") return {data:{user:{id:"self",email:"me@example.test"}}};
     if (path === "/api/auth/security") return {data:{hasPassword:true}};
@@ -479,13 +480,15 @@ test("the personal report shows its own link, masked signups, plan and opt-out",
     assert.equal(body.lang,"vi");
     return {data:{
       labels:{...labels.vi,copy:"Sao chép liên kết"}, link, dir:"ltr",tag:"vi",notify:true,
-      totals:{visits:9,joins:1,paid:1},
+      totals:{joins:1,visits:9,paid:1},
       rows:[{masked:"•••ng@example.test",joined:1700000000000,plan:"plus",commission:"pending"}],
     }};
   }, "#referrals=vi");
   try {
     const doc = f.window.document;
     assert.equal(doc.querySelector(".ref-link code")?.textContent,link);
+    assert.equal(doc.querySelector(".ref-link strong")?.textContent,"K7N3Q8TX52");
+    assert.deepEqual([...doc.querySelectorAll(".ref-metrics strong")].map(e=>e.textContent),["9","1","1"]);
     assert.match(doc.body.textContent,/•••ng@example.test/);
     assert.match(doc.body.textContent,/Plus/);
     assert.match(doc.body.textContent,/Chờ xét duyệt/);

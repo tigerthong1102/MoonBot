@@ -22,6 +22,18 @@ async function create(buyer: string, email: string, ref: string, first = ref) {
   return referralProfile(env,buyer);
 }
 
+it("issues one stable uppercase code per account and reserves retired codes", async () => {
+  const { code } = await referralProfile(env,"inviter");
+  expect(code).toMatch(/^[A-HJ-NP-Z][A-HJ-NP-Z2-9]{8}[2-9]$/);
+  expect((await referralProfile(env,"inviter")).code).toBe(code);
+  await expect(db.prepare("INSERT INTO sb_friend_codes(code) VALUES(?)").bind(code).run()).rejects.toThrow();
+  await expect(db.prepare("UPDATE sb_friend_codes SET code=NULL WHERE code=?").bind(code).run()).rejects.toThrow();
+  await db.prepare("DELETE FROM user WHERE id='inviter'").run();
+  await expect(db.prepare("INSERT INTO sb_friend_codes(code) VALUES(?)").bind(code).run()).rejects.toThrow();
+  await start("inviter","sender@gmail.com").run();
+  expect((await referralProfile(env,"inviter")).code).not.toBe(code);
+});
+
 it("keeps distinct candidates behind a shared gateway and expires the network signal", async () => {
   const {code} = await referralProfile(env,"inviter");
   for (let i=0;i<4;i++) {

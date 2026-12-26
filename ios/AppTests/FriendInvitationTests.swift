@@ -11,8 +11,8 @@ final class FriendInvitationTests: XCTestCase {
             XCTAssertNotEqual(row["lookupFailed"], row["failed"])
             XCTAssertFalse(row["dashboard"].isEmpty)
             XCTAssertTrue(row.link(nil).isEmpty)
-            let code = "1234567890abcdef01234567"
-            XCTAssertEqual(row.link(code), "https://app.startupbot.ai/invite/\(code)/\(row.id)")
+            let code = "K7N3Q8TX52"
+            XCTAssertEqual(row.link(code), "https://app.startupbot.ai/\(code)")
             XCTAssertTrue(row.link(code + "?x").isEmpty)
             XCTAssertFalse(row.link(code).contains("@"))
             XCTAssertFalse(row.link(code).contains("{"))

@@ -101,10 +101,9 @@ async function exchange(account, sender, to, lang, code) {
     assert.ok(message.html.includes("cid:" + attachment.cid));
   }
   assert.equal(await account.friendCode(sender), null);
-  assert.match(code, /^[a-f0-9]{24}$/);
+  assert.match(code, /^[A-HJ-NP-Z][A-HJ-NP-Z2-9]{8}[2-9]$/);
   for (const part of [message.text, message.html]) {
     assert.ok(part.replaceAll("&amp;", "&").includes(origin + "/account#ref=" + code + "&lang=" + lang));
-    assert.ok(!part.includes("https://app.startupbot.ai/invite/"));
     assert.ok(!part.includes("https://app.startupbot.ai/"));
     assert.ok(!part.includes("https://apps.apple.com/"));
     assert.ok(part.includes(lang === "vi" ? "Tham gia StartupBot" : "Join StartupBot"));

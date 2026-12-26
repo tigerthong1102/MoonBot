@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { Fault } from "../ledger.mjs";
 
-const valid = value => typeof value === "string" && /^[a-f0-9]{24}$/.test(value);
+const valid = value => typeof value === "string" && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(value);
 const states = { approved:"approved", paid:"settled", pending:"pending", withheld:"held", recover:"held" };
 
 export function checkReportKey(headers, key) {

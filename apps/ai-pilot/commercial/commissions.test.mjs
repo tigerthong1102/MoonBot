@@ -191,8 +191,8 @@ test("rate changes only affect new attributions and cents are rounded down after
   } finally { s.db.close(); }
 });
 
-const inviter = { code: "a".repeat(24), invitedBy: null, joined: null, review: false };
-const referred = { code: "b".repeat(24), invitedBy: inviter.code, joined: Date.now(), review: true };
+const inviter = { code: "K7N3Q8TX52", invitedBy: null, joined: null, review: false };
+const referred = { code: "A94M8DHB83", invitedBy: inviter.code, joined: Date.now(), review: true };
 
 test("friend attribution survives a late inviter, tracks the first payment once and requires review", () => {
   const { s, pay, code } = fixture();
@@ -300,7 +300,7 @@ test("referral reports separate active Ultra, expired access and unrelated buyer
   const { referralReport, checkReportKey } = await import("./referral-report.mjs");
   const { s } = fixture();
   try {
-    const code = "ba".repeat(12), member = "cd".repeat(12);
+    const code = "K7N3Q8TX52", member = "A94M8DHB83";
     const before = Date.now() - 60_000, end = before + 30 * 86_400_000;
     s.referrals.friends.sync("b", {code:member, invitedBy:code, joined:before-1, review:false}, true);
     const data = {code, members:[member]};

@@ -302,7 +302,7 @@ async function route(request,env,ctx) {
   }
   if (!["GET","HEAD"].includes(request.method)) return fail(405,"Method not allowed");
   if (path===callback) return callbackPage();
-  if (path.startsWith("/invite/")) return invitationRedirect(path);
+  if (path.startsWith("/invite/") || /^\/[A-Z][A-Z0-9]{8}[0-9]\/?$/.test(path)) return invitationRedirect(path);
   if (previousPaths.has(path.replace(/\/$/, ""))) {
     url.pathname = "/";
     return Response.redirect(url.href, 301);

@@ -444,7 +444,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (method === "GET") {
           const profile = await accounts.friendProfile(session.token, req.headers["x-startupbot-invite-locale"]);
           requireCurrentSession();
-          if (profile.sender !== user.email || !/^[a-f0-9]{24}$/.test(profile.code)) throw new Fault(503, "invite_unavailable");
+          if (profile.sender !== user.email || !/^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(profile.code)) throw new Fault(503, "invite_unavailable");
           return json(200, { sender: user.email, code: profile.code });
         }
         if (method !== "POST" || !body || body.sender !== user.email) throw new Fault(400, "invalid_request");

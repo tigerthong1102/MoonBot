@@ -14,7 +14,7 @@ export function serviceKey(expected: string | undefined, received: string | null
 }
 
 const day = 86_400_000;
-const codePattern = /^[a-f0-9]{24}$/;
+const codePattern = /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/;
 
 export function mailbox(email: string) {
   const normalized = email.trim().toLowerCase();

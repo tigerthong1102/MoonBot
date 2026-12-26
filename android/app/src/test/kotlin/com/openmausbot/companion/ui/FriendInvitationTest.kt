@@ -14,7 +14,7 @@ class FriendInvitationTest {
     @Test fun systemShareOnlyReceivesTheDisplayedPersonalLink() {
         val rows = Invitation.load(RuntimeEnvironment.getApplication())
         assertEquals(69, rows.map { it.id }.toSet().size)
-        val code = "1234567890abcdef01234567"
+        val code = "K7N3Q8TX52"
         for (row in rows) {
             assertTrue(row["lookupFailed"].isNotBlank())
             assertNotEquals(row["failed"], row["lookupFailed"])
@@ -22,7 +22,7 @@ class FriendInvitationTest {
             assertFalse(row.link(code).contains("{"))
             assertTrue(row["dashboard"].isNotBlank())
             assertTrue(row.link(null).isEmpty())
-            assertEquals("https://app.startupbot.ai/invite/$code/" + row.id, row.link(code))
+            assertEquals("https://app.startupbot.ai/$code", row.link(code))
             assertTrue(row.link("$code?x").isEmpty())
             val send = row.shareIntent(code)
             assertEquals(Intent.ACTION_SEND, send.action)

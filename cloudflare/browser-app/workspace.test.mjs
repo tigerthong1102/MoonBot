@@ -204,6 +204,11 @@ test("the public web invite only redirects to signup on the canonical issuer", (
     "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account#ref=" + code + "&lang=vi");
   assert.equal(response.headers.get("referrer-policy"), "no-referrer");
   assert.equal(response.headers.get("set-cookie"), null);
-  for (const path of ["/invite//other", "/invite/" + code + "/vi/extra", "/invite/" + code + "/vi%26code=1"])
+  const compact = invitationRedirect("/K7N3Q8TX52");
+  assert.equal(compact.status, 302);
+  assert.equal(compact.headers.get("location"),
+    "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account#ref=K7N3Q8TX52");
+  assert.equal(compact.headers.get("cache-control"), "private, no-store");
+  for (const path of ["/K7N3Q8TX52/vi","/k7n3q8tx52","/K7N3Q8TX5","/K7N3Q8TX52&code=x","/invite//other", "/invite/" + code + "/vi/extra", "/invite/" + code + "/vi%26code=1"])
     assert.equal(invitationRedirect(path).status, 404);
 });

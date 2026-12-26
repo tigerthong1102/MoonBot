@@ -46,8 +46,8 @@ struct FriendInvitation: Decodable, Identifiable {
 
     subscript(_ key: String) -> String { strings[key] ?? "" }
     func link(_ code: String?) -> String {
-        guard let code, code.range(of: #"\A[a-f0-9]{24}\z"#, options: .regularExpression) != nil else { return "" }
-        return "https://app.startupbot.ai/invite/\(code)/\(id)"
+        guard let code, code.range(of: #"\A(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})\z"#, options: .regularExpression) != nil else { return "" }
+        return "https://app.startupbot.ai/" + (code.count == 10 ? code : "invite/\(code)/en")
     }
 
     static func recipient(selection: String?, ui: Self) -> Self {

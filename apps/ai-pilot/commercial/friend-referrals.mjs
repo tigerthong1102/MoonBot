@@ -1,6 +1,6 @@
 import { Fault } from "../ledger.mjs";
 
-const publicCode = value => typeof value === "string" && /^[a-f0-9]{24}$/.test(value);
+const publicCode = value => typeof value === "string" && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(value);
 export const friendGiftPreview = Object.freeze({ enabled: false, members: 10, creditCents: 1000 });
 
 // Import only the verified issuer's /v1/me response for THIS session. No user IDs

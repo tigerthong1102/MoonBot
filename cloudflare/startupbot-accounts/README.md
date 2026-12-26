@@ -136,7 +136,7 @@ Apply standalone migrations 0028, 0029 and 0030 in order after 0027 before enabl
 Keep the issuer and signing secret stable. Confirm the configured sender can
 send to the intended recipients, accept replies at the verified user's address
 via Reply-To, and leave enough provider capacity for authentication email.
-Deploy the browser /invite/ redirect first, then the account service, billing,
+Deploy the browser short link and legacy /invite/ redirects first, then the account service, billing,
 mobile gateway and clients. Verify the old issuer handles unknown fragments as
 a regular account page during the transition. The proxy and gateway forward the authenticated account to the
 same issuer. The mobile client checks the active account before sending.
@@ -223,11 +223,15 @@ disable commercial data while retaining tracking and access to invite links.
 
 ### Referral attribution and private reporting
 
-Migration 0029 assigns a random 24-character code to each existing account
-and to each newly inserted account. A unique key prevents collisions. Deleting
+Migration 0029 gives every existing and new account one ten-character code.
+The issuer chooses uppercase letters and digits, omitting I, O, 0 and 1.
+It tries up to eight candidates against the full unique index, including retired
+codes, inside the account transaction. Exhaustion aborts the write. Deleting
 an account retires its code permanently. Authenticated clients only receive
 their verified sender address and public code from POST /v1/friend-referral.
-The share URL is https://app.startupbot.ai/invite/{code}/{language}. The web
+All 69 editions share the same https://app.startupbot.ai/{code} URL. The
+recipient's browser supplies the language. The sender's selection applies to
+email. Legacy /invite/{24-hex-code}/{language} paths stay valid. The web
 Worker redirects only to the account issuer, with the optional code in the
 fragment. A recipient may clear the code before requesting their email OTP.
 The signup tab keeps the code for up to 30 minutes across reloads. Clearing

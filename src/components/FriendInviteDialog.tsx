@@ -46,6 +46,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
   useEffect(() => { (accepted ? done : input).current?.focus(); }, [accepted]);
   async function send() {
     if (pending.current || !email || self || result) return;
+    input.current?.focus();
     pending.current = true;
     setResult("sending");
     try {
@@ -80,7 +81,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
           <h2 id="invite-friend-title" className="text-[20px] font-semibold tracking-[-0.01em] text-balance">{t.title}</h2>
           {!sender ? <p role="status">{t.signedOut}</p> : accepted ? <>
             <p role="status" className="text-[14px] text-ink-secondary">{t.accepted.replace("{email}", () => isolateLtr(address.trim()))}</p>
-            <button ref={done} type="button" onClick={close} className="ui-button ui-button-primary ui-button-pill ui-button-lg min-w-20 self-center">{t.done}</button>
+            <button ref={done} type="button" onClick={close} className="ui-button ui-button-primary ui-button-pill ui-button-lg min-h-11 min-w-20 self-center">{t.done}</button>
           </> : <form className="flex flex-col gap-3" noValidate onSubmit={e => { e.preventDefault(); void send(); }}>
             <div dir={ui.dir} className="flex items-center gap-2">
               <input ref={input} type="email" dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
@@ -97,7 +98,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
               className={"text-[13px] leading-5 " + (error ? "text-danger" : "text-ink-secondary")}>
               {error}
             </p>}
-            <Sharing key={sender} sender={sender} lang={letter.id} />
+            <Sharing key={sender} sender={sender} focusEmail={() => input.current?.focus()} />
           </form>}
         </div>
       </div>
@@ -118,7 +119,7 @@ async function loadCode(sender: string) {
   return profile.sender === sender ? profile.code : null;
 }
 
-function Sharing({ lang, sender }: { lang: string; sender: string | null }) {
+function Sharing({ sender, focusEmail }: { sender: string | null; focusEmail: () => void }) {
   const supported = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" || !!window.ogb?.personalAccount?.friendCode;
   const [attempt, retry] = useState(0);
   const [code, setCode] = useState<string | null | undefined>(sender ? undefined : null);
@@ -131,12 +132,12 @@ function Sharing({ lang, sender }: { lang: string; sender: string | null }) {
     return () => { disposed = true; };
   }, [sender, attempt]);
   if (code === undefined) return null;
-  if (sender && (!supported || !code || !/^[a-f0-9]{24}$/.test(code))) return <>
+  if (sender && (!supported || !code || !/^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(code))) return <>
     <p role="status" className="text-[13px] text-ink-secondary">{inviteEdition(activeLocale()).strings.lookupFailed}</p>
-    <button type="button" className="ui-button ui-button-ghost ui-button-pill self-center"
-      onClick={() => { setCode(undefined); retry(n => n + 1); }}>{translate("settings.profile.retry")}</button>
+    <button type="button" className="ui-button ui-button-ghost ui-button-pill min-h-11 self-center"
+      onClick={() => { focusEmail(); setCode(undefined); retry(n => n + 1); }}>{translate("settings.profile.retry")}</button>
   </>;
   if (!code) return null;
-  const link = friendLink(lang, code);
+  const link = friendLink(code);
   return <InviteSharing key={link} link={link} code={code} />;
 }

@@ -52,14 +52,14 @@ it("delivers separate localized invitations in both directions without account o
   const b = await request(route, { authorization }, JSON.stringify({ email: alice, sender: bob, lang: "en" }));
   expect(b.status).toBe(202);
   expect(outbox).toHaveLength(2);
-  for (const [index, from, to, lang] of [[0, alice, bob, "vi"], [1, bob, alice, "en"]] as const) {
+  for (const [index, from, to] of [[0, alice, bob], [1, bob, alice]] as const) {
     const mail = outbox[index];
     expect(mail.to).toBe(to);
     expect(mail).toHaveProperty("replyTo", from);
     expect(mail.from).toEqual({ name: "StartupBot", email: env.EMAIL_FROM });
     for (const part of [mail.html, mail.text]) {
       expect(part).toContain(from);
-      expect(part).toMatch(new RegExp("https://app.startupbot.ai/invite/[a-f0-9]{24}/" + lang));
+      expect(part).toMatch(/https:\/\/app\.startupbot\.ai\/[A-Z][A-Z0-9]{8}[0-9](?![a-zA-Z0-9/])/);
       expect(part).not.toContain("/download/");
       expect(part).not.toContain(to);
       expect(part).not.toMatch(/Private Name|\/account#|\/rooms|password|token=/i);
@@ -85,7 +85,7 @@ it("renders Pashto with RTL mail and an RTL opt-out page", async () => {
   const message = outbox[0];
   expect(message.subject).toContain(`\u2068${alice}\u2069`);
   expect(message.html).toContain('lang="ps" dir="rtl"');
-  expect(message.text).toMatch(/\/invite\/[a-f0-9]{24}\/ps/);
+  expect(message.text).toMatch(/https:\/\/app\.startupbot\.ai\/[A-Z][A-Z0-9]{8}[0-9]/);
   const url = new URL(message.text.split("\n").at(-1)!);
   expect(await (await request(url.pathname + url.search, {})).text()).toContain('lang="ps" dir="rtl"');
 });
@@ -195,7 +195,7 @@ it("shares one public code across clients and keeps attribution out of ordinary 
   const { cookie, authorization } = await login(alice);
   const path = "/v1/friend-referral";
   const profile = await (await request(path, {cookie}, "{}")).json<{sender:string;code:string}>();
-  expect(profile).toEqual({ sender:alice, code:expect.stringMatching(/^[0-9a-f]{24}$/) });
+  expect(profile).toEqual({ sender:alice, code:expect.stringMatching(/^[A-Z][A-Z0-9]{8}[0-9]$/) });
   expect(await (await request(path, {authorization}, "{}")).json()).toEqual(profile);
   expect((await request(path, {authorization}, JSON.stringify({sender:bob}))).status).toBe(400);
   expect((await request(path, {}, "{}")).status).toBe(401);
@@ -205,7 +205,7 @@ it("shares one public code across clients and keeps attribution out of ordinary 
   expect(me).toHaveProperty("referral", { code: profile.code, invitedBy:null, joined:null, review:false });
   await request(route, { cookie }, JSON.stringify(invite));
   for (const part of [outbox[0].text, outbox[0].html]) {
-    expect(part).toContain("https://app.startupbot.ai/invite/" + profile.code + "/vi");
+    expect(part).toContain("https://app.startupbot.ai/" + profile.code);
     expect(part).toContain("Tham gia StartupBot");
     expect(part).toContain("Build Your AI Team");
     expect(part).not.toContain("apps.apple.com");

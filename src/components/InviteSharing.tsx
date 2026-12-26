@@ -10,7 +10,7 @@ export function InviteSharing({ link, code }: { link: string; code: string }) {
   const ui = inviteEdition(activeLocale()).strings;
   const canShare = typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ url: link }));
   const offset = link.indexOf(code);
-  const button = "ui-button ui-button-pill min-h-10 max-w-full whitespace-normal";
+  const button = "ui-button ui-button-pill min-h-11 max-w-full whitespace-normal";
   async function share() {
     setFailed(false);
     try {
@@ -20,8 +20,8 @@ export function InviteSharing({ link, code }: { link: string; code: string }) {
     }
   }
   return <div className="flex min-w-0 flex-col gap-3 border-t border-hairline pt-4">
-    <code dir="ltr" className="select-all rounded-lg bg-inset px-3 py-2.5 text-left font-mono text-[13px] leading-5 text-ink-secondary [overflow-wrap:anywhere]">
-      {link.slice(0, offset)}<wbr /><strong className="font-semibold text-ink">{code}</strong>{link.slice(offset + code.length)}
+    <code dir="ltr" className="select-all rounded-lg bg-inset px-2 py-2.5 text-center font-mono text-[13px] leading-5 text-ink-secondary [overflow-wrap:anywhere]">
+      {link.slice(0, offset)}<wbr /><strong className="whitespace-nowrap font-semibold text-ink">{code}</strong>{link.slice(offset + code.length)}
     </code>
     <div className="flex flex-wrap items-center justify-center gap-2">
       <button type="button" className={button + " ui-button-primary"} onClick={() => { setFailed(false); copy(); }}>

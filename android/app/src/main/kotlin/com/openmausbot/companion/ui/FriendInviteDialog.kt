@@ -51,8 +51,8 @@ internal class Invitation(private val data: JSONObject) {
     operator fun get(key: String): String = data.getJSONObject("strings").getString(key)
     fun matches(code: String) = id == code || data.getString("tag").equals(code, true) ||
         (0 until aliases.length()).any { aliases.getString(it) == code }
-    fun link(code: String?) = if (code != null && code.matches(Regex("[a-f0-9]{24}")))
-        "https://app.startupbot.ai/invite/$code/$id" else ""
+    fun link(code: String?) = if (code != null && code.matches(Regex("[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24}")))
+        "https://app.startupbot.ai/" + (if (code.length == 10) code else "invite/$code/en") else ""
 
     companion object {
         private val email = Regex("""(?=.{1,64}@)[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}""")

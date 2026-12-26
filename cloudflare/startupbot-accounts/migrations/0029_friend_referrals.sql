@@ -6,14 +6,45 @@ CREATE INDEX sb_friend_verified_mail ON "user"(
 
 -- A retired public code must never identify a different person.
 CREATE TABLE sb_friend_codes (
-  code TEXT PRIMARY KEY NOT NULL CHECK(length(code)=24 AND code NOT GLOB '*[^0-9a-f]*'),
+  code TEXT UNIQUE CHECK(
+    (length(code)=10 AND code NOT GLOB '*[^A-Z0-9]*' AND code GLOB '*[A-Z]*' AND code GLOB '*[0-9]*') OR
+    (length(code)=24 AND code NOT GLOB '*[^0-9a-f]*')
+  ),
   owner TEXT UNIQUE REFERENCES "user"(id) ON DELETE SET NULL
 );
-INSERT INTO sb_friend_codes(code,owner) SELECT lower(hex(randomblob(12))),id FROM "user";
-CREATE TRIGGER sb_friend_new_account AFTER INSERT ON "user" BEGIN
-  INSERT INTO sb_friend_codes(code,owner) VALUES(lower(hex(randomblob(12))),NEW.id);
+CREATE TRIGGER sb_friend_issue AFTER INSERT ON sb_friend_codes WHEN NEW.code IS NULL BEGIN
+  UPDATE sb_friend_codes SET code=(
+    WITH RECURSIVE draws(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM draws WHERE n<8),
+    candidates AS MATERIALIZED (
+      SELECT substr('ABCDEFGHJKLMNPQRSTUVWXYZ',1+abs(random()%24),1) ||
+        substr('23456789ABCDEFGHJKLMNPQRSTUVWXYZ',1+(random() & 31),1) ||
+        substr('23456789ABCDEFGHJKLMNPQRSTUVWXYZ',1+(random() & 31),1) ||
+        substr('23456789ABCDEFGHJKLMNPQRSTUVWXYZ',1+(random() & 31),1) ||
+        substr('23456789ABCDEFGHJKLMNPQRSTUVWXYZ',1+(random() & 31),1) ||
+        substr('23456789ABCDEFGHJKLMNPQRSTUVWXYZ',1+(random() & 31),1) ||
+        substr('23456789ABCDEFGHJKLMNPQRSTUVWXYZ',1+(random() & 31),1) ||
+        substr('23456789ABCDEFGHJKLMNPQRSTUVWXYZ',1+(random() & 31),1) ||
+        substr('23456789ABCDEFGHJKLMNPQRSTUVWXYZ',1+(random() & 31),1) ||
+        substr('23456789',1+(random() & 7),1) AS candidate FROM draws
+    )
+    SELECT candidate FROM candidates
+    WHERE NOT EXISTS (SELECT 1 FROM sb_friend_codes WHERE code=candidate)
+    LIMIT 1
+  ) WHERE rowid=NEW.rowid;
   SELECT RAISE(ABORT,'referral_code_collision') WHERE NOT EXISTS (
-    SELECT 1 FROM sb_friend_codes WHERE owner=NEW.id
+    SELECT 1 FROM sb_friend_codes WHERE rowid=NEW.rowid AND code IS NOT NULL
+  );
+END;
+CREATE TRIGGER sb_friend_immutable BEFORE UPDATE OF code,owner ON sb_friend_codes
+WHEN OLD.code IS NOT NULL AND (NEW.code IS NOT OLD.code OR (NEW.owner IS NOT NULL AND NEW.owner IS NOT OLD.owner))
+BEGIN
+  SELECT RAISE(ABORT,'immutable_referral_code');
+END;
+INSERT INTO sb_friend_codes(owner) SELECT id FROM "user";
+CREATE TRIGGER sb_friend_new_account AFTER INSERT ON "user" BEGIN
+  INSERT INTO sb_friend_codes(owner) VALUES(NEW.id);
+  SELECT RAISE(ABORT,'referral_code_collision') WHERE NOT EXISTS (
+    SELECT 1 FROM sb_friend_codes WHERE owner=NEW.id AND code IS NOT NULL
   );
 END;
 

@@ -181,6 +181,7 @@ function fixture(kind: "dedicated" | "shared" = "dedicated", peer = mail) {
       if (path === "/users/" + human.id) return response(human);
       if (path === "/messages") return response({ items: data.messages, nextPageToken: data.next });
       if (path === "/messages/" + inbound.id) return response(inbound);
+      if (path === "/messages/" + sent.id) return response(sent);
     }
     throw new Error("Unexpected synthetic request");
   });
@@ -290,6 +291,20 @@ describe("Photon iMessage Beta transport (offline)", () => {
     expect(await f.client.reply(f.line, f.expected, "Verified reply", "reply-key")).toEqual({ messageId: f.sent.id, status: "dispatched" });
     expect(f.posts).toEqual([{ path: "/messages", key: "reply-key", body: { senderId: f.agent.id, spaceId: f.space.id, parentMessageId: f.inbound.id,
       content: { type: "text", format: "plain", text: "Verified reply" } } }]);
+  });
+  it("reads a delayed receipt only in the same verified conversation without another send", async () => {
+    const f = fixture("shared", phone);
+    const read = () => f.client.delivery(f.line, phone, f.space.id, f.sent.id, new AbortController().signal, false);
+    f.sent.status = "delivered";
+    expect(await read()).toBe("delivered");
+    f.sent.metadata = { transport: "sms" };
+    await expect(read()).rejects.toThrow("photon_send_uncertain");
+    f.sent.metadata = { transport: "imessage" };
+    f.sent.space = { ...f.space, id: id("spc", 2) };
+    await expect(read()).rejects.toThrow("photon_send_uncertain");
+    f.sent.space = { ...f.space, participantIds: [f.agent.id, id("usr", 8)] };
+    await expect(read()).rejects.toThrow("photon_send_uncertain");
+    expect(f.posts).toHaveLength(0);
   });
   it.each(["sender", "space", "text", "time"])("refuses a changed %s on the final inbound read before dispatch", async field => {
     const f = fixture();

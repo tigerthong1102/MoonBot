@@ -24,6 +24,7 @@ export function lineSession(client: PhotonClient, binding: VerifiedPeer, model: 
   let sending = false, reading = false, generating = false;
   let wakeTimer: ReturnType<typeof setTimeout> | undefined;
   let requested = false;
+  let pending: { id: string; due: number; checks: number } | undefined;
   function wake() {
     if (wakeTimer || controller.signal.aborted) return;
     wakeTimer = setTimeout(() => {
@@ -66,7 +67,18 @@ export function lineSession(client: PhotonClient, binding: VerifiedPeer, model: 
       if (generating) { requested = true; return; }
       const item = items.find(m => !seen.has(m.id) && m.at >= Date.now() - 120_000 && validText(m.text) &&
         !/^(?:START$|StartupBot ·)/i.test(m.text.trim()) && redactSecretsInText(m.text) === m.text);
-      if (!item) return;
+      if (!item) {
+        // Prefer new questions and STOP. Only reconcile the last receipt during idle polls.
+        if (pending && Date.now() >= pending.due) {
+          const state = await client.delivery(line, peer, space, pending.id, signal, fallback);
+          guard();
+          if (state === "failed") return stop("uncertain");
+          if (state === "delivered") status.lastReply = "delivered";
+          if (state === "delivered" || ++pending.checks >= 4) pending = undefined;
+          else pending.due = Date.now() + 6000 * 2 ** pending.checks;
+        }
+        return;
+      }
       ownsTurn = generating = true;
       reading = false;
       seen.add(item.id);
@@ -87,6 +99,7 @@ export function lineSession(client: PhotonClient, binding: VerifiedPeer, model: 
       const result = await client.reply(line, item, body, key, signal, fallback);
       if (result.status === "failed") throw new Error("undelivered");
       status.lastReply = result.status === "delivered" ? "delivered" : "accepted";
+      pending = status.lastReply === "delivered" ? undefined : { id: result.messageId, due: Date.now() + 3000, checks: 0 };
       sending = false;
       history = [...history, input, JSON.stringify({ answer })].slice(-6);
       if (--status.remaining === 0) stop();

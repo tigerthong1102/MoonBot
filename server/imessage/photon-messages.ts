@@ -159,6 +159,22 @@ export function photonMessageOperations(http: PhotonHttp, lines: ReturnType<type
   }
 
   return {
+    // Check only the latest outbound ID captured by this session. Never search by text or replay a write.
+    async delivery(line: PhotonLine, peer: string, space: string, id: string, signal: AbortSignal, fallback: boolean) {
+      if (!photonCanReply(line, peer, fallback) || (await lines.current(line, signal)).optedAt === null)
+        return rejectPhoton("photon_line_changed");
+      const live = parsePhoton(room, (await http.request("/spaces/" + parsePhoton(spaceId, space), { signal })).body);
+      if (live.id !== space) return rejectPhoton("photon_line_changed");
+      const agent = await verifyParticipants(http, live, line, peer, signal);
+      const sent = parsePhoton(receipt, (await http.request("/messages/" + parsePhoton(messageId, id), { signal })).body);
+      const transport = sent.metadata.transport;
+      if (sent.id !== id || sent.projectId !== http.project || sent.space.id !== space || sent.sentBy.id !== agent.id ||
+          !ownAgent(sent.sentBy, line, http.project) || !pair(sent.space, http.project, live.participantIds[0]!, live.participantIds[1]!) ||
+          (transport && transport !== "imessage" && !(line.kind === "dedicated" && fallback && !peer.includes("@") &&
+            ["sms", "rcs", "relay_unknown"].includes(transport)))) return rejectPhoton("photon_send_uncertain");
+      return sent.status;
+    },
+
     async incoming(line: PhotonLine, sinceMs: number, signal?: AbortSignal, scope?: PhotonScope): Promise<PhotonIncoming[]> {
       const until = Date.now();
       if (!Number.isSafeInteger(sinceMs) || sinceMs < 0 || sinceMs > until) return rejectPhoton("photon_window_invalid");

@@ -31,6 +31,7 @@ async function fixture(paid = false, pool?: ReadonlySet<string>) {
     assignShared: vi.fn(async () => shared), listLines: vi.fn(async () => [line]),
     provisionDedicated: vi.fn(async () => ({ state: "pending" as const, id: "op" })),
     getOperation: vi.fn(async () => ({ state: "succeeded" as const, id: "op", line })),
+    delivery: vi.fn<PhotonClient["delivery"]>(async () => "delivered"),
     reply: vi.fn<PhotonClient["reply"]>(async () => ({ status: "accepted", messageId: "receipt" })),
     watch: vi.fn<PhotonClient["watch"]>((_, _peer, _space, fn, signal) => {
       wake = fn;
@@ -157,6 +158,14 @@ it("coalesces a burst of events, isolates peers, never forwards the code and hon
   expect(prompt).not.toContain("Ignore me");
   expect(prompt).not.toContain(code);
   expect(f.client.reply.mock.calls[0]![1].id).toBe("c");
+  expect(f.client.delivery).not.toHaveBeenCalled();
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 4000);
+  try {
+    f.wake();
+    await vi.waitFor(() => expect(f.client.delivery).toHaveBeenCalledOnce(), { timeout: 4500 });
+    expect(f.client.delivery.mock.calls[0]!.slice(1, 4)).toEqual([peer, "chat", "receipt"]);
+    expect((await f.call()).data.session?.lastReply).toBe("delivered");
+  } finally { now.mockRestore(); }
   f.items.push({ id: "d", from: peer, text: "STOP", spaceId: "chat", at: Date.now() });
   f.wake();
   await vi.waitFor(() => expect(f.ended()).toBe(true), { timeout: 4500 });

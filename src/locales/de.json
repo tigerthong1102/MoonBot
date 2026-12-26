@@ -1,4 +1,9 @@
 {
+  "imessage.accessReady": "Zugriff möglich. Keine Nachrichteninhalte gelesen.",
+  "line.accepted": "Photon hat die letzte Antwort angenommen. Zustellung unbestätigt.",
+  "line.delivered": "Photon hat die Zustellung der letzten Antwort bestätigt.",
+  "imessage.lastSubmitted": "Letzte Antwort an Nachrichten übergeben. Prüfe dort die Zustellung.",
+  "sms.checkAccess": "Zugriff auf Nachrichten prüfen",
   "imessage.ownerOnly": "Nur der Bot-Inhaber kann Nachrichten verwalten. Öffne StartupBot auf dem Computer des Inhabers und wähle einen eigenen Bot aus.",
   "imessage.number": "Wie lautet deine Telefonnummer?",
   "imessage.apple": "Wie lautet die E-Mail-Adresse deiner Apple-ID?",

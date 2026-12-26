@@ -151,6 +151,7 @@ it("coalesces a burst of events, isolates peers, never forwards the code and hon
   f.wake(); f.wake(); f.wake();
   await vi.waitFor(() => expect(f.client.reply).toHaveBeenCalledOnce(), { timeout: 4500, interval: 10 });
   console.log("WebSocket hint -> mock provider acknowledgment (ms)", Math.round(performance.now() - start));
+  expect((await f.call()).data.session?.lastReply).toBe("accepted");
   const prompt = f.generateText.mock.calls[0]![0];
   expect(prompt).toContain("How are you?");
   expect(prompt).not.toContain("Ignore me");

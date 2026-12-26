@@ -5,6 +5,7 @@ import { api, ApiError } from "@/state/api";
 import type { Bot } from "@/state/store";
 import { IMESSAGE_LENGTH, IMESSAGE_MINUTES, IMESSAGE_TURNS, TEXTING_TERMS, responseTimes, type IMessageChat, type IMessageLine,
   type IMessagePreview, type IMessageReview, type IMessageState } from "../../shared/imessage";
+import { MessagesAccess } from "./MessagesAccess";
 import { IMessageLinkForm, IMessageTermsConsent } from "./IMessageLinkForm";
 import { SETTINGS_INPUT, SettingsField, SettingsFoldRow, SettingsMark } from "./SettingsPrimitives";
 
@@ -137,6 +138,7 @@ export function IMessageSettings({ bot }: Props) {
     {open && denied && <p role="status" className="px-4 pb-4 text-[13px]">{t("imessage.ownerOnly")}</p>}
     {open && !denied && <section className="flex flex-col gap-3 px-4 pb-4 pt-3 text-[13px] leading-[18px] text-ink">
       <p className="text-ink-secondary">{t("imessage.setup")}</p>
+      {!session && !selected && <MessagesAccess path={path} busy={busy} onDenied={denyAccess} />}
       {!session && !selected && !busy && <IMessageLinkForm path={path} links={state.links ?? []}
         accepted={termsAccepted} onAccept={acceptTerms} onDenied={denyAccess}
         onUpdate={result => { setState(result); clear(); setReview(undefined); }} />}
@@ -144,6 +146,7 @@ export function IMessageSettings({ bot }: Props) {
         <p className="min-w-0 flex-1 break-words"><bdi dir="ltr">{session.members.join(", ")}</bdi> · {session.provider} · {session.model}</p>
         <button type="button" className="ui-button" disabled={busy} onClick={() => void perform("stop")}>{t("imessage.stop")}</button>
       </div>}
+      {session?.lastSubmitted && <p role="status">{t("imessage.lastSubmitted")}</p>}
       {state.stopped && <p role="status">{t(`imessage.${state.stopped}`)}</p>}
       {(notice || failed) && <p role="status">{notice || t("imessage.error")}</p>}
       {busy && <p role="status">{t("settings.customThemes.loading")}</p>}

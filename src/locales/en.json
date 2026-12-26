@@ -1,4 +1,8 @@
 {
+  "imessage.accessReady": "Messages is readable. No message content was read.",
+  "line.accepted": "Last reply accepted by Photon. Delivery unconfirmed.",
+  "line.delivered": "Photon confirmed delivery of the last reply.",
+  "imessage.lastSubmitted": "Last reply submitted to Messages. Check delivery there.",
   "imessage.ownerOnly": "Only the bot owner can manage messaging. Open StartupBot on the owner’s computer and select a bot you own.",
   "sms.title": "SMS inbox",
   "sms.subtitle": "Receive texts from invited phone numbers on this Mac.",

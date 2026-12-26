@@ -118,6 +118,7 @@ export function createTexting(inbox: Inbox, messages: Messages) {
         await messages.send(s.target, s.account, body, signal);
         sending = false;
         if (active !== s) return;
+        s.status.lastSubmitted = true;
         s.history = [...s.history, input, JSON.stringify({ answer: reply })].slice(-6);
         if (s.status.remaining <= 0) return stop("ended");
       }

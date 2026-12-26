@@ -1,4 +1,9 @@
 {
+  "imessage.accessReady": "Dostęp jest możliwy. Nie odczytano treści wiadomości.",
+  "line.accepted": "Photon przyjął ostatnią odpowiedź. Brak potwierdzenia dostarczenia.",
+  "line.delivered": "Photon potwierdził dostarczenie ostatniej odpowiedzi.",
+  "imessage.lastSubmitted": "Ostatnią odpowiedź przekazano do Wiadomości. Sprawdź tam dostarczenie.",
+  "sms.checkAccess": "Sprawdź dostęp do Wiadomości",
   "imessage.ownerOnly": "Tylko właściciel bota może zarządzać wiadomościami. Otwórz StartupBot na komputerze właściciela i wybierz bota, którego jesteś właścicielem.",
   "imessage.number": "Jaki jest Twój numer telefonu?",
   "imessage.apple": "Jaki jest adres e-mail Twojego Apple ID?",

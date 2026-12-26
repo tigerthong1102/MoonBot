@@ -82,3 +82,17 @@ it("uses the international number and clears approvals when switching sender ide
       kind: "shared", purchase: false, fallback: false }]);
   } finally { await act(async () => root.unmount()); }
 });
+
+it.each(["accepted", "delivered"])("distinguishes the last Photon receipt %s without posting", async lastReply => {
+  const host = document.createElement("div"), root = createRoot(host);
+  vi.mocked(api).mockReset().mockResolvedValue({ configured: true, session: {
+    peer: "owner@example.test", until: Date.now() + 60000, remaining: 19, model: "Local", provider: "Fixture", lastReply,
+  } });
+  try {
+    await act(async () => root.render(createElement(BotLineSettings, { bot: { id: "b", threadId: "t", name: "Test" } })));
+    await act(async () => host.querySelector("button")!.click());
+    expect(host.textContent).toContain(lastReply === "accepted" ? "Delivery unconfirmed" : "Photon confirmed delivery");
+    expect(host.textContent).not.toContain(lastReply === "accepted" ? "Photon confirmed delivery" : "Delivery unconfirmed");
+    expect(vi.mocked(api).mock.calls.every(([, init]) => !init?.body)).toBe(true);
+  } finally { await act(async () => root.unmount()); }
+});

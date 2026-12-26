@@ -1,4 +1,9 @@
 {
+  "imessage.accessReady": "可以访问“信息”。未读取任何信息内容。",
+  "line.accepted": "Photon 已接受上一条回复。尚未确认送达。",
+  "line.delivered": "Photon 已确认上一条回复送达。",
+  "imessage.lastSubmitted": "上一条回复已提交给“信息”应用。请在该应用中查看送达状态。",
+  "sms.checkAccess": "检查“信息”访问权限",
   "imessage.ownerOnly": "只有机器人的所有者才能管理消息。请在所有者的电脑上打开 StartupBot，然后选择您拥有的机器人。",
   "imessage.number": "你的电话号码是多少？",
   "imessage.apple": "你的 Apple ID 电子邮件地址是什么？",

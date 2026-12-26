@@ -1,4 +1,8 @@
 {
+  "imessage.accessReady": "O app Mensagens está acessível. Nenhum conteúdo foi lido.",
+  "line.accepted": "O Photon aceitou a última resposta. Entrega não confirmada.",
+  "line.delivered": "O Photon confirmou a entrega da última resposta.",
+  "imessage.lastSubmitted": "Última resposta encaminhada ao app Mensagens. Confira a entrega no app.",
   "imessage.ownerOnly": "Somente o proprietário do bot pode gerenciar as mensagens. Abra o StartupBot no computador do proprietário e selecione um bot que pertença a você.",
   "sms.title": "Caixa de entrada de SMS",
   "sms.subtitle": "Receba neste Mac mensagens de texto dos números convidados.",

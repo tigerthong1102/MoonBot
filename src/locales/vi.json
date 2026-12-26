@@ -1,4 +1,8 @@
 {
+  "imessage.accessReady": "Có thể truy cập Tin nhắn. Chưa đọc nội dung tin nào.",
+  "line.accepted": "Photon đã nhận yêu cầu gửi phản hồi gần nhất. Chưa xác nhận đã giao.",
+  "line.delivered": "Photon xác nhận đã giao phản hồi gần nhất.",
+  "imessage.lastSubmitted": "Đã chuyển phản hồi gần nhất cho ứng dụng Tin nhắn. Hãy kiểm tra trạng thái giao trong ứng dụng.",
   "imessage.ownerOnly": "Chỉ chủ sở hữu bot mới có thể quản lý tin nhắn. Hãy mở StartupBot trên máy tính của chủ sở hữu và chọn bot của bạn.",
   "sms.title": "Hộp thư SMS",
   "sms.subtitle": "Nhận SMS từ các số điện thoại được mời trên máy Mac này.",

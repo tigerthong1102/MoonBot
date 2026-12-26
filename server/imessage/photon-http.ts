@@ -1,3 +1,4 @@
+import { setTimeout as delayRead } from "node:timers/promises";
 import { z } from "zod";
 
 export const PHOTON_VERSION = "2026-07-01";
@@ -67,10 +68,21 @@ export function photonHttp(config: { projectId: string; apiKey: string }, transp
     const timeout = AbortSignal.timeout(12_000);
     const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
     signal.throwIfAborted();
+    const send = () => transport(url, { method: input.body ? "POST" : "GET",
+      body: input.body ? JSON.stringify(input.body) : undefined, headers, signal,
+      redirect: "error", credentials: "omit", cache: "no-store" });
+    // Retry only a read, once, inside the original deadline. A lost write is never safe to replay here.
     let res: Response;
     try {
-      res = await transport(url, { method: input.body ? "POST" : "GET", body: input.body ? JSON.stringify(input.body) : undefined,
-        headers, signal, redirect: "error", credentials: "omit", cache: "no-store" });
+      const first = await send().catch(() => undefined);
+      if (!input.body && (!first || (!first.redirected && [502, 503, 504].includes(first.status) &&
+          first.headers.get("Photon-Version") === PHOTON_VERSION && !first.headers.has("retry-after")))) {
+        await first?.body?.cancel();
+        await delayRead(300, undefined, { signal });
+        signal.throwIfAborted();
+        res = await send();
+      } else if (first) res = first;
+      else throw new PhotonError("photon_unavailable");
     } catch { throw new PhotonError("photon_unavailable"); }
     if (res.redirected || res.headers.get("Photon-Version") !== PHOTON_VERSION) { await res.body?.cancel(); return rejectPhoton(); }
     const body = await jsonBody(res);

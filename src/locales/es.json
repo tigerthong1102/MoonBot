@@ -1,4 +1,9 @@
 {
+  "imessage.accessReady": "Hay acceso a Mensajes. No se leyó ningún mensaje.",
+  "line.accepted": "Photon aceptó la última respuesta. Entrega sin confirmar.",
+  "line.delivered": "Photon confirmó la entrega de la última respuesta.",
+  "imessage.lastSubmitted": "Última respuesta enviada a Mensajes. Comprueba allí la entrega.",
+  "sms.checkAccess": "Comprobar acceso a Mensajes",
   "imessage.ownerOnly": "Solo el propietario del bot puede gestionar los mensajes. Abre StartupBot en el ordenador del propietario y elige un bot que te pertenezca.",
   "imessage.number": "¿Cuál es tu número de teléfono?",
   "imessage.apple": "¿Cuál es el correo de tu ID de Apple?",

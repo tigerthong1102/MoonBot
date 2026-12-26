@@ -70,6 +70,14 @@ Disconnecting locally does not erase provider mail or stop billing. Manage the i
 
 Use the isolated loopback API and temporary SQLite fixtures. Compare time from a committed synthetic message to a fake send separately from provider acknowledgement and delivery. Verify that new messages wake the service without launching Messages on the phone, reading notifications, generating a foreground approval for each approved reply or marking rows read. The desktop watches the Mac SQLite write-ahead log. Photon uses a project-wide WebSocket with local filtering and a fresh server lookup in the verified chat. Recovery polling remains available. Do not use either local timing as an Apple delivery guarantee.
 
+### Check the owner, host and sender before sending
+
+1. Open the installed StartupBot desktop app in the bot owner's personal workspace. A guest, remote service, companion or shared workspace cannot manage these conversations. Select a bot you own. Changing disk permissions cannot fix an ownership denial.
+2. For local iMessage, sign in to Messages with the dedicated bot account. In StartupBot, open the iMessage settings and choose **Check Messages access**. This checks the database schema without reading message content. An unavailable result in a shell applies to that process only. Do not grant a terminal, an editor or a test runner access to personal messages.
+3. If the approved app cannot read Messages, check that app in System Settings → Privacy & Security → Full Disk Access, quit it fully, reopen and check again. This permission also covers other private files. For sending, approve only the requested Messages automation for StartupBot. The hosted adapter works without this Mac database permission.
+4. For a shared number, compare the exact sender in Messages with the invited address before sending a pairing phrase. A phone number and iCloud email on the same iPhone are separate senders. If they differ, stop and use the assignment for the actual sender. Never forward a pairing phrase to a group.
+5. A local submission and a hosted acceptance do not confirm delivery. Check Messages or the current provider receipt. Only an explicit delivery receipt shows delivery. A transient read may be repeated once within the original deadline. Never repeat a send or order because its result is unknown.
+
 ### First outgoing iMessage from a Mac
 
 For a new one-to-one conversation, the local StartupBot CLI can submit one owner-reviewed message through Apple Messages without opening the iPhone. This command runs only on a Mac. It requires Automation and Accessibility access for the invoking application, a connected iMessage account and a supported Messages window layout. It does not edit the sender setting or type into either device.

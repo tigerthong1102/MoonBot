@@ -113,6 +113,7 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
         {state.order && <p role="status">{t(state.order === "pending" ? "line.pending" : "line.failed")}</p>}
         {state.stopped && <p role="status">{t(`imessage.${state.stopped}`)}</p>}
         {session ? <>
+          {session.lastReply && <p role="status">{t(session.lastReply === "delivered" ? "line.delivered" : "line.accepted")}</p>}
           <p className="break-words"><bdi>{session.peer}</bdi> · {session.provider} · {session.model}</p>
           <button type="button" className="ui-button self-start" disabled={busy} onClick={() => void act("stop")}>{t("imessage.stop")}</button>
         </> : <>

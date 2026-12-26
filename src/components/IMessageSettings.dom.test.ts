@@ -152,3 +152,25 @@ it("clears linked addresses and consent when an owner loses access during review
     expect(vi.mocked(api).mock.calls.filter(([, init]) => init?.body)).toHaveLength(1);
   } finally { await act(async () => root.unmount()); }
 });
+
+it("checks Messages access only on request and never fetches conversations in the probe", async () => {
+  const host = document.createElement("div"), root = createRoot(host);
+  const actions: unknown[] = [];
+  vi.mocked(api).mockReset().mockImplementation(async (_, init) => {
+    if (!init?.body) return { links: [] };
+    actions.push(JSON.parse(String(init.body)));
+    return { access: actions.length === 1 ? "unavailable" : "ready" };
+  });
+  try {
+    await act(async () => root.render(createElement(IMessageSettings, { bot: { id: "bot", threadId: "thread", name: "Test" } })));
+    await act(async () => host.querySelector("button")!.click());
+    const inspect = [...host.querySelectorAll("button")].find(b => b.textContent === "Check Messages access")!;
+    expect(actions).toEqual([]);
+    await act(async () => inspect.click());
+    expect(host.textContent).toContain(t("imessage.access"));
+    await act(async () => inspect.click());
+    expect(host.textContent).toContain(t("imessage.accessReady"));
+    expect(host.textContent).not.toContain(t("imessage.access"));
+    expect(actions).toEqual([{ action: "sms-access" }, { action: "sms-access" }]);
+  } finally { await act(async () => root.unmount()); }
+});

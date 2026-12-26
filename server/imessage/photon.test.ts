@@ -323,6 +323,19 @@ describe("Photon iMessage Beta transport (offline)", () => {
     await expect(f.client.reply(f.line, f.expected, "Hello", "key")).rejects.toThrow("photon_send_uncertain");
     expect(f.posts).toHaveLength(1);
   });
+  it("recovers once from a transient read and respects cancellation and provider backoff", async () => {
+    const f = fixture();
+    f.fetcher.mockResolvedValueOnce(response({}, 503));
+    await expect(f.client.isAssigned(f.line)).resolves.toBe(true);
+    expect(f.fetcher).toHaveBeenCalledTimes(2);
+    f.fetcher.mockResolvedValueOnce(response({}, 503, { "retry-after": "10" }));
+    await expect(f.client.settings()).rejects.toMatchObject({ status: 503 });
+    expect(f.fetcher).toHaveBeenCalledTimes(3);
+    const controller = new AbortController();
+    f.fetcher.mockImplementationOnce(async () => { controller.abort(); throw new Error("offline"); });
+    await expect(f.client.settings(controller.signal)).rejects.toThrow();
+    expect(f.fetcher).toHaveBeenCalledTimes(4);
+  });
   it("never submits without a stable key or after cancellation and never retries a lost send response", async () => {
     const f = fixture();
     await expect(f.client.reply(f.line, f.expected, "Hello", undefined as unknown as string)).rejects.toThrow("photon_reply_invalid");

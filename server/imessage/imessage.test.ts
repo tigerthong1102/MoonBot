@@ -60,6 +60,7 @@ describe("Mac Messages · synthetic WAL", () => {
       await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(n), { interval: 10, timeout: 3000 });
       samples.push(Math.round(performance.now() - start));
     }
+    expect(texting.state().session?.lastSubmitted).toBe(true);
     texting.stop();
     await texting.poll();
     expect(send).toHaveBeenCalledTimes(5);

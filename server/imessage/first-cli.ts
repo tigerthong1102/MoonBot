@@ -53,7 +53,7 @@ export async function firstMessage(args: string[], data: unknown, dir: string,
 export function firstMessageRefusal(error: unknown): string {
   if (error instanceof Error && error.message === "mac_route_existing") {
     return "First contact blocked because a conversation already exists. Check Messages for prior delivery. " +
-      "In StartupBot on the owner’s Mac, open Settings → Account → Messaging → iMessage and choose Show recent chats. " +
+      "In StartupBot on the owner’s Mac, open Settings → Account → Texting → iMessage. Review the terms, then choose Show recent chats. " +
       "Verify the existing conversation and recipients before previewing a message. Do not repeat the first-contact command.";
   }
   if (error instanceof Error && error.message === "mac_route_layout") {

@@ -1,4 +1,9 @@
 {
+  "imessage.accessReady": "可以存取「訊息」。未讀取任何訊息內容。",
+  "line.accepted": "Photon 已接受上一則回覆。尚未確認送達。",
+  "line.delivered": "Photon 已確認上一則回覆送達。",
+  "imessage.lastSubmitted": "上一則回覆已交給「訊息」App。請在該 App 中檢查是否送達。",
+  "sms.checkAccess": "檢查「訊息」存取權",
   "imessage.ownerOnly": "只有機器人擁有者可以管理訊息。請在擁有者的電腦上開啟 StartupBot，然後選擇您擁有的機器人。",
   "imessage.number": "你的電話號碼是什麼？",
   "imessage.apple": "你的 Apple ID 電子郵件地址是什麼？",

@@ -19,6 +19,7 @@ export type IMessageLine = {
 };
 
 export type IMessageSession = {
+  lastSubmitted?: boolean;
   key: string;
   members: string[];
   bot: string;

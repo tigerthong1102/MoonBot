@@ -19,7 +19,7 @@ export function lineSession(client: PhotonClient, binding: VerifiedPeer, model: 
   const stopSince = Math.min(since, binding.since ?? since);
   const controller = new AbortController();
   const seen = new Set<string>();
-  const status = { model, provider, peer, remaining: IMESSAGE_TURNS, until };
+  const status: NonNullable<LineState["session"]> = { model, provider, peer, remaining: IMESSAGE_TURNS, until };
   let history: string[] = [];
   let sending = false, reading = false, generating = false;
   let wakeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -86,6 +86,7 @@ export function lineSession(client: PhotonClient, binding: VerifiedPeer, model: 
       sending = true;
       const result = await client.reply(line, item, body, key, signal, fallback);
       if (result.status === "failed") throw new Error("undelivered");
+      status.lastReply = result.status === "delivered" ? "delivered" : "accepted";
       sending = false;
       history = [...history, input, JSON.stringify({ answer })].slice(-6);
       if (--status.remaining === 0) stop();

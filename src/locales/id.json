@@ -1,4 +1,9 @@
 {
+  "imessage.accessReady": "Pesan dapat diakses. Isi pesan tidak dibaca.",
+  "line.accepted": "Photon menerima balasan terakhir. Pengiriman belum dikonfirmasi.",
+  "line.delivered": "Photon mengonfirmasi balasan terakhir telah sampai.",
+  "imessage.lastSubmitted": "Balasan terakhir diteruskan ke Pesan. Periksa status pengiriman di sana.",
+  "sms.checkAccess": "Periksa akses Pesan",
   "imessage.ownerOnly": "Hanya pemilik bot yang dapat mengelola pesan. Buka StartupBot di komputer pemilik dan pilih bot milik Anda.",
   "imessage.number": "Berapa nomor telepon Anda?",
   "imessage.apple": "Apa alamat email ID Apple Anda?",

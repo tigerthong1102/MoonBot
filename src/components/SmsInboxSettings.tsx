@@ -4,37 +4,13 @@ import { activeLocale, t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { TEXTING_TERMS } from "../../shared/imessage";
 import { smsNumber, type SmsState } from "../../shared/sms";
+import { MessagesAccess } from "./MessagesAccess";
 import { IMessageTermsConsent } from "./IMessageLinkForm";
 import { CommandLine, SettingsFoldRow, SettingsMark } from "./SettingsPrimitives";
 import { defaultTextingPhoneDraft, TextingPhoneField, textingPhoneNumber } from "./TextingPhoneField";
 
 type Action = { action: "sms-check" | "sms-close" } |
   { action: "sms-open"; destination: string; senders: string[]; accept: typeof TEXTING_TERMS; consent: true };
-
-function SmsAccess({ path, busy }: { path: string; busy: boolean }) {
-  const [result, setResult] = useState<"ready" | "unavailable" | "unsupported" | "checking" | "denied">();
-  const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
-  async function inspect() {
-    if (busy || request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setResult("checking");
-    try {
-      const { access } = await api<{ access: string }>(path, { method: "POST", signal: controller.signal,
-        headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "sms-access" }) });
-      if (!controller.signal.aborted) setResult(access === "ready" || access === "unsupported" ? access : "unavailable");
-    } catch (error) { if (!controller.signal.aborted) setResult(error instanceof ApiError && error.status === 403 ? "denied" : "unavailable"); }
-    finally { if (request.current === controller) request.current = null; }
-  }
-  return <div className="flex flex-wrap items-center gap-2">
-    <button type="button" className="ui-button" disabled={busy || result === "checking"} onClick={() => void inspect()}>
-      {t("sms.checkAccess")}</button>
-    {result && <span role="status" className="text-ink-secondary">
-      {t(result === "denied" ? "imessage.ownerOnly" : result === "ready" ? "sms.accessReady" : result === "unsupported" ? "sms.unsupported" :
-        result === "checking" ? "settings.customThemes.loading" : "sms.access")}</span>}
-  </div>;
-}
 
 function SmsSetup({ path, busy, open }: { path: string; busy: boolean; open(action: Action): void }) {
   const [destination, setDestination] = useState(defaultTextingPhoneDraft), [sender, setSender] = useState(defaultTextingPhoneDraft);
@@ -58,7 +34,7 @@ function SmsSetup({ path, busy, open }: { path: string; busy: boolean; open(acti
     if (allowed && receiving) open({ action: "sms-open", destination: receiving, senders, accept: TEXTING_TERMS, consent: true });
   }}>
     <p className="text-ink-secondary">{t("sms.setup")}</p>
-    <SmsAccess path={path} busy={busy} />
+    <MessagesAccess path={path} busy={busy} />
     <TextingPhoneField label={t("sms.destination")} countryLabel={t("sms.destinationCountry")} draft={destination} disabled={busy}
       onChange={next => { setDestination(next); changed(); }} />
     {destination.value.trim() && !receiving && <p role="status" className="text-danger">{t("sms.invalid")}</p>}

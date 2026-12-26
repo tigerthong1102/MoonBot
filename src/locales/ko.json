@@ -1,4 +1,9 @@
 {
+  "imessage.accessReady": "메시지에 접근할 수 있습니다. 메시지 내용은 읽지 않았습니다.",
+  "line.accepted": "Photon이 마지막 답장을 접수했습니다. 전달은 확인되지 않았습니다.",
+  "line.delivered": "Photon이 마지막 답장의 전달을 확인했습니다.",
+  "imessage.lastSubmitted": "마지막 답장을 메시지 앱에 보냈습니다. 앱에서 전달 상태를 확인하세요.",
+  "sms.checkAccess": "메시지 접근 확인",
   "imessage.ownerOnly": "봇 소유자만 메시지를 관리할 수 있습니다. 소유자의 컴퓨터에서 StartupBot을 열고 본인이 소유한 봇을 선택하세요.",
   "imessage.number": "전화번호가 무엇인가요?",
   "imessage.apple": "Apple ID 이메일 주소가 무엇인가요?",

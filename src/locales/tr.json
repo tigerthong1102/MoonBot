@@ -1,4 +1,9 @@
 {
+  "imessage.accessReady": "Mesajlar’a erişilebiliyor. Mesaj içeriği okunmadı.",
+  "line.accepted": "Photon son yanıtı kabul etti. Teslimat doğrulanmadı.",
+  "line.delivered": "Photon son yanıtın teslim edildiğini doğruladı.",
+  "imessage.lastSubmitted": "Son yanıt Mesajlar’a iletildi. Teslimatı oradan kontrol edin.",
+  "sms.checkAccess": "Mesajlar erişimini kontrol et",
   "imessage.ownerOnly": "Mesajları yalnızca botun sahibi yönetebilir. Bot sahibinin bilgisayarında StartupBot’u açın ve size ait bir bot seçin.",
   "imessage.number": "Telefon numaranız nedir?",
   "imessage.apple": "Apple Kimliğinizin e-posta adresi nedir?",

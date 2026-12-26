@@ -1,4 +1,9 @@
 {
+  "imessage.accessReady": "アクセスできます。メッセージの内容は読み取っていません。",
+  "line.accepted": "Photon が直近の返信を受け付けました。配信は未確認です。",
+  "line.delivered": "Photon が直近の返信の配信を確認しました。",
+  "imessage.lastSubmitted": "直近の返信を「メッセージ」に渡しました。配信状況はアプリで確認してください。",
+  "sms.checkAccess": "「メッセージ」へのアクセスを確認",
   "imessage.ownerOnly": "メッセージを管理できるのはボットの所有者だけです。所有者のコンピュータで StartupBot を開き、ご自身が所有するボットを選択してください。",
   "imessage.number": "電話番号を入力してください",
   "imessage.apple": "Apple IDのメールアドレスを入力してください",

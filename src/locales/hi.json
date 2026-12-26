@@ -1,4 +1,9 @@
 {
+  "imessage.accessReady": "Messages का ऐक्सेस है। कोई संदेश नहीं पढ़ा गया।",
+  "line.accepted": "Photon ने आखिरी जवाब स्वीकार किया। डिलीवरी की पुष्टि नहीं हुई।",
+  "line.delivered": "Photon ने आखिरी जवाब की डिलीवरी की पुष्टि की।",
+  "imessage.lastSubmitted": "आखिरी जवाब Messages में भेजा गया। वहीं डिलीवरी जाँचें।",
+  "sms.checkAccess": "Messages का ऐक्सेस जाँचें",
   "imessage.ownerOnly": "सिर्फ़ बॉट का मालिक ही मैसेजिंग प्रबंधित कर सकता है। मालिक के कंप्यूटर पर StartupBot खोलें और ऐसा बॉट चुनें जिसके आप मालिक हैं।",
   "imessage.number": "आपका फ़ोन नंबर क्या है?",
   "imessage.apple": "आपकी Apple ID का ईमेल पता क्या है?",

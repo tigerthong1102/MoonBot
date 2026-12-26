@@ -123,6 +123,7 @@ it("guides existing conversations to a verified preview without creating a revie
   const { dir } = fixture();
   const call = vi.fn(async () => { throw new Error("mac_route_existing"); });
   const message = await firstMessage(["review"], payload, dir, call).catch(firstMessageRefusal);
+  expect(message).toContain("Settings → Account → Texting → iMessage");
   expect(message).toContain("Show recent chats");
   expect(message).toContain("Verify the existing conversation and recipients");
   expect(message).not.toContain("mac_route_");

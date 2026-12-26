@@ -40,7 +40,8 @@ import { useMayAct } from "./SharedQueueLine";
 import { useSuggestedReply } from "./use-suggested-reply";
 import { localPathForFile, pathForFile } from "./ComposerAttachments";
 import { takePointedChips, useFileComments } from "@/lib/pointed-chips";
-import { picturesForSend, takeAllPointed, usePickPictureIntake } from "@/lib/browser-picks";
+import { useBrowserBatchSend } from "@/lib/browser-batch-send";
+import { acceptBrowserPicks, picturesForSend, takeAllPointed, usePickPictureIntake } from "@/lib/browser-picks";
 import { openPageFor } from "@/lib/open-page";
 import { splitTranscriptCitations } from "@/lib/citations";
 import { useOnCall } from "@/lib/call";
@@ -622,7 +623,7 @@ export function useComposerController({
     if (group) {
       (onSendGroup ?? dispatch)({ type: "sendGroup", groupId: group.id, mode: failedMode, ...(failed.followUp ? { followUp: failed.followUp } : {}), ...retry });
     } else if (bot) {
-      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...(failed.pointed ? { pointed: failed.pointed } : {}), ...(failed.webAppRoute ?? appsField(failed.requestText, appChoices, bots)), ...retry, onAccepted: () => recordSlashSkillUse(failed.text, failed.sendId) });
+      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...(failed.pointed ? { pointed: failed.pointed } : {}), ...(failed.webAppRoute ?? appsField(failed.requestText, appChoices, bots)), ...retry, onAccepted: () => { acceptBrowserPicks(failed.pointed); recordSlashSkillUse(failed.text, failed.sendId); } });
     }
   };
   const canWait = web && !!threadId && !locked && !guest && !recording && !pendingImage && !attachments.length &&
@@ -765,7 +766,7 @@ export function useComposerController({
         ...webPhotos, ...webDocuments,
         type: "send", botId: bot.id, text: body, workBotUploadReceipts: sentDraft.workBotUploadReceipts, sendId: sending.sendId, replyToId: sentThread === threadId ? replyTo?.id : undefined, threadId: sentThread, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
         ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...appRoute,
-        onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => recordSlashSkillUse(effectiveText, sentDraft.sendId)),
+        onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => { acceptBrowserPicks(pointed); recordSlashSkillUse(effectiveText, sentDraft.sendId); }),
         onError: () => { if (restoreDraft(sending, points ? !points.fits() : false) === "restored") points?.restore(); },
       });
       directMessageSent(state.instances, bot.modelSelection?.instanceId, busy && followUp !== "steer");
@@ -776,6 +777,10 @@ export function useComposerController({
     setChannelMode("chat");
   };
 
+  useBrowserBatchSend(draftId, threadId, draftText, attachments,
+    !web && !group && !guest && !locked && !attachmentPending && !busy && !calling && !placed &&
+    !recording && !replyTo && !commentsQueued && !freshPrompt && !pendingImage && effectiveChannelMode === "chat",
+    () => void send());
   useSendOnRequest(draftId, () => send(followUpFor(false), true), !locked && !attachmentPending);
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const pastedFiles = clipboardFilesToAttach(e.clipboardData); if (placed && (pastedFiles.length || clipboardHasImages(e.clipboardData))) { e.preventDefault(); filesThere(); return; }

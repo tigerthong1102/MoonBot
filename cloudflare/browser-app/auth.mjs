@@ -1,3 +1,4 @@
+import {REVIEW_PATH, validReview} from "../../shared/workspace-review.ts";
 import {historyQuery,transcriptReply} from "../../shared/account-transcript.mjs";
 import {browserBinding,browserSeconds,renewAfter} from "./browser-session.mjs";
 import {proxyDiscovery} from "./discovery-proxy.mjs";
@@ -162,6 +163,20 @@ export async function authorize(request, env, dispatch) {
   const user = auth.temporary ? {id:auth.userId,name:"Temporary workspace"} : await identity(auth.token);
   if (user?.id !== auth.userId) return ended();
   const owner = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode((auth.temporary ? "startupbot-web-temporary/" : "startupbot-web-v1/") + user.id))), b => b.toString(16).padStart(2,"0")).join("");
+  if (path === REVIEW_PATH) {
+    if (auth.temporary || !sid) return fail(403,"Sign in with your account");
+    if (write && !post) return fail(405,"Method not allowed");
+    if (url.search) return fail(400,"Invalid request");
+    const change = post ? await readBody(request) : undefined;
+    if (post && !validReview(change)) return fail(422,"invalid_review");
+    try {
+      if (!await browserBinding(env,auth,auth.id)) return ended();
+      const workspace = env.WORKSPACES.get(env.WORKSPACES.idFromName(owner));
+      const result = await workspace.workspaceReview(owner, change);
+      if ((await identity(auth.token))?.id!==user.id || !await browserBinding(env,auth,auth.id)) return ended();
+      return result.status === 200 ? json(result.review) : fail(result.status,result.error);
+    } catch { return fail(503,"review_unavailable"); }
+  }
   if (post && path==="/api/account-history") {
     if (auth.temporary || !sid) return fail(403,"Sign in with your account");
     if (!env.MOBILE_HISTORY) return fail(503,"History unavailable");

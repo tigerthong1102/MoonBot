@@ -25,7 +25,13 @@ export const browserPickSchema = z.object({
     text: z.string().max(LIMITS.text * 2),
     selector: z.string().min(1).max(LIMITS.selector * 2),
     html: z.string().max(LIMITS.html * 2),
+    style: z.string().max(LIMITS.style).optional(),
+    path: z.string().max(LIMITS.html).optional(),
+    component: z.string().max(100).optional(),
+    source: z.string().max(LIMITS.selector).optional(),
   }).strict().optional(),
+  references: z.array(z.string().min(1).max(LIMITS.picture)).max(10).optional(),
+  intent: z.enum(["change", "question"]).optional(),
   picture: z.string().min(1).max(LIMITS.picture).optional(),
   note: z.string().max(POINT_LIMITS.note * 2).optional(),
 }).strict().refine((pick) => (pick.what === "element") === Boolean(pick.element) && (pick.what === "drawing" || Boolean(pick.rect)));
@@ -39,9 +45,13 @@ function line(pick: BrowserPick, number: number): string {
   const where = pick.rect ? `box x ${px(pick.rect.x)}, y ${px(pick.rect.y)}, ${px(pick.rect.width)}×${px(pick.rect.height)} in a ${view}` : `the whole ${view}`;
   const page = `page: ${clean(pick.pageUrl, LIMITS.url) || "(unknown)"}${clean(pick.title, LIMITS.title) ? ` “${clean(pick.title, LIMITS.title)}”` : ""}`;
   const picture = pick.picture ? `; picture: ${clean(pick.picture, LIMITS.picture)}` : "";
+  const details = [pick.intent, ...(pick.references ?? []).map(name => "reference image: " + clean(name, LIMITS.picture)),
+    pick.element?.source && "page-reported source: " + clean(pick.element.source, LIMITS.selector),
+    pick.element?.component && "component: " + clean(pick.element.component, 100),
+    pick.element?.path && "DOM: " + clean(pick.element.path, LIMITS.html)].filter(Boolean).join("; ");
   const element = pick.element;
   if (pick.what === "element" && element) {
-    return `${number}. element <${element.tag}>${element.role ? ` role ${clean(element.role, LIMITS.role)}` : ""}; text: ${clean(element.text, LIMITS.text) || "(none)"}; selector: ${clean(element.selector, LIMITS.selector)}; html: ${clean(element.html, LIMITS.html)}; ${where}; ${page}${picture}`;
+    return `${number}. element <${element.tag}>${element.role ? ` role ${clean(element.role, LIMITS.role)}` : ""}; text: ${clean(element.text, LIMITS.text) || "(none)"}; selector: ${clean(element.selector, LIMITS.selector)}; html: ${clean(element.html, LIMITS.html)}${element.style ? "; CSS: " + clean(element.style, LIMITS.style) : ""}; ${where}; ${page}${picture}${details ? "; " + details : ""}`;
   }
   return `${number}. ${pick.what === "area" ? "marked area" : "drawing"}: ${where}; ${page}${picture}`;
 }

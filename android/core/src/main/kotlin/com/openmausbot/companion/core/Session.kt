@@ -785,6 +785,11 @@ class Session(
         return requestCurrent(origin, quietly = true, request = operation)
     }
 
+    suspend fun workspaceReview(connectionId: String, change: WorkspaceReview? = null): WorkspaceReview? {
+        val origin = client?.takeIf { it.connection.id == connectionId } ?: return null
+        return requestCurrent(origin, quietly = true) { it.workspaceReview(change) }
+    }
+
     suspend fun mobileToday(connectionId: String, since: Long): TodaySnapshot? {
         val origin = mobileClient(connectionId) ?: return null
         return requestCurrent(origin, quietly = true) { client ->

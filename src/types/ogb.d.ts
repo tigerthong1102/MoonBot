@@ -496,6 +496,7 @@ const __APP_VERSION__: string;
         list(): Promise<{ id: string; name: string }[]>;
         read(pane: string): Promise<string>;
         send(pane: string, text: string): Promise<void>;
+        annotation?(pane: string, text: string): Promise<void>;
       };
       /** Copies an engine install command and opens a blank terminal. False
        * when no terminal could be launched; the clipboard still has it. */

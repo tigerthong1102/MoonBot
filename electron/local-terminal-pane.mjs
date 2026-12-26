@@ -35,11 +35,24 @@ export async function localTerminalPane(dataDir, action, target, input, run = in
   if (!selected) throw new Error("Terminal session ended.");
   const pane = selected.id.split("/").at(-1);
   if (action === "read") return cmd(["capture-pane", "-p", "-S", "-2000", "-t", pane]);
-  if (action !== "send" || typeof input !== "string" || !input || input.length > 4096 || Array.from(input).some(char => { const code = char.codePointAt(0); return code < 32 || (code >= 127 && code <= 159); })) throw new Error("Enter one line of terminal input.");
+  const draft = action === "annotation";
+  if ((!draft && action !== "send") || typeof input !== "string" || !input || input.length > 4096 || Array.from(input).some(char => { const code = char.codePointAt(0); return code < 32 || (code >= 127 && code <= 159); })) throw new Error("Enter one line of terminal input.");
+  const verifyAgent = async () => {
+    const state = await cmd(["display-message", "-p", "-t", pane,
+      "#{pid}/#{session_created}/#{pane_id}:#{pane_current_command}:#{pane_in_mode}:#{pane_dead}:#{synchronize-panes}"]);
+    const [identity, program, mode, dead, sync] = state.trim().split(":");
+    if (identity !== selected.id || !["codex","claude","cursor-agent"].includes(program) ||
+        mode !== "0" || dead !== "0" || !["0","off"].includes(sync)) throw new Error("Select a running local agent.");
+  };
+  if (draft) {
+    if (!input.startsWith("StartupBot ") || /[\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(input)) throw new Error("Invalid annotation.");
+    await verifyAgent();
+  }
   const buffer = "startupbot-ui-" + randomUUID();
-  await cmd(["load-buffer", "-b", buffer, "-"], input + "\r");
+  await cmd(["load-buffer", "-b", buffer, "-"], draft ? input : input + "\r");
   try {
-    await cmd(["paste-buffer", "-d", "-b", buffer, "-t", pane]);
+    if (draft) await verifyAgent();
+    await cmd(["paste-buffer", ...(draft ? ["-p"] : []), "-d", "-b", buffer, "-t", pane]);
   } finally { await cmd(["delete-buffer", "-b", buffer]).catch(() => {}); }
 }
 

@@ -3,7 +3,7 @@ import {admitCustomer,automaticLabel,contactDeadline,englishRequest} from "./zal
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
-import { holdLateOrder, changeDestination, editOrder, normalizeOrderText, receiveOrder, reconcile, serviceAnswer, settle, stepOrder } from "../../shared/zalo-orders.ts";
+import { holdLateOrder, changeDestination, editOrder, normalizeOrderText, receiveOrder, reconcile, money, serviceAnswer, settle, stepOrder } from "../../shared/zalo-orders.ts";
 
 const phases={missing:"Chờ bổ sung",quote:"Chờ khách chốt",kitchen:"Chuẩn bị",shipping:"Chờ giao hoặc lấy",done:"Đã hoàn tất",cancelled:"Đã hủy",review:"Cần duyệt"};
 const roleName={kitchen:"Nơi chuẩn bị",driver:"Bên giao hàng"};
@@ -42,7 +42,7 @@ export function shopEvents(store,clock,desk=false) {
         messages.push(label+" · Đã xếp gửi");
       } else messages.push(label+" · Cần chuyển thủ công");
     }
-    store.publish(row,prompt,[o.id+" · "+reason,...messages].filter(Boolean).join("\n"));
+    store.publish(row,prompt,[o.id+" · "+reason,o.total>0 && ["quote","kitchen","shipping","done"].includes(o.phase)?money(o.total):"",...messages].filter(Boolean).join("\n"));
     store.save(row);
   }
   function inbound(row,e) {

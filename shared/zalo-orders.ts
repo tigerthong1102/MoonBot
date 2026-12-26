@@ -93,10 +93,7 @@ function parse(text: string, products: Product[], pending?: Item) {
   }
   const preparation=/\b(?:bo|bot|it|nhieu|tach|de rieng|dung cho|khong lay)\s+(?:dau phong|lac|dau|hanh|ot|duong|da|muoi|bot ngot|rau|sua|tieu|sot|nuoc mam|gia vi)\b/.test(normalized) ||
       /(?:^|[,;]\s*)(?:bỏ|bớt|ít|để riêng|tách riêng|đừng cho|dị ứng)\s/iu.test(raw);
-  // Route unfamiliar suffixes to the owner instead of silently forwarding instructions to the courier.
-  const extra=normalizeOrderText(address).split(/[,;]/).slice(1).some(part=>
-    !/^(?:(?:p|q|tp|h|tx)(?:\.\s*|\s+|(?=\d))(?:\d{1,3}|[a-z]+(?: [a-z]+){0,4})|(?:phuong|quan|huyen|xa|tinh|thanh pho|thi tran|thi xa|thon|ap|khu pho|to|tang|can ho|chung cu|toa) [a-z0-9.-]+(?: [a-z0-9.-]+){0,5}|ha noi|da nang|ho chi minh|hcm|tphcm|sai gon|hai phong|can tho)$/.test(part.trim()));
-  const unsafe=preparation || extra || /(?:^|\s)(?:bỏ|bớt|đừng cho|để riêng|tách riêng|miễn|dị ứng)\s/iu.test(address) || (loose && items.length) || (pickup && address) || (address && (products.some(p=>normalizeOrderText(address).includes(normalizeOrderText(p.name))) ||
+  const unsafe=preparation || addressNeedsReview(address) || (loose && items.length) || (pickup && address) || (address && (products.some(p=>normalizeOrderText(address).includes(normalizeOrderText(p.name))) ||
       /\b(?:suat|phan|hop|them|gia|tien|dong|thay|luc|truoc|sau|khong|huy|doi|sua|di ung|ck|tra truoc|chuyen khoan|mien phi|ngay mai|gio)\b|\d(?:k\b|d\b|[.:]\d|h\d*)/.test(normalizeOrderText(address)))) ||
       /\b(?:huy|khong|di ung|chuyen khoan|mien phi|giam gia|ngay mai|hom sau)\b|[?₫]/.test(normalized) || /đổi/iu.test(raw);
   if(unsafe)conflict=true;
@@ -104,9 +101,21 @@ function parse(text: string, products: Product[], pending?: Item) {
   return { items, loose, pickup, address, conflict, clarify };
 }
 
+function addressNeedsReview(address:string) {
+  if(!address)return false;
+  const normalized=normalizeOrderText(address);
+  // Check the whole address, including a street or ward followed by an unpunctuated instruction.
+  if(/(?:^|[\s,;])(?:bỏ|bớt|ít|nhớ|giúp|giùm|đừng|để riêng|tách|miễn|dị ứng|làm|đóng gói|bọc|nấu|rán|hâm|gói riêng|chiên|nướng|để sốt|để nước)(?=\s|$)/iu.test(address) ||
+    /\b(?:di ung|de rieng|tach rieng|dung cho|lam (?:chin|ky|gion|tai|nong|nhat|cay|it|nhieu)|chin ky|nau ky|dong goi|boc ky|giu nong|it cay|nhieu ot|nho bo|xin bo|giup (?:em|minh|toi)|khong (?:lay|cho|bo))\b/.test(normalized) ||
+    /(?:^|[,;]\s*)(?:phuong|quan|p\.?|q\.?)\s*\d+[a-z]?\s+(?!(?:quan|huyen|thanh pho|tp|tinh|q|ha noi|hcm|tphcm)\b)/.test(normalized))return true;
+  // Route unfamiliar suffixes to the owner instead of silently forwarding instructions to the courier.
+  return normalized.split(/[,;]/).slice(1).some(part=>
+    !/^(?:(?:p|q|tp|h|tx)(?:\.\s*|\s+|(?=\d))(?:\d{1,3}|[a-z]+(?: [a-z]+){0,4})|(?:phuong|quan|huyen|xa|tinh|thanh pho|thi tran|thi xa|thon|ap|khu pho|to|tang|can ho|chung cu|toa) [a-z0-9.-]+(?: [a-z0-9.-]+){0,5}|ha noi|da nang|ho chi minh|hcm|tphcm|sai gon|hai phong|can tho)$/.test(part.trim()));
+}
+
 function validAddress(value: string) {
   const street = normalizeOrderText(value.split(",")[0]);
-  return value.length>=6 && value.length<=180 && !/\p{C}/u.test(value) &&
+  return value.length>=6 && value.length<=180 && !addressNeedsReview(value) && !/\p{C}/u.test(value) &&
     /^(?:so )?\d+[a-z]?(?:[/-]\d+[a-z]?)*\s+(?!(?:quan|phuong|huyen|xa|tp|tinh|q|p|bo|bich|chai|thung|doi|ao|goi|coc|lo|hu|kg|ky|gam|lit|chiec|tam|to|ve|suat|phan|hop|ly|cai|tui|lan)\b)[a-z]{2,}(?:\s+[a-z\d.-]+)+$/.test(street) &&
     !/\b(?:chua ro|chua biet|khong|suat|hop|ly|cai|phan|huy|thay|doi|tra tien|mien phi)\b/.test(street);
 }

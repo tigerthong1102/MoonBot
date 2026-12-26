@@ -34,6 +34,18 @@ export function shopStore(ledger,key,clock,slot,books) {
     'CREATE INDEX IF NOT EXISTS zalo_pending ON zalo_shop_outbox(endpoint,status,created);'+
     'CREATE INDEX IF NOT EXISTS zalo_dispatch ON zalo_shop_outbox(endpoint,status);'+
     'CREATE INDEX IF NOT EXISTS zalo_attempted ON zalo_shop_outbox(endpoint,attempted);');
+  // The sealed body is checked again at send time. Indexed deadlines also remove
+  // unsent, sent and ambiguous copies without opening every message on every sync.
+  const columns=db.prepare("PRAGMA table_info(zalo_shop_outbox)").all().map(c=>c.name);
+  if(!columns.includes("expires"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN expires INTEGER DEFAULT 0");
+  if(!columns.includes("contact"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN contact TEXT");
+  db.exec("CREATE INDEX IF NOT EXISTS zalo_contact_expiry ON zalo_shop_outbox(endpoint,expires);"+
+    "CREATE INDEX IF NOT EXISTS zalo_contact_key ON zalo_shop_outbox(endpoint,contact);");
+  const clearPayload="UPDATE zalo_shop_outbox SET content=x'',receipt=NULL,contact=NULL,expires=NULL,"+
+    "status=CASE WHEN status IN ('pending','deferred') THEN 'cancelled' ELSE status END WHERE endpoint=? AND ";
+  const scrubExpired=db.prepare(clearPayload+"expires<=?");
+  const scrubContact=db.prepare(clearPayload+"contact=?");
+  const contactKey=(row,chat)=>digest(JSON.stringify([row.endpoint,chat]));
   const inbox=ticketStore(db,key,clock);
   const encode=(row,data)=>seal(key,scope(row,"data"),JSON.stringify(data));
   // Delivery receipts and duplicate webhooks only need the channel metadata.
@@ -91,7 +103,10 @@ export function shopStore(ledger,key,clock,slot,books) {
     const id=randomUUID();
     if(role==="customer" && text.length+automaticLabel.length<=2000)text=(english?"[Automated] ":automaticLabel)+text;
     const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,expires}));
-    db.prepare("INSERT INTO zalo_shop_outbox VALUES(?,?,?,?,?,'pending',?,NULL,NULL)").run(row.endpoint,id,orderId,role,content,clock());
+    const sender=role!=="customer" && row.data.book?.orders.find(o=>o.id===orderId)?.sender;
+    const chat=sender?JSON.parse(sender)[1]:recipient;
+    db.prepare("INSERT INTO zalo_shop_outbox(endpoint,id,orderId,role,content,status,created,expires,contact) VALUES(?,?,?,?,?,'pending',?,?,?)")
+      .run(row.endpoint,id,orderId,role,content,clock(),expires,contactKey(row,chat));
   }
   function replay(row,event) {
     const {hash,fingerprint}=eventReceipt(event);
@@ -144,12 +159,8 @@ export function shopStore(ledger,key,clock,slot,books) {
       item.content.byteLength>0 && JSON.parse(open(key,scope(row,item.id),item.content)).recipient===chat;
   }
   function cancelCustomer(row,recipient) {
-    // Menu replies are shared under orderId "-" and must be scoped by chat.
-    const queued=db.prepare("SELECT id,content FROM zalo_shop_outbox WHERE endpoint=? AND role='customer' AND status IN ('pending','deferred')").all(row.endpoint);
-    const cancel=db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND id=? AND status IN ('pending','deferred')");
-    for(const item of queued) {
-      if(JSON.parse(open(key,scope(row,item.id),item.content)).recipient===recipient)cancel.run(row.endpoint,item.id);
-    }
+    // This includes menu responses and staff copies for the same customer, even after closing a shift.
+    scrubContact.run(row.endpoint,contactKey(row,recipient));
   }
   function cancelPending(row,orderId) {
     db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND status IN ('pending','deferred') AND (? IS NULL OR orderId=?)")
@@ -186,6 +197,7 @@ export function shopStore(ledger,key,clock,slot,books) {
   ledger.tx(migrate);
   function expireContacts(row,now=clock()) {
       const book=row.data.book;
+      scrubExpired.run(row.endpoint,now);
       const expired=book.orders.filter(o=>!o.contactExpired && contactDeadline(row,o.sender)<=now);
       const removed=pruneGrants(row,now);
       if(!expired.length)return removed;

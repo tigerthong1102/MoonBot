@@ -446,6 +446,9 @@ it("scrubs an order made just before the original permission expires without ren
   expect(JSON.stringify(current.orders)).not.toContain("Lê Lợi");
   expect(current.messages.filter(n=>n.order==="DH001")).toHaveLength(0);
   expect(JSON.stringify(await command("audit",{},current))).not.toContain("Lê Lợi");
+  const copies=f.ledger.db.prepare("SELECT length(content) bytes,receipt,contact FROM zalo_shop_outbox").all();
+  expect(copies.length).toBeGreaterThan(1);
+  for(const copy of copies)expect(copy).toMatchObject({bytes:0,receipt:null,contact:null});
   expect(JSON.stringify(f.ledger.db.prepare("SELECT prompt,answer FROM mobile_turns WHERE state='zalo_shop'").all())).not.toContain("Lê Lợi");
 },60000);
 
@@ -476,4 +479,44 @@ it("reconciles a real deposit before the first quote and closes only after refun
   const returned=await command("refund",{...claim,orderRevision:paid.orders[0].revision},paid);
   expect((await command("report",{period:"all"})).totals).toMatchObject({net:0,gross:0,returned:30000,received:30000});
   expect((await command("newShift",{shop,consent:true},returned)).orders).toEqual([]);
+},60000);
+
+it("withdrawal clears customer and staff payloads but retains a delivery barrier and unrelated replies",async()=>{
+  const {activate,hook,event,rawEvent,command,bot,f}=await open();
+  await activate();
+  await linkRole("kitchen");
+  await hook(event("other","menu"));
+  await hook(event("buyer","2 cơm gà giao 12 Lê Lợi"));
+  await hook(event("buyer","Chốt DH001-1"));
+  expect(bot.sent.some(m=>m.chat_id==="room-kitchen")).toBe(true);
+  bot.lose=true;
+  await hook(event("buyer","menu"));
+  if(!(await command("sync")).held)await hook(event("third","menu"));
+  await vi.waitFor(async()=>expect((await command("sync")).held).toBeTruthy());
+  const count=bot.sent.length;
+  await hook(rawEvent("buyer","Dừng bot"));
+  const rows=f.ledger.db.prepare("SELECT orderId,role,status,length(content) bytes,receipt,contact FROM zalo_shop_outbox").all();
+  expect(rows.some(r=>r.orderId==="DH001" && r.role==="kitchen")).toBe(true);
+  for(const row of rows.filter(r=>r.orderId==="DH001"))expect(row).toMatchObject({bytes:0,receipt:null,contact:null});
+  expect(rows.some(r=>r.orderId==="-" && r.status==="sent" && r.bytes>0)).toBe(true);
+  expect((await command("sync")).held).toBeTruthy();
+  expect(bot.sent).toHaveLength(count);
+},60000);
+
+it("holds kitchen instructions after a street, a district, or an address supplied later",async()=>{
+  const {activate,hook,event,command,bot}=await open();
+  await activate();
+  await linkRole("kitchen");
+  for(const [i,address] of ["12 Lê Lợi làm chín kỹ","12 Lê Lợi, phường 3 làm chín kỹ","12 Lê Lợi, Phường 3 nấu riêng"].entries()){
+    const buyer="buyer-"+i;
+    if(i===2)await hook(event(buyer,"2 cơm gà"));
+    await hook(event(buyer,(i===2?"":"2 cơm gà giao ")+address));
+    const [order]=(await command("sync")).orders;
+    expect(order.phase,address).toBe("review");
+    expect(order.address).toBe("");
+    await hook(event(buyer,"Chốt "+order.id+"-"+order.revision));
+  }
+  expect(bot.sent.some(m=>m.chat_id==="room-kitchen")).toBe(false);
+  await hook(event("ordinary","2 cơm gà giao 12 Lê Lợi, Phường 3, Quận 1"));
+  expect((await command("sync")).orders[0]).toMatchObject({phase:"quote",total:105000});
 },60000);

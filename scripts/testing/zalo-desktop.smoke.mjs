@@ -102,6 +102,7 @@ async function smoke() {
     await check("Live desktop quote matches phone and web",()=>shows("105.000 ₫"));
     const native=await phoneShop(),web=await command("sync");
     assert.equal(native.orders[0].total,105000);
+    assert.ok(!await shows("Lê Lợi"),"the activity log must not copy the delivery address");
     assert.deepEqual(native.orders,web.orders);
     assert.equal(f.generations.length,0);
     assert.ok(!await shows("synthetic-only"));

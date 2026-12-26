@@ -13,7 +13,7 @@ export function shopDelivery({store,ledger,provider,clock,enabled,allowed,limit,
   const queue=db.prepare("SELECT * FROM zalo_shop_outbox WHERE endpoint=? AND status='pending' ORDER BY rowid LIMIT ?");
   const recent=db.prepare("SELECT count(*) n,min(attempted) oldest FROM zalo_shop_outbox WHERE endpoint=? AND attempted>?");
   const reserve=db.prepare("UPDATE zalo_shop_outbox SET status='sending',attempted=? WHERE id=? AND status='pending'");
-  const record=db.prepare("UPDATE zalo_shop_outbox SET status=?,receipt=? WHERE id=? AND status='sending'");
+  const record=db.prepare("UPDATE zalo_shop_outbox SET status=?,receipt=CASE WHEN expires>? THEN ? ELSE NULL END WHERE id=? AND status='sending'");
   function claim(owner) {
     if (stopped || !enabled(owner)) return;
     const meta=store.header(owner);
@@ -39,7 +39,7 @@ export function shopDelivery({store,ledger,provider,clock,enabled,allowed,limit,
       const row=independent?meta:store.load(owner);
       if (!Number.isSafeInteger(expires) || expires<=clock() || clock()-item.created>15*60000 || (item.role!=="customer" && row.data.roles[item.role]?.chat!==recipient)) {
         if(batch.length)break;
-        db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE id=?").run(item.id);
+        db.prepare("UPDATE zalo_shop_outbox SET status='cancelled',content=x'',receipt=NULL,contact=NULL,expires=NULL WHERE id=?").run(item.id);
         store.publish(row,item.orderId,"Đã giữ tin quá hạn hoặc nơi nhận đã thay đổi. Cần kiểm tra.");
         store.touch(row);
         return {cancelled:true};
@@ -61,7 +61,7 @@ export function shopDelivery({store,ledger,provider,clock,enabled,allowed,limit,
     ledger.tx(()=>{
       const row=store.header(owner);
       if (!row || row.endpoint!==group.endpoint) return;
-      if(!record.run(receipt?"sent":"unknown",receipt ?? null,work.item.id).changes)return;
+      if(!record.run(receipt?"sent":"unknown",clock(),receipt ?? null,work.item.id).changes)return;
       if (work.photo && receipt)
         store.publish(row,work.item.orderId,"Zalo đã nhận tin kèm QR thanh toán cho khách. Chưa xác nhận tiền về.");
       if (!receipt) store.publish(row,work.item.orderId,(work.photo?"Chưa rõ kết quả gửi QR.":"Chưa rõ kết quả gửi.")+" Đã dừng hàng đợi để đối chiếu, không gửi lại.");

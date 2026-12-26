@@ -16,8 +16,6 @@ export async function shopFixture(overrides={},second=false,secondShop=undefined
   let last=0;
   const rawEvent=(id,text,patch={})=>({event_name:"message.text.received",message:{date:last=Math.max(Date.now(),last+1),
     message_id:randomUUID(),from:{id,is_bot:false},chat:{id:"room-"+id,chat_type:"PRIVATE"},text,...patch}});
-  // Existing commerce scenarios model a customer submitting an opted-in order.
-  // Raw, unconsented messages are tested separately through the same webhook.
   const event=(id,text,patch={})=>rawEvent(id,
     text.startsWith("/") || /^(?:xong|đã giao|đang giao) dh/iu.test(text) || ["cook","driver","kitchen"].includes(id)
       ?text:"Đồng ý cho bot xử lý đơn: "+text,patch);

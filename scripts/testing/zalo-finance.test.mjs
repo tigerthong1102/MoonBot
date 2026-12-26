@@ -185,3 +185,30 @@ it.each([0,20000])("requires independent payment review after disconnect with %i
   expect(r.accounts[0].offline).toBeUndefined();
   expect(bot.sent).toHaveLength(count);
 },60000);
+
+it("redacts contact details on upgrade without changing timestamps, receipts or the merchant ledger",async()=>{
+  const {f,command}=await fixture();
+  await complete();
+  const db=f.ledger.db,key=f.settings.zaloShop.key;
+  const shop=db.prepare("SELECT * FROM zalo_shops").get();
+  const context=JSON.stringify(["zalo-shop-v1",shop.owner,shop.slot,shop.bot,shop.endpoint,"data"]);
+  const data=JSON.parse(open(key,context,shop.data));
+  delete data.privateActivity;
+  db.prepare("UPDATE zalo_shops SET data=? WHERE endpoint=?").run(seal(key,context,JSON.stringify(data)),shop.endpoint);
+  const turn=db.prepare("SELECT id,created FROM mobile_turns WHERE thread=? AND state='zalo_shop' ORDER BY created DESC LIMIT 1").get(shop.thread);
+  db.prepare("UPDATE mobile_turns SET prompt=?,answer=? WHERE id=?").run("Khách 1 · 12 Lê Lợi","DH001 · Giao đến 12 Lê Lợi",turn.id);
+  const audit=()=>command("audit",{},shop);
+  const before=await audit(),report=await command("report");
+  expect(report.totals.gross).toBe(90000);
+  expect(before.receipts.some(r=>r.status==="sent" && r.receipt)).toBe(true);
+  expect(JSON.stringify(before.turns)).toContain("Lê Lợi");
+  await f.reopen();
+  const after=await audit();
+  expect(after.turns.find(t=>t.id===turn.id)?.created).toBe(turn.created);
+  expect(JSON.stringify(after.turns)).not.toContain("Lê Lợi");
+  expect(after.receipts).toEqual(before.receipts);
+  expect((await command("report")).totals).toEqual(report.totals);
+  const revision=(await command("sync")).revision;
+  await f.reopen();
+  expect((await command("sync")).revision).toBe(revision);
+},60000);

@@ -2,7 +2,6 @@ import {layoutFields,blankLayout,original} from "./zalo-layout.js";
 import {open,seal} from "./ledger-seal.mjs";
 import {Fault} from "./fault.mjs";
 
-// Fetch logo pixels only on demand, never on the live order feed.
 export function layouts({ledger,settings},channels) {
   const {db}=ledger,key=settings.zaloShop.key;
   db.exec("CREATE TABLE IF NOT EXISTS zalo_layouts(owner TEXT NOT NULL,scope TEXT NOT NULL,kind TEXT NOT NULL,revision INTEGER NOT NULL,content BLOB,PRIMARY KEY(owner,scope,kind));"+

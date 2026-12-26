@@ -104,11 +104,9 @@ function parse(text: string, products: Product[], pending?: Item) {
 function addressNeedsReview(address:string) {
   if(!address)return false;
   const normalized=normalizeOrderText(address);
-  // Check the whole address, including a street or ward followed by an unpunctuated instruction.
   if(/(?:^|[\s,;])(?:bỏ|bớt|ít|nhớ|giúp|giùm|đừng|để riêng|tách|miễn|dị ứng|làm|đóng gói|bọc|nấu|rán|hâm|gói riêng|chiên|nướng|để sốt|để nước)(?=\s|$)/iu.test(address) ||
     /\b(?:di ung|de rieng|tach rieng|dung cho|lam (?:chin|ky|gion|tai|nong|nhat|cay|it|nhieu)|chin ky|nau ky|dong goi|boc ky|giu nong|it cay|nhieu ot|nho bo|xin bo|giup (?:em|minh|toi)|khong (?:lay|cho|bo))\b/.test(normalized) ||
     /(?:^|[,;]\s*)(?:phuong|quan|p\.?|q\.?)\s*\d+[a-z]?\s+(?!(?:quan|huyen|thanh pho|tp|tinh|q|ha noi|hcm|tphcm)\b)/.test(normalized))return true;
-  // Route unfamiliar suffixes to the owner instead of silently forwarding instructions to the courier.
   return normalized.split(/[,;]/).slice(1).some(part=>
     !/^(?:(?:p|q|tp|h|tx)(?:\.\s*|\s+|(?=\d))(?:\d{1,3}|[a-z]+(?: [a-z]+){0,4})|(?:phuong|quan|huyen|xa|tinh|thanh pho|thi tran|thi xa|thon|ap|khu pho|to|tang|can ho|chung cu|toa) [a-z0-9.-]+(?: [a-z0-9.-]+){0,5}|ha noi|da nang|ho chi minh|hcm|tphcm|sai gon|hai phong|can tho)$/.test(part.trim()));
 }

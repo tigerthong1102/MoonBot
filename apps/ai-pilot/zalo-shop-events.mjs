@@ -111,7 +111,6 @@ export function shopEvents(store,clock,desk=false) {
     const alreadyHeld=latest?.hold;
     const o=receiveOrder(intake?{...book,shop:{...book.shop,automatic:false}}:book,{id:e.messageId,customer:latest?.customer || "Khách "+((book.sequence ?? 0)+1),
       sender:customer,text:e.text,at:e.timestamp});
-    // Provider-level deduplication is persisted separately across restarts.
     if (intake && o) book.sequence=Number(o.id.slice(2));
     book.seen.length=0;
     if (!o) return false;
@@ -169,7 +168,6 @@ export function shopEvents(store,clock,desk=false) {
       if(o.contactExpired || o.proposedAddress || store.unsettledSend(row,o.id))bad();
       if(o.phase==="kitchen") {
         if(body.stopped!==true || o.paymentReview || body.paid!==(o.paid ?? 0))bad();
-        // Explicitly confirmed by the owner. Discard the old work slip and require a fresh customer confirmation.
         store.cancelPending(row,o.id);
         o.phase="review";
         store.publish(row,"Sửa đơn "+o.id,"Chủ đã xác nhận dừng phiếu cũ. Chờ khách chốt lại.");

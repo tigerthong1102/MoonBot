@@ -34,8 +34,6 @@ export function shopStore(ledger,key,clock,slot,books) {
     'CREATE INDEX IF NOT EXISTS zalo_pending ON zalo_shop_outbox(endpoint,status,created);'+
     'CREATE INDEX IF NOT EXISTS zalo_dispatch ON zalo_shop_outbox(endpoint,status);'+
     'CREATE INDEX IF NOT EXISTS zalo_attempted ON zalo_shop_outbox(endpoint,attempted);');
-  // The sealed body is checked again at send time. Indexed deadlines also remove
-  // unsent, sent and ambiguous copies without opening every message on every sync.
   const columns=db.prepare("PRAGMA table_info(zalo_shop_outbox)").all().map(c=>c.name);
   if(!columns.includes("expires"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN expires INTEGER DEFAULT 0");
   if(!columns.includes("contact"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN contact TEXT");
@@ -48,8 +46,6 @@ export function shopStore(ledger,key,clock,slot,books) {
   const contactKey=(row,chat)=>digest(JSON.stringify([row.endpoint,chat]));
   const inbox=ticketStore(db,key,clock);
   const encode=(row,data)=>seal(key,scope(row,"data"),JSON.stringify(data));
-  // Delivery receipts and duplicate webhooks only need the channel metadata.
-  // Avoid decrypting and rewriting the order book for each acknowledgement.
   const meta=db.prepare("SELECT owner,slot,bot,thread,endpoint,phase,revision,since,token FROM zalo_shops WHERE owner=? AND slot=?");
   const header=owner=>meta.get(owner,slot);
   function touch(row){
@@ -73,7 +69,6 @@ export function shopStore(ledger,key,clock,slot,books) {
   function create(owner,identity,token,shop,limit,authorization) {
     const row={owner,slot,bot:identity.accountId,thread:randomUUID(),endpoint:randomBytes(24).toString("base64url"),phase:"registering",revision:1,since:clock()};
     const secret=randomBytes(32).toString("base64url");
-    // An inbox can be connected before the merchant has a catalog. Never seed demo prices.
     const book=shop?newOrderBook(shop):{shop:{products:[],fee:0,automatic:false},orders:[],notes:[],seen:[],duplicates:0,stale:0};
     const data={authorization,privateActivity:true,name:identity.accountName || identity.accountId,book,limit,roles:{},authority:1,assistant:"ken"};
     ledger.tx(()=>{
@@ -159,7 +154,6 @@ export function shopStore(ledger,key,clock,slot,books) {
       item.content.byteLength>0 && JSON.parse(open(key,scope(row,item.id),item.content)).recipient===chat;
   }
   function cancelCustomer(row,recipient) {
-    // This includes menu responses and staff copies for the same customer, even after closing a shift.
     scrubContact.run(row.endpoint,contactKey(row,recipient));
   }
   function cancelPending(row,orderId) {
@@ -170,7 +164,6 @@ export function shopStore(ledger,key,clock,slot,books) {
     for (const {owner} of db.prepare("SELECT owner FROM zalo_shops WHERE slot=?").all(slot)) {
       const row=load(owner);
       if(!row.data.privateActivity){
-        // Older activity rows copied chat text. Keep their timestamps and separate delivery receipts.
         db.prepare("UPDATE mobile_turns SET prompt='Zalo',answer='Đã ẩn nội dung liên hệ.' WHERE owner=? AND thread=? AND state='zalo_shop' "+
           "AND (prompt LIKE 'Khách %' OR prompt LIKE 'Tin đến muộn %' OR prompt LIKE 'Nơi chuẩn bị %' OR prompt LIKE 'Bên giao hàng %' "+
           "OR prompt IN ('Zalo · Tin khách','Cần xử lý ngoài ca') OR prompt LIKE 'Chủ cửa hàng · DH%')").run(row.owner,row.thread);

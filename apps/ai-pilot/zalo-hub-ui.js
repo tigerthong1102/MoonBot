@@ -89,7 +89,6 @@ export function drawAudit(root,s,request) {
   if (s.before) add(root,"button",tr("Xem hoạt động trước","Earlier activity"),()=>request("audit",{before:s.before}));
 }
 
-// Keep the same order form mounted when moving between orders and shift settings.
 export function deskNav(panel,content,request){
   const nav=add(panel,"nav","");
   nav.className="zalo-dock";nav.hidden=true;

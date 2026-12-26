@@ -1,4 +1,3 @@
-// Run with pnpm exec electron scripts/testing/zalo-desktop.smoke.mjs.
 // Real account window, preload, IPC and server. All accounts and Zalo requests are local fixtures.
 import { app, BrowserWindow, shell } from "electron";
 import { mkdtempSync, rmSync } from "node:fs";

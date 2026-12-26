@@ -102,3 +102,21 @@ rollback. Use a version that understands the encrypted zalo_tickets table after
 migration. Do not re-run activation or replace a foreign webhook. Disconnect
 only on the merchant's instruction. Removing a deployment does not revoke a bot
 token at Zalo.
+
+## Upgrading account and consent controls
+
+Pause intake during the upgrade. Apply the accounts D1 migration
+0031_zalo_lifecycle.sql before enabling the scheduled retirement task.
+With an existing shops service, deploy the accounts worker with its private
+ZaloOwnerStatus entry point first. Deploy shops with OWNER_STATUS bound to
+that entry point, then verify the reverse ZALO binding to ZaloAccounts.
+For a new installation, provision the services before enabling both bindings.
+Reauthorize existing shops from the verified owner's session before resuming
+delivery. Verify account deletion with a disposable tenant. Delivery must
+stop immediately, and a scheduled retry must remove its private store without
+affecting the second tenant. Monitor pending retirements until they clear.
+
+Queued messages without a valid contact deadline must stay unsent. Request
+fresh consent before creating another message. Do not replay the old queue
+on rollback. If the provider cannot remove a webhook, explain the remaining
+provider action to the owner before using local disconnection.

@@ -11,7 +11,7 @@ export function shiftTasks(orders) {
   const tasks=[];
   const add=(filter,selected,label)=>{if(selected.length)tasks.push({filter,count:selected.length,label});};
   const refunds=orders.filter(refund),debt=orders.filter(awaitingMoney);
-  const review=orders.filter(o=>o.hold && !refund(o) && !["done","cancelled"].includes(o.phase));
+  const review=orders.filter(o=>o.paymentReview || (o.hold && !refund(o) && !["done","cancelled"].includes(o.phase)));
   const ready=orders.filter(packing);
   const prep=orders.filter(making);
   const pickup=ready.filter(o=>o.pickup).length;

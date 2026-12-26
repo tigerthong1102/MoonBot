@@ -90,6 +90,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
   const current=owner=>{
     const row=store.load(owner);
     if (row && !allowed(owner,row.bot)) fail("shop_unavailable",403);
+    if(row && store.expireContacts(row))store.save(row);
     return row;
   };
   const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,limit:cfg.defaultLimit??cfg.limit,...(cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
@@ -171,6 +172,13 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     const row=requireVersion(owner,b);
     const c=client(row);
     if (b.action==="disconnect") {
+      if (b.localOnly===true) {
+        if(row.phase!=="disconnecting")fail("shop_changed");
+        check();
+        delivery.abort(owner);
+        db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner,row.thread);
+        return {...off(configFor(owner)),localOnly:true};
+      }
       delivery.abort(owner);
       ledger.tx(()=>{row.phase="disconnecting";store.cancelPending(row);store.save(row);});
       await c.verifyIdentity();
@@ -198,7 +206,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     if (b.action==="attention") {
       if(!row)return {connected:false};
       const inbox=settings.zaloInboxDesk && store.inbox.attention(row);
-      const pending=row.data.book.orders.filter(o=>!o.contactExpired && (o.hold || (o.phase==="cancelled" && o.paid && !o.refunded)));
+      const pending=row.data.book.orders.filter(o=>o.paymentReview || (o.phase==="cancelled" && o.paid && !o.refunded) || (!o.contactExpired && o.hold));
       const first=pending.find(o=>o.paymentReview)??pending.find(o=>o.phase==="cancelled")??pending[0];
       const kind=first ? first.paymentReview?"payment":first.phase==="cancelled"?"refund":"order" : inbox?"question":undefined;
       return {connected:true,thread:row.thread,count:pending.length+(inbox?.n??0),kind,id:first?.id??inbox?.id};
@@ -278,7 +286,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         } else if (b.action==="newShift") {
           if (fresh.phase!=="active" || b.consent!==true) fail("shop_consent");
           const {book}=fresh.data,queue=store.queue(fresh);
-          if (queue.pending || queue.deferred || queue.sending || queue.unknown || book.orders.some(o=>o.phase==="cancelled" ? o.paid && !o.refunded :
+          if (queue.pending || queue.deferred || queue.sending || queue.unknown || book.orders.some(o=>o.phase==="cancelled" ? o.paymentReview || (o.paid && !o.refunded) :
             (o.phase!=="done" || (b.carryDebt!==true && (o.paid ?? 0)+(o.settled ?? 0)!==o.total)))) fail("shop_unfinished");
           const completed=book.orders.filter(o=>o.phase==="done");
           const total=completed.reduce((n,o)=>n+o.total,0);

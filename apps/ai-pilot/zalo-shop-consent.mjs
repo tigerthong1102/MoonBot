@@ -9,6 +9,11 @@ export function withdrawsPermission(text){
   return ["stop bot","withdraw consent","i do not agree","dung bot","rut lai dong y","khong dong y"].includes(text.replace(/^dong y cho bot xu ly don\s*:\s*/u,"").replace(/[.!]+$/u,""));
 }
 export const automaticLabel="[Bot tự động] ";
+export function contactDeadline(row,customer) {
+  if(!customer)return 0;
+  const grant=row.data.grants?.[digest(JSON.stringify([row.endpoint,customer]))];
+  return grant?.state==="allowed"?grant.expires:0;
+}
 export function pruneGrants(row,now) {
   let changed=false;
   for(const [key,value] of Object.entries(row.data.grants ?? {})) {
@@ -52,7 +57,7 @@ export function admitCustomer(store,row,e,customer,normalized,now) {
     if(grant?.state!=="allowed")grants[key]={state:"allowed",at:now,eventTime:e.timestamp,expires:now+lifetime};
     store.cancelPending(row,"privacy-"+key.slice(0,16));
     if(prefilled)return prefilled[1];
-    store.enqueue(row,"privacy-"+key.slice(0,16),"customer",e.conversationId,decision==="i agree"?"Thank you. Please send your request now. You can send “Stop bot” at any time.":"Đã ghi nhận. Bạn gửi lại yêu cầu nhé. Có thể nhắn “Dừng bot” bất cứ lúc nào.",undefined,decision==="i agree");
+    store.enqueue(row,"privacy-"+key.slice(0,16),"customer",e.conversationId,decision==="i agree"?"Thank you. Please send your request now. You can send “Stop bot” at any time.":"Đã ghi nhận. Bạn gửi lại yêu cầu nhé. Có thể nhắn “Dừng bot” bất cứ lúc nào.",undefined,decision==="i agree",grants[key].expires);
     store.save(row);return false;
   }
   if(grant?.state==="allowed")return e.text;
@@ -62,6 +67,6 @@ export function admitCustomer(store,row,e,customer,normalized,now) {
   const intro=row.data.book.shop.automatic?notice:english
     ?"Hi, I’m Ken, the automated assistant. I can forward your request to the owner and keep the conversation for up to 7 days. Reply “I agree”, then send your question. Send “Stop bot” to withdraw. Never share passwords or verification codes."
     :"Chào bạn, mình là Ken, trợ lý tự động. Mình có thể chuyển yêu cầu cho chủ tài khoản và lưu trao đổi tối đa 7 ngày. Nếu đồng ý, bạn nhắn “Đồng ý”, rồi gửi câu hỏi. Nhắn “Dừng bot” để rút lại. Đừng gửi mật khẩu hoặc mã xác minh.";
-  store.enqueue(row,"privacy-"+key.slice(0,16),"customer",e.conversationId,intro,undefined,english&&!row.data.book.shop.automatic);
+  store.enqueue(row,"privacy-"+key.slice(0,16),"customer",e.conversationId,intro,undefined,english&&!row.data.book.shop.automatic,grants[key].expires);
   store.save(row);return false;
 }

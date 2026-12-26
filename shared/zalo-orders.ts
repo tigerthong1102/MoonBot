@@ -91,7 +91,9 @@ function parse(text: string, products: Product[], pending?: Item) {
     const draft=Number.isNaN(n)?quantity(part.slice(0,part.indexOf(" "+hit.key+" ")),p.unit):n;
     items.push({name:p.name,price:p.price,count:draft || 0,...(p.unit?{unit:p.unit}:{})});
   }
-  const unsafe=(loose && items.length) || (pickup && address) || (address && (products.some(p=>normalizeOrderText(address).includes(normalizeOrderText(p.name))) ||
+  const preparation=/\b(?:bo|bot|it|nhieu|tach|de rieng|dung cho|khong lay)\s+(?:dau phong|lac|dau|hanh|ot|duong|da|muoi|bot ngot|rau|sua|tieu|sot|nuoc mam|gia vi)\b/.test(normalized) ||
+      /(?:^|[,;]\s*)(?:bỏ|bớt|ít|để riêng|tách riêng|đừng cho|dị ứng)\s/iu.test(raw);
+  const unsafe=preparation || (loose && items.length) || (pickup && address) || (address && (products.some(p=>normalizeOrderText(address).includes(normalizeOrderText(p.name))) ||
       /\b(?:suat|phan|hop|them|gia|tien|dong|thay|luc|truoc|sau|khong|huy|doi|sua|di ung|ck|tra truoc|chuyen khoan|mien phi|ngay mai|gio)\b|\d(?:k\b|d\b|[.:]\d|h\d*)/.test(normalizeOrderText(address)))) ||
       /\b(?:huy|khong|di ung|chuyen khoan|mien phi|giam gia|ngay mai|hom sau)\b|[?₫]/.test(normalized) || /đổi/iu.test(raw);
   if(unsafe)conflict=true;
@@ -214,7 +216,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
     if (!isConfirm && !/^(?:ok|cam on|da|vang)[.!]?$/.test(text)) hold(b,o,"Khách nhắn sau khi đã chuyển việc. Kiểm tra trước khi tiếp tục.");
     return o;
   }
-  if (cancel) { o.phase="cancelled";o.question="";o.hold="";o.revision++;note(b,o,"customer","Đã hủy đơn "+o.id+".");return o; }
+  if (cancel) { o.phase="cancelled";o.question="";if(!o.paymentReview)o.hold="";o.revision++;note(b,o,"customer","Đã hủy đơn "+o.id+".");return o; }
   if (isConfirm) {
     if (o.phase==="quote" && !o.hold && text===normalizeOrderText(confirmation(o))) confirm(b,o);
     else note(b,o,"owner","Mã xác nhận không khớp với báo giá hiện tại.");
@@ -302,10 +304,11 @@ export function collection(o:Order) {
 }
 export function reconcile(b:OrderBook,id:string,revision:number,paid:number) {
   const o=b.orders.find(entry=>entry.id===id);
-  if (!o || o.revision!==revision || !o.paymentReview || !committed(o) || o.phase==="done" ||
+  if (!o || o.revision!==revision || !o.paymentReview || (!committed(o) && o.phase!=="cancelled") || o.phase==="done" ||
       !Number.isSafeInteger(paid) || paid<0 || paid>o.total) return false;
   o.paid=paid;o.paymentReview=false;o.revision++;
   note(b,o,"owner","Đã đối soát "+money(paid)+".");
+  if(o.phase==="cancelled"){o.hold="";return true;}
   if (o.phase==="shipping" && !o.pickup) note(b,o,"driver","Cập nhật "+o.id+" · "+collection(o));
   o.hold="Đã đối soát. Xác minh các thay đổi khác trước khi tiếp tục.";
   return true;
@@ -316,9 +319,9 @@ export function stepOrder(b: OrderBook,id: string,revision: number,action: Order
   if (!o || o.revision!==revision || ["done","cancelled"].includes(o.phase)) return false;
   if (action==="resume" && o.hold && !o.paymentReview && !o.proposedAddress && committed(o)) {
     o.hold="";note(b,o,"owner","Chủ cửa hàng đã kiểm tra và cho tiếp tục.");
-  } else if (action==="cancel" && o.phase!=="shipping") {
+  } else if (action==="cancel" && (o.phase!=="shipping" || (o.pickup && !o.dispatched))) {
     if (o.phase==="kitchen") note(b,o,"kitchen","Dừng đơn "+o.id);
-    o.phase="cancelled";o.proposedAddress=undefined;o.hold="";o.question="";note(b,o,"customer","Đã hủy đơn "+o.id+".");
+    o.phase="cancelled";o.proposedAddress=undefined;if(!o.paymentReview)o.hold="";o.question="";note(b,o,"customer","Đã hủy đơn "+o.id+".");
   } else if (o.hold) return false;
   else if (action==="ready" && o.phase==="kitchen") {
     o.phase="shipping";

@@ -1,3 +1,4 @@
+import { registerShopOwner, retireShops } from "./zalo-lifecycle";
 import { referralDashboard } from "./referral-dashboard";
 import { drainNotices } from "./referral-notices";
 import { expireReferrals, referralProfile, serviceKey, type InviteEnv } from "./referrals";
@@ -19,7 +20,7 @@ const methods = new Map([
 ]);
 
 export default {
-  async scheduled(_event: ScheduledController, env: Env) { await drainNotices(env); await expireReferrals(env.DB); await expireDiscovery(env.DB); await refreshBrief(env.DB); },
+  async scheduled(_event: ScheduledController, env: Env & {ZALO?:{retire(account:string):Promise<boolean>}}) { await retireShops(env); await drainNotices(env); await expireReferrals(env.DB); await expireDiscovery(env.DB); await refreshBrief(env.DB); },
   async fetch(input: Request, env: InviteEnv & { ZALO?: {command(account:string, session:string, body:unknown, email:string):Promise<Response>}; NEWS_PUBLIC?: Fetcher; BLOG_PUBLIC?: Fetcher }, ctx: ExecutionContext): Promise<Response> {
     try {
       if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) return errorResponse(503,"account_unavailable");
@@ -60,6 +61,8 @@ export default {
         if (url.pathname === "/v1/connections/zalo") {
           if (url.search || !session.session.id || !env.ZALO) return errorResponse(503,"unavailable");
           const body = await readBoundedJSON(req,65536);
+          if (body && typeof body === "object" && "action" in body && ["begin","activate","reconnect"].includes(String(body.action)) &&
+              !await registerShopOwner(env.DB,session.user.id)) return errorResponse(403,"unavailable");
           const result = await env.ZALO.command(session.user.id,session.session.id,body,session.user.email);
           return new Response(result.body, { status: result.status, headers: {
             "content-type":"application/json; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
@@ -93,4 +96,5 @@ export default {
     }
   }
 };
+export { ZaloOwnerStatus } from "./zalo-owner";
 export { LegacySignIn } from "./legacy";

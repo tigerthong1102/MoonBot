@@ -163,3 +163,21 @@ it("separates delivery from settlement, keeps the kitchen list private, and neve
   expect(runLunch(b)).toBe(0);
   expect(manual.phase).toBe("quote");
 });
+
+it("distinguishes preparation instructions from addresses and preserves gram-scale packaging totals",()=>{
+  const order=(text:string)=>receiveOrder(newOrderBook({...demoShop(),fee:0,products:[
+    {name:"Cacao",price:80000,unit:"kg",limit:10},{name:"Cơm gà",price:45000,limit:10},
+  ]}),{sender:"tester",id:"1",at:1,customer:"Test",text});
+  expect(order("2 cơm gà giao 12 Lê Lợi, bỏ đậu phộng")?.hold).toBeTruthy();
+  const bags=order("Cho mình 3 túi cacao, mỗi túi 125g, giao 12 Lê Lợi");
+  expect(bags).toMatchObject({phase:"quote",total:30000,items:[{count:0.375}]});
+});
+
+it("lets an owner cancel a refused pickup without recording a sale",()=>{
+  const b=newOrderBook(demoShop());
+  const o=receiveOrder(b,{sender:"buyer",id:"1",at:1,customer:"Test",text:"2 cơm gà tự lấy"})!;
+  receiveOrder(b,{sender:"buyer",id:"2",at:2,customer:"Test",text:confirmation(o)});
+  expect(stepOrder(b,o.id,o.revision,"ready")).toBe(true);
+  expect(stepOrder(b,o.id,o.revision,"cancel")).toBe(true);
+  expect(o.phase).toBe("cancelled");
+});

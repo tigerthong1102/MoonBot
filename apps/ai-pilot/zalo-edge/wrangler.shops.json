@@ -10,6 +10,7 @@
   "observability": {
     "enabled": false
   },
+  "services": [{ "binding":"OWNER_STATUS", "service":"startupbot-accounts", "entrypoint":"ZaloOwnerStatus" }],
   "durable_objects": {
     "bindings": [
       {

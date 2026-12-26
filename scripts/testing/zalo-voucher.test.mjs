@@ -97,3 +97,11 @@ it("leaves the seller blank when the only name available belongs to the bot",()=
   expect(saved.slip.seller.name).toBe(seller.name);
   expect(saved.accounts[0].name).toBe(seller.name);
 });
+
+it("does not stamp an older completed order with a seller configured later",()=>{
+  const order={phase:"done",completedAt:12345,id:"DH001",total:10000,fee:0,items:[{name:"Cacao",count:1,price:10000}]};
+  const before=orderReceipt({slot:"main"},order);
+  const after=orderReceipt({slot:"main",seller},order);
+  expect(after.slip.number).toBe(before.slip.number);
+  expect(after.slip.seller).toEqual(before.slip.seller);
+});

@@ -30,14 +30,14 @@ export function shopDelivery({store,ledger,provider,clock,enabled,allowed,limit,
     const batch=[],peers=new Set(),orders=new Set();
     const used=store.daily(meta),cap=limit(owner);
     for(const item of items) {
-      const {recipient,text,paymentRef,sendLimit}=store.unpack(meta,item);
+      const {recipient,text,paymentRef,sendLimit,expires}=store.unpack(meta,item);
       // Ordering barriers include staff handoffs, payment QR and legacy records.
       // Concurrent requests may only concern distinct customers and distinct orders.
       const independent=item.role==="customer" && !paymentRef && Number.isSafeInteger(sendLimit);
       const order=item.orderId.startsWith("DH") ? item.orderId : undefined;
       if(batch.length && (!independent || peers.has(recipient) || (order && orders.has(order))))break;
       const row=independent?meta:store.load(owner);
-      if (clock()-item.created>15*60000 || (item.role!=="customer" && row.data.roles[item.role]?.chat!==recipient)) {
+      if (!Number.isSafeInteger(expires) || expires<=clock() || clock()-item.created>15*60000 || (item.role!=="customer" && row.data.roles[item.role]?.chat!==recipient)) {
         if(batch.length)break;
         db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE id=?").run(item.id);
         store.publish(row,item.orderId,"Đã giữ tin quá hạn hoặc nơi nhận đã thay đổi. Cần kiểm tra.");
@@ -100,7 +100,7 @@ export function shopDelivery({store,ledger,provider,clock,enabled,allowed,limit,
     const held=store.view(row).held;
     if (!held || body.id!==held.id) throw new Fault(409,"shop_changed");
     db.prepare("UPDATE zalo_shop_outbox SET status=? WHERE endpoint=? AND id=? AND status='unknown'").run(body.verdict==="received"?"resolved":"cancelled",row.endpoint,held.id);
-    if (body.verdict==="cancel") store.cancelPending(row,held.orderId);
+    if (body.verdict==="cancel" && !["-","full"].includes(held.orderId)) store.cancelPending(row,held.orderId);
     store.publish(row,held.orderId,body.verdict==="received"?"Chủ đã kiểm tra bên nhận có tin.":"Chủ đã hủy các tin còn chờ của đơn này.");
     store.save(row);
   }

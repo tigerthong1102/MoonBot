@@ -399,3 +399,62 @@ it("keeps valid burst neighbours when an event ID is reused with different text"
   expect(row.queue).toEqual({sent:3});
   expect(bot.sent).toHaveLength(3);
 },30000);
+
+it("keeps a cancelled customer's reported deposit pending until the owner checks the bank",async()=>{
+  const {activate,hook,event,command,shop}=await open();
+  await activate();
+  for(const text of ["2 cơm gà tự lấy","Đã chuyển khoản cọc 30.000","Hủy đơn"])
+    expect((await hook(event("buyer",text))).status).toBe(200);
+  const row=await command("sync"),o=row.orders[0];
+  expect(o).toMatchObject({phase:"cancelled",paymentReview:true});
+  expect(await command("attention")).toMatchObject({kind:"payment",count:1});
+  await expect(command("newShift",{shop,consent:true},row)).rejects.toThrow();
+  const verified=await command("payment",{id:o.id,authority:row.authority,orderAt:o.at,orderRevision:o.revision,amount:30000,consent:true},row);
+  expect(verified.orders[0]).toMatchObject({paid:30000,paymentReview:false});
+  expect(await command("attention")).toMatchObject({kind:"refund",count:1});
+  expect((await command("report",{period:"all"})).totals).toMatchObject({gross:0,refund:30000});
+},60000);
+
+it("resolving an uncertain menu message does not discard other customers' questions",async()=>{
+  const {activate,hook,event,command,bot}=await open();
+  await activate();
+  bot.lose=true;
+  await hook(event("one","menu"));
+  await vi.waitFor(async()=>expect((await command("sync")).held).toBeTruthy(),{timeout:5000});
+  for(const id of ["two","three"])await hook(event(id,"menu"));
+  const row=await command("sync");
+  expect(row.queue.pending).toBe(2);
+  bot.lose=false;
+  await command("resolve",{id:row.held.id,verdict:"cancel",consent:true},row);
+  await vi.waitFor(()=>expect(bot.sent.map(m=>m.chat_id)).toEqual(["room-one","room-two","room-three"]),{timeout:5000});
+},60000);
+
+it("scrubs an order made just before the original permission expires without renewing contact",async()=>{
+  const {f,activate,hook,event,rawEvent,command}=await open();
+  let now=Date.now();
+  f.settings.zaloShop.clock=()=>now;
+  await f.reopen();await activate();
+  await hook(event("buyer","menu",{date:now}));
+  now+=7*86400000-1000;
+  await hook(rawEvent("buyer","2 cơm gà giao 12 Lê Lợi",{date:now}));
+  await hook(rawEvent("buyer","Chốt DH001-1",{date:++now}));
+  expect((await command("sync")).orders[0].phase).toBe("kitchen");
+  now+=999;
+  const current=await command("sync");
+  expect(current.orders[0]).toMatchObject({contactExpired:true,address:"",phase:"kitchen"});
+  expect(JSON.stringify(current.orders)).not.toContain("Lê Lợi");
+  expect(current.messages.filter(n=>n.order==="DH001")).toHaveLength(0);
+},60000);
+
+it("erases a local credential after a provider handoff only on a second explicit choice",async()=>{
+  const {activate,command,bot}=await open();
+  const active=await activate();
+  await expect(command("disconnect",{localOnly:true,consent:true},active)).rejects.toThrow();
+  bot.url="https://foreign.example.test/managed";
+  await expect(command("disconnect",{consent:true},active)).rejects.toThrow("shop_managed");
+  const pending=await command("sync");
+  expect(pending.phase).toBe("disconnecting");
+  expect(await command("disconnect",{localOnly:true,consent:true},pending)).toMatchObject({phase:"off",localOnly:true});
+  expect(bot.calls).not.toContain("deleteWebhook");
+  expect((await command("sync")).phase).toBe("off");
+},60000);

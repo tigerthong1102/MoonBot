@@ -20,7 +20,7 @@ it("uses the verified account and device session from the private binding only",
     body.binding=id.binding;
     expect((await shopCommand(env,account,session,body)).ok).toBe(true);
     expect(getByName).toHaveBeenLastCalledWith(tag(env,"owner",account));
-    expect(action).toHaveBeenLastCalledWith(tag(env,"owner",account),tag(env,"session",account,session),body);
+    expect(action).toHaveBeenLastCalledWith(tag(env,"owner",account),tag(env,"session",account,session),body,account);
   }
   limit.mockResolvedValueOnce({success:false});
   expect((await shopCommand(env,"alice","one",body)).status).toBe(429);
@@ -72,4 +72,10 @@ it("checks staff handoffs with both Cloudflare SQLite and local SQLite receipts"
     item.content=new ArrayBuffer(0);
     expect(store.acknowledged(row,"DH001",role,"paired",101)).toBe(false);
   }
+});
+
+it("allows offline ledger reconciliation only through the owner role",async()=>{
+  const {allowedAction}=await import("../../apps/ai-pilot/zalo-edge/store.mjs");
+  expect(allowedAction("admin","reconcileOffline")).toBe(true);
+  for(const role of ["web","desktop","iphone",undefined])expect(allowedAction(role,"reconcileOffline")).toBe(false);
 });

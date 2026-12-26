@@ -2,6 +2,7 @@ import {DurableObject,WorkerEntrypoint} from "cloudflare:workers";
 import {Buffer} from "node:buffer";
 import {pathMatch,read,reply,storeFor} from "./store.mjs";
 import {shopCommand,tag} from "./tenant-auth.mjs";
+import {seal,open} from "../ledger-seal.mjs";
 import {Fault} from "../fault.mjs";
 
 const unavailable=()=>reply(503,{error:{code:"unavailable"}});
@@ -24,6 +25,7 @@ export class Directory extends DurableObject{
   resolve(path,proof){
     return this.sql.exec("SELECT tenant FROM routes WHERE path=? AND proof=?",path,proof).toArray()[0]?.tenant;
   }
+  retire(tenant){this.sql.exec("DELETE FROM routes WHERE tenant=?",tenant);}
   release(bot,tenant,path){
     this.sql.exec("DELETE FROM routes WHERE bot=? AND tenant=? AND path=?",bot,tenant,path);
   }
@@ -34,8 +36,36 @@ export class Shop extends DurableObject{
     super(ctx,env);
     this.service=null;
   }
-  start(tenant){
+  validate(tenant){
     if(!/^[a-f0-9]{64}$/.test(tenant)||!this.env.SHOPS.idFromName(tenant).equals(this.ctx.id))throw Error("invalid scope");
+  }
+  key(tenant){return Buffer.from(tag(this.env,"issuer",tenant),"hex");}
+  async active(tenant){
+    this.validate(tenant);
+    const kv=this.ctx.storage.kv,vault=kv.get("issuer");
+    if(!vault || kv.get("retired"))return false;
+    const id=open(this.key(tenant),tenant,vault);
+    if(tag(this.env,"owner",id)!==tenant)return false;
+    const active=await this.env.OWNER_STATUS.active(id);
+    return active===true && !kv.get("retired");
+  }
+  async retire(tenant){
+    this.validate(tenant);
+    return this.ctx.blockConcurrencyWhile(async()=>{
+      const storage=this.ctx.storage;
+      storage.kv.put("retired",true);
+      this.service?.shutdown();
+      this.service=null;
+      await storage.deleteAlarm();
+      await storage.deleteAll();
+      storage.kv.put("retired",true);
+      await directory(this.env).retire(tenant);
+      return true;
+    });
+  }
+  start(tenant){
+    this.validate(tenant);
+    if(this.ctx.storage.kv.get("retired"))throw new Fault(403,"forbidden");
     if(this.service)return this.service;
     const env=this.env;
     const key=Buffer.from(tag(env,"store",tenant),"hex").toString("base64");
@@ -48,23 +78,39 @@ export class Shop extends DurableObject{
       },
       release:(bot,endpoint)=>directory(env).release(tag(env,"bot",bot),tenant,tag(env,"path",endpoint)),
     };
-    this.service=storeFor(this.ctx,{ORIGIN:env.ORIGIN,STORE_ID:tenant,STORE_KEY:key,INBOX_MODE:"direct"},this.provider(tenant),options);
+    const send=this.provider(tenant);
+    const guarded=async(...args)=>{
+      if(!await this.active(tenant))throw new Fault(403,"forbidden");
+      return send(...args);
+    };
+    this.service=storeFor(this.ctx,{ORIGIN:env.ORIGIN,STORE_ID:tenant,STORE_KEY:key,INBOX_MODE:"direct"},guarded,options);
     return this.service;
   }
   provider(){return fetch;}
-  async action(tenant,session,body){
+  async action(tenant,session,body,account){
     if(typeof session!=="string"||!session||!body||typeof body!=="object")return reply(400);
+    if(!account || tag(this.env,"owner",account)!==tenant)return reply(403);
     const store=this.start(tenant);
+    const kv=this.ctx.storage.kv;
+    if(!kv.get("issuer"))kv.put("issuer",seal(this.key(tenant),tenant,account));
     if(!this.ctx.storage.kv.get("scope"))this.ctx.storage.kv.put("scope",tenant);
     return store.command(session,body);
   }
-  webhook(tenant,req){return this.start(tenant).fetch(req);}
-  alarm(){
+  async webhook(tenant,req){
+    if(!await this.active(tenant))return reply(403);
+    return this.start(tenant).fetch(req);
+  }
+  async alarm(){
     const tenant=this.ctx.storage.kv.get("scope");
-    if(tenant)return this.start(tenant).alarm();
+    if(tenant && await this.active(tenant))return this.start(tenant).alarm();
   }
 }
 export class ZaloAccounts extends WorkerEntrypoint {
+  async retire(account){
+    if(typeof account!=="string"||!account)return false;
+    const tenant=tag(this.env,"owner",account);
+    return this.env.SHOPS.getByName(tenant).retire(tenant);
+  }
   async command(account,session,body,email){
     try{return await shopCommand(this.env,account,session,body,email);}
     catch{return unavailable();}

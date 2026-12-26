@@ -1,5 +1,5 @@
 import {captureTicket,needsOwnerReply} from "./zalo-tickets.mjs";
-import {admitCustomer,automaticLabel,englishRequest} from "./zalo-shop-consent.mjs";
+import {admitCustomer,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
@@ -37,7 +37,7 @@ export function shopEvents(store,clock,desk=false) {
       const label=n.to==="customer" ? "Khách" : roleName[n.to];
       if (recipient && n.text.length+(n.to==="customer"?automaticLabel.length:0)<=2000) {
         const paymentRef=n.to==="customer" && o.phase==="done" && !o.hold ? row.data.payment?.id : undefined;
-        store.enqueue(row,o.id,n.to,recipient,n.text,paymentRef);
+        store.enqueue(row,o.id,n.to,recipient,n.text,paymentRef,false,contactDeadline(row,o.sender));
         messages.push(label+" · Đã xếp gửi · "+n.text);
       } else messages.push(label+" · Cần chuyển thủ công · "+n.text);
     }
@@ -95,7 +95,7 @@ export function shopEvents(store,clock,desk=false) {
       profile==="sales"?"Chào bạn! Bạn muốn đặt món nào? ":"Chào bạn, mình là Ken, trợ lý của cửa hàng. ";
     const info=book.shop.automatic && (hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest));
     if (info && (!latest || ["done","cancelled"].includes(latest.phase))) {
-      if (info.length+automaticLabel.length<=2000) store.enqueue(row,latest?.id ?? "-", "customer", e.conversationId,info);
+      if (info.length+automaticLabel.length<=2000) store.enqueue(row,latest?.id ?? "-", "customer", e.conversationId,info,undefined,false,contactDeadline(row,customer));
       store.publish(row,"Khách · "+e.text,info.length+automaticLabel.length<=2000 ? "Đã xếp gửi · "+info : "Cần rút gọn bảng hàng");
       store.save(row);return true;
     }
@@ -106,7 +106,7 @@ export function shopEvents(store,clock,desk=false) {
     }
     if (book.orders.length>=1000 && (!latest || ["done","cancelled"].includes(latest.phase))) {
       if(desk){captureTicket(store,row,customer,e,admitted,clock(),desk===true);return true;}
-      store.enqueue(row,"full","customer",e.conversationId,"Ca này đã đủ đơn. Cửa hàng chưa xác nhận đơn mới của bạn. Vui lòng chờ cửa hàng phản hồi.");
+      store.enqueue(row,"full","customer",e.conversationId,"Ca này đã đủ đơn. Cửa hàng chưa xác nhận đơn mới của bạn. Vui lòng chờ cửa hàng phản hồi.",undefined,false,contactDeadline(row,customer));
       store.publish(row,"Cần xử lý ngoài ca",e.text);
       store.save(row);return true;
     }
@@ -123,7 +123,7 @@ export function shopEvents(store,clock,desk=false) {
       const message=o.paymentReview
         ? (english?"I’ve asked the shop to verify the payment. It has not been confirmed.":"Mình đã chuyển chủ cửa hàng đối soát. Khoản thanh toán chưa được xác nhận.")
         : (english?"I’ve asked the shop to check your request.":"Mình đã chuyển yêu cầu cho chủ cửa hàng kiểm tra.");
-      store.enqueue(row,"-","customer",e.conversationId,message,undefined,english);
+      store.enqueue(row,"-","customer",e.conversationId,message,undefined,english,contactDeadline(row,customer));
     }
     emit(row,o,n,o.customer+" · "+e.text);
     return true;
@@ -155,7 +155,7 @@ export function shopEvents(store,clock,desk=false) {
     }
     const o=book.orders.find(o=>o.id===body.id);
     if (!o || o.revision!==body.orderRevision) bad();
-    if (body.action==="refund" && body.consent===true && o.phase==="cancelled" && o.paid && !o.refunded && body.amount===o.paid) {
+    if (body.action==="refund" && body.consent===true && o.phase==="cancelled" && !o.paymentReview && o.paid && !o.refunded && body.amount===o.paid) {
       o.refunded=true;o.revision++;store.record(row,o);
       store.publish(row,"Chủ cửa hàng · "+o.id,"Đã xác nhận hoàn "+o.paid.toLocaleString("vi-VN")+" ₫.");
       store.save(row);return;

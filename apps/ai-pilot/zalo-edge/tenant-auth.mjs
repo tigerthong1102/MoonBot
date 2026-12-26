@@ -20,5 +20,5 @@ export async function shopCommand(env,account,session,body,email){
   if(body.action==="attention" && env.DIRECTORY && !(await env.DIRECTORY.getByName("routing").hasShop(tenant)))
     return reply(200,{connected:false});
   if(["begin","activate"].includes(body.action)&&!(await env.LOGIN.limit({key:tenant})).success)return reply(429);
-  return env.SHOPS.getByName(tenant).action(tenant,binding,body);
+  return env.SHOPS.getByName(tenant).action(tenant,binding,body,account);
 }

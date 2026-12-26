@@ -31,12 +31,43 @@ export default function ZaloShopPanel({web, intent, review, close}: {web:boolean
     const lifetime=new AbortController();
     const {signal}=lifetime;
     let store:Store|undefined;
+    let bindingAtOpen:string|undefined;
+    const clear=()=>{
+      lifetime.abort();
+      store?.available(false);
+      root.replaceChildren();
+    };
+    const closeChanged=()=>{
+      if(signal.aborted)return;
+      clear();
+      end.current();
+    };
+    const unsubscribe=web?undefined:window.ogb?.personalAccount?.onChange?.(closeChanged);
+    let epoch=0;
+    const recheck=async()=>{
+      const run=++epoch;
+      parent.inert=true;
+      parent.style.visibility="hidden";
+      if(document.hidden || signal.aborted)return;
+      try {
+        const response=await request(web,{action:"identity"},signal);
+        const identity=response.ok?await response.json() as Session:null;
+        if(signal.aborted || run!==epoch)return;
+        if(!identity?.binding || !bindingAtOpen || identity.binding!==bindingAtOpen)return closeChanged();
+        parent.inert=false;
+        parent.style.visibility="";
+      } catch {if(run===epoch)closeChanged();}
+    };
     const start=async()=>{
       const [initial,{ui,css}]=await Promise.all([request(web,{action:"identity"},signal),resources()]);
       if (!initial.ok) throw Error("sign-in");
       const {binding,account}=await initial.json() as Session;
       if (signal.aborted) return;
       if (!account || !binding || (review && review.binding!==binding)) throw Error("unavailable");
+      bindingAtOpen=binding;
+      document.addEventListener("visibilitychange",recheck,{signal});
+      window.addEventListener("pageshow",recheck,{signal});
+      if(document.hidden)void recheck();
       const style=document.createElement("style");style.textContent=css;
       const dialog=document.createElement("dialog");
       dialog.id="zaloPanel";dialog.setAttribute("aria-labelledby","zaloTitle");
@@ -50,7 +81,7 @@ export default function ZaloShopPanel({web, intent, review, close}: {web:boolean
         const response=await request(web,{...body,binding},task?AbortSignal.any([task,signal]):signal);
         if(!response.ok){
           const code=(await response.json().catch(()=>null))?.error?.code;
-          if(!signal.aborted && (response.status===401 || code==="account_changed"))end.current();
+          if(response.status===401 || code==="account_changed")closeChanged();
           throw Object.assign(Error("request"),{code});
         }
         return response;
@@ -60,7 +91,7 @@ export default function ZaloShopPanel({web, intent, review, close}: {web:boolean
       else if(!dialog.open && (!intent || !store.command(intent)))launch.click();
     };
     void start().catch(()=>{if(!signal.aborted)fail(true);});
-    return ()=>{lifetime.abort();store?.available(false);root.replaceChildren();};
+    return ()=>{unsubscribe?.();clear();};
   },[web,intent,review]);
   return createPortal(<>
     <div ref={host} data-zalo-shop="" />

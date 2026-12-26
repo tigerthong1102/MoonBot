@@ -1,5 +1,5 @@
 import {ticketStore} from "./zalo-ticket-store.mjs";
-import {pruneGrants,automaticLabel} from "./zalo-shop-consent.mjs";
+import {pruneGrants,automaticLabel,contactDeadline} from "./zalo-shop-consent.mjs";
 import { randomUUID, randomBytes, timingSafeEqual } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
@@ -87,10 +87,10 @@ export function shopStore(ledger,key,clock,slot,books) {
       .run(row.owner,row.thread,randomUUID(),prompt,answer,stamp);
     db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(stamp,row.owner,row.thread);
   }
-  function enqueue(row,orderId,role,recipient,text,paymentRef,english=false) {
+  function enqueue(row,orderId,role,recipient,text,paymentRef,english=false,expires=0) {
     const id=randomUUID();
     if(role==="customer" && text.length+automaticLabel.length<=2000)text=(english?"[Automated] ":automaticLabel)+text;
-    const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit}));
+    const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,expires}));
     db.prepare("INSERT INTO zalo_shop_outbox VALUES(?,?,?,?,?,'pending',?,NULL,NULL)").run(row.endpoint,id,orderId,role,content,clock());
   }
   function replay(row,event) {
@@ -177,17 +177,15 @@ export function shopStore(ledger,key,clock,slot,books) {
     }
   }
   ledger.tx(migrate);
-  function prune() {
-    const cutoff=clock()-7*dayMs;
-    for (const {owner} of db.prepare("SELECT owner FROM zalo_shops WHERE slot=?").all(slot)) {
-      const row=load(owner),book=row.data.book;
-      const expired=book.orders.filter(o=>o.at<cutoff && !o.contactExpired);
-      let removed=pruneGrants(row,clock());
-      if(inbox.prune(row))removed=true;
-      if (!expired.length) {if(removed)save(row);continue;}
+  function expireContacts(row,now=clock()) {
+      const book=row.data.book;
+      const expired=book.orders.filter(o=>!o.contactExpired && contactDeadline(row,o.sender)<=now);
+      const removed=pruneGrants(row,now);
+      if(!expired.length)return removed;
+      for(const o of expired)cancelPending(row,o.id);
       const ids=new Set(expired.map(o=>o.id));
       book.notes=book.notes.filter(n=>!ids.has(n.order));
-      book.orders=book.orders.filter(o=>!ids.has(o.id) || o.paid || ["kitchen","shipping","done"].includes(o.phase));
+      book.orders=book.orders.filter(o=>!ids.has(o.id) || o.paid || o.paymentReview || ["kitchen","shipping","done"].includes(o.phase));
       for(const o of book.orders) {
         if(!ids.has(o.id)) continue;
         o.contactExpired=true;o.sender="";o.address="";o.instruction="";o.question="";o.proposedAddress=undefined;
@@ -197,7 +195,14 @@ export function shopStore(ledger,key,clock,slot,books) {
           books.record(row,o);
         }
       }
-      save(row);
+      return true;
+  }
+  function prune() {
+    const cutoff=clock()-7*dayMs;
+    for (const {owner} of db.prepare("SELECT owner FROM zalo_shops WHERE slot=?").all(slot)) {
+      const row=load(owner);
+      const removed=expireContacts(row);
+      if(inbox.prune(row)||removed)save(row);
     }
     db.prepare("DELETE FROM zalo_shop_incoming WHERE at<?").run(cutoff);
     db.prepare("DELETE FROM mobile_turns WHERE state='zalo_shop' AND created<?").run(cutoff);
@@ -205,7 +210,7 @@ export function shopStore(ledger,key,clock,slot,books) {
     db.prepare("UPDATE zalo_shop_outbox SET content=x'',receipt=NULL WHERE created<? AND status='unknown'").run(cutoff);
   }
   const unsettledSend=(row,id)=>!!db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? AND status IN ('sending','unknown') LIMIT 1").get(row.endpoint,id);
-  return {inbox,unsettledSend,header,touch,load,save,create,record:books.record,authenticate,publish,enqueue,replay,daily,queue,view,cancelCustomer,cancelPending,holdPending,releasePending,acknowledged,cancelRole,prune,
+  return {inbox,expireContacts,unsettledSend,header,touch,load,save,create,record:books.record,authenticate,publish,enqueue,replay,daily,queue,view,cancelCustomer,cancelPending,holdPending,releasePending,acknowledged,cancelRole,prune,
     token:row=>open(key,scope(row,"token"),row.token),
     unpack:(row,item)=>JSON.parse(open(key,scope(row,item.id),item.content))};
 }

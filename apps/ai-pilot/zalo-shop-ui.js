@@ -136,7 +136,12 @@ function ticket(list,o,data,request,files,requestedRole) {
       files(share,data,null,o);
     }
   }
-  if (o.phase==="cancelled" && o.paid) {
+  if (o.phase==="cancelled" && o.paymentReview && data.phase==="active") {
+    const check=group(card,tr("Kiểm tra tiền của đơn đã hủy","Check payment on the cancelled order"));
+    check.open=true;
+    const amount=field(check,tr("Số tiền thực nhận (₫), nhập 0 nếu chưa nhận","Verified amount (₫), enter 0 if unpaid"),"","number");
+    button(check,tr("Xác nhận đã đối soát","Confirm verified amount"),()=>act("payment",{amount:amount.valueAsNumber,consent:true}));
+  } else if (o.phase==="cancelled" && o.paid && !o.paymentReview) {
     node(card,"p",(o.refunded?tr("Đã xác minh hoàn ","Refund verified "):tr("Cần hoàn ","Refund due "))+money(o.paid));
     if (!o.refunded && data.phase==="active") {
       const check=group(card,tr("Đối chiếu tiền hoàn","Check refund"));
@@ -181,7 +186,7 @@ function ticket(list,o,data,request,files,requestedRole) {
     button(section,tr("Đã kiểm tra, tiếp tục","Checked, resume"),()=>act("step",{step:"resume",consent:true}));
   }
   }
-  if (o.phase!=="shipping") {
+  if (o.phase!=="shipping" || (o.pickup && !o.dispatched)) {
     const cancel=group(section,tr("Hủy đơn","Cancel order"));
     button(cancel,tr("Hủy ","Cancel ")+o.id+tr(" và báo khách"," and notify the customer"),()=>act("step",{step:"cancel",consent:true}),"danger");
   }
@@ -400,6 +405,7 @@ export function installZaloShop({el,api,owner}) {
     if (s.phase==="off") {
       el("zaloTitle").textContent=tr("StartupBot · Kết nối Zalo","StartupBot · Connect Zalo");
       setup();
+      if(s.localOnly)node(content,"p",tr("Đã xóa kết nối và mã bot tại đây. Hãy kiểm tra đường nhận tin trong Zalo Bot Manager.","Local bot access and credentials were removed. Check the webhook in Zalo Bot Manager."),"danger");
       if(!["candidate","pending"].includes(s.state)){
         button(content,tr("Doanh thu và công nợ","Sales and receivables"),()=>request("statement",{period:"month"}));
         button(content,tr("Tổng quan vận hành","Operations overview"),()=>request("overview"));
@@ -438,6 +444,7 @@ export function installZaloShop({el,api,owner}) {
       termsPanel(right,s.authorization);
       const remove=group(right,tr("Ngắt kết nối","Disconnect"));
       button(remove,tr("Ngắt kết nối và giữ sổ","Disconnect and keep records"),()=>request("disconnect",{consent:true}),"danger");
+      if(s.phase==="disconnecting")button(remove,tr("Chỉ gỡ tại đây và xóa mã bot","Remove local access and erase token"),()=>request("disconnect",{consent:true,localOnly:true}),"danger");
       return;
     }
     if(s.orders.length>=1000){
@@ -478,7 +485,7 @@ export function installZaloShop({el,api,owner}) {
     find.placeholder=tr("Tìm đơn, khách, hàng","Search orders, buyers, items");
     button(tools,tr("Doanh thu và công nợ","Sales and receivables"),()=>nav.go("report"),"zalo-finance-link");
     const groups={
-      work:o=>!["done","cancelled"].includes(o.phase) || (o.phase==="cancelled" && o.paid && !o.refunded),review:o=>o.hold || (o.phase==="cancelled" && o.paid && !o.refunded),
+      work:o=>o.paymentReview || !["done","cancelled"].includes(o.phase) || (o.phase==="cancelled" && o.paid && !o.refunded),review:o=>o.paymentReview || o.hold || (o.phase==="cancelled" && o.paid && !o.refunded),
       kitchen:o=>o.phase==="kitchen" && !o.hold,shipping:o=>o.phase==="shipping" && !o.hold,
       missing:o=>o.phase==="missing",quote:o=>o.phase==="quote",
       ...extraFilters,done:o=>o.phase==="done",all:()=>true,
@@ -560,6 +567,7 @@ export function installZaloShop({el,api,owner}) {
     const remove=group(right,tr("Ngắt kết nối","Disconnect"));
     node(remove,"p",tr("Ngừng nhận tin và xóa lịch sử trò chuyện cùng dữ liệu liên hệ. Sổ kinh doanh và công nợ vẫn được giữ. Đối soát các đơn còn mở trong mục Doanh thu và công nợ.","Stop receiving messages and remove chat history and contacts. Business records and debts remain. Review open orders in Sales and receivables."));
     button(remove,tr("Ngắt kết nối và giữ sổ","Disconnect and keep records"),()=>request("disconnect",{consent:true}),"danger");
+    if(s.phase==="disconnecting")button(remove,tr("Chỉ gỡ tại đây và xóa mã bot","Remove local access and erase token"),()=>request("disconnect",{consent:true,localOnly:true}),"danger");
     panel.scrollTop=previous;
   }
   function open(proof,format,explicit=false,period) {

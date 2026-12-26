@@ -24,7 +24,7 @@ export function packageRequest(main:string,products:Product[]) {
   const each=quantity(m[4],item.unit);
   const total=Number(m[1])*scaled(each)/1000;
   if(!validQuantity(total,item.unit))return main;
-  return total+" "+normalizeOrderText(item.unit)+" "+m[3];
+  return measuredText(total,item.unit)+" "+m[3];
 }
 
 export function servicePriceQuestion(input:string,products:Product[]) {
@@ -39,6 +39,10 @@ export function servicePriceQuestion(input:string,products:Product[]) {
 
 // Add two explicit measures only when the exact same product is repeated.
 // A separate "1/2" could be a size, variant or date. Never infer its meaning.
+function measuredText(total:number,unit:string){
+  return unit==="kg"?scaled(total)+"g":unit==="lít"?scaled(total)+"ml":scaled(total)/10+"cm";
+}
+
 function addMeasures(main:string,products:Product[]) {
   const match=/^(?:(?:minh|em|toi) )?(?:mua |lay |cho )?(\d{1,4}\s*[a-z]+) (.+?) (?:voi |va )?them (1\/2|1\/4|3\/4)\s*([a-z]+) \2(?: luon)?(?: nhe)?[.!]?$/.exec(main.trim());
   if(!match)return main;
@@ -49,7 +53,7 @@ function addMeasures(main:string,products:Product[]) {
   const second=quantity(fraction+match[4],item.unit);
   const total=(scaled(first)+scaled(second))/1000;
   if(!validQuantity(total,item.unit))return main;
-  const amount=item.unit==="kg"?scaled(total)+"g":item.unit==="lít"?scaled(total)+"ml":scaled(total)/10+"cm";
+  const amount=measuredText(total,item.unit);
   return amount+" "+match[2];
 }
 

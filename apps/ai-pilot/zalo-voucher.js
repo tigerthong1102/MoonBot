@@ -59,7 +59,7 @@ function amountWords(n){
 export const sellerType=(p,tr=documentText())=>({household:tr("Hộ kinh doanh","Household business"),company:tr("Doanh nghiệp","Company")})[p?.kind] || tr("Đơn vị bán hàng","Seller");
 export function vietnameseSlip(s,o,details={},language="vi") {
   const tr=documentText({language});
-  const seller=o.seller || s.seller || {name:"",address:"",tax:"",kind:"shop"};
+  const seller=o.seller || (!o.completedAt && s.seller) || {name:"",address:"",tax:"",kind:"shop"};
   const buyer=partyFields(details.buyer);
   const delivery=details.type==="delivery";
   const kind=delivery?"PGH":"PBH",company=seller.kind==="company";

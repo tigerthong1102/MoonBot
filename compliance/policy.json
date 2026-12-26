@@ -113,6 +113,16 @@
     "D/E/F/G": "no commercial clearance"
   },
   "reviews": {
+    "android/app/src/main/assets/licenses/Orca-MIT.txt": {
+      "category": "A",
+      "sha256": "ff1b611f80580d49f4b97e93a97b24eb050b0671b26b8afe16341fab699112f3",
+      "evidence": "Exact copy of the pinned public/licenses/orca.txt for native attribution only. See docs/orca-native-notices.md for MIT terms and byte checks."
+    },
+    "ios/App/Licenses/Orca-MIT.txt": {
+      "category": "A",
+      "sha256": "ff1b611f80580d49f4b97e93a97b24eb050b0671b26b8afe16341fab699112f3",
+      "evidence": "Exact copy of the pinned public/licenses/orca.txt for native attribution only. See docs/orca-native-notices.md for MIT terms and byte checks."
+    },
     "Dockerfile": {
       "category": "A",
       "sha256": "2fd6c86a454acbf57e5c6a3e894ca2636fc867e4bfd76f1fdb5c6cd267177648",

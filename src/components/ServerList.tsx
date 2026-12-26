@@ -18,7 +18,7 @@ import { MakeHomeLine, useHomeOffers } from "./MakeHomeLine";
 
 type Saved = Awaited<ReturnType<NonNullable<NonNullable<Window["ogb"]>["environments"]>["state"]>>;
 type Entry = Saved["environments"][number];
-type Sheet = { address: string; locked: boolean; title: string } | null;
+type Sheet = { address: string; locked: true; name: string } | { address: string; locked: false; title: string } | null;
 /** A saved server of the person's own (this desktop is its admin), and how lending this computer to it is. */
 export type OwnServerSharing = { id: string; enabled: boolean; connected: boolean; paused: boolean };
 
@@ -87,7 +87,7 @@ export function ServerList({ saved, busy, sharingOffered, ownServers = [], appVe
     return () => { current = false; stop?.(); };
   }, [bridge, saved]);
   const statusOf = (id: string) => statuses.find((status) => status.id === id);
-  const pairAgain = (entry: Entry) => setSheet({ address: entry.origin!, locked: true, title: t("servers.pairAgainTitle", { name: entry.name }) });
+  const pairAgain = (entry: Entry) => setSheet({ address: entry.origin!, locked: true, name: entry.name });
   const editAddress = (entry: Entry) => setSheet({ address: entry.origin!.replace(/^http:/, "https:"), locked: false, title: t("connect.otherTitle") });
   const rows: Entry[] = [{ id: "local", name: t("place.local"), kind: "local" }, ...saved.environments.filter((entry) => entry.kind !== "local")];
   return <>
@@ -130,7 +130,7 @@ export function ServerList({ saved, busy, sharingOffered, ownServers = [], appVe
         onClick={() => { if (!busy) setSheet({ address: "", locked: false, title: t("connect.otherTitle") }); }} data={{ "data-server-connect": "" }} />
     </SettingsRows>
     {sheet && <RailSheet focusKey={sheet.locked ? "pair-again" : "connect"} onClose={() => setSheet(null)}>
-      <OwnServerLink onBack={null} onConnected={() => setSheet(null)} start={sheet} />
+      <OwnServerLink onBack={null} onConnected={() => setSheet(null)} start={sheet} expect={sheet.locked ? sheet.name : null} />
     </RailSheet>}
   </>;
 }

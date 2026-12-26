@@ -283,8 +283,9 @@ const bridge = {
     places: () => ipcRenderer.invoke("workspaces:places"),
     open: (id) => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("workspaces:open", String(id)) : Promise.reject(new Error("Choose a place to open it.")),
-    add: (choice, link, code) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("workspaces:add", String(choice), ...(typeof link === "string" ? [link, ...(typeof code === "string" ? [code] : [])] : [])) : Promise.reject(new Error("Choose what to add.")),
+    add: (choice, link, code, id) => isLocalPage || navigator.userActivation?.isActive === true
+      ? ipcRenderer.invoke("workspaces:add", String(choice), ...(typeof link === "string" ? [link, ...(typeof code === "string" ? [code, ...(typeof id === "string" ? [id] : [])] : [])] : [])) : Promise.reject(new Error("Choose what to add.")),
+    cancelAdd: (id) => ipcRenderer.invoke("workspaces:cancel-add", String(id)),
     probe: (address, code) => ipcRenderer.invoke("workspaces:probe", String(address ?? ""), String(code ?? "")),
     tailscalePeers: () => ipcRenderer.invoke("workspaces:tailscale-peers"),
     // Back to This computer, from a saved server's sign-in page: one fixed place, only from the person's click.
@@ -914,7 +915,8 @@ const bridge = {
       ? ipcRenderer.invoke("lend:allow-screen", isLocalPage ? id : null) : Promise.reject(new Error("Use the button to allow this.")),
     choose: id => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("lend:choose", isLocalPage ? id : null) : Promise.reject(new Error("Use the button to choose this.")),
-    wish: isLocalPage ? (address, on) => ipcRenderer.invoke("lend:wish", String(address ?? ""), on === true) : undefined,
+    wish: isLocalPage ? (address, on, attempt, deferUntilOpen) => ipcRenderer.invoke("lend:wish", String(address ?? ""), on === true,
+      typeof attempt === "string" ? attempt : undefined, ...(deferUntilOpen === true ? [true] : [])) : undefined,
   },
   confirm: message => ipcRenderer.invoke("dialog:confirm", message),
   /** The window onto My Cloud once it is the person's home: this computer's screen while My Cloud can't be opened, and

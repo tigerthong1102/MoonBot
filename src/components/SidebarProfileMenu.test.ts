@@ -541,6 +541,8 @@ describe("Simple mode's account menu", () => {
     const items = toolMenuItems({ activeView: "published-apps", automationsNeedYou: false, onAutomations: noop, onTeamMap: noop, onFiles: noop, onPublishedApps: openApps, archived: { count: 1, open: noop } });
     expect(items.map((item) => [item.key, item.label, item.active])).toEqual([["automations", "Automations", false], ["team-map", "Team map", false], ["files", "Files", false],
       ["published-apps", "Published apps", true], ["archived", "Archived bots", undefined]]);
+    expect(items[0]!.desktopHint).toBeFalsy();
+    expect(items[3]!.desktopHint).toBe(true);
     items[3]!.onSelect();
     expect(openApps).toHaveBeenCalledOnce();
   });

@@ -118,6 +118,7 @@ class Session(
     val pairingRequested: StateFlow<Boolean> = _pairingRequested.asStateFlow()
 
     private var registry = ConnectionRegistry()
+    val questionSelections = QuestionSelections()
     class QuestionConsent(
         val epoch: Long, val profile: CompanionClient.UpdateProfile, val match: (String) -> String?,
     )
@@ -227,6 +228,7 @@ class Session(
                 if (field !== value) {
                     invalidateCompanyAttempt()
                     field = value
+                    questionSelections.clear()
                     invalidatePairedReadLocked(endAttempt = true)
                     _clientEpoch.value++
                 }
@@ -3051,6 +3053,23 @@ class Session(
         stillPresented: () -> Boolean,
     ): Boolean = changeConnector(scope, stillPresented) { origin, confirm ->
         origin.disconnectConnectorAccount(card, account, confirm)
+    } == true
+
+    private fun checkReportClient(origin: CompanionClient, epoch: Long) {
+        synchronized(pairedReadLock) {
+            if (client !== origin || clientEpoch.value != epoch) throw CancellationException("Report session changed")
+        }
+    }
+
+    suspend fun reportOffers(botId: String, epoch: Long): List<BusinessReportOffer> =
+        requestCurrent(quietly = true) { origin ->
+            if (clientEpoch.value != epoch) emptyList()
+            else origin.reportOffers(botId) { checkReportClient(origin, epoch) }
+        } ?: emptyList()
+
+    suspend fun saveReport(draft: BusinessReportDraft, epoch: Long): Boolean = requestCurrent(quietly = true) { origin ->
+        if (clientEpoch.value != epoch) false
+        else origin.saveReport(draft) { checkReportClient(origin, epoch) }.let { report -> report.botId == draft.botId && !report.enabled }
     } == true
 
     suspend fun loadRoutines(): RoutinesResponse = requestCurrent { it.routines() } ?: RoutinesResponse(emptyList(), emptyList())

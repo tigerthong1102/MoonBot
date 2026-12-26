@@ -347,9 +347,8 @@ the whole catalog in the same change.
 4. Check the screens you changed in pt-BR on an isolated test instance, never
    your own app or data. See [`verification/README.md`](verification/README.md).
 5. Commit `src/locales/source-hashes.json` together with the catalog.
-6. A Brazilian Portuguese speaker reviews the change before it merges, as
-   `CONTRIBUTING.md` requires. Model drafts are drafts, not authorities: check
-   each one against this guide.
+6. Check the wording against this guide and complete the independent
+   [localization checks](localization.md) before merging.
 
 When English copy changes, `pnpm i18n:check` marks the old translation stale.
 Re-translate it from the new English instead of re-accepting it unchanged.

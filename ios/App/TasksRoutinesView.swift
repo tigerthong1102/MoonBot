@@ -37,6 +37,7 @@ struct TasksRoutinesView: View {
                 } description: {
                     Text("In Settings, connect to StartupBot Desktop or a StartupBot Cloud workspace you can access, then select that connection.", tableName: "StartupBotMobile")
                 } actions: {
+                    BusinessReportLink(previewOnly: true) {}
                     if let connectionID { NavigationLink("Scheduled AI") { ManagedAiSchedulesView(connectionID:connectionID) } }
                 }
             } else {
@@ -68,6 +69,7 @@ struct TasksRoutinesView: View {
             }
 
             Section("Routines") {
+                BusinessReportLink(previewOnly: false) { await reload() }
                 if routines.isEmpty && !loading {
                     ContentUnavailableView("No routines", systemImage: "calendar.badge.plus", description: Text("Schedule recurring or one-time agent work."))
                 }
@@ -243,7 +245,7 @@ private struct RoutineRow: View {
     let bot: Bot?
 
     var body: some View {
-        let canToggle = routine.canToggle()
+        let paused = routine.showsPausedBadge()
         HStack(spacing: 12) {
             if let bot { BotAvatarView(bot: bot, size: 42, state: routine.enabled ? .idle : .sleeping, animated: false) }
             else { Image(systemName: "calendar.badge.exclamationmark").frame(width: 42, height: 42) }
@@ -256,9 +258,9 @@ private struct RoutineRow: View {
             }
             Spacer()
             if !routine.enabled {
-                Image(systemName: canToggle ? "pause.circle.fill" : "checkmark.circle.fill")
-                    .foregroundStyle(canToggle ? .orange : .secondary)
-                    .accessibilityLabel(canToggle ? Text("Paused") : Text("Completed", tableName: "RoutineRun"))
+                Image(systemName: paused ? "pause.circle.fill" : "checkmark.circle.fill")
+                    .foregroundStyle(paused ? .orange : .secondary)
+                    .accessibilityLabel(paused ? Text("Paused") : Text("Completed", tableName: "RoutineRun"))
             }
         }
     }

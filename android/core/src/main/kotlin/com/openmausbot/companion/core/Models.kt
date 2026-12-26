@@ -1251,6 +1251,8 @@ data class RoutineSchedule(
     val weekdays: List<Int>? = null,
     val everyMinutes: Int? = null,
     val anchorAt: Long? = null,
+    val expression: String? = null,
+    val timeZone: String? = null,
 ) {
     @Serializable(with = RoutineScheduleKindSerializer::class)
     enum class Kind { ONCE, DAILY, INTERVAL, UNKNOWN }

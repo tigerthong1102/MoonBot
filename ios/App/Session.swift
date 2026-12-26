@@ -160,7 +160,7 @@ final class Session: ObservableObject {
     private func restoreAccountSharing() {
         if savedSharing?.allowed == true { aiPermission = clientRevision }
     }
-
+    var questionSelections = QuestionSelections()
     private var client: CompanionClient? {
         didSet {
             workspaceAccessSuspended = true
@@ -175,6 +175,7 @@ final class Session: ObservableObject {
             nativeReviewAttempts.removeAll()
             routineRunStreamEpoch = nil
             clientRevision = UUID()
+            questionSelections = QuestionSelections()
             aiPermission = nil
         }
     }
@@ -2855,6 +2856,27 @@ final class Session: ObservableObject {
         }
     }
 
+
+    private func checkClientRevision(_ revision: UUID) throws {
+        try Task.checkCancellation()
+        guard client != nil, clientRevision == revision else { throw CancellationError() }
+    }
+
+    func reportOffers(bot: String, revision: UUID) async -> [BusinessReportOffer] {
+        guard !isMobileAccount, revision == clientRevision, let client else { return [] }
+        let offers = try? await client.reportOffers(bot: bot) {
+            try await self.checkClientRevision(revision)
+        }
+        return clientRevision == revision && !Task.isCancelled ? offers ?? [] : []
+    }
+
+    func saveReport(_ draft: BusinessReportDraft, revision: UUID) async -> Bool {
+        guard !isMobileAccount, revision == clientRevision, let client, !Task.isCancelled else { return false }
+        let result = try? await client.saveReport(draft) {
+            try await self.checkClientRevision(revision)
+        }
+        return !Task.isCancelled && revision == clientRevision && result?.enabled == false && result?.botId == draft.botID
+    }
 
     func loadRoutines() async -> (routines: [Routine], runs: [RoutineRun]) {
         let requestGeneration = runtimeGeneration

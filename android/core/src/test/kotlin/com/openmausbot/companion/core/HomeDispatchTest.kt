@@ -24,11 +24,13 @@ class HomeDispatchTest {
     private val bot = Bot("chief", "thread", "Ken", "CEO", "", false, "", false,
         ModelSelection("startupbot-text", "fixture"), 0.0, chiefOfStaff = true)
     private val chat = Chat.BotChat(bot)
+    private val requests = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val writes = AtomicInteger()
     private val onEnvironment = AtomicReference<(() -> Unit)?>(null)
     private val reply = AtomicReference("""{"ok":true,"threadId":"thread"}""")
     private val transport = OkHttpClient.Builder().addInterceptor { chain ->
         val req = chain.request()
+        requests.add(req.method + " " + req.url.encodedPath)
         val body = when (req.url.encodedPath) {
             "/.well-known/openmausbot/environment" -> {
                 onEnvironment.getAndSet(null)?.invoke()
@@ -120,6 +122,19 @@ class HomeDispatchTest {
         }
         assertEquals(invalid.size, writes.get())
         session.disconnect()
+    }
+
+    @Test fun staleReportReadsAndWritesStopAfterTheIdentityProbe() = runTest {
+        val paired = CompanionClient(connection, "fixture", transport)
+        val offer = BusinessReportOffer("business-offer:test", "Gmail", "invoices")
+        val draft = BusinessReportDraft(offer, "bot", "Invoices", "Review", 7, 8, 5, "1-5", "Asia/Ho_Chi_Minh", null)
+        var checks = 0
+        val deny: suspend () -> Unit = { checks++; throw CancellationException("Expired") }
+        assertFailsWith<CancellationException> { paired.reportOffers("bot", deny) }
+        assertFailsWith<CancellationException> { paired.saveReport(draft, deny) }
+        assertEquals(2, checks)
+        assertEquals(List(2) { "GET /.well-known/openmausbot/environment" }, requests.toList())
+        assertEquals(0, writes.get())
     }
 
     @Test fun finalGuardRunsForEachUploadBeforeWritingAnyBytes() = runTest {

@@ -116,6 +116,7 @@ internal fun TasksRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit)
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ManagedAiScheduleButton(session,selected.id)
+                BusinessReportButton(previewOnly = true) {}
                 Text(stringResource(R.string.mobile_routines_unavailable), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.mobile_routines_connect_host), style = MaterialTheme.typography.bodyMedium)
             }
@@ -241,6 +242,9 @@ private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
                 contentPadding = PaddingValues(top = 16.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                item(key = "reports") {
+                    BusinessReportButton(previewOnly = false) { scope.launch { reload() } }
+                }
                 item(key = "explainer") {
                     FormSection(header = null, footer = stringResource(R.string.ui_routinerules_header_footer)) {
                         IconNote(

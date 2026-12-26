@@ -14022,6 +14022,7 @@
   "personalInbox.withdraw": "ถอนคำเชิญที่ส่งไปยังอีเมลนี้",
   "personalInbox.you": "คุณ",
   "personalInbox.yourEmail": "อีเมลของคุณ",
+  "friendInvite.menu": "เชิญเพื่อน",
   "personalInbox.emailSubject": "คำเชิญให้สนทนาใน StartupBot",
   "personalInbox.emailIntro": "{sender} เชิญคุณมาสนทนาใน StartupBot",
   "personalInbox.emailOpen": "เปิด {url} และยืนยันที่อยู่อีเมลนี้ภายใน 7 วันเพื่อดูคำเชิญ",

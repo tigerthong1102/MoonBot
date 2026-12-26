@@ -1,19 +1,28 @@
+import brandMark from "../control-plane/src/inbox-logo.json" with { type: "json" };
+import dashboardText from "./referral-dashboard.json" with { type: "json" };
+import { referralPanel, referralStyles } from "./referral-panel.ts";
+import referralText from "./referral-text.json" with { type: "json" };
+
 const styles = `
 :root {
   color-scheme: light dark;
-  --bg: #f5f6f8;
+  --bg: #f8faff;
   --panel: #fff;
-  --ink: #20242c;
-  --muted: #596273;
-  --line: #d9dde5;
-  --accent: #345bd8;
+  --ink: #0a112b;
+  --muted: #465370;
+  --line: #d6deef;
+  --accent: #354bae;
   --soft: #edf1ff;
   --danger: #a02b37;
-  --focus: #5276ec;
+  --focus: #3656cf;
+  --action: #345bd8;
+  --control-line: #7986a2;
+  --confirmed: #146447;
+  --confirmed-bg: #e2f6ed;
   --detail: 0.8125rem;
   --content: 0.9375rem;
   --title: 1.0625rem;
-  --control: 3.4375rem;
+  --control: 3.125rem;
 }
 * {
   box-sizing: border-box;
@@ -34,6 +43,9 @@ input {
   font: inherit;
 }
 button {
+  min-height:44px;
+  max-width:100%;
+  overflow-wrap:anywhere;
   cursor: pointer;
 }
 button:disabled {
@@ -48,6 +60,8 @@ a:focus-visible {
 }
 header {
   max-width: 1120px;
+  min-height:76px;
+  flex-wrap:wrap;
   margin: auto;
   padding: 13px 21px;
   display: flex;
@@ -59,18 +73,18 @@ header {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--title);
-  font-weight: 600;
+  font-size: 1.2rem;
+  font-weight: 650;
   letter-spacing: -0.04em;
 }
 .mark {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: #345bd8;
-  display: grid;
-  place-items: center;
-  color: white;
+  width:42px;
+  height:42px;
+  border-radius:12px;
+}
+.lang {
+  margin-inline-start:auto;
+  white-space:nowrap;
 }
 .lang,
 .quiet {
@@ -92,14 +106,7 @@ main {
   padding: 0 16px;
 }
 .intro {
-  margin: 0 4px 20px;
-}
-.eyebrow {
-  color: var(--accent);
-  font-size: var(--detail);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin: 0 4px 21px;
 }
 h1,
 h2,
@@ -107,7 +114,7 @@ p {
   margin: 0;
 }
 h1 {
-  font-size: var(--title);
+  font-size: clamp(1.4rem,4vw,1.7rem);
   line-height: 1.2;
   font-weight: 600;
   letter-spacing: -0.035em;
@@ -126,12 +133,14 @@ h2 {
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: 21px;
+  box-shadow:0 8px 34px #12285b08;
   overflow-wrap: anywhere;
 }
 .stack,
 form {
   display: grid;
-  gap: 13px;
+  grid-template-columns:minmax(0,1fr);
+  gap: 16px;
 }
 .field {
   display: grid;
@@ -142,8 +151,8 @@ form {
 input {
   width: 100%;
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid var(--control-line);
+  border-radius: 12px;
   background: var(--panel);
   color: var(--ink);
   padding: 11px 12px;
@@ -164,7 +173,7 @@ input {
   height: 20px;
   padding: 0;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--action);
 }
 .legal {
   display: flex;
@@ -173,7 +182,8 @@ input {
 }
 .legal a {
   color: var(--accent);
-  padding-block: 10px;
+  min-height:44px;
+  padding-block: 11px;
 }
 input:focus {
   border-color: var(--focus);
@@ -187,16 +197,16 @@ input:focus {
 }
 .primary {
   min-height: var(--control);
-  background: var(--accent);
+  background:linear-gradient(110deg,#3263dc,#6b47eb);
   color: white;
-  border: 1px solid var(--accent);
+  border: 0;
 }
 .primary:hover {
   filter: brightness(0.93);
 }
 .secondary {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   color: var(--ink);
 }
 .actions {
@@ -246,12 +256,6 @@ input:focus {
   letter-spacing: 0.08em;
   overflow-wrap: anywhere;
 }
-.foot {
-  text-align: center;
-  color: var(--muted);
-  font-size: var(--detail);
-  margin-top: 18px;
-}
 .danger {
   color: var(--danger);
 }
@@ -271,11 +275,11 @@ input:focus {
 .password-guidance meter {
   width: 100%;
   height: 8px;
-  accent-color: var(--accent);
+  accent-color: var(--action);
 }
 @media (min-width: 700px) {
   main {
-    margin-top: 64px;
+    margin-top: clamp(34px,6vh,64px);
   }
   .panel {
     padding: 34px;
@@ -283,15 +287,18 @@ input:focus {
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #181b22;
-    --panel: #222630;
-    --ink: #f0f2f7;
-    --muted: #b3bdce;
-    --line: #3b4352;
-    --accent: #486bdf;
-    --soft: #303b61;
+    --bg: #040615;
+    --panel: #0d1126;
+    --ink: #fafaff;
+    --muted: #b8c0d9;
+    --line: #303753;
+    --accent: #9bb9ff;
+    --soft: #1b2548;
     --danger: #ffabb3;
     --focus: #91a7ff;
+    --control-line: #7381a4;
+    --confirmed: #86e8be;
+    --confirmed-bg: #10372f;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -299,8 +306,12 @@ input:focus {
     scroll-behavior: auto !important;
   }
 }
-`;
+` + referralStyles;
 
+const refCopy = JSON.stringify(Object.fromEntries(Object.entries(dashboardText)
+  .map(([id, text]) => [id, [text.dashboard, text.notice]]))).replaceAll("<", "\\u003c");
+const refLabels = JSON.stringify(Object.fromEntries(Object.entries(referralText)
+  .map(([id, text]) => [id, text.refLabel]))).replaceAll("<", "\\u003c");
 const script = String.raw`
 const root = document.getElementById("content"),
   status = document.getElementById("status"),
@@ -316,6 +327,48 @@ let page = "login",
   security = {},
   setup = null,
   recoveryCodes = [];
+const refLabels = ${refLabels};
+const invitation = new URLSearchParams(location.hash.slice(1));
+const refCopy = ${refCopy};
+let referralLabels;
+let referralLocale = invitation.get("referrals");
+if (!Object.hasOwn(refCopy,referralLocale) || invitation.has("code") || invitation.has("ref")) referralLocale = "";
+if (referralLocale) {
+  returnPage = "referrals";
+  if (["vi","en"].includes(referralLocale)) lang=referralLocale;
+}
+const pendingInvite = "startupbot.pending-invitation";
+const validRef = value => typeof value === "string" && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(value);
+const normalizeRef = raw => {
+  const value = (raw || "").trim();
+  return value.length === 10 ? value.toUpperCase() : value.toLowerCase();
+};
+let ref = "";
+function rememberRef(value) {
+  ref = validRef(value) ? value : "";
+  try {
+    if (!ref) sessionStorage.removeItem(pendingInvite);
+    else sessionStorage.setItem(pendingInvite, JSON.stringify({
+      ref, locale: invitation.get("lang"), expires: Date.now() + 30 * 60 * 1000,
+    }));
+  } catch {}
+}
+if (location.hash) {
+  rememberRef(invitation.has("code") ? "" : invitation.get("ref"));
+} else {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(pendingInvite) || "null");
+    if (validRef(saved?.ref) && Number.isFinite(saved.expires) && saved.expires > Date.now()) {
+      ref = saved.ref;
+      if (Object.hasOwn(refLabels, saved.locale)) invitation.set("lang", saved.locale);
+    } else rememberRef("");
+  } catch { rememberRef(""); }
+}
+if (ref) {
+  page = "signup";
+  const requested = invitation.get("lang");
+  if (requested === "vi" || requested === "en") lang = requested;
+}
 const fragmentCode =
   new URLSearchParams(location.hash.slice(1)).get("code") || "";
 const deviceStorageKey = "startupbot.pending-device";
@@ -366,6 +419,7 @@ function current(epoch) {
   if (epoch !== viewEpoch) throw staleOperation;
 }
 function go(next) {
+  if (next !== "signup" && next !== "signupCode") rememberRef("");
   viewEpoch++;
   page = next;
   status.textContent = "";
@@ -557,6 +611,7 @@ async function signed() {
         "Phiên đã kết thúc. Hãy đăng nhập lại.",
       ),
     );
+  rememberRef("");
   const accountSecurity = await api("/api/auth/security");
   user = me.user;
   security = accountSecurity;
@@ -591,8 +646,13 @@ function protection(panel) {
       "Bảo vệ mức 3/3 · Đã bật xác minh hai bước. Hãy giữ mã khôi phục ở nơi an toàn."));
   }
 }
+${referralPanel}
 function render() {
   document.documentElement.lang = lang;
+  document.title=t("StartupBot account","Tài khoản StartupBot");
+  heading.removeAttribute("lang");
+  heading.parentElement.removeAttribute("dir");
+  subtitle.removeAttribute("dir");
   langButton.textContent = lang === "vi" ? "English" : "Tiếng Việt";
   heading.textContent =
     page === "account"
@@ -646,16 +706,33 @@ function render() {
       t("Send email code", "Gửi mã qua email"),
       async (d) => {
         email = d.email;
+        rememberRef(signup ? normalizeRef(d.ref) : "");
         await api(
           signup || legacy
             ? "/api/auth/email-otp/send-verification-otp"
             : "/api/auth/email-otp/request-password-reset",
-          signup || legacy ? { email, type: "sign-in" } : { email },
+          signup || legacy ? { email, type: "sign-in", ...(ref && {ref}) } : { email },
         );
         go(signup || legacy ? "signupCode" : "resetCode");
       },
     );
     emailField(f);
+    if (signup && ref) {
+      const locale = invitation.get("lang");
+      const label = Object.hasOwn(refLabels, locale) ? refLabels[locale] : refLabels[lang];
+      const referral = field(f, label, "ref", "text",
+        { required: false, autocomplete: "off", maxlength: "24", pattern: "[A-Za-z][A-Za-z0-9]{8}[0-9]|[a-fA-F0-9]{24}", dir:"ltr" });
+      referral.value = ref;
+      const info = el("p",refCopy[Object.hasOwn(refCopy,locale) ? locale : lang][1],"muted");
+      const tag = Object.hasOwn(refCopy,locale) ? locale : lang;
+      for (const label of [referral.parentElement.firstElementChild,info]) {
+        label.lang=tag;
+        label.dir="auto";
+      }
+      f.append(info);
+      referral.addEventListener("input",()=>{ info.hidden=!referral.value.trim(); });
+      referral.addEventListener("input", () => rememberRef(normalizeRef(referral.value)));
+    }
     finish(p, f, end);
     links(p, [[t("Back to sign in", "Quay lại đăng nhập"), () => go("login")]]);
   } else if (page === "signupCode" || page === "resetCode") {
@@ -680,6 +757,7 @@ function render() {
             return;
           }
           await api("/api/auth/sign-in/email-otp", {
+            ...(ref && {ref}),
             email,
             otp: d.code,
             password: d.password,
@@ -836,11 +914,14 @@ function render() {
     p.append(el("h2", t("Device request expired", "Yêu cầu thiết bị đã hết hạn")));
     note(p, t("Return to StartupBot and start a new device request.", "Quay lại StartupBot và tạo yêu cầu thiết bị mới."));
     back(p);
+  } else if (page === "referrals") {
+    void referrals(p);
   } else if (page === "account") {
     p.append(
       el("h2", t("Account", "Tài khoản")),
       el("p", user?.email || "", "muted"),
     );
+    p.append(button(refCopy[referralLocale || lang][0],()=>go("referrals")));
     protection(p);
     if (!security.twoFactorEnabled && security.hasPassword)
       note(p, t("Add an authenticator to protect your account and save your recovery codes.",
@@ -1194,6 +1275,7 @@ langButton.onclick = () => {
   const values = [...root.querySelectorAll("form")].map(f =>
     [...f.querySelectorAll("input")].map(i => [i.name, i.value]));
   viewEpoch++;
+  referralLocale = "";
   lang = lang === "vi" ? "en" : "vi";
   render();
   const forms = [...root.querySelectorAll("form")];
@@ -1209,6 +1291,16 @@ langButton.onclick = () => {
   }
 };
 async function init() {
+  if (ref && invitation.get("ref") === ref && navigator.doNotTrack !== "1" && !navigator.globalPrivacyControl) {
+    const code = ref;
+    function visit() {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange",visit);
+      if (code === ref) void api("/v1/referrals",{action:"visit",code},false).catch(()=>{});
+    }
+    document.addEventListener("visibilitychange",visit);
+    visit();
+  }
   try {
     const session = await api("/api/auth/get-session");
     if (session?.user) {
@@ -1223,8 +1315,8 @@ init();
 
 const html = (nonce: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>StartupBot account</title><style nonce="${nonce}">${styles}</style></head>
-<body><header><div class="brand"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z"/><path d="M12 8V4m-3 10h.01m6 0h.01M9 17h6"/></svg></span>StartupBot</div><button id="language" class="lang" type="button">Tiếng Việt</button></header>
-<main><div class="intro"><p class="eyebrow">StartupBot ID</p><h1 id="heading">StartupBot account</h1><p class="muted" id="subtitle">Build Your AI Team</p></div><div id="status" role="status" aria-live="polite"></div><div id="content"></div><p class="foot">StartupBot</p></main>
+<body><header><div class="brand"><img class="mark" alt="" width="42" height="42" src="data:image/png;base64,${brandMark.png}">StartupBot</div><button id="language" class="lang" type="button">Tiếng Việt</button></header>
+<main><div class="intro"><h1 id="heading">StartupBot account</h1><p class="muted" id="subtitle">Build Your AI Team</p></div><div id="status" role="status" aria-live="polite"></div><div id="content"></div></main>
 <script nonce="${nonce}">${script}</script></body></html>`;
 
 export function accountPage(): Response {
@@ -1233,7 +1325,7 @@ export function accountPage(): Response {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
-      "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; frame-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+      "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src data:; connect-src 'self'; frame-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "no-referrer",

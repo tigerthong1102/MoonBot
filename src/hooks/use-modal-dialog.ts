@@ -18,7 +18,7 @@ function insideNestedDialog(target: EventTarget | null, dialog: HTMLElement): bo
 }
 
 /** The dialog element needs `tabIndex={-1}` so it can take focus when it has no field to start in. */
-export function useModalDialog(dialogRef: RefObject<HTMLElement | null>, onClose: () => void) {
+export function useModalDialog(dialogRef: RefObject<HTMLElement | null>, onClose: () => void, { cycleTab = false } = {}) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
@@ -42,6 +42,15 @@ export function useModalDialog(dialogRef: RefObject<HTMLElement | null>, onClose
       if (event.key !== "Tab") return;
       const controls = focusable();
       if (!controls.length) return event.preventDefault();
+      // WebKit may skip every button, so native Tab can leave the overlay before a boundary receives focus.
+      if (cycleTab && !event.ctrlKey && !event.metaKey && !imeComposing(event)) {
+        const index = controls.findIndex(element => element === document.activeElement);
+        const next = index < 0 ? (event.shiftKey ? controls.length - 1 : 0)
+          : (index + (event.shiftKey ? -1 : 1) + controls.length) % controls.length;
+        event.preventDefault();
+        controls[next]!.focus();
+        return;
+      }
       const first = controls[0]!;
       const last = controls[controls.length - 1]!;
       if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement) || document.activeElement === dialog)) {
@@ -57,5 +66,5 @@ export function useModalDialog(dialogRef: RefObject<HTMLElement | null>, onClose
       dialog.removeEventListener("keydown", onKey);
       previousFocus?.focus();
     };
-  }, [dialogRef]);
+  }, [dialogRef, cycleTab]);
 }

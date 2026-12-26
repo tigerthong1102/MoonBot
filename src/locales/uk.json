@@ -6367,6 +6367,7 @@
   "personalInbox.withdraw": "Відкликати запрошення, надіслане на цю електронну адресу",
   "personalInbox.you": "Ви",
   "personalInbox.yourEmail": "Ваша електронна пошта",
+  "friendInvite.menu": "Запросити друзів",
   "personalInbox.emailSubject": "Запрошення до чату на StartupBot",
   "personalInbox.emailIntro": "{sender} запрошує вас до чату в StartupBot.",
   "personalInbox.emailOpen": "Щоб переглянути запрошення, відкрийте {url} і підтвердьте цю електронну адресу протягом 7 днів.",

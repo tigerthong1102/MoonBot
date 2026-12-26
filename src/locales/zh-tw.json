@@ -14871,6 +14871,7 @@
   "personalInbox.withdraw": "撤回寄給此電子郵件地址的邀請",
   "personalInbox.you": "你",
   "personalInbox.yourEmail": "你的電子郵件",
+  "friendInvite.menu": "邀請好友",
   "personalInbox.emailSubject": "StartupBot 聊天邀請",
   "personalInbox.emailIntro": "{sender} 邀請您在StartupBot上對話。",
   "personalInbox.emailOpen": "打開 {url} 並在7天內驗證此電子信箱地址以查看您的邀請。",

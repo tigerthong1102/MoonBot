@@ -72,7 +72,7 @@ export class LocalVmWorld extends BaseWorld {
           throw new Error(`server exited (${child.signalCode ?? child.exitCode})`);
         }
         try {
-          const response = await fetch(base + "/api/health", { signal: AbortSignal.timeout(1_000) });
+          const response = await fetch(base + "/api/health", { headers: { connection: "close" }, signal: AbortSignal.timeout(1_000) });
           const body = response.ok ? await response.json() as { app?: string; pid?: number } : null;
           return body?.app === "openmausbot" && body.pid === child.pid;
         } catch {
@@ -149,7 +149,7 @@ export class LocalVmWorld extends BaseWorld {
       case "pollComputerGate": {
         const computer = this.computers.get(step.bot);
         if (computer === undefined) throw new Error("no captured computer for " + step.bot);
-        const response = await fetch(computer.url, { headers: { authorization: "Bearer " + computer.token } });
+        const response = await fetch(computer.url, { headers: { authorization: "Bearer " + computer.token, connection: "close" } });
         const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
         ctx.observations[step.saveAs] = { httpStatus: response.status, ...body };
         return "gate answered " + response.status + ": " + JSON.stringify(body);

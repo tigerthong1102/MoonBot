@@ -9401,6 +9401,7 @@
   "personalInbox.withdraw": "Отозвать приглашение для этого адреса электронной почты",
   "personalInbox.you": "Вы",
   "personalInbox.yourEmail": "Ваша электронная почта",
+  "friendInvite.menu": "Пригласить друзей",
   "personalInbox.emailSubject": "Приглашение в чат на StartupBot",
   "personalInbox.emailIntro": "Приглашение в чат на StartupBot от пользователя {sender}.",
   "personalInbox.emailOpen": "Откройте {url} и подтвердите этот адрес электронной почты в течение 7 дней, чтобы увидеть ваше приглашение.",

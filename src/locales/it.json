@@ -14796,6 +14796,7 @@
   "personalInbox.withdraw": "Ritira l’invito per questo indirizzo email",
   "personalInbox.you": "Tu",
   "personalInbox.yourEmail": "La tua email",
+  "friendInvite.menu": "Invita amici",
   "personalInbox.emailSubject": "Invito a una chat su StartupBot",
   "personalInbox.emailIntro": "{sender} ti ha invitato a chiacchierare su StartupBot.",
   "personalInbox.emailOpen": "Apri {url} e verifica questo indirizzo email entro 7 giorni per vedere il tuo invito.",

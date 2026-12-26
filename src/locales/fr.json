@@ -6098,6 +6098,7 @@
   "personalInbox.withdraw": "Retirer l’invitation envoyée à cette adresse e-mail",
   "personalInbox.you": "Vous",
   "personalInbox.yourEmail": "Votre adresse e-mail",
+  "friendInvite.menu": "Inviter des amis",
   "personalInbox.emailSubject": "Invitation à discuter sur StartupBot",
   "personalInbox.emailIntro": "{sender} vous invite à discuter sur StartupBot.",
   "personalInbox.emailOpen": "Ouvrez {url} et vérifiez cette adresse e-mail dans les 7 jours pour voir votre invitation.",

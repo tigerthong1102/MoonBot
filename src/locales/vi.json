@@ -15589,6 +15589,7 @@
   "personalInbox.withdraw": "Thu hồi lời mời tới email này",
   "personalInbox.you": "Bạn",
   "personalInbox.yourEmail": "Email của bạn",
+  "friendInvite.menu": "Mời bạn bè",
   "personalInbox.emailSubject": "Lời mời trò chuyện trên StartupBot",
   "personalInbox.emailIntro": "{sender} mời bạn trò chuyện trên StartupBot.",
   "personalInbox.emailOpen": "Mở {url} và xác minh địa chỉ email này trong vòng 7 ngày để xem lời mời.",

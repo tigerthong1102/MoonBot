@@ -5956,6 +5956,7 @@
   "personalInbox.withdraw": "इस ईमेल पते पर भेजा गया निमंत्रण वापस लें",
   "personalInbox.you": "आप",
   "personalInbox.yourEmail": "आपका ईमेल पता",
+  "friendInvite.menu": "दोस्तों को न्योता दें",
   "personalInbox.emailSubject": "StartupBot पर चैट का निमंत्रण",
   "personalInbox.emailIntro": "{sender} ने आपको StartupBot पर चैट करने के लिए आमंत्रित किया है।",
   "personalInbox.emailOpen": "अपना निमंत्रण देखने के लिए {url} खोलें और 7 दिनों के भीतर इस ईमेल पते की पुष्टि करें।",

@@ -14619,6 +14619,7 @@
   "personalInbox.withdraw": "このメールアドレスへの招待を取り消す",
   "personalInbox.you": "あなた",
   "personalInbox.yourEmail": "メールアドレス",
+  "friendInvite.menu": "友達を招待",
   "personalInbox.emailSubject": "StartupBotのチャットへの招待",
   "personalInbox.emailIntro": "{sender} があなたを StartupBot でのチャットに招待しました。",
   "personalInbox.emailOpen": "{url} を開き、7日以内にこのメールアドレスを認証して招待を確認してください。",

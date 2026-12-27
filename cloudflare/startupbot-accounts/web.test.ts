@@ -513,6 +513,24 @@ test("a locked invitation survives reload and sign-in navigation, never expirati
   }
 });
 
+test("My referrals in the account menu uses the app domain without account identifiers",async()=>{
+  const f=await fixture(path=>{
+    if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"me@example.test"}}};
+    if (path==="/api/auth/security") return {data:{hasPassword:true}};
+    throw Error("Unexpected request");
+  });
+  try {
+    const doc=f.window.document;
+    const report=()=>doc.querySelector<HTMLAnchorElement>("a.secondary")!;
+    assert.equal(report().textContent,labels.en.dashboard);
+    assert.equal(report().href,"https://app.startupbot.ai/referrals");
+    assert.equal(report().rel,"noreferrer");
+    await f.click("Tiếng Việt");
+    assert.equal(report().textContent,labels.vi.dashboard);
+    assert.equal(report().href,"https://app.startupbot.ai/referrals?lang=vi");
+  } finally { await f.close(); }
+});
+
 test("the personal report shows its own link, masked signups, plan and opt-out", async () => {
   const link = "https://app.startupbot.ai/K7N3Q8TX52";
   const f = await fixture((path, body) => {

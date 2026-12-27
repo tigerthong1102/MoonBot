@@ -125,7 +125,7 @@ async function exchange(account, sender, to, lang, code) {
 
 const reportingKey = randomBytes(32).toString("hex");
 const billingOrigin = "https://billing-fixture.startupbot.ai";
-let billingLedger;
+let billingLedger, privateAlias;
 let redirectReport = false;
 let reportCalls = 0;
 async function reportService(request) {
@@ -134,7 +134,9 @@ async function reportService(request) {
   assert.equal(request.method, "POST");
   checkReportKey(Object.fromEntries(request.headers),reportingKey);
   if (redirectReport) return Response.redirect("https://different.invalid/",302);
-  return Response.json(referralReport(billingLedger, await request.json(), Date.now(), reportingKey));
+  const response = referralReport(billingLedger, await request.json(), Date.now(), reportingKey);
+  if (response.leaders?.length) privateAlias = response.leaders[0].alias;
+  return Response.json(response);
 }
 
 let worker;
@@ -161,7 +163,8 @@ try {
   assert.equal(accepted.subject, "•••@example.test đã nhận lời mời tham gia StartupBot của bạn");
   for (const part of [accepted.html, accepted.text]) {
     assert.ok(!part.includes(bob));
-    assert.ok(part.includes("/account#referrals=vi"));
+    assert.ok(part.includes("https://app.startupbot.ai/referrals?lang=vi"));
+    assert.ok(!part.includes("/account#referrals"));
   }
   const s = periods(new Ledger(":memory:"), "sandbox");
   billingLedger = s;
@@ -232,7 +235,9 @@ try {
     assert.equal(renewed.rows[0].amountCents,380);
     assert.equal(renewed.totals.paid,1);
     const {leaders} = await readReport("leaders");
-    assert.match(leaders[0].alias,/^[A-F0-9]{8}$/);
+    assert.match(privateAlias,/^[A-F0-9]{8}$/);
+    assert.equal(leaders[0].alias,privateAlias.slice(-4));
+    assert.ok(!JSON.stringify(leaders).includes(privateAlias));
     assert.deepEqual(leaders,[{rank:1,alias:leaders[0].alias,
       mine:true,amount:renewed.amounts[380]}]);
     for (const secret of [ref, reverse, alice, bob, first.user.id, second.user.id]) assert.ok(!JSON.stringify(leaders).includes(secret));

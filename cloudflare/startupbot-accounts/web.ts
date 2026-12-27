@@ -228,6 +228,13 @@ input:focus {
   border: 1px solid color-mix(in srgb,var(--control-line) 68%,var(--line));
   color: var(--ink);
 }
+a.secondary {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+a.secondary:hover { background: var(--soft); }
 .actions {
   display: flex;
   gap: 8px;
@@ -991,7 +998,11 @@ function render() {
       el("h2", t("Account", "Tài khoản")),
       el("p", user?.email || "", "muted"),
     );
-    p.append(button(refCopy[referralLocale || lang][0],()=>go("referrals")));
+    const language=referralLocale || lang;
+    const report=el("a",refCopy[language][0],"secondary");
+    report.href="https://app.startupbot.ai/referrals"+(language==="en" ? "" : "?lang="+encodeURIComponent(language));
+    report.rel="noreferrer";
+    p.append(report);
     protection(p);
     if (!security.twoFactorEnabled && security.hasPassword)
       note(p, t("Add an authenticator to protect your account and save your recovery codes.",

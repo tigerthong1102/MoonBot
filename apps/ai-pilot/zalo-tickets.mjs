@@ -7,9 +7,12 @@ import {normalizeOrderText,quantity} from "../../shared/zalo-units.ts";
 function topic(text){
   const value=normalizeOrderText(text).replace(/[?!.,:;？]+/gu," ");
   if(/(?:^| )(khieu nai|doi tra|hoan tien|complaint|refund|return)(?: |$)/.test(value))return "support";
-  if(/(?:^| )(thanh toan|chuyen khoan|cong no|payment|paid|transfer)(?: |$)/.test(value))return "payment";
-  if(/(?:^| )(dat lich|lich hen|book|appointment|schedule)(?: |$)/.test(value))return "booking";
-  if(/(?:^| )(gia|bao gia|price|quote|pricing)(?: |$)/.test(value))return "price";
+  const price=/\b(?:gia|price|quote|pricing|quotation)\b/.test(value);
+  const booking=/\b(?:dat lich|lich hen|lich trong|hen (?:gap|tu van|vao|luc|ngay)|book|booking|appointment|schedule)\b/.test(value);
+  const money=booking||/\b(?:bao gia|hoi gia|xin gia|price|quote|pricing|quotation)\b/.test(value)?value.replace(/\b(?:chua (?:thanh toan|chuyen khoan)|(?:not|haven['’]t|hasn['’]t) paid)\b/g," "):value;
+  if(/\b(?:thanh toan|chuyen khoan|cong no|payment|paid|transfer)\b/.test(money))return "payment";
+  if(booking)return "booking";
+  if(price)return "price";
   return "message";
 }
 export function isAcknowledgement(text){
@@ -59,25 +62,54 @@ export function needsOwnerReply(store,row,customer,text,active){
     return /\b(?:cho ngoi|ghe em be|cho dau xe|cho de xe|wifi|nha ve sinh|parking|high chair|wheelchair)\b/.test(text) &&
       !/\d|\b(?:huy|doi|them|bot|bo|tra|giao|ck|thanh toan|chuyen|coc|di ung|cancel|change|paid|allergies)\b/.test(text);
   }
-  if(/[?？]/u.test(text) || /\b(?:cho hoi|minh hoi|xin hoi|tu van|co the|can ho tro|khieu nai|bao hanh|doi tra|dat lich|help|can you|can i|do you)\b/.test(text) ||
+  if(/[?？]/u.test(text) || /\b(?:cho hoi|minh hoi|xin hoi|tu van|co the|can ho tro|khieu nai|bao hanh|doi tra|dat lich|lich trong|hen tu van|appointment|help|can you|can i|do you)\b/.test(text) ||
      /\b(?:khong|duoc khong|co ko|ko|khong a|duoc ko|may gio|o dau|the nao|bao gio)[.! ]*$/.test(text) ||
      /^(?:how|when|is there|where|does|could you|what)\b/.test(text))return true;
   if(row.data.book.shop.products.some(p=>text.includes(normalizeOrderText(p.name))))return false;
   const item=store.inbox.find(row,customer);
   return !!item && item.state!=="closed" && !/^(?:ok|cam on|da|vang|thanks|thank you)[.! ]*$/.test(text);
 }
+function bookingReply(text,en){
+  const day=/\b(?:hom nay|mai|ngay kia|thu (?:hai|ba|tu|nam|sau|bay|[2-7])|chu nhat|ngay \d{1,2}|today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?)\b/.test(text);
+  const time=/\b(?:[01]?\d|2[0-3])(?:\s*(?:gio|h)(?:\s*[0-5]?\d)?|:[0-5]\d|\s*(?:am|pm))\b|\b(?:noon|midnight)\b/.test(text);
+  if(day&&time)return en?"The owner will check availability. Your appointment is not confirmed yet.":
+    "Chủ cửa hàng sẽ kiểm tra khung giờ bạn hỏi. Lịch hẹn này chưa được xác nhận.";
+  if(day)return en?"What time would suit you? The owner will confirm availability.":"Bạn muốn hẹn lúc mấy giờ? Chủ cửa hàng sẽ kiểm tra lịch.";
+  if(time)return en?"Which date would suit you? The owner will confirm availability.":"Bạn muốn hẹn vào ngày nào? Chủ cửa hàng sẽ kiểm tra lịch.";
+  return en?"What date and time would suit you? The owner will confirm availability.":"Bạn muốn hẹn vào ngày và giờ nào? Chủ cửa hàng sẽ kiểm tra lịch.";
+}
+
+function priceReply(text,en,raw){
+  const detail=text.replace(/\b(?:xin|cho|minh|em|toi|anh|chi|shop|bao|hoi|gia|giup|voi|nhe|a|duoc|khong|co|the|nao|nhieu|may|tien|can|i|get|have|please|send|me|price|quote|pricing|quotation|for|how|much|is|it|you|give)\b/g," ").replace(/[^a-z0-9]+/g," ").trim();
+  if(!detail)return en?"Which product or service and quantity do you need? The owner will confirm the price.":
+    "Bạn cần báo giá sản phẩm hay dịch vụ nào, số lượng bao nhiêu? Chủ cửa hàng sẽ xác nhận giá với bạn.";
+  const count=/\d|\b(?:mot|hai|ba|bon|sau|bay|tam|chin|muoi|tram|one|two|three|four|five|six|seven|eight|nine|ten|dozen)\b/.test(text)||/(?:^|\s)năm\s/iu.test(raw);
+  if(!count)
+    return en?"What quantity do you need? The owner will confirm the price.":"Bạn cần số lượng bao nhiêu? Chủ cửa hàng sẽ xác nhận giá với bạn.";
+  return en?"The owner will review your request and send a quote. This is not an order confirmation.":
+    "Chủ cửa hàng sẽ kiểm tra yêu cầu và gửi báo giá cho bạn. Đây chưa phải là xác nhận đơn hàng.";
+}
+
+function acknowledgement(category,raw,en){
+  const text=normalizeOrderText(raw);
+  if(category==="booking")return bookingReply(text,en);
+  if(category==="price")return priceReply(text,en,raw);
+  if(category==="capacity")return en?"This shift is full. Your order has not been confirmed. The shop will review your request.":
+    "Ca này đã đủ đơn. Cửa hàng chưa xác nhận đơn mới của bạn. Vui lòng chờ cửa hàng phản hồi.";
+  if(category==="payment")return en?"Your payment question is with the owner. Receipt of funds has not been confirmed.":
+    "Ken đã chuyển yêu cầu thanh toán để chủ cửa hàng kiểm tra. Tin nhắn này chưa xác nhận tiền về.";
+  if(category==="support")return en?"I have flagged your request for review. Please share the order reference if available.":
+    "Ken đã chuyển yêu cầu để chủ cửa hàng kiểm tra. Nếu có mã đơn, bạn gửi thêm mã giúp mình nhé.";
+  return en?"I’m Ken, the automated assistant. I’ve received your message for the owner.":"Mình là Ken, trợ lý tự động. Mình đã nhận tin và chuyển cho chủ cửa hàng.";
+}
+
 export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=false}={}){
   const item=store.inbox.find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[]};
   const category=overflow?"capacity":topic(text),previous=item.updated;
-  const english=englishRequest(text);
-  const message=english?
-    {support:"I have flagged your request for review. Please share the order reference if available.",payment:"Your payment question is with the owner. Receipt of funds has not been confirmed.",booking:"What date and time would suit you? The owner will confirm availability.",price:"Which product or service and quantity do you need? The owner will confirm the price.",message:"I’m Ken, the automated assistant. I’ve received your message for the owner."}:
-    {support:"Ken đã chuyển yêu cầu để chủ cửa hàng kiểm tra. Nếu có mã đơn, bạn gửi thêm mã giúp mình nhé.",payment:"Ken đã chuyển yêu cầu thanh toán để chủ cửa hàng kiểm tra. Tin nhắn này chưa xác nhận tiền về.",booking:"Bạn muốn hẹn vào ngày và giờ nào? Chủ cửa hàng sẽ xác nhận lịch với bạn.",price:"Bạn cần báo giá sản phẩm hay dịch vụ nào, số lượng bao nhiêu? Chủ cửa hàng sẽ xác nhận giá với bạn.",message:"Mình là Ken, trợ lý tự động. Mình đã nhận tin và chuyển cho chủ cửa hàng."};
+  const english=englishRequest(text)||/^(?:quote|quotation|pricing|book a|schedule a)\b/i.test(text.trim());
   item.messages.push({from:"customer",text,at:e.timestamp});
   if(automatic&&(!previous||now-previous>=60000||item.state==="closed"||item.topic!==category)){
-    const reply=overflow?(english
-      ?"This shift is full. Your order has not been confirmed. The shop will review your request."
-      :"Ca này đã đủ đơn. Cửa hàng chưa xác nhận đơn mới của bạn. Vui lòng chờ cửa hàng phản hồi."):message[category];
+    const reply=acknowledgement(category,text,english);
     store.enqueue(row,item.id,"customer",e.conversationId,reply,undefined,english,contactDeadline(row,customer));
     item.messages.push({from:"ken",text:reply,at:now});
   }

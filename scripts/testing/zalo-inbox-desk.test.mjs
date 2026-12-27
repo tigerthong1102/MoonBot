@@ -147,3 +147,38 @@ it.each([true,"manual"])("flags a full shift in the owner inbox and respects aut
   expect(ticket).toBeUndefined();
   expect(store.enqueue).toHaveBeenCalledTimes(mode===true?5:0);
 });
+
+it("uses details the customer already supplied without inventing a price, booking or payment",async()=>{
+  const {command,bot,hook,event}=await open();
+  const cases=[
+    ["Mình hỏi báo giá in 35 áo đồng phục, 20 áo M và 15 áo L. Cho mình hỏi giá và thời gian làm, chưa đặt hàng, chưa thanh toán.","price",/chủ cửa hàng.*báo giá/i],
+    ["Mình muốn hẹn tư vấn thiết kế vào 14 giờ ngày 30/12/2026. Mình chỉ hỏi xem có lịch trống không, chưa chốt nhé.","booking",/kiểm tra.*lịch.*chưa.*xác nhận/i],
+    ["Báo giá năm bộ đồng phục","price",/chủ cửa hàng.*báo giá/i],
+    ["Quote for 40 boxes","price",/^\[Automated\].*quote/i],
+    ["Xin báo giá áo thun","price",/số lượng/i],
+    ["Báo giá giúp mình","price",/sản phẩm.*số lượng/i],
+    ["Tôi muốn đặt lịch cắt tóc lúc 9h30","booking",/ngày nào/i],
+    ["Mai còn lịch trống không?","booking",/mấy giờ/i],
+    ["Tôi đã chuyển khoản rồi, xin báo giá thêm 2 bộ","payment",/chưa xác nhận tiền/i],
+    ["Can I get a quote for 25 shirts? I haven't paid yet.","price",/^\[Automated\].*owner.*quote/i],
+    ["Can I book a consultation tomorrow at 3 pm?","booking",/^\[Automated\].*availability.*not confirmed/i],
+    ["Is there an appointment on Friday?","booking",/What time/],
+    ["Please book a table at 18:45","booking",/Which date/],
+    ["Can you quote for printed menus?","price",/quantity/i],
+  ];
+  for(const [i,[input,category,expected]] of cases.entries()){
+    const who="case"+i;
+    expect((await hook(event(who,input))).status).toBe(200);
+    await vi.waitFor(()=>expect(bot.sent.some(m=>m.chat_id==="room-"+who)).toBe(true));
+    const reply=bot.sent.find(m=>m.chat_id==="room-"+who).text;
+    const {tickets}=await command("sync");
+    const item=tickets.find(t=>t.messages.some(m=>m.text===input));
+    expect.soft(item?.topic,input).toBe(category);
+    expect.soft(reply,input).toMatch(expected);
+    if(i<2)expect.soft(reply).not.toMatch(/số lượng|ngày nào|mấy giờ|đã xác nhận|₫/i);
+  }
+  expect(bot.sent).toHaveLength(cases.length);
+  expect((await command("sync")).orders).toHaveLength(0);
+  expect((await command("report",{period:"all"})).totals.received).toBe(0);
+  expect(fixture.f.generations).toHaveLength(0);
+});

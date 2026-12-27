@@ -39,6 +39,13 @@ export const highlightStyles = `
 .ref-card p:empty { display:none }
 .ref-card footer { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px }
 .ref-card footer button { flex:1 1 120px; max-width:100%; overflow-wrap:anywhere }
+@media (max-height:680px) {
+  .ref-card { padding:12px; max-height:96dvh }
+  .ref-card header { min-height:44px; margin:0 0 8px }
+  .ref-card canvas { max-width:42dvh; margin-inline:auto }
+  .ref-card p { line-height:1.42; font-size:.875rem; margin:8px 0 }
+  .ref-card footer { margin-top:8px }
+}
 `;
 
 export const referralHighlights = String.raw`

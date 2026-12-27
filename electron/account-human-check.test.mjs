@@ -1,10 +1,11 @@
 import { EventEmitter } from "node:events";
 import { afterEach, expect, it, vi } from "vitest";
-import { humanCheck } from "./account-human-check.mjs";
+import { humanCheck, macAccountCheck } from "./account-human-check.mjs";
 import { accountIssuer } from "./account-sign-in.mjs";
 
 const windows = vi.hoisted(() => []);
 vi.mock("electron", () => ({
+  app: {isPackaged:false},
   BrowserWindow: class extends EventEmitter {
     constructor(options) {
       super();
@@ -87,4 +88,59 @@ it("closes a stalled background check after 25 seconds", async () => {
     await failed;
     expect(child.closed).toBe(true);
   } finally { vi.useRealTimers(); }
+});
+
+const launch = vi.hoisted(() => vi.fn());
+vi.mock("node:child_process", () => ({ spawn: launch }));
+
+function macFixture() {
+  const parent = Object.assign(new EventEmitter(), { isDestroyed: () => false });
+  const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), kill: vi.fn() });
+  const controller = new AbortController();
+  launch.mockReturnValueOnce(child);
+  const descriptor = Object.getOwnPropertyDescriptor(process, "resourcesPath");
+  Object.defineProperty(process, "resourcesPath", { value: "/Example.app/Contents/Resources", configurable: true });
+  try {
+    const result = macAccountCheck(parent, controller.signal);
+    return { parent, child, controller, result };
+  } finally {
+    if (descriptor) Object.defineProperty(process, "resourcesPath", descriptor);
+    else delete process.resourcesPath;
+  }
+}
+
+it("accepts only a complete native response from the bundled Mac helper", async () => {
+  const { result, child, parent } = macFixture();
+  const [binary, args, options] = launch.mock.calls.at(-1);
+  expect(binary.replaceAll("\\", "/")).toBe("/Example.app/Contents/Helpers/StartupBotAccountCheck");
+  expect(args).toEqual([]);
+  expect(options.stdio).toEqual(["ignore", "pipe", "ignore"]);
+  expect(Object.keys(options.env).sort()).toEqual(["HOME", "PATH", "TMPDIR"]);
+  expect(options.timeout).toBe(28000);
+  child.stdout.emit("data", Buffer.from("test"));
+  child.stdout.emit("data", Buffer.from("-only"));
+  child.emit("close", 0);
+  expect(await result).toBe("test-only");
+  expect(parent.listenerCount("closed")).toBe(0);
+});
+
+it.each(["", "bad\n", "two words", "a".repeat(2049), "界"])("rejects invalid macOS output %#", async value => {
+  const { child, result } = macFixture();
+  child.stdout.emit("data", Buffer.from(value));
+  child.emit("close", 0);
+  await expect(result).rejects.toThrow("verification");
+});
+
+it.each(["cancel", "closed", "error", "nonzero", "timeout"])("discards a late Mac check on %s", async reason => {
+  const { child, result, parent, controller } = macFixture();
+  child.stdout.emit("data", Buffer.from("not-a-result"));
+  if (reason === "cancel") controller.abort();
+  if (reason === "closed") parent.emit("closed");
+  if (reason === "error") child.emit("error", Error("untrusted output"));
+  if (reason === "nonzero") child.emit("close", 1);
+  if (reason === "timeout") child.emit("close", null, "SIGTERM");
+  child.emit("close", 0);
+  await expect(result).rejects.toThrow(/^verification$/);
+  if (reason === "closed" || reason === "cancel") expect(child.kill).toHaveBeenCalledOnce();
+  expect(parent.listenerCount("closed")).toBe(0);
 });

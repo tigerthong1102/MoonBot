@@ -1,5 +1,5 @@
 // Modified for StartupBot.
-import { chmod, lstat, readFile, readdir } from "node:fs/promises";
+import { chmod, mkdir, lstat, readFile, readdir } from "node:fs/promises";
 import { stageWindowsTeamHelper } from "./package-windows-team-helper.mjs";
 import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";
 import { extractFile, listPackage } from "@electron/asar";
@@ -161,6 +161,17 @@ export default async function afterPack(context) {
   await validateDuckdb(resources, context.electronPlatformName, arch, Boolean(context.packager));
 
   if (context.packager && context.electronPlatformName === "darwin") {
+    const target = { x64: "x86_64", arm64: "arm64" }[arch];
+    if (!target) throw new Error("Unsupported Mac account helper architecture");
+    const helpers = path.join(resources, "..", "Helpers");
+    await mkdir(helpers, { recursive: true });
+    await requireRealDirectory(helpers);
+    const binary = path.join(helpers, "StartupBotAccountCheck");
+    const compile = spawnSync("/usr/bin/xcrun", ["swiftc", "-swift-version", "6", "-warnings-as-errors", "-O", "-target",
+      target + "-apple-macos12.0", path.join(root, "scripts/StartupBotAccountCheck.swift"), "-o", binary],
+      { stdio: "inherit", timeout: 120_000 });
+    if (compile.status !== 0) throw compile.error ?? new Error("Mac account helper compilation failed");
+    await requireRegularFile(binary, 0o755);
     for (const file of ["Electron-LICENSE", "Electron-LICENSES.chromium.html"]) {
       await requireRegularFile(path.join(resources, "licenses", file), 0o644);
     }

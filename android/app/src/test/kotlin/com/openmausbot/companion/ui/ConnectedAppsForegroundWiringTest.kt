@@ -21,10 +21,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsDisplayed
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.core.ConnectorCard
 import com.openmausbot.companion.core.Frame
 import com.openmausbot.companion.core.StreamFrame
 import kotlinx.coroutines.awaitCancellation
@@ -339,9 +341,78 @@ class ConnectedAppsForegroundWiringTest {
         compose.waitForIdle()
         compose.onNodeWithText(compose.activity.getString(R.string.mobile_connect_computer_only)).assertIsDisplayed()
         compose.onNodeWithText("Google Calendar").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("Zalo")
+        compose.onNodeWithTag("shop-open-zalo").assertIsDisplayed().performClick()
+        val guide = compose.onNodeWithTag("zalo-token-guide")
+        val firstStep = compose.onNodeWithText("Zalo Bot Manager", substring = true)
+        firstStep.assertDoesNotExist()
+        guide.assertIsDisplayed().performClick()
+        firstStep.assertExists()
+        compose.onNodeWithText("Bot Token", substring = true).assertExists()
+        guide.performClick()
+        firstStep.assertDoesNotExist()
+        assertEquals(0, asked("/api/connections/zalo"))
+        compose.onNodeWithTag("zalo-close").assertIsDisplayed().performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("POS")
+        compose.onNodeWithTag("shop-open-pos").assertIsDisplayed()
+        compose.onNodeWithText("Slack").assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.mobile_connect_computer_only)).assertDoesNotExist()
         assertEquals(0, asked("/api/connectors/catalog"))
         assertEquals(0, asked("/api/connectors/connected"))
         assertEquals(false, scene.session.pairingRequested.value)
+    }
+
+    @Test
+    fun retailSearchSupportsVietnameseWithOrWithoutAccentsAndKeepsZaloFirst() {
+        assertEquals(listOf("zalo", "printer", "pos", "kiotviet", "sapo"), shopShortcuts("", true).map { it.first })
+        assertEquals("Máy in (Thử nghiệm)", shopShortcuts("may in", true).single().second)
+        assertEquals("printer", shopShortcuts("MÁY IN", true).single().first)
+        assertEquals("Printer (Beta)", shopShortcuts("printer", false).single().second)
+        assertEquals("kiotviet", shopShortcuts("kiotviet retail", true).single().first)
+        assertEquals("sapo", shopShortcuts("sapo web", false).single().first)
+        assertEquals(true, shopShortcuts("Google Sheets", true).isEmpty())
+    }
+
+    @Test
+    fun posKeepsNamedAndDescribedRegistersWithoutMatchingPost() {
+        val cards = listOf(
+            ConnectorCard("cashier", "Quầy A", "POS receipts"),
+            ConnectorCard("square", "Square POS", "Receipts"),
+            ConnectorCard("slack", "Slack", "Post updates"),
+        )
+        fun results(query: String, exactShop: Boolean) =
+            MobileConnectorDirectory.grouped(cards, emptyList(), query, emptyMap(), exactShop)
+                .values.flatten().map { it.slug }.toSet()
+        assertEquals(setOf("cashier", "square"), results("PoS", true))
+        assertEquals(setOf("slack"), results("Post", false))
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "vi-w390dp-h844dp")
+    fun printerSearchDoesNotHideAnUnavailableAccountStore() {
+        connected = emptyInventory.replace("ok", "unavailable")
+        val scene = WiringScene(connection = requireNotNull(Connection.parse(server.url("/").toString()))) {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false)))
+                awaitCancellation()
+            }
+        }
+        val owner = ResumableOwner()
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment, LocalLifecycleOwner provides owner) {
+                CompanionTheme(darkTheme = false) { ConnectedAppsScreen(onBack = {}) }
+            }
+        }
+        try {
+            compose.runOnIdle { scene.session.connect() }
+            val label = compose.activity.getString(R.string.ui_accounts_could_not_be_re_checked)
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasSetTextAction()).performTextInput("may in")
+            compose.onNodeWithTag("shop-open-printer").assertIsDisplayed()
+            compose.onNodeWithText(label).assertIsDisplayed()
+        } finally {
+            compose.runOnUiThread { scene.session.disconnect() }
+        }
     }
 
     private fun asked(path: String): Int = hits[path]?.get() ?: 0

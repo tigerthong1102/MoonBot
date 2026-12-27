@@ -29,7 +29,7 @@ export function zaloAssets(): Plugin {
     },
     configureServer(server) {
       server.middlewares.use("/zalo", (req,res,next) => {
-        const file = req.url?.slice(1) ?? "";
+        const file = req.url?.slice(1).split("?", 1)[0] ?? "";
         if (req.method !== "GET" || !/^[a-z2.-]+$/.test(file)) return next();
         const source = shopAssets().get(file);
         if (!source) return next();

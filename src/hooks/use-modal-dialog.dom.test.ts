@@ -50,6 +50,43 @@ describe("modal dialog focus trap", () => {
   });
 });
 
+function Disclosures() {
+  const ref = useRef<HTMLDivElement>(null);
+  useModalDialog(ref, () => {}, { cycleTab: true });
+  return createElement("div", { ref, role: "dialog", tabIndex: -1 },
+    createElement("button", { type: "button" }, "Start"),
+    createElement("details", null,
+      createElement("summary", null, "Reprint"),
+      createElement("button", { type: "button" }, "Replace"),
+      createElement("details", null,
+        createElement("summary", null, "Pair cashier"),
+        createElement("button", { type: "button" }, "Pair")),
+    ),
+    createElement("button", { type: "button" }, "Finish"),
+  );
+}
+
+it("cycles through visible disclosures and enters their controls only after expansion", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  flushSync(() => root!.render(createElement(Disclosures)));
+  const [outer, inner] = document.querySelectorAll("details");
+  const [first, second] = document.querySelectorAll("summary");
+  named("Start").focus();
+  tab(); expect(document.activeElement).toBe(first);
+  tab(); expect(document.activeElement).toBe(named("Finish"));
+  tab(true); expect(document.activeElement).toBe(first);
+  outer!.open = true;
+  tab(); expect(document.activeElement).toBe(named("Replace"));
+  tab(); expect(document.activeElement).toBe(second);
+  tab(); expect(document.activeElement).toBe(named("Finish"));
+  inner!.open = true;
+  tab(true); expect(document.activeElement).toBe(named("Pair"));
+  outer!.open = false;
+  named("Finish").focus();
+  tab(true); expect(document.activeElement).toBe(first);
+});
+
 describe("modal dialog Escape", () => {
   it("leaves Escape to a control whose menu is open, and closes the dialog otherwise", () => {
     let closed = 0;

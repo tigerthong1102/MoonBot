@@ -1,3 +1,4 @@
+import {businessRequest} from "../../business-api/service.mjs";
 import {DurableObject,WorkerEntrypoint} from "cloudflare:workers";
 import {Buffer} from "node:buffer";
 import {pathMatch,read,reply,storeFor} from "./store.mjs";
@@ -70,7 +71,7 @@ export class Shop extends DurableObject{
     const env=this.env;
     const key=Buffer.from(tag(env,"store",tenant),"hex").toString("base64");
     const options={
-      limit:Number(env.BOT_DAILY_LIMIT),defaultLimit:Number(env.BOT_DEFAULT_LIMIT||env.BOT_DAILY_LIMIT),
+      allowPlan:env.BOT_ALLOW_PLAN==="1",limit:Number(env.BOT_DAILY_LIMIT),defaultLimit:Number(env.BOT_DEFAULT_LIMIT||env.BOT_DAILY_LIMIT),
       parallel:Number(env.BOT_PARALLEL||1),rate:Number(env.BOT_PER_SECOND||1),
       bind:async(bot,endpoint,secret)=>{
         const ok=await directory(env).bind(tag(env,"bot",bot),tenant,tag(env,"path",endpoint),tag(env,"proof",endpoint,secret));
@@ -87,23 +88,29 @@ export class Shop extends DurableObject{
     return this.service;
   }
   provider(){return fetch;}
-  async action(tenant,session,body,account){
+  async action(tenant,session,body,account,business=false){
     if(typeof session!=="string"||!session||!body||typeof body!=="object")return reply(400);
     if(!account || tag(this.env,"owner",account)!==tenant)return reply(403);
     this.validate(tenant);
     const kv=this.ctx.storage.kv;
     if(kv.get("retired"))return reply(403);
+    if(business && body.action==="list" && body.version===1 && !kv.get("issuer"))
+      return reply(200,{links:[],sources:[]});
     // Even a first report or template can create durable data before bot enrollment.
     const valid=kv.get("issuer")?await this.active(tenant):await this.env.OWNER_STATUS.enroll(account);
     if(valid!==true || kv.get("retired"))return reply(403);
     const store=this.start(tenant);
     if(!kv.get("issuer"))kv.put("issuer",seal(this.key(tenant),tenant,account));
     if(!this.ctx.storage.kv.get("scope"))this.ctx.storage.kv.put("scope",tenant);
+    if(business){
+      const key=Buffer.from(tag(this.env,"retail",tenant),"hex");
+      return businessRequest({kv,key,authorize:()=>this.active(tenant),fetcher:this.provider(),command:b=>store.command(session,b)},body);
+    }
     return store.command(session,body);
   }
-  async webhook(tenant,req){
+  async webhook(tenant,req,receivedAt=Date.now()){
     if(!await this.active(tenant))return reply(403);
-    return this.start(tenant).fetch(req);
+    return this.start(tenant).fetch(req,receivedAt);
   }
   async alarm(){
     const tenant=this.ctx.storage.kv.get("scope");
@@ -116,12 +123,17 @@ export class ZaloAccounts extends WorkerEntrypoint {
     const tenant=tag(this.env,"owner",account);
     return this.env.SHOPS.getByName(tenant).retire(tenant);
   }
+  async business(account,session,body,email){
+    try{return await shopCommand(this.env,account,session,body,email,true);}
+    catch{return unavailable();}
+  }
   async command(account,session,body,email){
     try{return await shopCommand(this.env,account,session,body,email);}
     catch{return unavailable();}
   }
 }
 export async function route(req,env){
+  const receivedAt=Date.now();
   const url=new URL(req.url),path=url.pathname;
   if(url.origin!==env.ORIGIN||url.search||!env.STORE_KEY||Buffer.from(env.STORE_KEY,"base64").length!==32)return reply(404);
   try{
@@ -146,7 +158,7 @@ export async function route(req,env){
           const tenant=await directory(env).resolve(pathId,proof);
           if(!tenant)return reply(403);
           const copy=new Request(req.url,{method:"POST",headers:{"content-type":"application/json","x-bot-api-secret-token":secret},body});
-          const result=await env.SHOPS.getByName(tenant).webhook(tenant,copy);
+          const result=await env.SHOPS.getByName(tenant).webhook(tenant,copy,receivedAt);
           if(result.status!==503||attempt===2)return result;
           await result.body?.cancel();
         }catch(error){

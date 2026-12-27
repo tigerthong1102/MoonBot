@@ -82,6 +82,7 @@ async function smoke() {
     await check("December PDF opened by command",async()=>urls.length===2 && await ready());
     assert.equal(urls[1],origin+"/mobile#zalo-books-2025-12-export-pdf");
     const {thread}=await activate();
+    const selectedBefore=(await phone("bots")).bots.map(b=>[b.id,b.threadId]);
     const draft="Bản nháp riêng đang viết";
     await js("const field=document.querySelector('#prompt');field.value="+JSON.stringify(draft)+";field.dispatchEvent(new Event('input'));field.focus();field.setSelectionRange(4,8)");
     const before=await js("((field)=>[document.activeElement.id,field.value,field.selectionStart,field.selectionEnd])(document.querySelector('#prompt'))");
@@ -99,6 +100,7 @@ async function smoke() {
     assert.ok(await js("document.querySelector('#prompt').disabled && document.querySelector('#send').disabled"));
     assert.equal((await hook(event("buyer","12 Lê Lợi, Quận 1"))).status,200);
     await check("Live desktop quote matches phone and web",()=>shows("105.000 ₫"));
+    assert.deepEqual((await phone("bots")).bots.map(b=>[b.id,b.threadId]),selectedBefore,"reading the shop must leave the selected chat unchanged");
     const native=await phoneShop(),web=await command("sync");
     assert.equal(native.orders[0].total,105000);
     assert.ok(!await shows("Lê Lợi"),"the activity log must not copy the delivery address");

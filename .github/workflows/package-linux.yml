@@ -190,7 +190,7 @@ jobs:
     if: inputs.desktop && (inputs.desktop_os == 'all' || inputs.desktop_os == 'macos')
     name: StartupBot macOS internal DMGs
     runs-on: ${{ inputs.macos_runner || 'macos-26-intel' }}
-    timeout-minutes: 100
+    timeout-minutes: ${{ inputs.macos_runner == 'macos-26' && 100 || 130 }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       NODE_OPTIONS: --max-old-space-size=4096

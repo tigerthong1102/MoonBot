@@ -1,3 +1,4 @@
+import {historyPanel} from "./zalo-inventory-ui.js";
 import {shopLabel,periodLabel,shopText as tr} from "./zalo-language.js";
 import { actionIcon,shareText,reportText } from "./zalo-share-ui.js";
 const money=x=>x.toLocaleString(tr("vi-VN","en-US"))+" ₫";
@@ -142,12 +143,21 @@ export function drawStatement(root,r,request,files,query="") {
       select(requested>r.today.slice(0,7)?r.today.slice(0,7):requested,r.book);
     });
   }else if (mode!=="all") {
-    const input=add(add(filters,"label",tr("Chọn kỳ","Select period")),"input");
+    const label=add(filters,"label",tr("Chọn kỳ","Select period"));
+    const control=mode==="day"?add(label,"span",undefined,"zalo-day"):label;
+    const input=add(control,"input");
     input.type=mode==="day"?"date":"number";
     input.setAttribute("aria-label",tr("Chọn kỳ báo cáo","Reporting period"));
     input.max=r.today.slice(0,r.period.length);input.min="2000-01-01".slice(0,r.period.length);
     input.value=r.period;input.required=true;
     if(mode==="year") input.inputMode="numeric";
+    else{
+      // A touch device can render the native date in a different language from the app.
+      const display=add(control,"span");
+      display.setAttribute("aria-hidden","true");
+      const show=()=>{display.textContent=tr(input.value.split("-").reverse().join("/"),input.value);};
+      input.oninput=show;show();
+    }
     input.onchange=()=>{if(input.reportValidity() && input.value!==r.period) select(input.value,r.book);};
   }
   choice(filters,tr("Cửa hàng","Shop"),[["",tr("Tất cả cửa hàng","All shops")],...r.sources.map(a=>[a.book,a.name+" · "+shopLabel(a.slot)+" · "+a.book.slice(0,6)])],r.book || "",id=>select(r.period,id || undefined));
@@ -176,6 +186,38 @@ export function drawStatement(root,r,request,files,query="") {
     add(side,"h3",tr("Đơn cần xử lý sau khi ngắt Zalo","Outstanding orders after disconnecting Zalo"));
     for(const a of r.accounts) for(const o of a.offline || []) offlineCard(side,r,a,o,request);
   }
+  for(const a of r.accounts)if(a.handoffs?.length){
+    const audit=add(side,"details");
+    add(audit,"summary",tr("Bàn giao tại quầy · ","Counter handoffs · ")+a.name);
+    const states={submitted:tr("Đã gửi","Submitted"),checked:tr("Đã kiểm tra","Checked"),queued:tr("Đã xếp hàng","Queued"),
+      missed:tr("Chưa in","Not printed"),skipped:tr("Đã bỏ qua","Skipped"),changed:tr("Đơn đã thay đổi","Order changed")};
+    for(const h of a.handoffs){
+      const parts=[h.id,h.time];
+      if(h.printState)parts.push(tr("In phiếu","Print")+" · "+(states[h.printState]??tr("Cần kiểm tra","Check printer")));
+      if(h.transfer)parts.push((h.transfer.provider==="sapo"?"Sapo Web":"KiotViet")+" · "+(states[h.transfer.state]??tr("Cần kiểm tra","Check destination"))+
+        (h.transfer.remote?" #"+h.transfer.remote:""));
+      if(h.transfer?.destination)parts.push(h.transfer.destination.store+(h.transfer.provider==="kiotviet"?" / "+h.transfer.destination.name+" #"+h.transfer.destination.branch:""));
+      add(audit,"p",parts.join(" · "));
+      if((a.offlineHandoffs || h.closed) && !h.historical){
+        const check=(state,resolution,label)=>{
+          if(!["claimed","changed","unknown","missed"].includes(state))return;
+          button(audit,label+" · "+h.id,()=>request("reconcileOffline",{book:a.book,filter:r.book,period:r.period,
+            id:h.id,version:h.version,consent:true,resolution}));
+        };
+        check(h.printState,"checkPrint",tr("Đã kiểm tra bản in","Print checked"));
+        check(h.transfer?.state,"checkTransfer",tr("Đã đối chiếu đơn và kho bên nhận","Destination order and stock checked"));
+      }
+    }
+    if(a.handoffBefore){
+      audit.open=true;
+      button(audit,tr("Xem mới nhất","Show latest"),()=>request("statement",{period:r.period,book:a.book}));
+    }
+    if(a.olderHandoffs)button(audit,tr("Xem bàn giao cũ hơn","Show older handoffs"),()=>request("statement",{
+      period:r.period,book:a.book,handoffBefore:a.olderHandoffs}));
+  }
+  if(r.stockHistory)historyPanel(side,r.stockHistory,inventoryBefore=>request("statement",{period:r.period,book:r.book,inventoryBefore}),{
+    node:add,button,group(parent,title){const box=add(parent,"details");add(box,"summary",title);return box;}
+  });
   add(side,"h3",tr("Đơn còn phải thu","Unpaid orders"));
   const bills=r.accounts.flatMap(a=>a.orders.map(o=>({a,o}))).sort((x,y)=>y.o.age-x.o.age);
   if (!bills.length) add(side,"p",tr("Không có đơn nợ cuối kỳ.","No outstanding balance at period end."));

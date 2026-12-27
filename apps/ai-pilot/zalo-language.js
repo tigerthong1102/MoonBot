@@ -36,6 +36,7 @@ export function periodLabel(r){
 
 // Presentation only. Use the original slot in API calls and XML identifiers.
 export function shopLabel(slot,translate=t){
+  if(/^shop(?:[2-9]|[1-9]\d+)$/.test(slot))return translate("Cửa hàng ","Shop ")+slot.slice(4);
   if(slot==="main")return translate("Cửa hàng chính","Main shop");
   if(slot==="self")return translate("Của tôi","My shop");
   return slot;

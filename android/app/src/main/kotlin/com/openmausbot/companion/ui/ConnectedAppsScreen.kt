@@ -230,8 +230,13 @@ private fun ScopedConnectDirectory(
 
     val labels = mutableMapOf<String, String>()
     for ((name, resource) in MobileConnectorDirectory.categories) labels[name] = stringResource(resource)
-    val groups = remember(catalog, featured, query, labels) {
-        MobileConnectorDirectory.grouped(catalog?.cards ?: featured, featured, query, labels)
+    val vi = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "vi"
+    var showZalo by remember { mutableStateOf(false) }
+    if (showZalo) ZaloSheet(session, apiEpoch?.takeIf { mobile }, vi) { showZalo = false }
+    val shops = remember(query, vi) { shopShortcuts(query, vi) }
+    val groups = remember(catalog, featured, query, labels, shops) {
+        val exactShop = shops.any { it.first.equals(query.trim(), ignoreCase = true) }
+        MobileConnectorDirectory.grouped(catalog?.cards ?: featured, featured, query, labels, exactShop)
     }
     val known = bound != null && bound == session.workspaceResourceScope &&
         ConnectedAppsPolicy.canAuthorize(inventory, catalog, refreshing)
@@ -241,6 +246,7 @@ private fun ScopedConnectDirectory(
         android.content.res.Resources.getSystem().configuration.locales[0]?.country,
     )
     val sections = MobileConnectorDirectory.sectionOrder(groups.keys, api != null && accountingFirst)
+    val shopsFirst = accountingFirst || vi || query.isNotBlank() || sections.isEmpty()
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val list = rememberLazyListState()
@@ -294,12 +300,17 @@ private fun ScopedConnectDirectory(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = CompanionSpacing.row, vertical = CompanionSpacing.small),
             ) {
+                if (inventory.credentialStoreUnreadable) {
+                    item(key = "account-warning") {
+                        CredentialStoreWarning(hasLastKnownInventory = inventory.statuses != null)
+                    }
+                }
+                if (shopsFirst) shopRows(shops) { showZalo = true }
                 item(key = "notice") {
-                    if (api != null && groups.isEmpty()) return@item
+                    if (inventory.credentialStoreUnreadable || ((api != null || shops.isNotEmpty()) && groups.isEmpty())) return@item
                     when {
                         canPair -> Text(stringResource(R.string.mobile_connect_computer_only), color = secondaryTint)
                         refreshing -> Text(stringResource(R.string.ui_refreshing), color = secondaryTint)
-                        inventory.credentialStoreUnreadable -> CredentialStoreWarning(hasLastKnownInventory = false)
                         ConnectedAppsPolicy.showSetupNotice(catalog, false) -> {
                             Text(stringResource(R.string.ui_connected_apps_need_setup), fontWeight = FontWeight.SemiBold)
                             Text(stringResource(R.string.ui_configure_composio_on_your_computer_first_provider_credentials_a),
@@ -347,6 +358,7 @@ private fun ScopedConnectDirectory(
                             },
                         )
                     }
+                    if (!shopsFirst && category == sections.first()) shopRows(shops) { showZalo = true }
                 }
                 if (!accountingFirst && api != null) {
                     item(key = "api-misa") { MisaConnectorRow(session, api, liveEpoch) }
@@ -610,6 +622,55 @@ object ConnectedAppsPolicy {
         if (needle.isEmpty()) return cards
         return cards.filter { card ->
             card.label.contains(needle, ignoreCase = true) || card.slug.contains(needle, ignoreCase = true)
+        }
+    }
+}
+
+internal fun shopShortcuts(query: String, vi: Boolean): List<Pair<String, String>> {
+    val beta = if (vi) " (Thử nghiệm)" else " (Beta)"
+    fun searchable(value: String) = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+        .filterNot { it.category == CharCategory.NON_SPACING_MARK }
+    val words = searchable(query).trim().split(Regex("\\s+"))
+    return listOf(
+        "zalo" to "Zalo",
+        "printer" to (if (vi) "Máy in" else "Printer") + beta,
+        "pos" to "POS$beta",
+        "kiotviet" to "KiotViet Retail$beta",
+        "sapo" to "Sapo Web$beta",
+    ).filter { (id, title) ->
+        val text = searchable("$title $id")
+        words.all { word -> text.contains(word, ignoreCase = true) }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.shopRows(services: List<Pair<String, String>>, openZalo: () -> Unit) {
+    items(services, key = { "shop-open-${it.first}" }) { (id, label) ->
+        val context = LocalContext.current
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET).testTag("shop-open-$id")
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_connect, label)) {
+                    if (id == "zalo") return@clickable openZalo()
+                    val uri = Uri.parse("https://app.startupbot.ai/#counter-$id")
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    } catch (_: ActivityNotFoundException) {
+                        android.widget.Toast.makeText(context, "app.startupbot.ai", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CompanionSpacing.row),
+        ) {
+            Box(
+                Modifier.size(36.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (id == "zalo") Image(painterResource(R.drawable.shop_zalo), null, modifier = Modifier.size(28.dp))
+                else Text(label.take(1), color = secondaryTint, fontWeight = FontWeight.SemiBold)
+            }
+            Text(label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Box(Modifier.size(MIN_TOUCH_TARGET), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Add, null)
+            }
         }
     }
 }

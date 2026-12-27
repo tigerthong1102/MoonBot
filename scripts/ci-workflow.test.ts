@@ -112,7 +112,19 @@ describe("CI concurrency", () => {
     expect(workflow.jobs.vitest.strategy.matrix).toBe("${{ fromJSON(needs.static.outputs.vitest_matrix) }}");
     expect(workflow.jobs.vitest["timeout-minutes"]).toBe("${{ matrix.os == 'ubuntu-latest' && 25 || matrix.os == 'macos-latest' && 40 || 30 }}");
     // Ubuntu 26.04 (today's ubuntu-latest) lets bubblewrap box the Cloud e2e fixtures; the Linux shards keep 24.04.
-    expect(workflow.jobs.vitest["runs-on"]).toBe("${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}");
+    expect(interpolate(workflow.jobs.vitest["runs-on"], { github: { event_name: "pull_request" }, matrix: { os: "ubuntu-latest" } })).toBe("ubuntu-24.04");
+  });
+
+  it("routes macOS matrix jobs to Intel even when a PR falls back to the full matrix", () => {
+    for (const job of [workflow.jobs.vitest, workflow.jobs["browser-identity"], workflow.jobs["browser-driver"]]) {
+      for (const event_name of ["pull_request", "merge_group", "schedule", "workflow_dispatch"]) {
+        const runner = (os: string) => interpolate(job["runs-on"], { github: { event_name }, matrix: { os } });
+        const intel = event_name === "pull_request" || event_name === "merge_group";
+        expect(runner("macos-latest")).toBe(intel ? "macos-26-intel" : "macos-latest");
+        expect(runner("windows-latest")).toBe("windows-latest");
+        expect(runner("ubuntu-latest")).toBe(job === workflow.jobs.vitest ? "ubuntu-24.04" : "ubuntu-latest");
+      }
+    }
   });
 
   it.each([

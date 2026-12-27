@@ -7,7 +7,20 @@ const counts=["áo","bộ","bó","bịch","cái","cây","chai","chiếc","chậu
 const digits=["khong","mot","hai","ba","bon","nam","sau","bay","tam","chin","muoi"];
 export const validUnit=(unit?:string)=>unit===undefined || counts.includes(unit);
 export const normalizeOrderText=(s:string)=>s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replaceAll("đ","d").replace(/\s+/g," ").trim();
+// Enquiries may use compact measures such as "100tờ". Recognizing a
+// quantity here does not authorize an order or convert between units.
+const enquiryUnits=new Set([...counts.map(normalizeOrderText),...Object.values(aliases).flatMap(Object.keys),"pcs","gr","mg","mm"]);
+export function hasNumericQuantity(normalized:string) {
+  for(const [,value,unit] of normalized.matchAll(/\b(\d+(?:[.,]\d+)?)([a-z]*)\b/g)){
+    if((!unit || enquiryUnits.has(unit)) && Number(value.replace(",","."))>0)return true;
+  }
+  return false;
+}
 export const scaled=(n:number)=>Math.round(n*1000);
+export function validStock(n:number,unit?:string) {
+  return Number.isFinite(n) && n>=0 && n<=100000 &&
+    (unit && Object.hasOwn(aliases,unit)?scaled(n)/1000===n:Number.isInteger(n));
+}
 export function lineAmount(count:number,price:number) {
   const value=scaled(count)*price;
   return Number.isSafeInteger(value) && value%1000===0 ? value/1000 : NaN;

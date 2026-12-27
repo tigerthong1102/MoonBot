@@ -1,5 +1,5 @@
 import {askMeasure,packageRequest,servicePriceQuestion,spokenRequest} from "./zalo-spoken.ts";
-import { lineAmount,normalizeOrderText,quantity,scaled,validQuantity,validUnit } from "./zalo-units.ts";
+import { lineAmount,normalizeOrderText,quantity,scaled,validQuantity,validStock,validUnit } from "./zalo-units.ts";
 export { normalizeOrderText } from "./zalo-units.ts";
 export interface Product { unit?: string; name: string; price: number; limit: number }
 export interface Shop {
@@ -15,7 +15,7 @@ export type Order = {
   id: string; sender: string; customer: string; loose?: number; measure?: string; items: Item[]; address: string; pickup: boolean;
   sample?: boolean; dispatched?: boolean; reminded?: number; settled?: number;
   paid?: number; refunded?: boolean; paymentReview?: boolean;
-  instruction?: string; proposedAddress?: string;
+  instruction?: string; proposedAddress?: string; replyLanguage?: "en";
   fee: number; total: number; phase: Phase; revision: number; at: number; question: string; hold: string;
 };
 export type OrderEvent = { id: string; sender: string; customer: string; text: string; at: number };
@@ -24,6 +24,7 @@ export type OrderBook = { sequence?: number; shop: Shop; orders: Order[]; notes:
 export type OrderAction = "ready" | "dispatch" | "delivered" | "cancel" | "resume";
 const currency = new Intl.NumberFormat("vi-VN");
 export const money = (amount: number) => currency.format(amount) + " ₫";
+const englishMoney = (amount: number) => amount.toLocaleString("en-US")+" VND";
 export const demoShop = (): Shop => ({
   products: [{ name:"Cơm gà", price:45000, limit:160 }, { name:"Cơm sườn", price:50000, limit:140 },
     { name:"Cơm chay", price:35000, limit:100 }, { name:"Trà tắc", price:15000, limit:200 }],
@@ -33,7 +34,7 @@ export function newOrderBook(shop: Shop = demoShop()): OrderBook {
   const keys = shop.products.map(item => normalizeOrderText(item.name));
   if (!keys.length || keys.length > 50 || new Set(keys).size !== keys.length ||
       shop.products.some(p => !validUnit(p.unit) || !/^[\p{L}0-9][\p{L}0-9 .'-]{0,47}$/u.test(p.name) || !Number.isInteger(p.price) ||
-        p.price < 0 || p.price > 1e9 || !Number.isInteger(p.limit) || p.limit < 0 || p.limit > 100000) ||
+        p.price < 0 || p.price > 1e9 || !validStock(p.limit,p.unit)) ||
       !Number.isInteger(shop.fee) || shop.fee < 0 || shop.fee > 1e8 ||
       [shop.kitchen,shop.driver].some(s => !s.trim() || s.length>80 || /\p{C}/u.test(s)) ||
       normalizeOrderText(shop.kitchen) === normalizeOrderText(shop.driver)) throw Error("invalid-shop");
@@ -62,13 +63,13 @@ export function holdLateOrder(b:OrderBook,o:Order,text:string) {
   note(b,o,"inbound",text);
   hold(b,o,"Tin đến muộn hoặc trùng thời điểm. Kiểm tra nội dung mới và báo cho người đang xử lý trước khi tiếp tục.");
 }
-function parse(text: string, products: Product[], pending?: Item) {
+function parse(text: string, products: Product[], pending?: Item, pickupReply=false) {
   const raw = spokenRequest(text.normalize("NFC").trim().replace(/\s+/g," "));
   const normalized = normalizeOrderText(raw);
   const match = /(?:^|[ ,;])(?:giao(?: den| toi| tai)?|ship(?: den| toi)?|dia chi|dc|gui toi)\s*[:.-]?\s+(.+)$/u.exec(normalized);
-  const pickup = /\b(?:tu lay|den lay|toi lay|lay tai (?:quan|tiem)|mang ve)\b/.test(normalized);
+  const pickup = pickupReply || /\b(?:tu lay|den lay|toi lay|lay tai (?:quan|tiem)|mang ve)\b/.test(normalized);
   const address = match ? raw.slice(-match[1].length).trim().replace(/[.!]$/,"") : "";
-  const main = packageRequest(normalized.slice(0,match?.index ?? normalized.length),products);
+  const main = pickupReply ? "" : packageRequest(normalized.slice(0,match?.index ?? normalized.length),products);
   const items: Item[] = [];
   let conflict = false;
   const parts=main.replace(/\b(?:va|kem them)\b/g,"+").split(/[+;]|(?<!\d),|,(?!\d)/);
@@ -120,9 +121,10 @@ function validAddress(value: string) {
 
 function missing(o: Order) {
   const fields: string[] = [];
-  if (!o.items.length) fields.push("món hoặc loại hàng");
-  if ((!o.items.length && !o.loose) || o.items.some(i=>!i.count)) fields.push("số lượng");
-  if (!o.pickup && !o.address) fields.push("địa chỉ gồm số nhà và tên đường hoặc ghi “tự lấy”");
+  const en=o.replyLanguage==="en";
+  if (!o.items.length) fields.push(en?"the item":"món hoặc loại hàng");
+  if ((!o.items.length && !o.loose) || o.items.some(i=>!i.count)) fields.push(en?"the quantity":"số lượng");
+  if (!o.pickup && !o.address) fields.push(en?"a delivery address or reply “Pickup”":"địa chỉ gồm số nhà và tên đường hoặc ghi “tự lấy”");
   return fields;
 }
 
@@ -136,7 +138,17 @@ function quote(b: OrderBook,o: Order) {
   if (o.items.some(i=>!i.price)) return hold(b,o,"Cửa hàng chưa đặt giá. Cần xác nhận giá trước khi báo khách.");
   if (o.items.some(i=>scaled(i.count)+scaled(used(b,i.name))>scaled(b.shop.products.find(p=>p.name===i.name)?.limit ?? 0)))
     return hold(b,o,"Không đủ số lượng còn bán. Hỏi khách trước khi đổi món.");
-  if (fields.length) {
+  if (o.replyLanguage==="en" && fields.length) {
+    o.phase="missing";
+    o.question="Please send "+fields.join(", ")+".";
+  } else if (o.replyLanguage==="en") {
+    o.phase="quote";
+    const items=o.items.map(i=>i.count.toLocaleString("en-US")+(i.unit?" "+i.unit:"")+" × "+i.name).join(", ");
+    const delivery=o.pickup?"Pickup":o.address+" · Delivery "+englishMoney(o.fee);
+    const paid=o.paid?" · Paid "+englishMoney(o.paid)+" · Due "+englishMoney(o.total-o.paid):"";
+    o.question=items+(o.instruction?" · "+o.instruction:"")+" · "+delivery+" · Total "+englishMoney(o.total)+paid+
+      ". Reply “Confirm "+o.id+"-"+o.revision+"” to confirm.";
+  } else if (fields.length) {
     o.phase="missing";
     const prices=o.items.map(i=>i.name+" "+money(i.price)+(i.unit?"/"+i.unit:"")).join(", ");
     const subtotal=o.items.length && o.items.every(i=>i.count)?" · Tiền hàng "+money(o.total-o.fee):"";
@@ -154,7 +166,7 @@ function confirm(b: OrderBook,o: Order) {
     return hold(b,o,"Đã hết hàng trong lúc đợi khách chốt.");
   o.phase="kitchen";o.question="";o.revision++;
   note(b,o,"kitchen",o.id+" · "+summary(o)+(o.instruction?" · "+o.instruction:"")+(o.pickup?" · Khách tự lấy":" · Giao tận nơi"));
-  note(b,o,"customer","Đã nhận đơn "+o.id+" · "+money(o.total)+".");
+  note(b,o,"customer",o.replyLanguage==="en"?"Order "+o.id+" confirmed · "+englishMoney(o.total)+".":"Đã nhận đơn "+o.id+" · "+money(o.total)+".");
 }
 
 // A quantity edit can only replace one uncommitted line. A new quote invalidates
@@ -212,7 +224,9 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
       if (draft.pickup && !draft.address) o.pickup=true;
     }
   }
-  if (/\b(?:ck|chuyen khoan|da tra|da gui tien|thanh toan|tra truoc|coc|tra roi|da chuyen|tra du|hoan tien)\b/.test(text)) {
+  // Accent folding makes "cốc" (cup) and "cọc" (deposit) identical. Leave ambiguous unaccented claims for review.
+  const paymentText=/\bcoc\b/.test(text)?normalizeOrderText(e.text.normalize("NFC").replace(/(?<![\p{L}\p{N}])cốc(?![\p{L}\p{N}])/giu,"cup")):text;
+  if (/\b(?:ck|chuyen khoan|da tra|da gui tien|thanh toan|tra truoc|coc|tra roi|da chuyen|tra du|hoan tien)\b/.test(paymentText)) {
     o.paymentReview=true;
     hold(b,o,"Cần đối soát tiền đã nhận. Tin nhắn của khách chưa đủ để xác nhận thanh toán.");
     return o;
@@ -226,7 +240,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
     if (!isConfirm && !/^(?:ok|cam on|da|vang)[.!]?$/.test(text)) hold(b,o,"Khách nhắn sau khi đã chuyển việc. Kiểm tra trước khi tiếp tục.");
     return o;
   }
-  if (cancel) { o.phase="cancelled";o.question="";if(!o.paymentReview)o.hold="";o.revision++;note(b,o,"customer","Đã hủy đơn "+o.id+".");return o; }
+  if (cancel) { o.phase="cancelled";o.question="";if(!o.paymentReview)o.hold="";o.revision++;note(b,o,"customer",cancelledMessage(o));return o; }
   if (isConfirm) {
     if (o.phase==="quote" && !o.hold && text===normalizeOrderText(confirmation(o))) confirm(b,o);
     else note(b,o,"owner","Mã xác nhận không khớp với báo giá hiện tại.");
@@ -236,7 +250,9 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
   if(reviseQuantity(b,o,text))return o;
   const bareAddress=o.items.length && !o.address && /^\d+[\w/-]*\s+\p{L}{2,}/u.test(e.text.trim()) &&
     !b.shop.products.some(i=>text.includes(normalizeOrderText(i.name))) && !/^\d+ (suat|phan|hop|ly|cai|chai|goi)\b/.test(text) && !!validAddress(e.text.trim());
-  const p=parse(bareAddress ? "giao "+e.text : e.text,b.shop.products,o.items.length===1?o.items[0]:undefined);
+  const pickupReply=o.phase==="missing" && !o.address && !o.pickup && o.items.length>0 && o.items.every(i=>i.count>0) &&
+    /^pick[ -]?up(?:,? please)?[.!]*$/.test(text);
+  const p=parse(bareAddress ? "giao "+e.text : e.text,b.shop.products,o.items.length===1?o.items[0]:undefined,pickupReply);
   if (o.phase==="quote" && /(?:bao nhieu|gia|phi ship|phi giao)/.test(text) &&
       text.endsWith("?") && !/\d|\b(?:thay|doi|bot|khong lay|huy|them|sua|giam|mien|di ung)\b/.test(text) &&
       !b.shop.products.some(i=>text.includes(normalizeOrderText(i.name)) && !o.items.some(line=>line.name===i.name))) {
@@ -263,6 +279,11 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
       (p.address && o.address && o.address!==p.address) || (p.loose && !p.items.length && o.items.length>1)) {
     hold(b,o,"Tin có thay đổi, yêu cầu riêng hoặc chưa rõ. Cần kiểm tra.");return o;
   }
+  if (p.pickup && o.paid && o.paid>o.total-o.fee) {
+    o.paymentReview=true;
+    hold(b,o,"Tiền đã nhận vượt tổng tiền khi tự lấy. Cần đối soát trước khi bỏ phí giao.");
+    return o;
+  }
   o.revision++;
   if (p.items.length) {
     if (p.items.length===1 && !p.items[0].count) p.items[0].count=o.loose || o.items[0]?.count || 0;
@@ -273,7 +294,10 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
   if (!o.items.length && p.loose) o.loose=p.loose;
   if (p.loose && !p.items.length && o.items.length===1 && !o.items[0].count) o.items[0].count=p.loose;
   if (p.address && validAddress(p.address)) o.address=p.address;
-  if (p.pickup) {o.pickup=true;o.address="";}
+  if (p.pickup) {
+    if (pickupReply) o.replyLanguage="en";
+    o.pickup=true;o.address="";
+  }
   quote(b,o);
   return o;
 }
@@ -324,6 +348,10 @@ export function reconcile(b:OrderBook,id:string,revision:number,paid:number) {
   return true;
 }
 
+function cancelledMessage(o:Order) {
+  return o.replyLanguage==="en"?"Order "+o.id+" has been cancelled.":"Đã hủy đơn "+o.id+".";
+}
+
 export function stepOrder(b: OrderBook,id: string,revision: number,action: OrderAction) {
   const o=b.orders.find(order=>order.id===id);
   if (!o || o.revision!==revision || ["done","cancelled"].includes(o.phase)) return false;
@@ -331,17 +359,19 @@ export function stepOrder(b: OrderBook,id: string,revision: number,action: Order
     o.hold="";note(b,o,"owner","Chủ cửa hàng đã kiểm tra và cho tiếp tục.");
   } else if (action==="cancel" && (o.phase!=="shipping" || (o.pickup && !o.dispatched))) {
     if (o.phase==="kitchen") note(b,o,"kitchen","Dừng đơn "+o.id);
-    o.phase="cancelled";o.proposedAddress=undefined;if(!o.paymentReview)o.hold="";o.question="";note(b,o,"customer","Đã hủy đơn "+o.id+".");
+    o.phase="cancelled";o.proposedAddress=undefined;if(!o.paymentReview)o.hold="";o.question="";note(b,o,"customer",cancelledMessage(o));
   } else if (o.hold) return false;
   else if (action==="ready" && o.phase==="kitchen") {
     o.phase="shipping";
     if (!o.pickup) note(b,o,"driver",o.id+" · "+o.address+" · "+collection(o));
-    note(b,o,"customer",o.pickup?"Đơn "+o.id+" đã sẵn sàng để lấy.":"Đơn "+o.id+" đã chuẩn bị xong, đang chờ giao.");
+    note(b,o,"customer",o.replyLanguage==="en"
+      ?"Order "+o.id+(o.pickup?" is ready for pickup.":" is ready and awaiting delivery.")
+      :o.pickup?"Đơn "+o.id+" đã sẵn sàng để lấy.":"Đơn "+o.id+" đã chuẩn bị xong, đang chờ giao.");
   } else if (action==="dispatch" && o.phase==="shipping" && !o.pickup && !o.dispatched) {
     o.dispatched=true;
-    note(b,o,"customer","Đơn "+o.id+" đang trên đường giao đến bạn.");
+    note(b,o,"customer",o.replyLanguage==="en"?"Order "+o.id+" is on the way.":"Đơn "+o.id+" đang trên đường giao đến bạn.");
   } else if (action==="delivered" && o.phase==="shipping") {
-    o.phase="done";note(b,o,"customer","Đã hoàn tất đơn "+o.id+". Cảm ơn bạn!");
+    o.phase="done";note(b,o,"customer",o.replyLanguage==="en"?"Order "+o.id+" is complete. Thank you!":"Đã hoàn tất đơn "+o.id+". Cảm ơn bạn!");
   } else return false;
   o.revision++;return true;
 }
@@ -405,7 +435,7 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order) {
 export function remind(b:OrderBook,o:Order) {
   if (!b.shop.automatic || !["missing","quote"].includes(o.phase) || o.hold || !o.question || o.reminded===o.revision) return false;
   o.reminded=o.revision;
-  note(b,o,"customer","Nhắc đơn "+o.id+" · "+o.question);
+  note(b,o,"customer",(o.replyLanguage==="en"?"Order reminder ":"Nhắc đơn ")+o.id+" · "+o.question);
   return true;
 }
 

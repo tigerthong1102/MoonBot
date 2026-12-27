@@ -27,23 +27,53 @@ export function drawOverview(root,state,request) {
   const main=add(root,"div",""),side=add(root,"div",""),t=state.totals;
   const orders=state.accounts.reduce((n,a)=>n+(a.open||0),0);
   const reviews=state.accounts.reduce((n,a)=>n+(a.review||0),0);
-  add(main,"button",tr("Doanh thu và công nợ","Sales and receivables"),()=>request("statement",{period:"month"})).classList.add("primary");
+  const actionsTop=add(main,"div","");
+  actionsTop.className="controls zalo-accounts";
+  add(actionsTop,"button",tr("Doanh thu và công nợ","Sales and receivables"),()=>request("statement",{period:"month"})).classList.add("primary");
+  if(state.addSlot)add(actionsTop,"button",tr("＋ Thêm tài khoản Zalo","＋ Add Zalo account"),()=>request("sync",{slot:state.addSlot,thread:undefined,revision:undefined}));
   add(main,"h3",state.accounts.length+tr(" tài khoản · "," accounts · ")+orders+tr(" đơn đang xử lý"," open orders"));
-  const severity=a=>a.queue?.unknown || a.phase==="repair"?3:a.review?2:a.open?1:0;
-  for(const a of state.accounts.slice().sort((a,b)=>severity(b)-severity(a))) {
-    const card=add(main,"article","");
+  const severity=a=>a.queue?.unknown || a.phase==="repair"?3:a.review||a.messages?2:a.open?1:0;
+  const sorted=state.accounts.slice().sort((a,b)=>severity(b)-severity(a));
+  const filter=sorted.length>12?add(main,"input"):undefined;
+  const list=add(main,"div");
+  const more=add(main,"button",tr("Xem thêm tài khoản","Show more accounts"),()=>page(false));
+  const normalize=value=>value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replaceAll("đ","d");
+  let offset=0,rows=sorted;
+  if(filter){
+    filter.type="search";
+    filter.placeholder=tr("Tìm tên cửa hàng hoặc mã bot","Find shop name or bot ID");
+    filter.setAttribute("aria-label",filter.placeholder);
+    filter.oninput=()=>page(true);
+  }
+  function page(reset){
+    if(reset){
+      list.replaceChildren();
+      const key=normalize(filter.value.trim());
+      rows=sorted.filter(a=>normalize([a.name,a.bot,shopLabel(a.label)].join(" ")).includes(key));
+      offset=0;
+      if(!rows.length)add(list,"p",tr("Không tìm thấy tài khoản.","No matching accounts."));
+    }
+    for(const a of rows.slice(offset,offset+12))cardFor(a);
+    offset+=12;
+    more.hidden=offset>=rows.length;
+  }
+  page(false);
+  function cardFor(a){
+    const card=add(list,"article","");
     const target={slot:a.slot,thread:a.thread};
     add(card,"strong",a.channel+" · "+shopLabel(a.slot==="self"?"self":a.label)+(a.name && a.name!==a.label?" · "+a.name:""));
     add(card,"p",actors[a.assistant]+" · "+(a.phase==="active"?(a.inboxOnly?tr("Đang nhận tin","Receiving messages"):tr("Đang nhận đơn","Accepting orders")):phase[a.phase])+(a.bot?" · Bot "+a.bot:""));
     if (a.summary) {
+      if(a.messages)add(card,"strong",tr("Cuộc trò chuyện cần trả lời","Conversations awaiting a reply")+" · "+a.messages);
       if (a.queue.unknown) add(card,"p",tr("Đã ngừng gửi. Cần đối chiếu biên nhận.","Sending paused. Check receipts first.")).className="danger";
       add(card,"p",a.open+tr(" đơn đang xử lý · "," open orders · ")+a.review+tr(" cần duyệt · "," to review · ")+((a.queue.pending||0)+(a.queue.deferred||0))+tr(" tin chờ"," pending messages"));
       add(card,"p",tr("Đã thu ","Received ")+money(a.summary.verified)+tr(" · Chờ thu "," · Pending ")+money(a.summary.unsettled));
-      if (a.last) add(card,"small",time(a.last.created)+" · "+a.last.answer.split("\n")[0].slice(0,120));
+      if (a.last) add(card,"small",tr("Hoạt động gần nhất","Last activity")+" · "+time(a.last.created));
     }
     const actions=add(card,"div","");
-    actions.className="controls";
-    add(actions,"button",a.phase==="off"?tr("＋ Kết nối Zalo","＋ Connect Zalo"):a.inboxOnly?tr("Quản lý tin nhắn","Manage messages"):tr("Quản lý đơn","Manage orders"),()=>request("sync",target)).classList.add("primary");
+    actions.className="controls zalo-accounts";
+    if(a.messages && !a.inboxOnly)add(actions,"button",tr("Trả lời khách","Reply to customers"),()=>request("sync",{...target,showInbox:true})).classList.add("primary");
+    add(actions,"button",a.phase==="off"?tr("＋ Kết nối Zalo","＋ Connect Zalo"):a.inboxOnly?tr("Quản lý tin nhắn","Manage messages"):tr("Quản lý đơn","Manage orders"),()=>request("sync",target)).classList.toggle("primary",!a.messages||a.inboxOnly);
     if (a.thread) {
       add(actions,"button",tr("Nhật ký","Activity"),()=>request("audit",target));
       const link=add(actions,"a",tr("Mở bằng chứng","View evidence"));
@@ -69,7 +99,9 @@ export function drawOverview(root,state,request) {
   if (reviews) add(side,"p",tr("Duyệt ","Review ")+reviews+tr(" đơn có yêu cầu riêng hoặc thông tin chưa rõ."," orders with changes or missing details."));
   if (t.refund) add(side,"p",tr("Kiểm tra hoàn tiền ","Check the refund of ")+money(t.refund)+tr(" cho đơn đã hủy."," for cancelled orders."));
   if (t.unsettled) add(side,"p",tr("Đối soát ","Check payment ")+money(t.unsettled)+tr(" trên các đơn đã giao."," on delivered orders."));
-  if (!checks && !reviews && !t.refund && !t.unsettled) add(side,"p",tr("Chưa có ngoại lệ cần bạn duyệt.","Nothing needs your approval right now."));
+  const messages=state.accounts.reduce((n,a)=>n+(a.messages||0),0);
+  if(messages)add(side,"p",tr("Cuộc trò chuyện cần trả lời","Conversations awaiting a reply")+" · "+messages);
+  if (!checks && !reviews && !messages && !t.refund && !t.unsettled) add(side,"p",tr("Chưa có ngoại lệ cần bạn duyệt.","Nothing needs your approval right now."));
   actionIcon(add(side,"button",tr("Làm mới","Refresh"),()=>request("overview")),"refresh");
 }
 export function drawAudit(root,s,request) {
@@ -183,8 +215,8 @@ export function shiftSummary(right,s){
     add(summary,"small",tr("Chỉ tính đơn của ca này. Xem Báo cáo để đối chiếu tiền thực nhận theo ngày, gồm cả thu nợ từ ca trước.","This shift only. See Reports for daily receipts including payments on older orders."));
     shareText(summary,[s.name+tr(" · Ca hiện tại"," · Current shift"),...rows.map(([name,value])=>name+" · "+money(value))].join("\n"));
   }
-  add(right,"small",s.used+"/"+s.limit+tr(" lượt gửi trong 24 giờ · "," sends in 24 hours · ")+((s.queue.pending||0)+(s.queue.deferred||0))+tr(" tin chờ · "," pending · ")+(s.queue.sent||0)+tr(" tin Zalo đã xác nhận trong sổ"," accepted by Zalo"));
-  if (s.used>=s.limit) add(right,"p",tr("Đã chạm hạn mức. Kiểm tra và phản hồi thủ công.","Sending limit reached. Review and reply manually.")).className="danger";
+  add(right,"small",(s.providerPlan?s.used:s.used+"/"+s.limit)+tr(" lượt gửi trong 24 giờ · "," sends in 24 hours · ")+((s.queue.pending||0)+(s.queue.deferred||0))+tr(" tin chờ · "," pending · ")+(s.queue.sent||0)+tr(" tin Zalo đã xác nhận trong sổ"," accepted by Zalo"));
+  if ((!s.providerPlan && s.used>=s.limit)) add(right,"p",tr("Đã chạm hạn mức. Kiểm tra và phản hồi thủ công.","Sending limit reached. Review and reply manually.")).className="danger";
   return b.due;
 }
 
@@ -192,6 +224,16 @@ export function botApiField(parent,request,announce){
   const form=add(parent,"form","");
   form.autocomplete="off";form.className="zalo-api";
   add(form,"small",tr("Tin gửi đi dùng hạn mức của bot bạn kết nối. StartupBot không tự mua thêm lượt gửi.","Outgoing messages count against the connected bot’s allowance. StartupBot does not buy extra messages automatically."));
+  const guide=add(form,"details","");
+  add(guide,"summary",tr("Cách lấy mã bot","How to get your bot token"));
+  add(guide,"p",tr("1. Trong Zalo, tìm và mở “Zalo Bot Manager”.",
+      "1. In Zalo, search for “Zalo Bot Manager” and open the chat."));
+  add(guide,"p",tr("2. Chưa có bot? Chọn “Tạo bot” trong menu. Đặt tên bắt đầu bằng “Bot”, ví dụ “Bot Bếp Mai”, rồi bấm “Tạo Bot”.",
+      "2. Need a bot? Choose “Create bot” in the menu. Start the name with “Bot”, for example “Bot Mai Kitchen”, then select “Create Bot”."));
+  add(guide,"p",tr("3. Tìm tin nhắn Zalo gửi khi tạo bot. Sao chép riêng mã “Bot Token”, gồm cả dấu “:” trong mã.",
+      "3. Find the message Zalo sent when you created your bot. Copy just the “Bot Token” value, including the colon in the code."));
+  add(guide,"p",tr("4. Dán vào ô “Mã bot” bên dưới và bấm “Kiểm tra bot”. Kiểm tra đúng tên bot rồi đồng ý.",
+      "4. Paste it into “Bot token” below and select “Verify bot”. Check the bot name before you agree."));
   const label=add(form,"label",tr("Mã bot của cửa hàng","Shop bot token"));
   const input=add(label,"input","");
   input.type="password";input.maxLength=289;input.required=true;
@@ -223,25 +265,32 @@ export function botApiField(parent,request,announce){
     }
     verify(text);
   };
-  const link=add(parent,"a",tr("Cách lấy mã trong Zalo Bot Manager","Get a token in Zalo Bot Manager"));
-  link.href="https://bot.zapps.me/docs/create-bot/";link.target="_blank";link.rel="noopener noreferrer";
 }
 
-export function sendLimit(parent,s,accept,{group,field,node}){
+export function sendLimit(parent,s,accept,{group,field,node},refresh){
   if(!s.maxLimit)return;
   const section=group(parent,tr("Điều chỉnh giới hạn gửi","Adjust sending limit"));
   node(section,"p",tr("Chọn theo gói Zalo của bạn. Tăng giới hạn có thể dùng thêm lượt gửi. StartupBot không mua thêm tin.","Choose a limit within your Zalo plan. Increasing it can use more messages. StartupBot does not buy more messages."));
   const input=field(section,tr("Số lượt tối đa trong 24 giờ","Maximum sends per 24 hours"),String(s.limit),"number");
-  input.min="1";input.max=String(s.maxLimit);input.required=true;
+  input.min="1";input.max=String(s.maxLimit);input.required=!s.allowPlan;
+  if(s.allowPlan){input.value="";input.placeholder=tr("Theo gói Zalo","Use Zalo plan");}
   const status=node(section,"p","");
   status.setAttribute("role","status");
   input.oninput=()=>{
+    const plan=s.allowPlan && !input.value && input.checkValidity();
     const valid=input.checkValidity();
     status.textContent=valid?tr("Khi đồng ý, bạn chọn ","By approving, you choose ")+input.value+tr(" lượt gửi trong 24 giờ."," sends per 24 hours."):
       tr("Nhập số nguyên từ 1 đến ","Enter a whole number from 1 to ")+s.maxLimit+".";
     accept.dailyLimit=valid?input.valueAsNumber:0;
     accept.acceptLimit=valid;
     section.querySelector("summary").textContent=valid?tr("Giới hạn đã chọn · ","Chosen limit · ")+input.value+tr(" lượt gửi"," sends"):tr("Kiểm tra giới hạn gửi","Check sending limit");
+    if(plan){
+      delete accept.dailyLimit;
+      delete accept.acceptLimit;
+      status.textContent=tr("Theo gói Zalo của bạn.","Your Zalo plan applies.");
+      section.querySelector("summary").textContent=tr("Điều chỉnh giới hạn gửi","Adjust sending limit");
+    }
+    refresh?.();
     for(const b of parent.querySelectorAll("button.primary"))b.disabled=!valid;
   };
 }

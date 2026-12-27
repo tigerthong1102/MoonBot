@@ -6,6 +6,28 @@ import {
 } from "./zalo-orders.ts";
 import { lunchShift, sampleMessage, supplement } from "./zalo-order-samples.ts";
 
+it("checks availability again when pickup is selected and keeps the original reply in the journal",()=>{
+  const book=newOrderBook();
+  book.shop.products[0].limit=2;
+  const draft=sampleMessage(book,"2 cơm gà")!;
+  const other=sampleMessage(book,"1 cơm gà tự lấy")!;
+  sampleMessage(book,confirmation(other),other);
+  sampleMessage(book,"Pick up",draft);
+  expect(draft.phase).toBe("review");
+  expect(draft.hold).toContain("Không đủ");
+  expect(used(book,"Cơm gà")).toBe(1);
+  expect(book.notes.filter(n=>n.order===draft.id && n.to==="inbound").at(-1)?.text).toBe("Pick up");
+});
+
+it("holds a prepaid order for reconciliation if waiving delivery would overpay it",()=>{
+  const book=newOrderBook();
+  const order=sampleMessage(book,"1 cơm gà")!;
+  expect(editOrder(book,order.id,order.revision,order.items,"",false,"",60000)).toBe(true);
+  sampleMessage(book,"Pickup",order);
+  expect(order).toMatchObject({phase:"review",paymentReview:true,pickup:false,total:60000,paid:60000});
+  expect(book.notes.some(n=>n.to==="kitchen")).toBe(false);
+});
+
 it("routes 100 distinct customers through the lunch queue with traceable handoffs and no duplicate work",()=>{
   const book=lunchShift();
   const count=(phase:string)=>book.orders.filter(o=>o.phase===phase).length;
@@ -182,4 +204,12 @@ it("lets an owner cancel a refused pickup without recording a sale",()=>{
   expect(stepOrder(b,o.id,o.revision,"ready")).toBe(true);
   expect(stepOrder(b,o.id,o.revision,"cancel")).toBe(true);
   expect(o.phase).toBe("cancelled");
+});
+
+it("distinguishes a cup of tea from a deposit without trusting payment claims",()=>{
+  const tea=(text:string)=>sampleMessage(newOrderBook({...demoShop(),products:[{name:"Trà",unit:"cốc",price:23000,limit:10}]}),text);
+  for(const input of ["4 cốc trà tự lấy","4 CỐC TRÀ TỰ LẤY".normalize("NFD")])
+    expect(tea(input)).toMatchObject({phase:"quote",total:92000});
+  for(const input of ["4 cốc trà tự lấy, đã cọc 20k","4 coc tra tu lay","4 cọc trà tự lấy","4 cốc trà đã chuyển khoản"])
+    expect(tea(input)).toMatchObject({paymentReview:true,phase:"review"});
 });

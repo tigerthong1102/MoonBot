@@ -1,5 +1,7 @@
 import {Buffer} from "node:buffer";
 import {createHmac,timingSafeEqual} from "node:crypto";
+import {privacyRequest} from "../zalo-shop-consent.mjs";
+import {normalizeOrderText} from "../../../shared/zalo-units.ts";
 import {eventReceipt} from "../zalo-shop-store.mjs";
 import {database} from "./database.mjs";
 import {createShop} from "../zalo-hub.mjs";
@@ -11,8 +13,8 @@ import {normalizedOfficialText} from "../../../server/zalo-official.ts";
 const owner="private";
 const readers=new Set(["attention","sync","report","statement","overview","audit","readLayout"]);
 const writers=new Set(["edit","step","collect","ticketReply","ticketState"]);
-const admin=new Set(["begin","activate","reconnect","pause","disconnect","cancelLogin","resolve","startSales","seller","saveLayout",
-  "invite","approveRole","removeRole","destination","payment","refund","reconcileOffline","assign","importCatalog","addProduct","newShift","previewPaymentQr","paymentQr"]);
+const admin=new Set(["cashierInvite","cashierPair","cashierForget","posMode","posPrint","posStart","posStop","posClaim","posReceipt","saleClaim","saleReceipt","checkHandoff","begin","activate","reconnect","pause","disconnect","cancelLogin","resolve","startSales","seller","saveLayout",
+  "invite","approveRole","removeRole","destination","payment","refund","reconcileOffline","assign","inventory","importCatalog","addProduct","newShift","previewPaymentQr","paymentQr"]);
 export const allowedAction=(role,action)=>!!role && (readers.has(action) || writers.has(action) || (role==="admin" && admin.has(action)));
 const headers={"cache-control":"no-store","content-type":"application/json; charset=utf-8","referrer-policy":"no-referrer","x-content-type-options":"nosniff"};
 export const reply=(status,data={})=>new Response(JSON.stringify(data),{status,headers});
@@ -64,7 +66,7 @@ export function storeFor(ctx,env,provider,tenant){
   db.exec("CREATE TABLE IF NOT EXISTS visitors(endpoint TEXT REFERENCES zalo_shops(endpoint) ON DELETE CASCADE,chat TEXT,peer TEXT,seen INTEGER,PRIMARY KEY(endpoint,chat));");
   const publicInbox=env.INBOX_MODE==="direct";
   const peer=()=>db.prepare("SELECT c.* FROM contact c JOIN zalo_shops s ON s.endpoint=c.endpoint WHERE s.owner=?").get(owner);
-  const http=async(raw,init)=>{
+  const httpForSlot=slot=>async(raw,init)=>{
     const url=new URL(raw);
     const method=url.pathname.split("/").at(-1);
     if(url.origin!=="https://bot-api.zaloplatforms.com" || url.search || url.hash || url.username || url.password ||
@@ -76,8 +78,8 @@ export function storeFor(ctx,env,provider,tenant){
       const body=photo?{chat_id:init.body.get("chat_id"),text:init.body.get("caption")}:JSON.parse(init.body);
       const chat=tag("chat",body.chat_id);
       if(publicInbox){
-        if(!db.prepare("SELECT 1 FROM visitors v JOIN zalo_shops s ON s.endpoint=v.endpoint WHERE s.owner=? AND s.phase='active' AND v.chat=? AND v.seen>?")
-            .get(owner,chat,Date.now()-604800000))deny();
+        if(!db.prepare("SELECT 1 FROM visitors v JOIN zalo_shops s ON s.endpoint=v.endpoint WHERE s.owner=? AND s.slot=? AND s.phase='active' AND v.chat=? AND v.seen>?")
+            .get(owner,slot,chat,Date.now()-604800000))deny();
       }else if(peer()?.chat!==chat)deny();
       if(!publicInbox)body.text="StartupBot · Ken · ĐƠN THỬ\n"+body.text+"\nKhông thu tiền hay giao hàng thật.";
       if(body.text.length>2000)deny();
@@ -85,7 +87,7 @@ export function storeFor(ctx,env,provider,tenant){
     }
     if(tenant&&method==="setWebhook"){
       const body=JSON.parse(init.body);
-      const row=current();
+      const row=current(slot);
       if(!row||body.url!==env.ORIGIN+"/hooks/zalo-shop/"+row.endpoint)deny();
       await tenant.bind(row.bot,row.endpoint,body.secret_token);
     }
@@ -93,10 +95,12 @@ export function storeFor(ctx,env,provider,tenant){
     if(res.status>=300&&res.status<400)deny();
     return res;
   };
+  const shops=[{owner,slot:"main",limit:tenant?.limit??12,defaultLimit:tenant?.defaultLimit,
+    allowPlan:tenant?.allowPlan===true,ownerPlan:!tenant&&publicInbox&&env.BOT_OWNER_PLAN==="1"}];
   const settings={mobileOrigin:env.ORIGIN,mobileAccountChat:true,zaloLive:true,commercialOnly:true,
     zaloInboxDesk:publicInbox,shopActive:id=>id===owner,zaloBackground:promise=>ctx.waitUntil(promise),
-    zaloShop:{key,shops:[{owner,limit:tenant?.limit??12,defaultLimit:tenant?.defaultLimit}],parallel:tenant?.parallel??1,perSecond:tenant?.rate}};
-  const channel=createShop({ledger,settings,http,changed:()=>{}});
+    zaloShop:{key,shops,accountPicker:!!tenant,parallel:tenant?.parallel??1,perSecond:tenant?.rate??(shops[0].ownerPlan?2:undefined)}};
+  const channel=createShop({ledger,settings,httpForSlot,changed:()=>{}});
   // Cascading shop deletion and its retry record must commit in the same transaction.
   if(tenant)db.exec("CREATE TABLE IF NOT EXISTS pending_route_release(bot TEXT NOT NULL,endpoint TEXT PRIMARY KEY);"+
     "CREATE TRIGGER IF NOT EXISTS retire_shop_route AFTER DELETE ON zalo_shops BEGIN "+
@@ -108,24 +112,28 @@ export function storeFor(ctx,env,provider,tenant){
       db.prepare("DELETE FROM pending_route_release WHERE bot=? AND endpoint=?").run(bot,endpoint);
     }
   }
-  const metadata=db.prepare("SELECT phase,since,endpoint,secret,bot FROM zalo_shops WHERE owner=?");
-  const current=()=>metadata.get(owner);
+  const metadata="SELECT phase,since,endpoint,secret,bot FROM zalo_shops WHERE owner=?";
+  const bySlot=db.prepare(metadata+" AND slot=?");
+  const byEndpoint=db.prepare(metadata+" AND endpoint=?");
+  const current=(slot="main")=>bySlot.get(owner,slot);
   const accepted=db.prepare("SELECT fingerprint FROM zalo_shop_incoming WHERE endpoint=? AND event=?");
   async function schedule(){
     const next=Date.now()+15000;
     const alarm=await storage.getAlarm();
     if(alarm===null||alarm>next)await storage.setAlarm(next);
   }
-  async function hook(req,path,endpoint){
+  async function hook(req,path,endpoint,receivedAt){
     const token=req.headers.get("x-bot-api-secret-token");
-    const row=current();
+    const row=byEndpoint.get(owner,endpoint);
     if(row?.endpoint!==endpoint||!token||!same(row.secret,Buffer.from(digest(token),"hex")))deny();
     const payload=await read(req);
     const e=normalizedOfficialText(row.bot,payload);
     if(!e)return reply(200);
     const who=tag("sender",e.senderId,e.conversationId);
     if(publicInbox){
-      if(!e.text.trim()||e.text.length>2000||!["active","paused"].includes(row.phase)||e.timestamp<Math.max(row.since,Date.now()-900000)||e.timestamp>Date.now()+60000)return reply(200);
+      if(!e.text.trim()||e.text.length>2000||!["active","paused"].includes(row.phase)||e.timestamp<Date.now()-900000||e.timestamp>Date.now()+60000)return reply(200);
+      const erase=privacyRequest(normalizeOrderText(e.text));
+      if(e.timestamp<row.since && !erase)return reply(200);
       // Only a committed event with the same content may bypass the transactional check.
       const {hash,fingerprint}=eventReceipt(e);
       const old=accepted.get(endpoint,hash);
@@ -133,8 +141,8 @@ export function storeFor(ctx,env,provider,tenant){
       const chat=tag("chat",e.conversationId);
       const known=db.prepare("SELECT peer FROM visitors WHERE endpoint=? AND chat=?").get(endpoint,chat);
       if(known&&known.peer!==who)return reply(200);
-      if(!known&&db.prepare("SELECT count(*) n FROM visitors WHERE endpoint=?").get(endpoint).n>=5000)return reply(503);
-      db.prepare("INSERT INTO visitors VALUES(?,?,?,?) ON CONFLICT(endpoint,chat) DO UPDATE SET seen=excluded.seen")
+      if(!erase&&!known&&db.prepare("SELECT count(*) n FROM visitors WHERE endpoint=?").get(endpoint).n>=5000)return reply(503);
+      if(!erase)db.prepare("INSERT INTO visitors VALUES(?,?,?,?) ON CONFLICT(endpoint,chat) DO UPDATE SET seen=excluded.seen")
         .run(endpoint,chat,who,Date.now());
     }else{
       const p=peer();
@@ -151,7 +159,7 @@ export function storeFor(ctx,env,provider,tenant){
     }
     await schedule();
     const body=Buffer.from(JSON.stringify(payload));
-    const request={method:"POST",url:path,headers:{"x-bot-api-secret-token":token,"content-type":"application/json"},
+    const request={receivedAt,method:"POST",url:path,headers:{"x-bot-api-secret-token":token,"content-type":"application/json"},
       async *[Symbol.asyncIterator](){yield body;}};
     let result;
     await channel.webhook(request,path,(status,data)=>{result=reply(status,data);});
@@ -170,7 +178,8 @@ export function storeFor(ctx,env,provider,tenant){
     }
     if(b.action==="status")return reply(200,{phase:current()?.phase??"off",mode:publicInbox?"direct":"private",paired:!!peer()?.peer});
     if(!allowedAction(role,b.action))deny();
-    if(!readers.has(b.action))await schedule();
+    // Printer heartbeats require admin access but never enqueue Zalo delivery.
+    if(!readers.has(b.action) && b.action!=="posClaim")await schedule();
     if(tenant && ["disconnect","activate","begin","reconnect"].includes(b.action))await releaseRoutes();
     const result=await channel.execute(owner,session??role,b,check);
     if(tenant && b.action==="disconnect" && result.phase==="off"){
@@ -185,11 +194,11 @@ export function storeFor(ctx,env,provider,tenant){
       try{return await execute(null,"admin",session,body);}
       catch(e){return e instanceof Fault?reply(e.status,{error:{code:e.message}}):reply(503,{error:{code:"unavailable"}});}
     },
-    async fetch(req){
+    async fetch(req,receivedAt=Date.now()){
       try{
         const path=new URL(req.url).pathname;
         const found=pathMatch.exec(path);
-        if(found)return await hook(req,path,found[1]);
+        if(found)return await hook(req,path,found[1],receivedAt);
         if(tenant)deny();
         return await execute(req,roleFor(req,env));
       }catch(e){
@@ -202,7 +211,7 @@ export function storeFor(ctx,env,provider,tenant){
       db.prepare("DELETE FROM visitors WHERE seen<?").run(Date.now()-604800000);
       channel.tick();
       const pending=db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE status IN ('pending','sending') LIMIT 1").get();
-      if(current())await storage.setAlarm(Date.now()+(pending?60000:3600000));
+      if(db.prepare("SELECT 1 FROM zalo_shops WHERE owner=? LIMIT 1").get(owner))await storage.setAlarm(Date.now()+(pending?60000:3600000));
     },
   };
 }

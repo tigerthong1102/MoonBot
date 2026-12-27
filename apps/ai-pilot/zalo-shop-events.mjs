@@ -1,5 +1,8 @@
+import {operatorEvent} from "../business-api/operator.mjs";
+import {prepareReceipt} from "../business-api/print-jobs.mjs";
+import {repeatQuote} from "./zalo-favorites.mjs";
 import {captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply} from "./zalo-tickets.mjs";
-import {admitCustomer,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
+import {admitCustomer,privacyRequest,withdrawsPermission,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
@@ -9,13 +12,15 @@ const phases={missing:"Chờ bổ sung",quote:"Chờ khách chốt",kitchen:"Chu
 const roleName={kitchen:"Nơi chuẩn bị",driver:"Bên giao hàng"};
 const route=(sender,chat)=>JSON.stringify([sender,chat]);
 const bad=()=>{throw new Fault(409,"shop_changed");};
-const matches=(person,event)=>person.sender===event.senderId && person.chat===event.conversationId;
+const matches=(person,event)=>!!person && person.sender===event.senderId && person.chat===event.conversationId;
 
 export function shopEvents(store,clock,desk=false) {
   function emit(row,o,start,prompt) {
     const {book,roles}=row.data;
     if(o.phase==="done" && !o.completedAt) {
       o.completedAt=clock();
+      store.favorites.completed(row,o);
+      store.inventory.delivered(row,o);
       if(row.data.seller)o.seller={...row.data.seller};
     }
     store.record(row,o);
@@ -38,17 +43,32 @@ export function shopEvents(store,clock,desk=false) {
       const label=n.to==="customer" ? "Khách" : roleName[n.to];
       if (recipient && n.text.length+(n.to==="customer"?automaticLabel.length:0)<=2000) {
         const paymentRef=n.to==="customer" && o.phase==="done" && !o.hold ? row.data.payment?.id : undefined;
-        store.enqueue(row,o.id,n.to,recipient,n.text,paymentRef,false,contactDeadline(row,o.sender));
+        store.enqueue(row,o.id,n.to,recipient,n.text,paymentRef,contactDeadline(row,o.sender));
         messages.push(label+" · Đã xếp gửi");
       } else messages.push(label+" · Cần chuyển thủ công");
     }
     store.publish(row,prompt,[o.id+" · "+reason,o.total>0 && ["quote","kitchen","shipping","done"].includes(o.phase)?money(o.total):"",...messages].filter(Boolean).join("\n"));
     store.save(row);
   }
-  function inbound(row,e) {
+  function inbound(row,e,receivedAt=clock()) {
     const {roles,invitation,book}=row.data;
     const customer=route(e.senderId,e.conversationId);
     let text=normalizeOrderText(e.text);
+    if(privacyRequest(text)){
+      if(withdrawsPermission(text)){
+        if(matches(row.data.operator,e))delete row.data.operator;
+        if(matches(row.data.counterLink?.candidate,e))delete row.data.counterLink;
+      }
+      admitCustomer(store,row,e,customer,text,clock(),false,receivedAt);
+      return true;
+    }
+    const counter=operatorEvent(row.data,e,receivedAt,clock(),text=>{
+      store.enqueue(row,"-","customer",e.conversationId,text,undefined,clock()+300000);
+    },order=>store.handoff(row,order),row.endpoint);
+    if(counter!==undefined){
+      if(counter)store.save(row);
+      return counter;
+    }
     if (e.text.startsWith("/")) {
       if (!invitation || invitation.expires<=clock() || invitation.candidate || digest(e.text.trim())!==invitation.digest ||
           Object.values(roles).some(p=>p.sender===e.senderId || p.chat===e.conversationId) ||
@@ -71,9 +91,12 @@ export function shopEvents(store,clock,desk=false) {
     }
     if (Object.values(roles).some(p=>p.sender===e.senderId || p.chat===e.conversationId) ||
         (invitation?.candidate && matches(invitation.candidate,e))) return false;
-    const admitted=admitCustomer(store,row,e,customer,text,clock());
+    // Neither provider clock skew nor a delayed batch may turn a prior enquiry into an order.
+    const since=row.data.authorization?.salesAt;
+    const sales=book.shop.automatic && (since===undefined || (receivedAt>since && e.timestamp>since));
+    const admitted=admitCustomer(store,row,e,customer,text,clock(),sales,receivedAt);
     if(admitted===false)return true;
-    if(!book.shop.automatic){
+    if(!sales){
       captureTicket(store,row,customer,e,admitted,clock(),desk===true);return true;
     }
     e={...e,text:admitted};
@@ -89,19 +112,32 @@ export function shopEvents(store,clock,desk=false) {
     }
     const profile=row.data.assistant;
     const hello=/^(?:chao|alo|xin chao|hi|hello|chao shop|shop oi)[!. ]*$/.test(text);
+    const active=latest && !["done","cancelled"].includes(latest.phase);
+    const favorite=profile!=="marketing" && store.favorites.request(row,customer,text,hello,active,e.timestamp);
+    if(favorite?.reply){
+      const id="favorites-"+digest(JSON.stringify([row.endpoint,customer])).slice(0,16);
+      const expires=Math.min(favorite.until??Infinity,contactDeadline(row,customer));
+      store.enqueue(row,id,"customer",e.conversationId,favorite.reply,undefined,expires);
+      store.publish(row,"Khách quay lại","Đã xếp gửi phản hồi.");
+      store.save(row);return true;
+    }
     const welcome=profile==="marketing"?"Chào bạn! Đây là bảng hàng hiện có. ":
       profile==="sales"?"Chào bạn! Bạn muốn đặt món nào? ":"Chào bạn, mình là Ken, trợ lý của cửa hàng. ";
     const info=book.shop.automatic && (hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest));
     if (info && (!latest || ["done","cancelled"].includes(latest.phase))) {
-      if (info.length+automaticLabel.length<=2000) store.enqueue(row,latest?.id ?? "-", "customer", e.conversationId,info,undefined,false,contactDeadline(row,customer));
+      if (info.length+automaticLabel.length<=2000) store.enqueue(row,latest?.id ?? "-", "customer", e.conversationId,info,undefined,contactDeadline(row,customer));
       store.publish(row,"Khách hỏi thông tin",info.length+automaticLabel.length<=2000 ? "Đã xếp gửi phản hồi." : "Cần rút gọn bảng hàng");
       store.save(row);return true;
     }
-    const active=latest && !["done","cancelled"].includes(latest.phase);
     if(!active && book.orders.length>=1000){
       if(isAcknowledgement(text)){store.save(row);return true;}
-      const overflow=fullShiftOrder(store,row,customer,admitted);
+      const overflow=!!favorite?.items || fullShiftOrder(store,row,customer,admitted);
       captureTicket(store,row,customer,e,admitted,clock(),desk===true||(!desk&&overflow),{overflow});
+      return true;
+    }
+    if(favorite?.items){
+      const o=repeatQuote(book,e,customer,latest?.customer,favorite);
+      emit(row,o,n,"Khách · "+o.id);
       return true;
     }
     if(desk && !info && needsOwnerReply(store,row,customer,text,active)) {
@@ -109,18 +145,19 @@ export function shopEvents(store,clock,desk=false) {
       return true;
     }
     const intake=profile==="marketing" && (!latest || ["done","cancelled"].includes(latest.phase));
-    const alreadyHeld=latest?.hold;
+    const alreadyHeld=latest?.hold,quoted=latest?.phase==="quote";
     const o=receiveOrder(intake?{...book,shop:{...book.shop,automatic:false}}:book,{id:e.messageId,customer:latest?.customer || "Khách "+((book.sequence ?? 0)+1),
       sender:customer,text:e.text,at:e.timestamp});
     if (intake && o) book.sequence=Number(o.id.slice(2));
     book.seen.length=0;
     if (!o) return false;
+    if(quoted && o.phase==="kitchen")prepareReceipt(row.data,o,clock(),e.timestamp,receivedAt);
     if(desk===true && o.hold && !alreadyHeld && !o.contactExpired && !book.notes.slice(n).some(note=>note.to==="customer")){
-      const english=englishRequest(admitted);
+      const english=o.replyLanguage==="en" || englishRequest(admitted);
       const message=o.paymentReview
         ? (english?"I’ve asked the shop to verify the payment. It has not been confirmed.":"Mình đã chuyển chủ cửa hàng đối soát. Khoản thanh toán chưa được xác nhận.")
         : (english?"I’ve asked the shop to check your request.":"Mình đã chuyển yêu cầu cho chủ cửa hàng kiểm tra.");
-      store.enqueue(row,"-","customer",e.conversationId,message,undefined,english,contactDeadline(row,customer));
+      store.enqueue(row,"-","customer",e.conversationId,message,undefined,contactDeadline(row,customer));
     }
     emit(row,o,n,"Khách · "+o.id);
     return true;

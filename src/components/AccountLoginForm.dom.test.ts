@@ -66,19 +66,23 @@ it.each([
   }
 });
 
-it("retains the code on rejected resend and clears it on delivery using the same attempt", async () => {
+it("keeps the same attempt without randomUUID and clears the code only on successful resend", async () => {
   const direct = vi.fn().mockResolvedValueOnce("email").mockResolvedValueOnce("signInLimited")
     .mockResolvedValueOnce("email").mockResolvedValue("cancelled");
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
   vi.useFakeTimers();
   try {
     await act(async () => root.render(createElement(AccountLoginForm, { direct, complete: vi.fn() })));
     expect(host.querySelector("a")?.href).toMatch(/^https:\/\/startupbot.ai\/[^/]+\/terms\/$/);
     await enterAddress(host);
     await act(async () => host.querySelector<HTMLButtonElement>("button[data-primary]")!.click());
+    expect(direct).toHaveBeenCalledWith(expect.objectContaining({
+      action: "email", attempt: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+    }));
     const code = host.querySelector<HTMLInputElement>("input[name=otp]")!;
     code.value = "01234567";
     act(() => { vi.advanceTimersByTime(60001); });

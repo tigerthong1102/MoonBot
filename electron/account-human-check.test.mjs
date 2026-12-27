@@ -114,6 +114,7 @@ it("accepts only a complete native response from the bundled Mac helper", async 
   const [binary, args, options] = launch.mock.calls.at(-1);
   expect(binary.replaceAll("\\", "/")).toBe("/Example.app/Contents/Helpers/StartupBotAccountCheck");
   expect(args).toEqual([]);
+  expect(options.windowsHide).toBe(true);
   expect(options.stdio).toEqual(["ignore", "pipe", "ignore"]);
   expect(Object.keys(options.env).sort()).toEqual(["HOME", "PATH", "TMPDIR"]);
   expect(options.timeout).toBe(28000);

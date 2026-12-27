@@ -70,6 +70,7 @@ export function macAccountCheck(parent, signal) {
   if (parent?.isDestroyed()) return Promise.reject(Error("verification"));
   return new Promise((resolve, reject) => {
     const child = spawn(binary, [], {
+      windowsHide: true,
       stdio: ["ignore", "pipe", "ignore"], timeout: 28_000,
       env: { HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, PATH: "/usr/bin:/bin" },
     });

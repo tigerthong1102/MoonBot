@@ -2,6 +2,7 @@ import { useId, useEffect, useRef, useState } from "react";
 import { decimalDigits } from "@/lib/decimal-digits";
 import terms from "@/lib/account-terms.json";
 import { t, isolateLtr } from "@/lib/i18n";
+import { randomUuid } from "@/lib/random-uuid";
 import { useActiveLocale } from "@/lib/use-active-locale";
 import { localePacks, type LocaleKey } from "@/locales";
 import { FIELD, LINK, PRIMARY_WIDE } from "./cloud-buy/parts";
@@ -53,7 +54,7 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
     if (method && stage !== "email") {
       verification.current = method;
       reset();
-      current.current = crypto.randomUUID();
+      current.current = randomUuid();
     }
     const attempt = current.current;
     if (!attempt) return;

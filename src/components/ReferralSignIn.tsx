@@ -2,7 +2,7 @@ import { loadLocale } from "@/lib/i18n";
 import { productName } from "@/lib/brand";
 import { inviteEdition } from "../../shared/friend-invite";
 import { ReferralCredentials } from "./ReferralCredentials";
-import entry from "../../cloudflare/browser-app/referral-entry.json";
+import entry from "../../shared/friend-invites/referral-entry.json";
 
 const key = "startupbot.referrals.verifier";
 const issuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account/referrals";

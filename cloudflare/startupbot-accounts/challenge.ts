@@ -1,5 +1,5 @@
 import { sendOTPEmail } from "../control-plane/src/email";
-import factors from "./referral-factor.json";
+import factors from "../../shared/friend-invites/referral-factor.json";
 import { HTTPError } from "../control-plane/src/http";
 import { constantTimeEqual, digest, generateRandomString } from "../control-plane/src/standalone-crypto";
 

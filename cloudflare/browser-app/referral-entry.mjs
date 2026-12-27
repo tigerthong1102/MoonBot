@@ -1,4 +1,4 @@
-import labels from "./referral-entry.json" with {type:"json"};
+import labels from "../../shared/friend-invites/referral-entry.json" with {type:"json"};
 import languages from "../../shared/localization/registry.json" with {type:"json"};
 import {edition} from "../../shared/browser-edition.mjs";
 

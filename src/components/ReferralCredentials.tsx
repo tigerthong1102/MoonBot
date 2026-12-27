@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import labels from "../../cloudflare/startupbot-accounts/referral-login.json";
-import factors from "../../cloudflare/startupbot-accounts/referral-factor.json";
+import labels from "../../shared/friend-invites/referral-login.json";
+import factors from "../../shared/friend-invites/referral-factor.json";
 import dashboard from "../../shared/friend-invites/referral-dashboard.json";
 import { FIELD } from "./cloud-buy/parts";
 

@@ -146,7 +146,7 @@ test("logout prevents silent re-link to an issuer account on a shared browser",a
 
 test("human navigation to a private address offers only fixed public links in all editions",async()=>{
   const {accountEntry}=await import("./referral-entry.mjs");
-  const {default:labels}=await import("./referral-entry.json",{with:{type:"json"}});
+  const {default:labels}=await import("../../shared/friend-invites/referral-entry.json",{with:{type:"json"}});
   assert.equal(Object.keys(labels).length,69);
   for (const [locale,words] of Object.entries(labels)) {
     const page=accountEntry(new Request(origin+staff+"?lang="+locale+"&next=https://external.invalid"));

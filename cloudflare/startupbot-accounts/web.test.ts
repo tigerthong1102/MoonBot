@@ -1,5 +1,5 @@
-import methods from "./referral-login.json" with {type:"json"};
-import factors from "./referral-factor.json" with {type:"json"};
+import methods from "../../shared/friend-invites/referral-login.json" with {type:"json"};
+import factors from "../../shared/friend-invites/referral-factor.json" with {type:"json"};
 import editions from "../../shared/friend-invites/invitations.json" with {type:"json"};
 import { portalPage } from "./referral-page.ts";
 import rules from "./referral-permissions.json" with {type:"json"};

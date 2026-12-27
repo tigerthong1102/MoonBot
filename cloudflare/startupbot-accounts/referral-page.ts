@@ -1,7 +1,7 @@
 import editions from "../../shared/friend-invites/invitations.json" with {type:"json"};
 import logout from "./referral-logout.json" with {type:"json"};
-import methods from "./referral-login.json" with {type:"json"};
-import factors from "./referral-factor.json" with {type:"json"};
+import methods from "../../shared/friend-invites/referral-login.json" with {type:"json"};
+import factors from "../../shared/friend-invites/referral-factor.json" with {type:"json"};
 import teams from "./referral-team.json" with {type:"json"};
 import {accountPage} from "./web.ts";
 import {controlScript,controlStyles} from "./referral-controls.ts";

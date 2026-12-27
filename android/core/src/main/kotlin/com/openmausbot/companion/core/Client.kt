@@ -1172,7 +1172,10 @@ class CompanionClient(
     @Serializable private data class DeviceDraft(val draft: String)
     internal suspend fun deviceTwinDraft(id: String, question: String, sources: List<DeviceSource>, confirm: suspend () -> Unit): String {
         require(connection.isMobileAccount && sources.isNotEmpty() && sources.all { it.scope=="twin" })
-        return accountRequest<DeviceDraft>(makeRequest("POST","/api/device-twin/preview",body=buildJsonObject {
+        // This endpoint returns only after the model finishes, just like a mobile chat receipt.
+        val draftClient = nativeDataClient.newBuilder()
+            .callTimeout(120, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
+        val request = makeRequest("POST","/api/device-twin/preview",body=buildJsonObject {
             put("connection",connection.id)
             put("id",id)
             put("question",question)
@@ -1180,7 +1183,8 @@ class CompanionClient(
             put("localMemory",kotlinx.serialization.json.JsonArray(sources.map {
                 jsonBody("scope" to it.scope,"name" to it.name,"kind" to it.kind,"text" to it.text)
             }))
-        }),confirm).draft
+        }).newBuilder().header("Cache-Control", "no-cache, no-store").build()
+        return send<DeviceDraft>(request, draftClient, beforeDispatch=confirm).draft
     }
 
     suspend fun aiSchedules(account: String): AiScheduleList = send(aiScheduleRequest("list",account))

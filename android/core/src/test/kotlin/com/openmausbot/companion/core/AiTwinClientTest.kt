@@ -15,6 +15,45 @@ import okio.Buffer
 
 class AiTwinClientTest {
     @Test
+    fun deviceDraftWaitsForGenerationAndChecksConsentBeforeDispatch() = runBlocking {
+        val origin = "https://mobile.example.invalid"
+        val connection = requireNotNull(Connection.parse(origin)).copy(
+            id = "mobile-" + "a".repeat(64), serverEnvironmentId = "startupbot-mobile:$origin",
+        )
+        val drafts = mutableListOf<Pair<Int, String>>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val response = when (request.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"startupbot-mobile:$origin","label":"Fixture"}"""
+                "/api/device-twin/preview" -> {
+                    val buffer = Buffer()
+                    requireNotNull(request.body).writeTo(buffer)
+                    drafts += chain.readTimeoutMillis() to buffer.readUtf8()
+                    """{"draft":"A private response"}"""
+                }
+                else -> error("Unexpected path")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(response.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val client = CompanionClient(connection,"sb_mobile_fixture",http)
+        val skill = DeviceSource("twin","SKILL.md","skill","Use a warm greeting")
+        val id = java.util.UUID.randomUUID().toString()
+        assertFailsWith<IllegalStateException> {
+            client.deviceTwinDraft(id,"Hello",listOf(skill)) { error("Consent revoked") }
+        }
+        assertEquals(0, drafts.size)
+        assertEquals("A private response", client.deviceTwinDraft(id,"Hello",listOf(skill)) {})
+        val (timeout, body) = drafts.single()
+        assertEquals(120_000, timeout)
+        val json = CompanionJson.parseToJsonElement(body).jsonObject
+        assertEquals(JsonPrimitive("one-managed-twin-draft"), json["consent"])
+        assertEquals(JsonPrimitive(connection.id), json["connection"])
+        assertEquals(CompanionJson.parseToJsonElement("""[{"scope":"twin","kind":"skill","name":"SKILL.md","text":"Use a warm greeting"}]"""),
+            json["localMemory"])
+    }
+
+    @Test
     fun twinUsesAKnownProtectedRouteAndLeavesEnoughTimeForDrafting() = runBlocking {
         val hosted = requireNotNull(CompanionEndpoint.create("https://paired.example", CompanionEndpointKind.HOSTED, 50))
         val lan = requireNotNull(CompanionEndpoint.direct("192.168.1.4", 8810, priority = 0))

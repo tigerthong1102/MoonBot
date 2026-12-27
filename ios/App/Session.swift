@@ -990,8 +990,9 @@ final class Session: ObservableObject {
         guard let client, status == .live, allowsAI, phoneTwinScope == scope, stillApproved() else { throw CancellationError() }
         let generation = runtimeGeneration, revision = clientRevision
         let draft = try await client.deviceTwinDraft(id:id,question:question,sources:sources) { [weak self] in
+            guard let self else { throw CancellationError() }
             try await MainActor.run {
-                guard let self, self.status == .live, self.runtimeGeneration == generation, self.clientRevision == revision,
+                guard self.status == .live, self.runtimeGeneration == generation, self.clientRevision == revision,
                       self.allowsAI, self.phoneTwinScope == scope, stillApproved() else { throw CancellationError() }
             }
         }

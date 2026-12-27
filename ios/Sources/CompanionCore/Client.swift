@@ -722,7 +722,7 @@ public struct CompanionClient: Sendable {
 
     public func mobileSecurityURL() async throws -> URL {
         let request = try mobileRequest("/mobile/device/issuer", body: ["client": "companion"])
-        return try await send(request, as: MobileIssuer.self, mobileAuth: .verifyCode).accountURL()
+        return try await send(request, as: MobileIssuer.self, mobileAuth: .startDevice).accountURL()
     }
 
     // Probe without an email. Only an old gateway's absent issuer route
@@ -742,7 +742,7 @@ public struct CompanionClient: Sendable {
 
     public func startMobileDevice(email: String) async throws -> MobileDevice {
         let request = try mobileRequest("/mobile/device/start", body: ["client": "companion", "email": email])
-        let device = try await send(request, as: MobileDevice.self, mobileAuth: .verifyCode)
+        let device = try await send(request, as: MobileDevice.self, mobileAuth: .startDevice)
         _ = try device.browserURL()
         return device
     }

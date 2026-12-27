@@ -77,3 +77,43 @@ it("cancels before a delayed human check can post a code request",async () => {
   expect(await pending).not.toBe("email");
   expect(http).not.toHaveBeenCalled();
 });
+
+it("keeps the original grant when resending is limited", async () => {
+  const {login,reply,storage,approve} = fixture();
+  reply({success:true});
+  expect(await login("email",{email})).toBe("email");
+  reply({},429);
+  expect(await login("email",{email})).toBe("signInLimited");
+  expect(storage.fetch).toHaveBeenCalledOnce();
+  reply({ok:true});
+  approve();
+  expect(await login("confirm",{value:"01234567"})).toBe("ok");
+});
+
+it("lets the user re-enter a lost approval after an unapproved poll", async () => {
+  const {login,reply,http,storage,approve} = fixture();
+  await login("password",{email});
+  http.mockRejectedValueOnce(Error("offline"));
+  storage.fetch.mockResolvedValueOnce(new Response(null,{status:202}));
+  expect(await login("confirm",{value:"test"})).toBe("reenter");
+  expect(http).toHaveBeenCalledOnce();
+  reply({ok:true});
+  approve();
+  expect(await login("confirm",{value:"explicit retry"})).toBe("ok");
+});
+
+it("propagates a dismissal into an in-flight poll",async () => {
+  const {login,reply,storage} = fixture();
+  await login("password",{email});
+  reply({ok:true});
+  let signal;
+  storage.fetch.mockImplementationOnce((_,opts)=>new Promise((_,reject)=>{
+    signal=opts.signal;
+    signal.addEventListener("abort",()=>reject(Error("dismissed")));
+  }));
+  const result=login("confirm",{value:"test"});
+  await vi.waitFor(()=>expect(signal).toBeDefined());
+  await login("cancel");
+  expect(signal.aborted).toBe(true);
+  expect(await result).toBe("cancelled");
+});

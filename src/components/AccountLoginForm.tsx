@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { decimalDigits } from "@/lib/decimal-digits";
-import { t, isolateLtr } from "@/lib/i18n";
+import terms from "@/lib/account-terms.json";
+import { t, activeLocale, isolateLtr } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { FIELD, LINK, PRIMARY_WIDE } from "./cloud-buy/parts";
 
@@ -21,6 +22,8 @@ export function AccountLoginForm({ direct, complete, inline = false }: {
   const credential = useRef("");
   const field = useRef<HTMLInputElement>(null);
   const email = address.trim();
+  const [edition, disclosure] = terms[activeLocale().toLowerCase() as keyof typeof terms] ?? terms.en;
+  const verification = useRef<"email" | "password">("email");
   const cancel = useRef(direct);
   cancel.current = direct;
   function reset() {
@@ -43,7 +46,8 @@ export function AccountLoginForm({ direct, complete, inline = false }: {
       setStage("method");
       return;
     }
-    if (method) {
+    if (method && stage !== "email") {
+      verification.current = method;
       reset();
       current.current = crypto.randomUUID();
     }
@@ -66,7 +70,14 @@ export function AccountLoginForm({ direct, complete, inline = false }: {
           complete();
           break;
         case "password": case "factor": setStage(result); break;
+        case "reenter":
+          credential.current = "";
+          if (field.current) field.current.value = "";
+          setStage(verification.current);
+          setError("settings.account.connectionFailed");
+          break;
         case "uncertain": case "email":
+          if (result === "email" && field.current) field.current.value = "";
           setCooldown(true);
           setStage("email");
           if (result === "uncertain") setError("native.accountChat.deliveryUnconfirmed");
@@ -133,6 +144,8 @@ export function AccountLoginForm({ direct, complete, inline = false }: {
         {t(cooldown ? "personalInbox.resendWait" : "cloudBuy.signIn.resend")}
       </button>}
     </>}
+    {(stage === "address" || stage === "method") &&
+      <a className={LINK} href={`https://startupbot.ai/${edition}/terms/`} target="_blank" rel="noopener noreferrer">{disclosure}</a>}
     {busy && <p role="status">{t("native.accountChat.waiting")}</p>}
     {error && <p role="alert" className="text-danger">{t(error)}</p>}
   </form>;

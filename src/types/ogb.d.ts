@@ -165,7 +165,7 @@ const __APP_VERSION__: string;
         direct?(input: {
           attempt: string; action: "email" | "password" | "confirm" | "cancel";
           email?: string; value?: string; factor?: string;
-        }): Promise<"email" | "password" | "uncertain" | "factor" | "pending" | "ok" | "cancelled" |
+        }): Promise<"email" | "password" | "uncertain" | "reenter" | "factor" | "pending" | "ok" | "cancelled" |
           "credentials" | "code" | "deviceExpired" | "signInLimited" | "invalid" | "verification">;
         friendCode?(sender: string, locale: string): Promise<string | null>;
         inviteFriend?(sender: string, email: string, lang: string): Promise<number>;

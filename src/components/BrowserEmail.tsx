@@ -8,7 +8,7 @@ import { AccountLoginForm, type AccountLogin } from "./AccountLoginForm";
 type WebAccount = { id: string; email?: string };
 type Approval = {
   attempt: string; email: string; code: string; method: "password" | "confirm";
-  controller: AbortController; polling?: boolean; receipt?: { sessionId?: string };
+  controller: AbortController; polling?: boolean; approved?: boolean; receipt?: { sessionId?: string };
 };
 
 export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): void }) {
@@ -24,7 +24,9 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
       }
       return "cancelled";
     }
-    if (action !== "confirm") {
+    const resend = action === "email" && current.current?.attempt === attempt &&
+      !!current.current.code && current.current.email === input.email?.trim().toLowerCase();
+    if (action !== "confirm" && !resend) {
       current.current?.controller.abort();
       current.current = { attempt, email: input.email!.trim().toLowerCase(), code: "",
         method: action === "password" ? "password" : "confirm", controller: new AbortController() };
@@ -36,7 +38,7 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
       redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
     });
-    if (action !== "confirm") {
+    if (action !== "confirm" && !resend) {
       const response = await post("start", { email: flow.email });
       if (response.status === 429) return "signInLimited";
       if (response.status !== 200 || response.redirected) return "verification";
@@ -61,12 +63,17 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
       if (method === "send-code") return data?.sent === true ? "email" : "uncertain";
       if (data?.factor === true) return "factor";
       if (data && data.approved !== true) return "verification";
+      flow.approved = data?.approved === true;
       flow.polling = true;
     }
     // Keep the receipt if a later read failed. Don't consume the approved grant twice.
     if (!flow.receipt) {
       const response = await post("poll", { code }).catch(() => null);
       if (response && [400, 401, 410].includes(response.status)) return "deviceExpired";
+      if (response?.status === 202 && !flow.approved) {
+        flow.polling = false;
+        return "reenter";
+      }
       if (!response || response.status !== 200 || response.redirected) return "pending";
       const result = await response.json().catch(() => null);
       if (result?.ok !== true || (result.sessionId !== undefined &&

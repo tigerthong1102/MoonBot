@@ -16,9 +16,9 @@ export function sharedAccount(issuer, partition) {
   const origin = sharedIssuer(issuer);
   if (!origin) throw Error("Missing StartupBot account origin");
   let busy = false, pending;
-  async function request(path, body, idempotencyKey) {
+  async function request(path, body, idempotencyKey, signal) {
     return partition().fetch(origin + (path.startsWith("/") ? path : "/api/auth/" + path), {
-      credentials: "include", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(20000),
+      credentials: "include", redirect: "error", cache: "no-store", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),
       ...(body && {
         method: "POST",
         headers: { Origin: origin, "Content-Type": "application/json", ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }) },
@@ -55,7 +55,7 @@ export function sharedAccount(issuer, partition) {
     return matches ? "ok" : "invalid";
   }
 
-  async function device(raw, code, internal = false) {
+  async function device(raw, code, internal = false, signal) {
     const email = cleanEmail(raw);
     if (!email || (code !== undefined && (!pending || pending.email !== email || pending.code !== code))) return "invalid";
     if (code !== undefined && !!pending.direct !== internal) return "invalid";
@@ -69,11 +69,12 @@ export function sharedAccount(issuer, partition) {
         pending = undefined;
         return resumed ? "ok" : "invalid";
       }
+      signal?.throwIfAborted();
       if (code === undefined) pending = undefined;
       else pending.attempted = true;
       const response = code === undefined
-        ? await request("/v1/device/start", { email })
-        : await request("/v1/device/poll", { code, secret: pending.secret }, pending.key);
+        ? await request("/v1/device/start", { email }, undefined, signal)
+        : await request("/v1/device/poll", { code, secret: pending.secret }, pending.key, signal);
       if (response.status === 429) return "limited";
       if (response.status === 202 && code !== undefined) return "pending";
       if (response.status === 401 || response.status === 410) {
@@ -90,6 +91,13 @@ export function sharedAccount(issuer, partition) {
       pending = { code, email, issued: true, direct: internal };
       return await verifySession();
     } catch {
+      if (signal?.aborted && code !== undefined && pending?.attempted) {
+        const session = await readSession().catch(() => null);
+        if (session?.email === email) {
+          pending = undefined;
+          return "ok";
+        }
+      }
       return "unavailable";
     } finally {
       busy = false;
@@ -174,8 +182,8 @@ export function sharedAccount(issuer, partition) {
   }
 
   const direct = desktopEmailLogin(origin, {
-    begin: email => device(email, undefined, true),
-    exchange: (email, code) => device(email, code, true),
+    begin: (email, signal) => device(email, undefined, true, signal),
+    exchange: (email, code, signal) => device(email, code, true, signal),
   });
   return { direct, profile, auth, signOut, device: (email, code) => device(email, code), browserURL, discovery, inviteFriend, friendCode, zaloShop };
 }

@@ -25,12 +25,14 @@ export function desktopEmailLogin(origin, { begin, exchange }) {
       if (action === "email" || action === "password") {
         const email = cleanEmail(input.email);
         if (!email) return "invalid";
+        if (action === "email" && current?.attempt === attempt && current.email === email)
+          return await current.login.resend();
         cancel();
         const controller = new AbortController();
         const login = inAppSignIn({ http, check, language, signal: controller.signal });
         current = { attempt, controller, login, email };
         const step = await login.start(email, action, async () => {
-          const grant = await begin(email);
+          const grant = await begin(email, controller.signal);
           if (!validDeviceGrant(grant)) throw Error(grant === "limited" ? "signInLimited" : "verification");
           return grant;
         });
@@ -42,7 +44,14 @@ export function desktopEmailLogin(origin, { begin, exchange }) {
       const grant = await flow.login.confirm({ value: input.value, factor: input.factor });
       if (current !== flow) return "cancelled";
       if (!grant) return "factor";
-      const result = await exchange(flow.email, grant.code);
+      const result = await exchange(flow.email, grant.code, flow.controller.signal);
+      // A completed exchange must still notify account observers after dismissal.
+      if (result === "ok" && current !== flow) return "ok";
+      if (result === "pending" && !grant.approved && current === flow) {
+        grant.poll = false;
+        grant.factor = false;
+        return "reenter";
+      }
       if (current !== flow) return "cancelled";
       if (result === "ok" || result === "invalid") cancel();
       if (result === "ok") return "ok";

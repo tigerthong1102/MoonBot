@@ -168,6 +168,9 @@ it("uses details the customer already supplied without inventing a price, bookin
     ["Báo giá áo size 42?","price",/số lượng/i],
     ["Báo giá áo cỡ 42?","price",/số lượng/i],
     ["Báo giá 2 áo cỡ 42?","price",/chủ cửa hàng.*báo giá/i],
+    ["Báo giá giày size 42,5?","price",/số lượng/i],
+    ["Báo giá 500g cà phê?","price",/chủ cửa hàng.*báo giá/i],
+    ["Xin báo giá 2m vải?","price",/chủ cửa hàng.*báo giá/i],
     ["Quote for A4 menus?","price",/quantity/i],
     ["Can you quote for printed menus?","price",/quantity/i],
   ];

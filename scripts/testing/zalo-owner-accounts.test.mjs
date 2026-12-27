@@ -4,7 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {storeFor} from "../../apps/ai-pilot/zalo-edge/store.mjs";
 import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
 
-function fixture(allowPlan=false,defaultLimit=12){
+function fixture(allowPlan=false,defaultLimit=12,limit=1000){
   const db=new DatabaseSync(":memory:");
   const sql={exec(text,...fields){
     const rows=!fields.length&&!/^(?:SELECT|PRAGMA|WITH)/i.test(text)?(db.exec(text),[]):
@@ -29,7 +29,7 @@ function fixture(allowPlan=false,defaultLimit=12){
     if(op==="sendMessage"){sends.push({bot,...body});return ok({message_id:randomUUID()});}
     throw Error(op);
   };
-  const create=()=>storeFor(ctx,env,provider,{allowPlan,limit:1000,defaultLimit,parallel:2,rate:20,bind:async()=>{},release:async()=>{}});
+  const create=()=>storeFor(ctx,env,provider,{allowPlan,limit,defaultLimit,parallel:2,rate:20,bind:async()=>{},release:async()=>{}});
   let service=create();
   const cmd=async(action,body={},status=200)=>{
     const r=await service.command("test",{action,...body}),data=await r.json();
@@ -138,12 +138,12 @@ it("allocates only the next slot, restores bots beyond the personal history cap 
 it("uses the approved Zalo plan beyond 12 sends without changing another shop's chosen cap",async()=>{
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
-  const f=fixture(true,1000);
+  const f=fixture(true,12,12);
   try{
     for(const [slot,bot] of [["main","31"],["shop2","32"]]){
       const {id,accountId,allowPlan,maxLimit}=await f.cmd("begin",{slot,token:bot+":fixture"});
       expect(allowPlan).toBe(true);
-      expect(maxLimit).toBe(1000);
+      expect(maxLimit).toBe(12);
       const a={slot,id,accountId,termsVersion,consent:true,inboxOnly:true,automation:false};
       await f.cmd("activate",{...a,providerPlan:true},409);
       await f.cmd("activate",{...a,providerPlan:true,dailyLimit:1,acceptLimit:true},409);

@@ -372,7 +372,7 @@ export function installZaloShop({el,api,owner}) {
       function approve(parent,prices){
         const label=prices?tr("Đồng ý kết nối và tự nhận đơn","Connect and automate orders"):tr("Đồng ý kết nối và nhận tin","Connect and receive messages");
         const el=button(parent,label,()=>request("activate",{...accept,
-          ...(s.allowPlan && plan()?{providerPlan:true,acceptLimit:true}:{}),
+          ...(plan()?{providerPlan:true,acceptLimit:true}:{}),
           ...(prices?{shop:prices(),automation:true}:{automation:false,inboxOnly:true})}),"primary");
         buttons.push({el,label});
       }

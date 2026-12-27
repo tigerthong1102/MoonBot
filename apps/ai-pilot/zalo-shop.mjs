@@ -114,7 +114,8 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     if (b.action==="cancelLogin") {clear(owner);return initial;}
     const inboxOnly=b.inboxOnly===true && b.automation===false && !cfg.shop && b.shop===undefined;
     if (b.action!=="activate" || b.termsVersion!==termsVersion || b.consent!==true || (!inboxOnly && (b.automation!==true || b.inboxOnly===true)) || !allowed(owner,b.accountId)) fail("shop_consent");
-    if(b.providerPlan!==undefined && (b.providerPlan!==true || !cfg.allowPlan || b.acceptLimit!==true || b.dailyLimit!==undefined))fail("shop_consent");
+    if(cfg.ownerPlan && b.providerPlan!==true)fail("shop_consent");
+    if(b.providerPlan!==undefined && (b.providerPlan!==true || (!cfg.allowPlan && !cfg.ownerPlan) || b.acceptLimit!==true || b.dailyLimit!==undefined))fail("shop_consent");
     const dailyLimit=b.dailyLimit===undefined?initial.limit:b.dailyLimit;
     if(!Number.isSafeInteger(dailyLimit)||dailyLimit<1||dailyLimit>cfg.limit||
       (b.dailyLimit!==undefined&&(!initial.maxLimit||b.acceptLimit!==true)))fail("shop_consent");

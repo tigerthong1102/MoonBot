@@ -79,3 +79,20 @@ it("allows offline ledger reconciliation only through the owner role",async()=>{
   expect(allowedAction("admin","reconcileOffline")).toBe(true);
   for(const role of ["web","desktop","iphone",undefined])expect(allowedAction(role,"reconcileOffline")).toBe(false);
 });
+
+it("requires an explicit plan confirmation for a new direct enrollment on a plan-only worker",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  let fixture;
+  try{
+    fixture=await shopFixture({shop:undefined,limit:12,ownerPlan:true});
+    const {command,call,bot}=fixture;
+    const {id,accountId,providerPlan}=await command("begin");
+    expect(providerPlan).toBe(true);
+    const b={action:"activate",id,accountId,termsVersion,consent:true,inboxOnly:true,automation:false};
+    expect((await call(b)).status).toBe(409);
+    expect((await call({...b,providerPlan:true})).status).toBe(409);
+    expect(bot.calls).not.toContain("setWebhook");
+    expect(await command("activate",{...b,providerPlan:true,acceptLimit:true})).toMatchObject({providerPlan:true});
+  }finally{await fixture?.f.close();vi.unstubAllEnvs();}
+});

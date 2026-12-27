@@ -10,7 +10,7 @@ struct DeviceTwinDraftView: View {
     @State private var sources = [DeviceSource]()
     @State private var attempt: UUID?
     @State private var result = ""
-    @State private var error = false
+    @State private var failed = false
     @State private var task: Task<Void, Never>?
 
     var body: some View {
@@ -30,7 +30,7 @@ struct DeviceTwinDraftView: View {
                     .disabled(task != nil)
             }
             if task != nil { ProgressView() }
-            if error { Text("Draft error",tableName:"DeviceMemory") }
+            if failed { Text("Draft error",tableName:"DeviceMemory") }
             if !result.isEmpty { Text(verbatim:result).textSelection(.enabled) }
         } label: { Text("Online draft",tableName:"DeviceMemory") }
         .buttonStyle(.borderless)
@@ -43,13 +43,13 @@ struct DeviceTwinDraftView: View {
         attempt = nil
         sources = []
         result = ""
-        error = false
+        failed = false
     }
 
     private func review() {
         clear()
         guard canAccess(), let rows = try? store.references(for:question,scope:"twin",drafting:true),
-              !rows.isEmpty else { error = true; return }
+              !rows.isEmpty else { failed = true; return }
         sources = rows
         attempt = UUID()
     }
@@ -64,7 +64,7 @@ struct DeviceTwinDraftView: View {
                     canAccess() && attempt == id && (try? store.references(for:sample,scope:"twin",drafting:true)) == selected
                 }
                 if !Task.isCancelled && attempt == id && canAccess() { result = reply }
-            } catch { if !Task.isCancelled && attempt == id { error = true } }
+            } catch { if !Task.isCancelled && attempt == id { failed = true } }
         }
     }
 }

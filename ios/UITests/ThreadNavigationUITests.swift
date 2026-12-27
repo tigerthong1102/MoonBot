@@ -58,8 +58,14 @@ final class ThreadNavigationUITests: XCTestCase {
         app.buttons["switch.more"].tap()
         XCTAssertTrue(app.buttons["switch.open.preview-weekend"].waitForExistence(timeout: 4))
         app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5))
         app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
         let again = launchPreview(standalone: true)
+        defer {
+            again.terminate()
+            XCTAssertTrue(again.wait(for: .notRunning, timeout: 10))
+        }
         again.buttons["roster-shortcuts"].tap()
         XCTAssertTrue(again.staticTexts["Favorites on this device"].waitForExistence(timeout: 5))
         XCTAssertFalse(again.buttons["Clear recents"].exists)
@@ -74,7 +80,13 @@ final class ThreadNavigationUITests: XCTestCase {
         again.buttons["switch.star.preview-icloud"].tap()
         XCTAssertFalse(again.staticTexts["Favorites on this device"].exists)
         again.buttons["Done"].tap()
-        again.buttons["Settings"].tap()
+        // The roster is visible behind the sheet before the dismissal finishes.
+        XCTAssertTrue(again.buttons["Done"].waitForNonExistence(timeout: 5))
+        let settings = again.buttons["Settings"]
+        XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertGreaterThanOrEqual(settings.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(settings.frame.height, 44)
+        settings.tap()
         XCTAssertTrue(again.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
@@ -716,7 +728,10 @@ final class ThreadNavigationUITests: XCTestCase {
     private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.terminate()
+        if app.state != .notRunning {
+            app.terminate()
+            XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        }
         app.launchArguments = [
             "-startupbot.ga4.optIn", "NO",
             "-store-preview", "-threads-preview",

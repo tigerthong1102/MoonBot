@@ -10,7 +10,8 @@ export function AccountAppearance() {
   const design = homes.designs.find(item => item.region + ":" + item.variant === icons?.home);
   const palette = design?.colors.light;
   const names = new Intl.DisplayNames([intlLocale()], {type:"region"});
-  return <details className="my-2 min-w-0 rounded-xl border border-hairline/50 p-3 text-start text-sm">
+  return <details className="my-2 min-w-0 rounded-xl border border-hairline/50 p-3 text-start text-sm"
+    onToggle={event => { if (event.currentTarget.open) refresh(); }}>
     <summary className="cursor-pointer">{t("settings.section.appearance")} · {t("computer.android.home")} / Ken</summary>
     {failed && <p role="alert" className="mt-2 text-danger">{t("settings.account.connectionFailed")}
       <button type="button" className="ui-button" onClick={refresh}>{t("common.tryAgain")}</button></p>}

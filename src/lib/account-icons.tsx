@@ -52,8 +52,8 @@ export function AccountIconsProvider({ children, enabled = true }: { children: R
     setBusy(false);
     setFailed(false);
   }
-  async function refresh(keepFailure?: unknown) {
-    if (!available || request.current || document.hidden) return;
+  async function refresh(keepFailure = false) {
+    if (!available || request.current) return;
     const read = new AbortController();
     request.current = read;
     try {
@@ -61,7 +61,7 @@ export function AccountIconsProvider({ children, enabled = true }: { children: R
       if (read.signal.aborted) return;
       const next = parseIcons(result);
       if (!next && result !== null) throw Error("appearance");
-      if (keepFailure !== true) setFailed(false);
+      if (!keepFailure) setFailed(false);
       setIcons(previous => previous && next && previous.owner === next.owner &&
         previous.homeRevision === next.homeRevision && previous.mascotRevision === next.mascotRevision ? previous : next);
     } catch {
@@ -72,17 +72,18 @@ export function AccountIconsProvider({ children, enabled = true }: { children: R
   }
   useEffect(() => {
     if (!available) return;
-    function restart() { reset(); void refresh(); }
+    function refreshVisible() { if (!document.hidden) void refresh(); }
+    function restart() { reset(); refreshVisible(); }
     const off = window.ogb?.personalAccount?.onChange?.(restart);
-    const timer = window.setInterval(refresh, 60000);
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("focus", refresh);
-    void refresh();
+    const timer = window.setInterval(refreshVisible, 60000);
+    document.addEventListener("visibilitychange", refreshVisible);
+    window.addEventListener("focus", refreshVisible);
+    refreshVisible();
     return () => {
       off?.();
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refreshVisible);
+      window.removeEventListener("focus", refreshVisible);
       reset();
     };
   }, [available]);
@@ -107,7 +108,7 @@ export function AccountIconsProvider({ children, enabled = true }: { children: R
       if (!write.signal.aborted) {
         setFailed(true);
         request.current = null;
-        void refresh(true);
+        if (!document.hidden) void refresh(true);
       }
       return false;
     } finally {
@@ -118,5 +119,5 @@ export function AccountIconsProvider({ children, enabled = true }: { children: R
       }
     }
   }
-  return <Context.Provider value={available ? { icons, busy, resolving, failed, refresh, choose } : null}>{children}</Context.Provider>;
+  return <Context.Provider value={available ? { icons, busy, resolving, failed, refresh: () => void refresh(), choose } : null}>{children}</Context.Provider>;
 }

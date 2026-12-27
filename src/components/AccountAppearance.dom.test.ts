@@ -63,3 +63,64 @@ it("renders every built-in Home and refreshes the mascot without writing back on
     act(() => root.unmount());
   }
 });
+
+it("lets the owner retry while occluded without enabling background polling", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  const discovery = vi.fn(async () => initial).mockRejectedValueOnce(new Error("offline"));
+  vi.stubGlobal("ogb", { personalAccount: { discovery } });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    await act(async () => root.render(createElement(AccountIconsProvider, { children: createElement(AccountAppearance) })));
+    const retry = host.querySelector<HTMLButtonElement>('[role="alert"] button')!;
+    expect(retry).not.toBeNull();
+    hidden.mockReturnValue(true);
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("focus"));
+      vi.advanceTimersByTime(60000);
+    });
+    expect(discovery).toHaveBeenCalledTimes(1);
+    await act(async () => { retry.click(); retry.click(); });
+    expect(discovery).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.querySelector("select")?.value).toBe("");
+    discovery.mockResolvedValue({ ...initial, home:"JP:gassho", homeRevision:"next" });
+    await act(async () => { vi.advanceTimersByTime(60000); });
+    expect(discovery).toHaveBeenCalledTimes(2);
+    hidden.mockReturnValue(false);
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(host.querySelector("select")?.value).toBe("JP:gassho");
+  } finally {
+    act(() => root.unmount());
+    hidden.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
+it("reads changes from another device on opening the picker without saving stale choices", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const discovery = vi.fn(async (_body: unknown) => initial);
+  vi.stubGlobal("ogb", { personalAccount: { discovery } });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(createElement(AccountIconsProvider, { children: createElement(AccountAppearance) })));
+    const details = host.querySelector("details")!;
+    discovery.mockResolvedValue({ ...initial, mascot:"animal-cat", mascotRevision:"next" });
+    await act(async () => { details.dispatchEvent(new Event("toggle")); });
+    expect(discovery).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      details.open = true;
+      details.dispatchEvent(new Event("toggle"));
+    });
+    expect(host.querySelector("[data-animal-variants]")).not.toBeNull();
+    expect(discovery.mock.calls.every(([input]) => (input as {action:string}).action === "appearance.read")).toBe(true);
+  } finally {
+    act(() => root.unmount());
+  }
+});

@@ -13,6 +13,6 @@
     <string name="device_draft_review">Controlla i passaggi</string>
     <string name="device_draft_send">Invia una volta e crea la bozza</string>
     <string name="device_draft_error">Controlla le fonti pertinenti, il consenso alla condivisione con l’IA, la connessione e il saldo. Se la richiesta è stata inviata, potrebbe essere stato utilizzato del credito.</string>
-    <string name="device_memory_sharing">A ogni messaggio privato, nomi delle fonti, note e Skill possono essere inviati all’IA anche senza corrispondenze. Rimuovi una fonte per smettere di usarla.</string>
+    <string name="device_memory_sharing">Ken usa sia le proprie fonti sia quelle personali. Gli altri bot usano solo quelle personali. A ogni messaggio privato, nomi delle fonti, note e Skill possono essere inviati all’IA anche senza corrispondenze. Rimuovi una fonte per smettere di usarla.</string>
     <string name="device_memory_deletion">Verranno eliminati anche tutti i file, le note e le Skill locali di Twin. Esporta prima ogni fonte. Le fonti di Ken e quelle personali saranno conservate.</string>
 </resources>

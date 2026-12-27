@@ -13,6 +13,6 @@
     <string name="device_draft_review">Conferir trechos</string>
     <string name="device_draft_send">Enviar uma vez e criar rascunho</string>
     <string name="device_draft_error">Confira as fontes relevantes, a permissão de compartilhar com a IA, a conexão e o saldo. Se a solicitação foi enviada, ela pode ter consumido saldo.</string>
-    <string name="device_memory_sharing">Em cada mensagem privada, nomes de fontes, notas e Skills podem ser enviados à IA mesmo sem correspondência. Remova a fonte para parar de usá-la.</string>
+    <string name="device_memory_sharing">Ken usa as fontes de Ken e as pessoais. Os outros bots usam apenas as pessoais. Em cada mensagem privada, nomes de fontes, notas e Skills podem ser enviados à IA mesmo sem correspondência. Remova a fonte para parar de usá-la.</string>
     <string name="device_memory_deletion">Isso também exclui todos os arquivos, notas e Skills locais do Twin. Exporte cada fonte antes. As fontes de Ken e as pessoais serão mantidas.</string>
 </resources>

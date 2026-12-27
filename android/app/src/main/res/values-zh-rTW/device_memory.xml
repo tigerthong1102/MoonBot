@@ -13,6 +13,6 @@
     <string name="device_draft_review">檢視要傳送的片段</string>
     <string name="device_draft_send">傳送一次並擬稿</string>
     <string name="device_draft_error">請檢查相關來源、與 AI 分享的權限、連線和餘額。如果已送出請求，可能已扣款。</string>
-    <string name="device_memory_sharing">每次私人對話都可能將來源名稱、筆記和技能傳送給 AI，即使與問題不符。刪除來源即可停止使用。</string>
+    <string name="device_memory_sharing">Ken 會使用 Ken 和個人兩個欄目的來源，其他機器人只使用個人來源。 每次私人對話都可能將來源名稱、筆記和技能傳送給 AI，即使與問題不符。刪除來源即可停止使用。</string>
     <string name="device_memory_deletion">這也會刪除裝置上所有 Twin 檔案、筆記和技能。請先逐一匯出來源。Ken 和個人來源會保留。</string>
 </resources>

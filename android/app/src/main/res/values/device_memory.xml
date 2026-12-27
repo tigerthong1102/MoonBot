@@ -13,6 +13,6 @@
     <string name="device_draft_review">Review excerpts</string>
     <string name="device_draft_send">Send once and draft</string>
     <string name="device_draft_error">Check matching sources, AI sharing, connection and balance. If a request was sent, it may have used your balance.</string>
-    <string name="device_memory_sharing">Private chats may send source names, notes and Skills to AI on every turn, even without a match. Remove a source to stop using it.</string>
+    <string name="device_memory_sharing">Ken uses both Ken and Personal sources. Other bots use only Personal sources. Private chats may send source names, notes and Skills to AI on every turn, even without a match. Remove a source to stop using it.</string>
     <string name="device_memory_deletion">This also deletes all local Twin files, notes and Skills. Export each one first. Ken and Personal sources are kept.</string>
 </resources>

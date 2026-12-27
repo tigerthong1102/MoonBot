@@ -74,7 +74,7 @@ struct DeviceMemoryView: View {
                         } catch { failed = true }
                     } label: { Text("Export",tableName:"DeviceMemory") }
                     Spacer()
-                    Button(role:.destructive) { pending = item } label: { Text("Delete") }
+                    Button(role:.destructive) { pending = item } label: { Text("Delete",tableName:"DeviceMemory") }
                 }.buttonStyle(.borderless)
             }
             if items.count>count { Button { count += 10; reload() } label: { Text("Show more",tableName:"DeviceMemory") } }
@@ -84,11 +84,11 @@ struct DeviceMemoryView: View {
         .sheet(isPresented:Binding(get:{ preview != nil },set:{ if !$0 { preview = nil } })) {
             if canAccess(), let preview { ScrollView { Text(verbatim:preview.text).padding() }.privacySensitive() }
         }
-        .alert(Text("Delete"),isPresented:Binding(get:{ pending != nil },set:{ if !$0 { pending = nil } }),presenting:pending) { item in
+        .alert(Text("Delete",tableName:"DeviceMemory"),isPresented:Binding(get:{ pending != nil },set:{ if !$0 { pending = nil } }),presenting:pending) { item in
             Button(role:.destructive) {
                 guard canAccess() else { return }
                 do { try store.forgetDeviceSource(item); reload(); changed() } catch { failed = true }
-            } label: { Text("Delete") }
+            } label: { Text("Delete",tableName:"DeviceMemory") }
             Button(role:.cancel) { } label: { Text("Cancel") }
         } message: { item in Text(verbatim:item.name) }
         .fileExporter(isPresented:$exporting,document:file,contentType:.json,defaultFilename:filename) { result in

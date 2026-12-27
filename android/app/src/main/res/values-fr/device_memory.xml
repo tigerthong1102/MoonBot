@@ -13,6 +13,6 @@
     <string name="device_draft_review">Vérifier les extraits</string>
     <string name="device_draft_send">Envoyer une fois et rédiger</string>
     <string name="device_draft_error">Vérifiez les sources pertinentes, le partage avec l’IA, la connexion et le solde. Une demande déjà envoyée peut avoir consommé du crédit.</string>
-    <string name="device_memory_sharing">À chaque échange privé, les noms des sources, les notes et les Skills peuvent être transmis à l’IA même sans correspondance. Supprimez une source pour ne plus l’utiliser.</string>
+    <string name="device_memory_sharing">Ken utilise ses propres sources et les sources personnelles. Les autres bots utilisent uniquement les sources personnelles. À chaque échange privé, les noms des sources, les notes et les Skills peuvent être transmis à l’IA même sans correspondance. Supprimez une source pour ne plus l’utiliser.</string>
     <string name="device_memory_deletion">Les fichiers, notes et Skills de Twin sur cet appareil seront aussi supprimés. Exportez chaque source au préalable. Les sources de Ken et les sources personnelles sont conservées.</string>
 </resources>

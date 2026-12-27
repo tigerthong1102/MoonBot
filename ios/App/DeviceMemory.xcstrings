@@ -726,7 +726,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Speicher"
+            "value": "Gedächtnis"
           }
         },
         "es": {
@@ -1776,115 +1776,115 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Private chats may send source names, notes and Skills to AI on every turn, even without a match. Remove a source to stop using it."
+            "value": "Ken uses both Ken and Personal sources. Other bots use only Personal sources. Private chats may send source names, notes and Skills to AI on every turn, even without a match. Remove a source to stop using it."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "In privaten Chats können bei jeder Nachricht Quellennamen, Notizen und Skills an die KI gehen, auch ohne Treffer. Entferne eine Quelle, um sie nicht mehr zu verwenden."
+            "value": "Ken verwendet Ken-Quellen und persönliche Quellen. Andere Bots verwenden nur persönliche Quellen. In privaten Chats können bei jeder Nachricht Quellennamen, Notizen und Skills an die KI gehen, auch ohne Treffer. Entferne eine Quelle, um sie nicht mehr zu verwenden."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En cada mensaje privado se pueden enviar a la IA nombres de fuentes, notas y Skills aunque no haya coincidencias. Elimina una fuente para dejar de usarla."
+            "value": "Ken usa tanto sus propias fuentes como las personales. Los demás bots solo usan las personales. En cada mensaje privado se pueden enviar a la IA nombres de fuentes, notas y Skills aunque no haya coincidencias. Elimina una fuente para dejar de usarla."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À chaque échange privé, les noms des sources, les notes et les Skills peuvent être transmis à l’IA même sans correspondance. Supprimez une source pour ne plus l’utiliser."
+            "value": "Ken utilise ses propres sources et les sources personnelles. Les autres bots utilisent uniquement les sources personnelles. À chaque échange privé, les noms des sources, les notes et les Skills peuvent être transmis à l’IA même sans correspondance. Supprimez une source pour ne plus l’utiliser."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "निजी चैट में हर बार स्रोतों के नाम, नोट और Skills AI को भेजे जा सकते हैं, भले ही वे सवाल से मेल न खाएँ। उपयोग रोकने के लिए स्रोत हटाएँ।"
+            "value": "Ken अपने और निजी, दोनों तरह के स्रोतों का उपयोग करता है। दूसरे बॉट सिर्फ़ निजी स्रोतों का उपयोग करते हैं। निजी चैट में हर बार स्रोतों के नाम, नोट और Skills AI को भेजे जा सकते हैं, भले ही वे सवाल से मेल न खाएँ। उपयोग रोकने के लिए स्रोत हटाएँ।"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "個別チャットでは質問に一致しなくても、資料名、メモ、スキルが毎回 AI に送信されることがあります。使用をやめるには資料を削除してください。"
+            "value": "Ken は Ken 用と個人用の両方の資料を使います。他のボットは個人用の資料のみを使います。 個別チャットでは質問に一致しなくても、資料名、メモ、スキルが毎回 AI に送信されることがあります。使用をやめるには資料を削除してください。"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Em cada mensagem privada, nomes de fontes, notas e Skills podem ser enviados à IA mesmo sem correspondência. Remova a fonte para parar de usá-la."
+            "value": "Ken usa as fontes de Ken e as pessoais. Os outros bots usam apenas as pessoais. Em cada mensagem privada, nomes de fontes, notas e Skills podem ser enviados à IA mesmo sem correspondência. Remova a fonte para parar de usá-la."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每轮私聊都可能向 AI 发送来源名称、笔记和技能，即使与问题不匹配。删除来源即可停用。"
+            "value": "Ken 会使用 Ken 和个人两个栏目的来源，其他机器人只使用个人来源。 每轮私聊都可能向 AI 发送来源名称、笔记和技能，即使与问题不匹配。删除来源即可停用。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每次私人對話都可能將來源名稱、筆記和技能傳送給 AI，即使與問題不符。刪除來源即可停止使用。"
+            "value": "Ken 會使用 Ken 和個人兩個欄目的來源，其他機器人只使用個人來源。 每次私人對話都可能將來源名稱、筆記和技能傳送給 AI，即使與問題不符。刪除來源即可停止使用。"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "У кожному приватному повідомленні ШІ може отримувати назви джерел, нотатки й навички навіть без збігів. Щоб припинити використання джерела, видаліть його."
+            "value": "Ken використовує власні й особисті джерела. Інші боти використовують лише особисті. У кожному приватному повідомленні ШІ може отримувати назви джерел, нотатки й навички навіть без збігів. Щоб припинити використання джерела, видаліть його."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mỗi lượt trò chuyện riêng có thể gửi tên nguồn, ghi chú và Skill cho AI ngay cả khi không khớp câu hỏi. Xoá nguồn để ngừng sử dụng."
+            "value": "Ken dùng cả nguồn của Ken và Cá nhân. Các bot khác chỉ dùng nguồn Cá nhân. Mỗi lượt trò chuyện riêng có thể gửi tên nguồn, ghi chú và Skill cho AI ngay cả khi không khớp câu hỏi. Xoá nguồn để ngừng sử dụng."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Özel sohbette eşleşme olmasa bile her iletide kaynak adları, notlar ve beceriler yapay zekâya gönderilebilir. Kullanımı durdurmak için kaynağı silin."
+            "value": "Ken hem kendi kaynaklarını hem de kişisel kaynakları kullanır. Diğer botlar yalnızca kişisel kaynakları kullanır. Özel sohbette eşleşme olmasa bile her iletide kaynak adları, notlar ve beceriler yapay zekâya gönderilebilir. Kullanımı durdurmak için kaynağı silin."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "W każdej prywatnej wiadomości AI może otrzymać nazwy źródeł, notatki i umiejętności nawet bez dopasowania. Usuń źródło, aby przestać go używać."
+            "value": "Ken korzysta z własnych źródeł oraz źródeł osobistych. Pozostałe boty korzystają tylko z osobistych. W każdej prywatnej wiadomości AI może otrzymać nazwy źródeł, notatki i umiejętności nawet bez dopasowania. Usuń źródło, aby przestać go używać."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В каждом личном сообщении ИИ может получать названия источников, заметки и навыки даже без совпадений. Чтобы прекратить использование источника, удалите его."
+            "value": "Ken использует свои и личные источники. Другие боты используют только личные источники. В каждом личном сообщении ИИ может получать названия источников, заметки и навыки даже без совпадений. Чтобы прекратить использование источника, удалите его."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "A ogni messaggio privato, nomi delle fonti, note e Skill possono essere inviati all’IA anche senza corrispondenze. Rimuovi una fonte per smettere di usarla."
+            "value": "Ken usa sia le proprie fonti sia quelle personali. Gli altri bot usano solo quelle personali. A ogni messaggio privato, nomi delle fonti, note e Skill possono essere inviati all’IA anche senza corrispondenze. Rimuovi una fonte per smettere di usarla."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "개인 채팅에서는 질문과 일치하지 않아도 매번 자료 이름, 메모, 스킬이 AI에 전송될 수 있습니다. 사용을 중지하려면 자료를 삭제하세요."
+            "value": "Ken은 Ken 자료와 개인 자료를 모두 사용합니다. 다른 봇은 개인 자료만 사용합니다. 개인 채팅에서는 질문과 일치하지 않아도 매번 자료 이름, 메모, 스킬이 AI에 전송될 수 있습니다. 사용을 중지하려면 자료를 삭제하세요."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Setiap pesan pribadi dapat mengirim nama sumber, catatan, dan Skill ke AI meski tidak ada kecocokan. Hapus sumber untuk berhenti menggunakannya."
+            "value": "Ken menggunakan sumber Ken dan sumber pribadi. Bot lain hanya menggunakan sumber pribadi. Setiap pesan pribadi dapat mengirim nama sumber, catatan, dan Skill ke AI meski tidak ada kecocokan. Hapus sumber untuk berhenti menggunakannya."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "แชตส่วนตัวอาจส่งชื่อแหล่งข้อมูล บันทึก และทักษะให้ AI ทุกครั้ง แม้ไม่ตรงกับคำถาม หากต้องการหยุดใช้ให้ลบแหล่งข้อมูลนั้น"
+            "value": "Ken ใช้ทั้งแหล่งข้อมูลของ Ken และส่วนตัว บอตอื่นใช้เฉพาะแหล่งข้อมูลส่วนตัว แชตส่วนตัวอาจส่งชื่อแหล่งข้อมูล บันทึก และทักษะให้ AI ทุกครั้ง แม้ไม่ตรงกับคำถาม หากต้องการหยุดใช้ให้ลบแหล่งข้อมูลนั้น"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "در هر پیام خصوصی ممکن است نام منابع، یادداشت‌ها و مهارت‌ها حتی بدون تطابق به هوش مصنوعی ارسال شوند. برای توقف استفاده، منبع را حذف کنید."
+            "value": "Ken هم از منابع خود و هم از منابع شخصی استفاده می‌کند. سایر ربات‌ها فقط از منابع شخصی استفاده می‌کنند. در هر پیام خصوصی ممکن است نام منابع، یادداشت‌ها و مهارت‌ها حتی بدون تطابق به هوش مصنوعی ارسال شوند. برای توقف استفاده، منبع را حذف کنید."
           }
         }
       }

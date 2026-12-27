@@ -13,6 +13,6 @@
     <string name="device_draft_review">अंश जाँचें</string>
     <string name="device_draft_send">एक बार भेजें और ड्राफ़्ट बनाएँ</string>
     <string name="device_draft_error">संबंधित स्रोत, AI से साझा करने की अनुमति, कनेक्शन और बैलेंस जाँचें। अनुरोध भेजा गया है तो बैलेंस खर्च हो सकता है।</string>
-    <string name="device_memory_sharing">निजी चैट में हर बार स्रोतों के नाम, नोट और Skills AI को भेजे जा सकते हैं, भले ही वे सवाल से मेल न खाएँ। उपयोग रोकने के लिए स्रोत हटाएँ।</string>
+    <string name="device_memory_sharing">Ken अपने और निजी, दोनों तरह के स्रोतों का उपयोग करता है। दूसरे बॉट सिर्फ़ निजी स्रोतों का उपयोग करते हैं। निजी चैट में हर बार स्रोतों के नाम, नोट और Skills AI को भेजे जा सकते हैं, भले ही वे सवाल से मेल न खाएँ। उपयोग रोकने के लिए स्रोत हटाएँ।</string>
     <string name="device_memory_deletion">इससे डिवाइस पर Twin की सभी फ़ाइलें, नोट और Skills भी हट जाएँगे। पहले हर स्रोत निर्यात कर लें। Ken और निजी स्रोत बने रहेंगे।</string>
 </resources>

@@ -13,6 +13,6 @@
     <string name="device_draft_review">Auszüge prüfen</string>
     <string name="device_draft_send">Einmal senden und Entwurf erstellen</string>
     <string name="device_draft_error">Prüfe passende Quellen, KI-Freigabe, Verbindung und Guthaben. Eine bereits gesendete Anfrage kann Guthaben verbraucht haben.</string>
-    <string name="device_memory_sharing">In privaten Chats können bei jeder Nachricht Quellennamen, Notizen und Skills an die KI gehen, auch ohne Treffer. Entferne eine Quelle, um sie nicht mehr zu verwenden.</string>
+    <string name="device_memory_sharing">Ken verwendet Ken-Quellen und persönliche Quellen. Andere Bots verwenden nur persönliche Quellen. In privaten Chats können bei jeder Nachricht Quellennamen, Notizen und Skills an die KI gehen, auch ohne Treffer. Entferne eine Quelle, um sie nicht mehr zu verwenden.</string>
     <string name="device_memory_deletion">Auch alle lokalen Dateien, Notizen und Skills des Twins werden gelöscht. Exportiere jede Quelle vorher. Quellen von Ken und persönliche Quellen bleiben erhalten.</string>
 </resources>

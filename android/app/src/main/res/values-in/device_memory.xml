@@ -13,6 +13,6 @@
     <string name="device_draft_review">Tinjau kutipan</string>
     <string name="device_draft_send">Kirim sekali dan buat draf</string>
     <string name="device_draft_error">Periksa sumber yang sesuai, izin berbagi dengan AI, koneksi, dan saldo. Jika permintaan sudah dikirim, saldo mungkin telah terpakai.</string>
-    <string name="device_memory_sharing">Setiap pesan pribadi dapat mengirim nama sumber, catatan, dan Skill ke AI meski tidak ada kecocokan. Hapus sumber untuk berhenti menggunakannya.</string>
+    <string name="device_memory_sharing">Ken menggunakan sumber Ken dan sumber pribadi. Bot lain hanya menggunakan sumber pribadi. Setiap pesan pribadi dapat mengirim nama sumber, catatan, dan Skill ke AI meski tidak ada kecocokan. Hapus sumber untuk berhenti menggunakannya.</string>
     <string name="device_memory_deletion">Semua berkas, catatan, dan Skill Twin di perangkat ini juga akan dihapus. Ekspor setiap sumber terlebih dahulu. Sumber Ken dan pribadi tetap disimpan.</string>
 </resources>

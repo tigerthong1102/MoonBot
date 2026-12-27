@@ -5,23 +5,173 @@ public struct ZaloConnection: Decodable, Sendable {
         public let slot: String
         public let name: String?
         public let phase: String
-        public let messages: Int?
+        public let messages, open, review: Int?
+        public let thread: String?
+        public let totals: Totals?
     }
 
     public let phase: String
-    public let account, binding, slot, name, id, accountId, termsVersion: String?
+    public let account, binding, slot, name, id, accountId, termsVersion, thread: String?
     public let accounts: [Shop]?
+    public let totals: Totals?
+    public let desk: Desk?
+    public let attention: Attention?
+    public let connected: Bool?
+
+    public struct Attention: Decodable, Sendable {
+        public let count: Int
+        public let kind, thread, id: String
+        public let topic: String?
+    }
+    public let profiles: [Profile]?
+
+    public struct Profile: Decodable, Sendable {
+        public let oaId, version, name: String
+        public let checked: Int
+    }
+    public enum OA: Sendable {
+        case list
+        case connect(id: String, token: String, version: String?)
+        case refresh(Profile)
+        case disconnect(Profile)
+    }
+
+    public struct Totals: Decodable, Sendable {
+        public let finished, gross, received, unsettled: Int
+        public let net, cod, advances, refund: Int?
+    }
+    public struct Desk: Decodable, Sendable {
+        public let slot, thread: String
+        public let revision, authority, ticketPage, ticketPages: Int
+        public let active, automatic: Bool
+        public let pricing: Bool?
+        public let totals: Totals
+        public let unitNames: [String: [String]]?
+        public let stock: [Stock]
+        public let orders: [Order]
+        public let tickets: [Ticket]
+        public let messages: [Message]
+    }
+    public struct Stock: Decodable, Sendable {
+        public let name: String
+        public let unit: String?
+        public let available, held: Double
+        public let price: Int
+        public let low: Bool
+    }
+    public struct Order: Decodable, Sendable, Identifiable {
+        public let id, phase, customer: String
+        public let at, revision, total, paid, fee: Int
+        public let hold, pickup, dispatched, offerQr: Bool
+        public let address, instruction, proposedAddress, holdReason: String?
+        public let refunded, paymentReview: Bool?
+        public let items: [Item]
+    }
+    public struct Item: Decodable, Sendable {
+        public let name: String
+        public let unit: String?
+        public let count: Double
+    }
+    public struct Ticket: Decodable, Sendable, Identifiable {
+        public let id, state: String
+        public let version: Int
+        public let delivery: String?
+        public let canReply: Bool
+        public let messages: [Message]
+    }
+    public struct Message: Decodable, Sendable {
+        public let text: String
+        public let from, to, order: String?
+    }
+    public enum Change: Sendable {
+        case step(Order, String, skipQr: Bool = false)
+        case receipt(Order)
+        case reply(Ticket, String)
+        case product(name: String, price: Int, limit: Double, unit: String)
+    }
     public let providerPlan: Bool?
     public let limit: Int?
     public let terms: [String]?
 
     public enum Request: Sendable {
         case list
+        case attention(binding: String?)
+        case oa(binding: String, OA)
+        case desk(owner: ZaloConnection, shop: Shop, page: Int, known: Int?)
+        case change(owner: ZaloConnection, desk: Desk, change: Change)
         case verify(owner: ZaloConnection, token: String, language: String)
         case approve(owner: ZaloConnection, candidate: ZaloConnection)
 
         func body() throws -> [String: Any] {
             switch self {
+            case let .attention(binding):
+                var b = ["action": "attention"]
+                b["binding"] = binding
+                return b
+            case let .oa(binding, op):
+                var body: [String: Any] = ["binding": binding, "consent": true]
+                switch op {
+                case .list: return ["action": "oaList", "binding": binding]
+                case let .connect(id, token, version):
+                    guard id.range(of: #"^[0-9]{1,32}\z"#, options: .regularExpression) != nil,
+                          !token.contains(":"), token.range(of: #"^[\x21-\x7e]{1,4096}\z"#, options: .regularExpression) != nil
+                    else { throw APIError.badURL }
+                    body["action"] = "oaConnect"
+                    body["oaId"] = id
+                    body["accessToken"] = token
+                    if let version { body["version"] = version }
+                case let .refresh(profile), let .disconnect(profile):
+                    if case .refresh = op { body["action"] = "oaRefresh" } else { body["action"] = "oaDisconnect" }
+                    body["oaId"] = profile.oaId
+                    body["version"] = profile.version
+                }
+                return body
+            case let .desk(owner, shop, page, known):
+                guard let binding = owner.binding, let thread = shop.thread, ["active", "paused", "repair"].contains(shop.phase),
+                      owner.accounts?.contains(where: { $0.slot == shop.slot && $0.thread == thread }) == true,
+                      page >= 0 else { throw APIError.badURL }
+                var b: [String: Any] = ["action": "desk", "binding": binding, "thread": thread,
+                                      "slot": shop.slot, "ticketPage": page]
+                if let known { b["revision"] = known }
+                return b
+            case let .change(owner, desk, change):
+                guard desk.active, let binding = owner.binding, owner.accounts?.contains(where: {
+                    $0.slot == desk.slot && $0.thread == desk.thread && $0.phase == "active"
+                }) == true else { throw APIError.badURL }
+                var b: [String: Any] = ["binding": binding, "thread": desk.thread, "slot": desk.slot,
+                    "ticketPage": desk.ticketPage, "authority": desk.authority, "revision": desk.revision, "consent": true]
+                switch change {
+                case let .receipt(order):
+                    guard order.phase == "done", !order.hold, order.paymentReview != true,
+                          order.total > order.paid, order.paid >= 0,
+                          desk.orders.contains(where: { $0.id == order.id && $0.at == order.at &&
+                              $0.revision == order.revision && $0.paid == order.paid && $0.total == order.total })
+                    else { throw APIError.badURL }
+                    b["action"] = "recordReceipt"
+                    b["id"] = order.id
+                    b["orderRevision"] = order.revision
+                    b["orderAt"] = order.at
+                    b["amount"] = order.total - order.paid
+                case let .step(order, step, skipQr):
+                    if step == "delivered" && skipQr { b["skipQr"] = true }
+                    b["action"] = "step"
+                    b["id"] = order.id
+                    b["orderRevision"] = order.revision
+                    b["orderAt"] = order.at
+                    b["step"] = step
+                case let .product(name, price, limit, unit):
+                    guard desk.pricing == true, !name.isEmpty, (1...1_000_000_000).contains(price),
+                          limit > 0, limit <= 100_000 else { throw APIError.badURL }
+                    b["action"] = "addProduct"
+                    b["firstCatalog"] = !desk.automatic
+                    b["product"] = ["name": name, "price": price, "limit": limit, "unit": unit] as [String: Any]
+                case let .reply(ticket, text):
+                    b["action"] = "ticketReply"
+                    b["id"] = ticket.id
+                    b["ticketVersion"] = ticket.version
+                    b["text"] = text
+                }
+                return b
             case .list:
                 return ["action": "list"]
             case let .verify(owner, token, language):

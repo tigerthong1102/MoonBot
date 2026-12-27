@@ -231,14 +231,23 @@ fun CompanionRoot(
                         }
 
                         OnboardingRoute.CHATS -> key(connection?.id) {
-                            PairedScreen(
-                                resolution = resolution,
-                                bondGeneration = bondGeneration,
-                                homeDrafts = homeDrafts,
-                                onCommit = { held, navigator ->
-                                    tapCoordinator.commit(held, navigator, session.connection.value?.id, onPendingTargetConsumed)
-                                },
-                            )
+                            Column(Modifier.fillMaxSize()) {
+                                if (connection?.isMobileAccount == true && status == Session.Status.Live &&
+                                    restoreState == Session.RestoreState.Ready) {
+                                    val epoch by session.clientEpoch.collectAsState()
+                                    key(epoch) { ZaloAttentionBar(session, epoch) }
+                                }
+                                Box(Modifier.weight(1f)) {
+                                    PairedScreen(
+                                        resolution = resolution,
+                                        bondGeneration = bondGeneration,
+                                        homeDrafts = homeDrafts,
+                                        onCommit = { held, navigator ->
+                                            tapCoordinator.commit(held, navigator, session.connection.value?.id, onPendingTargetConsumed)
+                                        },
+                                    )
+                                }
+                            }
                         }
 
                         OnboardingRoute.REVOKED -> if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {

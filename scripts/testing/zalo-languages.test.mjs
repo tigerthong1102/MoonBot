@@ -27,7 +27,7 @@ for(const language of Object.keys(names))it("Zalo connection, Unicode and direct
   await vi.waitFor(()=>expect(panel.querySelector("input[type=password]")).toBeTruthy());
   expect(el("zaloClose").textContent).toBe(language==="vi"?"Đóng":"Close");
   expect(el("zaloTitle").textContent).toBe(language==="vi"?"StartupBot · Kết nối Zalo":"StartupBot · Connect Zalo");
-  expect(panel.textContent).toContain(language==="vi"?"Mã bot của cửa hàng":"Shop bot token");
+  expect(panel.textContent).toContain(language==="vi"?"Mã Bot (Token)":"Bot token");
   expect(panel.textContent).not.toMatch(/�|Ä‘|á»|Ã¡|Æ¡/);
   expect(panel.lang).toBe(language==="vi"?"vi":"en");
   expect(mock).toHaveBeenCalledTimes(1);
@@ -221,6 +221,11 @@ it.each(["vi","en"])("displays a low-stock alert and records one manual intake i
   const ui=installZaloShop({el,owner:()=>"alice",api:async(_,body)=>{calls.push(body);return Response.json(data);}});
   ui.available(true);el("zaloShop").click();
   await vi.waitFor(()=>expect(panel.querySelector(".zalo-stock")).toBeTruthy());
+  panel.querySelector('[data-section="stock"]').click();
+  expect(el("zaloContent").dataset.pane).toBe("stock");
+  const extra=panel.querySelector(".zalo-add-item");
+  expect(extra.querySelector("summary").textContent).toBe(lang==="vi"?"Thêm mặt hàng trong ca":"Add item during shift");
+  expect(extra.querySelectorAll("input")).toHaveLength(4);
   const stock=panel.querySelector(".zalo-stock");
   expect(stock.textContent).toContain(lang==="vi"?"Sắp hết":"Low");
   expect(stock.textContent).toContain(lang==="vi"?"40.000 ₫":"40,000 ₫");
@@ -237,4 +242,43 @@ it.each(["vi","en"])("displays a low-stock alert and records one manual intake i
   item.querySelector("button.primary").click();
   await vi.waitFor(()=>expect(calls.at(-1)).toMatchObject({action:"inventory",operation:"in",name:"Rice",amount:1.25,consent:true,revision:8,authority:4}));
   ui.available(false);
+});
+
+it.each(["vi","en"])("collapses the linked OA form in %s and forgets the previous ID and token",async lang=>{
+  document.documentElement.lang=lang;
+  document.body.innerHTML=renderMobilePage(html,mobileCatalog(lang)).split("<body>")[1].split('<script type="module"')[0];
+  const panel=el("zaloPanel");
+  panel.showModal=()=>{panel.open=true;};
+  panel.close=()=>{panel.open=false;};
+  const profile={oaId:"88",name:"Store",checked:1,version:"rev"};
+  const api=vi.fn(async(_,b)=>Response.json(b.action==="sync"?{slot:"self",phase:"off",method:"token"}:
+    {phase:"oa",profiles:b.action==="oaConnect"?[profile]:[]}));
+  const shop=installZaloShop({el,api,owner:()=>"alice"});
+  try{
+    shop.available(true);
+    el("zaloShop").click();
+    await vi.waitFor(()=>expect(panel.querySelectorAll(".zalo-methods button")).toHaveLength(2));
+    panel.querySelectorAll(".zalo-methods button")[1].click();
+    const form=panel.querySelector("form.zalo-api");
+    const [id,token]=form.querySelectorAll("input");
+    id.value="88";token.value="88:bot";
+    form.onsubmit({preventDefault(){}});
+    expect(token.value).toBe("");
+    expect(api.mock.calls.some(([,b])=>b.action==="oaConnect")).toBe(false);
+    token.value="oa-test";
+    form.onsubmit({preventDefault(){}});
+    expect(token.value).toBe("");
+    await vi.waitFor(()=>expect(form.hidden).toBe(true));
+    expect(panel.textContent).toContain("Store · 88");
+    expect(id.value).toBe("");
+    const more=form.previousElementSibling;
+    more.click();
+    expect(form.hidden).toBe(false);
+    id.value="99";token.value="other";
+    more.click();
+    expect(form.hidden).toBe(true);
+    more.click();
+    expect([id.value,token.value]).toEqual(["",""]);
+    expect(api.mock.calls.filter(([,b])=>b.action==="oaConnect")).toHaveLength(1);
+  }finally{shop.available(false);}
 });

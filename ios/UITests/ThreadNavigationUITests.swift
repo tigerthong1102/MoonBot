@@ -593,7 +593,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.textFields["connector-catalog-search"].exists)
         add.tap()
         XCTAssertTrue(app.textFields["connector-catalog-search"].waitForExistence(timeout: 5))
-        app.navigationBars["Connect apps"].buttons.element(boundBy: 0).tap()
+        app.navigationBars["Connect Apps"].buttons.element(boundBy: 0).tap()
         app.tabBars.buttons["Home"].tap()
         XCTAssertEqual(input.value as? String, draft)
     }

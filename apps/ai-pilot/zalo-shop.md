@@ -14,10 +14,10 @@ Khách nhắn bot riêng của cửa hàng trên Zalo. Chủ mở quầy trong S
 - Sổ ca chỉ tính đơn của ca đang mở. Báo cáo tính theo thời điểm hoàn tất và thời điểm nhận tiền. Đơn 115.000 ₫ gồm 100.000 ₫ tiền hàng và 15.000 ₫ phí giao. Đã nhận trước 35.000 ₫, sau đó thu thêm 5.000 ₫ thì còn 75.000 ₫. Thu nợ ca trước không làm tăng doanh thu ca sau.
 - Quầy và mẫu in mặc định theo tiếng Việt hoặc tiếng Anh của ứng dụng. Quầy dùng tiếng Anh khi chưa hỗ trợ ngôn ngữ đang chọn. Giữ tên thật, hàng hóa, nội dung khách nhắn, lịch sử gốc và mẫu chủ tự nhập. Luồng nhận đơn tự động trên Zalo hiện ưu tiên hội thoại tiếng Việt.
 
-## Kết nối từ mục Ứng dụng
+## Kết nối từ mục Kết nối ứng dụng
 
-1. Mở **Ứng dụng → Zalo → ＋ Kết nối**. Có thể tìm “Zalo API” hoặc dùng dấu cộng trong ô nhập tin nhắn. Thẻ Zalo dùng logo có sẵn trong ứng dụng. Không cần cài thêm tiện ích hay nhập khóa Composio cho Zalo.
-2. Trên bản đã cấu hình dịch vụ tài khoản, đăng nhập StartupBot nếu được hỏi. Nếu chưa có bot cấu hình sẵn, dán mã của bot cửa hàng vào ô **Mã bot của cửa hàng**. Dán mã hợp lệ sẽ tự kiểm tra. Khi gõ tay, chọn **Kiểm tra bot**. StartupBot xóa ô nhập sau khi nhận mã. Không dán mã vào ô nhập tin nhắn.
+1. Mở **Kết nối ứng dụng**, chọn **Zalo** và bấm **＋**. Có thể tìm “Zalo API” hoặc dùng dấu cộng trong ô nhập tin nhắn. Thẻ Zalo dùng logo có sẵn trong ứng dụng. Không cần cài thêm tiện ích hay nhập khóa Composio cho Zalo.
+2. Trên bản đã cấu hình dịch vụ tài khoản, đăng nhập StartupBot nếu được hỏi. Nếu chưa có bot cấu hình sẵn, dán mã của bot cửa hàng vào ô **Mã Bot (Token)**. Chọn **Kết nối Zalo**. StartupBot xóa ô nhập sau khi nhận mã. Không dán mã vào ô nhập tin nhắn.
 3. Đối chiếu tên bot và tài khoản. Chỉ sau khi bạn đồng ý, dịch vụ mới lưu mã đã mã hóa, đăng ký và xác minh đường nhận tin. Nếu bot đang dùng ở dịch vụ khác, StartupBot dừng để tránh gián đoạn.
 4. Nếu chưa có bảng giá, chọn nhận tin trước hoặc thêm bảng giá ngay. Muốn xem lại, bấm cùng nút Zalo để mở quầy đang kết nối. Thẻ trong danh mục là lối mở quầy. Xem trạng thái thực trong **Tổng quan vận hành**.
 
@@ -25,20 +25,29 @@ Khi bản dựng chưa có địa chỉ dịch vụ, desktop cục bộ mở ph�
 
 ## Kết nối từ điện thoại
 
+Trên ứng dụng di động, đăng nhập tài khoản StartupBot và mở **Kết nối → ＋ → Zalo**. Chọn **Mã Bot (Token)** để nhận tin bán hàng. Nếu chưa có mã, mở **Hướng dẫn lấy mã Bot** bên dưới nút kết nối. Dán mã, chọn **Kết nối Zalo**, kiểm tra đúng cửa hàng rồi đồng ý. Sau khi kết nối, bạn có thể mở lại cửa hàng ngay trong mục **Kết nối**.
+
+Nếu bạn có tài khoản doanh nghiệp, chọn **API Zalo OA** để xác minh hồ sơ bằng OA ID và mã truy cập OA. Mở **Hướng dẫn lấy API Zalo OA** để xem các bước. Hiện kết nối này chỉ đọc thông tin hồ sơ. Để đổi mã, chọn **Thêm OA hoặc đổi mã**. Giữ kín mã, đừng chia sẻ với ai.
+
 Trong màn hình chat tài khoản `/mobile` đã bật dịch vụ, nhắn “Ken ơi, cài Zalo vào giúp mình nhé” hoặc chọn **＋ Kết nối Zalo**. Nếu có nhiều cửa hàng, chọn đúng cửa hàng. Ken kiểm tra bot và đường nhận tin. Chủ cần xác nhận đúng tên bot, quyền, hạn mức và phí. Với bot cấu hình sẵn, chỉ cần bấm đồng ý. Nếu chưa có mã, lấy mã trong Bot Manager rồi nhập một lần vào ô bảo mật. Không gửi mã vào chat.
 
 - **Có bảng giá** → Xem lại bảng giá và chọn **Đồng ý kết nối và tự nhận đơn**. Ken tự đăng ký và kiểm tra webhook. Nếu đã có dịch vụ khác quản lý, Ken dừng lại.
 - **Chưa có bảng giá** → Chọn **Đồng ý kết nối và nhận tin**. Ken xin phép khách và hiển thị tin trong nhật ký. Khi sẵn sàng, chọn **Bật tự nhận đơn**, nhập bảng giá hoặc tải lên Excel, điền phí giao và duyệt. Chỉ xử lý đơn mới. Ken không dùng giá mẫu cho khách.
-- **Ứng dụng đồng hành** → Khi dùng cùng tài khoản đã được cấp quyền, lệnh trong chat trả liên kết mở trang kết nối trên điện thoại. Đăng nhập đúng tài khoản nếu được hỏi. Web tài khoản và cửa sổ tài khoản desktop cùng sử dụng dịch vụ đó. Giao diện web cục bộ chưa bật kênh thật vẫn hiển thị mô phỏng. OA có luồng desktop riêng.
+- **Đồng bộ** → Dùng cùng một tài khoản StartupBot và chọn cùng cửa hàng trên các thiết bị. Các kết nối thử nghiệm với KiotViet, Sapo, máy in và POS có mục riêng. Liên kết từ ứng dụng di động mở phần thiết lập trên web. Máy in cần máy tính đã ghép với máy in và đang hoạt động.
 - **Chạy nền** → Dịch vụ HTTPS nhận tin qua Bot API, không sử dụng bàn phím, chuột, màn hình, ứng dụng Zalo hay danh bạ trên thiết bị. Không cần để máy tính cá nhân hoạt động khi dịch vụ được lưu trữ trên máy chủ. Khi nghiệm thu trên máy cá nhân, máy chủ thử phải tiếp tục chạy.
 
 ## Quản lý sau khi kết nối
 
-Trên điện thoại, dùng ba mục ở cạnh dưới khi đã bật bán hàng. Trên máy tính, xem danh sách bên trái và sổ ca bên phải.
+Khi đã bật bán hàng, mở cửa hàng để xem bốn mục sau.
 
-- **Đơn hàng** · Lọc đơn cần xử lý hoặc tìm theo mã, khách, mặt hàng hay địa chỉ. Tìm kiếm áp dụng cho cả đơn hoàn tất trong ca. Chọn **Xem tin và xử lý** để đọc lại yêu cầu. Chọn **Chia sẻ phiếu** để gửi hoặc lưu. Sau khi kiểm tra tiền thực nhận, mở **Ghi nhận tiền đã thu** rồi xác nhận.
-- **Sổ ca** · Đọc tiền đơn đã xong, đã thu và còn phải thu. Ghép bếp, kho hoặc người giao hàng. Đây cũng là nơi đặt mẫu phiếu, QR thanh toán, bảng giá, kiểm tra nhật ký và mở ca mới.
-- **Báo cáo** · Trên desktop chọn **Doanh thu và công nợ**. Chọn kỳ và cửa hàng, hoặc xem tất cả. Khi có hơn 5 đơn nợ, có thể tìm theo mã đơn, mã khách hay tên cửa hàng, kể cả khi đơn chưa hiện ở trang đầu. Số bên dưới ô tìm chỉ cộng những khoản phù hợp. Khi xuất tệp, báo cáo vẫn gồm cả kỳ và cửa hàng đang chọn.
+- **Đơn hàng** · Tìm theo mã đơn, khách hoặc mặt hàng. Giao xong chỉ cập nhật trạng thái giao hàng. Sau khi kiểm tra đã nhận đủ tiền còn thiếu, chọn **Ghi nhận đã thu** trên đơn và xác nhận đúng số tiền. Thao tác này chỉ ghi sổ.
+- **Tin nhắn** · Xem câu hỏi của khách và câu trả lời của Ken. Khi mở cảnh báo, kiểm tra nội dung trước khi gửi trả lời.
+- **Kho** · Xem số lượng đã giữ và còn có thể bán. Mở **Thêm mặt hàng** để nhập tên, giá và số lượng. Dùng web hoặc máy tính để theo dõi nhập xuất và đặt mức cảnh báo sắp hết hàng.
+- **Sổ ca** · Xem tổng đơn hoàn tất, tiền đã thu và còn phải thu. Trên web hoặc máy tính, có thể mở báo cáo, ghép bếp, kho hoặc người giao hàng, đặt mẫu phiếu, mã QR và bảng giá.
+
+### Báo cáo
+
+Trên desktop chọn **Doanh thu và công nợ**. Chọn kỳ và cửa hàng, hoặc xem tất cả. Khi có hơn 5 đơn nợ, có thể tìm theo mã đơn, mã khách hay tên cửa hàng, kể cả khi đơn chưa hiện ở trang đầu. Số bên dưới ô tìm chỉ cộng những khoản phù hợp. Khi xuất tệp, báo cáo vẫn gồm cả kỳ và cửa hàng đang chọn.
 
 ## Thử trên máy
 
@@ -101,7 +110,7 @@ Một chủ có thể có nhiều vị trí `slot`. Không trùng cặp chủ v�
 ## Ưu tiên API chính thức và sự đồng ý
 
 - **Zalo Bot API** dành cho bot riêng của cửa hàng. [Tạo bot qua Zalo Bot Manager](https://bot.zapps.me/docs/create-bot/), nhập mã một lần trong ô mật khẩu và kiểm tra tên bot. Không gửi mã qua chat. Vị trí chưa cài sẵn ưu tiên mã do chủ cung cấp. Nếu cấp sẵn cho đúng chủ, cấu hình riêng thêm `botId` và `token`. Thao tác kiểm tra bot không ghi đè webhook hoặc bật nhận đơn.
-- **Zalo OA OpenAPI** có luồng riêng trên desktop cục bộ khi tính năng OA được bật. Mở phần cài đặt OA trên desktop cục bộ hoặc mở mục **Zalo Official Account** trong hộp thoại ghép thử khi có, làm theo [hướng dẫn tạo ứng dụng và cấp quyền](https://oa.zalo.me/home/documents/guides/Khoi-tao-ung-dung-va-cap-quyen_117071366476220195) và xác minh đúng OA. Mã Bot Manager và thông tin ứng dụng OA không dùng lẫn nhau. Mua gói không tự cấp quyền. Chưa nối hộp thư OA vào sổ đơn Bot API.
+- **API Zalo OA** dùng OA ID và mã truy cập do Zalo cấp. Chọn API Zalo OA, nhập hai thông tin rồi bấm **Kết nối API Zalo OA**. Mã lưu dưới dạng mã hóa cho riêng chủ tài khoản. Luồng này chỉ đọc hồ sơ. Có thể làm mới và ngắt kết nối ngay tại đây. Mã hết hạn cần được thay mới. Nhận và gửi tin OA cần cấu hình cấp quyền và webhook riêng.
 - Không tự mở QR. Chỉ bật `qrAllowed` với `botId` và không có `token` khi đã xác nhận quyền. Người dùng phải chọn riêng QR (`useQr: true`). [Hướng dẫn QR trợ lý cá nhân](https://bot.zapps.me/docs/build-personal-assistant-with-open-claw/) không xác nhận quyền dùng chung cho bot bán hàng của StartupBot. Không dùng đăng nhập cá nhân để thay thế quyền API.
 - **Chủ cửa hàng** xem phạm vi, phí, bảng giá, lưu trữ và điều khoản trước khi đồng ý. Dịch vụ yêu cầu phiên đang chờ, tài khoản đã kiểm tra, `consent: true`, `automation: true` và đúng `termsVersion` tại bước `activate` khi tự nhận đơn. Nếu chỉ nhận tin, yêu cầu `inboxOnly: true`, `automation: false` và chưa có bảng giá. Bước `startSales` yêu cầu chủ duyệt bảng giá và tự động hóa. Sổ ca hiển thị thời điểm và phiên bản đã chấp thuận. Chủ được tạm dừng, ngắt kết nối hoặc thu hồi mã phía Zalo.
 - **Khách nhắn riêng** nhận thông báo trước khi tạo đơn. Tin ban đầu không tự trở thành đơn. Khách nhắn “Đồng ý” rồi gửi lại yêu cầu, hoặc chủ động gửi “Đồng ý cho bot xử lý đơn: …” sau khi đã đọc thông báo. Đừng tự chèn câu này trong tích hợp thực. Quầy mô phỏng có ô đánh dấu riêng cho khách mẫu. Bỏ chọn để thử luồng chưa đồng ý. Quyền tạm lưu 7 ngày, giới hạn theo cửa hàng và cuộc trò chuyện. “Dừng bot” dừng xử lý tự động, hủy tin chưa gửi cho khách này và giữ đơn dở để chủ kiểm tra. Tin đã gửi hoặc đang chuyển có thể không thu hồi được.

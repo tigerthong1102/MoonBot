@@ -70,6 +70,7 @@ const assets = new Map([
   ["/mobile/zalo-inventory-ui.js", ["./zalo-inventory-ui.js","application/javascript"]],
   ["/mobile/zalo-tickets-ui.js", ["./zalo-tickets-ui.js","application/javascript"]],
   ["/mobile/zalo-priorities.js", ["./zalo-priorities.js","application/javascript"]],
+  ["/mobile/zalo-balances.js", ["./zalo-balances.js","application/javascript"]],
   ["/mobile/zalo-hub-ui.js", ["./zalo-hub-ui.js","application/javascript"]],
   ["/mobile/zalo-statement-ui.js", ["./zalo-statement-ui.js","application/javascript"]],
   ["/mobile/zalo-ui.css", ["./zalo-ui.css","text/css"]],
@@ -552,6 +553,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           requireCurrentSession();
           return accounts.zaloConnection(session.token,command).catch(error => {
             if (!(error instanceof ControlPlaneError)) throw error;
+            if (error.status === 400) throw new Fault(400,error.code === "oa_unverified" ? "oa_unverified" : "invalid_request");
             if (command.action === "activate" && error.status === 409 && error.code === "shop_managed")
               return {slot:command.slot,phase:"managed"};
             if (error.status === 401) throw new Fault(401,"signed_out");

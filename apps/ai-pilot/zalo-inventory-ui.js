@@ -1,3 +1,4 @@
+import {shareText} from "./zalo-share-ui.js";
 import {shopText as tr,unitLabel} from "./zalo-language.js";
 
 const locale=()=>tr("vi-VN","en-US");
@@ -20,12 +21,14 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
   panel.className="zalo-stock";
   panel.dataset.sync="";
   const send=(operation,data={})=>request("inventory",{operation,authority:s.authority,consent:true,...data});
+  const list=[];
   if(!enabled){
     node(panel,"p",tr("Dùng số lượng trong bảng giá làm tồn đầu. Đơn đã chốt được giữ hàng, giao xong mới xuất kho. Hàng còn lại chuyển sang ca sau.",
       "Start with quantities from your price list. Confirmed orders reserve stock. Delivery deducts it. Remaining stock carries to the next shift."));
     if(s.canManage!==false)button(panel,tr("Bật theo dõi kho","Track inventory"),()=>send("enable"),"primary");
     for(const p of s.shop.products){
       const sum=phases=>s.orders.filter(o=>phases.includes(o.phase)).reduce((n,o)=>n+(o.items.find(i=>i.name===p.name)?.count||0),0);
+      list.push(p.name+" · "+cash(p.price)+tr(" · Còn bán "," · Available ")+qty(p.limit-sum(["kitchen","shipping","done"]),p.unit));
       node(panel,"p",p.name+tr(" · Cần làm "," · To prepare ")+qty(sum(["kitchen"]),p.unit)+tr(" · Còn bán "," · Available ")+qty(p.limit-sum(["kitchen","shipping","done"]),p.unit));
     }
   }else{
@@ -50,6 +53,7 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
     const items=[];
     for(const r of [...rows].sort((a,b)=>Number(b.low)-Number(a.low))){
       const item=group(panel,"");
+      list.push(r.name+tr(" · Còn bán "," · Available ")+qty(r.available,r.unit)+tr(" · Đã giữ "," · Reserved ")+qty(r.held,r.unit));
       item.dataset.stockItem=r.name;
       item.dataset.sync="";
       item.addEventListener("input",()=>{delete item.dataset.sync;},true);
@@ -114,6 +118,7 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
       empty.hidden=items.some(([item])=>!item.hidden);
     };
   }
+  if(list.length)shareText(panel,[tr("Kho","Stock"),...list].join("\n"),undefined,false,true);
   historyPanel(panel,state,inventoryBefore=>request("sync",{changePage:true,inventoryBefore}),{node,group,button});
   if(enabled && s.canManage!==false){
     const settings=group(panel,tr("Quản lý theo dõi kho","Manage tracking"));

@@ -697,7 +697,8 @@ it.each([["vi","Sổ ca"],["en","Shift"]])("keeps the mobile shift separate from
   const panel=document.createElement("dialog"),content=document.createElement("div");
   document.body.append(panel);panel.append(content);
   const request=vi.fn();
-  const nav=deskNav(panel,content,request);
+  const render=vi.fn();
+  const nav=deskNav(panel,content,request,render);
   const dock=panel.querySelector("nav");
   const state={phase:"active",shop:{automatic:true},slot:"west",thread:saved,orders:[]};
   nav.draw({...state,shop:{automatic:false}});
@@ -706,14 +707,22 @@ it.each([["vi","Sổ ca"],["en","Shift"]])("keeps the mobile shift separate from
   nav.draw(state);
   expect(panel.scrollTop).toBe(0);
   expect(content.dataset.pane).toBe("orders");
-  dock.children[1].click();
-  expect(content.dataset.pane).toBe("shift");
+  expect([...dock.children].map(button=>button.dataset.section)).toEqual(["orders","messages","stock","shift"]);
+  for(const pane of ["messages","stock","shift"]){
+    const button=dock.querySelector('[data-section="'+pane+'"]');
+    expect(button.querySelector("svg")).not.toBeNull();
+    button.click();
+    expect(render).toHaveBeenLastCalledWith(pane);
+    expect(content.dataset.pane).toBe(pane);
+    expect(button.getAttribute("aria-current")).toBe("page");
+  }
   panel.scrollTop=170;
   nav.draw({...state,revision:3});
   expect(panel.scrollTop).toBe(170);
   expect(dock.querySelector("[aria-current]").textContent).toBe(title);
-  content.inert=true;dock.children[2].click();expect(request).not.toHaveBeenCalled();
-  content.inert=false;dock.children[2].click();
+  // Reports now open from the shift card, keeping all four primary tabs visible.
+  content.inert=true;nav.go("report");expect(request).not.toHaveBeenCalled();
+  content.inert=false;nav.go("report");
   expect(request).toHaveBeenCalledWith("statement",{period:"month"});
   nav.draw({phase:"statement"});
   dock.firstElementChild.click();

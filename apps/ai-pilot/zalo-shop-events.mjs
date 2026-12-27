@@ -214,6 +214,7 @@ export function shopEvents(store,clock,desk=false) {
     } else if (body.action==="destination" && typeof body.address==="string") {
       ok=changeDestination(book,o.id,o.revision,body.address);
     } else if (body.action==="payment" && body.consent===true) {
+      if(body.completedOnly && (o.phase!=="done" || o.paymentReview || o.at!==body.orderAt))bad();
       ok=o.phase==="done"?settle(book,o,body.amount):reconcile(book,o.id,o.revision,body.amount);
     }
     if (!ok) bad();

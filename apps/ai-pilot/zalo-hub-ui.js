@@ -1,3 +1,5 @@
+import { shiftBalances } from "./zalo-balances.js";
+export { shiftBalances };
 import {shopLabel,shopText as tr} from "./zalo-language.js";
 import { actionIcon,shareText,reportText } from "./zalo-share-ui.js";
 const actors={ken:"Ken",sales:tr("Bán hàng","Sales"),marketing:tr("Tiếp thị","Marketing")};
@@ -121,7 +123,7 @@ export function drawAudit(root,s,request) {
   if (s.before) add(root,"button",tr("Xem hoạt động trước","Earlier activity"),()=>request("audit",{before:s.before}));
 }
 
-export function deskNav(panel,content,request){
+export function deskNav(panel,content,request,render){
   const nav=add(panel,"nav","");
   nav.className="zalo-dock";nav.hidden=true;
   nav.setAttribute("aria-label",tr("Điều hành Zalo","Manage Zalo"));
@@ -141,20 +143,24 @@ export function deskNav(panel,content,request){
     }else{
       pane=key;
       if(content.dataset.pane==="report")return request("sync",{slot:shop.slot,thread:shop.thread,revision:undefined});
+      if(key===content.dataset.pane)return;
       select(key);
+      render(key);
     }
     panel.scrollTop=0;
   }
   for(const [key,label,d] of [
     ["orders",tr("Đơn hàng","Orders"),"M5 3h14v18l-3-2-4 2-4-2-3 2Z M9 8h6 M9 12h4"],
+    ["messages",tr("Tin nhắn","Messages"),"M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4v-5a2 2 0 0 1-1-1V6a2 2 0 0 1 2-2ZM7 9h10M7 13h6"],
+    ["stock",tr("Kho","Stock"),"M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M8 4l9 5"],
     ["shift",tr("Sổ ca","Shift"),"M6 3h14v18H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z M3 18a3 3 0 0 1 3-3h14 M8 8h7"],
-    ["report",tr("Báo cáo","Reports"),"M4 20h16 M6 16v-5 M12 16V4 M18 16V8"],
   ]){
     const button=add(nav,"button",label,()=>go(key));
     const ns="http://www.w3.org/2000/svg";
     const icon=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
     icon.setAttribute("viewBox","0 0 24 24");icon.setAttribute("aria-hidden","true");
     path.setAttribute("d",d);icon.append(path);button.prepend(icon);
+    button.dataset.section=key;
     buttons.set(key,button);
   }
   function reset(){
@@ -171,30 +177,16 @@ export function deskNav(panel,content,request){
       shop={slot:s.slot,thread:s.thread};
     }else if(!report)shop=undefined;
     nav.hidden=!shop;
+    buttons.get("stock").hidden=!report && s.phase!=="active";
+    if(!report && pane==="stock" && s.phase!=="active")pane="orders";
     if(shop)select(report?"report":pane);
     else delete content.dataset.pane;
     panel.scrollTop=top;
     return top;
   }
-  return {draw,reset,go};
+  return {draw,reset,go,show(key){pane=key;select(key);}};
 }
 
-// Snapshot of the active shift only. Debt collections on closed shifts belong in the period report.
-export function shiftBalances(orders){
-  const b={completed:0,gross:0,received:0,advances:0,cod:0,refund:0};
-  for(const o of orders){
-    const cash=(o.paid || 0)+(o.settled || 0);
-    if(o.phase==="done"){
-      b.completed++;b.gross+=o.total;b.received+=cash;
-    }else if(o.phase==="cancelled"){
-      if(!o.refunded)b.refund+=cash;
-    }else{
-      b.advances+=cash;
-      if(o.phase==="shipping" && !o.pickup && !o.hold)b.cod+=o.total-cash;
-    }
-  }
-  return {...b,due:b.gross-b.received};
-}
 export function shiftSummary(right,s){
   const b=shiftBalances(s.orders);
   const figures=add(right,"dl","");figures.className="zalo-cash";
@@ -209,11 +201,11 @@ export function shiftSummary(right,s){
   for(const [title,value] of rows){
     add(figures,"dt",title);add(figures,"dd",money(value));
   }
-  if(b.completed || b.advances || b.cod || b.refund){
+  {
     const summary=add(right,"details","");
     add(summary,"summary",tr("Đối chiếu và chia sẻ sổ ca","Review and share shift"));
     add(summary,"small",tr("Chỉ tính đơn của ca này. Xem Báo cáo để đối chiếu tiền thực nhận theo ngày, gồm cả thu nợ từ ca trước.","This shift only. See Reports for daily receipts including payments on older orders."));
-    shareText(summary,[s.name+tr(" · Ca hiện tại"," · Current shift"),...rows.map(([name,value])=>name+" · "+money(value))].join("\n"));
+    shareText(right,[s.name+tr(" · Ca hiện tại"," · Current shift"),...rows.map(([name,value])=>name+" · "+money(value))].join("\n"));
   }
   add(right,"small",(s.providerPlan?s.used:s.used+"/"+s.limit)+tr(" lượt gửi trong 24 giờ · "," sends in 24 hours · ")+((s.queue.pending||0)+(s.queue.deferred||0))+tr(" tin chờ · "," pending · ")+(s.queue.sent||0)+tr(" tin Zalo đã xác nhận trong sổ"," accepted by Zalo"));
   if ((!s.providerPlan && s.used>=s.limit)) add(right,"p",tr("Đã chạm hạn mức. Kiểm tra và phản hồi thủ công.","Sending limit reached. Review and reply manually.")).className="danger";
@@ -224,46 +216,45 @@ export function botApiField(parent,request,announce){
   const form=add(parent,"form","");
   form.autocomplete="off";form.className="zalo-api";
   add(form,"small",tr("Tin gửi đi dùng hạn mức của bot bạn kết nối. StartupBot không tự mua thêm lượt gửi.","Outgoing messages count against the connected bot’s allowance. StartupBot does not buy extra messages automatically."));
+  const label=add(form,"label",tr("Mã Bot (Token)","Bot token"));
+  const input=add(label,"input","");
+  input.type="password";input.required=true;
+  input.placeholder=tr("Mã Bot (Token)","Bot token");input.autocomplete="off";input.autocapitalize="none";
+  input.spellcheck=false;input.setAttribute("autocorrect","off");
+  input.setAttribute("aria-describedby","zaloTokenHelp");
+  const submit=add(form,"button",tr("Kết nối Zalo","Connect Zalo"));
+  submit.type="submit";submit.className="ui-button primary";
   const guide=add(form,"details","");
-  add(guide,"summary",tr("Cách lấy mã bot","How to get your bot token"));
+  add(guide,"summary",tr("Hướng dẫn lấy mã Bot","How to get your bot token"));
   add(guide,"p",tr("1. Trong Zalo, tìm và mở “Zalo Bot Manager”.",
       "1. In Zalo, search for “Zalo Bot Manager” and open the chat."));
   add(guide,"p",tr("2. Chưa có bot? Chọn “Tạo bot” trong menu. Đặt tên bắt đầu bằng “Bot”, ví dụ “Bot Bếp Mai”, rồi bấm “Tạo Bot”.",
       "2. Need a bot? Choose “Create bot” in the menu. Start the name with “Bot”, for example “Bot Mai Kitchen”, then select “Create Bot”."));
   add(guide,"p",tr("3. Tìm tin nhắn Zalo gửi khi tạo bot. Sao chép riêng mã “Bot Token”, gồm cả dấu “:” trong mã.",
       "3. Find the message Zalo sent when you created your bot. Copy just the “Bot Token” value, including the colon in the code."));
-  add(guide,"p",tr("4. Dán vào ô “Mã bot” bên dưới và bấm “Kiểm tra bot”. Kiểm tra đúng tên bot rồi đồng ý.",
-      "4. Paste it into “Bot token” below and select “Verify bot”. Check the bot name before you agree."));
-  const label=add(form,"label",tr("Mã bot của cửa hàng","Shop bot token"));
-  const input=add(label,"input","");
-  input.type="password";input.maxLength=289;input.required=true;
-  input.placeholder=tr("Mã bot","Bot token");input.autocomplete="off";input.autocapitalize="none";
-  input.spellcheck=false;input.setAttribute("autocorrect","off");
-  input.setAttribute("aria-describedby","zaloTokenHelp");
-  add(form,"small",tr("Dán mã để StartupBot tự kiểm tra với Zalo. Chỉ kết nối sau khi bạn đồng ý. Đừng gửi mã vào tin nhắn.","Paste the token to verify it with Zalo. StartupBot connects only after you approve. Never paste the token into chat.")).id="zaloTokenHelp";
-  const submit=add(form,"button",tr("Kiểm tra bot","Verify bot"));
-  submit.type="submit";submit.className="ui-button primary";
+  add(guide,"p",tr("4. Dán vào ô “Mã Bot (Token)” và bấm “Kết nối Zalo”. Kiểm tra đúng tên bot rồi đồng ý.",
+      "4. Paste it into “Bot token” and select “Connect Zalo”. Check the bot name before you agree."));
+  add(form,"small",tr("Giữ kín mã, đừng chia sẻ với ai.","Keep your token private. Never share it with anyone.")).id="zaloTokenHelp";
   const valid=token=>/^\d{1,32}:[A-Za-z0-9_-]{1,256}$/.test(token);
-  function verify(pasted){
-    const token=pasted ?? input.value.trim();
+  function verify(){
+    const token=input.value.trim();
     input.value="";
     if(!form.isConnected || form.closest("[inert]") || submit.disabled)return;
     if(!valid(token)){
-      announce(tr("Mã chưa đúng. Dùng mã bot từ Zalo Bot Manager, không dùng mã OA hoặc mật khẩu.","Use the bot token from Zalo Bot Manager. OA keys and passwords are not accepted."));
+      announce(tr("Không thể kết nối Zalo. Hãy dùng mã Bot từ Zalo Bot Manager.","Couldn’t connect to Zalo. Use the bot token from Zalo Bot Manager."));
       input.focus();return;
     }
     submit.disabled=true;
     void Promise.resolve(request("begin",{token})).finally(()=>{submit.disabled=false;});
   }
   form.onsubmit=e=>{e.preventDefault();verify();};
+  input.oninput=()=>announce("");
   input.onpaste=e=>{
     const text=e.clipboardData?.getData("text/plain")?.trim();
     if(!text)return;
     e.preventDefault();
-    if(!valid(text)){
-      input.value="";announce(tr("Hãy sao chép riêng mã bot từ Zalo Bot Manager.","Copy only the token from Zalo Bot Manager."));return;
-    }
-    verify(text);
+    input.value=text;
+    announce("");
   };
 }
 

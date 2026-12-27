@@ -24,7 +24,7 @@ const warnings={
   invalid_period:tr("Chọn ngày hợp lệ không ở tương lai, ví dụ 25/12/2025.","Select a valid date up to today, such as 25/12/2025."),
   "webhook-managed":tr("Bot đang kết nối với dịch vụ khác. Hãy chọn bot riêng cho cửa hàng.","This bot is connected to another service. Choose a dedicated shop bot."),
   "webhook-unknown":tr("Zalo chưa xác nhận bot có đang dùng ở nơi khác. Chưa thay đổi gì.","Zalo could not verify the existing connection. Nothing has changed."),
-  "invalid-token":tr("Mã bot chưa đúng hoặc đã hết hiệu lực. Kiểm tra trong Zalo Bot Manager.","Incorrect or expired token. Check Zalo Bot Manager."),
+  "invalid-token":tr("Không thể kết nối Zalo. Hãy kiểm tra mã Bot trong Zalo Bot Manager.","Couldn’t connect to Zalo. Check your bot token in Zalo Bot Manager."),
   invalid_shop:tr("Kiểm tra lại tên hàng, giá nguyên dương, số lượng và phí giao. Tên hàng không được trùng nhau.","Check item names, whole VND prices, stock and delivery fees. Item names must be unique."),
   shop_changed:tr("Đơn hoặc hàng đợi vừa thay đổi. Tải lại để kiểm tra trước khi thao tác.","The order or queue has changed. Refresh before continuing."),
   shop_prices_locked:tr("Xử lý hết báo giá còn mở, giữ mặt hàng và đơn vị đã bán. Tồn đầu ca phải đủ cho các đơn đã chốt. Đơn đã chốt giữ nguyên giá.","Finish open quotes and keep sold items and their units. Opening stock must cover confirmed orders. Confirmed prices stay unchanged."),
@@ -248,7 +248,97 @@ export function invalidateSlips(content,previous,next){
   }
   return stale;
 }
-export function installZaloShop({el,api,owner}) {
+function oaControls(parent,api,openOa){
+  const profiles=node(parent,"div");
+  const more=button(parent,"",()=>{
+    if(busy)return;
+    editing=!editing;
+    token.value="";id.value="";message.textContent="";
+    state();
+    if(editing)id.focus();
+  });
+  const form=node(parent,"form","","zalo-api");
+  form.autocomplete="off";
+  const id=field(form,"OA ID");
+  id.inputMode="numeric";
+  const token=field(form,tr("Mã truy cập OA", "OA access token"),"","password");
+  token.spellcheck=false;
+  token.setAttribute("autocapitalize","none");
+
+  const submit=node(form,"button",tr("Kết nối API Zalo OA", "Connect Zalo OA API"),"ui-button primary");
+  submit.type="submit";
+  node(parent,"small",tr("Chỉ đọc hồ sơ OA. Mã được lưu mã hóa. Chưa nhận hoặc gửi tin nhắn OA.", "Read-only OA profile. Your token is stored encrypted. OA messaging is unavailable."));
+  const message=node(parent,"small");
+  message.setAttribute("role","status");
+  const guide=group(form,tr("Hướng dẫn lấy API Zalo OA", "How to get Zalo OA API access"));
+  for(const step of [
+    tr("1. Vào oa.zalo.me, chọn tài khoản doanh nghiệp bạn quản lý. Sao chép OA ID trong thông tin tài khoản.", "1. Open oa.zalo.me and select the business account you manage. Copy the OA ID from its profile."),
+    tr("2. Vào developers.zalo.me, chọn ứng dụng đã được cấp quyền quản lý OA. Nếu chưa có, tạo ứng dụng và nhờ quản trị viên OA cấp quyền.", "2. Open developers.zalo.me and select the app authorized to manage your OA. If needed, create an app and ask the OA administrator to grant access."),
+    tr("3. Trong công cụ API Explorer, chọn ứng dụng và OA, rồi cấp quyền. Sao chép mã truy cập OA (Access Token). Nếu doanh nghiệp đã tích hợp API, hãy lấy mã từ người quản lý ứng dụng.", "3. In API Explorer, select your app and OA and grant access. Copy the OA Access Token. For an existing integration, get the token from your app administrator."),
+    tr("4. Nhập OA ID, dán mã truy cập và chọn “Kết nối API Zalo OA”. Khi mã hết hạn, dùng mã mới. Giữ kín mã, đừng chia sẻ với ai.", "4. Enter the OA ID, paste the access token and select “Connect Zalo OA API”. Replace expired tokens. Keep your token private."),
+  ])node(guide,"p",step);
+  if(openOa)button(form,tr("Cấp quyền bằng ứng dụng Zalo Developers","Authorize with a Zalo Developers app"),openOa);
+  let busy=false,latest=0,saved=[],editing=false;
+  const state=()=>{
+    more.hidden=!saved.length;
+    more.disabled=busy;
+    more.textContent=editing?tr("Hủy","Cancel"):tr("Thêm OA hoặc đổi mã","Add an OA or update a token");
+    more.setAttribute("aria-expanded",String(editing));
+    form.hidden=saved.length>0&&!editing;
+    id.disabled=token.disabled=busy;
+    submit.disabled=busy||!token.value.trim()||!id.value.trim();
+  };
+  form.oninput=()=>{message.textContent="";state();};
+  function draw(){
+    profiles.replaceChildren();
+    for(const row of saved){
+      const line=node(profiles,"div","","controls");
+      node(line,"strong",row.name+" · "+row.oaId);
+      const fields={oaId:row.oaId,version:row.version,consent:true};
+      actionIcon(button(line,tr("Làm mới","Refresh"),()=>send("oaRefresh",fields)),"refresh");
+      button(line,tr("Ngắt kết nối","Disconnect"),()=>{
+        if(window.confirm(tr("Xóa kết nối OA đã lưu trong StartupBot?", "Remove this saved OA connection from StartupBot?")))void send("oaDisconnect",fields);
+      });
+    }
+  }
+  async function send(action,data={}){
+    if(busy||!parent.isConnected)return;
+    const turn=++latest,attempt=action!=="oaList";
+    if(attempt){busy=true;state();message.textContent="";}
+    const valid=()=>turn===latest&&parent.isConnected;
+    try{
+      const response=await api("zalo-shop",{action,...data});
+      if(!response.ok)throw Error();
+      const result=await response.json();
+      if(!valid())return;
+      if(result.phase!=="oa"||!Array.isArray(result.profiles))throw Error();
+      saved=result.profiles;
+      editing=!attempt&&Boolean(id.value||token.value);
+      draw();
+      if(attempt){
+        id.value=token.value="";
+        message.textContent=action==="oaDisconnect"?tr("Đã ngắt kết nối","Disconnected"):tr("Đã xác minh hồ sơ", "Profile verified");
+      }
+    }catch{
+      if(valid()&&attempt)message.textContent=tr("Chưa kết nối được. Kiểm tra OA ID, mã truy cập và quyền đọc hồ sơ.", "Couldn’t connect. Check the OA ID, access token and profile permissions.");
+    }finally{if(valid()){busy=false;state();}}
+  }
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(busy||form.hidden||!parent.isConnected||parent.closest("[inert]"))return;
+    const oaId=id.value.trim(),accessToken=token.value.trim();
+    token.value="";state();
+    if(!/^\d{1,32}$/.test(oaId)||!/^[\x21-\x7e]{1,4096}$/.test(accessToken)||accessToken.includes(":")){
+      message.textContent=tr("Nhập OA ID và mã truy cập OA, không dùng mã Bot.", "Enter your OA ID and OA access token. A bot token won’t work here.");return;
+    }
+    const version=saved.find(row=>row.oaId===oaId)?.version;
+    void send("oaConnect",{oaId,accessToken,version,consent:true});
+  };
+  state();
+  void send("oaList");
+}
+
+export function installZaloShop({el,api,owner,openOa}) {
   const panel=el("zaloPanel"),content=el("zaloContent"),notice=el("zaloNotice"),launch=el("zaloShop");
   let showWork=false,slip,focusItem,conversations=false;
   let enabled=false,version=0,state,task,polling=false,timer,roleCode,deferred,search="",filter="work",limit=20;
@@ -260,7 +350,26 @@ export function installZaloShop({el,api,owner}) {
   el("zaloClose").textContent=tr("Đóng","Close");
   launch.append(zaloIcon(document,28));
   el("zaloTitle").before(zaloIcon(document,32));
-  const nav=deskNav(panel,content,request);
+  const nav=deskNav(panel,content,request,key=>{
+    if(key==="messages" && !content.querySelector(".zalo-inbox-pane"))mountInbox();
+    if(key==="stock"){
+      const stock=content.querySelector(".zalo-stock");
+      if(stock)stock.open=true;
+    }
+  });
+  function mountInbox(target){
+    const pane=node(content,"aside","","zalo-inbox-pane");
+    inboxDesk(node(pane,"div"),node(pane,"div"),state,request,{group,node,button},target);
+    if(state.messages?.length){
+      const logs=group(pane.firstElementChild,tr("Tin theo đơn","Order messages"));
+      for(const msg of [...state.messages].reverse()){
+        const author=msg.to==="inbound"?tr("Khách","Customer"):"Ken";
+        const line=[msg.order,author,msg.text].filter(Boolean).join(" · ");
+        node(logs,"p",line);
+        shareText(logs,line,undefined,false,true);
+      }
+    }
+  }
   const files=fileTools({api,owner,request,announce,active:()=>panel.open?version:null});
   const reset=()=>{
     version++;task?.abort();task=undefined;state=roleCode=deferred=undefined;search="";filter="work";limit=20;
@@ -377,6 +486,10 @@ export function installZaloShop({el,api,owner}) {
         const {slot,method,phase,limit,shop}=state;
         apply({slot,method,phase,limit,shop});
       }
+      if (action==="begin" && extra.token) {
+        announce(warnings[error.code] || tr("Không thể kết nối Zalo. Vui lòng thử lại sau.","Couldn’t connect to Zalo. Please try again later."));
+        return;
+      }
       announce(warnings[error.code] || tr("Chưa xác nhận được kết quả. Tải lại để kiểm tra trước khi tiếp tục.","The result is unconfirmed. Refresh before continuing."));
       button(notice,tr("Tải lại","Reload"),()=>{
         const old=state;
@@ -393,7 +506,7 @@ export function installZaloShop({el,api,owner}) {
     node(content,"small",tr(officialHint,"Use the official Zalo API for a bot you own or are authorized to manage."),"quiet");
     if (s.state==="candidate") {
       node(content,"h3",s.accountName || "Zalo Bot");
-      node(content,"p",tr("Mã bot ","Bot ID ")+s.accountId+tr(" · Tài khoản "," · Account ")+owner(),"quiet");
+      node(content,"p",tr("Mã định danh ","Bot ID ")+s.accountId+tr(" · Tài khoản "," · Account ")+owner(),"quiet");
       if (s.shop) {
         const menu=group(content,tr("Bảng giá · ","Prices · ")+s.shop.products.length+tr(" mặt hàng · Giao "," items · Delivery ")+money(s.shop.fee));
         for (const p of s.shop.products) node(menu,"p",p.name+" · "+money(p.price)+(p.unit?"/"+unitLabel(p.unit):"")+tr(" · Còn "," · Available ")+p.limit);
@@ -429,7 +542,7 @@ export function installZaloShop({el,api,owner}) {
         approve(now,catalogFields(now,null,files));
       }
       refresh();
-      if(s.method==="managed")botApiField(group(content,tr("Nhập mã Zalo Bot API mới cho bot này","Enter a new Zalo Bot API token")),request,announce);
+      if(s.method==="managed")botApiField(group(content,tr("Đổi mã Bot","Change bot token")),request,announce);
       button(content,tr("Hủy kết nối","Cancel connection"),()=>request("cancelLogin"));
     } else if (s.state==="pending") {
       node(content,"p",tr("Mở trang Zalo để đăng nhập rồi quay lại đây. Liên kết có hiệu lực tối đa 5 phút.","Sign in on Zalo and return here within five minutes."));
@@ -437,14 +550,28 @@ export function installZaloShop({el,api,owner}) {
       a.target="_blank";a.rel="noopener noreferrer";a.href=s.loginUrl;
       button(content,tr("Hủy đăng nhập","Cancel sign-in"),()=>request("cancelLogin"));
     } else if (s.method==="token" || s.method==="qr") {
-      node(content,"h3","Zalo Bot API");
-      botApiField(content,request,announce);
-      if(s.method==="qr")button(content,tr("Đăng nhập Zalo bằng QR","Sign in with a QR code"),()=>request("begin",{useQr:true}));
-      node(content,"small",tr("Đã có Zalo OA OpenAPI? Mở Zalo Official Account trên ứng dụng máy tính để cấp quyền OA. Không dán mã OA vào ô mã bot.","Using Zalo OA OpenAPI? Authorize Zalo Official Account in the desktop app. Keep OA keys out of this field."));
-      termsPanel(content);
+      const choices=node(content,"div","","zalo-methods");
+      const bot=button(choices,tr("Mã Bot (Token)","Bot token"),()=>choose(false));
+      const oa=button(choices,tr("API Zalo OA","Zalo OA API"),()=>choose(true));
+      const body=node(content,"div");
+      function choose(isOa){
+        bot.setAttribute("aria-pressed",String(!isOa));
+        oa.setAttribute("aria-pressed",String(isOa));
+        body.replaceChildren();
+        announce("");
+        if(isOa){
+          const section=node(body,"section");
+          oaControls(section,api,openOa);
+        }else{
+          botApiField(body,request,announce);
+          if(s.method==="qr")button(body,tr("Đăng nhập Zalo bằng QR","Sign in with a QR code"),()=>request("begin",{useQr:true}));
+          termsPanel(body);
+        }
+      }
+      choose(false);
     } else {
       button(content,tr("Kết nối Zalo","Connect Zalo"),()=>request("begin"),"primary");
-      botApiField(group(content,tr("Nhập mã Zalo Bot API mới cho bot này","Enter a new Zalo Bot API token")),request,announce);
+      botApiField(group(content,tr("Đổi mã Bot","Change bot token")),request,announce);
     }
     if (s.state && !["pending","candidate"].includes(s.state)) announce(warnings[s.state] || tr("Chưa đăng nhập được. Thử lại sau.","Sign-in is unavailable. Try again later."));
   }
@@ -482,13 +609,13 @@ export function installZaloShop({el,api,owner}) {
     }
     const target=focusItem && focusItem.thread===s.thread?focusItem.id:undefined;
     focusItem=undefined;
-    if(target?.startsWith("YC-"))conversations=true;
-    if(!inbox && conversations){
-      button(main,tr("Quay lại đơn hàng","Back to orders"),()=>{conversations=false;draw();});
-      inboxDesk(main,right,s,request,{group,node,button},target);
-      return;
+    if(!inbox){
+      if(conversations || target?.startsWith("YC-"))nav.show("messages");
+      else if(target)nav.show("orders");
+      conversations=false;
+      if(content.dataset.pane==="messages")mountInbox(target);
+      if(s.ticketTotal)button(main,tr("Tin cần xử lý","Open conversations")+" · "+s.ticketOpen,()=>nav.go("messages"));
     }
-    if(!inbox && s.ticketTotal)button(main,tr("Tin cần xử lý","Open conversations")+" · "+s.ticketOpen,()=>{conversations=true;draw();});
     if(inbox){
       inboxDesk(main,right,s,request,{group,node,button},target);
       if(s.canManage===false)return;
@@ -595,7 +722,11 @@ export function installZaloShop({el,api,owner}) {
     }
     node(right,"h3",tr("Sổ ca","Shift"));
     const debt=shiftSummary(right,s);
-    if (s.phase==="active")inventoryPanel(right,s,request,{node,group,field,button});
+    button(right,tr("Báo cáo","Reports"),()=>nav.go("report"));
+    if (s.phase==="active"){
+      inventoryPanel(right,s,request,{node,group,field,button});
+      if(content.dataset.pane==="stock")right.querySelector(".zalo-stock").open=true;
+    }
     const links=node(right,"div","","controls");
     button(links,tr("Tổng quan vận hành","Operations overview"),()=>request("overview"));
     button(links,tr("Kiểm tra nhật ký","View activity"),()=>request("audit"));
@@ -614,6 +745,7 @@ export function installZaloShop({el,api,owner}) {
     if (s.phase==="active") {
       team(right,s,request,roleCode);
       const extra=group(right,tr("Thêm mặt hàng trong ca","Add item during shift"));
+      extra.className="zalo-add-item";
       const name=field(extra,tr("Tên mặt hàng","Item name")),price=field(extra,tr("Đơn giá (₫)","Unit price (₫)"),"","number"),stock=field(extra,tr("Số lượng bán","Stock for sale"),"","number");
       stock.step="any";stock.inputMode="decimal";
       const unit=field(extra,tr("Đơn vị nếu có, ví dụ kg, lít, tờ hoặc hộp","Optional unit, such as kg, liter, sheet or box"));

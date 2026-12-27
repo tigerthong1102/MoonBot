@@ -1,6 +1,10 @@
+import printerMark from "@/assets/retail/printer.png";
+import posMark from "@/assets/retail/pos.png";
+import kiotvietMark from "@/assets/retail/kiotviet.png";
+import sapoMark from "@/assets/retail/sapo.png";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Copy, Plus, Printer, RefreshCw, Store, ReceiptText, X } from "lucide-react";
+import { Copy, Plus, RefreshCw, X } from "lucide-react";
 import { intlLocale, t } from "@/lib/i18n";
 import { useActiveLocale } from "@/lib/use-active-locale";
 import type { LocaleKey } from "@/locales";
@@ -10,6 +14,7 @@ import { Select } from "./Select";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { matchesCatalogSearch } from "../../shared/app-suggestions";
 
+const marks={printer:printerMark,pos:posMark,kiotviet:kiotvietMark,sapo:sapoMark};
 const keys:AppKey[]=["printer","pos","kiotviet","sapo"];
 function title(key:AppKey){
   return {printer:t("business.printer.title"),pos:"POS",kiotviet:"KiotViet Retail",sapo:"Sapo Web"}[key];
@@ -43,10 +48,9 @@ export function useBusinessApps({web,enabled,search,category,connected,initial}:
   return {count:available?keys.filter(linked).length:0,visible:shown.length>0,
     cards:available && <>
       {shown.length>0 && <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{shown.map(key=>{
-        const Icon=key==="printer"?Printer:key==="pos"?ReceiptText:Store;
         return <button key={key} type="button" data-native-card={key} aria-haspopup="dialog" onClick={()=>setOpen(key)}
           className="flex min-h-[64px] w-full min-w-0 items-center gap-3 rounded-xl px-2 py-2 text-start text-ink hover:bg-raised/40">
-          <Icon size={24} aria-hidden="true" className="shrink-0" />
+          <img src={marks[key]} alt="" className="size-10 shrink-0 object-contain" />
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><span className="block font-semibold">{title(key)}</span>
             <span className="block text-ink-secondary">{t("business.beta")}</span></span>
           <span className="flex min-h-12 max-w-[46%] items-center gap-1 rounded-full bg-control px-3 py-2 font-medium [overflow-wrap:anywhere]">
@@ -201,7 +205,8 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
     e.preventDefault();
     const form=e.currentTarget;
     const values=new FormData(form);
-    form.reset();
+    // Keep the shop name available for a retry. Never redisplay credentials.
+    for (const input of form.querySelectorAll<HTMLInputElement>('input[type="password"]')) input.value = "";
     void run(async()=>{
       await api("connect",{store:String(values.get("store")).toLowerCase().trim(),provider,key:String(values.get("key")).trim(),
         secret:String(values.get("secret")).trim(),consent:true});
@@ -325,7 +330,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
           })}
         </>}
         {(panel==="kiotviet" || panel==="sapo") && (!link?
-          <form className="grid min-w-0 gap-3" onSubmit={connect} autoComplete="off">
+          <form key={provider} className="grid min-w-0 gap-3" onSubmit={connect} autoComplete="off">
             <p>{t("business.retail.permissions")}</p>
             <label>{provider==="kiotviet"?t("business.retail.kiotvietStore"):t("business.retail.sapoStore")}
               <input className={field} required name="store" spellCheck={false} autoCapitalize="none" maxLength={63}/></label>

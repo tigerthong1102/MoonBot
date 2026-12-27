@@ -238,3 +238,22 @@ it.each(["vi","en","pt-br"])("keeps the provider consent and its submit action t
     }]);
   }finally{await act(async()=>root.unmount());}
 });
+
+it.each(["kiotviet","sapo"])("keeps only the store name after a failed %s connection",async provider=>{
+  const p=await panel(true,"vi");
+  try{
+    await p.click('[data-native-card="'+provider+'"]');
+    const form=dialog()!.querySelector("form")!;
+    const input=(name:string)=>form.querySelector<HTMLInputElement>('[name="'+name+'"]')!;
+    for(const name of ["store","key","secret"])input(name).value="qa-"+name;
+    await act(async()=>form.querySelector<HTMLButtonElement>('[type="submit"]')!.click());
+    expect(p.invoke).toHaveBeenCalledWith(expect.objectContaining({action:"connect",store:"qa-store",provider}));
+    expect(input("store").value).toBe("qa-store");
+    expect(input("key").value).toBe("");
+    expect(input("secret").value).toBe("");
+    expect(form.isConnected).toBe(true);
+    await p.click('[aria-label="Đóng"]');
+    await p.click('[data-native-card="'+provider+'"]');
+    expect(dialog()!.querySelector<HTMLInputElement>('[name="store"]')!.value).toBe("");
+  }finally{await p.unmount();}
+});

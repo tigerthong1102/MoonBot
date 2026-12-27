@@ -5,17 +5,61 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Serializable
-data class ZaloShopSummary(val slot: String, val name: String? = null, val phase: String)
+data class ZaloShopSummary(val slot: String, val name: String? = null, val phase: String, val thread: String? = null)
 
 @Serializable
 class ZaloConnection(
     val phase: String, val binding: String? = null, val slot: String? = null, val account: String? = null,
     val name: String? = null, val id: String? = null, val accountId: String? = null,
     val termsVersion: String? = null, val terms: List<String> = emptyList(), val providerPlan: Boolean? = null,
+    val thread: String? = null, val desk: ZaloDesk? = null, val profiles: List<OaProfile> = emptyList(),
+    val connected: Boolean = false, val attention: ZaloAttention? = null,
     val limit: Int? = null, val accounts: List<ZaloShopSummary> = emptyList(),
 )
 
+@Serializable
+class ZaloAttention(val thread: String, val id: String, val kind: String, val count: Int, val topic: String? = null)
+
+@Serializable
+class OaProfile(val oaId: String, val name: String, val version: String, val checked: Long)
+
+@Serializable
+class ZaloDesk(
+    val slot: String, val thread: String, val revision: Long, val authority: Long, val active: Boolean,
+    val automatic: Boolean, val ticketPage: Int, val ticketPages: Int, val totals: Totals,
+    val pricing: Boolean = false,
+    val unitNames: Map<String, List<String>> = emptyMap(),
+    val orders: List<Order>, val stock: List<Stock>, val tickets: List<Ticket>, val messages: List<Message>,
+) {
+    @Serializable
+    class Totals(val finished: Long, val gross: Long, val received: Long, val unsettled: Long, val cod: Long, val advances: Long, val refund: Long)
+    @Serializable
+    class Item(val name: String, val count: Double, val unit: String? = null)
+    @Serializable
+    class Stock(val name: String, val price: Long, val available: Double, val held: Double, val low: Boolean, val unit: String? = null)
+    @Serializable
+    class Order(
+        val id: String, val at: Long, val revision: Long, val customer: String, val phase: String,
+        val items: List<Item>, val total: Long, val paid: Long, val fee: Long, val dispatched: Boolean, val pickup: Boolean,
+        val hold: Boolean, val offerQr: Boolean, val refunded: Boolean = false, val paymentReview: Boolean = false,
+        val address: String? = null, val instruction: String? = null, val proposedAddress: String? = null,
+    )
+    @Serializable
+    class Message(val text: String, val from: String? = null, val to: String? = null, val order: String? = null)
+    @Serializable
+    class Ticket(val id: String, val state: String, val canReply: Boolean, val version: Long, val delivery: String? = null, val messages: List<Message>)
+}
+
 sealed interface ZaloRequest {
+    class Attention(val binding: String?) : ZaloRequest
+    class Add(val name: String, val price: Long, val limit: Double, val unit: String) : Edit
+    class OA(val owner: ZaloConnection, val action: String, val id: String? = null, val version: String? = null, val token: String? = null) : ZaloRequest
+    class Desk(val owner: ZaloConnection, val shop: ZaloShopSummary, val page: Int, val known: Long?) : ZaloRequest
+    class Change(val owner: ZaloConnection, val desk: ZaloDesk, val edit: Edit) : ZaloRequest
+    sealed interface Edit
+    class Step(val order: ZaloDesk.Order, val step: String, val skipQr: Boolean) : Edit
+    class Receipt(val order: ZaloDesk.Order) : Edit
+    class Reply(val ticket: ZaloDesk.Ticket, val text: String) : Edit
     data object ListBots : ZaloRequest
     class Verify(val owner: ZaloConnection, val token: String, val vi: Boolean) : ZaloRequest
     class Approve(val owner: ZaloConnection, val candidate: ZaloConnection) : ZaloRequest
@@ -23,6 +67,87 @@ sealed interface ZaloRequest {
 
 internal fun ZaloRequest.payload() = buildJsonObject {
     when (val input = this@payload) {
+        is ZaloRequest.Attention -> {
+            put("action", "attention")
+            input.binding?.let { put("binding", it) }
+        }
+        is ZaloRequest.OA -> {
+            require(input.action in listOf("oaList", "oaConnect", "oaRefresh", "oaDisconnect"))
+            put("binding", requireNotNull(input.owner.binding))
+            put("action", input.action)
+            if (input.action != "oaList") {
+                val id = requireNotNull(input.id)
+                require(id.matches(Regex("[0-9]{1,32}")))
+                put("oaId", id)
+                put("consent", true)
+                input.version?.let { put("version", it) }
+                if (input.action == "oaConnect") {
+                    val token = requireNotNull(input.token)
+                    require(token.length in 1..4096 && token.all { it in '!'..'~' && it != ':' })
+                    put("accessToken", token)
+                }
+            }
+        }
+        is ZaloRequest.Desk -> {
+            require(input.shop in input.owner.accounts && input.page >= 0)
+            put("action", "desk")
+            put("binding", requireNotNull(input.owner.binding))
+            put("slot", input.shop.slot)
+            put("thread", requireNotNull(input.shop.thread))
+            put("ticketPage", input.page)
+            input.known?.let { put("revision", it) }
+        }
+        is ZaloRequest.Change -> {
+            val desk = input.desk
+            require(desk.active && input.owner.accounts.any { it.slot == desk.slot && it.thread == desk.thread && it.phase == "active" })
+            put("binding", requireNotNull(input.owner.binding))
+            put("slot", desk.slot)
+            put("thread", desk.thread)
+            put("authority", desk.authority)
+            put("revision", desk.revision)
+            put("ticketPage", desk.ticketPage)
+            put("consent", true)
+            when (val change = input.edit) {
+                is ZaloRequest.Add -> {
+                    require(desk.pricing && change.name.isNotBlank() && change.price in 1L..1_000_000_000L)
+                    require(change.limit > 0 && change.limit <= 100_000)
+                    put("action", "addProduct")
+                    put("firstCatalog", !desk.automatic)
+                    put("product", buildJsonObject {
+                        put("name", change.name)
+                        put("price", change.price)
+                        put("limit", change.limit)
+                        put("unit", change.unit)
+                    })
+                }
+                is ZaloRequest.Receipt -> {
+                    val order = change.order
+                    require(order in desk.orders && order.phase == "done" && !order.hold && !order.paymentReview)
+                    require(order.paid >= 0 && order.total > order.paid)
+                    put("action", "recordReceipt")
+                    put("id", order.id)
+                    put("orderRevision", order.revision)
+                    put("orderAt", order.at)
+                    put("amount", order.total - order.paid)
+                }
+                is ZaloRequest.Step -> {
+                    require(change.order in desk.orders && !change.order.hold)
+                    put("action", "step")
+                    put("id", change.order.id)
+                    put("step", change.step)
+                    put("orderRevision", change.order.revision)
+                    put("orderAt", change.order.at)
+                    if (change.step == "delivered" && change.skipQr) put("skipQr", true)
+                }
+                is ZaloRequest.Reply -> {
+                    require(change.ticket in desk.tickets && change.ticket.canReply)
+                    put("action", "ticketReply")
+                    put("id", change.ticket.id)
+                    put("ticketVersion", change.ticket.version)
+                    put("text", change.text)
+                }
+            }
+        }
         ZaloRequest.ListBots -> put("action", "list")
         is ZaloRequest.Verify -> {
             require(input.token.matches(Regex("[0-9]{1,32}:[A-Za-z0-9_-]{1,256}")))

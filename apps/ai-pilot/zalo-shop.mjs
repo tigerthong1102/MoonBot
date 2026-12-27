@@ -222,7 +222,14 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
       const pending=row.data.book.orders.filter(o=>o.paymentReview || (o.phase==="cancelled" && o.paid && !o.refunded) || (!o.contactExpired && o.hold));
       const first=pending.find(o=>o.paymentReview)??pending.find(o=>o.phase==="cancelled")??pending[0];
       const kind=first ? first.paymentReview?"payment":first.phase==="cancelled"?"refund":"order" : inbox?"question":undefined;
-      return {connected:true,thread:row.thread,count:pending.length+(inbox?.n??0),kind,id:first?.id??inbox?.id};
+      // Only send a fixed category to notification surfaces, never message text.
+      let topic;
+      if(!first && inbox){
+        const ticket=store.inbox.byId(row,inbox.id);
+        const last=ticket?.messages.findLast(m=>m.from==="customer")?.text??"";
+        topic=/\b(?:parking|park a car)\b|chỗ (?:đậu|đỗ|gửi) xe/iu.test(last)?"parking":ticket?.topic;
+      }
+      return {connected:true,thread:row.thread,count:pending.length+(inbox?.n??0),kind,topic,id:first?.id??inbox?.id};
     }
     if (b.action==="sync") {
       if (!row) return off(configFor(owner));
@@ -424,7 +431,12 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     const row=db.prepare("SELECT thread FROM zalo_shops WHERE owner=? AND slot=?").get(owner,slot);
     return {zaloShop:true,...(row?{zaloThread:row.thread}:{})};
   }
-  return {enabled,capability,execute,webhook,tick,current,unanswered:row=>store.inbox.attention(row)?.n??0,paid(row,order,amount) {
+  return {enabled,capability,execute,webhook,tick,current,
+    matchesLinkedToken(owner,token){
+      const row=current(owner);
+      return !!row && row.phase==="active" && store.token(row)===token;
+    },
+    unanswered:row=>store.inbox.attention(row)?.n??0,paid(row,order,amount) {
     store.publish(row,"Thu công nợ · "+order.id,"Đã ghi nhận thêm "+amount.toLocaleString("vi-VN")+" ₫.");
     store.save(row);
   },shutdown(){stopped=true;ingress.shutdown();delivery.shutdown();for (const owner of pending.keys()) clear(owner);}};

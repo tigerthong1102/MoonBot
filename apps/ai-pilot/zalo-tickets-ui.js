@@ -1,3 +1,4 @@
+import {shareText} from "./zalo-share-ui.js";
 import {shopText as tr} from "./zalo-language.js";
 
 const labels={open:tr("Mới","New"),working:tr("Đang xử lý","In progress"),waiting:tr("Chờ khách","Awaiting reply"),closed:tr("Đã xong","Closed")};
@@ -42,6 +43,7 @@ export function inboxDesk(main,right,s,request,{group,node,button},target){
     }
     if(t.delivery)node(card,"small",t.delivery==="sent"?tr("Zalo đã nhận phản hồi","Reply accepted by Zalo"):
       t.delivery==="cancelled"?tr("Đã hủy gửi","Send cancelled"):t.delivery==="resolved"?tr("Đã đối chiếu","Checked"):t.delivery==="unknown"?tr("Cần đối chiếu trước khi gửi tiếp","Check delivery before replying"):tr("Chờ xác nhận gửi","Awaiting delivery confirmation"),t.delivery==="unknown"?"danger":"quiet");
+    if(t.messages.length)shareText(card,t.messages.map(m=>authors[m.from]+" · "+m.text).join("\n"),undefined,false,true);
     if(s.phase!=="active")return;
     const params={id:t.id,ticketVersion:t.version,authority:s.authority};
     const bar=node(card,"div","","controls");

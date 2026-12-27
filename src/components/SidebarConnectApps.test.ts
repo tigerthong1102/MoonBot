@@ -13,7 +13,7 @@ import { ServiceIcon } from "./ServiceIcon";
 
 const card = (slug: string) => ({ slug, label: slug, logo: `https://logos.example/${slug}.png`, domain: null });
 
-describe("the Connect apps faces", () => {
+describe("the Connect Apps faces", () => {
   it("renders popular and connected app badges without requesting third-party images", () => {
     expect(renderToStaticMarkup(createElement(SidebarConnectApps))).not.toContain("<img");
     const connected = { ...card("private"), domain: "private.example" };
@@ -46,7 +46,7 @@ describe("the Connect apps faces", () => {
 
   it("never cuts its label short: in a tight row, as beside the update button, whole logos drop instead", () => {
     const html = renderToStaticMarkup(createElement(SidebarConnectApps));
-    const label = /<span data-apps-label="" class="([^"]*)">Connect apps<\/span>/.exec(html)?.[1]?.split(" ");
+    const label = /<span data-apps-label="" class="([^"]*)">Connect Apps<\/span>/.exec(html)?.[1]?.split(" ");
     expect(label).toEqual(expect.arrayContaining(["shrink-0", "whitespace-nowrap"]));
     expect(label).not.toContain("truncate");
     expect(label).not.toContain("min-w-0");
@@ -58,7 +58,7 @@ describe("the Connect apps faces", () => {
 
   it("is a round 36px puzzle button on the collapsed rail, named for screen readers", () => {
     const html = renderToStaticMarkup(createElement(SidebarConnectApps, { circle: true }));
-    expect(html).toMatch(/data-tour="nav-apps"[^>]*aria-label="Connect apps" title="Connect apps" class="[^"]*\bsize-9\b[^"]*\brounded-full\b/);
+    expect(html).toMatch(/data-tour="nav-apps"[^>]*aria-label="Connect Apps" title="Connect Apps" class="[^"]*\bsize-9\b[^"]*\brounded-full\b/);
     expect(html).toContain("lucide-puzzle");
     expect(html).not.toContain("data-app-face");
   });

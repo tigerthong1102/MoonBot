@@ -266,7 +266,7 @@ struct SettingsView: View {
                             ConnectedAppsView()
                         } label: {
                             Label {
-                                Text("Connect apps")
+                                Text("Connect Apps")
                             } icon: {
                                 SettingsIcon(symbol: "link", color: .blue)
                             }

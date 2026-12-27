@@ -1,5 +1,5 @@
 import { relayLink, serverFetch } from "./relay-server";
-export type ZaloAttention = { binding:string; id:string; thread:string; count:number; kind:"order"|"question"|"payment"|"refund" };
+export type ZaloAttention = { binding:string; id:string; thread:string; count:number; topic?:string; kind:"order"|"question"|"payment"|"refund" };
 export type Input = { action:string; [key:string]:unknown };
 
 export async function request(web:boolean, body:Input, signal:AbortSignal) {

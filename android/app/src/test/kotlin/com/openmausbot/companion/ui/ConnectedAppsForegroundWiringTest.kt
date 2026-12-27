@@ -320,6 +320,34 @@ class ConnectedAppsForegroundWiringTest {
     }
 
     @Test
+    fun unavailableZaloListDoesNotBlockEntryOrPromptToReload() {
+        val scene = WiringScene(connection = requireNotNull(Connection.parse(server.url("/").toString())))
+        compose.setContent { CompanionTheme(darkTheme = false) { ZaloSheet(scene.session, 1L, true) {} } }
+        compose.waitForIdle()
+        val field = compose.onNodeWithTag("zalo-token")
+        val check = compose.onNodeWithTag("zalo-verify")
+        compose.onNodeWithTag("zalo-method-0").assertExists()
+        compose.onNodeWithTag("zalo-method-1").performClick()
+        compose.onNodeWithTag("zalo-token").assertDoesNotExist()
+        compose.onNodeWithTag("zalo-oa-token").assertExists()
+        compose.onNodeWithTag("zalo-oa-connect").assertIsNotEnabled()
+        compose.onNodeWithTag("zalo-method-0").performClick()
+        compose.onNodeWithText("Hướng dẫn lấy mã Bot").assertExists()
+        compose.onNodeWithText("Giữ kín mã, đừng chia sẻ với ai.").assertExists()
+        field.assertIsEnabled()
+        check.assertIsNotEnabled()
+        compose.onNodeWithTag("zalo-error").assertDoesNotExist()
+        compose.onNodeWithText("Tải lại").assertDoesNotExist()
+        field.performTextInput("17:fixture")
+        check.assertIsEnabled().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Không thể kết nối Zalo.", substring = true).assertExists()
+        compose.onNodeWithText("Tải lại").assertDoesNotExist()
+        check.assertIsNotEnabled()
+        assertEquals(0, asked("/api/connections/zalo"))
+    }
+
+    @Test
     fun mobileDirectoryUsesBundledAppsWithoutAskingForDesktopCredentials() {
         val connection = requireNotNull(Connection.parse("https://account.example.invalid")).copy(
             id = "mobile-" + "a".repeat(64),

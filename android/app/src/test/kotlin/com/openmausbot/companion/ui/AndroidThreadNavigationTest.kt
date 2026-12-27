@@ -126,7 +126,7 @@ class AndroidThreadNavigationTest {
     private lateinit var scene: WiringScene
     private val requests = ConcurrentLinkedQueue<RecordedRequest>()
     private var instanceCatalog = """{"instances":[]}"""
-    private var reminderListing = """{"account":"alice","revision":7,"reminders":[{"id":"fixture-id","title":"Morning","time":"09:30","timeZone":"UTC","nextAt":1000}]}"""
+    @Volatile private var reminderListing = """{"account":"alice","revision":7,"reminders":[{"id":"fixture-id","title":"Morning","time":"09:30","timeZone":"UTC","nextAt":1000}]}"""
     private var answerAction: (RecordedRequest) -> MockResponse = { MockResponse().setResponseCode(503) }
     private var answerHistory: () -> MockResponse = { json("""{"messages":[],"hasMore":false}""") }
     private val unavailable = "The computer answered with an error (503)."
@@ -566,7 +566,12 @@ class AndroidThreadNavigationTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp")
     fun `native Today shows completed chats and defers deletion for Undo and uses the displayed revision`() {
-        answerAction = { json("""{"account":"alice","revision":8,"reminders":[]}""") }
+        answerAction = { request ->
+            if (request.path == "/api/reminders/remove") {
+                reminderListing = """{"account":"alice","revision":8,"reminders":[]}"""
+            }
+            json(reminderListing)
+        }
         mount(mobile = true, startStream = true) { NativeTodayButton(scene.session, "thread-fixture") }
         compose.onNodeWithText("Today and reminders").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Finished chat", substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -589,9 +594,9 @@ class AndroidThreadNavigationTest {
         compose.mainClock.advanceTimeBy(10_100)
         compose.onNodeWithText("Undo removal within 10 seconds").assertDoesNotExist()
         compose.waitUntil(5_000) {
-            compose.waitForIdle()
-            requests.any { it.path == "/api/reminders/remove" }
+            compose.onAllNodesWithText("No daily reminders.").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("Remove Morning").assertDoesNotExist()
         val body = requests.single { it.path == "/api/reminders/remove" }.body.readUtf8()
         assertTrue(body.contains("\"revision\":7") && body.contains("\"account\":\"alice\"") && body.contains("fixture-id"))
     }

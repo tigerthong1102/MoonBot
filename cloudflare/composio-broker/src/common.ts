@@ -183,6 +183,7 @@ export async function listConnectedAccounts(env: Env, userId: string, slugs: str
   return readConnectedAccountPages(env, userId, slugs, []);
 }
 
+/** Only the display listing may retain pages already read after a later failure. */
 export async function readConnectedAccountPages(env: Env, userId: string, slugs: string[], accounts: ConnectedAccountResponse[]) {
   const seenCursors = new Set<string>();
   let cursor: string | undefined;

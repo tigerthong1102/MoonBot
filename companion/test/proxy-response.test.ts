@@ -161,7 +161,6 @@ describe("preparing a harness response for a device", () => {
     ["GET", "/api/workspace-review"],
     ["POST", "/api/workspace-review"],
   ] as const)("withholds a buffered %s %s if the pairing changes during the read", async (method, path) => {
-    // The bearer is valid at admission and at response headers, but not at the final JSON check.
     let checks = 0;
     currentDevice = () => ++checks <= 2 ? "phone-1" : "other-phone";
     respond = res => {

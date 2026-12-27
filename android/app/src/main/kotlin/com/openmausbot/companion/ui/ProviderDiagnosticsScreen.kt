@@ -60,7 +60,7 @@ internal fun ProviderDiagnosticsScreen(onBack: () -> Unit) {
                 if (request != revision || session.providerDiagnosticScope() != bound) return@launch
                 snapshot = result; loadedScope = if (result == null) null else bound
                 failed = result == null; now = System.currentTimeMillis().toDouble()
-            } catch (_: CancellationException) { /* no stale result */ }
+            } catch (_: CancellationException) {}
             finally { if (request == revision) { loading = false; job = null } }
         }
     }

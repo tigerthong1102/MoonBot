@@ -306,6 +306,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(create.waitForExistence(timeout: 5))
         create.tap()
         XCTAssertTrue(app.buttons["New thread"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["New thread"].wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertFalse(app.buttons["New bot"].exists)
         XCTAssertFalse(app.buttons["New group"].exists)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.22)).tap()

@@ -188,6 +188,8 @@ jobs:
         working-directory: ios
         run: |
           build="$RUNNER_TEMP/DerivedData/Build"
+          # Xcode 26.2 records continuous video on Intel, even for the large-type locale loop.
+          plutil -replace StartupBotUITests.PreferredScreenCaptureFormat -string screenshots "$build"/Products/*.xctestrun
           python3 -B run_simulator.py plan "$build" "$SIMULATOR_ID"
           set -o pipefail
           COPYFILE_DISABLE=1 tar -C "$build" -cf - Products plan.json | gzip -1 > "$RUNNER_TEMP/ios.tar.gz"

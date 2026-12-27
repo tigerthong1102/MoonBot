@@ -173,6 +173,9 @@ it("keeps every PR and merge group iOS attempt on Intel with the validated simul
   expect(build.run).toContain("xcodebuild test-without-building");
   expect(build.run).toContain("-parallel-testing-enabled NO");
   expect(plan.run).toContain("run_simulator.py plan");
+  expect(plan.run).toContain('plutil -replace StartupBotUITests.PreferredScreenCaptureFormat -string screenshots "$build"/Products/*.xctestrun');
+  expect(plan.run.indexOf("plutil -replace")).toBeLessThan(plan.run.indexOf("run_simulator.py plan"));
+  expect(build.run).not.toContain("PreferredScreenCaptureFormat");
   const test = simulator.steps.find(step => step.run?.includes("run_simulator.py test"));
   expect(test.env.COUNT).toBe("${{ strategy.job-total }}");
   expect(test.env.INDEX).toBe("${{ strategy.job-index }}");

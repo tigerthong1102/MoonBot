@@ -138,7 +138,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
   }
   function shopRoster(owner,shop) {
     const enabled = shop?.capability(owner) ?? {};
-    // Read-only IDs also survive configuration changes. They grant no shop controls.
+    // Read-only IDs grant no shop controls.
     const ids = new Set([...(enabled.zaloThreads ?? []),...shopThreads(owner)]);
     return ids.size ? {...enabled,zaloThreads:[...ids]} : enabled;
   }
@@ -399,8 +399,6 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       json(201,{bot:bot(owner,root.id,tasks,limit,session,false)});
       return;
     }
-    // New account-group contract is independent of legacy fleet groups. It
-    // requires an explicit send ID and routes only one chosen member per turn.
     if (path === "/api/account-groups" && (get || post)) {
       if (get) {
         const rows = db.prepare("SELECT id,name,created FROM mobile_account_groups WHERE owner=? ORDER BY created,id").all(owner);
@@ -504,7 +502,6 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     if (!match) throw new Fault(404,"not_found");
     const [,kind,id,action,taskId] = match;
     if (kind === "threads" && get && !taskId && (action === "messages" || action === "export")) {
-      // Standalone group reads have a dedicated authorization/descriptor contract.
       if (groupForThread(owner,id)) throw new Fault(404,"not_found");
       const thread = lists.all(owner).find(t => t.id === id);
       if (!thread) throw new Fault(404,"not_found");

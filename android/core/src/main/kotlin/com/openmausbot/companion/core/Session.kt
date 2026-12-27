@@ -144,8 +144,7 @@ class Session(
     private val reviewRequests = PageReviewRequests()
     val pageReviewRequests = reviewRequests.state
     private class StreamAttempt(val origin: CompanionClient, val generation: Int, val clientEpoch: Long) {
-        // Written/read only with pairedReadLock. A 401 on this authenticated attempt cannot be
-        // undone by a duplicate/buffered hello from its still-open transport.
+        // A buffered greeting cannot reverse a 401 from the same transport.
         var revoked = false
         var workspaceGreeted = false
         var chatReady = false
@@ -163,8 +162,7 @@ class Session(
     val pairedReadStreamEpoch = _pairedReadStreamEpoch.asStateFlow()
     private val _clientEpoch = MutableStateFlow(0L)
     val clientEpoch = _clientEpoch.asStateFlow()
-    // Standalone company reads need a genuinely greeted attempt, not Status.Live alone (the account
-    // grace/snapshot fallback can keep that status through a disconnect). Separate from paired authority.
+    // Live status without an authenticated greeting cannot authorize company reads.
     private val companyReadLock get() = pairedReadLock
     private var companyRuntime = UUID.randomUUID().toString()
     private var companyAttempt: String? = null
@@ -278,8 +276,7 @@ class Session(
     fun isCurrentPairedReadScope(connectionId: String, clientEpoch: Long, streamEpoch: Long): Boolean =
         synchronized(pairedReadLock) { pairedScopeMatchesLocked(connectionId, clientEpoch, streamEpoch) }
 
-    // The proof and the 401 transition are checked under the same lock. A late scoped 401
-    // is never allowed to revoke a replacement greeting.
+    // A late 401 cannot revoke a replacement greeting.
     private fun revokePairedReadScopeIfCurrent(current: () -> Boolean): Boolean = synchronized(pairedReadLock) {
         val attempt = pairedReadProof?.attempt ?: return@synchronized false
         if (!current() || !attemptIsCurrentLocked(attempt)) return@synchronized false
@@ -1126,7 +1123,6 @@ class Session(
         return page
     }
 
-    /** Read the exact server revision before showing a disclosure or attempting a send. */
     suspend fun captureAccountGroupConsent(workspace: AccountAgentWorkspace, group: AccountGroup): AccountGroupConsentCapture? {
         if (!workspace.durableGroupTurnState || !workspace.agents.groupStateSupported ||
             !group.durableGroupTurnState || !group.supported) return null
@@ -1137,11 +1133,7 @@ class Session(
         }
     }
 
-    /**
-     * A separate explicit UI switch may change ordinary account sharing. Keep
-     * the original server revision for the later group decision; no GET or CAS
-     * is performed here and the old local capture is consumed.
-     */
+    // Consent for group sharing is bound to the displayed revision.
     fun changeGeneralSharingForGroup(workspace: AccountAgentWorkspace, group: AccountGroup,
                                      captured: AccountGroupConsentCapture,
                                      enabled: Boolean): AccountGroupConsentCapture? {
@@ -1154,10 +1146,7 @@ class Session(
         }
     }
 
-    /**
-     * This is called only by an explicit user decision and uses the captured revision, not a new GET.
-     * A conflict refreshes state for display only. Never replay the old acceptance or revoke.
-     */
+    // A conflict invalidates the previous consent decision.
     suspend fun decideAccountGroupConsent(workspace: AccountAgentWorkspace, group: AccountGroup,
                                      captured: AccountGroupConsentCapture,
                                           accepted: Boolean): AccountGroupConsentDecision {
@@ -1246,8 +1235,7 @@ class Session(
 
     suspend fun mobileToday(connectionId: String, since: Long): TodaySnapshot? {
         val origin = mobileClient(connectionId) ?: return null
-        // Capture the transport as well as the client. The same client survives a reconnect.
-        // A live fallback snapshot may use Today but never gains a Company capability.
+        // A fallback snapshot cannot authorize company access.
         val epoch = clientEpoch.value
         val generation = streamGeneration
         val (stream, boundary) = synchronized(companyReadLock) { activeStreamAttempt to attemptBoundary }
@@ -1305,7 +1293,7 @@ class Session(
         }
     }
 
-    // The flow observes presentation state; authorization also requires the exact live attempt under its lock.
+    // Visibility alone grants no access.
     private fun companyScopeCurrent(origin: CompanionClient, connectionId: String, epoch: Long, attempt: String): Boolean =
         synchronized(companyReadLock) {
             client === origin && origin.hasAccountExportSession && mobileClient(connectionId) === origin &&
@@ -1319,8 +1307,7 @@ class Session(
         return try {
             currentCoroutineContext().ensureActive()
             if (!gate.withLock { current() }) return null
-            // The authenticated client checks its gateway identity asynchronously. Recheck after that check
-            // too, immediately before the fixed list POST; a detached old scope never initiates another list.
+            // A detached account cannot authorize a list request after gateway verification.
             val value = origin.mobileCompanyIndex(account) { gate.withLock { current() } }
             currentCoroutineContext().ensureActive()
             gate.withLock { value.takeIf { current() } }
@@ -1502,8 +1489,7 @@ class Session(
                     if (origin == null || generation != streamGeneration || streamJob?.isActive != true) null
                     else {
                         invalidatePairedReadLocked(endAttempt = true)
-                        // An unconfined StateFlow observer can synchronously disconnect while a
-                        // previous scope is invalidated. Do not start an attempt after that.
+                        // An unconfined StateFlow observer can synchronously disconnect during invalidation.
                         if (client !== origin || generation != streamGeneration || streamJob?.isActive != true) null
                         else StreamAttempt(origin, generation, _clientEpoch.value).also {
                             activeStreamAttempt = it
@@ -1531,8 +1517,6 @@ class Session(
                         }
                         requireCurrent()
                         if (fromHello && !account) {
-                            // Even a duplicate hello is a new read scope. Invalidate before advancing the
-                            // epoch, then publish the coherent proof/flag. Status.Live is published last.
                             invalidatePairedReadLocked()
                             requireCurrent()
                             val next = _pairedReadStreamEpoch.value + 1
@@ -1592,8 +1576,7 @@ class Session(
                             fresh = false
                             if (liveSince == null) liveSince = kotlin.time.TimeSource.Monotonic.markNow()
                             available(fromHello = true)
-                            // Snapshot fallback calls available(), but only this genuine authenticated greeting
-                            // permits the company list on the live attempt after hydration.
+                            // Offline snapshots confer no company access.
                             currentCoroutineContext().ensureActive()
                             if (account && activeClient.hasAccountExportSession) markCompanyGreeted(companyRuntime, accountAttempt, activeClient)
                             promoteWorkingRoute()
@@ -1631,8 +1614,7 @@ class Session(
             }
 
             currentCoroutineContext().ensureActive()
-            // If the stream ended after another call's 401, keep Unauthorized and require a
-            // genuinely new attempt instead of implicitly reviving the revoked transport.
+            // A revoked transport cannot authenticate itself again.
             if (synchronized(pairedReadLock) { attempt.revoked }) return@coroutineScope
             if (account && _status.value == Status.Live) {
                 if (confirmation == null) confirmation = launch {
@@ -1927,9 +1909,7 @@ class Session(
 
     class HomeDispatch internal constructor(internal val current: () -> Boolean)
 
-    /** Freeze the live attempt and exact sharing decision before leaving the Home click handler.
-     * The presentation callback additionally binds the selected tab, Chief, thread and clear revision.
-     */
+    // Sharing permission is scoped to the selected destination and live connection.
     fun captureHomeDispatch(presented: () -> Boolean): HomeDispatch? {
         val attempt = synchronized(pairedReadLock) { activeStreamAttempt } ?: return null
         val greeting = _workspaceLiveEpoch.value

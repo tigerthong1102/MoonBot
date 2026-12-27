@@ -201,8 +201,6 @@ private final class AccountWorkspaceFixture: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL)); return
         }
         let method = request.httpMethod ?? "?"
-        // The production client first verifies the exact issuer without a
-        // bearer. Keep this handshake genuine in the synthetic protocol.
         if method == "GET", url.path == "/.well-known/openmausbot/environment" {
             let leaked = request.value(forHTTPHeaderField: "Authorization") != nil
             Self.lock.lock(); Self.handshakeCount += 1; Self.handshakeLeakedBearer = Self.handshakeLeakedBearer || leaked
@@ -741,8 +739,7 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertEqual(current,accepted)
         let revoked=try await session.decideGroupConsent(current,accepted:false,scope:scope, groupID: AccountWorkspaceFixture.group)
         XCTAssertFalse(revoked.receipt.accepted)
-        // A previously obtained grant is unusable after the server-side
-        // revocation. Simulated race response is 403, draft and ID stay exact.
+        // An earlier grant cannot authorize a send after server revocation.
         await chat.send(intent,session,scope:scope,consent:accepted)
         XCTAssertEqual(chat.pending,intent);XCTAssertEqual(chat.draft,intent.text)
         XCTAssertTrue(chat.failedSend)

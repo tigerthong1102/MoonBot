@@ -210,7 +210,6 @@ export interface SavedBotAttachment {
 async function openBotFile(input: Omit<SaveBotAttachmentInput, "name" | "byContent">): Promise<OpenedMessageFile> {
   const requested = input.path.trim();
   if (!requested) throw statusError(400, "path is required");
-  // Before guest-path mapping strips a file URL's host, and before the outside-workspace fallback.
   assertLocalFilePath(requested);
   const guestHost = input.guest ? guestWorkspaceToHost(requested, input.guest.root, input.guest.host) : null;
   // A bot with a VM works in it: a relative path means its VM workspace first.

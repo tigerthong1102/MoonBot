@@ -276,8 +276,7 @@ final class Session: ObservableObject {
             pairedReadStreamEpoch == streamEpoch && hasActivePairedReadSession
     }
 
-    // Dashboard's existing 401 policy is status-only. End exactly this paired transport so
-    // a buffered greeting cannot revive it, without expanding the credential-clearing policy.
+    // A buffered greeting cannot revive a revoked transport.
     private func revokeCurrentPairedReadScope(connectionID: String, revision: UUID, streamEpoch: UInt64) {
         guard isCurrentPairedReadScope(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch) else { return }
         streamGeneration += 1
@@ -1110,9 +1109,7 @@ final class Session: ObservableObject {
     }
 
     func disconnect() {
-        // Background transport teardown is a real live-scope boundary. Keep
-        // the account and draft, but invalidate prior consent/admin intent
-        // synchronously; the next verified stream must establish a new epoch.
+        // Consent and administrative authority expire on background disconnect.
         streamGeneration += 1
         if status == .live || status == .connecting {
             status = .offline(AppLanguage.message("Lost the connection."))
@@ -3348,9 +3345,7 @@ final class Session: ObservableObject {
         let liveRevision: UUID
     }
 
-    /// An ID can be paired again with a different credential, or reconnect
-    /// with the same one. Both identities and the verified live epoch must
-    /// match when using inventory or handing an OAuth URL to the browser.
+    // Reusing a device ID cannot transfer inventory or OAuth authority across live sessions.
     var apiEntryScope: ConnectorScope? {
         // Entering credentials for a direct provider does not use a desktop bearer.
         guard status == .live, !workspaceAccessSuspended, let id = connection?.id,
@@ -3397,8 +3392,7 @@ final class Session: ObservableObject {
         await connectorResult(in: scope) { try await $0.allConnectorStatuses { try await self.checkConnectorDispatch(scope) } }
     }
 
-    /// One account mutation at a time, including OAuth starts. Recheck after issuer lookups
-    /// and the no-cache inventory read, immediately before handing any credentials to transport.
+    // Issuer and inventory reads can outlive the account authorized to send credentials.
     func disconnectConnectorAccount(_ card: ConnectorCard, account: ConnectorAccount, in scope: ConnectorScope,
                                     whilePresented: @escaping @MainActor @Sendable () -> Bool) async -> Bool? {
         guard !Task.isCancelled, connectorScope == scope, whilePresented(),
@@ -3419,8 +3413,7 @@ final class Session: ObservableObject {
         return result
     }
 
-    /// The main actor serializes admission and the synchronous external handoff. The caller's
-    /// presentation can also expire while the paired computer prepares an authorization URL.
+    // The user may dismiss the authorization prompt while the computer prepares the URL.
     func openConnectorAuthorization(_ slug: String, alias: String?, in scope: ConnectorScope,
                                     whilePresented: @MainActor @Sendable () -> Bool,
                                     open: @MainActor (URL) -> Void) async {

@@ -67,7 +67,6 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertTrue(app.secureTextFields["direct-chat-key"].exists)
         XCTAssertTrue(app.textFields["direct-chat-model"].exists)
 
-        // An example is only a placeholder. Supplying a key alone cannot pick a paid model.
         let key = app.secureTextFields["direct-chat-key"]
         let model = app.textFields["direct-chat-model"]
         let save = app.buttons["direct-chat-save"]

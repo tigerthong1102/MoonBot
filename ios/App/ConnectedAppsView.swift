@@ -3,7 +3,6 @@ import CompanionCore
 import SwiftUI
 import UIKit
 
-/// A paired admin can remove one explicitly selected account on supported hosts.
 struct ConnectedAppsView: View {
     @EnvironmentObject private var session: Session
     var embedded = false
@@ -57,7 +56,7 @@ private struct ConnectorNavigation: ViewModifier {
     }
 }
 
-// The built-in directory is the exact browser/desktop curated catalogue, not a source of account authority.
+// Catalog membership confers no account authority.
 enum ConnectorDirectory {
     static let featured: [ConnectorCard] = {
         guard let url = Bundle.main.url(forResource: "featured-apps", withExtension: "json"),

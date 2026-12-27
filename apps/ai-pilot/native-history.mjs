@@ -91,8 +91,7 @@ export function nativeHistory(db) {
       const rows = searchRows.all(owner,created,id);
       if (!rows.length) break;
       for (const row of rows) {
-        // Account group routes are separately discoverable; never provide a
-        // fake bot navigation target for a group thread to legacy clients.
+        // Group threads cannot serve as bot navigation targets for legacy clients.
         if (groupTurns && db.prepare("SELECT 1 FROM mobile_account_group_threads WHERE owner=? AND thread=?").get(owner,row.thread)) continue;
         for (const [role,text,messageId] of [["bot",row.answer,row.id+"-answer"],["user",row.prompt,row.id]]) {
           const match = pattern.exec(text);

@@ -192,8 +192,7 @@ function listMarkdown(dir: string, prefix: string): MemoryFileInfo[] {
 /** Phone capacity can inspect 16 times the normal 256 KiB write limit, never an unbounded file. */
 export const PHONE_MEMORY_CAPACITY_MAX_BYTES = 4 * 1024 * 1024;
 
-/** Capacity-only reads the fixed index, no topic/log enumeration. Phone rejects oversized or non-regular
- * files rather than returning invented counters. Desktop keeps exact regular-file counts for recovery. */
+// Only the fixed index is authorized for phone capacity reads.
 export function memoryIndexCapacity(botId: string, { bounded = false, strictDirectory = false }: { bounded?: boolean; strictDirectory?: boolean } = {}): MemoryCapacity {
   assertBotId(botId);
   const invalid = () => new MemoryStoreError("path", 400, "Memory usage needs a regular memory index.");

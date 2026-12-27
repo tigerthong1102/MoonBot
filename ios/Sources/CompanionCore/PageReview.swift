@@ -65,7 +65,7 @@ public struct PageReviewRequest: Equatable, Sendable {
     public fileprivate(set) var failed = false
 }
 
-// Held in memory by the session on the main actor. Never persist the page or a grant.
+// Neither the page nor its grant may be persisted.
 public struct PageReviewRequests: Sendable {
     private var records: [PageReviewSource: PageReviewRequest] = [:]
     public init() {}

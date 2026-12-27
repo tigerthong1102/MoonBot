@@ -18,9 +18,7 @@ export function groupReference(db,owner,id) {
   if (typeof id!=="string" || !groupThreadsPresent(db)) return false;
   if(groupThread(db,owner,id)||db.prepare(`SELECT 1 FROM mobile_turns t JOIN mobile_account_group_threads g
     ON g.owner=t.owner AND g.thread=t.thread WHERE t.owner=? AND t.id=? COLLATE NOCASE`).get(owner,id))return true;
-  // Snapshot readers can encounter an older/partial schema. The existing
-  // group-thread map alone is enough to withhold its rows; do not require
-  // future speaker or handoff tables to be present.
+  // Group text remains private even in snapshots with incomplete membership metadata.
   if(tablePresent(db,"mobile_account_group_turns")&&db.prepare("SELECT 1 FROM mobile_account_group_turns WHERE owner=? AND id=? COLLATE NOCASE").get(owner,id))return true;
   return tablePresent(db,"mobile_handoff_attempts")&&!!db.prepare(`
     SELECT 1 FROM mobile_handoff_attempts h JOIN mobile_turns t ON t.owner=h.owner AND t.id=h.source

@@ -889,7 +889,7 @@ class Engine implements DataEngine {
 
   async readNativeTables(botId: string, request: NativeDataRequest, signal?: AbortSignal): Promise<NativeDataResult> {
     if (!/^[\w-]+$/.test(botId) || signal?.aborted || this.nativeReadPause || this.deleting.has(botId) || this.nativeHeld.size > 0 || this.nativeReads.size > 0 || this.databases.get(botId)?.blocksNativeRead) throw new NativeDataUnavailable();
-    // Reserve before any await; a phone deadline stops its response, never releases a live native handle.
+    // A phone timeout does not release a live native handle.
     const stop = new AbortController();
     let cancel!: () => void;
     const cancelled = new Promise<never>((_, reject) => {

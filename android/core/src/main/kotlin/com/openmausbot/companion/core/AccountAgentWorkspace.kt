@@ -166,7 +166,7 @@ data class AccountGroupPage(
     val messages: List<AccountGroupMessage>,
     val activeLeafId: String? = null,
     val hasMore: Boolean = false,
-    // Local receipt evidence only. Never trust an extra wire field or insert it into displayed history.
+    // Wire data cannot supply local proof of delivery.
     @kotlinx.serialization.Transient internal val receipt: AccountGroupMessage? = null,
 ) {
     internal suspend fun resolvingReceipt(

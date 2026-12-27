@@ -16,7 +16,7 @@ data class CompanyIndex(val version: Long, val companies: List<Entry>, val revie
 private const val MAX_VERSION = 9_007_199_254_740_991L
 private val companyId = Regex("[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}")
 
-/** Same owner-advertisement match as iOS. An absent or mismatched hint is not authority to request anything. */
+// An absent or mismatched owner hint grants no authority.
 internal fun advertisedCompanyAccount(today: String?, reminders: String?): String? =
     today?.takeIf { it == reminders && validCompanyAccount(it) }
 

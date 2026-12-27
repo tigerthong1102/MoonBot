@@ -46,8 +46,7 @@ internal class DraftBlockEditor(block: DraftBlockCardData) {
     val failed = mutableStateOf(false)
 }
 
-// LazyColumn can dispose a row while a save is in flight. Keep its state in this
-// chat only. Never serialize private or potentially large edits into saved state.
+// LazyColumn may dispose a row during a save. Private edits must stay out of saved state.
 internal class DraftBlockEditors(
     val owner: DraftBlockEditorIdentity,
     val threadId: String,

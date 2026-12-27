@@ -24,8 +24,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     const order = ledger.order(id, "topup", config, randomUUID());
     ledger.grant(order, { id:randomUUID(), payment:randomUUID(), start:Date.now() - 1, end:null });
   }
-  // Seed a pre-existing *synthetic* encrypted owner credential for group
-  // fixtures, never provision as a side effect of the group send under test.
+  // Group sends must never provision owner credentials.
   function readyManagedKey(owner) {
     const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",Buffer.from(settings.masterKey,"base64"),iv);
     const sealed=Buffer.concat([iv,cipher.update("fixture-ready-"+owner,"utf8"),cipher.final(),cipher.getAuthTag()]).toString("base64");

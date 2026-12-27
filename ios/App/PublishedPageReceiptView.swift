@@ -64,8 +64,7 @@ struct PublishedPageReceiptView: View {
 }
 
 extension Session {
-    /// A saved connection is not proof of a live session. Re-check the exact row and connection
-    /// generation at the point of use; a receipt may be withdrawn or a device revoked after render.
+    // A live pairing may be revoked between rendering a link and opening it.
     func livePublishedPageURL(_ receipt: PublishedPagePreview, threadID: String, messageID: String, connectionID: String?, revision: UUID, streamEpoch: UInt64) -> URL? {
         guard let connectionID, isCurrentPairedReadScope(connectionID: connectionID, revision: revision, streamEpoch: streamEpoch), let url = receipt.publicURL,
               state.bot(forThread: threadID) != nil || state.room(forThread: threadID) != nil,

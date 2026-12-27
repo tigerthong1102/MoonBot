@@ -121,8 +121,7 @@ export function createSkillsLibraryHost(deps: SkillsLibraryHostDeps) {
     const live = store.bot(bot.id) ?? bot;
     return [live.name, live.description, live.soul, live.section, readSectionContext(live.section)?.text].filter(Boolean).join("\n");
   };
-  // A genuinely read-only managed-install snapshot. The desktop list below still
-  // synchronizes shared copies/migrates legacy state and may scan linked/project/VM folders.
+  // A phone inventory must not migrate installed data or scan linked folders.
   const listInstalledBotSkillFacts = (bot: BotRecord): Array<{ name: string; enabled: boolean }> => {
     const own = listProtectedInstalledSkillFacts(bot.id);
     const ownNames = new Set(own.map(skill => skill.name));

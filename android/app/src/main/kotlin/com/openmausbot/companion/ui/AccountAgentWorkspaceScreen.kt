@@ -190,8 +190,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
             sending = false
             stopping = false
             loadingEarlier = false
-            // A possibly admitted send keeps its immutable attempt ID for
-            // reconciliation, but neither draft nor history is shown until a fresh read.
+            // A pending send does not authorize access to the previous conversation.
         }
     }
 
@@ -253,8 +252,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
         val text = attempt?.text ?: draft.trim()
         val selected = attempt?.responderId ?: responder
         if (!AccountAgentRules.text(text) || selected !in loadedPage.group.memberIds) return
-        // Freeze the exact draft and UUID before the consent GET. A failed or stale
-        // consent decision never modifies this immutable intent or dispatches it.
+        // Consent covers only the displayed draft and request ID.
         val input = session.beginAccountGroupSend(workspace,loadedPage.group,text,selected) ?: return
         sending = true
         failed = false
@@ -303,8 +301,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
             try {
                 when (val decision = session.decideAccountGroupConsent(workspace, initial, prompt.capture, accepted)) {
                     is AccountGroupConsentDecision.Applied -> {
-                        // Only this explicit Allow-and-send may dispatch. A management
-                        // approval, revoke, failed CAS, or refreshed state never sends.
+                        // Management approval alone cannot authorize a send.
                         if (accepted && prompt.input != null && canPublish(nonce))
                             dispatch(prompt.input,decision.capture,nonce)
                     }
@@ -431,8 +428,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
                         enabled = !sending,
                         role = androidx.compose.ui.semantics.Role.Switch,
                         onValueChange = { enabled ->
-                            // The explicit ordinary-sharing switch is separate from
-                            // group CAS. Retain the exact pre-disclosure revision.
+                            // Group consent cannot authorize ordinary account sharing.
                             if (privacyPrompt === prompt && canPublish(prompt.presentation)) {
                                 val changed = session.changeGeneralSharingForGroup(workspace, initial, prompt.capture, enabled)
                                 privacyPrompt = changed?.let { prompt.copy(capture=it) }

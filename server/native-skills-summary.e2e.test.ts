@@ -8,7 +8,6 @@ import { expect, it } from "vitest";
 import { createProxyHandler } from "../companion/src/proxy.ts";
 import { launchVerificationServer } from "../scripts/control-omb.ts";
 
-/** Fixture-only fingerprint; don't follow links (the app normally creates them). */
 function fingerprint(path: string): unknown {
   if (!existsSync(path)) return null;
   const stat = lstatSync(path);

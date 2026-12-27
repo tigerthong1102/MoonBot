@@ -206,7 +206,6 @@ struct AccountGroupDestination: View {
         }
         .toolbar(.visible, for: .navigationBar)
         .task(id: session.accountWorkspaceScope) {
-            // A pushed destination can outlive the roster view's task.
             guard let live = session.accountWorkspaceScope, live.identity == route.scope.identity,
                   directory.current(session) == nil, directory.refreshingScope != live else { return }
             await directory.refresh(session, scope: live)
@@ -348,9 +347,7 @@ struct AccountGroupChatView: View {
         } message: {
             if approval?.intent != nil {
                 let groupDisclosure = groupTitle + Text(verbatim: "\n\n") + Text("Group chat sends your message and recent group history to OpenRouter and its model provider for a reply. Usage may consume credits. You can revoke group sharing here.", tableName: "AccountWorkspace")
-                // A narrow group grant must never silently turn on the existing
-                // broader app-local AI permission. First-use consent describes
-                // both scopes when Enable is part of this exact decision.
+                // A group grant cannot implicitly grant broader AI access.
                 if approval?.enableGeneralSharing == true {
                     ProductPrivacyCopy.disclosure + Text(verbatim: "\n\n") + groupDisclosure
                 } else { groupDisclosure }
@@ -474,8 +471,7 @@ struct AccountGroupChatView: View {
             defer { if consentNonce == nonce { consentWorking = false; consentTask = nil } }
             do { try await operation(nonce) }
             catch {
-                // In particular 409 is NOT a fresh approval. Leave the draft
-                // and ID intact and require another deliberate user action.
+                // HTTP 409 does not constitute approval.
                 if currentConsent(nonce) { consentNotice = .failed }
             }
         }

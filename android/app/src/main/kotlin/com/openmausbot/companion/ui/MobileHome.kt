@@ -44,10 +44,7 @@ internal fun CompanionState.homeOwner(connection: String?, epoch: Long): HomeOwn
     return HomeOwner(connection ?: return null, epoch, chief.id, chief.threadId, clearRevisions[chief.threadId])
 }
 
-/** Retain private drafts in memory over configuration changes and task switches.
- * A fresh bond/client gets an empty store. A cleared thread loses only its own draft.
- * Neither dictated text nor attachment bytes belong in a saved-state Bundle.
- */
+// Neither dictated text nor attachment bytes belong in a saved-state Bundle.
 internal class HomeDraftModel : ViewModel() {
     private data class Bond(val generation: Int, val connection: String, val epoch: Long)
     private var bond: Bond? = null

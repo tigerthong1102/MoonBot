@@ -54,7 +54,7 @@ data class PageReviewRequest internal constructor(
     val failed: Boolean = false,
 )
 
-// Session serializes changes with pairedReadLock. Never persist the page or a grant.
+// Neither the page nor its grant may be persisted.
 internal class PageReviewRequests {
     private val records = MutableStateFlow<Map<PageReviewSource, PageReviewRequest>>(emptyMap())
     val state = records.asStateFlow()

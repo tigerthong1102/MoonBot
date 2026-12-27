@@ -120,8 +120,7 @@ export function createBotMemoryRoutes(deps: BotMemoryRouteDeps): RouteHandler {
     if (m && method === "GET") {
       if (!deps.bot(m[1])) return json(res, 404, { error: "no such bot" });
       try {
-        // Unlike the numeric capacity recovery, this route also reads raw text below.
-        // Require a regular index (or a genuinely absent one) before that separate read.
+        // The raw text reader requires a regular index or a genuinely absent one.
         const overview = memoryOverview(m[1], { requireRegularIndex: true });
         // `text` and `truncated` stay one release for clients of the old whole-file shape.
         await deps.lendingReview?.ready?.(m[1]);

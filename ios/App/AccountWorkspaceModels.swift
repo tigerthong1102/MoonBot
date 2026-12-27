@@ -26,7 +26,7 @@ struct AccountGroupRoute: Hashable {
         return room.threadId != threadID
     }
 
-    /// Native turns cause another Hello. A fresh directory must certify the same destination.
+    // A destination requires proof from the current greeting.
     @MainActor func rebound(in snapshot: AccountAgentDirectory.Snapshot?) -> Self? {
         guard let snapshot, snapshot.scope.identity == scope.identity, snapshot.agents.supportsGroups,
               let roster = snapshot.groups, roster.supported,
@@ -50,8 +50,7 @@ struct ScopedAccountGroupConsent: Equatable {
 }
 
 extension Session {
-    // Issuer validation awaits a network response. Recheck authority after it,
-    // immediately before the authenticated request can leave the phone.
+    // Account authority can expire during issuer validation.
     fileprivate func workspaceDispatch(_ scope: AccountWorkspaceScope, requiresAI: Bool = false) -> @Sendable () async throws -> Void {
         { [weak self] in
             guard let self else { throw CancellationError() }
@@ -108,9 +107,7 @@ struct AccountGroupTurnIntent: Equatable {
     let sendID: UUID
 }
 
-/// No capability or group data gets displayed from a prior live session.
-/// Unconfirmed creation requests remain available for an exact-id retry while
-/// the authenticated account identity is unchanged; nothing is saved to disk.
+// Unconfirmed creation requests stay in memory within one authenticated account.
 @MainActor
 final class AccountAgentDirectory: ObservableObject {
     struct Snapshot {
@@ -262,9 +259,7 @@ final class AccountGroupConversation: ObservableObject {
     }
     init(groupID: String) { self.groupID = groupID }
 
-    /// A new presentation or foreground session must perform a fresh owner-
-    /// scoped read. Keep unconfirmed outbound intents in memory, but do not
-    /// display cached server history or permit sends while verification is nil.
+    // Cached history cannot authorize a send after a foreground transition.
     func invalidatePresentation() {
         invalidatePendingRead(); failedRead = false; verifiedScope = nil
     }
@@ -373,8 +368,7 @@ final class AccountGroupConversation: ObservableObject {
             }
         } catch {
             if nonce == readNonce, scope == session.accountWorkspaceScope {
-                // Retain unsent text/request id, but withhold server history
-                // and all sends until the current thread is verified again.
+                // Unverified history cannot be shown or used to authorize sends.
                 failedRead = true; verifiedScope = nil; ownRowEvidence = nil
             }
         }

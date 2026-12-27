@@ -87,7 +87,7 @@ internal class HomePreferences(
         prefs.edit().putString("region", code).putString("style", variant).apply()
     }
 
-    // App-specific language can have no region or name a different country. Only use it for display.
+    // Android app languages can omit the region or differ from the device region.
     @Composable fun deviceRegion(): String = remember(LocalConfiguration.current) { readRegion(context) }
 
     @Composable fun selected(): House? {

@@ -120,7 +120,7 @@ export function createPagePublisher(deps: {
         if(!p||!p.stillAuthorized()||deps.paused?.()||store.fromSource(input.botId,source))return "stale";
         const data=Buffer.from(p.file),title=pageTitle(p.title),pageId=ownerPageId();
         if(!title||title!==p.title||data.length<1||data.length>1_048_576||store.get(pageId)||deps.files.has(pageId))return "stale";
-        // Last synchronous scope check after await. No asynchronous boundary between reserve and local commit.
+        // The local commit requires uninterrupted ownership of the verified scope.
         if(!p.stillAuthorized())return "stale";
         try{const r=journal.reserve(input.id,input.botId,source,p.manifest,pageId);if(r!=="reserved")return r==="uncertain"?"uncertain":"stale";}catch{return "uncertain";}
         try{

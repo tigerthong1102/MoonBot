@@ -116,7 +116,7 @@ fun RosterScreen(navigator: CompanionNavigator, initialSearch: Boolean = false, 
     var accountRefresh by remember(accountScope) { mutableStateOf(0) }
     var accountAgentSheet by remember(accountScope) { mutableStateOf(false) }
     var accountGroupSheet by remember(accountScope) { mutableStateOf(false) }
-    // A turn itself can cause a new Hello. Retain only its destination and reverify every live scope.
+    // A previous greeting cannot authorize a new destination.
     var openedAccountGroup by remember(connection?.id, clientEpoch) { mutableStateOf<AccountGroupTarget?>(null) }
     var resolvingGroup by remember(accountScope, accountRefresh) { mutableStateOf(accountScope != null) }
 

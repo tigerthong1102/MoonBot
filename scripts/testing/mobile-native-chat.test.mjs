@@ -2077,8 +2077,7 @@ it("does not leak late group deltas after interruption even when supplier finish
     expect((await feed.next()).event.delta).toBe("Xin ");
     expect((await request(token,path+"/interrupt",{threadId:group.threadId,turnId:send.sendId})).status).toBe(200);
     provider.delta("LATE DELTA SHOULD NOT DELIVER");
-    // Stop changes the roster revision immediately; a hello/control frame is
-    // allowed but must never carry a post-abort provider content delta.
+    // Control frames may outlive an abort. Private provider deltas may not.
     const deadline=Date.now()+1000;
     for(;;){
       const frame=await Promise.race([feed.next(),new Promise(resolve=>setTimeout(()=>resolve(null),Math.max(0,deadline-Date.now())))]);

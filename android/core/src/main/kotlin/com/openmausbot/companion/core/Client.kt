@@ -413,7 +413,7 @@ class CompanionClient(
             .header("Cache-Control", "no-cache").build(), pairedMetadataClient, beforeDispatch = confirm)
     }
 
-    /** Re-verify the displayed offer and the exact account after confirmation. Never delete a toolkit. */
+    // A single-account confirmation never authorizes removal of a toolkit.
     internal suspend fun disconnectConnectorAccount(
         card: ConnectorCard, account: ConnectorAccount, confirm: suspend () -> Unit,
     ): Boolean {
@@ -1188,7 +1188,7 @@ class CompanionClient(
     /** Fixed, bounded list operation only. Never use visit: that can execute scheduled company work. */
     internal suspend fun mobileCompanyIndex(account: String, stillCurrent: suspend () -> Boolean): CompanyIndex {
         require(connection.isMobileAccount && token?.matches(Regex("sb_mobile_[A-Za-z0-9_-]{43}")) == true && validCompanyAccount(account))
-        // makeRequest pins the exact HTTPS standalone gateway; perform rechecks its environment before sending.
+        // The bearer is valid only at the verified standalone gateway.
         val request = makeRequest("POST", "/api/opc", body = buildJsonObject {
             put("action", "list")
             put("account", account)

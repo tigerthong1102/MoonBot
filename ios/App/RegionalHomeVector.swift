@@ -86,8 +86,6 @@ struct RegionalHomeCatalog: Decodable {
         return catalog
     }()
 
-    // One random installation-local seed. Persist it before using, so re-render,
-    // relaunch, logout and locale changes do not reshuffle a region’s default.
     // Neither location nor user/account identifiers are used or transmitted.
     static func stableSeed(defaults: UserDefaults) -> String {
         if let existing = defaults.string(forKey: seedKey), UUID(uuidString: existing) != nil { return existing }
@@ -119,8 +117,7 @@ struct RegionalHomeCatalog: Decodable {
         let options = choices(for: region)
         if let exact = options.first(where: { $0.id == variant }) { return exact }
         guard !options.isEmpty else { return Self.fallbackDesign }
-        // FNV-1a over the seed and resolved region; unlike Swift Hasher this is
-        // stable across process launches. It is not used as a security primitive.
+        // Swift Hasher varies across processes. The catalog hash has no security role.
         let index = (seed + ":" + region).utf8.reduce(UInt64(14695981039346656037)) {
             ($0 ^ UInt64($1)) &* 1099511628211
         } % UInt64(options.count)
@@ -186,7 +183,6 @@ enum RegionalHomeVector {
         return started && !result.isEmpty ? result : nil
     }
 
-    /// Context has a top-left origin and positive y down, as in UIKit.
     static func draw(_ design: RegionalHomeDesign, colors: RegionalHomeDesign.Colors,
                      in rect: CGRect, context: CGContext) {
         guard let stroke = color(colors.stroke), let roof = color(colors.roof), let wall = color(colors.wall), let accent = color(colors.accent) else { return }

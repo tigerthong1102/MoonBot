@@ -762,7 +762,6 @@ export function createProxyHandler(options: ProxyOptions) {
           if (size <= (options.wholeJsonBodyBytes ?? WHOLE_JSON_BODY_BYTES)) return;
           harness.off("data", hold);
           harness.off("end", finish);
-          // These replies must be checked or rewritten whole before any bytes leave.
           if (browserRequest || pairedReply || viewers.rewritesJoin(path)) {
             harness.destroy();
             sendJson(res, 502, { error: "the response from StartupBot was too large" });

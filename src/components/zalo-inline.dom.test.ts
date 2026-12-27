@@ -26,6 +26,8 @@ it.each([false, true])("opens the embedded panel without an external handoff (we
   try {
     await act(async () => root.render(createElement(App, { eligible: true })));
     for (const text of ["Hãy cài StartupBot vào Zalo","Mở đơn hàng Zalo","show my Zalo orders",
+      "Ken ơi, mở đơn Zalo","Hôm nay Zalo bán được bao nhiêu, còn nợ bao nhiêu?",
+      "How much have I sold on Zalo this month?",
       "Gửi phiếu DH001 cho bếp","Show Zalo revenue for 2025-12","Xuất doanh thu Zalo tháng 12/2025 ra Excel","Export Zalo orders as PDF"]) {
       await act(async () => { expect(run(text), text).toBe(true);await import("./ZaloShopPanel"); });
       expect(host.firstElementChild?.getAttribute("data-intent")).toBe(text.startsWith("Hãy cài")?"":text);

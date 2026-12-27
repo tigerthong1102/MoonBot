@@ -1,3 +1,5 @@
+import {inventoryStore} from "./zalo-inventory.mjs";
+import {favoriteStore} from "./zalo-favorites.mjs";
 import {ticketStore} from "./zalo-ticket-store.mjs";
 import {pruneGrants,automaticLabel,contactDeadline} from "./zalo-shop-consent.mjs";
 import { randomUUID, randomBytes, timingSafeEqual } from "node:crypto";
@@ -16,7 +18,7 @@ export function eventReceipt(event){
 export const dayMs=86400000;
 const scope=(row,type)=>JSON.stringify(["zalo-shop-v1",row.owner,row.slot,row.bot,row.endpoint,type]);
 
-export function shopStore(ledger,key,clock,slot,books) {
+export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
   const db=ledger.db;
   if (!(key instanceof Uint8Array) || key.length!==32) throw Error("Invalid shop encryption key");
   db.exec('CREATE TABLE IF NOT EXISTS zalo_shops('+
@@ -36,6 +38,7 @@ export function shopStore(ledger,key,clock,slot,books) {
     'CREATE INDEX IF NOT EXISTS zalo_attempted ON zalo_shop_outbox(endpoint,attempted);');
   const columns=db.prepare("PRAGMA table_info(zalo_shop_outbox)").all().map(c=>c.name);
   if(!columns.includes("expires"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN expires INTEGER DEFAULT 0");
+  if(!columns.includes("sentAt"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN sentAt INTEGER");
   if(!columns.includes("contact"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN contact TEXT");
   db.exec("CREATE INDEX IF NOT EXISTS zalo_contact_expiry ON zalo_shop_outbox(endpoint,expires);"+
     "CREATE INDEX IF NOT EXISTS zalo_contact_key ON zalo_shop_outbox(endpoint,contact);");
@@ -44,7 +47,8 @@ export function shopStore(ledger,key,clock,slot,books) {
   const scrubExpired=db.prepare(clearPayload+"expires<=?");
   const scrubContact=db.prepare(clearPayload+"contact=?");
   const contactKey=(row,chat)=>digest(JSON.stringify([row.endpoint,chat]));
-  const inbox=ticketStore(db,key,clock);
+  const inventory=books.inventory??inventoryStore(db,key,clock);
+  const inbox=ticketStore(db,key,clock),favorites=favoriteStore(db,key,clock);
   const encode=(row,data)=>seal(key,scope(row,"data"),JSON.stringify(data));
   const meta=db.prepare("SELECT owner,slot,bot,thread,endpoint,phase,revision,since,token FROM zalo_shops WHERE owner=? AND slot=?");
   const header=owner=>meta.get(owner,slot);
@@ -74,7 +78,7 @@ export function shopStore(ledger,key,clock,slot,books) {
     ledger.tx(()=>{
       ledger.requireOpen(owner);
       if (db.prepare("SELECT 1 FROM zalo_shops WHERE (owner=? AND slot=?) OR bot=?").get(owner,slot,row.bot)) throw new Fault(409,"shop_already_bound");
-      if (db.prepare("SELECT count(*) n FROM mobile_threads WHERE owner=?").get(owner).n>=50) throw new Fault(409,"history_full");
+      if (!dedicated && db.prepare("SELECT count(*) n FROM mobile_threads WHERE owner=?").get(owner).n>=50) throw new Fault(409,"history_full");
       books.create({...row,data});
       db.prepare("INSERT INTO mobile_threads VALUES(?,?,?,?)").run(owner,row.thread,"Zalo · "+data.name,clock());
       db.prepare("INSERT INTO zalo_shops VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(owner,slot,row.bot,row.thread,row.endpoint,row.phase,1,row.since,
@@ -94,10 +98,10 @@ export function shopStore(ledger,key,clock,slot,books) {
       .run(row.owner,row.thread,randomUUID(),prompt,answer,stamp);
     db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(stamp,row.owner,row.thread);
   }
-  function enqueue(row,orderId,role,recipient,text,paymentRef,english=false,expires=0) {
+  function enqueue(row,orderId,role,recipient,text,paymentRef,expires=0,authored=false) {
     const id=randomUUID();
-    if(role==="customer" && text.length+automaticLabel.length<=2000)text=(english?"[Automated] ":automaticLabel)+text;
-    const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,expires}));
+    if(role==="customer" && !authored && text.length+automaticLabel.length<=2000)text+=automaticLabel;
+    const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,providerPlan:row.data.authorization?.providerPlan,expires}));
     const sender=role!=="customer" && row.data.book?.orders.find(o=>o.id===orderId)?.sender;
     const chat=sender?JSON.parse(sender)[1]:recipient;
     db.prepare("INSERT INTO zalo_shop_outbox(endpoint,id,orderId,role,content,status,created,expires,contact) VALUES(?,?,?,?,?,'pending',?,?,?)")
@@ -150,8 +154,14 @@ export function shopStore(ledger,key,clock,slot,books) {
   function acknowledged(row,orderId,role,chat,at) {
     const item=db.prepare("SELECT * FROM zalo_shop_outbox WHERE endpoint=? AND role=? AND orderId=? ORDER BY rowid DESC LIMIT 1")
       .get(row.endpoint,role,orderId);
-    return item && ["sent","resolved"].includes(item.status) && item.attempted<=at &&
-      item.content.byteLength>0 && JSON.parse(open(key,scope(row,item.id),item.content)).recipient===chat;
+    if(!item || !item.content.byteLength)return false;
+    const confirmed=role==="customer"
+      ?item.status==="sent" && Number.isSafeInteger(item.sentAt) && item.sentAt<at
+      :["sent","resolved"].includes(item.status) && item.attempted<=at;
+    return confirmed && JSON.parse(open(key,scope(row,item.id),item.content)).recipient===chat;
+  }
+  function scrubSuggestions(row,id) {
+    db.prepare(clearPayload+"orderId=?").run(row.endpoint,id);
   }
   function cancelCustomer(row,recipient) {
     scrubContact.run(row.endpoint,contactKey(row,recipient));
@@ -210,6 +220,7 @@ export function shopStore(ledger,key,clock,slot,books) {
       return true;
   }
   function prune() {
+    favorites.prune();
     const cutoff=clock()-7*dayMs;
     for (const {owner} of db.prepare("SELECT owner FROM zalo_shops WHERE slot=?").all(slot)) {
       const row=load(owner);
@@ -222,7 +233,7 @@ export function shopStore(ledger,key,clock,slot,books) {
     db.prepare("UPDATE zalo_shop_outbox SET content=x'',receipt=NULL WHERE created<? AND status='unknown'").run(cutoff);
   }
   const unsettledSend=(row,id)=>!!db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? AND status IN ('sending','unknown') LIMIT 1").get(row.endpoint,id);
-  return {inbox,expireContacts,unsettledSend,header,touch,load,save,create,record:books.record,authenticate,publish,enqueue,replay,daily,queue,view,cancelCustomer,cancelPending,holdPending,releasePending,acknowledged,cancelRole,prune,
+  return {inbox,favorites,inventory,scrubSuggestions,expireContacts,unsettledSend,header,touch,load,save,create,record:books.record,authenticate,publish,enqueue,replay,daily,queue,view,cancelCustomer,cancelPending,holdPending,releasePending,acknowledged,cancelRole,prune,
     token:row=>open(key,scope(row,"token"),row.token),
     unpack:(row,item)=>JSON.parse(open(key,scope(row,item.id),item.content))};
 }

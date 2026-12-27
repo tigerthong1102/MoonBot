@@ -12,7 +12,7 @@ self.onmessage=async({data})=>{
     } else {
       importScripts("./sheet-reader.js");
       const {readPriceList,exportLedger,exportPrices}=await import("./zalo-books.js");
-      if (data.kind==="read") self.postMessage({products:readPriceList(self.XLSX,data.bytes)});
+      if (data.kind==="read") self.postMessage({products:readPriceList(self.XLSX,data.bytes,data.existing)});
       else {
         const bytes=data.kind==="prices"?exportPrices(self.XLSX,data.shop,data.language):exportLedger(self.XLSX,data.ledger,data.kind);
         self.postMessage({bytes});

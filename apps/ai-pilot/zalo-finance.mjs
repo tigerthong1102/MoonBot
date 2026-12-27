@@ -1,3 +1,4 @@
+import {inventoryStore} from "./zalo-inventory.mjs";
 import { createHmac,randomUUID } from "node:crypto";
 import { businessPeriod } from "../../shared/zalo-command.mjs";
 import { open,seal } from "./ledger-seal.mjs";
@@ -49,6 +50,7 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     'CREATE INDEX IF NOT EXISTS zalo_closing ON zalo_closed(book,at);'+
     'CREATE TRIGGER IF NOT EXISTS retire_zalo_ledgers AFTER INSERT ON account_deletions BEGIN DELETE FROM zalo_ledgers WHERE owner=NEW.owner; END;');
   const token=(a,type)=>JSON.stringify(["zalo-business-v1",a.owner,a.slot,a.book,type]);
+  const inventory=inventoryStore(db,key,clock);
   const pack=(a,t,x)=>seal(key,token(a,t),JSON.stringify(x));
   const unpack=(a,t,b)=>JSON.parse(open(key,token(a,t),b));
   const account=row=>({owner:row.owner,slot:row.slot,book:row.data.ledgerId});
@@ -150,9 +152,10 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
   }
   function watermark(owner) {
     const latest=db.prepare("SELECT max(seq) stamp FROM zalo_entries WHERE book=?");
+    const moves=db.prepare("SELECT max(seq) stamp FROM zalo_stock_moves WHERE book=?");
     const sources=db.prepare("SELECT book FROM zalo_ledgers WHERE owner=? ORDER BY rowid").all(owner);
     const active=db.prepare("SELECT endpoint FROM zalo_shops WHERE owner=? ORDER BY slot").all(owner);
-    return createHmac("sha256",key).update(JSON.stringify([owner,date(clock()),active,sources.map(({book})=>[book,latest.get(book).stamp])])).digest("hex");
+    return createHmac("sha256",key).update(JSON.stringify([owner,date(clock()),active,sources.map(({book})=>[book,latest.get(book).stamp,moves.get(book).stamp])])).digest("hex");
   }
   function reconcileOffline(owner,b,current) {
     const a=accounts(owner).find(x=>x.book===b.book);
@@ -176,6 +179,7 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     else if(b.resolution==="delivered" && ["shipping","kitchen"].includes(o.phase) && o.total>0 && o.total>=paid(o)) o.phase="done";
     else changed();
     o.manual=true;o.hold=false;
+    if(o.phase==="done")inventory.offlineSale(a,o);
     apply(a,o,prev,now);
   }
   function collect(owner,b,active) {
@@ -196,11 +200,20 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     }
     apply(a,{...o,settled:o.settled+b.amount},prev,clock(),prev.closed);
   }
-  return {create,record,close,report,collect,watermark,reconcileOffline};
+  return {create,record,close,report,collect,watermark,reconcileOffline,inventory};
 }
 
-export function financeText(r) {
+export function financeText(r,english=false) {
   const t=r.totals,m=n=>n.toLocaleString("vi-VN")+" ₫";
+  if(english){
+    const money=n=>n.toLocaleString("en-US")+" ₫";
+    return [r.period==="all"?"All time":r.period,"Completed orders "+t.finished+" · Sales "+money(t.goods),
+      "Delivery fees "+money(t.fees)+" · Order total "+money(t.gross),
+      "Collected "+money(t.received)+" · Refunded "+money(t.returned)+" · Adjustments "+money(t.adjustment),
+      "Opening balance "+money(t.opening)+" · New receivables "+money(t.issued)+" · Debt collected "+money(t.recovered),
+      "Closing receivables "+money(t.unsettled),"Deposits "+money(t.advances)+" · Refunds due "+money(t.refund),
+      ...(r.accounts.some(a=>a.legacy)?["Some older entries have estimated dates."]:[])].join("\n");
+  }
   return [r.label,t.finished+" đơn hoàn tất · Doanh thu tiền hàng "+m(t.goods),
     "Phí giao "+m(t.fees)+" · Tổng đơn "+m(t.gross),"Thu trong kỳ "+m(t.received)+" · Đã hoàn "+m(t.returned)+" · Điều chỉnh "+m(t.adjustment),
     "Nợ đầu kỳ "+m(t.opening)+" · Phát sinh "+m(t.issued)+" · Thu nợ "+m(t.recovered),"Còn phải thu cuối kỳ "+m(t.unsettled),

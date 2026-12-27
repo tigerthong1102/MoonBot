@@ -40,3 +40,7 @@ Use one PR per routine product version. Follow [the release procedure](complianc
 and run the version planner on a clean branch from current main. Keep the manifest pins, dependencies,
 data format, CI and release approvals unchanged. Require full CI and independent review. Build final
 artifacts from the merged commit. Signing, store and public distribution gates still apply.
+
+## MoonBot macOS runners for pull requests
+
+Use the standard GitHub-hosted `macos-26-intel` runner for macOS jobs on pull requests and merge groups, including every rerun and matrix entry. Keep the iOS toolchain check for `x86_64`. If Intel capacity is unavailable, report the blocked check and preserve every required test. Do not fall back to a hosted Apple Silicon runner. Local Apple Silicon testing and the Linux ARM64 installer test remain separate.

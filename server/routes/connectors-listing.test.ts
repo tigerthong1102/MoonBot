@@ -74,7 +74,6 @@ describe("the Apps page's listing routes", () => {
     setManagedBrokerAccess({ url: "https://broker.test/inventory-proof", token: "b".repeat(64) });
     vi.stubGlobal("fetch", async () => Response.json(wire));
     try {
-      // Other callers keep their existing legacy display contract.
       expect(await connectedServicesInventory({})).toEqual({ complete: true, services: { gmail } });
       const legacy = await read();
       expect(legacy).toMatchObject({ inventoryComplete: false, services: { gmail } });

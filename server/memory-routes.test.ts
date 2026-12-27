@@ -102,11 +102,9 @@ describe("memory routes through an isolated HTTP fixture", () => {
       expect(desktop.status).toBe(200); expect(desktop.body.index).toMatchObject({lines:1,bytes:PHONE_MEMORY_CAPACITY_MAX_BYTES+1,truncated:true});
       rmSync(indexPath); mkdirSync(indexPath);
       const overview = `/api/bots/${botId}/memory`;
-      // Preserve historical desktop recovery for a corrupted directory without reading/opening it.
       const directory = await api("GET", route);
       expect(directory.status).toBe(200);
       expect(directory.body.index).toMatchObject({ lines: 0, bytes: 0, truncated: false });
-      // Summary and the older raw-text endpoint reject before any further read.
       for (const target of [overview, summary]) {
         const deniedDirectory = await api("GET", target);
         expect(deniedDirectory.status).toBe(400);

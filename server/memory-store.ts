@@ -231,8 +231,6 @@ export function memoryIndexCapacity(botId: string, { bounded = false, strictDire
     }
     const before = lstatSync(absolute, { bigint: true });
     found = true;
-    // Legacy desktop overview/capacity treated a directory at MEMORY.md as an empty index.
-    // Preserve that recovery behavior without opening it; the phone summary remains strict.
     if (!bounded && !strictDirectory && before.isDirectory()) return memoryCapacity("");
     if (!before.isFile()) throw invalid();
     if (bounded && before.size > cap) throw tooLarge();

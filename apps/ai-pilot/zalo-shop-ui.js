@@ -356,7 +356,9 @@ export function installZaloShop({el,api,owner}) {
         for (const p of s.shop.products) node(menu,"p",p.name+" · "+money(p.price)+(p.unit?"/"+unitLabel(p.unit):"")+tr(" · Còn "," · Available ")+p.limit);
         node(menu,"p",tr("Mỗi đơn tính phí giao một lần. Tự lấy miễn phí.","Delivery is charged once per order. Pickup is free."));
       }
-      node(content,"p",s.shop?tr("Ken đọc tin riêng khi khách đồng ý, báo giá, nhận đơn khi khách chốt và chuyển cho người bạn ghép.","With customer consent, Ken reads private bot messages, quotes prices, accepts confirmed orders and forwards them to your paired team."):tr("Ken xin phép khách trước khi nhận tin. Chưa có bảng giá nên Ken chưa báo giá hay nhận đơn. Bạn có thể thêm bảng giá sau.","Ken asks for consent before processing messages. Add a price list now or later to enable quotes and orders."));
+      node(content,"p",s.shop?tr("Ken đọc tin riêng khi khách đồng ý, báo giá, nhận đơn khi khách chốt và chuyển cho người bạn ghép.","With customer consent, Ken reads private bot messages, quotes prices, accepts confirmed orders and forwards them to your paired team."):s.canPrepareSales?
+        tr("Ken nhận yêu cầu khi khách đồng ý. Sau khi bạn lưu bảng giá, Ken tự báo giá, hỏi thông tin còn thiếu và nhận đơn khi khách xác nhận.","Ken takes enquiries with customer consent. Once you save prices, Ken quotes, asks for missing details and accepts orders when customers confirm."):
+        tr("Ken xin phép khách trước khi nhận tin. Bạn có thể thêm bảng giá sau.","Ken asks for consent before processing messages. You can add prices later."));
       node(content,"small",tr("Chạy nền trên máy chủ, không điều khiển điện thoại hoặc máy tính.","Runs on the server without taking control of your phone or computer."));
       node(content,"p",s.allowPlan||s.providerPlan?tr("StartupBot không đặt trần gửi hằng ngày khi dùng gói Zalo. Zalo có thể tính phí. Tin và địa chỉ được xóa sau 7 ngày, sổ vẫn được lưu.","Using your Zalo plan means no additional daily cap. Zalo fees may apply. Messages and addresses expire after 7 days. Business records are retained."):s.maxLimit?tr("Giữ sổ lâu dài. Dọn tin và địa chỉ sau 7 ngày. Mặc định ","Business records are retained. Messages and addresses expire after 7 days. Default limit of ")+s.limit+tr(" lượt gửi/24 giờ. Zalo có thể tính phí."," sends per 24 hours. Zalo fees may apply."):tr("Dọn tin và địa chỉ sau 7 ngày. Giữ sổ lâu dài kể cả khi ngắt. Tối đa ","Messages and addresses expire after 7 days. Business records remain after disconnection. Up to ")+s.limit+tr(" lượt gửi/24 giờ. Zalo có thể tính phí."," sends per 24 hours. Zalo fees may apply."));
       node(content,"small",tr("Khách có thể nhắn “Dừng bot” để rút lại quyền.","Customers can send “Stop bot” to withdraw consent."));
@@ -373,7 +375,7 @@ export function installZaloShop({el,api,owner}) {
         const label=prices?tr("Đồng ý kết nối và tự nhận đơn","Connect and automate orders"):tr("Đồng ý kết nối và nhận tin","Connect and receive messages");
         const el=button(parent,label,()=>request("activate",{...accept,
           ...(plan()?{providerPlan:true,acceptLimit:true}:{}),
-          ...(prices?{shop:prices(),automation:true}:{automation:false,inboxOnly:true})}),"primary");
+          ...(prices?{shop:prices(),automation:true}:s.canPrepareSales?{whenPriced:true,automation:true}:{automation:false,inboxOnly:true})}),"primary");
         buttons.push({el,label});
       }
       if(s.shop)approve(content,()=>s.shop);
@@ -447,11 +449,17 @@ export function installZaloShop({el,api,owner}) {
       inboxDesk(main,right,s,request,{group,node,button},target);
       if(s.canManage===false)return;
       if(s.phase==="active"){
-        const setup=group(main,tr("Bật tự nhận đơn","Enable automatic orders"));
+        const ready=s.authorization?.mode==="ready" && s.authorization.version===termsVersion;
+        const setup=group(main,ready?tr("Thêm bảng giá","Add a price list"):tr("Thiết lập bán hàng","Set up sales"));
+        if(ready)main.prepend(setup);
         const prices=catalogFields(setup,null,files);
-        node(setup,"p",tr("Khi bạn đồng ý, Ken dùng bảng này để báo giá, hỏi phần thiếu và tự nhận đơn mới khi khách chốt.","With approval, Ken uses this list to quote prices, request missing details and accept orders after confirmation."));
-        termsPanel(setup);
-        button(setup,tr("Duyệt bảng giá và tự nhận đơn","Approve prices and enable orders"),()=>request("startSales",{shop:prices(),authority:s.authority,consent:true,automation:true,termsVersion}),"primary");
+        node(setup,"p",tr("Ken sẽ dùng giá đã lưu cho đơn mới và chỉ nhận đơn khi khách xác nhận.","Ken will use the saved prices for new orders and accept them only after the customer confirms."));
+        if(ready){
+          button(setup,tr("Lưu bảng giá","Save prices"),()=>request("importCatalog",{...prices(),firstCatalog:true,authority:s.authority,consent:true}),"primary");
+        }else{
+          termsPanel(setup);
+          button(setup,tr("Duyệt bảng giá và tự nhận đơn","Approve prices and enable orders"),()=>request("startSales",{shop:prices(),authority:s.authority,consent:true,automation:true,termsVersion}),"primary");
+        }
         button(right,tr("Tạm dừng nhận tin","Pause messages"),()=>request("pause"));
       }else if(s.phase!=="disconnecting")button(right,tr("Kiểm tra và bật lại","Verify and resume"),()=>request("reconnect",{consent:true}));
       button(right,tr("Tổng quan vận hành","Operations overview"),()=>request("overview"));

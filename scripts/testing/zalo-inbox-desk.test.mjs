@@ -194,3 +194,54 @@ it("uses details the customer already supplied without inventing a price, bookin
   expect((await command("report",{period:"all"})).totals.received).toBe(0);
   expect(fixture.f.generations).toHaveLength(0);
 });
+
+it("prepares automation at connection, keeps pre-price enquiries out of orders and starts on the first approved catalog",async()=>{
+  fixture=await shopFixture({shop:undefined});
+  const {command,call,hook,event,bot,f}=fixture;
+  f.settings.zaloInboxDesk=true;
+  await f.reopen();
+  const {id,accountId,canPrepareSales}=await command("begin");
+  expect(canPrepareSales).toBe(true);
+  const setup={action:"activate",id,accountId,termsVersion,whenPriced:true,automation:true,consent:true};
+  for(const bad of [{consent:false},{automation:false},{inboxOnly:true},{termsVersion:"old"},{shop:fixture.shop}])
+    expect((await call({...setup,...bad})).status).toBe(409);
+  const first=await command("activate",setup);
+  expect(first).toMatchObject({authorization:{mode:"ready"},shop:{products:[],automatic:false},orders:[]});
+  const earlier=event("late","3 cơm gà tự lấy");
+  await hook(event("first","1 cơm gà tự lấy"));
+  await vi.waitFor(()=>expect(bot.sent).toHaveLength(1));
+  expect(bot.sent[0].text).not.toMatch(/₫|DH001/);
+  const body={action:"importCatalog",firstCatalog:true,products:fixture.shop.products,fee:15000,consent:true,
+    thread:first.thread,authority:first.authority,revision:first.revision};
+  expect((await call({...body,products:[]})).status).toBe(400);
+  expect((await call({...body,consent:false})).status).toBe(409);
+  expect((await command("sync")).orders).toEqual([]);
+  await f.reopen();
+  const saved=await command("importCatalog",body,first);
+  expect(saved).toMatchObject({authorization:{mode:"sales"},shop:{automatic:true,fee:15000},orders:[],ticketTotal:1});
+  expect((await call(body)).status).toBe(409);
+  expect(bot.sent).toHaveLength(1);
+  await hook(earlier);
+  expect((await command("sync")).orders).toEqual([]);
+  await hook(event("new","2 cơm gà giao 12 Lê Lợi, Quận 1"));
+  const sale=await command("sync");
+  expect(sale.orders).toHaveLength(1);
+  expect(sale.orders[0]).toMatchObject({id:"DH001",total:105000,phase:"quote"});
+  expect((await command("report",{period:"all"})).totals.received).toBe(0);
+  expect(f.generations).toHaveLength(0);
+},30000);
+
+it("keeps existing inbox-only grants until the owner approves sales and saves a priced item",async()=>{
+  const {command,call,bot,f}=await open();
+  const row=await command("sync");
+  const product={name:"Sổ tay",price:15000,limit:14,unit:"cuốn"};
+  const add={action:"addProduct",thread:row.thread,revision:row.revision,consent:true,product};
+  expect((await call(add)).status).toBe(409);
+  const ready=await command("startSales",{whenPriced:true,consent:true,automation:true,termsVersion,authority:row.authority},row);
+  expect(ready.authorization.mode).toBe("ready");
+  expect(ready.shop.products).toHaveLength(0);
+  const sold=await command("addProduct",{product,consent:true},ready);
+  expect(sold).toMatchObject({authorization:{mode:"sales"},shop:{products:[product],automatic:true}});
+  expect(bot.sent).toHaveLength(0);
+  expect(f.generations).toHaveLength(0);
+});

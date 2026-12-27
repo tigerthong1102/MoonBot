@@ -4,7 +4,9 @@ The Apps picker and the composer open the same store panel in the current
 window. Use the signed-in StartupBot account. Do not start a second browser
 session, give the customer a merchant URL or send a bot token through chat.
 A user can paste a Bot API token, verify the returned bot and explicitly
-approve inbox access. Selling requires an approved catalog. A bot token
+approve the connection. When a shop has no prices yet, new clients request
+automatic sales on the first approved catalog. Until then only the inbox
+is active. Explicit inbox-only connections retain their original permissions. A bot token
 and an OA grant have separate authorization flows.
 
 ## Shared service
@@ -85,9 +87,9 @@ conversations and orders. Only admin can enroll, change settings or disconnect.
 
 Set INBOX_MODE to direct only with merchant approval. Otherwise only the
 paired test conversation is eligible. Verify a new bot with begin before
-activate. Use inboxOnly and disable automation until the owner has approved
-their own catalog. The direct inbox can send rule-based acknowledgments.
-Sales automation requires separate approval. No model or billing provider is
+activate. Use whenPriced with automation and explicit owner consent to prepare a
+shop without creating a catalog. Retain inboxOnly for inbox-only consent. The direct inbox can send rule-based acknowledgments.
+Sales require approved prices and customer confirmation. No model or billing provider is
 called by the inbox. The single-store default is 12 attempts per rolling
 24 hours. With explicit approval from the owner, a direct inbox deployment
 can set BOT_OWNER_PLAN=1 to use the owner's Zalo plan without a second cap.

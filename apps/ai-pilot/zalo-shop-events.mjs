@@ -73,7 +73,8 @@ export function shopEvents(store,clock,desk=false) {
         (invitation?.candidate && matches(invitation.candidate,e))) return false;
     const admitted=admitCustomer(store,row,e,customer,text,clock());
     if(admitted===false)return true;
-    if(!book.shop.automatic){
+    // Delivery can lag behind the owner's first saved catalog. Never price an earlier enquiry retroactively.
+    if(!book.shop.automatic || e.timestamp<row.data.authorization?.salesAt){
       captureTicket(store,row,customer,e,admitted,clock(),desk===true);return true;
     }
     e={...e,text:admitted};

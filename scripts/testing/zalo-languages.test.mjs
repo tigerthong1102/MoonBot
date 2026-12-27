@@ -173,3 +173,35 @@ it.each(["vi","en"])("names the Zalo plan on the confirmation button and respect
   else{expect(sent.providerPlan).toBeUndefined();expect(sent.dailyLimit).toBe(5);}
   shop.available(false);
 });
+
+it.each(["vi","en"])("prepares sales with the connection and uses one save for the first price list · %s",async language=>{
+  vi.resetModules();
+  document.documentElement.lang=language;
+  document.body.innerHTML=renderMobilePage(html,mobileCatalog(language)).split("<body>")[1].split('<script type="module"')[0];
+  const {installZaloShop:install}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const {termsVersion}=await import("../../apps/ai-pilot/zalo-authorization.js");
+  const panel=el("zaloPanel");
+  panel.showModal=()=>{panel.open=true;};
+  panel.close=()=>{panel.open=false;};
+  const candidate={slot:"main",phase:"off",method:"token",state:"candidate",id:"test",accountId:"17",canPrepareSales:true,allowPlan:true,maxLimit:1000,limit:12};
+  const active={phase:"active",slot:"main",name:"QA",authorization:{version:termsVersion,mode:"ready",at:Date.now()},
+    shop:{products:[],fee:0,automatic:false},tickets:[],ticketTotal:0,thread:"tenant",revision:2,authority:1,queue:{},used:0,limit:12,providerPlan:true,orders:[],messages:[],roles:[]};
+  const api=vi.fn(async(_,b)=>Response.json(b.action==="sync"?candidate:active));
+  const shop=install({el,owner:()=>"owner",api});
+  try{
+    shop.available(true);el("zaloShop").click();
+    await vi.waitFor(()=>expect(panel.querySelector("button.primary")).toBeTruthy());
+    panel.querySelector("button.primary").click();
+    await vi.waitFor(()=>expect(panel.textContent).toContain(language==="vi"?"Lưu bảng giá":"Save prices"));
+    expect(api.mock.calls[1][1]).toMatchObject({action:"activate",automation:true,whenPriced:true,consent:true});
+    const editor=panel.querySelector("textarea").closest("details");
+    editor.open=true;
+    const input=editor.querySelector("textarea");
+    expect(input.value).toBe("");
+    input.value="Mango, 40000, 5, kg";
+    editor.querySelector('input[type="number"]').value="10000";
+    editor.querySelector("button.primary").click();
+    expect(api.mock.calls[2][1]).toMatchObject({action:"importCatalog",fee:10000,consent:true,thread:"tenant",firstCatalog:true,
+      products:[{name:"Mango",price:40000,limit:5,unit:"kg"}]});
+  }finally{shop.available(false);}
+});

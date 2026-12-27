@@ -72,7 +72,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     if(row && store.expireContacts(row))store.save(row);
     return row;
   };
-  const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,...(cfg.ownerPlan?{providerPlan:true}:{}),...(cfg.allowPlan?{allowPlan:true}:{}),limit:cfg.defaultLimit??cfg.limit,...(cfg.allowPlan || cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
+  const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,...(!cfg.shop?{canPrepareSales:true}:{}),...(cfg.ownerPlan?{providerPlan:true}:{}),...(cfg.allowPlan?{allowPlan:true}:{}),limit:cfg.defaultLimit??cfg.limit,...(cfg.allowPlan || cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
   function view(row,page=0) {
     const data=store.view(row,page);
     const cfg=configFor(row.owner);
@@ -87,6 +87,8 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         store.inbox.byId(row,b.id)?.version===b.ticketVersion)return row;
     if (row.revision===b.revision) return row;
     // Incoming messages do not invalidate owner settings if their authority is unchanged.
+    if (b.action==="importCatalog" && b.firstCatalog===true && row.data.authorization?.mode==="ready" &&
+        b.authority===row.data.authority)return row;
     if (["previewPaymentQr","paymentQr","seller","startSales"].includes(b.action) && b.authority===row.data.authority) return row;
     if (["edit","step","destination","payment"].includes(b.action) && b.authority===row.data.authority &&
         row.data.book.orders.some(o=>o.id===b.id && o.at===b.orderAt && o.revision===b.orderRevision)) return row;
@@ -112,6 +114,8 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
       return {...initial,...candidate};
     }
     if (b.action==="cancelLogin") {clear(owner);return initial;}
+    const waiting=b.whenPriced===true && b.automation===true && b.inboxOnly===undefined && !cfg.shop && b.shop===undefined;
+    if(b.whenPriced!==undefined && !waiting)fail("shop_consent");
     const inboxOnly=b.inboxOnly===true && b.automation===false && !cfg.shop && b.shop===undefined;
     if (b.action!=="activate" || b.termsVersion!==termsVersion || b.consent!==true || (!inboxOnly && (b.automation!==true || b.inboxOnly===true)) || !allowed(owner,b.accountId)) fail("shop_consent");
     if(cfg.ownerPlan && b.providerPlan!==true)fail("shop_consent");
@@ -119,7 +123,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     const dailyLimit=b.dailyLimit===undefined?initial.limit:b.dailyLimit;
     if(!Number.isSafeInteger(dailyLimit)||dailyLimit<1||dailyLimit>cfg.limit||
       (b.dailyLimit!==undefined&&(!initial.maxLimit||b.acceptLimit!==true)))fail("shop_consent");
-    const shop=inboxOnly?null:catalog(cfg.shop ?? b.shop);
+    const shop=inboxOnly || waiting?null:catalog(cfg.shop ?? b.shop);
     discovery.approve(b.id,b.accountId);
     const token=discovery.token(b.id,b.accountId);
     if (!token) fail("shop_expired");
@@ -129,7 +133,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     if (await c.configuredUrl()!=="") fail("shop_managed");
     check();
     if (!discovery.token(b.id,b.accountId)) fail("shop_expired");
-    const {row,secret}=store.create(owner,identity,token,shop,dailyLimit,{version:termsVersion,at:clock(),source:entry.source,mode:inboxOnly?"inbox":"sales",...(b.providerPlan?{providerPlan:true}:{})});
+    const {row,secret}=store.create(owner,identity,token,shop,dailyLimit,{version:termsVersion,at:clock(),source:entry.source,mode:waiting?"ready":inboxOnly?"inbox":"sales",...(b.providerPlan?{providerPlan:true}:{})});
     clear(owner);
     return finish(owner,row,c,check,secret);
   }
@@ -210,15 +214,25 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
           updateTicket(store,fresh,b,clock());
           return view(fresh,b.ticketPage);
         }
-        if (!fresh.data.book.shop.automatic && !["startSales","seller","pause","resolve"].includes(b.action))fail("shop_consent");
-        if (b.action==="startSales"){
-          if(fresh.phase!=="active" || fresh.data.book.shop.automatic || b.termsVersion!==termsVersion || b.consent!==true || b.automation!==true)fail("shop_consent");
-          const shop=catalog(b.shop);
-          fresh.data.book=newOrderBook(shop);
-          fresh.data.authorization={...fresh.data.authorization,version:termsVersion,salesAt:clock(),mode:"sales"};
+        const waiting=!fresh.data.book.shop.automatic;
+        const prepared=waiting && fresh.data.authorization?.mode==="ready" && fresh.data.authorization.version===termsVersion;
+        const pricing=prepared && ["importCatalog","addProduct"].includes(b.action);
+        if(b.firstCatalog===true && !pricing)fail("shop_changed");
+        if(waiting && !pricing && !["startSales","seller","pause","resolve"].includes(b.action))fail("shop_consent");
+        if (b.action==="startSales" || pricing){
+          if(fresh.phase!=="active" || !waiting || b.consent!==true ||
+              (!pricing && (b.termsVersion!==termsVersion || b.automation!==true)))fail("shop_consent");
+          if(!pricing && b.whenPriced===true){
+            if(b.shop!==undefined || prepared)fail("shop_consent");
+            fresh.data.authorization={...fresh.data.authorization,version:termsVersion,mode:"ready",preparedAt:clock()};
+          }else{
+            const first=pricing?{products:b.action==="addProduct"?[b.product]:b.products,fee:b.fee===undefined?0:b.fee}:b.shop;
+            fresh.data.book=newOrderBook(catalog(first));
+            fresh.data.authorization={...fresh.data.authorization,version:termsVersion,salesAt:clock(),mode:"sales"};
+          }
           fresh.data.authority++;
           store.save(fresh);
-          store.publish(fresh,"Chủ cửa hàng","Đã duyệt bảng giá và bật tự nhận đơn mới.");
+          store.publish(fresh,"Chủ cửa hàng",fresh.data.book.shop.automatic?"Đã lưu bảng giá. Ken tự nhận đơn mới khi khách xác nhận.":"Ken sẽ tự nhận đơn khi bạn lưu bảng giá.");
         } else if (b.action==="pause" && fresh.phase==="active") {
           delivery.abort(owner);
           fresh.data.authority++;

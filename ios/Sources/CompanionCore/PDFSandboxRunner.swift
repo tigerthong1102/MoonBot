@@ -259,7 +259,13 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
             urlSchemeTask.didFailWithError(MobilePDFPage.Problem.invalid); return
         }
         let mime = url.pathExtension == "html" ? "text/html" : (url.pathExtension == "wasm" ? "application/wasm" : "text/javascript")
-        urlSchemeTask.didReceive(URLResponse(url: url, mimeType: mime, expectedContentLength: bytes.count, textEncodingName: "utf-8"))
+        // WebKit exposes a plain URLResponse on a custom scheme as status zero to Fetch.
+        guard let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: [
+            "Content-Type": mime, "Content-Length": String(bytes.count)
+        ]) else {
+            urlSchemeTask.didFailWithError(MobilePDFPage.Problem.invalid); return
+        }
+        urlSchemeTask.didReceive(response)
         urlSchemeTask.didReceive(bytes)
         urlSchemeTask.didFinish()
     }

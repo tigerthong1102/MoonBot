@@ -932,6 +932,47 @@ test("a linked staff member can sign out before unlocking the dashboard",async()
   } finally { await f.close(); }
 });
 
+test("returning to a tab during confirmation waits for the rotated session before showing recovery codes",async()=>{
+  let finish!:()=>void;
+  const pending=new Promise<void>(resolve=>{ finish=resolve; });
+  let viewId="first";
+  const f=await fixture(async path=>{
+    if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"member@example.test"}}};
+    if (path==="/api/auth/security") return {data:{hasPassword:true,viewId}};
+    if (path==="/api/auth/two-factor/prepare") return {data:{secret:"TESTKEY",qr:"iVBORw0KGgo=",challengeId:"bound"}};
+    assert.equal(path,"/api/auth/two-factor/confirm");
+    await pending;
+    viewId="rotated";
+    return {data:{success:true,viewId,backupCodes:["fixture-recovery"]}};
+  });
+  try {
+    await f.click("Authenticator");
+    const doc=f.window.document;
+    const content=doc.getElementById("content")!;
+    const visible=(hidden:boolean)=>{
+      Object.defineProperty(doc,"hidden",{value:hidden,configurable:true});
+      doc.dispatchEvent(new f.window.Event("visibilitychange"));
+    };
+    doc.querySelector<HTMLInputElement>("input[name=saved]")!.click();
+    const submit=f.submit({password:"fixture pass",code:"123456"});
+    assert.equal(f.calls.at(-1)?.path,"/api/auth/two-factor/confirm");
+    const checks=()=>f.calls.filter(row=>row.path==="/api/auth/security").length;
+    const before=checks();
+    visible(true);
+    visible(false);
+    assert.ok(content.hidden);
+    assert.equal(checks(),before);
+    assert.ok(doc.querySelector<HTMLInputElement>("input[name=saved]")!.disabled);
+    finish();
+    await submit;
+    await f.window.happyDOM.waitUntilComplete();
+    assert.equal(checks(),before+1);
+    assert.equal(content.hidden,false);
+    assert.ok(content.textContent.includes("fixture-recovery"));
+    assert.equal(doc.querySelector(".auth-qr, a[download]"),null);
+  } finally { finish(); await f.close(); }
+});
+
 test("a QR is hidden while away and cleared when the active login changes",async()=>{
   let viewId="first";
   const f=await fixture((path,body)=>{

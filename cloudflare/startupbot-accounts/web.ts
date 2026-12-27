@@ -569,8 +569,35 @@ function codeField(f, kind) {
   );
 }
 let factorPending=false;
+let visibilityCheck=0;
+async function verifyVisibleAccount() {
+  const check=++visibilityCheck;
+  if (page!=="factor" && page!=="codes") return;
+  root.hidden=true;
+  // Confirmation rotates the session. Check only after the new view ID is installed.
+  if (document.hidden || factorPending) return;
+  let view;
+  try {
+    // A stale response must never change the live UI, even if it is a 401.
+    const result=await fetch("/api/auth/security",{
+      credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"X-StartupBot-Web":"1"},
+    });
+    if (result.ok) view=(await result.json()).viewId;
+  } catch {}
+  if (check!==visibilityCheck || (page!=="factor" && page!=="codes")) return;
+  if (view && view===security.viewId) root.hidden=false;
+  else {
+    viewEpoch++;
+    setup=null;
+    recoveryCodes=[];
+    root.replaceChildren();
+    location.reload();
+  }
+}
 function lockFactor(pending) {
   factorPending=pending;
+  if (pending) visibilityCheck++;
+  else if (root.hidden && !document.hidden) void verifyVisibleAccount();
   langButton.disabled=pending;
   if (page==="factor") for (const control of root.querySelectorAll("button, .save-check input")) control.disabled=pending;
 }
@@ -1448,27 +1475,10 @@ langButton.onclick = () => {
 };
 async function init() {
   if (portal) return openPortal();
-  let visibilityCheck=0;
-  async function verifyVisibleAccount() {
-    const check=++visibilityCheck;
-    if (page!=="factor" && page!=="codes") return;
-    root.hidden=true;
-    if (document.hidden) return;
-    let view;
-    try { view=(await api("/api/auth/security",undefined,false)).viewId; } catch {}
-    if (check!==visibilityCheck || (page!=="factor" && page!=="codes")) return;
-    if (view && view===security.viewId) root.hidden=false;
-    else {
-      viewEpoch++;
-      setup=null;
-      recoveryCodes=[];
-      root.replaceChildren();
-      location.reload();
-    }
-  }
   document.addEventListener("visibilitychange",verifyVisibleAccount);
   window.addEventListener("pagehide",()=>{
     if (page!=="factor" && page!=="codes") return;
+    visibilityCheck++;
     viewEpoch++;
     setup=null;
     recoveryCodes=[];

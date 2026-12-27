@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
-import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { ZaloOwnerQr } from "./ZaloOwnerQr";
 
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); setLocale("en"); });
 
 it.each(["button", "revocation"])("shows a local QR, keeps only the opaque handle and clears it on %s", async action => {
@@ -20,7 +20,7 @@ it.each(["button", "revocation"])("shows a local QR, keeps only the opaque handl
   });
   const host = document.createElement("div"), root = createRoot(host);
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerQr, { onConnection })));
+    await act(async () => root.render(createElement(ZaloOwnerQr, { onConnection })));
     await act(async () => { host.querySelector("button")!.click(); });
     expect(host.querySelector("svg")).not.toBeNull();
     expect(host.textContent).toContain("Quét mã");
@@ -32,7 +32,7 @@ it.each(["button", "revocation"])("shows a local QR, keeps only the opaque handl
       else window.dispatchEvent(new Event("startupbot-zalo-scope-changed")); });
     expect(onConnection).toHaveBeenLastCalledWith(undefined);
     expect(calls).toEqual(["begin", "check", "cancel"]);
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("clears a verified connection when another window replaces it", async () => {
@@ -47,14 +47,14 @@ it("clears a verified connection when another window replaces it", async () => {
   });
   const host = document.createElement("div"), root = createRoot(host);
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerQr, { onConnection })));
+    await act(async () => root.render(createElement(ZaloOwnerQr, { onConnection })));
     await act(async () => { host.querySelector("button")!.click(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
     expect(onConnection).toHaveBeenLastCalledWith(id);
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(onConnection).toHaveBeenLastCalledWith(undefined);
     expect(host.querySelector('[role="alert"]')).not.toBeNull();
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("expires a pending QR even if the status response never arrives", async () => {
@@ -69,7 +69,7 @@ it("expires a pending QR even if the status response never arrives", async () =>
   });
   const host = document.createElement("div"), root = createRoot(host);
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerQr, { onConnection })));
+    await act(async () => root.render(createElement(ZaloOwnerQr, { onConnection })));
     await act(async () => { host.querySelector("button")!.click(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
     expect(respond).toBeDefined();
@@ -78,5 +78,5 @@ it("expires a pending QR even if the status response never arrives", async () =>
     expect(host.querySelector('[role="alert"]')).not.toBeNull();
     await act(async () => { respond!(Response.json({ state: "verified", id, expires })); });
     expect(onConnection).not.toHaveBeenCalledWith(id);
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });

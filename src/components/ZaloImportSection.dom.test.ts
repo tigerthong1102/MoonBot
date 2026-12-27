@@ -1,10 +1,14 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Bot } from "@/state/store";
 import { api } from "@/state/api";
 import { ZaloImportSection } from "./ZaloImportSection";
+
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
+afterEach(() => { vi.unstubAllGlobals(); });
+
 vi.mock("@/state/api", async load => ({ ...await load<object>(), api: vi.fn() }));
 
 vi.mock("./RoutineCalendarPage", () => ({ EventEditor: () => createElement("dialog", { "aria-label": "routine editor" }) }));

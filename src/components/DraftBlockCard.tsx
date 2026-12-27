@@ -3,7 +3,10 @@ import { useState } from "react";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { appendComposerDraft } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
+import { relayLink } from "@/lib/relay-server";
+import { sessionEnded } from "@/lib/session-ended";
 import { api, type Message } from "@/state/store";
+import { useOptionalStoreRef } from "@/state/store-ref";
 import { DRAFT_BLOCK_LIMITS, DRAFT_BLOCK_PATH, type DraftBlockSaveReceipt } from "../../shared/draft-block";
 import { returnFocusToComposer } from "./AskCard";
 
@@ -18,6 +21,7 @@ export function DraftBlockCard(props: Props) {
 }
 
 function DraftEditor({ botId, threadId, message, viewOnly }: Props) {
+  const store = useOptionalStoreRef();
   const incoming = message.draftBlock!;
   const [draft, setDraft] = useState({ block: incoming, text: incoming.text, conflict: false });
   const { block, text, conflict } = draft;
@@ -31,7 +35,11 @@ function DraftEditor({ botId, threadId, message, viewOnly }: Props) {
   const { state: copied, copy } = useCopyFeedback(text);
   const live = !viewOnly && Boolean(threadId);
   const save = async () => {
-    if (saving || conflict) return;
+    if (saving || conflict || !threadId || viewOnly || sessionEnded()) return;
+    // Pin this session's dispatch and transcript before the request, even if the user leaves chat.
+    const link = relayLink();
+    const clearRevision = store?.state().clearRevisions[threadId] ?? 0;
+    const deletionRevision = store?.state().botDeletionRevision[botId] ?? 0;
     setSaving(true);
     setError(null);
     try {
@@ -39,6 +47,7 @@ function DraftEditor({ botId, threadId, message, viewOnly }: Props) {
         method: "POST", headers: { "content-type": "application/json", "If-Match": `"draft-${revision}"` },
         body: JSON.stringify({ threadId, messageId: message.id, text }),
       });
+      if (sessionEnded() || relayLink() !== link) return;
       if (receipt?.ok !== true) throw Error(t("common.tryAgain"));
       const saved = receipt.draftBlock;
       if (saved === undefined) return;
@@ -47,6 +56,10 @@ function DraftEditor({ botId, threadId, message, viewOnly }: Props) {
           saved.text.length > DRAFT_BLOCK_LIMITS.text || next === undefined || !Number.isSafeInteger(next) || next <= revision) {
         throw Error(t("common.tryAgain"));
       }
+      store?.dispatch({
+        type: "draftBlockSaved", botId, threadId, messageId: message.id, at: message.at,
+        author: saved.botId, text: saved.text, editedAt: next, clearRevision, deletionRevision,
+      });
       setDraft(current => {
         // The live patch may arrive before the receipt, even for a subsequent save on another device.
         const latest = (current.block.editedAt ?? 0) >= next ? current.block : { ...block, text: saved.text, editedAt: next };

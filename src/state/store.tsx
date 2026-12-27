@@ -13,6 +13,7 @@ import { loadSnapshotBoundary, normalizeSnapshotFailure, readChatSnapshot } from
 import { openAfterFirstSnapshot } from "./first-snapshot";
 import { appendPeripheralUpdate, peripheralUpdate } from "./peripheral-snapshot";
 import { followHeldTails, noteAppPagePatch } from "./held-tails";
+import { preserveForkDraftRevision, reduceDraftBlockSaved, withMessagePatch, type DraftBlockSaved } from "./draft-block";
 export { MESSAGE_PAGE_SIZE } from "./message-history";
 import { addForkOptimistic, reduceForkPanel, removeForkOptimistic, runForkEffect, type ForkPanelAction, type ForkPanelState } from "./fork-panel";
 import { rememberPictures } from "@/lib/browser-sent-pictures";
@@ -691,6 +692,7 @@ export type Action =
   | { type: "createdBotSnapshot"; bot: BotAnnouncement; since: AppState["transcriptGeneration"]; olderSince: AppState["olderPageRevision"]; deletionRevision: number; heldAtStart: readonly Message[] }
   | { type: "messageAdded"; threadId: string; message: Message }
   | { type: "messagePatched"; threadId: string; message: Message }
+  | DraftBlockSaved
   | { type: "optimisticMessageRemoved"; threadId: string; sendId: string; restoreLeafId?: string | null }
   | { type: "computerStart"; botId: string; start: ComputerStart | null }
   | ({ type: "computerControl"; botId: string } & ComputerControlState)
@@ -910,7 +912,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       return state.activeView === "chat" ? state : { ...state, activeView: "chat" };
     case "forkMessage": case "openForkPanel": case "forkPanelLoaded": case "forkPanelLoadFailed":
     case "forkPanelRefresh": case "forkPanelMessage": case "forkPanelActive": case "closeForkPanel":
-      return reduceForkPanel(state, action);
+      return reduceForkPanel(state, preserveForkDraftRevision(state, action));
     case "showTeamMap":
     case "showFiles": case "showWebPanel": case "showPublishedApps": case "showSkillBurgers": case "showTeamFiles": case "showAnnouncements": case "showSkills":
       return {
@@ -1245,6 +1247,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       const kept = cleared.groups.find((candidate) => candidate.id === group.id)?.messages ?? [];
       return rewindThreadUpdatedAt(cleared, action.threadId, kept, task?.createdAt ?? group.createdAt, group.hasMore ? optimistic.optimisticThreadOrderAt : undefined);
     }
+    case "draftBlockSaved": return reduceDraftBlockSaved(state, action);
     case "messagePatched": {
       const stamped = movesThreadToTop(action.message) ? bumpThreadUpdatedAt(state, action.threadId, action.message.at, true, action.message.turnCompletedAt ?? action.message.at) : state;
       const bot = stamped.bots.find((b) => b.threadId === action.threadId);
@@ -1253,11 +1256,7 @@ function reduceApp(state: AppState, action: Action): AppState {
         if (!group) return stamped;
         return {
           ...stamped,
-          groups: stamped.groups.map((g) =>
-            g.id === group.id
-              ? { ...g, messages: g.messages.map((m) => (m.id === action.message.id ? action.message : m)) }
-              : g,
-          ),
+          groups: stamped.groups.map((g) => g.id === group.id ? withMessagePatch(g, action.message) : g),
         };
       }
       const motion =
@@ -1269,10 +1268,7 @@ function reduceApp(state: AppState, action: Action): AppState {
               : "working"
           : null;
       const next = motion ? withMascotMotion(stamped, bot.id, motion) : stamped;
-      return updateBot(next, bot.id, (b) => ({
-        ...b,
-        messages: b.messages.map((m) => (m.id === action.message.id ? action.message : m)),
-      }));
+      return updateBot(next, bot.id, (b) => withMessagePatch(b, action.message));
     }
     case "computerStart": {
       const { [action.botId]: _ended, ...others } = state.computerStarts;

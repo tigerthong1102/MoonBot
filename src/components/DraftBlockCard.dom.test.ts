@@ -3,7 +3,10 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
-import type { Message } from "@/state/store";
+import { setRelayLink } from "@/lib/relay-server";
+import { createAppStore } from "@/state/app-store";
+import { initialState, reducer, type Action, type AppState, type Bot, type Message } from "@/state/store";
+import { StoreRefContext } from "@/state/store-ref-context";
 
 const posted = vi.hoisted(() => [] as Array<{ path: string; body: unknown }>);
 const tags = vi.hoisted(() => [] as Array<string | null>);
@@ -49,6 +52,20 @@ async function shown(message: Message = block, viewOnly = false, threadId = "t1"
 }
 
 const saved = (text: string, editedAt: number) => ({ ...block.draftBlock!, text, editedAt });
+
+function chatStore() {
+  const bot = { id: "b1", threadId: "t1", messages: [block] } as Bot;
+  const store = createAppStore<AppState, Action, Message>(reducer, { ...initialState, bots: [bot] }, () => () => {});
+  const ref = { state: store.getState, dispatch: store.dispatch };
+  store.handleFrames(message => store.dispatch({ type: "messagePatched", threadId: "t1", message }));
+  const row = () => store.getState().bots[0]!.messages[0]!;
+  async function show() {
+    const { DraftBlockCard } = await import("./DraftBlockCard");
+    await act(async () => root.render(createElement(StoreRefContext.Provider, { value: ref },
+      createElement(DraftBlockCard, { botId: bot.id, threadId: bot.threadId, message: row() }))));
+  }
+  return { store, row, show };
+}
 
 const buttons = () => [...container.querySelectorAll("button")].map((one) => one.textContent);
 const click = async (label: string) => { await act(async () => { [...container.querySelectorAll("button")].find((one) => one.textContent === label)!.click(); }); };
@@ -96,6 +113,94 @@ describe("the draft block", () => {
     await shown({ ...block, draftBlock: saved("Masked", 10) });
     expect(field.value).toBe("Revised");
     expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("restores the saved revision after leaving and reopening chat before the live patch", async () => {
+    const { show, row, store } = chatStore();
+    await show();
+    receipt.mockResolvedValueOnce({ ok: true, draftBlock: saved("Masked", 10) })
+      .mockResolvedValueOnce({ ok: true, draftBlock: saved("Revised", 11) });
+    await act(async () => type(container.querySelector("textarea")!, "Before masking"));
+    await click("Save");
+    await act(async () => root.render(null));
+    await show();
+    expect(container.querySelector("textarea")!.value).toBe("Masked");
+    expect(row().text).toBe("LinkedIn post\n\nMasked");
+    await act(async () => type(container.querySelector("textarea")!, "Revised"));
+    await click("Save");
+    expect(tags).toEqual(['"draft-0"', '"draft-10"']);
+    store.dispatch({ type: "messagePatched", threadId: "t1", message: { ...block, draftBlock: saved("Masked", 10) } });
+    expect(row().draftBlock).toEqual(saved("Revised", 11));
+    expect(row().text).toBe("LinkedIn post\n\nRevised");
+  });
+
+  it.each([0, 12])("merges into the latest held message after flushing a queued revision %i", async revision => {
+    const { show, row, store } = chatStore();
+    const pending = Promise.withResolvers<unknown>();
+    receipt.mockReturnValueOnce(pending.promise);
+    await show();
+    await act(async () => type(container.querySelector("textarea")!, "First"));
+    await click("Save");
+    await act(async () => root.render(null));
+    const remote = revision ? saved("Newer", revision) : block.draftBlock!;
+    store.enqueueFrame({ ...block, draftBlock: remote, text: "LinkedIn post\n\n" + remote.text, steered: true });
+    await act(async () => pending.resolve({ ok: true, draftBlock: saved("Masked", 10) }));
+    expect(row().steered).toBe(true);
+    expect(row().draftBlock).toEqual(revision ? remote : saved("Masked", 10));
+    await show();
+    expect(container.querySelector("textarea")!.value).toBe(revision ? "Newer" : "Masked");
+  });
+
+  it("does not transfer a late receipt to a cleared transcript or a new store reusing the same IDs", async () => {
+    const { show, row, store } = chatStore();
+    const pending = Promise.withResolvers<unknown>();
+    receipt.mockReturnValueOnce(pending.promise);
+    await show();
+    await act(async () => type(container.querySelector("textarea")!, "First"));
+    await click("Save");
+    await act(async () => root.render(null));
+    store.dispatch({ type: "messagesCleared", threadId: "t1" });
+    store.dispatch({ type: "messageAdded", threadId: "t1", message: block });
+    const other = chatStore();
+    await other.show();
+    await act(async () => pending.resolve({ ok: true, draftBlock: saved("Masked", 10) }));
+    expect(row().draftBlock).toEqual(block.draftBlock);
+    expect(other.row().draftBlock).toEqual(block.draftBlock);
+    expect(container.querySelector("textarea")!.value).toBe(block.draftBlock!.text);
+  });
+
+  it("drops an in-flight save if the server connection is replaced", async () => {
+    const { show, row } = chatStore();
+    const pending = Promise.withResolvers<unknown>();
+    receipt.mockReturnValueOnce(pending.promise);
+    await show();
+    await act(async () => type(container.querySelector("textarea")!, "First"));
+    await click("Save");
+    setRelayLink({ fetch: vi.fn(), close: vi.fn() });
+    try {
+      await act(async () => pending.resolve({ ok: true, draftBlock: saved("Masked", 10) }));
+      expect(row().draftBlock).toEqual(block.draftBlock);
+      expect(container.querySelector("textarea")!.value).toBe("First");
+    } finally {
+      setRelayLink(null);
+    }
+  });
+
+  it("preserves only the matching bot, thread, message and author across held transcripts", () => {
+    const { store } = chatStore();
+    const state = store.getState();
+    const action = { type: "draftBlockSaved", botId: "b1", threadId: "t1", messageId: "m1", at: 1,
+      author: "b1", editedAt: 10, text: "Masked", clearRevision: 0, deletionRevision: 0 } as const;
+    for (const change of [{ botId: "other" }, { threadId: "other" }, { messageId: "other" },
+      { author: "other" }, { at: 2 }, { deletionRevision: 1 }]) {
+      expect(reducer(state, { ...action, ...change })).toBe(state);
+    }
+    const held = reducer({ ...state, forkPanel: {
+      kind: "bot", ownerId: "b1", threadId: "t1", messages: [block], activeLeafId: "m1",
+      loading: false, loadId: "fork", loadFailed: false,
+    } }, action);
+    const stale = reducer(held, { type: "forkPanelMessage", threadId: "t1", patch: true, message: block });
+    expect(stale.forkPanel?.messages[0]?.draftBlock).toEqual(saved("Masked", 10));
   });
 
   it.each([10, 11])("keeps a live revision %i that arrived before the receipt", async revision => {

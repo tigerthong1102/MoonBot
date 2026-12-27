@@ -4479,7 +4479,8 @@ button:disabled.bg-danger {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-[data-account-entry] form :is(label, input, button[data-primary]) {
+[data-account-entry] form :is(label, input),
+[data-account-entry] form button[data-primary] {
   font-size: var(--sb-content);
   line-height: 1.375rem;
 }

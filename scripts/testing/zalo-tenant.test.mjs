@@ -60,6 +60,15 @@ it("checks staff handoffs with both Cloudflare SQLite and local SQLite receipts"
   };
   const row={owner:"owner",slot:"main",bot:"17",endpoint:"inbox",data:{limit:12}};
   const store=shopStore({db,tx:fn=>fn()},randomBytes(32),()=>100,row.slot,{});
+  store.enqueue(row,"privacy-qa","customer","paired","Please confirm");
+  const confirms=at=>store.acknowledged(row,"privacy-qa","customer","paired",at);
+  expect(confirms(110)).toBe(false);
+  item.sentAt=120;
+  expect(confirms(119)).toBe(false);
+  expect(confirms(120)).toBe(false);
+  expect(confirms(121)).toBe(true);
+  item.status="resolved";
+  expect(confirms(121)).toBe(false);
   for(const role of ["kitchen","driver"]){
     store.enqueue(row,"DH001",role,"paired","DH001");
     const content=Uint8Array.from(item.content);
@@ -95,4 +104,21 @@ it("requires an explicit plan confirmation for a new direct enrollment on a plan
     expect(bot.calls).not.toContain("setWebhook");
     expect(await command("activate",{...b,providerPlan:true,acceptLimit:true})).toMatchObject({providerPlan:true});
   }finally{await fixture?.f.close();vi.unstubAllEnvs();}
+});
+
+it("timestamps dedicated webhook requests before routing and ignores caller-supplied arrival times",async()=>{
+  vi.doMock("cloudflare:workers",()=>({DurableObject:class{}}));
+  try{
+    const {default:worker,Merchant}=await import("../../apps/ai-pilot/zalo-edge/worker.mjs");
+    const store={fetch:vi.fn(async()=>Response.json({ok:true}))};
+    const merchant=Object.assign(Object.create(Merchant.prototype),{store});
+    const origin="https://shop.example.test";
+    const env={ORIGIN:origin,STORE_ID:"shop",MERCHANT:{getByName:()=>merchant}};
+    const req=new Request(origin+"/hooks/zalo-shop/"+"x".repeat(32),{method:"POST",body:"{}",
+      headers:{"content-type":"application/json","x-startupbot-received-at":"1"}});
+    const before=Date.now();
+    expect((await worker.fetch(req,env)).status).toBe(200);
+    expect(store.fetch.mock.calls[0][1]).toBeGreaterThanOrEqual(before);
+    expect(store.fetch.mock.calls[0][1]).toBeLessThanOrEqual(Date.now());
+  }finally{vi.doUnmock("cloudflare:workers");}
 });

@@ -36,6 +36,7 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
     'CREATE INDEX IF NOT EXISTS zalo_attempted ON zalo_shop_outbox(endpoint,attempted);');
   const columns=db.prepare("PRAGMA table_info(zalo_shop_outbox)").all().map(c=>c.name);
   if(!columns.includes("expires"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN expires INTEGER DEFAULT 0");
+  if(!columns.includes("sentAt"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN sentAt INTEGER");
   if(!columns.includes("contact"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN contact TEXT");
   db.exec("CREATE INDEX IF NOT EXISTS zalo_contact_expiry ON zalo_shop_outbox(endpoint,expires);"+
     "CREATE INDEX IF NOT EXISTS zalo_contact_key ON zalo_shop_outbox(endpoint,contact);");
@@ -150,8 +151,11 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
   function acknowledged(row,orderId,role,chat,at) {
     const item=db.prepare("SELECT * FROM zalo_shop_outbox WHERE endpoint=? AND role=? AND orderId=? ORDER BY rowid DESC LIMIT 1")
       .get(row.endpoint,role,orderId);
-    return item && ["sent","resolved"].includes(item.status) && item.attempted<=at &&
-      item.content.byteLength>0 && JSON.parse(open(key,scope(row,item.id),item.content)).recipient===chat;
+    if(!item || !item.content.byteLength)return false;
+    const confirmed=role==="customer"
+      ?item.status==="sent" && Number.isSafeInteger(item.sentAt) && item.sentAt<at
+      :["sent","resolved"].includes(item.status) && item.attempted<=at;
+    return confirmed && JSON.parse(open(key,scope(row,item.id),item.content)).recipient===chat;
   }
   function cancelCustomer(row,recipient) {
     scrubContact.run(row.endpoint,contactKey(row,recipient));

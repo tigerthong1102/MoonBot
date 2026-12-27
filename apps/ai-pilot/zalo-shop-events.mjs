@@ -74,7 +74,7 @@ export function shopEvents(store,clock,desk=false) {
     // Neither provider clock skew nor a delayed batch may turn a prior enquiry into an order.
     const since=row.data.authorization?.salesAt;
     const sales=book.shop.automatic && (since===undefined || (receivedAt>since && e.timestamp>since));
-    const admitted=admitCustomer(store,row,e,customer,text,clock(),sales);
+    const admitted=admitCustomer(store,row,e,customer,text,clock(),sales,receivedAt);
     if(admitted===false)return true;
     if(!sales){
       captureTicket(store,row,customer,e,admitted,clock(),desk===true);return true;

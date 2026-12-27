@@ -1,5 +1,6 @@
 import {it,expect,beforeEach,afterEach,vi} from "vitest";
 import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
+import {digest} from "../../apps/ai-pilot/ledger-digest.mjs";
 import {shopEvents} from "../../apps/ai-pilot/zalo-shop-events.mjs";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
 
@@ -289,4 +290,35 @@ it.each([[99,125],[100,125],[120,100]])("keeps enquiries before the catalog boun
   expect(put).toHaveBeenCalledOnce();
   expect(book.orders).toHaveLength(0);
   expect(store.record).not.toHaveBeenCalled();
+});
+
+it.each(["asked","allowed"])("requires fresh sales disclosure for a legacy %s grant accepted after activation",state=>{
+  const key=digest(JSON.stringify(["qa",JSON.stringify(["1","qa"])]));
+  const grant={state,at:110,eventTime:110,expires:10000};
+  const book={shop:{automatic:true,products:[{name:"Cơm gà",price:45000,limit:30}],fee:0},orders:[],notes:[],seen:[]};
+  const store={cancelPending:vi.fn(),save:vi.fn(),enqueue:vi.fn(),record:vi.fn(),acknowledged:vi.fn(()=>true)};
+  const row={endpoint:"qa",data:{book,grants:{[key]:grant},roles:{},authorization:{mode:"sales",salesAt:100}}};
+  shopEvents(store,()=>150,true).inbound(row,{senderId:"1",messageId:"1",conversationId:"qa",
+    timestamp:130,text:state==="asked"?"Đồng ý":"2 cơm gà tự lấy"},140);
+  expect(store.acknowledged).not.toHaveBeenCalled();
+  expect(store.enqueue.mock.calls[0][4]).toContain("Sổ hàng");
+  expect(book.orders).toHaveLength(0);
+  expect(store.record).not.toHaveBeenCalled();
+  expect(row.data.grants[key]).not.toMatchObject({state:"allowed",scope:"sales"});
+});
+
+it("compares consent with local arrival and receipt times and re-prompts once on a delivery race",()=>{
+  const store={cancelPending:vi.fn(),save:vi.fn(),enqueue:vi.fn(),acknowledged:vi.fn((_r,_id,_role,_chat,at)=>at>160)};
+  const row={endpoint:"qa",data:{book:{shop:{automatic:true},orders:[],notes:[]},roles:{},authorization:{mode:"sales",salesAt:100}}};
+  const events=shopEvents(store,()=>200,true);
+  const send=(text,timestamp,receivedAt)=>events.inbound(row,{senderId:"1",messageId:String(timestamp),conversationId:"qa",
+    timestamp,text},receivedAt);
+  send("Xin chào",120,140);
+  send("Đồng ý",130,150);
+  send("Đồng ý",131,151);
+  expect(store.enqueue).toHaveBeenCalledTimes(2);
+  expect(store.enqueue.mock.calls[1][4]).toContain("Sổ hàng");
+  expect(Object.values(row.data.grants)[0]).toMatchObject({state:"asked"});
+  send("Đồng ý",145,175);
+  expect(Object.values(row.data.grants)[0]).toMatchObject({state:"allowed",scope:"sales"});
 });

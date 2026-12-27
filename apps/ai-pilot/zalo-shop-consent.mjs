@@ -24,22 +24,22 @@ export function pruneGrants(row,now) {
 }
 // Only private conversations pass the adapter. A prefilled order may include a
 // clear affirmative instruction. Ordinary order text by itself never counts.
-export function admitCustomer(store,row,e,customer,normalized,now,sales) {
+export function admitCustomer(store,row,e,customer,normalized,now,sales,receivedAt) {
   const key=digest(JSON.stringify([row.endpoint,customer]));
   const grants=row.data.grants ??= {};
   const grant=grants[key]?.expires>now?grants[key]:undefined;
   const decision=normalized.replace(/[.!]+$/u,"");
   const prefilled=/^Đồng ý cho bot xử lý đơn[ \t]*:[ \t]*(.+)$/iu.exec(e.text.trim());
   // An inbox notice does not authorize permanent records or forwarding to a courier.
-  // Older grants made before the sales transition have no scope. Keep their inbox permission.
-  const start=row.data.authorization?.salesAt;
-  const coversSales=grant?.scope==="sales" || (grant && grant.scope===undefined &&
-    row.data.book.shop.automatic && (start===undefined || grant.at>start));
+  // Legacy grants may refer to an inbox notice even when accepted after activation.
+  const coversSales=grant?.scope==="sales";
   const needsUpgrade=sales && !coversSales;
   const privacy="privacy-"+key.slice(0,16);
-  const pending=(grant?.state==="asked" && !needsUpgrade) || (needsUpgrade && grant?.salesAskedAt!==undefined);
-  const accept=!!prefilled || (pending && ["dong y","toi dong y","i agree"].includes(decision) &&
-    store.acknowledged(row,privacy,"customer",e.conversationId,e.timestamp));
+  const pending=(grant?.state==="asked" && grant.scope===(sales?"sales":"inbox")) ||
+    (needsUpgrade && grant?.state==="allowed" && grant.salesAskedAt!==undefined);
+  const agreeing=pending && ["dong y","toi dong y","i agree"].includes(decision);
+  const accept=!!prefilled || (agreeing &&
+    store.acknowledged(row,privacy,"customer",e.conversationId,receivedAt));
   const refuse=withdrawsPermission(normalized);
   if(grant && e.timestamp<grant.eventTime)return false;
   if(!grant && Object.keys(grants).length>=5000)return false;
@@ -73,12 +73,15 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales) {
     store.save(row);return false;
   }
   if(grant?.state==="allowed" && !needsUpgrade)return e.text;
-  if(pending && now-(grant.salesAskedAt??grant.at)<60000)return false;
+  // If the reply raced the delivery receipt, ask again once without increasing access.
+  const recent=pending && now-(grant.salesAskedAt??grant.at)<60000;
+  if(recent && (!agreeing || grant.reprompted))return false;
   if(grant?.state==="allowed"){
     // Keep the original ticket and its expiry while waiting for the customer.
     grant.salesAskedAt=now;
     grant.eventTime=e.timestamp;
   }else grants[key]={state:"asked",scope:sales?"sales":"inbox",at:now,eventTime:e.timestamp,expires:now+lifetime};
+  grants[key].reprompted=!!recent;
   if(grant)store.cancelPending(row,privacy);
   const english=englishRequest(e.text);
   const shopNotice=english

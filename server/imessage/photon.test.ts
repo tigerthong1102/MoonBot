@@ -1,6 +1,7 @@
 import { EventEmitter, once } from "node:events";
 import WebSocket, { WebSocketServer, type ClientOptions } from "ws";
 import { describe, expect, it, vi } from "vitest";
+import { lineSession } from "./line-session.ts";
 import { createPhotonClient, PHOTON_VERSION, photonCanReply, type PhotonLine } from "./photon.ts";
 
 const id = (type: string, suffix = 1) => "pho_" + type + "_" + String(suffix).padStart(26, "0");
@@ -190,6 +191,37 @@ function fixture(kind: "dedicated" | "shared" = "dedicated", peer = mail) {
 }
 
 describe("Photon iMessage Beta transport (offline)", () => {
+  it.each([phone, mail])("sends one plain answer for duplicate rows, confirms the receipt and respects STOP for %s", async peer => {
+    const f = fixture("shared", peer);
+    const generate = vi.fn(async () => "StartupBot: Hello there");
+    const finish = vi.fn();
+    vi.useFakeTimers();
+    const session = lineSession({ ...f.client, watch: vi.fn() }, { peer, line: f.line, space: f.space.id, fallback: false },
+      "test", "fixture", () => true, generate, finish);
+    try {
+      const arrival = new Date().toISOString();
+      f.inbound.createdAt = f.inbound.timestamps.receivedAt = arrival;
+      f.data.messages = [f.inbound, f.inbound];
+      await session.poll();
+      expect(session.status.lastReply).toBe("accepted");
+      expect(f.posts).toEqual([{ path: "/messages", key: expect.stringMatching(/^[a-f0-9]{64}$/),
+        body: { spaceId: f.space.id, senderId: f.agent.id, parentMessageId: f.inbound.id,
+          content: { type: "text", format: "plain", text: "Hello there" } } }]);
+      f.sent.status = "delivered";
+      vi.setSystemTime(Date.now() + 3500);
+      await session.poll();
+      expect(session.status.lastReply).toBe("delivered");
+      const later = new Date().toISOString();
+      f.data.messages.unshift({ ...f.inbound, id: id("msg", 2), content: { ...f.inbound.content, text: "STOP" },
+        createdAt: later, timestamps: { receivedAt: later } });
+      await session.poll();
+      await session.poll();
+      expect(finish).toHaveBeenCalledExactlyOnceWith("ended");
+      expect(generate).toHaveBeenCalledOnce();
+      expect(f.posts).toHaveLength(1);
+    } finally { session.stop(); vi.useRealTimers(); }
+  });
+
   it("pins the REST version and uses the same permanent key for one dedicated purchase, then polls its operation", async () => {
     const f = fixture();
     expect((await f.client.settings()).mode).toBe("dedicated");

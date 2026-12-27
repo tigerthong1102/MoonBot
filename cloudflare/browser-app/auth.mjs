@@ -120,7 +120,9 @@ export async function authorize(request, env, dispatch) {
       if (!response.ok) return fail(response.status,"Unable to start sign-in");
       const {code,secret} = await response.json();
       if (!/^[A-F0-9]{10}$/.test(code) || !/^[a-f0-9]{64}$/.test(secret)) return fail(502,"Invalid sign-in");
-      return vaultForRequest.set(json({code}), login, {email,code,secret,retry:crypto.randomUUID(),...(ref ? {ref} : {})}, 600);
+      // The browser can reconcile a truncated poll body with this grant only.
+      const sessionId = crypto.randomUUID();
+      return vaultForRequest.set(json({code,sessionId}), login, {email,code,secret,sessionId,retry:crypto.randomUUID(),...(ref ? {ref} : {})}, 600);
     }
     const pending = await vaultForRequest.get(login);
     if (!pending || pending.code !== data?.code) return fail(410, "Start again");
@@ -131,7 +133,7 @@ export async function authorize(request, env, dispatch) {
     if (response.status !== 200 || !token) return fail(response.ok ? 502 : response.status, "Verification failed");
     const user = await identity(token);
     if (user?.email.toLowerCase() !== pending.email) return ended();
-    const id = crypto.randomUUID();
+    const id = pending.sessionId ?? crypto.randomUUID();
     return vaultForRequest.set(clearExtra(request,cookie(cookie(json({ok:true,sessionId:id}),login),provider)),session,{token,id,userId:user.id},browserSeconds);
   }
   const auth = await vaultForRequest.get(session);

@@ -80,13 +80,13 @@ it("discloses invitation sharing, clears it on address change and keeps the emai
   expect(host.textContent).not.toContain("masked email");
 });
 
-async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}, lost = false) {
+async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}, lost = false, expectedId?: string) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const paths: string[] = [];
   vi.stubGlobal("fetch", async (path: string) => {
     if (path === "/api/web/featured-model") return Response.json({});
     paths.push(path);
-    if (path === start) return Response.json({code: "ABCDE00000"});
+    if (path === start) return Response.json({code: "ABCDE00000", sessionId: expectedId});
     if (path === approve) {
       if (lost) throw Error("lost response");
       return Response.json({ approved:true });
@@ -96,7 +96,7 @@ async function startSignIn(read: () => Response | Promise<Response>, firstPendin
         firstPending = false;
         return Response.json({pending:true}, {status:202});
       }
-      return Response.json(receipt);
+      return receipt instanceof Response ? receipt : Response.json(receipt);
     }
     if (path === probe) return read();
     throw Error("Unexpected request");
@@ -121,6 +121,23 @@ async function startSignIn(read: () => Response | Promise<Response>, firstPendin
   const signIn = () => act(async () => { host.querySelector("form")!.requestSubmit(); });
   return { host, signIn, paths };
 }
+
+it.each([session.id, "another-session"])("reconciles an unreadable successful poll with only its own grant (%s)", async id => {
+  const {signIn, paths} = await startSignIn(() => Response.json({...session, id, email: address}),
+    false, new Response('{"ok":'), false, session.id);
+  await signIn();
+  expect(paths).toEqual([start, approve, poll, probe]);
+  if (id === session.id) expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id);
+  else expect(bindBrowserSession).not.toHaveBeenCalled();
+});
+
+it("rejects a conflicting receipt even if the current browser identity would match", async () => {
+  const { signIn, paths } = await startSignIn(() => Response.json({...session, email: address}),
+    false, {ok:true, sessionId:"other"}, false, session.id);
+  await signIn();
+  expect(paths).toEqual([start, approve, poll]);
+  expect(bindBrowserSession).not.toHaveBeenCalled();
+});
 
 it("retries the session read after approval without using the device code twice", async () => {
   const read = vi.fn().mockReturnValueOnce(Response.json({}, {status:503}))

@@ -9,7 +9,7 @@ import { AccountLoginForm, type AccountLogin } from "./AccountLoginForm";
 type WebAccount = { id: string; email?: string };
 type Approval = {
   attempt: string; email: string; code: string; method: "password" | "confirm";
-  controller: AbortController; polling?: boolean; approved?: boolean; receipt?: { sessionId?: string };
+  controller: AbortController; expectedId?: string; polling?: boolean; approved?: boolean; receipt?: { sessionId?: string };
 };
 
 export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): void }) {
@@ -48,9 +48,11 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
       const response = await post("start", { email: flow.email, ...(action === "email" && invitation?.value ? {ref: invitation.value} : {}) });
       if (response.status === 429) return "signInLimited";
       if (response.status !== 200 || response.redirected) return "verification";
-      const code = (await response.json())?.code;
+      const { code, sessionId } = await response.json() ?? {};
       if (typeof code !== "string" || !/^[A-F0-9]{10}$/.test(code)) return "verification";
+      if (sessionId !== undefined && (typeof sessionId !== "string" || !sessionId)) return "verification";
       flow.code = code;
+      flow.expectedId = sessionId;
       if (action === "password") return "password";
     }
     const { code, email } = flow;
@@ -88,10 +90,17 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
         return "reenter";
       }
       if (!response || response.status !== 200 || response.redirected) return "pending";
-      const result = await response.json().catch(() => null);
-      if (result?.ok !== true || (result.sessionId !== undefined &&
-          (typeof result.sessionId !== "string" || !result.sessionId))) return "deviceExpired";
-      flow.receipt = {sessionId: result.sessionId};
+      // Set-Cookie may have succeeded even when reading the response body fails.
+      // Only the session bound at start can recover without a readable receipt.
+      const result = await response.json().catch(() => undefined);
+      if (result === undefined && flow.expectedId) {
+        flow.receipt = { sessionId: flow.expectedId };
+      } else {
+        if (result?.ok !== true || (flow.expectedId && result.sessionId !== flow.expectedId) ||
+            (result.sessionId !== undefined && (typeof result.sessionId !== "string" || !result.sessionId)))
+          return "deviceExpired";
+        flow.receipt = { sessionId: result.sessionId };
+      }
     }
     signal.throwIfAborted();
     const session = await readSessionState(fetchApprovedBrowserSession, true);

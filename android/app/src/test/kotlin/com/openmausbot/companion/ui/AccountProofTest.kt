@@ -9,6 +9,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AccountProofTest {
+    @Test fun wakeFromSleepRenewsExpiredProofWithoutSubmittingTheOldValue() = runBlocking {
+        val prepared = PreparedAccountProof("first", 500)
+        assertEquals("first", prepared.resolve(240_499) { error("not expired") })
+        assertEquals("fresh", prepared.resolve(240_500) { "fresh" })
+        assertEquals("renewed", prepared.resolve(0) { "renewed" })
+    }
+
     @Test fun proofIsFreshAndCancelledAttemptsCannotFinishLater() = runBlocking {
         val form = AccountPasswordForm()
         assertNull(form.pending)

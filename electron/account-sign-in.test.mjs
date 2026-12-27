@@ -125,3 +125,16 @@ it("coalesces double submits and discards an unfinished verification when the wi
   expect(await first).toEqual({error:"expired"});
   expect(requests).toHaveLength(1);
 });
+
+it.each(["email", "password"])("stops before sending %s when the background check fails", async method => {
+  const check = vi.fn(async () => { throw new Error("verification"); });
+  const { app, begin, requests, open } = setup([grant], check);
+  const first = await begin(method);
+  const result = method === "email" ? first : await app.run("login", { ...login, value: "fixture password" });
+  expect(result).toEqual({error:"verification"});
+  expect(check).toHaveBeenCalledOnce();
+  expect(requests).toHaveLength(1);
+  expect(requests[0].url.startsWith(gateway + "/")).toBe(true);
+  expect(requests[0].body).not.toHaveProperty("password");
+  expect(open).not.toHaveBeenCalled();
+});

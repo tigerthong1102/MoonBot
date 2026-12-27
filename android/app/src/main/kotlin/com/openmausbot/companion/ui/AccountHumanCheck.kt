@@ -16,6 +16,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
+// Use elapsed time including deep sleep. An old proof is never submitted even
+// if the app resumes after a long pause with its dialog still open.
+internal class PreparedAccountProof(private val value: String, private val started: Long) {
+    suspend fun resolve(now: Long, renew: suspend () -> String): String =
+        if (now - started in 0L until 240_000L) value else renew()
+}
+
 internal class AccountPasswordForm {
     var password by mutableStateOf("")
     var factor by mutableStateOf("")
@@ -24,8 +31,8 @@ internal class AccountPasswordForm {
     var pending by mutableStateOf<CompletableDeferred<String>?>(null)
         private set
 
-    // Only acquire a fresh proof when a user actually submits. Never cache a
-    // token while they are typing a password or waiting for a second factor.
+    // An attempt is scoped to the active dialog. Cancellation invalidates its
+    // completion handle, so a late callback cannot satisfy another attempt.
     suspend fun proof(): String {
         check(pending == null)
         val result = CompletableDeferred<String>()

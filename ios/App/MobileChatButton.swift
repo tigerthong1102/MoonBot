@@ -342,8 +342,8 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                     .padding(.bottom, CompanionSpacing.small)
             }
             addressField
-            if verifying { verification }
-            else if choosing, let handoff = recovery.handoff(for: address) {
+            if verifying { verification.disabled(checking) }
+            else if choosing, !checking, let handoff = recovery.handoff(for: address) {
                 Button { form.receivedCodeResponse(desktopHandoff: handoff); error = nil } label: {
                     Text("I already have a code", tableName: "StartupBotMobile")
                 }.frame(minHeight: 44)
